@@ -46,6 +46,7 @@ tests!(
     icon_button_samples,
     icon_toggle_button_samples,
     sized_icon_button_samples,
+    display_list_damage_follows_what_a_changed_filter_holds,
 );
 
 fn near(a: f32, b: f32, tolerance: f32) -> bool {
@@ -356,6 +357,49 @@ fn icon_buttons_take_the_content_color_around_them() {
     let canvas = rule.draw();
     let cs = light_color_scheme();
     assert_eq!(canvas.vector_colors, vec![red, faded(red, 0.38), cs.on_secondary_container, cs.inverse_on_surface]);
+}
+
+fn display_list_damage_follows_what_a_changed_filter_holds() {
+    // C++'s display_list_damage_follows_what_a_changed_filter_holds (bc82612): a push that only says how what it holds
+    // is drawn (an icon's tint, a disabled icon button turned on) changed: what it holds is damage, though its commands
+    // are the same.
+    let on = mutable_state_of(false);
+    let o = on.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let o = o.clone();
+            Column(Modifier.padding(20.dp()), move || {
+                let tint = if o.get() { Color::new(1.0, 0.0, 0.0, 1.0) } else { Color::new(0.0, 0.0, 1.0, 1.0) };
+                KompozitionLocalProvider(&[LocalContentColor.provides(tint)], || {
+                    VectorIcon(Icons::Filled::Add(), Some("c".to_string()), modifier = Modifier.test_tag("simge"));
+                });
+                IconButton(
+                    || {},
+                    modifier = Modifier.test_tag("düğme"),
+                    enabled = o.get(),
+                    content = || icon(Icons::Filled::Add(), "a"),
+                );
+            });
+        }),
+        IntSize::new(400, 800),
+    );
+    let mut list = kompoz_ui::display_list::DisplayList::new();
+    let mut frame = || {
+        list.begin(Size::new(400.0, 800.0));
+        rule.host().draw(&mut list);
+        list.end()
+    };
+    assert!(frame().is_some());
+    assert!(frame().is_none());
+    on.set(true); // the icon's tint and the button's content color: only filters change
+    rule.wait_for_idle();
+    let d = frame().expect("a changed tint is damage");
+    let icon = rule.on_node_with_tag("simge").get_bounds_in_root();
+    let button = rule.on_node_with_tag("düğme").get_bounds_in_root();
+    assert!(
+        d.left <= icon.left && d.top <= icon.top && d.right >= icon.right && d.bottom >= button.center().y,
+        "{d:?} {icon:?} {button:?}"
+    );
 }
 
 // ---- Compose's behaviour ---------------------------------------------------------------------------------------

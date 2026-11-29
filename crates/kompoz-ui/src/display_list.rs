@@ -1036,8 +1036,13 @@ impl DisplayList {
                 self.moved.push(MovedSegment { segment: si as u32, last: o, by });
                 continue;
             }
-            add_damage(&mut damage, &self.frame, p.first + head, m - head - tail);
-            add_damage(&mut damage, &self.recording, s.first + head, n - head - tail);
+            // (a push or pop among them: all it holds, the same commands drawn otherwise)
+            let (mut frame_lo, mut frame_hi) = (p.first + head, p.first + m - tail);
+            let (mut lo, mut hi) = (s.first + head, s.first + n - tail);
+            widen_to_scopes(&self.frame, p.first, p.first + m, &mut frame_lo, &mut frame_hi);
+            widen_to_scopes(&self.recording, s.first, s.first + n, &mut lo, &mut hi);
+            add_damage(&mut damage, &self.frame, frame_lo, frame_hi - frame_lo);
+            add_damage(&mut damage, &self.recording, lo, hi - lo);
         }
         for (i, p) in self.frame_segments.iter().enumerate() {
             if !self.matched[i] {
@@ -1723,6 +1728,65 @@ impl DisplayList {
 }
 
 /// What `count` commands from `first` touch on the screen, as one rect (none if nothing).
+/// The changed commands `lo..hi` of a segment `first..end`, widened to all that a changed push or pop holds: its pop,
+/// its push (within the segment; to its end or start where the other isn't in it). (C++'s bc82612.)
+fn widen_to_scopes(commands: &[Command], first: u32, end: u32, lo: &mut u32, hi: &mut u32) {
+    // A push that changes how what follows it is drawn, up to its pop, without drawing itself (a filter's color, a
+    // clip, a translation, a blend, a transform, anti-aliasing): changed, what it holds is. (A layer's push has its
+    // bounds: damage there covers what it holds already.)
+    let state_push = |k: Kind| k.is_push() && k != Kind::PushLayer;
+    let state_pop = |k: Kind| k.is_pop() && k != Kind::PopLayer;
+    let mut widened = true;
+    while widened {
+        widened = false;
+        let mut i = *lo;
+        while i < *hi {
+            let k = commands[i as usize].kind;
+            if state_push(k) {
+                // on to its pop
+                let (mut j, mut depth) = (i + 1, 1);
+                while j < end {
+                    let kj = commands[j as usize].kind;
+                    if kj.is_push() {
+                        depth += 1;
+                    } else if kj.is_pop() {
+                        depth -= 1;
+                        if depth == 0 {
+                            break;
+                        }
+                    }
+                    j += 1;
+                }
+                let to = (j + 1).min(end);
+                if to > *hi {
+                    *hi = to;
+                    widened = true;
+                }
+            } else if state_pop(k) {
+                // back to its push
+                let (mut j, mut depth) = (i, 1);
+                while j > first {
+                    j -= 1;
+                    let kj = commands[j as usize].kind;
+                    if kj.is_pop() {
+                        depth += 1;
+                    } else if kj.is_push() {
+                        depth -= 1;
+                        if depth == 0 {
+                            break;
+                        }
+                    }
+                }
+                if j < *lo {
+                    *lo = j;
+                    widened = true;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
 fn add_damage(damage: &mut Vec<Rect>, commands: &[Command], first: u32, count: u32) {
     let all = commands[first as usize..(first + count) as usize]
         .iter()
