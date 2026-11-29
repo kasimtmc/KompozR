@@ -122,11 +122,13 @@ pub struct HeadlessWindow {
 }
 
 /// What the headless platform's windows share: the loop's queue, a clipboard of the app's own, the settings given
-/// instead of the environment's, which window has the focus, the windows open, the tray icons shown and the
-/// notifications sent.
+/// instead of the environment's, which window has the focus, the windows open, the tray icons shown, the
+/// notifications sent and the clock (the process's, or one a test holds).
 #[derive(Default)]
 pub struct HeadlessShared {
     queue: Arc<EventQueue>,
+    /// The time a test holds the clock at (none: the process's own).
+    held_clock: Cell<Option<i64>>,
     clipboard: RefCell<Option<ClipEntry>>,
     options: RefCell<HashMap<String, String>>,
     focused: Cell<Option<WindowId>>,
@@ -136,6 +138,21 @@ pub struct HeadlessShared {
 }
 
 impl HeadlessShared {
+    /// The clock stopped where it is: the windows' time moves only as [`advance_clock`](Self::advance_clock) says
+    /// (a test whose steps would otherwise take real time it checks).
+    pub fn hold_clock(&self) {
+        self.held_clock.set(Some(self.now()));
+    }
+
+    /// A held clock moved on by `by` (one running: held there).
+    pub fn advance_clock(&self, by: Duration) {
+        self.held_clock.set(Some(self.now() + by.as_nanos() as i64));
+    }
+
+    fn now(&self) -> i64 {
+        self.held_clock.get().unwrap_or_else(now)
+    }
+
     /// The windows open, by id.
     pub fn windows(&self) -> BTreeMap<WindowId, HeadlessWindow> {
         self.windows.borrow().clone()
@@ -259,7 +276,7 @@ impl Platform for HeadlessPlatform {
     }
 
     fn now(&self) -> i64 {
-        now()
+        self.shared.now()
     }
 
     /// The target's own: Vulkan, Metal on Apple's systems (as C++'s headless Metal runs), WebGPU on the web.

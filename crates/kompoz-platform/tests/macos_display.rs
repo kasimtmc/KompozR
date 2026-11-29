@@ -1287,6 +1287,24 @@ mod on_macos {
             tooltip = Some("Panel tepsisi".to_string()),
             on_action = move |at: Option<IntOffset>| {
                 *PANEL_AT.lock().unwrap() = at.map(|a| (a.x, a.y));
+                if at.is_none() {
+                    // (what AppKit had where the click came: the status bar's windows, their buttons, the screens)
+                    let mtm = objc2::MainThreadMarker::new().expect("on_action on the main thread");
+                    for w in objc2_app_kit::NSApplication::sharedApplication(mtm).windows().iter() {
+                        let class = w.class().name().to_str().unwrap_or("?").to_string();
+                        if class.contains("StatusBar") {
+                            let tip = w.contentView().and_then(|v| v.toolTip()).map(|t| t.to_string());
+                            eprintln!(
+                                "panel: at the click: {class} {:?} visible {} tooltip {tip:?}",
+                                w.frame(),
+                                w.isVisible()
+                            );
+                        }
+                    }
+                    for s in objc2_app_kit::NSScreen::screens(mtm).iter() {
+                        eprintln!("panel: at the click: a screen {:?}", s.frame());
+                    }
+                }
                 open.set(Some(WindowPopup { anchor: at, dismiss_on_focus_loss: false, focus_on_hover: true }));
             },
         );

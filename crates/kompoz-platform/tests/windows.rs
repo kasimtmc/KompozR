@@ -493,6 +493,8 @@ fn a_tray_panel_opens_at_the_click_and_goes_as_the_focus_does() {
         rounds(3);
         let tray = shared.trays().first().expect("the tray icon shown").id;
         let anchor = IntOffset { x: 1800, y: 1060 };
+        // (The clock held: the frames' real time — a slow software renderer's — isn't the panel's first moments.)
+        shared.hold_clock();
         queue.post_to(WindowId::APPLICATION, Event::TrayAction { tray, at: Some(anchor) });
         rounds(4);
         let panel = || shared.windows().into_iter().find(|(_, w)| w.title == "Panel");
@@ -504,7 +506,7 @@ fn a_tray_panel_opens_at_the_click_and_goes_as_the_focus_does() {
         queue.post_to(id, Event::FocusLost);
         rounds(2);
         assert!(panel().is_some(), "the opening click's focus lost leaves it (dismiss {dismiss})");
-        std::thread::sleep(std::time::Duration::from_millis(320));
+        shared.advance_clock(std::time::Duration::from_millis(320));
         queue.post_to(id, Event::FocusLost);
         rounds(4);
         if dismiss {
