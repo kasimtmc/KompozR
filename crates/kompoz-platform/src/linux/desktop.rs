@@ -75,7 +75,7 @@ pub fn title_bar_from_layout(layout: &str, maximized: bool, can_minimize: bool, 
             .collect()
     };
     let (start, end) = layout.split_once(':').unwrap_or((layout, ""));
-    TitleBar { start: side(start), end: side(end), maximized }
+    TitleBar { start: side(start), end: side(end), maximized, ..TitleBar::default() }
 }
 
 /// The desktop's buttons where it doesn't say: Minimize, Maximize and Close at the end.

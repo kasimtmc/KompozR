@@ -2,7 +2,9 @@
 //! content in what it leaves; none without a bar, the content kept as the bar comes and goes), the buttons where the
 //! desktop's layout puts them (mirrored right to left), what the bar asks of the window (its buttons; a drag moves
 //! it, a double click maximizes it, the secondary button opens the menu; a click alone nothing), the buttons'
-//! labels and roles in the app's language, and its colors from the system's theme and palette.
+//! labels and roles in the app's language, and its colors from the system's theme and palette. Windows' style (KompozR's
+//! own frame on Windows): the 32 dp caption, its 46 by 32 dp buttons against the right edge whatever the layout
+//! direction, where the platform's hit test (`caption_part`) says they are, their fills under the pointer.
 
 #![allow(non_snake_case)]
 
@@ -10,7 +12,8 @@ use kompoz_foundation::prelude::*;
 use kompoz_graphics::material_color::palettes::{DynamicTonalPalette, palette_tone};
 use kompoz_graphics::*;
 use kompoz_platform::{
-    TitleBar, TitleBarColors, WindowAction, WindowActions, WindowButton, WindowFrame, button_action, button_icon,
+    CaptionPart, TitleBar, TitleBarColors, TitleBarStyle, WindowAction, WindowActions, WindowButton, WindowFrame,
+    button_action, button_icon, caption_button_colors, caption_button_icon, caption_part,
 };
 use kompoz_runtime::*;
 use kompoz_test::*;
@@ -30,6 +33,7 @@ fn both_sides(maximized: bool) -> TitleBar {
         start: vec![WindowButton::Close],
         end: vec![WindowButton::Minimize, WindowButton::Maximize, WindowButton::Close],
         maximized,
+        ..TitleBar::default()
     }
 }
 
@@ -111,10 +115,8 @@ fn the_buttons_are_where_the_desktop_puts_them() {
     lefts.sort_by(f32::total_cmp);
     assert_eq!(lefts, [8.0, 364.0]);
     // GNOME's: Close alone on the right; the title clear of it on both sides.
-    let rule = framed(
-        mutable_state_of(Some(TitleBar { start: vec![], end: vec![WindowButton::Close], maximized: false })),
-        &acts,
-    );
+    let rule =
+        framed(mutable_state_of(Some(TitleBar { end: vec![WindowButton::Close], ..TitleBar::default() })), &acts);
     assert_eq!(bounds(button(&rule, "Close")), rect(364.0, 6.0, 28.0, 28.0));
     button(&rule, "Minimize").assert_does_not_exist();
     button(&rule, "Maximize").assert_does_not_exist();
@@ -249,6 +251,101 @@ fn drawn_colors(rule: &KompozTestRule) -> (Color, Vec<Color>, Vec<Color>, Color)
     (bar.expect("the bar's rect"), circles, d.vector_colors.clone(), title.expect("the title"))
 }
 
+/// Windows' layout: Minimize, Maximize, Close at the right.
+fn windows_bar(maximized: bool) -> TitleBar {
+    TitleBar {
+        start: vec![],
+        end: vec![WindowButton::Minimize, WindowButton::Maximize, WindowButton::Close],
+        maximized,
+        style: TitleBarStyle::Windows,
+    }
+}
+
+fn windows_style_is_windows_caption() {
+    let acts = Acts::default();
+    let bar = mutable_state_of(Some(windows_bar(false)));
+    let rule = framed(bar.clone(), &acts);
+    // 32 dp across the top, the content below; the buttons 46 by 32 dp against the right edge, in Windows' order.
+    assert_eq!(bounds(rule.on_node_with_tag("content")), rect(0.0, 32.0, 400.0, 768.0));
+    assert_eq!(bounds(button(&rule, "Minimize")), rect(400.0 - 3.0 * 46.0, 0.0, 46.0, 32.0));
+    assert_eq!(bounds(button(&rule, "Maximize")), rect(400.0 - 2.0 * 46.0, 0.0, 46.0, 32.0));
+    assert_eq!(bounds(button(&rule, "Close")), rect(400.0 - 46.0, 0.0, 46.0, 32.0));
+    // The title at the start, in the bar, clear of the buttons.
+    let title = bounds(rule.on_node_with_text("Sayaç"));
+    assert_eq!(title.left, 12.0);
+    assert!(title.top >= 0.0 && title.bottom <= 32.0 && title.right <= 400.0 - 3.0 * 46.0, "{title:?}");
+    // Where the platform tells Windows they are: each button's middle and edges, the caption between, the content.
+    let w = windows_bar(false);
+    for (label, b) in
+        [("Minimize", WindowButton::Minimize), ("Maximize", WindowButton::Maximize), ("Close", WindowButton::Close)]
+    {
+        let r = bounds(button(&rule, label));
+        for (x, y) in [(r.center().x, r.center().y), (r.left, r.top), (r.right - 0.5, r.bottom - 0.5)] {
+            assert_eq!(caption_part(&w, 400, 1.0, x, y), Some(CaptionPart::Button(b)), "{label} at {x},{y}");
+        }
+    }
+    assert_eq!(caption_part(&w, 400, 1.0, 100.0, 10.0), Some(CaptionPart::Caption));
+    assert_eq!(caption_part(&w, 400, 1.0, 100.0, 32.0), None);
+    // At 1.25 px a dp (Windows' 120 DPI): each rounded to px as laid out.
+    rule.host().set_density(Density::new(1.25, 1.0));
+    rule.wait_for_idle();
+    let close = bounds(button(&rule, "Close"));
+    assert_eq!(close, rect(400.0 - 58.0, 0.0, 58.0, 40.0));
+    assert_eq!(caption_part(&w, 400, 1.25, close.left, 39.0), Some(CaptionPart::Button(WindowButton::Close)));
+    assert_eq!(caption_part(&w, 400, 1.25, close.left - 1.0, 39.0), Some(CaptionPart::Button(WindowButton::Maximize)));
+    rule.host().set_density(Density::new(1.0, 1.0));
+    // Right to left: the same (Windows' caption isn't mirrored for an app that isn't).
+    rule.host().set_layout_direction(LayoutDirection::Rtl);
+    rule.wait_for_idle();
+    assert_eq!(bounds(button(&rule, "Close")), rect(400.0 - 46.0, 0.0, 46.0, 32.0));
+    // Maximized: Restore's glyph; the buttons ask the window.
+    bar.set(Some(windows_bar(true)));
+    rule.wait_for_idle();
+    button(&rule, "Restore").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(taken(&acts), [(WindowAction::ToggleMaximize, Offset::Zero)]);
+    button(&rule, "Close").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(taken(&acts), [(WindowAction::Close, Offset::Zero)]);
+    assert_eq!(caption_button_icon(WindowButton::Maximize, true).name(), "Chrome.Restore");
+    assert_eq!(caption_button_icon(WindowButton::Maximize, false).name(), "Chrome.Maximize");
+    assert_eq!(caption_button_icon(WindowButton::Close, false).name(), "Chrome.Close");
+    // A round bar is its caption all over (its buttons aren't the platform's to tell).
+    assert_eq!(caption_part(&both_sides(false), 400, 1.0, 380.0, 20.0), Some(CaptionPart::Caption));
+}
+
+fn windows_buttons_fill_under_the_pointer() {
+    let c = TitleBarColors::of(false, None);
+    // Nothing until hovered; then a faint fill of the text's color, fainter pressed; Close red with a white glyph.
+    assert_eq!(
+        caption_button_colors(WindowButton::Minimize, c, true, false, false),
+        (Color::Transparent, c.on_surface)
+    );
+    let (fill, glyph) = caption_button_colors(WindowButton::Maximize, c, true, true, false);
+    assert!((fill.alpha() - 0.06).abs() < 0.005 && glyph == c.on_surface, "{fill:?}"); // (alpha kept in 8 bits)
+    assert!((caption_button_colors(WindowButton::Maximize, c, true, true, true).0.alpha() - 0.04).abs() < 0.005);
+    assert_eq!(
+        caption_button_colors(WindowButton::Close, c, true, true, false),
+        (Color::from_argb(0xFFC42B1C), Color::White)
+    );
+    assert_eq!(caption_button_colors(WindowButton::Close, c, false, false, false).1, c.on_surface_variant);
+    // Drawn so: the pointer over Close fills it red.
+    let acts = Acts::default();
+    let rule = framed(mutable_state_of(Some(windows_bar(false))), &acts);
+    let reds = |rule: &KompozTestRule| {
+        let d = rule.draw();
+        d.rect_colors.iter().filter(|c| **c == Color::from_argb(0xFFC42B1C)).count()
+    };
+    assert_eq!(reds(&rule), 0);
+    rule.on_root().perform_mouse_input(|m| m.move_to(Offset::new(380.0, 16.0)));
+    rule.wait_for_idle();
+    assert_eq!(reds(&rule), 1);
+    rule.on_root().perform_mouse_input(|m| m.move_to(Offset::new(380.0, 300.0)));
+    rule.wait_for_idle();
+    assert_eq!(reds(&rule), 0);
+    assert!(taken(&acts).is_empty());
+}
+
 fn the_colors_are_the_systems() {
     // Material 3's baseline schemes without a palette (C++'s lightColorScheme and darkColorScheme).
     let light = TitleBarColors::of(false, None);
@@ -309,6 +406,8 @@ fn main() {
         ("the_buttons_and_gestures_ask_the_window", the_buttons_and_gestures_ask_the_window),
         ("the_buttons_are_labelled_in_the_apps_language", the_buttons_are_labelled_in_the_apps_language),
         ("the_colors_are_the_systems", the_colors_are_the_systems),
+        ("windows_style_is_windows_caption", windows_style_is_windows_caption),
+        ("windows_buttons_fill_under_the_pointer", windows_buttons_fill_under_the_pointer),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = 0;

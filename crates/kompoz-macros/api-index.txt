@@ -243,6 +243,9 @@ kompoz-material3-adaptive-navigation-suite/navigation_suite kompozable ByValueIt
 * super CachedSharedContentConfig - SharedContentConfig
 kompoz-animation/shared kompozable CallerManaged rrrr crates/kompoz-animation/tests/shared.rs
 * kompozable Canvas rdr crates/kompoz-foundation/src/canvas.rs
+* kompozable CaptionBar rrr crates/kompoz-platform/src/app/title_bar.rs
+* kompozable CaptionButtonView rrrrr crates/kompoz-platform/src/app/title_bar.rs
+* kompozable CaptionButtons rrrrrr crates/kompoz-platform/src/app/title_bar.rs
 * kompozable Card dddddr crates/kompoz-material3/src/card.rs
 kompoz-material3/containers kompozable CardSample - crates/kompoz-material3/tests/containers.rs
 * kompozable Carousel rrrrrddddr crates/kompoz-material3/src/carousel/carousel.rs
@@ -272,6 +275,7 @@ kompoz-foundation/layout kompozable Child r crates/kompoz-foundation/tests/layou
 * kompozable ChipContent rrrrrrrrrrr crates/kompoz-material3/src/chip.rs
 kompoz-material3/containers kompozable ChipGroupReflowSample - crates/kompoz-material3/tests/containers.rs
 kompoz-material3/containers kompozable ChipGroupSingleLineSample r crates/kompoz-material3/tests/containers.rs
+kompoz-platform/chrome_windows kompozable Chrome - crates/kompoz-platform/tests/chrome_windows.rs
 * kompozable CircularArrowProgressIndicator rr crates/kompoz-material3/src/pulltorefresh.rs
 * kompozable CircularLayout rrr crates/kompoz-material3/src/time_picker.rs
 * kompozable CircularProgressIndicator rdddddd crates/kompoz-material3/src/progress_indicator.rs

@@ -213,6 +213,13 @@ name = "win32_windows"
 harness = false
 required-features = ["platform"]
 
+# The windows' frames on Windows through the app core (KOMPOZ_DISPLAY_TESTS=1; under wine here): Windows' menu bar, a
+# transparent window layered, KompozR's own title bar (KOMPOZ_DECORATIONS=kompoz) and its Close.
+[[test]]
+name = "chrome_windows"
+harness = false
+required-features = ["platform"]
+
 # UI Automation's own client driving the app in a real window on Windows (KOMPOZ_DISPLAY_TESTS=1; under wine here):
 # the Counter's button invoked, a field's TextPattern read, a switch toggled, the focus heard.
 [[test]]

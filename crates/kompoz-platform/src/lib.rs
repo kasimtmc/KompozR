@@ -72,8 +72,10 @@ mod windows_tested_here {
     // (on the hosts with the clipboard's `transfer` it shares)
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     mod formats;
+    mod frame;
     mod ime;
     mod manipulation;
+    mod menus;
     mod pointer;
     mod settings;
     mod uia;
@@ -95,8 +97,9 @@ mod macos_tested_here {
 
 #[cfg(feature = "platform")]
 pub use app::{
-    App, AppConfig, AppContent, AppCore, AppWindows, DISPLAY_PLATFORMS, DisplayPlatform, Event, GpuPriority,
-    MakeWindow, MenuBarShown, Metrics, MouseButton, Next, Platform, TitleBar, TitleBarColors, TrayIcon, TrayImage,
-    TrayMenuItem, WindowAction, WindowActions, WindowButton, WindowFrame, WindowSpec, application, button_action,
-    button_icon, single_window_application,
+    App, AppConfig, AppContent, AppCore, AppWindows, CaptionPart, DISPLAY_PLATFORMS, DisplayPlatform, Event,
+    GpuPriority, MakeWindow, MenuBarShown, Metrics, MouseButton, Next, Platform, TitleBar, TitleBarColors,
+    TitleBarStyle, TrayIcon, TrayImage, TrayMenuItem, WindowAction, WindowActions, WindowButton, WindowFrame,
+    WindowSpec, application, button_action, button_icon, caption_button_colors, caption_button_icon, caption_part,
+    single_window_application,
 };

@@ -475,6 +475,15 @@ jobs:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
         run: cargo test -p kompoz-platform --test desktop_windows
+      # (The frames through the app core: Windows' menu bar, a layered transparent window's frames, KompozR's own
+      # title bar with KOMPOZ_DECORATIONS=kompoz. The lib's tests, with the workspace's, check WM_NCCALCSIZE,
+      # WM_NCHITTEST — snap layouts' HTMAXBUTTON —, the accelerators and UpdateLayeredWindow on a real DWM.)
+      - name: The windows' frames, menu bars and transparent windows (lavapipe)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: cargo test -p kompoz-platform --test chrome_windows
       - name: The Counter in a window by CI's script, clicked and resized (lavapipe)
         if: success() || failure()
         env:

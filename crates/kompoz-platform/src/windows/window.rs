@@ -3,6 +3,15 @@
 //! events of its own), each window's state as its window procedure keeps it ([`WindowState`]: its size, DPI,
 //! placement, events), and the handle each app core has on its window ([`Win32Window`], the `Platform`).
 //!
+//! A window's frame (`frame`): the system's — DWM's caption in the system's theme, Mica behind it, round corners, a
+//! menu bar of Windows' own for a `Window`'s `MenuBar` (its shortcuts an accelerator table the loop translates) —, or
+//! KompozR's own (`KOMPOZ_DECORATIONS=kompoz`: the caption taken out of the frame by WM_NCCALCSIZE, the app's title
+//! bar drawn in its place in Windows' style, WM_NCHITTEST telling Windows where its caption, its buttons (snap
+//! layouts over Maximize) and the top resizing edge are, the buttons' non-client mouse messages the app's), or none
+//! (undecorated: Compose Desktop's inner resizing edges told to Windows as the frame's). A transparent window is
+//! layered: its frames' pixels, read back, shown by `UpdateLayeredWindow` (Windows' Vulkan drivers present win32
+//! swapchains opaque), its title bar KompozR's where it is decorated.
+//!
 //! Win32 calls a window's procedure from inside the calls that change it (`SetWindowPos`, `ShowWindow`,
 //! `DestroyWindow`) and from inside Windows' own loops (resizing, moving, the system menu): the procedure touches
 //! only its window's state (cells, borrowed for a moment) and the platform's queue, never a core; a modal loop's
@@ -11,16 +20,21 @@
 use super::clipboard::Clipboard;
 use super::desktop::{self, Desktop, WM_DESKTOP_KEY, WM_DESKTOP_WALLPAPER};
 use super::event_loop::{EventLoop, Waker};
+use super::frame::{self, Frame, HitFrame};
 use super::input_method::{self, InputMethod};
 use super::keyboard::{self, Characters, VK_CONTROL, VK_F4, VK_MENU, VK_SPACE};
 use super::manipulation::{self, Manipulation};
+use super::menus::MenuModel;
 use super::ole::{self, DropAnswers, DropTarget, OwnDrag};
 use super::pointer::{self, PointerInput};
 use super::settings::Changes;
-use super::sys::{self, Cursor, Hwnd, Icon, Placed, WindowHandler, WindowMessage};
+use super::sys::{self, Accelerators, Cursor, Hwnd, Icon, LayeredSurface, Menu, Placed, WindowHandler, WindowMessage};
 use super::uia_bridge::{UiaAction, UiaBridge};
 use super::{Route, StepKind, now, route};
-use crate::app::{Event, Metrics, MouseButton, Platform, TitleBarColors, TrayImage, WindowSpec};
+use crate::app::{
+    Event, MenuBarShown, Metrics, MouseButton, Platform, TitleBar, TitleBarColors, TitleBarStyle, TrayImage,
+    TrayMenuItem, WindowAction, WindowButton, WindowSpec,
+};
 use crate::system::{log, preferred_language};
 use ::windows::Win32::UI::WindowsAndMessaging as wm;
 use kompoz_gpu::device::{Backend, Surface};
@@ -50,17 +64,32 @@ const MODAL_TIMER_MS: u32 = 10;
 /// The largest a window gets (Windows' own limit for a window's coordinates).
 const MAX_SIZE: i32 = 32_767;
 
-/// The mouse left the client area (winuser.h; the `windows` crate has it among the common controls').
+/// The mouse left the client area, the non-client area (winuser.h; the `windows` crate has them among the common
+/// controls').
 const WM_MOUSELEAVE: u32 = 0x02A3;
+const WM_NCMOUSELEAVE: u32 = 0x02A2;
+
+/// The window's system menu to show (KompozR's title bar asked: `WindowAction::Menu`), at the screen's point in
+/// lParam: posted, so that its modal loop runs out of the app's frame.
+const WM_SYSTEM_MENU: u32 = wm::WM_APP + 0x62;
+
+/// The command moving a window by the mouse (SC_MOVE with HTCAPTION in its low bits: what a press on a caption
+/// starts).
+const SC_DRAGMOVE: usize = 0xF012;
 
 // DWM's window attributes (dwmapi.h) and their values.
+const DWMWA_NCRENDERING_POLICY: u32 = 2;
+const DWMNCRP_DISABLED: u32 = 1;
 const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
 /// The same before Windows 10 20H1.
 const DWMWA_USE_IMMERSIVE_DARK_MODE_OLD: u32 = 19;
 const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+const DWMWCP_DONOTROUND: u32 = 1;
 const DWMWCP_ROUND: u32 = 2;
 const DWMWA_CAPTION_COLOR: u32 = 35;
 const DWMWA_TEXT_COLOR: u32 = 36;
+/// A color attribute back to DWM's own.
+const DWMWA_COLOR_DEFAULT: u32 = 0xFFFF_FFFF;
 const DWMWA_SYSTEMBACKDROP_TYPE: u32 = 38;
 const DWMSBT_MAINWINDOW: u32 = 2; // (Mica)
 
@@ -245,6 +274,19 @@ impl Shared {
         }
     }
 
+    /// A key's message turned into its window's menu command where it is one of the window's menu bar's shortcuts
+    /// (TranslateAccelerator: WM_COMMAND sent to it); whether it was (then it isn't dispatched).
+    pub(super) fn translate_accelerator(&self, message: &sys::Message) -> bool {
+        if !(wm::WM_KEYDOWN..=wm::WM_SYSKEYUP).contains(&message.id()) || message.hwnd().is_none() {
+            return false;
+        }
+        let root = message.hwnd().root();
+        let window = self.windows.borrow().iter().find(|w| w.hwnd.get() == root).cloned();
+        let Some(w) = window else { return false };
+        let accelerators = w.accelerators.borrow();
+        accelerators.as_ref().is_some_and(|a| a.translate(root, message))
+    }
+
     /// The desktop followed (tests: where they test it).
     #[cfg(test)]
     pub(super) fn start_desktop(&self) {
@@ -264,11 +306,10 @@ impl Shared {
             return;
         }
         if changes.theme || changes.accent {
-            let (dark, palette) = (self.desktop.dark(), self.desktop.accent_palette());
             for w in self.windows.borrow().iter() {
                 let hwnd = w.hwnd.get();
                 if !hwnd.is_none() {
-                    caption(hwnd, dark, palette.as_ref());
+                    w.dwm_frame(hwnd, &self.desktop);
                 }
             }
         }
@@ -284,18 +325,29 @@ impl Shared {
 /// The system's caption (DWM's frame, KompozR leaving it to the system) in the system's theme: dark or light;
 /// Mica behind it where Windows 11 has the backdrop (22H2), else the caption and its text in the colors KompozR's own
 /// title bar would have (Material 3's surface container and on-surface: the accent's palette's where the system has
-/// one, else the baseline's); round corners (Windows 11). What DWM doesn't know (Windows 10, wine) it refuses: the
-/// frame stays as it is.
-fn caption(hwnd: Hwnd, dark: bool, palette: Option<&DynamicTonalPalette>) {
+/// one, else the baseline's) — DWM's own (the accent) where the user shows the accent on the title bars; the borders
+/// DWM's (the accent there too, as the user chose); round corners (Windows 11). What DWM doesn't know (Windows 10,
+/// wine) it refuses: the frame stays as it is.
+fn caption(hwnd: Hwnd, dark: bool, palette: Option<&DynamicTonalPalette>, accent_on_title_bars: bool) {
+    dark_mode(hwnd, dark);
+    hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+    if !hwnd.set_dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW) {
+        let (caption, text) = if accent_on_title_bars {
+            (DWMWA_COLOR_DEFAULT, DWMWA_COLOR_DEFAULT)
+        } else {
+            let colors = TitleBarColors::of(dark, palette);
+            (colorref(colors.surface_container), colorref(colors.on_surface))
+        };
+        hwnd.set_dwm_attribute(DWMWA_CAPTION_COLOR, caption);
+        hwnd.set_dwm_attribute(DWMWA_TEXT_COLOR, text);
+    }
+}
+
+/// DWM's frame dark or light (the caption's, the borders', the system menu's).
+fn dark_mode(hwnd: Hwnd, dark: bool) {
     let on = dark as u32;
     if !hwnd.set_dwm_attribute(DWMWA_USE_IMMERSIVE_DARK_MODE, on) {
         hwnd.set_dwm_attribute(DWMWA_USE_IMMERSIVE_DARK_MODE_OLD, on);
-    }
-    hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
-    if !hwnd.set_dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW) {
-        let colors = TitleBarColors::of(dark, palette);
-        hwnd.set_dwm_attribute(DWMWA_CAPTION_COLOR, colorref(colors.surface_container));
-        hwnd.set_dwm_attribute(DWMWA_TEXT_COLOR, colorref(colors.on_surface));
     }
 }
 
@@ -396,7 +448,20 @@ pub struct WindowState {
     characters: RefCell<Characters>,
     cursor: Cell<PointerIcon>,
     title: RefCell<String>,
-    decorated: Cell<bool>,
+    /// Who frames it, and whether it is layered (transparent): as it opened.
+    frame: Cell<Frame>,
+    layered: Cell<bool>,
+    /// What a layered window shows (its frames' pixels), kept between frames.
+    surface: RefCell<Option<LayeredSurface>>,
+    /// `KOMPOZ_SCALE`: px per dp instead of the DPI's.
+    scale_override: Cell<Option<f64>>,
+    /// WM_NCMOUSELEAVE asked for (the pointer over KompozR's caption).
+    tracking_nc_leave: Cell<bool>,
+    /// Its menu bar's menus as the app last gave them (shown again as the window opens again).
+    menus: RefCell<Option<Vec<TrayMenuItem>>>,
+    /// Windows' menu bar showing them, what its commands are, and its shortcuts' table.
+    menu: RefCell<Option<(Menu, MenuModel)>>,
+    accelerators: RefCell<Option<Accelerators>>,
     resizable: Cell<bool>,
     /// What full screen left: its styles and its rectangle, to go back to.
     windowed: Cell<Option<(u32, u32, sys::Rect)>>,
@@ -438,7 +503,14 @@ impl WindowState {
             characters: RefCell::new(Characters::default()),
             cursor: Cell::new(PointerIcon::Default),
             title: RefCell::new("KompozR".into()),
-            decorated: Cell::new(true),
+            frame: Cell::new(Frame::System),
+            layered: Cell::new(false),
+            surface: RefCell::new(None),
+            scale_override: Cell::new(None),
+            tracking_nc_leave: Cell::new(false),
+            menus: RefCell::new(None),
+            menu: RefCell::new(None),
+            accelerators: RefCell::new(None),
             resizable: Cell::new(true),
             windowed: Cell::new(None),
             icon: RefCell::new(None),
@@ -489,18 +561,154 @@ impl WindowState {
         }
     }
 
-    /// The window's styles for how it is to be (decorated, resizable).
+    /// Whether the window has no frame of the system's (undecorated, or layered): a popup, its client area the whole
+    /// window.
+    fn popup(&self) -> bool {
+        self.frame.get() == Frame::None || self.layered.get()
+    }
+
+    /// The window's styles for how it is to be (framed, layered, resizable). A popup keeps WS_THICKFRAME while it is
+    /// resizable (Windows sizes only such windows by their edges: those WM_NCHITTEST names), its client area still
+    /// the whole window (WM_NCCALCSIZE).
     fn styles(&self) -> (wm::WINDOW_STYLE, wm::WINDOW_EX_STYLE) {
-        let mut style = if self.decorated.get() {
-            wm::WS_OVERLAPPEDWINDOW
+        let mut style = if self.popup() {
+            // (A popup that still minimizes and restores from the taskbar, with a system menu.)
+            wm::WS_POPUP | wm::WS_SYSMENU | wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX | wm::WS_THICKFRAME
         } else {
-            // (No frame: a popup that still minimizes and restores from the taskbar.)
-            wm::WS_POPUP | wm::WS_SYSMENU | wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX
+            wm::WS_OVERLAPPEDWINDOW
         };
         if !self.resizable.get() {
             style &= !(wm::WS_THICKFRAME | wm::WS_MAXIMIZEBOX);
         }
-        (style, wm::WINDOW_EX_STYLE(0))
+        let ex_style = if self.layered.get() { wm::WS_EX_LAYERED } else { wm::WINDOW_EX_STYLE(0) };
+        (style, ex_style)
+    }
+
+    /// px per dp: `KOMPOZ_SCALE`, else the window's DPI / 96.
+    fn scale(&self) -> f64 {
+        self.scale_override.get().unwrap_or(self.dpi.get() as f64 / 96.0)
+    }
+
+    /// The window's size with its frame for a client area of `width` × `height` px (the frame's insets at its DPI,
+    /// with its menu bar's row; none for a popup, KompozR's own frame without the top one).
+    fn outer_size(&self, hwnd: Hwnd, width: i32, height: i32) -> (i32, i32) {
+        let insets = sys::frame_insets(hwnd.style(), hwnd.ex_style(), self.dpi.get(), hwnd.has_menu());
+        let popup = self.popup() || self.windowed.get().is_some();
+        frame::outer_size(self.frame.get(), popup, width, height, insets)
+    }
+
+    /// The title bar the app draws: KompozR's own frame's, in Windows' style (its buttons as Windows has them:
+    /// Maximize while resizable); none full screen or framed otherwise.
+    fn title_bar(&self) -> Option<TitleBar> {
+        if self.frame.get() != Frame::Own || self.windowed.get().is_some() {
+            return None;
+        }
+        let mut end = vec![WindowButton::Minimize];
+        if self.resizable.get() {
+            end.push(WindowButton::Maximize);
+        }
+        end.push(WindowButton::Close);
+        let maximized = self.placement.get() == WindowPlacement::Maximized;
+        Some(TitleBar { start: Vec::new(), end, maximized, style: TitleBarStyle::Windows })
+    }
+
+    /// What WM_NCHITTEST is answered by in the client area: KompozR's caption and its buttons, the top resizing
+    /// band of its own frame (floating: the system's top border is left out), an undecorated or layered window's
+    /// inner resizing edges (floating, resizable).
+    fn hit(&self, hwnd: Hwnd, x: i32, y: i32) -> isize {
+        let bar = self.title_bar();
+        let (width, height) = hwnd.client_size();
+        let floating = !hwnd.is_maximized() && !hwnd.is_minimized();
+        let resizing = floating && self.resizable.get();
+        let top_band = if resizing && !self.popup() && self.frame.get() == Frame::Own {
+            sys::frame_insets(self.styles().0, wm::WINDOW_EX_STYLE(0), self.dpi.get(), false).3
+        } else {
+            0
+        };
+        let scale = self.scale();
+        let resizer =
+            if resizing && self.popup() { (frame::RESIZER_THICKNESS.0 as f64 * scale).round() as i32 } else { 0 };
+        let f = HitFrame { width, height, scale: scale as f32, top_band, resizer, title_bar: bar.as_ref() };
+        frame::hit(&f, x, y)
+    }
+
+    /// DWM's look of the window as its frame has it: the system's caption in the system's theme (`caption`); KompozR's
+    /// own frame's borders and corners in it (no backdrop: the app draws the caption); an undecorated window
+    /// without DWM's border, shadow and round corners (Compose Desktop's undecorated windows are plain); a layered
+    /// window DWM doesn't frame.
+    fn dwm_frame(&self, hwnd: Hwnd, desktop: &Desktop) {
+        if self.layered.get() {
+            return;
+        }
+        let dark = desktop.dark();
+        match self.frame.get() {
+            Frame::System => caption(hwnd, dark, desktop.accent_palette().as_ref(), desktop.accent_on_title_bars()),
+            Frame::Own => {
+                dark_mode(hwnd, dark);
+                hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+            }
+            Frame::None => {
+                hwnd.set_dwm_attribute(DWMWA_NCRENDERING_POLICY, DWMNCRP_DISABLED);
+                hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND);
+            }
+        }
+    }
+
+    /// The app's menus shown as Windows' menu bar where the window has the system's frame (else none: the app
+    /// draws them), its shortcuts as the window's accelerators; who shows them.
+    fn show_menus(&self, hwnd: Hwnd) -> MenuBarShown {
+        let menus = self.menus.borrow().clone();
+        let native = self.frame.get() == Frame::System && !self.popup();
+        let made = match (&menus, native, hwnd.is_none()) {
+            // (No menus: no row of Windows' at all, nothing drawn either.)
+            (Some(menus), true, false) if !menus.is_empty() => {
+                let model = MenuModel::of(menus, &sys::key_of_character);
+                Menu::bar(&model.menus).map(|m| (m, model))
+            }
+            _ => None,
+        };
+        let shown = if native && menus.is_some() { MenuBarShown::Native } else { MenuBarShown::Drawn };
+        if hwnd.is_none() {
+            return shown;
+        }
+        // (The window's client area keeps its size: the menu bar's row added to the frame, as Windows' own windows
+        // grow theirs — Compose's content size stays the app's.)
+        let had = hwnd.has_menu();
+        let client = hwnd.client_size();
+        hwnd.set_menu(made.as_ref().map(|(m, _)| m));
+        *self.accelerators.borrow_mut() = made.as_ref().and_then(|(_, model)| Accelerators::new(&model.accelerators));
+        *self.menu.borrow_mut() = made; // (the one before destroyed once off the window)
+        if had != hwnd.has_menu() && self.windowed.get().is_none() && !hwnd.is_maximized() && !hwnd.is_minimized() {
+            let (fw, fh) = self.outer_size(hwnd, client.0.max(1), client.1.max(1));
+            hwnd.set_pos(None, 0, 0, fw, fh, wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+        }
+        shown
+    }
+
+    /// A press or a move of the mouse in the non-client area over KompozR's caption, as the app's (its title bar's
+    /// buttons hovered and pressed: Windows calls them non-client so that it shows its snap layouts over Maximize).
+    fn caption_mouse(&self, hwnd: Hwnd, message: u32, l: isize) {
+        let (sx, sy) = point_of(l);
+        let (x, y) = hwnd.screen_to_client(sx, sy);
+        let (x, y, modifiers, time) = self.modifiers_event_at(x, y);
+        match message {
+            wm::WM_NCMOUSEMOVE => {
+                if !self.tracking_nc_leave.get() {
+                    self.tracking_nc_leave.set(hwnd.track_mouse_leave_nonclient());
+                }
+                self.push(Event::MouseMove { x, y, modifiers, time });
+            }
+            wm::WM_NCLBUTTONDOWN | wm::WM_NCLBUTTONDBLCLK => {
+                // (Captured, as a client press is: the release comes as the client's WM_LBUTTONUP.)
+                let held = self.buttons.get() + 1;
+                self.buttons.set(held);
+                if held == 1 {
+                    hwnd.capture();
+                }
+                self.push(Event::MouseDown { x, y, button: MouseButton::Left, modifiers, time });
+            }
+            _ => self.push(Event::MouseUp { x, y, button: MouseButton::Left, modifiers, time }),
+        }
     }
 
     fn modifiers_event_at(&self, x: i32, y: i32) -> (f32, f32, kompoz_ui::input::KeyModifiers, i64) {
@@ -558,7 +766,8 @@ impl WindowState {
         let down = matches!(message, wm::WM_KEYDOWN | wm::WM_SYSKEYDOWN);
         let system = matches!(message, wm::WM_SYSKEYDOWN | wm::WM_SYSKEYUP);
         let answer = if message == wm::WM_SYSKEYDOWN && (vk == VK_F4 || vk == VK_SPACE) { None } else { Some(0) };
-        let answer = if system { answer } else { None };
+        // (With Windows' menu bar, Alt, F10 and the menus' mnemonics are its: Windows' own handling.)
+        let answer = if system && self.menu.borrow().is_none() { answer } else { None };
         // (An input method's key: its own, VK_PROCESSKEY.)
         if down {
             self.ime.key(vk);
@@ -659,9 +868,74 @@ impl WindowHandler for WindowState {
             }
             return None;
         }
+        // (A window full screen is a plain popup: Windows' own handling of its frame.)
+        let framed = self.windowed.get().is_none() && (self.frame.get() != Frame::System || self.popup());
         match message {
             wm::WM_CLOSE => {
                 self.push(Event::CloseRequest);
+                Some(0)
+            }
+            // The client area: a popup's the whole window; KompozR's own frame's the window less the system's borders
+            // on the sides and at the bottom (Windows' own handling's), up to its top.
+            wm::WM_NCCALCSIZE if framed => {
+                if self.popup() {
+                    return Some(0);
+                }
+                let window = m.calc_rect()?;
+                hwnd.default_procedure(message, w, l);
+                let computed = m.calc_rect()?;
+                let r = frame::own_client_rect(
+                    [window.left, window.top, window.right, window.bottom],
+                    [computed.left, computed.top, computed.right, computed.bottom],
+                    hwnd.is_maximized(),
+                );
+                m.set_calc_rect(sys::Rect { left: r[0], top: r[1], right: r[2], bottom: r[3] });
+                Some(0)
+            }
+            wm::WM_NCHITTEST if framed => {
+                // (The system's borders around KompozR's own frame first: Windows' answer for them.)
+                if !self.popup() {
+                    let system = hwnd.default_procedure(message, w, l);
+                    if system != frame::HTCLIENT {
+                        return Some(system);
+                    }
+                }
+                let (sx, sy) = point_of(l);
+                let (x, y) = hwnd.screen_to_client(sx, sy);
+                Some(self.hit(hwnd, x, y))
+            }
+            // KompozR's caption's buttons: their mouse messages the app's (not Windows' old buttons' tracking); the
+            // pointer over the caption followed (the buttons' hover ends), its presses Windows' (a drag moves the
+            // window, a double click maximizes it, the secondary button shows the system menu).
+            wm::WM_NCMOUSEMOVE if framed && self.frame.get() == Frame::Own => {
+                self.caption_mouse(hwnd, message, l);
+                frame::is_button(w as isize).then_some(0)
+            }
+            wm::WM_NCLBUTTONDOWN | wm::WM_NCLBUTTONDBLCLK | wm::WM_NCLBUTTONUP
+                if framed && frame::is_button(w as isize) =>
+            {
+                self.caption_mouse(hwnd, message, l);
+                Some(0)
+            }
+            WM_NCMOUSELEAVE => {
+                if self.tracking_nc_leave.replace(false) {
+                    self.push(Event::PointerLeft);
+                }
+                None
+            }
+            // (No non-client area of the system's to paint again as the window is activated or not.)
+            wm::WM_NCACTIVATE if framed => Some(hwnd.default_procedure(message, w, -1)),
+            WM_SYSTEM_MENU => {
+                let (x, y) = point_of(l);
+                hwnd.show_system_menu(x, y, self.resizable.get());
+                Some(0)
+            }
+            // A menu bar's item clicked, or its shortcut typed (lParam 0: a menu's or an accelerator's command).
+            wm::WM_COMMAND if l == 0 => {
+                let path =
+                    self.menu.borrow().as_ref().and_then(|(_, model)| model.path_of(w as u16).map(<[_]>::to_vec));
+                let path = path?;
+                self.push(Event::MenuBarItem { window: self.id, path });
                 Some(0)
             }
             // UI Automation asks for the window's root (the first time: its tree is to be published).
@@ -693,6 +967,9 @@ impl WindowHandler for WindowState {
                             WindowPlacement::Floating
                         };
                         let before = self.placement.replace(placement);
+                        if before != placement && self.frame.get() == Frame::Own {
+                            self.push(Event::MetricsChanged); // (the title bar's Maximize is Restore, or back)
+                        }
                         if placement == WindowPlacement::Maximized && before != placement {
                             self.push(Event::Maximized);
                         } else if was_minimized || (before == WindowPlacement::Maximized && placement != before) {
@@ -733,6 +1010,14 @@ impl WindowHandler for WindowState {
                 // (Its size the app's to choose, larger than the screen too, as Compose Desktop's windows can be: a
                 // test's taller window on a small CI screen.)
                 m.set_max_track_size(MAX_SIZE, MAX_SIZE);
+                // (A popup maximized over its monitor's work area, not over the taskbar too.)
+                if self.popup()
+                    && self.windowed.get().is_none()
+                    && let Some(monitor) = hwnd.monitor()
+                {
+                    let (r, work) = (monitor.rect, monitor.work);
+                    m.set_maximized_rect(work.left - r.left, work.top - r.top, work.width(), work.height());
+                }
                 Some(0)
             }
             wm::WM_DPICHANGED => {
@@ -830,7 +1115,7 @@ impl WindowHandler for WindowState {
             wm::WM_KEYDOWN | wm::WM_SYSKEYDOWN | wm::WM_KEYUP | wm::WM_SYSKEYUP => self.key(hwnd, message, w, l),
             // (Alt+key's characters: Windows' menu mnemonics, which the window has none of; Alt+Space its menu.)
             wm::WM_SYSCHAR => {
-                if w as u16 == VK_SPACE {
+                if w as u16 == VK_SPACE || self.menu.borrow().is_some() {
                     None
                 } else {
                     Some(0)
@@ -882,6 +1167,9 @@ impl ole::DropSite for WindowDrops {
 pub struct Win32Window {
     shared: Rc<Shared>,
     state: Rc<WindowState>,
+    /// Settings a test gives its window (`KOMPOZ_DECORATIONS`), before the environment's: the lib's tests share it.
+    #[cfg(test)]
+    options: RefCell<Vec<(String, String)>>,
 }
 
 impl Win32Window {
@@ -889,7 +1177,12 @@ impl Win32Window {
     pub fn new(shared: &Rc<Shared>, id: WindowId) -> Win32Window {
         let state = Rc::new(WindowState::new(shared, id));
         shared.windows.borrow_mut().push(state.clone());
-        Win32Window { shared: shared.clone(), state }
+        Win32Window {
+            shared: shared.clone(),
+            state,
+            #[cfg(test)]
+            options: RefCell::new(Vec::new()),
+        }
     }
 
     fn hwnd(&self) -> Hwnd {
@@ -916,10 +1209,13 @@ impl Win32Window {
 
     /// px per dp: `KOMPOZ_SCALE`, else the window's DPI / 96.
     fn scale(&self) -> f64 {
-        self.option("KOMPOZ_SCALE")
-            .and_then(|v| v.trim().parse::<f64>().ok())
-            .filter(|&s| s > 0.0)
-            .unwrap_or(self.state.dpi.get() as f64 / 96.0)
+        self.state.scale()
+    }
+
+    /// Its menu bar (tests): the menu Windows shows, its commands.
+    #[cfg(test)]
+    pub(super) fn with_menu<R>(&self, f: impl FnOnce(Option<&(Menu, MenuModel)>) -> R) -> R {
+        f(self.state.menu.borrow().as_ref())
     }
 }
 
@@ -1017,6 +1313,10 @@ impl PlatformCallbacks for Win32Callbacks {
 
 impl Platform for Win32Window {
     fn option(&self, name: &str) -> Option<String> {
+        #[cfg(test)]
+        if let Some((_, v)) = self.options.borrow().iter().find(|(n, _)| n == name) {
+            return Some(v.clone());
+        }
         kompoz_runtime::environment::var(name)
     }
 
@@ -1042,8 +1342,13 @@ impl Platform for Win32Window {
         }
         let state = &self.state;
         *state.title.borrow_mut() = spec.title.clone();
-        state.decorated.set(!spec.undecorated);
+        let own = self.option("KOMPOZ_DECORATIONS").is_some_and(|v| v.trim() == "kompoz");
+        state.frame.set(Frame::of(spec.undecorated, spec.transparent, own));
+        state.layered.set(spec.transparent);
         state.resizable.set(spec.resizable);
+        state
+            .scale_override
+            .set(self.option("KOMPOZ_SCALE").and_then(|v| v.trim().parse::<f64>().ok()).filter(|&s| s > 0.0));
         let (style, mut ex_style) = state.styles();
         if !spec.focusable {
             ex_style |= wm::WS_EX_NOACTIVATE;
@@ -1096,13 +1401,16 @@ impl Platform for Win32Window {
             }
         }
         state.dpi.set(hwnd.dpi());
+        state.show_menus(hwnd);
         let scale = self.scale();
         let width = ((spec.width.0 as f64 * scale).round() as i32).max(1);
         let height = ((spec.height.0 as f64 * scale).round() as i32).max(1);
-        let (fw, fh) = hwnd.frame_size(width, height, state.dpi.get());
-        hwnd.set_pos(None, 0, 0, fw, fh, wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+        let (fw, fh) = state.outer_size(hwnd, width, height);
+        // (SWP_FRAMECHANGED: the client area as the frame has it, WM_NCCALCSIZE asked again.)
+        let flags = wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
+        hwnd.set_pos(None, 0, 0, fw, fh, flags);
         state.client_size(hwnd);
-        caption(hwnd, self.shared.desktop.dark(), self.shared.desktop.accent_palette().as_ref());
+        state.dwm_frame(hwnd, &self.shared.desktop);
         state.refresh_rate.set(hwnd.monitor().and_then(|m| m.refresh_rate()).unwrap_or(60.0));
         if let Some(icon) = state.icon.borrow().as_ref() {
             hwnd.set_icon(Some(icon));
@@ -1120,12 +1428,12 @@ impl Platform for Win32Window {
         state.push(Event::Shown);
         let size = state.size.clone();
         Ok(Surface {
-            vulkan: Some(super::vulkan::surface(hwnd)),
+            // (A layered window shows the frames' pixels the core hands it: `present_pixels`. Windows' Vulkan drivers
+            // present win32 swapchains opaque only — composite alpha OPAQUE —, so a swapchain can't be transparent.)
+            vulkan: (!spec.transparent).then(|| super::vulkan::surface(hwnd)),
             drawable_size: Some(Box::new(move || size.get())),
             pipeline_cache: None,
-            // (Opaque for now, a transparent window's too: Windows' Vulkan drivers present win32 surfaces opaque
-            // only, so what is behind shows through DWM's composition of the window, which W7 builds with the frames.)
-            transparent: false,
+            transparent: spec.transparent,
         })
     }
 
@@ -1149,6 +1457,12 @@ impl Platform for Win32Window {
         }
         ole::revoke(hwnd);
         self.state.drop.done(false); // (a drop under way let go)
+        // (Its menu bar off the window first — DestroyWindow destroys a window's menu —, made again as it opens again.)
+        hwnd.set_menu(None);
+        self.state.menu.borrow_mut().take();
+        self.state.accelerators.borrow_mut().take();
+        self.state.surface.borrow_mut().take();
+        self.state.tracking_nc_leave.set(false);
         hwnd.destroy();
     }
 
@@ -1178,8 +1492,8 @@ impl Platform for Win32Window {
             safe_area: Some(Rect::new(0.0, 0.0, w as f32, h as f32)),
             dark_theme: self.shared.desktop.dark(),
             language: preferred_language().unwrap_or_default(),
-            // (The system's frame: DWM draws the caption. KompozR's own is `KOMPOZ_DECORATIONS=kompoz`'s, W7.)
-            title_bar: None,
+            // (KompozR's own frame's: the app draws the caption in Windows' style; the system's frame: DWM does.)
+            title_bar: self.state.title_bar(),
         }
     }
 
@@ -1193,8 +1507,43 @@ impl Platform for Win32Window {
         if hwnd.is_none() {
             return;
         }
-        let (fw, fh) = hwnd.frame_size(width.max(1), height.max(1), self.state.dpi.get());
+        let (fw, fh) = self.state.outer_size(hwnd, width.max(1), height.max(1));
         hwnd.set_pos(None, 0, 0, fw, fh, wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+    }
+
+    /// What KompozR's title bar asks (C++'s windowAction, Linux's): moved by the mouse it was dragged with (Windows'
+    /// own move: its snapping, its sizes — posted, so that its modal loop runs out of the app's frame, the press let
+    /// go as far as the app knows); minimized; maximized or restored; a close request; the system menu at (x, y).
+    fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
+        let hwnd = self.hwnd();
+        if hwnd.is_none() {
+            return;
+        }
+        match action {
+            WindowAction::Move => {
+                if self.state.buttons.replace(0) > 0 {
+                    sys::release_capture();
+                }
+                let (sx, sy) = sys::cursor_position().unwrap_or_default();
+                let (cx, cy) = hwnd.screen_to_client(sx, sy);
+                let (cx, cy, modifiers, time) = self.state.modifiers_event_at(cx, cy);
+                self.state.push(Event::MouseUp { x: cx, y: cy, button: MouseButton::Left, modifiers, time });
+                hwnd.post(wm::WM_SYSCOMMAND, SC_DRAGMOVE, 0);
+            }
+            WindowAction::Minimize => {
+                hwnd.show(wm::SW_MINIMIZE);
+            }
+            WindowAction::ToggleMaximize => {
+                hwnd.show(if hwnd.is_maximized() { wm::SW_RESTORE } else { wm::SW_MAXIMIZE });
+            }
+            WindowAction::Close => self.state.push(Event::CloseRequest),
+            WindowAction::Menu => {
+                let (ox, oy) = hwnd.client_origin();
+                let (sx, sy) = (ox + x.round() as i32, oy + y.round() as i32);
+                let at = ((sy as i16 as u16 as isize) << 16) | (sx as i16 as u16 as isize);
+                hwnd.post(WM_SYSTEM_MENU, 0, at);
+            }
+        }
     }
 
     /// A mouse is a fine pointer, a touch screen alone a coarse one; a physical keyboard as the raw input devices
@@ -1318,6 +1667,33 @@ impl Platform for Win32Window {
         self.state.drop.over(wanted);
     }
 
+    /// A transparent window's frames are its pixels (a layered window).
+    fn presents_pixels(&self) -> bool {
+        self.state.layered.get() && !self.hwnd().is_none()
+    }
+
+    /// A layered window's frame shown: its pixels into the window's surface (made again at another size), shown by
+    /// `UpdateLayeredWindow` blended by their alpha with what is behind; then until DWM composed it (what paces a
+    /// window without a swapchain on the display's beat). A frame of another size than the window's now (it was
+    /// resized meanwhile) isn't shown: Windows would size the window to it.
+    fn present_pixels(&mut self, width: i32, height: i32, rgba: &[u8]) {
+        let hwnd = self.hwnd();
+        if hwnd.is_none() || hwnd.is_minimized() || hwnd.client_size() != (width, height) {
+            return;
+        }
+        let mut slot = self.state.surface.borrow_mut();
+        if slot.as_ref().is_none_or(|s| (s.width, s.height) != (width, height)) {
+            *slot = LayeredSurface::new(width, height);
+        }
+        let Some(surface) = slot.as_mut() else { return };
+        surface.write(rgba);
+        if !hwnd.update_layered(surface) {
+            log(&format!("kompoz: Windows: a layered window's frame not shown ({})", sys::last_error()));
+        }
+        drop(slot);
+        sys::dwm_flush();
+    }
+
     /// One more frame publishes the tree to UI Automation (it changed, or a client wants it); a touchpad's gesture
     /// runs DirectManipulation's update manager on each.
     fn wants_frames(&self) -> bool {
@@ -1393,6 +1769,9 @@ impl Platform for Win32Window {
         hwnd.set_styles(style | keep, hwnd.ex_style());
         let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
         hwnd.set_pos(None, 0, 0, 0, 0, flags);
+        if self.state.frame.get() == Frame::Own {
+            self.state.push(Event::MetricsChanged); // (the title bar's Maximize there or not)
+        }
     }
 
     fn set_always_on_top(&mut self, on_top: bool) {
@@ -1410,6 +1789,14 @@ impl Platform for Win32Window {
             hwnd.set_icon(made.as_ref());
         }
         *self.state.icon.borrow_mut() = made; // (the one before destroyed once the window shows this one)
+    }
+
+    /// Its menu bar as Windows' own where it has the system's frame (its items' clicks and shortcuts — an accelerator
+    /// table the loop translates — come back as `MenuBarItem`); else drawn by KompozR (KompozR's own frame, an
+    /// undecorated or transparent window).
+    fn set_menu_bar(&mut self, menus: Option<&[TrayMenuItem]>) -> MenuBarShown {
+        *self.state.menus.borrow_mut() = menus.map(<[_]>::to_vec);
+        self.state.show_menus(self.hwnd())
     }
 
     /// Its frame's top left on the virtual screen.
@@ -1446,13 +1833,267 @@ mod tests {
 
     /// A window opened as the app core opens it (no device: its surface left unused), its messages so far taken.
     fn open(shared: &Rc<Shared>, id: WindowId, title: &str) -> Win32Window {
+        open_as(shared, id, title, |_| {}, &[])
+    }
+
+    /// The same, its spec as `change` makes it, with the test's settings `options`.
+    fn open_as(
+        shared: &Rc<Shared>,
+        id: WindowId,
+        title: &str,
+        change: impl FnOnce(&mut WindowSpec),
+        options: &[(&str, &str)],
+    ) -> Win32Window {
         let mut w = Win32Window::new(shared, id);
+        w.options.borrow_mut().extend(options.iter().map(|(n, v)| (n.to_string(), v.to_string())));
         let mut spec = WindowSpec::main(title, Dp(200.0), Dp(150.0));
         spec.id = id;
+        change(&mut spec);
         let surface = w.open_window(&spec, Backend::Vulkan).expect("a window");
         drop(surface);
         pump();
         w
+    }
+
+    /// A point of the client area as a message's lParam of a screen position (WM_NCHITTEST's, WM_NCMOUSEMOVE's).
+    fn screen_at(hwnd: Hwnd, x: i32, y: i32) -> isize {
+        let (ox, oy) = hwnd.client_origin();
+        let (sx, sy) = (ox + x, oy + y);
+        ((sy as i16 as u16 as isize) << 16) | (sx as i16 as u16 as isize)
+    }
+
+    fn hit_at(hwnd: Hwnd, x: i32, y: i32) -> isize {
+        hwnd.send(wm::WM_NCHITTEST, 0, screen_at(hwnd, x, y))
+    }
+
+    /// The events of the real mouse left out (under wine, the host's: its moves and leaving).
+    fn without_the_real_mouse(events: Vec<Event>, sent: &[(f32, f32)]) -> Vec<Event> {
+        events
+            .into_iter()
+            .filter(|e| match e {
+                Event::MouseMove { x, y, .. } => sent.contains(&(*x, *y)),
+                Event::PointerLeft => false,
+                _ => true,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn kompozr_s_own_frame_is_told_to_windows() {
+        use frame::*;
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut w = open_as(&shared, WindowId::MAIN, "Kendi çerçevesi", |_| {}, &[("KOMPOZ_DECORATIONS", "kompoz")]);
+        let hwnd = w.hwnd();
+        events(&shared, WindowId::MAIN);
+        let scale = w.scale();
+        // The client area the app's size, up to the window's top (no caption: the app draws it).
+        let (cw, ch) = hwnd.client_size();
+        assert_eq!((cw, ch), ((200.0 * scale).round() as i32, (150.0 * scale).round() as i32));
+        let r = hwnd.window_rect();
+        let (ox, oy) = hwnd.client_origin();
+        assert_eq!(oy, r.top, "the client area reaches the window's top");
+        assert!(ox > r.left || sys::under_wine(), "the system's side borders kept");
+        // The title bar in the metrics: Windows' style, its three buttons.
+        let bar = w.metrics().title_bar.expect("KompozR's title bar");
+        assert_eq!(bar.style, TitleBarStyle::Windows);
+        assert_eq!(bar.end, [WindowButton::Minimize, WindowButton::Maximize, WindowButton::Close]);
+        assert!(!bar.maximized);
+        // What each point is: the top band, the caption, the buttons (snap layouts over Maximize), the content.
+        let px = |dp: f32| (dp as f64 * scale).round() as i32;
+        let (button, bar_height) = (px(46.0), px(32.0));
+        let band = sys::frame_insets(w.state.styles().0, wm::WINDOW_EX_STYLE(0), w.state.dpi.get(), false).3;
+        assert!(band > 0);
+        assert_eq!(hit_at(hwnd, cw / 2, 0), HTTOP);
+        assert_eq!(hit_at(hwnd, 0, 0), HTTOPLEFT);
+        assert_eq!(hit_at(hwnd, 20, bar_height - 2), HTCAPTION);
+        assert_eq!(hit_at(hwnd, cw - 3 * button + 1, bar_height / 2), HTMINBUTTON);
+        assert_eq!(hit_at(hwnd, cw - 2 * button + 1, bar_height / 2), HTMAXBUTTON);
+        assert_eq!(hit_at(hwnd, cw - 1, bar_height / 2), HTCLOSE);
+        assert_eq!(hit_at(hwnd, cw / 2, bar_height + 5), HTCLIENT);
+        // The buttons' non-client mouse messages are the app's: hovered, pressed (captured), released.
+        let (mx, my) = (cw - 2 * button + 10, bar_height / 2);
+        hwnd.send(wm::WM_NCMOUSEMOVE, HTMAXBUTTON as usize, screen_at(hwnd, mx, my));
+        assert_eq!(hwnd.send(wm::WM_NCLBUTTONDOWN, HTMAXBUTTON as usize, screen_at(hwnd, mx, my)), 0);
+        let at = |x: i32, y: i32| ((y as isize) << 16) | (x as isize & 0xffff);
+        hwnd.send(wm::WM_LBUTTONUP, 0, at(mx, my));
+        let got = without_the_real_mouse(events(&shared, WindowId::MAIN), &[(mx as f32, my as f32)]);
+        let kinds: Vec<String> =
+            got.iter().map(|e| format!("{e:?}").split([' ', '{']).next().unwrap().to_string()).collect();
+        assert_eq!(kinds, ["MouseMove", "MouseDown", "MouseUp"], "{got:?}");
+        assert!(
+            matches!(got[1], Event::MouseDown { x, y, button: MouseButton::Left, .. } if (x, y) == (mx as f32, my as f32))
+        );
+        // What the title bar asks: maximized and back (its bar says so, the metrics changed), a close request.
+        w.window_action(WindowAction::ToggleMaximize, 0.0, 0.0);
+        settle(|| w.window_placement() == Some(WindowPlacement::Maximized));
+        let maximized = events(&shared, WindowId::MAIN);
+        if w.window_placement() == Some(WindowPlacement::Maximized) {
+            assert!(maximized.contains(&Event::MetricsChanged), "{maximized:?}");
+            assert!(w.metrics().title_bar.is_some_and(|b| b.maximized));
+            // (Maximized: no top band; the client area within the monitor, the caption from its top.)
+            assert_eq!(hit_at(hwnd, hwnd.client_size().0 / 2, 1), HTCAPTION);
+        }
+        w.window_action(WindowAction::ToggleMaximize, 0.0, 0.0);
+        settle(|| w.window_placement() == Some(WindowPlacement::Floating));
+        events(&shared, WindowId::MAIN);
+        w.window_action(WindowAction::Close, 0.0, 0.0);
+        assert_eq!(events(&shared, WindowId::MAIN), [Event::CloseRequest]);
+        // A move: the press let go as far as the app knows, Windows' own move posted (taken off here: no mouse
+        // drags it); the system menu posted at the screen's point.
+        w.window_action(WindowAction::Move, 10.0, 10.0);
+        assert!(sys::take_posted(hwnd, wm::WM_SYSCOMMAND).is_some_and(|m| m.wparam() == SC_DRAGMOVE));
+        assert!(events(&shared, WindowId::MAIN).iter().any(|e| matches!(e, Event::MouseUp { .. })));
+        w.window_action(WindowAction::Menu, 30.0, 12.0);
+        let asked = sys::take_posted(hwnd, WM_SYSTEM_MENU).expect("the system menu asked for");
+        assert_eq!(asked.lparam(), screen_at(hwnd, 30, 12));
+        // Not resizable: no Maximize, no top band.
+        w.set_resizable(false);
+        assert_eq!(w.metrics().title_bar.unwrap().end, [WindowButton::Minimize, WindowButton::Close]);
+        assert_eq!(hit_at(hwnd, cw / 2, 0), HTCAPTION);
+        // Its menu bar is drawn by KompozR (no system caption to hang Windows' under).
+        assert_eq!(w.set_menu_bar(Some(&[])), MenuBarShown::Drawn);
+        assert!(!hwnd.has_menu());
+        drop(w);
+        shared.close();
+    }
+
+    #[test]
+    fn undecorated_and_transparent_windows() {
+        use frame::*;
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        // Undecorated: the whole window its client area; Compose Desktop's 8 dp resizing edges inside it.
+        let mut w = open_as(&shared, WindowId::MAIN, "Çerçevesiz", |s| s.undecorated = true, &[]);
+        let hwnd = w.hwnd();
+        let (cw, ch) = hwnd.client_size();
+        let r = hwnd.window_rect();
+        assert_eq!((r.width(), r.height()), (cw, ch));
+        assert!(w.metrics().title_bar.is_none());
+        let edge = (8.0 * w.scale()).round() as i32;
+        assert_eq!(hit_at(hwnd, 1, ch / 2), HTLEFT);
+        assert_eq!(hit_at(hwnd, cw - 1, ch - 1), HTBOTTOMRIGHT);
+        assert_eq!(hit_at(hwnd, cw / 2, edge - 1), HTTOP);
+        assert_eq!(hit_at(hwnd, cw / 2, edge), HTCLIENT);
+        w.set_resizable(false);
+        assert_eq!(hit_at(hwnd, 1, ch / 2), HTCLIENT);
+        assert_eq!(w.set_menu_bar(Some(&[])), MenuBarShown::Drawn);
+        assert!(!w.presents_pixels());
+        // Maximized: over its monitor's work area (not the taskbar).
+        w.set_resizable(true);
+        w.set_placement(WindowPlacement::Maximized);
+        settle(|| hwnd.is_maximized());
+        if hwnd.is_maximized() && !sys::under_wine() {
+            let work = hwnd.monitor().unwrap().work;
+            assert_eq!(hwnd.window_rect(), work);
+        }
+        drop(w);
+        // Transparent and decorated: layered, its frames its pixels; KompozR's title bar over it, its edges inside.
+        let mut w = open_as(&shared, WindowId::MAIN, "Saydam", |s| s.transparent = true, &[]);
+        let hwnd = w.hwnd();
+        assert_ne!(hwnd.ex_style().0 & wm::WS_EX_LAYERED.0, 0);
+        assert!(w.presents_pixels());
+        let bar = w.metrics().title_bar.expect("KompozR's title bar over a transparent window");
+        assert_eq!(bar.style, TitleBarStyle::Windows);
+        let (cw, ch) = hwnd.client_size();
+        assert_eq!((hwnd.window_rect().width(), hwnd.window_rect().height()), (cw, ch));
+        let edge = (8.0 * w.scale()).round() as i32;
+        assert_eq!(hit_at(hwnd, cw / 2, 1), HTTOP);
+        assert_eq!(hit_at(hwnd, edge + 20, edge + 2), HTCAPTION);
+        assert_eq!(hit_at(hwnd, cw - edge - 2, edge + 2), HTCLOSE);
+        assert_eq!(hit_at(hwnd, cw / 2, ch / 2), HTCLIENT);
+        // A frame shown: half transparent red over what is behind; one of another size than the window's isn't.
+        let pixels: Vec<u8> = std::iter::repeat_n([128u8, 0, 0, 128], (cw * ch) as usize).flatten().collect();
+        w.present_pixels(cw, ch, &pixels);
+        let surface = w.state.surface.borrow();
+        let s = surface.as_ref().expect("the layered window's surface");
+        assert_eq!((s.width, s.height), (cw, ch));
+        assert!(hwnd.update_layered(s), "UpdateLayeredWindow ({})", sys::last_error());
+        drop(surface);
+        w.present_pixels(cw + 1, ch, &[0; 4]);
+        assert_eq!(w.state.surface.borrow().as_ref().map(|s| s.width), Some(cw));
+        assert_eq!(hwnd.window_rect().width(), cw);
+        w.close_window();
+        assert!(w.state.surface.borrow().is_none());
+        drop(w);
+        shared.close();
+    }
+
+    #[test]
+    fn a_menu_bar_of_windows_own() {
+        use crate::app::TrayMenuItem;
+        use kompoz_ui::window::MenuItemKind;
+        let item = |text: &str, kind: MenuItemKind, mnemonic: Option<char>, items: Vec<TrayMenuItem>| TrayMenuItem {
+            kind,
+            text: text.into(),
+            enabled: true,
+            mnemonic,
+            shortcut: None,
+            icon: None,
+            items,
+        };
+        let mut open_item = item("Aç", MenuItemKind::Item, Some('a'), vec![]);
+        open_item.shortcut = Some((KeyModifiers::Ctrl, "o".into()));
+        let mut refresh = item("Yenile", MenuItemKind::Item, None, vec![]);
+        refresh.shortcut = Some((KeyModifiers::None, "F5".into()));
+        refresh.icon = Some(TrayImage { width: 2, height: 2, rgba: vec![255; 16] });
+        let mut wrap = item("Kaydır", MenuItemKind::Checkbox { checked: true }, None, vec![]);
+        wrap.enabled = false;
+        let menus = vec![
+            item(
+                "Dosya",
+                MenuItemKind::Menu,
+                Some('d'),
+                vec![open_item, item("", MenuItemKind::Separator, None, vec![]), refresh],
+            ),
+            item(
+                "Görünüm",
+                MenuItemKind::Menu,
+                Some('g'),
+                vec![wrap, item("Koyu", MenuItemKind::RadioButton { selected: true }, None, vec![])],
+            ),
+        ];
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut w = open(&shared, WindowId::MAIN, "Menü");
+        let hwnd = w.hwnd();
+        events(&shared, WindowId::MAIN);
+        let client = hwnd.client_size();
+        // Windows' own menu bar: its menus, their items' texts (mnemonics, shortcuts), states and commands.
+        assert_eq!(w.set_menu_bar(Some(&menus)), MenuBarShown::Native);
+        assert!(hwnd.has_menu());
+        pump();
+        assert_eq!(hwnd.client_size(), client, "the client area keeps its size");
+        w.with_menu(|m| {
+            let (menu, _) = m.expect("the menu bar");
+            let bar: Vec<String> = menu.items(&[]).into_iter().map(|i| i.0).collect();
+            assert_eq!(bar, ["&Dosya", "&Görünüm"]);
+            assert_eq!(
+                menu.items(&[0]),
+                [
+                    ("&Aç\tCtrl+O".into(), false, false, 1),
+                    ("-".into(), false, false, 0),
+                    ("Yenile\tF5".into(), false, false, 2)
+                ]
+            );
+            assert_eq!(menu.items(&[1]), [("Kaydır".into(), true, true, 3), ("Koyu".into(), true, false, 4)]);
+        });
+        events(&shared, WindowId::MAIN); // (its client area kept as the menu came: resized and back)
+        // A click on an item, and its shortcut (translated by the loop): its place in the bar.
+        hwnd.send(wm::WM_COMMAND, 4, 0);
+        assert_eq!(events(&shared, WindowId::MAIN), [Event::MenuBarItem { window: WindowId::MAIN, path: vec![1, 1] }]);
+        hwnd.post(wm::WM_KEYDOWN, 0x74, key_l(0x3F, false, false)); // (F5)
+        let message = sys::take_posted(hwnd, wm::WM_KEYDOWN).expect("the key's message");
+        assert!(shared.translate_accelerator(&message), "F5 is a shortcut");
+        assert_eq!(events(&shared, WindowId::MAIN), [Event::MenuBarItem { window: WindowId::MAIN, path: vec![0, 2] }]);
+        // With Windows' menu bar, F10 and Alt's mnemonics are Windows'.
+        assert!(w.state.menu.borrow().is_some());
+        // Closed and opened again: shown again; taken away: none.
+        w.close_window();
+        let spec = WindowSpec::main("Menü", Dp(200.0), Dp(150.0));
+        drop(w.open_window(&spec, Backend::Vulkan).expect("the window again"));
+        assert!(w.hwnd().has_menu());
+        assert_eq!(w.set_menu_bar(None), MenuBarShown::Drawn);
+        assert!(!w.hwnd().has_menu());
+        drop(w);
+        shared.close();
     }
 
     fn pump() {

@@ -262,6 +262,16 @@ pub fn peek_next(hwnd: Hwnd, first: u32, last: u32) -> Option<(u32, usize, isize
     got.as_bool().then_some((msg.message, msg.wParam.0, msg.lParam.0, msg.time as i32))
 }
 
+/// The first message `message` queued for `hwnd`, taken off the queue (tests: a posted message looked at rather than
+/// dispatched).
+#[cfg(test)]
+pub fn take_posted(hwnd: Hwnd, message: u32) -> Option<Message> {
+    let mut msg = MSG::default();
+    // SAFETY: `msg` is written; only that window's message of that id is taken.
+    let got = unsafe { PeekMessageW(&mut msg, Some(hwnd.raw()), message, message, PM_REMOVE) };
+    got.as_bool().then_some(Message(msg))
+}
+
 /// The time of the message handled (`GetMessageTime`, ms on the tick count).
 pub fn message_time() -> i32 {
     // SAFETY: a query of the thread's last message.
@@ -1361,5 +1371,442 @@ pub fn under_wine() -> bool {
     unsafe {
         GetModuleHandleW(::windows::core::w!("ntdll.dll"))
             .is_ok_and(|m| GetProcAddress(m, ::windows::core::s!("wine_get_version")).is_some())
+    }
+}
+
+use ::windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, HMENU};
+
+// ---- Frames, menus, layered windows (W7) ------------------------------------------------------------------------
+
+impl Message {
+    /// The window it is for (none: the thread's).
+    pub fn hwnd(&self) -> Hwnd {
+        Hwnd(self.0.hwnd.0 as isize)
+    }
+}
+
+impl WindowMessage {
+    /// WM_NCCALCSIZE's rectangle: the window's proposed one (wParam TRUE: NCCALCSIZE_PARAMS' first; else the RECT),
+    /// which the client area's is to replace.
+    pub fn calc_rect(&self) -> Option<Rect> {
+        if self.id != ::windows::Win32::UI::WindowsAndMessaging::WM_NCCALCSIZE || self.l == 0 {
+            return None;
+        }
+        // SAFETY: WM_NCCALCSIZE's lParam points to an NCCALCSIZE_PARAMS (wParam TRUE), whose first member is the
+        // RECT, or to a RECT (FALSE): valid while the message is handled (see `setting_name`).
+        Some(Rect::of(unsafe { *(self.l as *const RECT) }))
+    }
+
+    /// WM_NCCALCSIZE answered: the client area's rectangle `r` (in the window's parent's coordinates, as given).
+    pub fn set_calc_rect(&self, r: Rect) {
+        if self.id != ::windows::Win32::UI::WindowsAndMessaging::WM_NCCALCSIZE || self.l == 0 {
+            return;
+        }
+        // SAFETY: see `calc_rect`; the handler may write the rectangle.
+        unsafe { *(self.l as *mut RECT) = r.raw() };
+    }
+
+    /// WM_GETMINMAXINFO answered: maximized, the window is `width` × `height` at (x, y), relative to its monitor's
+    /// top left (an undecorated window maximized over the work area, not the whole monitor).
+    pub fn set_maximized_rect(&self, x: i32, y: i32, width: i32, height: i32) {
+        if self.id != ::windows::Win32::UI::WindowsAndMessaging::WM_GETMINMAXINFO || self.l == 0 {
+            return;
+        }
+        // SAFETY: see `set_max_track_size`.
+        let info = unsafe { &mut *(self.l as *mut ::windows::Win32::UI::WindowsAndMessaging::MINMAXINFO) };
+        info.ptMaxPosition = POINT { x, y };
+        info.ptMaxSize = POINT { x: width, y: height };
+    }
+}
+
+/// The frame's insets with `style` and `ex_style` at `dpi` (what `AdjustWindowRectExForDpi` adds around a client
+/// area; `menu`: a menu bar's row in the top one): left, top, right, bottom.
+pub fn frame_insets(style: WINDOW_STYLE, ex_style: WINDOW_EX_STYLE, dpi: u32, menu: bool) -> (i32, i32, i32, i32) {
+    let mut r = RECT::default();
+    // SAFETY: `r` is read and written.
+    let _ = unsafe { AdjustWindowRectExForDpi(&mut r, style, menu, ex_style, dpi) };
+    (-r.left, -r.top, r.right, r.bottom)
+}
+
+impl Hwnd {
+    /// WM_NCMOUSELEAVE asked for when the mouse leaves the window's non-client area (once); whether Windows will.
+    pub fn track_mouse_leave_nonclient(self) -> bool {
+        let mut track = TRACKMOUSEEVENT {
+            cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+            dwFlags: TME_LEAVE | ::windows::Win32::UI::Input::KeyboardAndMouse::TME_NONCLIENT,
+            hwndTrack: self.raw(),
+            dwHoverTime: 0,
+        };
+        // SAFETY: `track` lives through the call.
+        unsafe { TrackMouseEvent(&mut track) }.is_ok()
+    }
+
+    /// Its top-level window (itself for one).
+    pub fn root(self) -> Hwnd {
+        // SAFETY: a query; a window gone gives none.
+        let root = unsafe { ::windows::Win32::UI::WindowsAndMessaging::GetAncestor(self.raw(), GA_ROOT) };
+        Hwnd(root.0 as isize)
+    }
+
+    /// Its system menu shown at (x, y) on the screen, its items as the window is (Restore while maximized or
+    /// minimized, Move and Size while floating, Size and Maximize while resizable, Close the default), and the command
+    /// picked carried out (posted as WM_SYSCOMMAND, as Windows' own menu does). Modal (its own loop) until done.
+    pub fn show_system_menu(self, x: i32, y: i32, resizable: bool) {
+        use ::windows::Win32::UI::WindowsAndMessaging as w;
+        let (maximized, minimized) = (self.is_maximized(), self.is_minimized());
+        let floating = !maximized && !minimized;
+        // SAFETY: the window's own system menu (Windows keeps it); its items enabled by command; the popup tracked
+        // on the window, its command returned (TPM_RETURNCMD) rather than sent.
+        unsafe {
+            let menu = w::GetSystemMenu(self.raw(), false);
+            if menu.is_invalid() {
+                return;
+            }
+            let state = |on: bool| if on { w::MF_ENABLED } else { w::MF_GRAYED };
+            let _ = w::EnableMenuItem(menu, w::SC_RESTORE, w::MF_BYCOMMAND | state(!floating));
+            let _ = w::EnableMenuItem(menu, w::SC_MOVE, w::MF_BYCOMMAND | state(floating));
+            let _ = w::EnableMenuItem(menu, w::SC_SIZE, w::MF_BYCOMMAND | state(floating && resizable));
+            let _ = w::EnableMenuItem(menu, w::SC_MINIMIZE, w::MF_BYCOMMAND | state(!minimized));
+            let _ = w::EnableMenuItem(menu, w::SC_MAXIMIZE, w::MF_BYCOMMAND | state(!maximized && resizable));
+            let _ = w::EnableMenuItem(menu, w::SC_CLOSE, w::MF_BYCOMMAND | w::MF_ENABLED);
+            let _ = w::SetMenuDefaultItem(menu, w::SC_CLOSE, 0);
+            let flags = w::TPM_RETURNCMD | w::TPM_LEFTALIGN | w::TPM_TOPALIGN | w::TPM_RIGHTBUTTON;
+            let command = w::TrackPopupMenu(menu, flags, x, y, None, self.raw(), None).0;
+            if command != 0 {
+                self.post(w::WM_SYSCOMMAND, command as usize, 0);
+            }
+        }
+    }
+
+    /// Its menu bar `menu` (none: none), shown at once.
+    pub fn set_menu(self, menu: Option<&Menu>) {
+        // SAFETY: a menu this module made (kept by the caller while the window shows it), or none.
+        unsafe {
+            let _ = ::windows::Win32::UI::WindowsAndMessaging::SetMenu(self.raw(), menu.map(|m| m.raw()));
+            let _ = ::windows::Win32::UI::WindowsAndMessaging::DrawMenuBar(self.raw());
+        }
+    }
+
+    /// Whether it has a menu bar.
+    pub fn has_menu(self) -> bool {
+        // SAFETY: a query.
+        !unsafe { ::windows::Win32::UI::WindowsAndMessaging::GetMenu(self.raw()) }.is_invalid()
+    }
+
+    /// A layered window's picture (`surface`'s pixels) shown, at its size, blended with what is behind by its
+    /// alpha (premultiplied); whether Windows took it.
+    pub fn update_layered(self, surface: &LayeredSurface) -> bool {
+        use ::windows::Win32::Graphics::Gdi::{AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION};
+        let size = ::windows::Win32::Foundation::SIZE { cx: surface.width, cy: surface.height };
+        let origin = POINT { x: 0, y: 0 };
+        let blend = BLENDFUNCTION {
+            BlendOp: AC_SRC_OVER as u8,
+            BlendFlags: 0,
+            SourceConstantAlpha: 255,
+            AlphaFormat: AC_SRC_ALPHA as u8,
+        };
+        // SAFETY: the surface's DC holds its DIB section (selected while it lives); the sizes and points live through
+        // the call; the window keeps its place (no destination point).
+        unsafe {
+            ::windows::Win32::UI::WindowsAndMessaging::UpdateLayeredWindow(
+                self.raw(),
+                None,
+                None,
+                Some(&size),
+                Some(surface.dc),
+                Some(&origin),
+                ::windows::Win32::Foundation::COLORREF(0),
+                Some(&blend),
+                ::windows::Win32::UI::WindowsAndMessaging::ULW_ALPHA,
+            )
+        }
+        .is_ok()
+    }
+}
+
+/// The system metric `index` at `dpi` (per-monitor: a border's width at the window's DPI).
+pub fn system_metric_for_dpi(index: SYSTEM_METRICS_INDEX, dpi: u32) -> i32 {
+    // SAFETY: a query.
+    unsafe { ::windows::Win32::UI::HiDpi::GetSystemMetricsForDpi(index, dpi) }
+}
+
+/// Until DWM has composed the next frame (what paces a window presented without a swapchain); at once where it
+/// can't say.
+pub fn dwm_flush() {
+    // SAFETY: no arguments.
+    let _ = unsafe { ::windows::Win32::Graphics::Dwm::DwmFlush() };
+}
+
+/// The virtual key typing `c` on the keyboard's layout, and whether Shift is held for it (`VkKeyScanW`); none where
+/// no key types it (or only with Ctrl and Alt: AltGr's).
+pub fn key_of_character(c: char) -> Option<(u16, bool)> {
+    let mut units = [0u16; 2];
+    let [unit] = c.encode_utf16(&mut units) else { return None };
+    // SAFETY: a query of the thread's layout.
+    let scan = unsafe { ::windows::Win32::UI::Input::KeyboardAndMouse::VkKeyScanW(*unit) };
+    let (vk, shifts) = ((scan as u16) & 0xff, ((scan as u16) >> 8) & 0xff);
+    (scan != -1 && shifts & 0b110 == 0).then_some((vk, shifts & 1 != 0))
+}
+
+/// A menu (a window's menu bar, its submenus with it) made from its entries, destroyed when it goes with their icons'
+/// bitmaps.
+pub struct Menu {
+    menu: HMENU,
+    bitmaps: Vec<HBITMAP>,
+}
+
+impl Menu {
+    /// A menu bar of `menus` (each a submenu with its items); none if Windows can't make it.
+    pub fn bar(menus: &[super::menus::Entry]) -> Option<Menu> {
+        // SAFETY: a new menu, ours until it is destroyed (with the submenus inserted into it).
+        let menu = unsafe { ::windows::Win32::UI::WindowsAndMessaging::CreateMenu() }.ok()?;
+        let mut made = Menu { menu, bitmaps: Vec::new() };
+        for (i, entry) in menus.iter().enumerate() {
+            made.insert(menu, i as u32, entry);
+        }
+        Some(made)
+    }
+
+    fn raw(&self) -> HMENU {
+        self.menu
+    }
+
+    /// `entry` inserted into `into` at `at`: a submenu with its items, a separator, or a command (checked, a radio
+    /// item's dot, disabled as it says; its icon an alpha bitmap beside it).
+    fn insert(&mut self, into: HMENU, at: u32, entry: &super::menus::Entry) {
+        use ::windows::Win32::UI::WindowsAndMessaging as w;
+        use kompoz_ui::window::MenuItemKind;
+        let mut text = wide(&entry.label);
+        let mut info = w::MENUITEMINFOW {
+            cbSize: std::mem::size_of::<w::MENUITEMINFOW>() as u32,
+            fMask: w::MIIM_FTYPE | w::MIIM_STATE,
+            ..Default::default()
+        };
+        if entry.kind == MenuItemKind::Separator {
+            info.fType = w::MFT_SEPARATOR;
+        } else {
+            info.fMask |= w::MIIM_STRING;
+            info.dwTypeData = ::windows::core::PWSTR(text.as_mut_ptr());
+            info.cch = (text.len() - 1) as u32;
+        }
+        if matches!(entry.kind, MenuItemKind::RadioButton { .. }) {
+            info.fType |= w::MFT_RADIOCHECK;
+        }
+        if matches!(entry.kind, MenuItemKind::Checkbox { checked: true } | MenuItemKind::RadioButton { selected: true })
+        {
+            info.fState |= w::MFS_CHECKED;
+        }
+        if !entry.enabled {
+            info.fState |= w::MFS_DISABLED;
+        }
+        if let Some(id) = entry.id {
+            info.fMask |= w::MIIM_ID;
+            info.wID = id as u32;
+        }
+        if let Some(bitmap) = entry.icon.as_ref().and_then(|i| premultiplied_bitmap(i.width, i.height, &i.rgba)) {
+            info.fMask |= w::MIIM_BITMAP;
+            info.hbmpItem = bitmap;
+            self.bitmaps.push(bitmap);
+        }
+        if entry.kind == MenuItemKind::Menu {
+            // SAFETY: a new popup menu, owned by `into` once inserted (destroyed with it).
+            if let Ok(sub) = unsafe { w::CreatePopupMenu() } {
+                for (i, child) in entry.items.iter().enumerate() {
+                    self.insert(sub, i as u32, child);
+                }
+                info.fMask |= w::MIIM_SUBMENU;
+                info.hSubMenu = sub;
+            }
+        }
+        // SAFETY: `info` and its text live through the call (Windows copies the text); the menu is ours.
+        let _ = unsafe { w::InsertMenuItemW(into, at, true, &info) };
+    }
+
+    /// The items' texts and states as Windows has them (tests): a menu's (`path`: indexes at each level) items'
+    /// labels, whether each is checked, disabled, a separator, and its command id.
+    #[cfg(test)]
+    pub fn items(&self, path: &[usize]) -> Vec<(String, bool, bool, u32)> {
+        use ::windows::Win32::UI::WindowsAndMessaging as w;
+        let mut menu = self.menu;
+        // SAFETY: queries of the menu (and its submenus) this made; the text buffer is written up to its length.
+        unsafe {
+            for &i in path {
+                menu = w::GetSubMenu(menu, i as i32);
+            }
+            let count = w::GetMenuItemCount(Some(menu)).max(0);
+            (0..count as u32)
+                .map(|i| {
+                    let mut text = [0u16; 128];
+                    let mut info = w::MENUITEMINFOW {
+                        cbSize: std::mem::size_of::<w::MENUITEMINFOW>() as u32,
+                        fMask: w::MIIM_FTYPE | w::MIIM_STATE | w::MIIM_ID | w::MIIM_STRING,
+                        dwTypeData: ::windows::core::PWSTR(text.as_mut_ptr()),
+                        cch: text.len() as u32,
+                        ..Default::default()
+                    };
+                    let _ = w::GetMenuItemInfoW(menu, i, true, &mut info);
+                    let label = String::from_utf16_lossy(&text[..info.cch as usize]);
+                    let label = if info.fType.0 & w::MFT_SEPARATOR.0 != 0 { "-".to_string() } else { label };
+                    (label, info.fState.0 & w::MFS_CHECKED.0 != 0, info.fState.0 & w::MFS_DISABLED.0 != 0, info.wID)
+                })
+                .collect()
+        }
+    }
+}
+
+impl Drop for Menu {
+    fn drop(&mut self) {
+        // SAFETY: the menu this made (taken off its window first by the caller: a window's menu is destroyed with
+        // it otherwise), its submenus destroyed with it; the bitmaps its items showed, no longer shown.
+        unsafe {
+            let _ = ::windows::Win32::UI::WindowsAndMessaging::DestroyMenu(self.menu);
+            for b in self.bitmaps.drain(..) {
+                let _ = DeleteObject(HGDIOBJ(b.0));
+            }
+        }
+    }
+}
+
+/// Straight RGBA as a 32-bit top-down DIB section of premultiplied BGRA (what a menu item's bitmap blends by its
+/// alpha with); none if it can't be made.
+fn premultiplied_bitmap(width: i32, height: i32, rgba: &[u8]) -> Option<HBITMAP> {
+    if width <= 0 || height <= 0 || rgba.len() < (width * height * 4) as usize {
+        return None;
+    }
+    let header = BITMAPINFOHEADER {
+        biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+        biWidth: width,
+        biHeight: -height,
+        biPlanes: 1,
+        biBitCount: 32,
+        biCompression: BI_RGB.0,
+        ..Default::default()
+    };
+    let info = BITMAPINFO { bmiHeader: header, ..Default::default() };
+    let mut bits: *mut c_void = std::ptr::null_mut();
+    // SAFETY: the info lives through the call; the section's memory (width × height × 4 bytes) is written below.
+    unsafe {
+        let bitmap = CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0).ok()?;
+        if bits.is_null() {
+            let _ = DeleteObject(HGDIOBJ(bitmap.0));
+            return None;
+        }
+        let pixels = std::slice::from_raw_parts_mut(bits as *mut u8, (width * height * 4) as usize);
+        for (out, p) in pixels.as_chunks_mut::<4>().0.iter_mut().zip(rgba.as_chunks::<4>().0) {
+            let a = p[3] as u32;
+            let pm = |c: u8| ((c as u32 * a + 127) / 255) as u8;
+            out.copy_from_slice(&[pm(p[2]), pm(p[1]), pm(p[0]), p[3]]);
+        }
+        Some(bitmap)
+    }
+}
+
+/// An accelerator table (a window's menu bar's shortcuts), destroyed when it goes.
+pub struct Accelerators(::windows::Win32::UI::WindowsAndMessaging::HACCEL);
+
+impl Accelerators {
+    /// The table of `accels`; none if there are none or Windows can't make it.
+    pub fn new(accels: &[super::menus::Accel]) -> Option<Accelerators> {
+        use ::windows::Win32::UI::WindowsAndMessaging as w;
+        if accels.is_empty() {
+            return None;
+        }
+        let table: Vec<w::ACCEL> = accels
+            .iter()
+            .map(|a| w::ACCEL { fVirt: w::ACCEL_VIRT_FLAGS(a.flags), key: a.key, cmd: a.command })
+            .collect();
+        // SAFETY: the table lives through the call (Windows copies it).
+        unsafe { w::CreateAcceleratorTableW(&table) }.ok().map(Accelerators)
+    }
+
+    /// `message` (a key's, for `hwnd` or a window in it) turned into `hwnd`'s WM_COMMAND if it is one of the
+    /// table's shortcuts (and its item isn't disabled); whether it was (then it isn't dispatched).
+    pub fn translate(&self, hwnd: Hwnd, message: &Message) -> bool {
+        // SAFETY: the table is alive; the message is one PeekMessageW gave.
+        unsafe { ::windows::Win32::UI::WindowsAndMessaging::TranslateAcceleratorW(hwnd.raw(), self.0, &message.0) != 0 }
+    }
+}
+
+impl Drop for Accelerators {
+    fn drop(&mut self) {
+        // SAFETY: the table this made, destroyed once.
+        let _ = unsafe { ::windows::Win32::UI::WindowsAndMessaging::DestroyAcceleratorTable(self.0) };
+    }
+}
+
+/// What a layered window shows: a 32-bit top-down DIB section of premultiplied BGRA selected into a memory DC of
+/// its own, `width` × `height`, kept between frames (made again at another size).
+pub struct LayeredSurface {
+    dc: ::windows::Win32::Graphics::Gdi::HDC,
+    bitmap: HBITMAP,
+    old: HGDIOBJ,
+    bits: *mut u8,
+    pub width: i32,
+    pub height: i32,
+}
+
+impl LayeredSurface {
+    /// A surface `width` × `height`; none if it can't be made.
+    pub fn new(width: i32, height: i32) -> Option<LayeredSurface> {
+        use ::windows::Win32::Graphics::Gdi::{CreateCompatibleDC, DeleteDC, SelectObject};
+        if width <= 0 || height <= 0 {
+            return None;
+        }
+        let header = BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: width,
+            biHeight: -height,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        };
+        let info = BITMAPINFO { bmiHeader: header, ..Default::default() };
+        let mut bits: *mut c_void = std::ptr::null_mut();
+        // SAFETY: a memory DC compatible with the screen, the DIB section selected into it (the old bitmap kept to
+        // put back before both go); freed on failure.
+        unsafe {
+            let dc = CreateCompatibleDC(None);
+            if dc.is_invalid() {
+                return None;
+            }
+            let Ok(bitmap) = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0) else {
+                let _ = DeleteDC(dc);
+                return None;
+            };
+            if bits.is_null() {
+                let _ = DeleteObject(HGDIOBJ(bitmap.0));
+                let _ = DeleteDC(dc);
+                return None;
+            }
+            let old = SelectObject(dc, HGDIOBJ(bitmap.0));
+            Some(LayeredSurface { dc, bitmap, old, bits: bits as *mut u8, width, height })
+        }
+    }
+
+    /// `rgba` (premultiplied, `width` × `height` as the surface, the top row first) copied in as BGRA.
+    pub fn write(&mut self, rgba: &[u8]) {
+        let len = (self.width * self.height * 4) as usize;
+        if rgba.len() < len {
+            return;
+        }
+        // SAFETY: the section's memory is `len` bytes, alive while the surface is (GDI isn't using it meanwhile:
+        // UpdateLayeredWindow reads it only during its call, on this thread).
+        let pixels = unsafe { std::slice::from_raw_parts_mut(self.bits, len) };
+        for (out, p) in pixels.as_chunks_mut::<4>().0.iter_mut().zip(rgba.as_chunks::<4>().0) {
+            *out = [p[2], p[1], p[0], p[3]];
+        }
+    }
+}
+
+impl Drop for LayeredSurface {
+    fn drop(&mut self) {
+        use ::windows::Win32::Graphics::Gdi::{DeleteDC, SelectObject};
+        // SAFETY: the DC and bitmap this made: the old bitmap put back, then both freed once.
+        unsafe {
+            SelectObject(self.dc, self.old);
+            let _ = DeleteObject(HGDIOBJ(self.bitmap.0));
+            let _ = DeleteDC(self.dc);
+        }
     }
 }

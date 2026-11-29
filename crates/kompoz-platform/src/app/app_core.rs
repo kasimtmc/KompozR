@@ -1515,6 +1515,8 @@ impl<P: Platform> AppCore<P> {
         }
         let acquiring = Instant::now();
         let swapchain = r.device_mut().swapchain_texture();
+        // (A window the platform shows from the frame's pixels: no swapchain image, the kept frame read back.)
+        let pixels_shown = swapchain.is_none() && self.platform.presents_pixels();
         self.profile.acquire_ns = acquiring.elapsed().as_nanos() as u64;
         if let Some(target) = swapchain {
             // What this frame changed in the kept pixels (all of it when the window needs it all, or the outlines
@@ -1572,6 +1574,16 @@ impl<P: Platform> AppCore<P> {
             r.end_target();
         }
         r.flush();
+        let presented: Rc<RefCell<Option<Vec<u8>>>> = Rc::default();
+        if pixels_shown {
+            self.show_frame = false;
+            let into = presented.clone();
+            r.device_mut().read_pixels_async(
+                frame,
+                IRect::new(0, 0, pw, ph),
+                Box::new(move |p| *into.borrow_mut() = Some(p)),
+            );
+        }
         if let Some(path) = shot {
             // (Written once read back: at once where the device waits for the GPU, a turn later on WebGPU.)
             let (written, reading, path) = (self.written.clone(), self.reading.clone(), path.to_string());
@@ -1585,7 +1597,14 @@ impl<P: Platform> AppCore<P> {
                 }),
             );
         }
-        Drawn { shown: swapchain.is_some(), area }
+        drop(r);
+        // (Read back at once: the device waits for the GPU — Vulkan's, the only one a platform presenting pixels has
+        // —, so the pixels are there before this frame ends.)
+        let pixels = presented.borrow_mut().take();
+        if let Some(pixels) = pixels {
+            self.platform.present_pixels(pw, ph, &pixels);
+        }
+        Drawn { shown: swapchain.is_some() || pixels_shown, area }
     }
 
     // ---- The script ----

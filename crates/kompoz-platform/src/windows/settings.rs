@@ -1,7 +1,8 @@
 //! What Windows' settings say, from the registry's values and the system's parameters as `desktop` reads them (no
 //! Win32 here: tested on every host): the apps' light or dark theme (`Personalize\AppsUseLightTheme`), the accent
 //! color (DWM's `AccentColor`, else the accent palette's, else DWM's colorization color), the text size
-//! (`Accessibility\TextScaleFactor`, a percentage), high contrast, the client area's animations, and the mouse's and
+//! (`Accessibility\TextScaleFactor`, a percentage), the accent shown on the title bars (DWM's `ColorPrevalence`), high
+//! contrast, the client area's animations, and the mouse's and
 //! caret's settings as Compose's view configuration takes them; and what changed between two readings.
 
 use kompoz_graphics::{Color, Size};
@@ -80,6 +81,8 @@ pub struct RawSettings {
     pub accent_palette: Option<Vec<u8>>,
     /// `HKCU\Software\Microsoft\Windows\DWM\ColorizationColor` (0xAARRGGBB).
     pub colorization_color: Option<u32>,
+    /// `HKCU\Software\Microsoft\Windows\DWM\ColorPrevalence` (1: the accent on the title bars and the borders).
+    pub color_prevalence: Option<u32>,
     /// `HKCU\Software\Microsoft\Accessibility\TextScaleFactor` (100 to 225).
     pub text_scale_factor: Option<u32>,
     /// `SPI_GETHIGHCONTRAST`'s HCF_HIGHCONTRASTON.
@@ -96,6 +99,9 @@ pub struct Settings {
     pub dark: bool,
     /// The accent color; none: none told (or `KOMPOZ_NO_DESKTOP_ACCENT`).
     pub accent: Option<Color>,
+    /// The accent shown on the title bars and the windows' borders (Settings > Personalization > Colors): DWM's
+    /// colors for the captions, not the app's.
+    pub accent_on_title_bars: bool,
     /// The system's text size (1: as designed).
     pub text_scale: f32,
     pub high_contrast: bool,
@@ -116,6 +122,7 @@ impl Settings {
         Settings {
             dark: raw.apps_use_light_theme == Some(0),
             accent: if accent_wanted { accent(raw) } else { None },
+            accent_on_title_bars: raw.color_prevalence == Some(1),
             text_scale: text_scale(raw.text_scale_factor),
             high_contrast: raw.high_contrast,
             animations: raw.client_area_animation.unwrap_or(true),
@@ -167,7 +174,7 @@ pub struct Changes {
 impl Changes {
     pub fn between(before: &Settings, now: &Settings) -> Changes {
         Changes {
-            theme: before.dark != now.dark,
+            theme: before.dark != now.dark || before.accent_on_title_bars != now.accent_on_title_bars,
             metrics: before.dark != now.dark
                 || before.text_scale != now.text_scale
                 || before.high_contrast != now.high_contrast
@@ -198,6 +205,10 @@ mod tests {
         let s = Settings::from_raw(&raw, true);
         assert!(s.dark);
         assert_eq!(s.accent, Some(Color::from_argb(0xff0078d7)));
+        assert!(!s.accent_on_title_bars);
+        assert!(
+            Settings::from_raw(&RawSettings { color_prevalence: Some(1), ..raw.clone() }, true).accent_on_title_bars
+        );
         assert_eq!(s.text_scale, 1.5);
         assert!(s.animations);
         assert_eq!(Settings::from_raw(&raw, false).accent, None);
@@ -255,6 +266,8 @@ mod tests {
         assert!(c.theme && c.metrics && !c.accent && !c.motion);
         let c = Changes::between(&before, &Settings { accent: Some(Color::from_argb(0xff0078d7)), ..before.clone() });
         assert!(c.accent && !c.metrics);
+        let c = Changes::between(&before, &Settings { accent_on_title_bars: true, ..before.clone() });
+        assert!(c.theme && !c.metrics, "the captions painted again");
         let c = Changes::between(&before, &Settings { text_scale: 1.25, ..before.clone() });
         assert!(c.metrics && !c.theme);
         let c = Changes::between(&before, &Settings { high_contrast: true, ..before.clone() });

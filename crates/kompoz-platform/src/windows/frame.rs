@@ -1,0 +1,216 @@
+//! How a window is framed on Windows, and what each point of it is to Windows (no Win32 here: tested on every host):
+//! the system's frame (DWM's caption), KompozR's own (`KOMPOZ_DECORATIONS=kompoz`: the caption left out of the frame
+//! by WM_NCCALCSIZE, the title bar drawn by the app in its place), or none (an undecorated window; a transparent one,
+//! layered); the window's size for a client area of the app's size; and WM_NCHITTEST's answers — the top edge's
+//! resizing band KompozR's own frame keeps in the client area, the caption and its buttons where the app's title bar
+//! draws them (HTMAXBUTTON: Windows 11's snap layouts as the pointer rests on Maximize), the resizing edges of an
+//! undecorated resizable window (Compose Desktop's `UndecoratedWindowResizer`: 8 dp inside its edges).
+
+use crate::app::{CaptionPart, TitleBar, WindowButton, caption_part};
+use kompoz_graphics::Dp;
+
+// WM_NCHITTEST's answers (winuser.h).
+pub const HTCLIENT: isize = 1;
+pub const HTCAPTION: isize = 2;
+pub const HTMINBUTTON: isize = 8;
+pub const HTMAXBUTTON: isize = 9;
+pub const HTLEFT: isize = 10;
+pub const HTRIGHT: isize = 11;
+pub const HTTOP: isize = 12;
+pub const HTTOPLEFT: isize = 13;
+pub const HTTOPRIGHT: isize = 14;
+pub const HTBOTTOM: isize = 15;
+pub const HTBOTTOMLEFT: isize = 16;
+pub const HTBOTTOMRIGHT: isize = 17;
+pub const HTCLOSE: isize = 20;
+
+/// How thick the edges an undecorated resizable window is resized by are (Compose Desktop's
+/// `WindowDecorationDefaults.ResizerThickness`).
+pub const RESIZER_THICKNESS: Dp = Dp(8.0);
+
+/// Who frames a window.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Frame {
+    /// Windows (DWM's caption and borders: the default).
+    System,
+    /// KompozR: its title bar drawn by the app at the top of the client area, the system's borders around the rest
+    /// (`KOMPOZ_DECORATIONS=kompoz`; a transparent decorated window's, without the borders).
+    Own,
+    /// Nobody (an undecorated window).
+    None,
+}
+
+impl Frame {
+    /// The frame a window has: none undecorated, KompozR's where asked (`own`) or where the window is transparent
+    /// (a layered window shows no frame of the system's: its title bar is KompozR's, as the `Window` docs say), else
+    /// the system's.
+    pub fn of(undecorated: bool, transparent: bool, own: bool) -> Frame {
+        match (undecorated, transparent || own) {
+            (true, _) => Frame::None,
+            (false, true) => Frame::Own,
+            (false, false) => Frame::System,
+        }
+    }
+}
+
+/// The frame's insets around a client area, px: left, top, right, bottom (what `AdjustWindowRectExForDpi` adds).
+pub type Insets = (i32, i32, i32, i32);
+
+/// The window's size for a client area of `width` by `height` px: the system's frame around it (`insets`), KompozR's
+/// own without the top inset (no caption: the client area reaches the window's top), a window without a frame of
+/// the system's (undecorated; layered) the client area's size.
+pub fn outer_size(frame: Frame, popup: bool, width: i32, height: i32, insets: Insets) -> (i32, i32) {
+    let (left, top, right, bottom) = insets;
+    match frame {
+        _ if popup => (width, height),
+        Frame::System => (width + left + right, height + top + bottom),
+        Frame::Own => (width + left + right, height + bottom),
+        Frame::None => (width, height),
+    }
+}
+
+/// The client rectangle KompozR's own frame keeps of what Windows' own handling made of the window's rectangle
+/// (WM_NCCALCSIZE): `window`'s top (the caption and the top border left out), unless maximized — Windows puts a
+/// maximized window's frame beyond the monitor's edges, so its top is kept in by as much as the bottom (`computed`'s
+/// inset there). Rectangles: left, top, right, bottom.
+pub fn own_client_rect(window: [i32; 4], computed: [i32; 4], maximized: bool) -> [i32; 4] {
+    let top = if maximized { window[1] + (window[3] - computed[3]) } else { window[1] };
+    [computed[0], top, computed[2], computed[3]]
+}
+
+/// What WM_NCHITTEST asks of a window's client area, as its frame has it.
+#[derive(Clone, Debug)]
+pub struct HitFrame<'a> {
+    /// The client area's size, px.
+    pub width: i32,
+    pub height: i32,
+    /// px per dp.
+    pub scale: f32,
+    /// The top edge's resizing band inside the client area (KompozR's own frame, floating: the system's top border
+    /// left out), px; 0: none.
+    pub top_band: i32,
+    /// The resizing edges inside the client area (an undecorated or layered resizable window, floating), px; 0: none.
+    pub resizer: i32,
+    /// The title bar the app draws (KompozR's own frame's).
+    pub title_bar: Option<&'a TitleBar>,
+}
+
+/// The edge (or corner) of a `width` by `height` area that (x, y) is within `thickness` of; HTCLIENT: none.
+fn edge(x: i32, y: i32, width: i32, height: i32, thickness: i32) -> isize {
+    let (left, right) = (x < thickness, x >= width - thickness);
+    let (top, bottom) = (y < thickness, y >= height - thickness);
+    match (top, bottom, left, right) {
+        (true, _, true, _) => HTTOPLEFT,
+        (true, _, _, true) => HTTOPRIGHT,
+        (_, true, true, _) => HTBOTTOMLEFT,
+        (_, true, _, true) => HTBOTTOMRIGHT,
+        (true, ..) => HTTOP,
+        (_, true, ..) => HTBOTTOM,
+        (_, _, true, _) => HTLEFT,
+        (_, _, _, true) => HTRIGHT,
+        _ => HTCLIENT,
+    }
+}
+
+/// What (x, y), px in the client area, is to Windows: a resizing edge, the caption or one of its buttons, else the
+/// client area. The top band's corners reach as far along the top as the band is thick (Windows' own frame's).
+pub fn hit(f: &HitFrame, x: i32, y: i32) -> isize {
+    if f.resizer > 0 {
+        let at = edge(x, y, f.width, f.height, f.resizer);
+        if at != HTCLIENT {
+            return at;
+        }
+    }
+    if f.top_band > 0 && y < f.top_band {
+        return if x < f.top_band {
+            HTTOPLEFT
+        } else if x >= f.width - f.top_band {
+            HTTOPRIGHT
+        } else {
+            HTTOP
+        };
+    }
+    match f.title_bar.and_then(|bar| caption_part(bar, f.width, f.scale, x as f32, y as f32)) {
+        Some(CaptionPart::Caption) => HTCAPTION,
+        Some(CaptionPart::Button(WindowButton::Minimize)) => HTMINBUTTON,
+        Some(CaptionPart::Button(WindowButton::Maximize)) => HTMAXBUTTON,
+        Some(CaptionPart::Button(WindowButton::Close)) => HTCLOSE,
+        None => HTCLIENT,
+    }
+}
+
+/// Whether a hit test's answer is one of the caption's buttons (their mouse messages are the app's: its title bar's
+/// buttons hovered, pressed and clicked, though Windows calls them non-client).
+pub fn is_button(hit: isize) -> bool {
+    matches!(hit, HTMINBUTTON | HTMAXBUTTON | HTCLOSE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::TitleBarStyle;
+
+    fn windows_bar(maximized: bool) -> TitleBar {
+        TitleBar {
+            start: vec![],
+            end: vec![WindowButton::Minimize, WindowButton::Maximize, WindowButton::Close],
+            maximized,
+            style: TitleBarStyle::Windows,
+        }
+    }
+
+    #[test]
+    fn frames_and_sizes() {
+        assert_eq!(Frame::of(false, false, false), Frame::System);
+        assert_eq!(Frame::of(false, false, true), Frame::Own);
+        assert_eq!(Frame::of(false, true, false), Frame::Own);
+        assert_eq!(Frame::of(true, true, true), Frame::None);
+        // (Windows 11's at 96 DPI: 8 px borders around, a 31 px caption with its border.)
+        let insets = (8, 31, 8, 8);
+        assert_eq!(outer_size(Frame::System, false, 400, 300, insets), (416, 339));
+        assert_eq!(outer_size(Frame::Own, false, 400, 300, insets), (416, 308));
+        assert_eq!(outer_size(Frame::Own, true, 400, 300, insets), (400, 300));
+        assert_eq!(outer_size(Frame::None, false, 400, 300, insets), (400, 300));
+        // WM_NCCALCSIZE: the top kept; maximized, kept in by the bottom's inset.
+        assert_eq!(own_client_rect([100, 50, 516, 358], [108, 81, 508, 350], false), [108, 50, 508, 350]);
+        assert_eq!(own_client_rect([-8, -8, 1928, 1048], [0, 23, 1920, 1040], true), [0, 0, 1920, 1040]);
+    }
+
+    #[test]
+    fn what_each_point_is() {
+        let bar = windows_bar(false);
+        // KompozR's own frame at 1.5 px a dp, 600 px wide: the bar 48 px tall, its buttons 69 px each.
+        let f = HitFrame { width: 600, height: 400, scale: 1.5, top_band: 6, resizer: 0, title_bar: Some(&bar) };
+        assert_eq!(hit(&f, 300, 2), HTTOP);
+        assert_eq!(hit(&f, 3, 2), HTTOPLEFT);
+        assert_eq!(hit(&f, 597, 2), HTTOPRIGHT);
+        assert_eq!(hit(&f, 100, 20), HTCAPTION);
+        assert_eq!(hit(&f, 600 - 3 * 69, 20), HTMINBUTTON);
+        assert_eq!(hit(&f, 600 - 2 * 69 - 1, 47), HTMINBUTTON);
+        assert_eq!(hit(&f, 600 - 2 * 69, 20), HTMAXBUTTON);
+        assert_eq!(hit(&f, 599, 20), HTCLOSE);
+        assert_eq!(hit(&f, 599, 48), HTCLIENT);
+        assert_eq!(hit(&f, 300, 200), HTCLIENT);
+        assert!(is_button(HTMAXBUTTON) && is_button(HTCLOSE) && !is_button(HTCAPTION));
+        // Maximized: no band; the caption from the top.
+        let f = HitFrame { top_band: 0, ..f };
+        assert_eq!(hit(&f, 300, 0), HTCAPTION);
+        // An undecorated resizable window: 8 dp inside its edges, corners where two meet.
+        let f = HitFrame { width: 300, height: 200, scale: 1.0, top_band: 0, resizer: 8, title_bar: None };
+        assert_eq!(hit(&f, 4, 100), HTLEFT);
+        assert_eq!(hit(&f, 295, 100), HTRIGHT);
+        assert_eq!(hit(&f, 150, 3), HTTOP);
+        assert_eq!(hit(&f, 150, 196), HTBOTTOM);
+        assert_eq!(hit(&f, 2, 2), HTTOPLEFT);
+        assert_eq!(hit(&f, 299, 0), HTTOPRIGHT);
+        assert_eq!(hit(&f, 1, 199), HTBOTTOMLEFT);
+        assert_eq!(hit(&f, 292, 192), HTBOTTOMRIGHT);
+        assert_eq!(hit(&f, 150, 100), HTCLIENT);
+        // A transparent decorated one: its edges first, then its bar.
+        let f = HitFrame { title_bar: Some(&bar), ..f };
+        assert_eq!(hit(&f, 150, 4), HTTOP);
+        assert_eq!(hit(&f, 150, 20), HTCAPTION);
+        assert_eq!(hit(&f, 292, 20), HTRIGHT);
+        assert_eq!(hit(&f, 290, 20), HTCLOSE);
+    }
+}

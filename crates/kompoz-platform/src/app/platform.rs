@@ -122,13 +122,28 @@ pub enum WindowButton {
 }
 
 /// The title bar KompozR draws above the app where the platform leaves the window undecorated (Wayland without the
-/// compositor's decorations, as on GNOME): its buttons on each side, in order, those the window manager has (the
-/// desktop's layout: GNOME's has only Close), and whether the window is maximized.
+/// compositor's decorations, as on GNOME; Windows with `KOMPOZ_DECORATIONS=kompoz`): its buttons on each side, in
+/// order, those the window manager has (the desktop's layout: GNOME's has only Close), whether the window is
+/// maximized, and the desktop's look.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct TitleBar {
     pub start: Vec<WindowButton>,
     pub end: Vec<WindowButton>,
     pub maximized: bool,
+    pub style: TitleBarStyle,
+}
+
+/// How KompozR's title bar looks: the desktop's own title bars'.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum TitleBarStyle {
+    /// GNOME's (libadwaita's): 40 dp, the title in the middle, round buttons with a gap between them (C++'s).
+    #[default]
+    Round,
+    /// Windows 11's caption: 32 dp, the title at the start, the buttons 46 by 32 dp rectangles against the end (left to
+    /// right as Windows lays them out), shown only as the pointer is over them (Close in red), so that the platform
+    /// can tell Windows where they are ([`caption_part`](super::title_bar::caption_part): its snap layouts over
+    /// Maximize).
+    Windows,
 }
 
 /// What the title bar asks of the window.
@@ -279,6 +294,17 @@ pub trait Platform {
     /// play in real time). Asked once, as the host is made.
     fn motion_duration_scale(&self) -> Option<MotionDurationScale> {
         None
+    }
+    /// Whether the window shows the frames' pixels the core hands it ([`present_pixels`](Platform::present_pixels))
+    /// rather than a swapchain of the device's (a transparent window on Windows: a layered window, Vulkan's win32
+    /// swapchains being opaque there). Asked each frame.
+    fn presents_pixels(&self) -> bool {
+        false
+    }
+    /// A frame shown: `width` by `height` pixels, RGBA premultiplied (a transparent window's alpha), the top row
+    /// first — the kept frame, read back after a frame that changed it.
+    fn present_pixels(&mut self, width: i32, height: i32, rgba: &[u8]) {
+        let _ = (width, height, rgba);
     }
     /// A file the app writes (a script's screenshot): `bytes` at `path`; whether it was. Where the app has no files
     /// (the web), what the platform does with it instead (the page's: a download, a test runner's).

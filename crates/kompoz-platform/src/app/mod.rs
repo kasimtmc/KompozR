@@ -26,12 +26,13 @@ pub use event::{Event, MouseButton};
 pub use kompoz_gpu::device::GpuPriority;
 pub use menu_bar::{MENU_BAR_HEIGHT, MENU_BAR_ID, MenuBarColors, MenuBarFrame, MenuBarView, MenuNav};
 pub use platform::{
-    MenuBarShown, Metrics, Platform, TitleBar, TrayIcon, TrayImage, TrayMenuItem, WindowAction, WindowButton,
-    WindowSpec,
+    MenuBarShown, Metrics, Platform, TitleBar, TitleBarStyle, TrayIcon, TrayImage, TrayMenuItem, WindowAction,
+    WindowButton, WindowSpec,
 };
 pub use title_bar::{
-    TITLE_BAR_BUTTON, TITLE_BAR_GAP, TITLE_BAR_HEIGHT, TITLE_BAR_ID, TitleBarColors, WindowActions, WindowFrame,
-    button_action, button_icon,
+    CaptionPart, TITLE_BAR_BUTTON, TITLE_BAR_GAP, TITLE_BAR_HEIGHT, TITLE_BAR_ID, TitleBarColors,
+    WINDOWS_CAPTION_BUTTON, WINDOWS_CAPTION_HEIGHT, WindowActions, WindowFrame, button_action, button_icon,
+    caption_button_colors, caption_button_icon, caption_part,
 };
 pub use windows::{AppWindows, MakeWindow, key_name};
 

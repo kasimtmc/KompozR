@@ -70,6 +70,8 @@ struct TestPlatform {
     /// KompozR's title bar, as the platform reports it; what it asked of the window.
     title_bar: Option<TitleBar>,
     window_actions: Log,
+    /// The frames' pixels it is handed, where it shows them itself (a layered window's way).
+    presented: Option<Rc<RefCell<Vec<(i32, i32, Vec<u8>)>>>>,
 }
 
 impl TestPlatform {
@@ -87,6 +89,7 @@ impl TestPlatform {
             log: new_log(),
             title_bar: None,
             window_actions: new_log(),
+            presented: None,
         }
     }
 }
@@ -129,6 +132,14 @@ impl Platform for TestPlatform {
     }
     fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
         push(&self.window_actions, format!("{action:?} {x},{y}"));
+    }
+    fn presents_pixels(&self) -> bool {
+        self.presented.is_some()
+    }
+    fn present_pixels(&mut self, width: i32, height: i32, rgba: &[u8]) {
+        if let Some(p) = &self.presented {
+            p.borrow_mut().push((width, height, rgba.to_vec()));
+        }
     }
     fn pixel_size(&self) -> (i32, i32) {
         self.inner.pixel_size()
@@ -247,6 +258,30 @@ fn a_scripts_click_changes_the_shot() {
     run(&mut core);
     drop(core);
     assert!(picture(&c).pixels() == after.pixels(), "a full redraw draws what only the changes drew");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A platform showing the frames' pixels itself (Windows' layered windows) is handed the kept frame after each frame
+/// that changed it — what a screenshot of it reads —, and nothing for a frame that changed nothing.
+fn a_platform_presenting_pixels_is_handed_each_changed_frame() {
+    let dir = temp_dir("pixels");
+    let shot = dir.join("after.png");
+    let script = format!("wait 10;click 70 70;wait 10;shot {};wait 10;quit", shot.display());
+    let seen = Rc::new(Cell::new(-1));
+    let mut platform = TestPlatform::new(&[("KOMPOZ_SCRIPT", &script)]);
+    let presented = Rc::new(RefCell::new(Vec::new()));
+    platform.presented = Some(presented.clone());
+    let mut core = started(platform, 200.0, 160.0, counter(&seen));
+    run(&mut core);
+    drop(core);
+    assert_eq!(seen.get(), 1);
+    let frames = presented.borrow();
+    // The first frame, the click's (its ripple's frames, the count's), not one a frame for the waits.
+    assert!(frames.len() >= 2 && frames.len() < 25, "{} frames presented", frames.len());
+    assert!(frames.iter().all(|(w, h, p)| (*w, *h) == (200, 160) && p.len() == 200 * 160 * 4));
+    let last = &frames.last().unwrap().2;
+    assert!(picture(&shot).pixels().as_slice() == last.as_slice(), "the last frame presented is the one shot");
+    assert_eq!(last[(30 * 200 + 30) * 4..][..4], [0x3f, 0x51, 0xb5, 255]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -526,7 +561,7 @@ fn the_title_bar_frames_the_content_and_asks_the_window() {
     let mut platform = TestPlatform::new(&[]);
     platform.scale = 2.0;
     platform.point_to_px = 1.5;
-    platform.title_bar = Some(TitleBar { start: vec![], end: vec![WindowButton::Close], maximized: false });
+    platform.title_bar = Some(TitleBar { end: vec![WindowButton::Close], ..TitleBar::default() });
     let actions = platform.window_actions.clone();
     let mut core = started(platform, 300.0, 300.0, counter(&seen));
     core.frame(None);
@@ -821,6 +856,10 @@ fn main() {
     let tests: &[(&str, fn())] = &[
         ("a_scripts_click_changes_the_shot", a_scripts_click_changes_the_shot),
         ("a_resize_gives_the_window_its_size", a_resize_gives_the_window_its_size),
+        (
+            "a_platform_presenting_pixels_is_handed_each_changed_frame",
+            a_platform_presenting_pixels_is_handed_each_changed_frame,
+        ),
         ("the_saved_state_goes_to_its_file_and_comes_back", the_saved_state_goes_to_its_file_and_comes_back),
         ("frames_are_paced_on_the_displays_beat", frames_are_paced_on_the_displays_beat),
         ("the_platforms_events_are_the_hosts_input", the_platforms_events_are_the_hosts_input),

@@ -45,19 +45,26 @@
 //! the animations turned off, the mouse's and the caret's settings — from the registry and the system's
 //! parameters, followed as they change; the language and the time zone read again as they change.
 //!
-//! What comes in later packages: KompozR's own title bar (`KOMPOZ_DECORATIONS=kompoz`: WM_NCCALCSIZE and
-//! WM_NCHITTEST, where `window` leaves the frame to the system), the tray.
+//! The windows' frames (`frame`, `window`): DWM's caption by default (in the system's theme, Mica, round corners, a
+//! `Window`'s menu bar as Windows' own menu with its shortcuts as accelerators: `menus`), KompozR's own title bar with
+//! `KOMPOZ_DECORATIONS=kompoz` (Windows 11's caption drawn by the app; WM_NCCALCSIZE and WM_NCHITTEST: Windows'
+//! moving, sizing, snapping and snap layouts), none for an undecorated window (Compose Desktop's inner resizing
+//! edges), a transparent window layered (its frames' pixels shown by `UpdateLayeredWindow`).
+//!
+//! What comes in a later package: the tray and notifications.
 
 mod clipboard;
 mod desktop;
 mod event_loop;
 mod formats;
+mod frame;
 pub mod http;
 mod ime;
 mod imm;
 mod input_method;
 mod keyboard;
 mod manipulation;
+mod menus;
 mod ole;
 mod pointer;
 mod settings;
@@ -196,8 +203,10 @@ impl Loop {
                 if message.id() == ::windows::Win32::UI::WindowsAndMessaging::WM_QUIT {
                     self.done.set(true);
                 }
-                // (A key a text service eats is its own: not translated, not the window's.)
-                if tsf::keystroke(&message) {
+                // (A key a text service eats is its own: not translated, not the window's. A menu bar's shortcut is
+                // its item's command.)
+                if tsf::keystroke(&message) || shared.translate_accelerator(&message) {
+                    sys::resume_panic();
                     continue;
                 }
                 sys::dispatch(&message);

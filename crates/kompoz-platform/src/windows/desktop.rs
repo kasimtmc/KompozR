@@ -73,6 +73,7 @@ fn read_raw() -> RawSettings {
         accent_color: sys::user_dword(DWM, "AccentColor"),
         accent_palette: user_binary(ACCENT, "AccentPalette"),
         colorization_color: sys::user_dword(DWM, "ColorizationColor"),
+        color_prevalence: sys::user_dword(DWM, "ColorPrevalence"),
         text_scale_factor: sys::user_dword(ACCESSIBILITY, "TextScaleFactor"),
         high_contrast: high_contrast(),
         client_area_animation: spi_bool(wm::SPI_GETCLIENTAREAANIMATION),
@@ -465,6 +466,11 @@ impl Desktop {
 
     pub(super) fn dark(&self) -> bool {
         self.settings.borrow().dark
+    }
+
+    /// The accent on the title bars (the user's choice): the system's captions in DWM's own colors.
+    pub(super) fn accent_on_title_bars(&self) -> bool {
+        self.settings.borrow().accent_on_title_bars
     }
 
     pub(super) fn font_scale(&self) -> f32 {
