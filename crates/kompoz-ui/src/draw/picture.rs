@@ -9,6 +9,8 @@
 //! in it are kept or drawn as theirs; and it works out screen bounds for each call, which a recording replayed
 //! elsewhere never uses.)
 
+use std::rc::Rc;
+
 use crate::graphics_context::{
     ClipOp, CornerRadii, ElevationShadow, GraphicsContext, LayerTransform, Shadow, ShadowLight, TextDraw,
 };
@@ -58,6 +60,9 @@ enum Op {
     ShapeShadow(Rect, Outline, LayoutDirection, Density, Shadow, bool),
     BeginNode(u64),
     EndNode,
+    /// Another recording, held whole (a node's, kept from an earlier draw: what a RenderNode's display list holds
+    /// of a child's RenderNode).
+    Picture(Rc<Picture>),
 }
 
 /// What was drawn into it, in order; replayed into any context ([`replay`](Picture::replay)), whose light,
@@ -76,7 +81,21 @@ impl Picture {
     /// Its calls without the nodes' markers: what it draws, owned by none (a drag's decoration, drawn elsewhere
     /// than the nodes it shows: the display list keeps nodes by where they are drawn).
     pub(crate) fn strip_nodes(&mut self) {
-        self.ops.retain(|o| !matches!(o, Op::BeginNode(_) | Op::EndNode));
+        fn strip(ops: &[Op], into: &mut Vec<Op>) {
+            for op in ops {
+                match op {
+                    Op::BeginNode(_) | Op::EndNode => {}
+                    // (a recording held whole has its markers too: its calls copied without them)
+                    Op::Picture(p) => strip(&p.ops, into),
+                    other => into.push(other.clone()),
+                }
+            }
+        }
+        if self.ops.iter().any(|o| matches!(o, Op::BeginNode(_) | Op::EndNode | Op::Picture(_))) {
+            let mut ops = Vec::with_capacity(self.ops.len());
+            strip(&self.ops, &mut ops);
+            self.ops = ops;
+        }
     }
 
     /// How many calls it holds.
@@ -93,8 +112,9 @@ impl Picture {
         self.ops.clear();
     }
 
-    /// Draws what it holds into `into`.
-    pub fn replay(&self, into: &mut dyn GraphicsContext) {
+    /// Draws what it holds into `into` (the recordings it holds whole drawn through `draw_picture`: kept whole by a
+    /// recording, replayed call by call by anything else).
+    pub fn replay<G: GraphicsContext + ?Sized>(&self, into: &mut G) {
         for op in &self.ops {
             match op {
                 Op::FillRoundRect(r, radii, c) => into.fill_round_rect(*r, *radii, *c),
@@ -143,6 +163,7 @@ impl Picture {
                 }
                 Op::BeginNode(id) => into.begin_node(*id),
                 Op::EndNode => into.end_node(),
+                Op::Picture(p) => into.draw_picture(p),
             }
         }
     }
@@ -301,5 +322,11 @@ impl GraphicsContext for Picture {
     }
     fn end_node(&mut self) {
         self.ops.push(Op::EndNode);
+    }
+    fn reuses_node_recordings(&self) -> bool {
+        true
+    }
+    fn draw_picture(&mut self, picture: &Rc<Picture>) {
+        self.ops.push(Op::Picture(picture.clone()));
     }
 }

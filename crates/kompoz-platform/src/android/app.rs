@@ -166,6 +166,7 @@ impl Running {
             drop_entry: RefCell::new(None),
             drop_taken: Cell::new(false),
         });
+        super::delegate::set_timed(shared.option("KOMPOZ_FRAME_TIMES").is_some());
         let made = entry();
         let mut config = made.config;
         config.args = vec![config.title.clone()]; // (the process's are app_process's)

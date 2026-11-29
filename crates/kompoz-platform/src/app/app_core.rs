@@ -9,7 +9,8 @@
 //!   starts).
 //! - `KOMPOZ_SCRIPT`: see [`script`](super::script). `KOMPOZ_STATE_FILE=path`: the saved state written there at exit
 //!   and read at start (`remember_saveable` on the desktop, as Android ends and brings back an app).
-//! - `KOMPOZ_TRACE`: what each recomposition ran. `KOMPOZ_PROFILE`: where frame time goes.
+//! - `KOMPOZ_TRACE`: what each recomposition ran. `KOMPOZ_PROFILE`: where frame time goes. `KOMPOZ_FRAME_TIMES`:
+//!   every frame's phases, a line each.
 //! - `KOMPOZ_DAMAGE_CHECK`: each frame's kept pixels compared with all of it drawn afresh (stale pixels logged).
 //!   `KOMPOZ_KEEP_CHECK`: each frame's recording keeping nodes compared with one drawing them all.
 //!   `KOMPOZ_DAMAGE_SHOW`: what was drawn again outlined in the window. `KOMPOZ_FULL_REDRAW`: all of every frame
@@ -17,7 +18,7 @@
 //! - `KOMPOZ_LAYOUT_DIRECTION=rtl|ltr`, `KOMPOZ_LANGUAGE=tr|en`: instead of the system language's.
 
 use super::menu_bar::MenuBarFrame;
-use super::profile::{DrawCounts, Profile};
+use super::profile::{DrawCounts, FramePhases, FrameTimes, Profile};
 use super::regions::{ShownChanges, drawn_area, frame_changes};
 use super::script::{Command, Script, WindowEvent, parse_command};
 use super::title_bar::{WindowActions, WindowFrame};
@@ -85,6 +86,8 @@ struct Gpu {
 struct Flags {
     trace: bool,
     profile: bool,
+    /// `KOMPOZ_FRAME_TIMES`: every frame's phases logged.
+    frame_times: bool,
     damage_check: bool,
     keep_check: bool,
     damage_show: bool,
@@ -196,6 +199,8 @@ pub struct AppCore<P: Platform> {
     clock_offset: i64,
     flags: Flags,
     profile: Profile,
+    /// `KOMPOZ_FRAME_TIMES`' state between frames.
+    frame_times: FrameTimes,
     /// The window needs the kept pixels again (exposed, first frame).
     show_frame: bool,
     /// Frames still to draw whole and show after the window was resized.
@@ -277,6 +282,7 @@ impl<P: Platform> AppCore<P> {
             clock_offset: 0,
             flags: Flags::default(),
             profile: Profile::default(),
+            frame_times: FrameTimes::default(),
             show_frame: true,
             resize_frames: 0,
             metrics_changed: false,
@@ -498,6 +504,7 @@ impl<P: Platform> AppCore<P> {
         self.flags = Flags {
             trace: self.flag("KOMPOZ_TRACE"),
             profile: self.flag("KOMPOZ_PROFILE"),
+            frame_times: self.flag("KOMPOZ_FRAME_TIMES"),
             damage_check: self.flag("KOMPOZ_DAMAGE_CHECK"),
             keep_check: self.flag("KOMPOZ_KEEP_CHECK"),
             damage_show: self.flag("KOMPOZ_DAMAGE_SHOW"),
@@ -917,13 +924,13 @@ impl<P: Platform> AppCore<P> {
 
     /// An event (C++'s `handle`), then the platform's own after it.
     pub fn handle(&mut self, event: &Event) {
-        let start = if self.flags.profile { self.now() } else { 0 };
+        let start = if self.timing() { self.now() } else { 0 };
         self.handle_event(event);
         self.do_window_actions();
         if let Some(host) = &self.host {
             self.platform.handled(host, event);
         }
-        if self.flags.profile {
+        if self.timing() {
             self.profile.events_ns += self.now().saturating_sub(start);
         }
     }
@@ -1259,12 +1266,22 @@ impl<P: Platform> AppCore<P> {
 
     /// The time until the next frame is due: the host's for work between frames (a lazy list's next item).
     pub fn idle(&mut self, budget_nanos: i64) {
+        let start = if self.timing() { self.now() } else { 0 };
         if let Some(host) = &self.host
             && host.has_idle_work()
         {
             host.idle(budget_nanos);
         }
         self.do_window_actions();
+        if self.timing() {
+            self.frame_times.idle_ns += self.now().saturating_sub(start);
+            self.frame_times.idle_budget_ns += budget_nanos.max(0) as u64;
+        }
+    }
+
+    /// Frame phases are timed (`KOMPOZ_PROFILE`, `KOMPOZ_FRAME_TIMES`).
+    fn timing(&self) -> bool {
+        self.flags.profile || self.flags.frame_times
     }
 
     /// A frame (C++'s `frame`): a script's next step, composition, what changed drawn and shown. `display_time`:
@@ -1305,14 +1322,16 @@ impl<P: Platform> AppCore<P> {
             self.update_metrics();
         }
         let Some(host) = &self.host else { return Next { quit: true, ..Next::default() } };
-        let t0 = if self.flags.profile { self.now() } else { 0 };
+        let timing = self.timing();
+        let t0 = if timing { self.now() } else { 0 };
         let glyphs_before = self.gpu.as_ref().map_or(0, |g| g.renderer.borrow().glyphs_rasterized());
         let redraw = host.frame(now);
         self.do_window_actions();
         let Some(host) = &self.host else { return Next { quit: true, ..Next::default() } };
-        let t1 = if self.flags.profile { self.now() } else { 0 };
-        let (mut t2, mut t3) = (t1, t1);
+        let t1 = if timing { self.now() } else { 0 };
         self.platform.composed(host, redraw, now);
+        let told = if timing { self.now() } else { 0 };
+        let (mut t2, mut t3) = (told, told);
         let stats = host.stats();
         if self.flags.trace && stats.recompositions != self.traced.recompositions {
             self.logf(&format!(
@@ -1358,7 +1377,7 @@ impl<P: Platform> AppCore<P> {
             let work =
                 self.now().saturating_sub(frame_start).saturating_sub(waited).saturating_sub(self.profile.acquire_ns);
             self.platform.frame_work(work as i64);
-            t2 = if self.flags.profile { self.now() } else { 0 };
+            t2 = if timing { self.now() } else { 0 };
             let gpu = self.gpu.as_ref().expect("a renderer");
             renderer.borrow_mut().device_mut().end_frame(drawn.shown);
             self.in_frame.set(false);
@@ -1369,7 +1388,27 @@ impl<P: Platform> AppCore<P> {
                 self.media_probed = true;
                 self.refresh_media();
             }
-            t3 = if self.flags.profile { self.now() } else { 0 };
+            t3 = if timing { self.now() } else { 0 };
+        }
+        if self.flags.frame_times {
+            let late = display_time.map(|t| frame_start as i64 - t);
+            let phases = FramePhases {
+                late_ns: late,
+                compose_ns: t1.saturating_sub(t0),
+                told_ns: told.saturating_sub(t1),
+                wait_ns: waited,
+                record_ns: self.profile.record_ns,
+                acquire_ns: self.profile.acquire_ns,
+                draw_ns: t2.saturating_sub(told).saturating_sub(waited),
+                present_ns: t3.saturating_sub(t2),
+                shown: drawn.shown,
+                area: drawn.area,
+            };
+            let line = self.frame_times.frame(frame_start, self.profile.events_ns, phases);
+            self.platform.log(&line);
+            if !self.flags.profile {
+                (self.profile.events_ns, self.profile.record_ns, self.profile.acquire_ns) = (0, 0, 0);
+            }
         }
         if self.flags.profile && redraw {
             let counts = self.draw_counts(glyphs_before);

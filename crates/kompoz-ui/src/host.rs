@@ -18,7 +18,7 @@ use crate::media_query::{LocalUiMediaScope, MediaInfo, UiMediaScope};
 use crate::navigationevent::{BackRouter, WindowNavigation};
 use crate::node::{LayoutNode, Owner};
 use crate::platform::*;
-use crate::semantics::{AccessibilityNode, SemanticsAction, SemanticsOwner};
+use crate::semantics::{AccessibilityNode, SeenNode, SemanticsAction, SemanticsOwner, TreeOptions};
 use crate::strings::{LocalStrings, Strings};
 use crate::text_input::{EditCommand, LocalTextInputService, TextInputService};
 use crate::unit::Constraints;
@@ -1253,9 +1253,16 @@ impl KompozHost {
     /// The focused field's text layout is its input session's (where its text is exactly: its decoration around it),
     /// where that one says where each character the node shows is.
     pub fn accessibility_tree(&self) -> Vec<AccessibilityNode> {
-        let mut tree = self.semantics_owner().accessibility_tree();
+        self.accessibility_nodes(TreeOptions::ALL).into_iter().map(|n| n.node).collect()
+    }
+
+    /// The nodes as `options` ask for them, with the semantics nodes they were made of and their properties
+    /// ([`SemanticsOwner::accessibility_nodes`]); the focused field's text layout its input session's, as above
+    /// (even where the texts' layouts are left out).
+    pub fn accessibility_nodes(&self, options: TreeOptions) -> Vec<SeenNode> {
+        let mut tree = self.semantics_owner().accessibility_nodes(options);
         if let Some(layout) = self.text_input.session_text_layout()
-            && let Some(field) = tree.iter_mut().find(|n| n.focused && n.editable)
+            && let Some(field) = tree.iter_mut().map(|n| &mut n.node).find(|n| n.focused && n.editable)
             && let Some(shown) = layout.with_text(&field.value)
         {
             field.text_layout = Some(std::sync::Arc::new(shown));

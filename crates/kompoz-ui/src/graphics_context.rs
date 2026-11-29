@@ -8,6 +8,9 @@ use kompoz_graphics::{
     LayoutDirection, Matrix, Offset, Outline, Path, PathCommand, PathDirection, PathStroke, Rect, RenderEffect,
     RoundRect, Shape, Size, SolidColor, StretchEffect, StrokeJoin, TileMode, Vertices,
 };
+use std::rc::Rc;
+
+use crate::draw::Picture;
 
 pub use kompoz_graphics::{DefaultShadowColor, Shadow};
 pub use kompoz_text::{Glyph, GlyphColorKind, GlyphRun, GlyphSynthesis, TextDraw, TextRunStyle};
@@ -586,6 +589,20 @@ pub trait GraphicsContext {
     fn record_node(&mut self, node: u64, origin: Offset, unchanged: bool) -> NodeRecording {
         let _ = (node, origin, unchanged);
         NodeRecording::Other
+    }
+    /// Whether a node drawn into it may be drawn as the recording it made the last time it was drawn into one,
+    /// when nothing it and those in it draw from changed since ([`draw_picture`](GraphicsContext::draw_picture)):
+    /// a recording canvas, which draws the same whatever it is drawn into (it rejects nothing, its light is
+    /// asked where it is replayed), as hwui reuses a child's RenderNode while it isn't invalidated. False for a
+    /// canvas whose answers depend on where things are (a display list, which keeps nodes its own way).
+    fn reuses_node_recordings(&self) -> bool {
+        false
+    }
+    /// Draws what `picture` recorded (a node's recording made earlier). The default replays it call by call; a
+    /// recording keeps the picture whole, as a RenderNode's display list holds a child's RenderNode, so a layer
+    /// recorded again each frame (a stretched overscroll's) copies nothing of what didn't change.
+    fn draw_picture(&mut self, picture: &Rc<Picture>) {
+        picture.replay(self);
     }
     /// The next layer pushed is the one known as `key`; `same`: what is drawn in it is what was drawn in it last
     /// frame (but for where it is), so the pixels it had then do.

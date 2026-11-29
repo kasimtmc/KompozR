@@ -1424,6 +1424,74 @@ fn graphics_layer_records_content_and_draws_it_again() {
     assert!(platform.drawn.borrow().len() == 1 && *platform.drawn.borrow() == [Offset::Zero]);
 }
 
+fn a_layer_recorded_again_holds_the_unchanged_nodes_recordings() {
+    // A layer recorded again each draw (as a stretched overscroll records its content): the nodes in it whose drawing
+    // didn't change aren't asked to draw again (hwui's RenderNodes kept), those that changed are, and one moved is
+    // drawn where it is now.
+    let tick = mutable_state_of(0);
+    let color = mutable_state_of(BLUE);
+    let shift = mutable_state_of(0);
+    let (a_draws, b_draws) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let (t, c, s, ad, bd) = (tick.clone(), color.clone(), shift.clone(), a_draws.clone(), b_draws.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let l = remember_graphics_layer();
+        let (t, c, s, ad, bd) = (t.clone(), c.clone(), s.clone(), ad.clone(), bd.clone());
+        Column(
+            modifier = Modifier.size_wh(100.dp(), 200.dp()).draw_with_content(move |d| {
+                let _ = t.get(); // (the parent drawn again)
+                d.record(&l, |d| d.draw_content());
+                d.draw_layer(&l);
+            }),
+            content = move || {
+                let (s, ad, c, bd) = (s.clone(), ad.clone(), c.clone(), bd.clone());
+                // (A moved by what holds it: its own drawing the same, only where it is placed changed)
+                Box(
+                    modifier = Modifier.layout(move |scope, measurable, constraints| {
+                        let p = measurable.measure(constraints);
+                        let s = s.clone();
+                        scope.layout(p.width(), p.height(), move |pl| pl.place(&p, 0, s.get()))
+                    }),
+                    content = move || {
+                        let ad = ad.clone();
+                        Box(modifier = Modifier.size(20.dp()).draw_behind(move |d| {
+                            ad.set(ad.get() + 1);
+                            d.draw_rect(RED);
+                        }));
+                    },
+                );
+                Box(modifier = Modifier.size(20.dp()).draw_behind(move |d| {
+                    bd.set(bd.get() + 1);
+                    d.draw_rect(c.get());
+                }));
+            },
+        );
+    }));
+    let tops = |canvas: &RecordingCanvas, color: Color| -> Vec<f32> {
+        canvas.rects.iter().zip(&canvas.rect_colors).filter(|(_, c)| **c == color).map(|(r, _)| r.top).collect()
+    };
+    let first = rule.draw();
+    assert_eq!((a_draws.get(), b_draws.get()), (1, 1));
+    assert!(tops(&first, RED) == [0.0] && tops(&first, BLUE) == [20.0]);
+    // The parent alone drawn again: the children's recordings held.
+    tick.set(1);
+    rule.wait_for_idle();
+    let again = rule.draw();
+    assert_eq!((a_draws.get(), b_draws.get()), (1, 1));
+    assert!(tops(&again, RED) == [0.0] && tops(&again, BLUE) == [20.0]);
+    // One child's drawing changed: it alone is drawn again.
+    color.set(GREEN);
+    rule.wait_for_idle();
+    let changed = rule.draw();
+    assert_eq!((a_draws.get(), b_draws.get()), (1, 2));
+    assert!(tops(&changed, RED) == [0.0] && tops(&changed, GREEN) == [20.0] && tops(&changed, BLUE).is_empty());
+    // One moved: its recording held, drawn where it is now.
+    shift.set(30);
+    rule.wait_for_idle();
+    let moved = rule.draw();
+    assert_eq!((a_draws.get(), b_draws.get()), (1, 2));
+    assert!(tops(&moved, RED) == [30.0] && tops(&moved, GREEN) == [20.0]);
+}
+
 fn graphics_layer_transforms_without_a_layer_and_fades_through_one() {
     // C++ 8456: a block read as the layer is worked out: a new angle draws it again without composing.
     let angle = mutable_state_of(0.0f32);
@@ -3240,6 +3308,7 @@ fn a_cache_reads_and_records_what_it_builds() {
     let recompositions = rule.host().stats().recompositions;
     color.set(GREEN);
     rule.wait_for_idle();
+    rule.wait_for_idle();
     let second = rule.draw();
     assert!(
         builds.get() == 2
@@ -3552,6 +3621,7 @@ tests!(
     round_capped_lines_are_drawn_as_paths,
     rounded_clip_is_a_clip_and_alpha_a_layer,
     graphics_layer_records_content_and_draws_it_again,
+    a_layer_recorded_again_holds_the_unchanged_nodes_recordings,
     graphics_layer_transforms_without_a_layer_and_fades_through_one,
     graphics_layer_takes_compose_named_arguments,
     graphics_layer_matrix_is_androids,

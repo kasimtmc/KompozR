@@ -151,6 +151,12 @@ impl SemanticsOwner {
     /// focusable popup or a dialog is on top, only its window is seen (it is modal); else the host's window and
     /// its non-focusable popups.
     pub fn accessibility_tree(&self) -> Vec<AccessibilityNode> {
+        self.accessibility_nodes(TreeOptions::ALL).into_iter().map(|n| n.node).collect()
+    }
+
+    /// The same nodes as `options` ask for them, each with the semantics node it was made of and its properties:
+    /// for a bridge that reads more of them (Android's extras) without walking the tree again.
+    pub fn accessibility_nodes(&self, options: TreeOptions) -> Vec<SeenNode> {
         let Some(owner) = self.owner.upgrade() else { return Vec::new() };
         let roots: Vec<SemanticsNode> = match owner.top_focusable_popup() {
             Some(popup) => vec![SemanticsNode::of(popup, true)],
@@ -159,7 +165,8 @@ impl SemanticsOwner {
         let focused = owner.focused_layout_node().map(|n| n.semantics_id());
         let mut out = Vec::new();
         for root in roots {
-            visit(&root, None, &mut Vec::new(), focused, &mut out);
+            let shown = root.bounds_in_root();
+            visit(&root, None, &mut Vec::new(), focused, options, shown, &mut out);
         }
         out
     }
@@ -247,13 +254,44 @@ impl SemanticsOwner {
     }
 }
 
+/// Which of the tree's nodes, and how much of them, [`SemanticsOwner::accessibility_nodes`] works out.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct TreeOptions {
+    /// Each text's characters' boxes ([`AccessibilityNode::text_layout`]). A bridge that asks for them as a service
+    /// wants them (Android's, for EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, as Compose's
+    /// `addExtraDataToAccessibilityNodeInfo`) leaves them out of the tree it builds after every change, which
+    /// would otherwise lay every text's characters out again.
+    pub text_layouts: bool,
+    /// Only the nodes that show in their window, and what is in them (Compose's Android
+    /// `getAllUncoveredSemanticsNodesToIntObjectMap`: a node whose touch bounds, cut by what clips it, don't
+    /// reach into its root's bounds isn't told, nor anything in it; what is scrolled out of view comes as it is
+    /// scrolled in). Not what covers what: the nodes drawn over others don't hide them here.
+    pub shown_only: bool,
+}
+
+impl TreeOptions {
+    /// Every node, with everything (the desktop bridges', the tests').
+    pub const ALL: TreeOptions = TreeOptions { text_layouts: true, shown_only: false };
+}
+
+/// A node accessibility sees ([`SemanticsOwner::accessibility_nodes`]): what it tells, the semantics node (of the
+/// merged tree) it was made of, and that node's properties (its `config()`).
+#[derive(Clone)]
+pub struct SeenNode {
+    pub node: AccessibilityNode,
+    pub semantics: SemanticsNode,
+    pub config: SemanticsConfiguration,
+}
+
 /// Adds `node` (if accessibility sees it) and what is below it; `content_types` are those of the nodes above.
 fn visit(
     node: &SemanticsNode,
     parent: Option<u64>,
     content_types: &mut Vec<Vec<&'static str>>,
     focused: Option<u64>,
-    out: &mut Vec<AccessibilityNode>,
+    options: TreeOptions,
+    window: Rect,
+    out: &mut Vec<SeenNode>,
 ) {
     if node.is_hidden() {
         return;
@@ -262,14 +300,21 @@ fn visit(
     if !node.is_fake() && (!node.is_placed() || !node.layout_node().is_attached()) {
         return;
     }
+    if options.shown_only && !node.is_fake() && !node.is_root() {
+        let bounds = node.touch_bounds_in_root();
+        let overlap = bounds.intersect(window);
+        if bounds.is_empty() || overlap.width() <= 0.0 || overlap.height() <= 0.0 {
+            return;
+        }
+    }
     let config = node.config();
     let own_types = config.get(SemanticsProperties::ContentType).map(|c| c.hints);
     let include = node.is_root() || node.is_important_for_accessibility();
     let mut me = parent;
     if include {
-        let summary = summarize(node, &config, parent, content_types.last().cloned(), focused);
+        let summary = summarize(node, &config, parent, content_types.last().cloned(), focused, options.text_layouts);
         me = Some(summary.id);
-        out.push(summary);
+        out.push(SeenNode { node: summary, semantics: node.clone(), config: config.clone() });
     }
     let pushed = own_types.is_some();
     if let Some(t) = own_types {
@@ -278,7 +323,7 @@ fn visit(
     let children = node.children();
     let sorted = node.sort_by_geometry_groupings(children, &|_| false, &HashMap::new());
     for child in sorted {
-        visit(&child, me, content_types, focused, out);
+        visit(&child, me, content_types, focused, options, window, out);
     }
     if pushed {
         content_types.pop();
@@ -291,6 +336,7 @@ fn summarize(
     parent: Option<u64>,
     around: Option<Vec<&'static str>>,
     focused: Option<u64>,
+    text_layouts: bool,
 ) -> AccessibilityNode {
     let mut words = Vec::new();
     label_of(node, &mut words);
@@ -365,7 +411,7 @@ fn summarize(
         }),
         horizontal_scroll: config.get(SemanticsProperties::HorizontalScrollAxisRange).map(scroll_position),
         vertical_scroll: config.get(SemanticsProperties::VerticalScrollAxisRange).map(scroll_position),
-        text_layout: text_layout_of(node),
+        text_layout: if text_layouts { text_layout_of(node) } else { None },
     }
 }
 

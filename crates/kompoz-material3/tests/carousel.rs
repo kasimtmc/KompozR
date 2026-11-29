@@ -104,6 +104,9 @@ fn seen_item(prefix: &'static str, seen: Seen) -> impl Fn(&CarouselItemScope, i3
 /// place on the screen, its layer's translation in, plus its mask in it): the ones in view, narrower than the window.
 fn masks(rule: &KompozTestRule, prefix: &str, seen: &Seen) -> Vec<(f32, f32)> {
     seen.borrow_mut().clear();
+    // (every item drawn again, so that each tells its draw info: one whose drawing didn't change is otherwise held
+    // as recorded where a recording keeps it — the stretch overscroll's layer —, as hwui keeps a RenderNode)
+    rule.host().root().invalidate_draw_for_subtree();
     let _: RecordingCanvas = rule.draw();
     // (the masks taken out first: the finders wait for idle, whose drawing tells `seen` again)
     let drawn: Vec<(i32, Rect)> = seen.borrow().iter().map(|(i, (mask, ..))| (*i, *mask)).collect();

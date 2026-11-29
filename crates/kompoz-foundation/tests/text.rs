@@ -48,6 +48,7 @@ fn keep(into: &Rc<RefCell<Option<TextLayoutResult>>>) -> OnTextLayout {
 }
 
 const RED: Color = Color::new(1.0, 0.0, 0.0, 1.0);
+const BLUE: Color = Color::new(0.0, 0.0, 1.0, 1.0);
 
 // ---- Measuring, wrapping, overflow -----------------------------------------------------------------------------
 
@@ -888,6 +889,41 @@ fn a_text_hands_out_its_layout_in_its_color() {
     assert!(near(layouts[0].get_line_left(1), c.baselines[index(&c, "üç")].x - left));
 }
 
+fn a_plain_texts_layout_handed_out_is_made_again_only_as_it_changes() {
+    // A plain string's GetTextLayoutResult lays it out again (Compose's slowCreateTextLayoutResultOrNull), which
+    // accessibility asks for each time it reads the screen: the same result while what it is made of stays, another
+    // once the text is laid out again or drawn in another style.
+    let width = mutable_state_of(64.0f32);
+    let color = mutable_state_of(RED);
+    let (w, c) = (width.clone(), color.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (w, c) = (w.clone(), c.clone());
+        BasicText(
+            "bir iki üç",
+            modifier = Modifier.width(w.get().dp()).test_tag("düz"),
+            style = sized(16.0),
+            color = Some(remember(move || ColorProducer::new(move || c.get()))),
+        );
+    }));
+    let layout = || {
+        let mut layouts: Vec<TextLayoutResult> = Vec::new();
+        rule.on_node_with_tag("düz")
+            .perform_semantics_action_with(SemanticsActions::GetTextLayoutResult, |f| assert!(f(&mut layouts)));
+        layouts.remove(0)
+    };
+    let (a, b) = (layout(), layout());
+    assert!(Rc::ptr_eq(&a.multi_paragraph, &b.multi_paragraph) && a.line_count() == 2);
+    width.set(200.0);
+    rule.wait_for_idle();
+    let wider = layout();
+    assert!(!Rc::ptr_eq(&a.multi_paragraph, &wider.multi_paragraph) && wider.line_count() == 1);
+    color.set(BLUE);
+    rule.wait_for_idle();
+    let blue = layout();
+    assert!(!Rc::ptr_eq(&wider.multi_paragraph, &blue.multi_paragraph) && blue.layout_input.style.color == BLUE);
+    assert!(Rc::ptr_eq(&blue.multi_paragraph, &layout().multi_paragraph));
+}
+
 // ---- Real fonts ------------------------------------------------------------------------------------------------
 
 /// A resolver over kompoz-text's test fonts: Noto Sans by default, Noto Sans Arabic, Devanagari and Hebrew for their
@@ -968,6 +1004,7 @@ tests!(
     intrinsics_come_from_the_text,
     text_substitution_shows_another_text_until_cleared,
     a_text_hands_out_its_layout_in_its_color,
+    a_plain_texts_layout_handed_out_is_made_again_only_as_it_changes,
     basic_text_in_real_fonts,
 );
 

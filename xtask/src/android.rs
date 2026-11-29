@@ -4,9 +4,11 @@
 //!
 //! ```text
 //! cargo xtask android build [--abi <abi>]… [--release]
-//!     the APK (debug, or release: R8, unsigned), its library for each ABI (arm64-v8a and x86_64; one with --abi)
+//!     the APK (debug, or release: R8, unsigned — `install --release` signs it), its library for each ABI (arm64-v8a and x86_64; one with --abi)
 //! cargo xtask android install [--serial <device>] [--abi <abi>]… [--release]
-//!     built, then installed (`adb install -r`)
+//!     built, then installed (`adb install -r`); a release APK signed first with the debug key, as Gradle's debug
+//!     signingConfig would (zipalign, then apksigner, the SDK's newest build tools; ~/.android/debug.keystore,
+//!     made as Gradle makes it where it isn't there yet), so that R8's build runs on a phone
 //! cargo xtask android shots --out <dir> --script "<script>" [--serial <device>] [--option NAME=VALUE]…
 //!                           [--headless --abi <abi>] [--timeout <seconds>]
 //!     the installed app run by a script (KOMPOZ_SCRIPT and the options as files in its files: `run-as`, so a debug
@@ -66,6 +68,7 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
         "build" => build(workspace, &options).map(|_| ()),
         "install" => {
             let apk = build(workspace, &options)?;
+            let apk = if options.release { sign_with_debug_key(&apk)? } else { apk };
             phone::guard(&options)?;
             adb(&options, &["install", "-r", &apk.to_string_lossy()])
         }
@@ -200,6 +203,110 @@ fn build(workspace: &Path, o: &Options) -> Result<PathBuf, String> {
     };
     println!("{}", apk.display());
     Ok(apk)
+}
+
+/// The debug keystore Gradle signs debug builds with (`$ANDROID_USER_HOME`, else ~/.android).
+fn debug_keystore() -> PathBuf {
+    let home = || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".android");
+    std::env::var_os("ANDROID_USER_HOME").map(PathBuf::from).unwrap_or_else(home).join("debug.keystore")
+}
+
+/// The debug key's alias and passwords, as Gradle makes and reads the debug keystore.
+const DEBUG_KEY_ALIAS: &str = "androiddebugkey";
+const DEBUG_KEY_PASSWORD: &str = "android";
+
+/// The newest of the SDK's build tools in `dir` (its `build-tools`: one folder a version, `37.0.0`, `36.1.0`,
+/// `35.0.0-rc1`) that has zipalign and apksigner, by their versions' numbers; none if there are none.
+fn newest_build_tools(dir: &Path) -> Option<PathBuf> {
+    let version = |name: &str| -> Option<Vec<u64>> {
+        let numbers = name.split('-').next()?;
+        numbers.split('.').map(|n| n.parse().ok()).collect()
+    };
+    std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| Some((version(e.file_name().to_str()?)?, e.path())))
+        .filter(|(_, path)| path.join("apksigner").is_file() && path.join("zipalign").is_file())
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, path)| path)
+}
+
+/// zipalign's arguments: `unsigned` aligned into `aligned` (4 bytes; shared libraries on 16 KB pages, `-P 16`, as
+/// AGP aligns them for the devices whose pages are that size).
+fn zipalign_args(unsigned: &Path, aligned: &Path) -> Vec<String> {
+    let mut args: Vec<String> = ["-f", "-P", "16", "4"].map(String::from).into();
+    args.extend([unsigned, aligned].map(|p| p.to_string_lossy().into_owned()));
+    args
+}
+
+/// apksigner's arguments: `aligned` signed with the debug key of `keystore` into `signed`.
+fn apksigner_args(keystore: &Path, aligned: &Path, signed: &Path) -> Vec<String> {
+    let password = format!("pass:{DEBUG_KEY_PASSWORD}");
+    let mut args: Vec<String> = vec!["sign".into(), "--ks".into(), keystore.to_string_lossy().into_owned()];
+    args.extend(["--ks-key-alias", DEBUG_KEY_ALIAS, "--ks-pass", &password, "--key-pass", &password].map(String::from));
+    args.extend(["--out".to_string(), signed.to_string_lossy().into_owned(), aligned.to_string_lossy().into_owned()]);
+    args
+}
+
+/// keytool's arguments making the debug keystore `keystore` as Gradle does where there is none (its alias,
+/// passwords, name and 30 years).
+fn keytool_args(keystore: &Path) -> Vec<String> {
+    let mut args: Vec<String> = vec!["-genkeypair".into(), "-keystore".into(), keystore.to_string_lossy().into_owned()];
+    args.extend(
+        [
+            "-storetype",
+            "PKCS12",
+            "-alias",
+            DEBUG_KEY_ALIAS,
+            "-storepass",
+            DEBUG_KEY_PASSWORD,
+            "-keypass",
+            DEBUG_KEY_PASSWORD,
+            "-keyalg",
+            "RSA",
+            "-keysize",
+            "2048",
+            "-validity",
+            "10950",
+            "-dname",
+            "CN=Android Debug,O=Android,C=US",
+        ]
+        .map(String::from),
+    );
+    args
+}
+
+/// `program` with `args`; an error if it can't run or fails.
+fn run_tool(program: &Path, args: &[String]) -> Result<(), String> {
+    let status = Command::new(program).args(args).status().map_err(|e| format!("{}: {e}", program.display()))?;
+    if status.success() { Ok(()) } else { Err(format!("{}: {status}", program.display())) }
+}
+
+/// The release APK `unsigned` (R8's, unsigned) signed with the debug key, as Gradle's debug signingConfig signs:
+/// aligned by zipalign, then signed by apksigner (the schemes its minimum SDK asks for); its path
+/// (`app-release.apk` beside it). The debug keystore made first where there is none yet (as Gradle makes it on a
+/// first debug build).
+fn sign_with_debug_key(unsigned: &Path) -> Result<PathBuf, String> {
+    let all_tools = sdk().join("build-tools");
+    let tools = newest_build_tools(&all_tools)
+        .ok_or(format!("no build tools with zipalign and apksigner in {}", all_tools.display()))?;
+    let keystore = debug_keystore();
+    if !keystore.is_file() {
+        if let Some(dir) = keystore.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+        let java_home = std::env::var_os("JAVA_HOME").map(PathBuf::from);
+        let keytool = java_home.map_or_else(|| PathBuf::from("keytool"), |home| home.join("bin/keytool"));
+        run_tool(&keytool, &keytool_args(&keystore))?;
+    }
+    let dir = unsigned.parent().ok_or("the APK has no folder")?;
+    let aligned = dir.join("app-release-aligned.apk");
+    let signed = dir.join("app-release.apk");
+    run_tool(&tools.join("zipalign"), &zipalign_args(unsigned, &aligned))?;
+    run_tool(&tools.join("apksigner"), &apksigner_args(&keystore, &aligned, &signed))?;
+    let _ = std::fs::remove_file(&aligned);
+    println!("{} (signed with the debug key)", signed.display());
+    Ok(signed)
 }
 
 /// adb (the SDK's) with the device chosen.
@@ -603,7 +710,45 @@ fn compare(a: &Path, b: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{UiNode, option_file, probe_report, quoted, ui_nodes, ui_summary};
+    use super::{
+        UiNode, apksigner_args, keytool_args, newest_build_tools, option_file, probe_report, quoted, ui_nodes,
+        ui_summary, zipalign_args,
+    };
+    use std::path::Path;
+
+    #[test]
+    fn a_release_apk_is_signed_with_the_debug_key_as_gradle_signs_it() {
+        let (unsigned, aligned, signed) =
+            (Path::new("o/app-release-unsigned.apk"), Path::new("o/aligned.apk"), Path::new("o/app-release.apk"));
+        assert_eq!(zipalign_args(unsigned, aligned).join(" "), "-f -P 16 4 o/app-release-unsigned.apk o/aligned.apk");
+        let keystore = Path::new("/home/u/.android/debug.keystore");
+        assert_eq!(
+            apksigner_args(keystore, aligned, signed).join(" "),
+            "sign --ks /home/u/.android/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android \
+             --key-pass pass:android --out o/app-release.apk o/aligned.apk"
+        );
+        let made = keytool_args(keystore).join(" ");
+        assert!(made.starts_with(
+            "-genkeypair -keystore /home/u/.android/debug.keystore -storetype PKCS12 -alias androiddebugkey \
+             -storepass android -keypass android"
+        ));
+        assert!(made.ends_with("-dname CN=Android Debug,O=Android,C=US"));
+        // The newest build tools having both tools, by their versions' numbers (not their names' order).
+        let dir = std::env::temp_dir().join(format!("kompozr-build-tools-{}", std::process::id()));
+        for (version, complete) in [("9.0.0", true), ("36.1.0", true), ("37.0.0", true), ("38.0.0-rc1", false)] {
+            let tools = dir.join(version);
+            std::fs::create_dir_all(&tools).unwrap();
+            let names: &[&str] = if complete { &["zipalign", "apksigner"] } else { &["zipalign"] };
+            for name in names {
+                std::fs::write(tools.join(name), "").unwrap();
+            }
+        }
+        assert_eq!(newest_build_tools(&dir), Some(dir.join("37.0.0")));
+        std::fs::write(dir.join("38.0.0-rc1/apksigner"), "").unwrap();
+        assert_eq!(newest_build_tools(&dir), Some(dir.join("38.0.0-rc1")));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(newest_build_tools(&dir), None);
+    }
 
     #[test]
     fn uiautomators_dump_is_read() {

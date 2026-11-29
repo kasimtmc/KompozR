@@ -214,6 +214,9 @@ struct Pacing {
     p95_ms: f64,
     longest_ms: f64,
     late: usize,
+    /// The intervals' shares (%) of one refresh, two, and three or more (a frame shown on each beat, one missed,
+    /// more missed).
+    shares: [f64; 3],
 }
 
 fn pacing(period: i64, frames: &[Frame]) -> Option<Pacing> {
@@ -225,6 +228,13 @@ fn pacing(period: i64, frames: &[Frame]) -> Option<Pacing> {
     }
     let mut intervals: Vec<i64> = shown.windows(2).map(|w| w[1] - w[0]).collect();
     let late = intervals.iter().filter(|&&i| 2 * i > 3 * period).count();
+    let mut counts = [0usize; 3];
+    for &i in &intervals {
+        // (refreshes, rounded: a frame shown a little off its beat is on it)
+        let refreshes = ((i as f64 / period as f64).round() as usize).clamp(1, 3);
+        counts[refreshes - 1] += 1;
+    }
+    let shares = counts.map(|c| c as f64 * 100.0 / intervals.len() as f64);
     intervals.sort_unstable();
     let ms = |ns: i64| ns as f64 / 1e6;
     let at = |q: f64| intervals[((intervals.len() - 1) as f64 * q).round() as usize];
@@ -237,6 +247,7 @@ fn pacing(period: i64, frames: &[Frame]) -> Option<Pacing> {
         p95_ms: ms(at(0.95)),
         longest_ms: ms(intervals[intervals.len() - 1]),
         late,
+        shares,
     })
 }
 
@@ -263,7 +274,9 @@ fn frames_over(o: &Options, layer: &str, seconds: u64) -> Result<(i64, Vec<Frame
     let started = Instant::now();
     loop {
         if let Some((p, read)) = parse_latency(&shell(o, &command)?) {
-            period = p;
+            // (the fastest the display ran at while read: a display that idles at a lower rate, as phones' do
+            // once nothing moves, reports that at the end)
+            period = if period > 0 && p > 0 { period.min(p) } else { p };
             for f in read {
                 frames.insert(f.actual, f);
             }
@@ -293,8 +306,17 @@ pub(super) fn latency(o: &Options) -> Result<(), String> {
     println!("{layer}:");
     println!(
         "  display {:.1} Hz; {} frames, {:.1} fps; intervals median {:.2} ms, 95% {:.2} ms, longest {:.2} ms; {} late \
-         (a refresh missed)",
-        pacing.refresh_hz, pacing.frames, pacing.fps, pacing.median_ms, pacing.p95_ms, pacing.longest_ms, pacing.late
+         (a refresh missed); intervals of 1 refresh {:.0}%, 2 {:.0}%, 3 or more {:.0}%",
+        pacing.refresh_hz,
+        pacing.frames,
+        pacing.fps,
+        pacing.median_ms,
+        pacing.p95_ms,
+        pacing.longest_ms,
+        pacing.late,
+        pacing.shares[0],
+        pacing.shares[1],
+        pacing.shares[2]
     );
     Ok(())
 }
@@ -442,6 +464,7 @@ mod tests {
         assert_eq!((paced.frames, paced.late), (5, 1));
         assert!((paced.median_ms - 8.333).abs() < 0.01 && (paced.longest_ms - 16.667).abs() < 0.01, "{paced:?}");
         assert!((paced.fps - 4.0 * 120.0 / 5.0).abs() < 0.01, "{paced:?}");
+        assert_eq!(paced.shares, [75.0, 25.0, 0.0]);
         assert!(pacing(p, &frames[..1]).is_none());
     }
 

@@ -18,7 +18,7 @@ use kompoz_ui::focus::FocusRequester;
 use kompoz_ui::input::*;
 use kompoz_ui::layout::LayoutCoordinates;
 use kompoz_ui::platform::LocalLayoutDirection;
-use kompoz_ui::semantics::SemanticsActions;
+use kompoz_ui::semantics::{SemanticsActions, TreeOptions};
 use kompoz_ui::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -637,6 +637,43 @@ fn a_focus_request_brings_the_node_into_view() {
     above.request_focus(); // and back up
     rule.wait_for_idle();
     assert!(near(bounds(&rule, "üst").top, 0.0, 0.01) && scroll.value() == 0, "{}", scroll.value());
+}
+
+fn the_android_tree_tells_what_shows_and_what_scrolls_in() {
+    // TreeOptions::shown_only (Compose's Android uncovered nodes): a scrolled column's rows out of view aren't told
+    // (all of them are in the full tree), those scrolled in are; text_layouts off leaves the texts' boxes out.
+    let scroll = ScrollState::new(0);
+    let s = scroll.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            Column(
+                modifier = Modifier.size(100.dp()).vertical_scroll(&s),
+                content = || {
+                    for i in 0..10 {
+                        Box(
+                            modifier = Modifier.height(40.dp()).fill_max_width(),
+                            content = move || Text(format!("satır {i}")),
+                        );
+                    }
+                },
+            );
+        }),
+        IntSize::new(200, 200),
+    );
+    let labels = |options: TreeOptions| -> Vec<String> {
+        let nodes = rule.host().accessibility_nodes(options);
+        nodes.iter().filter(|n| n.node.label.starts_with("satır")).map(|n| n.node.label.clone()).collect()
+    };
+    let shown = TreeOptions { text_layouts: false, shown_only: true };
+    assert_eq!(labels(TreeOptions::ALL).len(), 10);
+    assert_eq!(labels(shown), ["satır 0", "satır 1", "satır 2"]); // (0–40, 40–80, 80–100 of 100)
+    scroll_to(&rule, &scroll, 200);
+    assert_eq!(labels(shown), ["satır 5", "satır 6", "satır 7"]);
+    let text = |options: TreeOptions| {
+        rule.host().accessibility_nodes(options).into_iter().find(|n| n.node.label == "satır 5").map(|n| n.node)
+    };
+    assert!(text(TreeOptions::ALL).is_some_and(|n| n.text_layout.is_some()));
+    assert!(text(shown).is_some_and(|n| n.text_layout.is_none()));
 }
 
 fn scroll_states_tell_their_value_and_whether_they_scroll() {
@@ -1495,4 +1532,5 @@ tests!(
     bring_into_view_spec_puts_the_focused_item_where_it_says,
     a_trackpad_pan_scrolls_with_the_fingers_then_flings,
     swipe_with_velocity_ends_at_the_velocity_it_was_asked_for,
+    the_android_tree_tells_what_shows_and_what_scrolls_in,
 );

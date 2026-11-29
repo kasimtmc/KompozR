@@ -221,6 +221,10 @@ impl LayoutNode {
         if recording == NodeRecording::Kept {
             return;
         }
+        if recording == NodeRecording::Other && canvas.reuses_node_recordings() {
+            self.draw_recorded(canvas);
+            return;
+        }
         let kept = recording == NodeRecording::Fresh || (recording == NodeRecording::Other && KEPT_PASS.get());
         if kept {
             self.draw_dirty.set(false);
@@ -238,6 +242,47 @@ impl LayoutNode {
         canvas.end_node();
         KEPT_PASS.set(outer_pass);
     }
+
+    /// Drawn into a recording that reuses nodes' recordings (a graphics layer's, recorded again each frame by a
+    /// stretched overscroll): its recording held whole where nothing it and those in it draw from changed since it
+    /// was made, else made again (what it draws observed, as above) — then moved to where it is in its parent,
+    /// which moving it doesn't change. The same calls as drawing it, as hwui draws a view's RenderNode again
+    /// without asking the view to draw while it isn't invalidated: a layer recorded each frame over a long column
+    /// copies what changed only.
+    fn draw_recorded(&self, canvas: &mut dyn GraphicsContext) {
+        let outer = self.outer_coordinator();
+        let kept = if self.recording_dirty.get() { None } else { self.recording.borrow().clone() };
+        let picture = match kept {
+            Some(picture) => picture,
+            None => {
+                let mut picture = Picture::new();
+                let outer_pass = KEPT_PASS.replace(false);
+                match self.owner() {
+                    Some(owner) => {
+                        let scope = self.reader_scope(&self.draw_reads, |n| n.invalidate_draw());
+                        owner.snapshot_observer().observe(&scope, || outer.draw_in_place(&mut picture));
+                    }
+                    None => outer.draw_in_place(&mut picture),
+                }
+                KEPT_PASS.set(outer_pass);
+                let picture = Rc::new(picture);
+                *self.recording.borrow_mut() = Some(picture.clone());
+                self.recording_dirty.set(false);
+                picture
+            }
+        };
+        let position = outer.position.get().to_offset();
+        let moved = position != Offset::Zero;
+        canvas.begin_node(self.id);
+        if moved {
+            canvas.push_translation(position);
+        }
+        canvas.draw_picture(&picture);
+        if moved {
+            canvas.pop_translation();
+        }
+        canvas.end_node();
+    }
 }
 
 impl NodeCoordinator {
@@ -248,6 +293,15 @@ impl NodeCoordinator {
         if moved {
             canvas.push_translation(position);
         }
+        self.draw_in_place(canvas);
+        if moved {
+            canvas.pop_translation();
+        }
+    }
+
+    /// Draws it from its position (what [`draw`](NodeCoordinator::draw) draws there): through its layer if it has
+    /// one.
+    pub(crate) fn draw_in_place(&self, canvas: &mut dyn GraphicsContext) {
         match self.layer_properties() {
             Some(layer) => {
                 let size = self.measured_size.get().to_size();
@@ -263,7 +317,7 @@ impl NodeCoordinator {
                         let picture = recorded.picture();
                         draw_through_layer(canvas, &layer, size, &mut |c| {
                             if let Some(p) = &picture {
-                                p.replay(c);
+                                c.draw_picture(p);
                             }
                         });
                     }
@@ -271,9 +325,6 @@ impl NodeCoordinator {
                 }
             }
             None => self.draw_contained_draw_modifiers(canvas),
-        }
-        if moved {
-            canvas.pop_translation();
         }
     }
 

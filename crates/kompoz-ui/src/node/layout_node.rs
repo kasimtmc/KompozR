@@ -107,6 +107,12 @@ pub struct LayoutNode {
     /// The same for the host's keep check, whose keeping list draws apart from the platform's (swapped with
     /// `draw_dirty` while it draws).
     pub(crate) keep_check_dirty: Cell<bool>,
+    /// What it drew the last time it was drawn into a recording (a graphics layer's), from its place in its parent
+    /// (its position left out), for the next recording to hold whole while nothing it and those in it draw from
+    /// changed (`recording_dirty`): hwui's RenderNode of a view, whose display list a parent's holds.
+    pub(crate) recording: RefCell<Option<Rc<crate::draw::Picture>>>,
+    /// Its recording is stale: marked as `draw_dirty` is, cleared as it is recorded.
+    pub(crate) recording_dirty: Cell<bool>,
     pub(crate) semantics_configuration: RefCell<Option<SemanticsConfiguration>>,
     pub(crate) semantics_invalidated: Cell<bool>,
     pub(crate) measure_reads: RefCell<Option<Rc<ReaderScope>>>,
@@ -233,6 +239,8 @@ impl LayoutNode {
                 needs_on_positioned_dispatch: Cell::new(false),
                 draw_dirty: Cell::new(true),
                 keep_check_dirty: Cell::new(true),
+                recording: RefCell::new(None),
+                recording_dirty: Cell::new(true),
                 semantics_configuration: RefCell::new(None),
                 semantics_invalidated: Cell::new(false),
                 measure_reads: RefCell::new(None),
@@ -632,6 +640,9 @@ impl LayoutNode {
         }
         self.ignore_remeasure_requests.set(false);
         self.mark_chain_detached();
+        // (its recording let go: what it holds is drawn afresh if it comes back)
+        self.recording.borrow_mut().take();
+        self.recording_dirty.set(true);
         owner.on_detach(self);
         *self.owner.borrow_mut() = Weak::new();
         self.set_lookahead_root(None);
@@ -770,6 +781,7 @@ impl LayoutNode {
         fn mark(node: &Rc<LayoutNode>) {
             node.draw_dirty.set(true);
             node.keep_check_dirty.set(true);
+            node.recording_dirty.set(true);
             for c in node.children() {
                 mark(&c);
             }
@@ -788,6 +800,7 @@ impl LayoutNode {
         while let Some(n) = node {
             n.draw_dirty.set(true);
             n.keep_check_dirty.set(true);
+            n.recording_dirty.set(true);
             node = n.parent();
         }
         if let Some(owner) = self.owner() {

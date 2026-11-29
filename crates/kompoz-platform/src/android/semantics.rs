@@ -15,25 +15,13 @@ use kompoz_graphics::{IntRect, LayoutDirection, Offset, Rect};
 use kompoz_text::TextLayoutResult;
 use kompoz_ui::KompozHost;
 use kompoz_ui::semantics::{
-    AccessibilityNode, ContentDataType, Role, ScrollAxisRange, SemanticsAction, SemanticsActions,
-    SemanticsConfiguration, SemanticsNode, SemanticsProperties,
+    AccessibilityNode, ContentDataType, Role, ScrollAxisRange, SeenNode, SemanticsAction, SemanticsActions,
+    SemanticsConfiguration, SemanticsNode, SemanticsProperties, TreeOptions,
 };
 use kompoz_ui::state::ToggleableState;
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
-
-/// The merged tree's nodes by id (what `accessibility_tree`'s nodes are of).
-fn merged_nodes(host: &KompozHost) -> HashMap<u64, SemanticsNode> {
-    let mut out = HashMap::new();
-    for n in host.semantics_owner().all_semantics_nodes(true) {
-        for fake in n.replaced_children().into_iter().filter(SemanticsNode::is_fake) {
-            out.insert(fake.id(), fake);
-        }
-        out.insert(n.id(), n);
-    }
-    out
-}
 
 /// The node `id` of the merged tree.
 fn merged(host: &KompozHost, id: u64) -> Option<SemanticsNode> {
@@ -58,19 +46,22 @@ macro_rules! has_action {
     };
 }
 
-/// Each node's [`Extras`] (by semantics id), for the nodes of `tree` (the host's accessibility tree).
-pub fn extras(host: &KompozHost, tree: &[AccessibilityNode]) -> HashMap<u64, Extras> {
-    let nodes = merged_nodes(host);
-    let mut out = HashMap::with_capacity(tree.len());
-    for a in tree {
-        let Some(n) = nodes.get(&a.id) else { continue };
-        out.insert(a.id, extras_of(n, a));
-    }
-    out
+/// The nodes Android's accessibility is told, with their [`Extras`]: Compose's Android tree, the nodes that show
+/// only (what scrolls in comes as it does), without each text's characters' boxes, which a service asks for as it
+/// wants them ([`character_bounds`]). Built after every change (every 100 ms while a list scrolls), it has to be
+/// cheap; the extras are read from the nodes the tree was made of, not from another walk of the tree.
+pub fn android_nodes(host: &KompozHost) -> (Vec<AccessibilityNode>, HashMap<u64, Extras>) {
+    let seen = host.accessibility_nodes(TreeOptions { text_layouts: false, shown_only: true });
+    let extras = extras(&seen);
+    (seen.into_iter().map(|s| s.node).collect(), extras)
 }
 
-fn extras_of(n: &SemanticsNode, a: &AccessibilityNode) -> Extras {
-    let c = n.config();
+/// Each node's [`Extras`] (by semantics id), for the nodes of `tree` (the host's accessibility tree).
+pub fn extras(tree: &[SeenNode]) -> HashMap<u64, Extras> {
+    tree.iter().map(|s| (s.node.id, extras_of(&s.semantics, &s.config, &s.node))).collect()
+}
+
+fn extras_of(n: &SemanticsNode, c: &SemanticsConfiguration, a: &AccessibilityNode) -> Extras {
     let strings = |key| c.get(key).unwrap_or_default();
     let texts: Vec<String> = c
         .get(SemanticsProperties::Text)
@@ -105,7 +96,7 @@ fn extras_of(n: &SemanticsNode, a: &AccessibilityNode) -> Extras {
     set(has::REQUEST_FOCUS, has_action!(c, RequestFocus));
     let focused = c.get(SemanticsProperties::Focused) == Some(true) || a.focused;
     // Where the lines start, where the layout's text is the text moved over (no description before it).
-    let layout = if bits & has::TEXT_LAYOUT != 0 && descriptions.is_empty() { text_layout(&c) } else { None };
+    let layout = if bits & has::TEXT_LAYOUT != 0 && descriptions.is_empty() { text_layout(c) } else { None };
     let iterable = if a.editable { Some(a.value.as_str()) } else { texts.first().map(String::as_str) };
     let lines = layout
         .as_ref()

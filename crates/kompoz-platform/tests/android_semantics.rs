@@ -26,8 +26,7 @@ use std::rc::Rc;
 
 /// The host's tree as Android sees it (and the snapshot it is of).
 fn tree(host: &KompozHost) -> (Snapshot, AndroidTree) {
-    let nodes = host.accessibility_tree();
-    let extras = semantics::extras(host, &nodes);
+    let (nodes, extras) = semantics::android_nodes(host);
     let snapshot = Snapshot::new(nodes, Window::default());
     let tree = android_tree(&snapshot, &extras);
     (snapshot, tree)

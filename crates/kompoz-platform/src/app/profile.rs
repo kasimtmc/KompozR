@@ -1,7 +1,9 @@
 //! `KOMPOZ_PROFILE` (C++'s profileFrame and profileGpu): where frame time goes. Each slow frame is logged (input
 //! handling, compose and layout, waits, drawing, present; nodes, layers, paths and shadows drawn and kept, textures
 //! made, glyphs rasterized, how much was drawn again), and a summary every second; with the GPU's timing, a frame
-//! that took the GPU longer than the display's period with its costliest passes.
+//! that took the GPU longer than the display's period with its costliest passes. `KOMPOZ_FRAME_TIMES`: every
+//! frame's phases on a line of its own ([`FrameTimes`]), for a run's frames to be told apart afterwards (a phone's
+//! scroll, where a slow frame is one of many short ones and its cause what came before it).
 
 use kompoz_gpu::device::GpuFrameTime;
 
@@ -189,5 +191,108 @@ impl Profile {
             }
             log(&format!("kompoz: GPU frame {:.1} ms{}{passes}", t.ms, if passes.is_empty() { "" } else { ": " }));
         }
+    }
+}
+
+/// One frame's phases (ns), as `KOMPOZ_FRAME_TIMES` logs them.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct FramePhases {
+    /// How long after the display's beat it was given (its vsync's time) the frame began: none where the platform
+    /// gives no beat. A frame that begins late had its thread busy (the frame before, work between frames, the
+    /// system's callbacks).
+    pub late_ns: Option<i64>,
+    /// Composition, measure and layout (the host's frame).
+    pub compose_ns: u64,
+    /// The platform told what changed (the input method, accessibility, the window's requests).
+    pub told_ns: u64,
+    /// Waiting for the GPU to be done with an earlier frame.
+    pub wait_ns: u64,
+    /// The display list recorded (the host's draw).
+    pub record_ns: u64,
+    /// Waiting for an image of the window to draw into.
+    pub acquire_ns: u64,
+    /// The whole drawing: recording, the GPU's commands encoded and submitted, the acquire.
+    pub draw_ns: u64,
+    /// The frame ended (presented).
+    pub present_ns: u64,
+    pub shown: bool,
+    /// Drawn again, of the screen (negative: all of it).
+    pub area: f32,
+}
+
+/// `KOMPOZ_FRAME_TIMES`' state between frames: when the last began, the work between frames since.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct FrameTimes {
+    last_start: u64,
+    /// Work between frames (`idle`) since the last frame, and the time it was given.
+    pub idle_ns: u64,
+    pub idle_budget_ns: u64,
+}
+
+impl FrameTimes {
+    /// The line of a frame that began at `start` (ns) with `events_ns` of input handled since the last.
+    pub fn frame(&mut self, start: u64, events_ns: u64, p: FramePhases) -> String {
+        let interval = if self.last_start > 0 { ms(start.saturating_sub(self.last_start)) } else { 0.0 };
+        self.last_start = start;
+        let late = p.late_ns.map_or_else(|| "-".to_string(), |l| format!("{:.2}", l as f64 / 1e6));
+        let render = p.draw_ns.saturating_sub(p.record_ns).saturating_sub(p.acquire_ns);
+        let line = format!(
+            "kompoz: frame-times interval {interval:.2} late {late} input {:.2} idle {:.2}/{:.2} compose {:.2} told \
+             {:.2} wait {:.2} record {:.2} render {:.2} acquire {:.2} present {:.2} shown {} area {:.0}%",
+            ms(events_ns),
+            ms(self.idle_ns),
+            ms(self.idle_budget_ns),
+            ms(p.compose_ns),
+            ms(p.told_ns),
+            ms(p.wait_ns),
+            ms(p.record_ns),
+            ms(render),
+            ms(p.acquire_ns),
+            ms(p.present_ns),
+            u8::from(p.shown),
+            (if p.area < 0.0 { 1.0 } else { p.area }) * 100.0
+        );
+        self.idle_ns = 0;
+        self.idle_budget_ns = 0;
+        line
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FramePhases, FrameTimes};
+
+    #[test]
+    fn every_frame_has_its_phases_on_a_line() {
+        let mut t = FrameTimes::default();
+        let ms: u64 = 1_000_000;
+        let first = FramePhases {
+            late_ns: Some(ms as i64 / 2),
+            compose_ns: 2 * ms,
+            record_ns: ms,
+            draw_ns: 3 * ms,
+            ..Default::default()
+        };
+        t.frame(100 * ms, 0, first);
+        t.idle_ns = ms;
+        t.idle_budget_ns = 4 * ms;
+        let second = FramePhases {
+            late_ns: None,
+            compose_ns: ms,
+            told_ns: ms / 4,
+            wait_ns: ms / 10,
+            record_ns: 2 * ms,
+            acquire_ns: ms,
+            draw_ns: 5 * ms,
+            present_ns: ms / 2,
+            shown: true,
+            area: -1.0,
+        };
+        assert_eq!(
+            t.frame(108 * ms + ms / 3, 3 * ms / 2, second),
+            "kompoz: frame-times interval 8.33 late - input 1.50 idle 1.00/4.00 compose 1.00 told 0.25 wait 0.10 \
+             record 2.00 render 2.00 acquire 1.00 present 0.50 shown 1 area 100%"
+        );
+        assert_eq!((t.idle_ns, t.idle_budget_ns), (0, 0));
     }
 }

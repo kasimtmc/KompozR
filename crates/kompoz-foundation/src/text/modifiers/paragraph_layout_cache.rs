@@ -9,6 +9,7 @@ use kompoz_text::{
     AnnotatedString, FontFamilyResolver, MultiParagraph, MultiParagraphIntrinsics, Paragraph, ParagraphIntrinsics,
     TextLayoutInput, TextLayoutResult, TextOverflow, TextStyle,
 };
+use std::cell::RefCell;
 use std::rc::Rc;
 
 /// Lays a plain string out as a [`Paragraph`], keeping what it can (Compose's ParagraphLayoutCache): its
@@ -36,6 +37,20 @@ pub(crate) struct ParagraphLayoutCache {
     prev_constraints: Constraints,
     cached_intrinsic_height_input_width: i32,
     cached_intrinsic_height: i32,
+    /// The last result [`slow_create_text_layout_result_or_none`](Self::slow_create_text_layout_result_or_none)
+    /// made and what it was made of (the paragraph drawn, the style, the constraints and size): the same one again
+    /// while none of them changed. Accessibility asks for it each time it reads the screen again (Android's tree
+    /// after every change, every 100 ms while a list scrolls), and each would lay the text out once more.
+    slow_result: RefCell<Option<SlowResult>>,
+}
+
+/// What a slow result was made of, and the result.
+struct SlowResult {
+    paragraph: Rc<Paragraph>,
+    style: TextStyle,
+    constraints: Constraints,
+    size: IntSize,
+    result: TextLayoutResult,
 }
 
 impl ParagraphLayoutCache {
@@ -66,6 +81,7 @@ impl ParagraphLayoutCache {
             prev_constraints: Constraints::fixed(0, 0),
             cached_intrinsic_height_input_width: -1,
             cached_intrinsic_height: -1,
+            slow_result: RefCell::new(None),
         }
     }
 
@@ -270,6 +286,15 @@ impl ParagraphLayoutCache {
         let density = self.density?;
         let drawn = self.paragraph.as_ref()?;
         self.paragraph_intrinsics.as_ref()?;
+        if let Some(kept) = self.slow_result.borrow().as_ref()
+            && Rc::ptr_eq(&kept.paragraph, drawn)
+            && kept.style == style
+            && kept.constraints == self.prev_constraints
+            && kept.size == self.layout_size
+        {
+            return Some(kept.result.clone());
+        }
+        let (kept_style, kept_paragraph) = (style.clone(), drawn.clone());
         let annotated = AnnotatedString::new(self.text.as_str());
         let input_constraints = self.prev_constraints.copy_max_dimensions();
         let intrinsics = Rc::new(MultiParagraphIntrinsics::new(
@@ -293,7 +318,15 @@ impl ParagraphLayoutCache {
             font_family_resolver: self.font_family_resolver.clone(),
             constraints: input_constraints,
         };
-        Some(TextLayoutResult::new(Rc::new(input), Rc::new(multi_paragraph), self.layout_size))
+        let result = TextLayoutResult::new(Rc::new(input), Rc::new(multi_paragraph), self.layout_size);
+        *self.slow_result.borrow_mut() = Some(SlowResult {
+            paragraph: kept_paragraph,
+            style: kept_style,
+            constraints: self.prev_constraints,
+            size: self.layout_size,
+            result: result.clone(),
+        });
+        Some(result)
     }
 
     /// The narrowest the text can be without breaking inside a word (Compose's minIntrinsicWidth).

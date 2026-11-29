@@ -98,6 +98,9 @@ struct Delegate {
     capturing: bool,
     translation: Translation,
     scroll: Option<ScrollCapture>,
+    /// `KOMPOZ_FRAME_TIMES`: the trees' builds timed and logged too (work on the UI thread between frames, which
+    /// a frame that begins late waited for).
+    timed: bool,
 }
 
 thread_local! {
@@ -121,6 +124,20 @@ pub(super) fn attach(env: &Env<'_>, view: JObject) {
     }
     DELEGATE.with(|d| *d.borrow_mut() = Delegate { calls, ..Delegate::default() });
     NOTICES.with(|n| n.borrow_mut().clear());
+}
+
+/// `KOMPOZ_FRAME_TIMES` (the app's option): the accessibility and content capture trees' builds logged with
+/// their times.
+pub(super) fn set_timed(on: bool) {
+    DELEGATE.with(|d| d.borrow_mut().timed = on);
+}
+
+/// `what` took since `start`, for `nodes` nodes: logged where the builds are timed.
+fn log_time(what: &str, start: std::time::Instant, nodes: usize) {
+    if DELEGATE.with(|d| d.try_borrow().is_ok_and(|d| d.timed)) {
+        let ms = start.elapsed().as_secs_f64() * 1e3;
+        super::log_line(&format!("kompoz: frame-times {what} {ms:.2} ms ({nodes} nodes)"));
+    }
 }
 
 /// The app gone: nothing kept.
@@ -178,8 +195,9 @@ pub(super) fn composed(host: &KompozHost, redraw: bool) {
 
 /// The tree now (built from the host) and, if `events`, what changed since the tree last told.
 fn build(host: &KompozHost, with_events: bool) -> Vec<u8> {
-    let nodes = host.accessibility_tree();
-    let extras = semantics::extras(host, &nodes);
+    let start = std::time::Instant::now();
+    let (nodes, extras) = semantics::android_nodes(host);
+    let count = nodes.len();
     let snapshot = Snapshot::new(nodes, Window::default());
     let tree = android_tree(&snapshot, &extras);
     let mut w = Writer(encode_tree(&tree));
@@ -199,6 +217,7 @@ fn build(host: &KompozHost, with_events: bool) -> Vec<u8> {
             d.current = tree;
         }
     });
+    log_time("accessibility tree", start, count);
     w.0
 }
 
@@ -424,7 +443,9 @@ extern "system" fn native_content_capture(raw: *mut JNIEnv, view: JObject, mode:
         let env = unsafe { env(raw) };
         // (Acting: nodes that came show their translations, which needs a frame.)
         let bytes = acting_on_host(&env, view, |host| {
+            let start = std::time::Instant::now();
             let tree = CaptureTree::new(semantics::capture_nodes(host));
+            let count = tree.nodes().len();
             let (list, translated) = DELEGATE.with(|d| {
                 let mut d = d.borrow_mut();
                 d.changed_told = false; // (told again at the next change: content capture asks too)
@@ -446,7 +467,9 @@ extern "system" fn native_content_capture(raw: *mut JNIEnv, view: JObject, mode:
             if mode != CAPTURE_STOP {
                 semantics::translate_appeared(host, &appeared, translated);
             }
-            super::capture::encode_events(&list)
+            let bytes = super::capture::encode_events(&list);
+            log_time("content capture", start, count);
+            bytes
         });
         bytes_out(&env, bytes)
     })
