@@ -20,6 +20,7 @@ use kompoz_platform::android::semantics::{self, RelativeScroller, scroll_into};
 use kompoz_runtime::*;
 use kompoz_test::*;
 use kompoz_ui::semantics::{ContentDataType, ContentType, FillableData, Role, SemanticsProperties};
+use kompoz_ui::window::*;
 use kompoz_ui::{KompozHost, Modifier};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -284,6 +285,55 @@ fn a_long_screenshot_captures_the_deepest_tallest_scrollable() {
     assert_eq!((moved.to_viewport(300), moved.to_viewport(400), moved.to_viewport(500)), (50, 150, 200));
 }
 
+/// A focusable popup placed down the window (an expanded docked search bar's, a menu's): its clickable nodes — a
+/// field, a row — are in the tree of what shows. Their touch bounds and the popup root's bounds are both in the
+/// window's root coordinates (the popup's place counted in both), so they meet; a field the tree left out was
+/// what the CI emulator's IME check saw: the text typed into it, the probe never found it.
+fn a_popups_clickable_nodes_down_the_window_are_shown() {
+    let field = TextFieldState::new("ko");
+    let f = field.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let f = f.clone();
+            Box(
+                modifier = Modifier.fill_max_size(),
+                content = move || {
+                    let f = f.clone();
+                    Popup(
+                        alignment = kompoz_ui::Alignment::TopStart,
+                        offset = IntOffset::new(0, 250),
+                        properties = PopupProperties { focusable: true, ..PopupProperties::default() },
+                        content = move || {
+                            let f = f.clone();
+                            Column(
+                                content = move || {
+                                    BasicTextField(f.clone(), modifier = Modifier.width(150.dp()).test_tag("alan"));
+                                    Box(modifier =
+                                        Modifier.width(150.dp()).height(40.dp()).test_tag("satır").clickable(|| {}));
+                                },
+                            );
+                        },
+                    );
+                },
+            );
+        }),
+        IntSize::new(200, 400),
+    );
+    let host = rule.host();
+    let (nodes, _) = semantics::android_nodes(host);
+    for tag in ["alan", "satır"] {
+        let id = id(&rule, tag);
+        assert!(nodes.iter().any(|n| n.id == id), "{tag} isn't in the tree of what shows");
+        let bounds = rule.on_node_with_tag(tag).get_touch_bounds_in_root();
+        assert!(
+            (bounds.top + bounds.bottom) / 2.0 > 250.0,
+            "{tag}'s touch bounds {bounds:?} aren't where the popup is"
+        );
+    }
+    let shown = nodes.iter().find(|n| n.id == id(&rule, "alan")).expect("the field");
+    assert_eq!(shown.value, "ko");
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -292,6 +342,7 @@ fn main() {
             a_screen_is_androids_virtual_views_and_takes_talkbacks_actions,
         ),
         ("texts_are_captured_translated_and_autofilled", texts_are_captured_translated_and_autofilled),
+        ("a_popups_clickable_nodes_down_the_window_are_shown", a_popups_clickable_nodes_down_the_window_are_shown),
         (
             "a_long_screenshot_captures_the_deepest_tallest_scrollable",
             a_long_screenshot_captures_the_deepest_tallest_scrollable,

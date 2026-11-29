@@ -30,7 +30,8 @@ import android.view.accessibility.AccessibilityNodeInfo
  * - `log:<text>`: `<text>` logged (tag kompoz-probe), for a run's driver to act on (`cargo xtask android ci-emulator`
  *   types with `adb shell input text` once the probe says the field is focused); `await:<text>=<ms>`: until a node
  *   says `<text>` (what was typed, arriving through the IME), at most `<ms>`, the focused field's text logged as it
- *   changes (`field: <text>`: the driver types a key once the field shows the one before); `awaitfocus:<ms>`:
+ *   changes (`field: <text>`: the driver types a key once the field shows the one before; not found: the tree
+ *   then); `awaitfocus:<ms>`:
  *   until a field of the app's window has the input focus, at most `<ms>` (a click's focus lands with a later
  *   frame: seconds on an emulator's software GPU, and keys typed before it go nowhere).
  *
@@ -252,6 +253,12 @@ class A11yProbe : Instrumentation() {
                     found?.let { "found " + line(it) }
                         ?: "FAIL no node said \"$target\" in ${value}ms (the focused field said $last)",
                 ).append('\n')
+                // (Not found: the tree as the service saw it then — the field may hold the text and be missing from
+                // the tree, or be in it without the text; the driver's screenshot says what the screen showed.)
+                if (found == null) {
+                    out.append("the tree then:\n")
+                    root(1_000)?.let { dump(it, 1, out) } ?: out.append("  (no window of the app's)\n")
+                }
             }
             // The system's clipboard as another app sets and reads it (KompozClipboard's side is the app's).
             "setclip" -> {

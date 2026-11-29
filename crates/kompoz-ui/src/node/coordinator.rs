@@ -1023,7 +1023,9 @@ impl NodeCoordinator {
             let Some(up) = c.wrapped_by() else { break };
             c = up;
         }
-        bounds
+        // (In the root's coordinates as `LayoutCoordinates::bounds_in_root` gives them: moved by where the root is
+        // placed — a popup's root by where the popup is — so the two compare, as accessibility's shown nodes do.)
+        bounds.translate(root.local_to_root(Offset::Zero))
     }
 
     /// [`rect_in_parent`](Self::rect_in_parent) of touch bounds (Compose's `rectInParent(clipBounds = false,

@@ -246,7 +246,8 @@ fn wait_for_text(o: &Options, text: &str, timeout: Duration) -> Result<UiNode, S
 /// bar's, opened in place: its frames come seconds later on an emulator's software GPU); once it says so (its log),
 /// the IME is waited for — the keyboard shown, its connection the app's view's, the app's window the focused one (a
 /// system dialog over it would take the keys) — and the text typed; the probe waits for the field to say it. A
-/// failure says how the IME and the windows were, their dumps kept.
+/// failure says how the IME and the windows were, their dumps kept, with the screen when the keys didn't show
+/// (`ime-screen.png`) and the probe's tree then (in `ime-probe.txt`).
 fn ime(o: &Options, out: &Path) -> Result<(), String> {
     adb(o, &["shell", "am", "force-stop", PACKAGE])?;
     adb(o, &["logcat", "-c"])?;
@@ -283,6 +284,13 @@ fn ime(o: &Options, out: &Path) -> Result<(), String> {
         }
         if ime.ready() {
             typed = type_key_by_key(o);
+            // (The screen as the keys left it, while the probe still waits: what the field shows there and what the
+            // probe's tree — its failure's dump — has may differ.)
+            if typed.is_err()
+                && let Ok(png) = adb_output(o, &["exec-out", "screencap", "-p"], None)
+            {
+                let _ = fs::write(out.join("ime-screen.png"), png);
+            }
         }
     }
     let output = probe.wait_with_output().map_err(|e| format!("adb: {e}"))?;
