@@ -156,9 +156,21 @@ fn duration_ms(text: &str) -> Option<u64> {
 
 /// The app's SurfaceView layer in `dumpsys SurfaceFlinger --list` (where KompozR's frames are: its BLAST layer,
 /// "SurfaceView[dev.kompozr.showcase/dev.kompozr.showcase.MainActivity](BLAST)#1234"), not its background's.
+/// Android 16 lists each layer as "RequestedLayerState{<name> parentId=… z=…}": the name inside is what
+/// `--latency` takes (with its leading hash, "9f3e5fa SurfaceView[…](BLAST)#1234").
 fn app_layer(list: &str) -> Option<String> {
-    let ours = |l: &&str| l.contains(PACKAGE) && l.contains("SurfaceView") && !l.contains("Background for");
-    let mut layers: Vec<&str> = list.lines().map(str::trim).filter(ours).collect();
+    let name = |l: &str| -> String {
+        let l = l.trim();
+        match l.strip_prefix("RequestedLayerState{") {
+            Some(inner) => {
+                let inner = inner.strip_suffix('}').unwrap_or(inner);
+                inner.split(" parentId=").next().unwrap_or(inner).trim().to_string()
+            }
+            None => l.to_string(),
+        }
+    };
+    let ours = |l: &String| l.contains(PACKAGE) && l.contains("SurfaceView") && !l.contains("Background for");
+    let mut layers: Vec<String> = list.lines().map(name).filter(ours).collect();
     layers.sort_by_key(|l| !l.contains("(BLAST)"));
     layers.first().map(|l| l.to_string())
 }
@@ -402,6 +414,17 @@ mod tests {
             Some("SurfaceView[dev.kompozr.showcase/dev.kompozr.showcase.MainActivity](BLAST)#119")
         );
         assert_eq!(app_layer("com.android.systemui/StatusBar#40\n"), None);
+        // Android 16's list (a Xiaomi 14 Ultra's).
+        let list16 = "RequestedLayerState{Background for 9f3e5fa SurfaceView[dev.kompozr.showcase/dev.kompozr.\
+                      showcase.MainActivity]#19139 parentId=19137 relativeParentId=19134 z=-2147483648}\n\
+                      RequestedLayerState{9f3e5fa SurfaceView[dev.kompozr.showcase/dev.kompozr.showcase.MainActivity]\
+                      #19137 parentId=19136 relativeParentId=19134 z=-2}\n\
+                      RequestedLayerState{9f3e5fa SurfaceView[dev.kompozr.showcase/dev.kompozr.showcase.MainActivity]\
+                      (BLAST)#19138 parentId=19137}\n";
+        assert_eq!(
+            app_layer(list16).as_deref(),
+            Some("9f3e5fa SurfaceView[dev.kompozr.showcase/dev.kompozr.showcase.MainActivity](BLAST)#19138")
+        );
         // 120 Hz: frames each period, one refresh missed (two periods), one pending, empty slots.
         let p = 8_333_333;
         let mut text = format!("{p}\n0 0 0\n");
