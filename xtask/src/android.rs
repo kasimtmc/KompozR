@@ -23,11 +23,30 @@
 //!     lacks them. With --out: the report and the dump kept there. With --autofill the probe's own autofill
 //!     service (ProbeAutofillService: it logs the structure it is given, offers "KompozR probe") is the device's
 //!     for the run (an emulator has none), its log shown after.
+//! cargo xtask android ci-emulator [--serial <device>] [--apk <apk>] [--out <dir>]
+//!     what CI's emulator job checks, on an emulator (ci.rs): the APK installed (built for x86_64 without --apk);
+//!     the app's scripted shots against its headless run's; its accessibility (`a11y`); text typed through the IME
+//!     arriving in a field; a deep link, cold and to the running app; process death (HOME, `am kill`, relaunch: the
+//!     state restored); rotation (the landscape layout's shots against the headless run's at that size). Logcat
+//!     and the shots kept in <dir> (target/android-ci).
+//! cargo xtask android foreground [--serial <device>]
+//!     fails if the device's screen shows another app in use (phone.rs): what every task that runs the app on a
+//!     phone (not an emulator) checks first, so the user's own apps are never interrupted
+//! cargo xtask android latency [--serial <device>] [--seconds <s>] [--script "<script>"] [--option N=V]…
+//!     SurfaceFlinger's frame latency of the app's surface (`dumpsys SurfaceFlinger --latency`): the refresh rate,
+//!     the frames' intervals, the late ones (the 120 Hz check); the app as it runs for <s> seconds, or run by a script
+//! cargo xtask android cold-start [--serial <device>] [--runs <n>]
+//!     the app started cold <n> times (`am start -W -S`): its launch times (the activity's first frame, as the system
+//!     measures it) and the first frame KompozR drew (its log's), with their median
 //! ```
 //!
 //! Gradle runs offline without a daemon (`--offline --no-daemon`: everything it needs is in ~/.gradle). The SDK is
 //! `ANDROID_HOME`'s (else ~/Android/Sdk), adb its platform-tools' one.
 
+mod ci;
+mod phone;
+
+use crate::xml;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -47,10 +66,27 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
         "build" => build(workspace, &options).map(|_| ()),
         "install" => {
             let apk = build(workspace, &options)?;
+            phone::guard(&options)?;
             adb(&options, &["install", "-r", &apk.to_string_lossy()])
         }
-        "shots" => shots(workspace, &options),
-        "a11y" => a11y(&options),
+        "shots" => {
+            phone::guard(&options)?;
+            shots(workspace, &options)
+        }
+        "a11y" => {
+            phone::guard(&options)?;
+            a11y(&options)
+        }
+        "ci-emulator" => ci::run(workspace, &options),
+        "foreground" => phone::foreground(&options),
+        "latency" => {
+            phone::guard(&options)?;
+            phone::latency(&options)
+        }
+        "cold-start" => {
+            phone::guard(&options)?;
+            phone::cold_start(&options)
+        }
         "compare" => match options.free.as_slice() {
             [a, b] => compare(Path::new(a), Path::new(b)),
             _ => Err(USAGE.into()),
@@ -62,9 +98,13 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
 const USAGE: &str = "usage: cargo xtask android build|install [--abi <abi>]… [--release] [--serial <device>] | \
                      cargo xtask android shots --out <dir> --script <script> [--serial <device>] [--option N=V]… \
                      [--headless --abi <abi>] [--timeout <s>] | cargo xtask android compare <dir> <dir> | \
-                     cargo xtask android a11y [--serial <device>] [--steps <steps>] [--autofill] [--out <dir>]";
+                     cargo xtask android a11y [--serial <device>] [--steps <steps>] [--autofill] [--out <dir>] | \
+                     cargo xtask android ci-emulator [--serial <device>] [--apk <apk>] [--out <dir>] | \
+                     cargo xtask android foreground [--serial <device>] | cargo xtask android latency [--serial \
+                     <device>] [--seconds <s>] [--script <script>] [--option N=V]… | cargo xtask android cold-start \
+                     [--serial <device>] [--runs <n>]";
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Options {
     abis: Vec<String>,
     release: bool,
@@ -76,12 +116,18 @@ struct Options {
     options: Vec<(String, String)>,
     headless: bool,
     timeout: Duration,
+    /// ci-emulator: the APK to install (else built).
+    apk: Option<PathBuf>,
+    /// latency: how long the app is watched.
+    seconds: u64,
+    /// cold-start: how many starts.
+    runs: usize,
     free: Vec<String>,
 }
 
 impl Options {
     fn parse(args: &[&str]) -> Result<Options, String> {
-        let mut o = Options { timeout: Duration::from_secs(600), ..Options::default() };
+        let mut o = Options { timeout: Duration::from_secs(600), seconds: 10, runs: 5, ..Options::default() };
         let mut it = args.iter();
         while let Some(&arg) = it.next() {
             let mut value = || it.next().map(|v| v.to_string()).ok_or(format!("{arg}: a value is missing"));
@@ -99,6 +145,15 @@ impl Options {
                     o.options.push((name.to_string(), value.to_string()));
                 }
                 "--headless" => o.headless = true,
+                "--apk" => o.apk = Some(PathBuf::from(value()?)),
+                "--seconds" => {
+                    let v = value()?;
+                    o.seconds = v.parse().map_err(|_| format!("--seconds {v}: not seconds"))?;
+                }
+                "--runs" => {
+                    let v = value()?;
+                    o.runs = v.parse().ok().filter(|&n| n > 0).ok_or(format!("--runs {v}: not a count"))?;
+                }
                 "--timeout" => {
                     let v = value()?;
                     o.timeout = Duration::from_secs(v.parse().map_err(|_| format!("--timeout {v}: not seconds"))?);
@@ -207,11 +262,29 @@ fn shots(workspace: &Path, o: &Options) -> Result<(), String> {
 /// The app run by `script`: its options written into its files, started, waited for until its script ends it;
 /// its shots pulled; its log (logcat's "kompoz" lines).
 fn app_shots(o: &Options, script: &str, out: &Path) -> Result<String, String> {
-    let files = |command: &str| -> Result<Vec<u8>, String> {
-        adb_output(o, &["shell", "run-as", PACKAGE, "sh", "-c", &quoted(command)], None)
-    };
+    start_scripted(o, script)?;
+    let log = await_end(o)?;
+    let listed = String::from_utf8_lossy(&run_as(o, "ls files")?).into_owned();
+    for name in listed.split_whitespace().filter(|n| n.ends_with(".png")) {
+        let png = adb_output(o, &["exec-out", "run-as", PACKAGE, "cat", &format!("files/{name}")], None)?;
+        std::fs::write(out.join(name), png).map_err(|e| format!("{name}: {e}"))?;
+    }
+    if log.contains("kompoz: a panic in") {
+        return Err(format!("the app panicked; its log:\n{log}"));
+    }
+    Ok(log)
+}
+
+/// `command` run by `sh` as the app (`run-as`: its files' directory the current one), its output.
+fn run_as(o: &Options, command: &str) -> Result<Vec<u8>, String> {
+    adb_output(o, &["shell", "run-as", PACKAGE, "sh", "-c", &quoted(command)], None)
+}
+
+/// The app started anew by `script`: its last run's shots and options deleted, the options and the script written
+/// into its files (KompozR's android::configuration reads them there), logcat cleared.
+fn start_scripted(o: &Options, script: &str) -> Result<(), String> {
     adb(o, &["shell", "am", "force-stop", PACKAGE])?;
-    files("rm -f files/*.png files/kompoz-*")?;
+    run_as(o, "rm -f files/*.png files/kompoz-*")?;
     let mut options = o.options.clone();
     options.push(("KOMPOZ_SCRIPT".into(), script.to_string()));
     for (name, value) in &options {
@@ -221,7 +294,12 @@ fn app_shots(o: &Options, script: &str, out: &Path) -> Result<String, String> {
         adb_output(o, &["exec-in", "run-as", PACKAGE, "sh", "-c", &write], Some(value.as_bytes()))?;
     }
     adb(o, &["logcat", "-c"])?;
-    adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])?;
+    adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])
+}
+
+/// Until the app's script has ended it (its log says so, or that it panicked), at most `o.timeout`; its options
+/// deleted then (its next start an ordinary one); its log.
+fn await_end(o: &Options) -> Result<String, String> {
     let started = Instant::now();
     let log = loop {
         let log = String::from_utf8_lossy(&adb_output(o, &["logcat", "-d", "-s", "kompoz:*"], None)?).into_owned();
@@ -229,21 +307,12 @@ fn app_shots(o: &Options, script: &str, out: &Path) -> Result<String, String> {
             break log;
         }
         if started.elapsed() > o.timeout {
-            let _ = files("rm -f files/kompoz-*");
+            let _ = run_as(o, "rm -f files/kompoz-*");
             return Err(format!("the app didn't end in {:?}; its log:\n{log}", o.timeout));
         }
         std::thread::sleep(Duration::from_secs(2));
     };
-    // (Its next start an ordinary one.)
-    files("rm -f files/kompoz-*")?;
-    let listed = String::from_utf8_lossy(&files("ls files")?).into_owned();
-    for name in listed.split_whitespace().filter(|n| n.ends_with(".png")) {
-        let png = adb_output(o, &["exec-out", "run-as", PACKAGE, "cat", &format!("files/{name}")], None)?;
-        std::fs::write(out.join(name), png).map_err(|e| format!("{name}: {e}"))?;
-    }
-    if log.contains("kompoz: a panic in") {
-        return Err(format!("the app panicked; its log:\n{log}"));
-    }
+    run_as(o, "rm -f files/kompoz-*")?;
     Ok(log)
 }
 
@@ -307,40 +376,166 @@ fn a11y(o: &Options) -> Result<(), String> {
         adb(o, &["shell", "settings", "put", "secure", "autofill_service", AUTOFILL_SERVICE])?;
         adb(o, &["logcat", "-c"])?;
     }
-    let run = format!("am instrument -w -e steps {} {PROBE}", quoted(steps));
-    let output = adb_output(o, &["shell", &run], None);
+    let output = adb_output(o, &["shell", &probe_command(o, steps)], None);
     if o.autofill {
         let log = adb_output(o, &["logcat", "-d", "-s", "kompoz-probe:*"], None).unwrap_or_default();
         println!("{}", String::from_utf8_lossy(&log));
         adb(o, &["shell", "settings", "delete", "secure", "autofill_service"])?;
     }
     let output = String::from_utf8_lossy(&output?).into_owned();
-    // (`am instrument -w` prints the result's bundle: INSTRUMENTATION_RESULT: result=… lines, then its code.)
-    let report = output.split_once("result=").map_or(output.as_str(), |(_, r)| r);
-    let report = report.split("INSTRUMENTATION_CODE").next().unwrap_or(report).trim_end();
-    println!("{report}");
     if let Some(out) = &o.out {
         std::fs::write(out.join("probe.txt"), &output).map_err(|e| format!("{}: {e}", out.display()))?;
     }
+    let report = probe_report(&output)?;
+    println!("{report}");
+    // The tree as UI Automator dumps it (the app still shown: the probe's activity is the app's).
+    adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])?;
+    std::thread::sleep(Duration::from_secs(3));
+    let xml = dump_ui(o)?;
+    if let Some(out) = &o.out {
+        std::fs::write(out.join("uiautomator.xml"), &xml).map_err(|e| format!("{}: {e}", out.display()))?;
+    }
+    let summary = ui_summary(&ui_nodes(&xml)?);
+    println!("uiautomator: {summary:?}");
+    summary.check()
+}
+
+/// The shell command that runs the probe with `steps` (until it finishes: `-w`); on an emulator, the system's
+/// dialog saying the app isn't responding answered "Wait" (`anrwait`: see [`dump_ui`]).
+fn probe_command(o: &Options, steps: &str) -> String {
+    let anr_wait = if is_emulator(o) { "-e anrwait 1 " } else { "" };
+    format!("am instrument -w {anr_wait}-e steps {} {PROBE}", quoted(steps))
+}
+
+/// The device is an emulator (its serial says so: `emulator-<port>`).
+fn is_emulator(o: &Options) -> bool {
+    o.serial.as_deref().is_some_and(|s| s.starts_with("emulator-"))
+}
+
+/// The probe's report in what `am instrument -w` printed (its result's bundle: `INSTRUMENTATION_RESULT: result=…`
+/// lines, then its code); an error if it failed or a step of it did ("FAIL").
+fn probe_report(output: &str) -> Result<String, String> {
+    let report = output.split_once("result=").map_or(output, |(_, r)| r);
+    let report = report.split("INSTRUMENTATION_CODE").next().unwrap_or(report).trim_end();
     if output.contains("error=") || !output.contains("INSTRUMENTATION_CODE: -1") {
         return Err(format!("the probe failed:\n{output}"));
     }
     let failed: Vec<&str> = report.lines().filter(|l| l.contains("FAIL")).collect();
     if !failed.is_empty() {
-        return Err(format!("{} steps failed: {failed:?}", failed.len()));
+        return Err(format!("{} steps failed: {failed:?}\n{report}", failed.len()));
     }
-    // The tree as UI Automator dumps it (the app still shown: the probe's activity is the app's).
-    adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])?;
-    std::thread::sleep(Duration::from_secs(3));
-    let path = "/sdcard/kompozr-a11y.xml";
-    let dumped = String::from_utf8_lossy(&adb_output(o, &["shell", "uiautomator", "dump", path], None)?).into_owned();
-    let xml = String::from_utf8_lossy(&adb_output(o, &["exec-out", "cat", path], None)?).into_owned();
-    if let Some(out) = &o.out {
-        std::fs::write(out.join("uiautomator.xml"), &xml).map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok(report.to_string())
+}
+
+/// What UI Automator sees on the screen now (`uiautomator dump`'s XML; the last dump's file deleted first: a dump
+/// that fails, as on an endless animation, leaves the one before). A dump that finds no window ("null root node
+/// returned by UiTestAutomationBridge": one shown a moment ago, a transition) is tried again, five times at most.
+/// On an emulator, a dialog saying the app isn't responding is answered "Wait" and the screen dumped again: its
+/// software GPU (lavapipe, SwiftShader) can take seconds over the app's first frame (its pipelines compiled), longer
+/// than the five seconds the system waits for the window's focus event. A phone's dialog is the user's: left alone.
+fn dump_ui(o: &Options) -> Result<String, String> {
+    let emulator = is_emulator(o);
+    let mut waited = 0;
+    loop {
+        let xml = dump_once(o)?;
+        let nodes = ui_nodes(&xml).unwrap_or_default();
+        match nodes.iter().find(|n| n.resource_id == ANR_WAIT) {
+            Some(wait) if emulator && waited < 5 => {
+                let (x, y) = wait.center();
+                println!("(the system says the app isn't responding: \"Wait\")");
+                adb(o, &["shell", "input", "tap", &x.to_string(), &y.to_string()])?;
+                waited += 1;
+                std::thread::sleep(Duration::from_secs(2));
+            }
+            _ => return Ok(xml),
+        }
     }
-    let summary = ui_summary(&xml);
-    println!("uiautomator: {} ({dumped}): {summary:?}", path);
-    summary.check()
+}
+
+/// The "Wait" button of the system's dialog saying an app isn't responding.
+const ANR_WAIT: &str = "android:id/aerr_wait";
+
+/// One `uiautomator dump` (see [`dump_ui`]).
+fn dump_once(o: &Options) -> Result<String, String> {
+    let path = "/sdcard/kompozr-ui.xml";
+    let mut why = String::new();
+    for _ in 0..5 {
+        adb_output(o, &["shell", "rm", "-f", path], None)?;
+        let dumped = adb_command(o)
+            .args(["shell", "uiautomator", "dump", path, "2>&1"])
+            .output()
+            .map_err(|e| format!("adb: {e}"))?;
+        let xml = adb_output(o, &["exec-out", "cat", path], None).unwrap_or_default();
+        let xml = String::from_utf8_lossy(&xml).into_owned();
+        if xml.contains("<hierarchy") {
+            return Ok(xml);
+        }
+        why = String::from_utf8_lossy(&dumped.stdout).trim().to_string();
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    Err(format!("uiautomator dump: {why}"))
+}
+
+/// A node of a `uiautomator dump`: what it is, says and does, where it is (px on the screen).
+#[derive(Clone, Debug, Default, PartialEq)]
+struct UiNode {
+    package: String,
+    resource_id: String,
+    class: String,
+    text: String,
+    description: String,
+    clickable: bool,
+    checkable: bool,
+    checked: bool,
+    selected: bool,
+    scrollable: bool,
+    /// left, top, right, bottom.
+    bounds: [i32; 4],
+}
+
+impl UiNode {
+    /// Its text or its description is `text`.
+    fn says(&self, text: &str) -> bool {
+        self.text == text || self.description == text
+    }
+
+    /// Its middle (where a tap on it lands).
+    fn center(&self) -> (i32, i32) {
+        ((self.bounds[0] + self.bounds[2]) / 2, (self.bounds[1] + self.bounds[3]) / 2)
+    }
+}
+
+/// The nodes of a `uiautomator dump` (its `<node …>` elements, depth first).
+fn ui_nodes(text: &str) -> Result<Vec<UiNode>, String> {
+    fn visit(e: &xml::Element, out: &mut Vec<UiNode>) {
+        if e.name == "node" {
+            let a = |name: &str| e.attribute(name).unwrap_or("").to_string();
+            let yes = |name: &str| e.attribute(name) == Some("true");
+            // ("[0,63][1080,210]")
+            let numbers: Vec<i32> =
+                a("bounds").split(|c: char| !(c.is_ascii_digit() || c == '-')).filter_map(|n| n.parse().ok()).collect();
+            out.push(UiNode {
+                package: a("package"),
+                resource_id: a("resource-id"),
+                class: a("class"),
+                text: a("text"),
+                description: a("content-desc"),
+                clickable: yes("clickable"),
+                checkable: yes("checkable"),
+                checked: yes("checked"),
+                selected: yes("selected"),
+                scrollable: yes("scrollable"),
+                bounds: numbers.try_into().unwrap_or_default(),
+            });
+        }
+        for child in e.elements() {
+            visit(child, out);
+        }
+    }
+    let root = xml::parse(text).map_err(|e| format!("uiautomator's dump: {e}"))?;
+    let mut out = Vec::new();
+    visit(&root, &mut out);
+    Ok(out)
 }
 
 /// What a `uiautomator dump` of the app shows: its nodes, their classes, those with texts, those clickable,
@@ -368,28 +563,16 @@ impl UiSummary {
     }
 }
 
-/// The app's nodes in a `uiautomator dump` (its `<node …>` elements of the app's package).
-fn ui_summary(xml: &str) -> UiSummary {
-    let attribute = |node: &str, name: &str| -> Option<String> {
-        let start = node.find(&format!(" {name}=\""))? + name.len() + 3;
-        let end = node[start..].find('"')? + start;
-        Some(node[start..end].to_string())
-    };
+/// The app's nodes in a dump, summed up.
+fn ui_summary(nodes: &[UiNode]) -> UiSummary {
     let mut s = UiSummary::default();
-    for node in xml.split("<node ").skip(1) {
-        let node = node.split('>').next().unwrap_or(node);
-        if attribute(node, "package").as_deref() != Some(PACKAGE) {
-            continue;
-        }
+    for node in nodes.iter().filter(|n| n.package == PACKAGE) {
         s.nodes += 1;
-        *s.classes.entry(attribute(node, "class").unwrap_or_default()).or_default() += 1;
-        if attribute(node, "text").is_some_and(|t| !t.is_empty()) {
-            s.texts += 1;
-        }
-        let yes = |name: &str| attribute(node, name).as_deref() == Some("true");
-        s.clickable += yes("clickable") as usize;
-        s.checkable += yes("checkable") as usize;
-        s.scrollable += yes("scrollable") as usize;
+        *s.classes.entry(node.class.clone()).or_default() += 1;
+        s.texts += !node.text.is_empty() as usize;
+        s.clickable += node.clickable as usize;
+        s.checkable += node.checkable as usize;
+        s.scrollable += node.scrollable as usize;
     }
     s
 }
@@ -416,4 +599,70 @@ fn compare(a: &Path, b: &Path) -> Result<(), String> {
     }
     println!("{} shots the same: {left:?}", left.len());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{UiNode, option_file, probe_report, quoted, ui_nodes, ui_summary};
+
+    #[test]
+    fn uiautomators_dump_is_read() {
+        let xml = "<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation=\"0\">\
+                   <node index=\"0\" text=\"\" class=\"android.widget.FrameLayout\" package=\"dev.kompozr.showcase\" \
+                   content-desc=\"\" clickable=\"false\" bounds=\"[0,0][1080,2400]\">\
+                   <node index=\"0\" text=\"Material\" class=\"android.widget.Button\" package=\"dev.kompozr.showcase\" \
+                   content-desc=\"\" checkable=\"false\" checked=\"false\" clickable=\"true\" selected=\"true\" \
+                   scrollable=\"false\" bounds=\"[810,2200][1080,2337]\" />\
+                   <node index=\"1\" text=\"Yakındaki &amp; yerler\" class=\"android.widget.TextView\" \
+                   package=\"dev.kompozr.showcase\" content-desc=\"\" bounds=\"[40,300][600,380]\" />\
+                   <node index=\"2\" text=\"\" class=\"android.widget.Switch\" package=\"dev.kompozr.showcase\" \
+                   content-desc=\"Koyu\" checkable=\"true\" checked=\"true\" clickable=\"true\" \
+                   bounds=\"[900,100][1040,180]\" />\
+                   </node>\
+                   <node index=\"1\" text=\"12:00\" class=\"android.widget.TextView\" package=\"com.android.systemui\" \
+                   bounds=\"[0,0][100,60]\" /></hierarchy>";
+        let nodes = ui_nodes(xml).unwrap();
+        assert_eq!(nodes.len(), 5);
+        let tab = &nodes[1];
+        assert_eq!(
+            tab,
+            &UiNode {
+                package: "dev.kompozr.showcase".into(),
+                class: "android.widget.Button".into(),
+                text: "Material".into(),
+                clickable: true,
+                selected: true,
+                bounds: [810, 2200, 1080, 2337],
+                ..UiNode::default()
+            }
+        );
+        assert_eq!(tab.center(), (945, 2268));
+        assert!(nodes[2].says("Yakındaki & yerler") && nodes[3].says("Koyu") && nodes[3].checked);
+        // Only the app's nodes are summed up: four, two with texts, two clickable, one checkable.
+        let summary = ui_summary(&nodes);
+        assert_eq!((summary.nodes, summary.texts, summary.clickable, summary.checkable), (4, 2, 2, 1));
+        assert!(summary.check().is_ok());
+        assert!(ui_summary(&nodes[4..]).check().is_err());
+        assert!(ui_nodes("<hierarchy><node").is_err());
+    }
+
+    #[test]
+    fn the_probes_report_is_read() {
+        let ok = "INSTRUMENTATION_RESULT: result=> dump\nButton text=\"Material\"\n> click:Material\ndone Button\n\
+                  INSTRUMENTATION_CODE: -1\n";
+        assert_eq!(probe_report(ok).unwrap(), "> dump\nButton text=\"Material\"\n> click:Material\ndone Button");
+        let failed = ok.replace("done Button", "FAIL not done Button");
+        assert!(probe_report(&failed).unwrap_err().contains("1 steps failed"));
+        let crashed = "INSTRUMENTATION_RESULT: error=FAIL IllegalStateException: no window\nINSTRUMENTATION_CODE: 0\n";
+        assert!(probe_report(crashed).is_err());
+        assert!(probe_report("").is_err());
+    }
+
+    #[test]
+    fn options_and_words_are_written_as_the_device_reads_them() {
+        assert_eq!(option_file("KOMPOZ_SCRIPT"), "kompoz-script");
+        assert_eq!(option_file("KOMPOZ_SCALE"), "kompoz-scale");
+        assert_eq!(quoted("wait 30; shot a.png"), "'wait 30; shot a.png'");
+        assert_eq!(quoted("it's"), "'it'\\''s'");
+    }
 }

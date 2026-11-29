@@ -1438,4 +1438,56 @@ mod tests {
         assert!((progress_step(0.5, 0.0, 1.0, 0, true) - 0.55).abs() < 1e-6);
         assert_eq!(progress_step(2.0, 0.0, 10.0, 4, false), 0.0);
     }
+
+    #[test]
+    fn axes_classes_edits_and_buffers() {
+        // A scroll axis scrolls forward toward its max, backward toward 0; reversed (reverseScrolling), the other
+        // way round; at both ends, neither.
+        let axis = |value, max, reverse| ScrollAxis { value, max, reverse };
+        let ways = |a: ScrollAxis| (a.can_scroll_forward(), a.can_scroll_backward());
+        assert_eq!(ways(axis(0.0, 100.0, false)), (true, false));
+        assert_eq!(ways(axis(50.0, 100.0, false)), (true, true));
+        assert_eq!(ways(axis(100.0, 100.0, false)), (false, true));
+        assert_eq!(ways(axis(0.0, 100.0, true)), (false, true));
+        assert_eq!(ways(axis(100.0, 100.0, true)), (true, false));
+        assert_eq!(ways(axis(0.0, 0.0, false)), (false, false));
+        // Every role's Android class (Compose's toLegacyClassName): a tab's and a carousel's none.
+        let roles = [
+            (Role::Button, Some("android.widget.Button")),
+            (Role::Checkbox, Some("android.widget.CheckBox")),
+            (Role::Switch, Some("android.widget.Switch")),
+            (Role::RadioButton, Some("android.widget.RadioButton")),
+            (Role::Image, Some("android.widget.ImageView")),
+            (Role::DropdownList, Some("android.widget.Spinner")),
+            (Role::ValuePicker, Some("android.widget.NumberPicker")),
+            (Role::Tab, None),
+            (Role::Carousel, None),
+        ];
+        for (role, class) in roles {
+            assert_eq!(legacy_class_name(role), class, "{role:?}");
+        }
+        // Texts' edits in UTF-16 units: an emoji two of them; the same text no edit; all replaced.
+        assert_eq!(utf16_edit("a😀b", "ab"), (1, 2, 0));
+        assert_eq!(utf16_edit("ab", "a😀😀b"), (1, 0, 4));
+        assert_eq!(utf16_edit("çay", "çay"), (3, 0, 0));
+        assert_eq!(utf16_edit("abc", "xyz"), (0, 3, 3));
+        assert_eq!(utf16_edit("", "ğ"), (0, 0, 1));
+        // The buffer: little-endian ints, longs, floats and bools, strings as their UTF-8 length and bytes (-1:
+        // none), rects as four floats.
+        let mut w = Writer::default();
+        w.int(-2);
+        w.long(1 << 33);
+        w.float(1.5);
+        w.bool(true);
+        w.str(Some("ş"));
+        w.str(None);
+        w.rect(rect(0.0, 1.0, 2.0, 3.0));
+        let mut expected = vec![0xfe, 0xff, 0xff, 0xff, 0, 0, 0, 0, 2, 0, 0, 0];
+        expected.extend(1.5f32.to_le_bytes());
+        expected.extend([1, 0, 0, 0, 2, 0, 0, 0, 0xc5, 0x9f, 0xff, 0xff, 0xff, 0xff]);
+        for v in [0.0f32, 1.0, 2.0, 3.0] {
+            expected.extend(v.to_le_bytes());
+        }
+        assert_eq!(w.0, expected);
+    }
 }

@@ -15,10 +15,12 @@
 //! cargo xtask showcase-shots compare|reference …
 //!                                the showcase's shots against the C++ Kompoz showcase's: builds the showcase
 //!                                (release) and runs its showcase-shots with the rest (examples/showcase, shots.rs)
-//! cargo xtask android build|install|shots|compare …
+//! cargo xtask android build|install|shots|compare|a11y|ci-emulator|foreground|latency|cold-start …
 //!                                the showcase on Android: its APK built (Gradle offline, the library by
 //!                                cargo-ndk), installed, run by a script on a device or emulator, its shots pulled
-//!                                and compared with its headless run's on the device (android.rs)
+//!                                and compared with its headless run's on the device, its accessibility probed; CI's
+//!                                emulator checks (ci.rs); the phones' foreground guard, frame latency and cold
+//!                                start (phone.rs) (android.rs)
 //! cargo xtask web-gpu-test [--firefox] [--gpu] [--release] [names…]
 //!                                kompoz-gpu's GPU tests in a headless browser on WebGPU (Chrome's SwiftShader, the
 //!                                GPU with --gpu, or Firefox), built for the web on its nightly (web_gpu_test.rs)
@@ -61,9 +63,9 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      cargo xtask adaptive-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
                      showcase-shots compare [--showcase <binary>] [--out <dir>] | cargo xtask showcase-shots reference \
                      --cpp <binary> --revision <commit> | cargo xtask web-gpu-test [--firefox] [--gpu] [--release] \
-                     [names…] | cargo xtask android build|install|shots|compare … (cargo xtask android for its \
-                     usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox] [--gpu] \
-                     [--release] [apps…] | cargo xtask tzdata [--check]";
+                     [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
+                     android for its usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox] \
+                     [--gpu] [--release] [apps…] | cargo xtask tzdata [--check]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();

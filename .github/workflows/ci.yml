@@ -386,6 +386,110 @@ jobs:
           name: kompozr-showcase-android
           path: examples/showcase/android/app/build/outputs/apk/debug/app-debug.apk
 
+  # Android on an emulator (stage 15 A4): the android job's APK on an API 34 x86_64 emulator (google_apis; KVM; its
+  # GPU the host's software renderer, `-gpu swiftshader_indirect`: GLES on SwiftShader, Vulkan 1.1 through gfxstream
+  # on the emulator's own lavapipe, `-feature ForceLavapipeForSoftwareRendering`. On SwiftShader's Vulkan the first
+  # app process presents, but once one has died every later one's presents time out ("Timeout when waiting for the
+  # Qsri fence"): black frames, seconds each; lavapipe hasn't that. SwiftShader takes the shaders too, as their
+  # SPIR-V carries no OpSource, which it refuses for Slang's. The emulator's build pinned: the one the steps were run
+  # on locally, with that feature), checked by `cargo xtask android ci-emulator` as a local run is
+  # (xtask/src/android/ci.rs): the app's scripted shots against the showcase's headless run on the emulator (pixel
+  # for pixel), the accessibility tree (the debug build's probe and `uiautomator dump`), text typed through the IME,
+  # the deep link (cold and to the running app), process death (HOME, `am kill`, relaunch: state restored),
+  # rotation (the landscape layout's shots against the headless run's). Logcat and the shots kept as an artifact.
+  # On main and by hand only (about 20 minutes); the system image and the AVD (with its booted snapshot) cached.
+  android-emulator:
+    if: github.event_name != 'pull_request'
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: "29.0.14206865"
+      CARGO_NDK_VERSION: "4.1.2"
+      EMULATOR_BUILD: "16740729" # 37.2.13
+      EMULATOR_OPTIONS: >-
+        -no-window -gpu swiftshader_indirect -feature ForceLavapipeForSoftwareRendering -noaudio -no-boot-anim
+        -camera-back none
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: kompozr-showcase-android
+          path: android-apk
+      - uses: actions/cache@v4
+        id: ndk
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ env.NDK_VERSION }}
+          key: android-ndk-${{ env.NDK_VERSION }}
+      - name: The NDK (the headless program's)
+        if: steps.ndk.outputs.cache-hit != 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+      # (Built before the emulator runs, as the xtask builds them: there they are up to date.)
+      - name: xtask and the showcase's headless program for x86_64
+        run: |
+          cargo build -p xtask
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" \
+            cargo ndk -t x86_64 --platform 29 build -p showcase --bin showcase --profile android
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The system image and the AVD, cached
+        uses: actions/cache@v4
+        id: avd
+        with:
+          path: |
+            /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: android-avd-34-google_apis-x86_64-${{ env.EMULATOR_BUILD }}-lavapipe
+      - name: The AVD and its booted snapshot (a first run)
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: echo "The AVD's snapshot made for the cache."
+      # (The animations left on: the app follows the animator's scale and the headless run has none; the xtask sets
+      # them to 1. The runner's script runs line by line: one command.)
+      - name: cargo xtask android ci-emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android ci-emulator --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
+      - name: The emulator run's logcat and shots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator
+          path: android-ci/
+          if-no-files-found: ignore
+
   # The Windows platform on windows-latest (MSVC, the runner's own target): clippy for Windows' cfg; then on Mesa's
   # lavapipe as mesa-dist-win builds it for Windows (cached; registered as the system's Vulkan driver: the runner is
   # elevated, so the loader ignores VK_DRIVER_FILES; the runner's own driver has no surfaces) the workspace's tests

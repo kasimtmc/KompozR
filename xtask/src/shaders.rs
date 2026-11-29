@@ -28,6 +28,9 @@ struct Compiled {
     stage: String,
     entry: String,
     spirv: Vec<u8>,
+    /// What the stripped debug names called the module's interface: (id, name) and (struct id, member, name).
+    names: Vec<(u32, String)>,
+    member_names: Vec<(u32, u32, String)>,
     msl: Vec<u8>,
     wgsl: Vec<u8>,
 }
@@ -236,10 +239,150 @@ fn compile(
     // SPIR-V 1.3: what Vulkan 1.1 takes (every Vulkan Android device); entry points named as on the other targets.
     let spirv = slang("spirv", "spv", &["-DKOMPOZ_SPIRV", "-profile", "spirv_1_3", "-fvk-use-entrypoint-name"])?;
     run(Command::new(spirv_val).args(["--target-env", "vulkan1.1"]).arg(base.with_extension("spv")))?;
+    let words = spirv_words(&spirv).map_err(|e| format!("{stem}.slang ({entry}): {e}"))?;
+    let (names, member_names) = interface_names(&words);
+    let spirv: Vec<u8> = strip_debug(&words).iter().flat_map(|w| w.to_le_bytes()).collect();
+    // (What is committed is valid too.)
+    let stripped = base.with_extension("stripped.spv");
+    fs::write(&stripped, &spirv).map_err(|e| format!("{}: {e}", stripped.display()))?;
+    run(Command::new(spirv_val).args(["--target-env", "vulkan1.1"]).arg(&stripped))?;
     let msl = slang("metal", "metal", &[])?;
     let wgsl = rebind_wgsl(&String::from_utf8(slang("wgsl", "wgsl", &[])?).map_err(|_| "WGSL that isn't UTF-8")?)
         .map_err(|e| format!("{stem}.slang ({entry}): {e}"))?;
-    Ok(Compiled { stage: stage.to_string(), entry: entry.to_string(), spirv, msl, wgsl: wgsl.into_bytes() })
+    Ok(Compiled {
+        stage: stage.to_string(),
+        entry: entry.to_string(),
+        spirv,
+        names,
+        member_names,
+        msl,
+        wgsl: wgsl.into_bytes(),
+    })
+}
+
+/// The magic number a SPIR-V module starts with.
+const SPIRV_MAGIC: u32 = 0x0723_0203;
+
+/// A SPIR-V module's words (Slang writes little-endian): its header and whole instructions, else why not.
+fn spirv_words(bytes: &[u8]) -> Result<Vec<u32>, String> {
+    let (chunks, rest) = bytes.as_chunks::<4>();
+    let words: Vec<u32> = chunks.iter().map(|&b| u32::from_le_bytes(b)).collect();
+    if !rest.is_empty() || words.len() < 5 || words[0] != SPIRV_MAGIC {
+        return Err("SPIR-V: not a little-endian module".into());
+    }
+    let mut at = 5;
+    while at < words.len() {
+        let count = (words[at] >> 16) as usize;
+        if count == 0 || at + count > words.len() {
+            return Err(format!("SPIR-V: a broken instruction at word {at}"));
+        }
+        at += count;
+    }
+    Ok(words)
+}
+
+/// Each instruction of a module (its words after the header): (opcode, its operands).
+fn instructions(words: &[u32]) -> impl Iterator<Item = (u32, &[u32])> {
+    let mut at = 5;
+    std::iter::from_fn(move || {
+        let first = *words.get(at)?;
+        let count = (first >> 16) as usize;
+        let operands = &words[at + 1..at + count];
+        at += count;
+        Some((first & 0xffff, operands))
+    })
+}
+
+/// A literal string operand (UTF-8, nul-terminated, in little-endian words).
+fn literal(words: &[u32]) -> String {
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).take_while(|&b| b != 0).collect();
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+// The opcodes read here (SPIR-V's spec, 3.52).
+const OP_SOURCE_CONTINUED: u32 = 2;
+const OP_SOURCE: u32 = 3;
+const OP_SOURCE_EXTENSION: u32 = 4;
+const OP_NAME: u32 = 5;
+const OP_MEMBER_NAME: u32 = 6;
+const OP_STRING: u32 = 7;
+const OP_LINE: u32 = 8;
+const OP_EXTENSION: u32 = 10;
+const OP_EXT_INST_IMPORT: u32 = 11;
+const OP_EXT_INST: u32 = 12;
+const OP_DECORATE: u32 = 71;
+const OP_MEMBER_DECORATE: u32 = 72;
+const OP_NO_LINE: u32 = 317;
+const OP_MODULE_PROCESSED: u32 = 330;
+// Decorations: SpecId, Location, Offset.
+const SPEC_ID: u32 = 1;
+const LOCATION: u32 = 30;
+const OFFSET: u32 = 35;
+
+/// The module without its debug instructions: OpSource and what continues it, its extensions and strings, the
+/// names, the lines, OpModuleProcessed; and NonSemantic extended instruction sets (debug info, as
+/// NonSemantic.Shader.DebugInfo.100) with their instructions and SPV_KHR_non_semantic_info. Nothing else changes:
+/// the ids and their bound stay (spirv-opt's --strip-debug and --strip-nonsemantic, without SPIRV-Tools' optimizer).
+fn strip_debug(words: &[u32]) -> Vec<u32> {
+    let non_semantic: BTreeSet<u32> = instructions(words)
+        .filter(|&(op, w)| op == OP_EXT_INST_IMPORT && literal(&w[1..]).starts_with("NonSemantic."))
+        .map(|(_, w)| w[0])
+        .collect();
+    let mut out = words[..5].to_vec();
+    let mut at = 5;
+    for (op, w) in instructions(words) {
+        let whole = &words[at..at + 1 + w.len()];
+        at += whole.len();
+        let debug = matches!(
+            op,
+            OP_SOURCE_CONTINUED
+                | OP_SOURCE
+                | OP_SOURCE_EXTENSION
+                | OP_NAME
+                | OP_MEMBER_NAME
+                | OP_STRING
+                | OP_LINE
+                | OP_NO_LINE
+                | OP_MODULE_PROCESSED
+        ) || (op == OP_EXT_INST_IMPORT && non_semantic.contains(&w[0]))
+            || (op == OP_EXT_INST && non_semantic.contains(&w[2]))
+            || (op == OP_EXTENSION && literal(w) == "SPV_KHR_non_semantic_info");
+        if !debug {
+            out.extend_from_slice(whole);
+        }
+    }
+    out
+}
+
+/// What the module's names call its interface: the ids decorated with a location or a specialization id, the
+/// structs whose members have offsets (and those members), as (id, name) and (struct, member, name), sorted.
+fn interface_names(words: &[u32]) -> (Vec<(u32, String)>, Vec<(u32, u32, String)>) {
+    let mut decorated = BTreeSet::new();
+    let mut structs = BTreeSet::new();
+    for (op, w) in instructions(words) {
+        match op {
+            OP_DECORATE if w.len() >= 2 && (w[1] == LOCATION || w[1] == SPEC_ID) => {
+                decorated.insert(w[0]);
+            }
+            OP_MEMBER_DECORATE if w.len() >= 3 && w[2] == OFFSET => {
+                decorated.insert(w[0]);
+                structs.insert(w[0]);
+            }
+            _ => {}
+        }
+    }
+    let mut names = Vec::new();
+    let mut member_names = Vec::new();
+    for (op, w) in instructions(words) {
+        match op {
+            OP_NAME if decorated.contains(&w[0]) => names.push((w[0], literal(&w[1..]))),
+            OP_MEMBER_NAME if structs.contains(&w[0]) => member_names.push((w[0], w[1], literal(&w[2..]))),
+            _ => {}
+        }
+    }
+    names.sort();
+    member_names.sort();
+    (names, member_names)
 }
 
 /// WGSL bound as the WebGPU backend binds it (shaders.py's wgsl()): Slang leaves the uniforms (Vulkan's push
@@ -331,7 +474,9 @@ fn module(shaders: &[(String, Vec<Compiled>, u64)]) -> String {
     let mut s = String::from(
         "// Generated by `cargo xtask shaders` from crates/kompoz-gpu/shaders/*.slang: don't edit, run it.\n\
          \n\
-         use super::ShaderSource;\n",
+         use super::ShaderSource;\n\
+         #[cfg(test)]\n\
+         use super::InterfaceNames;\n",
     );
     for (stem, compiled, version) in shaders {
         for c in compiled {
@@ -348,6 +493,20 @@ fn module(shaders: &[(String, Vec<Compiled>, u64)]) -> String {
                 stage = c.stage,
                 entry = c.entry,
             ));
+            s.push_str(&format!(
+                "\n/// What {stem}.slang's `{entry}` called its interface in the SPIR-V's debug names (stripped from it).\n\
+                 #[cfg(test)]\n\
+                 pub const {name}_NAMES: InterfaceNames = InterfaceNames {{\n    names: &[\n",
+                entry = c.entry,
+            ));
+            for (id, n) in &c.names {
+                s.push_str(&format!("        ({id}, {n:?}),\n"));
+            }
+            s.push_str("    ],\n    members: &[\n");
+            for (id, member, n) in &c.member_names {
+                s.push_str(&format!("        ({id}, {member}, {n:?}),\n"));
+            }
+            s.push_str("    ],\n};\n");
         }
         s.push_str(&format!(
             "\n/// What {stem}.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their \
@@ -374,7 +533,75 @@ fn screaming(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{entry_points, rebind_wgsl, screaming};
+    use super::{entry_points, interface_names, rebind_wgsl, screaming, spirv_words, strip_debug};
+
+    /// A literal string's words (nul-terminated, padded).
+    fn string(s: &str) -> Vec<u32> {
+        let mut bytes = s.as_bytes().to_vec();
+        bytes.resize(bytes.len() / 4 * 4 + 4, 0);
+        bytes.as_chunks::<4>().0.iter().map(|&b| u32::from_le_bytes(b)).collect()
+    }
+
+    /// An instruction: its opcode and operands.
+    fn op(code: u32, operands: &[u32]) -> Vec<u32> {
+        let mut words = vec![((operands.len() as u32 + 1) << 16) | code];
+        words.extend_from_slice(operands);
+        words
+    }
+
+    #[test]
+    fn debug_instructions_are_stripped_and_the_interface_names_kept() {
+        let header = [0x0723_0203, 0x0001_0300, 0, 40, 0];
+        let capability = op(17, &[1]); // OpCapability Shader
+        let extension = op(10, &string("SPV_KHR_non_semantic_info"));
+        let glsl = op(11, &[[30].as_slice(), &string("GLSL.std.450")].concat());
+        let debug = op(11, &[[31].as_slice(), &string("NonSemantic.Shader.DebugInfo.100")].concat());
+        let source = op(3, &[11, 1]); // OpSource Slang 1
+        let file = op(7, &[[32].as_slice(), &string("path.slang")].concat());
+        let names = [
+            op(5, &[[5].as_slice(), &string("instance.edge")].concat()),
+            op(5, &[[6].as_slice(), &string("Uniforms_std430")].concat()),
+            op(5, &[[7].as_slice(), &string("local")].concat()),
+            op(6, &[[6, 0].as_slice(), &string("toClip")].concat()),
+        ];
+        let processed = op(330, &string("an optimizer"));
+        let location = op(71, &[5, 30, 0]);
+        let offset = op(72, &[6, 0, 35, 0]);
+        let inst = op(12, &[2, 33, 30, 4, 9]); // a GLSL.std.450 call: kept
+        let debug_inst = op(12, &[2, 34, 31, 1]); // a DebugInfo instruction: stripped
+        let line = op(8, &[32, 3, 1]);
+        let no_line = op(317, &[]);
+        let module: Vec<u32> = [
+            header.to_vec(),
+            capability.clone(),
+            extension,
+            glsl.clone(),
+            debug,
+            source,
+            file,
+            names.concat(),
+            processed,
+            location.clone(),
+            offset.clone(),
+            debug_inst,
+            line,
+            inst.clone(),
+            no_line,
+        ]
+        .concat();
+        let bytes: Vec<u8> = module.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let words = spirv_words(&bytes).unwrap();
+        assert_eq!(words, module);
+        // Only what isn't debug information, in its order, the header (and its id bound) as it was.
+        assert_eq!(strip_debug(&words), [header.to_vec(), capability, glsl, location, offset, inst].concat());
+        // The names of what has a location, of the block with offsets and of its members; `local` isn't one.
+        let (names, members) = interface_names(&words);
+        assert_eq!(names, [(5, "instance.edge".to_string()), (6, "Uniforms_std430".to_string())]);
+        assert_eq!(members, [(6, 0, "toClip".to_string())]);
+        // A module that isn't one, or is cut in an instruction: an error.
+        assert!(spirv_words(&bytes[..bytes.len() - 8]).is_err() && spirv_words(&bytes[..bytes.len() - 2]).is_err());
+        assert!(spirv_words(&[0; 20]).is_err());
+    }
 
     #[test]
     fn entry_points_are_shaders_pys() {

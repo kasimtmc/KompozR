@@ -262,4 +262,36 @@ mod tests {
         let notices = encode_notices(&[Notice::Done { commit: true }, Notice::Exited { id: 4 }]);
         assert_eq!(&notices[..12], [2, 0, 0, 0, 4, 0, 0, 0, 255, 255, 255, 255]);
     }
+
+    /// The little-endian ints, longs and floats KompozAutofill's reader reads, in order.
+    fn ints(bytes: &[u8]) -> Vec<i32> {
+        bytes.as_chunks::<4>().0.iter().map(|&b| i32::from_le_bytes(b)).collect()
+    }
+
+    #[test]
+    fn every_notice_is_written_as_kompoz_autofill_reads_it() {
+        let bounds = Rect { left: 1.0, top: 2.0, right: 30.0, bottom: 40.0 };
+        let floats = [1.0f32, 2.0, 30.0, 40.0].map(|f| f.to_bits() as i32);
+        let w = encode_notices(&[
+            Notice::Entered { id: 7, bounds },
+            Notice::Request { id: 8, bounds },
+            Notice::Visibility { id: 9, visible: false },
+            Notice::Done { commit: false },
+        ]);
+        let mut expected = vec![4, notice::ENTERED, 7];
+        expected.extend(floats);
+        expected.extend([notice::REQUEST, 8]);
+        expected.extend(floats);
+        expected.extend([notice::VISIBILITY, 9, 0, notice::CANCEL, -1]);
+        assert_eq!(ints(&w), expected);
+        // A value: its type, a long (a toggle's, a list's index, a date's ms), its text (UTF-8, -1 for none).
+        let text = encode_notices(&[Notice::Value { id: 3, value: AutofillValue::Text("ç".into()) }]);
+        assert_eq!(ints(&text[..20]), [1, notice::VALUE, 3, autofill_type::TEXT, 0]);
+        assert_eq!(&text[20..], [0, 0, 0, 0, 2, 0, 0, 0, 0xc3, 0xa7]);
+        let date = encode_notices(&[Notice::Value { id: 3, value: AutofillValue::Date(0x1_0000_0002) }]);
+        assert_eq!(ints(&date), [1, notice::VALUE, 3, autofill_type::DATE, 2, 1, -1]);
+        let toggle = encode_notices(&[Notice::Value { id: 5, value: AutofillValue::Toggle(true) }]);
+        assert_eq!(ints(&toggle), [1, notice::VALUE, 5, autofill_type::TOGGLE, 1, 0, -1]);
+        assert_eq!(ints(&encode_notices(&[])), [0]);
+    }
 }

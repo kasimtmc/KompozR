@@ -327,11 +327,14 @@ pub fn to_clip(width: f32, height: f32, clip_y_down: bool) -> [f32; 4] {
 mod tests {
     use super::*;
     use crate::shaders::{
-        EFFECTS_FS, EFFECTS_VS, PATH_VS, PRIMITIVES_FS, PRIMITIVES_VS, STRETCH_FS, STRETCH_VS, ShaderSource,
+        EFFECTS_FS, EFFECTS_FS_NAMES, EFFECTS_VS, EFFECTS_VS_NAMES, InterfaceNames, PATH_VS, PATH_VS_NAMES,
+        PRIMITIVES_FS, PRIMITIVES_FS_NAMES, PRIMITIVES_VS, PRIMITIVES_VS_NAMES, STRETCH_FS, STRETCH_FS_NAMES,
+        STRETCH_VS, STRETCH_VS_NAMES, ShaderSource,
     };
     use std::collections::HashMap;
 
-    /// What a SPIR-V module says of its interface: names, member names, locations, member offsets, spec ids.
+    /// What a SPIR-V module says of its interface: names, member names (its stripped debug names, kept beside it),
+    /// locations, member offsets, spec ids.
     #[derive(Default)]
     struct Interface {
         names: HashMap<u32, String>,
@@ -341,27 +344,20 @@ mod tests {
         spec_ids: HashMap<u32, u32>,
     }
 
-    fn string(words: &[u32]) -> String {
-        let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).take_while(|&b| b != 0).collect();
-        String::from_utf8(bytes).expect("a UTF-8 name")
-    }
-
-    fn interface(shader: &ShaderSource) -> Interface {
+    fn interface((shader, names): (&ShaderSource, InterfaceNames)) -> Interface {
         let words = shader.spirv_words();
         assert_eq!(words[0], 0x0723_0203);
-        let mut out = Interface::default();
+        let mut out = Interface {
+            names: names.names.iter().map(|&(id, name)| (id, name.to_string())).collect(),
+            member_names: names.members.iter().map(|&(id, member, name)| ((id, member), name.to_string())).collect(),
+            ..Interface::default()
+        };
         let mut at = 5;
         while at < words.len() {
             let (count, op) = ((words[at] >> 16) as usize, words[at] & 0xffff);
             let w = &words[at + 1..at + count];
-            // OpName, OpMemberName, OpDecorate (Location, SpecId), OpMemberDecorate (Offset).
+            // OpDecorate (Location, SpecId), OpMemberDecorate (Offset).
             match op {
-                5 => {
-                    out.names.insert(w[0], string(&w[1..]));
-                }
-                6 => {
-                    out.member_names.insert((w[0], w[1]), string(&w[2..]));
-                }
                 71 if w[1] == 30 => {
                     out.locations.insert(w[0], w[2]);
                 }
@@ -379,7 +375,7 @@ mod tests {
     }
 
     /// The instance attributes' names by location (the vertex shader's `instance.<field>` inputs).
-    fn instance_fields(shader: &ShaderSource) -> Vec<String> {
+    fn instance_fields(shader: (&ShaderSource, InterfaceNames)) -> Vec<String> {
         let i = interface(shader);
         let mut fields: Vec<(u32, String)> = i
             .locations
@@ -392,7 +388,7 @@ mod tests {
     }
 
     /// The uniform block's members by offset, in the shader's names.
-    fn uniform_members(shader: &ShaderSource) -> Vec<(u32, String)> {
+    fn uniform_members(shader: (&ShaderSource, InterfaceNames)) -> Vec<(u32, String)> {
         let i = interface(shader);
         let block = i.names.iter().find(|(_, n)| n.as_str() == "Uniforms_std430").map(|(&id, _)| id).expect("uniforms");
         let mut members: Vec<(u32, String)> = i
@@ -427,21 +423,21 @@ mod tests {
     #[test]
     #[cfg_attr(miri, ignore)] // (reads the shaders' SPIR-V: slow there, and what Miri checks is the bytes below)
     fn instances_and_uniforms_are_laid_out_as_the_shaders_read_them() {
-        assert_eq!(instance_fields(&PRIMITIVES_VS), Prim::FIELDS);
-        assert_eq!(instance_fields(&PATH_VS), EdgeInstance::FIELDS);
-        assert_eq!(instance_fields(&EFFECTS_VS), EffectInstance::FIELDS);
-        assert_eq!(uniform_members(&PRIMITIVES_FS), laid_out(PrimitiveUniforms::FIELDS));
-        assert_eq!(uniform_members(&PATH_VS), laid_out(PathUniforms::FIELDS)); // (its fragment shader reads none)
-        assert_eq!(uniform_members(&EFFECTS_FS), laid_out(EffectUniforms::FIELDS));
-        assert_eq!(instance_fields(&STRETCH_VS), EffectInstance::FIELDS);
+        assert_eq!(instance_fields((&PRIMITIVES_VS, PRIMITIVES_VS_NAMES)), Prim::FIELDS);
+        assert_eq!(instance_fields((&PATH_VS, PATH_VS_NAMES)), EdgeInstance::FIELDS);
+        assert_eq!(instance_fields((&EFFECTS_VS, EFFECTS_VS_NAMES)), EffectInstance::FIELDS);
+        assert_eq!(uniform_members((&PRIMITIVES_FS, PRIMITIVES_FS_NAMES)), laid_out(PrimitiveUniforms::FIELDS));
+        assert_eq!(uniform_members((&PATH_VS, PATH_VS_NAMES)), laid_out(PathUniforms::FIELDS)); // (its fragment shader reads none)
+        assert_eq!(uniform_members((&EFFECTS_FS, EFFECTS_FS_NAMES)), laid_out(EffectUniforms::FIELDS));
+        assert_eq!(instance_fields((&STRETCH_VS, STRETCH_VS_NAMES)), EffectInstance::FIELDS);
         let stretch: Vec<(u32, String)> = StretchPassUniforms::offsets()
             .into_iter()
             .zip(StretchPassUniforms::FIELDS)
             .map(|(offset, name)| (offset, name.to_string()))
             .collect();
-        assert_eq!(uniform_members(&STRETCH_FS), stretch);
+        assert_eq!(uniform_members((&STRETCH_FS, STRETCH_FS_NAMES)), stretch);
         // The specialization constants by id.
-        let i = interface(&PRIMITIVES_FS);
+        let i = interface((&PRIMITIVES_FS, PRIMITIVES_FS_NAMES));
         let mut ids: Vec<(u32, &str)> = i.spec_ids.iter().map(|(id, &spec)| (spec, i.names[id].as_str())).collect();
         ids.sort();
         assert_eq!(ids, PrimitiveConstants::NAMES.iter().enumerate().map(|(n, &s)| (n as u32, s)).collect::<Vec<_>>());

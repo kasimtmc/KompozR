@@ -640,4 +640,23 @@ mod tests {
             KeyModifiers::Shift | KeyModifiers::Alt | KeyModifiers::Ctrl | KeyModifiers::Meta
         });
     }
+
+    #[test]
+    fn action_buttons_and_tools_are_the_cores() {
+        let buttons = [button::PRIMARY, button::SECONDARY, button::TERTIARY, button::BACK, button::FORWARD];
+        assert_eq!(
+            buttons.map(mouse_button),
+            [MouseButton::Left, MouseButton::Right, MouseButton::Middle, MouseButton::Back, MouseButton::Forward]
+                .map(Some)
+        );
+        // A stylus's barrel buttons and no bit or several aren't a mouse's action button.
+        assert_eq!(mouse_button(button::STYLUS_PRIMARY), None);
+        assert_eq!(mouse_button(0), None);
+        assert_eq!(mouse_button(button::PRIMARY | button::SECONDARY), None);
+        assert!(is_stylus(tool::STYLUS) && is_stylus(tool::ERASER));
+        assert!(!is_stylus(tool::FINGER) && !is_stylus(tool::MOUSE) && !is_stylus(tool::UNKNOWN));
+        assert_eq!(stylus_buttons(button::STYLUS_PRIMARY), 1);
+        assert_eq!(stylus_buttons(button::STYLUS_SECONDARY), 2);
+        assert_eq!(stylus_buttons(button::PRIMARY | button::BACK), 0);
+    }
 }

@@ -1,0 +1,379 @@
+//! `cargo xtask android ci-emulator`: what CI's `android-emulator` job checks (.github/workflows/ci.yml), on an
+//! emulator through adb, so that a run here and CI's are the same steps. The emulator is the caller's (CI's runner
+//! action starts one; here `emulator -avd … -port 5556 -gpu swiftshader_indirect -feature
+//! ForceLavapipeForSoftwareRendering`): the host's software renderer, as CI's (Vulkan on the emulator's lavapipe: on
+//! SwiftShader's, once an app process has died, later ones' presents time out — see ci.yml).
+//!
+//! Each check runs even when one before it failed (CI shows them all), its logcat kept beside its shots:
+//!
+//! - `shots`: the app run by a script (KOMPOZ_SCRIPT, the device's density, Turkish; without the system's insets
+//!   and palettes, which the headless platform hasn't), its shots against the showcase's headless run on the device
+//!   at the same size (the same GPU, the same fonts): pixel for pixel;
+//! - `a11y`: the probe's dump and `uiautomator dump`'s tree (`cargo xtask android a11y`);
+//! - `ime`: a field clicked (the probe), the keyboard shown (`dumpsys input_method`), `adb shell input text` typed
+//!   into it through the IME, and the text there (the probe's `await`);
+//! - `deep-link`: `kompoz://places` opening its screen, cold and in the running app (onNewIntent);
+//! - `process-death`: a tab chosen, HOME, `am kill` (the process gone), the app relaunched: the tab still chosen
+//!   (its saved state restored);
+//! - `rotation`: the display turned (user_rotation 1), the landscape layout's shots against the headless run's at
+//!   that size, the display turned back.
+
+use super::{
+    ACTIVITY, Options, PACKAGE, UiNode, a11y, adb, adb_output, build, compare, dump_ui, pngs, probe_command,
+    probe_report, shots, start_scripted, ui_nodes,
+};
+use crate::png;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::{Duration, Instant};
+
+/// The places screen's deep link and a text only that screen shows (examples/showcase/src/places/places.kt).
+const PLACES_LINK: &str = "kompoz://places";
+const PLACES_TEXT: &str = "Yakındaki yerler";
+
+/// The navigation's tab the process-death check chooses (main.kt's destinations), and the field the IME check
+/// types into on that tab: the docked search bar's (sections.kt's CitySearchBar, in place: shown at the start of
+/// the page, its label and placeholder its hint).
+const TAB: &str = "Material";
+const FIELD: &str = "Arama Ara Şehir ara (yerinde)";
+
+/// What the IME check types (`input text`: ASCII, no spaces).
+const TYPED: &str = "kompozr42";
+
+/// The shots' script: the app as it starts, then the Material tab (a click on its item: the navigation bar's in
+/// portrait, the rail's in landscape) with its first sections. Times in frames (virtual while a script runs).
+fn script(tab: (f32, f32)) -> String {
+    format!("wait 60; shot start.png; click {} {}; wait 90; shot material.png; quit", tab.0, tab.1)
+}
+
+pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
+    let out = o.out.clone().unwrap_or_else(|| workspace.join("target/android-ci"));
+    let _ = fs::remove_dir_all(&out);
+    fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    boot(o)?;
+    prepare(o)?;
+    let apk = match &o.apk {
+        Some(apk) => apk.clone(),
+        None => build(workspace, &Options { abis: vec!["x86_64".into()], ..o.clone() })?,
+    };
+    adb(o, &["install", "-r", "-t", &apk.to_string_lossy()])?;
+    let device = Device::read(o)?;
+    println!("device: {device:?}");
+
+    type Check<'a> = Box<dyn Fn() -> Result<(), String> + 'a>;
+    let checks: Vec<(&str, Check)> = vec![
+        ("shots", Box::new(|| shots_compared(workspace, o, &device, &out.join("shots")))),
+        ("a11y", Box::new(|| a11y(&Options { out: Some(out.join("a11y")), ..o.clone() }))),
+        ("ime", Box::new(|| ime(o, &out))),
+        ("deep-link", Box::new(|| deep_link(o))),
+        ("process-death", Box::new(|| process_death(o))),
+        ("rotation", Box::new(|| rotation(workspace, o, &device, &out.join("rotation")))),
+    ];
+    let mut failed = Vec::new();
+    for (name, check) in &checks {
+        println!("== {name}");
+        let started = Instant::now();
+        let result = check();
+        let log = adb_output(o, &["logcat", "-d", "-v", "threadtime"], None).unwrap_or_default();
+        let _ = fs::write(out.join(format!("logcat-{name}.txt")), log);
+        let _ = adb(o, &["logcat", "-c"]);
+        match result {
+            Ok(()) => println!("== {name}: ok ({:.0?})", started.elapsed()),
+            Err(e) => {
+                eprintln!("== {name}: FAILED: {e}");
+                failed.push(*name);
+            }
+        }
+    }
+    let _ = adb(o, &["shell", "settings", "put", "system", "user_rotation", "0"]);
+    let _ = shell(o, "cmd window fixed-to-user-rotation default");
+    let _ = adb(o, &["shell", "am", "force-stop", PACKAGE]);
+    println!("kept in {}", out.display());
+    if failed.is_empty() { Ok(()) } else { Err(format!("these checks failed: {failed:?}")) }
+}
+
+/// The device's shell running `command`, its output.
+fn shell(o: &Options, command: &str) -> Result<String, String> {
+    Ok(String::from_utf8_lossy(&adb_output(o, &["shell", command], None)?).into_owned())
+}
+
+/// Until the device has booted (`sys.boot_completed`), at most five minutes.
+fn boot(o: &Options) -> Result<(), String> {
+    adb(o, &["wait-for-device"])?;
+    let started = Instant::now();
+    while shell(o, "getprop sys.boot_completed").unwrap_or_default().trim() != "1" {
+        if started.elapsed() > Duration::from_secs(300) {
+            return Err("the device didn't finish booting in 5 minutes".into());
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    Ok(())
+}
+
+/// The device as the checks need it: awake and unlocked, its display upright and not turned by its sensor, its
+/// animations at their normal speed (the app follows the animator's scale; the headless run has none).
+fn prepare(o: &Options) -> Result<(), String> {
+    for command in [
+        "svc power stayon true",
+        "input keyevent KEYCODE_WAKEUP",
+        "wm dismiss-keyguard",
+        "settings put system accelerometer_rotation 0",
+        "settings put system user_rotation 0",
+        "settings put global window_animation_scale 1",
+        "settings put global transition_animation_scale 1",
+        "settings put global animator_duration_scale 1",
+    ] {
+        shell(o, command)?;
+    }
+    Ok(())
+}
+
+/// What the checks read of the device: its ABI (the headless program's) and its density (the shots' scale).
+#[derive(Debug)]
+struct Device {
+    abi: String,
+    scale: f32,
+}
+
+impl Device {
+    fn read(o: &Options) -> Result<Device, String> {
+        let abi = shell(o, "getprop ro.product.cpu.abi")?.trim().to_string();
+        let density = density(&shell(o, "wm density")?).ok_or("wm density: no density")?;
+        Ok(Device { abi, scale: density as f32 / 160.0 })
+    }
+}
+
+/// `wm density`'s density (its override's, if it has one): "Physical density: 420", "Override density: 480".
+fn density(text: &str) -> Option<u32> {
+    let value = |label: &str| {
+        text.lines().find_map(|l| l.trim().strip_prefix(label)).and_then(|v| v.trim().parse::<u32>().ok())
+    };
+    value("Override density:").or_else(|| value("Physical density:"))
+}
+
+/// A PNG's size.
+fn size(path: &Path) -> Result<(usize, usize), String> {
+    let picture = png::decode(&fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?)?;
+    Ok((picture.width, picture.height))
+}
+
+/// Where the Material tab's item is, in dp (the script's positions): the app shown with the shots' `options` (a
+/// script that only waits), its tree dumped.
+fn tab_position(o: &Options, device: &Device, options: &[(String, String)]) -> Result<(f32, f32), String> {
+    start_scripted(&Options { options: options.to_vec(), ..o.clone() }, "wait 100000; quit")?;
+    let node = wait_for(o, Duration::from_secs(30), |nodes| nodes.iter().find(|n| n.says(TAB)).cloned())?;
+    let (x, y) = node.center();
+    adb(o, &["shell", "am", "force-stop", PACKAGE])?;
+    Ok((x as f32 / device.scale, y as f32 / device.scale))
+}
+
+/// The app's shots by [`script`] and the headless run's at their size, in `out`/app and `out`/headless, compared.
+fn shots_compared(workspace: &Path, o: &Options, device: &Device, out: &Path) -> Result<(), String> {
+    let options: Vec<(String, String)> = [
+        ("KOMPOZ_SCALE", device.scale.to_string()),
+        ("KOMPOZ_LANGUAGE", "tr".into()),
+        ("KOMPOZ_SYSTEM_INSETS", "0".into()),
+        ("KOMPOZ_SYSTEM_PALETTE", "0".into()),
+    ]
+    .map(|(name, value)| (name.to_string(), value))
+    .to_vec();
+    let tab = tab_position(o, device, &options)?;
+    let script = script(tab);
+    let app = out.join("app");
+    shots(
+        workspace,
+        &Options { out: Some(app.clone()), script: Some(script.clone()), options: options.clone(), ..o.clone() },
+    )?;
+    let first = pngs(&app).into_iter().next().ok_or("the app made no shots")?;
+    let (width, height) = size(&app.join(&first))?;
+    drawn(&app.join(&first))?;
+    let headless = out.join("headless");
+    shots(
+        workspace,
+        &Options {
+            out: Some(headless.clone()),
+            script: Some(format!("resize {width} {height}; {script}")),
+            options,
+            headless: true,
+            abis: vec![device.abi.clone()],
+            ..o.clone()
+        },
+    )?;
+    compare(&app, &headless)
+}
+
+/// The shot has pictures in it: more than one colour (a surface that is never drawn is black, or the window's).
+fn drawn(path: &Path) -> Result<(), String> {
+    let picture = png::decode(&fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?)?;
+    let mut colours = std::collections::BTreeSet::new();
+    for pixel in picture.rgba.as_chunks::<4>().0.iter().step_by(97) {
+        colours.insert([pixel[0], pixel[1], pixel[2]]);
+    }
+    if colours.len() > 8 {
+        Ok(())
+    } else {
+        Err(format!("{}: nothing drawn ({} colours)", path.display(), colours.len()))
+    }
+}
+
+/// Until the screen's tree (UI Automator's) has what `found` looks for, at most `timeout`.
+fn wait_for<T>(o: &Options, timeout: Duration, found: impl Fn(&[UiNode]) -> Option<T>) -> Result<T, String> {
+    let started = Instant::now();
+    loop {
+        // (A dump can fail while the app animates: tried again.)
+        let nodes = dump_ui(o).and_then(|xml| ui_nodes(&xml)).unwrap_or_default();
+        if let Some(t) = found(&nodes) {
+            return Ok(t);
+        }
+        if started.elapsed() > timeout {
+            let texts: Vec<&str> = nodes.iter().map(|n| n.text.as_str()).filter(|t| !t.is_empty()).collect();
+            return Err(format!("not on the screen in {timeout:?}; its texts: {texts:?}"));
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+}
+
+/// The app's node saying `text`, once it is on the screen.
+fn wait_for_text(o: &Options, text: &str, timeout: Duration) -> Result<UiNode, String> {
+    wait_for(o, timeout, |nodes| nodes.iter().find(|n| n.package == PACKAGE && n.says(text)).cloned())
+        .map_err(|e| format!("\"{text}\" {e}"))
+}
+
+/// The probe clicks the Material tab, then the field; once it says so (its log), the keyboard is checked and the
+/// text typed; the probe waits for the field to say it.
+fn ime(o: &Options, out: &Path) -> Result<(), String> {
+    adb(o, &["shell", "am", "force-stop", PACKAGE])?;
+    adb(o, &["logcat", "-c"])?;
+    let steps = format!("click:{TAB};wait:3000;click:~{FIELD};wait:3000;log:focused;await:{TYPED}=30000");
+    let mut command = super::adb_command(o);
+    let probe = command
+        .args(["shell", &probe_command(o, &steps)])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("adb: {e}"))?;
+    let started = Instant::now();
+    let focused = loop {
+        let log = adb_output(o, &["logcat", "-d", "-s", "kompoz-probe:*"], None).unwrap_or_default();
+        if String::from_utf8_lossy(&log).contains("focused") {
+            break true;
+        }
+        if started.elapsed() > Duration::from_secs(90) {
+            break false;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    };
+    let shown = focused && keyboard_shown(&shell(o, "dumpsys input_method").unwrap_or_default());
+    if focused {
+        adb(o, &["shell", "input", "text", TYPED])?;
+    }
+    let output = probe.wait_with_output().map_err(|e| format!("adb: {e}"))?;
+    let output = String::from_utf8_lossy(&output.stdout).into_owned();
+    fs::write(out.join("ime-probe.txt"), &output).map_err(|e| format!("{}: {e}", out.display()))?;
+    let report = probe_report(&output)?;
+    println!("{report}");
+    if !focused {
+        return Err("the probe never said the field was focused".into());
+    }
+    if !shown {
+        return Err("the field was focused but the keyboard wasn't shown (dumpsys input_method)".into());
+    }
+    Ok(())
+}
+
+/// `dumpsys input_method` says the keyboard is shown.
+fn keyboard_shown(dump: &str) -> bool {
+    dump.split_whitespace().any(|w| w == "mInputShown=true")
+}
+
+/// The deep link opens the places screen: the app started by it (cold), then sent it while it runs.
+fn deep_link(o: &Options) -> Result<(), String> {
+    let view = ["shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", PLACES_LINK, PACKAGE];
+    adb(o, &["shell", "am", "force-stop", PACKAGE])?;
+    adb(o, &view)?;
+    wait_for_text(o, PLACES_TEXT, Duration::from_secs(30)).map_err(|e| format!("cold: {e}"))?;
+    adb(o, &["shell", "am", "force-stop", PACKAGE])?;
+    adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])?;
+    wait_for_text(o, TAB, Duration::from_secs(30))?;
+    adb(o, &view)?;
+    wait_for_text(o, PLACES_TEXT, Duration::from_secs(30)).map_err(|e| format!("running: {e}"))?;
+    Ok(())
+}
+
+/// The process killed in the background and the app relaunched: the tab chosen before is chosen again.
+fn process_death(o: &Options) -> Result<(), String> {
+    adb(o, &["shell", "am", "force-stop", PACKAGE])?;
+    adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])?;
+    let tab = wait_for_text(o, TAB, Duration::from_secs(30))?;
+    if tab.selected {
+        return Err(format!("{TAB} is chosen at the start: the check would prove nothing"));
+    }
+    let (x, y) = tab.center();
+    adb(o, &["shell", "input", "tap", &x.to_string(), &y.to_string()])?;
+    let chosen = |nodes: &[UiNode]| nodes.iter().find(|n| n.package == PACKAGE && n.says(TAB) && n.selected).cloned();
+    wait_for(o, Duration::from_secs(20), chosen).map_err(|e| format!("{TAB} not chosen by a tap: {e}"))?;
+    // (Its state saved as it stops.)
+    adb(o, &["shell", "input", "keyevent", "KEYCODE_HOME"])?;
+    std::thread::sleep(Duration::from_secs(3));
+    adb(o, &["shell", "am", "kill", PACKAGE])?;
+    let started = Instant::now();
+    while !shell(o, &format!("pidof {PACKAGE}")).unwrap_or_default().trim().is_empty() {
+        if started.elapsed() > Duration::from_secs(15) {
+            return Err("am kill: the process is still there".into());
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])?;
+    wait_for(o, Duration::from_secs(30), chosen)
+        .map_err(|e| format!("after the process died: {TAB} not chosen: {e}"))?;
+    Ok(())
+}
+
+/// The display turned to landscape: the app's shots against the headless run's at that size (wider than high).
+/// Every window follows the user's rotation for the check (`cmd window fixed-to-user-rotation`): the launcher, shown
+/// between the app's runs, would turn the display upright again, and a run would start there. (A dialog of the
+/// system's left on the screen is answered first: [`dump_ui`].)
+fn rotation(workspace: &Path, o: &Options, device: &Device, out: &Path) -> Result<(), String> {
+    dump_ui(o)?;
+    shell(o, "cmd window fixed-to-user-rotation enabled")?;
+    adb(o, &["shell", "settings", "put", "system", "user_rotation", "1"])?;
+    let result = (|| {
+        let started = Instant::now();
+        while !shell(o, "dumpsys window displays")?.contains("mCurrentRotation=ROTATION_90") {
+            if started.elapsed() > Duration::from_secs(15) {
+                return Err("the display didn't turn".to_string());
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        shots_compared(workspace, o, device, out)?;
+        let first: PathBuf = out.join("app").join(pngs(&out.join("app")).into_iter().next().ok_or("no shots")?);
+        let (width, height) = size(&first)?;
+        if width <= height {
+            return Err(format!("the landscape shot is {width}x{height}"));
+        }
+        Ok(())
+    })();
+    adb(o, &["shell", "settings", "put", "system", "user_rotation", "0"])?;
+    shell(o, "cmd window fixed-to-user-rotation default")?;
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{density, keyboard_shown, script};
+
+    #[test]
+    fn densities_and_the_keyboard_are_read_from_their_dumps() {
+        assert_eq!(density("Physical density: 420\n"), Some(420));
+        assert_eq!(density("Physical density: 420\nOverride density: 480\n"), Some(480));
+        assert_eq!(density("cmd: Can't find service: window\n"), None);
+        let shown = "  mServedInputConnection=…\n  mInputShown=true mShowRequested=true\n";
+        assert!(keyboard_shown(shown));
+        assert!(!keyboard_shown("  mInputShown=false\n"));
+        assert_eq!(
+            script((330.0, 690.5)),
+            "wait 60; shot start.png; click 330 690.5; wait 90; shot material.png; quit"
+        );
+    }
+}

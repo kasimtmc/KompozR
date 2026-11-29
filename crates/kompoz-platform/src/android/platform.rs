@@ -14,7 +14,7 @@
 //! reads it through the platform. All on the UI thread.
 
 use super::autofill::Notice;
-use super::configuration::{Configuration, option_file, option_value};
+use super::configuration::{Configuration, option_file, option_value, turned_off};
 use super::delegate::{Pending, queue_autofill};
 use super::performance::{Hints, set_frame_rate};
 use super::services::Services;
@@ -79,6 +79,24 @@ impl Shared {
     /// The system's services, if KompozActivity gave them.
     pub fn services(&self) -> Option<Rc<Services>> {
         self.services.borrow().clone()
+    }
+
+    /// An option's own value (none: not set), as its file in the app's files or external files has it, else the
+    /// process's environment (`adb shell`'s can't reach an app, but a wrapper script's does: `wrap.sh`).
+    pub fn option(&self, name: &str) -> Option<String> {
+        let file = option_file(name);
+        let dirs = std::iter::once(&self.files_dir).chain(self.external_files_dir.as_ref());
+        for dir in dirs {
+            if let Ok(text) = std::fs::read_to_string(dir.join(&file)) {
+                return Some(option_value(&text));
+            }
+        }
+        kompoz_runtime::environment::var(name)
+    }
+
+    /// The option `name` turns what it names off ([`turned_off`]).
+    pub fn turned_off(&self, name: &str) -> bool {
+        turned_off(self.option(name).as_deref())
     }
 }
 
@@ -243,17 +261,9 @@ fn autofill_id(id: u64) -> Option<i32> {
 }
 
 impl AndroidPlatform {
-    /// An option's own value (none: not set), as its file in the app's files or external files has it, else the
-    /// process's environment (`adb shell`'s can't reach an app, but a wrapper script's does: `wrap.sh`).
+    /// An option's own value ([`Shared::option`]).
     fn read_option(&self, name: &str) -> Option<String> {
-        let file = option_file(name);
-        let dirs = std::iter::once(&self.shared.files_dir).chain(self.shared.external_files_dir.as_ref());
-        for dir in dirs {
-            if let Ok(text) = std::fs::read_to_string(dir.join(&file)) {
-                return Some(option_value(&text));
-            }
-        }
-        kompoz_runtime::environment::var(name)
+        self.shared.option(name)
     }
 
     fn number(&self, name: &str) -> Option<f32> {
@@ -422,9 +432,13 @@ impl Platform for AndroidPlatform {
 }
 
 impl AndroidPlatform {
-    /// Android 12's system palette (and the wallpaper's colours' palettes) as the host's, read now.
+    /// Android 12's system palette (and the wallpaper's colours' palettes) as the host's, read now (none with
+    /// `KOMPOZ_SYSTEM_PALETTE=0`: a run compared with the headless platform's).
     fn palettes(&self, host: &KompozHost) {
         let Some(s) = self.shared.services() else { return };
+        if self.shared.turned_off("KOMPOZ_SYSTEM_PALETTE") {
+            return;
+        }
         host.set_dynamic_tonal_palette(s.dynamic_colors().and_then(|c| dynamic_palette(&c)));
         host.set_wallpaper_tonal_palette(s.wallpaper_colors().and_then(|c| wallpaper_palette(&c)));
     }

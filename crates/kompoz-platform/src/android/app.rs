@@ -329,8 +329,10 @@ impl Running {
         }
     }
 
-    /// The insets as they are now (kept for the host as it starts).
+    /// The insets as they are now (kept for the host as it starts); none with `KOMPOZ_SYSTEM_INSETS=0` (a run
+    /// compared with the headless platform's: the app laid out over the whole window, as there).
     pub fn insets(&mut self, insets: SystemInsets) {
+        let insets = if self.shared.turned_off("KOMPOZ_SYSTEM_INSETS") { SystemInsets::default() } else { insets };
         *self.shared.insets.borrow_mut() = Some(insets.clone());
         if let Some(host) = self.host() {
             host.set_system_insets(insets);

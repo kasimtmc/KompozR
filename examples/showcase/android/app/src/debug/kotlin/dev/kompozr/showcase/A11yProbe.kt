@@ -26,9 +26,16 @@ import android.view.accessibility.AccessibilityNodeInfo
  * - `has:<text>`: a node saying it is there; `pick:<text>`: a node of any window saying it clicked (an autofill
  *   service's suggestion);
  * - `wait:<ms>`; `events`: the accessibility events since the last `events`, by type (content changes with their
- *   change types).
+ *   change types);
+ * - `log:<text>`: `<text>` logged (tag kompoz-probe), for a run's driver to act on (`cargo xtask android ci-emulator`
+ *   types with `adb shell input text` once the probe says the field is focused); `await:<text>=<ms>`: until a node
+ *   says `<text>` (what was typed, arriving through the IME), at most `<ms>`.
  *
  * Each line of the result is one finding; a step that fails says "FAIL" (the xtask fails the run on it).
+ *
+ * With `-e anrwait 1` (an emulator's run: its software GPU takes longer over the app's first frame than the system
+ * waits for its window's focus), a dialog saying the app isn't responding is answered "Wait" while the probe waits
+ * for the app's window.
  */
 class A11yProbe : Instrumentation() {
     private val events = mutableListOf<String>()
@@ -36,10 +43,12 @@ class A11yProbe : Instrumentation() {
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         steps = arguments?.getString("steps") ?: "dump"
+        anrWait = arguments?.getString("anrwait") == "1"
         start()
     }
 
     private var steps = "dump"
+    private var anrWait = false
     private var activity: Activity? = null
 
     override fun onStart() {
@@ -58,7 +67,7 @@ class A11yProbe : Instrumentation() {
             activity = startActivitySync(intent)
             waitForIdleSync()
             // (The app's first frames: its tree comes after the first.)
-            root(10_000) ?: throw IllegalStateException("no window of the app's")
+            root(30_000) ?: throw IllegalStateException("no window of the app's")
             for (step in steps.split(';').map(String::trim).filter(String::isNotEmpty)) {
                 out.append("> ").append(step).append('\n')
                 run(step, out)
@@ -80,9 +89,18 @@ class A11yProbe : Instrumentation() {
         while (SystemClock.uptimeMillis() < until) {
             val r = uiAutomation.rootInActiveWindow
             if (r != null && r.packageName == targetContext.packageName && count(r) > 2) return r
+            if (anrWait) answerWait()
             SystemClock.sleep(200)
         }
         return null
+    }
+
+    /** The system's "isn't responding" dialog answered "Wait", if one is shown (`anrwait`). */
+    private fun answerWait() {
+        for (w in uiAutomation.windows) {
+            val wait = w.root?.findAccessibilityNodeInfosByViewId("android:id/aerr_wait")?.firstOrNull() ?: continue
+            wait.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        }
     }
 
     private fun count(n: AccessibilityNodeInfo): Int {
@@ -91,8 +109,24 @@ class A11yProbe : Instrumentation() {
         return c
     }
 
-    /** The first node (depth first) that says `text` (its text, description or hint), or the first scrollable. */
+    /**
+     * The first node (depth first) that says `text` (its text, description or hint), or the first scrollable; looked
+     * for again until it is there, at most 15 s (a screen just opened, its tree coming with its first frames: seconds
+     * on an emulator's software GPU).
+     */
     private fun find(text: String, scrollable: Boolean = false): AccessibilityNodeInfo {
+        val until = SystemClock.uptimeMillis() + 15_000
+        while (true) {
+            try {
+                return findNow(text, scrollable)
+            } catch (e: IllegalStateException) {
+                if (SystemClock.uptimeMillis() >= until) throw e
+                SystemClock.sleep(300)
+            }
+        }
+    }
+
+    private fun findNow(text: String, scrollable: Boolean): AccessibilityNodeInfo {
         val r = root(5_000) ?: throw IllegalStateException("no window")
         // (Its text or description that, or a field's label beginning with it; `~label`: a field's only.)
         fun says(n: AccessibilityNodeInfo) = if (text.startsWith("~")) {
@@ -171,6 +205,23 @@ class A11yProbe : Instrumentation() {
                 out.append(" (extra data: ${n.availableExtraData})\n")
             }
             "wait" -> SystemClock.sleep(target.toLong())
+            "log" -> {
+                android.util.Log.i("kompoz-probe", rest)
+                out.append("logged ").append(rest).append('\n')
+            }
+            "await" -> {
+                val until = SystemClock.uptimeMillis() + (value.toLongOrNull() ?: 10_000)
+                var found: AccessibilityNodeInfo? = null
+                while (found == null && SystemClock.uptimeMillis() < until) {
+                    found = try {
+                        findNow(target, false)
+                    } catch (e: IllegalStateException) {
+                        SystemClock.sleep(200)
+                        null
+                    }
+                }
+                out.append(found?.let { "found " + line(it) } ?: "FAIL no node said \"$target\" in ${value}ms").append('\n')
+            }
             // The system's clipboard as another app sets and reads it (KompozClipboard's side is the app's).
             "setclip" -> {
                 val clipboard = targetContext.getSystemService(android.content.ClipboardManager::class.java)
