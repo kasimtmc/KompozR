@@ -6,6 +6,11 @@
 //! own; what the user does with them (an icon activated, a menu item clicked) told to the platform's loop (a wake)
 //! as [`Event::TrayAction`] and [`Event::TrayMenuItem`], whose turn runs the request's callbacks.
 //!
+//! A notification is sent with the server's "default" action (what a click on it invokes, its `ActionInvoked`), so
+//! that a click on it is its tray icon's `on_action`, as Compose Desktop's AWT TrayIcon has a click on its message
+//! (and as macOS's and Windows' platforms do); the server's ids for the notifications kept until they close
+//! (`NotificationClosed`).
+//!
 //! A tray started (or restarted) after the app has its icons registered with it again (the watcher's
 //! `NameOwnerChanged`).
 //!
@@ -77,6 +82,8 @@ struct WindowMenu {
 /// A notification to send, as the bus's thread sends it.
 struct Sent {
     app: String,
+    /// The tray icon it is sent through (whose `on_action` a click on it is).
+    tray: u64,
     notification: Notification,
     /// Its icon (the tray icon's, the largest; for one without a type), RGBA.
     image: Option<(i32, i32, Vec<u8>)>,
@@ -185,6 +192,7 @@ impl StatusNotifier {
             .map(|i| (i.width, i.height, i.rgba.clone()));
         self.shared.state().notifications.push(Sent {
             app: self.shared.app.clone(),
+            tray: tray.id,
             notification: notification.clone(),
             image,
         });
@@ -315,6 +323,9 @@ fn run(shared: &Shared, wake: &OwnedFd, address: &str) {
         let rule = MatchRule::signal().interface("org.freedesktop.DBus").member("NameOwnerChanged").arg(0, name);
         let _ = bus.add_match(&rule);
     }
+    for member in ["ActionInvoked", "NotificationClosed"] {
+        let _ = bus.add_match(&MatchRule::signal().interface(NOTIFICATIONS).member(member));
+    }
     *shared.bus_name.lock().unwrap_or_else(|e| e.into_inner()) = Some(bus.unique_name().to_string());
     shared.watcher.store(name_there(&mut bus, WATCHER), Ordering::SeqCst);
     if name_there(&mut bus, REGISTRAR) {
@@ -325,10 +336,11 @@ fn run(shared: &Shared, wake: &OwnedFd, address: &str) {
     let mut registered: Vec<u64> = Vec::new();
     // (The windows registered with the registrar: their ids, their X11 windows.)
     let mut registered_windows: Vec<(u64, u32)> = Vec::new();
+    let mut notifications = Notifications::default();
     while running() {
         if publish(shared, &mut bus, &mut registered).is_err()
             || publish_windows(shared, &mut bus, &mut registered_windows).is_err()
-            || send_notifications(shared, &mut bus).is_err()
+            || send_notifications(shared, &mut bus, &mut notifications).is_err()
         {
             return;
         }
@@ -336,6 +348,20 @@ fn run(shared: &Shared, wake: &OwnedFd, address: &str) {
             Ok(Some(m)) if m.kind == MessageType::MethodCall => {
                 if handle(shared, &mut bus, &m).is_err() {
                     return;
+                }
+            }
+            Ok(Some(m)) if matches!(m.kind, MessageType::MethodReturn | MessageType::Error) => {
+                notifications.replied(&m)
+            }
+            Ok(Some(m))
+                if m.is_signal(NOTIFICATIONS, "ActionInvoked") || m.is_signal(NOTIFICATIONS, "NotificationClosed") =>
+            {
+                let id = m.arg(0).and_then(Value::as_u32).unwrap_or(0);
+                if m.is_signal(NOTIFICATIONS, "NotificationClosed") {
+                    notifications.closed(id);
+                } else if let Some(tray) = notifications.clicked(id, m.arg(1).and_then(Value::as_str).unwrap_or("")) {
+                    shared.state().actions.push(Event::TrayAction { tray });
+                    (shared.notify)();
                 }
             }
             Ok(Some(m)) if m.is_signal("org.freedesktop.DBus", "NameOwnerChanged") => {
@@ -461,13 +487,52 @@ fn publish(shared: &Shared, bus: &mut Connection, registered: &mut Vec<u64>) -> 
     Ok(())
 }
 
+/// The notifications the bus's thread sent, by the server's ids: whose tray icon each is (a click on it that icon's
+/// `on_action`).
+#[derive(Default)]
+struct Notifications {
+    /// `Notify` calls not answered yet: their serials, their tray icons.
+    asked: Vec<(u32, u64)>,
+    /// Notifications shown: the server's ids, their tray icons.
+    shown: Vec<(u32, u64)>,
+}
+
+impl Notifications {
+    /// A reply that may be a `Notify`'s: its notification's id kept with its tray icon (an error's: forgotten).
+    fn replied(&mut self, reply: &Message) {
+        let Some(at) = self.asked.iter().position(|(serial, _)| reply.reply_serial == Some(*serial)) else { return };
+        let (_, tray) = self.asked.remove(at);
+        if reply.kind == MessageType::MethodReturn
+            && let Some(id) = reply.body.first().and_then(Value::as_u32)
+        {
+            self.shown.push((id, tray));
+        }
+    }
+
+    /// `ActionInvoked(id, key)`: the tray icon whose `on_action` it is (its "default" action: a click on the
+    /// notification); none for another app's notification, or another action.
+    fn clicked(&self, id: u32, key: &str) -> Option<u64> {
+        (key == "default").then(|| self.shown.iter().find(|(i, _)| *i == id).map(|(_, tray)| *tray)).flatten()
+    }
+
+    /// `NotificationClosed(id, reason)`: forgotten (the server may give its id to another).
+    fn closed(&mut self, id: u32) {
+        self.shown.retain(|(i, _)| *i != id);
+    }
+}
+
 /// The notifications sent since: `Notify(app_name, replaces_id, app_icon, summary, body, actions, hints,
 /// expire_timeout)`, a type's icon by its freedesktop name, else the tray icon's picture (the `image-data` hint,
-/// `(iiibiiay)`), the server's own timeout.
-fn send_notifications(shared: &Shared, bus: &mut Connection) -> Result<(), super::dbus::Error> {
+/// `(iiibiiay)`), the "default" action (a click), the server's own timeout; their replies (the ids) read as they come.
+fn send_notifications(
+    shared: &Shared,
+    bus: &mut Connection,
+    notifications: &mut Notifications,
+) -> Result<(), super::dbus::Error> {
     let sent = std::mem::take(&mut shared.state().notifications);
     for n in sent {
-        bus.send(&notify_message(&n))?;
+        let serial = bus.send(&notify_message(&n))?;
+        notifications.asked.push((serial, n.tray));
     }
     Ok(())
 }
@@ -505,7 +570,8 @@ fn notify_message(n: &Sent) -> Message {
         Value::str(icon),
         Value::str(n.notification.title.as_str()),
         Value::str(n.notification.message.as_str()),
-        Value::array(Type::String, Vec::new()),
+        // (The "default" action: what a click on the notification invokes; servers don't show it as a button.)
+        Value::array(Type::String, vec![Value::str("default"), Value::str("")]),
         Value::dict(Type::String, Type::Variant, hints),
         Value::Int32(-1),
     ])

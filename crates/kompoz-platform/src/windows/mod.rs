@@ -51,7 +51,16 @@
 //! moving, sizing, snapping and snap layouts), none for an undecorated window (Compose Desktop's inner resizing
 //! edges), a transparent window layered (its frames' pixels shown by `UpdateLayeredWindow`).
 //!
-//! What comes in a later package: the tray and notifications.
+//! The app's windows (`window`): each `Window` a top-level window of its own with its own taskbar button and icons
+//! (the picture at the sizes Windows shows at the window's DPI), its state followed both ways — moved, sized,
+//! maximized, minimized, full screen and back by the user or by Windows, and by the app —, its close button its close
+//! request, brought to the front as its state asks; aligned windows placed in their monitor's work area (the taskbar
+//! left out: `Platform::screen_area`), positions on the virtual screen (from the primary monitor's top left).
+//!
+//! The tray (`tray`, `notification_area`): each tray icon an icon of the taskbar's notification area
+//! (`Shell_NotifyIconW`), its picture at the taskbar's DPI, its tooltip, its menu a popup menu (a right click), its
+//! `on_action` a double click, as Compose Desktop's on Windows; notifications its balloons (toasts on Windows 10 and
+//! 11), a click on one the tray icon's `on_action`.
 
 mod clipboard;
 mod desktop;
@@ -65,10 +74,12 @@ mod input_method;
 mod keyboard;
 mod manipulation;
 mod menus;
+mod notification_area;
 mod ole;
 mod pointer;
 mod settings;
 pub mod sys;
+mod tray;
 mod tsf;
 mod uia;
 mod uia_bridge;
@@ -133,6 +144,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         windows: RefCell::new(AppWindows::new(root, make)),
         need_frame: RefCell::new(HashMap::new()),
         busy: RefCell::new(HashMap::new()),
+        wake_at: RefCell::new(HashMap::new()),
         done: Cell::new(false),
         ended: Cell::new(false),
     });
@@ -188,6 +200,9 @@ struct Loop {
     windows: RefCell<AppWindows<Win32Window>>,
     need_frame: RefCell<HashMap<WindowId, bool>>,
     busy: RefCell<HashMap<WindowId, bool>>,
+    /// When each window's core wants its next frame (its animations', its delays': `Next::wake_at` of its last
+    /// frame), kept until it draws again — a window that didn't draw this step still waits for its own.
+    wake_at: RefCell<HashMap<WindowId, Option<i64>>>,
     /// The loop is to stop.
     done: Cell<bool>,
     /// The app's end done (its state written).
@@ -296,25 +311,25 @@ impl Loop {
                 }
             }
         }
-        let mut wake_at: Option<i64> = None;
+        let mut wakes = self.wake_at.borrow_mut();
         for id in wanted {
             need_frame.insert(id, false);
             let Some(core) = windows.core_mut(id) else { continue };
             let next = core.frame(None);
             quit |= next.quit;
             busy.insert(id, next.busy);
-            if !next.busy {
-                wake_at = match (wake_at, next.wake_at) {
-                    (Some(a), Some(b)) => Some(a.min(b)),
-                    (a, b) => a.or(b),
-                };
-            }
+            wakes.insert(id, if next.busy { None } else { next.wake_at });
         }
         windows.sync();
         if quit || windows.quitting() {
             self.done.set(true);
             return Step::Quit;
         }
+        // (The windows gone forgotten; the earliest of the others' — those that drew now and those that didn't.)
+        let ids = windows.ids();
+        wakes.retain(|id, _| ids.contains(id));
+        busy.retain(|id, _| ids.contains(id));
+        let wake_at = wakes.values().flatten().min().copied();
         let any_busy = busy.values().any(|b| *b);
         shared.event_loop().set_deadline(if any_busy { None } else { wake_at });
         Step::Again

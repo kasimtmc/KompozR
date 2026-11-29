@@ -105,6 +105,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         windows: RefCell::new(AppWindows::new(root, make)),
         need_frame: RefCell::new(HashMap::new()),
         busy: RefCell::new(HashMap::new()),
+        wake_at: RefCell::new(HashMap::new()),
         deadline: Cell::new(None),
         done: Cell::new(false),
         ended: Cell::new(false),
@@ -158,6 +159,9 @@ struct Loop {
     windows: RefCell<AppWindows<MacWindow>>,
     need_frame: RefCell<HashMap<WindowId, bool>>,
     busy: RefCell<HashMap<WindowId, bool>>,
+    /// When each window's core wants its next frame (`Next::wake_at` of its last frame), kept until it draws again:
+    /// a window that didn't draw this step still waits for its own.
+    wake_at: RefCell<HashMap<WindowId, Option<i64>>>,
     /// The cores' deadline (the earliest coroutine delay), on the platform's clock.
     deadline: Cell<Option<i64>>,
     /// The loop is to stop.
@@ -245,7 +249,7 @@ impl Loop {
         let mut drew = false;
         let mut waiting: Option<i64> = None;
         let mut due_at: Option<i64> = None;
-        let mut wake_at: Option<i64> = None;
+        let mut wakes = self.wake_at.borrow_mut();
         for id in windows.ids() {
             let scripted = windows.core(id).is_some_and(|c| c.scripted());
             let wanted = *need_frame.get(&id).unwrap_or(&true) || *busy.get(&id).unwrap_or(&false) || scripted;
@@ -275,15 +279,17 @@ impl Loop {
             drew = true;
             quit |= next.quit;
             busy.insert(id, next.busy);
-            if !next.busy {
-                wake_at = earliest(wake_at, next.wake_at);
-            }
+            wakes.insert(id, if next.busy { None } else { next.wake_at });
         }
         windows.sync();
         if quit || windows.quitting() {
             self.done.set(true);
             return Step::Quit;
         }
+        let ids = windows.ids();
+        wakes.retain(|id, _| ids.contains(id));
+        let wake_at = wakes.values().flatten().min().copied();
+        drop(wakes);
         if drew {
             let any_busy = busy.values().any(|b| *b);
             self.deadline.set(if any_busy { None } else { wake_at });

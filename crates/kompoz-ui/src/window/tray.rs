@@ -16,12 +16,14 @@
 //!
 //! A notification is shown by the Tray composed with its state: on Linux the desktop's own
 //! (`org.freedesktop.Notifications`: KDE's, GNOME's, mako, dunst — there with no tray too); on macOS the
-//! Notification Center's (UserNotifications from an app bundle, a click on it the tray's `on_action`, as AWT's;
-//! AppleScript's `display notification` for a program without a bundle). One sent before the Tray is composed waits
-//! for it (C++'s; Compose Desktop's is lost). Linux shows the icon as a StatusNotifierItem (KDE; GNOME with the
-//! AppIndicator extension), its menu over `com.canonical.dbusmenu`; macOS as an NSStatusItem in the menu bar (a left
-//! click its menu, a right click `on_action`, as Compose Desktop's there; `on_action` the left click's too where
-//! it has no menu); Windows in its package; Android and the web show none
+//! Notification Center's (UserNotifications from an app bundle; AppleScript's `display notification` for a program
+//! without a bundle); on Windows the tray icon's balloon (AWT's `displayMessage`: a toast on Windows 10 and 11). A
+//! click on it is the tray's `on_action`, as AWT's (Linux: the server's default action). One sent before the Tray
+//! is composed waits for it (C++'s; Compose Desktop's is lost). Linux shows the icon as a StatusNotifierItem (KDE;
+//! GNOME with the AppIndicator extension), its menu over `com.canonical.dbusmenu`; macOS as an NSStatusItem in the
+//! menu bar (a left click its menu, a right click `on_action`, as Compose Desktop's there; `on_action` the left
+//! click's too where it has no menu); Windows as an icon of the taskbar's notification area (a right click its
+//! menu, a double click `on_action`, as Compose Desktop's there); Android and the web show none
 //! ([`is_tray_supported`](super::is_tray_supported)).
 
 use super::application::LocalWindowRegistry;

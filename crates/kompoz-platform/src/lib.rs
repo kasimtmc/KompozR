@@ -64,7 +64,8 @@ pub mod windows;
 
 // The Windows platform's transfer formats (the clipboard's and drag and drop's), its input methods' translations
 // (what they see of a field, what they do to it), UI Automation's view of the semantics tree, its pens' and fingers'
-// reports and its touchpads' gestures as events, and what the desktop's settings say, tested on every host.
+// reports and its touchpads' gestures as events, what the desktop's settings say, and what its notification area's
+// callbacks do, tested on every host.
 #[cfg(all(test, feature = "platform", not(windows)))]
 #[allow(dead_code)]
 #[path = "windows"]
@@ -76,6 +77,7 @@ mod windows_tested_here {
     mod ime;
     mod manipulation;
     mod menus;
+    mod notification_area;
     mod pointer;
     mod settings;
     mod uia;

@@ -921,12 +921,12 @@ impl Hwnd {
         .is_ok()
     }
 
-    /// Its icons (WM_SETICON small and big) `icon` (kept by the caller while the window shows it); none: the
-    /// class's.
-    pub fn set_icon(self, icon: Option<&Icon>) {
-        let handle = icon.map_or(0, |i| i.0.0 as isize);
-        for kind in [0usize, 1] {
+    /// Its icons (WM_SETICON: the small one of its caption and Alt+Tab's list, the big one of the taskbar's button)
+    /// (kept by the caller while the window shows them); none: the class's.
+    pub fn set_icons(self, small: Option<&Icon>, big: Option<&Icon>) {
+        for (kind, icon) in [(0usize, small), (1, big)] {
             // (ICON_SMALL, ICON_BIG)
+            let handle = icon.map_or(0, |i| i.0.0 as isize);
             self.send(::windows::Win32::UI::WindowsAndMessaging::WM_SETICON, kind, handle);
         }
     }
@@ -1364,8 +1364,7 @@ pub fn has_camera() -> bool {
 }
 
 /// Whether this runs under wine (its ntdll says its version): what tests whose Windows parts wine lacks, or has
-/// where Windows doesn't (an input method that composes), ask.
-#[cfg(test)]
+/// where Windows doesn't (an input method that composes), ask (the display tests too).
 pub fn under_wine() -> bool {
     // SAFETY: queries of the process's ntdll.
     unsafe {
@@ -1812,4 +1811,188 @@ impl Drop for LayeredSurface {
             let _ = DeleteDC(self.dc);
         }
     }
+}
+
+// ---- The notification area (the tray) ----------------------------------------------------------------------------
+
+/// What an icon of the notification area is told (`Shell_NotifyIconW`): its picture, its tooltip, a notification.
+pub struct NotifyIcon<'a> {
+    pub hwnd: Hwnd,
+    pub id: u32,
+    /// The message its callbacks come to the window as (NIF_MESSAGE).
+    pub callback: Option<u32>,
+    pub icon: Option<&'a Icon>,
+    /// Its tooltip, zero-terminated, at most 128 units (NIF_TIP | NIF_SHOWTIP: the shell's own tooltip).
+    pub tip: Option<&'a [u16]>,
+    /// A notification: its title (64 units), its text (256), its icon's flags (NIIF_*), the picture of NIIF_USER.
+    pub info: Option<(&'a [u16], &'a [u16], u32, Option<&'a Icon>)>,
+}
+
+impl NotifyIcon<'_> {
+    fn data(&self) -> ::windows::Win32::UI::Shell::NOTIFYICONDATAW {
+        use ::windows::Win32::UI::Shell as s;
+        let mut d = s::NOTIFYICONDATAW {
+            cbSize: std::mem::size_of::<s::NOTIFYICONDATAW>() as u32,
+            hWnd: self.hwnd.raw(),
+            uID: self.id,
+            ..Default::default()
+        };
+        let copy = |into: &mut [u16], text: &[u16]| {
+            let n = text.len().min(into.len());
+            into[..n].copy_from_slice(&text[..n]);
+            if let Some(last) = into.last_mut() {
+                *last = 0;
+            }
+        };
+        if let Some(message) = self.callback {
+            d.uFlags |= s::NIF_MESSAGE;
+            d.uCallbackMessage = message;
+        }
+        if let Some(icon) = self.icon {
+            d.uFlags |= s::NIF_ICON;
+            d.hIcon = icon.0;
+        }
+        if let Some(tip) = self.tip {
+            d.uFlags |= s::NIF_TIP | s::NIF_SHOWTIP;
+            copy(&mut d.szTip, tip);
+        }
+        if let Some((title, text, flags, picture)) = self.info {
+            d.uFlags |= s::NIF_INFO;
+            copy(&mut d.szInfoTitle, title);
+            copy(&mut d.szInfo, text);
+            d.dwInfoFlags = s::NOTIFY_ICON_INFOTIP_FLAGS(flags);
+            if let Some(p) = picture {
+                d.hBalloonIcon = p.0;
+            }
+        }
+        d
+    }
+
+    /// Put in the notification area, then told it speaks NOTIFYICON_VERSION_4 (its callbacks' events and anchors);
+    /// whether the shell took it.
+    pub fn add(&self) -> bool {
+        use ::windows::Win32::UI::Shell as s;
+        let mut d = self.data();
+        // SAFETY: `d` is a NOTIFYICONDATAW whose cbSize says so, its handles the caller's (alive through the call:
+        // the shell copies the icons).
+        unsafe {
+            if !s::Shell_NotifyIconW(s::NIM_ADD, &d).as_bool() {
+                return false;
+            }
+            d.Anonymous.uVersion = s::NOTIFYICON_VERSION_4;
+            let _ = s::Shell_NotifyIconW(s::NIM_SETVERSION, &d);
+        }
+        true
+    }
+
+    /// What it says changed on the icon there (a notification shown); whether the shell took it.
+    pub fn modify(&self) -> bool {
+        use ::windows::Win32::UI::Shell as s;
+        let d = self.data();
+        // SAFETY: as `add`'s.
+        unsafe { s::Shell_NotifyIconW(s::NIM_MODIFY, &d) }.as_bool()
+    }
+
+    /// Taken out of the notification area.
+    pub fn delete(&self) -> bool {
+        use ::windows::Win32::UI::Shell as s;
+        let d = self.data();
+        // SAFETY: as `add`'s.
+        unsafe { s::Shell_NotifyIconW(s::NIM_DELETE, &d) }.as_bool()
+    }
+}
+
+/// The number of the message named `name` (the same in every process of the session: "TaskbarCreated"); 0 if none.
+pub fn register_window_message(name: &str) -> u32 {
+    let name = wide(name);
+    // SAFETY: the name lives through the call.
+    unsafe { ::windows::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW(PCWSTR(name.as_ptr())) }
+}
+
+/// Whether a top-level window of class `class` is there (the taskbar's: "Shell_TrayWnd").
+pub fn window_of_class_exists(class: &str) -> bool {
+    let class = wide(class);
+    // SAFETY: the class name lives through the call; no title asked for.
+    unsafe { ::windows::Win32::UI::WindowsAndMessaging::FindWindowW(PCWSTR(class.as_ptr()), PCWSTR::null()) }
+        .is_ok_and(|h| !h.is_invalid())
+}
+
+impl Hwnd {
+    /// Message `message` let in from processes of lower integrity too (an elevated app's window still hears the
+    /// shell's "TaskbarCreated"); where Windows has no such filter (wine), nothing.
+    pub fn allow_message(self, message: u32) {
+        use ::windows::Win32::UI::WindowsAndMessaging::{ChangeWindowMessageFilterEx, MSGFLT_ALLOW};
+        // SAFETY: the window's own filter; no information asked back.
+        let _ = unsafe { ChangeWindowMessageFilterEx(self.raw(), message, MSGFLT_ALLOW, None) };
+    }
+
+    /// `menu` (a popup) shown at (x, y) of the screen for this window — brought to the foreground first, as a
+    /// notification icon's popup needs to close when the user clicks elsewhere; WM_NULL posted after it, Windows'
+    /// documented need —, above the point and on the side menus drop on where it fits; the command picked (0: none).
+    /// Modal (its own loop) until done.
+    pub fn track_popup(self, menu: &Menu, x: i32, y: i32) -> u32 {
+        use ::windows::Win32::UI::WindowsAndMessaging as w;
+        let right = system_metric(w::SM_MENUDROPALIGNMENT) != 0;
+        let flags = w::TPM_RETURNCMD
+            | w::TPM_NONOTIFY
+            | w::TPM_RIGHTBUTTON
+            | w::TPM_BOTTOMALIGN
+            | if right { w::TPM_RIGHTALIGN } else { w::TPM_LEFTALIGN };
+        self.set_foreground();
+        // SAFETY: a popup menu this module made, alive through the call; the window ours.
+        let command = unsafe { w::TrackPopupMenu(menu.raw(), flags, x, y, None, self.raw(), None) }.0;
+        self.post(w::WM_NULL, 0, 0);
+        command.max(0) as u32
+    }
+}
+
+impl Menu {
+    /// A popup menu of `items` (a notification icon's); none if Windows can't make it.
+    pub fn popup(items: &[super::menus::Entry]) -> Option<Menu> {
+        // SAFETY: a new popup menu, ours until it is destroyed (with its submenus).
+        let menu = unsafe { ::windows::Win32::UI::WindowsAndMessaging::CreatePopupMenu() }.ok()?;
+        let mut made = Menu { menu, bitmaps: Vec::new() };
+        for (i, entry) in items.iter().enumerate() {
+            made.insert(menu, i as u32, entry);
+        }
+        Some(made)
+    }
+}
+
+impl Icon {
+    /// The program's icon (its resource 1, else Windows' application icon) at `size` pixels, owned.
+    pub fn program(size: i32) -> Option<Icon> {
+        use ::windows::Win32::UI::WindowsAndMessaging as w;
+        // SAFETY: loads the program's own resource by id (MAKEINTRESOURCE(1)) as a new icon (not shared: destroyed by
+        // its `Icon`), else copies Windows' shared application icon into one of ours.
+        unsafe {
+            let own = w::LoadImageW(
+                Some(instance()),
+                PCWSTR(std::ptr::without_provenance(1)),
+                w::IMAGE_ICON,
+                size,
+                size,
+                w::LR_DEFAULTCOLOR,
+            );
+            if let Ok(h) = own
+                && !h.is_invalid()
+            {
+                return Some(Icon(HICON(h.0)));
+            }
+            let shared = LoadIconW(None, w::IDI_APPLICATION).ok()?;
+            w::CopyIcon(shared).ok().map(Icon)
+        }
+    }
+}
+
+/// The primary monitor's DPI (where the taskbar's notification area is); the system's where it isn't told.
+pub fn primary_monitor_dpi() -> u32 {
+    use ::windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+    let (mut x, mut y) = (0u32, 0u32);
+    // SAFETY: the primary monitor's handle (a query), the DPIs written.
+    let ok = unsafe {
+        let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y)
+    };
+    if ok.is_ok() && x > 0 { x } else { system_dpi() }
 }

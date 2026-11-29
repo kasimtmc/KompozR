@@ -1,22 +1,52 @@
-//! The app's windows on Windows (`KOMPOZ_DISPLAY_TESTS=1`; on Windows, and under wine here; skipped otherwise): one
-//! message loop, a Win32 window each, a Vulkan device each. A click opens a `Window` of its own (its state's size
-//! and place, its title on the window), a script reaches it by its title, its close (`window close`) is its
-//! `on_close_request` (it closes, the main window going on), another opened maximized as its state says; no
-//! validation errors. Run in a process of its own (this test run again).
+//! The app's windows, tray icons and notifications on Windows (`KOMPOZ_DISPLAY_TESTS=1`; on Windows, and under wine
+//! here; skipped otherwise), each run in a process of its own (this test run again):
+//! - one message loop, a Win32 window each, a Vulkan device each: a click opens a `Window` of its own (its state's
+//!   size and place, its title on the window), a script reaches it by its title, its close (`window close`) is its
+//!   `on_close_request` (it closes, the main window going on), another opened maximized as its state says; no
+//!   validation errors;
+//! - the windows' states followed both ways, from inside the app (a thread of its own acting on the windows through
+//!   Win32, as another app or the user would, and on their states through the app's own thread): two `Window`s
+//!   opened where their states say (one at its place and size, one in the middle of its monitor's work area), moved,
+//!   resized, maximized, minimized and restored by Windows (their states following) and by their states (the windows
+//!   following), one made full screen by its state and back, the focus given by Windows and taken by a state's
+//!   `to_front`, a close by Windows its close request;
+//! - two tray icons in the notification area (where the shell has one): a double click the first's action, a right
+//!   click its menu (Windows' own popup menu, an item picked by the keyboard), a click on its notification its action
+//!   again, the second's action taking it away; a notification sent through it as the app starts.
 
 #![allow(non_snake_case)]
 
 #[cfg(windows)]
 mod on_windows {
+    use kompoz_coroutines::{LaunchedEffect, delay_ms};
     use kompoz_foundation::prelude::*;
     use kompoz_graphics::*;
     use kompoz_runtime::*;
-    use kompoz_ui::Modifier;
-    use kompoz_ui::window::{FrameWindowScope, Window, WindowPlacement, WindowPosition, remember_window_state};
+    use kompoz_ui::draw::{ColorPainter, Painter};
+    use kompoz_ui::platform::LocalWindowInfo;
+    use kompoz_ui::window::{
+        FrameWindowScope, MenuScope, Notification, NotificationType, Tray, Window, WindowPlacement, WindowPosition,
+        WindowState, remember_tray_state, remember_window_state,
+    };
+    use kompoz_ui::{Alignment, Modifier};
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
+    use std::rc::Rc;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
+    use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        FindWindowExW, FindWindowW, GetClientRect, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
+        IsIconic, IsWindowVisible, IsZoomed, PostMessageW, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_NOACTIVATE,
+        SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindow, WM_APP, WM_CLOSE, WM_CONTEXTMENU,
+        WM_KEYDOWN, WM_LBUTTONDBLCLK,
+    };
+    use windows_core::{HSTRING, PCWSTR, w};
 
+    /// The child process's app: its value ("windows", "states", "tray").
     pub const CHILD: &str = "KOMPOZ_WIN32_WINDOWS_CHILD";
 
     /// The main window white; a click shows "İkinci" (160 by 120 dp at 40, 50, red) and "Üçüncü" (maximized, blue);
@@ -46,11 +76,11 @@ mod on_windows {
         }
     }
 
-    /// The app run with `script` in `dir`: what it logged.
-    fn run_app(dir: &Path, script: &str) -> String {
+    /// The child run with `script` in `dir`: what it logged.
+    fn run_app(which: &str, dir: &Path, script: &str) -> String {
         let mut child = Command::new(std::env::current_exe().unwrap())
             .current_dir(dir)
-            .env(CHILD, "1")
+            .env(CHILD, which)
             .env("KOMPOZ_SCALE", "1")
             .env("KOMPOZ_SCRIPT", script)
             .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
@@ -60,7 +90,7 @@ mod on_windows {
             .stderr(Stdio::piped())
             .spawn()
             .expect("the app starts");
-        let deadline = Instant::now() + Duration::from_secs(120);
+        let deadline = Instant::now() + Duration::from_secs(180);
         let status = loop {
             if let Some(status) = child.try_wait().expect("the app's status") {
                 break status;
@@ -68,7 +98,7 @@ mod on_windows {
             if Instant::now() > deadline {
                 let _ = child.kill();
                 let _ = child.wait();
-                panic!("the app didn't quit within two minutes");
+                panic!("the app didn't quit within three minutes");
             }
             std::thread::sleep(Duration::from_millis(50));
         };
@@ -81,6 +111,13 @@ mod on_windows {
         stderr
     }
 
+    fn dir(name: &str) -> PathBuf {
+        let dir: PathBuf = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
     fn shot(dir: &Path, name: &str) -> RgbaImage {
         let bytes = std::fs::read(dir.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
         decode_png(&bytes).unwrap_or_else(|| panic!("{name} decodes"))
@@ -91,18 +128,20 @@ mod on_windows {
         [image.rgba[i], image.rgba[i + 1], image.rgba[i + 2], image.rgba[i + 3]]
     }
 
-    pub fn windows_on_windows() {
-        let dir: PathBuf = Path::new(env!("CARGO_TARGET_TMPDIR")).join("win32-windows");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let script = "wait 30;click 100 100;wait 60;@İkinci: shot second.png;@Üçüncü: shot third.png;wait 5;\
-                      shot main.png;@İkinci: window close;wait 30;shot after.png;quit";
-        let log = run_app(&dir, script);
-        println!("{log}");
+    fn check_log(log: &str, renderers: usize) {
         for line in ["GPU validation:", "no window", "couldn't be opened", "no window titled", "kompoz: vulkan:"] {
             assert!(!log.lines().any(|l| l.contains(line)), "logged '{line}':\n{log}");
         }
-        assert_eq!(log.matches("renderer: KompozR on vulkan").count(), 3, "a device each:\n{log}");
+        assert_eq!(log.matches("renderer: KompozR on vulkan").count(), renderers, "a device each:\n{log}");
+    }
+
+    pub fn windows_on_windows() {
+        let dir = dir("win32-windows");
+        let script = "wait 30;click 100 100;wait 60;@İkinci: shot second.png;@Üçüncü: shot third.png;wait 5;\
+                      shot main.png;@İkinci: window close;wait 30;shot after.png;quit";
+        let log = run_app("windows", &dir, script);
+        println!("{log}");
+        check_log(&log, 3);
         let second = shot(&dir, "second.png");
         assert_eq!((second.width, second.height), (160, 120), "the second window at its state's size");
         assert_eq!(pixel(&second, 80, 60), [255, 0, 0, 255]);
@@ -112,21 +151,458 @@ mod on_windows {
         assert_eq!(pixel(&shot(&dir, "main.png"), 300, 400), [255, 255, 255, 255]);
         assert!(dir.join("after.png").exists(), "the main window went on after the second closed");
     }
+
+    // ---- The windows' states, both ways ----
+
+    /// What the reader asks of the windows' states (on the app's thread, at its next turn).
+    enum Ask {
+        Position(&'static str, f32, f32),
+        Size(&'static str, f32, f32),
+        Placement(&'static str, WindowPlacement),
+        Minimized(&'static str, bool),
+        ToFront(&'static str),
+    }
+
+    /// A window's state as the app's thread last saw it: where, its size (dp), its placement, minimized.
+    #[derive(Clone, Debug, PartialEq)]
+    struct Seen {
+        position: Option<(f32, f32)>,
+        size: (f32, f32),
+        placement: WindowPlacement,
+        minimized: bool,
+    }
+
+    static ASKED: Mutex<Vec<Ask>> = Mutex::new(Vec::new());
+    static SEEN: Mutex<Vec<(&'static str, Seen)>> = Mutex::new(Vec::new());
+    /// Whether each window's content says it has the focus (LocalWindowInfo).
+    static FOCUSED: Mutex<Vec<(&'static str, bool)>> = Mutex::new(Vec::new());
+    /// "Bir"'s `on_close_request` ran.
+    static CLOSED: AtomicBool = AtomicBool::new(false);
+
+    fn seen_of(state: &WindowState) -> Seen {
+        let position = match state.position() {
+            WindowPosition::Absolute { x, y } => Some((x.0, y.0)),
+            _ => None,
+        };
+        let size = state.size();
+        Seen {
+            position,
+            size: (size.width.0, size.height.0),
+            placement: state.placement(),
+            minimized: state.is_minimized(),
+        }
+    }
+
+    /// The main window white, "Bir" (200 by 150 dp at 100, 120, red; its close request takes it out) and "İki" (220 by
+    /// 160 dp, centered, blue); what the reader asks of their states done, and what they are told it, every 20 ms.
+    #[kompozable]
+    pub fn States() {
+        let shown = remember(|| mutable_state_of(true));
+        let first = remember_window_state(
+            position = WindowPosition::Absolute { x: 100.dp(), y: 120.dp() },
+            size = DpSize(200.dp(), 150.dp()),
+        );
+        let second = remember_window_state(
+            position = WindowPosition::Aligned(Alignment::Center),
+            size = DpSize(220.dp(), 160.dp()),
+        );
+        {
+            let (first, second) = (first.clone(), second.clone());
+            LaunchedEffect((), async move {
+                loop {
+                    let state = |title: &str| if title == "Bir" { &first } else { &second };
+                    let asked: Vec<Ask> = ASKED.lock().unwrap().drain(..).collect();
+                    for ask in asked {
+                        match ask {
+                            Ask::Position(t, x, y) => {
+                                state(t).set_position(WindowPosition::Absolute { x: Dp(x), y: Dp(y) })
+                            }
+                            Ask::Size(t, w, h) => state(t).set_size(DpSize(Dp(w), Dp(h))),
+                            Ask::Placement(t, p) => state(t).set_placement(p),
+                            Ask::Minimized(t, m) => state(t).set_is_minimized(m),
+                            Ask::ToFront(t) => state(t).to_front(),
+                        }
+                    }
+                    *SEEN.lock().unwrap() = vec![("Bir", seen_of(&first)), ("İki", seen_of(&second))];
+                    delay_ms(20).await;
+                }
+            });
+        }
+        Box(modifier = Modifier.fill_max_size().background(Color::White));
+        if shown.get() {
+            let hide = shown.clone();
+            Window(
+                on_close_request = move || {
+                    CLOSED.store(true, Ordering::SeqCst);
+                    hide.set(false);
+                },
+                title = "Bir".to_string(),
+                state = first,
+                content = |_: &FrameWindowScope| Focus("Bir", Color::Red),
+            );
+        }
+        Window(
+            on_close_request = || {},
+            title = "İki".to_string(),
+            state = second,
+            content = |_: &FrameWindowScope| Focus("İki", Color::Blue),
+        );
+    }
+
+    /// A window's content: `color`, and whether the window has the focus told to the reader.
+    #[kompozable]
+    fn Focus(title: &'static str, color: Color) {
+        let focused = LocalWindowInfo.current().is_window_focused();
+        SideEffect(move || {
+            let mut f = FOCUSED.lock().unwrap();
+            f.retain(|(t, _)| *t != title);
+            f.push((title, focused));
+        });
+        Box(modifier = Modifier.fill_max_size().background(color));
+    }
+
+    /// The app's window titled `title` (of the process's own: the class KompozR's windows are of).
+    fn window(title: &str) -> Option<HWND> {
+        // SAFETY: a query by class and title, both strings alive through it.
+        unsafe { FindWindowW(w!("KompozWindow"), &HSTRING::from(title)) }.ok().filter(|h| !h.is_invalid())
+    }
+
+    fn rect(h: HWND) -> RECT {
+        let mut r = RECT::default();
+        // SAFETY: a query, `r` written.
+        let _ = unsafe { GetWindowRect(h, &mut r) };
+        r
+    }
+
+    fn client(h: HWND) -> (i32, i32) {
+        let mut r = RECT::default();
+        // SAFETY: a query, `r` written.
+        let _ = unsafe { GetClientRect(h, &mut r) };
+        (r.right - r.left, r.bottom - r.top)
+    }
+
+    /// The monitor's rectangle and work area of window `h`.
+    fn monitor(h: HWND) -> (RECT, RECT) {
+        let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        // SAFETY: queries, `info` written (its cbSize says what it is).
+        let _ = unsafe { GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut info) };
+        (info.rcMonitor, info.rcWork)
+    }
+
+    fn seen(title: &str) -> Option<Seen> {
+        SEEN.lock().unwrap().iter().find(|(t, _)| *t == title).map(|(_, s)| s.clone())
+    }
+
+    fn focused(title: &str) -> bool {
+        FOCUSED.lock().unwrap().iter().any(|(t, on)| *t == title && *on)
+    }
+
+    fn ask(a: Ask) {
+        ASKED.lock().unwrap().push(a);
+    }
+
+    /// Until `f` says yes (at most ten seconds); what it said.
+    fn until<R>(what: &str, f: impl Fn() -> Option<R>) -> R {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            if let Some(r) = f() {
+                return r;
+            }
+            if Instant::now() >= deadline {
+                let windows: Vec<String> = ["Bir", "İki"]
+                    .iter()
+                    .filter_map(|t| window(t).map(|h| format!("{t}: {:?} client {:?}", rect(h), client(h))))
+                    .collect();
+                let (states, focus) = (SEEN.lock().unwrap().clone(), FOCUSED.lock().unwrap().clone());
+                panic!("timed out waiting for {what} (states {states:?}, focus {focus:?}, windows {windows:?})");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn near(a: (i32, i32), b: (i32, i32)) -> bool {
+        (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1
+    }
+
+    /// In the app's process, on a thread of its own: its windows moved, resized, maximized, minimized, focused and
+    /// closed through Win32 (their states following) and by their states (the windows following), the verdict
+    /// logged ("states: passed", or what failed), then the main window closed (the app ends).
+    pub fn follow_the_states() {
+        let verdict = std::panic::catch_unwind(|| {
+            let (bir, iki) = until("both windows", || Some((window("Bir")?, window("İki")?)));
+            until("their states", || seen("İki"));
+            // As they opened: "Bir" where its state put it (its frame's top left), at its size (its client area's:
+            // KOMPOZ_SCALE=1, a dp a pixel); "İki" in the middle of its monitor's work area.
+            let r = rect(bir);
+            assert!(near((r.left, r.top), (100, 120)) && client(bir) == (200, 150), "Bir at {r:?}, {:?}", client(bir));
+            let (_, work) = monitor(iki);
+            let r = rect(iki);
+            let middle =
+                (work.left + (work.right - work.left - 220) / 2, work.top + (work.bottom - work.top - 160) / 2);
+            assert!(near((r.left, r.top), middle), "İki at {:?}, centered {middle:?}", (r.left, r.top));
+            // The window → its state: moved, resized, maximized and back, minimized and back (as another app does).
+            let flags = SWP_NOZORDER | SWP_NOACTIVATE;
+            // SAFETY (the calls on windows below): the app's windows, by their handles; a window gone fails the call.
+            let _ = unsafe { SetWindowPos(bir, None, 150, 200, 0, 0, flags | SWP_NOSIZE) };
+            until("Bir's state at its new place", || (seen("Bir")?.position == Some((150.0, 200.0))).then_some(()));
+            let r = rect(bir);
+            let _ =
+                unsafe { SetWindowPos(bir, None, r.left, r.top, r.right - r.left + 40, r.bottom - r.top + 20, flags) };
+            until("Bir's state at its new size", || (seen("Bir")?.size == (240.0, 170.0)).then_some(()));
+            let _ = unsafe { ShowWindow(bir, SW_MAXIMIZE) };
+            until("Bir's state maximized", || (seen("Bir")?.placement == WindowPlacement::Maximized).then_some(()));
+            let _ = unsafe { ShowWindow(bir, SW_RESTORE) };
+            until("Bir's state floating", || (seen("Bir")?.placement == WindowPlacement::Floating).then_some(()));
+            let _ = unsafe { ShowWindow(bir, SW_MINIMIZE) };
+            until("Bir's state minimized", || seen("Bir")?.minimized.then_some(()));
+            let _ = unsafe { ShowWindow(bir, SW_RESTORE) };
+            until("Bir's state restored", || (!seen("Bir")?.minimized).then_some(()));
+            // The state → its window: moved, resized, maximized and back, minimized and back, full screen and back.
+            ask(Ask::Position("Bir", 60.0, 90.0));
+            until("Bir moved by its state", || near((rect(bir).left, rect(bir).top), (60, 90)).then_some(()));
+            ask(Ask::Size("Bir", 180.0, 140.0));
+            until("Bir resized by its state", || (client(bir) == (180, 140)).then_some(()));
+            // (Under wine the host's window manager gives a window maximized by the app's own thread back floating at
+            // once, KWin does: the maximized state is Windows' to keep, CI's runner checks it.)
+            if !kompoz_platform::windows::sys::under_wine() {
+                ask(Ask::Placement("Bir", WindowPlacement::Maximized));
+                until("Bir maximized by its state", || unsafe { IsZoomed(bir) }.as_bool().then_some(()));
+                ask(Ask::Placement("Bir", WindowPlacement::Floating));
+                until("Bir floating by its state", || (!unsafe { IsZoomed(bir) }.as_bool()).then_some(()));
+            }
+            ask(Ask::Minimized("Bir", true));
+            until("Bir minimized by its state", || unsafe { IsIconic(bir) }.as_bool().then_some(()));
+            ask(Ask::Minimized("Bir", false));
+            until("Bir restored by its state", || (!unsafe { IsIconic(bir) }.as_bool()).then_some(()));
+            ask(Ask::Placement("İki", WindowPlacement::Fullscreen));
+            until("İki full screen", || (rect(iki) == monitor(iki).0).then_some(()));
+            until("İki's state full screen", || (seen("İki")?.placement == WindowPlacement::Fullscreen).then_some(()));
+            ask(Ask::Placement("İki", WindowPlacement::Floating));
+            until("İki out of full screen", || (rect(iki) != monitor(iki).0).then_some(()));
+            // The focus: "İki" given it by Windows, then "Bir" brought to the front by its state.
+            let _ = unsafe { SetForegroundWindow(iki) };
+            until("İki focused", || (focused("İki") && !focused("Bir")).then_some(()));
+            ask(Ask::ToFront("Bir"));
+            until("Bir to the front with the focus", || {
+                (unsafe { GetForegroundWindow() } == bir && focused("Bir") && !focused("İki")).then_some(())
+            });
+            // Closed by Windows (its close button's WM_CLOSE): its close request, which takes it out; the other stays.
+            let _ = unsafe { PostMessageW(Some(bir), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+            until("Bir closed by its close request", || {
+                (CLOSED.load(Ordering::SeqCst) && window("Bir").is_none()).then_some(())
+            });
+            assert!(window("İki").is_some(), "İki stays open");
+        });
+        report("states", verdict);
+        close_main("Durumlar");
+    }
+
+    /// The verdict of a reader in the app's process, logged for the test ("<what>: passed", or what failed).
+    fn report(what: &str, verdict: std::thread::Result<()>) {
+        match verdict {
+            Ok(()) => eprintln!("{what}: passed"),
+            Err(e) => {
+                let why =
+                    e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
+                eprintln!("{what}: FAILED: {}", why.unwrap_or_default());
+            }
+        }
+    }
+
+    /// The main window (titled `title`) closed: the app ends.
+    fn close_main(title: &str) {
+        if let Some(main) = window(title) {
+            // SAFETY: the app's main window, by its handle.
+            let _ = unsafe { PostMessageW(Some(main), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+        }
+    }
+
+    /// What the app's reader logged: it passed.
+    fn check_verdict(log: &str, what: &str) {
+        assert!(!log.contains(&format!("{what}: FAILED")), "{log}");
+        assert!(log.contains(&format!("{what}: passed")), "{what} wasn't read:\n{log}");
+    }
+
+    pub fn the_windows_states_both_ways() {
+        let dir = dir("win32-states");
+        let log = run_app("states", &dir, "");
+        println!("{log}");
+        check_log(&log, 3);
+        check_verdict(&log, "states");
+    }
+
+    // ---- Tray icons and notifications ----
+
+    static TRAY_ACTION: AtomicBool = AtomicBool::new(false);
+    static MENU_CLICKED: AtomicBool = AtomicBool::new(false);
+    static SECOND_ACTION: AtomicBool = AtomicBool::new(false);
+
+    /// Two tray icons: "Kompoz tepsisi" (blue) with a menu (Aç; a separator; Seçenek, checked; Alt: Bir, disabled),
+    /// and "İkinci tepsi" (red) without one, which its action takes away; a notification sent through the first as
+    /// the app starts.
+    #[kompozable]
+    pub fn TrayIcons() {
+        let second = remember(|| mutable_state_of(true));
+        let tray = remember_tray_state();
+        {
+            let tray = tray.clone();
+            remember(move || tray.send_notification(Notification::new("Kompoz", "Merhaba", NotificationType::Info)));
+        }
+        Box(modifier = Modifier.fill_max_size().background(Color::White));
+        Tray(
+            icon = Rc::new(ColorPainter(Color::Blue)) as Rc<dyn Painter>,
+            state = tray,
+            tooltip = Some("Kompoz tepsisi".to_string()),
+            on_action = || TRAY_ACTION.store(true, Ordering::SeqCst),
+            menu = |menu: &MenuScope| {
+                menu.Item(text = "Aç".to_string(), on_click = || MENU_CLICKED.store(true, Ordering::SeqCst));
+                menu.Separator();
+                menu.CheckboxItem(text = "Seçenek".to_string(), checked = true, on_checked_change = |_| {});
+                menu.Menu(
+                    text = "Alt".to_string(),
+                    content = |sub: &MenuScope| sub.Item(text = "Bir".to_string(), enabled = false, on_click = || {}),
+                );
+            },
+        );
+        if second.get() {
+            let s = second.clone();
+            Tray(
+                icon = Rc::new(ColorPainter(Color::Red)) as Rc<dyn Painter>,
+                tooltip = Some("İkinci tepsi".to_string()),
+                on_action = move || {
+                    SECOND_ACTION.store(true, Ordering::SeqCst);
+                    s.set(false);
+                },
+            );
+        }
+    }
+
+    /// The platform's own window (hidden, untitled, of KompozR's class, the process's): where the notification
+    /// area's callbacks come.
+    fn platform_window() -> Option<HWND> {
+        let mut after: Option<HWND> = None;
+        loop {
+            // SAFETY: queries; the strings are static.
+            let h =
+                unsafe { FindWindowExW(None, after, w!("KompozWindow"), w!("")) }.ok().filter(|h| !h.is_invalid())?;
+            let mut pid = 0;
+            // SAFETY: a query, `pid` written.
+            unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+            if pid == unsafe { GetCurrentProcessId() } && !unsafe { IsWindowVisible(h) }.as_bool() {
+                return Some(h);
+            }
+            after = Some(h);
+        }
+    }
+
+    /// A callback of the notification area to the platform's window, as the shell posts it (NOTIFYICON_VERSION_4):
+    /// `event` on icon `icon` at (x, y).
+    fn callback(window: HWND, icon: u32, event: u32, (x, y): (i32, i32)) {
+        const WM_TRAY: u32 = WM_APP + 0x63;
+        let w = ((y as u16 as usize) << 16) | x as u16 as usize;
+        // SAFETY: the platform's window, by its handle.
+        let _ = unsafe { PostMessageW(Some(window), WM_TRAY, WPARAM(w), LPARAM(((icon << 16) | event) as isize)) };
+    }
+
+    fn wait_for(what: &str, flag: &AtomicBool) {
+        until(what, || flag.swap(false, Ordering::SeqCst).then_some(()));
+    }
+
+    /// In the app's process, on a thread of its own: the tray icons' callbacks as the shell sends them (their ids in
+    /// the notification area: 1 and 2, as they were composed) and the menu picked by the keyboard as a user does, the
+    /// verdict logged ("tray: passed", or what failed), then the main window closed.
+    pub fn use_the_tray() {
+        let verdict = std::panic::catch_unwind(|| {
+            let main = until("the main window", || window("Tepsiler"));
+            let helper = until("the platform's window", platform_window);
+            std::thread::sleep(Duration::from_millis(500)); // (the tray icons synced at the app's first steps)
+            let at = {
+                let r = rect(main);
+                (r.left + 20, r.top + 20)
+            };
+            callback(helper, 1, WM_LBUTTONDBLCLK, at);
+            wait_for("the first's action (a double click)", &TRAY_ACTION);
+            // A right click: Windows' popup menu (its own loop); its first item picked by the keyboard.
+            callback(helper, 1, WM_CONTEXTMENU, at);
+            // SAFETY: a query for the popup menus' class (Windows' "#32768").
+            let menu = until("the popup menu", || {
+                unsafe { FindWindowW(PCWSTR(w!("#32768").as_ptr()), None) }
+                    .ok()
+                    .filter(|h| !h.is_invalid() && unsafe { IsWindowVisible(*h) }.as_bool())
+            });
+            const VK_DOWN: usize = 0x28;
+            const VK_RETURN: usize = 0x0D;
+            for key in [VK_DOWN, VK_RETURN] {
+                // SAFETY: the menu's window, by its handle (its loop reads the thread's keyboard messages).
+                let _ = unsafe { PostMessageW(Some(menu), WM_KEYDOWN, WPARAM(key), LPARAM(1)) };
+            }
+            wait_for("Aç picked from the menu", &MENU_CLICKED);
+            // A click on its notification: its action again.
+            const NIN_BALLOONUSERCLICK: u32 = 0x0405;
+            callback(helper, 1, NIN_BALLOONUSERCLICK, (0, 0));
+            wait_for("the first's action (its notification clicked)", &TRAY_ACTION);
+            // The second's action takes it away: its callbacks then nothing.
+            callback(helper, 2, WM_LBUTTONDBLCLK, at);
+            wait_for("the second's action", &SECOND_ACTION);
+            std::thread::sleep(Duration::from_millis(300));
+            callback(helper, 2, WM_LBUTTONDBLCLK, at);
+            std::thread::sleep(Duration::from_millis(300));
+            assert!(!SECOND_ACTION.load(Ordering::SeqCst), "the second tray icon is gone");
+        });
+        report("tray", verdict);
+        close_main("Tepsiler");
+    }
+
+    pub fn tray_icons_in_the_notification_area() {
+        let dir = dir("win32-tray");
+        let log = run_app("tray", &dir, "");
+        println!("{log}");
+        check_log(&log, 1);
+        check_verdict(&log, "tray");
+        // (Shown where the shell has a notification area: Windows', wine's explorer's with the host's tray.)
+        for line in ["a tray icon not changed", "a notification not shown"] {
+            assert!(!log.lines().any(|l| l.contains(line)), "logged '{line}':\n{log}");
+        }
+    }
 }
 
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {
     use kompoz_graphics::UnitExt;
-    if std::env::var_os(on_windows::CHILD).is_some() {
-        return kompoz_platform::App::new("Pencereler").size(360.dp(), 480.dp()).run(on_windows::TwoWindows);
+    match std::env::var(on_windows::CHILD).as_deref() {
+        Ok("windows") => {
+            return kompoz_platform::App::new("Pencereler").size(360.dp(), 480.dp()).run(on_windows::TwoWindows);
+        }
+        Ok("states") => {
+            std::thread::spawn(on_windows::follow_the_states);
+            return kompoz_platform::App::new("Durumlar").size(300.dp(), 200.dp()).run(on_windows::States);
+        }
+        Ok("tray") => {
+            std::thread::spawn(on_windows::use_the_tray);
+            return kompoz_platform::App::new("Tepsiler").size(300.dp(), 200.dp()).run(on_windows::TrayIcons);
+        }
+        _ => {}
     }
     if std::env::var_os("KOMPOZ_DISPLAY_TESTS").is_none_or(|v| v != "1") {
         println!("skipped: KOMPOZ_DISPLAY_TESTS=1 runs it");
         return std::process::ExitCode::SUCCESS;
     }
-    let ok = std::panic::catch_unwind(on_windows::windows_on_windows).is_ok();
-    println!("{} windows_on_windows", if ok { "ok    " } else { "FAILED" });
-    if ok { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
+    let tests: &[(&str, fn())] = &[
+        ("windows_on_windows", on_windows::windows_on_windows),
+        ("the_windows_states_both_ways", on_windows::the_windows_states_both_ways),
+        ("tray_icons_in_the_notification_area", on_windows::tray_icons_in_the_notification_area),
+    ];
+    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
+    let mut failed = 0;
+    for (name, test) in tests {
+        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
+            continue;
+        }
+        let ok = std::panic::catch_unwind(test).is_ok();
+        failed += usize::from(!ok);
+        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
+    }
+    if failed > 0 { std::process::ExitCode::FAILURE } else { std::process::ExitCode::SUCCESS }
 }
 
 #[cfg(not(windows))]

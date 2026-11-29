@@ -29,10 +29,11 @@ use super::ole::{self, DropAnswers, DropTarget, OwnDrag};
 use super::pointer::{self, PointerInput};
 use super::settings::Changes;
 use super::sys::{self, Accelerators, Cursor, Hwnd, Icon, LayeredSurface, Menu, Placed, WindowHandler, WindowMessage};
+use super::tray::{self, Trays};
 use super::uia_bridge::{UiaAction, UiaBridge};
 use super::{Route, StepKind, now, route};
 use crate::app::{
-    Event, MenuBarShown, Metrics, MouseButton, Platform, TitleBar, TitleBarColors, TitleBarStyle, TrayImage,
+    Event, MenuBarShown, Metrics, MouseButton, Platform, TitleBar, TitleBarColors, TitleBarStyle, TrayIcon, TrayImage,
     TrayMenuItem, WindowAction, WindowButton, WindowSpec,
 };
 use crate::system::{log, preferred_language};
@@ -47,7 +48,7 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::semantics::{SemanticsAction, SemanticsProperties};
-use kompoz_ui::window::{WindowId, WindowPlacement};
+use kompoz_ui::window::{Notification, WindowId, WindowPlacement};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -118,6 +119,8 @@ pub struct Shared {
     probed: Cell<Option<(bool, bool)>>,
     /// The display kept on (some window's host asks).
     kept_on: Cell<bool>,
+    /// The app's tray icons and notifications (in the taskbar's notification area, through the platform's window).
+    trays: Trays,
 }
 
 impl Shared {
@@ -144,10 +147,14 @@ impl Shared {
             desktop: Desktop::new(),
             probed: Cell::new(None),
             kept_on: Cell::new(false),
+            trays: Trays::new(),
         });
         let helper = sys::create_hidden_window(CLASS, Rc::new(Helper { shared: Rc::downgrade(&shared) }))
             .ok_or_else(|| format!("no window of the platform's own ({})", sys::last_error()))?;
         shared.helper.set(helper);
+        if shared.trays.taskbar_created() != 0 {
+            helper.allow_message(shared.trays.taskbar_created());
+        }
         // (The lib's tests start it themselves where they test it: a test that changes the system's settings must
         // not reach the other tests' windows.)
         #[cfg(not(test))]
@@ -161,6 +168,7 @@ impl Shared {
         self.desktop.stop();
         let helper = self.helper.replace(Hwnd::NONE);
         if !helper.is_none() {
+            self.trays.clear(helper);
             helper.destroy();
         }
         self.drag_request.borrow_mut().take();
@@ -358,7 +366,8 @@ fn colorref(c: Color) -> u32 {
     b << 16 | g << 8 | r
 }
 
-/// The platform's own window's messages: the clipboard's requests, the system's broadcasts.
+/// The platform's own window's messages: the clipboard's requests, the system's broadcasts, the notification area's
+/// callbacks.
 struct Helper {
     shared: Weak<Shared>,
 }
@@ -384,7 +393,33 @@ impl WindowHandler for Helper {
             wm::WM_SETTINGCHANGE => {
                 let changes = shared.desktop.setting_changed(w, m.setting_name().as_deref());
                 shared.desktop_changed(changes);
+                shared.trays.displays_changed(hwnd);
                 None
+            }
+            // A tray icon's callback: its action, its menu (shown now, the app stepped meanwhile by the menu's timer),
+            // its notification clicked.
+            tray::WM_TRAY => {
+                for e in shared.trays.message(hwnd, w, m.l()) {
+                    shared.push(Route::App, e);
+                }
+                Some(0)
+            }
+            wm::WM_TIMER if w == tray::MENU_TIMER => {
+                shared.step(StepKind::Frame);
+                Some(0)
+            }
+            wm::WM_TIMER if w == tray::RETRY_TIMER => {
+                shared.trays.retry(hwnd);
+                Some(0)
+            }
+            wm::WM_DISPLAYCHANGE => {
+                shared.trays.displays_changed(hwnd);
+                None
+            }
+            // Explorer (re)started: the tray icons put in its notification area again.
+            id if id != 0 && id == shared.trays.taskbar_created() => {
+                shared.trays.taskbar_made(hwnd);
+                Some(0)
             }
             wm::WM_DWMCOLORIZATIONCOLORCHANGED => {
                 shared.desktop_changed(shared.desktop.colorization_changed());
@@ -465,7 +500,12 @@ pub struct WindowState {
     resizable: Cell<bool>,
     /// What full screen left: its styles and its rectangle, to go back to.
     windowed: Cell<Option<(u32, u32, sys::Rect)>>,
-    icon: RefCell<Option<Icon>>,
+    /// Its icon's picture as the app gave it (none: the program's), and the icons made of it at its DPI: small
+    /// (its caption's, Alt+Tab's) and big (its taskbar button's).
+    icon: RefCell<Option<TrayImage>>,
+    icons: RefCell<Option<(Icon, Icon)>>,
+    /// Where it was last (its frame's top left), to tell its core when it moves.
+    position: Cell<Option<(i32, i32)>>,
     /// Its host asks for the display to be kept on.
     keep_on: Cell<bool>,
     /// Its UI Automation bridge while it is open (none: `KOMPOZ_UIA=0`).
@@ -514,6 +554,8 @@ impl WindowState {
             resizable: Cell::new(true),
             windowed: Cell::new(None),
             icon: RefCell::new(None),
+            icons: RefCell::new(None),
+            position: Cell::new(None),
             keep_on: Cell::new(false),
             uia: RefCell::new(None),
             drop: Rc::default(),
@@ -799,6 +841,22 @@ impl WindowState {
         answer
     }
 
+    /// Its icons made from its picture at its DPI (a small one, SM_CXSMICON; a big one, SM_CXICON) and shown; the
+    /// program's where it has none.
+    fn show_icons(&self, hwnd: Hwnd) {
+        let dpi = hwnd.dpi();
+        let made = self.icon.borrow().as_ref().and_then(|picture| {
+            let icon = |metric| {
+                let size = sys::system_metric_for_dpi(metric, dpi);
+                let fitted = super::notification_area::fit_image(std::slice::from_ref(picture), size)?;
+                Icon::from_rgba(fitted.width, fitted.height, &fitted.rgba)
+            };
+            Some((icon(wm::SM_CXSMICON)?, icon(wm::SM_CXICON)?))
+        });
+        hwnd.set_icons(made.as_ref().map(|m| &m.0), made.as_ref().map(|m| &m.1));
+        *self.icons.borrow_mut() = made; // (those before destroyed once the window shows these)
+    }
+
     /// Full screen (the monitor's whole rectangle, no frame) or back to how it was.
     fn set_fullscreen(&self, hwnd: Hwnd, on: bool) {
         let flags = wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
@@ -1025,11 +1083,20 @@ impl WindowHandler for WindowState {
                 // (The rectangle Windows suggests for the new DPI: the same size in dp.)
                 let Some(r) = m.suggested_rect() else { return Some(0) };
                 hwnd.set_pos(None, r.left, r.top, r.width(), r.height(), wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+                self.show_icons(hwnd); // (at the sizes of the new DPI)
                 self.push(Event::MetricsChanged);
                 Some(0)
             }
             wm::WM_WINDOWPOSCHANGED | wm::WM_DISPLAYCHANGE => {
                 self.refresh_rate_changed(hwnd);
+                // (Moved — by the user, by another app, by Windows —: its core told, its state follows at its step.)
+                let at = (!hwnd.is_minimized()).then(|| {
+                    let r = hwnd.window_rect();
+                    (r.left, r.top)
+                });
+                if at.is_some() && self.position.replace(at) != at {
+                    self.push(Event::Wake);
+                }
                 None
             }
             wm::WM_SETFOCUS | wm::WM_KILLFOCUS => {
@@ -1351,7 +1418,8 @@ impl Platform for Win32Window {
             .set(self.option("KOMPOZ_SCALE").and_then(|v| v.trim().parse::<f64>().ok()).filter(|&s| s > 0.0));
         let (style, mut ex_style) = state.styles();
         if !spec.focusable {
-            ex_style |= wm::WS_EX_NOACTIVATE;
+            // (Not activated by a click, still on the taskbar: a window that isn't activated isn't there otherwise.)
+            ex_style |= wm::WS_EX_NOACTIVATE | wm::WS_EX_APPWINDOW;
         }
         if spec.always_on_top {
             ex_style |= wm::WS_EX_TOPMOST;
@@ -1412,9 +1480,7 @@ impl Platform for Win32Window {
         state.client_size(hwnd);
         state.dwm_frame(hwnd, &self.shared.desktop);
         state.refresh_rate.set(hwnd.monitor().and_then(|m| m.refresh_rate()).unwrap_or(60.0));
-        if let Some(icon) = state.icon.borrow().as_ref() {
-            hwnd.set_icon(Some(icon));
-        }
+        state.show_icons(hwnd);
         let show = match (spec.minimized, spec.placement) {
             (true, _) => wm::SW_SHOWMINNOACTIVE,
             (false, WindowPlacement::Maximized) => wm::SW_SHOWMAXIMIZED,
@@ -1781,14 +1847,14 @@ impl Platform for Win32Window {
         }
     }
 
-    /// Its icons (the taskbar's, Alt+Tab's, the caption's) from the picture (none: the program's).
+    /// Its icons (the taskbar button's, Alt+Tab's, the caption's) from the picture (none: the program's), each at
+    /// the size Windows shows it at the window's DPI.
     fn set_icon(&mut self, icon: Option<&TrayImage>) {
-        let made = icon.and_then(|i| Icon::from_rgba(i.width, i.height, &i.rgba));
+        *self.state.icon.borrow_mut() = icon.cloned();
         let hwnd = self.hwnd();
         if !hwnd.is_none() {
-            hwnd.set_icon(made.as_ref());
+            self.state.show_icons(hwnd);
         }
-        *self.state.icon.borrow_mut() = made; // (the one before destroyed once the window shows this one)
     }
 
     /// Its menu bar as Windows' own where it has the system's frame (its items' clicks and shortcuts — an accelerator
@@ -1817,6 +1883,31 @@ impl Platform for Win32Window {
         let hwnd = self.hwnd();
         let monitor = if hwnd.is_none() { sys::primary_monitor() } else { hwnd.monitor() }?;
         Some((monitor.rect.width(), monitor.rect.height()))
+    }
+
+    /// That monitor's work area (the taskbar and the docked bars left out: AWT's screen insets), on the virtual
+    /// screen (from the primary monitor's top left, as positions are).
+    fn screen_area(&self) -> Option<(i32, i32, i32, i32)> {
+        let hwnd = self.hwnd();
+        let monitor = if hwnd.is_none() { sys::primary_monitor() } else { hwnd.monitor() }?;
+        let w = monitor.work;
+        Some((w.left, w.top, w.width(), w.height()))
+    }
+
+    /// A taskbar with its notification area is there.
+    fn tray_supported(&self) -> bool {
+        self.shared.trays.supported()
+    }
+
+    /// Each tray icon an icon of the notification area (`tray`), through the platform's own window.
+    fn sync_trays(&mut self, trays: &[TrayIcon]) {
+        self.shared.trays.sync(self.shared.helper.get(), trays);
+    }
+
+    /// The tray icon's balloon (a toast on Windows 10 and 11), as AWT's `TrayIcon.displayMessage`.
+    fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
+        let title = self.state.title.borrow().clone();
+        self.shared.trays.notify(self.shared.helper.get(), tray, notification, &title);
     }
 }
 
@@ -2472,6 +2563,142 @@ mod tests {
         // Emptied: nothing.
         shared.clipboard.set(owner, None);
         assert!(super::super::clipboard::clip_entry(shared.clipboard.formats, Hwnd::NONE).is_none());
+        shared.close();
+    }
+
+    /// A tray icon's picture (a solid color at the sizes the core draws), its tooltip, its menu.
+    fn tray_icon(id: u64, tooltip: &str, menu: Vec<TrayMenuItem>) -> TrayIcon {
+        let solid =
+            |size: i32| TrayImage { width: size, height: size, rgba: [0, 0, 255, 255].repeat((size * size) as usize) };
+        TrayIcon { id, images: vec![solid(16), solid(24), solid(32), solid(48)], tooltip: tooltip.into(), menu }
+    }
+
+    fn menu_item(kind: kompoz_ui::window::MenuItemKind, text: &str, items: Vec<TrayMenuItem>) -> TrayMenuItem {
+        TrayMenuItem { kind, text: text.into(), enabled: true, mnemonic: None, shortcut: None, icon: None, items }
+    }
+
+    /// A callback of the notification area as the shell sends it (NOTIFYICON_VERSION_4): `event` on icon `icon`,
+    /// anchored at (x, y).
+    fn tray_callback(shared: &Shared, icon: u32, event: u32, x: i32, y: i32) -> Vec<Event> {
+        let w = ((y as u16 as usize) << 16) | x as u16 as usize;
+        shared.helper.get().send(tray::WM_TRAY, w, ((icon << 16) | event) as isize);
+        events(shared, WindowId::MAIN)
+    }
+
+    /// The tray icons put in the notification area (where the shell has one: Explorer's, wine's), their callbacks as
+    /// Compose Desktop's Tray has them on Windows — a double click and Enter its action, a single click nothing, a
+    /// right click its menu (built as Windows shows it, an item picked: its place in the menu), none without one —,
+    /// its notification shown and clicked (its action), a notification through no tray icon shown on an icon of its
+    /// own until it goes, changes told, the icons put in again as Explorer restarts, all taken out at the end.
+    #[test]
+    fn tray_icons_in_the_notification_area() {
+        use crate::windows::notification_area::*;
+        use kompoz_ui::window::{MenuItemKind, NotificationType};
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut w = open(&shared, WindowId::MAIN, "Tepsi");
+        shared.take_events();
+        if !w.tray_supported() {
+            // (No taskbar: nothing to put the icons in. Explorer's is there on Windows, wine's explorer's too.)
+            println!("no notification area: skipped");
+            return;
+        }
+        let menu = vec![
+            menu_item(MenuItemKind::Item, "Aç", vec![]),
+            menu_item(MenuItemKind::Separator, "", vec![]),
+            menu_item(MenuItemKind::Checkbox { checked: true }, "Seçenek", vec![]),
+            menu_item(MenuItemKind::Menu, "Alt", vec![menu_item(MenuItemKind::Item, "Bir", vec![])]),
+        ];
+        w.sync_trays(&[tray_icon(7, "Kompoz tepsisi", menu.clone()), tray_icon(8, "İkinci", vec![])]);
+        // (A taskbar still starting — wine's explorer's, as the wineserver started — refuses them at first: tried
+        // again by the retry timer.)
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        while shared.trays.ids().0.len() < 2 && std::time::Instant::now() < until {
+            pump();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(shared.trays.ids().0, [1, 2], "both icons in the notification area");
+        // Clicks: a double click and Enter are the action; a single click isn't (a double click's first).
+        assert_eq!(tray_callback(&shared, 1, WM_LBUTTONDBLCLK, 10, 10), [Event::TrayAction { tray: 7 }]);
+        assert_eq!(tray_callback(&shared, 2, NIN_KEYSELECT, 10, 10), [Event::TrayAction { tray: 8 }]);
+        assert_eq!(tray_callback(&shared, 1, NIN_SELECT, 10, 10), []);
+        // A right click: the menu, as Windows shows it (its items' texts and states), an item of its submenu picked.
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        let saw = seen.clone();
+        shared.trays.set_pick(Some(Box::new(move |m: &Menu| {
+            *saw.borrow_mut() = vec![m.items(&[]), m.items(&[3])];
+            m.items(&[3])[0].3
+        })));
+        assert_eq!(
+            tray_callback(&shared, 1, WM_CONTEXTMENU, 300, 400),
+            [Event::TrayMenuItem { tray: 7, path: vec![3, 0] }]
+        );
+        let seen = seen.borrow().clone();
+        let labels: Vec<(&str, bool)> = seen[0].iter().map(|(l, checked, ..)| (l.as_str(), *checked)).collect();
+        assert_eq!(labels, [("Aç", false), ("-", false), ("Seçenek", true), ("Alt", false)]);
+        assert_eq!(seen[1][0].0, "Bir");
+        // Nothing picked: nothing; no menu: nothing.
+        shared.trays.set_pick(Some(Box::new(|_: &Menu| 0)));
+        assert_eq!(tray_callback(&shared, 1, WM_CONTEXTMENU, 300, 400), []);
+        assert_eq!(tray_callback(&shared, 2, WM_CONTEXTMENU, 300, 400), []);
+        shared.trays.set_pick(None);
+        // A notification through the first: its balloon; a click on it the icon's action, its going nothing.
+        let n = Notification::new("Kompoz", "Merhaba", NotificationType::Info);
+        w.send_notification(&tray_icon(7, "Kompoz tepsisi", menu.clone()), &n);
+        assert_eq!(tray_callback(&shared, 1, NIN_BALLOONUSERCLICK, 0, 0), [Event::TrayAction { tray: 7 }]);
+        assert_eq!(tray_callback(&shared, 1, NIN_BALLOONTIMEOUT, 0, 0), []);
+        // Through no tray icon shown: an icon of its own while it is there.
+        let plain = Notification::new("Kompoz", "", NotificationType::None);
+        w.send_notification(&TrayIcon::default(), &plain);
+        let (_, passing) = shared.trays.ids();
+        assert_eq!(passing.len(), 1, "an icon for the notification");
+        assert_eq!(tray_callback(&shared, passing[0], NIN_BALLOONTIMEOUT, 0, 0), []);
+        assert_eq!(shared.trays.ids().1, Vec::<u32>::new(), "gone with it");
+        // A change: the second gone, the first told its new tooltip (the same icon).
+        w.sync_trays(&[tray_icon(7, "Kompoz tepsisi 2", menu.clone())]);
+        assert_eq!(shared.trays.ids().0, [1]);
+        assert_eq!(tray_callback(&shared, 2, WM_LBUTTONDBLCLK, 0, 0), [], "the gone icon's callbacks are nothing");
+        // Explorer restarted: put in again.
+        shared.helper.get().send(shared.trays.taskbar_created(), 0, 0);
+        assert_eq!(shared.trays.ids().0, [1]);
+        assert_eq!(tray_callback(&shared, 1, WM_LBUTTONDBLCLK, 0, 0), [Event::TrayAction { tray: 7 }]);
+        w.sync_trays(&[]);
+        assert_eq!(shared.trays.ids(), (vec![], vec![]));
+        drop(w);
+        shared.close();
+    }
+
+    /// Aligned windows placed in the monitor's work area (before a window is open: the primary one's); a window moved
+    /// by someone else tells its core (its state follows at the step); a window that doesn't take the focus still on
+    /// the taskbar; a window's icons made at the sizes Windows shows at its DPI.
+    #[test]
+    fn windows_in_the_work_area_followed_on_the_taskbar() {
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let unopened = Win32Window::new(&shared, WindowId(3));
+        let work = sys::primary_monitor().expect("a monitor").work;
+        assert_eq!(unopened.screen_area(), Some((work.left, work.top, work.width(), work.height())));
+        drop(unopened);
+        let mut w = open_as(&shared, WindowId::MAIN, "Kımıldayan", |s| s.focusable = false, &[]);
+        let hwnd = w.hwnd();
+        assert!(w.screen_area().is_some_and(|(_, _, aw, ah)| aw > 0 && ah > 0));
+        assert_ne!(hwnd.ex_style().0 & wm::WS_EX_APPWINDOW.0, 0, "on the taskbar");
+        shared.take_events();
+        // Moved by another app: a wake, its place as Windows has it.
+        hwnd.set_pos(None, 140, 110, 0, 0, wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+        let mut moved = Vec::new();
+        settle(|| {
+            moved.extend(events(&shared, WindowId::MAIN));
+            w.window_position() == Some((140, 110)) && moved.contains(&Event::Wake)
+        });
+        assert!(moved.contains(&Event::Wake), "{moved:?}");
+        assert_eq!(w.window_position(), Some((140, 110)));
+        // Its icons: a small and a big one from a 64 px picture.
+        let picture = TrayImage { width: 64, height: 64, rgba: [255, 0, 0, 255].repeat(64 * 64) };
+        w.set_icon(Some(&picture));
+        let (small, big) = (hwnd.send(wm::WM_GETICON, 0, 0), hwnd.send(wm::WM_GETICON, 1, 0));
+        assert!(small != 0 && big != 0 && small != big, "{small:#x} {big:#x}");
+        w.set_icon(None);
+        assert_eq!(hwnd.send(wm::WM_GETICON, 1, 0), 0, "the program's (the class's) again");
+        drop(w);
         shared.close();
     }
 }

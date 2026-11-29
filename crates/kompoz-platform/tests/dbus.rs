@@ -139,9 +139,12 @@ mod linux {
     }
 
     /// The tray's StatusNotifierWatcher and the notifications' server on one connection of the test's own, until
-    /// `stop`; what it heard sent.
+    /// `stop`; what it heard sent. The notifications' server answers ids from 1, then plays the user: the first
+    /// clicked (its "default" action), another action of it invoked; the second closed, then "clicked" (too late:
+    /// nothing); another app's notification clicked.
     fn tray_side(address: String, stop: Arc<AtomicBool>, heard: mpsc::Sender<Heard>) -> JoinHandle<()> {
         std::thread::spawn(move || {
+            let mut notified = 0u32;
             let mut b = Connection::open(&address).unwrap();
             assert_eq!(b.request_name("org.kde.StatusNotifierWatcher", 4).unwrap(), 1);
             assert_eq!(b.request_name("org.freedesktop.Notifications", 4).unwrap(), 1);
@@ -158,7 +161,22 @@ mod linux {
                     }
                     "Notify" => {
                         heard.send(Heard::Notified(m.body.clone())).unwrap();
-                        b.reply(&m, vec![Value::Uint32(1)]).unwrap();
+                        notified += 1;
+                        b.reply(&m, vec![Value::Uint32(notified)]).unwrap();
+                        let signal = |member: &str, body: Vec<Value>| {
+                            Message::signal("/org/freedesktop/Notifications", "org.freedesktop.Notifications", member)
+                                .with_body(body)
+                        };
+                        let invoked =
+                            |id: u32, key: &str| signal("ActionInvoked", vec![Value::Uint32(id), Value::str(key)]);
+                        if notified == 1 {
+                            b.send(&invoked(1, "default")).unwrap();
+                            b.send(&invoked(1, "reply")).unwrap();
+                        } else {
+                            b.send(&signal("NotificationClosed", vec![Value::Uint32(2), Value::Uint32(2)])).unwrap();
+                            b.send(&invoked(2, "default")).unwrap();
+                            b.send(&invoked(99, "default")).unwrap();
+                        }
                     }
                     _ => b.reply_error(&m, "org.freedesktop.DBus.Error.UnknownMethod", "no").unwrap(),
                 }
@@ -197,7 +215,7 @@ mod linux {
     /// The tray icon registered with a watcher that came after it (its NameOwnerChanged), its properties and menu
     /// read by the tray's host as KDE's reads them, its activation and its items' clicks told to the app (by where
     /// they are in the menu), a change signalled (no second registration), its notifications sent (a type's icon by
-    /// its name; without one, the icon's picture).
+    /// its name; without one, the icon's picture) with the default action, a click on one its icon's on_action.
     pub fn tray_icons_and_notifications_on_the_bus() {
         let Some(bus) = TestBus::start() else { return };
         drop(bus.connect()); // (the bus listening)
@@ -314,8 +332,19 @@ mod linux {
                 Err(e) => panic!("no notification: {e}"),
             }
         }
+        // A click on the first (its "default" action) is its tray icon's on_action; nothing else is.
+        let mut clicked = Vec::new();
+        assert!(wait_for(TIMEOUT, || {
+            clicked.extend(tray.take_actions());
+            !clicked.is_empty()
+        }));
+        std::thread::sleep(Duration::from_millis(300));
+        clicked.extend(tray.take_actions());
+        assert_eq!(clicked, [Event::TrayAction { tray: 7 }]);
         let info = &notified[0];
         assert_eq!(info[0].as_str(), Some("KompozR test"));
+        let actions: Vec<&str> = info[5].items().unwrap().iter().filter_map(Value::as_str).collect();
+        assert_eq!(actions, ["default", ""], "a click on it invokes its default action");
         assert_eq!(info[2].as_str(), Some("dialog-information"));
         assert_eq!((info[3].as_str(), info[4].as_str()), (Some("Başlık"), Some("İleti")));
         assert!(info[6].get("image-data").is_none());
