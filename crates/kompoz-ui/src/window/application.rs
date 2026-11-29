@@ -708,12 +708,14 @@ impl ComposeWindow {
 /// `state` is followed both ways: what the app sets the window does at its next frame, what the user does is read
 /// back. `visible = false` hides the window, its composition and state kept (its GPU device and platform window let
 /// go meanwhile). `enabled = false` takes no input; `focusable = false` asks the window manager not to give it the
-/// keyboard (X11); `always_on_top` keeps it above the others (X11; Wayland has no protocol for it); `resizable`
+/// keyboard (X11; macOS: it never becomes key); `always_on_top` keeps it above the others (X11, macOS's floating
+/// level; Wayland has no protocol for it); `resizable`
 /// lets the user resize it; `undecorated` leaves the frame out (KompozR's own title bar isn't drawn either);
 /// `transparent` shows what is behind the window where its content draws nothing or draws translucently (read as
 /// the window opens: an X11 window of a 32-bit visual, a Wayland surface's alpha, presented premultiplied; Compose
 /// Desktop asks for it undecorated, KompozR draws its own title bar over it too where the window has one); `icon` is
-/// the window's (X11's `_NET_WM_ICON`; Wayland's xdg-toplevel-icon, else the app's by its desktop entry).
+/// the window's (X11's `_NET_WM_ICON`; Wayland's xdg-toplevel-icon, else the app's by its desktop entry; macOS's Dock
+/// shows the main window's, else the first window's that has one).
 /// `on_preview_key_event` and `on_key_event` see the window's keys before and after its focused path. Its menu bar:
 /// [`FrameWindowScope::MenuBar`].
 #[kompozable]
@@ -873,7 +875,8 @@ pub fn exit_application() {
 }
 
 /// Whether this platform shows tray icons (Compose Desktop's `isTraySupported`): Linux with a StatusNotifierItem
-/// host (KDE; GNOME with the AppIndicator extension); none elsewhere for now (Windows and macOS: their packages).
+/// host (KDE; GNOME with the AppIndicator extension), macOS (its status bar); none elsewhere for now (Windows: its
+/// package).
 pub fn is_tray_supported() -> bool {
     control().is_some_and(|c| c.tray_supported())
 }

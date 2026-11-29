@@ -25,17 +25,25 @@
 //! Screen readers (VoiceOver) and other assistive technologies read each window through NSAccessibility
 //! (`accessibility`, `ax`: an element of our own for each semantics node under the window's view — AT-SPI's parity).
 //!
-//! What comes in later packages: the tray and notifications (NSStatusItem, UNUserNotificationCenter).
+//! The app's windows each an NSWindow of its own on its own core (`AppWindows`), their states followed both ways:
+//! sizes, places (the desktop's points from the first screen's top left, as AWT's), zoomed, full screen, minimized,
+//! focus, to the front, closing; the Dock's icon theirs. The app's tray icons are NSStatusItems in the menu bar's
+//! status area (`tray`: their pictures, tooltips and menus; a left click the menu, a right click the action, as
+//! Compose Desktop's on macOS); its notifications the Notification Center's (`notifications`: UserNotifications from
+//! an app bundle, their clicks the tray icons' actions; `osascript` for a bare program).
 
 mod accessibility;
 mod app;
 mod ax;
 mod clipboard;
+mod desktop;
 mod display_link;
 mod keyboard;
+mod notifications;
 mod services;
 mod sys;
 mod text_input;
+mod tray;
 mod types;
 mod view;
 mod window;

@@ -154,6 +154,9 @@ features = [
     "NSResponder",
     "NSRunningApplication",
     "NSScreen",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSStatusItem",
     "NSText",
     "NSTextInputClient",
     "NSTextInputContext",
@@ -168,12 +171,13 @@ features = [
 kompoz-test = { path = "../kompoz-test" }
 
 # (macos_display reads the app's accessibility from inside it, as AppKit's assistive technologies do: the view's
-# NSAccessibility elements, on the main thread through its dispatch queue.)
+# NSAccessibility elements, on the main thread through its dispatch queue; its windows moved, resized, zoomed,
+# minimized and closed by AppKit, and its status items' buttons and menus, the same way.)
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 dispatch2 = "0.3.1"
 objc2 = "0.6.5"
 objc2-foundation = "0.3.2"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "NSAccessibility", "NSAccessibilityConstants", "NSAccessibilityProtocols", "NSApplication", "NSResponder", "NSView", "NSWindow"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "NSAccessibility", "NSAccessibilityConstants", "NSAccessibilityProtocols", "NSApplication", "NSApplicationScripting", "NSButton", "NSControl", "NSEvent", "NSGraphics", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSStatusBarButton", "NSView", "NSWindow"] }
 
 # The app core on the headless platform (a GPU device: lavapipe in CI), one thread, in sequence.
 # Android's accessibility, content capture, translation, autofill and scroll capture over the host (plain Rust).

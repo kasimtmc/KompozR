@@ -18,7 +18,7 @@ use super::text_input::{Ime, NOT_FOUND};
 use super::types;
 use super::view::{KompozView, KompozWindow};
 use super::{StepKind, now};
-use crate::app::{Event, Metrics, MouseButton, Platform, TrayImage, TrayMenuItem, WindowSpec};
+use crate::app::{Event, Metrics, MouseButton, Platform, TrayIcon, TrayImage, TrayMenuItem, WindowSpec};
 use crate::system::{log, preferred_language};
 use crate::transfer::Payload;
 use kompoz_gpu::device::{Backend, MetalSurface, Surface};
@@ -31,7 +31,7 @@ use kompoz_ui::draganddrop::{DragAndDropTransferAction, PlatformDragAndDrop};
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
-use kompoz_ui::window::{WindowId, WindowPlacement};
+use kompoz_ui::window::{Notification, WindowId, WindowPlacement};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{AnyThread, Message};
@@ -871,6 +871,7 @@ impl Drop for MacWindow {
     fn drop(&mut self) {
         self.close_window();
         self.shared.windows.borrow_mut().retain(|w| !Rc::ptr_eq(w, &self.state));
+        self.shared.set_window_icon(self.state.id, None);
         self.shared.keep_display_awake();
         self.shared.menus_changed();
     }
@@ -1208,11 +1209,12 @@ impl Platform for MacWindow {
         }
     }
 
-    /// Its frame's top left to `x`, `y` points from its screen's top left (AppKit's y goes up from the bottom).
+    /// Its frame's top left to `x`, `y` points of the desktop's space (from the first screen's top left, down: AWT's
+    /// and X11's; AppKit's y goes up from that screen's bottom).
     fn set_position(&mut self, x: i32, y: i32) {
-        let (Some(window), Some(screen)) = (self.window(), self.screen()) else { return };
-        let s = screen.frame();
-        window.setFrameTopLeftPoint(NSPoint::new(s.origin.x + x as f64, s.origin.y + s.size.height - y as f64));
+        let Some(window) = self.window() else { return };
+        let top = services::primary_screen_height(self.shared.mtm);
+        window.setFrameTopLeftPoint(NSPoint::new(x as f64, top - y as f64));
     }
 
     /// Restored if minimized, ordered to the front and made key, the app activated (C++'s `raise`).
@@ -1239,11 +1241,10 @@ impl Platform for MacWindow {
         }
     }
 
-    /// The app's icon in the Dock (a Mac's windows show none of their own; none: the bundle's).
+    /// The app's icon in the Dock (a Mac's windows show none of their own): the root window's, else the first
+    /// window's that has one, else the bundle's (`Shared::dock_icon`).
     fn set_icon(&mut self, icon: Option<&TrayImage>) {
-        let image = icon.and_then(|i| services::image_of_rgba(i.width, i.height, &i.rgba, 0.0));
-        // SAFETY: an NSImage (or none, for the bundle's own icon), as the application's icon image may be.
-        unsafe { self.shared.app.setApplicationIconImage(image.as_deref()) };
+        self.shared.set_window_icon(self.state.id, icon.cloned());
     }
 
     /// The window's menus in the menu bar while it is key (AppKit's: between the app menu and the Window menu); their
@@ -1254,13 +1255,12 @@ impl Platform for MacWindow {
         crate::app::MenuBarShown::Native
     }
 
-    /// Its frame's top left, points from its screen's top left.
+    /// Its frame's top left, points of the desktop's space (from the first screen's top left, down).
     fn window_position(&self) -> Option<(i32, i32)> {
         let window = self.window()?;
-        let screen = self.screen()?.frame();
         let f = window.frame();
-        let top = screen.origin.y + screen.size.height - (f.origin.y + f.size.height);
-        Some(((f.origin.x - screen.origin.x).round() as i32, top.round() as i32))
+        let top = services::primary_screen_height(self.shared.mtm) - (f.origin.y + f.size.height);
+        Some((f.origin.x.round() as i32, top.round() as i32))
     }
 
     fn window_placement(&self) -> Option<WindowPlacement> {
@@ -1271,5 +1271,27 @@ impl Platform for MacWindow {
     fn screen_size(&self) -> Option<(i32, i32)> {
         let f = self.screen()?.frame();
         Some((f.size.width.round() as i32, f.size.height.round() as i32))
+    }
+
+    /// The screen's visible frame (the menu bar and the Dock left out), in the desktop's space.
+    fn screen_area(&self) -> Option<(i32, i32, i32, i32)> {
+        let v = self.screen()?.visibleFrame();
+        let top = services::primary_screen_height(self.shared.mtm) - (v.origin.y + v.size.height);
+        Some((v.origin.x.round() as i32, top.round() as i32, v.size.width.round() as i32, v.size.height.round() as i32))
+    }
+
+    /// The status bar is always there.
+    fn tray_supported(&self) -> bool {
+        true
+    }
+
+    /// Each tray icon an NSStatusItem in the status bar (`tray`).
+    fn sync_trays(&mut self, trays: &[TrayIcon]) {
+        self.shared.trays.sync(&self.shared, trays);
+    }
+
+    /// Through the Notification Center (`notifications`).
+    fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
+        self.shared.notifications.send(tray, notification);
     }
 }

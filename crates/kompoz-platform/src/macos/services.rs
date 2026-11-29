@@ -120,6 +120,46 @@ pub fn bundle_resources() -> Option<PathBuf> {
     bundle.resourcePath().map(|p| PathBuf::from(p.to_string()))
 }
 
+/// The app's bundle identifier when it runs from an app bundle (`*.app` with an Info.plist naming one): what the
+/// Notification Center knows an app by (none: a bare program, as `cargo run` and the tests run it).
+pub fn bundle_identifier() -> Option<String> {
+    let bundle = NSBundle::mainBundle();
+    if !bundle.bundlePath().to_string().ends_with(".app") {
+        return None;
+    }
+    bundle.bundleIdentifier().map(|id| id.to_string()).filter(|id| !id.is_empty())
+}
+
+/// Whether Launch Services knows an app of bundle identifier `id` (the Notification Center asks it for the app; one
+/// it doesn't know makes UNUserNotificationCenter raise).
+pub fn bundle_registered(id: &str) -> bool {
+    NSWorkspace::sharedWorkspace().URLForApplicationWithBundleIdentifier(&NSString::from_str(id)).is_some()
+}
+
+/// The height of the first screen (the one with the menu bar, its frame's origin AppKit's 0, 0), points: what turns
+/// AppKit's y (up from that screen's bottom) into the desktop's (down from its top, as AWT's and X11's).
+pub fn primary_screen_height(mtm: MainThreadMarker) -> f64 {
+    let screens = NSScreen::screens(mtm);
+    let first = screens.firstObject().or_else(|| NSScreen::mainScreen(mtm));
+    first.map_or(0.0, |s| s.frame().size.height)
+}
+
+/// An image of AppKit's `points` tall from pictures of the same thing at several sizes (straight RGBA): AppKit draws
+/// the one that fits the display's scale best (a tray icon's 1x and 2x).
+pub fn image_of_sizes(images: &[(i32, i32, &[u8])], points: f64) -> Option<Retained<NSImage>> {
+    let reps = images.iter().filter(|(w, h, _)| *w > 0 && *h > 0);
+    let &(w, h, _) = reps.clone().max_by_key(|(w, _, _)| *w)?;
+    let size = NSSize::new(points * w as f64 / h as f64, points);
+    let image = NSImage::initWithSize(NSImage::alloc(), size);
+    for &(w, h, rgba) in reps {
+        let Some(png) = encode_png(w, h, rgba) else { continue };
+        let Some(rep) = NSBitmapImageRep::imageRepWithData(&NSData::with_bytes(&png)) else { continue };
+        rep.setSize(size); // (its pixels over the image's points: the scale it is for)
+        image.addRepresentation(&rep);
+    }
+    (!image.representations().is_empty()).then_some(image)
+}
+
 /// The refresh rate of `screen` (macOS 12's `maximumFramesPerSecond`; 60 where it says nothing, or before 12).
 pub fn refresh_rate(screen: Option<&NSScreen>) -> f32 {
     let screen = screen.filter(|s| s.respondsToSelector(objc2::sel!(maximumFramesPerSecond)));

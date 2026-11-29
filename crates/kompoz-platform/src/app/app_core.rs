@@ -657,18 +657,19 @@ impl<P: Platform> AppCore<P> {
     }
 
     /// Where `position` puts a window of `width` by `height` dp: dp from the screen's top left (none: the platform's
-    /// place, or an aligned one where the screen's size isn't told).
+    /// place, or an aligned one where the screen's size isn't told). An aligned one in the part of the screen windows
+    /// go in ([`Platform::screen_area`]), as Compose Desktop's `Window.align`.
     fn position_on_screen(&self, position: &WindowPosition, width: Dp, height: Dp) -> Option<(Dp, Dp)> {
         match position {
             WindowPosition::PlatformDefault => None,
             &WindowPosition::Absolute { x, y } => Some((x, y)),
             WindowPosition::Aligned(alignment) => {
-                let (sw, sh) = self.platform.screen_size()?;
+                let (ax, ay, aw, ah) = self.platform.screen_area()?;
                 let k = self.point_to_px / self.scale; // (dp per point)
-                let screen = IntSize::new((sw as f32 * k) as i32, (sh as f32 * k) as i32);
+                let screen = IntSize::new((aw as f32 * k) as i32, (ah as f32 * k) as i32);
                 let size = IntSize::new(width.0 as i32, height.0 as i32);
                 let at = alignment.align(size, screen, LayoutDirection::Ltr);
-                Some((Dp(at.x as f32), Dp(at.y as f32)))
+                Some((Dp((ax as f32 * k).round() + at.x as f32), Dp((ay as f32 * k).round() + at.y as f32)))
             }
         }
     }

@@ -341,6 +341,13 @@ pub trait Platform {
     fn screen_size(&self) -> Option<(i32, i32)> {
         None
     }
+    /// The part of that screen windows are placed in (its menu bar, Dock or panels left out: Compose Desktop's
+    /// screen bounds less the screen's insets), its points, from the top left of the space positions are in: x, y,
+    /// width, height (none: not told). An aligned position is worked out in it. By default all of
+    /// [`screen_size`](Platform::screen_size) from its top left.
+    fn screen_area(&self) -> Option<(i32, i32, i32, i32)> {
+        self.screen_size().map(|(w, h)| (0, 0, w, h))
+    }
 
     // ---- The app's tray icons and notifications (the app core's platform: the main window's, or the app's
     // composition's) ----

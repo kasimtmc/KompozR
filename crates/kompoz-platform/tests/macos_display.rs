@@ -8,6 +8,18 @@
 //!   first's close its `on_close_request` (it closes, the main window going on);
 //! - a transparent, borderless window with an icon (the Dock's) and a menu bar (the menu bar's: macOS's own, not
 //!   drawn in the window): see-through where it draws nothing, its content as drawn;
+//! - the windows' states followed both ways, from inside the app (a thread of its own acting on the main thread
+//!   through its dispatch queue): two `Window`s opened where their states say (one at its place and size, one
+//!   centered in the screen's visible part); moved, resized, zoomed and back, minimized and back by AppKit — their
+//!   states following —, and by their states — the NSWindows following —; one made full screen by its state, out of
+//!   it by AppKit; the focus (a window made key, the other brought to the front by its state, each content's
+//!   LocalWindowInfo); one closed by AppKit (its close request, which takes it out; the other staying);
+//! - two tray icons read from the status bar (NSStatusItems: their tooltips, their pictures' sizes for 1x and 2x, the
+//!   first's menu with its separator, checked item and submenu), the menu's item chosen (its `on_click`), the second's
+//!   button pressed (its `on_action`, which takes it away); a notification sent from the bare program (osascript's);
+//! - the same app copied into an app bundle (signed ad hoc, made known to Launch Services): its notification through
+//!   the Notification Center (UNUserNotificationCenter; the permission asked — CI's runner has no one to answer it,
+//!   so its answer is only printed);
 //! - the Counter with a text field read through NSAccessibility from inside the app, as AppKit's server reads it for
 //!   the assistive technologies (a thread of the app's process asking on the main thread through its dispatch
 //!   queue): the view's elements, their roles, labels, values and frames, the element at a point, the old attribute
@@ -26,16 +38,24 @@ mod on_macos {
     use kompoz_graphics::*;
     use kompoz_runtime::*;
     use kompoz_text::TextStyle;
+    use kompoz_ui::draw::{ColorPainter, Painter};
+    use kompoz_ui::platform::LocalWindowInfo;
     use kompoz_ui::semantics::Role;
-    use kompoz_ui::window::{FrameWindowScope, Window, WindowPlacement, WindowPosition, remember_window_state};
+    use kompoz_ui::window::{
+        FrameWindowScope, MenuScope, Notification, NotificationType, Tray, Window, WindowPlacement, WindowPosition,
+        WindowState, remember_tray_state, remember_window_state,
+    };
     use kompoz_ui::{Alignment, Modifier};
+    use std::cell::RefCell;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
     use std::rc::Rc;
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
 
-    /// The app the child process runs (its value: "counter", "windows", "extras", "accessibility").
+    /// The app the child process runs (its value: "counter", "windows", "extras", "accessibility", "states", "tray",
+    /// "bundled").
     pub const CHILD: &str = "KOMPOZ_MACOS_DISPLAY_CHILD";
 
     /// The Counter (examples/counter's).
@@ -132,7 +152,12 @@ mod on_macos {
 
     /// The app `which` run with `script` in `dir`: what it logged. Fails if it doesn't end well within two minutes.
     fn run_app(which: &str, dir: &Path, script: &str) -> String {
-        let mut child = Command::new(std::env::current_exe().unwrap())
+        run_program(&std::env::current_exe().expect("the test's program"), which, dir, script)
+    }
+
+    /// The app `which` run by `program` (this test's, or a copy of it) with `script` in `dir`: what it logged.
+    fn run_program(program: &Path, which: &str, dir: &Path, script: &str) -> String {
+        let mut child = Command::new(program)
             .current_dir(dir)
             .env(CHILD, which)
             .env("KOMPOZ_SCALE", "1")
@@ -545,6 +570,573 @@ mod on_macos {
         assert!(!log.contains("accessibility: FAILED"), "{log}");
         assert!(log.contains("accessibility: passed"), "the accessibility wasn't read:\n{log}");
     }
+    // ---- The windows' states, both ways ----
+
+    thread_local! {
+        /// The windows' states by title (on the app's main thread: the reader reaches them through the main queue).
+        static STATES: RefCell<Vec<(&'static str, WindowState)>> = const { RefCell::new(Vec::new()) };
+        /// Whether each window has the focus, as its content reads it (LocalWindowInfo).
+        static FOCUSED: RefCell<Vec<(&'static str, bool)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// "Bir"'s `on_close_request` ran.
+    static CLOSED: AtomicBool = AtomicBool::new(false);
+
+    /// The main window white, "Bir" (200 by 150 dp at 100, 120, red; its close request takes it out) and "İki" (220 by
+    /// 160 dp, centered, blue), their states where the reader finds them.
+    #[kompozable]
+    pub fn States() {
+        let shown = remember(|| mutable_state_of(true));
+        let first = remember_window_state(
+            position = WindowPosition::Absolute { x: 100.dp(), y: 120.dp() },
+            size = DpSize(200.dp(), 150.dp()),
+        );
+        let second = remember_window_state(
+            position = WindowPosition::Aligned(Alignment::Center),
+            size = DpSize(220.dp(), 160.dp()),
+        );
+        {
+            let (first, second) = (first.clone(), second.clone());
+            SideEffect(move || {
+                STATES.with(|s| *s.borrow_mut() = vec![("Bir", first.clone()), ("İki", second.clone())]);
+            });
+        }
+        Box(modifier = Modifier.fill_max_size().background(Color::White));
+        if shown.get() {
+            let hide = shown.clone();
+            Window(
+                on_close_request = move || {
+                    CLOSED.store(true, Ordering::SeqCst);
+                    hide.set(false);
+                },
+                title = "Bir".to_string(),
+                state = first,
+                content = |_: &FrameWindowScope| Focus("Bir", Color::Red),
+            );
+        }
+        Window(
+            on_close_request = || {},
+            title = "İki".to_string(),
+            state = second,
+            content = |_: &FrameWindowScope| Focus("İki", Color::Blue),
+        );
+    }
+
+    /// A window's content: `color`, and whether the window has the focus told to the reader.
+    #[kompozable]
+    fn Focus(title: &'static str, color: Color) {
+        let focused = LocalWindowInfo.current().is_window_focused();
+        SideEffect(move || {
+            FOCUSED.with(|f| {
+                let mut f = f.borrow_mut();
+                f.retain(|(t, _)| *t != title);
+                f.push((title, focused));
+            });
+        });
+        Box(modifier = Modifier.fill_max_size().background(color));
+    }
+
+    /// The app's windows as AppKit has them, asked on the main thread.
+    mod win {
+        use super::{FOCUSED, STATES};
+        use kompoz_ui::window::WindowState;
+        use objc2::MainThreadMarker;
+        use objc2::rc::Retained;
+        use objc2_app_kit::{NSApplication, NSEvent, NSEventModifierFlags, NSEventType, NSScreen, NSWindow};
+        use objc2_foundation::{NSPoint, NSSize};
+
+        /// The app's visible window titled `title`.
+        pub fn window(mtm: MainThreadMarker, title: &str) -> Option<Retained<NSWindow>> {
+            NSApplication::sharedApplication(mtm)
+                .windows()
+                .iter()
+                .find(|w| w.isVisible() && w.title().to_string() == title)
+        }
+
+        /// The first screen's height: AppKit's y (up from its bottom) to the desktop's (down from its top).
+        fn top(mtm: MainThreadMarker) -> f64 {
+            NSScreen::screens(mtm).firstObject().map_or(0.0, |s| s.frame().size.height)
+        }
+
+        /// The window's frame's top left, the desktop's points (from the first screen's top left, down).
+        pub fn top_left(mtm: MainThreadMarker, w: &NSWindow) -> (f64, f64) {
+            let f = w.frame();
+            (f.origin.x, top(mtm) - (f.origin.y + f.size.height))
+        }
+
+        /// The window's content's size, points.
+        pub fn content_size(w: &NSWindow) -> (f64, f64) {
+            let r = w.contentRectForFrameRect(w.frame());
+            (r.size.width, r.size.height)
+        }
+
+        /// Moved by AppKit, its frame's top left to `x`, `y` of the desktop.
+        pub fn move_to(mtm: MainThreadMarker, w: &NSWindow, x: f64, y: f64) {
+            w.setFrameTopLeftPoint(NSPoint::new(x, top(mtm) - y));
+        }
+
+        pub fn resize(w: &NSWindow, width: f64, height: f64) {
+            w.setContentSize(NSSize::new(width, height));
+        }
+
+        /// The app's loop woken (an application-defined event): it steps, its windows synced with their states.
+        pub fn wake(mtm: MainThreadMarker) {
+            let event =
+                NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
+                    NSEventType::ApplicationDefined,
+                    NSPoint::new(0.0, 0.0),
+                    NSEventModifierFlags(0),
+                    0.0,
+                    0,
+                    None,
+                    0,
+                    0,
+                    0,
+                );
+            if let Some(event) = event {
+                NSApplication::sharedApplication(mtm).postEvent_atStart(&event, false);
+            }
+        }
+
+        /// Window `title`'s state.
+        pub fn state(title: &str) -> WindowState {
+            STATES.with(|s| s.borrow().iter().find(|(t, _)| *t == title).map(|(_, s)| s.clone())).expect("its state")
+        }
+
+        /// Whether window `title`'s content says it has the focus.
+        pub fn focused(title: &str) -> bool {
+            FOCUSED.with(|f| f.borrow().iter().any(|(t, on)| *t == title && *on))
+        }
+
+        /// The app in front (a program started from a shell isn't, until it asks).
+        pub fn activate(mtm: MainThreadMarker) {
+            #[allow(deprecated)]
+            NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+        }
+
+        /// The title of the app's key window, and of its front window.
+        pub fn key_and_front(mtm: MainThreadMarker) -> (String, String) {
+            let app = NSApplication::sharedApplication(mtm);
+            let key = app.keyWindow().map(|w| w.title().to_string()).unwrap_or_default();
+            let front = app.orderedWindows().firstObject().map(|w| w.title().to_string()).unwrap_or_default();
+            (key, front)
+        }
+    }
+
+    fn near(a: (f64, f64), b: (f64, f64)) -> bool {
+        (a.0 - b.0).abs() <= 1.0 && (a.1 - b.1).abs() <= 1.0
+    }
+
+    fn absolute(x: f32, y: f32) -> WindowPosition {
+        WindowPosition::Absolute { x: Dp(x), y: Dp(y) }
+    }
+
+    /// `f` on the main thread, then the app's loop woken (what `f` changed synced at its next step).
+    fn act<R: Send>(f: impl FnOnce(objc2::MainThreadMarker) -> R + Send) -> R {
+        ax::on_main(move |mtm| {
+            let r = f(mtm);
+            win::wake(mtm);
+            r
+        })
+    }
+
+    /// In the app's process, on a thread of its own: its windows moved, resized, zoomed, minimized, made full screen,
+    /// focused and closed by AppKit (their states following) and by their states (the windows following), the verdict
+    /// logged ("states: passed", or what failed), then the app asked to quit.
+    pub fn follow_the_states() {
+        let verdict = std::panic::catch_unwind(|| {
+            use objc2_app_kit::NSWindowStyleMask;
+            until("both windows", |mtm| {
+                (win::window(mtm, "Bir").is_some() && win::window(mtm, "İki").is_some()).then_some(())
+            });
+            ax::on_main(win::activate);
+            // As they opened: "Bir" where its state put it, at its size; "İki" in the middle of the screen's visible
+            // part (the menu bar and the Dock left out).
+            let (at, size) = ax::on_main(|mtm| {
+                let w = win::window(mtm, "Bir").expect("Bir");
+                (win::top_left(mtm, &w), win::content_size(&w))
+            });
+            assert!(near(at, (100.0, 120.0)) && near(size, (200.0, 150.0)), "Bir at {at:?}, {size:?}");
+            let (offset, expected) = ax::on_main(|mtm| {
+                let w = win::window(mtm, "İki").expect("İki");
+                let v = w.screen().expect("its screen").visibleFrame();
+                let f = w.frame();
+                let (cw, ch) = win::content_size(&w);
+                let left = f.origin.x - v.origin.x;
+                let down = (v.origin.y + v.size.height) - (f.origin.y + f.size.height);
+                ((left, down), ((v.size.width - cw) / 2.0, (v.size.height - ch) / 2.0))
+            });
+            assert!(near(offset, (expected.0.round(), expected.1.round())), "İki at {offset:?}, centered {expected:?}");
+            // The window → its state: moved, resized, zoomed and back, minimized and back.
+            act(|mtm| win::move_to(mtm, &win::window(mtm, "Bir").expect("Bir"), 150.0, 200.0));
+            until("Bir's state at its new place", |_| {
+                (win::state("Bir").position() == absolute(150.0, 200.0)).then_some(())
+            });
+            act(|mtm| win::resize(&win::window(mtm, "Bir").expect("Bir"), 240.0, 170.0));
+            until("Bir's state at its new size", |_| {
+                (win::state("Bir").size() == DpSize(240.dp(), 170.dp())).then_some(())
+            });
+            act(|mtm| win::window(mtm, "Bir").expect("Bir").zoom(None));
+            until("Bir's state maximized", |_| {
+                (win::state("Bir").placement() == WindowPlacement::Maximized).then_some(())
+            });
+            act(|mtm| win::window(mtm, "Bir").expect("Bir").zoom(None));
+            until("Bir's state floating", |_| {
+                (win::state("Bir").placement() == WindowPlacement::Floating).then_some(())
+            });
+            act(|mtm| win::window(mtm, "Bir").expect("Bir").miniaturize(None));
+            until("Bir's state minimized", |_| win::state("Bir").is_minimized().then_some(()));
+            act(|mtm| {
+                let w = any_window(mtm, "Bir");
+                w.deminiaturize(None);
+            });
+            until("Bir's state restored", |_| (!win::state("Bir").is_minimized()).then_some(()));
+            // The state → its window: moved, resized, zoomed and back, minimized and back.
+            act(|_| win::state("Bir").set_position(absolute(60.0, 90.0)));
+            until("Bir moved by its state", |mtm| {
+                let w = win::window(mtm, "Bir")?;
+                near(win::top_left(mtm, &w), (60.0, 90.0)).then_some(())
+            });
+            act(|_| win::state("Bir").set_size(DpSize(180.dp(), 140.dp())));
+            until("Bir resized by its state", |mtm| {
+                let w = win::window(mtm, "Bir")?;
+                near(win::content_size(&w), (180.0, 140.0)).then_some(())
+            });
+            act(|_| win::state("Bir").set_placement(WindowPlacement::Maximized));
+            until("Bir zoomed by its state", |mtm| win::window(mtm, "Bir")?.isZoomed().then_some(()));
+            act(|_| win::state("Bir").set_placement(WindowPlacement::Floating));
+            until("Bir unzoomed by its state", |mtm| (!win::window(mtm, "Bir")?.isZoomed()).then_some(()));
+            act(|_| win::state("Bir").set_is_minimized(true));
+            until("Bir minimized by its state", |mtm| any_window(mtm, "Bir").isMiniaturized().then_some(()));
+            act(|_| win::state("Bir").set_is_minimized(false));
+            until("Bir restored by its state", |mtm| {
+                win::window(mtm, "Bir").is_some_and(|w| !w.isMiniaturized()).then_some(())
+            });
+            // Full screen by its state, out of it by AppKit (its own space, animated: each waits for the other).
+            act(|_| win::state("İki").set_placement(WindowPlacement::Fullscreen));
+            until("İki full screen", |mtm| {
+                let w = win::window(mtm, "İki")?;
+                w.styleMask().contains(NSWindowStyleMask::FullScreen).then_some(())
+            });
+            until("İki's state full screen", |_| {
+                (win::state("İki").placement() == WindowPlacement::Fullscreen).then_some(())
+            });
+            std::thread::sleep(Duration::from_secs(1)); // (the space's animation over)
+            act(|mtm| win::window(mtm, "İki").expect("İki").toggleFullScreen(None));
+            until("İki's state out of full screen", |mtm| {
+                let w = win::window(mtm, "İki")?;
+                (!w.styleMask().contains(NSWindowStyleMask::FullScreen)
+                    && win::state("İki").placement() == WindowPlacement::Floating)
+                    .then_some(())
+            });
+            std::thread::sleep(Duration::from_secs(1));
+            // The focus: "İki" made key by AppKit, then "Bir" brought to the front by its state.
+            act(|mtm| {
+                win::activate(mtm);
+                win::window(mtm, "İki").expect("İki").makeKeyAndOrderFront(None);
+            });
+            until("İki focused", |_| (win::focused("İki") && !win::focused("Bir")).then_some(()));
+            act(|_| win::state("Bir").to_front());
+            until("Bir to the front with the focus", |mtm| {
+                let (key, front) = win::key_and_front(mtm);
+                (key == "Bir" && front == "Bir" && win::focused("Bir") && !win::focused("İki")).then_some(())
+            });
+            // Closed by AppKit (its close button's): its close request, which takes it out; the other stays.
+            act(|mtm| win::window(mtm, "Bir").expect("Bir").performClose(None));
+            until("Bir closed by its close request", |mtm| {
+                (CLOSED.load(Ordering::SeqCst) && win::window(mtm, "Bir").is_none()).then_some(())
+            });
+            assert!(ax::on_main(|mtm| win::window(mtm, "İki").is_some()), "İki stays open");
+        });
+        report("states", verdict);
+        ax::on_main(ax::quit);
+    }
+
+    /// The app's window titled `title`, visible or not (a minimized one isn't).
+    fn any_window(mtm: objc2::MainThreadMarker, title: &str) -> objc2::rc::Retained<objc2_app_kit::NSWindow> {
+        objc2_app_kit::NSApplication::sharedApplication(mtm)
+            .windows()
+            .iter()
+            .find(|w| w.title().to_string() == title)
+            .expect("the window")
+    }
+
+    /// The verdict of a reader in the app's process, logged for the test ("<what>: passed", or what failed).
+    fn report(what: &str, verdict: std::thread::Result<()>) {
+        match verdict {
+            Ok(()) => eprintln!("{what}: passed"),
+            Err(e) => {
+                let why =
+                    e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
+                eprintln!("{what}: FAILED: {}", why.unwrap_or_default());
+            }
+        }
+    }
+
+    /// What the app's reader logged: it passed.
+    fn check_verdict(log: &str, what: &str) {
+        assert!(!log.contains(&format!("{what}: FAILED")), "{log}");
+        assert!(log.contains(&format!("{what}: passed")), "{what} wasn't read:\n{log}");
+    }
+
+    pub fn the_windows_states_both_ways() {
+        let dir = dir("states");
+        let log = run_app("states", &dir, "");
+        println!("{log}");
+        check_log(&log, 3);
+        check_verdict(&log, "states");
+    }
+
+    // ---- Tray icons and notifications ----
+
+    static TRAY_ACTION: AtomicBool = AtomicBool::new(false);
+    static MENU_CLICKED: AtomicBool = AtomicBool::new(false);
+    static SECOND_ACTION: AtomicBool = AtomicBool::new(false);
+
+    /// Two tray icons: "Kompoz tepsisi" (blue) with a menu (Aç; a separator; Seçenek, checked; Alt: Bir, disabled),
+    /// and "İkinci tepsi" (red) without one, which its action takes away; a notification sent through the first as
+    /// the app starts.
+    #[kompozable]
+    pub fn TrayIcons() {
+        let second = remember(|| mutable_state_of(true));
+        let tray = remember_tray_state();
+        {
+            let tray = tray.clone();
+            remember(move || tray.send_notification(Notification::new("Kompoz", "Merhaba", NotificationType::Info)));
+        }
+        Box(modifier = Modifier.fill_max_size().background(Color::White));
+        Tray(
+            icon = Rc::new(ColorPainter(Color::Blue)) as Rc<dyn Painter>,
+            state = tray,
+            tooltip = Some("Kompoz tepsisi".to_string()),
+            on_action = || TRAY_ACTION.store(true, Ordering::SeqCst),
+            menu = |menu: &MenuScope| {
+                menu.Item(text = "Aç".to_string(), on_click = || MENU_CLICKED.store(true, Ordering::SeqCst));
+                menu.Separator();
+                menu.CheckboxItem(text = "Seçenek".to_string(), checked = true, on_checked_change = |_| {});
+                menu.Menu(
+                    text = "Alt".to_string(),
+                    content = |sub: &MenuScope| sub.Item(text = "Bir".to_string(), enabled = false, on_click = || {}),
+                );
+            },
+        );
+        if second.get() {
+            let s = second.clone();
+            Tray(
+                icon = Rc::new(ColorPainter(Color::Red)) as Rc<dyn Painter>,
+                tooltip = Some("İkinci tepsi".to_string()),
+                on_action = move || {
+                    SECOND_ACTION.store(true, Ordering::SeqCst);
+                    s.set(false);
+                },
+            );
+        }
+    }
+
+    /// The status bar's buttons, as AppKit has them (their windows among the app's).
+    mod status {
+        use objc2::MainThreadMarker;
+        use objc2::msg_send;
+        use objc2::rc::Retained;
+        use objc2::runtime::AnyObject;
+        use objc2_app_kit::{NSApplication, NSImage, NSMenu, NSView};
+        use objc2_foundation::NSString;
+
+        /// What the test sees of a status item's button.
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct Seen {
+            pub tooltip: String,
+            pub image_height: f64,
+            pub reps: usize,
+            pub menu: Vec<(String, bool, isize, Vec<(String, bool)>)>,
+        }
+
+        fn buttons_in(view: &NSView, out: &mut Vec<Retained<NSView>>) {
+            for sub in view.subviews().iter() {
+                if sub.class().name().to_str().is_ok_and(|n| n.contains("StatusBarButton")) {
+                    out.push(sub.clone());
+                }
+                buttons_in(&sub, out);
+            }
+        }
+
+        /// The app's status items' buttons.
+        pub fn buttons(mtm: MainThreadMarker) -> Vec<Retained<NSView>> {
+            let mut out = Vec::new();
+            for w in NSApplication::sharedApplication(mtm).windows().iter() {
+                if !w.class().name().to_str().is_ok_and(|n| n.contains("StatusBar")) {
+                    continue;
+                }
+                if let Some(view) = w.contentView() {
+                    if view.class().name().to_str().is_ok_and(|n| n.contains("StatusBarButton")) {
+                        out.push(view.clone());
+                    }
+                    buttons_in(&view, &mut out);
+                }
+            }
+            out
+        }
+
+        fn menu_items(menu: &NSMenu) -> Vec<(String, bool, isize, Vec<(String, bool)>)> {
+            menu.itemArray()
+                .iter()
+                .map(|i| {
+                    let sub = i
+                        .submenu()
+                        .map(|s| s.itemArray().iter().map(|j| (j.title().to_string(), j.isEnabled())).collect())
+                        .unwrap_or_default();
+                    // (A separator as "-", enabled or not as AppKit's own says: not the app's.)
+                    let separator = i.isSeparatorItem();
+                    let title = if separator { "-".to_string() } else { i.title().to_string() };
+                    (title, separator || i.isEnabled(), i.state(), sub)
+                })
+                .collect()
+        }
+
+        pub fn seen(button: &NSView) -> Seen {
+            let tooltip = button.toolTip().map(|t| t.to_string()).unwrap_or_default();
+            // SAFETY: NSButton's image (an NSImage, or none).
+            let image: Option<Retained<NSImage>> = unsafe { msg_send![button, image] };
+            let menu = button.menu().map(|m| menu_items(&m)).unwrap_or_default();
+            Seen {
+                tooltip,
+                image_height: image.as_ref().map_or(0.0, |i| i.size().height),
+                reps: image.map_or(0, |i| i.representations().len()),
+                menu,
+            }
+        }
+
+        /// The button's menu's item `index` chosen (as a click on it).
+        pub fn choose(button: &NSView, index: isize) {
+            if let Some(menu) = button.menu() {
+                menu.performActionForItemAtIndex(index);
+            }
+        }
+
+        /// The button pressed.
+        pub fn press(button: &NSView) {
+            let none: Option<&AnyObject> = None;
+            // SAFETY: NSControl's performClick: (a sender, or none).
+            let _: () = unsafe { msg_send![button, performClick: none] };
+        }
+
+        pub fn tooltip_is(button: &NSView, text: &str) -> bool {
+            button.toolTip().is_some_and(|t| *t == *NSString::from_str(text))
+        }
+    }
+
+    /// In the app's process, on a thread of its own: its tray icons read from the status bar (tooltips, pictures,
+    /// the menu), the menu's item chosen, the second's button pressed (its action, which takes it away); the verdict
+    /// logged ("tray: passed", or what failed), then the app asked to quit.
+    pub fn read_the_tray() {
+        let verdict = std::panic::catch_unwind(|| {
+            let seen = until("both status items", |mtm| {
+                let all: Vec<status::Seen> = status::buttons(mtm).iter().map(|b| status::seen(b)).collect();
+                (all.len() >= 2).then_some(all)
+            });
+            eprintln!("tray: the status items: {seen:#?}");
+            let first = seen.iter().find(|s| s.tooltip == "Kompoz tepsisi").expect("the first tray icon");
+            let second = seen.iter().find(|s| s.tooltip == "İkinci tepsi").expect("the second tray icon");
+            assert!((first.image_height - 18.0).abs() < 0.5, "18 points tall: {first:?}");
+            assert!(first.reps >= 2, "pictures for 1x and 2x: {first:?}");
+            let none = Vec::new();
+            assert_eq!(
+                first.menu,
+                vec![
+                    ("Aç".to_string(), true, 0, none.clone()),
+                    ("-".to_string(), true, 0, none.clone()),
+                    ("Seçenek".to_string(), true, 1, none.clone()),
+                    ("Alt".to_string(), true, 0, vec![("Bir".to_string(), false)]),
+                ],
+                "the first's menu"
+            );
+            assert!(second.menu.is_empty(), "the second has no menu");
+            // The menu's first item chosen: its on_click.
+            ax::on_main(|mtm| {
+                let b = status::buttons(mtm).into_iter().find(|b| status::tooltip_is(b, "Kompoz tepsisi"));
+                status::choose(&b.expect("the first's button"), 0);
+            });
+            until("the menu item's click", |_| MENU_CLICKED.load(Ordering::SeqCst).then_some(()));
+            assert!(!TRAY_ACTION.load(Ordering::SeqCst), "the menu's item isn't the action");
+            // The second's button pressed (it has no menu): its action, which takes it out of the status bar.
+            ax::on_main(|mtm| {
+                let b = status::buttons(mtm).into_iter().find(|b| status::tooltip_is(b, "İkinci tepsi"));
+                status::press(&b.expect("the second's button"));
+            });
+            until("the second's action, and it gone", |mtm| {
+                let gone = !status::buttons(mtm).iter().any(|b| status::tooltip_is(b, "İkinci tepsi"));
+                (SECOND_ACTION.load(Ordering::SeqCst) && gone).then_some(())
+            });
+            assert!(
+                ax::on_main(|mtm| status::buttons(mtm).iter().any(|b| status::tooltip_is(b, "Kompoz tepsisi"))),
+                "the first stays"
+            );
+        });
+        report("tray", verdict);
+        ax::on_main(ax::quit);
+    }
+
+    pub fn tray_icons_in_the_status_bar() {
+        let dir = dir("tray");
+        let log = run_app("tray", &dir, "");
+        println!("{log}");
+        check_log(&log, 1);
+        check_verdict(&log, "tray");
+        // A bare program (no bundle): its notification by osascript.
+        assert!(log.contains("no app bundle: notifications shown by osascript"), "{log}");
+        assert!(!log.contains("osascript couldn't run"), "{log}");
+    }
+
+    /// The test's program copied into an app bundle of its own (`KompozBildirim.app`, bundle identifier
+    /// `dev.kompozr.macos-display`), signed ad hoc and made known to Launch Services: what the Notification Center
+    /// asks of an app. Its program's path.
+    fn bundled(dir: &Path) -> PathBuf {
+        let exe = std::env::current_exe().expect("the test's program");
+        let name = exe.file_name().expect("its name").to_string_lossy().to_string();
+        let app = dir.join("KompozBildirim.app");
+        let programs = app.join("Contents").join("MacOS");
+        std::fs::create_dir_all(&programs).expect("the bundle's directories");
+        let program = programs.join(&name);
+        std::fs::copy(&exe, &program).expect("the program in the bundle");
+        let plist = format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+             <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
+             \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
+             <plist version=\"1.0\"><dict>\n\
+             <key>CFBundleIdentifier</key><string>dev.kompozr.macos-display</string>\n\
+             <key>CFBundleExecutable</key><string>{name}</string>\n\
+             <key>CFBundleName</key><string>KompozBildirim</string>\n\
+             <key>CFBundlePackageType</key><string>APPL</string>\n\
+             <key>CFBundleVersion</key><string>1</string>\n\
+             <key>CFBundleShortVersionString</key><string>1.0</string>\n\
+             <key>NSPrincipalClass</key><string>NSApplication</string>\n\
+             </dict></plist>\n"
+        );
+        std::fs::write(app.join("Contents").join("Info.plist"), plist).expect("its Info.plist");
+        let signed = Command::new("codesign").args(["--force", "--sign", "-"]).arg(&app).status();
+        println!("codesign: {signed:?}");
+        let lsregister = concat!(
+            "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/",
+            "Support/lsregister"
+        );
+        let registered = Command::new(lsregister).arg("-f").arg(&app).status();
+        println!("lsregister: {registered:?}");
+        program
+    }
+
+    pub fn notifications_from_a_bundle() {
+        let dir = dir("bundled");
+        let program = bundled(&dir);
+        // (Time for the permission's answer: on CI's runner there is no one to give it, so it may not come.)
+        let log = run_program(&program, "bundled", &dir, "wait 20;sleep 5000;wait 2;quit");
+        println!("{log}");
+        check_log(&log, 1);
+        assert!(log.contains("notifications through the Notification Center (dev.kompozr.macos-display)"), "{log}");
+        assert!(!log.contains("shown by osascript"), "{log}");
+        let answer =
+            log.lines().find(|l| l.contains("notifications allowed") || l.contains("notifications not allowed"));
+        println!("the permission's answer: {}", answer.unwrap_or("none within 5 s"));
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -561,6 +1153,15 @@ fn main() -> std::process::ExitCode {
                 std::thread::spawn(on_macos::read_the_accessibility);
                 App::new("Erişilebilirlik").size(360.dp(), 480.dp()).run(on_macos::Accessible)
             }
+            Some("states") => {
+                std::thread::spawn(on_macos::follow_the_states);
+                App::new("Durumlar").size(360.dp(), 480.dp()).run(on_macos::States)
+            }
+            Some("tray") => {
+                std::thread::spawn(on_macos::read_the_tray);
+                App::new("Tepsi").size(360.dp(), 480.dp()).run(on_macos::TrayIcons)
+            }
+            Some("bundled") => App::new("KompozBildirim").size(360.dp(), 480.dp()).run(on_macos::TrayIcons),
             _ => app.run(on_macos::Extras),
         };
     }
@@ -568,7 +1169,7 @@ fn main() -> std::process::ExitCode {
         println!("skipped: KOMPOZ_DISPLAY_TESTS=1 runs it");
         return std::process::ExitCode::SUCCESS;
     }
-    let tests: [(&str, fn()); 4] = [
+    let tests: [(&str, fn()); 7] = [
         ("the_counter_in_a_window", on_macos::the_counter_in_a_window),
         ("several_windows", on_macos::several_windows),
         (
@@ -576,6 +1177,9 @@ fn main() -> std::process::ExitCode {
             on_macos::a_transparent_window_with_an_icon_and_a_menu_bar,
         ),
         ("the_accessibility_from_inside", on_macos::the_accessibility_from_inside),
+        ("the_windows_states_both_ways", on_macos::the_windows_states_both_ways),
+        ("tray_icons_in_the_status_bar", on_macos::tray_icons_in_the_status_bar),
+        ("notifications_from_a_bundle", on_macos::notifications_from_a_bundle),
     ];
     let mut failed = 0;
     for (name, test) in tests {

@@ -2,7 +2,8 @@
 //! system's quit, the screens changing, the accent color, the accessibility options, the locale and the time zone
 //! changing), the app's menu bar (its app menu and Window menu around the key window's own menus), the events of
 //! its own, the loop's wake, the timer that steps the app while AppKit tracks the mouse in a loop of its own
-//! (resizing a window, a menu open, a drag), the clipboard, the display kept awake.
+//! (resizing a window, a menu open, a drag), the clipboard, the display kept awake, the Dock's icon (the windows'), the
+//! tray icons in the status bar (`tray`) and the notifications (`notifications`).
 //!
 //! Waking from any thread (the hosts' wakers, a display link's thread): Grand Central Dispatch's main queue runs a
 //! function that posts an application-defined event (C++'s `dispatch_async` and `postEvent:`), which ends the loop's
@@ -12,10 +13,12 @@
 
 use super::clipboard::Clipboard;
 use super::keyboard;
+use super::notifications::{self, Notifications};
 use super::services;
+use super::tray::Trays;
 use super::window::WindowState;
 use super::{Route, StepKind, route, sys};
-use crate::app::{Event, TrayMenuItem};
+use crate::app::{Event, TrayImage, TrayMenuItem};
 use dispatch2::DispatchQueue;
 use kompoz_graphics::Color;
 use kompoz_ui::window::{MenuItemKind, WindowId};
@@ -24,8 +27,9 @@ use objc2::runtime::{AnyObject, NSObject, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationTerminateReply, NSEvent,
-    NSEventMask, NSEventModifierFlags, NSEventTrackingRunLoopMode, NSEventType, NSMenu, NSMenuItem,
-    NSSystemColorsDidChangeNotification, NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+    NSEventMask, NSEventModifierFlags, NSEventTrackingRunLoopMode, NSEventType, NSMenu, NSMenuItem, NSStatusBarButton,
+    NSSystemColorsDidChangeNotification, NSWindow, NSWorkspace,
+    NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
 };
 use objc2_foundation::{
     NSCurrentLocaleDidChangeNotification, NSDate, NSDefaultRunLoopMode, NSNotification, NSNotificationCenter,
@@ -145,6 +149,22 @@ define_class!(
                 shared.menu_clicked(item.tag());
             }
         }
+
+        /// A tray icon's status item pressed (its button's tag the tray icon's id).
+        #[unsafe(method(statusItemClicked:))]
+        fn status_item_clicked(&self, button: &NSStatusBarButton) {
+            if let Some(shared) = self.ivars().shared.upgrade() {
+                shared.trays.clicked(&shared, button.tag() as u64);
+            }
+        }
+
+        /// An item of a tray icon's menu clicked.
+        #[unsafe(method(trayMenuItemClicked:))]
+        fn tray_menu_item_clicked(&self, item: &NSMenuItem) {
+            if let Some(shared) = self.ivars().shared.upgrade() {
+                shared.trays.menu_clicked(&shared, item.tag());
+            }
+        }
     }
 
     // SAFETY: NSObject's protocol, nothing of its own.
@@ -215,6 +235,12 @@ pub struct Shared {
     pub app_title: RefCell<String>,
     /// What a drop's handling answered (`Platform::drop_done`), for the drag's source as AppKit asks.
     pub drop_taken: Cell<Option<bool>>,
+    /// The windows' icons (`Platform::set_icon`), in the order they were set, and the one the Dock shows.
+    icons: RefCell<Vec<(WindowId, TrayImage)>>,
+    dock_icon: RefCell<Option<TrayImage>>,
+    /// The app's tray icons in the status bar.
+    pub trays: Trays,
+    pub notifications: Notifications,
 }
 
 impl Shared {
@@ -241,12 +267,19 @@ impl Shared {
             menu_shown: RefCell::new(None),
             app_title: RefCell::new(app_title.to_string()),
             drop_taken: Cell::new(None),
+            icons: RefCell::new(Vec::new()),
+            dock_icon: RefCell::new(None),
+            trays: Trays::default(),
+            notifications: Notifications::default(),
         });
         app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+        // (Each window a window of its own: not merged into another's tabs where the user's setting prefers tabs.)
+        NSWindow::setAllowsAutomaticWindowTabbing(false, mtm);
         app.setDelegate(Some(ProtocolObject::from_ref(&*shared.delegate)));
         shared.install_menus(None);
         app.finishLaunching();
         shared.observe();
+        shared.notifications.prepare();
         // (A timer only in the tracking mode: it fires only while AppKit runs a loop of its own — a window resized, a
         // menu open, a drag — and steps the app meanwhile.)
         // SAFETY: the delegate implements `trackingTick:` taking the timer; the timer keeps the delegate alive.
@@ -304,8 +337,9 @@ impl Shared {
 
     /// The platform going: the timer stopped, the notifications no longer heard, the delegate let go, what the app
     /// put on the clipboard given to it in full (its promises can't be kept once the app is gone), the display let
-    /// sleep.
+    /// sleep, the tray icons out of the status bar.
     pub fn close(&self) {
+        self.trays.clear();
         if let Some(timer) = self.tracking_timer.borrow_mut().take() {
             timer.invalidate();
         }
@@ -398,10 +432,14 @@ impl Shared {
         self.app.sendEvent(event);
     }
 
-    /// After a wait: a host's wake to every window, a quit signal to the app.
+    /// After a wait: a host's wake to every window, a quit signal to the app, the notifications clicked to their tray
+    /// icons' actions.
     fn after_wait(&self) {
         if WOKEN.swap(false, Ordering::AcqRel) {
             self.push(Route::All, Event::Wake);
+        }
+        for tray in notifications::take_clicked() {
+            self.push(Route::App, Event::TrayAction { tray });
         }
         if sys::take_quit_signal() {
             self.push(Route::App, Event::Quit);
@@ -440,6 +478,32 @@ impl Shared {
         }
     }
 
+    // ---- The Dock's icon ----
+
+    /// Window `id`'s icon (none: it has none, or it went): the Dock shows the root window's, else that of the first
+    /// window that set one, else the bundle's (a Mac's windows show no icons of their own; a `Window` without one
+    /// leaves the others' in the Dock).
+    pub fn set_window_icon(&self, id: WindowId, icon: Option<TrayImage>) {
+        let mut icons = self.icons.borrow_mut();
+        match (icons.iter().position(|(w, _)| *w == id), icon) {
+            (Some(i), Some(icon)) => icons[i].1 = icon,
+            (None, Some(icon)) => icons.push((id, icon)),
+            (Some(i), None) => {
+                icons.remove(i);
+            }
+            (None, None) => {}
+        }
+        let shown = icons.iter().find(|(w, _)| *w == self.app_id).or(icons.first()).map(|(_, i)| i.clone());
+        drop(icons);
+        if *self.dock_icon.borrow() == shown {
+            return;
+        }
+        let image = shown.as_ref().and_then(|i| services::image_of_rgba(i.width, i.height, &i.rgba, 0.0));
+        // SAFETY: an NSImage (or none, for the bundle's own icon), as the application's icon image may be.
+        unsafe { self.app.setApplicationIconImage(image.as_deref()) };
+        *self.dock_icon.borrow_mut() = shown;
+    }
+
     // ---- The menu bar ----
 
     /// The menu bar for the key window: the app menu (hide, quit), then `menus` (a window's menu bar: its id and its
@@ -471,12 +535,14 @@ impl Shared {
         app_menu.addItem(&action_item(mtm, &format!("Quit {name}"), sel!(terminate:), "q", keyboard::FLAG_COMMAND));
         main.addItem(&holder(mtm, &name, &app_menu));
         // The window's own menus.
-        let mut table = Vec::new();
+        let mut table: Vec<(WindowId, Vec<usize>)> = Vec::new();
         if let Some((window, items)) = &menus {
+            let mut tag_of = |path: &[usize]| {
+                table.push((*window, path.to_vec()));
+                table.len() as isize
+            };
             for (i, menu) in items.iter().enumerate() {
-                if let Some(item) = self.menu_item(menu, &[i], *window, &mut table) {
-                    main.addItem(&item);
-                }
+                main.addItem(&self.menu_item(menu, &[i], sel!(menuItemClicked:), &mut tag_of));
             }
         }
         // The Window menu (AppKit lists the app's windows in it).
@@ -498,40 +564,38 @@ impl Shared {
         *self.menu_shown.borrow_mut() = menus;
     }
 
-    /// A menu bar's item as AppKit's: a submenu with its items, a separator, or an item clicking through the
-    /// delegate (its tag its place in `table`), its shortcut a key equivalent, checked as it is.
-    fn menu_item(
+    /// A menu's item as AppKit's (a window's menu bar's, a tray icon's): a submenu with its items, a separator, or an
+    /// item sending `action` to the delegate (its tag what `tag_of` gives for its path: where the click goes), its
+    /// shortcut a key equivalent, checked as it is, its icon beside it.
+    pub(super) fn menu_item(
         &self,
         item: &TrayMenuItem,
         path: &[usize],
-        window: WindowId,
-        table: &mut Vec<(WindowId, Vec<usize>)>,
-    ) -> Option<Retained<NSMenuItem>> {
+        action: Sel,
+        tag_of: &mut dyn FnMut(&[usize]) -> isize,
+    ) -> Retained<NSMenuItem> {
         let mtm = self.mtm;
         // (Mnemonics aren't macOS's: its menus are reached by their key equivalents and typing their titles.)
         let title = item.text.clone();
         let made = match item.kind {
-            MenuItemKind::Separator => return Some(NSMenuItem::separatorItem(mtm)),
+            MenuItemKind::Separator => return NSMenuItem::separatorItem(mtm),
             MenuItemKind::Menu => {
                 let menu = submenu(mtm, &title);
                 for (i, child) in item.items.iter().enumerate() {
                     let mut at = path.to_vec();
                     at.push(i);
-                    if let Some(c) = self.menu_item(child, &at, window, table) {
-                        menu.addItem(&c);
-                    }
+                    menu.addItem(&self.menu_item(child, &at, action, tag_of));
                 }
                 holder(mtm, &title, &menu)
             }
             MenuItemKind::Item | MenuItemKind::Checkbox { .. } | MenuItemKind::RadioButton { .. } => {
                 let (key, mask) =
                     item.shortcut.as_ref().and_then(|(m, name)| keyboard::key_equivalent(*m, name)).unwrap_or_default();
-                let made = action_item(mtm, &title, sel!(menuItemClicked:), &key, mask);
-                // SAFETY: the delegate implements `menuItemClicked:` taking the item; it outlives the menus
-                // (removed from the application before it goes).
+                let made = action_item(mtm, &title, action, &key, mask);
+                // SAFETY: the delegate implements `action` taking the item; it outlives the menus (removed from the
+                // application and the status bar before it goes).
                 unsafe { made.setTarget(Some(&self.delegate)) };
-                table.push((window, path.to_vec()));
-                made.setTag(table.len() as isize);
+                made.setTag(tag_of(path));
                 let on = matches!(
                     item.kind,
                     MenuItemKind::Checkbox { checked: true } | MenuItemKind::RadioButton { selected: true }
@@ -546,7 +610,12 @@ impl Shared {
         {
             made.setImage(Some(&image));
         }
-        Some(made)
+        made
+    }
+
+    /// The delegate, as a target of AppKit's controls (the status items' buttons).
+    pub(super) fn delegate(&self) -> &AnyObject {
+        &self.delegate
     }
 
     /// The window whose menus the menu bar shows changed (it became key), or its menus did.

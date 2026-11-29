@@ -783,6 +783,7 @@ kompoz-coroutines/coroutines kompozable FlowReader r crates/kompoz-coroutines/te
 * kompozable FlowRow dddddddr crates/kompoz-foundation/src/layout/flow_layout.rs
 * super Fn - ActionFn
 * super Fn - SubcomposeMeasureBlock
+kompoz-platform/macos_display kompozable Focus rr crates/kompoz-platform/tests/macos_display.rs
 * super FocusEventElement - ModifierNodeElement
 * super FocusEventNode - FocusEventModifierNode
 * super FocusEventNode - ModifierNode
@@ -1993,6 +1994,7 @@ kompoz-ui/ui kompozable Stack dr crates/kompoz-ui/tests/ui.rs
 * kompozable StateSupportingPaneScaffold rrrrdddd crates/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
 * method StateThumb rrdddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
 * super StateVectorConfig - VectorConfig
+kompoz-platform/macos_display kompozable States - crates/kompoz-platform/tests/macos_display.rs
 * super StaticKeyDeepLinkMatcher - DeepLinkMatcher
 kompoz-runtime/runtime kompozable StaticView - crates/kompoz-runtime/tests/runtime.rs
 kompoz-foundation/text_field_selection kompozable Steady rr crates/kompoz-foundation/tests/text_field_selection.rs
@@ -2304,6 +2306,7 @@ kompoz-material3/floating_toolbar kompozable TrailingContent - crates/kompoz-mat
 * super TraversablePrefetchStateNode - ModifierNode
 * super TraversablePrefetchStateNode - TraversableNode
 * kompozable Tray rdddd crates/kompoz-ui/src/window/tray.rs
+kompoz-platform/macos_display kompozable TrayIcons - crates/kompoz-platform/tests/macos_display.rs
 * kompozable TriStateCheckbox rrdddd crates/kompoz-material3/src/checkbox.rs
 * super TriStateToggleableElement - ModifierNodeElement
 kompoz-material3/date_picker kompozable Turkish r crates/kompoz-material3/tests/date_picker.rs
