@@ -59,6 +59,9 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         Some(apk) => apk.clone(),
         None => build(workspace, &Options { abis: vec!["x86_64".into()], ..o.clone() })?,
     };
+    // (A cached emulator's data can hold the app from an earlier run, signed with that run's debug key: an update
+    // signed otherwise is refused, INSTALL_FAILED_UPDATE_INCOMPATIBLE. Every run starts from a fresh install.)
+    let _ = adb(o, &["uninstall", PACKAGE]);
     adb(o, &["install", "-r", "-t", &apk.to_string_lossy()])?;
     let device = Device::read(o)?;
     println!("device: {device:?}");

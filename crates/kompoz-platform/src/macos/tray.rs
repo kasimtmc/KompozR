@@ -169,10 +169,21 @@ impl Trays {
 
 /// Where a status item is, for a panel opened at it (`WindowPopup`'s anchor): the middle of its bottom edge, points
 /// of the desktop's space (from the first screen's top left, down: what `Platform::set_position` takes); none where
-/// its button has no window.
+/// its button has no window, or its window is on no screen (an item the menu bar has no room for — a crowded or
+/// notched one, a virtual Mac's — AppKit keeps below the screens: nowhere to open a panel at).
 fn status_item_anchor(shared: &Shared, item: &NSStatusItem) -> Option<IntOffset> {
     let button = item.button(shared.mtm)?;
     let frame = button.window()?.frame();
+    let shown = objc2_app_kit::NSScreen::screens(shared.mtm).iter().any(|s| {
+        let r = s.frame();
+        frame.origin.x < r.origin.x + r.size.width
+            && r.origin.x < frame.origin.x + frame.size.width
+            && frame.origin.y < r.origin.y + r.size.height
+            && r.origin.y < frame.origin.y + frame.size.height
+    });
+    if !shown {
+        return None;
+    }
     let top = services::primary_screen_height(shared.mtm);
     let x = frame.origin.x + frame.size.width / 2.0;
     Some(IntOffset { x: x.round() as i32, y: (top - frame.origin.y).round() as i32 })

@@ -1323,7 +1323,7 @@ mod on_macos {
                 status::press(&b.expect("the panel's status item"));
             });
             until("the panel", |mtm| win::window(mtm, "Panel").map(|_| ()));
-            let at = PANEL_AT.lock().unwrap().expect("on_action given where the status item is");
+            let at = *PANEL_AT.lock().unwrap();
             let (level, style, frame, visible, top, item) = ax::on_main(|mtm| {
                 let w = win::window(mtm, "Panel").expect("the panel");
                 let screen = w.screen().or_else(|| NSScreen::mainScreen(mtm)).expect("its screen");
@@ -1341,17 +1341,39 @@ mod on_macos {
             assert!((frame.size.width - 180.0).abs() < 1.0 && (frame.size.height - 120.0).abs() < 1.0, "{frame:?}");
             let panel_top = top - (frame.origin.y + frame.size.height);
             let visible_top = top - (visible.origin.y + visible.size.height);
-            // (the anchor first: a panel is placed at the screen's edge nearer it)
-            assert!(
-                (at.1 as f64 - visible_top).abs() <= 30.0,
-                "the item's bottom near the menu bar's: anchor {at:?}, the status item's window {item:?}, the visible \
-                 frame {visible:?}, the first screen {top} high"
-            );
-            assert!((panel_top - visible_top).abs() <= 1.0, "below the menu bar: {frame:?} in {visible:?}");
-            assert!(
-                frame.origin.x <= at.0 as f64 + 1.0 && at.0 as f64 <= frame.origin.x + frame.size.width + 1.0,
-                "along it at the status item ({at:?}): {frame:?}"
-            );
+            let on_a_screen = |r: objc2_foundation::NSRect| {
+                ax::on_main(|mtm| {
+                    NSScreen::screens(mtm).iter().any(|s| {
+                        let f = s.frame();
+                        r.origin.x < f.origin.x + f.size.width
+                            && f.origin.x < r.origin.x + r.size.width
+                            && r.origin.y < f.origin.y + f.size.height
+                            && f.origin.y < r.origin.y + r.size.height
+                    })
+                })
+            };
+            match at {
+                // An item the menu bar has no room for (CI's virtual Macs': its window below the screen): no anchor,
+                // the panel where windows open.
+                None => {
+                    let item = item.expect("the status item's window");
+                    assert!(!on_a_screen(item), "an item on the menu bar gives where it is: {item:?}");
+                    println!("panel: the status item is off the menu bar here ({item:?}): placed without an anchor");
+                }
+                Some(at) => {
+                    // (the anchor first: a panel is placed at the screen's edge nearer it)
+                    assert!(
+                        (at.1 as f64 - visible_top).abs() <= 30.0,
+                        "the item's bottom near the menu bar's: anchor {at:?}, the status item's window {item:?}, \
+                         the visible frame {visible:?}, the first screen {top} high"
+                    );
+                    assert!((panel_top - visible_top).abs() <= 1.0, "below the menu bar: {frame:?} in {visible:?}");
+                    assert!(
+                        frame.origin.x <= at.0 as f64 + 1.0 && at.0 as f64 <= frame.origin.x + frame.size.width + 1.0,
+                        "along it at the status item ({at:?}): {frame:?}"
+                    );
+                }
+            }
             // The pointer coming over it, the main window key before: the key window.
             act(|mtm| {
                 win::activate(mtm);
