@@ -76,8 +76,9 @@ internal class KompozIme(private val view: KompozView) {
     /** A session's end, done after what the app does at once (another session opening keeps the keyboard). */
     private var pendingHide: Runnable? = null
 
-    /** The app's state for the Editable that came during a batch of edits: applied after it. */
-    private var pendingUpdate: Pair<ByteArray, IntArray>? = null
+    /** The app's state for the Editable that came during a batch of edits (and whether one of them asked the input
+     * method to start over): applied after it. */
+    private var pendingUpdate: Triple<ByteArray, IntArray, Boolean>? = null
 
     /** What marks a composition in the Editable (BaseInputConnection's own spans, set through one over it). */
     private val spans = object : BaseInputConnection(view, true) {
@@ -135,18 +136,22 @@ internal class KompozIme(private val view: KompozView) {
         if (flags and 4 != 0) imm.showSoftInput(view, 0)
     }
 
-    /** The app's state of the field (it differs from the Editable's): the input method told. */
-    fun update(session: Int, text: ByteArray, offsets: IntArray) {
+    /**
+     * The app's state of the field (it differs from the Editable's): the input method told — started over where the
+     * field's session says so (`restart`: Compose's sessions decide it — its content changed under the input method,
+     * its composing and suggestions anew), else told where the selection is (a key the input method sent, as Gboard's
+     * held delete: restarting would stop its repeat after the first).
+     */
+    fun update(session: Int, text: ByteArray, offsets: IntArray, restart: Boolean) {
         if (session != this.session) return
         if ((connection?.batchDepth ?: 0) > 0) {
-            pendingUpdate = text to offsets
+            pendingUpdate = Triple(text, offsets, restart || pendingUpdate?.third == true)
             return
         }
         val newText = String(text)
         val textChanged = editable.toString() != newText
         setEditable(newText, offsets)
-        if (textChanged) {
-            // (Compose's: a text the input method didn't type restarts it, its composing and suggestions anew.)
+        if (textChanged && restart) {
             imm.restartInput(view)
         } else {
             updateSelection()
@@ -367,9 +372,9 @@ internal class KompozIme(private val view: KompozView) {
         updateSelection()
         reportExtractedText()
         cursorAnchorInfo()
-        pendingUpdate?.let { (text, offsets) ->
+        pendingUpdate?.let { (text, offsets, restart) ->
             pendingUpdate = null
-            update(session, text, offsets)
+            update(session, text, offsets, restart)
         }
     }
 

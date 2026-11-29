@@ -231,7 +231,7 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             }
         }
         val time = event.eventTime * 1_000_000
-        return nativeKey(event.keyCode, down, event.metaState, typed?.toByteArray(), time)
+        return nativeKey(event.keyCode, down, event.metaState, event.flags, typed?.toByteArray(), time)
     }
 
     /** The keys the system keeps: back (the activity's, then the system's), the volume, power, home. */
@@ -261,7 +261,8 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     ) = ime.show(session, text, offsets, inputType, imeOptions, privateImeOptions, hintLocales, flags)
 
     @Suppress("unused") // (the app's)
-    private fun imeUpdate(session: Int, text: ByteArray, offsets: IntArray) = ime.update(session, text, offsets)
+    private fun imeUpdate(session: Int, text: ByteArray, offsets: IntArray, restart: Boolean) =
+        ime.update(session, text, offsets, restart)
 
     @Suppress("unused") // (the app's)
     private fun imeHide(session: Int) = ime.hide(session)
@@ -401,7 +402,7 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         timeNanos: Long,
     )
 
-    private external fun nativeKey(keyCode: Int, down: Boolean, meta: Int, typed: ByteArray?, timeNanos: Long): Boolean
+    private external fun nativeKey(keyCode: Int, down: Boolean, meta: Int, flags: Int, typed: ByteArray?, timeNanos: Long): Boolean
 
     private external fun nativeDevices(mediaInfo: IntArray, viewConfiguration: FloatArray)
 

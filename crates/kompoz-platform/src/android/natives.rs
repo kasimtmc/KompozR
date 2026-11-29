@@ -97,7 +97,7 @@ fn natives() -> Vec<(&'static CStr, Vec<super::jni::JNINativeMethod>)> {
             vec![
                 native(c"nativeSurface", c"(Landroid/view/Surface;II)V", native_surface as *mut c_void),
                 native(c"nativeMotion", c"([I[I[I[F[F[F[J[FJ)V", native_motion as *mut c_void),
-                native(c"nativeKey", c"(IZI[BJ)Z", native_key as *mut c_void),
+                native(c"nativeKey", c"(IZII[BJ)Z", native_key as *mut c_void),
                 native(c"nativeDevices", c"([I[F)V", native_devices as *mut c_void),
                 native(c"nativeImeEdit", c"(I[I[B[B[I)V", native_ime_edit as *mut c_void),
                 native(c"nativeImeAction", c"(II)V", native_ime_action as *mut c_void),
@@ -263,13 +263,15 @@ extern "system" fn native_motion(
     })
 }
 
-/// `nativeKey(keyCode, down, meta, typed, timeNanos): Boolean`: whether KompozR took the key.
+/// `nativeKey(keyCode, down, meta, flags, typed, timeNanos): Boolean`: whether KompozR took the key.
+#[allow(clippy::too_many_arguments)]
 extern "system" fn native_key(
     raw: *mut JNIEnv,
     view: JObject,
     code: jint,
     down: jboolean,
     meta: jint,
+    flags: jint,
     typed: JObject,
     time: jlong,
 ) -> jboolean {
@@ -277,7 +279,7 @@ extern "system" fn native_key(
         // SAFETY: a native method's env.
         let env = unsafe { env(raw) };
         let typed = env.utf8(typed).unwrap_or_default();
-        let taken = with_view(&env, view, |app| app.key(code, down != 0, meta, &typed, time));
+        let taken = with_view(&env, view, |app| app.key(code, down != 0, meta, flags, &typed, time));
         taken.unwrap_or(false) as jboolean
     })
 }

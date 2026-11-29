@@ -496,7 +496,13 @@ fn the_platforms_events_are_the_hosts_input() {
         move |c: &[EditCommand]| push(&e, format!("{c:?}")),
         |_| {},
     );
-    core.handle(&Event::KeyDown { key: Key::A, code_point: 'a' as i32, modifiers: KeyModifiers::Shift, time: -1 });
+    core.handle(&Event::KeyDown {
+        key: Key::A,
+        code_point: 'a' as i32,
+        modifiers: KeyModifiers::Shift,
+        time: -1,
+        from_soft_keyboard: false,
+    });
     assert_eq!(core.host().unwrap().keyboard_modifiers(), KeyModifiers::Shift);
     core.handle(&Event::Text("ş".into()));
     // The composing text's caret after it (or hidden), at its start, or a part of it highlighted.

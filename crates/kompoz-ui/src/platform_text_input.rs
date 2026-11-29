@@ -154,6 +154,12 @@ pub struct PlatformTextInputMethodRequest {
     /// What takes content the input method commits (an image a keyboard sends: Android's `commitContent`), given it
     /// and its link URI: whether it took it. None: text only.
     pub on_commit_content: Option<Rc<dyn Fn(ClipEntry, Option<String>) -> bool>>,
+    /// Whether the editor's changes since it was last asked want the input method started over with its content
+    /// (Android's `restartInput`), asking clearing it: Compose's Android sessions decide it as the editor changes
+    /// (the state's `restartIme`: a change of its content not from the input method nor a soft keyboard's key,
+    /// while composing; the legacy request's `updateState`: a value other than the one its processor had). None:
+    /// every change of its content the input method didn't make starts it over.
+    pub restart_input_requested: Option<Rc<dyn Fn() -> bool>>,
 }
 
 impl PlatformTextInputMethodRequest {
@@ -324,6 +330,7 @@ impl TextInputService {
             });
             service.set_content_receiver(&session, content);
             service.set_highlight(&session, request.highlight_chars_in.clone());
+            service.set_restart_input_requested(&session, request.restart_input_requested.clone());
             let _close = CloseOnDrop(session);
             coroutine_scope(move |scope| async move {
                 // What the editor holds, followed: the input method told where it differs from what it sees. (With

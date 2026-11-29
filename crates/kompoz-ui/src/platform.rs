@@ -220,6 +220,15 @@ pub trait PlatformCallbacks {
     fn text_input_changed(&self, state: &TextEditState) {
         let _ = state;
     }
+    /// The focused field's state changed outside the input method, `restart` saying whether the input method starts
+    /// over with it (Android's `restartInput`: the field's content changed under it, as Compose's Android sessions
+    /// decide — not a key the input method sent, nor typing the field's processor already had) or only hears where
+    /// the selection and composition are now (`updateSelection`). By default [`text_input_changed`](Self::text_input_changed)
+    /// (a platform whose input method rereads the field either way).
+    fn text_input_updated(&self, state: &TextEditState, restart: bool) {
+        let _ = restart;
+        self.text_input_changed(state);
+    }
     /// The focused field's text was laid out again or moved, while its input session is open (Compose's
     /// `updateTextLayoutResult`, what Android's CursorAnchorInfo is made of): where each character and line of what
     /// the input method sees is, in the window. Told only when it changed; it holds until the session closes

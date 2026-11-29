@@ -1141,13 +1141,15 @@ impl<P: Platform> AppCore<P> {
                     self.platform.leave_app(); // (as usual: Android leaves the app)
                 }
             }
-            &Event::KeyDown { key, code_point, modifiers, .. } | &Event::KeyUp { key, code_point, modifiers, .. } => {
+            &Event::KeyDown { key, code_point, modifiers, from_soft_keyboard, .. }
+            | &Event::KeyUp { key, code_point, modifiers, from_soft_keyboard, .. } => {
                 if key == Key::Unknown {
                     return;
                 }
                 let r#type =
                     if matches!(e, Event::KeyDown { .. }) { KeyEventType::KeyDown } else { KeyEventType::KeyUp };
-                host.send_key_event(KeyEvent::with_code_point(key, r#type, code_point, modifiers));
+                let event = KeyEvent::with_code_point(key, r#type, code_point, modifiers);
+                host.send_key_event(KeyEvent { from_soft_keyboard, ..event });
             }
             // Files from a file manager, text from a browser: the drag and drop targets take them. (The app's own
             // drag, back over the window from the platform: with its own MIME types; the host has what it carries.)
@@ -2157,6 +2159,9 @@ impl PlatformCallbacks for AppCallbacks {
     }
     fn text_input_changed(&self, state: &TextEditState) {
         self.platform.text_input_changed(state);
+    }
+    fn text_input_updated(&self, state: &TextEditState, restart: bool) {
+        self.platform.text_input_updated(state, restart);
     }
     fn update_text_layout_result(&self, layout: &kompoz_ui::platform_text_layout::PlatformTextLayout) {
         self.platform.update_text_layout_result(layout);

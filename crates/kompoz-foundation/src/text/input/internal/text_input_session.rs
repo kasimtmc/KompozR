@@ -16,8 +16,10 @@ use super::transformed_text_field_state::TransformedTextFieldState;
 use crate::content::internal::ReceiveContentConfiguration;
 use crate::content::{PlatformTransferableContent, TransferableContent, TransferableContentSource};
 use crate::text::input::text_field_buffer::adjust_text_range;
-use crate::text::input::{TextFieldBuffer, TextFieldCharSequence};
+use crate::text::input::{NotifyImeListener, TextFieldBuffer, TextFieldCharSequence};
+use kompoz_coroutines::CoroutineStart;
 use kompoz_graphics::Offset;
+use kompoz_runtime::named_args;
 use kompoz_text::input::{EditCommand, OffsetMapping, TextFieldValue};
 use kompoz_text::segment::{find_following_break, find_preceding_break};
 use kompoz_text::{TextLayoutResult, TextRange};
@@ -28,6 +30,7 @@ use kompoz_ui::platform_text_input::{
 };
 use kompoz_ui::platform_text_layout::window_transform;
 use kompoz_ui::text_input::TextHighlightType;
+use std::cell::Cell;
 use std::rc::Rc;
 
 /// A field's value as the input method sees it: its untransformed text, selection and composition.
@@ -266,6 +269,20 @@ pub fn platform_specific_text_input_session(
     );
     let rect_state = state.clone();
     let (mapping_state, highlight_state) = (state.clone(), state.clone());
+    // The state's changes the input method didn't make start it over where they ask to (Compose's Android session:
+    // `collectImeNotifications`' `restartIme` — its content changed while composing, not by a soft keyboard's key),
+    // the platform asking as it tells the input method of them; listened to from now on, for as long as the session.
+    let restart_input = Rc::new(Cell::new(false));
+    let (notified, requested) = (restart_input.clone(), restart_input);
+    let notifications_state = state.clone();
+    named_args!(session.coroutine_scope().launch(start = CoroutineStart::UNDISPATCHED, async move {
+        let listener: NotifyImeListener = Rc::new(move |_, _, restart| {
+            if restart {
+                notified.set(true);
+            }
+        });
+        match notifications_state.collect_ime_notifications(listener).await {}
+    }));
     let request = PlatformTextInputMethodRequest {
         value: Rc::new(move || to_text_field_value(&value_state.untransformed_text())),
         state: Rc::new(FieldEditorState(state)),
@@ -315,6 +332,7 @@ pub fn platform_specific_text_input_session(
             Some(_) => vec!["*/*".to_string()],
             None => Vec::new(),
         },
+        restart_input_requested: Some(Rc::new(move || requested.replace(false))),
         on_commit_content: receive_content_configuration.map(|configuration| {
             Rc::new(move |entry: ClipEntry, link_uri: Option<String>| {
                 let metadata = entry.clip_metadata().clone();

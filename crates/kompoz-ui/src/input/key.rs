@@ -732,8 +732,9 @@ pub enum KeyEventType {
 }
 
 /// A key event (Compose's KeyEvent): its key, whether it went down or up, the character it types (UTF-16 code
-/// point; 0 for none) and the modifier keys held. Its key, type and character are Kotlin's properties (`it.key`,
-/// `it.type`, `it.utf16CodePoint`; Compose's extension properties of the event).
+/// point; 0 for none), the modifier keys held, and whether an on-screen keyboard sent it. Its key, type and
+/// character are Kotlin's properties (`it.key`, `it.type`, `it.utf16CodePoint`; Compose's extension properties of
+/// the event).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, kompoz_runtime::KotlinProperties)]
 pub struct KeyEvent {
     pub key: Key,
@@ -742,6 +743,10 @@ pub struct KeyEvent {
     // (no Kotlin property: Compose's are `isShiftPressed` and the others)
     #[kotlin(skip)]
     pub modifiers: KeyModifiers,
+    /// Whether an on-screen keyboard's input method sent it (Compose Android's `nativeKeyEvent.flags` with
+    /// `FLAG_SOFT_KEYBOARD`, what `isFromSoftKeyboard` reads; never on the desktop and the web).
+    #[kotlin(skip)]
+    pub from_soft_keyboard: bool,
 }
 
 impl KeyEvent {
@@ -749,12 +754,12 @@ impl KeyEvent {
     /// characters, and tests, send).
     pub fn new(key: Key, r#type: KeyEventType, modifiers: KeyModifiers) -> KeyEvent {
         let utf16_code_point = key.typed_code_point(modifiers.contains(KeyModifiers::Shift));
-        KeyEvent { key, r#type, utf16_code_point, modifiers }
+        KeyEvent { key, r#type, utf16_code_point, modifiers, from_soft_keyboard: false }
     }
 
     /// An event with the character the platform says it types.
     pub fn with_code_point(key: Key, r#type: KeyEventType, utf16_code_point: i32, modifiers: KeyModifiers) -> KeyEvent {
-        KeyEvent { key, r#type, utf16_code_point, modifiers }
+        KeyEvent { key, r#type, utf16_code_point, modifiers, from_soft_keyboard: false }
     }
 
     pub fn is_alt_pressed(&self) -> bool {

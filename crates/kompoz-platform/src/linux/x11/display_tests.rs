@@ -276,8 +276,13 @@ fn keys_and_text_are_waylands() {
         p.keyboard.key(&d, ime, &KeyEvent::synthetic(&d, window, 38, state, press), 7, typing) // (AC01: A)
     };
     assert!(p.keyboard.xkb.is_some(), "the keymap through xkbcommon-x11");
-    let a =
-        |code_point: char, modifiers| Event::KeyDown { key: Key::A, code_point: code_point as i32, modifiers, time: 7 };
+    let a = |code_point: char, modifiers| Event::KeyDown {
+        key: Key::A,
+        code_point: code_point as i32,
+        modifiers,
+        time: 7,
+        from_soft_keyboard: false,
+    };
     assert_eq!(key(&mut p, &none, 0, true, true), [a('a', KeyModifiers::None), Event::Text("a".into())]);
     assert_eq!(key(&mut p, &none, 0, true, false), [a('a', KeyModifiers::None)]);
     assert_eq!(key(&mut p, &none, 1, true, true), [a('A', KeyModifiers::Shift), Event::Text("A".into())]);

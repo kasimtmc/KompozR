@@ -1282,6 +1282,54 @@ fn text_field_state_holds_the_text() {
     assert!(echo(&rule) == "[]" && resyncs.0.borrow().last().is_some_and(|t| t.is_empty()));
 }
 
+/// The input method starts over (Android's `restartInput`) as Compose's Android session decides: the state's content
+/// changed under it while it was composing, by a hardware key or by the app; a soft keyboard's key (Gboard's held
+/// delete, its repeats presses again) only tells it where the selection is now — starting over would stop the repeat.
+fn soft_keyboard_keys_dont_restart_the_input_method() {
+    #[derive(Default)]
+    struct Updates(RefCell<Vec<(String, bool)>>);
+    impl PlatformCallbacks for Updates {
+        fn text_input_updated(&self, state: &kompoz_ui::platform::TextEditState, restart: bool) {
+            self.0.borrow_mut().push((state.text.clone(), restart));
+        }
+    }
+    let state = TextFieldState::new("");
+    let s = state.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        BasicTextField(s.clone(), modifier = Modifier.width(200.dp()).test_tag("f"));
+    }));
+    let updates = Rc::new(Updates::default());
+    rule.host().set_callbacks(updates.clone());
+    rule.on_node_with_tag("f").perform_click();
+    rule.wait_for_idle();
+    let compose = |text: &str| {
+        rule.host().set_composing_text(text, 1);
+        rule.wait_for_idle();
+        updates.0.borrow_mut().clear();
+    };
+    let backspace = |r#type: KeyEventType, soft: bool| {
+        rule.host()
+            .send_key_event(KeyEvent { from_soft_keyboard: soft, ..KeyEvent::new(Key::Backspace, r#type, NONE) });
+        rule.wait_for_idle();
+    };
+    compose("kalem");
+    // Held: pressed again and again, then let go.
+    for _ in 0..3 {
+        backspace(KeyEventType::KeyDown, true);
+    }
+    backspace(KeyEventType::KeyUp, true);
+    assert_eq!(state.text(), "ka");
+    assert!(!updates.0.borrow().is_empty() && updates.0.borrow().iter().all(|(_, restart)| !restart));
+    compose("defter"); // (after "ka": the composition finished, the new one after it)
+    backspace(KeyEventType::KeyDown, false);
+    backspace(KeyEventType::KeyUp, false);
+    assert_eq!(updates.0.borrow().last().cloned(), Some(("kadefte".to_string(), true)));
+    compose("kitap");
+    state.set_text_and_place_cursor_at_end("defter");
+    rule.wait_for_idle();
+    assert_eq!(updates.0.borrow().last().cloned(), Some(("defter".to_string(), true)));
+}
+
 /// C++ 21025's drawn half (its state half is WP2a's): a focused field draws its cursor (a line the cursor brush's
 /// color) at the caret, and a selection's highlight behind the text, not both. (Its highlight color was
 /// Material's primary; here the selection colors' default.)
@@ -1758,6 +1806,7 @@ tests!(
     a_text_field_shows_the_text_pointer_icon,
     a_fields_text_is_letter_spaced_too,
     text_field_state_holds_the_text,
+    soft_keyboard_keys_dont_restart_the_input_method,
     a_field_draws_its_cursor_and_its_selection,
     output_transformation_formats_what_is_shown,
     input_transformations_change_or_refuse_what_is_typed,

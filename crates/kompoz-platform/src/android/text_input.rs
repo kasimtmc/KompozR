@@ -53,7 +53,7 @@ impl ViewCalls {
             vm: env.vm()?,
             view: env.new_global(view)?,
             ime_show: m(c"imeShow", c"(I[B[III[B[BI)V")?,
-            ime_update: m(c"imeUpdate", c"(I[B[I)V")?,
+            ime_update: m(c"imeUpdate", c"(I[B[IZ)V")?,
             ime_hide: m(c"imeHide", c"(I)V")?,
             ime_hide_keyboard: m(c"imeHideKeyboard", c"()V")?,
             ime_cursor: m(c"imeCursor", c"([F)V")?,
@@ -172,7 +172,7 @@ impl TextInput {
         self.area.set(area);
         if open && same_options && moved {
             // (The caret moved: the session goes on.)
-            self.update(state);
+            self.update(state, None);
             self.tell_cursor();
             return;
         }
@@ -315,12 +315,17 @@ impl TextInput {
     }
 
     /// The field's state, told to the input method where its Editable holds something else (the app changed it,
-    /// a key typed, a filter took an edit back).
-    pub fn update(&self, state: &TextEditState) {
+    /// a key typed, a filter took an edit back): `restart` says whether the input method starts over with it
+    /// (`restartInput`) or only hears where the selection is (`updateSelection`), as the field's session decided
+    /// (Compose's: a soft keyboard's key, as Gboard sends its held delete, doesn't start it over — that would stop
+    /// the key's repeat); none: where its text is another.
+    pub fn update(&self, state: &TextEditState, restart: Option<bool>) {
         let session = self.session.get();
-        if session == 0 || self.known.borrow().as_ref() == Some(state) {
+        let known = self.known.borrow().clone();
+        if session == 0 || known.as_ref() == Some(state) {
             return;
         }
+        let restart = restart.unwrap_or_else(|| known.is_none_or(|k| k.text != state.text));
         *self.known.borrow_mut() = Some(state.clone());
         let u = Utf16State::of(state);
         let method = self.calls.ime_update;
@@ -328,7 +333,8 @@ impl TextInput {
             let text = env.new_bytes(state.text.as_bytes())?;
             let offsets =
                 env.new_ints(&[u.selection_start, u.selection_end, u.composition_start, u.composition_end])?;
-            env.call_void(view, method, &[session.into(), text.object().into(), offsets.object().into()]).then_some(())
+            let args = [session.into(), text.object().into(), offsets.object().into(), restart.into()];
+            env.call_void(view, method, &args).then_some(())
         });
     }
 
@@ -358,7 +364,7 @@ impl TextInput {
             self.content.set(content);
             self.show(&state, false);
         }
-        self.update(&state);
+        self.update(&state, None);
         self.editor.set(host.focused_node().map(|n| n.coordinates().bounds_in_root()));
         self.tell_cursor();
         self.tell_layout();

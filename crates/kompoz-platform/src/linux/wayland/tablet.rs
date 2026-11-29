@@ -535,9 +535,9 @@ impl WaylandPlatform {
         let key = |button: u32, down: bool| {
             let key = *PAD_KEYS.get(button as usize)?;
             Some(if down {
-                Event::KeyDown { key, code_point: 0, modifiers, time }
+                Event::KeyDown { key, code_point: 0, modifiers, time, from_soft_keyboard: false }
             } else {
-                Event::KeyUp { key, code_point: 0, modifiers, time }
+                Event::KeyUp { key, code_point: 0, modifiers, time, from_soft_keyboard: false }
             })
         };
         let mut tablets = self.shared.tablet.borrow_mut();

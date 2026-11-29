@@ -21,9 +21,9 @@ use kompoz_ui::platform_text_input::{
     PlatformTextInputMethodRequest, PlatformTextInputModifierNode, PlatformTextInputSessionScope, SessionFuture,
     TextEditingScope, TextEditorState, establish_text_input_session,
 };
-use kompoz_ui::text_input::{PlatformTextInputService, TextHighlightType};
+use kompoz_ui::text_input::{PlatformTextInputService, TextHighlightType, restarts_input};
 use kompoz_ui::{Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle, node_capabilities};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 /// What the adapter knows of the node it goes through (Compose's LegacyPlatformTextInputNode).
@@ -59,6 +59,9 @@ pub struct LegacyPlatformTextInputServiceAdapter {
     unclipped_text_offset_in_root: MutableState<Option<Offset>>,
     text_layout_to_root_transform: MutableState<Option<Matrix>>,
     offset_mapping: MutableState<OffsetMapping>,
+    /// The field's value changed under the input method since its request last asked (Compose's Android
+    /// LegacyTextInputMethodRequest `updateState`'s `restartInput`).
+    restart_input: Rc<Cell<bool>>,
 }
 
 impl LegacyPlatformTextInputServiceAdapter {
@@ -75,6 +78,7 @@ impl LegacyPlatformTextInputServiceAdapter {
             unclipped_text_offset_in_root: mutable_state_of!(None::<Offset>),
             text_layout_to_root_transform: mutable_state_of!(None::<Matrix>),
             offset_mapping: mutable_state_of!(OffsetMapping::Identity),
+            restart_input: Rc::new(Cell::new(false)),
         })
     }
 
@@ -121,6 +125,7 @@ impl LegacyPlatformTextInputServiceAdapter {
             self.unclipped_text_offset_in_root.clone(),
         );
         let (transform, mapping) = (self.text_layout_to_root_transform.clone(), self.offset_mapping.clone());
+        let restart_input = self.restart_input.clone();
         // (Compose's legacy HandwritingGesture previews: the selection manager's preview highlights.)
         let manager = self.node().and_then(|n| n.text_field_selection_manager());
         let highlight_chars_in = manager.map(|manager| {
@@ -147,6 +152,7 @@ impl LegacyPlatformTextInputServiceAdapter {
             // (the legacy field takes text only: Compose's takes no content)
             content_mime_types: Vec::new(),
             on_commit_content: None,
+            restart_input_requested: Some(Rc::new(move || restart_input.replace(false))),
         }
     }
 }
@@ -160,6 +166,7 @@ impl PlatformTextInputService for LegacyPlatformTextInputServiceAdapter {
         on_ime_action_performed: Rc<dyn Fn(ImeAction)>,
     ) {
         self.text_field_value.set(value.clone());
+        self.restart_input.set(false);
         let Some(node) = self.node() else { return };
         let request = self.make_request(ime_options, on_edit_command, on_ime_action_performed);
         let job = node.launch_text_input_session(Box::new(move |scope: PlatformTextInputSessionScope| {
@@ -187,7 +194,14 @@ impl PlatformTextInputService for LegacyPlatformTextInputServiceAdapter {
         }
     }
 
-    fn update_state(&self, _old_value: Option<&TextFieldValue>, new_value: &TextFieldValue) {
+    fn update_state(&self, old_value: Option<&TextFieldValue>, new_value: &TextFieldValue) {
+        // (Compose's Android `updateState`: the input method starts over when the value is another than the one
+        // the field's processor had — the developer's own — not for what it already had: a key typed, the input
+        // method's own commands, which only move its selection. Without it a soft keyboard's held delete, sent as
+        // keys, would stop after its first.)
+        if restarts_input(old_value, new_value) {
+            self.restart_input.set(true);
+        }
         self.text_field_value.set(new_value.clone());
     }
 

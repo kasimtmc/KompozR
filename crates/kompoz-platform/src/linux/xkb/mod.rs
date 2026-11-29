@@ -266,7 +266,7 @@ impl Keyboard {
         let modifiers = self.modifiers;
         if !down {
             let code_point = state.key_utf32(key) as i32;
-            return vec![Event::KeyUp { key: k, code_point, modifiers, time }];
+            return vec![Event::KeyUp { key: k, code_point, modifiers, time, from_soft_keyboard: false }];
         }
         // What it types: through a compose sequence, or as it is.
         let mut text = state.key_utf8(key);
@@ -283,7 +283,7 @@ impl Keyboard {
             }
         }
         let code_point = text.chars().next().map_or(0, |c| c as i32);
-        let mut events = vec![Event::KeyDown { key: k, code_point, modifiers, time }];
+        let mut events = vec![Event::KeyDown { key: k, code_point, modifiers, time, from_soft_keyboard: false }];
         let printable = text.as_bytes().first().is_some_and(|&b| b >= 0x20 && b != 0x7f);
         if typing && !modifiers.contains(KeyModifiers::Ctrl) && printable {
             events.push(Event::Text(text));

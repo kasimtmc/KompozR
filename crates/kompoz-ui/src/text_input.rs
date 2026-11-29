@@ -80,6 +80,19 @@ pub trait PlatformTextInputService {
     }
 }
 
+/// Whether an editor's value going from `old_value` to `new_value` starts the input method over with it (Compose's
+/// Android LegacyTextInputMethodRequest `updateState`): when it is another value than the one before it, by its text
+/// or by its composition alone — the developer's own change. Not when there is none before it (the input method's
+/// own commands, told as the processor applied them) nor when the processor already had it (a key the field took,
+/// a soft keyboard's held delete among them): then the input method only hears where the selection is.
+pub fn restarts_input(old_value: Option<&TextFieldValue>, new_value: &TextFieldValue) -> bool {
+    old_value.is_some_and(|old| {
+        old != new_value
+            && (old.text() != new_value.text()
+                || (old.selection() == new_value.selection() && old.composition() != new_value.composition()))
+    })
+}
+
 impl TextEditState {
     /// The editing buffer holding it (its selection in order).
     pub fn to_editing_buffer(&self) -> EditingBuffer {
@@ -158,6 +171,11 @@ struct SessionState {
     /// What shows an input method's preview of a handwriting gesture over the editor's text (a reading session's
     /// request's).
     highlight: RefCell<Option<Rc<dyn Fn(TextHighlightType, TextRange)>>>,
+    /// Whether the editor's changes since last asked want the input method started over (a reading session's
+    /// request's: [`PlatformTextInputMethodRequest::restart_input_requested`](
+    /// crate::platform_text_input::PlatformTextInputMethodRequest::restart_input_requested)); none: any change of
+    /// its text does.
+    restart_input_requested: RefCell<Option<Rc<dyn Fn() -> bool>>>,
 }
 
 /// A range of an editor's text an input method highlights (Compose's TextHighlightType): what an ongoing stylus
@@ -275,6 +293,7 @@ impl TextInputService {
             content: RefCell::new(None),
             layout: RefCell::new(None),
             highlight: RefCell::new(None),
+            restart_input_requested: RefCell::new(None),
         });
         let before = self.0.session.replace(Some(session.clone()));
         if self.0.platform_service.is_some() {
@@ -377,6 +396,16 @@ impl TextInputService {
         *session.session.highlight.borrow_mut() = highlight;
     }
 
+    /// The open `session`'s editor says whether its changes want the input method started over with
+    /// `restart_input_requested` (the 1.7+ API's request).
+    pub(crate) fn set_restart_input_requested(
+        &self,
+        session: &TextInputSession,
+        restart_input_requested: Option<Rc<dyn Fn() -> bool>>,
+    ) {
+        *session.session.restart_input_requested.borrow_mut() = restart_input_requested;
+    }
+
     /// The open session's editor was laid out again or moved: the platform is told where its text is now (only
     /// where that changed).
     pub(crate) fn update_open_text_layout(&self, layout: PlatformTextLayout) {
@@ -474,10 +503,14 @@ impl TextInputService {
             return;
         }
         let now = kompoz_runtime::without_read_observation(|| TextEditState::from_value(&value()));
-        let changed = *session.state.borrow() != now;
-        if changed {
+        // (Asked each time, so a change the input method already sees doesn't leave its request behind.)
+        let requested = session.restart_input_requested.borrow().clone();
+        let restart = requested.map(|requested| requested());
+        let before = session.state.borrow().clone();
+        if before != now {
             *session.state.borrow_mut() = now.clone();
-            self.0.platform.get().text_input_changed(&now);
+            let restart = restart.unwrap_or(before.text != now.text);
+            self.0.platform.get().text_input_updated(&now, restart);
         }
     }
 
@@ -561,10 +594,17 @@ impl TextInputSession {
             service.update_state(None, &new_value.to_value());
             return;
         }
+        let restart = self.session.state.borrow().text != new_value.text;
+        self.tell_state(new_value, restart);
+    }
+
+    /// The platform told `new_value` where it differs from what the input method sees, `restart` saying whether
+    /// the input method starts over with it.
+    fn tell_state(&self, new_value: &TextEditState, restart: bool) {
         let changed = *self.session.state.borrow() != *new_value;
         if changed {
             *self.session.state.borrow_mut() = new_value.clone();
-            self.service.0.platform.get().text_input_changed(new_value);
+            self.service.0.platform.get().text_input_updated(new_value, restart);
         }
     }
 
@@ -579,7 +619,7 @@ impl TextInputSession {
                 *self.session.state.borrow_mut() = TextEditState::from_value(new_value);
                 service.update_state(old_value, new_value);
             }
-            None => self.update_state(&TextEditState::from_value(new_value)),
+            None => self.tell_state(&TextEditState::from_value(new_value), restarts_input(old_value, new_value)),
         }
         true
     }

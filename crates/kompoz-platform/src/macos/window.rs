@@ -452,7 +452,7 @@ impl WindowState {
         let unmodified = event.charactersIgnoringModifiers().map(|c| c.to_string()).unwrap_or_default();
         let key = keyboard::key_of(event.keyCode(), &unmodified);
         let code_point = keyboard::code_point(&characters);
-        let down = Event::KeyDown { key, code_point, modifiers, time: time_of(event) };
+        let down = Event::KeyDown { key, code_point, modifiers, time: time_of(event), from_soft_keyboard: false };
         let shortcut = modifiers.contains(KeyModifiers::Meta) || modifiers.contains(KeyModifiers::Ctrl);
         let (active, composing) = {
             let ime = self.ime.borrow();
@@ -482,6 +482,7 @@ impl WindowState {
             code_point: keyboard::code_point(&characters),
             modifiers: keyboard::modifiers(flags),
             time: time_of(event),
+            from_soft_keyboard: false,
         });
     }
 
@@ -491,9 +492,9 @@ impl WindowState {
         let Some((key, down)) = keyboard::modifier_change(event.keyCode(), flags) else { return };
         let (modifiers, time) = (keyboard::modifiers(flags), time_of(event));
         self.push(if down {
-            Event::KeyDown { key, code_point: 0, modifiers, time }
+            Event::KeyDown { key, code_point: 0, modifiers, time, from_soft_keyboard: false }
         } else {
-            Event::KeyUp { key, code_point: 0, modifiers, time }
+            Event::KeyUp { key, code_point: 0, modifiers, time, from_soft_keyboard: false }
         });
     }
 

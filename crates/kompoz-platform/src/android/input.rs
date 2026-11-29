@@ -390,17 +390,23 @@ impl MotionDecoder {
     }
 }
 
-/// A key pressed or let go (`KeyEvent`'s code, its meta state, the character it types: `getUnicodeChar`, 0 for
-/// none; a dead key's accent composed by KompozView), at `time`: its key event, and on a press what it types as
-/// text (none for a control character). Every key code is Compose's key (`Key(nativeKeyCode)`).
-pub fn key_events(code: i32, down: bool, meta: i32, typed: &str, time: i64) -> Vec<Event> {
+/// `KeyEvent.FLAG_SOFT_KEYBOARD`: a key an on-screen keyboard's input method sent.
+pub const FLAG_SOFT_KEYBOARD: i32 = 0x2;
+
+/// A key pressed or let go (`KeyEvent`'s code, its meta state, its flags, the character it types:
+/// `getUnicodeChar`, 0 for none; a dead key's accent composed by KompozView), at `time`: its key event (sent by an
+/// on-screen keyboard where its flags say so: Compose's `isFromSoftKeyboard`), and on a press what it types as text
+/// (none for a control character). Every key code is Compose's key (`Key(nativeKeyCode)`); a held key's repeats are
+/// presses again, as Android sends them.
+pub fn key_events(code: i32, down: bool, meta: i32, flags: i32, typed: &str, time: i64) -> Vec<Event> {
     let key = Key::native(code);
     let modifiers = modifiers_of(meta);
     let code_point = typed.chars().next().map_or(0, |c| c as i32);
+    let from_soft_keyboard = flags & FLAG_SOFT_KEYBOARD != 0;
     let mut out = vec![if down {
-        Event::KeyDown { key, code_point, modifiers, time }
+        Event::KeyDown { key, code_point, modifiers, time, from_soft_keyboard }
     } else {
-        Event::KeyUp { key, code_point, modifiers, time }
+        Event::KeyUp { key, code_point, modifiers, time, from_soft_keyboard }
     }];
     // (Ctrl or Meta with a key is a shortcut, not typing; Alt types: AltGr's characters on some layouts.)
     let shortcut = modifiers.contains(KeyModifiers::Ctrl) || modifiers.contains(KeyModifiers::Meta);
@@ -614,28 +620,50 @@ mod tests {
     #[test]
     fn keys_are_composes_and_type_text() {
         // KEYCODE_A with Shift: Compose's Key.A, typing "A".
-        let events = key_events(29, true, 0x1, "A", 3);
+        let events = key_events(29, true, 0x1, 0, "A", 3);
+        let shift = KeyModifiers::Shift;
         assert_eq!(
             events,
             vec![
-                Event::KeyDown { key: Key::A, code_point: 'A' as i32, modifiers: KeyModifiers::Shift, time: 3 },
+                Event::KeyDown {
+                    key: Key::A,
+                    code_point: 'A' as i32,
+                    modifiers: shift,
+                    time: 3,
+                    from_soft_keyboard: false
+                },
                 Event::Text("A".into())
             ]
         );
         // Enter types nothing as text (the key event is the field's), nor does a key let go, nor a shortcut.
-        assert_eq!(key_events(66, true, 0, "\n", 3).len(), 1);
-        assert_eq!(key_events(29, false, 0, "a", 3).len(), 1);
-        assert_eq!(key_events(29, true, 0x1000, "a", 3).len(), 1);
+        assert_eq!(key_events(66, true, 0, 0, "\n", 3).len(), 1);
+        assert_eq!(key_events(29, false, 0, 0, "a", 3).len(), 1);
+        assert_eq!(key_events(29, true, 0x1000, 0, "a", 3).len(), 1);
+        let none = KeyModifiers::None;
         assert_eq!(
-            key_events(66, false, 0, "", 3)[0],
-            Event::KeyUp { key: Key::Enter, code_point: 0, modifiers: KeyModifiers::None, time: 3 }
+            key_events(66, false, 0, 0, "", 3)[0],
+            Event::KeyUp { key: Key::Enter, code_point: 0, modifiers: none, time: 3, from_soft_keyboard: false }
         );
         // Every key code is Compose's key: those C++ left out too (the media keys, the numpad, the F keys past 12).
         assert_eq!(
-            key_events(85, true, 0, "", 3)[0],
-            Event::KeyDown { key: Key::MediaPlayPause, code_point: 0, modifiers: KeyModifiers::None, time: 3 }
+            key_events(85, true, 0, 0, "", 3)[0],
+            Event::KeyDown {
+                key: Key::MediaPlayPause,
+                code_point: 0,
+                modifiers: none,
+                time: 3,
+                from_soft_keyboard: false
+            }
         );
-        assert!(matches!(key_events(144, true, 0, "0", 3)[0], Event::KeyDown { key: Key::NumPad0, .. }));
+        assert!(matches!(key_events(144, true, 0, 0, "0", 3)[0], Event::KeyDown { key: Key::NumPad0, .. }));
+        // A soft keyboard's delete (Gboard's, held: Android repeats the press with FLAG_LONG_PRESS 0x80 at the
+        // first repeat): each press the core's key down, sent by the soft keyboard (the field doesn't restart the
+        // input method for it); a hardware key isn't.
+        for flags in [FLAG_SOFT_KEYBOARD, FLAG_SOFT_KEYBOARD | 0x80] {
+            let events = key_events(67, true, 0, flags, "", 3);
+            assert!(matches!(events[..], [Event::KeyDown { key: Key::Backspace, from_soft_keyboard: true, .. }]));
+        }
+        assert!(matches!(key_events(67, false, 0, 0x8, "", 3)[0], Event::KeyUp { from_soft_keyboard: false, .. }));
         assert_eq!(modifiers_of(0x1 | 0x2 | 0x1000 | 0x10000), {
             KeyModifiers::Shift | KeyModifiers::Alt | KeyModifiers::Ctrl | KeyModifiers::Meta
         });

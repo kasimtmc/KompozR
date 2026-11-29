@@ -171,18 +171,21 @@ pub enum Event {
         pointer: i64,
     },
     /// A key pressed (or repeated) or let go: the key, the character it types (a Unicode scalar, 0 for none: what
-    /// Compose's key event carries), the modifiers held.
+    /// Compose's key event carries), the modifiers held, and whether an on-screen keyboard sent it (Android's
+    /// `KeyEvent.FLAG_SOFT_KEYBOARD`: a key its input method sent, as Gboard sends its delete).
     KeyDown {
         key: Key,
         code_point: i32,
         modifiers: KeyModifiers,
         time: i64,
+        from_soft_keyboard: bool,
     },
     KeyUp {
         key: Key,
         code_point: i32,
         modifiers: KeyModifiers,
         time: i64,
+        from_soft_keyboard: bool,
     },
     /// Text typed (a key's, or an input method's commit).
     Text(String),

@@ -834,9 +834,9 @@ impl WindowState {
         let code_point = keyboard::code_point(vk, scan);
         let (modifiers, time) = (keyboard::modifiers(), now());
         self.push(if down {
-            Event::KeyDown { key, code_point, modifiers, time }
+            Event::KeyDown { key, code_point, modifiers, time, from_soft_keyboard: false }
         } else {
-            Event::KeyUp { key, code_point, modifiers, time }
+            Event::KeyUp { key, code_point, modifiers, time, from_soft_keyboard: false }
         });
         answer
     }

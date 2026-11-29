@@ -169,11 +169,14 @@ fun ShowcaseApp() {
     }
 
     val screen: @Composable (PaddingValues) -> Unit = { padding ->
-        // Clear of the bars; the keyboard only takes what the bottom bar doesn't already cover.
+        // Clear of the bars; the keyboard only takes what the bars don't already cover. The navigation suite
+        // consumes only its bar's insets, not the bar's height (as Compose's does), so the screen first finds what it
+        // consumes from where it is in the window (recalculateWindowInsets: the bar below it, or the rail beside it);
+        // otherwise the keyboard's padding would count the bar again and leave a band of its height above it.
         NavHost(
             navController = nav,
             startDestination = Home,
-            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+            modifier = Modifier.fillMaxSize().recalculateWindowInsets().padding(padding).consumeWindowInsets(padding).imePadding(),
             enterTransition = { fadeIn(animationSpec = tween(220, delayMillis = 60)) },
             exitTransition = { fadeOut(animationSpec = tween(120)) },
         ) {

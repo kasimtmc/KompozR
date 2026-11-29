@@ -61,6 +61,8 @@ struct Ime {
     clipboard: RefCell<Option<String>>,
     shown: RefCell<Vec<(bool, ImeOptions)>>,
     changed: RefCell<Vec<TextEditState>>,
+    /// Whether each change told asked the input method to start over (Android's `restartInput`).
+    restarts: RefCell<Vec<bool>>,
     hidden: Cell<i32>,
     toolbar: RefCell<Option<(Rect, TextToolbarActions)>>,
     haptics: RefCell<Vec<HapticFeedbackType>>,
@@ -79,6 +81,10 @@ impl PlatformCallbacks for Ime {
     }
     fn text_input_changed(&self, state: &TextEditState) {
         self.changed.borrow_mut().push(state.clone());
+    }
+    fn text_input_updated(&self, state: &TextEditState, restart: bool) {
+        self.restarts.borrow_mut().push(restart);
+        self.text_input_changed(state);
     }
     fn hide_software_keyboard(&self) {
         self.hidden.set(self.hidden.get() + 1);
@@ -413,6 +419,36 @@ fn app_side_change_resyncs_input_method() {
     assert!(rule.host().ime_action(ImeAction::Done));
     rule.wait_for_idle();
     assert_eq!(value.peek(), "");
+}
+
+/// A soft keyboard's held delete (Gboard sends it as Backspace presses, repeated while held: Android's key repeat)
+/// deletes a character a press, each told the input method as where the selection is now, never starting it over
+/// (Compose's legacy `updateState`: the field's processor had the value — restarting would stop the repeat after its
+/// first); a hardware key the same; the app's own change of the text starts it over.
+fn keys_the_field_takes_dont_restart_the_input_method() {
+    let (rule, value, p) = string_rule("");
+    rule.on_node_with_tag("f").perform_text_input("kalemler");
+    p.changed.borrow_mut().clear();
+    p.restarts.borrow_mut().clear();
+    let soft =
+        |r#type: KeyEventType| KeyEvent { from_soft_keyboard: true, ..KeyEvent::new(Key::Backspace, r#type, NONE) };
+    for _ in 0..3 {
+        rule.host().send_key_event(soft(KeyEventType::KeyDown));
+        rule.wait_for_idle();
+    }
+    rule.host().send_key_event(soft(KeyEventType::KeyUp));
+    rule.wait_for_idle();
+    assert_eq!(value.peek(), "kalem");
+    assert_eq!(p.resyncs(), ["kalemle", "kaleml", "kalem"]);
+    assert_eq!(*p.restarts.borrow(), [false, false, false]);
+    key(&rule, Key::Backspace, NONE);
+    assert_eq!((value.peek().as_str(), p.restarts.borrow().last().copied()), ("kale", Some(false)));
+    value.set("defter".to_string());
+    rule.wait_for_idle();
+    assert_eq!(
+        (p.resyncs().last().map(String::as_str), p.restarts.borrow().last().copied()),
+        (Some("defter"), Some(true))
+    );
 }
 
 /// The input session opens with the keyboard options as the input method's options, closes when the field loses
@@ -1522,6 +1558,7 @@ tests!(
     only_text_changes_are_text_changes,
     a_field_whose_value_comes_back_a_frame_later_keeps_what_is_typed,
     app_side_change_resyncs_input_method,
+    keys_the_field_takes_dont_restart_the_input_method,
     the_session_follows_the_focus,
     its_input_method_requests_are_intercepted,
     editing_keys_selection_and_clipboard,

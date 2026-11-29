@@ -73,7 +73,13 @@ mod linux {
         assert_eq!(
             down(&mut k, a, true),
             [
-                Event::KeyDown { key: Key::A, code_point: 'a' as i32, modifiers: KeyModifiers::None, time: 5 },
+                Event::KeyDown {
+                    key: Key::A,
+                    code_point: 'a' as i32,
+                    modifiers: KeyModifiers::None,
+                    time: 5,
+                    from_soft_keyboard: false
+                },
                 Event::Text("a".into())
             ]
         );
@@ -81,7 +87,13 @@ mod linux {
         assert_eq!(down(&mut k, a, false).len(), 1);
         assert_eq!(
             k.key(a, false, 6, true).0,
-            [Event::KeyUp { key: Key::A, code_point: 'a' as i32, modifiers: KeyModifiers::None, time: 6 }]
+            [Event::KeyUp {
+                key: Key::A,
+                code_point: 'a' as i32,
+                modifiers: KeyModifiers::None,
+                time: 6,
+                from_soft_keyboard: false
+            }]
         );
         // Shift+1: the 1 key, typing '!' (its symbol has no key of its own).
         k.update_mask(1, 0, 0, 0); // (Shift's bit in the default keymap)
@@ -89,7 +101,13 @@ mod linux {
         assert_eq!(
             down(&mut k, one, true),
             [
-                Event::KeyDown { key: Key::One, code_point: '!' as i32, modifiers: KeyModifiers::Shift, time: 5 },
+                Event::KeyDown {
+                    key: Key::One,
+                    code_point: '!' as i32,
+                    modifiers: KeyModifiers::Shift,
+                    time: 5,
+                    from_soft_keyboard: false
+                },
                 Event::Text("!".into())
             ]
         );

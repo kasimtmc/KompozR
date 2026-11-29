@@ -148,7 +148,12 @@ impl PlatformCallbacks for AndroidCallbacks {
     }
     fn text_input_changed(&self, state: &TextEditState) {
         if let Some(t) = &self.text_input {
-            t.update(state);
+            t.update(state, None);
+        }
+    }
+    fn text_input_updated(&self, state: &TextEditState, restart: bool) {
+        if let Some(t) = &self.text_input {
+            t.update(state, Some(restart));
         }
     }
     fn update_text_layout_result(&self, layout: &kompoz_ui::platform_text_layout::PlatformTextLayout) {

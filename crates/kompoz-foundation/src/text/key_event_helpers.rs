@@ -22,15 +22,16 @@ pub fn is_typed_event(event: &KeyEvent) -> bool {
     event.r#type == KeyEventType::Unknown && !is_iso_control(event.utf16_code_point)
 }
 
-/// Whether `event` came from an on-screen keyboard (Compose's `isFromSoftKeyboard`: never on the desktop).
+/// Whether `event` came from an on-screen keyboard (Compose's `isFromSoftKeyboard`: Android's
+/// `FLAG_SOFT_KEYBOARD`, the keys its input methods send; never on the desktop).
 pub fn is_from_soft_keyboard(event: &KeyEvent) -> bool {
-    let _ = event;
-    false
+    event.from_soft_keyboard
 }
 
-/// Whether `event` came from a physical keyboard (Compose's `isFromHardwareSource`: the desktop's keys are).
+/// Whether `event` came from a physical keyboard (Compose's `isFromHardwareSource`: the desktop's keys are;
+/// Android's, those not from an on-screen keyboard).
 pub fn is_from_hardware_source(event: &KeyEvent) -> bool {
-    matches!(event.r#type, KeyEventType::KeyDown | KeyEventType::KeyUp)
+    matches!(event.r#type, KeyEventType::KeyDown | KeyEventType::KeyUp) && !event.from_soft_keyboard
 }
 
 /// Whether `event` cancels a field's selection before the field sees it (Compose desktop's

@@ -247,9 +247,9 @@ impl Loop {
                 let code_point = keys::code_point(&key);
                 let time = events::nanos(time);
                 self.handle(if down {
-                    Event::KeyDown { key: k, code_point, modifiers, time }
+                    Event::KeyDown { key: k, code_point, modifiers, time, from_soft_keyboard: false }
                 } else {
-                    Event::KeyUp { key: k, code_point, modifiers, time }
+                    Event::KeyUp { key: k, code_point, modifiers, time, from_soft_keyboard: false }
                 });
             }
             Record::Input { value, start, end } => {

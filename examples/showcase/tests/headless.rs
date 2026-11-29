@@ -165,6 +165,38 @@ fn deep_links_open_their_screens() {
     rule.on_node_with_text("SearchBar · SearchBarState").assert_exists();
 }
 
+/// The keyboard up on a phone leaves no band between the screen's content and the keyboard (A5, a Xiaomi 14 Ultra:
+/// 1080x2400 at 2.625, gesture navigation, Gboard): the navigation suite consumes only its bar's insets, not its
+/// height, so the content finds what it consumes from where it is (`recalculateWindowInsets`) before padding by the
+/// keyboard — with the bar's insets alone the keyboard's padding counted the bar's height again.
+fn the_keyboard_leaves_no_band_above_it() {
+    use kompoz::test::{has_any_descendant, has_scroll_action, has_text};
+    use kompoz::ui::platform::{Insets, SystemInsets};
+    let rule = KompozTestRule::with_viewport(showcase::ShowcaseApp, IntSize::new(1080, 2400));
+    rule.host().set_density(Density::new(2.625, 1.0));
+    // As Android tells them for that phone: the status bar, the 16 dp gesture handle, the keyboard's 972 px
+    // (the navigation bar's part in it).
+    let bars = SystemInsets {
+        status_bars: Insets::new(0, 126, 0, 0),
+        navigation_bars: Insets::new(0, 0, 0, 42),
+        ..Default::default()
+    };
+    rule.host().set_system_insets(bars.clone());
+    rule.wait_for_idle();
+    rule.host().open_deep_link("kompoz://material");
+    rule.wait_for_idle();
+    let screen = || {
+        let title = has_text("SearchBar · SearchBarState", false, false);
+        rule.on_node_with(has_scroll_action().and(has_any_descendant(title)), true).get_bounds_in_root()
+    };
+    let without = screen();
+    rule.host().set_system_insets(SystemInsets { ime: Insets::new(0, 0, 0, 972), ime_visible: true, ..bars });
+    rule.wait_for_idle();
+    let with = screen();
+    assert_eq!(with.top, without.top);
+    assert_eq!(with.bottom, 2400.0 - 972.0, "the screen's content ends where the keyboard starts");
+}
+
 /// The showcase's binary, headless, through every config's pages: no validation errors (the layers on), and the
 /// pictures the C++ showcase's outside the listed regions.
 fn it_draws_as_the_cpp_showcase() {
@@ -194,6 +226,7 @@ fn main() {
         ("the_shell_opens_the_material_tab", the_shell_opens_the_material_tab),
         ("the_map_button_opens_the_places_screen", the_map_button_opens_the_places_screen),
         ("deep_links_open_their_screens", deep_links_open_their_screens),
+        ("the_keyboard_leaves_no_band_above_it", the_keyboard_leaves_no_band_above_it),
     ];
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
     match device::create(NATIVE_BACKEND, Surface::default()) {

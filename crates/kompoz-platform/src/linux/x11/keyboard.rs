@@ -71,9 +71,9 @@ impl X11Keyboard {
                     let typed = if down && !through_ime { display.lookup_latin1(key) } else { String::new() };
                     let code_point = typed.chars().next().map_or(0, |c| c as i32);
                     events.push(if down {
-                        Event::KeyDown { key: k, code_point, modifiers, time }
+                        Event::KeyDown { key: k, code_point, modifiers, time, from_soft_keyboard: false }
                     } else {
-                        Event::KeyUp { key: k, code_point, modifiers, time }
+                        Event::KeyUp { key: k, code_point, modifiers, time, from_soft_keyboard: false }
                     });
                     if typing && !through_ime && down {
                         events.extend(typed_text(typed, modifiers));

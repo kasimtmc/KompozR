@@ -435,9 +435,9 @@ impl Running {
         }
     }
 
-    /// A key; whether KompozR took it (every key is Compose's, so all of them).
-    pub fn key(&mut self, code: i32, down: bool, meta: i32, typed: &str, time: i64) -> bool {
-        for event in key_events(code, down, meta, typed, time) {
+    /// A key (its code, meta state and flags); whether KompozR took it (every key is Compose's, so all of them).
+    pub fn key(&mut self, code: i32, down: bool, meta: i32, flags: i32, typed: &str, time: i64) -> bool {
+        for event in key_events(code, down, meta, flags, typed, time) {
             self.deliver(event);
         }
         true
