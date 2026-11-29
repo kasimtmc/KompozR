@@ -72,6 +72,12 @@ pub fn key_of(code: &str, key: &str) -> Key {
     {
         return FUNCTION_KEYS[n - 1];
     }
+    // Keys the UI Events spec gives a `key` value and no `code` of their own (a keyboard's zoom keys).
+    match key {
+        "ZoomIn" => return Key::ZoomIn,
+        "ZoomOut" => return Key::ZoomOut,
+        _ => {}
+    }
     named_key(code)
 }
 
@@ -267,6 +273,8 @@ mod tests {
         assert_eq!(key_of("Numpad4", "ArrowLeft"), Key::NumPadDirectionLeft);
         assert_eq!(key_of("NumpadDecimal", ","), Key::NumPadDot);
         assert_eq!(key_of("Unidentified", "Unidentified"), Key::Unknown);
+        assert_eq!(key_of("", "ZoomIn"), Key::ZoomIn);
+        assert_eq!(key_of("Unidentified", "ZoomOut"), Key::ZoomOut);
     }
 
     #[test]
