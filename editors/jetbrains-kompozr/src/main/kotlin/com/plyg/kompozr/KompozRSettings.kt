@@ -75,8 +75,9 @@ class KompozRConfigurable : BoundConfigurable("KompozR") {
                 .bindText(settings::serverPath)
                 .columns(COLUMNS_LARGE)
                 .comment(
-                    "Empty: KOMPOZ_LSP from the environment, else target/debug or target/release/kompoz-lsp in the project " +
-                        "(the newest), else kompoz-lsp on PATH or in ~/.cargo/bin.",
+                    "Empty: KOMPOZ_LSP from the environment, else the newest kompoz-lsp built in a Cargo target directory (the " +
+                        "project's target/, its Cargo workspace's, CARGO_TARGET_DIR), else kompoz-lsp on PATH, else in ~/.cargo/bin " +
+                        "or the platform's install directories. A path set here or in KOMPOZ_LSP that isn't there is said so.",
                 )
         }
         row("Extra arguments:") {
@@ -106,7 +107,10 @@ class KompozRConfigurable : BoundConfigurable("KompozR") {
     override fun apply() {
         super.apply()
         for (project in ProjectManager.getInstance().openProjects) {
-            if (!project.isDisposed) LspClientManager.getInstance(project).stopAndRestartClientsIfNeeded(KompozRLspIntegrationProvider::class.java)
+            if (project.isDisposed) continue
+            // (a kompoz-lsp still not found with the new settings is said again)
+            KompozRServerMissing.forget(project)
+            LspClientManager.getInstance(project).stopAndRestartClientsIfNeeded(KompozRLspIntegrationProvider::class.java)
         }
     }
 }

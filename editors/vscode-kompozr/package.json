@@ -2,7 +2,7 @@
   "name": "kompozr",
   "displayName": "KompozR",
   "description": "KompozR's UI code in Kotlin's syntax, in kompoz! blocks of Rust sources and in .kt files: kompoz-lsp's language server (in front of rust-analyzer) and highlighting for the Kotlin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "plyground",
   "icon": "images/icon.png",
   "galleryBanner": {
@@ -73,7 +73,7 @@
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
-          "markdownDescription": "The `kompoz-lsp` to run as the language server. Empty: `KOMPOZ_LSP` from the environment, else `target/debug/kompoz-lsp` or `target/release/kompoz-lsp` in a workspace folder (the newest), else `kompoz-lsp` on `PATH`."
+          "markdownDescription": "The `kompoz-lsp` to run as the language server. Empty: `KOMPOZ_LSP` from the environment, else the newest `kompoz-lsp` built in a Cargo target directory (a workspace folder's `target/`, its Cargo workspace's, `CARGO_TARGET_DIR`), else `kompoz-lsp` on `PATH`, else in `~/.cargo/bin` or the platform's install directories. A path set here or in `KOMPOZ_LSP` that isn't there is said so, not replaced by another."
         },
         "kompozr.server.extraArgs": {
           "type": "array",

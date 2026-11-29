@@ -23,33 +23,140 @@ object KompozRServer {
         addAll(extraArgs)
     }
 
+    /** The platforms whose install directories differ (installDirectories). */
+    enum class Platform { WINDOWS, MAC, OTHER }
+
     /**
-     * Where kompoz-lsp is: the setting; else KOMPOZ_LSP from the environment; else one built in the project's target
-     * directory (target/debug or target/release, and CARGO_TARGET_DIR's: the newest); else kompoz-lsp on PATH; else
-     * Cargo's bin directory (~/.cargo/bin: an IDE started from a desktop may not have it on PATH); else kompoz-lsp,
-     * as it is.
+     * Where kompoz-lsp was looked for, and what was found: the kompoz-lsp to start (none when it wasn't found:
+     * nothing is started then); the one asked for in the settings or in KOMPOZ_LSP, by which, when it isn't there or
+     * isn't a program; the places looked in, in order, for the notification that it wasn't found.
      */
-    fun find(setting: String, env: Map<String, String>, projectDir: File?, windows: Boolean): String {
-        setting.trim().takeIf { it.isNotEmpty() }?.let { return it }
-        env["KOMPOZ_LSP"]?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    data class Found(val server: String?, val set: Pair<String, String>? = null, val looked: List<String> = emptyList())
+
+    /**
+     * Where kompoz-lsp is: the setting; else KOMPOZ_LSP from the environment (a set one that isn't there is none: the
+     * one asked for, not another); else the newest built in a Cargo target directory (targetDirectories, builtIn);
+     * else kompoz-lsp on PATH; else in a directory programs are installed in that an IDE started from the desktop may
+     * not have on its PATH (installDirectories: ~/.cargo/bin first; the tests pass their own); else none.
+     */
+    fun find(
+        setting: String,
+        env: Map<String, String>,
+        projectDir: File?,
+        platform: Platform,
+        installed: List<File> = installDirectories(env, platform),
+    ): Found {
+        val windows = platform == Platform.WINDOWS
         val name = if (windows) "kompoz-lsp.exe" else "kompoz-lsp"
-        val targets = mutableListOf<File>()
-        projectDir?.let { targets.add(File(it, "target")) }
-        env["CARGO_TARGET_DIR"]?.trim()?.takeIf { it.isNotEmpty() }?.let { dir ->
+        val set = setting.trim().takeIf { it.isNotEmpty() }?.let { "Settings, Tools, KompozR" to it }
+            ?: env["KOMPOZ_LSP"]?.trim()?.takeIf { it.isNotEmpty() }?.let { "KOMPOZ_LSP" to it }
+        if (set != null) {
+            val server = executable(set.second, env, projectDir, windows, installed)
+            return if (server != null) Found(server) else Found(null, set, listOf("${set.first} (${set.second})"))
+        }
+        val targets = targetDirectories(env, projectDir)
+        val looked = targets.map { it.path } + "PATH" + installed.map { it.path }
+        targets.mapNotNull { builtIn(it, name) }.maxByOrNull { it.lastModified() }?.let { return Found(it.path, looked = looked) }
+        val server = onPath(name, env, windows) ?: installed.map { File(it, name) }.firstOrNull(::isProgram)?.path
+        return Found(server, looked = looked)
+    }
+
+    // A path as it is (a relative one from the project's directory, where the server runs), where it is a program; a
+    // name on PATH or in the install directories (on Windows with .exe added, as the server's own name has it).
+    private fun executable(command: String, env: Map<String, String>, projectDir: File?, windows: Boolean, installed: List<File>): String? {
+        if (command.contains('/') || command.contains('\\')) {
+            val file = File(command).let { if (it.isAbsolute || projectDir == null) it else File(projectDir, command) }
+            return file.takeIf(::isProgram)?.path
+        }
+        val name = if (windows && !command.lowercase().endsWith(".exe")) "$command.exe" else command
+        return onPath(name, env, windows) ?: installed.map { File(it, name) }.firstOrNull(::isProgram)?.path
+    }
+
+    private fun isProgram(file: File): Boolean = file.isFile && file.canExecute()
+
+    private fun subdirectories(dir: File): List<File> = dir.listFiles(File::isDirectory)?.sortedBy { it.name }.orEmpty()
+
+    /**
+     * The Cargo target directories kompoz-lsp may be built in: the project's target/; the target/ of the Cargo
+     * workspace the project is in (an ancestor with a Cargo.toml: a member crate opened on its own); the target/ of a
+     * Cargo project directly in it (KompozR's repository checked out in it, a submodule); and CARGO_TARGET_DIR's (or
+     * CARGO_BUILD_TARGET_DIR's), absolute or the project's.
+     */
+    fun targetDirectories(env: Map<String, String>, projectDir: File?): List<File> {
+        val targets = LinkedHashSet<File>()
+        if (projectDir != null) {
+            targets.add(File(projectDir, "target"))
+            generateSequence(projectDir.absoluteFile.parentFile) { it.parentFile }
+                .filter { File(it, "Cargo.toml").isFile }
+                .forEach { targets.add(File(it, "target")) }
+            subdirectories(projectDir).filter { File(it, "Cargo.toml").isFile }.forEach { targets.add(File(it, "target")) }
+        }
+        (env["CARGO_TARGET_DIR"]?.takeIf { it.isNotBlank() } ?: env["CARGO_BUILD_TARGET_DIR"])?.trim()?.takeIf { it.isNotEmpty() }?.let { dir ->
             val file = File(dir)
             if (file.isAbsolute) targets.add(file) else projectDir?.let { targets.add(File(it, dir)) }
         }
-        val built = targets.flatMap { target -> listOf("debug", "release").map { File(File(target, it), name) } }
-            .filter { it.isFile && it.canExecute() }
-            .maxByOrNull { it.lastModified() }
-        if (built != null) return built.path
-        onPath(name, env, windows)?.let { return it }
-        val cargoHome = env["CARGO_HOME"]?.takeIf { it.isNotBlank() }?.let(::File)
-            ?: env[if (windows) "USERPROFILE" else "HOME"]?.takeIf { it.isNotBlank() }?.let { File(it, ".cargo") }
-        val cargoBin = cargoHome?.let { File(File(it, "bin"), name) }
-        if (cargoBin != null && cargoBin.isFile && cargoBin.canExecute()) return cargoBin.path
-        return name
+        return targets.toList()
     }
+
+    /**
+     * The newest kompoz-lsp built in a target directory: in a profile's directory (debug, release, a custom
+     * profile's), or in one under a target triple's (cargo build --target: target/<triple>/<profile>; a triple has
+     * dashes in its name, so a profile's own subdirectories, deps/ and build/, are left alone).
+     */
+    fun builtIn(target: File, name: String): File? =
+        subdirectories(target)
+            .flatMap { dir -> listOf(File(dir, name)) + if (dir.name.contains('-')) subdirectories(dir).map { File(it, name) } else emptyList() }
+            .filter(::isProgram)
+            .maxByOrNull { it.lastModified() }
+
+    /**
+     * The directories programs are installed in that an IDE started from the desktop may not have on its PATH (a
+     * shell's profile adds them): Cargo's (CARGO_INSTALL_ROOT's bin, CARGO_HOME's, else ~/.cargo/bin: where cargo
+     * install puts kompoz-lsp), then the platform's own: ~/.local/bin, Nix's profile, /usr/local/bin and Homebrew's
+     * on Linux; Homebrew's (Apple silicon's, Intel's), MacPorts' and ~/.local/bin on macOS; Scoop's shims and
+     * WinGet's links on Windows.
+     */
+    fun installDirectories(env: Map<String, String>, platform: Platform): List<File> {
+        fun value(key: String) = env[key]?.trim()?.takeIf { it.isNotEmpty() }
+        val home = value(if (platform == Platform.WINDOWS) "USERPROFILE" else "HOME")
+        val dirs = LinkedHashSet<File>()
+        value("CARGO_INSTALL_ROOT")?.let { dirs.add(File(it, "bin")) }
+        (value("CARGO_HOME") ?: home?.let { File(it, ".cargo").path })?.let { dirs.add(File(it, "bin")) }
+        when (platform) {
+            Platform.WINDOWS -> {
+                home?.let { dirs.add(File(File(it, "scoop"), "shims")) }
+                value("LOCALAPPDATA")?.let { dirs.add(File(File(File(it, "Microsoft"), "WinGet"), "Links")) }
+            }
+            Platform.MAC -> {
+                listOf("/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin").forEach { dirs.add(File(it)) }
+                home?.let { dirs.add(File(File(it, ".local"), "bin")) }
+            }
+            Platform.OTHER -> {
+                home?.let {
+                    dirs.add(File(File(it, ".local"), "bin"))
+                    dirs.add(File(File(it, ".nix-profile"), "bin"))
+                }
+                listOf("/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin").forEach { dirs.add(File(it)) }
+            }
+        }
+        return dirs.toList()
+    }
+
+    /** What the notification says when kompoz-lsp isn't found: where it was looked for, how to install it or set it. */
+    fun notFoundMessage(found: Found): String {
+        val what = "KompozR's language server, kompoz-lsp, answers for the Kotlin in kompoz! blocks and .kt files."
+        val install = "Install it with <code>cargo install --path crates/kompoz-lsp</code> in KompozR's repository (or build it " +
+            "there with <code>cargo build -p kompoz-lsp</code>), then open the file again; or set its path in Settings, Tools, KompozR."
+        val set = found.set
+        return if (set != null) {
+            "${escape(set.first)} is ${escape(set.second)}, which isn't there or isn't a program. $what $install"
+        } else {
+            "$what Looked in: ${found.looked.joinToString(", ", transform = ::escape)}. $install"
+        }
+    }
+
+    // (the notification's content is HTML)
+    private fun escape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     /** The file a command of this name (a file name: kompoz-lsp.exe on Windows) runs from PATH, if there is one. */
     fun onPath(name: String, env: Map<String, String>, windows: Boolean): String? {

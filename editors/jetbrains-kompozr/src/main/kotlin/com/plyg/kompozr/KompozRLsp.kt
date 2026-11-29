@@ -5,12 +5,18 @@
 package com.plyg.kompozr
 
 import com.intellij.execution.configurations.GeneralCommandLine
+import com.intellij.notification.NotificationAction
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.SystemInfo
+import com.intellij.util.EnvironmentUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspIntegrationProvider
@@ -43,17 +49,50 @@ object KompozRSources {
 class KompozRLspIntegrationProvider : LspIntegrationProvider {
     override fun fileOpened(project: Project, file: VirtualFile, clientStarter: LspIntegrationProvider.LspClientStarter) {
         if (!KompozRSources.isKompozR(file)) return
-        LOG.info("KompozR: ${file.path}: kompoz-lsp for it")
-        clientStarter.ensureClientStarted(KompozRLspClientDescriptor(project))
+        val platform = when {
+            SystemInfo.isWindows -> KompozRServer.Platform.WINDOWS
+            SystemInfo.isMac -> KompozRServer.Platform.MAC
+            else -> KompozRServer.Platform.OTHER
+        }
+        // (the user's shell's environment: an IDE started from the desktop has a PATH of its own, without ~/.cargo/bin)
+        val found = KompozRServer.find(
+            KompozRSettings.getInstance().serverPath, EnvironmentUtil.getEnvironmentMap(), project.basePath?.let(::File), platform,
+        )
+        val server = found.server
+        if (server == null) {
+            // (not started: the next file opened, after kompoz-lsp is installed, looks again)
+            LOG.warn("KompozR: ${file.path}: no kompoz-lsp found (looked in ${found.looked.joinToString(", ")})")
+            KompozRServerMissing.tell(project, found)
+            return
+        }
+        LOG.info("KompozR: ${file.path}: $server for it")
+        clientStarter.ensureClientStarted(KompozRLspClientDescriptor(project, server))
     }
 }
 
-private class KompozRLspClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(project, "KompozR") {
+/** No kompoz-lsp to start: said once a project is open (again after the settings are applied), with the way to them. */
+object KompozRServerMissing {
+    private val told = Key.create<Boolean>("com.plyg.kompozr.serverMissingTold")
+
+    fun tell(project: Project, found: KompozRServer.Found) {
+        if (project.getUserData(told) == true) return
+        project.putUserData(told, true)
+        NotificationGroupManager.getInstance().getNotificationGroup("KompozR")
+            .createNotification("kompoz-lsp not found", KompozRServer.notFoundMessage(found), NotificationType.WARNING)
+            .addAction(NotificationAction.createSimpleExpiring("Settings") {
+                ShowSettingsUtil.getInstance().showSettingsDialog(project, KompozRConfigurable::class.java)
+            })
+            .notify(project)
+    }
+
+    fun forget(project: Project) = project.putUserData(told, null)
+}
+
+private class KompozRLspClientDescriptor(project: Project, private val server: String) : ProjectWideLspClientDescriptor(project, "KompozR") {
     override fun isSupportedFile(file: VirtualFile): Boolean = KompozRSources.isKompozR(file)
 
     override fun createCommandLine(): GeneralCommandLine {
         val settings = KompozRSettings.getInstance()
-        val server = KompozRServer.find(settings.serverPath, System.getenv(), project.basePath?.let(::File), SystemInfo.isWindows)
         val args = KompozRServer.arguments(settings.shadowEnabled, settings.shadowRustAnalyzerPath, settings.extraArguments())
         LOG.info("KompozR: starting $server ${args.joinToString(" ")}")
         return GeneralCommandLine(listOf(server) + args).withWorkDirectory(project.basePath)

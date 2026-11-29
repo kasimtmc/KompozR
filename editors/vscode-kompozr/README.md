@@ -20,9 +20,20 @@ extension finds `kompoz-lsp` in this order:
 
 1. the `kompozr.server.path` setting;
 2. `KOMPOZ_LSP` in the environment;
-3. `target/debug/kompoz-lsp` or `target/release/kompoz-lsp` in a workspace folder, or in `CARGO_TARGET_DIR` (the
-   newest);
-4. `kompoz-lsp` on `PATH`.
+3. the newest `kompoz-lsp` built in a Cargo target directory, in a profile's directory (`debug/`, `release/`, a
+   custom profile's) or a target triple's (`<triple>/release/`): a workspace folder's `target/`, the `target/` of
+   the Cargo workspace it is a member of (a crate opened on its own), of a Cargo project directly in it (KompozR's
+   repository checked out there), and `CARGO_TARGET_DIR` (or `CARGO_BUILD_TARGET_DIR`);
+4. `kompoz-lsp` on `PATH`;
+5. the directories programs are installed in that VS Code started from the desktop may not have on its `PATH`:
+   `~/.cargo/bin` (`CARGO_INSTALL_ROOT`'s or `CARGO_HOME`'s `bin` where set: `cargo install` puts it there), then
+   `~/.local/bin`, `~/.nix-profile/bin`, `/usr/local/bin` and Homebrew's on Linux; `/opt/homebrew/bin`,
+   `/usr/local/bin`, `/opt/local/bin` and `~/.local/bin` on macOS; Scoop's shims and WinGet's links on Windows.
+
+A path set in `kompozr.server.path` or `KOMPOZ_LSP` is that one: where it isn't there or isn't a program, nothing
+else is started in its place. Where there is no `kompoz-lsp`, a notification says so, with where it looked and how
+to install it, and a **Settings** button to `kompozr.server.path`; nothing is started, and the next file opened
+(after `kompoz-lsp` is installed), a change of the setting or **KompozR: Restart kompoz-lsp** looks again.
 
 The server starts when a `.kt` file or a Rust source with `kompoz!` (or `kompoz_file!`) in it is opened, or any Rust
 source while it is the one in front of rust-analyzer. **KompozR: Restart kompoz-lsp** starts it again (after a

@@ -11,38 +11,177 @@ export interface Where {
     setting: string;          // kompozr.server.path
     env: NodeJS.ProcessEnv;
     folders: string[];        // the workspace folders' paths
-    windows: boolean;
+    platform: NodeJS.Platform;
+    /** The install directories looked in after PATH; installDirectories(env, platform) when not given. */
+    installed?: string[];
+}
+
+/** Where kompoz-lsp was looked for, and what was found. */
+export interface Found {
+    /** The kompoz-lsp to start; none when it wasn't found (nothing is started then). */
+    server?: string;
+    /** The one asked for, in the setting or in KOMPOZ_LSP, when it isn't there or isn't a program. */
+    set?: { by: "kompozr.server.path" | "KOMPOZ_LSP"; value: string };
+    /** The places looked in, in order, for the notification that it wasn't found. */
+    looked: string[];
 }
 
 /**
- * Where kompoz-lsp is: the setting; else KOMPOZ_LSP from the environment; else one built in a workspace folder's
- * target directory (target/debug or target/release, and CARGO_TARGET_DIR's, the newest); else kompoz-lsp on PATH.
+ * Where kompoz-lsp is: the setting; else KOMPOZ_LSP from the environment (a set one that isn't there is none: the
+ * one asked for, not another); else the newest built in a Cargo target directory (targetDirectories, builtIn);
+ * else kompoz-lsp on PATH; else in a directory programs are installed in that an editor started from the desktop
+ * may not have on its PATH (installDirectories: ~/.cargo/bin first); else none.
  */
-export function findServer(where: Where): string {
-    if (where.setting.trim()) return where.setting.trim();
+export function findServer(where: Where): Found {
+    const windows = where.platform === "win32";
+    const name = windows ? "kompoz-lsp.exe" : "kompoz-lsp";
+    const setting = where.setting.trim();
     const fromEnv = where.env.KOMPOZ_LSP?.trim();
-    if (fromEnv) return fromEnv;
-    const name = where.windows ? "kompoz-lsp.exe" : "kompoz-lsp";
-    const targets = where.folders.map((folder) => path.join(folder, "target"));
-    const cargoTarget = where.env.CARGO_TARGET_DIR?.trim();
-    if (cargoTarget) {
-        if (path.isAbsolute(cargoTarget)) targets.push(cargoTarget);
-        else targets.push(...where.folders.map((folder) => path.join(folder, cargoTarget)));
+    if (setting || fromEnv) {
+        const by = setting ? "kompozr.server.path" : "KOMPOZ_LSP";
+        const value = setting || fromEnv || "";
+        const server = executable(value, where);
+        return server ? { server, looked: [] } : { set: { by, value }, looked: [`${by} (${value})`] };
     }
+    const targets = targetDirectories(where);
     let newest: { file: string; time: number } | undefined;
     for (const target of targets) {
-        for (const profile of ["debug", "release"]) {
-            const file = path.join(target, profile, name);
-            try {
-                fs.accessSync(file, fs.constants.X_OK);
-                const stat = fs.statSync(file);
-                if (stat.isFile() && (!newest || stat.mtimeMs > newest.time)) newest = { file, time: stat.mtimeMs };
-            } catch {
-                // (not built there)
-            }
+        const found = builtIn(target, name);
+        if (found && (!newest || found.time > newest.time)) newest = found;
+    }
+    const installed = where.installed ?? installDirectories(where.env, where.platform);
+    const looked = [...targets, "PATH", ...installed];
+    if (newest) return { server: newest.file, looked };
+    const server = onPath(name, where.env, windows) ?? installed.map((dir) => path.join(dir, name)).find((f) => program(f) !== undefined);
+    return { server, looked };
+}
+
+// A path as it is (a relative one from the first workspace folder, where the server runs), where it is a program; a
+// name on PATH or in the install directories (on Windows with .exe added, as the server's own name has it).
+function executable(command: string, where: Where): string | undefined {
+    const windows = where.platform === "win32";
+    if (command.includes("/") || command.includes("\\")) {
+        const file = path.isAbsolute(command) || where.folders.length === 0 ? command : path.join(where.folders[0], command);
+        return program(file) !== undefined ? file : undefined;
+    }
+    const file = windows && !command.toLowerCase().endsWith(".exe") ? command + ".exe" : command;
+    return onPath(command, where.env, windows) ??
+        (where.installed ?? installDirectories(where.env, where.platform)).map((dir) => path.join(dir, file)).find((f) => program(f) !== undefined);
+}
+
+/** A file's modification time, where it is an executable file. */
+function program(file: string): number | undefined {
+    try {
+        fs.accessSync(file, fs.constants.X_OK);
+        const stat = fs.statSync(file);
+        return stat.isFile() ? stat.mtimeMs : undefined;
+    } catch {
+        return undefined;  // (not there)
+    }
+}
+
+function subdirectories(dir: string): string[] {
+    try {
+        return fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(dir, e.name));
+    } catch {
+        return [];
+    }
+}
+
+function isFile(file: string): boolean {
+    try {
+        return fs.statSync(file).isFile();
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * The Cargo target directories kompoz-lsp may be built in: each workspace folder's target/; the target/ of the Cargo
+ * workspace a folder is in (an ancestor with a Cargo.toml: a member crate opened on its own); the target/ of a Cargo
+ * project directly in a folder (KompozR's repository checked out in it, a submodule); and CARGO_TARGET_DIR's (or
+ * CARGO_BUILD_TARGET_DIR's), absolute or a folder's.
+ */
+export function targetDirectories(where: Pick<Where, "env" | "folders">): string[] {
+    const targets: string[] = [];
+    const add = (dir: string) => {
+        if (!targets.includes(dir)) targets.push(dir);
+    };
+    for (const folder of where.folders) {
+        add(path.join(folder, "target"));
+        for (let dir = path.dirname(folder); dir !== path.dirname(dir); dir = path.dirname(dir)) {
+            if (isFile(path.join(dir, "Cargo.toml"))) add(path.join(dir, "target"));
+        }
+        for (const sub of subdirectories(folder)) {
+            if (isFile(path.join(sub, "Cargo.toml"))) add(path.join(sub, "target"));
         }
     }
-    return newest?.file ?? name;
+    const cargoTarget = (where.env.CARGO_TARGET_DIR || where.env.CARGO_BUILD_TARGET_DIR)?.trim();
+    if (cargoTarget) {
+        if (path.isAbsolute(cargoTarget)) add(cargoTarget);
+        else where.folders.forEach((folder) => add(path.join(folder, cargoTarget)));
+    }
+    return targets;
+}
+
+/**
+ * The newest kompoz-lsp built in a target directory: in a profile's directory (debug, release, a custom profile's),
+ * or in one under a target triple's (`cargo build --target`: target/<triple>/<profile>; a triple has dashes in its
+ * name, so a profile's own subdirectories, deps/ and build/, are left alone).
+ */
+export function builtIn(target: string, name: string): { file: string; time: number } | undefined {
+    let newest: { file: string; time: number } | undefined;
+    const consider = (file: string) => {
+        const time = program(file);
+        if (time !== undefined && (!newest || time > newest.time)) newest = { file, time };
+    };
+    for (const dir of subdirectories(target)) {
+        consider(path.join(dir, name));
+        if (path.basename(dir).includes("-")) subdirectories(dir).forEach((profile) => consider(path.join(profile, name)));
+    }
+    return newest;
+}
+
+/**
+ * The directories programs are installed in that an editor started from the desktop may not have on its PATH (a
+ * shell's profile adds them): Cargo's (CARGO_INSTALL_ROOT's bin, CARGO_HOME's, else ~/.cargo/bin: where
+ * `cargo install` puts kompoz-lsp), then the platform's own: ~/.local/bin, Nix's profile, /usr/local/bin and
+ * Homebrew's on Linux; Homebrew's (Apple silicon's, Intel's), MacPorts' and ~/.local/bin on macOS; Scoop's shims and
+ * WinGet's links on Windows.
+ */
+export function installDirectories(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string[] {
+    const windows = platform === "win32";
+    const home = (windows ? env.USERPROFILE : env.HOME)?.trim();
+    const dirs: string[] = [];
+    const installRoot = env.CARGO_INSTALL_ROOT?.trim();
+    const cargoHome = env.CARGO_HOME?.trim() || (home ? path.join(home, ".cargo") : undefined);
+    if (installRoot) dirs.push(path.join(installRoot, "bin"));
+    if (cargoHome) dirs.push(path.join(cargoHome, "bin"));
+    if (windows) {
+        if (home) dirs.push(path.join(home, "scoop", "shims"));
+        const localAppData = env.LOCALAPPDATA?.trim();
+        if (localAppData) dirs.push(path.join(localAppData, "Microsoft", "WinGet", "Links"));
+    } else if (platform === "darwin") {
+        dirs.push("/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin");
+        if (home) dirs.push(path.join(home, ".local", "bin"));
+    } else {
+        if (home) dirs.push(path.join(home, ".local", "bin"), path.join(home, ".nix-profile", "bin"));
+        dirs.push("/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin");
+    }
+    return dirs.filter((dir, i) => dirs.indexOf(dir) === i);
+}
+
+/** What the notification says when kompoz-lsp isn't found: where it was looked for, how to install it or set it. */
+export function notFoundMessage(found: Found): string {
+    const what = "KompozR's language server, kompoz-lsp, answers for the Kotlin in kompoz! blocks and .kt files.";
+    const install =
+        "Install it with `cargo install --path crates/kompoz-lsp` in KompozR's repository (or build it there with " +
+        "`cargo build -p kompoz-lsp`), then open the file again; or set its path in the kompozr.server.path setting.";
+    if (found.set) {
+        return `KompozR: kompoz-lsp not found: ${found.set.by} is ${found.set.value}, which isn't there or isn't a program. ` +
+            `${what} ${install}`;
+    }
+    return `KompozR: kompoz-lsp not found. ${what} Looked in: ${found.looked.join(", ")}. ${install}`;
 }
 
 export interface Options {
@@ -108,12 +247,7 @@ export function onPath(name: string, env: NodeJS.ProcessEnv, windows: boolean): 
     for (const dir of dirs) {
         for (const candidate of names) {
             const file = path.join(dir, candidate);
-            try {
-                fs.accessSync(file, fs.constants.X_OK);
-                if (fs.statSync(file).isFile()) return file;
-            } catch {
-                // (not there)
-            }
+            if (program(file) !== undefined) return file;
         }
     }
     return undefined;

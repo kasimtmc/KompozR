@@ -8,10 +8,11 @@
 import * as path from "path";
 import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions, State } from "vscode-languageclient/node";
-import { findServer, onPath, proxiesRust, RustAnalyzerMode, serverArguments, startsServer } from "./server";
+import { findServer, notFoundMessage, onPath, proxiesRust, RustAnalyzerMode, serverArguments, startsServer } from "./server";
 
 const rustAnalyzerExtension = "rust-lang.rust-analyzer";
 let client: LanguageClient | undefined;
+let toldMissing = false;  // (kompoz-lsp not found: said once, again after the setting changes or a restart asked for)
 let starting: Promise<void> | undefined;
 let output: vscode.OutputChannel;
 const pending = new Map<string, NodeJS.Timeout>();  // a document's check after its edits, by URI
@@ -32,7 +33,14 @@ export function activate(context: vscode.ExtensionContext): void {
             }, 500));
         }),
         vscode.workspace.onDidChangeConfiguration((e) => {
-            if (e.affectsConfiguration("kompozr") && !e.affectsConfiguration("kompozr.trace") && client) void restart();
+            if (!e.affectsConfiguration("kompozr") || e.affectsConfiguration("kompozr.trace")) return;
+            if (client) {
+                void restart();
+            } else if (e.affectsConfiguration("kompozr.server.path")) {
+                // (none was found: the path set is looked for now, and said when it isn't there either)
+                toldMissing = false;
+                vscode.workspace.textDocuments.forEach(check);
+            }
         }),
         // (The rust-analyzer extension installed or removed: in the auto mode, who has the Rust changes.)
         vscode.extensions.onDidChange(() => {
@@ -69,20 +77,32 @@ function check(document: vscode.TextDocument): void {
     if (startsServer(document.languageId, () => document.getText(), proxying())) void start();
 }
 
-async function start(): Promise<void> {
+/** The server started if it isn't (`always`: asked for with the restart command, a missing server said again). */
+async function start(always = false): Promise<void> {
     if (client) return;
     if (starting) return starting;
-    starting = startClient().finally(() => {
+    starting = startClient(always).finally(() => {
         starting = undefined;
     });
     return starting;
 }
 
-async function startClient(): Promise<void> {
+async function startClient(always: boolean): Promise<void> {
     const config = settings();
     const windows = process.platform === "win32";
     const folders = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
-    const command = findServer({ setting: config.get<string>("server.path", ""), env: process.env, folders, windows });
+    const found = findServer({ setting: config.get<string>("server.path", ""), env: process.env, folders, platform: process.platform });
+    const command = found.server;
+    if (!command) {
+        // (not started: the next file opened, after kompoz-lsp is installed, looks again)
+        const message = notFoundMessage(found);
+        output.appendLine(message);
+        if (toldMissing && !always) return;
+        toldMissing = true;
+        const choice = await vscode.window.showWarningMessage(message, "Settings");
+        if (choice) void vscode.commands.executeCommand("workbench.action.openSettings", "kompozr.server.path");
+        return;
+    }
     const rustAnalyzerPath = config.get<string>("rustAnalyzer.path", "");
     // The shadow bridge's rust-analyzer when none is set and none is on PATH: the rust-analyzer extension's own.
     const extension = vscode.extensions.getExtension(rustAnalyzerExtension);
@@ -130,6 +150,6 @@ async function restart(always = false): Promise<void> {
     await old?.stop();
     const proxied = proxying();
     if (always || vscode.workspace.textDocuments.some((d) => d.uri.scheme === "file" && startsServer(d.languageId, () => d.getText(), proxied))) {
-        await start();
+        await start(always);
     }
 }

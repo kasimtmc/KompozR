@@ -9,8 +9,10 @@
         Kotlin's own lines (and rustc's, through its shadow-project bridge), hovers, completion, going to
         definitions, and its colors for the Kotlin. The IDE's own Rust support keeps the Rust around it.
         <code>.kt</code> files are highlighted with a Kotlin grammar of the plugin's (TextMate).
-        <p><code>kompoz-lsp</code> is found in Settings, Tools, KompozR, else in <code>KOMPOZ_LSP</code>, built in the
-        project's <code>target/</code>, on <code>PATH</code> or in <code>~/.cargo/bin</code>.</p>
+        <p><code>kompoz-lsp</code> is found in Settings, Tools, KompozR, else in <code>KOMPOZ_LSP</code>, built in a
+        Cargo target directory (the newest: the project's <code>target/</code>, its Cargo workspace's,
+        <code>CARGO_TARGET_DIR</code>), on <code>PATH</code>, or in <code>~/.cargo/bin</code> and the platform's
+        install directories; without one, a notification says where it looked and how to install it.</p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
@@ -22,5 +24,6 @@
         <textmate.bundleProvider implementation="com.plyg.kompozr.KompozRTextMateBundles"/>
         <applicationConfigurable parentId="tools" instance="com.plyg.kompozr.KompozRConfigurable" id="com.plyg.kompozr.settings"
                                  displayName="KompozR"/>
+        <notificationGroup id="KompozR" displayType="BALLOON"/>
     </extensions>
 </idea-plugin>

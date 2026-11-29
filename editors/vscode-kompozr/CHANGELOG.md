@@ -1,5 +1,20 @@
 # Changes
 
+## 0.1.1
+
+- `kompoz-lsp` not found is said in a notification, naming where it was looked for and how to install it
+  (`cargo install --path crates/kompoz-lsp`), with a button to the `kompozr.server.path` setting, and nothing is
+  started (`kompoz-lsp` was started by its bare name, and VS Code said only that it didn't start); the next file
+  opened, after it is installed, a change of the setting or the restart command looks again. One set in the setting
+  or in `KOMPOZ_LSP` that isn't there, or isn't a program, is said so, not started (a relative path is the first
+  workspace folder's).
+- `kompoz-lsp` built in the project is found in more places: any profile's directory (a custom profile's too) and a
+  target triple's (`target/<triple>/<profile>`), the `target/` of the Cargo workspace a folder is a member of, of a
+  Cargo project directly in a folder (KompozR's repository checked out there), and `CARGO_BUILD_TARGET_DIR`'s.
+- `kompoz-lsp` installed is found where VS Code started from the desktop has no `PATH` to it: `~/.cargo/bin`
+  (`CARGO_INSTALL_ROOT`'s, `CARGO_HOME`'s), and the platform's install directories (`~/.local/bin`, Nix's profile,
+  `/usr/local/bin`, Homebrew's and MacPorts' on Linux and macOS; Scoop's shims and WinGet's links on Windows).
+
 ## 0.1.0
 
 - `.kt` files as Kotlin, with a grammar of their own (`source.kotlin.kompozr`, from the C++ Kompoz's).

@@ -43,27 +43,112 @@ class KompozRServerTest {
         assertFalse(KompozRServer.hasKompoz("my_kompoz! {}"))
     }
 
+    private val linux = KompozRServer.Platform.OTHER
+
     @Test
-    fun `kompoz-lsp is the setting's, else KOMPOZ_LSP's, else the newest built, else on PATH, else Cargo's`() {
+    fun `kompoz-lsp is the newest built in a target, else on PATH, else in Cargo's bin, else none`() {
         val project = temp.newFolder("project")
         val home = temp.newFolder("home")
-        val env = mapOf("HOME" to home.path, "PATH" to File(temp.root, "none").path)
-        assertEquals("kompoz-lsp", KompozRServer.find("", env, project, false))
-        assertEquals("kompoz-lsp.exe", KompozRServer.find("", emptyMap(), project, true))
+        // (the install directories the scratch's: the machine's own, /usr/local/bin, may have a kompoz-lsp)
+        val installed = listOf(File(home, ".cargo/bin"), File(home, ".local/bin"))
+        val env = mapOf("PATH" to File(temp.root, "none").path)
+        val none = KompozRServer.find("", env, project, linux, installed)
+        assertEquals(null, none.server)
+        assertEquals(null, none.set)
+        assertEquals(listOf(File(project, "target").path, "PATH") + installed.map { it.path }, none.looked)
+        val message = KompozRServer.notFoundMessage(none)
+        assertTrue(message, message.contains("Looked in: ${File(project, "target").path}, PATH, ${installed[0].path}"))
+        assertTrue(message, message.contains("<code>cargo install --path crates/kompoz-lsp</code>") && message.contains("Settings, Tools, KompozR"))
+        val local = built(File(home, ".local/bin/kompoz-lsp"), 1_000_000)
+        assertEquals(local.path, KompozRServer.find("", env, project, linux, installed).server)
         val cargo = built(File(home, ".cargo/bin/kompoz-lsp"), 1_000_000)
-        assertEquals(cargo.path, KompozRServer.find("", env, project, false))
+        assertEquals(cargo.path, KompozRServer.find("", env, project, linux, installed).server)
         val bin = File(temp.root, "bin")
         val onPath = built(File(bin, "kompoz-lsp"), 1_000_000)
         val withPath = env + ("PATH" to "${File(temp.root, "none").path}:${bin.path}")
-        assertEquals(onPath.path, KompozRServer.find("", withPath, project, false))
+        assertEquals(onPath.path, KompozRServer.find("", withPath, project, linux, installed).server)
+        // (kompoz-lsp.exe on Windows)
+        assertEquals(null, KompozRServer.find("", withPath + ("PATH" to bin.path), project, KompozRServer.Platform.WINDOWS, installed).server)
         val debug = built(File(project, "target/debug/kompoz-lsp"), 2_000_000)
-        assertEquals(debug.path, KompozRServer.find("", withPath, project, false))
+        assertEquals(debug.path, KompozRServer.find("", withPath, project, linux, installed).server)
         val release = built(File(project, "target/release/kompoz-lsp"), 3_000_000)
-        assertEquals(release.path, KompozRServer.find("", env, project, false))
-        val shared = built(File(temp.root, "shared/debug/kompoz-lsp"), 4_000_000)
-        assertEquals(shared.path, KompozRServer.find("", env + ("CARGO_TARGET_DIR" to File(temp.root, "shared").path), project, false))
-        assertEquals("/opt/kompoz-lsp", KompozRServer.find("", env + ("KOMPOZ_LSP" to "/opt/kompoz-lsp"), project, false))
-        assertEquals("/x/kompoz-lsp", KompozRServer.find(" /x/kompoz-lsp ", env + ("KOMPOZ_LSP" to "/opt/kompoz-lsp"), project, false))
+        assertEquals(release.path, KompozRServer.find("", env, project, linux, installed).server)
+        // A custom profile's, and a target triple's profile's (cargo build --target).
+        val profile = built(File(project, "target/release-lto/kompoz-lsp"), 4_000_000)
+        assertEquals(profile.path, KompozRServer.find("", env, project, linux, installed).server)
+        val triple = built(File(project, "target/x86_64-unknown-linux-gnu/release/kompoz-lsp"), 5_000_000)
+        assertEquals(triple.path, KompozRServer.find("", env, project, linux, installed).server)
+        // (not a triple's: a profile's own subdirectories are left alone; and not executable)
+        built(File(project, "target/debug/deps/kompoz-lsp"), 9_000_000)
+        assertEquals(triple.path, KompozRServer.find("", env, project, linux, installed).server)
+        triple.setExecutable(false)
+        assertEquals(profile.path, KompozRServer.find("", env, project, linux, installed).server)
+        val shared = built(File(temp.root, "shared/debug/kompoz-lsp"), 6_000_000)
+        assertEquals(shared.path, KompozRServer.find("", env + ("CARGO_TARGET_DIR" to File(temp.root, "shared").path), project, linux, installed).server)
+    }
+
+    @Test
+    fun `one set in the settings or KOMPOZ_LSP is that one, where it is a program, else none, not another`() {
+        val project = temp.newFolder("project")
+        built(File(project, "target/debug/kompoz-lsp"), 1_000_000)
+        val set = built(File(temp.root, "opt/kompoz-lsp"), 1_000_000)
+        val bin = File(temp.root, "bin")
+        val env = mapOf("PATH" to bin.path)
+        fun find(setting: String, env: Map<String, String>) = KompozRServer.find(setting, env, project, linux, emptyList())
+        assertEquals(set.path, find("", env + ("KOMPOZ_LSP" to set.path)).server)
+        assertEquals(set.path, find(" ${set.path} ", env + ("KOMPOZ_LSP" to "/nowhere/kompoz-lsp")).server)
+        val missing = find("", env + ("KOMPOZ_LSP" to "/nowhere/kompoz-lsp"))
+        assertEquals(null, missing.server)
+        assertEquals("KOMPOZ_LSP" to "/nowhere/kompoz-lsp", missing.set)
+        assertTrue(KompozRServer.notFoundMessage(missing).startsWith("KOMPOZ_LSP is /nowhere/kompoz-lsp, which isn't there or isn't a program."))
+        val plain = File(temp.root, "opt/plain").apply { writeText("") }
+        assertEquals("Settings, Tools, KompozR" to plain.path, find(plain.path, env).set)
+        // A relative path is the project's; a name is looked for on PATH.
+        assertEquals(File(project, "target/debug/kompoz-lsp").path, find("target/debug/kompoz-lsp", env).server)
+        assertEquals(null, find("kompoz-lsp", env).server)
+        val onPath = built(File(bin, "kompoz-lsp"), 1_000_000)
+        assertEquals(onPath.path, find("kompoz-lsp", env).server)
+    }
+
+    @Test
+    fun `the target directories are the project's, its Cargo workspace's above, a Cargo project's in it, CARGO_TARGET_DIR's`() {
+        val workspace = temp.newFolder("ws")
+        File(workspace, "Cargo.toml").writeText("[workspace]\n")
+        val member = File(workspace, "crates/app").apply { mkdirs() }
+        val checkout = File(member, "kompozr").apply { mkdirs() }
+        File(checkout, "Cargo.toml").writeText("[workspace]\n")
+        File(member, "assets").mkdirs()  // (no Cargo.toml: not a project)
+        assertEquals(
+            listOf(File(member, "target"), File(workspace, "target"), File(checkout, "target")),
+            KompozRServer.targetDirectories(emptyMap(), member),
+        )
+        assertEquals(listOf(File(workspace, "target"), File("/shared")), KompozRServer.targetDirectories(mapOf("CARGO_TARGET_DIR" to "/shared"), workspace))
+        assertEquals(
+            listOf(File(workspace, "target"), File(workspace, "out")),
+            KompozRServer.targetDirectories(mapOf("CARGO_BUILD_TARGET_DIR" to "out"), workspace),
+        )
+        val inWorkspace = built(File(workspace, "target/debug/kompoz-lsp"), 1_000_000)
+        assertEquals(inWorkspace.path, KompozRServer.find("", emptyMap(), member, linux, emptyList()).server)
+        val inCheckout = built(File(checkout, "target/release/kompoz-lsp"), 2_000_000)
+        assertEquals(inCheckout.path, KompozRServer.find("", emptyMap(), member, linux, emptyList()).server)
+    }
+
+    @Test
+    fun `the install directories are Cargo's first, then the platform's own`() {
+        fun paths(env: Map<String, String>, platform: KompozRServer.Platform) = KompozRServer.installDirectories(env, platform).map { it.path }
+        assertEquals(
+            listOf("/h/.cargo/bin", "/h/.local/bin", "/h/.nix-profile/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"),
+            paths(mapOf("HOME" to "/h"), linux),
+        )
+        assertEquals(
+            listOf("/i/bin", "/c/bin", "/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/h/.local/bin"),
+            paths(mapOf("HOME" to "/h", "CARGO_HOME" to "/c", "CARGO_INSTALL_ROOT" to "/i"), KompozRServer.Platform.MAC),
+        )
+        assertEquals(
+            listOf("/u/.cargo/bin", "/u/scoop/shims", "/l/Microsoft/WinGet/Links"),
+            paths(mapOf("USERPROFILE" to "/u", "LOCALAPPDATA" to "/l", "HOME" to "/h"), KompozRServer.Platform.WINDOWS),
+        )
+        assertEquals(listOf("/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"), paths(emptyMap(), linux))
     }
 
     @Test

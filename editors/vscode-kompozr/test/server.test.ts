@@ -3,7 +3,9 @@ import * as assert from "node:assert/strict";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { findServer, hasKompoz, onPath, Options, proxiesRust, serverArguments, startsServer } from "../src/server";
+import {
+    findServer, hasKompoz, installDirectories, notFoundMessage, onPath, Options, proxiesRust, serverArguments, startsServer, targetDirectories,
+} from "../src/server";
 
 function scratch(): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), "kompozr-vscode-"));
@@ -16,43 +18,118 @@ function built(file: string, seconds: number): string {
     return file;
 }
 
-test("kompoz-lsp is the setting's, else KOMPOZ_LSP's, else the newest built in a workspace target, else on PATH", () => {
+test("kompoz-lsp is the newest built in a workspace target, else on PATH, else in Cargo's bin, else none", () => {
     const root = scratch();
     try {
-        const where = { setting: "", env: {}, folders: [root], windows: false };
-        assert.equal(findServer(where), "kompoz-lsp");
-        assert.equal(findServer({ ...where, windows: true }), "kompoz-lsp.exe");
-        const debug = built(path.join(root, "target", "debug", "kompoz-lsp"), 1000);
-        assert.equal(findServer(where), debug);
-        const release = built(path.join(root, "target", "release", "kompoz-lsp"), 2000);
-        assert.equal(findServer(where), release);
+        const folder = path.join(root, "ws");
+        fs.mkdirSync(folder);
+        const home = path.join(root, "home");
+        const bin = path.join(root, "bin");
+        // (the install directories the scratch's: the machine's own, /usr/local/bin, may have a kompoz-lsp)
+        const installed = [path.join(home, ".cargo", "bin"), path.join(home, ".local", "bin")];
+        const where = { setting: "", env: { PATH: bin }, folders: [folder], platform: "linux" as const, installed };
+        const none = findServer(where);
+        assert.equal(none.server, undefined);  // (nothing to start)
+        assert.equal(none.set, undefined);
+        assert.deepEqual(none.looked, [path.join(folder, "target"), "PATH", ...installed]);
+        assert.match(notFoundMessage(none), /kompoz-lsp not found\. .*Looked in: .*target, PATH, .*\.cargo.bin.*cargo install --path crates\/kompoz-lsp.*kompozr\.server\.path/);
+        const local = built(path.join(home, ".local", "bin", "kompoz-lsp"), 1000);
+        assert.equal(findServer(where).server, local);
+        const cargo = built(path.join(home, ".cargo", "bin", "kompoz-lsp"), 1000);
+        assert.equal(findServer(where).server, cargo);
+        const onPathToo = built(path.join(bin, "kompoz-lsp"), 1000);
+        assert.equal(findServer(where).server, onPathToo);
+        assert.equal(findServer({ ...where, platform: "win32" }).server, undefined);  // (kompoz-lsp.exe there)
+        const debug = built(path.join(folder, "target", "debug", "kompoz-lsp"), 1000);
+        assert.equal(findServer(where).server, debug);
+        const release = built(path.join(folder, "target", "release", "kompoz-lsp"), 2000);
+        assert.equal(findServer(where).server, release);
         fs.utimesSync(debug, 3000, 3000);
-        assert.equal(findServer(where), debug);
-        // (not a profile directory, and not executable)
-        built(path.join(root, "target", "other", "kompoz-lsp"), 9000);
-        assert.equal(findServer(where), debug);
-        fs.chmodSync(debug, 0o644);
-        assert.equal(findServer(where), release);
-        assert.equal(findServer({ ...where, env: { KOMPOZ_LSP: "/opt/kompoz-lsp" } }), "/opt/kompoz-lsp");
-        assert.equal(findServer({ ...where, setting: " /x/kompoz-lsp ", env: { KOMPOZ_LSP: "/opt/kompoz-lsp" } }), "/x/kompoz-lsp");
+        assert.equal(findServer(where).server, debug);
+        // A custom profile's, and a target triple's profile's (cargo build --target).
+        const profile = built(path.join(folder, "target", "release-lto", "kompoz-lsp"), 4000);
+        assert.equal(findServer(where).server, profile);
+        const triple = built(path.join(folder, "target", "x86_64-unknown-linux-gnu", "release", "kompoz-lsp"), 5000);
+        assert.equal(findServer(where).server, triple);
+        // (not a triple's: a profile's own subdirectories are left alone; and not executable)
+        built(path.join(folder, "target", "debug", "deps", "kompoz-lsp"), 9000);
+        assert.equal(findServer(where).server, triple);
+        fs.chmodSync(triple, 0o644);
+        assert.equal(findServer(where).server, profile);
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }
 });
 
-test("a CARGO_TARGET_DIR's build is found too, absolute or the workspace's", () => {
+test("one set in the setting or KOMPOZ_LSP is that one, where it is a program; else none, not another", () => {
     const root = scratch();
     try {
-        const elsewhere = built(path.join(root, "shared-target", "debug", "kompoz-lsp"), 1000);
         const folder = path.join(root, "ws");
-        fs.mkdirSync(folder);
-        const where = { setting: "", folders: [folder], windows: false };
-        assert.equal(findServer({ ...where, env: { CARGO_TARGET_DIR: path.join(root, "shared-target") } }), elsewhere);
-        const relative = built(path.join(folder, "out", "release", "kompoz-lsp"), 2000);
-        assert.equal(findServer({ ...where, env: { CARGO_TARGET_DIR: "out" } }), relative);
+        built(path.join(folder, "target", "debug", "kompoz-lsp"), 1000);
+        const set = built(path.join(root, "opt", "kompoz-lsp"), 1000);
+        const bin = path.join(root, "bin");
+        const where = { setting: "", env: { PATH: bin }, folders: [folder], platform: "linux" as const, installed: [] };
+        assert.equal(findServer({ ...where, env: { ...where.env, KOMPOZ_LSP: set } }).server, set);
+        assert.equal(findServer({ ...where, setting: ` ${set} `, env: { KOMPOZ_LSP: "/nowhere/kompoz-lsp" } }).server, set);
+        const missing = findServer({ ...where, env: { KOMPOZ_LSP: "/nowhere/kompoz-lsp" } });
+        assert.equal(missing.server, undefined);
+        assert.deepEqual(missing.set, { by: "KOMPOZ_LSP", value: "/nowhere/kompoz-lsp" });
+        assert.match(notFoundMessage(missing), /KOMPOZ_LSP is \/nowhere\/kompoz-lsp, which isn't there or isn't a program/);
+        const notProgram = path.join(root, "opt", "plain");
+        fs.writeFileSync(notProgram, "");
+        assert.deepEqual(findServer({ ...where, setting: notProgram }).set, { by: "kompozr.server.path", value: notProgram });
+        // A relative path is the first workspace folder's; a name is looked for on PATH.
+        assert.equal(findServer({ ...where, setting: path.join("target", "debug", "kompoz-lsp") }).server, path.join(folder, "target", "debug", "kompoz-lsp"));
+        assert.equal(findServer({ ...where, setting: "kompoz-lsp" }).server, undefined);
+        const onPathToo = built(path.join(bin, "kompoz-lsp"), 1000);
+        assert.equal(findServer({ ...where, setting: "kompoz-lsp" }).server, onPathToo);
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }
+});
+
+test("the target directories: the folders', their Cargo workspace's above, a Cargo project's in them, CARGO_TARGET_DIR's", () => {
+    const root = scratch();
+    try {
+        const workspace = path.join(root, "ws");
+        const member = path.join(workspace, "crates", "app");
+        fs.mkdirSync(member, { recursive: true });
+        fs.writeFileSync(path.join(workspace, "Cargo.toml"), "[workspace]\n");
+        const checkout = path.join(member, "kompozr");
+        fs.mkdirSync(checkout);
+        fs.writeFileSync(path.join(checkout, "Cargo.toml"), "[workspace]\n");
+        fs.mkdirSync(path.join(member, "assets"));  // (no Cargo.toml: not a project)
+        assert.deepEqual(targetDirectories({ env: {}, folders: [member] }), [
+            path.join(member, "target"), path.join(workspace, "target"), path.join(checkout, "target"),
+        ]);
+        assert.deepEqual(targetDirectories({ env: { CARGO_TARGET_DIR: "/shared" }, folders: [workspace] }), [path.join(workspace, "target"), "/shared"]);
+        assert.deepEqual(targetDirectories({ env: { CARGO_BUILD_TARGET_DIR: "out" }, folders: [workspace] }), [
+            path.join(workspace, "target"), path.join(workspace, "out"),
+        ]);
+        // Built in the workspace's target, from a member opened on its own; and in CARGO_TARGET_DIR.
+        const inWorkspace = built(path.join(workspace, "target", "debug", "kompoz-lsp"), 1000);
+        const where = { setting: "", env: {}, folders: [member], platform: "linux" as const, installed: [] };
+        assert.equal(findServer(where).server, inWorkspace);
+        const shared = built(path.join(root, "shared-target", "debug", "kompoz-lsp"), 2000);
+        assert.equal(findServer({ ...where, env: { CARGO_TARGET_DIR: path.join(root, "shared-target") } }).server, shared);
+        const inCheckout = built(path.join(checkout, "target", "release", "kompoz-lsp"), 3000);
+        assert.equal(findServer(where).server, inCheckout);
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("the install directories: Cargo's first, then the platform's own", () => {
+    assert.deepEqual(installDirectories({ HOME: "/h" }, "linux"), [
+        "/h/.cargo/bin", "/h/.local/bin", "/h/.nix-profile/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin",
+    ]);
+    assert.deepEqual(installDirectories({ HOME: "/h", CARGO_HOME: "/c", CARGO_INSTALL_ROOT: "/i" }, "darwin"), [
+        "/i/bin", "/c/bin", "/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/h/.local/bin",
+    ]);
+    assert.deepEqual(installDirectories({ USERPROFILE: "/u", LOCALAPPDATA: "/l", HOME: "/h" }, "win32"), [
+        path.join("/u", ".cargo", "bin"), path.join("/u", "scoop", "shims"), path.join("/l", "Microsoft", "WinGet", "Links"),
+    ]);
+    assert.deepEqual(installDirectories({}, "linux"), ["/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"]);
 });
 
 const base: Options = { mode: "auto", rustAnalyzerExtension: false, rustAnalyzerPath: "", shadow: true, extraArgs: [] };
