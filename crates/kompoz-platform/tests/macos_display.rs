@@ -1324,23 +1324,34 @@ mod on_macos {
             });
             until("the panel", |mtm| win::window(mtm, "Panel").map(|_| ()));
             let at = PANEL_AT.lock().unwrap().expect("on_action given where the status item is");
-            let (level, style, frame, visible, top) = ax::on_main(|mtm| {
+            let (level, style, frame, visible, top, item) = ax::on_main(|mtm| {
                 let w = win::window(mtm, "Panel").expect("the panel");
                 let screen = w.screen().or_else(|| NSScreen::mainScreen(mtm)).expect("its screen");
                 let top = NSScreen::screens(mtm).firstObject().map_or(0.0, |s| s.frame().size.height);
-                (w.level(), w.styleMask().0, w.frame(), screen.visibleFrame(), top)
+                // (where AppKit put the status item's own window: the anchor is its bottom's middle)
+                let item = status::buttons(mtm)
+                    .into_iter()
+                    .find(|b| status::tooltip_is(b, "Panel tepsisi"))
+                    .and_then(|b| b.window())
+                    .map(|w| w.frame());
+                (w.level(), w.styleMask().0, w.frame(), screen.visibleFrame(), top, item)
             });
             assert_eq!(level, 101, "at the pop-up menus' level (NSPopUpMenuWindowLevel)");
             assert_eq!(style, 0, "borderless");
             assert!((frame.size.width - 180.0).abs() < 1.0 && (frame.size.height - 120.0).abs() < 1.0, "{frame:?}");
             let panel_top = top - (frame.origin.y + frame.size.height);
             let visible_top = top - (visible.origin.y + visible.size.height);
+            // (the anchor first: a panel is placed at the screen's edge nearer it)
+            assert!(
+                (at.1 as f64 - visible_top).abs() <= 30.0,
+                "the item's bottom near the menu bar's: anchor {at:?}, the status item's window {item:?}, the visible \
+                 frame {visible:?}, the first screen {top} high"
+            );
             assert!((panel_top - visible_top).abs() <= 1.0, "below the menu bar: {frame:?} in {visible:?}");
             assert!(
                 frame.origin.x <= at.0 as f64 + 1.0 && at.0 as f64 <= frame.origin.x + frame.size.width + 1.0,
                 "along it at the status item ({at:?}): {frame:?}"
             );
-            assert!((at.1 as f64 - visible_top).abs() <= 30.0, "the item's bottom near the menu bar's: {at:?}");
             // The pointer coming over it, the main window key before: the key window.
             act(|mtm| {
                 win::activate(mtm);
