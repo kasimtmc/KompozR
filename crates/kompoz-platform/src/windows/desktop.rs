@@ -717,8 +717,10 @@ mod tests {
         events.clear();
 
         // The animations off: the motion duration scale 0, as each animation reads it.
+        // (A CI runner's Windows has them off to begin with: they're set on first, put back by `_restore`.)
         let scale = window.motion_duration_scale().expect("a scale");
-        assert_eq!(scale.scale_factor(), 1.0);
+        assert!(set_parameter(wm::SPI_SETCLIENTAREAANIMATION, 0, true as usize as *mut c_void), "animations set on");
+        assert!(until(&shared, &mut events, |_| scale.scale_factor() == 1.0), "the animations on followed");
         assert!(set_parameter(wm::SPI_SETCLIENTAREAANIMATION, 0, std::ptr::null_mut()), "animations set off");
         assert!(until(&shared, &mut events, |_| scale.scale_factor() == 0.0), "the animations followed");
         assert!(set_parameter(wm::SPI_SETCLIENTAREAANIMATION, 0, true as usize as *mut c_void));
