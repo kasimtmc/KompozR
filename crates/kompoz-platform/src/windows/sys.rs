@@ -1646,8 +1646,11 @@ impl Menu {
                     };
                     let _ = w::GetMenuItemInfoW(menu, i, true, &mut info);
                     let label = String::from_utf16_lossy(&text[..info.cch as usize]);
-                    let label = if info.fType.0 & w::MFT_SEPARATOR.0 != 0 { "-".to_string() } else { label };
-                    (label, info.fState.0 & w::MFS_CHECKED.0 != 0, info.fState.0 & w::MFS_DISABLED.0 != 0, info.wID)
+                    let separator = info.fType.0 & w::MFT_SEPARATOR.0 != 0;
+                    let label = if separator { "-".to_string() } else { label };
+                    // (A real Windows reports every separator disabled, wine doesn't: a separator's state isn't ours.)
+                    let disabled = !separator && info.fState.0 & w::MFS_DISABLED.0 != 0;
+                    (label, info.fState.0 & w::MFS_CHECKED.0 != 0, disabled, info.wID)
                 })
                 .collect()
         }
