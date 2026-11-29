@@ -10,7 +10,8 @@
 //!   and palettes, which the headless platform hasn't), its shots against the showcase's headless run on the device
 //!   at the same size (the same GPU, the same fonts): pixel for pixel;
 //! - `a11y`: the probe's dump and `uiautomator dump`'s tree (`cargo xtask android a11y`);
-//! - `ime`: a field clicked (the probe), the keyboard shown (`dumpsys input_method`), `adb shell input text` typed
+//! - `ime`: a field clicked and focused (the probe), the IME ready (`dumpsys input_method`: the keyboard shown, served
+//!   to the app's view; `dumpsys window`: the app's window focused), `adb shell input text` typed
 //!   into it through the IME, and the text there (the probe's `await`);
 //! - `deep-link`: `kompoz://places` opening its screen, cold and in the running app (onNewIntent);
 //! - `process-death`: a tab chosen, HOME, `am kill` (the process gone), the app relaunched: the tab still chosen
@@ -240,12 +241,16 @@ fn wait_for_text(o: &Options, text: &str, timeout: Duration) -> Result<UiNode, S
         .map_err(|e| format!("\"{text}\" {e}"))
 }
 
-/// The probe clicks the Material tab, then the field; once it says so (its log), the keyboard is checked and the
-/// text typed; the probe waits for the field to say it.
+/// The probe clicks the Material tab, then the field, and waits for a field to have the focus (the docked search
+/// bar's, opened in place: its frames come seconds later on an emulator's software GPU); once it says so (its log),
+/// the IME is waited for — the keyboard shown, its connection the app's view's, the app's window the focused one (a
+/// system dialog over it would take the keys) — and the text typed; the probe waits for the field to say it. A
+/// failure says how the IME and the windows were, their dumps kept.
 fn ime(o: &Options, out: &Path) -> Result<(), String> {
     adb(o, &["shell", "am", "force-stop", PACKAGE])?;
     adb(o, &["logcat", "-c"])?;
-    let steps = format!("click:{TAB};wait:3000;click:~{FIELD};wait:3000;log:focused;await:{TYPED}=30000");
+    let steps =
+        format!("click:{TAB};wait:3000;click:~{FIELD};awaitfocus:30000;wait:1000;log:focused;await:{TYPED}=30000");
     let mut command = super::adb_command(o);
     let probe = command
         .args(["shell", &probe_command(o, &steps)])
@@ -259,32 +264,101 @@ fn ime(o: &Options, out: &Path) -> Result<(), String> {
         if String::from_utf8_lossy(&log).contains("focused") {
             break true;
         }
-        if started.elapsed() > Duration::from_secs(90) {
+        if started.elapsed() > Duration::from_secs(120) {
             break false;
         }
         std::thread::sleep(Duration::from_millis(500));
     };
-    let shown = focused && keyboard_shown(&shell(o, "dumpsys input_method").unwrap_or_default());
+    let mut ime = Ime::default();
     if focused {
-        adb(o, &["shell", "input", "text", TYPED])?;
+        let started = Instant::now();
+        loop {
+            ime = Ime::read(o);
+            if ime.ready() || started.elapsed() > Duration::from_secs(30) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        if ime.ready() {
+            adb(o, &["shell", "input", "text", TYPED])?;
+        }
     }
     let output = probe.wait_with_output().map_err(|e| format!("adb: {e}"))?;
     let output = String::from_utf8_lossy(&output.stdout).into_owned();
     fs::write(out.join("ime-probe.txt"), &output).map_err(|e| format!("{}: {e}", out.display()))?;
-    let report = probe_report(&output)?;
-    println!("{report}");
+    let mut problems = Vec::new();
+    match probe_report(&output) {
+        Ok(report) => println!("{report}"),
+        Err(e) => problems.push(e),
+    }
     if !focused {
-        return Err("the probe never said the field was focused".into());
+        problems.push("the probe never said the field was focused".to_string());
+    } else if !ime.ready() {
+        problems.push("the IME wasn't ready to type into the field within 30 s".to_string());
     }
-    if !shown {
-        return Err("the field was focused but the keyboard wasn't shown (dumpsys input_method)".into());
+    if problems.is_empty() {
+        return Ok(());
     }
-    Ok(())
+    // (How it was: the IME's and the window manager's dumps beside the logcat, and the system's ANRs meanwhile.)
+    let _ = fs::write(out.join("ime-input-method.txt"), &ime.input_method);
+    let _ = fs::write(out.join("ime-windows.txt"), &ime.windows);
+    let logcat = adb_output(o, &["logcat", "-d", "-v", "threadtime"], None).unwrap_or_default();
+    let anrs: Vec<String> = String::from_utf8_lossy(&logcat)
+        .lines()
+        .filter(|l| l.contains("ANR in "))
+        .map(|l| l.trim().to_string())
+        .collect();
+    problems.push(format!("when typed: {}; ANRs: {anrs:?}", ime.summary()));
+    Err(problems.join("\n"))
+}
+
+/// What the IME and the window manager say (`dumpsys input_method`, `dumpsys window`).
+#[derive(Default)]
+struct Ime {
+    input_method: String,
+    windows: String,
+}
+
+impl Ime {
+    fn read(o: &Options) -> Ime {
+        Ime {
+            input_method: shell(o, "dumpsys input_method").unwrap_or_default(),
+            windows: shell(o, "dumpsys window").unwrap_or_default(),
+        }
+    }
+
+    /// The keyboard shown, its connection served to the app's view, the app's window (`<package>/<activity>`) the
+    /// focused one.
+    fn ready(&self) -> bool {
+        keyboard_shown(&self.input_method)
+            && served_view(&self.input_method).is_some_and(|v| v.contains("KompozView"))
+            && focused_window(&self.windows).is_some_and(|w| w.contains(&format!("{PACKAGE}/")))
+    }
+
+    fn summary(&self) -> String {
+        format!(
+            "keyboard shown {}, served view {:?}, focused window {:?}",
+            keyboard_shown(&self.input_method),
+            served_view(&self.input_method),
+            focused_window(&self.windows)
+        )
+    }
 }
 
 /// `dumpsys input_method` says the keyboard is shown.
 fn keyboard_shown(dump: &str) -> bool {
     dump.split_whitespace().any(|w| w == "mInputShown=true")
+}
+
+/// The view the IME's connection is served to: the input method manager's own `mServedView=` line (not one inside
+/// a connection's description).
+fn served_view(dump: &str) -> Option<&str> {
+    dump.lines().map(str::trim).find_map(|l| l.strip_prefix("mServedView=")).filter(|v| *v != "null")
+}
+
+/// The window with the focus: `mCurrentFocus=Window{… <package>/<activity>}`.
+fn focused_window(dump: &str) -> Option<&str> {
+    dump.lines().map(str::trim).find_map(|l| l.strip_prefix("mCurrentFocus=")).filter(|w| *w != "null")
 }
 
 /// The deep link opens the places screen: the app started by it (cold), then sent it while it runs.
@@ -361,7 +435,7 @@ fn rotation(workspace: &Path, o: &Options, device: &Device, out: &Path) -> Resul
 
 #[cfg(test)]
 mod tests {
-    use super::{density, keyboard_shown, script};
+    use super::{Ime, density, focused_window, keyboard_shown, script, served_view};
 
     #[test]
     fn densities_and_the_keyboard_are_read_from_their_dumps() {
@@ -375,5 +449,25 @@ mod tests {
             script((330.0, 690.5)),
             "wait 60; shot start.png; click 330 690.5; wait 90; shot material.png; quit"
         );
+    }
+
+    /// As an API 34 emulator's `dumpsys input_method` and `dumpsys window` say them (cut).
+    #[test]
+    fn the_ime_is_ready_when_shown_served_to_the_app_and_its_window_focused() {
+        let input_method = "    fallbackInputConnection=RemoteInputConnectionImpl{… mServedView=null}\n  \
+            mInputShown=true\n  mServedView=dev.kompozr.KompozView{bc3fecc VFE...... .F...... 0,0-320,640}\n";
+        let windows = "  mCurrentFocus=Window{7c3c69d u0 dev.kompozr.showcase/dev.kompozr.showcase.MainActivity}\n  \
+            mFocusedApp=ActivityRecord{7411b05 u0 dev.kompozr.showcase/.MainActivity t10}\n";
+        assert_eq!(served_view(input_method), Some("dev.kompozr.KompozView{bc3fecc VFE...... .F...... 0,0-320,640}"));
+        assert!(focused_window(windows).is_some_and(|w| w.contains("dev.kompozr.showcase/")));
+        let ime =
+            |input_method: &str, windows: &str| Ime { input_method: input_method.into(), windows: windows.into() };
+        assert!(ime(input_method, windows).ready());
+        // A dialog over the app (its own "isn't responding" too) takes the keys; no view served, or the keyboard
+        // hidden: not ready.
+        let dialog = "  mCurrentFocus=Window{1a2b u0 Application Not Responding: dev.kompozr.showcase}\n";
+        assert!(!ime(input_method, dialog).ready());
+        assert!(!ime("  mInputShown=true\n  mServedView=null\n", windows).ready());
+        assert!(!ime(&input_method.replace("mInputShown=true", "mInputShown=false"), windows).ready());
     }
 }

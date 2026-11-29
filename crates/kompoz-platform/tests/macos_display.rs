@@ -13,7 +13,11 @@
 //!   centered in the screen's visible part); moved, resized, zoomed and back, minimized and back by AppKit — their
 //!   states following —, and by their states — the NSWindows following —; one made full screen by its state, out of
 //!   it by AppKit; the focus (a window made key, the other brought to the front by its state, each content's
-//!   LocalWindowInfo); one closed by AppKit (its close request, which takes it out; the other staying);
+//!   LocalWindowInfo); one closed by AppKit (its close request, which takes it out; the other staying). Where the
+//!   machine itself can't do a step — minimizing, full screen, making the app active (CI's virtual Macs may not:
+//!   their Dock, their spaces, their activation) — that step is skipped with the reason logged, but only once a plain
+//!   NSWindow of the test's own (not the platform's) fails at it as well: where AppKit does it, the platform's window
+//!   must too;
 //! - two tray icons read from the status bar (NSStatusItems: their tooltips, their pictures' sizes for 1x and 2x, the
 //!   first's menu with its separator, checked item and submenu), the menu's item chosen (its `on_click`), the second's
 //!   button pressed (its `on_action`, which takes it away); a notification sent from the bare program (osascript's);
@@ -51,7 +55,7 @@ mod on_macos {
     use std::process::{Command, Stdio};
     use std::rc::Rc;
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 
     /// The app the child process runs (its value: "counter", "windows", "extras", "accessibility", "states", "tray",
@@ -785,12 +789,21 @@ mod on_macos {
                 (win::state("Bir").placement() == WindowPlacement::Floating).then_some(())
             });
             act(|mtm| win::window(mtm, "Bir").expect("Bir").miniaturize(None));
-            until("Bir's state minimized", |_| win::state("Bir").is_minimized().then_some(()));
-            act(|mtm| {
-                let w = any_window(mtm, "Bir");
-                w.deminiaturize(None);
-            });
-            until("Bir's state restored", |_| (!win::state("Bir").is_minimized()).then_some(()));
+            // (AppKit's own answer first: where it never minimizes the window, a plain one tells whether this machine
+            // minimizes any — its Dock does it — or the platform's window is at fault.)
+            let minimizes = within(Duration::from_secs(30), |mtm| any_window(mtm, "Bir").isMiniaturized());
+            if minimizes {
+                until("Bir's state minimized", |_| win::state("Bir").is_minimized().then_some(()));
+                act(|mtm| any_window(mtm, "Bir").deminiaturize(None));
+                until("Bir's state restored", |_| (!win::state("Bir").is_minimized()).then_some(()));
+            } else {
+                let how = machine("Bir");
+                assert!(
+                    !plain_window_can(|w| w.miniaturize(None), |w| w.isMiniaturized(), |w| w.deminiaturize(None)),
+                    "Bir not minimized by AppKit's miniaturize: in 30 s, though a plain window is ({how})"
+                );
+                skipped("minimizing (AppKit's miniaturize: minimizes no window here)", &how);
+            }
             // The state → its window: moved, resized, zoomed and back, minimized and back.
             act(|_| win::state("Bir").set_position(absolute(60.0, 90.0)));
             until("Bir moved by its state", |mtm| {
@@ -806,41 +819,64 @@ mod on_macos {
             until("Bir zoomed by its state", |mtm| win::window(mtm, "Bir")?.isZoomed().then_some(()));
             act(|_| win::state("Bir").set_placement(WindowPlacement::Floating));
             until("Bir unzoomed by its state", |mtm| (!win::window(mtm, "Bir")?.isZoomed()).then_some(()));
-            act(|_| win::state("Bir").set_is_minimized(true));
-            until("Bir minimized by its state", |mtm| any_window(mtm, "Bir").isMiniaturized().then_some(()));
-            act(|_| win::state("Bir").set_is_minimized(false));
-            until("Bir restored by its state", |mtm| {
-                win::window(mtm, "Bir").is_some_and(|w| !w.isMiniaturized()).then_some(())
-            });
+            if minimizes {
+                act(|_| win::state("Bir").set_is_minimized(true));
+                until("Bir minimized by its state", |mtm| any_window(mtm, "Bir").isMiniaturized().then_some(()));
+                act(|_| win::state("Bir").set_is_minimized(false));
+                until("Bir restored by its state", |mtm| {
+                    win::window(mtm, "Bir").is_some_and(|w| !w.isMiniaturized()).then_some(())
+                });
+            }
             // Full screen by its state, out of it by AppKit (its own space, animated: each waits for the other).
             act(|_| win::state("İki").set_placement(WindowPlacement::Fullscreen));
-            until("İki full screen", |mtm| {
-                let w = win::window(mtm, "İki")?;
-                w.styleMask().contains(NSWindowStyleMask::FullScreen).then_some(())
+            let full = within(Duration::from_secs(30), |mtm| {
+                win::window(mtm, "İki").is_some_and(|w| w.styleMask().contains(NSWindowStyleMask::FullScreen))
             });
-            until("İki's state full screen", |_| {
-                (win::state("İki").placement() == WindowPlacement::Fullscreen).then_some(())
-            });
-            std::thread::sleep(Duration::from_secs(1)); // (the space's animation over)
-            act(|mtm| win::window(mtm, "İki").expect("İki").toggleFullScreen(None));
-            until("İki's state out of full screen", |mtm| {
-                let w = win::window(mtm, "İki")?;
-                (!w.styleMask().contains(NSWindowStyleMask::FullScreen)
-                    && win::state("İki").placement() == WindowPlacement::Floating)
-                    .then_some(())
-            });
-            std::thread::sleep(Duration::from_secs(1));
-            // The focus: "İki" made key by AppKit, then "Bir" brought to the front by its state.
+            if full {
+                until("İki's state full screen", |_| {
+                    (win::state("İki").placement() == WindowPlacement::Fullscreen).then_some(())
+                });
+                std::thread::sleep(Duration::from_secs(1)); // (the space's animation over)
+                act(|mtm| win::window(mtm, "İki").expect("İki").toggleFullScreen(None));
+                until("İki's state out of full screen", |mtm| {
+                    let w = win::window(mtm, "İki")?;
+                    (!w.styleMask().contains(NSWindowStyleMask::FullScreen)
+                        && win::state("İki").placement() == WindowPlacement::Floating)
+                        .then_some(())
+                });
+                std::thread::sleep(Duration::from_secs(1));
+            } else {
+                let how = machine("İki");
+                let is_full = |w: &objc2_app_kit::NSWindow| w.styleMask().contains(NSWindowStyleMask::FullScreen);
+                assert!(
+                    !plain_window_can(|w| w.toggleFullScreen(None), is_full, |w| w.toggleFullScreen(None)),
+                    "İki not made full screen by its state in 30 s, though a plain window is ({how})"
+                );
+                skipped("full screen (AppKit's toggleFullScreen: takes no window to a space of its own here)", &how);
+                act(|_| win::state("İki").set_placement(WindowPlacement::Floating));
+            }
+            // The focus: "İki" made key by AppKit, then "Bir" brought to the front by its state. A window is key only
+            // in the active app: where this machine doesn't make the app active (activateIgnoringOtherApps:, as the
+            // platform asks), only the order of the windows is checked.
             act(|mtm| {
                 win::activate(mtm);
                 win::window(mtm, "İki").expect("İki").makeKeyAndOrderFront(None);
             });
-            until("İki focused", |_| (win::focused("İki") && !win::focused("Bir")).then_some(()));
-            act(|_| win::state("Bir").to_front());
-            until("Bir to the front with the focus", |mtm| {
-                let (key, front) = win::key_and_front(mtm);
-                (key == "Bir" && front == "Bir" && win::focused("Bir") && !win::focused("İki")).then_some(())
-            });
+            let active =
+                within(Duration::from_secs(10), |mtm| objc2_app_kit::NSApplication::sharedApplication(mtm).isActive());
+            if active {
+                until("İki focused", |_| (win::focused("İki") && !win::focused("Bir")).then_some(()));
+                act(|_| win::state("Bir").to_front());
+                until("Bir to the front with the focus", |mtm| {
+                    let (key, front) = win::key_and_front(mtm);
+                    (key == "Bir" && front == "Bir" && win::focused("Bir") && !win::focused("İki")).then_some(())
+                });
+            } else {
+                skipped("the focus (the app isn't made active here)", &machine("İki"));
+                until("İki in front", |mtm| (win::key_and_front(mtm).1 == "İki").then_some(()));
+                act(|_| win::state("Bir").to_front());
+                until("Bir to the front", |mtm| (win::key_and_front(mtm).1 == "Bir").then_some(()));
+            }
             // Closed by AppKit (its close button's): its close request, which takes it out; the other stays.
             act(|mtm| win::window(mtm, "Bir").expect("Bir").performClose(None));
             until("Bir closed by its close request", |mtm| {
@@ -859,6 +895,102 @@ mod on_macos {
             .iter()
             .find(|w| w.title().to_string() == title)
             .expect("the window")
+    }
+
+    /// Whether `f` (on the main thread) says so within `limit`.
+    fn within(limit: Duration, f: impl Fn(objc2::MainThreadMarker) -> bool + Send + Sync) -> bool {
+        let deadline = Instant::now() + limit;
+        loop {
+            if ax::on_main(&f) {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    /// The plain windows opened so far (each its own title: a closed one stays in the app's list).
+    static PLAIN_WINDOWS: AtomicUsize = AtomicUsize::new(0);
+
+    /// Whether AppKit does a thing to a plain NSWindow of the test's own (titled, closable, minimizable, resizable,
+    /// able to go full screen: as the platform's are, without anything of the platform's) on this machine: `start` on
+    /// it, then `done` within 30 s; `undo` after if it was (until `done` no more), and the window closed.
+    fn plain_window_can(
+        start: fn(&objc2_app_kit::NSWindow),
+        done: fn(&objc2_app_kit::NSWindow) -> bool,
+        undo: fn(&objc2_app_kit::NSWindow),
+    ) -> bool {
+        use objc2::MainThreadOnly;
+        use objc2_app_kit::{NSBackingStoreType, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask};
+        use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+        let title = format!("Düz {}", PLAIN_WINDOWS.fetch_add(1, Ordering::SeqCst));
+        {
+            let title = title.clone();
+            act(move |mtm| {
+                let style = NSWindowStyleMask::Titled
+                    | NSWindowStyleMask::Closable
+                    | NSWindowStyleMask::Miniaturizable
+                    | NSWindowStyleMask::Resizable;
+                let rect = NSRect::new(NSPoint::new(300.0, 300.0), NSSize::new(200.0, 120.0));
+                // SAFETY: NSWindow's designated initializer on a window just allocated.
+                let w = unsafe {
+                    NSWindow::initWithContentRect_styleMask_backing_defer(
+                        NSWindow::alloc(mtm),
+                        rect,
+                        style,
+                        NSBackingStoreType::Buffered,
+                        false,
+                    )
+                };
+                // SAFETY: the app's window list keeps it (each probe's own title finds it), so AppKit mustn't release
+                // it as it closes.
+                unsafe { w.setReleasedWhenClosed(false) };
+                w.setTitle(&NSString::from_str(&title));
+                w.setCollectionBehavior(NSWindowCollectionBehavior::FullScreenPrimary);
+                w.makeKeyAndOrderFront(None);
+                start(&w);
+            });
+        }
+        let can = {
+            let title = title.clone();
+            within(Duration::from_secs(30), move |mtm| done(&any_window(mtm, &title)))
+        };
+        if can {
+            let (first, second) = (title.clone(), title.clone());
+            act(move |mtm| undo(&any_window(mtm, &first)));
+            within(Duration::from_secs(30), move |mtm| !done(&any_window(mtm, &second)));
+            std::thread::sleep(Duration::from_secs(1)); // (an animation of AppKit's over)
+        }
+        act(move |mtm| any_window(mtm, &title).close());
+        can
+    }
+
+    /// What this machine shows of `title`'s window and the app: for a step that didn't happen.
+    fn machine(title: &'static str) -> String {
+        let dock = Command::new("pgrep").args(["-x", "Dock"]).output().is_ok_and(|o| o.status.success());
+        let seen = ax::on_main(move |mtm| {
+            let app = objc2_app_kit::NSApplication::sharedApplication(mtm);
+            let w = any_window(mtm, title);
+            format!(
+                "app active {}, {title} visible {}, minimized {}, zoomed {}, on the active space {}, style {:#x}, \
+                 key window {:?}",
+                app.isActive(),
+                w.isVisible(),
+                w.isMiniaturized(),
+                w.isZoomed(),
+                w.isOnActiveSpace(),
+                w.styleMask().0,
+                app.keyWindow().map(|k| k.title().to_string()),
+            )
+        });
+        format!("{seen}, Dock running {dock}")
+    }
+
+    /// A step this machine can't do, logged as skipped with what it showed.
+    fn skipped(what: &str, how: &str) {
+        eprintln!("states: skipped {what}: {how}");
     }
 
     /// The verdict of a reader in the app's process, logged for the test ("<what>: passed", or what failed).

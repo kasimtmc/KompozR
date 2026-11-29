@@ -29,7 +29,9 @@ import android.view.accessibility.AccessibilityNodeInfo
  *   change types);
  * - `log:<text>`: `<text>` logged (tag kompoz-probe), for a run's driver to act on (`cargo xtask android ci-emulator`
  *   types with `adb shell input text` once the probe says the field is focused); `await:<text>=<ms>`: until a node
- *   says `<text>` (what was typed, arriving through the IME), at most `<ms>`.
+ *   says `<text>` (what was typed, arriving through the IME), at most `<ms>`; `awaitfocus:<ms>`: until a field of
+ *   the app's window has the input focus, at most `<ms>` (a click's focus lands with a later frame: seconds on an
+ *   emulator's software GPU, and keys typed before it go nowhere).
  *
  * Each line of the result is one finding; a step that fails says "FAIL" (the xtask fails the run on it).
  *
@@ -143,6 +145,13 @@ class A11yProbe : Instrumentation() {
         return visit(r) ?: throw IllegalStateException("no node says \"$text\"")
     }
 
+    /** The editable node (depth first) that has the input focus under `n`, if one has. */
+    private fun focusedField(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (n.isEditable && n.isFocused) return n
+        for (i in 0 until n.childCount) n.getChild(i)?.let { c -> focusedField(c)?.let { return it } }
+        return null
+    }
+
     private fun run(step: String, out: StringBuilder) {
         val (name, rest) = step.split(':', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
         val (target, value) = rest.split('=', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
@@ -208,6 +217,15 @@ class A11yProbe : Instrumentation() {
             "log" -> {
                 android.util.Log.i("kompoz-probe", rest)
                 out.append("logged ").append(rest).append('\n')
+            }
+            "awaitfocus" -> {
+                val until = SystemClock.uptimeMillis() + (target.toLongOrNull() ?: 10_000)
+                var found: AccessibilityNodeInfo? = null
+                while (found == null && SystemClock.uptimeMillis() < until) {
+                    found = root(1_000)?.let(::focusedField)
+                    if (found == null) SystemClock.sleep(200)
+                }
+                out.append(found?.let { "focused " + line(it) } ?: "FAIL no field focused in ${target}ms").append('\n')
             }
             "await" -> {
                 val until = SystemClock.uptimeMillis() + (value.toLongOrNull() ?: 10_000)
