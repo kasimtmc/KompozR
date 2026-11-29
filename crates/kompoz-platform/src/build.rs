@@ -16,6 +16,58 @@
 //!     });
 //! }
 //! ```
+//!
+//! # Windows apps
+//!
+//! **Building.** On Windows, `cargo build --release` with the MSVC toolchain (Visual Studio's Build Tools: their
+//! linker, and the Windows SDK's `rc.exe` for the resources; LLVM's `llvm-rc` also does). From Linux, the GNU target
+//! (`rustup target add x86_64-pc-windows-gnu`, MinGW-w64's gcc as the linker and its binutils' `windres`;
+//! `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc`), runnable under wine. Release programs
+//! usually add `#![windows_subsystem = "windows"]` (no console window; the log then goes nowhere unless a console
+//! starts them).
+//!
+//! **What ships.** `cargo xtask windows-dist <package>` (KompozR's xtask; an app's own copies it) lays the app out
+//! as a folder to zip or put in an installer:
+//!
+//! ```text
+//! cargo xtask windows-dist showcase --license fonts/OFL.txt \
+//!     --lavapipe <mesa-dist-win's archive, extracted> --vulkan-loader <vulkan-1.dll>
+//! → target/windows-dist/showcase-0.1.0-windows-x86_64/
+//!     showcase.exe              (built for --target, release, MSVC's C runtime linked in: no redistributable)
+//!     <--include'd files>       what the program reads beside itself
+//!     vulkan_lvp.dll            Mesa's lavapipe (mesa-dist-win, MIT), the DLLs it imports from there
+//!     lvp_icd.x86_64.json       its driver file, naming the library beside it
+//!     vulkan-1.dll              Khronos' loader (LunarG's SDK, Apache-2.0)
+//!     NOTICE.txt, README.txt
+//!     licenses/                 KompozR's LICENSE and NOTICE, Mesa's (with LLVM's, zlib's, Zstandard's), the
+//!                               loader's, every crate built in (THIRD-PARTY.txt and their files), --license's
+//! ```
+//!
+//! It checks what it ships: each binary's machine, the program's manifest and version information (this module's
+//! resources: it refuses a program without them), and that nothing imports a compiler's runtime Windows doesn't
+//! have (Visual C++'s `vcruntime140.dll`, MinGW's DLLs). It downloads nothing: mesa-dist-win's
+//! `mesa3d-<version>-release-msvc.7z` (https://github.com/pal1000/mesa-dist-win/releases, extracted) and a
+//! `vulkan-1.dll` (LunarG's Vulkan SDK or runtime, https://vulkan.lunarg.com) are given by path (or
+//! `KOMPOZ_LAVAPIPE`, `KOMPOZ_VULKAN_LOADER`); `--no-software-driver` leaves both out (the computer then needs its
+//! own Vulkan driver). KompozR's CI packages the showcase so (the windows job's artifact).
+//!
+//! **How the fallback works** (kompoz-gpu, `device/vulkan/loader.rs`), before the process's first Vulkan instance:
+//!
+//! 1. The loader: System32's `vulkan-1.dll`, loaded by its full path (the system's, kept up to date by the GPU's
+//!    driver, before an older shipped one); the one beside the program only where Windows has none.
+//! 2. The driver: the system's, where a throwaway instance finds a Vulkan 1.1 device with the window's surface
+//!    extensions. Else lavapipe beside the program (Vulkan on the CPU: slower, every feature KompozR uses), for the
+//!    app's own process only — nothing is installed or registered on the system: `VK_DRIVER_FILES` (and
+//!    `VK_ICD_FILENAMES`, older loaders' name) set in the process's environment, which the loader reads; in an
+//!    elevated process (run as administrator), whose loader ignores those variables, lavapipe's entry point handed
+//!    to the instance through `VK_LUNARG_direct_driver_loading` (loader 1.3.238 and later; with an older one the
+//!    system's drivers are used and the log says why).
+//! 3. The user's choice first: `VK_DRIVER_FILES`, `VK_ICD_FILENAMES`, `VK_ADD_DRIVER_FILES` or `KOMPOZ_GPU_DEVICE`
+//!    set leaves the drivers to the loader; `KOMPOZ_GPU_SOFTWARE=1` takes the shipped lavapipe though a driver
+//!    exists (one that draws wrong).
+//!
+//! The log (stderr) says which was taken (`kompoz: GPU: no Vulkan device here: lavapipe (Mesa's, on the CPU) from
+//! …`, then `kompoz: renderer: KompozR on vulkan (llvmpipe …)`).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

@@ -496,8 +496,13 @@ jobs:
   # (the showcase's against the C++ showcase's pictures too: its text in the showcase's fonts alone, KOMPOZ_FONTS),
   # and in real windows: the Counter and the Kotlin Counter (their shots the headless Counter's, pixel for pixel), the
   # showcase (its window's shots its headless run's), the app's several windows, and the Counter by CI's script as
-  # the Linux display job runs it (its shots checked and kept). The Vulkan validation layers on Windows (LunarG's SDK)
-  # are package W8's: the device code is validated on Linux.
+  # the Linux display job runs it (its shots checked and kept). Everything on lavapipe runs with Vulkan's validation
+  # layer as on Linux (KOMPOZ_GPU_VALIDATION=1: LunarG's SDK, pinned, its SHA-256 checked, the layer and the loader
+  # kept in a cache; the layer registered in HKLM, as the elevated loader reads no VK_LAYER_PATH), the Windows WSI path
+  # with it. Then the showcase packaged as an app ships (`cargo xtask windows-dist`: release, the C runtime linked in,
+  # mesa-dist-win's lavapipe and the SDK's vulkan-1.dll beside it, the licenses) and run from its folder on the
+  # lavapipe it ships (KOMPOZ_GPU_SOFTWARE=1; the runner is elevated, so it is handed to the loader directly through
+  # VK_LUNARG_direct_driver_loading), its folder kept as an artifact.
   windows:
     runs-on: windows-latest
     defaults:
@@ -505,6 +510,9 @@ jobs:
         shell: bash
     env:
       MESA_DIST_WIN: "26.2.4"
+      VULKAN_SDK: "1.4.341.1"
+      # (Vulkan's validation layer on everything drawn: what it finds fails the tests, as on Linux.)
+      KOMPOZ_GPU_VALIDATION: "1"
       # (The main thread's stack as Linux's, 8 MiB: .cargo/config.toml's, which the workflow's RUSTFLAGS replaces.)
       RUSTFLAGS: -D warnings -Clink-arg=/STACK:8388608
     steps:
@@ -530,6 +538,41 @@ jobs:
           icd="$(find "$PWD/mesa" -path '*x64*' -name 'lvp_icd*.json' | head -n 1)"
           [ -n "$icd" ] || { echo "no lavapipe in mesa-dist-win's archive:"; find mesa -maxdepth 2 | head -n 40; exit 1; }
           MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v "$(cygpath -w "$icd")" /t REG_DWORD /d 0 /f
+      # LunarG's SDK installed once (its own installer, silently), what is wanted of it kept: the validation layer
+      # (its manifest and library), the loader the packaged app ships (the SDK's Vulkan runtime puts it in System32)
+      # and the SDK's license files.
+      - uses: actions/cache@v4
+        id: vulkan-sdk
+        with:
+          path: vulkan-sdk
+          key: vulkan-sdk-${{ env.VULKAN_SDK }}
+      - name: LunarG's Vulkan SDK (the validation layer, the loader to ship)
+        if: steps.vulkan-sdk.outputs.cache-hit != 'true'
+        run: |
+          name="vulkansdk-windows-X64-$VULKAN_SDK.exe"
+          curl -fsSL -o vulkan-sdk.exe "https://sdk.lunarg.com/sdk/download/$VULKAN_SDK/windows/$name"
+          sha="$(curl -fsSL "https://sdk.lunarg.com/sdk/sha/$VULKAN_SDK/windows/$name.json" | grep -o '[0-9a-fA-F]\{64\}' | head -n 1)"
+          [ -n "$sha" ] || { echo "no SHA-256 published for $name"; exit 1; }
+          echo "$sha  vulkan-sdk.exe" | sha256sum -c -
+          root="C:\\VulkanSDK\\$VULKAN_SDK"
+          ./vulkan-sdk.exe --root "$root" --accept-licenses --default-answer --confirm-command install
+          sdk="$(cygpath -u "$root")"
+          mkdir -p vulkan-sdk/layers vulkan-sdk/runtime vulkan-sdk/licenses
+          layer="$(find "$sdk" -iname 'VkLayer_khronos_validation.json' | head -n 1)"
+          [ -n "$layer" ] || { echo "no validation layer in the SDK:"; find "$sdk" -maxdepth 2 | head -n 60; exit 1; }
+          cp "$layer" "$(dirname "$layer")/VkLayer_khronos_validation.dll" vulkan-sdk/layers/
+          # (the manifest names its library beside it, wherever the SDK put it)
+          sed -i 's|"library_path": *"[^"]*"|"library_path": ".\\\\VkLayer_khronos_validation.dll"|' \
+            vulkan-sdk/layers/VkLayer_khronos_validation.json
+          loader="$(find "$sdk" -iname vulkan-1.dll -ipath '*x64*' | head -n 1)"
+          [ -n "$loader" ] || loader=/c/Windows/System32/vulkan-1.dll
+          cp "$loader" vulkan-sdk/runtime/vulkan-1.dll
+          find "$sdk" -maxdepth 1 -type f -iname '*licen*' -exec cp {} vulkan-sdk/licenses/ \;
+          ls -lR vulkan-sdk
+      - name: The validation layer registered as the system's (an elevated loader reads only the registry)
+        run: |
+          json="$(cygpath -w "$PWD/vulkan-sdk/layers/VkLayer_khronos_validation.json")"
+          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\ExplicitLayers' /v "$json" /t REG_DWORD /d 0 /f
       - name: The workspace's tests (GPU tests on lavapipe)
         if: success() || failure()
         run: |
@@ -598,11 +641,43 @@ jobs:
           KOMPOZ_SCRIPT="wait 30;shot shots/before.png;click 70 70;wait 30;shot shots/after.png;resize 500 400;sleep 1500;wait 10;shot shots/resized.png;quit" \
             target/debug/counter.exe 2>&1 | tee shots/counter.log
           grep -q "kompoz: renderer: KompozR on vulkan" shots/counter.log || { echo "no renderer"; exit 1; }
+          if grep -q "there is no VK_LAYER_KHRONOS_validation" shots/counter.log; then echo "no validation layer"; exit 1; fi
+          if grep -q -e "GPU validation" -e "kompoz: vulkan:" shots/counter.log; then echo "validation's messages"; exit 1; fi
           size() { local hex; hex=$(od -An -j16 -N8 -tx1 "$1" | tr -d ' \n'); echo "$((16#${hex:0:8}))x$((16#${hex:8:8}))"; }
           for shot in before after resized; do test -s "shots/$shot.png" || { echo "no $shot.png"; exit 1; }; done
           if cmp -s shots/before.png shots/after.png; then echo "the click changed nothing"; exit 1; fi
           test "$(size shots/before.png)" = 360x480 || { echo "before.png is $(size shots/before.png)"; exit 1; }
           test "$(size shots/resized.png)" = 500x400 || { echo "resized.png is $(size shots/resized.png)"; exit 1; }
+      # The showcase as an app ships it, run from its folder on the lavapipe it ships: the shot it takes, the log
+      # telling where the driver came from (handed to the loader directly: the runner's process is elevated).
+      - name: The showcase packaged for Windows and run from its folder on its own lavapipe
+        if: success() || failure()
+        env:
+          KOMPOZ_LAVAPIPE: mesa
+          KOMPOZ_VULKAN_LOADER: vulkan-sdk/runtime/vulkan-1.dll
+        run: |
+          cargo xtask windows-dist showcase --license fonts/OFL.txt --out dist/showcase
+          for f in showcase.exe vulkan_lvp.dll lvp_icd.x86_64.json vulkan-1.dll NOTICE.txt README.txt \
+            licenses/KompozR/LICENSE.txt licenses/lavapipe/mesa.txt licenses/vulkan-loader/Apache-2.0.txt \
+            licenses/THIRD-PARTY.txt licenses/showcase/OFL.txt; do
+            test -s "dist/showcase/$f" || { echo "no $f in the folder"; ls -R dist/showcase | head -n 60; exit 1; }
+          done
+          cp vulkan-sdk/licenses/* dist/showcase/licenses/vulkan-loader/ 2>/dev/null || true
+          mkdir -p shots/dist
+          (cd dist/showcase && KOMPOZ_GPU_SOFTWARE=1 KOMPOZ_SCALE=1 \
+            KOMPOZ_SCRIPT="wait 60;shot ../../shots/dist/showcase.png;quit" ./showcase.exe 2>&1) | tee shots/dist/showcase.log
+          grep -q "lavapipe (Mesa's, on the CPU) from" shots/dist/showcase.log || { echo "not the shipped lavapipe"; exit 1; }
+          grep -q "kompoz: renderer: KompozR on vulkan" shots/dist/showcase.log || { echo "no renderer"; exit 1; }
+          if grep -q -e "refused lavapipe" -e "couldn't be loaded" -e "can't be used" -e "GPU validation" \
+            -e "kompoz: vulkan:" -e "there is no VK_LAYER_KHRONOS_validation" shots/dist/showcase.log; then exit 1; fi
+          test -s shots/dist/showcase.png || { echo "no shot"; exit 1; }
+      - name: The packaged showcase
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: showcase-windows-x86_64
+          path: dist/showcase/
+          if-no-files-found: ignore
       - name: The Counter's shots, the windows' test shots
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,6 +1,7 @@
 //! The hardware layer on Vulkan (Linux, Windows, Android), as the C++ Kompoz's `vulkan_device.cpp`: Vulkan 1.1 with
 //! `VK_KHR_swapchain` and nothing else required, so that it runs on every Vulkan Android device. The loader comes
-//! from the system ([`ash::Entry::load`]); memory from our own allocator ([`alloc`]).
+//! from the system, on Windows the one shipped beside the program where the system has none, and lavapipe shipped
+//! there where the system has no driver ([`loader`]); memory from our own allocator ([`alloc`]).
 //!
 //! Textures remember their layout, and passes say which textures they read, so the barriers between uploading,
 //! drawing into and sampling a texture are put in here. Classic render passes (cached by format and how they
@@ -15,6 +16,7 @@
 pub mod alloc;
 mod frame;
 mod instance;
+mod loader;
 mod pass;
 mod pipeline;
 mod swapchain;
@@ -77,8 +79,8 @@ pub fn headless_surface() -> VulkanSurface {
 /// Whether the loader has [`headless_surface`]'s extensions (Mesa's drivers on Linux do; mesa-dist-win's lavapipe on
 /// Windows doesn't): a headless run's swapchain only where it does.
 pub fn has_headless_surface() -> bool {
-    // SAFETY: the loader loaded and let go here; only queried.
-    let Ok(entry) = (unsafe { ash::Entry::load() }) else { return false };
+    // (The loader loaded and let go here; only queried.)
+    let Ok(entry) = loader::entry() else { return false };
     // SAFETY: a query of the loader just loaded.
     let available = unsafe { entry.enumerate_instance_extension_properties(None) }.unwrap_or_default();
     [ash::khr::surface::NAME, ash::ext::headless_surface::NAME]

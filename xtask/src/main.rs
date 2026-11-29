@@ -30,6 +30,11 @@
 //!                                the Counter's and the showcase's scripted shots in a headless browser against
 //!                                their headless native runs' (web.rs)
 //! cargo xtask tzdata [--check]   the web's time zone database from /usr/share/zoneinfo (tzdata.rs)
+//! cargo xtask windows-dist <package> [--target <triple>] [--include <path>]… [--lavapipe <dir>]
+//!                                [--vulkan-loader <dll>] [--no-software-driver] …
+//!                                an app laid out as a folder to ship for Windows: its program, its files, Mesa's
+//!                                lavapipe and the Vulkan loader for computers without them, the licenses
+//!                                (windows_dist.rs)
 //! ```
 //!
 //! Std, and syn to read Rust sources (the workspace's own, already built for its macros): building the workspace
@@ -46,6 +51,7 @@ mod kotlin_index;
 mod material3_strings;
 mod material3_tokens;
 mod material_icons;
+mod pe;
 mod png;
 mod sha256;
 mod shaders;
@@ -53,6 +59,7 @@ mod tzdata;
 mod wayland;
 mod web;
 mod web_gpu_test;
+mod windows_dist;
 mod xml;
 
 use std::path::PathBuf;
@@ -65,7 +72,8 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      --cpp <binary> --revision <commit> | cargo xtask web-gpu-test [--firefox] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
                      android for its usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox] \
-                     [--gpu] [--release] [apps…] | cargo xtask tzdata [--check]";
+                     [--gpu] [--release] [apps…] | cargo xtask tzdata [--check] | cargo xtask windows-dist \
+                     <package> … (cargo xtask windows-dist for its usage)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -90,6 +98,7 @@ fn main() -> ExitCode {
         ["web", rest @ ..] => web::run(&workspace(), rest),
         ["tzdata"] => tzdata::run(&workspace(), false),
         ["tzdata", "--check"] => tzdata::run(&workspace(), true),
+        ["windows-dist", rest @ ..] => windows_dist::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {
             println!("{USAGE}");
             Ok(())

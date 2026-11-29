@@ -21,6 +21,13 @@ skrifa = "0.50.0"
 [target.'cfg(not(any(target_family = "wasm", target_vendor = "apple")))'.dependencies]
 ash = "0.38.0"
 
+# (stage 15 W8) Windows: the loader by its full path (System32's first, the one shipped beside the program second), the
+# process's integrity level (an elevated process's loader ignores VK_DRIVER_FILES), and the shipped lavapipe loaded
+# to be handed to the loader directly there (device/vulkan/loader.rs). libloading is ash's own loader's.
+[target.'cfg(windows)'.dependencies]
+libloading = "0.8.9"
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_SystemInformation", "Win32_System_Threading"] }
+
 # (stage 15) Metal on Apple's systems, through objc2's thin bindings of its Objective-C API (the device, the
 # CAMetalLayer it presents to, and blocks for command buffers' completion handlers).
 [target.'cfg(target_vendor = "apple")'.dependencies]

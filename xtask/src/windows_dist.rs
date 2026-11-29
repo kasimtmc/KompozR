@@ -1,0 +1,694 @@
+//! `cargo xtask windows-dist <package> …`: a KompozR app laid out as a folder to ship for Windows (decision U9,
+//! stage 15 W8): its program(s), the files it reads beside itself, the software Vulkan for computers without a
+//! Vulkan driver or loader, the licenses.
+//!
+//! ```text
+//! <package>-<version>-windows-<arch>/
+//!   <package>.exe             its icon, manifest (per-monitor DPI v2, UTF-8, long paths, asInvoker) and version
+//!                             information inside it (kompoz_platform::build::windows_resources: checked here)
+//!   <included files>          --include: files and folders read beside the program (resources, …)
+//!   vulkan_lvp.dll            Mesa's lavapipe from mesa-dist-win (--lavapipe), with the DLLs it imports from there
+//!   lvp_icd.<arch>.json       its driver file, naming it relative to itself
+//!   vulkan-1.dll              Khronos' loader (--vulkan-loader): only where the system has none
+//!   NOTICE.txt, README.txt    what is in the folder and whose it is; how it runs
+//!   licenses/                 KompozR's LICENSE and NOTICE; Mesa's (MIT) with LLVM's, zlib's, Zstandard's; the
+//!                             loader's (Apache-2.0); every crate built in (from its source in Cargo's registry);
+//!                             --license files
+//! ```
+//!
+//! The program finds the software Vulkan itself (kompoz-gpu's device/vulkan/loader.rs): the system's loader and
+//! drivers first; lavapipe only where they have no device, for its own process only.
+//!
+//! Nothing is downloaded: mesa-dist-win's archive (`mesa3d-<version>-release-msvc.7z`, extracted) and a loader
+//! (`vulkan-1.dll`, from LunarG's Vulkan SDK or its runtime) are given by path (`--lavapipe`/`KOMPOZ_LAVAPIPE`,
+//! `--vulkan-loader`/`KOMPOZ_VULKAN_LOADER`); CI downloads and caches them. `--no-software-driver` makes a folder
+//! without them (the program then needs the computer's Vulkan).
+//!
+//! The program is built with `--target` (default: this Windows host's, else `x86_64-pc-windows-gnu`) and
+//! `--profile` (default `release`); for MSVC with the C runtime linked in (`+crt-static`: no Visual C++
+//! redistributable to install). Every binary shipped is checked: its machine, its resources, and that it imports no
+//! compiler runtime that isn't shipped beside it (Visual C++'s, MinGW's).
+
+use crate::pe;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const USAGE: &str = "usage: cargo xtask windows-dist <package> [--target <triple>] [--profile <name>] [--bin <name>]… \
+                     [--include <path>]… [--license <path>]… [--lavapipe <mesa-dist-win dir>] [--vulkan-loader \
+                     <vulkan-1.dll or dir>] [--no-software-driver] [--no-build] [--out <dir>]";
+
+/// The licenses of what is shipped beside the program.
+const APACHE_2_0: &str = include_str!("../windows-dist/Apache-2.0.txt");
+const APACHE_2_0_LLVM: &str = include_str!("../windows-dist/Apache-2.0-WITH-LLVM-exception.txt");
+const MESA: &str = include_str!("../windows-dist/mesa.txt");
+const ZLIB: &str = include_str!("../windows-dist/zlib.txt");
+const ZSTD: &str = include_str!("../windows-dist/zstd-BSD-3-Clause.txt");
+const VULKAN_LOADER: &str = include_str!("../windows-dist/vulkan-loader.txt");
+
+/// What was asked.
+#[derive(Debug, Default, PartialEq)]
+struct Options {
+    package: String,
+    target: Option<String>,
+    profile: String,
+    bins: Vec<String>,
+    includes: Vec<String>,
+    licenses: Vec<String>,
+    lavapipe: Option<PathBuf>,
+    vulkan_loader: Option<PathBuf>,
+    software_driver: bool,
+    build: bool,
+    out: Option<PathBuf>,
+}
+
+fn parse_options(args: &[&str]) -> Result<Options, String> {
+    let mut o = Options { profile: "release".into(), software_driver: true, build: true, ..Default::default() };
+    let mut i = 0;
+    while i < args.len() {
+        let value = |i: usize| args.get(i + 1).map(|s| s.to_string()).ok_or_else(|| format!("{}: a value", args[i]));
+        match args[i] {
+            "--target" => o.target = Some(value(i)?),
+            "--profile" => o.profile = value(i)?,
+            "--bin" => o.bins.push(value(i)?),
+            "--include" => o.includes.push(value(i)?),
+            "--license" => o.licenses.push(value(i)?),
+            "--lavapipe" => o.lavapipe = Some(value(i)?.into()),
+            "--vulkan-loader" => o.vulkan_loader = Some(value(i)?.into()),
+            "--out" => o.out = Some(value(i)?.into()),
+            "--no-software-driver" => {
+                o.software_driver = false;
+                i += 1;
+                continue;
+            }
+            "--no-build" => {
+                o.build = false;
+                i += 1;
+                continue;
+            }
+            a if a.starts_with('-') => return Err(format!("{a}?\n{USAGE}")),
+            a if o.package.is_empty() => {
+                o.package = a.to_string();
+                i += 1;
+                continue;
+            }
+            a => return Err(format!("{a}?\n{USAGE}")),
+        }
+        i += 2;
+    }
+    if o.package.is_empty() {
+        return Err(USAGE.into());
+    }
+    if o.bins.is_empty() {
+        o.bins.push(o.package.clone());
+    }
+    let env_path = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    o.lavapipe = o.lavapipe.or_else(|| env_path("KOMPOZ_LAVAPIPE"));
+    o.vulkan_loader = o.vulkan_loader.or_else(|| env_path("KOMPOZ_VULKAN_LOADER"));
+    Ok(o)
+}
+
+/// The default target: this Windows host's, else MinGW's x86-64 (the cross build from Linux).
+fn default_target() -> String {
+    if cfg!(windows) {
+        let arch = if cfg!(target_arch = "aarch64") { "aarch64" } else { "x86_64" };
+        let env = if cfg!(target_env = "gnu") { "gnu" } else { "msvc" };
+        format!("{arch}-pc-windows-{env}")
+    } else {
+        "x86_64-pc-windows-gnu".into()
+    }
+}
+
+pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
+    let o = parse_options(args)?;
+    let target = o.target.clone().unwrap_or_else(default_target);
+    if !target.contains("-windows-") {
+        return Err(format!("{target}: not a Windows target"));
+    }
+    let arch = target.split('-').next().unwrap_or_default().to_string();
+    let machine = pe::machine_of_arch(&arch).ok_or_else(|| format!("{target}: an architecture this doesn't know"))?;
+    let msvc = target.ends_with("-msvc");
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let (package_dir, version) = package_of(&cargo, root, &o.package)?;
+
+    if o.software_driver && (o.lavapipe.is_none() || o.vulkan_loader.is_none()) {
+        return Err(format!(
+            "the software Vulkan to ship: --lavapipe <dir> (mesa-dist-win's mesa3d-<version>-release-msvc.7z, \
+             extracted: https://github.com/pal1000/mesa-dist-win/releases) and --vulkan-loader <vulkan-1.dll> (LunarG's \
+             Vulkan SDK or runtime: https://vulkan.lunarg.com), or KOMPOZ_LAVAPIPE / KOMPOZ_VULKAN_LOADER; \
+             --no-software-driver for a folder without them\n{USAGE}"
+        ));
+    }
+
+    // The program.
+    let target_dir = target_dir(root);
+    if o.build {
+        build(&cargo, root, &o, &target, msvc)?;
+    }
+    let profile_dir = match o.profile.as_str() {
+        "dev" | "test" => "debug",
+        "bench" => "release",
+        p => p,
+    };
+    let built = target_dir.join(&target).join(profile_dir);
+    let out = o
+        .out
+        .clone()
+        .unwrap_or_else(|| target_dir.join("windows-dist").join(format!("{}-{version}-windows-{arch}", o.package)));
+    if out.exists() {
+        std::fs::remove_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    }
+    std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let mut shipped_binaries: Vec<PathBuf> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
+    for bin in &o.bins {
+        let exe = built.join(format!("{bin}.exe"));
+        let bytes =
+            std::fs::read(&exe).map_err(|e| format!("{}: {e} (built? --no-build skips building)", exe.display()))?;
+        let facts = pe::parse(&bytes).map_err(|e| format!("{}: {e}", exe.display()))?;
+        check_machine(&exe, facts.machine, machine)?;
+        if !facts.resource_types.contains(&pe::RT_MANIFEST) || !facts.resource_types.contains(&pe::RT_VERSION) {
+            return Err(format!(
+                "{}: no manifest or version information inside: the package's build script should call \
+                 kompoz_platform::build::windows_resources (its DPI awareness, UTF-8 code page and long paths come \
+                 from the manifest)",
+                exe.display()
+            ));
+        }
+        if !facts.resource_types.contains(&pe::RT_GROUP_ICON) {
+            notes.push(format!("{bin}.exe has no icon (WindowsResources::icon): Windows' generic one is shown"));
+        }
+        copy(&exe, &out.join(format!("{bin}.exe")))?;
+        shipped_binaries.push(out.join(format!("{bin}.exe")));
+    }
+
+    // What it reads beside itself.
+    for include in &o.includes {
+        let source = package_dir.join(include);
+        let name = source.file_name().ok_or_else(|| format!("--include {include}: no file name"))?;
+        copy_tree(&source, &out.join(name))?;
+    }
+
+    // The software Vulkan.
+    let mut shipped_driver = None;
+    if o.software_driver {
+        let (lavapipe, loader) = (o.lavapipe.as_deref().unwrap_or(Path::new("")), o.vulkan_loader.as_deref());
+        let library = find_dll(lavapipe, "vulkan_lvp.dll", &arch)?;
+        let icd = icd_json(&library)?;
+        let api_version =
+            json_string(&std::fs::read_to_string(&icd).map_err(|e| format!("{}: {e}", icd.display()))?, "api_version")
+                .ok_or_else(|| format!("{}: no api_version", icd.display()))?;
+        copy_with_imports(&library, &out, machine, &mut shipped_binaries)?;
+        std::fs::write(out.join(format!("lvp_icd.{arch}.json")), icd_text(&api_version))
+            .map_err(|e| format!("lvp_icd.{arch}.json: {e}"))?;
+        let loader = find_dll(loader.unwrap_or(Path::new("")), "vulkan-1.dll", &arch)?;
+        let bytes = std::fs::read(&loader).map_err(|e| format!("{}: {e}", loader.display()))?;
+        check_machine(&loader, pe::parse(&bytes).map_err(|e| format!("{}: {e}", loader.display()))?.machine, machine)?;
+        copy(&loader, &out.join("vulkan-1.dll"))?;
+        shipped_binaries.push(out.join("vulkan-1.dll"));
+        shipped_driver = Some((api_version, lavapipe.to_path_buf()));
+    }
+
+    // No compiler runtime that isn't shipped.
+    let shipped_names: BTreeSet<String> = std::fs::read_dir(&out)
+        .map_err(|e| format!("{}: {e}", out.display()))?
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_ascii_lowercase())
+        .collect();
+    for binary in &shipped_binaries {
+        let bytes = std::fs::read(binary).map_err(|e| format!("{}: {e}", binary.display()))?;
+        let facts = pe::parse(&bytes).map_err(|e| format!("{}: {e}", binary.display()))?;
+        let missing: Vec<&String> = facts
+            .imports
+            .iter()
+            .filter(|dll| pe::is_toolchain_runtime(dll) && !shipped_names.contains(&dll.to_ascii_lowercase()))
+            .collect();
+        if !missing.is_empty() {
+            return Err(format!(
+                "{} imports {missing:?}, a compiler's runtime Windows doesn't have: build with the C runtime linked \
+                 in (MSVC: -Ctarget-feature=+crt-static, which this task sets) or ship it",
+                binary.display()
+            ));
+        }
+    }
+
+    // The licenses.
+    let licenses = out.join("licenses");
+    let write = |path: PathBuf, text: &str| -> Result<(), String> {
+        std::fs::create_dir_all(path.parent().unwrap_or(&licenses)).map_err(|e| format!("{}: {e}", path.display()))?;
+        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    for name in ["LICENSE", "NOTICE"] {
+        let text = std::fs::read_to_string(root.join(name)).map_err(|e| format!("{name}: {e}"))?;
+        write(licenses.join("KompozR").join(format!("{name}.txt")), &text)?;
+    }
+    if let Some((_, mesa_dir)) = &shipped_driver {
+        write(licenses.join("lavapipe").join("mesa.txt"), MESA)?;
+        write(licenses.join("lavapipe").join("Apache-2.0-WITH-LLVM-exception.txt"), APACHE_2_0_LLVM)?;
+        write(licenses.join("lavapipe").join("zlib.txt"), ZLIB)?;
+        write(licenses.join("lavapipe").join("zstd-BSD-3-Clause.txt"), ZSTD)?;
+        // (and whatever license files mesa-dist-win's archive has at its top)
+        for file in license_files(mesa_dir) {
+            let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            copy(&file, &licenses.join("lavapipe").join("mesa-dist-win").join(name))?;
+        }
+        write(licenses.join("vulkan-loader").join("vulkan-loader.txt"), VULKAN_LOADER)?;
+        write(licenses.join("vulkan-loader").join("Apache-2.0.txt"), APACHE_2_0)?;
+    }
+    for license in &o.licenses {
+        let source = package_dir.join(license);
+        let name = source.file_name().ok_or_else(|| format!("--license {license}: no file name"))?;
+        copy(&source, &licenses.join(&o.package).join(name))?;
+    }
+    let crates = crate_licenses(&cargo, root, &o.package, &target, &licenses.join("crates"))?;
+
+    // What is in the folder.
+    let notice = notice_text(&o, &version, shipped_driver.as_ref().map(|(v, _)| v.as_str()), &crates);
+    std::fs::write(out.join("NOTICE.txt"), notice.replace('\n', "\r\n")).map_err(|e| format!("NOTICE.txt: {e}"))?;
+    std::fs::write(out.join("README.txt"), readme_text(&o, &version, shipped_driver.is_some()).replace('\n', "\r\n"))
+        .map_err(|e| format!("README.txt: {e}"))?;
+    for note in &notes {
+        println!("windows-dist: note: {note}");
+    }
+    println!("windows-dist: {}", out.display());
+    Ok(())
+}
+
+/// The package's directory and version (`cargo pkgid`).
+fn package_of(cargo: &std::ffi::OsStr, root: &Path, package: &str) -> Result<(PathBuf, String), String> {
+    let output = Command::new(cargo)
+        .current_dir(root)
+        .args(["pkgid", "-p", package])
+        .output()
+        .map_err(|e| format!("cargo pkgid: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("cargo pkgid -p {package}: {}", String::from_utf8_lossy(&output.stderr)));
+    }
+    parse_pkgid(String::from_utf8_lossy(&output.stdout).trim()).ok_or_else(|| format!("{package}: not a path package"))
+}
+
+/// `path+file:///dir#name@1.2.3` (or `…#1.2.3`, the name the directory's) as the directory and the version.
+fn parse_pkgid(id: &str) -> Option<(PathBuf, String)> {
+    let rest = id.strip_prefix("path+file://")?;
+    let (path, fragment) = rest.split_once('#')?;
+    let version = fragment.rsplit_once('@').map_or(fragment, |(_, v)| v);
+    // (percent-decoded: a space is %20)
+    let bytes = path.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && let Some(b) = path.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())
+        {
+            decoded.push(b);
+            i += 3;
+            continue;
+        }
+        decoded.push(bytes[i]);
+        i += 1;
+    }
+    let mut path = String::from_utf8(decoded).ok()?;
+    // (Windows: file:///C:/dir)
+    if path.len() > 3 && path.as_bytes()[0] == b'/' && path.as_bytes()[2] == b':' {
+        path.remove(0);
+    }
+    Some((PathBuf::from(path), version.to_string()))
+}
+
+/// Cargo's target directory.
+fn target_dir(root: &Path) -> PathBuf {
+    match std::env::var_os("CARGO_TARGET_DIR").filter(|v| !v.is_empty()) {
+        Some(dir) => std::env::current_dir().map(|cwd| cwd.join(&dir)).unwrap_or_else(|_| PathBuf::from(dir)),
+        None => root.join("target"),
+    }
+}
+
+/// `cargo build` of the binaries; for MSVC with the C runtime linked in.
+fn build(cargo: &std::ffi::OsStr, root: &Path, o: &Options, target: &str, msvc: bool) -> Result<(), String> {
+    let mut command = Command::new(cargo);
+    command.current_dir(root).args(["build", "--target", target, "--profile", &o.profile, "-p", &o.package]);
+    for bin in &o.bins {
+        command.args(["--bin", bin]);
+    }
+    if msvc {
+        const CRT_STATIC: &str = "-Ctarget-feature=+crt-static";
+        // (RUSTFLAGS in the environment replaces the configuration's flags, which a --config would add to)
+        if let Some(flags) = std::env::var("CARGO_ENCODED_RUSTFLAGS").ok().filter(|f| !f.is_empty()) {
+            command.env("CARGO_ENCODED_RUSTFLAGS", format!("{flags}\x1f{CRT_STATIC}"));
+        } else if let Some(flags) = std::env::var("RUSTFLAGS").ok().filter(|f| !f.is_empty()) {
+            command.env("RUSTFLAGS", format!("{flags} {CRT_STATIC}"));
+        } else {
+            command.args(["--config", &format!("target.{target}.rustflags=[\"{CRT_STATIC}\"]")]);
+        }
+    }
+    let status = command.status().map_err(|e| format!("cargo build: {e}"))?;
+    if status.success() { Ok(()) } else { Err(format!("cargo build: {status}")) }
+}
+
+fn check_machine(path: &Path, found: u16, wanted: u16) -> Result<(), String> {
+    if found == wanted {
+        return Ok(());
+    }
+    Err(format!("{}: made for machine {found:#x}, not the target's {wanted:#x}", path.display()))
+}
+
+fn copy(from: &Path, to: &Path) -> Result<(), String> {
+    if let Some(parent) = to.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    std::fs::copy(from, to).map(|_| ()).map_err(|e| format!("{} → {}: {e}", from.display(), to.display()))
+}
+
+fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
+    if from.is_dir() {
+        let entries = std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))?;
+        for entry in entries.flatten() {
+            copy_tree(&entry.path(), &to.join(entry.file_name()))?;
+        }
+        Ok(())
+    } else {
+        copy(from, to)
+    }
+}
+
+/// DLL `name` for `arch`: `path` itself, or in it (directly, or in a folder of the architecture's: mesa-dist-win's
+/// `x64`, `arm64`, …; the SDK's runtime's `x64`).
+fn find_dll(path: &Path, name: &str, arch: &str) -> Result<PathBuf, String> {
+    if path.is_file() {
+        return Ok(path.to_path_buf());
+    }
+    if path.join(name).is_file() {
+        return Ok(path.join(name));
+    }
+    let folders: &[&str] = match arch {
+        "x86_64" => &["x64", "x86_64", "amd64"],
+        "aarch64" => &["arm64", "aarch64"],
+        _ => &["x86", "i686"],
+    };
+    let mut found = Vec::new();
+    find_files(path, name, 4, &mut found);
+    found
+        .into_iter()
+        .find(|p| {
+            p.parent().and_then(Path::file_name).is_some_and(|f| folders.iter().any(|a| f.eq_ignore_ascii_case(a)))
+        })
+        .ok_or_else(|| format!("no {name} for {arch} in {}", path.display()))
+}
+
+fn find_files(dir: &Path, name: &str, depth: usize, found: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if depth > 0 {
+                find_files(&path, name, depth - 1, found);
+            }
+        } else if entry.file_name().to_string_lossy().eq_ignore_ascii_case(name) {
+            found.push(path);
+        }
+    }
+}
+
+/// Lavapipe's driver file beside its library (`lvp_icd.x86_64.json`, `lvp_icd.json`, …).
+fn icd_json(library: &Path) -> Result<PathBuf, String> {
+    let dir = library.parent().unwrap_or(Path::new("."));
+    let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    entries
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            let name = p.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+            name.starts_with("lvp_icd") && name.ends_with(".json")
+        })
+        .ok_or_else(|| format!("no lvp_icd*.json beside {}", library.display()))
+}
+
+/// The driver file shipped: the library relative to it (the loader resolves a relative path against the file's
+/// directory), whatever path mesa-dist-win's names.
+fn icd_text(api_version: &str) -> String {
+    format!(
+        "{{\n    \"file_format_version\": \"1.0.1\",\n    \"ICD\": {{\n        \"library_path\": \".\\\\vulkan_lvp.dll\",\n        \
+         \"api_version\": \"{api_version}\"\n    }}\n}}\n"
+    )
+}
+
+/// The string value of `key` in a JSON text (the first; driver files are small and flat enough).
+fn json_string(text: &str, key: &str) -> Option<String> {
+    let at = text.find(&format!("\"{key}\""))? + key.len() + 2;
+    let rest = text[at..].trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?;
+    Some(rest[..rest.find('"')?].to_string())
+}
+
+/// `library` copied into `out`, with the DLLs it imports that are beside it (theirs too).
+fn copy_with_imports(library: &Path, out: &Path, machine: u16, shipped: &mut Vec<PathBuf>) -> Result<(), String> {
+    let name = library.file_name().ok_or("a library without a name")?;
+    let to = out.join(name);
+    if to.exists() {
+        return Ok(());
+    }
+    let bytes = std::fs::read(library).map_err(|e| format!("{}: {e}", library.display()))?;
+    let facts = pe::parse(&bytes).map_err(|e| format!("{}: {e}", library.display()))?;
+    check_machine(library, facts.machine, machine)?;
+    copy(library, &to)?;
+    shipped.push(to);
+    let dir = library.parent().unwrap_or(Path::new("."));
+    let beside: Vec<PathBuf> =
+        std::fs::read_dir(dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+    for import in &facts.imports {
+        if let Some(found) =
+            beside.iter().find(|p| p.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(import)))
+        {
+            copy_with_imports(found, out, machine, shipped)?;
+        }
+    }
+    Ok(())
+}
+
+/// The license files at the top of `dir` and in its `licenses` folder.
+fn license_files(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for d in [dir.to_path_buf(), dir.join("licenses")] {
+        let Ok(entries) = std::fs::read_dir(&d) else { continue };
+        for entry in entries.flatten() {
+            if entry.path().is_file() && is_license_name(&entry.file_name().to_string_lossy()) {
+                found.push(entry.path());
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+fn is_license_name(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    ["license", "licence", "copying", "notice", "copyright", "unlicense", "authors"].iter().any(|p| n.starts_with(p))
+        || n.contains("license")
+}
+
+/// A crate built into the program.
+#[derive(Debug, PartialEq)]
+struct Crate {
+    name: String,
+    version: String,
+    license: String,
+    repository: String,
+    /// Its license files copied (none: the crate has none in its source).
+    files: usize,
+}
+
+/// The crates of the package's dependency tree for `target` (`cargo tree`: normal dependencies, those built into the
+/// program; KompozR's own path crates left out, their license KompozR's), each crate's license files copied from
+/// its source in Cargo's registry into `into/<name>-<version>/`, and `into/../THIRD-PARTY.txt`'s list.
+fn crate_licenses(
+    cargo: &std::ffi::OsStr,
+    root: &Path,
+    package: &str,
+    target: &str,
+    into: &Path,
+) -> Result<Vec<Crate>, String> {
+    let output = Command::new(cargo)
+        .current_dir(root)
+        .args(["tree", "-p", package, "--target", target, "-e", "normal", "--prefix", "none", "--format"])
+        .arg("{p}\t{l}\t{r}")
+        .output()
+        .map_err(|e| format!("cargo tree: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("cargo tree: {}", String::from_utf8_lossy(&output.stderr)));
+    }
+    let registry_dirs = registry_sources();
+    let mut crates = parse_tree(&String::from_utf8_lossy(&output.stdout));
+    for c in &mut crates {
+        let source = registry_dirs.iter().map(|d| d.join(format!("{}-{}", c.name, c.version))).find(|d| d.is_dir());
+        let Some(source) = source else { continue };
+        for file in license_files(&source) {
+            let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            copy(&file, &into.join(format!("{}-{}", c.name, c.version)).join(name))?;
+            c.files += 1;
+        }
+    }
+    let mut list = String::from(
+        "The crates built into the program, with their licenses (their license files: crates/<name>-<version>/).\n\n",
+    );
+    for c in &crates {
+        let files = if c.files == 0 { " (no license file in its source)" } else { "" };
+        list.push_str(&format!("{} {}: {}{files}\n  {}\n", c.name, c.version, c.license, c.repository));
+    }
+    let list_path = into.parent().unwrap_or(into).join("THIRD-PARTY.txt");
+    std::fs::create_dir_all(into).map_err(|e| format!("{}: {e}", into.display()))?;
+    std::fs::write(&list_path, list.replace('\n', "\r\n")).map_err(|e| format!("{}: {e}", list_path.display()))?;
+    Ok(crates)
+}
+
+/// `cargo tree --prefix none --format "{p}\t{l}\t{r}"`'s lines as crates: path crates (`name v1 (/dir)`) left out,
+/// each once.
+fn parse_tree(text: &str) -> Vec<Crate> {
+    let mut seen = BTreeSet::new();
+    let mut crates = Vec::new();
+    for line in text.lines() {
+        let line = line.strip_suffix(" (*)").unwrap_or(line);
+        let mut fields = line.split('\t');
+        let (Some(package), license, repository) = (fields.next(), fields.next(), fields.next()) else { continue };
+        let mut words = package.split_whitespace();
+        let (Some(name), Some(version)) = (words.next(), words.next()) else { continue };
+        let rest: Vec<&str> = words.collect();
+        if rest.iter().any(|w| w.starts_with("(/") || w.starts_with("(file:") || w.get(2..3) == Some(":")) {
+            continue; // (a path crate: the workspace's)
+        }
+        let version = version.trim_start_matches('v').to_string();
+        if !seen.insert((name.to_string(), version.clone())) {
+            continue;
+        }
+        crates.push(Crate {
+            name: name.to_string(),
+            version,
+            license: license.unwrap_or_default().trim().to_string(),
+            repository: repository.unwrap_or_default().trim().to_string(),
+            files: 0,
+        });
+    }
+    crates.sort_by(|a, b| (&a.name, &a.version).cmp(&(&b.name, &b.version)));
+    crates
+}
+
+/// Cargo's registry source directories (`$CARGO_HOME/registry/src/*`).
+fn registry_sources() -> Vec<PathBuf> {
+    let home = std::env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| {
+        std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(|h| PathBuf::from(h).join(".cargo"))
+    });
+    let Some(src) = home.map(|h| h.join("registry").join("src")) else { return Vec::new() };
+    std::fs::read_dir(src).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect()).unwrap_or_default()
+}
+
+fn notice_text(o: &Options, version: &str, lavapipe: Option<&str>, crates: &[Crate]) -> String {
+    let mut t = format!(
+        "{} {version}\n\nBuilt with KompozR (Apache License, Version 2.0: licenses/KompozR/LICENSE.txt, and its NOTICE: \
+         licenses/KompozR/NOTICE.txt).\n",
+        o.package
+    );
+    if let Some(api) = lavapipe {
+        t.push_str(&format!(
+            "\nvulkan_lvp.dll and lvp_icd.*.json: Mesa's lavapipe (Vulkan {api} on the CPU), as mesa-dist-win builds \
+             it, MIT license, with LLVM (Apache-2.0 WITH LLVM-exception), zlib and Zstandard linked in: \
+             licenses/lavapipe/.\n\
+             vulkan-1.dll: Khronos' Vulkan loader, Apache License 2.0: licenses/vulkan-loader/.\n"
+        ));
+    }
+    if !o.licenses.is_empty() {
+        t.push_str(&format!("\nThe program's own: licenses/{}/.\n", o.package));
+    }
+    t.push_str(&format!(
+        "\n{} crates are built into the program, under their own licenses: licenses/THIRD-PARTY.txt, \
+         licenses/crates/.\n",
+        crates.len()
+    ));
+    t
+}
+
+fn readme_text(o: &Options, version: &str, software_driver: bool) -> String {
+    let exe = format!("{}.exe", o.bins[0]);
+    let mut t =
+        format!("{} {version} for Windows 10 and later.\n\nRun {exe}. Keep the files beside it together.\n", o.package);
+    if software_driver {
+        t.push_str(
+            "\nIt draws with Vulkan: the computer's own driver where it has one. Where it has none (a virtual machine, \
+             a remote session, an old GPU), it draws on the CPU with Mesa's lavapipe shipped here (vulkan_lvp.dll), \
+             for this program only: nothing is installed or registered on the system. vulkan-1.dll is used only where \
+             Windows has no Vulkan loader of its own. KOMPOZ_GPU_SOFTWARE=1 in the environment draws with lavapipe \
+             even where a driver exists.\n",
+        );
+    } else {
+        t.push_str("\nIt draws with Vulkan: the computer needs a Vulkan driver (its GPU's).\n");
+    }
+    t
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_are_read() {
+        let o =
+            parse_options(&["showcase", "--profile", "dev", "--include", "images", "--no-software-driver"]).unwrap();
+        assert_eq!(o.package, "showcase");
+        assert_eq!(o.profile, "dev");
+        assert_eq!(o.bins, vec!["showcase".to_string()]);
+        assert_eq!(o.includes, vec!["images".to_string()]);
+        assert!(!o.software_driver && o.build);
+        assert!(parse_options(&[]).is_err());
+        assert!(parse_options(&["a", "b"]).is_err());
+        assert!(parse_options(&["a", "--bin"]).is_err());
+    }
+
+    #[test]
+    fn package_ids_give_the_directory_and_version() {
+        assert_eq!(
+            parse_pkgid("path+file:///home/a%20b/examples/showcase#0.1.0"),
+            Some((PathBuf::from("/home/a b/examples/showcase"), "0.1.0".into()))
+        );
+        assert_eq!(
+            parse_pkgid("path+file:///C:/work/app#my-app@2.3.4"),
+            Some((PathBuf::from("C:/work/app"), "2.3.4".into()))
+        );
+        assert_eq!(parse_pkgid("registry+https://github.com/rust-lang/crates.io-index#ash@0.38.0"), None);
+    }
+
+    #[test]
+    fn the_driver_file_names_the_library_beside_it() {
+        let source = "{\n  \"ICD\": {\n    \"api_version\" : \"1.4.335\",\n    \"library_path\": \"C:\\\\mesa\\\\x64\\\\vulkan_lvp.dll\"\n  },\n  \"file_format_version\": \"1.0.0\"\n}";
+        assert_eq!(json_string(source, "api_version").as_deref(), Some("1.4.335"));
+        let text = icd_text("1.4.335");
+        assert_eq!(json_string(&text, "library_path").as_deref(), Some(".\\\\vulkan_lvp.dll"));
+        assert_eq!(json_string(&text, "api_version").as_deref(), Some("1.4.335"));
+    }
+
+    #[test]
+    fn the_tree_gives_the_registry_crates_once() {
+        let tree = "showcase v0.1.0 (/w/examples/showcase)\tApache-2.0\t\n\
+                    ash v0.38.0+1.3.281\tMIT OR Apache-2.0\thttps://github.com/ash-rs/ash\n\
+                    kompoz-gpu v0.1.0 (C:\\w\\crates\\kompoz-gpu)\tApache-2.0\t\n\
+                    ash v0.38.0+1.3.281\tMIT OR Apache-2.0\thttps://github.com/ash-rs/ash (*)\n\
+                    windows-implement v0.60.2 (proc-macro)\tMIT OR Apache-2.0\thttps://github.com/microsoft/windows-rs\n";
+        let crates = parse_tree(tree);
+        let names: Vec<(&str, &str)> = crates.iter().map(|c| (c.name.as_str(), c.version.as_str())).collect();
+        assert_eq!(names, vec![("ash", "0.38.0+1.3.281"), ("windows-implement", "0.60.2")]);
+        assert_eq!(crates[0].license, "MIT OR Apache-2.0");
+        assert_eq!(crates[0].repository, "https://github.com/ash-rs/ash");
+    }
+
+    #[test]
+    fn dlls_are_found_in_their_architectures_folder() {
+        let dir = std::env::temp_dir().join(format!("kompoz-windows-dist-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for arch in ["x64", "x86", "arm64"] {
+            std::fs::create_dir_all(dir.join(arch)).unwrap();
+            std::fs::write(dir.join(arch).join("vulkan_lvp.dll"), arch).unwrap();
+        }
+        assert_eq!(find_dll(&dir, "vulkan_lvp.dll", "x86_64").unwrap(), dir.join("x64").join("vulkan_lvp.dll"));
+        assert_eq!(find_dll(&dir, "vulkan_lvp.dll", "aarch64").unwrap(), dir.join("arm64").join("vulkan_lvp.dll"));
+        assert!(find_dll(&dir, "vulkan-1.dll", "x86_64").is_err());
+        let file = dir.join("x64").join("vulkan_lvp.dll");
+        assert_eq!(find_dll(&file, "vulkan_lvp.dll", "x86_64").unwrap(), file);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
