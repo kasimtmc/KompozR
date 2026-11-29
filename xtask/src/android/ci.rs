@@ -255,7 +255,7 @@ fn ime(o: &Options, out: &Path) -> Result<(), String> {
     adb(o, &["shell", "am", "force-stop", PACKAGE])?;
     adb(o, &["logcat", "-c"])?;
     let steps =
-        format!("click:{TAB};wait:3000;click:~{FIELD};awaitfocus:30000;wait:1000;log:focused;await:{TYPED}=30000");
+        format!("click:{TAB};wait:3000;click:~{FIELD};awaitfocus:30000;wait:1000;log:focused;await:{TYPED}=120000");
     let mut command = super::adb_command(o);
     let probe = command
         .args(["shell", &probe_command(o, &steps)])
@@ -277,10 +277,18 @@ fn ime(o: &Options, out: &Path) -> Result<(), String> {
     let mut ime = Ime::default();
     let mut typed = Ok(());
     if focused {
+        // (Each new state logged as it was read, with when: a failure's last read can be after the probe gave up
+        // and the app went.)
         let started = Instant::now();
+        let mut said = String::new();
         loop {
             ime = Ime::read(o);
-            if ime.ready() || started.elapsed() > Duration::from_secs(30) {
+            let now = ime.summary();
+            if now != said {
+                println!("ime: at {:.1} s: {now}", started.elapsed().as_secs_f32());
+                said = now;
+            }
+            if ime.ready() || started.elapsed() > Duration::from_secs(60) {
                 break;
             }
             std::thread::sleep(Duration::from_millis(500));
@@ -307,7 +315,7 @@ fn ime(o: &Options, out: &Path) -> Result<(), String> {
     if !focused {
         problems.push("the probe never said the field was focused".to_string());
     } else if !ime.ready() {
-        problems.push("the IME wasn't ready to type into the field within 30 s".to_string());
+        problems.push("the IME wasn't ready to type into the field within 60 s".to_string());
     } else if let Err(e) = typed {
         problems.push(e);
     }

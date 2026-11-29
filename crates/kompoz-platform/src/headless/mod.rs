@@ -145,7 +145,7 @@ impl HeadlessShared {
     }
 
     /// A held clock moved on by `by` (one running: held there).
-    pub fn advance_clock(&self, by: Duration) {
+    pub fn advance_clock(&self, by: std::time::Duration) {
         self.held_clock.set(Some(self.now() + by.as_nanos() as i64));
     }
 
