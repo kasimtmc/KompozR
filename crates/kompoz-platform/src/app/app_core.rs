@@ -1120,6 +1120,11 @@ impl<P: Platform> AppCore<P> {
             Event::Text(text) => {
                 host.text_input(text);
             }
+            // (A KEY_TYPED key event: the field's key handling types it, its composition ended first.)
+            &Event::KeyTyped { key, code_point, modifiers, from_soft_keyboard, .. } => {
+                let event = KeyEvent::with_code_point(key, KeyEventType::Unknown, code_point, modifiers);
+                host.send_key_event(KeyEvent { from_soft_keyboard, ..event });
+            }
             Event::Preedit { text, cursor } => match *cursor {
                 // (The caret after the composing text: Compose's plain SetComposingTextCommand; inside it, or a part
                 // of it highlighted: the selection set inside the composition after it.)

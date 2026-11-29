@@ -17,6 +17,7 @@ use kompoz_foundation::prelude::*;
 use kompoz_graphics::*;
 use kompoz_runtime::*;
 use kompoz_test::*;
+use kompoz_text::input::EditCommand;
 use kompoz_text::{TextRange, TextStyle};
 use kompoz_ui::focus::FocusRequester;
 use kompoz_ui::input::*;
@@ -1330,6 +1331,53 @@ fn soft_keyboard_keys_dont_restart_the_input_method() {
     assert_eq!(updates.0.borrow().last().cloned(), Some(("defter".to_string(), true)));
 }
 
+/// A key typed beside an input method (Android's hardware key, `input text`): the keyboard composes the word before
+/// the caret after each change (LatinIME's and Gboard's resumed suggestions: `setComposingRegion`), and the typed
+/// key event (Compose Android's typed KeyDown) ends that composition and goes after it — the word kept, the input
+/// method started over (`restartIme`: the content changed under its composition, not by a soft keyboard). An input
+/// method's own commit instead replaces its composition.
+fn a_typed_key_ends_the_composition_before_it() {
+    #[derive(Default)]
+    struct Updates(RefCell<Vec<(String, bool)>>);
+    impl PlatformCallbacks for Updates {
+        fn text_input_updated(&self, state: &kompoz_ui::platform::TextEditState, restart: bool) {
+            self.0.borrow_mut().push((state.text.clone(), restart));
+        }
+    }
+    let state = TextFieldState::new("");
+    let s = state.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        BasicTextField(s.clone(), modifier = Modifier.width(200.dp()).test_tag("f"));
+    }));
+    let updates = Rc::new(Updates::default());
+    rule.host().set_callbacks(updates.clone());
+    rule.on_node_with_tag("f").perform_click();
+    rule.wait_for_idle();
+    let typed = |c: char| {
+        rule.host().send_key_event(KeyEvent::with_code_point(Key::Unknown, KeyEventType::Unknown, c as i32, NONE));
+        rule.wait_for_idle();
+    };
+    let recompose_word = || {
+        let end = state.text().len();
+        rule.host().send_edit_commands(&[EditCommand::SetComposingRegion { start: 0, end }]);
+        rule.wait_for_idle();
+    };
+    typed('k');
+    assert_eq!(updates.0.borrow().last().cloned(), Some(("k".to_string(), false)));
+    for c in ['o', 'm'] {
+        recompose_word();
+        typed(c);
+    }
+    assert_eq!(state.text(), "kom");
+    assert_eq!(state.composition(), None);
+    assert_eq!(updates.0.borrow().last().cloned(), Some(("kom".to_string(), true)));
+    // The input method's commit: in its composition's place.
+    recompose_word();
+    rule.host().text_input("kitap");
+    rule.wait_for_idle();
+    assert_eq!(state.text(), "kitap");
+}
+
 /// C++ 21025's drawn half (its state half is WP2a's): a focused field draws its cursor (a line the cursor brush's
 /// color) at the caret, and a selection's highlight behind the text, not both. (Its highlight color was
 /// Material's primary; here the selection colors' default.)
@@ -1807,6 +1855,7 @@ tests!(
     a_fields_text_is_letter_spaced_too,
     text_field_state_holds_the_text,
     soft_keyboard_keys_dont_restart_the_input_method,
+    a_typed_key_ends_the_composition_before_it,
     a_field_draws_its_cursor_and_its_selection,
     output_transformation_formats_what_is_shown,
     input_transformations_change_or_refuse_what_is_typed,

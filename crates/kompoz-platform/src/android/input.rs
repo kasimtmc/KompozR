@@ -395,9 +395,12 @@ pub const FLAG_SOFT_KEYBOARD: i32 = 0x2;
 
 /// A key pressed or let go (`KeyEvent`'s code, its meta state, its flags, the character it types:
 /// `getUnicodeChar`, 0 for none; a dead key's accent composed by KompozView), at `time`: its key event (sent by an
-/// on-screen keyboard where its flags say so: Compose's `isFromSoftKeyboard`), and on a press what it types as text
-/// (none for a control character). Every key code is Compose's key (`Key(nativeKeyCode)`); a held key's repeats are
-/// presses again, as Android sends them.
+/// on-screen keyboard where its flags say so: Compose's `isFromSoftKeyboard`), and on a press what it types as typed
+/// key events (none for a control character): Compose Android's typed KeyDown, which the focused field types after
+/// ending the input method's composition — not an input method's commit, which would replace the composition (a
+/// soft keyboard composing the word before the caret, LatinIME's and Gboard's resumed suggestions: the key's
+/// character took the word's place). Every key code is Compose's key (`Key(nativeKeyCode)`); a held key's repeats
+/// are presses again, as Android sends them.
 pub fn key_events(code: i32, down: bool, meta: i32, flags: i32, typed: &str, time: i64) -> Vec<Event> {
     let key = Key::native(code);
     let modifiers = modifiers_of(meta);
@@ -411,7 +414,11 @@ pub fn key_events(code: i32, down: bool, meta: i32, flags: i32, typed: &str, tim
     // (Ctrl or Meta with a key is a shortcut, not typing; Alt types: AltGr's characters on some layouts.)
     let shortcut = modifiers.contains(KeyModifiers::Ctrl) || modifiers.contains(KeyModifiers::Meta);
     if down && !shortcut && !typed.is_empty() && !typed.chars().any(char::is_control) {
-        out.push(Event::Text(typed.to_string()));
+        // (Two characters where a dead key's accent doesn't go on the next: each typed.)
+        for c in typed.chars() {
+            let code_point = c as i32;
+            out.push(Event::KeyTyped { key, code_point, modifiers, time, from_soft_keyboard });
+        }
     }
     out
 }
@@ -632,7 +639,13 @@ mod tests {
                     time: 3,
                     from_soft_keyboard: false
                 },
-                Event::Text("A".into())
+                Event::KeyTyped {
+                    key: Key::A,
+                    code_point: 'A' as i32,
+                    modifiers: shift,
+                    time: 3,
+                    from_soft_keyboard: false
+                }
             ]
         );
         // Enter types nothing as text (the key event is the field's), nor does a key let go, nor a shortcut.

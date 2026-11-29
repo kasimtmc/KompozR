@@ -29,9 +29,10 @@ import android.view.accessibility.AccessibilityNodeInfo
  *   change types);
  * - `log:<text>`: `<text>` logged (tag kompoz-probe), for a run's driver to act on (`cargo xtask android ci-emulator`
  *   types with `adb shell input text` once the probe says the field is focused); `await:<text>=<ms>`: until a node
- *   says `<text>` (what was typed, arriving through the IME), at most `<ms>`; `awaitfocus:<ms>`: until a field of
- *   the app's window has the input focus, at most `<ms>` (a click's focus lands with a later frame: seconds on an
- *   emulator's software GPU, and keys typed before it go nowhere).
+ *   says `<text>` (what was typed, arriving through the IME), at most `<ms>`, the focused field's text logged as it
+ *   changes (`field: <text>`: the driver types a key once the field shows the one before); `awaitfocus:<ms>`:
+ *   until a field of the app's window has the input focus, at most `<ms>` (a click's focus lands with a later
+ *   frame: seconds on an emulator's software GPU, and keys typed before it go nowhere).
  *
  * Each line of the result is one finding; a step that fails says "FAIL" (the xtask fails the run on it).
  *
@@ -230,7 +231,15 @@ class A11yProbe : Instrumentation() {
             "await" -> {
                 val until = SystemClock.uptimeMillis() + (value.toLongOrNull() ?: 10_000)
                 var found: AccessibilityNodeInfo? = null
+                // (The focused field's text logged as it changes — `field: <text>` —: the driver types the next key
+                // once the field shows the last one; a failure says what the field ended with.)
+                var said: String? = null
                 while (found == null && SystemClock.uptimeMillis() < until) {
+                    val now = root(1_000)?.let(::focusedField)?.text?.toString()
+                    if (now != null && now != said) {
+                        said = now
+                        android.util.Log.i("kompoz-probe", "field: $now")
+                    }
                     found = try {
                         findNow(target, false)
                     } catch (e: IllegalStateException) {
@@ -238,7 +247,11 @@ class A11yProbe : Instrumentation() {
                         null
                     }
                 }
-                out.append(found?.let { "found " + line(it) } ?: "FAIL no node said \"$target\" in ${value}ms").append('\n')
+                val last = said?.let { "\"$it\"" }
+                out.append(
+                    found?.let { "found " + line(it) }
+                        ?: "FAIL no node said \"$target\" in ${value}ms (the focused field said $last)",
+                ).append('\n')
             }
             // The system's clipboard as another app sets and reads it (KompozClipboard's side is the app's).
             "setclip" -> {

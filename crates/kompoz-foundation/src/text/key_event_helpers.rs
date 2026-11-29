@@ -29,9 +29,10 @@ pub fn is_from_soft_keyboard(event: &KeyEvent) -> bool {
 }
 
 /// Whether `event` came from a physical keyboard (Compose's `isFromHardwareSource`: the desktop's keys are;
-/// Android's, those not from an on-screen keyboard).
+/// Android's, those not from an on-screen keyboard — the characters they type too, typed key events).
 pub fn is_from_hardware_source(event: &KeyEvent) -> bool {
-    matches!(event.r#type, KeyEventType::KeyDown | KeyEventType::KeyUp) && !event.from_soft_keyboard
+    let typed = is_typed_event(event);
+    (matches!(event.r#type, KeyEventType::KeyDown | KeyEventType::KeyUp) || typed) && !event.from_soft_keyboard
 }
 
 /// Whether `event` cancels a field's selection before the field sees it (Compose desktop's

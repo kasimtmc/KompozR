@@ -187,6 +187,18 @@ pub enum Event {
         time: i64,
         from_soft_keyboard: bool,
     },
+    /// A character a key types, for the focused field's key handling (Compose Android's typed KeyDown —
+    /// `isTypedEvent` —, Compose desktop's KEY_TYPED): the field ends an input method's composition and inserts it
+    /// where the selection is, as a key typed beside an input method does (a soft keyboard composing the word the
+    /// caret is in: the key goes after it). Not [`Event::Text`], which is an input method's commit and replaces
+    /// its composition. Sent after the key's [`Event::KeyDown`], with the same key, modifiers and source.
+    KeyTyped {
+        key: Key,
+        code_point: i32,
+        modifiers: KeyModifiers,
+        time: i64,
+        from_soft_keyboard: bool,
+    },
     /// Text typed (a key's, or an input method's commit).
     Text(String),
     /// An input method's composing text (its preedit; empty: none), its caret at byte `cursor.0` of it, or the part
@@ -310,7 +322,8 @@ impl Event {
             | Event::MouseUp { modifiers, .. }
             | Event::Wheel { modifiers, .. }
             | Event::KeyDown { modifiers, .. }
-            | Event::KeyUp { modifiers, .. } => Some(*modifiers),
+            | Event::KeyUp { modifiers, .. }
+            | Event::KeyTyped { modifiers, .. } => Some(*modifiers),
             _ => None,
         }
     }

@@ -793,9 +793,9 @@ mod on_macos {
             // minimizes any — its Dock does it — or the platform's window is at fault.)
             let minimizes = within(Duration::from_secs(30), |mtm| any_window(mtm, "Bir").isMiniaturized());
             if minimizes {
-                until("Bir's state minimized", |_| win::state("Bir").is_minimized().then_some(()));
+                followed("Bir's state minimized", "Bir", || win::state("Bir").is_minimized());
                 act(|mtm| any_window(mtm, "Bir").deminiaturize(None));
-                until("Bir's state restored", |_| (!win::state("Bir").is_minimized()).then_some(()));
+                followed("Bir's state restored", "Bir", || !win::state("Bir").is_minimized());
             } else {
                 let how = machine("Bir");
                 assert!(
@@ -886,6 +886,52 @@ mod on_macos {
         });
         report("states", verdict);
         ax::on_main(ax::quit);
+    }
+
+    /// Window `title`'s state follows what AppKit did to it (`done`, read on the main thread) within 30 s — without
+    /// the test waking the app's loop: AppKit tells some of it on its own time (miniaturize:'s end), and the platform
+    /// must wake its loop for that itself. If not, the failure says why: who AppKit tells (the window's delegate,
+    /// which must be the platform's view, answering the notification's methods), and whether the state follows once
+    /// the loop is woken (the notification came, the loop slept through it) or not even then (it never came, or went
+    /// elsewhere).
+    fn followed(what: &str, title: &'static str, done: impl Fn() -> bool + Send + Sync) {
+        if within(Duration::from_secs(30), |_| done()) {
+            return;
+        }
+        let told = ax::on_main(move |mtm| {
+            use objc2::runtime::{AnyObject, Sel};
+            let w = any_window(mtm, title);
+            let class = |o: Option<&AnyObject>| o.map_or("none".to_string(), |o| format!("{:?}", o.class().name()));
+            let delegate = w.delegate();
+            let delegate: Option<&AnyObject> = delegate.as_deref().map(|d| d.as_ref());
+            let view = w.contentView();
+            let view: Option<&AnyObject> = view.as_deref().map(|v| v.as_ref());
+            let same = matches!((delegate, view), (Some(d), Some(v)) if std::ptr::eq(d, v));
+            let answers = |name: &std::ffi::CStr| {
+                // SAFETY: NSObject's respondsToSelector: on the delegate (an NSObject).
+                delegate.is_some_and(|d| -> bool {
+                    unsafe { objc2::msg_send![d, respondsToSelector: Sel::register(name)] }
+                })
+            };
+            format!(
+                "AppKit: minimized {}, zoomed {}, visible {}; its delegate {} (its view {}: the same {same}), \
+                 answering windowDidMiniaturize: {}, windowDidDeminiaturize: {}",
+                w.isMiniaturized(),
+                w.isZoomed(),
+                w.isVisible(),
+                class(delegate),
+                class(view),
+                answers(c"windowDidMiniaturize:"),
+                answers(c"windowDidDeminiaturize:"),
+            )
+        });
+        act(|_| ());
+        let after_wake = within(Duration::from_secs(5), |_| done());
+        panic!(
+            "{what}: not within 30 s ({told}; {}; {})",
+            if after_wake { "followed once the test woke the loop" } else { "not even once the test woke the loop" },
+            machine(title)
+        );
     }
 
     /// The app's window titled `title`, visible or not (a minimized one isn't).

@@ -169,8 +169,19 @@ impl WindowState {
         }
     }
 
+    /// An event for the window's core, the loop woken for it: AppKit tells many of them on its own time, not while
+    /// handling an event of the queue — a window's miniaturize: or full screen when its animation ends, its key
+    /// state as another app comes forward —, and the loop, waiting for the next event with no frame due (a minimized
+    /// window has none), would leave them unhandled until something else came (on CI's Macs nothing does). Once per
+    /// batch: the first event since the loop took the last ones.
     pub(super) fn push(&self, event: Event) {
-        self.events.borrow_mut().push_back(event);
+        let mut events = self.events.borrow_mut();
+        let first = events.is_empty();
+        events.push_back(event);
+        drop(events);
+        if first {
+            wake_loop();
+        }
     }
 
     pub(super) fn take_events(&self) -> Vec<Event> {

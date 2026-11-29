@@ -369,8 +369,16 @@ impl Shared {
         }
     }
 
+    /// An event of the app's own, the loop woken for it (the system's notifications come on their own time: see
+    /// `WindowState::push`). Once per batch.
     pub(super) fn push(&self, route: Route, event: Event) {
-        self.routed.borrow_mut().push_back((route, event));
+        let mut routed = self.routed.borrow_mut();
+        let first = routed.is_empty();
+        routed.push_back((route, event));
+        drop(routed);
+        if first {
+            wake_loop();
+        }
     }
 
     /// The events gathered since, each for its window.

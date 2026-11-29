@@ -12,7 +12,8 @@
 //! - `a11y`: the probe's dump and `uiautomator dump`'s tree (`cargo xtask android a11y`);
 //! - `ime`: a field clicked and focused (the probe), the IME ready (`dumpsys input_method`: the keyboard shown, served
 //!   to the app's view; `dumpsys window`: the app's window focused), `adb shell input text` typed
-//!   into it through the IME, and the text there (the probe's `await`);
+//!   into it through the IME a key at a time (each once the field shows the one before), and the text there (the
+//!   probe's `await`);
 //! - `deep-link`: `kompoz://places` opening its screen, cold and in the running app (onNewIntent);
 //! - `process-death`: a tab chosen, HOME, `am kill` (the process gone), the app relaunched: the tab still chosen
 //!   (its saved state restored);
@@ -270,6 +271,7 @@ fn ime(o: &Options, out: &Path) -> Result<(), String> {
         std::thread::sleep(Duration::from_millis(500));
     };
     let mut ime = Ime::default();
+    let mut typed = Ok(());
     if focused {
         let started = Instant::now();
         loop {
@@ -280,7 +282,7 @@ fn ime(o: &Options, out: &Path) -> Result<(), String> {
             std::thread::sleep(Duration::from_millis(500));
         }
         if ime.ready() {
-            adb(o, &["shell", "input", "text", TYPED])?;
+            typed = type_key_by_key(o);
         }
     }
     let output = probe.wait_with_output().map_err(|e| format!("adb: {e}"))?;
@@ -295,6 +297,8 @@ fn ime(o: &Options, out: &Path) -> Result<(), String> {
         problems.push("the probe never said the field was focused".to_string());
     } else if !ime.ready() {
         problems.push("the IME wasn't ready to type into the field within 30 s".to_string());
+    } else if let Err(e) = typed {
+        problems.push(e);
     }
     if problems.is_empty() {
         return Ok(());
@@ -310,6 +314,40 @@ fn ime(o: &Options, out: &Path) -> Result<(), String> {
         .collect();
     problems.push(format!("when typed: {}; ANRs: {anrs:?}", ime.summary()));
     Err(problems.join("\n"))
+}
+
+/// [`TYPED`] typed a key at a time (`input text` of one character), each once the field shows the one before (the
+/// probe logs `field: <text>` as the focused field's text changes), so a key lost says which and what the field
+/// had. Not all at once: the keyboards compose the word before the caret after each key (LatinIME's and Gboard's
+/// resumed suggestions: `setComposingRegion`), the next key ends that composition and starts the input method over
+/// (Compose's `restartIme`), and `input text` injects its keys back to back — on CI's software GPU (seconds a
+/// frame) they arrive while the keyboard restarts. A person types a key per frame or slower; so does this.
+fn type_key_by_key(o: &Options) -> Result<(), String> {
+    let mut shown = String::new();
+    for (i, c) in TYPED.char_indices() {
+        adb(o, &["shell", "input", "text", &c.to_string()])?;
+        let want = &TYPED[..i + c.len_utf8()];
+        let started = Instant::now();
+        loop {
+            let log = adb_output(o, &["logcat", "-d", "-s", "kompoz-probe:*"], None).unwrap_or_default();
+            if let Some(last) = last_field_text(&String::from_utf8_lossy(&log)) {
+                shown = last.to_string();
+            }
+            if shown == want {
+                break;
+            }
+            if started.elapsed() > Duration::from_secs(20) {
+                return Err(format!("typed \"{want}\" a key at a time, the field showed \"{shown}\" after 20 s"));
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    }
+    Ok(())
+}
+
+/// The focused field's text the probe logged last (`… kompoz-probe: field: <text>`).
+fn last_field_text(log: &str) -> Option<&str> {
+    log.lines().filter_map(|l| l.split_once("kompoz-probe: field: ").map(|(_, t)| t.trim_end())).next_back()
 }
 
 /// What the IME and the window manager say (`dumpsys input_method`, `dumpsys window`).
@@ -435,7 +473,7 @@ fn rotation(workspace: &Path, o: &Options, device: &Device, out: &Path) -> Resul
 
 #[cfg(test)]
 mod tests {
-    use super::{Ime, density, focused_window, keyboard_shown, script, served_view};
+    use super::{Ime, density, focused_window, keyboard_shown, last_field_text, script, served_view};
 
     #[test]
     fn densities_and_the_keyboard_are_read_from_their_dumps() {
@@ -452,6 +490,15 @@ mod tests {
     }
 
     /// As an API 34 emulator's `dumpsys input_method` and `dumpsys window` say them (cut).
+    #[test]
+    fn the_field_s_text_is_read_from_the_probe_s_log() {
+        let log = "11-29 13:34:14.735  4030  4045 I kompoz-probe: focused\n\
+            11-29 13:34:15.001  4030  4045 I kompoz-probe: field: k\n\
+            11-29 13:34:15.402  4030  4045 I kompoz-probe: field: ko\r\n";
+        assert_eq!(last_field_text(log), Some("ko"));
+        assert_eq!(last_field_text("11-29 13:34:14.735  4030  4045 I kompoz-probe: focused\n"), None);
+    }
+
     #[test]
     fn the_ime_is_ready_when_shown_served_to_the_app_and_its_window_focused() {
         let input_method = "    fallbackInputConnection=RemoteInputConnectionImpl{… mServedView=null}\n  \
