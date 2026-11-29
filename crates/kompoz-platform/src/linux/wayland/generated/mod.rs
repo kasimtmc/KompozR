@@ -16,8 +16,10 @@ pub mod tablet_v2;
 pub mod text_input_unstable_v3;
 pub mod viewporter;
 pub mod wayland;
+pub mod wlr_layer_shell_unstable_v1;
 pub mod xdg_activation_v1;
 pub mod xdg_decoration_unstable_v1;
+pub mod xdg_output_unstable_v1;
 pub mod xdg_shell;
 pub mod xdg_toplevel_icon_v1;
 
@@ -30,8 +32,10 @@ pub use self::tablet_v2::*;
 pub use self::text_input_unstable_v3::*;
 pub use self::viewporter::*;
 pub use self::wayland::*;
+pub use self::wlr_layer_shell_unstable_v1::*;
 pub use self::xdg_activation_v1::*;
 pub use self::xdg_decoration_unstable_v1::*;
+pub use self::xdg_output_unstable_v1::*;
 pub use self::xdg_shell::*;
 pub use self::xdg_toplevel_icon_v1::*;
 
@@ -67,8 +71,10 @@ pub enum Event {
     WlKeyboard(WlKeyboardEvent),
     WlTouch(WlTouchEvent),
     WlOutput(WlOutputEvent),
+    ZwlrLayerSurfaceV1(ZwlrLayerSurfaceV1Event),
     XdgActivationTokenV1(XdgActivationTokenV1Event),
     ZxdgToplevelDecorationV1(ZxdgToplevelDecorationV1Event),
+    ZxdgOutputV1(ZxdgOutputV1Event),
     XdgWmBase(XdgWmBaseEvent),
     XdgSurface(XdgSurfaceEvent),
     XdgToplevel(XdgToplevelEvent),
@@ -122,12 +128,14 @@ impl Event {
             b"wl_keyboard" => Event::WlKeyboard(WlKeyboardEvent::decode(opcode, &mut args)?),
             b"wl_touch" => Event::WlTouch(WlTouchEvent::decode(opcode, &mut args)?),
             b"wl_output" => Event::WlOutput(WlOutputEvent::decode(opcode, &mut args)?),
+            b"zwlr_layer_surface_v1" => Event::ZwlrLayerSurfaceV1(ZwlrLayerSurfaceV1Event::decode(opcode, &mut args)?),
             b"xdg_activation_token_v1" => {
                 Event::XdgActivationTokenV1(XdgActivationTokenV1Event::decode(opcode, &mut args)?)
             }
             b"zxdg_toplevel_decoration_v1" => {
                 Event::ZxdgToplevelDecorationV1(ZxdgToplevelDecorationV1Event::decode(opcode, &mut args)?)
             }
+            b"zxdg_output_v1" => Event::ZxdgOutputV1(ZxdgOutputV1Event::decode(opcode, &mut args)?),
             b"xdg_wm_base" => Event::XdgWmBase(XdgWmBaseEvent::decode(opcode, &mut args)?),
             b"xdg_surface" => Event::XdgSurface(XdgSurfaceEvent::decode(opcode, &mut args)?),
             b"xdg_toplevel" => Event::XdgToplevel(XdgToplevelEvent::decode(opcode, &mut args)?),

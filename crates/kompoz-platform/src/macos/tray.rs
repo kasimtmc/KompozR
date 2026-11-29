@@ -5,7 +5,8 @@
 //! [`Event::TrayMenuItem`].
 //!
 //! Clicks as Compose Desktop's Tray says for macOS: a left click opens the menu, a right click (or a Control-click)
-//! is its `on_action` ([`Event::TrayAction`]); a tray icon without a menu gives `on_action` to the left click too (a
+//! is its `on_action` ([`Event::TrayAction`], given where the status item is: its bottom's middle, a tray icon's
+//! panel's anchor); a tray icon without a menu gives `on_action` to the left click too (a
 //! click that would do nothing otherwise). Pressed without the mouse (VoiceOver, Full Keyboard Access) it acts as a
 //! left click. The menu is also the button's contextual menu: what assistive technologies' "show menu" opens.
 //!
@@ -19,6 +20,7 @@ use super::app::{Shared, wake_loop};
 use super::desktop::{Press, TrayClick, tray_click};
 use super::{Route, services};
 use crate::app::{Event, TrayIcon};
+use kompoz_graphics::IntOffset;
 use objc2::rc::Retained;
 use objc2::{MainThreadOnly, sel};
 use objc2_app_kit::{
@@ -148,7 +150,8 @@ impl Trays {
                 item.setMenu(None);
             }
             _ => {
-                shared.push(Route::App, Event::TrayAction { tray: id });
+                let at = status_item_anchor(shared, &item);
+                shared.push(Route::App, Event::TrayAction { tray: id, at });
                 wake_loop();
             }
         }
@@ -162,6 +165,17 @@ impl Trays {
             wake_loop();
         }
     }
+}
+
+/// Where a status item is, for a panel opened at it (`WindowPopup`'s anchor): the middle of its bottom edge, points
+/// of the desktop's space (from the first screen's top left, down: what `Platform::set_position` takes); none where
+/// its button has no window.
+fn status_item_anchor(shared: &Shared, item: &NSStatusItem) -> Option<IntOffset> {
+    let button = item.button(shared.mtm)?;
+    let frame = button.window()?.frame();
+    let top = services::primary_screen_height(shared.mtm);
+    let x = frame.origin.x + frame.size.width / 2.0;
+    Some(IntOffset { x: x.round() as i32, y: (top - frame.origin.y).round() as i32 })
 }
 
 /// The button showing tray icon `tray`: its picture (its tooltip as text where it has none), its tooltip, what

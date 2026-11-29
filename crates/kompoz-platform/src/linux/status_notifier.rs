@@ -4,7 +4,9 @@
 //! `com.canonical.dbusmenu`; the desktop's notifications through `org.freedesktop.Notifications`' `Notify` (KDE's,
 //! GNOME's, mako, dunst: there with no tray too). Our own D-Bus client ([`dbus`](super::dbus)), on a thread of its
 //! own; what the user does with them (an icon activated, a menu item clicked) told to the platform's loop (a wake)
-//! as [`Event::TrayAction`] and [`Event::TrayMenuItem`], whose turn runs the request's callbacks.
+//! as [`Event::TrayAction`] and [`Event::TrayMenuItem`], whose turn runs the request's callbacks. An activation's
+//! x and y (where the host has the icon: KDE's) go with its action, a tray icon's panel's anchor (none where the host
+//! sends (0, 0), as hosts that don't know do).
 //!
 //! A notification is sent with the server's "default" action (what a click on it invokes, its `ActionInvoked`), so
 //! that a click on it is its tray icon's `on_action`, as Compose Desktop's AWT TrayIcon has a click on its message
@@ -25,6 +27,7 @@ use super::dbus::{Connection, MatchRule, Message, MessageType, Type, Value, erro
 use super::desktop::Notify;
 use super::sys;
 use crate::app::{Event, TrayIcon, TrayMenuItem};
+use kompoz_graphics::IntOffset;
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::window::{MenuItemKind, Notification, NotificationType, WindowId};
 use std::os::fd::{AsFd, OwnedFd};
@@ -360,7 +363,7 @@ fn run(shared: &Shared, wake: &OwnedFd, address: &str) {
                 if m.is_signal(NOTIFICATIONS, "NotificationClosed") {
                     notifications.closed(id);
                 } else if let Some(tray) = notifications.clicked(id, m.arg(1).and_then(Value::as_str).unwrap_or("")) {
-                    shared.state().actions.push(Event::TrayAction { tray });
+                    shared.state().actions.push(Event::TrayAction { tray, at: None });
                     (shared.notify)();
                 }
             }
@@ -767,9 +770,13 @@ fn answer(shared: &Shared, state: &mut State, path: &str, interface: &str, membe
     }
     if item.is_some() && interface == ITEM {
         // Activate (a click), SecondaryActivate (a middle click): the icon's on_action. ContextMenu (the host shows
-        // the menu itself from Menu) and Scroll do nothing.
+        // the menu itself from Menu) and Scroll do nothing. Its x, y: where the host has the icon (KDE's), a popup's
+        // anchor; (0, 0) where it doesn't know, as such hosts send.
         if member == "Activate" || member == "SecondaryActivate" {
-            state.actions.push(Event::TrayAction { tray: icon.icon.id });
+            let x = call.arg(0).and_then(Value::as_i32).unwrap_or(0);
+            let y = call.arg(1).and_then(Value::as_i32).unwrap_or(0);
+            let at = (x != 0 || y != 0).then_some(IntOffset { x, y });
+            state.actions.push(Event::TrayAction { tray: icon.icon.id, at });
         }
         return Ok(Some(Vec::new()));
     }

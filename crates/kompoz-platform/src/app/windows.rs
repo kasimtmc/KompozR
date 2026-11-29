@@ -149,9 +149,9 @@ impl<P: Platform> AppWindows<P> {
     /// is dropped.
     pub fn handle(&mut self, id: WindowId, event: &Event) {
         match event {
-            Event::TrayAction { tray } => {
-                if let Some(r) = self.tray_request(*tray) {
-                    r.action();
+            &Event::TrayAction { tray, at } => {
+                if let Some(r) = self.tray_request(tray) {
+                    r.action(at);
                 }
             }
             // (A menu bar's item: to the window it is in, whichever platform window it came through.)

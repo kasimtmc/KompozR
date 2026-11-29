@@ -28,7 +28,7 @@ use super::tray::TrayRequest;
 use crate::alignment::Alignment;
 use crate::draw::Painter;
 use crate::input::KeyEvent;
-use kompoz_graphics::{Dp, DpSize};
+use kompoz_graphics::{Dp, DpSize, IntOffset};
 use kompoz_runtime::{
     DisposableEffect, KompozitionLocal, KompozitionLocalContext, MutableState, SavedValue, Saver, SideEffect,
     current_kompozition_local_context, kompozable, kompozable_block, mutable_confined_state_of,
@@ -126,6 +126,46 @@ impl WindowPositionArgs for Alignment {
     fn position(self) -> WindowPosition {
         WindowPosition::Aligned(self)
     }
+}
+
+/// A window shown as a tray icon's panel ([`Window`]'s `popup`, as the panels' own applets are; C++'s WindowPopup):
+/// no title bar, above the other windows, out of the taskbar, placed next to `anchor` (screen coordinates as the
+/// platform has them: [`Tray`](super::Tray)'s `on_action` gives them; none: where the platform puts it). Its
+/// `on_close_request` is called as Escape goes unused in it, and as it loses the keyboard's focus (a click elsewhere;
+/// not in its first 300 ms, when the click on the icon that opened it may still be taking the focus) unless
+/// `dismiss_on_focus_loss` is false (as Compose's `PopupProperties`' `dismissOnClickOutside`: a file dragged to it
+/// from a file manager, whose click takes the focus, leaves it open; the app closes it itself, its icon clicked
+/// again). `focus_on_hover` gives it the keyboard as the pointer comes over it, not only as it is clicked (its
+/// shortcuts, Ctrl+V, without a click).
+///
+/// Wayland: a wlr-layer-shell surface on the anchor's output, at its edge nearer the anchor (the panel's), the
+/// keyboard on demand — exclusive while the pointer is on it with `focus_on_hover` —; where the compositor has no
+/// layer-shell (GNOME) a plain undecorated window, which can't take the keyboard on hover (the compositor gives it as
+/// it is clicked). X11: an undecorated utility window kept above, out of the taskbar and the pager, in the anchor's
+/// monitor's work area (the input focus set as the pointer enters). Windows: a `WS_POPUP` tool window, topmost, in
+/// the work area (made the foreground window as the mouse comes). macOS: a window at the pop-up menus' level (the key
+/// window, the app activated, as the pointer comes). Read as the window opens.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct WindowPopup {
+    pub anchor: Option<IntOffset>,
+    pub dismiss_on_focus_loss: bool,
+    pub focus_on_hover: bool,
+}
+
+impl Default for WindowPopup {
+    fn default() -> Self {
+        WindowPopup { anchor: None, dismiss_on_focus_loss: true, focus_on_hover: false }
+    }
+}
+
+/// A tray icon's panel's popup (C++'s `WindowPopup(anchor = at, dismissOnFocusLoss =, focusOnHover =)`).
+#[kompoz_runtime::named(type)]
+pub fn WindowPopup(
+    #[default(None)] anchor: Option<IntOffset>,
+    #[default(true)] dismiss_on_focus_loss: bool,
+    #[default(false)] focus_on_hover: bool,
+) -> WindowPopup {
+    WindowPopup { anchor, dismiss_on_focus_loss, focus_on_hover }
 }
 
 /// A window's state (Compose Desktop's WindowState), observable and set from code (the window follows at its next
@@ -301,6 +341,8 @@ pub struct WindowProperties {
     pub enabled: bool,
     pub focusable: bool,
     pub always_on_top: bool,
+    /// A tray icon's panel ([`WindowPopup`]; none: a window of its own). Read as it opens.
+    pub popup: Option<WindowPopup>,
 }
 
 impl PartialEq for WindowProperties {
@@ -319,6 +361,7 @@ impl PartialEq for WindowProperties {
             && self.enabled == o.enabled
             && self.focusable == o.focusable
             && self.always_on_top == o.always_on_top
+            && self.popup == o.popup
     }
 }
 
@@ -334,6 +377,7 @@ impl fmt::Debug for WindowProperties {
             .field("enabled", &self.enabled)
             .field("focusable", &self.focusable)
             .field("always_on_top", &self.always_on_top)
+            .field("popup", &self.popup)
             .finish()
     }
 }
@@ -350,6 +394,7 @@ impl Default for WindowProperties {
             enabled: true,
             focusable: true,
             always_on_top: false,
+            popup: None,
         }
     }
 }
@@ -718,6 +763,8 @@ impl ComposeWindow {
 /// the window's (X11's `_NET_WM_ICON`; Wayland's xdg-toplevel-icon, else the app's by its desktop entry; macOS's Dock
 /// shows the main window's, else the first window's that has one; Windows: its taskbar button's, its caption's and
 /// Alt+Tab's, at the sizes of the window's DPI).
+/// `popup` makes it a tray icon's panel, at the point the icon was clicked ([`WindowPopup`]: no title bar, above the
+/// others, closed as Escape goes unused or the focus goes elsewhere — C++'s).
 /// `on_preview_key_event` and `on_key_event` see the window's keys before and after its focused path. Its menu bar:
 /// [`FrameWindowScope::MenuBar`].
 #[kompozable]
@@ -733,6 +780,7 @@ pub fn Window(
     #[default(true)] enabled: bool,
     #[default(true)] focusable: bool,
     #[default(false)] always_on_top: bool,
+    #[default(None)] popup: Option<WindowPopup>,
     #[default(|_: &KeyEvent| false)] on_preview_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     #[default(|_: &KeyEvent| false)] on_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     content: impl Fn(&FrameWindowScope) + 'static,
@@ -748,6 +796,7 @@ pub fn Window(
         enabled,
         focusable,
         always_on_top,
+        popup,
     };
     let content: WindowContent = Rc::new(content);
     let locals = current_kompozition_local_context();

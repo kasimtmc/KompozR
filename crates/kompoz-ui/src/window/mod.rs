@@ -12,7 +12,8 @@
 //! Windows of the desktop's (Compose Desktop's `Window`, `WindowState`, `application`'s `ApplicationScope`:
 //! [`application`]; `singleWindowApplication`'s scope), its tray icons and notifications ([`tray`]), their menus and
 //! a window's menu bar ([`menu`], [`FrameWindowScope::MenuBar`]) are asked for here and shown by the platform's app
-//! core.
+//! core; a tray icon's panel too (`Window(popup = WindowPopup(anchor = at))` at the point its `on_action` is given:
+//! [`WindowPopup`], C++'s).
 
 pub mod application;
 mod desktop_popup;
@@ -23,15 +24,16 @@ pub mod tray;
 
 pub use application::{
     ApplicationControl, ApplicationScope, ComposeWindow, FrameWindowScope, LocalWindowRegistry,
-    SingleWindowApplicationScope, Window, WindowContent, WindowId, WindowPlacement, WindowPosition, WindowPositionArgs,
-    WindowProperties, WindowRegistry, WindowRequest, WindowScope, WindowState, exit_application, is_tray_supported,
-    remember_window_state, set_application_control,
+    SingleWindowApplicationScope, Window, WindowContent, WindowId, WindowPlacement, WindowPopup, WindowPosition,
+    WindowPositionArgs, WindowProperties, WindowRegistry, WindowRequest, WindowScope, WindowState, exit_application,
+    is_tray_supported, remember_window_state, set_application_control,
 };
 pub use menu::{
     KeyShortcut, MenuBarScope, MenuItem, MenuItemKind, MenuScope, item_at, same_items, shortcut_item, shortcut_matches,
 };
 pub use tray::{
-    Notification, NotificationType, Tray, TrayRequest, TrayState, remember_notification, remember_tray_state,
+    NoTrayAction, Notification, NotificationType, Tray, TrayAction, TrayRequest, TrayState, remember_notification,
+    remember_tray_state,
 };
 
 pub use desktop_popup::{

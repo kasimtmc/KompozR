@@ -128,7 +128,7 @@ impl Input {
                     _ => Vec::new(),
                 }
             }
-            &XiEvent::Crossing { enter, source, x, y, mode, mods } => {
+            &XiEvent::Crossing { enter, source, x, y, mode, mods, .. } => {
                 self.devices.forget_positions(source);
                 if mode != XI_NOTIFY_NORMAL && mode != XI_NOTIFY_UNGRAB {
                     return Vec::new();
@@ -257,7 +257,8 @@ mod tests {
         // A valuator not a scroll axis (0: x) moves nothing.
         assert_eq!(input.events(&device(XI_MOTION, 0, 0, vec![(0, 50.0)]), 7).len(), 1);
         // Left and come back: the next value is a start again.
-        let leave = XiEvent::Crossing { enter: false, source: 11, x: 0.0, y: 0.0, mode: XI_NOTIFY_NORMAL, mods: 0 };
+        let leave =
+            XiEvent::Crossing { enter: false, source: 11, x: 0.0, y: 0.0, mode: XI_NOTIFY_NORMAL, mods: 0, time: 0 };
         assert_eq!(input.events(&leave, 8), [Event::PointerLeft]);
         assert_eq!(input.events(&device(XI_MOTION, 0, 0, vec![(3, 900.0)]), 9).len(), 1);
         let up = input.events(&device(XI_MOTION, 0, 0, vec![(3, 885.0)]), 10);
@@ -295,12 +296,13 @@ mod tests {
         assert_eq!(t(&mut input, XI_TOUCH_BEGIN), [Event::TouchDown { pointer: 7, x: 10.0, y: 20.0, time: 3 }]);
         assert_eq!(t(&mut input, XI_TOUCH_UPDATE), [Event::TouchMove { pointer: 7, x: 10.0, y: 20.0, time: 3 }]);
         assert_eq!(t(&mut input, XI_TOUCH_END), [Event::TouchUp { pointer: 7, x: 10.0, y: 20.0, time: 3 }]);
-        let enter = XiEvent::Crossing { enter: true, source: 11, x: 4.0, y: 5.0, mode: XI_NOTIFY_UNGRAB, mods: 1 };
+        let enter =
+            XiEvent::Crossing { enter: true, source: 11, x: 4.0, y: 5.0, mode: XI_NOTIFY_UNGRAB, mods: 1, time: 0 };
         assert_eq!(
             input.events(&enter, 4),
             [Event::MouseMove { x: 4.0, y: 5.0, modifiers: KeyModifiers::Shift, time: 4 }]
         );
-        let grabbed = XiEvent::Crossing { enter: false, source: 11, x: 0.0, y: 0.0, mode: 1, mods: 0 };
+        let grabbed = XiEvent::Crossing { enter: false, source: 11, x: 0.0, y: 0.0, mode: 1, mods: 0, time: 0 };
         assert!(input.events(&grabbed, 5).is_empty());
         let pinch = |evtype, scale, delta_angle| XiEvent::Pinch { evtype, x: 1.0, y: 2.0, scale, delta_angle, mods: 0 };
         assert_eq!(input.events(&pinch(XI_GESTURE_PINCH_BEGIN, 1.0, 0.0), 6), [Event::PinchBegin { x: 1.0, y: 2.0 }]);

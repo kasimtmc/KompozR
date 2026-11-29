@@ -27,7 +27,7 @@ pub use kompoz_gpu::device::GpuPriority;
 pub use menu_bar::{MENU_BAR_HEIGHT, MENU_BAR_ID, MenuBarColors, MenuBarFrame, MenuBarView, MenuNav};
 pub use platform::{
     MenuBarShown, Metrics, Platform, TitleBar, TitleBarStyle, TrayIcon, TrayImage, TrayMenuItem, WindowAction,
-    WindowButton, WindowSpec,
+    WindowButton, WindowSpec, popup_position,
 };
 pub use title_bar::{
     CaptionPart, TITLE_BAR_BUTTON, TITLE_BAR_GAP, TITLE_BAR_HEIGHT, TITLE_BAR_ID, TitleBarColors,

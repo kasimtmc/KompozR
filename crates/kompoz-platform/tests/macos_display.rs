@@ -21,6 +21,9 @@
 //! - two tray icons read from the status bar (NSStatusItems: their tooltips, their pictures' sizes for 1x and 2x, the
 //!   first's menu with its separator, checked item and submenu), the menu's item chosen (its `on_click`), the second's
 //!   button pressed (its `on_action`, which takes it away); a notification sent from the bare program (osascript's);
+//! - a tray icon's panel (`Window(popup = WindowPopup(…))`): opened below its status item as its button is pressed,
+//!   borderless at the pop-up menus' level under the menu bar, the key window as the pointer comes over it
+//!   (`focus_on_hover`), staying as another window becomes key (`dismiss_on_focus_loss = false`);
 //! - the same app copied into an app bundle (signed ad hoc, made known to Launch Services): its notification through
 //!   the Notification Center (UNUserNotificationCenter; the permission asked — CI's runner has no one to answer it,
 //!   so its answer is only printed);
@@ -46,8 +49,8 @@ mod on_macos {
     use kompoz_ui::platform::LocalWindowInfo;
     use kompoz_ui::semantics::Role;
     use kompoz_ui::window::{
-        FrameWindowScope, MenuScope, Notification, NotificationType, Tray, Window, WindowPlacement, WindowPosition,
-        WindowState, remember_tray_state, remember_window_state,
+        FrameWindowScope, MenuScope, Notification, NotificationType, Tray, Window, WindowPlacement, WindowPopup,
+        WindowPosition, WindowState, remember_tray_state, remember_window_state,
     };
     use kompoz_ui::{Alignment, Modifier};
     use std::cell::RefCell;
@@ -59,7 +62,7 @@ mod on_macos {
     use std::time::{Duration, Instant};
 
     /// The app the child process runs (its value: "counter", "windows", "extras", "accessibility", "states", "tray",
-    /// "bundled").
+    /// "panel", "bundled").
     pub const CHILD: &str = "KOMPOZ_MACOS_DISPLAY_CHILD";
 
     /// The Counter (examples/counter's).
@@ -1265,6 +1268,134 @@ mod on_macos {
         assert!(!log.contains("osascript couldn't run"), "{log}");
     }
 
+    // ---- A tray icon's panel ----
+
+    /// The panel's anchor as the status item gave it, and whether its close request ran.
+    static PANEL_AT: std::sync::Mutex<Option<(i32, i32)>> = std::sync::Mutex::new(None);
+    static PANEL_CLOSED: AtomicBool = AtomicBool::new(false);
+
+    /// A tray icon (without a menu: a click is its action) whose click opens a panel at the status item (C++'s
+    /// d479548, 7c6e0a0): `Window(popup = WindowPopup(anchor = at, dismiss_on_focus_loss = false, focus_on_hover =
+    /// true))`, 180 by 120 dp, green; its close request takes it out.
+    #[kompozable]
+    pub fn TrayPanel() {
+        let popup = remember(|| mutable_state_of(None::<WindowPopup>));
+        Box(modifier = Modifier.fill_max_size().background(Color::White));
+        let open = popup.clone();
+        Tray(
+            icon = Rc::new(ColorPainter(Color::Green)) as Rc<dyn Painter>,
+            tooltip = Some("Panel tepsisi".to_string()),
+            on_action = move |at: Option<IntOffset>| {
+                *PANEL_AT.lock().unwrap() = at.map(|a| (a.x, a.y));
+                open.set(Some(WindowPopup { anchor: at, dismiss_on_focus_loss: false, focus_on_hover: true }));
+            },
+        );
+        if let Some(shown) = popup.get() {
+            let close = popup.clone();
+            Window(
+                on_close_request = move || {
+                    PANEL_CLOSED.store(true, Ordering::SeqCst);
+                    close.set(None);
+                },
+                title = "Panel".to_string(),
+                popup = Some(shown),
+                state = remember_window_state(size = DpSize(180.dp(), 120.dp())),
+                content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size().background(Color::Green)),
+            );
+        }
+    }
+
+    /// In the app's process, on a thread of its own: the status item's button pressed opens the panel below it — a
+    /// borderless window at the pop-up menus' level, at the top of the screen's visible part (below the menu bar),
+    /// along it at the item —; the pointer coming over it (its view's mouseEntered:) makes it the key window, the
+    /// main window key before; the main window made key again after its first moments leaves it (it stays); the
+    /// verdict logged ("panel: passed"), then the app asked to quit. (Where the machine can't make the main window
+    /// key — CI's virtual Macs' activation —, the hover's step is skipped with the reason logged.)
+    pub fn use_the_panel() {
+        let verdict = std::panic::catch_unwind(|| {
+            use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType, NSScreen};
+            use objc2_foundation::NSPoint;
+            until("the status item", |mtm| {
+                status::buttons(mtm).into_iter().any(|b| status::tooltip_is(&b, "Panel tepsisi")).then_some(())
+            });
+            ax::on_main(|mtm| {
+                let b = status::buttons(mtm).into_iter().find(|b| status::tooltip_is(b, "Panel tepsisi"));
+                status::press(&b.expect("the panel's status item"));
+            });
+            until("the panel", |mtm| win::window(mtm, "Panel").map(|_| ()));
+            let at = PANEL_AT.lock().unwrap().expect("on_action given where the status item is");
+            let (level, style, frame, visible, top) = ax::on_main(|mtm| {
+                let w = win::window(mtm, "Panel").expect("the panel");
+                let screen = w.screen().or_else(|| NSScreen::mainScreen(mtm)).expect("its screen");
+                let top = NSScreen::screens(mtm).firstObject().map_or(0.0, |s| s.frame().size.height);
+                (w.level(), w.styleMask().0, w.frame(), screen.visibleFrame(), top)
+            });
+            assert_eq!(level, 101, "at the pop-up menus' level (NSPopUpMenuWindowLevel)");
+            assert_eq!(style, 0, "borderless");
+            assert!((frame.size.width - 180.0).abs() < 1.0 && (frame.size.height - 120.0).abs() < 1.0, "{frame:?}");
+            let panel_top = top - (frame.origin.y + frame.size.height);
+            let visible_top = top - (visible.origin.y + visible.size.height);
+            assert!((panel_top - visible_top).abs() <= 1.0, "below the menu bar: {frame:?} in {visible:?}");
+            assert!(
+                frame.origin.x <= at.0 as f64 + 1.0 && at.0 as f64 <= frame.origin.x + frame.size.width + 1.0,
+                "along it at the status item ({at:?}): {frame:?}"
+            );
+            assert!((at.1 as f64 - visible_top).abs() <= 30.0, "the item's bottom near the menu bar's: {at:?}");
+            // The pointer coming over it, the main window key before: the key window.
+            act(|mtm| {
+                win::activate(mtm);
+                if let Some(main) = win::window(mtm, "Panelli") {
+                    main.makeKeyAndOrderFront(None);
+                }
+            });
+            if within(Duration::from_secs(10), |mtm| win::key_and_front(mtm).0 == "Panelli") {
+                act(|mtm| {
+                    let w = win::window(mtm, "Panel").expect("the panel");
+                    let entered = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+                        NSEventType::MouseMoved,
+                        NSPoint::new(20.0, 20.0),
+                        NSEventModifierFlags(0),
+                        0.0,
+                        w.windowNumber(),
+                        None,
+                        0,
+                        0,
+                        0.0,
+                    )
+                    .expect("an event");
+                    let view = w.contentView().expect("its view");
+                    // SAFETY: the view's NSResponder method, given an event (its tracking area's, as AppKit sends).
+                    let _: () = unsafe { objc2::msg_send![&*view, mouseEntered: &*entered] };
+                });
+                until("the panel key as the pointer came", |mtm| (win::key_and_front(mtm).0 == "Panel").then_some(()));
+            } else {
+                skipped("the hover's key window", &format!("the main window not made key: {}", machine("Panelli")));
+            }
+            // Its focus lost after its first moments: it stays (dismiss_on_focus_loss = false).
+            std::thread::sleep(Duration::from_millis(400));
+            act(|mtm| {
+                if let Some(main) = win::window(mtm, "Panelli") {
+                    main.makeKeyAndOrderFront(None);
+                }
+            });
+            std::thread::sleep(Duration::from_millis(500));
+            assert!(
+                ax::on_main(|mtm| win::window(mtm, "Panel").is_some()) && !PANEL_CLOSED.load(Ordering::SeqCst),
+                "it stays"
+            );
+        });
+        report("panel", verdict);
+        ax::on_main(ax::quit);
+    }
+
+    pub fn a_tray_panel_at_its_status_item() {
+        let dir = dir("panel");
+        let log = run_app("panel", &dir, "");
+        println!("{log}");
+        check_log(&log, 2);
+        check_verdict(&log, "panel");
+    }
+
     /// The test's program copied into an app bundle of its own (`KompozBildirim.app`, bundle identifier
     /// `dev.kompozr.macos-display`), signed ad hoc and made known to Launch Services: what the Notification Center
     /// asks of an app. Its program's path.
@@ -1339,6 +1470,10 @@ fn main() -> std::process::ExitCode {
                 std::thread::spawn(on_macos::read_the_tray);
                 App::new("Tepsi").size(360.dp(), 480.dp()).run(on_macos::TrayIcons)
             }
+            Some("panel") => {
+                std::thread::spawn(on_macos::use_the_panel);
+                App::new("Panelli").size(300.dp(), 200.dp()).run(on_macos::TrayPanel)
+            }
             Some("bundled") => App::new("KompozBildirim").size(360.dp(), 480.dp()).run(on_macos::TrayIcons),
             _ => app.run(on_macos::Extras),
         };
@@ -1347,7 +1482,7 @@ fn main() -> std::process::ExitCode {
         println!("skipped: KOMPOZ_DISPLAY_TESTS=1 runs it");
         return std::process::ExitCode::SUCCESS;
     }
-    let tests: [(&str, fn()); 7] = [
+    let tests: [(&str, fn()); 8] = [
         ("the_counter_in_a_window", on_macos::the_counter_in_a_window),
         ("several_windows", on_macos::several_windows),
         (
@@ -1357,6 +1492,7 @@ fn main() -> std::process::ExitCode {
         ("the_accessibility_from_inside", on_macos::the_accessibility_from_inside),
         ("the_windows_states_both_ways", on_macos::the_windows_states_both_ways),
         ("tray_icons_in_the_status_bar", on_macos::tray_icons_in_the_status_bar),
+        ("a_tray_panel_at_its_status_item", on_macos::a_tray_panel_at_its_status_item),
         ("notifications_from_a_bundle", on_macos::notifications_from_a_bundle),
     ];
     let mut failed = 0;

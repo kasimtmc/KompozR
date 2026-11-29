@@ -47,7 +47,8 @@ use kompoz_ui::platform::{
 use kompoz_ui::strings::{Strings, is_rtl_language};
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
-    ApplicationScope, ComposeWindow, FrameWindowScope, WindowPlacement, WindowPosition, WindowProperties, WindowRequest,
+    ApplicationScope, ComposeWindow, FrameWindowScope, WindowPlacement, WindowPopup, WindowPosition, WindowProperties,
+    WindowRequest,
 };
 use kompoz_ui::{DisplayList, KompozHost};
 use std::cell::{Cell, RefCell};
@@ -67,6 +68,10 @@ pub struct Next {
 
 /// Frames of a script in virtual time: 60 a second.
 const SCRIPT_FRAME_NS: i64 = 16_666_667;
+
+/// A popup's first moments (ns), in which its focus lost is the opening click's (the tray icon taking the focus back
+/// to the panel) and doesn't close it (C++'s 300 ms).
+const POPUP_OPENING_GRACE: u64 = 300_000_000;
 
 /// What makes the GPU device on a backend for a window's surface: kompoz-gpu's [`device::create`] unless the
 /// platform (or a test, wrapping it) gives its own.
@@ -163,6 +168,8 @@ pub struct AppCore<P: Platform> {
     /// Between the device's begin_frame and end_frame (what is drawn into bitmaps then is drawn in that frame).
     in_frame: Rc<Cell<bool>>,
     window_open: bool,
+    /// When the window was opened (ns, the platform's clock): a popup's focus lost right after is the opening click's.
+    opened_at: u64,
     /// A `Window`'s: shown (its `visible`); hidden, its host goes on without a GPU device or a platform window.
     shown: bool,
     applied: Applied,
@@ -261,6 +268,7 @@ impl<P: Platform> AppCore<P> {
             renderer_slot: Rc::new(RefCell::new(Weak::new())),
             in_frame: Rc::new(Cell::new(false)),
             window_open: false,
+            opened_at: 0,
             shown: true,
             applied: Applied::default(),
             title,
@@ -639,6 +647,21 @@ impl<P: Platform> AppCore<P> {
         true
     }
 
+    /// The window's popup (a `Window`'s `popup`: a tray icon's panel), none for a window of its own.
+    fn popup(&self) -> Option<WindowPopup> {
+        match &self.kind {
+            Kind::Window(r) => r.properties().popup,
+            _ => None,
+        }
+    }
+
+    /// A popup's focus lost or an Escape unused: as the user closing it, its `Window`'s `on_close_request`.
+    fn popup_close_requested(&self) {
+        if let Kind::Window(r) = &self.kind {
+            r.clone().close_requested();
+        }
+    }
+
     /// The window as it opens: the main one's from the app's configuration, a `Window`'s from its request and state
     /// (an aligned position worked out in the screen the platform tells).
     fn window_spec(&self) -> WindowSpec {
@@ -658,6 +681,7 @@ impl<P: Platform> AppCore<P> {
             spec.resizable = p.resizable;
             spec.focusable = p.focusable;
             spec.always_on_top = p.always_on_top;
+            spec.popup = p.popup;
             spec.position = self.position_on_screen(&position, spec.width, spec.height);
         }
         spec
@@ -716,6 +740,7 @@ impl<P: Platform> AppCore<P> {
         // nothing, what is behind the window shows).
         surface.transparent = spec.transparent && !self.is_application();
         self.window_open = !self.is_application();
+        self.opened_at = self.now();
         // The compiled pipelines beside the downloaded images, a file for each backend and build of the shaders;
         // another's goes (a driver keeps what it was given: an older build's pipelines would stay in it, read at
         // every start, the file growing with each update).
@@ -984,6 +1009,16 @@ impl<P: Platform> AppCore<P> {
                 self.focused = matches!(e, Event::FocusGained);
                 host.set_window_focused(self.focused);
                 self.update_lifecycle();
+                // A popup goes as the user turns elsewhere (a click outside it), unless it stays
+                // (`dismiss_on_focus_loss` false). Not in its first moments: the click on the tray icon that opened it
+                // may still be taking the focus back to the panel.
+                if let Some(popup) = self.popup()
+                    && popup.dismiss_on_focus_loss
+                    && !self.focused
+                    && self.now().saturating_sub(self.opened_at) >= POPUP_OPENING_GRACE
+                {
+                    self.popup_close_requested();
+                }
             }
             Event::Minimized | Event::Maximized => {
                 self.minimized = matches!(e, Event::Minimized);
@@ -1161,7 +1196,11 @@ impl<P: Platform> AppCore<P> {
                 let r#type =
                     if matches!(e, Event::KeyDown { .. }) { KeyEventType::KeyDown } else { KeyEventType::KeyUp };
                 let event = KeyEvent::with_code_point(key, r#type, code_point, modifiers);
-                host.send_key_event(KeyEvent { from_soft_keyboard, ..event });
+                let used = host.send_key_event(KeyEvent { from_soft_keyboard, ..event });
+                // Escape a popup's content left unused (no menu or field of its own took it) closes it.
+                if !used && key == Key::Escape && r#type == KeyEventType::KeyDown && self.popup().is_some() {
+                    self.popup_close_requested();
+                }
             }
             // Files from a file manager, text from a browser: the drag and drop targets take them. (The app's own
             // drag, back over the window from the platform: with its own MIME types; the host has what it carries.)
@@ -1803,8 +1842,12 @@ impl<P: Platform> AppCore<P> {
                 }
                 Command::Key(key) => {
                     if let Some((key, modifiers)) = key {
-                        host.key_down(key, modifiers);
+                        let used = host.key_down(key, modifiers);
                         host.key_up(key, modifiers);
+                        // (as the user's Escape: one a popup's content leaves unused closes it)
+                        if !used && key == Key::Escape && self.popup().is_some() {
+                            self.popup_close_requested();
+                        }
                     }
                 }
                 Command::Resize(w, h) => {

@@ -5,9 +5,10 @@
 //! edges, [`decorations`](super::decorations), kept as it is).
 
 use super::generated::*;
-use super::{OutputObject, WaylandPlatform, Window};
+use super::{OutputObject, Role, WaylandPlatform, Window};
 use crate::app::{Event, TitleBar, WindowAction, WindowSpec};
 use crate::linux::wayland::ffi::{Object, ObjectId};
+use kompoz_graphics::{IntOffset, IntRect};
 use kompoz_ui::window::WindowPlacement;
 
 /// An output's scale and refresh rate, and whether the window is on it.
@@ -23,6 +24,43 @@ impl Default for Output {
     fn default() -> Self {
         Output { scale: 1, refresh_mhz: 0, entered: false }
     }
+}
+
+/// Where an output is in the compositor's space, in logical pixels (a tray icon's panel placed at a point):
+/// xdg-output's logical geometry, else wl_output's position and its current mode over its scale.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub(super) struct OutputPlace {
+    /// wl_output's.
+    pub x: i32,
+    pub y: i32,
+    pub mode_width: i32,
+    pub mode_height: i32,
+    /// xdg-output's (a width of 0: none told).
+    pub logical_x: i32,
+    pub logical_y: i32,
+    pub logical_width: i32,
+    pub logical_height: i32,
+}
+
+impl OutputPlace {
+    /// Its rectangle in the compositor's space, for an output of `scale`.
+    pub fn logical(&self, scale: i32) -> IntRect {
+        let (x, y, w, h) = if self.logical_width > 0 && self.logical_height > 0 {
+            (self.logical_x, self.logical_y, self.logical_width, self.logical_height)
+        } else {
+            (self.x, self.y, self.mode_width / scale.max(1), self.mode_height / scale.max(1))
+        };
+        IntRect::new(x, y, x + w, y + h)
+    }
+}
+
+/// A panel's layer surface `width` points wide for `anchor` on an output at `output` (C++'s): at the output's top
+/// edge (true) or its bottom, whichever the anchor is nearer (the panel's), and its left margin — along the edge at
+/// the anchor, kept on the output.
+pub(super) fn layer_placement(anchor: IntOffset, output: IntRect, width: i32) -> (bool, i32) {
+    let top = anchor.y - output.top < output.height() / 2;
+    let left = (anchor.x - output.left - width / 2).clamp(0, (output.width() - width).max(0));
+    (top, left)
 }
 
 /// The window's state as a configure tells it; tiled: on which sides (top, bottom, left, right) it meets another
@@ -100,13 +138,18 @@ impl WaylandPlatform {
     /// fractional scale where the compositor has them), its toplevel titled, its decorations asked for, committed
     /// bare, and the compositor's first configure acknowledged before anything is drawn.
     pub(super) fn make_window(&mut self, app: &WindowSpec) -> Result<(), String> {
+        let id = self.win.id;
         self.win.title = app.title.clone();
         self.win.width = (app.width.0.round() as i32).max(1);
         self.win.height = (app.height.0.round() as i32).max(1);
-        self.win.undecorated = app.undecorated;
+        self.win.popup = app.popup;
+        self.win.undecorated = app.undecorated || app.popup.is_some();
         self.win.configured = false;
         self.win.state = WindowState::default();
         self.win.pending_state = WindowState::default();
+        if app.popup.is_some() && self.globals.layer_shell.is_some() {
+            return self.make_layer_surface();
+        }
         let g = &self.globals;
         let compositor = g.compositor.as_ref().ok_or("no wl_compositor")?;
         let wm_base = g.wm_base.as_ref().ok_or("no xdg_wm_base")?;
@@ -121,18 +164,19 @@ impl WaylandPlatform {
         toplevel.set_title(&self.win.title);
         toplevel.set_app_id("dev.kompoz.app");
         // The compositor's decorations where it has them (unless KOMPOZ_DECORATIONS=kompoz, or the window is
-        // undecorated: client side, KompozR drawing none), else KompozR's own: as the decoration's configure says.
+        // undecorated: client side, KompozR drawing none), else KompozR's own: as the decoration's configure says. (A
+        // panel where the compositor has no layer-shell: a plain window without any.)
         let decoration = g.decorations.as_ref().and_then(|d| d.get_toplevel_decoration(&toplevel));
         match &decoration {
             Some(d) => {
-                let own = app.undecorated || std::env::var("KOMPOZ_DECORATIONS").is_ok_and(|v| v == "kompoz");
+                let own = self.win.undecorated || std::env::var("KOMPOZ_DECORATIONS").is_ok_and(|v| v == "kompoz");
                 d.set_mode(if own {
                     ZxdgToplevelDecorationV1Mode::CLIENT_SIDE
                 } else {
                     ZxdgToplevelDecorationV1Mode::SERVER_SIDE
                 });
             }
-            None => self.win.own_decorations = true,
+            None => self.win.own_decorations = app.popup.is_none(),
         }
         // How it is placed, as it opens (its first configure says what the compositor did).
         match app.placement {
@@ -151,9 +195,7 @@ impl WaylandPlatform {
             edges: Default::default(),
             frame_callback: None,
             inhibitor: None,
-            _decoration: decoration,
-            toplevel,
-            xdg_surface,
+            role: Role::Toplevel { decoration, toplevel, xdg_surface },
             viewport,
             _fractional: fractional,
             surface,
@@ -163,7 +205,7 @@ impl WaylandPlatform {
             if self.win.configured {
                 break;
             }
-            self.roundtrip().map_err(|why| format!("the compositor didn't configure the window ({why})"))?;
+            self.roundtrip_for(id).map_err(|why| format!("the compositor didn't configure the window ({why})"))?;
         }
         if !self.win.configured {
             return Err("the compositor didn't configure the window".into());
@@ -172,12 +214,142 @@ impl WaylandPlatform {
         self.update_edges();
         self.apply_icon(); // (a window shown again: its icon again)
         if app.minimized
-            && let Some(w) = &self.win.window
+            && let Some(toplevel) = self.win.window.as_ref().and_then(Window::toplevel)
         {
-            w.toplevel.set_minimized();
+            toplevel.set_minimized();
             self.win.events.push_back(Event::Minimized);
         }
         Ok(())
+    }
+
+    /// A tray icon's panel (`WindowSpec::popup`) as a layer surface (C++'s makeLayerSurface): above the windows, on
+    /// the output its anchor is on, at that output's edge nearer the anchor (the compositor keeps it off the panel's
+    /// exclusive zone), along it at the anchor; the keyboard's on demand (the compositor takes it away as the user
+    /// clicks elsewhere: FocusLost, which closes it unless it stays), all of it before version 4, which knows only
+    /// all or none; configured before anything is drawn.
+    fn make_layer_surface(&mut self) -> Result<(), String> {
+        let id = self.win.id;
+        let _ = self.roundtrip_for(id); // (the outputs' places, xdg-output's)
+        let anchor = self.win.popup.and_then(|p| p.anchor);
+        let on = anchor.and_then(|a| self.outputs.iter().find(|o| o.place.logical(o.info.scale).contains(a)));
+        self.win.layer_output = on.map(|o| o.name);
+        let g = &self.globals;
+        let compositor = g.compositor.as_ref().ok_or("no wl_compositor")?;
+        let shell = g.layer_shell.as_ref().ok_or("no zwlr_layer_shell_v1")?;
+        let surface = compositor.create_surface().ok_or("no surface")?;
+        let viewport = g.viewporter.as_ref().and_then(|v| v.get_viewport(&surface));
+        let fractional = match (&g.fractional, &viewport) {
+            (Some(manager), Some(_)) => manager.get_fractional_scale(&surface),
+            _ => None,
+        };
+        let layer = shell
+            .get_layer_surface(&surface, on.map(|o| &o.output), ZwlrLayerShellV1Layer::TOP, "kompoz-popup")
+            .ok_or("no layer surface")?;
+        layer.set_exclusive_zone(0);
+        layer.set_keyboard_interactivity(if layer.version() >= 4 {
+            ZwlrLayerSurfaceV1KeyboardInteractivity::ON_DEMAND
+        } else {
+            ZwlrLayerSurfaceV1KeyboardInteractivity::EXCLUSIVE
+        });
+        self.win.own_decorations = false;
+        self.win.window = Some(Window {
+            icon: None,
+            appmenu: None,
+            edges: Default::default(),
+            frame_callback: None,
+            inhibitor: None,
+            role: Role::Layer(layer),
+            viewport,
+            _fractional: fractional,
+            surface,
+        });
+        self.place_layer_surface();
+        if let Some(w) = &self.win.window {
+            w.surface.commit();
+        }
+        for _ in 0..1000 {
+            if self.win.configured || self.win.window.as_ref().is_none_or(|w| w.layer().is_none()) {
+                break;
+            }
+            self.roundtrip_for(id).map_err(|why| format!("the compositor didn't configure the panel ({why})"))?;
+        }
+        if !self.win.configured {
+            return Err("the compositor didn't configure the panel".into());
+        }
+        self.apply_size();
+        Ok(())
+    }
+
+    /// A panel's layer surface's size and place for the size it has now (anchored to nothing — no anchor, or its
+    /// output unknown —: the compositor centers it).
+    pub(super) fn place_layer_surface(&self) {
+        let Some(layer) = self.win.window.as_ref().and_then(Window::layer) else { return };
+        layer.set_size(self.win.width.max(1) as u32, self.win.height.max(1) as u32);
+        let anchor = self.win.popup.and_then(|p| p.anchor);
+        let output = self.outputs.iter().find(|o| Some(o.name) == self.win.layer_output);
+        let (Some(anchor), Some(output)) = (anchor, output) else {
+            layer.set_anchor(ZwlrLayerSurfaceV1Anchor(0));
+            return;
+        };
+        let (top, left) = layer_placement(anchor, output.place.logical(output.info.scale), self.win.width);
+        let edge = if top { ZwlrLayerSurfaceV1Anchor::TOP } else { ZwlrLayerSurfaceV1Anchor::BOTTOM };
+        layer.set_anchor(ZwlrLayerSurfaceV1Anchor(ZwlrLayerSurfaceV1Anchor::LEFT.0 | edge.0));
+        layer.set_margin(0, 0, 0, left);
+    }
+
+    /// A panel with `focus_on_hover`: the keyboard's while the pointer is on it (exclusive), on demand again as it
+    /// leaves (the focus stays till the user turns elsewhere). Before version 4 it has all of it all along.
+    pub(super) fn hover_keyboard(&self, on: bool) {
+        if !self.win.popup.is_some_and(|p| p.focus_on_hover) {
+            return;
+        }
+        let Some(w) = &self.win.window else { return };
+        let Some(layer) = w.layer().filter(|l| l.version() >= 4) else { return };
+        layer.set_keyboard_interactivity(if on {
+            ZwlrLayerSurfaceV1KeyboardInteractivity::EXCLUSIVE
+        } else {
+            ZwlrLayerSurfaceV1KeyboardInteractivity::ON_DEMAND
+        });
+        w.surface.commit();
+    }
+
+    /// A panel's layer surface's events (C++'s layer surface listener): a configure acknowledged, its size taken (the
+    /// first one's shows it); closed (its output gone) as the user closing it.
+    pub(super) fn on_layer_surface(&mut self, e: ZwlrLayerSurfaceV1Event) {
+        match e {
+            ZwlrLayerSurfaceV1Event::Configure { serial, width, height } => {
+                let Some(layer) = self.win.window.as_ref().and_then(Window::layer) else { return };
+                layer.ack_configure(serial);
+                let (width, height) = (width as i32, height as i32);
+                let resized = width > 0 && height > 0 && (width != self.win.width || height != self.win.height);
+                if resized {
+                    (self.win.width, self.win.height) = (width, height);
+                }
+                if !self.win.configured {
+                    self.win.configured = true;
+                    self.win.events.push_back(Event::Shown);
+                    self.win.events.push_back(Event::Resized);
+                } else if resized {
+                    self.apply_size();
+                    self.win.events.push_back(Event::Resized);
+                }
+            }
+            ZwlrLayerSurfaceV1Event::Closed => self.win.events.push_back(Event::CloseRequest),
+        }
+    }
+
+    /// An output's place in the compositor's space (xdg-output's logical geometry).
+    pub(super) fn on_xdg_output(&mut self, sender: ObjectId, e: ZxdgOutputV1Event) {
+        let Some(o) = self.outputs.iter_mut().find(|o| o.xdg_output.as_ref().is_some_and(|x| x.id() == sender)) else {
+            return;
+        };
+        match e {
+            ZxdgOutputV1Event::LogicalPosition { x, y } => (o.place.logical_x, o.place.logical_y) = (x, y),
+            ZxdgOutputV1Event::LogicalSize { width, height } => {
+                (o.place.logical_width, o.place.logical_height) = (width, height);
+            }
+            _ => {}
+        }
     }
 
     /// The window's scale, px per point (a window without a surface — the app's composition, a hidden window —
@@ -247,11 +419,17 @@ impl WaylandPlatform {
 
     pub(super) fn on_output(&mut self, sender: ObjectId, e: WlOutputEvent) {
         match e {
-            WlOutputEvent::Mode { flags, refresh, .. } => {
+            WlOutputEvent::Mode { flags, width, height, refresh } => {
                 if flags.contains(WlOutputMode::CURRENT)
                     && let Some(o) = self.output(sender)
                 {
                     o.info.refresh_mhz = refresh;
+                    (o.place.mode_width, o.place.mode_height) = (width, height);
+                }
+            }
+            WlOutputEvent::Geometry { x, y, .. } => {
+                if let Some(o) = self.output(sender) {
+                    (o.place.x, o.place.y) = (x, y);
                 }
             }
             WlOutputEvent::Scale { factor } => {
@@ -302,8 +480,8 @@ impl WaylandPlatform {
     /// A configure done (C++'s xdg_surface listener): acknowledged, the toplevel's size and state taken.
     pub(super) fn on_xdg_surface(&mut self, e: XdgSurfaceEvent) {
         let XdgSurfaceEvent::Configure { serial } = e;
-        let Some(w) = &self.win.window else { return };
-        w.xdg_surface.ack_configure(serial);
+        let Some(xdg_surface) = self.win.window.as_ref().and_then(Window::xdg_surface) else { return };
+        xdg_surface.ack_configure(serial);
         let mut resized = false;
         if self.win.pending_width <= 0
             && self.win.pending_height <= 0
@@ -402,31 +580,31 @@ impl WaylandPlatform {
     /// What KompozR's title bar asks of the window (C++'s windowAction): moved by the press it was dragged with,
     /// minimized, maximized or restored, closed, its menu.
     pub(super) fn act(&mut self, action: WindowAction, x: f32, y: f32) {
-        let Some(w) = &self.win.window else { return };
+        let Some(toplevel) = self.win.window.as_ref().and_then(Window::toplevel) else { return };
         let seat = self.globals.seat.as_ref();
         match action {
             WindowAction::Move => {
                 let Some(seat) = seat else { return };
-                w.toplevel.r#move(seat, self.press_serial);
+                toplevel.r#move(seat, self.press_serial);
                 self.let_go();
             }
             WindowAction::Minimize => {
-                w.toplevel.set_minimized();
+                toplevel.set_minimized();
                 // (Told by no event of the compositor's: the core's state says it, until the window is shown again.)
                 self.win.minimized = true;
                 self.win.events.push_back(Event::Minimized);
             }
             WindowAction::ToggleMaximize => {
                 if self.win.state.maximized {
-                    w.toplevel.unset_maximized();
+                    toplevel.unset_maximized();
                 } else {
-                    w.toplevel.set_maximized();
+                    toplevel.set_maximized();
                 }
             }
             WindowAction::Close => self.win.events.push_back(Event::CloseRequest),
             WindowAction::Menu => {
                 if let Some(seat) = seat {
-                    w.toplevel.show_window_menu(seat, self.press_serial, x as i32, y as i32);
+                    toplevel.show_window_menu(seat, self.press_serial, x as i32, y as i32);
                 }
             }
         }
@@ -479,6 +657,21 @@ mod tests {
         assert_eq!(refresh_rate(&[o(1, 59_951, false), o(2, 144_000, true)]), 144.0);
         assert_eq!(output_scale(&[o(1, 0, true), o(3, 0, false), o(2, 0, true)]), 2);
         assert_eq!(output_scale(&[o(3, 0, false)]), 1);
+    }
+
+    /// An output's place: xdg-output's where it tells it, else wl_output's position and its mode over its scale;
+    /// a panel's layer surface at the edge nearer its anchor, along it at the anchor (C++'s placeLayerSurface).
+    #[test]
+    fn panels_go_to_their_outputs_edge_at_the_anchor() {
+        let plain = OutputPlace { x: 1920, y: 0, mode_width: 3840, mode_height: 2160, ..Default::default() };
+        assert_eq!(plain.logical(2), IntRect::new(1920, 0, 3840, 1080));
+        let told = OutputPlace { logical_x: 1920, logical_width: 2560, logical_height: 1440, ..plain };
+        assert_eq!(told.logical(2), IntRect::new(1920, 0, 4480, 1440));
+        let output = IntRect::new(1920, 0, 3840, 1080);
+        assert_eq!(layer_placement(IntOffset { x: 3800, y: 10 }, output, 380), (true, 1540)); // (kept on it)
+        assert_eq!(layer_placement(IntOffset { x: 2880, y: 1070 }, output, 380), (false, 770));
+        assert_eq!(layer_placement(IntOffset { x: 1925, y: 600 }, output, 380), (false, 0));
+        assert_eq!(layer_placement(IntOffset { x: 2000, y: 10 }, output, 4000), (true, 0)); // (wider than it)
     }
 
     #[test]

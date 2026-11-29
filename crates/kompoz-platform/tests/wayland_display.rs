@@ -127,6 +127,76 @@ fn Extras() {
     );
 }
 
+/// A tray icon's panel over the main window (white): `Window(popup = WindowPopup(anchor = …, focus_on_hover = true,
+/// dismiss_on_focus_loss = …))` (the last as `KOMPOZ_TEST_PANEL_STAYS` says), 120 by 90 dp, green, closed by its
+/// `on_close_request` (its focus lost, an unused Escape).
+#[kompozable]
+fn Panel() {
+    let stays = std::env::var_os("KOMPOZ_TEST_PANEL_STAYS").is_some_and(|v| v == "1");
+    let shown = remember(|| mutable_state_of(true));
+    Box(modifier = Modifier.fill_max_size().background(Color::White));
+    if shown.get() {
+        let hide = shown.clone();
+        let popup = kompoz_ui::window::WindowPopup {
+            anchor: Some(IntOffset { x: 300, y: 5 }),
+            dismiss_on_focus_loss: !stays,
+            focus_on_hover: true,
+        };
+        kompoz_ui::window::Window(
+            on_close_request = move || hide.set(false),
+            title = "Panel".to_string(),
+            popup = Some(popup),
+            state = kompoz_ui::window::remember_window_state(size = DpSize(120.dp(), 90.dp())),
+            content = |_: &kompoz_ui::window::FrameWindowScope| {
+                Box(modifier = Modifier.fill_max_size().background(Color::Green));
+            },
+        );
+    }
+}
+
+/// The panel's script: a shot of it; after its first moments, its focus lost (a shot: there if it stays); an Escape
+/// in it; shots of the main window and of the panel (none: it went).
+fn panel_script(work: &Path) -> String {
+    format!(
+        "wait 40;@Panel: shot {0}/panel.png;sleep 400;@Panel: window focuslost;wait 20;@Panel: shot {0}/stays.png;         @Panel: key escape;wait 30;shot {0}/main.png;@Panel: shot {0}/gone.png;wait 5;quit",
+        work.display()
+    )
+}
+
+/// The panel's run checked: its size and content; a layer surface on the compositor's wlr-layer-shell (the
+/// keyboard on demand: `WAYLAND_DEBUG`'s traffic), else a plain toplevel without decorations (Weston's: none of
+/// KompozR's title bar either); closed as its focus went unless it stays, by the unused Escape if it does; the main
+/// window going on; nothing wrong logged.
+fn check_panel(work: &Path, out: &str, stays: bool) {
+    for line in [
+        "the connection broke",
+        "GPU validation:",
+        "no window
+",
+        "couldn't be opened",
+        "protocol error",
+    ] {
+        assert!(
+            !out.contains(line),
+            "logged '{line}':
+{out}"
+        );
+    }
+    assert_eq!(png_size(&work.join("panel.png")), (120, 90), "the panel at its size");
+    assert!(near(pixel(&work.join("panel.png"), 60, 10), 0xff00ff00), "its content from its top: no title bar");
+    if out.contains("zwlr_layer_shell_v1#") {
+        assert!(out.contains("get_layer_surface(") && out.contains("\"kompoz-popup\""), "a layer surface");
+        assert!(out.contains("set_keyboard_interactivity(2)"), "the keyboard on demand");
+        assert!(out.contains(".set_anchor(5)"), "anchored to the output's top left edge (its anchor near the top)");
+    } else {
+        println!("  (no wlr-layer-shell on this compositor: the panel a plain undecorated window)");
+        assert!(out.contains("xdg_toplevel#"), "a toplevel");
+    }
+    assert_eq!(work.join("stays.png").exists(), stays, "its focus lost closes it unless it stays");
+    assert!(!work.join("gone.png").exists(), "gone (its focus lost, or the unused Escape)");
+    assert!(near(pixel(&work.join("main.png"), 300, 400), 0xffffffff), "the main window went on");
+}
+
 /// The extras' script: a shot of the transparent window; its menu opened by Alt+D and a shot (`menu`: the menu bar
 /// drawn), Enter running its item, or its item's shortcut (`menu` false: the desktop's global menu shows it); a shot
 /// of the main window.
@@ -400,6 +470,8 @@ enum Drive {
     TitleBar,
     Editor,
     Windows,
+    /// A tray icon's panel: staying as its focus goes (`true`), or not.
+    Panel(bool),
     /// A transparent window with an icon and a menu bar: drawn (`false`), or the global menu's (`true`).
     #[cfg(target_os = "linux")]
     Extras(bool),
@@ -619,6 +691,9 @@ fn main() -> ExitCode {
         if child == "extras" {
             return App::new("Ekstralar").size(360.dp(), 480.dp()).run(Extras);
         }
+        if child == "panel" {
+            return App::new("Panel testi").size(360.dp(), 480.dp()).run(Panel);
+        }
         return App::new("Sayaç").size(360.dp(), 480.dp()).run(Counter);
     }
     if std::env::var("KOMPOZ_DISPLAY_TESTS").as_deref() != Ok("1") {
@@ -657,6 +732,15 @@ fn main() -> ExitCode {
         "windows: lavapipe, KompozR's decorations",
         Drive::Windows,
         vec![("VK_DRIVER_FILES", lavapipe), ("KOMPOZ_DECORATIONS", "kompoz")],
+    ));
+    for (name, stays) in [("panel: lavapipe, closed as its focus goes", false), ("panel: lavapipe, staying", true)] {
+        runs.push((name, Drive::Panel(stays), vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1")]));
+    }
+    // (GNOME's way, on any compositor: no layer-shell, the panel a plain undecorated toplevel)
+    runs.push((
+        "panel: lavapipe, staying, no layer-shell",
+        Drive::Panel(true),
+        vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1"), ("KOMPOZ_WAYLAND_IGNORE", "zwlr_layer_shell_v1")],
     ));
     #[cfg(target_os = "linux")]
     {
@@ -700,6 +784,12 @@ fn main() -> ExitCode {
                 Drive::Windows => {
                     let out = run_app(&compositor, &work, "windows", &windows_script(&work), &env);
                     check_windows(&work, &out);
+                }
+                Drive::Panel(stays) => {
+                    let mut env = env.clone();
+                    env.push(("KOMPOZ_TEST_PANEL_STAYS", if stays { "1" } else { "0" }));
+                    let out = run_app(&compositor, &work, "panel", &panel_script(&work), &env);
+                    check_panel(&work, &out, stays);
                 }
                 #[cfg(target_os = "linux")]
                 Drive::Extras(global) => {

@@ -12,7 +12,10 @@
 //!   `to_front`, a close by Windows its close request;
 //! - two tray icons in the notification area (where the shell has one): a double click the first's action, a right
 //!   click its menu (Windows' own popup menu, an item picked by the keyboard), a click on its notification its action
-//!   again, the second's action taking it away; a notification sent through it as the app starts.
+//!   again, the second's action taking it away; a notification sent through it as the app starts;
+//! - a tray icon's panel (`Window(popup = WindowPopup(…))`): opened at the icon's click, a topmost tool window at the
+//!   work area's edge, the foreground as the mouse comes (`focus_on_hover`), staying as the focus goes
+//!   (`dismiss_on_focus_loss = false`), closed by an unused Escape.
 
 #![allow(non_snake_case)]
 
@@ -25,8 +28,8 @@ mod on_windows {
     use kompoz_ui::draw::{ColorPainter, Painter};
     use kompoz_ui::platform::LocalWindowInfo;
     use kompoz_ui::window::{
-        FrameWindowScope, MenuScope, Notification, NotificationType, Tray, Window, WindowPlacement, WindowPosition,
-        WindowState, remember_tray_state, remember_window_state,
+        FrameWindowScope, MenuScope, Notification, NotificationType, Tray, Window, WindowPlacement, WindowPopup,
+        WindowPosition, WindowState, remember_tray_state, remember_window_state,
     };
     use kompoz_ui::{Alignment, Modifier};
     use std::path::{Path, PathBuf};
@@ -553,6 +556,106 @@ mod on_windows {
         close_main("Tepsiler");
     }
 
+    // ---- A tray icon's panel ----
+
+    /// The panel's anchor as the reader clicked the icon there (screen pixels), and whether its close request ran.
+    static PANEL_AT: Mutex<Option<(i32, i32)>> = Mutex::new(None);
+    static PANEL_CLOSED: AtomicBool = AtomicBool::new(false);
+
+    /// A tray icon whose click opens a panel at the point (C++'s d479548, 7c6e0a0): `Window(popup =
+    /// WindowPopup(anchor = at, dismiss_on_focus_loss = false, focus_on_hover = true))`, 180 by 120 dp, green; its
+    /// close request takes it out.
+    #[kompozable]
+    pub fn TrayPanel() {
+        let popup = remember(|| mutable_state_of(None::<WindowPopup>));
+        Box(modifier = Modifier.fill_max_size().background(Color::White));
+        let open = popup.clone();
+        Tray(
+            icon = Rc::new(ColorPainter(Color::Green)) as Rc<dyn Painter>,
+            tooltip = Some("Panel tepsisi".to_string()),
+            on_action = move |at: Option<IntOffset>| {
+                *PANEL_AT.lock().unwrap() = at.map(|a| (a.x, a.y));
+                open.set(Some(WindowPopup { anchor: at, dismiss_on_focus_loss: false, focus_on_hover: true }));
+            },
+        );
+        if let Some(shown) = popup.get() {
+            let close = popup.clone();
+            Window(
+                on_close_request = move || {
+                    PANEL_CLOSED.store(true, Ordering::SeqCst);
+                    close.set(None);
+                },
+                title = "Panel".to_string(),
+                popup = Some(shown),
+                state = remember_window_state(size = DpSize(180.dp(), 120.dp())),
+                content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size().background(Color::Green)),
+            );
+        }
+    }
+
+    /// In the app's process, on a thread of its own: the tray icon double-clicked (the notification area's callback)
+    /// at the main window's corner opens the panel there — a topmost tool window without a frame, at that monitor's
+    /// work area's edge nearer the point —; the mouse coming over it makes it the foreground window; another window
+    /// given the foreground after its first moments leaves it (it stays); an Escape it leaves unused closes it; the
+    /// verdict logged ("panel: passed"), then the main window closed.
+    pub fn use_the_panel() {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GWL_EXSTYLE, GWL_STYLE, GetWindowLongPtrW, WM_MOUSEMOVE, WS_CAPTION, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+            WS_POPUP,
+        };
+        let verdict = std::panic::catch_unwind(|| {
+            let main = until("the main window", || window("Panelli"));
+            let helper = until("the platform's window", platform_window);
+            std::thread::sleep(Duration::from_millis(500)); // (the tray icon synced at the app's first steps)
+            let (monitor_rect, work) = monitor(main);
+            let at = (work.right - 30, work.bottom - 10);
+            callback(helper, 1, WM_LBUTTONDBLCLK, at);
+            let panel = until("the panel", || window("Panel"));
+            assert_eq!(*PANEL_AT.lock().unwrap(), Some(at), "on_action given the click's point");
+            // SAFETY (the calls on windows below): the app's windows, by their handles.
+            let style = unsafe { GetWindowLongPtrW(panel, GWL_STYLE) } as u32;
+            let ex = unsafe { GetWindowLongPtrW(panel, GWL_EXSTYLE) } as u32;
+            assert_eq!(style & (WS_POPUP.0 | WS_CAPTION.0), WS_POPUP.0, "no frame: {style:#x}");
+            assert!(ex & WS_EX_TOOLWINDOW.0 != 0 && ex & WS_EX_TOPMOST.0 != 0, "a topmost tool window: {ex:#x}");
+            assert_eq!(client(panel), (180, 120));
+            let r = rect(panel);
+            let to = kompoz_platform::app::popup_position(
+                IntOffset { x: at.0, y: at.1 },
+                IntRect::new(monitor_rect.left, monitor_rect.top, monitor_rect.right, monitor_rect.bottom),
+                IntRect::new(work.left, work.top, work.right, work.bottom),
+                IntSize::new(r.right - r.left, r.bottom - r.top),
+            );
+            assert_eq!((r.left, r.top), (to.x, to.y), "at the work area's bottom right, along it at the point");
+            // The mouse coming over it (the main window in front first): the foreground window.
+            let _ = unsafe { SetForegroundWindow(main) };
+            until("the main window in front", || (unsafe { GetForegroundWindow() } == main).then_some(()));
+            let _ = unsafe { PostMessageW(Some(panel), WM_MOUSEMOVE, WPARAM(0), LPARAM((20 << 16) | 20)) };
+            until("the panel in front as the mouse came", || (unsafe { GetForegroundWindow() } == panel).then_some(()));
+            // Its focus lost after its first moments: it stays (dismiss_on_focus_loss = false).
+            std::thread::sleep(Duration::from_millis(400));
+            let _ = unsafe { SetForegroundWindow(main) };
+            until("the main window in front again", || (unsafe { GetForegroundWindow() } == main).then_some(()));
+            std::thread::sleep(Duration::from_millis(300));
+            assert!(window("Panel").is_some() && !PANEL_CLOSED.load(Ordering::SeqCst), "it stays");
+            // An Escape it leaves unused: closed.
+            const VK_ESCAPE: usize = 0x1B;
+            let _ = unsafe { PostMessageW(Some(panel), WM_KEYDOWN, WPARAM(VK_ESCAPE), LPARAM(1)) };
+            until("the panel closed by Escape", || {
+                (PANEL_CLOSED.load(Ordering::SeqCst) && window("Panel").is_none()).then_some(())
+            });
+        });
+        report("panel", verdict);
+        close_main("Panelli");
+    }
+
+    pub fn a_tray_panel_at_its_icon() {
+        let dir = dir("win32-panel");
+        let log = run_app("panel", &dir, "");
+        println!("{log}");
+        check_log(&log, 2);
+        check_verdict(&log, "panel");
+    }
+
     pub fn tray_icons_in_the_notification_area() {
         let dir = dir("win32-tray");
         let log = run_app("tray", &dir, "");
@@ -581,6 +684,10 @@ fn main() -> std::process::ExitCode {
             std::thread::spawn(on_windows::use_the_tray);
             return kompoz_platform::App::new("Tepsiler").size(300.dp(), 200.dp()).run(on_windows::TrayIcons);
         }
+        Ok("panel") => {
+            std::thread::spawn(on_windows::use_the_panel);
+            return kompoz_platform::App::new("Panelli").size(300.dp(), 200.dp()).run(on_windows::TrayPanel);
+        }
         _ => {}
     }
     if std::env::var_os("KOMPOZ_DISPLAY_TESTS").is_none_or(|v| v != "1") {
@@ -591,6 +698,7 @@ fn main() -> std::process::ExitCode {
         ("windows_on_windows", on_windows::windows_on_windows),
         ("the_windows_states_both_ways", on_windows::the_windows_states_both_ways),
         ("tray_icons_in_the_notification_area", on_windows::tray_icons_in_the_notification_area),
+        ("a_tray_panel_at_its_icon", on_windows::a_tray_panel_at_its_icon),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = 0;

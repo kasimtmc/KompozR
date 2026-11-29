@@ -5,6 +5,7 @@
 //! coordinates, X11's pixels), turned into px by the app core ([`Metrics::point_to_px`](super::Metrics)); times
 //! are on the platform's clock ([`Platform::now`](super::Platform::now), ns; -1: now).
 
+use kompoz_graphics::IntOffset;
 use kompoz_ui::draganddrop::DragAndDropTransferAction;
 use kompoz_ui::input::{Key, KeyModifiers};
 
@@ -273,9 +274,11 @@ pub enum Event {
     /// Asked for by the host's waker (work for the next frame).
     Wake,
     // The app's tray icons (to the app's core, whichever window they come through).
-    /// Tray icon `tray` clicked (activated): its `on_action`.
+    /// Tray icon `tray` clicked (activated) at `at` (screen coordinates as the platform has them, a panel's anchor:
+    /// [`WindowPopup`](kompoz_ui::window::WindowPopup); none where the platform didn't say): its `on_action`.
     TrayAction {
         tray: u64,
+        at: Option<IntOffset>,
     },
     /// An item of tray icon `tray`'s menu clicked: where it is, an index at each level (a submenu's items below it).
     TrayMenuItem {

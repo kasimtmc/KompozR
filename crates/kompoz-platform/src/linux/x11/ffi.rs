@@ -171,6 +171,8 @@ pub const XI_BUTTON_PRESS: c_int = 4;
 pub const XI_BUTTON_RELEASE: c_int = 5;
 pub const XI_MOTION: c_int = 6;
 pub const XI_ENTER: c_int = 7;
+/// XSetInputFocus's revert_to: the focus to the window's parent as it goes away (Xlib's `RevertToParent`).
+pub const REVERT_TO_PARENT: c_int = 2;
 pub const XI_LEAVE: c_int = 8;
 pub const XI_HIERARCHY_CHANGED: c_int = 11;
 pub const XI_TOUCH_BEGIN: c_int = 18;
@@ -856,6 +858,7 @@ struct X11Functions {
     set_window_background_pixmap: unsafe extern "C" fn(D, Window, Pixmap) -> c_int,
     clear_window: unsafe extern "C" fn(D, Window) -> c_int,
     move_window: unsafe extern "C" fn(D, Window, c_int, c_int) -> c_int,
+    set_input_focus: unsafe extern "C" fn(D, Window, c_int, Time) -> c_int,
     map_raised: unsafe extern "C" fn(D, Window) -> c_int,
     sync: unsafe extern "C" fn(D, Bool) -> c_int,
 }
@@ -995,6 +998,7 @@ impl Xlib {
                 set_window_background_pixmap: function(l, c"XSetWindowBackgroundPixmap")?,
                 clear_window: function(l, c"XClearWindow")?,
                 move_window: function(l, c"XMoveWindow")?,
+                set_input_focus: function(l, c"XSetInputFocus")?,
                 map_raised: function(l, c"XMapRaised")?,
                 sync: function(l, c"XSync")?,
             }
@@ -1272,6 +1276,7 @@ pub enum XiEvent {
         y: f64,
         mode: i32,
         mods: u32,
+        time: Time,
     },
     /// A touchpad's pinch (`XI_GesturePinchBegin` / `Update` / `End`): the scale since it began, the angle since the
     /// last update (degrees, clockwise).
@@ -2265,6 +2270,12 @@ impl Display {
         unsafe { (self.x.x.move_window)(self.raw, window, x, y) };
     }
 
+    /// The keyboard's input focus to `window` (back to its parent if it goes), as of `time` (the event's that asks).
+    pub fn set_input_focus(&self, window: Window, time: Time) {
+        // SAFETY: the display is open.
+        unsafe { (self.x.x.set_input_focus)(self.raw, window, REVERT_TO_PARENT, time) };
+    }
+
     /// `window` shown, above its siblings.
     pub fn map_raised(&self, window: Window) {
         // SAFETY: the display is open.
@@ -2354,6 +2365,7 @@ unsafe fn decode_xi(evtype: c_int, data: *mut c_void) -> XiEvent {
                 y: c.event_y,
                 mode: c.mode,
                 mods: c.mods.effective as u32,
+                time: c.time,
             }
         }
         XI_GESTURE_PINCH_BEGIN | XI_GESTURE_PINCH_UPDATE | XI_GESTURE_PINCH_END => {

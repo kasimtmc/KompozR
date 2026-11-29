@@ -302,6 +302,74 @@ fn keys_and_text_are_waylands() {
     }
 }
 
+/// A tray icon's panel (`WindowSpec::popup`, C++'s d479548 and 7c6e0a0): an undecorated utility window kept above,
+/// out of the taskbar and the pager, at its anchor's monitor's work area's edge nearer the anchor (the window manager
+/// told the place is the user's own); with `focus_on_hover`, the pointer coming over it (XInput 2's enter) gives it
+/// the input focus. (A window of its own, mapped; not focusable, so that no window manager gives it the focus.)
+#[test]
+fn a_tray_panel_is_a_utility_window_at_its_anchor_taking_the_focus_on_hover() {
+    if !enabled() {
+        return;
+    }
+    use crate::app::WindowSpec;
+    use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize};
+    use kompoz_ui::window::WindowPopup;
+    let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
+    let d = p.shared.display.clone();
+    let root = d.geometry(d.root()).expect("the root's size");
+    let anchor = IntOffset { x: root.width - 10, y: 5 };
+    let popup = WindowPopup { anchor: Some(anchor), dismiss_on_focus_loss: false, focus_on_hover: true };
+    let mut spec = WindowSpec::main("Panel", Dp(120.0), Dp(90.0));
+    spec.popup = Some(popup);
+    spec.focusable = false;
+    p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the panel opened");
+    let window = p.window();
+    let a = p.shared.atoms;
+    let longs = |property| d.property(window, property, false).map(|v| v.longs()).unwrap_or_default();
+    assert_eq!(longs(a._NET_WM_WINDOW_TYPE), [a._NET_WM_WINDOW_TYPE_UTILITY as c_long], "a utility window");
+    let states = longs(a._NET_WM_STATE);
+    for state in [a._NET_WM_STATE_ABOVE, a._NET_WM_STATE_SKIP_TASKBAR, a._NET_WM_STATE_SKIP_PAGER] {
+        assert!(states.contains(&(state as c_long)), "above, out of the taskbar and the pager: {states:?}");
+    }
+    assert_eq!(longs(a._MOTIF_WM_HINTS), [2, 0, 0, 0, 0], "undecorated");
+    // At the top right of the anchor's monitor's work area (its own computing: crate::app::popup_position's tests).
+    let monitor = d
+        .crtcs()
+        .iter()
+        .filter(|c| c.mode.is_some())
+        .map(|c| IntRect::new(c.x, c.y, c.x + c.width as i32, c.y + c.height as i32))
+        .find(|r| r.contains(anchor))
+        .unwrap_or(IntRect::new(0, 0, root.width, root.height));
+    let area = d.property(d.root(), a._NET_WORKAREA, false).map(|v| v.longs()).unwrap_or_default();
+    let work = match area.as_slice() {
+        [x, y, w, h, ..] => IntRect::new(*x as i32, *y as i32, (x + w) as i32, (y + h) as i32),
+        _ => monitor,
+    };
+    let at = crate::app::popup_position(anchor, monitor, work, IntSize::new(120, 90));
+    assert_eq!(p.win.position, (at.x, at.y));
+    assert_eq!(at.x + 120, monitor.right.min(work.right), "at the right end: kept on the monitor");
+    let hints = longs(ffi::XA_WM_NORMAL_HINTS);
+    assert_eq!((hints[0] & 1, hints[1], hints[2]), (1, at.x as c_long, at.y as c_long), "USPosition, there");
+    // Shown; the pointer coming over it: the input focus its, at the entering's time.
+    assert!(wait(&d, |e| e.kind() == ffi::EXPOSE && e.window() == window).is_some(), "the panel mapped");
+    let enter = ffi::XiEvent::Crossing {
+        enter: true,
+        source: 2,
+        x: 10.0,
+        y: 10.0,
+        mode: ffi::XI_NOTIFY_NORMAL,
+        mods: 0,
+        time: 0, // (CurrentTime)
+    };
+    p.xi_input(enter);
+    assert!(
+        wait(&d, |e| e.kind() == ffi::FOCUS_IN && e.window() == window).is_some(),
+        "focus_on_hover: the focus given as the pointer came"
+    );
+    assert!(p.win.events.iter().any(|e| matches!(e, Event::MouseMove { .. })), "the pointer's move told too");
+    p.close_window();
+}
+
 #[test]
 fn input_contexts_compose_on_the_spot_where_the_method_can() {
     if !enabled() {

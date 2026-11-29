@@ -290,10 +290,13 @@ mod linux {
         event(&mut host, sub_id);
         event(&mut host, id_of(2)); // (a separator: nothing)
         host.call_method(&sender, &path, item, "Activate", vec![Value::Int32(0), Value::Int32(0)], TIMEOUT).unwrap();
+        // (KDE's: where the host has the icon, a panel's anchor; (0, 0) above is a host that doesn't know)
+        let at = vec![Value::Int32(1800), Value::Int32(1060)];
+        host.call_method(&sender, &path, item, "Activate", at, TIMEOUT).unwrap();
         let mut actions = Vec::new();
         assert!(wait_for(TIMEOUT, || {
             actions.extend(tray.take_actions());
-            actions.len() >= 3
+            actions.len() >= 4
         }));
         assert!(woken.load(Ordering::SeqCst) > 0, "the platform's loop woken");
         assert_eq!(
@@ -301,7 +304,8 @@ mod linux {
             [
                 Event::TrayMenuItem { tray: 7, path: vec![0] },
                 Event::TrayMenuItem { tray: 7, path: vec![3, 0] },
-                Event::TrayAction { tray: 7 },
+                Event::TrayAction { tray: 7, at: None },
+                Event::TrayAction { tray: 7, at: Some(kompoz_graphics::IntOffset { x: 1800, y: 1060 }) },
             ]
         );
         // A change: signalled, its menu's revision moved on, not registered again.
@@ -340,7 +344,7 @@ mod linux {
         }));
         std::thread::sleep(Duration::from_millis(300));
         clicked.extend(tray.take_actions());
-        assert_eq!(clicked, [Event::TrayAction { tray: 7 }]);
+        assert_eq!(clicked, [Event::TrayAction { tray: 7, at: None }]);
         let info = &notified[0];
         assert_eq!(info[0].as_str(), Some("KompozR test"));
         let actions: Vec<&str> = info[5].items().unwrap().iter().filter_map(Value::as_str).collect();

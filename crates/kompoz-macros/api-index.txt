@@ -1382,6 +1382,7 @@ kompoz-material3/navigation_bar kompozable NavigationBarSample - crates/kompoz-m
 * super NoOpSubcomposeSlotReusePolicy - SubcomposeSlotReusePolicy
 * super NoPlatform - PlatformCallbacks
 * super NoSnapLayoutInfoProvider - SnapLayoutInfoProvider
+* super NoTrayAction - TrayAction
 * super NoXmlResources - XmlResources
 * super NodeCoordinator - IntrinsicMeasurable
 * super NodeCoordinator - Measurable
@@ -1501,6 +1502,7 @@ kompoz-material3-adaptive/samples kompozable PaneExpansionDragHandleSample rd cr
 * fn PaneScaffoldDirective rrrrrdr crates/kompoz-material3-adaptive/src/layout/pane_scaffold_directive.rs
 * super PaneScaffoldMotionDataProviderExt - PaneScaffoldMotionDataProvider
 * super PaneScaffoldParentDataImpl - PaneScaffoldParentData
+kompoz-platform/wayland_display kompozable Panel - crates/kompoz-platform/tests/wayland_display.rs
 * fn Paragraph rrrrrdddd crates/kompoz-text/src/paragraph/mod.rs
 * super ParagraphMeasure - LineMeasure
 * fn ParagraphStyle ddddddddd crates/kompoz-text/src/paragraph_style.rs
@@ -2314,6 +2316,8 @@ kompoz-material3/floating_toolbar kompozable TrailingContent - crates/kompoz-mat
 * kompozable Tray rdddd crates/kompoz-ui/src/window/tray.rs
 kompoz-platform/macos_display kompozable TrayIcons - crates/kompoz-platform/tests/macos_display.rs
 kompoz-platform/win32_windows kompozable TrayIcons - crates/kompoz-platform/tests/win32_windows.rs
+kompoz-platform/macos_display kompozable TrayPanel - crates/kompoz-platform/tests/macos_display.rs
+kompoz-platform/win32_windows kompozable TrayPanel - crates/kompoz-platform/tests/win32_windows.rs
 * kompozable TriStateCheckbox rrdddd crates/kompoz-material3/src/checkbox.rs
 * super TriStateToggleableElement - ModifierNodeElement
 kompoz-material3/date_picker kompozable Turkish r crates/kompoz-material3/tests/date_picker.rs
@@ -2411,7 +2415,7 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * kompozable WideNavigationRailLayout rrrrrrrrrr crates/kompoz-material3/src/wide_navigation_rail.rs
 * super WideNavigationRailStateImpl - WideNavigationRailState
 * super WideNavigationRailValue - Saveable
-* kompozable Window rddddddddddddr crates/kompoz-ui/src/window/application.rs
+* kompozable Window rdddddddddddddr crates/kompoz-ui/src/window/application.rs
 * kompozable WindowBackHandler rrr crates/kompoz-ui/src/navigationevent.rs
 * kompozable WindowButtonView rrrr crates/kompoz-platform/src/app/title_bar.rs
 * kompozable WindowButtons rrrrr crates/kompoz-platform/src/app/title_bar.rs
@@ -2421,6 +2425,7 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * super WindowInsetsRulersNode - LayoutModifierNode
 * super WindowInsetsRulersNode - ModifierNode
 * super WindowNavigationEventDispatcherOwner - NavigationEventDispatcherOwner
+* fn WindowPopup ddd crates/kompoz-ui/src/window/application.rs
 * fn WindowState dddd crates/kompoz-ui/src/window/application.rs
 * super WithAlignmentLineBlockElement - ModifierNodeElement
 * super WithAlignmentLineBlockNode - ModifierNode

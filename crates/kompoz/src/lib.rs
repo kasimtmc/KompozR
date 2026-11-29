@@ -218,9 +218,9 @@ pub mod prelude {
     // (what `application` and `singleWindowApplication` return: a Kotlin `fun main() = application { … }`'s type)
     pub use kompoz_ui::window::{
         ApplicationScope, ComposeWindow, FrameWindowScope, KeyShortcut, MenuScope, Notification, NotificationType,
-        SingleWindowApplicationScope, Tray, TrayState, Window, WindowPlacement, WindowPosition, WindowScope,
-        WindowState, exit_application, is_tray_supported, remember_notification, remember_tray_state,
-        remember_window_state,
+        SingleWindowApplicationScope, Tray, TrayAction, TrayState, Window, WindowPlacement, WindowPopup,
+        WindowPosition, WindowScope, WindowState, exit_application, is_tray_supported, remember_notification,
+        remember_tray_state, remember_window_state,
     };
     pub use std::process::ExitCode;
     // (WP1b: toggle_split — the trait a TooltipBox's `positionProvider` is: Kotlin code naming none of it still

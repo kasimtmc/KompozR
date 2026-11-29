@@ -268,7 +268,9 @@ impl WaylandPlatform {
             edges.retire(old);
             edges.buffers.push(ShmBuffer { buffer, busy: true, retired: false });
         }
-        w.xdg_surface.set_window_geometry(0, 0, width, height);
+        if let Some(xdg_surface) = w.xdg_surface() {
+            xdg_surface.set_window_geometry(0, 0, width, height);
+        }
     }
 
     /// Which edge of the window `surface` is.
@@ -302,7 +304,8 @@ impl WaylandPlatform {
     /// the window manager resizes the window by it.
     pub(super) fn resize_from_edge(&self, serial: u32, x: f64, y: f64) {
         let (Some(w), Some(seat)) = (&self.win.window, &self.globals.seat) else { return };
-        w.toplevel.resize(seat, serial, resize_edge_at(x, y, self.win.width, self.win.height));
+        let Some(toplevel) = w.toplevel() else { return };
+        toplevel.resize(seat, serial, resize_edge_at(x, y, self.win.width, self.win.height));
     }
 }
 

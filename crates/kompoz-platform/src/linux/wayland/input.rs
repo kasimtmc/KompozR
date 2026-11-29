@@ -492,6 +492,7 @@ impl WaylandPlatform {
                 if !on_window(surface) {
                     return;
                 }
+                self.hover_keyboard(true); // (a panel with focus_on_hover: the keyboard's while the pointer is on it)
                 (self.pointer_x, self.pointer_y) = (surface_x, surface_y);
                 let (x, y) = (surface_x as f32, surface_y as f32);
                 self.win.events.push_back(Event::MouseMove { x, y, modifiers, time });
@@ -500,6 +501,7 @@ impl WaylandPlatform {
                 self.pointer_on = Default::default();
                 self.shared.cursor.borrow_mut().left();
                 if on_window(surface) {
+                    self.hover_keyboard(false);
                     self.win.events.push_back(Event::PointerLeft);
                 }
             }

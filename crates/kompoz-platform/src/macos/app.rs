@@ -447,7 +447,7 @@ impl Shared {
             self.push(Route::All, Event::Wake);
         }
         for tray in notifications::take_clicked() {
-            self.push(Route::App, Event::TrayAction { tray });
+            self.push(Route::App, Event::TrayAction { tray, at: None });
         }
         if sys::take_quit_signal() {
             self.push(Route::App, Event::Quit);

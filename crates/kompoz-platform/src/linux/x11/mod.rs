@@ -5,7 +5,9 @@
 //! (`input`), the keyboard through xkbcommon with an input method (XIM, `keyboard`; what it composes shown in the
 //! field on the spot where it can, `preedit`), the clipboard and drops as selections (ICCCM with INCR, `selection`;
 //! XDND 5, `dnd`), the app's own drags out to other apps (XDND 5's source: `dnd_source`, `drag`), the cursors of the
-//! desktop's theme (libXcursor).
+//! desktop's theme (libXcursor). A tray icon's panel (`Window(popup = …)`): an undecorated utility window (Motif's
+//! hints) kept above, out of the taskbar and the pager, at its anchor's monitor's work area's edge nearer the anchor
+//! (`_NET_WORKAREA`, XRandR's monitors), the input focus set as the pointer enters with `focus_on_hover`.
 //! libX11, libXi, libXcursor, libXrandr and libX11-xcb are loaded at run time (`ffi`); where libX11 or XInput 2.2
 //! isn't there, or `$DISPLAY` isn't set, the app runs on another platform.
 //!
@@ -52,14 +54,14 @@ use crate::app::{
 use crate::linux::transfer::{Payload, X11_TEXT_TYPES};
 use crate::system::{log, preferred_language};
 use kompoz_gpu::device::{Backend, Surface};
-use kompoz_graphics::Rect;
+use kompoz_graphics::{IntOffset, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::{ClipDataReader, ClipEntry, ClipItem, ClipMetadata, is_plain_text_type};
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
-use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowRequest};
+use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -212,6 +214,9 @@ atoms! {
     _NET_WM_STATE_FULLSCREEN = c"_NET_WM_STATE_FULLSCREEN",
     _NET_WM_STATE_HIDDEN = c"_NET_WM_STATE_HIDDEN",
     _NET_WM_STATE_ABOVE = c"_NET_WM_STATE_ABOVE",
+    _NET_WM_STATE_SKIP_TASKBAR = c"_NET_WM_STATE_SKIP_TASKBAR",
+    _NET_WM_STATE_SKIP_PAGER = c"_NET_WM_STATE_SKIP_PAGER",
+    _NET_WORKAREA = c"_NET_WORKAREA",
     _NET_ACTIVE_WINDOW = c"_NET_ACTIVE_WINDOW",
     _NET_WM_ICON = c"_NET_WM_ICON",
     _MOTIF_WM_HINTS = c"_MOTIF_WM_HINTS",
@@ -221,6 +226,7 @@ atoms! {
     _NET_WM_PID = c"_NET_WM_PID",
     _NET_WM_WINDOW_TYPE = c"_NET_WM_WINDOW_TYPE",
     _NET_WM_WINDOW_TYPE_NORMAL = c"_NET_WM_WINDOW_TYPE_NORMAL",
+    _NET_WM_WINDOW_TYPE_UTILITY = c"_NET_WM_WINDOW_TYPE_UTILITY",
     UTF8_STRING = c"UTF8_STRING",
     CLIPBOARD = c"CLIPBOARD",
     TARGETS = c"TARGETS",
@@ -729,6 +735,8 @@ struct XWindowData {
     field: Rc<Cell<(bool, XPoint)>>,
     /// A transparent window's colormap (its 32-bit visual's), freed after it; NONE: the root's visual.
     colormap: ffi::Colormap,
+    /// A tray icon's panel (`WindowSpec::popup`): with `focus_on_hover`, the input focus set as the pointer enters.
+    popup: Option<WindowPopup>,
 }
 
 impl XWindowData {
@@ -745,6 +753,7 @@ impl XWindowData {
             minimized: false,
             field: Rc::new(Cell::new((false, XPoint::default()))),
             colormap: NONE,
+            popup: None,
         }
     }
 }
@@ -1148,6 +1157,14 @@ impl X11Platform {
             self.win.events.push_back(Event::DevicesChanged);
             return;
         }
+        // A panel with `focus_on_hover`: the keyboard's as the pointer comes, at the entering's time.
+        if let XiEvent::Crossing { enter: true, mode, time, .. } = e
+            && (mode == ffi::XI_NOTIFY_NORMAL || mode == ffi::XI_NOTIFY_UNGRAB)
+            && self.win.popup.is_some_and(|p| p.focus_on_hover)
+            && self.window() != NONE
+        {
+            self.display().set_input_focus(self.window(), time);
+        }
         let events = self.input.events(&e, sys::monotonic_now());
         self.win.events.extend(events);
     }
@@ -1303,6 +1320,39 @@ impl X11Platform {
         d.flush();
     }
 
+    /// A tray icon's panel at its anchor's monitor's top or bottom (whichever the anchor is nearer: where the panel
+    /// is) inside its work area (`_NET_WORKAREA`: the panels left out), along it at the anchor, kept on the monitor;
+    /// the window manager told the position is the user's own (ICCCM's USPosition), so that it keeps it.
+    fn place_popup(&mut self, at: IntOffset) {
+        let d = self.shared.display.clone();
+        let (width, height) = self.win.size.get();
+        let screen =
+            d.geometry(d.root()).map_or(IntRect::new(0, 0, width, height), |g| IntRect::new(0, 0, g.width, g.height));
+        let monitor = d
+            .crtcs()
+            .iter()
+            .filter(|c| c.mode.is_some())
+            .map(|c| IntRect::new(c.x, c.y, c.x + c.width as i32, c.y + c.height as i32))
+            .find(|r| r.contains(at))
+            .unwrap_or(screen);
+        // (the current desktop's: the first of its rectangles, x, y, width, height)
+        let work = match d.property(d.root(), self.shared.atoms._NET_WORKAREA, false).map(|p| p.longs()) {
+            Some(a) if a.len() >= 4 => {
+                IntRect::new(a[0] as i32, a[1] as i32, (a[0] + a[2]) as i32, (a[1] + a[3]) as i32)
+            }
+            _ => monitor,
+        };
+        let IntOffset { x, y } = crate::app::popup_position(at, monitor, work, IntSize::new(width, height));
+        d.move_window(self.window(), x, y);
+        self.win.position = (x, y);
+        // (flags USPosition | PPosition, x, y; the size bounds as they are)
+        let mut hints = [0 as c_long; 18];
+        hints[0] = 1 | 4;
+        hints[1] = x as c_long;
+        hints[2] = y as c_long;
+        d.set_property_32(self.window(), ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
+    }
+
     /// The window's size bounds (ICCCM's WM_NORMAL_HINTS): its size now, or none (resizable).
     fn size_hints(&self, resizable: bool) {
         let (w, h) = self.win.size.get();
@@ -1380,9 +1430,12 @@ impl Platform for X11Platform {
         d.set_class_hint(window, c"dev.kompoz.app", c"dev.kompoz.app");
         d.set_property_32(window, a._NET_WM_PID, ffi::XA_CARDINAL, &[std::process::id() as c_long]);
         d.set_wm_protocols(window, &[a.WM_DELETE_WINDOW, a._NET_WM_PING]);
-        d.set_property_32(window, a._NET_WM_WINDOW_TYPE, ffi::XA_ATOM, &[a._NET_WM_WINDOW_TYPE_NORMAL as c_long]);
+        // (a tray icon's panel: a utility window, which window managers keep out of the task switcher)
+        let kind = if app.popup.is_some() { a._NET_WM_WINDOW_TYPE_UTILITY } else { a._NET_WM_WINDOW_TYPE_NORMAL };
+        d.set_property_32(window, a._NET_WM_WINDOW_TYPE, ffi::XA_ATOM, &[kind as c_long]);
         d.set_property_32(window, a.XdndAware, ffi::XA_ATOM, &[5]);
-        if app.undecorated {
+        self.win.popup = app.popup;
+        if app.undecorated || app.popup.is_some() {
             // (Motif's hints: the decorations field, none.)
             d.set_property_32(window, a._MOTIF_WM_HINTS, a._MOTIF_WM_HINTS, &[2, 0, 0, 0, 0]);
         }
@@ -1399,8 +1452,12 @@ impl Platform for X11Platform {
             WindowPlacement::Fullscreen => states.push(a._NET_WM_STATE_FULLSCREEN as c_long),
             WindowPlacement::Floating => {}
         }
-        if app.always_on_top {
+        if app.always_on_top || app.popup.is_some() {
             states.push(a._NET_WM_STATE_ABOVE as c_long);
+        }
+        if app.popup.is_some() {
+            // (a panel: out of the taskbar and the pager, as the panels' own applets are)
+            states.extend([a._NET_WM_STATE_SKIP_TASKBAR as c_long, a._NET_WM_STATE_SKIP_PAGER as c_long]);
         }
         if app.minimized {
             states.push(a._NET_WM_STATE_HIDDEN as c_long);
@@ -1430,7 +1487,9 @@ impl Platform for X11Platform {
             self.ime_to(window);
         }
         self.shared.show_cursor(window);
-        if let Some((x, y)) = app.position {
+        if let Some(anchor) = app.popup.and_then(|p| p.anchor) {
+            self.place_popup(anchor);
+        } else if let Some((x, y)) = app.position {
             let (x, y) = ((x.0 as f64 * scale).round() as i32, (y.0 as f64 * scale).round() as i32);
             d.move_window(window, x, y);
             self.win.position = (x, y);
@@ -1440,6 +1499,9 @@ impl Platform for X11Platform {
             self.minimize();
         }
         d.flush();
+        if app.popup.is_some() && app.focusable {
+            self.to_front(); // (the keyboard's: it closes as it loses it)
+        }
         self.win.events.push_back(Event::Shown);
         let size = self.win.size.clone();
         Ok(Surface {

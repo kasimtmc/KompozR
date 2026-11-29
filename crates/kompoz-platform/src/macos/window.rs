@@ -22,8 +22,8 @@ use crate::app::{Event, Metrics, MouseButton, Platform, TrayIcon, TrayImage, Tra
 use crate::system::{log, preferred_language};
 use crate::transfer::Payload;
 use kompoz_gpu::device::{Backend, MetalSurface, Surface};
-use kompoz_graphics::Rect;
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
+use kompoz_graphics::{IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::MotionDurationScale;
 use kompoz_ui::clipboard::ClipEntry;
@@ -31,14 +31,14 @@ use kompoz_ui::draganddrop::{DragAndDropTransferAction, PlatformDragAndDrop};
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
-use kompoz_ui::window::{Notification, WindowId, WindowPlacement};
+use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowPopup};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{AnyThread, Message};
 use objc2_app_kit::{
     NSColor, NSDragOperation, NSDraggingInfo, NSDraggingItem, NSEvent, NSEventButtonMask, NSEventPhase, NSEventSubtype,
-    NSFloatingWindowLevel, NSNormalWindowLevel, NSPointingDeviceType, NSScreen, NSView, NSWindowCollectionBehavior,
-    NSWindowStyleMask,
+    NSFloatingWindowLevel, NSNormalWindowLevel, NSPointingDeviceType, NSPopUpMenuWindowLevel, NSScreen, NSView,
+    NSWindowCollectionBehavior, NSWindowStyleMask,
 };
 use objc2_foundation::{NSArray, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 use std::cell::{Cell, RefCell};
@@ -101,6 +101,8 @@ pub struct WindowState {
     key: Cell<bool>,
     cursor: Cell<PointerIcon>,
     pointer_inside: Cell<bool>,
+    /// The window a tray icon's panel (`WindowSpec::popup`): placed at its anchor, the key window on hover if it says.
+    popup: Cell<Option<WindowPopup>>,
     /// The pointer's last place (a drop's leaving is told there).
     last_point: Cell<(f32, f32)>,
     ime: RefCell<Ime>,
@@ -149,6 +151,7 @@ impl WindowState {
             key: Cell::new(false),
             cursor: Cell::new(PointerIcon::Default),
             pointer_inside: Cell::new(false),
+            popup: Cell::new(None),
             last_point: Cell::new((0.0, 0.0)),
             ime: RefCell::new(Ime::default()),
             interpreted: RefCell::new(None),
@@ -351,6 +354,18 @@ impl WindowState {
     pub fn pointer_entered(&self) {
         self.pointer_inside.set(true);
         self.show_cursor();
+        // A popup with `focus_on_hover`: the key window, the app activated, as the pointer comes over it (its
+        // shortcuts without a click).
+        if self.popup.get().is_some_and(|p| p.focus_on_hover)
+            && let Some(window) = self.window.borrow().clone()
+            && !window.isKeyWindow()
+            && let Some(shared) = self.shared.upgrade()
+        {
+            #[allow(deprecated)]
+            // (macOS 14's `activate` asks rather than takes; the pointer's coming is the user's own doing here)
+            shared.app.activateIgnoringOtherApps(true);
+            window.makeKeyWindow();
+        }
     }
 
     pub fn pointer_exited(&self) {
@@ -874,6 +889,29 @@ impl MacWindow {
     }
 
     /// The screen the window is on (the main one before it is open).
+    /// A popup at its anchor (`WindowPopup`): on the screen the anchor is on, at its top or bottom (whichever the
+    /// anchor is nearer: the menu bar's, the Dock's) inside its visible frame, along it at the anchor, kept on it.
+    fn place_popup(&self) {
+        let Some(anchor) = self.state.popup.get().and_then(|p| p.anchor) else { return };
+        let Some(window) = self.window() else { return };
+        let mtm = self.shared.mtm;
+        // (the desktop's space as the anchor is: points down from the first screen's top; AppKit's y goes up from
+        // its bottom)
+        let top = services::primary_screen_height(mtm);
+        let down = |r: NSRect| {
+            let y = (top - (r.origin.y + r.size.height)).round() as i32;
+            let x = r.origin.x.round() as i32;
+            IntRect::new(x, y, x + r.size.width.round() as i32, y + r.size.height.round() as i32)
+        };
+        let screens = NSScreen::screens(mtm);
+        let on = screens.iter().find(|s| down(s.frame()).contains(anchor));
+        let Some(screen) = on.or_else(|| NSScreen::mainScreen(mtm)) else { return };
+        let size = window.frame().size;
+        let size = IntSize::new(size.width.round() as i32, size.height.round() as i32);
+        let to = crate::app::popup_position(anchor, down(screen.frame()), down(screen.visibleFrame()), size);
+        window.setFrameTopLeftPoint(NSPoint::new(to.x as f64, top - to.y as f64));
+    }
+
     fn screen(&self) -> Option<Retained<NSScreen>> {
         self.window().and_then(|w| w.screen()).or_else(|| NSScreen::mainScreen(self.shared.mtm))
     }
@@ -964,7 +1002,9 @@ impl Platform for MacWindow {
     /// The window (C++'s `openWindow`): an NSWindow (titled, closable, minimizable, resizable as asked; borderless
     /// when undecorated), its view the content, the first responder and the delegate, at its place (the screen's
     /// center, or where it is asked to be), see-through where transparent, above the others where asked; shown as it
-    /// is to be (maximized, full screen, minimized, without taking the focus); its display link made.
+    /// is to be (maximized, full screen, minimized, without taking the focus); its display link made. A tray icon's
+    /// panel (`WindowSpec::popup`): borderless at the pop-up menus' level, on every space, at its anchor (below its
+    /// status item, in the screen's visible part), the key window as the pointer comes with `focus_on_hover`.
     fn open_window(&mut self, spec: &WindowSpec, backend: Backend) -> Result<Surface, String> {
         if backend != Backend::Metal {
             return Err(format!("no {} on macOS", backend.name()));
@@ -975,12 +1015,15 @@ impl Platform for MacWindow {
         if state.id == WindowId::MAIN || state.id == WindowId::APPLICATION {
             *self.shared.app_title.borrow_mut() = spec.app_title.clone();
         }
-        let mut style = if spec.undecorated {
+        state.popup.set(spec.popup);
+        let mut style = if spec.popup.is_some() {
+            NSWindowStyleMask::Borderless // (a panel: no frame, nothing to minimize it to)
+        } else if spec.undecorated {
             NSWindowStyleMask::Borderless | NSWindowStyleMask::Miniaturizable
         } else {
             NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Miniaturizable
         };
-        if spec.resizable {
+        if spec.resizable && spec.popup.is_none() {
             style |= NSWindowStyleMask::Resizable;
         }
         let (width, height) = (spec.width.0.max(1.0) as f64, spec.height.0.max(1.0) as f64);
@@ -999,6 +1042,16 @@ impl Platform for MacWindow {
         if spec.always_on_top {
             window.setLevel(NSFloatingWindowLevel);
         }
+        // A tray icon's panel: above the other windows as a menu is, on every space, out of the Window menu and
+        // the window cycling.
+        if spec.popup.is_some() {
+            window.setLevel(NSPopUpMenuWindowLevel);
+            window.setCollectionBehavior(
+                NSWindowCollectionBehavior::CanJoinAllSpaces
+                    | NSWindowCollectionBehavior::Transient
+                    | NSWindowCollectionBehavior::IgnoresCycle,
+            );
+        }
         let dragged: Vec<Retained<NSString>> = [
             types::FILE_URL,
             types::URL,
@@ -1016,6 +1069,7 @@ impl Platform for MacWindow {
         *state.window.borrow_mut() = Some(window.clone());
         *state.view.borrow_mut() = Some(view.clone());
         match spec.position {
+            _ if spec.popup.is_some_and(|p| p.anchor.is_some()) => self.place_popup(),
             Some((x, y)) => self.set_position(x.0.round() as i32, y.0.round() as i32),
             None => window.center(),
         }
@@ -1118,6 +1172,7 @@ impl Platform for MacWindow {
     fn set_window_size(&mut self, width: i32, height: i32) {
         if let Some(window) = self.window() {
             window.setContentSize(NSSize::new(width.max(1) as f64, height.max(1) as f64));
+            self.place_popup(); // (a panel at the bottom grows upwards; at the top it stays under the menu bar)
         }
     }
 

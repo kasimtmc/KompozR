@@ -23,7 +23,7 @@ use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowRequest};
+use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::process::ExitCode;
@@ -112,6 +112,8 @@ pub struct HeadlessWindow {
     pub undecorated: bool,
     /// Shown with its alpha (`Window(transparent = true)`).
     pub transparent: bool,
+    /// A tray icon's panel (`Window(popup = …)`), as the platform was given it.
+    pub popup: Option<WindowPopup>,
     /// `to_front`s asked.
     pub fronted: u32,
     pub icon: Option<TrayImage>,
@@ -286,6 +288,7 @@ impl Platform for HeadlessPlatform {
                 always_on_top: window.always_on_top,
                 undecorated: window.undecorated,
                 transparent: window.transparent,
+                popup: window.popup,
                 fronted: 0,
                 icon: None,
                 menu_bar: None,

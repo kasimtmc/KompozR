@@ -8,7 +8,10 @@
 //! again), its icon its own (xdg-toplevel-icon), its menu bar the desktop's global menu where KDE's has one (appmenu:
 //! the dbusmenu's address on the bus), what is behind it showing where a transparent window draws nothing (the
 //! swapchain's premultiplied alpha); where it is on the screen and above the others no protocol lets a client say
-//! (a `Window`'s position and `always_on_top` aren't followed here);
+//! (a `Window`'s position and `always_on_top` aren't followed here); a tray icon's panel (`Window(popup = …)`) a
+//! wlr-layer-shell surface instead of a toplevel (KDE Plasma's, Sway's, Hyprland's), on its anchor's output
+//! (xdg-output's place of it) at the edge nearer the anchor, the keyboard on demand — exclusive while the pointer is
+//! on it with `focus_on_hover` —, or a plain undecorated toplevel where the compositor has no layer-shell (GNOME's);
 //! its scale fractional (fractional-scale + viewporter) or whole (the surface's preferred buffer scale, else its
 //! outputs'); the compositor's decorations (xdg-decoration) or, without them, KompozR's own (the title bar in the
 //! metrics, the window's actions; edges around the window with shadows, resizing it: [`decorations`]); the seat's
@@ -32,7 +35,8 @@
 //! - `KOMPOZ_DECORATIONS=kompoz`: KompozR's decorations even where the compositor has its own.
 //! - `KOMPOZ_WAYLAND_IGNORE=name,…`: those globals left unbound, as on a compositor without them (what the
 //!   fallbacks are tested with: `wp_cursor_shape_manager_v1` for the cursor theme, `wp_fractional_scale_manager_v1`
-//!   for whole scales, `zxdg_decoration_manager_v1` for KompozR's decorations).
+//!   for whole scales, `zxdg_decoration_manager_v1` for KompozR's decorations, `zwlr_layer_shell_v1` for a panel as a
+//!   plain window).
 
 mod cursor;
 mod data_device;
@@ -51,7 +55,7 @@ use self::ffi::{Connection, Object, ObjectId};
 use self::generated::*;
 use self::input::{Pinch, TextInput, Wheel};
 use self::tablet::Tablets;
-use self::window::{Output, WindowState};
+use self::window::{Output, OutputPlace, WindowState};
 use super::desktop::DesktopServices;
 use super::event_loop::{EventLoop, Waker};
 use super::sys;
@@ -69,7 +73,7 @@ use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
-use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowRequest};
+use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::process::ExitCode;
@@ -184,11 +188,14 @@ fn run_loop(windows: &mut AppWindows<WaylandWindow>, wayland: &Rc<RefCell<Waylan
     windows.quit();
 }
 
-/// A display output: its scale and refresh rate, and whether the window is on it (C++'s Output).
+/// A display output: its scale and refresh rate, and whether the window is on it (C++'s Output); where it is in the
+/// compositor's space (a panel placed at a point), its xdg-output (destroyed before the output).
 struct OutputObject {
+    xdg_output: Option<ZxdgOutputV1>,
     output: WlOutput,
     name: u32,
     info: Output,
+    place: OutputPlace,
 }
 
 /// The globals bound (the versions C++ binds).
@@ -209,6 +216,10 @@ struct Globals {
     appmenu: Option<OrgKdeKwinAppmenuManager>,
     /// xdg-toplevel-icon (a window's own icon).
     toplevel_icons: Option<XdgToplevelIconManagerV1>,
+    /// wlr-layer-shell (a tray icon's panel: KDE Plasma's, Sway's, Hyprland's; GNOME has none) and xdg-output (the
+    /// outputs' places in the compositor's space, for the panel's).
+    layer_shell: Option<ZwlrLayerShellV1>,
+    xdg_outputs: Option<ZxdgOutputManagerV1>,
     shm: Option<Rc<WlShm>>,
     subcompositor: Option<WlSubcompositor>,
     seat: Option<WlSeat>,
@@ -227,12 +238,51 @@ struct Window {
     edges: decorations::Edges,
     frame_callback: Option<WlCallback>,
     inhibitor: Option<ZwpIdleInhibitorV1>,
-    _decoration: Option<ZxdgToplevelDecorationV1>,
-    toplevel: XdgToplevel,
-    xdg_surface: XdgSurface,
+    role: Role,
     viewport: Option<WpViewport>,
     _fractional: Option<WpFractionalScaleV1>,
     surface: WlSurface,
+}
+
+/// What the window's surface is: an xdg-shell toplevel (with its decoration, kept: its events come to the
+/// platform), or a tray icon's panel's layer surface (wlr-layer-shell).
+enum Role {
+    Toplevel { decoration: Option<ZxdgToplevelDecorationV1>, toplevel: XdgToplevel, xdg_surface: XdgSurface },
+    Layer(ZwlrLayerSurfaceV1),
+}
+
+impl Window {
+    /// Its toplevel (none for a layer surface: a panel has no title, state or icon of the compositor's).
+    fn toplevel(&self) -> Option<&XdgToplevel> {
+        match &self.role {
+            Role::Toplevel { toplevel, .. } => Some(toplevel),
+            Role::Layer(_) => None,
+        }
+    }
+
+    fn xdg_surface(&self) -> Option<&XdgSurface> {
+        match &self.role {
+            Role::Toplevel { xdg_surface, .. } => Some(xdg_surface),
+            Role::Layer(_) => None,
+        }
+    }
+
+    fn layer(&self) -> Option<&ZwlrLayerSurfaceV1> {
+        match &self.role {
+            Role::Layer(layer) => Some(layer),
+            Role::Toplevel { .. } => None,
+        }
+    }
+
+    /// Whether `id` is one of its role's objects.
+    fn role_owns(&self, id: ObjectId) -> bool {
+        match &self.role {
+            Role::Toplevel { decoration, toplevel, xdg_surface } => {
+                toplevel.id() == id || xdg_surface.id() == id || decoration.as_ref().is_some_and(|d| d.id() == id)
+            }
+            Role::Layer(layer) => layer.id() == id,
+        }
+    }
 }
 
 /// The seat's devices the platform keeps (the pointer is the cursor's: [`Cursors`]).
@@ -441,6 +491,10 @@ pub(crate) struct WindowData {
     own_decorations: bool,
     /// A `Window` without decorations: none of the compositor's, no title bar of KompozR's.
     undecorated: bool,
+    /// A tray icon's panel (`WindowSpec::popup`): a layer surface where the compositor has layer-shell.
+    popup: Option<WindowPopup>,
+    /// The output its layer surface is on (its global's name; none: the compositor's choice).
+    layer_output: Option<u32>,
     /// Its icon, as its `Window` gives it (given again to a window shown again).
     icon: Option<TrayImage>,
     /// Minimized by the app or its title bar (Wayland tells a client nothing of its minimizing): until the
@@ -485,6 +539,8 @@ impl WindowData {
             can_maximize: true,
             own_decorations: false,
             undecorated: false,
+            popup: None,
+            layer_output: None,
             icon: None,
             minimized: false,
             edge_x: 0.0,
@@ -504,9 +560,7 @@ impl WindowData {
     fn owns(&self, id: ObjectId) -> bool {
         let Some(w) = &self.window else { return false };
         w.surface.id() == id
-            || w.xdg_surface.id() == id
-            || w.toplevel.id() == id
-            || w._decoration.as_ref().is_some_and(|d| d.id() == id)
+            || w.role_owns(id)
             || w._fractional.as_ref().is_some_and(|f| f.id() == id)
             || w.frame_callback.as_ref().is_some_and(|c| c.id() == id)
             || w.edges.edge_of(id).is_some()
@@ -663,6 +717,14 @@ impl WaylandPlatform {
         self.connection.roundtrip().map_err(|e| e.to_string())?;
         self.pump();
         Ok(())
+    }
+
+    /// A roundtrip while window `id` is being made: the events handled (each selecting the window it is for), window
+    /// `id` selected again after.
+    fn roundtrip_for(&mut self, id: WindowId) -> Result<(), String> {
+        let done = self.roundtrip();
+        self.select(id);
+        done
     }
 
     /// The protocol's events queued so far, handled.
@@ -919,6 +981,7 @@ impl WaylandPlatform {
             | E::XdgSurface(_)
             | E::XdgToplevel(_)
             | E::ZxdgToplevelDecorationV1(_)
+            | E::ZwlrLayerSurfaceV1(_)
             | E::WpFractionalScaleV1(_)
             | E::WlCallback(_) => of(self, sender)?,
             E::WlPointer(WlPointerEvent::Enter { surface, .. }) => {
@@ -1010,6 +1073,8 @@ impl WaylandPlatform {
             E::XdgSurface(e) => self.on_xdg_surface(e),
             E::XdgToplevel(e) => self.on_toplevel(e),
             E::ZxdgToplevelDecorationV1(e) => self.on_decoration(e),
+            E::ZwlrLayerSurfaceV1(e) => self.on_layer_surface(e),
+            E::ZxdgOutputV1(e) => self.on_xdg_output(sender, e),
             E::WlCallback(WlCallbackEvent::Done { .. })
                 if self.outgoing.as_ref().is_some_and(|o| o.is_check(sender)) =>
             {
@@ -1086,16 +1151,30 @@ impl WaylandPlatform {
                     "xdg_activation_v1" => g.activation = bind(registry, name, version, 1),
                     "org_kde_kwin_appmenu_manager" => g.appmenu = bind(registry, name, version, 1),
                     "xdg_toplevel_icon_manager_v1" => g.toplevel_icons = bind(registry, name, version, 1),
+                    "zwlr_layer_shell_v1" => g.layer_shell = bind(registry, name, version, 4),
+                    "zxdg_output_manager_v1" => g.xdg_outputs = bind(registry, name, version, 3),
                     "wl_seat" if g.seat.is_none() => g.seat = bind(registry, name, version, 8),
                     "wl_output" => {
                         if let Some(output) = bind(registry, name, version, 2) {
-                            self.outputs.push(OutputObject { output, name, info: Output::default() });
+                            self.outputs.push(OutputObject {
+                                xdg_output: None,
+                                output,
+                                name,
+                                info: Output::default(),
+                                place: OutputPlace::default(),
+                            });
                         }
                     }
                     _ => {}
                 }
                 self.globals.registry = Some(taken);
                 self.attach_seat();
+                // (each output's place in the compositor's space, whichever global came first)
+                if let Some(manager) = &self.globals.xdg_outputs {
+                    for o in self.outputs.iter_mut().filter(|o| o.xdg_output.is_none()) {
+                        o.xdg_output = manager.get_xdg_output(&o.output);
+                    }
+                }
             }
             WlRegistryEvent::GlobalRemove { name } => {
                 self.outputs.retain(|o| o.name != name);
@@ -1280,6 +1359,7 @@ impl Platform for WaylandPlatform {
         if self.win.state.floating() {
             (self.win.floating_width, self.win.floating_height) = (self.win.width, self.win.height);
         }
+        self.place_layer_surface(); // (a panel's size is the layer surface's, asked of the compositor)
         self.apply_size();
         self.update_edges();
         self.win.events.push_back(Event::Resized);
@@ -1361,32 +1441,32 @@ impl Platform for WaylandPlatform {
 
     fn set_title(&mut self, title: &str) {
         self.win.title = title.to_string();
-        if let Some(w) = &self.win.window {
-            w.toplevel.set_title(title);
+        if let Some(toplevel) = self.win.window.as_ref().and_then(Window::toplevel) {
+            toplevel.set_title(title);
             let _ = self.connection.flush();
         }
     }
 
     /// Maximized or full screen asked of the compositor (it tells what it did in the next configure).
     fn set_placement(&mut self, placement: WindowPlacement) {
-        let Some(w) = &self.win.window else { return };
+        let Some(toplevel) = self.win.window.as_ref().and_then(Window::toplevel) else { return };
         let s = self.win.state;
         match placement {
             WindowPlacement::Floating => {
                 if s.fullscreen {
-                    w.toplevel.unset_fullscreen();
+                    toplevel.unset_fullscreen();
                 }
                 if s.maximized {
-                    w.toplevel.unset_maximized();
+                    toplevel.unset_maximized();
                 }
             }
             WindowPlacement::Maximized => {
                 if s.fullscreen {
-                    w.toplevel.unset_fullscreen();
+                    toplevel.unset_fullscreen();
                 }
-                w.toplevel.set_maximized();
+                toplevel.set_maximized();
             }
-            WindowPlacement::Fullscreen => w.toplevel.set_fullscreen(None),
+            WindowPlacement::Fullscreen => toplevel.set_fullscreen(None),
         }
         let _ = self.connection.flush();
     }
@@ -1397,8 +1477,8 @@ impl Platform for WaylandPlatform {
     /// it (the user restoring it from the taskbar too).
     fn set_minimized(&mut self, minimized: bool) {
         if minimized {
-            if let Some(w) = &self.win.window {
-                w.toplevel.set_minimized();
+            if let Some(toplevel) = self.win.window.as_ref().and_then(Window::toplevel) {
+                toplevel.set_minimized();
                 let _ = self.connection.flush();
             }
             // (Wayland tells a client nothing of its minimizing: the core's state says it, until the compositor
@@ -1498,6 +1578,9 @@ impl WaylandPlatform {
     /// ARGB8888 buffer, premultiplied; none: the app's again.
     fn apply_icon(&mut self) {
         let (Some(manager), Some(w)) = (&self.globals.toplevel_icons, &mut self.win.window) else { return };
+        if w.toplevel().is_none() {
+            return; // (a panel: no icon of its own)
+        }
         let made = self.win.icon.as_ref().and_then(|image| {
             let shm = self.globals.shm.as_ref()?;
             let side = image.width.min(image.height);
@@ -1515,7 +1598,9 @@ impl WaylandPlatform {
             icon.add_buffer(&buffer, 1);
             Some((icon, buffer))
         });
-        manager.set_icon(&w.toplevel, made.as_ref().map(|(icon, _)| icon));
+        if let Some(toplevel) = w.toplevel() {
+            manager.set_icon(toplevel, made.as_ref().map(|(icon, _)| icon));
+        }
         w.surface.commit();
         w.icon = made; // (the one before goes: its icon, then its buffer)
         let _ = self.connection.flush();
@@ -1536,12 +1621,13 @@ impl WaylandPlatform {
     /// The compositor's bounds on the window's size: none, or its size now (not resizable).
     pub(super) fn apply_resizable(&mut self, resizable: bool) {
         let Some(w) = &self.win.window else { return };
+        let Some(toplevel) = w.toplevel() else { return }; // (a panel's size is the app's alone)
         if resizable {
-            w.toplevel.set_min_size(0, 0);
-            w.toplevel.set_max_size(0, 0);
+            toplevel.set_min_size(0, 0);
+            toplevel.set_max_size(0, 0);
         } else {
-            w.toplevel.set_min_size(self.win.width, self.win.height);
-            w.toplevel.set_max_size(self.win.width, self.win.height);
+            toplevel.set_min_size(self.win.width, self.win.height);
+            toplevel.set_max_size(self.win.width, self.win.height);
         }
         w.surface.commit();
         let _ = self.connection.flush();

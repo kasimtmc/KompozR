@@ -60,7 +60,9 @@
 //! The tray (`tray`, `notification_area`): each tray icon an icon of the taskbar's notification area
 //! (`Shell_NotifyIconW`), its picture at the taskbar's DPI, its tooltip, its menu a popup menu (a right click), its
 //! `on_action` a double click, as Compose Desktop's on Windows; notifications its balloons (toasts on Windows 10 and
-//! 11), a click on one the tray icon's `on_action`.
+//! 11), a click on one the tray icon's `on_action`. A tray icon's panel (`Window(popup = …)`): a `WS_POPUP` tool
+//! window, topmost, in the work area at the click's point (the taskbar's edge), the foreground window as the mouse
+//! comes over it with `focus_on_hover`.
 
 mod clipboard;
 mod desktop;

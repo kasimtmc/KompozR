@@ -401,7 +401,7 @@ fn the_tray_icon_its_menu_and_notifications_reach_the_platform() {
             let app = WindowId::APPLICATION;
             queue.post_to(app, Event::TrayMenuItem { tray: id, path: vec![0] });
             queue.post_to(app, Event::TrayMenuItem { tray: id, path: vec![1] });
-            queue.post_to(app, Event::TrayAction { tray: id });
+            queue.post_to(app, Event::TrayAction { tray: id, at: None });
             queue.post_to(app, Event::TrayMenuItem { tray: id, path: vec![3, 0] });
         }
         if windows.quitting() || rounds > 60 {
@@ -429,6 +429,116 @@ fn the_tray_icon_its_menu_and_notifications_reach_the_platform() {
         "the notification reached the platform once"
     );
     assert!(shared.trays().is_empty(), "the tray icon went with the app");
+}
+
+/// A tray icon's panel (C++'s d479548, 7c6e0a0): the icon clicked at a point (`on_action` taking it) opens a `Window`
+/// with `popup = WindowPopup(anchor = at, …)` there, the platform given the popup; losing the focus in its first
+/// 300 ms (the opening click's) leaves it; after them it closes it (its `on_close_request`), unless
+/// `dismiss_on_focus_loss` is false; Escape its content uses leaves it, Escape left unused closes it.
+fn a_tray_panel_opens_at_the_click_and_goes_as_the_focus_does() {
+    for dismiss in [true, false] {
+        let popup: MutableState<Option<WindowPopup>> = mutable_state_of(None);
+        let (closed, eats_escape) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(true)));
+        let (p, c, e) = (popup.clone(), closed.clone(), eats_escape.clone());
+        let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+            let (p, c, e) = (p.clone(), c.clone(), e.clone());
+            kompozable_block!({
+                let icon: Rc<dyn Painter> = Rc::new(ColorPainter(Color::Red));
+                let toggle = p.clone();
+                Tray(
+                    icon = icon,
+                    on_action =
+                        move |at: Option<IntOffset>| {
+                            let open = toggle.peek().is_none();
+                            toggle.set(open.then(|| {
+                                WindowPopup(anchor = at, dismiss_on_focus_loss = dismiss, focus_on_hover = true)
+                            }));
+                        },
+                );
+                if let Some(shown) = p.get() {
+                    let (p, c, e) = (p.clone(), c.clone(), e.clone());
+                    Window(
+                        on_close_request = move || {
+                            c.set(c.get() + 1);
+                            p.set(None);
+                        },
+                        popup = Some(shown),
+                        title = "Panel".to_string(),
+                        state = remember_window_state(size = DpSize(Dp(380.0), Dp(560.0))),
+                        on_key_event = move |k: &kompoz_ui::input::KeyEvent| k.key == Key::Escape && e.get(),
+                        content = |_: &FrameWindowScope| Second(Color::Green),
+                    );
+                }
+            });
+        }));
+        let platform = HeadlessPlatform::new();
+        let shared = platform.shared();
+        let queue = platform.queue();
+        let mut windows = headless_windows(platform, &config(), &content);
+        assert!(windows.start());
+        let mut rounds = |n: usize| {
+            for _ in 0..n {
+                for (id, e) in queue.take() {
+                    if e != Event::Wake {
+                        windows.handle(id, &e);
+                    }
+                }
+                windows.sync();
+                for core in windows.cores_mut() {
+                    core.frame(None);
+                }
+                windows.sync();
+            }
+        };
+        rounds(3);
+        let tray = shared.trays().first().expect("the tray icon shown").id;
+        let anchor = IntOffset { x: 1800, y: 1060 };
+        queue.post_to(WindowId::APPLICATION, Event::TrayAction { tray, at: Some(anchor) });
+        rounds(4);
+        let panel = || shared.windows().into_iter().find(|(_, w)| w.title == "Panel");
+        let (id, w) = panel().expect("the panel opened");
+        let asked = WindowPopup { anchor: Some(anchor), dismiss_on_focus_loss: dismiss, focus_on_hover: true };
+        assert_eq!(w.popup, Some(asked), "the platform was given the popup");
+        assert_eq!(w.size, (380, 560));
+        // (Its first moments: the focus going is the opening click's.)
+        queue.post_to(id, Event::FocusLost);
+        rounds(2);
+        assert!(panel().is_some(), "the opening click's focus lost leaves it (dismiss {dismiss})");
+        std::thread::sleep(std::time::Duration::from_millis(320));
+        queue.post_to(id, Event::FocusLost);
+        rounds(4);
+        if dismiss {
+            assert!(panel().is_none(), "the focus gone elsewhere closes it");
+            assert_eq!(closed.get(), 1, "through its on_close_request");
+            continue;
+        }
+        assert!(panel().is_some(), "dismiss_on_focus_loss = false: it stays");
+        assert_eq!(closed.get(), 0);
+        let escape = || Event::KeyDown {
+            key: Key::Escape,
+            code_point: 0,
+            modifiers: KeyModifiers::None,
+            time: 0,
+            from_soft_keyboard: false,
+        };
+        queue.post_to(id, escape());
+        rounds(3);
+        assert!(panel().is_some(), "an Escape its content used leaves it");
+        eats_escape.set(false);
+        queue.post_to(id, escape());
+        rounds(4);
+        assert!(panel().is_none(), "an Escape left unused closes it");
+        assert_eq!(closed.get(), 1);
+        // The icon clicked again opens it again; clicked once more, the app closes it itself.
+        queue.post_to(WindowId::APPLICATION, Event::TrayAction { tray, at: None });
+        rounds(4);
+        assert_eq!(panel().and_then(|(_, w)| w.popup).map(|p| p.anchor), Some(None), "no point: none to place it at");
+        queue.post_to(WindowId::APPLICATION, Event::TrayAction { tray, at: None });
+        rounds(4);
+        assert!(panel().is_none());
+        drop(rounds);
+        windows.quit();
+    }
 }
 
 /// A `Window` composed in a window opens too; the window's own locals are its own (its registry), the caller's
@@ -729,6 +839,10 @@ fn main() {
         (
             "the_tray_icon_its_menu_and_notifications_reach_the_platform",
             the_tray_icon_its_menu_and_notifications_reach_the_platform,
+        ),
+        (
+            "a_tray_panel_opens_at_the_click_and_goes_as_the_focus_does",
+            a_tray_panel_opens_at_the_click_and_goes_as_the_focus_does,
         ),
         ("a_window_in_a_window_opens_too", a_window_in_a_window_opens_too),
         ("a_windows_menu_bar_is_drawn_and_driven", a_windows_menu_bar_is_drawn_and_driven),

@@ -40,7 +40,7 @@ use crate::system::{log, preferred_language};
 use ::windows::Win32::UI::WindowsAndMessaging as wm;
 use kompoz_gpu::device::{Backend, Surface};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
-use kompoz_graphics::{Color, Rect};
+use kompoz_graphics::{Color, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
@@ -48,7 +48,7 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::semantics::{SemanticsAction, SemanticsProperties};
-use kompoz_ui::window::{Notification, WindowId, WindowPlacement};
+use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowPopup};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -486,6 +486,8 @@ pub struct WindowState {
     /// Who frames it, and whether it is layered (transparent): as it opened.
     frame: Cell<Frame>,
     layered: Cell<bool>,
+    /// A tray icon's panel (`WindowSpec::popup`): a `WS_POPUP` tool window, topmost, placed at its anchor.
+    panel: Cell<Option<WindowPopup>>,
     /// What a layered window shows (its frames' pixels), kept between frames.
     surface: RefCell<Option<LayeredSurface>>,
     /// `KOMPOZ_SCALE`: px per dp instead of the DPI's.
@@ -545,6 +547,7 @@ impl WindowState {
             title: RefCell::new("KompozR".into()),
             frame: Cell::new(Frame::System),
             layered: Cell::new(false),
+            panel: Cell::new(None),
             surface: RefCell::new(None),
             scale_override: Cell::new(None),
             tracking_nc_leave: Cell::new(false),
@@ -613,6 +616,11 @@ impl WindowState {
     /// resizable (Windows sizes only such windows by their edges: those WM_NCHITTEST names), its client area still
     /// the whole window (WM_NCCALCSIZE).
     fn styles(&self) -> (wm::WINDOW_STYLE, wm::WINDOW_EX_STYLE) {
+        let layered = if self.layered.get() { wm::WS_EX_LAYERED } else { wm::WINDOW_EX_STYLE(0) };
+        if self.panel.get().is_some() {
+            // (A tray icon's panel: no frame, above the other windows, out of the taskbar and Alt+Tab — C++'s.)
+            return (wm::WS_POPUP, wm::WS_EX_TOOLWINDOW | wm::WS_EX_TOPMOST | layered);
+        }
         let mut style = if self.popup() {
             // (A popup that still minimizes and restores from the taskbar, with a system menu.)
             wm::WS_POPUP | wm::WS_SYSMENU | wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX | wm::WS_THICKFRAME
@@ -622,8 +630,19 @@ impl WindowState {
         if !self.resizable.get() {
             style &= !(wm::WS_THICKFRAME | wm::WS_MAXIMIZEBOX);
         }
-        let ex_style = if self.layered.get() { wm::WS_EX_LAYERED } else { wm::WINDOW_EX_STYLE(0) };
-        (style, ex_style)
+        (style, layered)
+    }
+
+    /// A tray icon's panel at its anchor's monitor's top or bottom (whichever the anchor is nearer: where the
+    /// taskbar is) inside its work area, along it at the anchor, kept on it.
+    fn place_panel(&self, hwnd: Hwnd) {
+        let Some(at) = self.panel.get().and_then(|p| p.anchor) else { return };
+        let Some(monitor) = sys::monitor_at(at.x, at.y) else { return };
+        let rect = |r: sys::Rect| IntRect::new(r.left, r.top, r.right, r.bottom);
+        let window = hwnd.window_rect();
+        let size = IntSize::new(window.width(), window.height());
+        let to = crate::app::popup_position(at, rect(monitor.rect), rect(monitor.work), size);
+        hwnd.set_pos(None, to.x, to.y, 0, 0, wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
     }
 
     /// px per dp: `KOMPOZ_SCALE`, else the window's DPI / 96.
@@ -767,7 +786,12 @@ impl WindowState {
         let (x, y, modifiers, time) = self.modifiers_event_at(x, y);
         if message == wm::WM_MOUSEMOVE {
             if !self.tracking_leave.get() {
+                // (the mouse come over the window)
                 self.tracking_leave.set(hwnd.track_mouse_leave());
+                // A panel with `focus_on_hover`: the keyboard's as the mouse comes (the foreground window).
+                if self.panel.get().is_some_and(|p| p.focus_on_hover) && !hwnd.is_foreground() {
+                    hwnd.set_foreground();
+                }
             }
             self.push(Event::MouseMove { x, y, modifiers, time });
             return 0;
@@ -1410,8 +1434,9 @@ impl Platform for Win32Window {
         let state = &self.state;
         *state.title.borrow_mut() = spec.title.clone();
         let own = self.option("KOMPOZ_DECORATIONS").is_some_and(|v| v.trim() == "kompoz");
-        state.frame.set(Frame::of(spec.undecorated, spec.transparent, own));
+        state.frame.set(Frame::of(spec.undecorated || spec.popup.is_some(), spec.transparent, own));
         state.layered.set(spec.transparent);
+        state.panel.set(spec.popup);
         state.resizable.set(spec.resizable);
         state
             .scale_override
@@ -1429,14 +1454,16 @@ impl Platform for Win32Window {
             .and_then(|v| v.trim().parse::<f64>().ok())
             .filter(|&s| s > 0.0)
             .unwrap_or(sys::system_dpi() as f64 / 96.0);
-        let at = match spec.position {
-            Some((x, y)) => Placed {
+        let at = match (spec.popup.and_then(|p| p.anchor), spec.position) {
+            // (a panel made at its anchor — the screen's pixels —, so that its DPI is that monitor's)
+            (Some(anchor), _) => Placed { x: anchor.x, y: anchor.y, width: 100, height: 100 },
+            (None, Some((x, y))) => Placed {
                 x: (x.0 as f64 * system_scale).round() as i32,
                 y: (y.0 as f64 * system_scale).round() as i32,
                 width: 100,
                 height: 100,
             },
-            None => Placed { x: wm::CW_USEDEFAULT, y: wm::CW_USEDEFAULT, width: 100, height: 100 },
+            (None, None) => Placed { x: wm::CW_USEDEFAULT, y: wm::CW_USEDEFAULT, width: 100, height: 100 },
         };
         let hwnd = sys::create_window(super::window::CLASS, &spec.title, style, ex_style, at, state.clone())
             .ok_or_else(|| format!("the window couldn't be made ({})", sys::last_error()))?;
@@ -1477,6 +1504,7 @@ impl Platform for Win32Window {
         // (SWP_FRAMECHANGED: the client area as the frame has it, WM_NCCALCSIZE asked again.)
         let flags = wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
         hwnd.set_pos(None, 0, 0, fw, fh, flags);
+        state.place_panel(hwnd);
         state.client_size(hwnd);
         state.dwm_frame(hwnd, &self.shared.desktop);
         state.refresh_rate.set(hwnd.monitor().and_then(|m| m.refresh_rate()).unwrap_or(60.0));
@@ -1490,6 +1518,9 @@ impl Platform for Win32Window {
         hwnd.show(show);
         if spec.placement == WindowPlacement::Fullscreen {
             state.set_fullscreen(hwnd, true);
+        }
+        if spec.popup.is_some() && spec.focusable {
+            hwnd.set_foreground(); // (the keyboard's: it closes as it loses it)
         }
         state.push(Event::Shown);
         let size = state.size.clone();
@@ -1575,6 +1606,7 @@ impl Platform for Win32Window {
         }
         let (fw, fh) = self.state.outer_size(hwnd, width.max(1), height.max(1));
         hwnd.set_pos(None, 0, 0, fw, fh, wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+        self.state.place_panel(hwnd); // (a panel at the bottom grows upwards)
     }
 
     /// What KompozR's title bar asks (C++'s windowAction, Linux's): moved by the mouse it was dragged with (Windows'
@@ -1918,7 +1950,7 @@ impl Platform for Win32Window {
 mod tests {
     use super::*;
     use ::windows::Win32::UI::Input::Pointer::{POINTER_INFO, POINTER_PEN_INFO, POINTER_TOUCH_INFO};
-    use kompoz_graphics::{Dp, ImageBitmap};
+    use kompoz_graphics::{Dp, ImageBitmap, IntOffset};
     use kompoz_ui::clipboard::{ClipItem, ClipValue};
     use kompoz_ui::input::{Key, KeyModifiers};
 
@@ -2582,7 +2614,9 @@ mod tests {
     fn tray_callback(shared: &Shared, icon: u32, event: u32, x: i32, y: i32) -> Vec<Event> {
         let w = ((y as u16 as usize) << 16) | x as u16 as usize;
         shared.helper.get().send(tray::WM_TRAY, w, ((icon << 16) | event) as isize);
-        events(shared, WindowId::MAIN)
+        // (the activation coming and going as the tests running beside it close their windows: not the tray's)
+        let focus = |e: &Event| matches!(e, Event::FocusGained | Event::FocusLost);
+        events(shared, WindowId::MAIN).into_iter().filter(|e| !focus(e)).collect()
     }
 
     /// The tray icons put in the notification area (where the shell has one: Explorer's, wine's), their callbacks as
@@ -2618,8 +2652,14 @@ mod tests {
         }
         assert_eq!(shared.trays.ids().0, [1, 2], "both icons in the notification area");
         // Clicks: a double click and Enter are the action; a single click isn't (a double click's first).
-        assert_eq!(tray_callback(&shared, 1, WM_LBUTTONDBLCLK, 10, 10), [Event::TrayAction { tray: 7 }]);
-        assert_eq!(tray_callback(&shared, 2, NIN_KEYSELECT, 10, 10), [Event::TrayAction { tray: 8 }]);
+        assert_eq!(
+            tray_callback(&shared, 1, WM_LBUTTONDBLCLK, 10, 10),
+            [Event::TrayAction { tray: 7, at: Some(IntOffset { x: 10, y: 10 }) }]
+        );
+        assert_eq!(
+            tray_callback(&shared, 2, NIN_KEYSELECT, -30, 1060),
+            [Event::TrayAction { tray: 8, at: Some(IntOffset { x: -30, y: 1060 }) }]
+        );
         assert_eq!(tray_callback(&shared, 1, NIN_SELECT, 10, 10), []);
         // A right click: the menu, as Windows shows it (its items' texts and states), an item of its submenu picked.
         let seen = Rc::new(RefCell::new(Vec::new()));
@@ -2644,7 +2684,7 @@ mod tests {
         // A notification through the first: its balloon; a click on it the icon's action, its going nothing.
         let n = Notification::new("Kompoz", "Merhaba", NotificationType::Info);
         w.send_notification(&tray_icon(7, "Kompoz tepsisi", menu.clone()), &n);
-        assert_eq!(tray_callback(&shared, 1, NIN_BALLOONUSERCLICK, 0, 0), [Event::TrayAction { tray: 7 }]);
+        assert_eq!(tray_callback(&shared, 1, NIN_BALLOONUSERCLICK, 0, 0), [Event::TrayAction { tray: 7, at: None }]);
         assert_eq!(tray_callback(&shared, 1, NIN_BALLOONTIMEOUT, 0, 0), []);
         // Through no tray icon shown: an icon of its own while it is there.
         let plain = Notification::new("Kompoz", "", NotificationType::None);
@@ -2660,7 +2700,10 @@ mod tests {
         // Explorer restarted: put in again.
         shared.helper.get().send(shared.trays.taskbar_created(), 0, 0);
         assert_eq!(shared.trays.ids().0, [1]);
-        assert_eq!(tray_callback(&shared, 1, WM_LBUTTONDBLCLK, 0, 0), [Event::TrayAction { tray: 7 }]);
+        assert_eq!(
+            tray_callback(&shared, 1, WM_LBUTTONDBLCLK, 0, 0),
+            [Event::TrayAction { tray: 7, at: Some(IntOffset { x: 0, y: 0 }) }]
+        );
         w.sync_trays(&[]);
         assert_eq!(shared.trays.ids(), (vec![], vec![]));
         drop(w);
@@ -2698,6 +2741,42 @@ mod tests {
         assert!(small != 0 && big != 0 && small != big, "{small:#x} {big:#x}");
         w.set_icon(None);
         assert_eq!(hwnd.send(wm::WM_GETICON, 1, 0), 0, "the program's (the class's) again");
+        drop(w);
+        shared.close();
+    }
+
+    /// A tray icon's panel (`WindowSpec::popup`, C++'s d479548 and 7c6e0a0): a `WS_POPUP` tool window kept on top
+    /// (no frame: its client area all of it), at its anchor's monitor's work area's edge nearer the anchor, along
+    /// it at the anchor (resized: placed again, a bottom one growing upwards).
+    #[test]
+    fn a_tray_panel_is_a_topmost_tool_window_at_its_anchor() {
+        use kompoz_ui::window::WindowPopup;
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let monitor = sys::primary_monitor().expect("a monitor");
+        let rect = |r: sys::Rect| IntRect::new(r.left, r.top, r.right, r.bottom);
+        // (the taskbar's corner: the bottom right of the primary monitor)
+        let anchor = IntOffset { x: monitor.rect.right - 20, y: monitor.rect.bottom - 10 };
+        let popup = WindowPopup { anchor: Some(anchor), dismiss_on_focus_loss: true, focus_on_hover: true };
+        let mut w = open_as(&shared, WindowId::MAIN, "Panel", |s| s.popup = Some(popup), &[]);
+        let hwnd = w.hwnd();
+        assert_eq!(hwnd.style().0 & (wm::WS_POPUP.0 | wm::WS_CAPTION.0), wm::WS_POPUP.0, "no frame");
+        let ex = hwnd.ex_style().0;
+        assert_ne!(ex & wm::WS_EX_TOOLWINDOW.0, 0, "out of the taskbar and Alt+Tab");
+        assert_ne!(ex & wm::WS_EX_TOPMOST.0, 0, "above the other windows");
+        let scale = hwnd.dpi() as f64 / 96.0;
+        let size = |dp: f64| (dp * scale).round() as i32;
+        assert_eq!(w.pixel_size(), (size(200.0), size(150.0)), "its client area all of it");
+        let placed = |w: &Win32Window| {
+            let r = w.hwnd().window_rect();
+            let size = IntSize::new(r.width(), r.height());
+            let to = crate::app::popup_position(anchor, rect(monitor.rect), rect(monitor.work), size);
+            (r.left, r.top) == (to.x, to.y) && r.right <= monitor.work.right && r.bottom <= monitor.work.bottom
+        };
+        assert!(placed(&w), "at the work area's bottom right: {:?} in {:?}", hwnd.window_rect(), monitor.work);
+        w.set_window_size(size(200.0), size(300.0));
+        assert!(placed(&w), "grown upwards: {:?}", hwnd.window_rect());
+        // (focus_on_hover's foreground, which the tests running beside this one would take and give: in
+        // tests/win32_windows.rs, a process of its own)
         drop(w);
         shared.close();
     }

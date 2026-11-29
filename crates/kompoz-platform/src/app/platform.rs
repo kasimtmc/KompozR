@@ -11,14 +11,14 @@
 
 use super::Event;
 use kompoz_gpu::device::{Backend, Surface};
-use kompoz_graphics::{Dp, Rect};
+use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{MenuItemKind, Notification, WindowId, WindowPlacement};
+use kompoz_ui::window::{MenuItemKind, Notification, WindowId, WindowPlacement, WindowPopup};
 use std::rc::Rc;
 
 /// A window as it is opened (the app's from its configuration, a `Window`'s from its request and state): its
@@ -42,6 +42,10 @@ pub struct WindowSpec {
     pub resizable: bool,
     pub focusable: bool,
     pub always_on_top: bool,
+    /// A tray icon's panel (`Window`'s `popup`): no title bar, above the others, out of the taskbar, placed at its
+    /// anchor (a Wayland layer surface, an X11 utility window, a Windows `WS_POPUP` tool window, a macOS window at the
+    /// pop-up menus' level); keyboard focus taken on hover where it says. Read as it opens.
+    pub popup: Option<WindowPopup>,
     /// The app's name (its cache directory's, its window class's): the app's title, whichever window this is.
     pub app_title: String,
 }
@@ -62,9 +66,24 @@ impl WindowSpec {
             resizable: true,
             focusable: true,
             always_on_top: false,
+            popup: None,
             app_title: title.to_string(),
         }
     }
+}
+
+/// Where a tray icon's panel (`WindowSpec::popup`) of `size` goes for its `anchor` on a monitor of `monitor`'s
+/// rectangle and `work` area (the taskbar's and the panels' room left out; all in the same pixels or points, y down):
+/// at the work area's top or bottom on that monitor — whichever the anchor is nearer: where the panel or the taskbar
+/// is —, along it centered on the anchor, kept on it (C++'s rule on X11 and Windows; macOS's too). A work area too
+/// small for it (or none on the monitor): the monitor's whole rectangle.
+pub fn popup_position(anchor: IntOffset, monitor: IntRect, work: IntRect, size: IntSize) -> IntOffset {
+    let shared = monitor.intersect(work);
+    let area = if shared.is_empty() || shared.height() < size.height { monitor } else { shared };
+    let x = (anchor.x - size.width / 2).clamp(area.left, area.left.max(area.right - size.width));
+    let top = anchor.y - monitor.top < monitor.height() / 2;
+    let y = if top { area.top } else { area.top.max(area.bottom - size.height) };
+    IntOffset { x, y }
 }
 
 /// A tray icon's picture, RGBA (straight), the top row first.
@@ -390,5 +409,32 @@ pub trait Platform {
     /// is None).
     fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
         let _ = (tray, notification);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A panel at the anchor's monitor's work area's edge nearer the anchor, centered on it along that edge, kept in
+    /// it (C++'s placing on X11 and Windows): a taskbar below (Windows'), a panel above (KDE's), two monitors.
+    #[test]
+    fn a_panel_goes_to_the_work_areas_edge_nearer_its_anchor() {
+        let size = IntSize::new(380, 560);
+        let monitor = IntRect::new(0, 0, 1920, 1080);
+        // (the taskbar's 48 px at the bottom: the click on its icon near the right)
+        let work = IntRect::new(0, 0, 1920, 1032);
+        assert_eq!(popup_position(IntOffset { x: 1800, y: 1060 }, monitor, work, size), IntOffset { x: 1540, y: 472 });
+        // (a panel's 32 px at the top: the icon in its middle, one at its left end)
+        let work = IntRect::new(0, 32, 1920, 1080);
+        assert_eq!(popup_position(IntOffset { x: 960, y: 10 }, monitor, work, size), IntOffset { x: 770, y: 32 });
+        assert_eq!(popup_position(IntOffset { x: 5, y: 10 }, monitor, work, size), IntOffset { x: 0, y: 32 });
+        // A second monitor right of the first, the work area the whole desktop's (X11's _NET_WORKAREA): its own part.
+        let right = IntRect::new(1920, 0, 3840, 1080);
+        let desktop = IntRect::new(0, 32, 3840, 1080);
+        assert_eq!(popup_position(IntOffset { x: 3830, y: 5 }, right, desktop, size), IntOffset { x: 3460, y: 32 });
+        // A work area too small for it: the monitor's.
+        let small = IntRect::new(0, 600, 1920, 1080);
+        assert_eq!(popup_position(IntOffset { x: 960, y: 1070 }, monitor, small, size), IntOffset { x: 770, y: 520 });
     }
 }

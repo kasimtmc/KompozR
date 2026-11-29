@@ -6,7 +6,8 @@
 //! written after a tab, checks, radio dots, submenus, icons), an item's click an [`Event::TrayMenuItem`].
 //!
 //! Clicks as Compose Desktop's Tray says for Windows (`notification_area`): a right click (the menu key, Shift+F10)
-//! opens the menu, a double click (Enter) is its `on_action` ([`Event::TrayAction`]).
+//! opens the menu, a double click (Enter) is its `on_action` ([`Event::TrayAction`]), given the callback's point
+//! (version 4's: the click's, the icon's for the keyboard's), a tray icon's panel's anchor.
 //!
 //! Notifications as AWT's `TrayIcon.displayMessage`: the icon's balloon (NIF_INFO: its title, its text, its type's
 //! icon or the tray icon's picture), which Windows 10 and 11 show as a toast of the app's (and keep in the
@@ -22,6 +23,7 @@ use super::sys::{self, Hwnd, Icon, Menu, NotifyIcon};
 use crate::app::{Event, TrayIcon};
 use crate::system::log;
 use ::windows::Win32::UI::WindowsAndMessaging as wm;
+use kompoz_graphics::IntOffset;
 use kompoz_ui::window::{Notification, NotificationType};
 use std::cell::{Cell, RefCell};
 
@@ -245,7 +247,10 @@ impl Trays {
         let found = self.shown.borrow().iter().find(|s| s.id == c.icon).map(|s| (s.icon.id, s.icon.menu.clone()));
         let Some((tray, menu)) = found else { return Vec::new() };
         match area::reaction(c.event, !menu.is_empty()) {
-            Reaction::Action | Reaction::NotificationClicked => vec![Event::TrayAction { tray }],
+            // (where: version 4's point, the click's — the icon's for the keyboard's —, a panel's anchor; a
+            // notification's click says nothing of the icon)
+            Reaction::Action => vec![Event::TrayAction { tray, at: Some(IntOffset { x: c.x, y: c.y }) }],
+            Reaction::NotificationClicked => vec![Event::TrayAction { tray, at: None }],
             Reaction::Menu => {
                 let model = MenuModel::of(&menu, &sys::key_of_character);
                 let Some(popup) = Menu::popup(&model.menus) else { return Vec::new() };

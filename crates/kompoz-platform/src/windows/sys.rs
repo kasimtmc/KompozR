@@ -58,13 +58,13 @@ use ::windows::Win32::UI::Shell::ShellExecuteW;
 use ::windows::Win32::UI::WindowsAndMessaging::{
     CREATESTRUCTW, CS_HREDRAW, CS_VREDRAW, CreateIconIndirect, CreateWindowExW, DefWindowProcW, DestroyIcon,
     DestroyWindow, DispatchMessageW, GWL_EXSTYLE, GWL_STYLE, GWLP_USERDATA, GetClientRect, GetCursorPos,
-    GetMessageExtraInfo, GetSystemMetrics, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, HCURSOR, HICON,
-    HWND_NOTOPMOST, HWND_TOPMOST, ICONINFO, IsIconic, IsWindowVisible, IsZoomed, KillTimer, LoadCursorW, LoadIconW,
-    MB_ICONERROR, MB_OK, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, PostMessageW,
-    QS_ALLINPUT, RegisterClassExW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SM_DIGITIZER, SM_MOUSEPRESENT, SW_SHOWNORMAL,
-    SYSTEM_METRICS_INDEX, SendMessageW, SetCursor, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos,
-    SetWindowTextW, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPLACEMENT, WM_NCCREATE, WM_NCDESTROY, WNDCLASSEXW,
-    WindowFromPoint,
+    GetForegroundWindow, GetMessageExtraInfo, GetSystemMetrics, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect,
+    HCURSOR, HICON, HWND_NOTOPMOST, HWND_TOPMOST, ICONINFO, IsIconic, IsWindowVisible, IsZoomed, KillTimer,
+    LoadCursorW, LoadIconW, MB_ICONERROR, MB_OK, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
+    PeekMessageW, PostMessageW, QS_ALLINPUT, RegisterClassExW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SM_DIGITIZER,
+    SM_MOUSEPRESENT, SW_SHOWNORMAL, SYSTEM_METRICS_INDEX, SendMessageW, SetCursor, SetForegroundWindow, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPLACEMENT,
+    WM_NCCREATE, WM_NCDESTROY, WNDCLASSEXW, WindowFromPoint,
 };
 use ::windows::core::{BOOL, GUID, PCWSTR};
 use std::any::Any;
@@ -662,6 +662,12 @@ fn monitor_info(monitor: ::windows::Win32::Graphics::Gdi::HMONITOR) -> Option<Mo
     })
 }
 
+/// The monitor at (`x`, `y`) on the virtual screen (the nearest where none is there).
+pub fn monitor_at(x: i32, y: i32) -> Option<Monitor> {
+    // SAFETY: a query.
+    monitor_info(unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) })
+}
+
 /// The primary monitor.
 pub fn primary_monitor() -> Option<Monitor> {
     // SAFETY: a query.
@@ -794,6 +800,12 @@ impl Hwnd {
     pub fn is_visible(self) -> bool {
         // SAFETY: see the module's notes on handles.
         unsafe { IsWindowVisible(self.raw()) }.as_bool()
+    }
+
+    /// Whether it is the foreground window (the one the keyboard's input goes to).
+    pub fn is_foreground(self) -> bool {
+        // SAFETY: a query.
+        (unsafe { GetForegroundWindow() }) == self.raw()
     }
 
     /// To the foreground (as far as Windows lets the app: when its input was last).

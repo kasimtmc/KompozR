@@ -311,12 +311,151 @@ fn windows_and_tray_as_compose_writes_them() {
     w.close_requested();
     rule.wait_for_idle();
     assert!(registry.windows().is_empty());
-    t.action();
+    t.action(None);
     rule.wait_for_idle();
     assert_eq!(registry.windows().len(), 1);
     // The submenu's item ends the app.
     registry.trays()[0].menu()[3].items[0].click();
     assert!(exited.get());
+}
+
+// ---- tray panels (C++'s d479548 and 7c6e0a0: kompozable_tests.cpp's tray_panel_as_the_guide_writes_it,
+// tray_panel_that_stays_and_takes_the_keyboard_on_hover; kompoz_tests.cpp's tray_click_point_opens_a_popup_window) ----
+
+kompoz! {
+    // A tray icon's panel as the guide writes it: Tray's onAction taking the point clicked ({ at -> … }), a Window
+    // opened there with popup = WindowPopup(anchor = at), closed by its onCloseRequest.
+    @Composable
+    fun TrayPanel() {
+        var popup by remember { mutableStateOf<WindowPopup?>(null) }
+        Tray(icon = ColorPainter(Color.Red), tooltip = "Uygulamam", onAction = { at -> popup = WindowPopup(anchor = at) })
+        popup?.let { p ->
+            Window(onCloseRequest = { popup = null }, popup = p, state = rememberWindowState(size = DpSize(380.dp, 560.dp))) {
+                Text("panel")
+            }
+        }
+    }
+
+    // A panel that stays as the focus goes elsewhere and takes the keyboard as the pointer comes (a file dragged to
+    // it from a file manager, Ctrl+V on it): WindowPopup(anchor = at, dismissOnFocusLoss = false, focusOnHover = true).
+    @Composable
+    fun TrayPanelStaying() {
+        var popup by remember { mutableStateOf<WindowPopup?>(null) }
+        Tray(icon = ColorPainter(Color.Red), tooltip = "AirLink", onAction = { at ->
+            popup = if (popup == null) WindowPopup(anchor = at, dismissOnFocusLoss = false, focusOnHover = true) else null
+        })
+        popup?.let { p ->
+            Window(onCloseRequest = { popup = null }, popup = p, transparent = true) { Text("panel") }
+        }
+    }
+
+    // Compose Desktop's onAction taking nothing, as before.
+    @Composable
+    fun TrayPlain(clicks: MutableState<Int>) {
+        Tray(icon = ColorPainter(Color.Blue), tooltip = "Öteki", onAction = { clicks.value++ })
+    }
+}
+
+fn tray_panel_as_the_guide_writes_it() {
+    let clicks = mutable_state_of(0);
+    let c = clicks.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            TrayPanel();
+            TrayPlain(c.clone());
+        }),
+        IntSize::new(100, 100),
+    );
+    rule.wait_for_idle();
+    let registry = rule.host().window_registry().clone();
+    let trays = registry.trays();
+    assert!(trays.len() == 2 && registry.windows().is_empty());
+    trays[1].action(Some(IntOffset { x: 5, y: 5 }));
+    assert_eq!(clicks.peek(), 1, "the one taking nothing called still");
+    trays[0].action(Some(IntOffset { x: 1800, y: 1060 }));
+    rule.wait_for_idle();
+    let windows = registry.windows();
+    assert_eq!(windows.len(), 1);
+    let popup = windows[0].properties().popup.expect("a popup");
+    assert_eq!(popup.anchor, Some(IntOffset { x: 1800, y: 1060 }));
+    assert!(popup.dismiss_on_focus_loss && !popup.focus_on_hover, "the defaults: closed as the focus goes, no hover");
+    assert_eq!(windows[0].state().size(), DpSize(380.dp(), 560.dp()));
+    windows[0].close_requested(); // (its focus lost, Escape)
+    rule.wait_for_idle();
+    assert!(registry.windows().is_empty());
+}
+
+fn tray_panel_that_stays_and_takes_the_keyboard_on_hover() {
+    let rule = KompozTestRule::with_viewport(kompozable_lambda!(|| TrayPanelStaying()), IntSize::new(100, 100));
+    rule.wait_for_idle();
+    let registry = rule.host().window_registry().clone();
+    assert_eq!(registry.trays().len(), 1);
+    registry.trays()[0].action(Some(IntOffset { x: 40, y: 10 }));
+    rule.wait_for_idle();
+    let windows = registry.windows();
+    assert_eq!(windows.len(), 1);
+    let p = windows[0].properties();
+    assert!(p.transparent);
+    assert_eq!(
+        p.popup,
+        Some(WindowPopup {
+            anchor: Some(IntOffset { x: 40, y: 10 }),
+            dismiss_on_focus_loss: false,
+            focus_on_hover: true
+        })
+    );
+    registry.trays()[0].action(Some(IntOffset { x: 40, y: 10 })); // (the icon clicked again closes it)
+    rule.wait_for_idle();
+    assert!(registry.windows().is_empty());
+    let default = WindowPopup::default();
+    assert!(default.dismiss_on_focus_loss && !default.focus_on_hover, "as before: closed as the focus goes, no hover");
+}
+
+/// The Rust syntax's (C++'s kompoz_tests form): `on_action` taking where the icon was clicked (the one taking
+/// nothing still called), and a `Window` opened there as a popup: its `WindowPopup` carried in its request, for the
+/// platform to place it.
+fn tray_click_point_opens_a_popup_window() {
+    let popup: MutableState<Option<WindowPopup>> = mutable_state_of(None);
+    let plain = Rc::new(Cell::new(0));
+    let (p, n) = (popup.clone(), plain.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let (set, n) = (p.clone(), n.clone());
+            let icon: Rc<dyn Painter> = Rc::new(ColorPainter(Color::Red));
+            Tray(
+                icon = icon.clone(),
+                tooltip = Some("AirLink".to_string()),
+                on_action = move |at: Option<IntOffset>| set.set(Some(WindowPopup(anchor = at))),
+            );
+            Tray(icon = icon, tooltip = Some("Öteki".to_string()), on_action = move || n.set(n.get() + 1));
+            if let Some(shown) = p.get() {
+                let close = p.clone();
+                Window(
+                    on_close_request = move || close.set(None),
+                    popup = Some(shown),
+                    state = remember_window_state(size = DpSize(380.dp(), 560.dp())),
+                    content = |_: &FrameWindowScope| Text("panel"),
+                );
+            }
+        }),
+        IntSize::new(100, 100),
+    );
+    rule.wait_for_idle();
+    let registry = rule.host().window_registry().clone();
+    let trays = registry.trays();
+    assert!(trays.len() == 2 && registry.windows().is_empty());
+    trays[1].action(Some(IntOffset { x: 5, y: 5 }));
+    assert_eq!(plain.get(), 1);
+    trays[0].action(Some(IntOffset { x: 1800, y: 1060 }));
+    rule.wait_for_idle();
+    let windows = registry.windows();
+    assert_eq!(windows.len(), 1);
+    let request = windows[0].clone();
+    assert_eq!(request.properties().popup.and_then(|p| p.anchor), Some(IntOffset { x: 1800, y: 1060 }));
+    assert_eq!(request.state().size(), DpSize(380.dp(), 560.dp()));
+    request.close_requested(); // (its focus lost, Escape)
+    rule.wait_for_idle();
+    assert!(registry.windows().is_empty());
 }
 
 // ---- menu_bar_and_single_window_app_as_compose_writes_them (Compose Desktop's MenuBar, singleWindowApplication) ---
@@ -415,6 +554,9 @@ tests![
     input_forms_as_compose_writes_them,
     scrollbars_on_drag_and_menus_from_a_kt_file,
     windows_and_tray_as_compose_writes_them,
+    tray_panel_as_the_guide_writes_it,
+    tray_panel_that_stays_and_takes_the_keyboard_on_hover,
+    tray_click_point_opens_a_popup_window,
     a_single_window_app_exits_on_close,
     menu_bar_and_single_window_app_as_compose_writes_them,
 ];

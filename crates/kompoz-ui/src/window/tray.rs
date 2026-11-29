@@ -25,10 +25,45 @@
 //! click's too where it has no menu); Windows as an icon of the taskbar's notification area (a right click its
 //! menu, a double click `on_action`, as Compose Desktop's there); Android and the web show none
 //! ([`is_tray_supported`](super::is_tray_supported)).
+//!
+//! `on_action` may take where the icon was clicked (C++'s, d479548), for a panel opened at it
+//! ([`WindowPopup`](super::WindowPopup)): screen coordinates as the platform has them (where the StatusNotifierItem
+//! host has the icon on Linux, the click's on Windows, the status item's on macOS: below it); none where the host
+//! didn't say. One taking nothing is still called.
+//!
+//! ```text
+//! let popup = remember(|| mutable_state_of(None::<WindowPopup>));
+//! Tray(icon = painter, on_action = move |at: Option<IntOffset>| popup.set(Some(WindowPopup(anchor = at))));
+//! ```
+//!
+//! In the Kotlin syntax as C++'s guide writes it (`onAction = { at -> … }`; `onAction = { … }` still taking
+//! nothing): the panel opened where the icon was clicked, closed as the focus goes elsewhere or an Escape goes unused
+//! in it; `dismissOnFocusLoss = false` keeps it open as another window takes the focus (a file dragged to it from a
+//! file manager), `focusOnHover = true` gives it the keyboard as the pointer comes over it (its shortcuts, Ctrl+V
+//! caught by `Modifier.onKeyEvent`, without a click):
+//!
+//! ```text
+//! @Composable
+//! fun DropPanel(icon: Painter) {
+//!     var popup by remember { mutableStateOf<WindowPopup?>(null) }
+//!     Tray(icon = icon, tooltip = "My app", onAction = { at ->
+//!         popup = if (popup == null) WindowPopup(anchor = at, dismissOnFocusLoss = false, focusOnHover = true) else null
+//!     })
+//!     popup?.let { p ->
+//!         Window(onCloseRequest = { popup = null }, popup = p, state = rememberWindowState(size = DpSize(380.dp, 560.dp))) {
+//!             Text("drop files here")
+//!         }
+//!     }
+//! }
+//! ```
+//!
+//! Where each platform puts it and how it takes the keyboard: [`WindowPopup`](super::WindowPopup). A plain window on
+//! Wayland (no layer-shell: GNOME) can't take the focus on hover: the compositor gives it as it is clicked.
 
 use super::application::LocalWindowRegistry;
 use super::menu::{MenuItem, MenuScope, same_items};
 use crate::draw::Painter;
+use kompoz_graphics::IntOffset;
 use kompoz_runtime::{DisposableEffect, SideEffect, kompozable, on_dispose, remember};
 use std::cell::{Cell, RefCell};
 use std::fmt;
@@ -171,7 +206,7 @@ pub struct TrayRequest {
     id: u64,
     icon: RefCell<Rc<dyn Painter>>,
     tooltip: RefCell<Option<String>>,
-    on_action: RefCell<Rc<dyn Fn()>>,
+    on_action: RefCell<Rc<dyn Fn(Option<IntOffset>)>>,
     menu: RefCell<Vec<MenuItem>>,
     state: RefCell<TrayState>,
     /// Bumped as what it shows changes.
@@ -196,10 +231,10 @@ impl TrayRequest {
     pub fn version(&self) -> u64 {
         self.version.get()
     }
-    /// The icon clicked (activated): its `on_action`.
-    pub fn action(&self) {
+    /// The icon clicked (activated) at `at` (screen coordinates; none: the platform didn't say): its `on_action`.
+    pub fn action(&self, at: Option<IntOffset>) {
         let f = self.on_action.borrow().clone();
-        f();
+        f(at);
     }
     /// Its state's notifications not shown yet, taken.
     pub fn take_notifications(&self) -> Vec<Notification> {
@@ -218,16 +253,51 @@ impl fmt::Debug for TrayRequest {
     }
 }
 
+/// What [`Tray`]'s `on_action` is: a closure taking where the icon was clicked (`Fn(Option<IntOffset>)`, Kotlin's
+/// `{ at -> … }`), or one taking nothing (`Fn()`, Compose Desktop's `() -> Unit`): `M` tells the two apart.
+pub trait TrayAction<M> {
+    /// The action, called with where the icon was clicked.
+    fn into_action(self) -> Rc<dyn Fn(Option<IntOffset>)>;
+}
+
+#[doc(hidden)]
+pub enum NoPoint {}
+#[doc(hidden)]
+pub enum ClickedAt {}
+
+impl<F: Fn() + 'static> TrayAction<NoPoint> for F {
+    fn into_action(self) -> Rc<dyn Fn(Option<IntOffset>)> {
+        Rc::new(move |_| self())
+    }
+}
+
+impl<F: Fn(Option<IntOffset>) + 'static> TrayAction<ClickedAt> for F {
+    fn into_action(self) -> Rc<dyn Fn(Option<IntOffset>)> {
+        Rc::new(self)
+    }
+}
+
+/// [`Tray`]'s `on_action` when none is given: nothing.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct NoTrayAction;
+
+impl TrayAction<NoTrayAction> for NoTrayAction {
+    fn into_action(self) -> Rc<dyn Fn(Option<IntOffset>)> {
+        Rc::new(|_| {})
+    }
+}
+
 /// An icon in the system tray (Compose Desktop's `ApplicationScope.Tray`; a composable anywhere here, as C++'s,
-/// an `App::run` app's too): `icon` (drawn at the size the tray asks for), `tooltip`, `on_action` as it is clicked,
-/// `menu` its menu's items; `state` sends its notifications. Where no tray is shown nothing is (Compose's: a
-/// message in the log).
-#[kompozable]
-pub fn Tray(
+/// an `App::run` app's too): `icon` (drawn at the size the tray asks for), `tooltip`, `on_action` as it is clicked
+/// (given where, if it takes it: [`TrayAction`]), `menu` its menu's items; `state` sends its notifications. Where no
+/// tray is shown nothing is (Compose's: a message in the log). (Inline: a restartable composable keeps its closures
+/// as `Fn` of one signature, and `on_action` is either of two; what it reads recomposes its caller.)
+#[kompozable(inline)]
+pub fn Tray<M>(
     icon: Rc<dyn Painter>,
     #[default(remember_tray_state())] state: TrayState,
     #[default(None)] tooltip: Option<String>,
-    #[default(|| {})] on_action: impl Fn() + 'static,
+    #[default(NoTrayAction)] on_action: impl TrayAction<M> + 'static,
     #[default(|_: &MenuScope| {})] menu: impl Fn(&MenuScope) + 'static,
 ) {
     let Some(registry) = LocalWindowRegistry.current() else { return };
@@ -239,7 +309,7 @@ pub fn Tray(
                 id: NEXT.fetch_add(1, Ordering::Relaxed),
                 icon: RefCell::new(icon),
                 tooltip: RefCell::new(None),
-                on_action: RefCell::new(Rc::new(|| {})),
+                on_action: RefCell::new(Rc::new(|_| {})),
                 menu: RefCell::new(Vec::new()),
                 state: RefCell::new(state),
                 version: Cell::new(0),
@@ -257,7 +327,7 @@ pub fn Tray(
         || !same_items(&request.menu.borrow(), &items);
     *request.icon.borrow_mut() = icon;
     *request.tooltip.borrow_mut() = tooltip;
-    *request.on_action.borrow_mut() = Rc::new(on_action);
+    *request.on_action.borrow_mut() = on_action.into_action();
     *request.menu.borrow_mut() = items;
     {
         let (request, registry) = (request.clone(), registry.clone());
