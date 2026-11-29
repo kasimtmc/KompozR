@@ -1318,6 +1318,25 @@ mod on_macos {
             until("the status item", |mtm| {
                 status::buttons(mtm).into_iter().any(|b| status::tooltip_is(&b, "Panel tepsisi")).then_some(())
             });
+            // Where the item's window is: AppKit puts it on the menu bar a moment after it is made (below the
+            // screens until then), or never where the menu bar has no room for it (CI's virtual Macs, at times).
+            let item_frame = |mtm| {
+                status::buttons(mtm)
+                    .into_iter()
+                    .find(|b| status::tooltip_is(b, "Panel tepsisi"))
+                    .and_then(|b| b.window())
+                    .map(|w| w.frame())
+            };
+            let on_a_screen = |mtm, r: objc2_foundation::NSRect| {
+                NSScreen::screens(mtm).iter().any(|s| {
+                    let f = s.frame();
+                    r.origin.x < f.origin.x + f.size.width
+                        && f.origin.x < r.origin.x + r.size.width
+                        && r.origin.y < f.origin.y + f.size.height
+                        && f.origin.y < r.origin.y + r.size.height
+                })
+            };
+            let shown = within(Duration::from_secs(10), |mtm| item_frame(mtm).is_some_and(|r| on_a_screen(mtm, r)));
             ax::on_main(|mtm| {
                 let b = status::buttons(mtm).into_iter().find(|b| status::tooltip_is(b, "Panel tepsisi"));
                 status::press(&b.expect("the panel's status item"));
@@ -1341,26 +1360,15 @@ mod on_macos {
             assert!((frame.size.width - 180.0).abs() < 1.0 && (frame.size.height - 120.0).abs() < 1.0, "{frame:?}");
             let panel_top = top - (frame.origin.y + frame.size.height);
             let visible_top = top - (visible.origin.y + visible.size.height);
-            let on_a_screen = |r: objc2_foundation::NSRect| {
-                ax::on_main(|mtm| {
-                    NSScreen::screens(mtm).iter().any(|s| {
-                        let f = s.frame();
-                        r.origin.x < f.origin.x + f.size.width
-                            && f.origin.x < r.origin.x + r.size.width
-                            && r.origin.y < f.origin.y + f.size.height
-                            && f.origin.y < r.origin.y + r.size.height
-                    })
-                })
-            };
             match at {
                 // An item the menu bar has no room for (CI's virtual Macs': its window below the screen): no anchor,
                 // the panel where windows open.
                 None => {
-                    let item = item.expect("the status item's window");
-                    assert!(!on_a_screen(item), "an item on the menu bar gives where it is: {item:?}");
+                    assert!(!shown, "an item on the menu bar gives where it is: {item:?}");
                     println!("panel: the status item is off the menu bar here ({item:?}): placed without an anchor");
                 }
                 Some(at) => {
+                    assert!(shown, "an anchor from an item off the menu bar: {at:?}, its window {item:?}");
                     // (the anchor first: a panel is placed at the screen's edge nearer it)
                     assert!(
                         (at.1 as f64 - visible_top).abs() <= 30.0,
