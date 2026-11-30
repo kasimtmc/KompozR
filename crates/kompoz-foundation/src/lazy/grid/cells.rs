@@ -9,7 +9,7 @@ use std::fmt;
 use std::rc::Rc;
 
 /// Works out a grid's cells of one's own (Compose's `GridCells.calculateCrossAxisCellSizes` of a custom one).
-pub trait GridCellsCalculator {
+pub trait GridCellsCalculator: kompoz_runtime::kt::KtClassOf {
     /// The cells' sizes across the grid, given the space across (`available_size`) and the spacing between two
     /// (from the grid's arrangement across), px; right to left the first is the rightmost.
     fn calculate_cross_axis_cell_sizes(&self, density: &Density, available_size: i32, spacing: i32) -> Vec<i32>;

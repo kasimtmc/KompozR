@@ -45,7 +45,7 @@ impl LazyListPrefetchResultScope for LazyListPrefetchResultScopeImpl {
 
 /// How a lazy list prefetches (Compose's LazyListPrefetchStrategy): told when it scrolls, when its items in view
 /// change, and asked what to prefetch as a nested list in an item another layout prefetches.
-pub trait LazyListPrefetchStrategy: Any {
+pub trait LazyListPrefetchStrategy: kompoz_runtime::kt::KtClassOf + Any {
     /// The list scrolled by `delta` (negative forward), `layout_info` its layout now.
     fn on_scroll(&self, scope: &Rc<dyn LazyListPrefetchScope>, delta: f32, layout_info: &LazyListLayoutInfo);
     /// The list measured with other items in view.

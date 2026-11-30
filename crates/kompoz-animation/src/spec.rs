@@ -36,7 +36,7 @@ impl AnimationConstants {
 ///
 /// Implementing one: give the four `vectorize_*d` (one per vector size; [`AnimationVector`] is sealed), `as_any`
 /// and `equals`.
-pub trait AnimationSpec<T>: 'static {
+pub trait AnimationSpec<T>: kompoz_runtime::kt::KtClassOf + 'static {
     #[doc(hidden)]
     fn vectorize_1d(
         &self,

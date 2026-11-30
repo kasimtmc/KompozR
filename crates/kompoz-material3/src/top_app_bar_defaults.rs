@@ -41,7 +41,7 @@ use std::sync::Arc;
 /// the nested scroll connection to put on the scrolled content's parent (`Modifier.nested_scroll(behavior.
 /// nested_scroll_connection())`). Made by [`TopAppBarDefaults`]' `…_scroll_behavior` functions; shared as an
 /// `Rc<dyn TopAppBarScrollBehavior>`, equal only to itself.
-pub trait TopAppBarScrollBehavior {
+pub trait TopAppBarScrollBehavior: kompoz_runtime::kt::KtClassOf {
     /// The state the bar is laid out and colored by, which this behavior moves (Compose's `state`).
     fn state(&self) -> TopAppBarState;
 

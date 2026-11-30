@@ -21,7 +21,7 @@ use std::sync::Arc;
 /// scope it is given (the scrollable's mutation, through its nested scroll and overscroll) and gives back the
 /// velocity left (what the scrollable's nested scroll parents get to fling on with). Shared as
 /// `Rc<dyn FlingBehavior>`; two are equal when their types say so (by default: the same one).
-pub trait FlingBehavior: Any + FlingBehaviorEq {
+pub trait FlingBehavior: kompoz_runtime::kt::KtClassOf + Any + FlingBehaviorEq {
     /// Flings from `initial_velocity` px/s along the scrollable's axis: the velocity left (Compose's
     /// `ScrollScope.performFling`).
     fn perform_fling(&self, scope: Rc<dyn ScrollScope>, initial_velocity: f32) -> LocalFuture<'_, f32>;

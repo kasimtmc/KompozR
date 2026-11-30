@@ -708,7 +708,7 @@ pub type TextToolbarAction = Option<Rc<dyn Fn()>>;
 /// the selection (px in the window) and the actions that can be done now — none for the others — while it should
 /// show, again when they change, and `hide` once it shouldn't. Provided through [`LocalTextToolbar`]: the host's
 /// hands it to the platform, an app's own draws it its own way.
-pub trait TextToolbar {
+pub trait TextToolbar: kompoz_runtime::kt::KtClassOf {
     /// Shows the toolbar over `rect` with the actions given (Compose's `showMenu`).
     fn show_menu(
         &self,
@@ -1392,7 +1392,7 @@ impl PartialEq for ImeController {
 
 /// What the platform's accessibility settings say (Compose's `androidx.compose.ui.platform.AccessibilityManager`):
 /// how long what times out by itself (a snackbar, a tooltip) stays for a user who needs longer.
-pub trait AccessibilityManager {
+pub trait AccessibilityManager: kompoz_runtime::kt::KtClassOf {
     /// How long something shown for `original_timeout_millis` should stay given what it holds: icons, text,
     /// controls (Compose's `calculateRecommendedTimeoutMillis`; `Long.MAX_VALUE` stays until dismissed).
     ///

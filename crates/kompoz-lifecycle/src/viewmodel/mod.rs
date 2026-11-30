@@ -76,7 +76,7 @@ use std::rc::Rc;
 /// [`new_instance`](Self::new_instance).
 ///
 /// Kotlin: `abstract class ViewModel`
-pub trait ViewModel: Any {
+pub trait ViewModel: kompoz_runtime::kt::KtClassOf + Any {
     /// Its base class's part (Kotlin's private `impl`): the closeables it closes as it is cleared.
     fn view_model_impl(&self) -> &ViewModelImpl;
 
@@ -319,16 +319,24 @@ impl KClass {
     }
 
     /// (stage 16) A value's class, Kotlin's `x::class`: its runtime class — an object held by one of its interfaces
-    /// (a `dyn` trait whose supertrait is `KtObject`) the object's own class. Its names are the class's simple name.
-    pub fn of_value<T: kompoz_runtime::kt::KtObject + ?Sized>(value: &T) -> KClass {
-        let type_id = value.as_any().type_id();
-        let rust = value.kt_class_name();
+    /// (a `dyn` trait of the user's, `Any`'s `dyn KtObject`, or one of the API's whose supertrait is `KtClassOf`:
+    /// `&*shape` of an `Arc<dyn Shape>`) the object's own class (stage 16 K4: `RoundedCornerShape`, a user's class
+    /// its Kotlin names). Its names are Kotlin's for a class the Kotlin syntax wrote, else its Rust type's.
+    pub fn of_value<T: kompoz_runtime::kt::KtClassOf + ?Sized>(value: &T) -> KClass {
+        let class = value.kt_class_of();
         // ((stage 16 K3) a class the Kotlin syntax wrote: Kotlin's names; one of an object expression's own
         // (`__KzObject…`) has none)
-        let names = kompoz_runtime::kt::kt_class_names(type_id).or_else(|| {
-            rust.starts_with("__Kz").then_some(kompoz_runtime::kt::KtClassNames { simple: None, qualified: None })
-        });
-        KClass { type_id, qualified_name: rust, names, new_instance: no_instance }
+        let names = class.kotlin_names();
+        KClass { type_id: class.type_id, qualified_name: class.rust_name, names, new_instance: no_instance }
+    }
+
+    /// (stage 16 K4) The class a value says it is of (an object of the user's interface asked through its trait,
+    /// `__kz_class()`: an adapter of the interface's variance answering with its object's), as [`of_value`]'s.
+    ///
+    /// [`of_value`]: Self::of_value
+    pub fn of_runtime_class(class: kompoz_runtime::kt::KtRuntimeClass) -> KClass {
+        let names = class.kotlin_names();
+        KClass { type_id: class.type_id, qualified_name: class.rust_name, names, new_instance: no_instance }
     }
 
     /// `T`'s class (Kotlin's `T::class`).

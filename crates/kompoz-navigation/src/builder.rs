@@ -13,7 +13,7 @@ use std::rc::Rc;
 
 /// What a graph's [`destination`](NavGraphBuilder::destination) takes: a builder of a destination (Kotlin's
 /// `NavDestinationBuilder<D>` whose `build()` its subclasses override).
-pub trait DestinationBuilder {
+pub trait DestinationBuilder: kompoz_runtime::kt::KtClassOf {
     /// The destination it builds.
     fn build_destination(self) -> NavDestination;
 }

@@ -93,7 +93,7 @@ impl Saveable for NavigationSuiteScaffoldValue {
 /// A state an app hoists to watch a navigation suite scaffold's navigation component and to hide or show it
 /// (Compose's interface `NavigationSuiteScaffoldState`); [`remember_navigation_suite_scaffold_state`] makes the
 /// default one.
-pub trait NavigationSuiteScaffoldState {
+pub trait NavigationSuiteScaffoldState: kompoz_runtime::kt::KtClassOf {
     /// Whether the state is currently animating (Compose's `isAnimating`).
     fn is_animating(&self) -> bool;
 
@@ -1557,7 +1557,7 @@ fn AnimationSpec() -> Arc<dyn AnimationSpec<f32>> {
 /// The navigation suite scaffold of an override (Compose's experimental `NavigationSuiteScaffoldOverride`): what
 /// makes every [`NavigationSuiteScaffoldWithLayoutType`] below a [`LocalNavigationSuiteScaffoldOverride`] providing
 /// it, from the scope's arguments.
-pub trait NavigationSuiteScaffoldOverride {
+pub trait NavigationSuiteScaffoldOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the scaffold of `scope`'s arguments (Compose's `NavigationSuiteScaffoldOverrideScope.NavigationSuiteScaffold()`).
     fn NavigationSuiteScaffold(&self, scope: &NavigationSuiteScaffoldOverrideScope);
 }
@@ -1633,7 +1633,7 @@ pub static LocalNavigationSuiteScaffoldOverride: KompozitionLocal<Rc<dyn Navigat
 /// The navigation suite scaffold with a primary action of an override (Compose's experimental
 /// `NavigationSuiteScaffoldWithPrimaryActionOverride`): what makes every [`NavigationSuiteScaffold`] below a
 /// [`LocalNavigationSuiteScaffoldWithPrimaryActionOverride`] providing it, from the scope's arguments.
-pub trait NavigationSuiteScaffoldWithPrimaryActionOverride {
+pub trait NavigationSuiteScaffoldWithPrimaryActionOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the scaffold of `scope`'s arguments (Compose's
     /// `NavigationSuiteScaffoldWithPrimaryActionOverrideScope.NavigationSuiteScaffoldWithPrimaryAction()`).
     fn NavigationSuiteScaffoldWithPrimaryAction(&self, scope: &NavigationSuiteScaffoldWithPrimaryActionOverrideScope);

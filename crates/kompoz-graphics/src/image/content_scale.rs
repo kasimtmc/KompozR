@@ -88,7 +88,7 @@ pub fn lerp_scale_factor(start: ScaleFactor, stop: ScaleFactor, fraction: f32) -
 }
 
 /// A content scale of one's own (Compose's ContentScale interface, implemented).
-pub trait ComputeScaleFactor: Send + Sync {
+pub trait ComputeScaleFactor: kompoz_runtime::kt::KtClassOf + Send + Sync {
     fn compute_scale_factor(&self, src_size: Size, dst_size: Size) -> ScaleFactor;
 }
 

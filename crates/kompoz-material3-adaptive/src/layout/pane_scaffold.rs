@@ -157,7 +157,7 @@ impl PreferredSize {
 }
 
 /// What a pane scaffold measures a pane by (Compose's sealed interface `PaneScaffoldParentData`).
-pub trait PaneScaffoldParentData {
+pub trait PaneScaffoldParentData: kompoz_runtime::kt::KtClassOf {
     /// The preferred width in dp (`Dp::Unspecified`: none).
     fn preferred_width(&self) -> Dp;
     /// The preferred height in dp.

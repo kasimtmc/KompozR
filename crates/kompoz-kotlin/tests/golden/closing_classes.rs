@@ -62,6 +62,14 @@ pub trait AppFaultOpen: ::kompoz::runtime::kt::KtObject {
         let _ = to;
         ::core::option::Option::None
     }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
+    }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -74,7 +82,7 @@ impl ::kompoz::runtime::kt::KtThrowableObject for dyn AppFaultOpen {
 #[allow(dead_code)]
 impl ::core::cmp::PartialEq for dyn AppFaultOpen {
     fn eq(&self, other: &Self) -> bool {
-        AppFaultOpen::__kz_eq(self, ::kompoz::runtime::kt::KtObject::as_any(other))
+        AppFaultOpen::__kz_eq(self, AppFaultOpen::__kz_object(other))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -102,7 +110,7 @@ impl ::core::fmt::Debug for dyn AppFaultOpen {
 #[allow(dead_code)]
 impl<__KzT: ::core::any::Any + ::core::clone::Clone> ::kompoz::runtime::kt::KtAs<__KzT> for dyn AppFaultOpen {
     fn kt_as_safe(&self) -> ::core::option::Option<__KzT> {
-        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(::kompoz::runtime::kt::KtObject::as_any(self), || {
+        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(AppFaultOpen::__kz_object(self), || {
             AppFaultOpen::__kz_cast(self, ::core::any::TypeId::of::<__KzT>())
         })
     }
@@ -514,6 +522,14 @@ pub trait TroubleOpen: ::kompoz::runtime::kt::KtObject {
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         let _ = to;
         ::core::option::Option::None
+    }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -1041,6 +1057,14 @@ pub trait MishapOpen: ::kompoz::runtime::kt::KtObject {
         let _ = to;
         ::core::option::Option::None
     }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
+    }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -1524,12 +1548,20 @@ pub trait CreatureOpen: ::kompoz::runtime::kt::KtObject {
         let _ = to;
         ::core::option::Option::None
     }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
+    }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::PartialEq for dyn CreatureOpen {
     fn eq(&self, other: &Self) -> bool {
-        CreatureOpen::__kz_eq(self, ::kompoz::runtime::kt::KtObject::as_any(other))
+        CreatureOpen::__kz_eq(self, CreatureOpen::__kz_object(other))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -1557,7 +1589,7 @@ impl ::core::fmt::Debug for dyn CreatureOpen {
 #[allow(dead_code)]
 impl<__KzT: ::core::any::Any + ::core::clone::Clone> ::kompoz::runtime::kt::KtAs<__KzT> for dyn CreatureOpen {
     fn kt_as_safe(&self) -> ::core::option::Option<__KzT> {
-        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(::kompoz::runtime::kt::KtObject::as_any(self), || {
+        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(CreatureOpen::__kz_object(self), || {
             CreatureOpen::__kz_cast(self, ::core::any::TypeId::of::<__KzT>())
         })
     }
@@ -1862,6 +1894,14 @@ pub trait LookupOpen<T>: ::kompoz::runtime::kt::KtObject {
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         let _ = to;
         ::core::option::Option::None
+    }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -2780,6 +2820,14 @@ pub trait KeepingOpen<T>: ::kompoz::runtime::kt::KtObject {
         let _ = to;
         ::core::option::Option::None
     }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
+    }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -3312,6 +3360,14 @@ pub trait PolygonOpen: ::kompoz::runtime::kt::KtObject {
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         let _ = to;
         ::core::option::Option::None
+    }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -3927,6 +3983,14 @@ pub trait QuietOpen<T>: ::kompoz::runtime::kt::KtObject {
         let _ = to;
         ::core::option::Option::None
     }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
+    }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -4374,12 +4438,20 @@ pub trait TockerOpen: ::kompoz::runtime::kt::KtObject {
         let _ = to;
         ::core::option::Option::None
     }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
+    }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::PartialEq for dyn TockerOpen {
     fn eq(&self, other: &Self) -> bool {
-        TockerOpen::__kz_eq(self, ::kompoz::runtime::kt::KtObject::as_any(other))
+        TockerOpen::__kz_eq(self, TockerOpen::__kz_object(other))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -4407,7 +4479,7 @@ impl ::core::fmt::Debug for dyn TockerOpen {
 #[allow(dead_code)]
 impl<__KzT: ::core::any::Any + ::core::clone::Clone> ::kompoz::runtime::kt::KtAs<__KzT> for dyn TockerOpen {
     fn kt_as_safe(&self) -> ::core::option::Option<__KzT> {
-        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(::kompoz::runtime::kt::KtObject::as_any(self), || {
+        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(TockerOpen::__kz_object(self), || {
             TockerOpen::__kz_cast(self, ::core::any::TypeId::of::<__KzT>())
         })
     }
@@ -4483,12 +4555,20 @@ pub trait Drip: ::kompoz::runtime::kt::KtObject {
         let _ = to;
         ::core::option::Option::None
     }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
+    }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::PartialEq for dyn Drip {
     fn eq(&self, other: &Self) -> bool {
-        Drip::__kz_eq(self, ::kompoz::runtime::kt::KtObject::as_any(other))
+        Drip::__kz_eq(self, Drip::__kz_object(other))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -4516,7 +4596,7 @@ impl ::core::fmt::Debug for dyn Drip {
 #[allow(dead_code)]
 impl<__KzT: ::core::any::Any + ::core::clone::Clone> ::kompoz::runtime::kt::KtAs<__KzT> for dyn Drip {
     fn kt_as_safe(&self) -> ::core::option::Option<__KzT> {
-        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(::kompoz::runtime::kt::KtObject::as_any(self), || {
+        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(Drip::__kz_object(self), || {
             Drip::__kz_cast(self, ::core::any::TypeId::of::<__KzT>())
         })
     }
@@ -5020,6 +5100,14 @@ pub trait WrapperOpen: ::kompoz::runtime::kt::KtObject {
         let _ = to;
         ::core::option::Option::None
     }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
+    }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -5052,7 +5140,7 @@ impl<__KzS: WrapperOpen + ?Sized> WrapperOpenExt for __KzS {}
 #[allow(dead_code)]
 impl ::core::cmp::PartialEq for dyn WrapperOpen {
     fn eq(&self, other: &Self) -> bool {
-        WrapperOpen::__kz_eq(self, ::kompoz::runtime::kt::KtObject::as_any(other))
+        WrapperOpen::__kz_eq(self, WrapperOpen::__kz_object(other))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -5080,7 +5168,7 @@ impl ::core::fmt::Debug for dyn WrapperOpen {
 #[allow(dead_code)]
 impl<__KzT: ::core::any::Any + ::core::clone::Clone> ::kompoz::runtime::kt::KtAs<__KzT> for dyn WrapperOpen {
     fn kt_as_safe(&self) -> ::core::option::Option<__KzT> {
-        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(::kompoz::runtime::kt::KtObject::as_any(self), || {
+        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(WrapperOpen::__kz_object(self), || {
             WrapperOpen::__kz_cast(self, ::core::any::TypeId::of::<__KzT>())
         })
     }
@@ -5545,6 +5633,14 @@ pub trait DoublerOpen: ::kompoz::runtime::kt::KtObject {
         let _ = to;
         ::core::option::Option::None
     }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
+    }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -5571,7 +5667,7 @@ impl<__KzS: DoublerOpen + ?Sized> DoublerOpenExt for __KzS {}
 #[allow(dead_code)]
 impl ::core::cmp::PartialEq for dyn DoublerOpen {
     fn eq(&self, other: &Self) -> bool {
-        DoublerOpen::__kz_eq(self, ::kompoz::runtime::kt::KtObject::as_any(other))
+        DoublerOpen::__kz_eq(self, DoublerOpen::__kz_object(other))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -5599,7 +5695,7 @@ impl ::core::fmt::Debug for dyn DoublerOpen {
 #[allow(dead_code)]
 impl<__KzT: ::core::any::Any + ::core::clone::Clone> ::kompoz::runtime::kt::KtAs<__KzT> for dyn DoublerOpen {
     fn kt_as_safe(&self) -> ::core::option::Option<__KzT> {
-        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(::kompoz::runtime::kt::KtObject::as_any(self), || {
+        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(DoublerOpen::__kz_object(self), || {
             DoublerOpen::__kz_cast(self, ::core::any::TypeId::of::<__KzT>())
         })
     }

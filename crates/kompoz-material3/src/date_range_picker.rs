@@ -135,7 +135,7 @@ pub fn DateRangePicker(
 /// The state of a [`DateRangePicker`] (Compose's interface `DateRangePickerState`): the range's start and end and
 /// the month shown as UTC milliseconds since the epoch, the display mode, the years, which dates may be picked and
 /// the locale. [`remember_date_range_picker_state`] or [`date_range_picker_state`] make one.
-pub trait DateRangePickerState {
+pub trait DateRangePickerState: kompoz_runtime::kt::KtClassOf {
     /// The start date's UTC milliseconds, if one is picked (Compose's `selectedStartDateMillis`).
     fn selected_start_date_millis(&self) -> Option<i64>;
 

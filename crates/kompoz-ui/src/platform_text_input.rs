@@ -86,7 +86,7 @@ impl SessionMutex {
 // The request
 
 /// The editor's state as an input method reads it (Compose desktop's TextEditorState).
-pub trait TextEditorState {
+pub trait TextEditorState: kompoz_runtime::kt::KtClassOf {
     /// Its text.
     fn text(&self) -> String;
     /// Its selection.
@@ -388,7 +388,7 @@ impl Drop for CloseOnDrop {
 /// Intercepts the input method requests of the fields below an [`InterceptPlatformTextInput`] (Compose's
 /// PlatformTextInputInterceptor): it may change the request, start the input method through `next_handler` (or
 /// not), or start something else; what it gives never ends on its own.
-pub trait PlatformTextInputInterceptor {
+pub trait PlatformTextInputInterceptor: kompoz_runtime::kt::KtClassOf {
     fn intercept_start_input_method(
         &self,
         request: PlatformTextInputMethodRequest,
@@ -396,8 +396,8 @@ pub trait PlatformTextInputInterceptor {
     ) -> SessionFuture;
 }
 
-impl<F: Fn(PlatformTextInputMethodRequest, PlatformTextInputSession) -> SessionFuture> PlatformTextInputInterceptor
-    for F
+impl<F: Fn(PlatformTextInputMethodRequest, PlatformTextInputSession) -> SessionFuture + 'static>
+    PlatformTextInputInterceptor for F
 {
     fn intercept_start_input_method(
         &self,

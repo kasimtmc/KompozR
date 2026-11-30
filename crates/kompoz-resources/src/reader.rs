@@ -48,7 +48,7 @@ pub type ResourceFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, MissingRe
 
 /// What reads resource files (CMP's `ResourceReader`, `@ExperimentalResourceApi`): by their path in the resources
 /// (`composeResources/<package>/drawable/logo.png`).
-pub trait ResourceReader {
+pub trait ResourceReader: kompoz_runtime::kt::KtClassOf {
     /// The whole file.
     fn read<'a>(&'a self, path: &'a str) -> ResourceFuture<'a, Vec<u8>>;
     /// `size` bytes of it from `offset`.

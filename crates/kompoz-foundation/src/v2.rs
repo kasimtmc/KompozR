@@ -11,7 +11,7 @@ use kompoz_runtime::{DerivedState, derived_state_of};
 /// How a scrollbar reads and scrolls its scrollable (Compose for desktop's `v2.ScrollbarAdapter`): where the
 /// content is scrolled to, how big it and the viewport are, along the scrollbar — px usually, any unit as long as
 /// they agree —, and jumping to an offset.
-pub trait ScrollbarAdapter {
+pub trait ScrollbarAdapter: kompoz_runtime::kt::KtClassOf {
     /// How far the content is scrolled from its start (Compose's `scrollOffset`).
     fn scroll_offset(&self) -> f64;
     /// The content's size along the scrollbar (Compose's `contentSize`).

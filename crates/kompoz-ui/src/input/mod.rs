@@ -70,7 +70,7 @@ use std::rc::{Rc, Weak};
 
 /// A node that takes pointer events (Compose's PointerInputModifierNode): each event of the pointers that hit it
 /// (positions local to it) in each pass, and a cancel when the gesture is taken away.
-pub trait PointerInputModifierNode {
+pub trait PointerInputModifierNode: kompoz_runtime::kt::KtClassOf {
     /// An event in a pass; `bounds` is its size (Compose's `onPointerEvent`).
     fn on_pointer_event(&mut self, event: &PointerEvent, pass: PointerEventPass, bounds: IntSize);
     /// The gesture it was part of was cancelled (Compose's `onCancelPointerInput`).

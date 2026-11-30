@@ -1426,7 +1426,7 @@ fn remember_fading_search_bar_state(
 /// connection to give the scrolling content's parent (`Modifier.nested_scroll(behavior.nested_scroll_connection())`)
 /// and the modifier that moves the bar by it. [`SearchBarDefaults`]`.enter_always_search_bar_scroll_behavior()`
 /// makes one.
-pub trait SearchBarScrollBehavior {
+pub trait SearchBarScrollBehavior: kompoz_runtime::kt::KtClassOf {
     /// How far up the bar has slid, px, between [`scroll_offset_limit`](Self::scroll_offset_limit) and 0 (Compose's
     /// `scrollOffset`).
     fn scroll_offset(&self) -> f32;

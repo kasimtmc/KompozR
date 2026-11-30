@@ -50,13 +50,13 @@ pub fn LifecycleEventEffect(
 
 /// What a [`LifecycleStartEffect`]'s block gives back: run when the lifecycle stops, or the effect leaves (Compose's
 /// `LifecycleStopOrDisposeEffectResult`); made by [`LifecycleStartStopEffectScope::on_stop_or_dispose`].
-pub trait LifecycleStopOrDisposeEffectResult {
+pub trait LifecycleStopOrDisposeEffectResult: kompoz_runtime::kt::KtClassOf {
     fn run_stop_or_dispose_effect(&self);
 }
 
 /// What a [`LifecycleResumeEffect`]'s block gives back: run when the lifecycle pauses, or the effect leaves
 /// (Compose's `LifecyclePauseOrDisposeEffectResult`); made by [`LifecycleResumePauseEffectScope::on_pause_or_dispose`].
-pub trait LifecyclePauseOrDisposeEffectResult {
+pub trait LifecyclePauseOrDisposeEffectResult: kompoz_runtime::kt::KtClassOf {
     fn run_pause_or_on_dispose_effect(&self);
 }
 
@@ -84,7 +84,7 @@ impl<S, F: FnOnce(&S)> OnceWithScope<S, F> {
     }
 }
 
-impl<F: FnOnce(&LifecycleStartStopEffectScope)> LifecycleStopOrDisposeEffectResult
+impl<F: FnOnce(&LifecycleStartStopEffectScope) + 'static> LifecycleStopOrDisposeEffectResult
     for OnceWithScope<LifecycleStartStopEffectScope, F>
 {
     fn run_stop_or_dispose_effect(&self) {
@@ -92,7 +92,7 @@ impl<F: FnOnce(&LifecycleStartStopEffectScope)> LifecycleStopOrDisposeEffectResu
     }
 }
 
-impl<F: FnOnce(&LifecycleResumePauseEffectScope)> LifecyclePauseOrDisposeEffectResult
+impl<F: FnOnce(&LifecycleResumePauseEffectScope) + 'static> LifecyclePauseOrDisposeEffectResult
     for OnceWithScope<LifecycleResumePauseEffectScope, F>
 {
     fn run_pause_or_on_dispose_effect(&self) {

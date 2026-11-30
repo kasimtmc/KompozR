@@ -265,7 +265,7 @@ fn remember_touch_exploration_service() -> State<bool> {
 /// parent (`Modifier.nested_scroll(behavior.nested_scroll_connection())`). Made by
 /// [`BottomAppBarDefaults::exit_always_scroll_behavior`]; shared as an `Rc<dyn BottomAppBarScrollBehavior>`, equal
 /// only to itself.
-pub trait BottomAppBarScrollBehavior {
+pub trait BottomAppBarScrollBehavior: kompoz_runtime::kt::KtClassOf {
     /// The state the bar is laid out by, which this behavior moves (Compose's `state`).
     fn state(&self) -> Rc<dyn BottomAppBarState>;
 
@@ -454,7 +454,7 @@ pub fn remember_bottom_app_bar_state(
 /// (`content_offset`), and the fraction gone. Its properties are read as states (what reads them is told as they
 /// change). Made by [`BottomAppBarState()`](fn@BottomAppBarState), in composition by [`remember_bottom_app_bar_state`];
 /// shared as an `Rc<dyn BottomAppBarState>`.
-pub trait BottomAppBarState {
+pub trait BottomAppBarState: kompoz_runtime::kt::KtClassOf {
     /// The most the bar can go, negative: what its height offset stops at (Compose's `heightOffsetLimit`; the bar
     /// sets it to its height as it is laid out).
     fn height_offset_limit(&self) -> f32;

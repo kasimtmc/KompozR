@@ -93,7 +93,7 @@ pub fn WideNavigationRail(
 
 /// The wide navigation rail of an override (Compose's experimental `WideNavigationRailOverride`): what makes every
 /// [`WideNavigationRail`] below a [`LocalWideNavigationRailOverride`] providing it, from the scope's arguments.
-pub trait WideNavigationRailOverride {
+pub trait WideNavigationRailOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the rail of `scope`'s arguments (Compose's `WideNavigationRailOverrideScope.WideNavigationRail()`).
     fn WideNavigationRail(&self, scope: &WideNavigationRailOverrideScope);
 }
@@ -455,7 +455,7 @@ pub fn ModalWideNavigationRail(
 /// The modal wide navigation rail of an override (Compose's experimental `ModalWideNavigationRailOverride`): what
 /// makes every [`ModalWideNavigationRail`] below a [`LocalModalWideNavigationRailOverride`] providing it, from the
 /// scope's arguments.
-pub trait ModalWideNavigationRailOverride {
+pub trait ModalWideNavigationRailOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the rail of `scope`'s arguments (Compose's
     /// `ModalWideNavigationRailOverrideScope.ModalWideNavigationRail()`).
     fn ModalWideNavigationRail(&self, scope: &ModalWideNavigationRailOverrideScope);

@@ -132,7 +132,7 @@ impl ModifierNode for BringIntoViewRequesterNode {
 /// What brings a rect of its content into view (Compose's deprecated BringIntoViewResponder, what a scrollable's
 /// ContentInViewNode is): where a rect of it will be once it has brought it in, for the containers above it, and
 /// bringing it in (a future done once it is, or once the request was let go).
-pub trait BringIntoViewResponder {
+pub trait BringIntoViewResponder: kompoz_runtime::kt::KtClassOf {
     /// Where `local_rect` (in its coordinates) will be once it has brought it into view (Compose's
     /// `calculateRectForParent`).
     fn calculate_rect_for_parent(&self, local_rect: Rect) -> Rect;

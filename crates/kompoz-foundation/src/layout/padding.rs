@@ -113,7 +113,7 @@ enum Repr {
 /// Padding values of one's own (Compose's `PaddingValues` interface implemented): its sides, worked out when
 /// asked. (`Any`: which kind a padding is can be asked, Kotlin's `padding is MyPaddingValues` — see
 /// [`PaddingValues::custom_as`].)
-pub trait CustomPaddingValues: Any {
+pub trait CustomPaddingValues: kompoz_runtime::kt::KtClassOf + Any {
     fn calculate_left_padding(&self, layout_direction: LayoutDirection) -> Dp;
     fn calculate_top_padding(&self) -> Dp;
     fn calculate_right_padding(&self, layout_direction: LayoutDirection) -> Dp;

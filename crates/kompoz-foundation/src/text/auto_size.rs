@@ -15,7 +15,7 @@ use std::rc::Rc;
 /// layout while its auto size is equal.
 ///
 /// [`get_font_size`]: TextAutoSize::get_font_size
-pub trait TextAutoSize: TextAutoSizeEq + fmt::Debug {
+pub trait TextAutoSize: kompoz_runtime::kt::KtClassOf + TextAutoSizeEq + fmt::Debug {
     /// The font size to lay `text` out in within `constraints` (an em size is of the text style's).
     fn get_font_size(
         &self,

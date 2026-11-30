@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 /// A container its content can pin (Compose's PinnableContainer): a lazy layout's item keeps what is pinned
 /// composed and laid out while it is scrolled out of view.
-pub trait PinnableContainer {
+pub trait PinnableContainer: kompoz_runtime::kt::KtClassOf {
     /// Pins it; the handle releases the pin (Compose's `pin`).
     fn pin(&self) -> PinnedHandle;
 }

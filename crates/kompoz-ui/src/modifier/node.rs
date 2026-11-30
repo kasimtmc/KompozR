@@ -986,7 +986,7 @@ impl<T: ModifierNode> DelegatedNode<T> {
 }
 
 /// A node others can find by its key, up or down the tree (Compose's TraversableNode).
-pub trait TraversableNode {
+pub trait TraversableNode: kompoz_runtime::kt::KtClassOf {
     /// What it is known by: nodes of one kind share a key.
     fn traverse_key(&self) -> &dyn Any;
     /// Whether `key` is its key (by default: the same type and, for a `&'static str`, the same text).
@@ -1011,6 +1011,6 @@ pub enum TraversalDecision {
 }
 
 /// A node told when what it read in [`NodeCx::observe_reads`] changes (Compose's ObserverModifierNode).
-pub trait ObserverModifierNode {
+pub trait ObserverModifierNode: kompoz_runtime::kt::KtClassOf {
     fn on_observed_reads_changed(&mut self);
 }

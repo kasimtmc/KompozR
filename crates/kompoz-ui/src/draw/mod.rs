@@ -52,7 +52,7 @@ use std::rc::Rc;
 
 /// A node that draws (Compose's DrawModifierNode): what it draws around `scope.draw_content()`, which draws what is
 /// below it (the next draw nodes, the layout's content).
-pub trait DrawModifierNode {
+pub trait DrawModifierNode: kompoz_runtime::kt::KtClassOf {
     fn draw(&mut self, scope: &mut ContentDrawScope);
     /// Its layout's size changed (Compose's `onMeasureResultChanged`).
     fn on_measure_result_changed(&mut self) {}

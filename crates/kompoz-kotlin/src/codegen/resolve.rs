@@ -142,12 +142,12 @@ impl Ty {
             {
                 a.first().cloned().unwrap_or(Ty::Unknown)
             }
-            Ty::Named(n, a) if (n == "MutableMap" || n == "MapView") && a.len() == 2 => {
+            Ty::Named(n, a) if n == "MapView" && a.len() == 2 => {
                 Ty::Pair(Box::new(a[0].clone()), Box::new(a[1].clone()))
             }
-            // ((stage 14 FINAL) a state map: its entries, as a map's)
-            Ty::Named(n, a) if n == "SnapshotStateMap" && a.len() == 2 => {
-                Ty::Pair(Box::new(a[0].clone()), Box::new(a[1].clone()))
+            // ((stage 16 K4) a mutable map's entries, Kotlin's `MutableEntry`s; (stage 14 FINAL) a state map's too)
+            Ty::Named(n, a) if (n == "MutableMap" || n == "SnapshotStateMap") && a.len() == 2 => {
+                Ty::Named("MutableEntry".into(), a.clone())
             }
             // (a Rust `Result` is Kotlin's `Result<T>`: what `getOrThrow()` gives)
             Ty::Named(n, a) if n == "Result" => a.first().cloned().unwrap_or(Ty::Unknown),
@@ -246,6 +246,8 @@ impl Ty {
             Ty::Int | Ty::Long | Ty::OtherInt => &["KtNumber", "KtScope"],
             // ((stage 16 K3) a map's entry is a pair: `entry.key`, `entry.value` Kotlin's `Map.Entry`'s)
             Ty::Pair(_, _) => &["KtPair", "KtMapEntry", "KtComponents", "KtComponent3", "KtTriple", "KtScope"],
+            // ((stage 16 K4) a mutable map's entry: `setValue` its own)
+            Ty::Named(n, _) if n == "MutableEntry" => &["KtMapEntry", "KtComponents", "KtScope"],
             Ty::ClosedRange(_) => &["KtClosedRange", "KtScope"],
             _ => &["KtScope"],
         }

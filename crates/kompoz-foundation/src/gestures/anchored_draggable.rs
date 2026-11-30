@@ -76,7 +76,7 @@ fn kt_max(a: f32, b: f32) -> f32 {
 /// Values and their positions, px (Compose's DraggableAnchors): what an anchored state settles on. Two compare as
 /// their types say ([`DraggableAnchorsEq`]: equal when `PartialEq` says so); shared as `Arc<dyn
 /// DraggableAnchors<T>>`.
-pub trait DraggableAnchors<T>: DraggableAnchorsEq + 'static {
+pub trait DraggableAnchors<T>: kompoz_runtime::kt::KtClassOf + DraggableAnchorsEq + 'static {
     /// How many anchors (Compose's `size`).
     fn size(&self) -> usize;
 

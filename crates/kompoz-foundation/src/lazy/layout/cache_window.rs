@@ -12,7 +12,7 @@ use std::rc::{Rc, Weak};
 
 /// How far past the viewport a lazy layout keeps items (Compose's LazyLayoutCacheWindow), px for a viewport of
 /// `viewport` px: ahead of the scroll (prefetched) and behind it (kept). Shared as `Rc<dyn LazyLayoutCacheWindow>`.
-pub trait LazyLayoutCacheWindow {
+pub trait LazyLayoutCacheWindow: kompoz_runtime::kt::KtClassOf {
     /// How far ahead, past the viewport's end the scroll goes to (Compose's `calculateAheadWindow`).
     fn calculate_ahead_window(&self, density: &Density, viewport: i32) -> i32 {
         let _ = (density, viewport);

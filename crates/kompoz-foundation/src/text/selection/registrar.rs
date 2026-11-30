@@ -20,7 +20,7 @@ pub type Subselections = Arc<HashMap<u64, Selection>>;
 
 /// What selectables subscribe to and tell their gestures and changes to (Compose's SelectionRegistrar): a
 /// selection container's, provided to its content through [`LocalSelectionRegistrar`].
-pub trait SelectionRegistrar {
+pub trait SelectionRegistrar: kompoz_runtime::kt::KtClassOf {
     /// The part of the selection in each selectable (read from a state: what reads it is told when it changes).
     fn subselections(&self) -> Subselections;
 

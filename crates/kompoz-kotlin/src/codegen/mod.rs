@@ -114,6 +114,16 @@
 //! `invalidateMeasurement`/`Placement`/`Semantics` of `Modifier.Node` classes; read-only collections as views of the
 //! caller's object (below).
 //!
+//! (Stage 16 K4) `x::class` of a value held as an API interface's trait object (`val s: Shape`, an `Arc<dyn Shape>`;
+//! a `Box<dyn ModifierNode>`) is its object's class, as Kotlin's: the API's traits standing for Kotlin's interfaces
+//! and abstract classes have `kt::KtClassOf` as a supertrait (the index's supertypes of the trait reach it), which
+//! `KClass::of_value(&*s)` asks — `RoundedCornerShape` for the API's class, a user's class its Kotlin names, `==` by
+//! the object's class. A trait without it (a scope, an extension trait) is asked of its holder, as before.
+//! Stage 16 K4 also gives the variance (`out T`/`in T`) of interfaces and plain classes (an adapter of the object:
+//! `variance`), a mutable map's entries as Kotlin's `MutableEntry`s (`setValue` the map's: `kt::MutableEntry`), and
+//! navigation3's keys of `Any` (`NavDisplay`'s `T` `Any` by its other arguments — a `SceneStrategy<Any>` —: a back
+//! stack of `NavKey`s given seen as one of `Any`, `nav_keys_as_any`, Kotlin's `List<NavKey>` a `List<Any>`).
+//!
 //! Where the Rust differs from Kotlin, on purpose:
 //!
 //! - A data class is a Rust value (`#[derive(Clone, PartialEq)]`, its copies Rust's): `==` compares it as Kotlin's
@@ -123,8 +133,9 @@
 //!   property); where Kotlin would share the caller's object — the file's functions' parameters and results, a `val`
 //!   (local, top-level, a class's) of a mutable one, a `MutableMap`'s `keys`/`values`/`entries` — it is a view
 //!   (`kt::ListView`/`SetView`/`MapView`), the object itself; given to the API (whose Rust takes `Vec`s and slices),
-//!   it is the elements as they are then. A map's entries are pairs (`entry.key`/`entry.value` read them; their text
-//!   is a pair's `(k, v)`, not Kotlin's `k=v`).
+//!   it is the elements as they are then. A read-only map's entries are pairs (`entry.key`/`entry.value` read them;
+//!   their text is a pair's `(k, v)`, not Kotlin's `k=v`); a mutable map's (its `entries`, its iteration, a
+//!   `MutableMap.MutableEntry<K, V>`) are Kotlin's (`kt::MutableEntry`: `setValue` the map's, `k=v`).
 //! - A value class is a data class's struct of its one property (it has `copy` and `componentN`, Kotlin's hasn't).
 //! - A state holding an interface's value is compared structurally, as Compose's policy is: writing the same object
 //!   again is no change.
@@ -140,10 +151,10 @@
 //!   0x7f), found by `painterResource(id)` from the program's start (each `Res` registers itself through the
 //!   platform's static constructors; on wasm, which has none, once it has been used); `Res.drawable.x` is Compose
 //!   Multiplatform's resource object.
-//! - Declaration-site variance (`out T`) holds for the user's value types (data classes, sealed classes of data
-//!   cases: `variance`), not for a plain class's or an interface's objects (Kotlin's one object can't be another
-//!   type's in Rust without a copy); a value's `::class` of an API interface held as its trait object is the
-//!   holder's (`Arc`), the API's traits not telling their objects' classes.
+//! - Declaration-site variance (`out T`, `in T`) of the user's value types (data classes, sealed classes of data
+//!   cases) maps the value; (stage 16 K4) of an interface's or a plain class's object it gives an adapter of the
+//!   object (`variance`): its members, `==`, `toString()`, class and casts the object's, but it isn't the object —
+//!   `adapter === object` is false where Kotlin's is true.
 //! - A member property's `saved { }` key (Kotlin's qualified name of the property) is the class's simple name and the
 //!   property's.
 //!
@@ -171,7 +182,7 @@ mod stmt;
 mod tailrec;
 mod this_name;
 mod types;
-mod variance;
+pub(crate) mod variance;
 mod visibility;
 
 pub(crate) use generics::{walk_block, walk_expr};

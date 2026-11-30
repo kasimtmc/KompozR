@@ -249,7 +249,7 @@ impl ResizeMode {
 /// in the overlay it is out of its parents' clips; a clip path in the scope's coordinates gives it one. The scope's
 /// [`OverlayClip`](SharedTransitionScope::OverlayClip) makes one of a shape; by default a shared element is clipped
 /// as the shared element it is in (its parent shared content state's clip), if any.
-pub trait OverlayClip {
+pub trait OverlayClip: kompoz_runtime::kt::KtClassOf {
     /// The path the shared element of `shared_content_state` is clipped to in the overlay, its `bounds` (in the
     /// scope) where they are now; none for no clip (Compose's `getClipPath`).
     ///
@@ -305,7 +305,7 @@ pub(crate) fn ParentClip() -> Rc<dyn OverlayClip> {
 
 /// How a shared content state takes part (Compose's interface `SharedTransitionScope.SharedContentConfig`): all
 /// defaults as a plain configuration has them; implement what to change.
-pub trait SharedContentConfig {
+pub trait SharedContentConfig: kompoz_runtime::kt::KtClassOf {
     /// Whether the shared element of `state` takes part in the transition now (Compose's member extension property
     /// `SharedContentState.isEnabled`; true by default): a disabled one is as if not shared.
     ///

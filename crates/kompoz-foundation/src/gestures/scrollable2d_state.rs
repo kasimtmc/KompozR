@@ -27,7 +27,7 @@ pub type Scroll2DBlock = Box<dyn FnOnce(Rc<dyn Scroll2DScope>) -> LocalFuture<'s
 /// scrolling's); whether it scrolls now, and whether it can scroll by an offset (its direction). A cheap handle,
 /// equal to its clones (what `scrollable2d` compares it by). The generic ways of calling it are
 /// [`Scrollable2DStateExtensions`]'s.
-pub trait Scrollable2DState: ScrollableStateEq + 'static {
+pub trait Scrollable2DState: kompoz_runtime::kt::KtClassOf + ScrollableStateEq + 'static {
     /// Runs `block` as the mutation of `scroll_priority` (Compose's `scroll`). Through
     /// [`Scrollable2DStateExtensions::scroll`] with a closure.
     fn scroll_block(&self, scroll_priority: MutatePriority, block: Scroll2DBlock) -> LocalFuture<'_, ()>;

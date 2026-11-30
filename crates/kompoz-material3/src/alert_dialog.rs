@@ -95,7 +95,7 @@ pub fn BasicAlertDialog(
 
 /// The basic alert dialog of an override (Compose's experimental `BasicAlertDialogOverride`): what makes every
 /// [`BasicAlertDialog`] below a [`LocalBasicAlertDialogOverride`] providing it, from the scope's arguments.
-pub trait BasicAlertDialogOverride {
+pub trait BasicAlertDialogOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the dialog of `scope`'s arguments (Compose's `BasicAlertDialogOverrideScope.BasicAlertDialog()`).
     fn BasicAlertDialog(&self, scope: &BasicAlertDialogOverrideScope);
 }

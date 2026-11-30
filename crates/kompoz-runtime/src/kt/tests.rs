@@ -1118,7 +1118,9 @@ fn views_of_mutable_collections_are_live() {
     m.set("b", 2);
     assert!(keys.remove("a") && !keys.remove("z"));
     assert_eq!(template!(keys, " ", values, " ", entries.size()), "[b] [2] 1");
-    assert!(entries.remove(("b", 2)) && m.is_empty());
+    let b = entries.to_set().as_slice()[0].clone();
+    assert_eq!(b.to_pair(), ("b", 2));
+    assert!(entries.remove(b) && m.is_empty());
     let set = mutable_set_of([1]);
     let seen = SetView::from(set.clone());
     set.add(2);

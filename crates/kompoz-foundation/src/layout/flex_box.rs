@@ -72,7 +72,7 @@ impl PartialEq for PolicyKey {
 /// `|c: &mut FlexBoxConfigScope| …` is one; [`DefaultFlexBoxConfig`] is the empty one, [`then`](FlexBoxConfig::then)
 /// and [`FlexBoxConfig()`](fn@FlexBoxConfig) combine them. Combined or shared, a config is an
 /// `Rc<dyn FlexBoxConfig>`, itself a config: equal to another when it is the same one, or combines equal ones.
-pub trait FlexBoxConfig {
+pub trait FlexBoxConfig: kompoz_runtime::kt::KtClassOf {
     /// Sets what it configures on `scope` (Compose's `FlexBoxConfigScope.configure()`).
     fn configure(&self, scope: &mut FlexBoxConfigScope);
 
@@ -107,7 +107,7 @@ pub trait FlexBoxConfig {
     }
 }
 
-impl<F: Fn(&mut FlexBoxConfigScope)> FlexBoxConfig for F {
+impl<F: Fn(&mut FlexBoxConfigScope) + 'static> FlexBoxConfig for F {
     fn configure(&self, scope: &mut FlexBoxConfigScope) {
         self(scope)
     }
@@ -476,7 +476,7 @@ impl fmt::Debug for FlexBoxConfigScope {
 /// `|f: &mut FlexConfigScope| …` is one; [`DefaultFlexConfig`] is the empty one, [`then`](FlexConfig::then) and
 /// [`FlexConfig()`](fn@FlexConfig) combine them. Combined or shared, a config is an `Rc<dyn FlexConfig>`, itself a
 /// config: equal to another when it is the same one, or combines equal ones.
-pub trait FlexConfig {
+pub trait FlexConfig: kompoz_runtime::kt::KtClassOf {
     /// Sets what it configures on `scope` (Compose's `FlexConfigScope.configure()`).
     fn configure(&self, scope: &mut FlexConfigScope);
 
@@ -511,7 +511,7 @@ pub trait FlexConfig {
     }
 }
 
-impl<F: Fn(&mut FlexConfigScope)> FlexConfig for F {
+impl<F: Fn(&mut FlexConfigScope) + 'static> FlexConfig for F {
     fn configure(&self, scope: &mut FlexConfigScope) {
         self(scope)
     }

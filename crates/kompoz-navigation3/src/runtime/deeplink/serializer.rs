@@ -49,7 +49,7 @@ use std::rc::Rc;
 /// ```
 ///
 /// Kotlin: `abstract class DeepLinkSerializer<T>()`
-pub trait DeepLinkSerializerImpl: 'static {
+pub trait DeepLinkSerializerImpl: kompoz_runtime::kt::KtClassOf + 'static {
     /// Kotlin's `T`.
     type Value: 'static;
 

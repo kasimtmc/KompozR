@@ -137,7 +137,7 @@ fn binary_search<T>(intervals: &[Interval<T>], item_index: i32) -> usize {
 
 /// What an interval of a lazy layout's content tells of its items (Compose's `LazyLayoutIntervalContent.Interval`):
 /// their keys and content types, by their index in the interval.
-pub trait LazyLayoutInterval {
+pub trait LazyLayoutInterval: kompoz_runtime::kt::KtClassOf {
     /// The key of its item `index` (local to it), none if it gives no keys (Compose's `key`, a null function).
     fn key(&self, index: i32) -> Option<LazyKey> {
         let _ = index;

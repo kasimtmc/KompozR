@@ -42,7 +42,7 @@ impl BasicTooltipDefaults {
 
 /// A tooltip's state (Compose's `interface BasicTooltipState`): whether it shows, whether it stays until dismissed,
 /// and showing and dismissing it.
-pub trait BasicTooltipState {
+pub trait BasicTooltipState: kompoz_runtime::kt::KtClassOf {
     /// Whether it shows (Compose's `isVisible`, a state: read in composition, it composes again when it changes).
     fn is_visible(&self) -> bool;
 

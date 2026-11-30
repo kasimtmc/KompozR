@@ -24,7 +24,7 @@ pub type PerformFling = Rc<dyn Fn(Velocity) -> LocalFuture<'static, Velocity>>;
 /// velocity, in a coroutine; `node` is what draws it (where `Modifier.overscroll` or a scroll container puts it).
 /// An effect is shared (`Rc<dyn OverscrollEffect>`); two are equal when their types say so (by default: the same
 /// one, as Compose's `equals`).
-pub trait OverscrollEffect: Any + OverscrollEffectEq {
+pub trait OverscrollEffect: kompoz_runtime::kt::KtClassOf + Any + OverscrollEffectEq {
     /// Takes `delta` px (from `source`), scrolling what it doesn't keep with `perform_scroll`: what was used of it
     /// (Compose's `applyToScroll`).
     fn apply_to_scroll(
@@ -253,7 +253,7 @@ impl ModifierNode for OverscrollModifierNode {
 /// What makes the overscroll effects of scroll containers (Compose's OverscrollFactory): provided as
 /// [`LocalOverscrollFactory`]. Two factories are equal when they make the same effects (a scroll container makes
 /// its effect again when its factory changes).
-pub trait OverscrollFactory: Any + OverscrollFactoryEq {
+pub trait OverscrollFactory: kompoz_runtime::kt::KtClassOf + Any + OverscrollFactoryEq {
     /// A new effect (Compose's `createOverscrollEffect`).
     fn create_overscroll_effect(&self) -> Rc<dyn OverscrollEffect>;
 }

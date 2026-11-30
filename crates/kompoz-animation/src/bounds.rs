@@ -30,12 +30,12 @@ use std::sync::Arc;
 /// What spec an animation of bounds goes along, given where it starts and where it is going (Compose's fun interface
 /// `BoundsTransform`): `animate_bounds` (and shared elements) ask it as each animation starts. A closure
 /// `|initial, target| spec` is one; [`BoundsTransform`]`(…)` makes one of a closure as Kotlin's SAM constructor does.
-pub trait BoundsTransform {
+pub trait BoundsTransform: kompoz_runtime::kt::KtClassOf {
     /// The spec of an animation from `initial_bounds` to `target_bounds` (Compose's `createAnimationSpec`).
     fn create_animation_spec(&self, initial_bounds: Rect, target_bounds: Rect) -> Arc<dyn FiniteAnimationSpec<Rect>>;
 }
 
-impl<F: Fn(Rect, Rect) -> S, S: FiniteAnimationSpec<Rect>> BoundsTransform for F {
+impl<F: Fn(Rect, Rect) -> S + 'static, S: FiniteAnimationSpec<Rect>> BoundsTransform for F {
     fn create_animation_spec(&self, initial_bounds: Rect, target_bounds: Rect) -> Arc<dyn FiniteAnimationSpec<Rect>> {
         Arc::new(self(initial_bounds, target_bounds))
     }

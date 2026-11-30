@@ -394,6 +394,17 @@ harness = false
 name = "kotlin_semantics"
 harness = false
 
+# (stage 16 K4) Kotlin's declaration-site variance of interfaces and plain classes: adapters of one object.
+[[test]]
+name = "kotlin_variance"
+harness = false
+
+# (stage 16 K4) `x::class` of a value held as an API interface (Shape, Painter, a node interface, Indication, NavKey):
+# the object's own class.
+[[test]]
+name = "kotlin_api_classes"
+harness = false
+
 # (stage 16 K3) Kotlin's read-only collections as references to the caller's object: live views of mutable ones.
 [[test]]
 name = "kotlin_collections_live"

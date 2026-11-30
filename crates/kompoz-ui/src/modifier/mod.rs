@@ -176,7 +176,7 @@ impl dyn AnyElement {
 /// `on_attach` runs when it comes into an attached layout (or its layout is attached), `on_detach` when it leaves,
 /// `on_reset` when its layout is reused for other content. A node keeps what `cx.handle()` gives it to act later
 /// (from a coroutine, an animation): invalidate itself, read locals, reach its coordinates.
-pub trait ModifierNode: Any {
+pub trait ModifierNode: kompoz_runtime::kt::KtClassOf + Any {
     fn on_attach(&mut self, cx: &NodeCx) {
         let _ = cx;
     }

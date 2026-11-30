@@ -33,7 +33,7 @@ impl<T: PartialEq + Any> ShapeEq for T {
 /// What backgrounds, borders, clips and shadows take the form of (Compose's Shape): in a size, a layout direction
 /// and a density it makes an [`Outline`], from the top left of what it is for. Equal by what it is (its type's
 /// `PartialEq`); interpolated by [`lerp_shape`] where its type says how (Compose's Interpolatable).
-pub trait Shape: ShapeEq + fmt::Debug + Send + Sync {
+pub trait Shape: kompoz_runtime::kt::KtClassOf + ShapeEq + fmt::Debug + Send + Sync {
     /// Its outline in `size` (px), mirrored right to left where it has a start and an end (Compose's
     /// createOutline).
     fn create_outline(&self, size: Size, layout_direction: LayoutDirection, density: &Density) -> Outline;

@@ -19,7 +19,7 @@ use std::sync::Arc;
 /// [`IndicationNodeFactory`] (Compose's `rememberUpdatedInstance` is deprecated as an error there); one that isn't
 /// draws nothing more than the content, as Compose's `NoIndicationInstance`. Indications compare with `==` (Compose
 /// requires `equals`): an equal one keeps the node made, another makes a new one.
-pub trait Indication: Any + IndicationEq {
+pub trait Indication: kompoz_runtime::kt::KtClassOf + Any + IndicationEq {
     /// It as a node factory, if it is one (Compose's `is IndicationNodeFactory`).
     fn as_node_factory(&self) -> Option<&dyn IndicationNodeFactory> {
         None

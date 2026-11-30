@@ -43,7 +43,7 @@ pub type TransformBlock = Box<dyn FnOnce(Rc<dyn TransformScope>) -> LocalFuture<
 /// A state that is zoomed, panned and turned (Compose's TransformableState): `transform_block` runs a block
 /// transforming in its [`TransformScope`], one at a time; whether one runs now. A cheap handle, equal to its clones
 /// (what `transformable` compares it by).
-pub trait TransformableState: Any + ScrollableStateEq {
+pub trait TransformableState: kompoz_runtime::kt::KtClassOf + Any + ScrollableStateEq {
     /// Runs `block` as the mutation of `transform_priority` (Compose's `transform`). Through
     /// [`TransformableStateExtensions::transform`] with a closure.
     fn transform_block(&self, transform_priority: MutatePriority, block: TransformBlock) -> LocalFuture<'_, ()>;

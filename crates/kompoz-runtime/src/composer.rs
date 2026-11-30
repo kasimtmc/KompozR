@@ -153,7 +153,7 @@ pub(crate) struct Observed {
 /// effects. A remembered value's `Drop` runs where `on_forgotten` would. One remembered by a composition that
 /// never got to enter (a paused composition cancelled, or disposed before it was applied) is told
 /// `on_abandoned` instead of either.
-pub trait RememberObserver {
+pub trait RememberObserver: crate::kt::KtClassOf {
     fn on_remembered(&self) {}
     fn on_forgotten(&self) {}
     fn on_abandoned(&self) {}

@@ -117,7 +117,7 @@ impl IndirectPointerEvent {
 }
 
 /// A node that takes indirect pointer events, along the focused path (Compose's IndirectPointerInputModifierNode).
-pub trait IndirectPointerInputModifierNode {
+pub trait IndirectPointerInputModifierNode: kompoz_runtime::kt::KtClassOf {
     /// An event, in `pass`: the focused one's nodes first in the Initial pass from the root down, then in the Main
     /// pass from it up, then the Final pass down again (Compose's `onIndirectPointerEvent`).
     fn on_indirect_pointer_event(&mut self, event: &IndirectPointerEvent, pass: PointerEventPass);

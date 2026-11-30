@@ -449,7 +449,7 @@ fn SingleRowTopAppBar(
 /// The single-row top app bar of an override (Compose's experimental `SingleRowTopAppBarOverride`): what makes every
 /// [`TopAppBar`], [`TopAppBarWithSubtitle`] and [`CenterAlignedTopAppBar`] below a
 /// [`LocalSingleRowTopAppBarOverride`] providing it, from the scope's arguments.
-pub trait SingleRowTopAppBarOverride {
+pub trait SingleRowTopAppBarOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the bar of `scope`'s arguments (Compose's `SingleRowTopAppBarOverrideScope.SingleRowTopAppBar()`).
     fn SingleRowTopAppBar(&self, scope: &SingleRowTopAppBarOverrideScope);
 }
@@ -714,7 +714,7 @@ fn TwoRowsTopAppBarImpl(
 /// The two-rows top app bar of an override (Compose's experimental `TwoRowsTopAppBarOverride`): what makes every
 /// [`MediumTopAppBar`], [`MediumFlexibleTopAppBar`], [`LargeTopAppBar`], [`LargeFlexibleTopAppBar`] and
 /// [`TwoRowsTopAppBar`] below a [`LocalTwoRowsTopAppBarOverride`] providing it, from the scope's arguments.
-pub trait TwoRowsTopAppBarOverride {
+pub trait TwoRowsTopAppBarOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the bar of `scope`'s arguments (Compose's `TwoRowsTopAppBarOverrideScope.TwoRowsTopAppBar()`).
     fn TwoRowsTopAppBar(&self, scope: &TwoRowsTopAppBarOverrideScope);
 }

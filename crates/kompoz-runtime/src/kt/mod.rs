@@ -110,7 +110,7 @@ pub use math::{
     E, KtAbs, KtFloat, KtNumber, KtSum, PI, abs, acos, asin, atan, atan2, cbrt, ceil, cos, cosh, exp, floor, hypot, ln,
     log2, log10, max, max_of, min, min_of, pow, round, sign, sin, sinh, sqrt, tan, tanh, to_char, truncate,
 };
-pub use mutable::{ListView, MapView, MutableList, MutableMap, MutableSet, SetView, kt_is_collection};
+pub use mutable::{ListView, MapView, MutableEntry, MutableList, MutableMap, MutableSet, SetView, kt_is_collection};
 pub use null::{KtElvis, KtScope, elvis, not_null, run, safe, with};
 #[doc(hidden)]
 pub use null::{elvis_async, run_async, safe_async, with_async};
@@ -119,6 +119,10 @@ pub use object::{
     default_to_string, eq_any, eq_object, hash_code_of, kt_as_object, kt_as_this, kt_class_named, kt_class_names,
     kt_dyn_as, kt_is, kt_same_as, kt_same_object,
 };
+// (stage 16 K4) The class of an object held as one of the API's traits.
+pub use object::{KtClassOf, KtRuntimeClass};
+// (stage 16 K4) Kotlin's `equals`/`toString()` of a class's values held as `Any`.
+pub use object::{KtAnyClass, kt_any_class, kt_any_class_of, kt_register_any_class};
 pub use random::{KtShuffle, Random};
 pub use range::{
     IndexedValue, KtClosedRange, KtContains, KtProgression, KtProgressionIter, KtRangeBound, KtStep, down_to,

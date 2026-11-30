@@ -44,7 +44,7 @@ const WheelNotch: Dp = Dp(64.0);
 /// How the mouse wheel scrolls (Compose's ScrollConfig, internal there; each platform's own): whether its steps
 /// animate, whether an event is a precise wheel's (scrolled at once), and the scroll an event makes, px (a
 /// finger's direction: the wheel down scrolls the content up).
-pub trait ScrollConfig {
+pub trait ScrollConfig: kompoz_runtime::kt::KtClassOf {
     /// Whether wheel steps animate (Compose's `isSmoothScrollingEnabled`).
     fn is_smooth_scrolling_enabled(&self) -> bool {
         true

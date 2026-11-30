@@ -169,7 +169,7 @@ pub fn DatePicker(
 /// UTC milliseconds since the epoch at their days' (months' first days') midnight, the display mode, the years it
 /// is limited to, which dates may be picked and the locale dates are formatted in.
 /// [`remember_date_picker_state`] or [`date_picker_state`] make one.
-pub trait DatePickerState {
+pub trait DatePickerState: kompoz_runtime::kt::KtClassOf {
     /// The picked date's UTC milliseconds, if one is picked (Compose's `selectedDateMillis`).
     fn selected_date_millis(&self) -> Option<i64>;
 
@@ -221,7 +221,7 @@ pub struct CalendarModelHandle(pub(crate) Rc<dyn CalendarModel>);
 
 /// Which dates a date picker lets the user pick (Compose's interface `SelectableDates`): all by default. Others
 /// show disabled.
-pub trait SelectableDates {
+pub trait SelectableDates: kompoz_runtime::kt::KtClassOf {
     /// Whether the date of the UTC milliseconds given (its midnight) may be picked (Compose's `isSelectableDate`).
     fn is_selectable_date(&self, utc_time_millis: i64) -> bool {
         let _ = utc_time_millis;
@@ -237,7 +237,7 @@ pub trait SelectableDates {
 
 /// How a date picker writes months and dates (Compose's interface `DatePickerFormatter`);
 /// [`DatePickerDefaults::date_formatter`] makes the default one.
-pub trait DatePickerFormatter {
+pub trait DatePickerFormatter: kompoz_runtime::kt::KtClassOf {
     /// The month of the UTC milliseconds given and its year, as the year picker's button shows them (Compose's
     /// `formatMonthYear`).
     fn format_month_year(&self, month_millis: Option<i64>, locale: &CalendarLocale) -> Option<String>;

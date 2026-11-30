@@ -161,7 +161,7 @@ impl fmt::Debug for ContextMenuState {
 
 /// What shows context menus (Compose for desktop's `ContextMenuRepresentation`): given an area's state and its
 /// items, composed in the area.
-pub trait ContextMenuRepresentation {
+pub trait ContextMenuRepresentation: kompoz_runtime::kt::KtClassOf {
     /// Shows the menu while `state` is open, with what `items` gives (read only when needed). Called in the
     /// composition (Compose's composable `Representation`).
     fn representation(&self, state: &ContextMenuState, items: ContextMenuItems);

@@ -39,7 +39,7 @@ pub type Drag2DBlock = Box<dyn FnOnce(Rc<dyn Drag2DScope>) -> LocalFuture<'stati
 /// [`Drag2DScope`], one block at a time (a newer one of at least its priority cancels an older);
 /// `dispatch_raw_delta` drags outside of that. A cheap handle, equal to its clones (what `draggable2d` compares it
 /// by).
-pub trait Draggable2DState: Any + DraggableStateEq {
+pub trait Draggable2DState: kompoz_runtime::kt::KtClassOf + Any + DraggableStateEq {
     /// Runs `block` as the mutation of `drag_priority` (Compose's `drag`). Through
     /// [`Draggable2DStateExtensions::drag`] with a closure.
     fn drag_block(&self, drag_priority: MutatePriority, block: Drag2DBlock) -> LocalFuture<'_, ()>;

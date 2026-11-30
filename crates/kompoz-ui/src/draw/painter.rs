@@ -33,7 +33,7 @@ use std::rc::Rc;
 /// itself (`applies_color_filter`) is given the alpha and the filter; for one that doesn't, [`draw`](Painter::draw)
 /// draws it through a layer of them. Built-in painters are equal when what they draw is; others only to themselves
 /// (`painter_eq`).
-pub trait Painter: Any {
+pub trait Painter: kompoz_runtime::kt::KtClassOf + Any {
     /// Its size where nothing else gives one, px (`Size::Unspecified`: none).
     fn intrinsic_size(&self) -> Size;
     /// Draws it into `scope` (its size the painter's), faded by `alpha` and through `color_filter` where it

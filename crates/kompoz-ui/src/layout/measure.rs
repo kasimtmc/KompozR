@@ -565,7 +565,7 @@ impl PlacementScope {
 /// How a layout measures and places its children (Compose's MeasurePolicy). A closure
 /// `|scope, measurables, constraints| scope.layout(…)` is one; its intrinsic sizes then come from measuring as
 /// Compose's defaults do (each child answering with its intrinsic size).
-pub trait MeasurePolicy: 'static {
+pub trait MeasurePolicy: kompoz_runtime::kt::KtClassOf + 'static {
     fn measure(&self, scope: &MeasureScope, measurables: &[&dyn Measurable], constraints: Constraints)
     -> MeasureResult;
 

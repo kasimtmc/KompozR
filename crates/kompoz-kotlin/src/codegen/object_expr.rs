@@ -49,6 +49,9 @@ struct Signature {
 pub(crate) fn api_chain(iface: &str) -> Vec<&str> {
     crate::index::deref_chain(iface)
         .into_iter()
+        // ((stage 16 K4) kt's traits every value has — `KtObject` a supertrait of `NavKey` —: not the class's to
+        // implement)
+        .filter(|t| !matches!(*t, "KtObject" | "KtClassOf"))
         .filter(|t| {
             *t == iface
                 || crate::index::ITEMS

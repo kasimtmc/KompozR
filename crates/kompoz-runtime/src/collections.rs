@@ -2,6 +2,7 @@
 
 use crate::state::{MutableState, never_equal_policy};
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 /// An observable list (Compose's SnapshotStateList): reading it subscribes, changing it recomposes the readers.
 pub struct SnapshotStateList<T> {
@@ -202,6 +203,44 @@ impl<K: Ord + Clone + 'static, V: Clone + 'static> SnapshotStateMap<K, V> {
     /// Changes the entries in place.
     pub fn update(&self, mutate: impl FnOnce(&mut BTreeMap<K, V>)) {
         self.state.update(mutate);
+    }
+
+    /// (stage 16 K4) Its entries, each Kotlin's `MutableEntry` of it (a read that subscribes; an entry's `setValue`
+    /// the map's `put`). Removing one from the view removes it from the map.
+    ///
+    /// Kotlin: `entries: MutableSet<MutableMap.MutableEntry<K, V>>`
+    pub fn entries(&self) -> crate::kt::SetView<crate::kt::MutableEntry<K, V>>
+    where
+        V: PartialEq,
+    {
+        let (read, write) = (self.clone(), self.clone());
+        crate::kt::SetView::live(
+            move || read.entry_list().into_iter().collect(),
+            Some(Rc::new(move |e: crate::kt::MutableEntry<K, V>| {
+                let (k, v) = (e.key(), e.value());
+                let there = write.peek_with(|m| m.get(&k).is_some_and(|x| *x == v));
+                if there {
+                    write.remove(&k);
+                }
+                there
+            })),
+        )
+    }
+
+    /// (stage 16 K4) Its entries as they are now, each Kotlin's `MutableEntry` of it (what `for (e in map)` gives).
+    pub fn entry_list(&self) -> Vec<crate::kt::MutableEntry<K, V>>
+    where
+        V: PartialEq,
+    {
+        let pairs: Vec<(K, V)> = self.with(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+        let (read, write) = (self.clone(), self.clone());
+        let backing = Rc::new(crate::kt::mutable::EntryBacking {
+            read: Box::new(move |k: &K| read.get(k)),
+            write: Box::new(move |k: K, v: V| {
+                write.put(k, v);
+            }),
+        });
+        pairs.into_iter().map(|(k, v)| crate::kt::MutableEntry::new(k, v, backing.clone())).collect()
     }
 }
 

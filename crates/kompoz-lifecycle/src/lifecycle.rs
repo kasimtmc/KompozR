@@ -192,7 +192,7 @@ impl fmt::Display for LifecycleEvent {
 /// ```
 ///
 /// An observer is told apart from another by its identity (the `Rc` it is added as), as Kotlin's objects.
-pub trait LifecycleObserver: 'static {
+pub trait LifecycleObserver: kompoz_runtime::kt::KtClassOf + 'static {
     /// The event observer it is, if it is one (told each event, after the [`DefaultLifecycleObserver`] method).
     fn as_lifecycle_event_observer(&self) -> Option<&dyn LifecycleEventObserver> {
         None
@@ -281,7 +281,7 @@ pub(crate) fn same_observer(a: &Rc<dyn LifecycleObserver>, b: &Rc<dyn LifecycleO
 /// lifecycle of one's own) implements.
 ///
 /// [`LifecycleRegistry`]: crate::LifecycleRegistry
-pub trait LifecycleImpl: 'static {
+pub trait LifecycleImpl: kompoz_runtime::kt::KtClassOf + 'static {
     /// Adds `observer`, brought up to the current state at once (told the events up to it).
     fn add_observer(&self, observer: Rc<dyn LifecycleObserver>);
     /// Removes `observer` (no more events; none told now).
@@ -454,7 +454,7 @@ impl Drop for RemoveObserver {
 /// What has a [`Lifecycle`] (Compose's `LifecycleOwner`): the host's (the app's, following its window), a
 /// navigation entry's, [`remember_lifecycle_owner`](crate::remember_lifecycle_owner)'s. Shared as
 /// `Rc<dyn LifecycleOwner>` ([`LocalLifecycleOwner`](crate::LocalLifecycleOwner)), told apart by identity.
-pub trait LifecycleOwner {
+pub trait LifecycleOwner: kompoz_runtime::kt::KtClassOf {
     /// Its lifecycle.
     fn lifecycle(&self) -> Lifecycle;
 }

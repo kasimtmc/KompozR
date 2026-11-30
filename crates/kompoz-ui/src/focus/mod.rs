@@ -109,19 +109,19 @@ impl Focusability {
 }
 
 /// A node that can take the focus (Compose's FocusTargetModifierNode): a [`FocusTargetNode`].
-pub trait FocusTargetModifierNode {
+pub trait FocusTargetModifierNode: kompoz_runtime::kt::KtClassOf {
     fn focus_target_node(&mut self) -> &mut FocusTargetNode;
 }
 
 /// A node that sets the focus properties of the targets below it, up to the next target (Compose's
 /// FocusPropertiesModifierNode). A change of what it sets is told with
 /// [`NodeCx::invalidate_focus_properties`].
-pub trait FocusPropertiesModifierNode {
+pub trait FocusPropertiesModifierNode: kompoz_runtime::kt::KtClassOf {
     fn apply_focus_properties(&mut self, properties: &mut FocusProperties);
 }
 
 /// A node told the focus state of the targets below it, up to the next one (Compose's FocusEventModifierNode).
-pub trait FocusEventModifierNode {
+pub trait FocusEventModifierNode: kompoz_runtime::kt::KtClassOf {
     fn on_focus_event(&mut self, state: FocusState);
 }
 

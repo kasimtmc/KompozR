@@ -325,8 +325,9 @@ fn complex_back_stack_samples_as_compose_writes_them() {
 }
 
 /// AnimatedOverlaySamples.kt's AnimatedBottomSheetSample (its `object : OverlayScene<…>`'s `lateinit var sheetState`
-/// set by its content, read by its suspending `onRemove`: the object's one variable): the entry in a modal bottom
-/// sheet, its pop hiding the sheet (the scene's `onRemove`) before it leaves.
+/// set by its content, read by its suspending `onRemove`: the object's one variable; (stage 16 K4) its strategy a
+/// `SceneStrategy<Any>`, the display's keys Kotlin's `Any`s of the `NavKey` back stack): the entry in a modal
+/// bottom sheet, its pop hiding the sheet (the scene's `onRemove`) before it leaves.
 fn animated_bottom_sheet_sample_as_compose_writes_it() {
     let rule = KompozTestRule::new(AnimatedBottomSheetSample);
     assert!(shown(&rule, "Click to open bottom sheet"));

@@ -183,7 +183,7 @@ impl<T: 'static> FiniteAnimationSpec<T> for AnyTypeSpec<T> {
 }
 
 /// What a motion scheme is made of (Compose's MotionScheme interface): its six specs, of any type.
-pub trait MotionSchemeSpecs: Send + Sync + 'static {
+pub trait MotionSchemeSpecs: kompoz_runtime::kt::KtClassOf + Send + Sync + 'static {
     /// What moves and resizes, by default.
     fn default_spatial(&self) -> Arc<dyn AnyTypeAnimationSpec>;
     /// What moves and resizes quickly (small components: a switch, a button).

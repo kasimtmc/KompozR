@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 /// A resource closed when done with (Kotlin's `AutoCloseable`, a fun interface): a closure `|| …` is one, run as it
 /// is closed.
-pub trait AutoCloseable: Any {
+pub trait AutoCloseable: crate::kt::KtClassOf + Any {
     /// Closes it (Kotlin's `close()`).
     fn close(&self);
 }

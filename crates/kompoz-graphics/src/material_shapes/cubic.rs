@@ -10,18 +10,18 @@ pub type TransformResult = (f32, f32);
 
 /// What moves points (Compose's PointTransformer): rotates, scales, translates… Any `Fn(f32, f32) -> (f32, f32)`
 /// is one.
-pub trait PointTransformer {
+pub trait PointTransformer: kompoz_runtime::kt::KtClassOf {
     fn transform(&self, x: f32, y: f32) -> TransformResult;
 }
 
-impl<F: Fn(f32, f32) -> TransformResult> PointTransformer for F {
+impl<F: Fn(f32, f32) -> TransformResult + 'static> PointTransformer for F {
     fn transform(&self, x: f32, y: f32) -> TransformResult {
         self(x, y)
     }
 }
 
 /// A point that can be changed (Compose's MutablePoint).
-pub trait MutablePoint {
+pub trait MutablePoint: kompoz_runtime::kt::KtClassOf {
     fn x(&self) -> f32;
     fn set_x(&mut self, x: f32);
     fn y(&self) -> f32;

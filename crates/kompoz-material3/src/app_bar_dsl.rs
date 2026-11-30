@@ -40,7 +40,7 @@ pub(crate) mod sealed {
 
     /// An item of an app bar's block (Compose's internal `AppBarItem`): what it shows in the bar and in the
     /// overflow menu.
-    pub trait AppBarItem {
+    pub trait AppBarItem: kompoz_runtime::kt::KtClassOf {
         /// The item in the bar (Compose's `AppbarContent`).
         fn AppbarContent(&self);
 

@@ -622,12 +622,20 @@ pub trait BaseOpen: ::kompoz::runtime::kt::KtObject {
         let _ = to;
         ::core::option::Option::None
     }
+    #[doc(hidden)]
+    fn __kz_object(&self) -> &dyn ::core::any::Any {
+        ::kompoz::runtime::kt::KtObject::as_any(self)
+    }
+    #[doc(hidden)]
+    fn __kz_class(&self) -> ::kompoz::runtime::kt::KtRuntimeClass {
+        ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
+    }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::PartialEq for dyn BaseOpen {
     fn eq(&self, other: &Self) -> bool {
-        BaseOpen::__kz_eq(self, ::kompoz::runtime::kt::KtObject::as_any(other))
+        BaseOpen::__kz_eq(self, BaseOpen::__kz_object(other))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -655,7 +663,7 @@ impl ::core::fmt::Debug for dyn BaseOpen {
 #[allow(dead_code)]
 impl<__KzT: ::core::any::Any + ::core::clone::Clone> ::kompoz::runtime::kt::KtAs<__KzT> for dyn BaseOpen {
     fn kt_as_safe(&self) -> ::core::option::Option<__KzT> {
-        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(::kompoz::runtime::kt::KtObject::as_any(self), || {
+        ::kompoz::runtime::kt::kt_dyn_as::<__KzT>(BaseOpen::__kz_object(self), || {
             BaseOpen::__kz_cast(self, ::core::any::TypeId::of::<__KzT>())
         })
     }

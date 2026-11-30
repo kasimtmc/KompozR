@@ -1201,7 +1201,7 @@ pub fn NavigationDrawerItem(
 /// The colors of a drawer item's parts (Compose's interface `NavigationDrawerItemColors`), each by whether the item
 /// is selected, as a state. [`NavigationDrawerItemDefaults::colors`] makes Material's; implement it for colors of
 /// one's own (the methods are composable: call them from a composable only).
-pub trait NavigationDrawerItemColors: Any {
+pub trait NavigationDrawerItemColors: kompoz_runtime::kt::KtClassOf + Any {
     /// The icon's color (Compose's composable `iconColor(selected)`).
     #[track_caller]
     fn icon_color(&self, selected: bool) -> State<Color>;

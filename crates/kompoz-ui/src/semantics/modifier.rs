@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 /// A node that sets semantics properties (Compose's SemanticsModifierNode). A change of what it sets is told
 /// with [`NodeCx::invalidate_semantics`](crate::modifier::NodeCx::invalidate_semantics).
-pub trait SemanticsModifierNode {
+pub trait SemanticsModifierNode: kompoz_runtime::kt::KtClassOf {
     /// Whether the semantics of what is below it are dropped (Compose's `shouldClearDescendantSemantics`).
     fn should_clear_descendant_semantics(&self) -> bool {
         false

@@ -3,6 +3,7 @@
 use super::nav_entry::NavEntry;
 use super::nav_key::{NavEntryKey, NavKey, default_content_key};
 use super::nav_metadata::Metadata;
+use kompoz_runtime::kt::KtObject;
 use kompoz_runtime::kt::panic_kt;
 use kompoz_ui::layout::SlotKey;
 use std::any::TypeId;
@@ -35,6 +36,32 @@ impl<K: NavKey + Clone + PartialEq> EntryKeyOf<Rc<dyn NavKey>> for K {
         key.downcast_ref::<K>().cloned()
     }
 }
+
+/// (stage 16 K4) A key of a class of `NavKey` among keys of Kotlin's `Any` (`entry<Landing> { }` of a `NavDisplay<Any>`):
+/// the key itself as a value of `Any` (its class's `equals` and `toString()` theirs, `nav_key_as_any`).
+impl<K: NavKey + Clone + PartialEq> EntryKeyOf<Rc<dyn KtObject>> for K {
+    fn into_entry_key(self) -> Rc<dyn KtObject> {
+        super::nav_key::nav_key_as_any(Rc::new(self))
+    }
+    fn from_entry_key(key: &Rc<dyn KtObject>) -> Option<K> {
+        KtObject::as_any(&**key).downcast_ref::<K>().cloned()
+    }
+}
+
+macro_rules! any_keys {
+    ($($t:ty),*) => {$(
+        /// (stage 16 K4) A standard type's value among keys of Kotlin's `Any`.
+        impl EntryKeyOf<Rc<dyn KtObject>> for $t {
+            fn into_entry_key(self) -> Rc<dyn KtObject> {
+                Rc::new(self)
+            }
+            fn from_entry_key(key: &Rc<dyn KtObject>) -> Option<$t> {
+                KtObject::as_any(&**key).downcast_ref::<$t>().cloned()
+            }
+        }
+    )*};
+}
+any_keys!(String, i32, i64, char, bool);
 
 /// An entry's metadata as an entry provider takes it (Compose's two overloads of each `entry`): a [`Metadata`], or a
 /// lambda making it from the key (`metadata = { key -> … }`).

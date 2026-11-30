@@ -48,7 +48,7 @@ pub type DragBlock = Box<dyn FnOnce(Rc<dyn DragScope>) -> LocalFuture<'static, (
 /// A state that is dragged (Compose's DraggableState): `drag_block` runs a block taking deltas in its
 /// [`DragScope`], one block at a time (a newer one of at least its priority cancels an older); `dispatch_raw_delta`
 /// drags outside of that. A cheap handle, equal to its clones (what `draggable` compares it by).
-pub trait DraggableState: Any + DraggableStateEq {
+pub trait DraggableState: kompoz_runtime::kt::KtClassOf + Any + DraggableStateEq {
     /// Runs `block` as the mutation of `drag_priority` (Compose's `drag`). Through
     /// [`DraggableStateExtensions::drag`] with a closure.
     fn drag_block(&self, drag_priority: MutatePriority, block: DragBlock) -> LocalFuture<'_, ()>;

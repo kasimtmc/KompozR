@@ -14,11 +14,11 @@ use std::rc::{Rc, Weak};
 
 /// The last resort of a back completion no handler takes (Compose's fun interface `OnBackCompletedFallback`: an
 /// activity's finish); a closure is one. Not called when back is called off.
-pub trait OnBackCompletedFallback {
+pub trait OnBackCompletedFallback: kompoz_runtime::kt::KtClassOf {
     fn on_back_completed_fallback(&self);
 }
 
-impl<F: Fn()> OnBackCompletedFallback for F {
+impl<F: Fn() + 'static> OnBackCompletedFallback for F {
     fn on_back_completed_fallback(&self) {
         self()
     }
@@ -26,11 +26,11 @@ impl<F: Fn()> OnBackCompletedFallback for F {
 
 /// The last resort of a forward completion no handler takes (Compose's fun interface `OnForwardCompletedFallback`);
 /// a closure is one.
-pub trait OnForwardCompletedFallback {
+pub trait OnForwardCompletedFallback: kompoz_runtime::kt::KtClassOf {
     fn on_forward_completed_fallback(&self);
 }
 
-impl<F: Fn()> OnForwardCompletedFallback for F {
+impl<F: Fn() + 'static> OnForwardCompletedFallback for F {
     fn on_forward_completed_fallback(&self) {
         self()
     }
@@ -39,7 +39,7 @@ impl<F: Fn()> OnForwardCompletedFallback for F {
 /// What has a [`NavigationEventDispatcher`] to register handlers with (Compose's `NavigationEventDispatcherOwner`):
 /// the host's (the app's root dispatcher, which its inputs send to), or one of
 /// `remember_navigation_event_dispatcher_owner`'s.
-pub trait NavigationEventDispatcherOwner {
+pub trait NavigationEventDispatcherOwner: kompoz_runtime::kt::KtClassOf {
     fn navigation_event_dispatcher(&self) -> NavigationEventDispatcher;
 }
 

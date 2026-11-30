@@ -333,7 +333,7 @@ impl DragAndDropEvent {
 
 /// What takes drags (Compose's DragAndDropTarget): told as one it wanted starts, enters it, moves over it, leaves
 /// it, changes, is dropped on it (whether it took what it carries) and ends.
-pub trait DragAndDropTarget {
+pub trait DragAndDropTarget: kompoz_runtime::kt::KtClassOf {
     /// Dropped on it; whether it took what the drag carries.
     fn on_drop(&self, event: &DragAndDropEvent) -> bool;
     fn on_started(&self, event: &DragAndDropEvent) {

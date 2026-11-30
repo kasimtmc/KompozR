@@ -13,7 +13,7 @@ use std::cell::{Cell, RefCell};
 
 /// An animation from its start to its end, asked for its value and velocity at a play time (Compose's
 /// Animation): stateless, what `AnimationState`s and `Animatable`s run frame by frame.
-pub trait Animation<T, V: AnimationVector> {
+pub trait Animation<T, V: AnimationVector>: kompoz_runtime::kt::KtClassOf {
     /// How long it runs (`i64::MAX`: forever).
     fn duration_nanos(&self) -> i64;
     fn type_converter(&self) -> &TwoWayConverter<T, V>;

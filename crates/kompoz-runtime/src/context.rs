@@ -209,11 +209,11 @@ pub fn ReusableContentHost(active: bool, content: impl FnOnce()) {
 
 /// Whether a paused composition should pause (Compose's `ShouldPauseCallback`): a closure `|| -> bool`, asked at
 /// each restartable call; true asks for a pause there (it may not be honoured where nothing can pause).
-pub trait ShouldPauseCallback {
+pub trait ShouldPauseCallback: crate::kt::KtClassOf {
     fn should_pause(&self) -> bool;
 }
 
-impl<F: Fn() -> bool> ShouldPauseCallback for F {
+impl<F: Fn() -> bool + 'static> ShouldPauseCallback for F {
     fn should_pause(&self) -> bool {
         self()
     }

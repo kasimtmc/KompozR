@@ -37,7 +37,7 @@ use std::sync::Arc;
 
 /// How the container's size animates from the old content's to the new one's (Compose's SizeTransform): whether
 /// the content is clipped to the size along the way, and the spec of each change (of its initial and target sizes).
-pub trait SizeTransform {
+pub trait SizeTransform: kompoz_runtime::kt::KtClassOf {
     /// Whether the content is clipped to the size along the way.
     fn clip(&self) -> bool;
     /// The spec of a change from `initial_size` to `target_size`.

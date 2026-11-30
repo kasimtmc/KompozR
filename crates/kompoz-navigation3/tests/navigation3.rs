@@ -187,6 +187,52 @@ fn back_stacks_are_lists_saved_with_their_keys() {
     );
 }
 
+/// (stage 16 K4) Keys of Kotlin's `Any`: a back stack of NavKeys seen as a `List<Any>` (the same back stack, popped
+/// through it), its keys equal and written as their classes' (`Any`'s `equals`/`toString()` of a NavKey's class), an
+/// entry provider of `Any` finding a NavKey's class; a `NavBackStack<Any>` saved with its keys' classes — NavKeys seen
+/// as `Any`, a class of a configuration's `polymorphic(Any::class) { subclass(…) }` — and not when a key's class has
+/// no serializer (kotlinx's).
+fn any_keys_are_kotlins_any() {
+    use kompoz_runtime::kt::KtObject;
+    let stack = NavBackStack(vec![key(Home)]);
+    stack.add(Detail { id: 1 });
+    let any = nav_keys_as_any(stack.clone());
+    let keys = any.keys();
+    assert_eq!(keys.len(), 2);
+    let detail = nav_key_as_any(key(Detail { id: 1 }));
+    assert!(*keys[1] == *detail && *keys[0] != *detail);
+    assert_eq!(keys[1].key_to_string(), "Detail { id: 1 }");
+    assert_eq!(keys[1].key_class_name(), std::any::type_name::<Detail>());
+    assert_eq!(default_content_key(&keys[1]), default_content_key(&key(Detail { id: 1 })));
+    assert!(any.remove_last_key() && stack.size() == 1);
+    let provider = entry_provider(|s: &mut EntryProviderScope<Rc<dyn KtObject>>| {
+        named_args!(s.entry(content = |_: Home| {}));
+    });
+    assert_eq!(provider(keys[0].clone()).content_key(), default_content_key(&keys[0]));
+    let as_any: Rc<dyn KtObject> = Home.into_entry_key();
+    assert!(*as_any == *keys[0]);
+
+    let back: NavBackStack<Rc<dyn KtObject>> = NavBackStack(vec![keys[0].clone(), detail.clone()]);
+    let restored = NavBackStack::<Rc<dyn KtObject>>::restore(&back.save()).expect("restored");
+    assert_eq!(restored.to_list(), back.to_list());
+    #[derive(Saveable, Clone, PartialEq, Debug)]
+    struct Plain {
+        n: i32,
+    }
+    let plain: NavBackStack<Rc<dyn KtObject>> = NavBackStack(vec![Rc::new(Plain { n: 3 }) as Rc<dyn KtObject>]);
+    assert!(NavBackStack::<Rc<dyn KtObject>>::restore(&plain.save()).is_none());
+    let module = kompoz_lifecycle::SerializersModule(|m| {
+        m.polymorphic(kompoz_lifecycle::SerialClass::<dyn KtObject>::of(), |p| {
+            p.subclass(kompoz_lifecycle::SerialClass::<Plain>::of());
+        })
+    });
+    let configuration = named_args!(kompoz_lifecycle::SavedStateConfiguration(|c| c.set_serializers_module(module)));
+    let saver = kompoz_lifecycle::configured_saver(Saver::<NavBackStack<Rc<dyn KtObject>>>::of(), &configuration);
+    let back = saver.restore(&saver.save(&plain)).expect("saved by the module's class");
+    assert_eq!(back.to_list(), plain.to_list());
+    assert_eq!(kompoz_runtime::kt::KtToString::kt_to_string(&*back.get_at(0)), "Plain { n: 3 }");
+}
+
 /// rememberNavBackStack: remembered, and back after the process ended (the host's saved state).
 fn remembered_back_stacks_come_back_with_the_saved_state() {
     let held: Rc<RefCell<Option<NavBackStack<Rc<dyn NavKey>>>>> = Rc::default();
@@ -1253,6 +1299,7 @@ fn main() {
         ("entry_providers_find_entries_by_key_then_class", entry_providers_find_entries_by_key_then_class),
         ("metadata_is_a_map_of_typed_keys", metadata_is_a_map_of_typed_keys),
         ("back_stacks_are_lists_saved_with_their_keys", back_stacks_are_lists_saved_with_their_keys),
+        ("any_keys_are_kotlins_any", any_keys_are_kotlins_any),
         (
             "remembered_back_stacks_come_back_with_the_saved_state",
             remembered_back_stacks_come_back_with_the_saved_state,

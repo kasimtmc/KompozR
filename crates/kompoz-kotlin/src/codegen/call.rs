@@ -2147,6 +2147,11 @@ impl Gen<'_, '_> {
         // Each argument: its name when named, its value, whether it is a lambda.
         let mut vals: Vec<(Option<proc_macro2::Ident>, TokenStream, bool)> = Vec::new();
         let span = self.span(loc);
+        // ((stage 16 K4) a back stack of `NavKey`s where the call's `T` is `Any`: seen as one of `Any`)
+        let widened = self.back_stack_of_any(c, m);
+        let widen = |at: usize, v: TokenStream| -> TokenStream {
+            if widened == Some(at) { quote_spanned!(span=> nav_keys_as_any(#v)) } else { v }
+        };
         if builder && c.builder {
             for (k, p) in c.params.iter().enumerate() {
                 if m.given[k].is_empty() && p.default == PDefault::None && !p.vararg {
@@ -2168,6 +2173,7 @@ impl Gen<'_, '_> {
                 } else {
                     self.with_label(call_label, |me| me.arg_value(a, Some(p), transform_wraps))
                 };
+                let v = widen(at, v);
                 let lambda = a.value.is_lambda();
                 let last_param = at + 1 == c.params.len();
                 let position_ok = !named && !named_any && at == written && !(lambda && !last_param);
@@ -2216,6 +2222,7 @@ impl Gen<'_, '_> {
                     let a = m.given[k][0];
                     self.with_label(call_label, |me| me.arg_value(&a, Some(p), transform_wraps))
                 };
+                let v = widen(k, v);
                 let lambda = m.given[k].iter().any(|a| a.value.is_lambda());
                 // (a lambda written for the last parameter is the macro's trailing closure as it is)
                 let trailing = lambda && k + 1 == c.params.len();
@@ -2238,6 +2245,76 @@ impl Gen<'_, '_> {
             }
         }
         vals
+    }
+
+    /// (stage 16 K4) The parameter of a back stack (`backStack: List<T>`, Rust's `impl BackStackList<T>`) given a list of
+    /// `NavKey`s where the call's other arguments make its `T` Kotlin's `Any` — `NavDisplay(backStack, sceneStrategies =
+    /// listOf(AnimatedBottomSheetSceneStrategy()))`, the strategy a `SceneStrategy<Any>`: Kotlin infers `T = Any`, its
+    /// `List<NavKey>` a `List<Any>` by `List<out E>`'s covariance —: the back stack is given seen as one of `Any`
+    /// (navigation3's `nav_keys_as_any`, the same back stack).
+    fn back_stack_of_any(&mut self, c: &Callee, m: &Mapping) -> Option<usize> {
+        let at = c.params.iter().position(|p| plain_type_text(&p.ty).contains("BackStackList<T>"))?;
+        let ArgValue::Expr(e) = m.given.get(at)?.first()?.value else { return None };
+        let elem = self.peek_ty(e).element();
+        let nav_key = |t: &Ty| match t {
+            Ty::Named(n, a) if n == "Rc" => {
+                matches!(a.as_slice(), [Ty::Named(k, _)] if k.trim_start_matches("dyn") == "NavKey")
+            }
+            Ty::Named(n, _) => n == "NavKey",
+            _ => false,
+        };
+        if !nav_key(&elem) {
+            return None;
+        }
+        for (k, p) in c.params.iter().enumerate() {
+            if k == at {
+                continue;
+            }
+            // (the traits of `T` its type has: `Vec<Rc<dyn SceneStrategy<T>>>`)
+            let text = plain_type_text(&p.ty);
+            let traits: Vec<String> = text
+                .split("dyn")
+                .skip(1)
+                .filter_map(|s| {
+                    let name: String = s.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+                    s[name.len()..].starts_with("<T>").then_some(name)
+                })
+                .collect();
+            if traits.is_empty() {
+                continue;
+            }
+            for a in &m.given[k] {
+                let ArgValue::Expr(e) = a.value else { continue };
+                let t = self.peek_ty(e);
+                let t = match &t {
+                    Ty::List(x) => (**x).clone(),
+                    t => match t.element() {
+                        Ty::Unknown => t.clone(),
+                        e => e,
+                    },
+                };
+                if traits.iter().any(|tr| self.of_api_trait_of_any(&t, tr)) {
+                    return Some(at);
+                }
+            }
+        }
+        None
+    }
+
+    /// Whether a value of `t` is one of the API's trait `tr` of Kotlin's `Any` (`SceneStrategy<Any>`): its trait object,
+    /// or a class of the user's implementing it so.
+    fn of_api_trait_of_any(&self, t: &Ty, tr: &str) -> bool {
+        match t.non_null() {
+            Ty::Named(n, a) if n == "Rc" => matches!(a.as_slice(), [Ty::Named(k, x)]
+                if k.trim_start_matches("dyn") == tr && x.first().is_some_and(super::hierarchy::is_any)),
+            Ty::Named(n, _) => self.decl_of(&n).is_some_and(|d| {
+                self.ancestors(&d).iter().any(|a| {
+                    matches!(&a.kind, super::hierarchy::SuperKind::Api(x) if x == tr)
+                        && a.args.first().and_then(|t| t.simple_name()).as_deref() == Some("Any")
+                })
+            }),
+            _ => false,
+        }
     }
 
     /// A call of what gives a builder of the rest of its arguments by name (`detectTapGestures(onTap = { … })` →
@@ -2921,8 +2998,16 @@ impl Gen<'_, '_> {
         {
             return self.coerce(v, &arg_ty, &generic_target, span);
         }
-        // (stage 14 WPA) Kotlin's `Any` given a value of a type of its own (`"a"`, `1`, `Note(…)`): its shared object
-        if super::hierarchy::is_any(&pty.non_null()) && self.coerces(&arg_ty, &pty) {
+        // (stage 14 WPA) Kotlin's `Any` given a value of a type of its own (`"a"`, `1`, `Note(…)`): its shared object;
+        // ((stage 16 K4) a read-only `Map.Entry` given a mutable map's entry: its pair)
+        // ((stage 16 K4) an interface's value of other type arguments, by its variance: its adapter)
+        let declared = self.dyn_norm(&pty);
+        if self.variance_adapts(&arg_ty, &declared) {
+            return self.coerce(v, &arg_ty, &declared, span);
+        }
+        if (super::hierarchy::is_any(&pty.non_null()) || matches!(pty.non_null(), Ty::Pair(..)))
+            && self.coerces(&arg_ty, &pty)
+        {
             return self.coerce(v, &arg_ty, &pty, span);
         }
         // (a shared trait object, `shape: Arc<dyn Shape>`, given a value of its own type, `RoundedCornerShape(16.dp)`:

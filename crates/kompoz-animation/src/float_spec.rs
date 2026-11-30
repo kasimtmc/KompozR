@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 /// An animation of a float (Compose's FloatAnimationSpec, an `AnimationSpec<Float>` itself: on vectors, it runs
 /// on each float).
-pub trait FloatAnimationSpec: Send + Sync + 'static {
+pub trait FloatAnimationSpec: kompoz_runtime::kt::KtClassOf + Send + Sync + 'static {
     /// The value `play_time_nanos` into it.
     fn get_value_from_nanos(
         &self,

@@ -20,7 +20,7 @@ pub enum TextContextMenuKey {
 }
 
 /// An open text context menu (Compose's TextContextMenuSession): what an item's click is given to close it.
-pub trait TextContextMenuSession {
+pub trait TextContextMenuSession: kompoz_runtime::kt::KtClassOf {
     fn close(&self);
 }
 

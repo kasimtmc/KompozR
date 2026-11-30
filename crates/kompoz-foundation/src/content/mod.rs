@@ -219,7 +219,7 @@ impl TransferableContent {
 /// What a content receiver does (Compose's ReceiveContentListener, a `fun interface`): told of drags of any content
 /// over it, and given the content that comes to it. Any `Fn(TransferableContent) -> Option<TransferableContent>` is
 /// one (Kotlin's `{ content -> … }`: its `onReceive`).
-pub trait ReceiveContentListener {
+pub trait ReceiveContentListener: kompoz_runtime::kt::KtClassOf {
     /// A drag and drop of any content started in the app (whether over this receiver or not).
     fn on_drag_start(&self) {}
     /// The drag and drop ended (dropped, or called off).
@@ -233,7 +233,7 @@ pub trait ReceiveContentListener {
     fn on_receive(&self, transferable_content: TransferableContent) -> Option<TransferableContent>;
 }
 
-impl<F: Fn(TransferableContent) -> Option<TransferableContent>> ReceiveContentListener for F {
+impl<F: Fn(TransferableContent) -> Option<TransferableContent> + 'static> ReceiveContentListener for F {
     fn on_receive(&self, transferable_content: TransferableContent) -> Option<TransferableContent> {
         self(transferable_content)
     }

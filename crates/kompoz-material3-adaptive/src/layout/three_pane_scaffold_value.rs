@@ -14,7 +14,7 @@ use std::fmt;
 use std::sync::OnceLock;
 
 /// The adapted values of a pane scaffold's panes (Compose's sealed interface `PaneScaffoldValue<Role>`).
-pub trait PaneScaffoldValue {
+pub trait PaneScaffoldValue: kompoz_runtime::kt::KtClassOf {
     /// The roles it indexes its panes by.
     type Role: PaneScaffoldRole + Copy;
 
@@ -24,7 +24,7 @@ pub trait PaneScaffoldValue {
 
 /// The horizontal order of a pane scaffold's panes, a 1-to-1 mapping of its roles to their indices (Compose's
 /// sealed interface `PaneScaffoldHorizontalOrder<Role>`).
-pub trait PaneScaffoldHorizontalOrder {
+pub trait PaneScaffoldHorizontalOrder: kompoz_runtime::kt::KtClassOf {
     /// The roles it orders.
     type Role: PaneScaffoldRole + Copy;
 

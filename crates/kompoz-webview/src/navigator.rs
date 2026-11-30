@@ -13,7 +13,7 @@ use std::rc::{Rc, Weak};
 /// frame's pages before they show (not of the load a `Modify` made), on the UI thread.
 ///
 /// Kotlin: `RequestInterceptor`
-pub trait RequestInterceptor {
+pub trait RequestInterceptor: kompoz_runtime::kt::KtClassOf {
     fn on_intercept_url_request(&self, request: WebRequest, navigator: WebViewNavigator) -> WebRequestInterceptResult;
 }
 

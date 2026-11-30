@@ -70,7 +70,7 @@ pub use saved_state::{
     SavedStateRegistryController, SavedStateRegistryOwner, SavedStateRegistryOwnerExtensions, SavedStateWriter,
     SerialClass, SerializersModule, SerializersModuleBuilder, configured_saver, decode_from_saved_state,
     decode_from_saved_state_configured, decode_from_saved_state_with, encode_to_saved_state,
-    encode_to_saved_state_configured, encode_to_saved_state_with, polymorphic_restorer, remember_serializable,
-    remember_serializable_configured, saved_state, saved_state_from, saved_state_of,
+    encode_to_saved_state_configured, encode_to_saved_state_with, polymorphic_restorer, polymorphic_saver,
+    remember_serializable, remember_serializable_configured, saved_state, saved_state_from, saved_state_of,
 };
 pub use viewmodel::*;

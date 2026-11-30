@@ -28,7 +28,7 @@ pub type ScrollBlock = Box<dyn FnOnce(Rc<dyn ScrollScope>) -> LocalFuture<'stati
 /// `dispatch_raw_delta` takes a delta outside of that (nested scrolling's); whether it scrolls now and can scroll
 /// on. A state is a cheap handle: clones are the same state, and two are equal when they are (what scroll
 /// modifiers compare it by). The generic ways of calling it are [`ScrollableStateExtensions`]'s.
-pub trait ScrollableState: Any + ScrollableStateEq {
+pub trait ScrollableState: kompoz_runtime::kt::KtClassOf + Any + ScrollableStateEq {
     /// Runs `block` as the mutation of `scroll_priority` (Compose's `scroll`): the one running is cancelled if its
     /// priority isn't higher, else this one is (its coroutine cancelled). Through
     /// [`ScrollableStateExtensions::scroll`] with a closure.
@@ -229,7 +229,7 @@ pub(crate) fn animate_scroll_by_of<S: ScrollableState + ?Sized>(
 
 /// What a scroll indicator shows of a scrollable (Compose's ScrollIndicatorState): how far it scrolled, how long
 /// its content is and how much of it shows, px.
-pub trait ScrollIndicatorState {
+pub trait ScrollIndicatorState: kompoz_runtime::kt::KtClassOf {
     /// How far its content is scrolled from its start (Compose's `scrollOffset`).
     fn scroll_offset(&self) -> i32;
     /// Its content's whole length along its axis (Compose's `contentSize`).

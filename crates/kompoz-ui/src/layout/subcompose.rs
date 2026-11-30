@@ -209,7 +209,7 @@ impl SlotIdsSet {
 /// Which slots a [`SubcomposeLayout`] keeps for reuse once they aren't used (Compose's `SubcomposeSlotReusePolicy`):
 /// kept slots lose their state but keep their nodes, and a new slot compatible with one is composed into it rather
 /// than made anew.
-pub trait SubcomposeSlotReusePolicy {
+pub trait SubcomposeSlotReusePolicy: kompoz_runtime::kt::KtClassOf {
     /// Takes the slots not to keep out of `slot_ids` (those available to reuse).
     fn get_slots_to_retain(&self, slot_ids: &mut SlotIdsSet);
     /// Whether a slot kept with `reusable_slot_id` can be reused for `slot_id` (their content is alike).

@@ -94,7 +94,7 @@ impl<T: PartialEq + 'static> DynEq for T {
 ///
 /// An info of any type, `Rc<dyn NavigationEventInfo>`, is one too (Kotlin's `NavigationEventHandler<NavigationEventInfo>`,
 /// a handler whose infos are of any type): the info it holds is what history and the composables see.
-pub trait NavigationEventInfo: DynEq + fmt::Debug + 'static {
+pub trait NavigationEventInfo: kompoz_runtime::kt::KtClassOf + DynEq + fmt::Debug + 'static {
     /// It as an info of any type (what history holds).
     #[doc(hidden)]
     fn erased(self: Rc<Self>) -> Rc<dyn NavigationEventInfo>

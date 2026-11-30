@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 /// A decay of one float (Compose's FloatDecayAnimationSpec): from a value and a velocity, where it is and how fast
 /// it goes over time, how long until it is slower than `abs_velocity_threshold`, and where it comes to rest.
-pub trait FloatDecayAnimationSpec: Send + Sync + 'static {
+pub trait FloatDecayAnimationSpec: kompoz_runtime::kt::KtClassOf + Send + Sync + 'static {
     /// The speed under which it has ended.
     fn abs_velocity_threshold(&self) -> f32;
     fn get_value_from_nanos(&self, play_time_nanos: i64, initial_value: f32, initial_velocity: f32) -> f32;
@@ -86,7 +86,7 @@ impl FloatDecayAnimationSpec for FloatExponentialDecaySpec {
 }
 
 /// A decay on vectors (Compose's VectorizedDecayAnimationSpec).
-pub trait VectorizedDecayAnimationSpec<V: AnimationVector> {
+pub trait VectorizedDecayAnimationSpec<V: AnimationVector>: kompoz_runtime::kt::KtClassOf {
     fn abs_velocity_threshold(&self) -> f32;
     fn get_value_from_nanos(&self, play_time_nanos: i64, initial_value: V, initial_velocity: V) -> V;
     fn get_duration_nanos(&self, initial_value: V, initial_velocity: V) -> i64;
@@ -98,7 +98,7 @@ pub trait VectorizedDecayAnimationSpec<V: AnimationVector> {
 /// `Arc<dyn DecayAnimationSpec<T>>`.
 ///
 /// Implementing one: give the four `vectorize_decay_*d` (one per vector size) and `as_any`.
-pub trait DecayAnimationSpec<T>: Send + Sync + 'static {
+pub trait DecayAnimationSpec<T>: kompoz_runtime::kt::KtClassOf + Send + Sync + 'static {
     #[doc(hidden)]
     fn vectorize_decay_1d(
         &self,

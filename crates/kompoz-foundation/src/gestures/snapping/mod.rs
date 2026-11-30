@@ -21,7 +21,7 @@ use std::rc::Rc;
 
 /// What a snapping fling asks of the layout it snaps (Compose's SnapLayoutInfoProvider): how far to go before
 /// snapping, and the offset to the item to snap to.
-pub trait SnapLayoutInfoProvider {
+pub trait SnapLayoutInfoProvider: kompoz_runtime::kt::KtClassOf {
     /// How far to fling before snapping, given the fling's velocity and how far a decay would take it (Compose's
     /// `calculateApproachOffset`; that far by default).
     fn calculate_approach_offset(&self, velocity: f32, decay_offset: f32) -> f32 {
@@ -35,7 +35,7 @@ pub trait SnapLayoutInfoProvider {
 }
 
 /// Works out where an item snaps to (Compose's SnapPosition's `position`).
-pub trait SnapPositionCalculator {
+pub trait SnapPositionCalculator: kompoz_runtime::kt::KtClassOf {
     /// Where an item of `item_size` snaps to, from the layout's start (past `before_content_padding`).
     fn position(
         &self,

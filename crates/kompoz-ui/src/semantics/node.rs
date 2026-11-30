@@ -452,7 +452,7 @@ fn closest_parent(node: &Rc<LayoutNode>, predicate: impl Fn(&Rc<LayoutNode>) -> 
 }
 
 /// Told when a layout's semantics changed (Compose's SemanticsListener): what an accessibility bridge listens to.
-pub trait SemanticsListener {
+pub trait SemanticsListener: kompoz_runtime::kt::KtClassOf {
     /// `node`'s semantics changed; `previous` is what they were (none if it had none).
     fn on_semantics_changed(&self, node: &Rc<LayoutNode>, previous: Option<&SemanticsConfiguration>);
 }

@@ -65,7 +65,7 @@ pub fn NavigationBar(
 
 /// The navigation bar of an override (Compose's experimental `NavigationBarOverride`): what makes every
 /// [`NavigationBar`] below a [`LocalNavigationBarOverride`] providing it, from the scope's arguments.
-pub trait NavigationBarOverride {
+pub trait NavigationBarOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the bar of `scope`'s arguments (Compose's `NavigationBarOverrideScope.NavigationBar()`).
     fn NavigationBar(&self, scope: &NavigationBarOverrideScope);
 }

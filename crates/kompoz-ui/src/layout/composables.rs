@@ -91,7 +91,7 @@ pub fn layout_into(
 /// A measure policy of a layout of several contents (Compose's `MultiContentMeasurePolicy`): it measures the
 /// layouts each content emitted, a list for each, in the contents' order. Its intrinsics measure it with each child
 /// answering with its intrinsic size, unless it says otherwise.
-pub trait MultiContentMeasurePolicy: 'static {
+pub trait MultiContentMeasurePolicy: kompoz_runtime::kt::KtClassOf + 'static {
     fn measure(
         &self,
         scope: &MeasureScope,

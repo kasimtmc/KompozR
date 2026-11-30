@@ -295,7 +295,7 @@ fn same_data(a: &Option<Rc<dyn SnackbarData>>, b: &Option<Rc<dyn SnackbarData>>)
 
 /// What a snackbar shows (Compose's interface `SnackbarVisuals`): its message, its action's label, whether it has
 /// a dismiss button, how long it stays. (An app's own visuals are found again through a data's: `KtAs`.)
-pub trait SnackbarVisuals: std::any::Any {
+pub trait SnackbarVisuals: kompoz_runtime::kt::KtClassOf + std::any::Any {
     /// The text shown.
     fn message(&self) -> String;
     /// The action button's label, if any (Compose's `actionLabel`).
@@ -317,7 +317,7 @@ impl<T: std::any::Any + Clone> kompoz_runtime::kt::KtAs<T> for dyn SnackbarVisua
 
 /// The snackbar a host shows (Compose's interface `SnackbarData`): what it shows, and how it answers the
 /// `show_snackbar` waiting. (A data is the same as itself only: compared by identity.)
-pub trait SnackbarData {
+pub trait SnackbarData: kompoz_runtime::kt::KtClassOf {
     /// What it shows.
     fn visuals(&self) -> Rc<dyn SnackbarVisuals>;
 

@@ -10,7 +10,7 @@ use std::fmt;
 use std::rc::Rc;
 
 /// Works out a page's size of one's own (Compose's `PageSize.calculateMainAxisPageSize` of a custom one).
-pub trait PageSizeCalculator {
+pub trait PageSizeCalculator: kompoz_runtime::kt::KtClassOf {
     /// The page's length along the pager, given the space there (past the content padding) and the spacing
     /// between pages, px.
     fn calculate_main_axis_page_size(&self, density: &Density, available_space: i32, page_spacing: i32) -> i32;
@@ -62,7 +62,7 @@ impl PageSize {
 
 /// Works out the page a fling goes to of one's own (Compose's `PagerSnapDistance.calculateTargetPage` of a custom
 /// one).
-pub trait PagerSnapDistanceCalculator {
+pub trait PagerSnapDistanceCalculator: kompoz_runtime::kt::KtClassOf {
     /// The page to go to, from the page the fling started on, the page its velocity would reach, the velocity, the
     /// page's size and the spacing.
     fn calculate_target_page(

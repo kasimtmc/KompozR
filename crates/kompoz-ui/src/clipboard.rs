@@ -211,7 +211,7 @@ pub fn files_in_uri_list(list: &str) -> Vec<String> {
 
 /// What reads another app's clip (the platform's): one of the MIME types it offers, read when asked for. A read
 /// that can't be done (the clip went, the app didn't answer) gives none.
-pub trait ClipDataReader {
+pub trait ClipDataReader: kompoz_runtime::kt::KtClassOf {
     fn read(&self, mime_type: &str) -> Option<Vec<u8>>;
 }
 

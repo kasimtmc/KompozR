@@ -151,7 +151,7 @@ impl fmt::Debug for ViewModelStore {
 /// [`remember_view_model_store_owner`](super::remember_view_model_store_owner) makes. An owner that has default
 /// factories and extras says so (Kotlin's `is HasDefaultViewModelProviderFactory`). Shared as
 /// `Rc<dyn ViewModelStoreOwner>`, told apart by identity.
-pub trait ViewModelStoreOwner {
+pub trait ViewModelStoreOwner: kompoz_runtime::kt::KtClassOf {
     /// Its store.
     fn view_model_store(&self) -> ViewModelStore;
 
@@ -188,7 +188,7 @@ impl dyn ViewModelStoreOwner + '_ {
 
 /// An owner's default factory and the extras it gives a factory (Compose's `HasDefaultViewModelProviderFactory`):
 /// the host's makes ViewModels with a [`SavedStateHandle`](super::SavedStateHandle) of their own.
-pub trait HasDefaultViewModelProviderFactory {
+pub trait HasDefaultViewModelProviderFactory: kompoz_runtime::kt::KtClassOf {
     /// The factory a provider of the owner uses when none is given.
     fn default_view_model_provider_factory(&self) -> Rc<dyn ViewModelProviderFactory> {
         Rc::new(DefaultViewModelProviderFactory)

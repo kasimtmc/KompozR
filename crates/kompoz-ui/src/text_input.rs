@@ -39,7 +39,7 @@ pub use kompoz_text::input::{EditCommand, EditProcessor, EditingBuffer, TextFiel
 /// What a [`TextInputService`] made over it gives its sessions to (Compose's PlatformTextInputService): the
 /// host's service is the platform's own; a value-based field makes one of its own going through its modifier node
 /// (Compose's LegacyPlatformTextInputServiceAdapter).
-pub trait PlatformTextInputService {
+pub trait PlatformTextInputService: kompoz_runtime::kt::KtClassOf {
     /// An editor holding `value` starts taking input (Compose's `startInput`): what the input method does to
     /// `on_edit_command`, its action key to `on_ime_action_performed`.
     fn start_input(

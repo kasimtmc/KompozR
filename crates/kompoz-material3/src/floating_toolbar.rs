@@ -1193,7 +1193,7 @@ pub fn remember_floating_toolbar_state(
 /// Where a floating toolbar is moved by its scroll behavior (Compose's Expressive interface `FloatingToolbarState`):
 /// its offset (0 at rest, down to its offset limit out of view) and how far the content has scrolled. Snapshot
 /// state; shared as `Rc<dyn FloatingToolbarState>`.
-pub trait FloatingToolbarState {
+pub trait FloatingToolbarState: kompoz_runtime::kt::KtClassOf {
     /// How far the toolbar can be moved, a negative px value: as far as gets it out of view (Compose's
     /// `offsetLimit`).
     fn offset_limit(&self) -> f32;
@@ -2012,7 +2012,7 @@ fn remember_touch_exploration_service() -> State<bool> {
 
 /// The horizontal floating toolbar of an override (Compose's experimental `HorizontalFloatingToolbarOverride`): what
 /// makes every [`HorizontalFloatingToolbar`] below a [`LocalHorizontalFloatingToolbarOverride`] providing it.
-pub trait HorizontalFloatingToolbarOverride {
+pub trait HorizontalFloatingToolbarOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the toolbar of `scope`'s arguments (Compose's
     /// `HorizontalFloatingToolbarOverrideScope.HorizontalFloatingToolbar()`).
     fn HorizontalFloatingToolbar(&self, scope: &HorizontalFloatingToolbarOverrideScope);
@@ -2096,7 +2096,7 @@ pub static LocalHorizontalFloatingToolbarOverride: KompozitionLocal<Rc<dyn Horiz
 
 /// The horizontal floating toolbar with a FAB of an override (Compose's experimental
 /// `HorizontalFloatingToolbarWithFabOverride`).
-pub trait HorizontalFloatingToolbarWithFabOverride {
+pub trait HorizontalFloatingToolbarWithFabOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the toolbar of `scope`'s arguments (Compose's
     /// `HorizontalFloatingToolbarWithFabOverrideScope.HorizontalFloatingToolbarWithFab()`).
     fn HorizontalFloatingToolbarWithFab(&self, scope: &HorizontalFloatingToolbarWithFabOverrideScope);
@@ -2186,7 +2186,7 @@ pub static LocalHorizontalFloatingToolbarWithFabOverride: KompozitionLocal<
 > = KompozitionLocal::new(|| Rc::new(DefaultHorizontalFloatingToolbarWithFabOverride));
 
 /// The vertical floating toolbar of an override (Compose's experimental `VerticalFloatingToolbarOverride`).
-pub trait VerticalFloatingToolbarOverride {
+pub trait VerticalFloatingToolbarOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the toolbar of `scope`'s arguments (Compose's
     /// `VerticalFloatingToolbarOverrideScope.VerticalFloatingToolbar()`).
     fn VerticalFloatingToolbar(&self, scope: &VerticalFloatingToolbarOverrideScope);
@@ -2270,7 +2270,7 @@ pub static LocalVerticalToolbarOverride: KompozitionLocal<Rc<dyn VerticalFloatin
 
 /// The vertical floating toolbar with a FAB of an override (Compose's experimental
 /// `VerticalFloatingToolbarWithFabOverride`).
-pub trait VerticalFloatingToolbarWithFabOverride {
+pub trait VerticalFloatingToolbarWithFabOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the toolbar of `scope`'s arguments (Compose's
     /// `VerticalFloatingToolbarWithFabOverrideScope.VerticalFloatingToolbarWithFab()`).
     fn VerticalFloatingToolbarWithFab(&self, scope: &VerticalFloatingToolbarWithFabOverrideScope);

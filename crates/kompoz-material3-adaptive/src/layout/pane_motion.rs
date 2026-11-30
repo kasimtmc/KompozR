@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 /// What a pane scaffold knows of its panes' motion (Compose's sealed interface `PaneScaffoldMotionDataProvider`):
 /// the scaffold's size, and each pane's [`PaneMotionData`] by role or by its index left to right.
-pub trait PaneScaffoldMotionDataProvider {
+pub trait PaneScaffoldMotionDataProvider: kompoz_runtime::kt::KtClassOf {
     /// The roles of its panes.
     type Role: PaneScaffoldRole + Copy + PartialEq;
 

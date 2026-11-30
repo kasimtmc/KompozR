@@ -40,7 +40,7 @@ enum Repr {
 
 /// Insets of one's own (Compose's `WindowInsets` interface implemented): its sides in pixels, worked out when
 /// asked.
-pub trait CustomWindowInsets {
+pub trait CustomWindowInsets: kompoz_runtime::kt::KtClassOf {
     fn get_left(&self, density: &Density, layout_direction: LayoutDirection) -> i32;
     fn get_top(&self, density: &Density) -> i32;
     fn get_right(&self, density: &Density, layout_direction: LayoutDirection) -> i32;

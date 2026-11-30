@@ -29,11 +29,11 @@ pub type ItemProviderLambda = Rc<dyn Fn() -> Rc<dyn LazyLayoutItemProvider>>;
 
 /// How a [`LazyLayout`] measures (Compose's LazyLayoutMeasurePolicy): it composes the items it needs through the
 /// scope ([`LazyLayoutMeasureScope::compose`]), measures and places them. A closure `|scope, constraints| …` is one.
-pub trait LazyLayoutMeasurePolicy {
+pub trait LazyLayoutMeasurePolicy: kompoz_runtime::kt::KtClassOf {
     fn measure(&self, scope: &LazyLayoutMeasureScope, constraints: Constraints) -> MeasureResult;
 }
 
-impl<F: Fn(&LazyLayoutMeasureScope, Constraints) -> MeasureResult> LazyLayoutMeasurePolicy for F {
+impl<F: Fn(&LazyLayoutMeasureScope, Constraints) -> MeasureResult + 'static> LazyLayoutMeasurePolicy for F {
     fn measure(&self, scope: &LazyLayoutMeasureScope, constraints: Constraints) -> MeasureResult {
         self(scope, constraints)
     }

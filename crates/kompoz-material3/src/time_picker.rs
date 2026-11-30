@@ -423,7 +423,7 @@ const MaxMinuteValue: i32 = 59;
 /// fields hold, which may be out of range), whether it is a 24-hour clock, and which of the two is being picked.
 /// [`remember_time_picker_state`] and [`TimePickerState()`](fn@TimePickerState) make the default one; shared as
 /// `Rc<dyn TimePickerState>`, equal by identity.
-pub trait TimePickerState {
+pub trait TimePickerState: kompoz_runtime::kt::KtClassOf {
     /// The minute picked, 0..=59 (Compose's `minute`).
     fn minute(&self) -> i32;
     /// Sets the minute (Compose's `minute =`).

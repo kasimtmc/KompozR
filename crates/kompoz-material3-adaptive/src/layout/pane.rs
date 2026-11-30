@@ -59,7 +59,7 @@ impl ThreePaneScaffoldPaneScope {
 
 /// How an animated pane is made (Compose's experimental `AnimatedPaneOverride`): provided by
 /// [`LocalAnimatedPaneOverride`] to the panes below.
-pub trait AnimatedPaneOverride {
+pub trait AnimatedPaneOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the pane of `scope`'s arguments (Compose's `AnimatedPaneOverrideScope.AnimatedPane()`).
     fn AnimatedPane(&self, scope: &AnimatedPaneOverrideScope);
 }

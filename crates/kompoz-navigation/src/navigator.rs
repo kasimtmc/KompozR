@@ -14,7 +14,7 @@ use std::rc::{Rc, Weak};
 
 /// What a navigator is given beyond the options (Compose's `Navigator.Extras`: shared elements, an activity's
 /// options…), each navigator its own kind.
-pub trait NavigatorExtras: Any {}
+pub trait NavigatorExtras: kompoz_runtime::kt::KtClassOf + Any {}
 
 /// The base of every navigator (Kotlin's `Navigator`'s own fields): the state it is attached to.
 #[derive(Default)]
@@ -50,7 +50,7 @@ impl NavigatorBase {
 
 /// A navigator (Compose's abstract `Navigator<D>`): its [`name`](Self::name) (Kotlin's `@Navigator.Name`), the
 /// destinations it makes, and what it does to navigate and pop; the defaults are Kotlin's.
-pub trait Navigator: Any {
+pub trait Navigator: kompoz_runtime::kt::KtClassOf + Any {
     /// Its name: what its destinations' `navigator_name` is (Kotlin's `@Navigator.Name`: `"composable"`,
     /// `"dialog"`, `"navigation"`).
     fn name(&self) -> String;
@@ -181,7 +181,7 @@ pub(crate) fn same_navigator(a: &Rc<dyn Navigator>, b: &Rc<dyn Navigator>) -> bo
 
 /// What a [`NavigatorState`] of a kind does differently (Kotlin's subclasses' overrides of `NavigatorState`, the
 /// controller's `NavControllerNavigatorState`): each default is the state's own (`state.base_…`, Kotlin's `super`).
-pub trait NavigatorStateImpl: 'static {
+pub trait NavigatorStateImpl: kompoz_runtime::kt::KtClassOf + 'static {
     /// A new entry of `destination` (Kotlin's abstract `createBackStackEntry`).
     fn create_back_stack_entry(
         &self,

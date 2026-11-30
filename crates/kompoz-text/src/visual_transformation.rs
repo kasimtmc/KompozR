@@ -16,7 +16,7 @@ use std::rc::Rc;
 /// What maps the offsets of a text and of what is shown of it, both ways (Compose's OffsetMapping interface
 /// members), for one of the app's own. Each must be monotonically non-decreasing: a caret advancing in one text
 /// advances or stays in the other.
-pub trait MapOffsets {
+pub trait MapOffsets: kompoz_runtime::kt::KtClassOf {
     /// The offset in the shown text of `offset` in the original one.
     fn original_to_transformed(&self, offset: usize) -> usize;
     /// The offset in the original text of `offset` in the shown one.
@@ -55,7 +55,7 @@ impl OffsetMapping {
         transformed_to_original: impl Fn(usize) -> usize + 'static,
     ) -> OffsetMapping {
         struct Closures<A, B>(A, B);
-        impl<A: Fn(usize) -> usize, B: Fn(usize) -> usize> MapOffsets for Closures<A, B> {
+        impl<A: Fn(usize) -> usize + 'static, B: Fn(usize) -> usize + 'static> MapOffsets for Closures<A, B> {
             fn original_to_transformed(&self, offset: usize) -> usize {
                 (self.0)(offset)
             }
@@ -128,7 +128,7 @@ pub fn TransformedText(text: AnnotatedString, offset_mapping: OffsetMapping) -> 
 }
 
 /// What a visual transformation does (Compose's VisualTransformation interface member), for one of the app's own.
-pub trait FilterText {
+pub trait FilterText: kompoz_runtime::kt::KtClassOf {
     /// What is shown of `text`, and how their offsets map.
     fn filter(&self, text: &AnnotatedString) -> TransformedText;
 }
@@ -162,7 +162,7 @@ impl VisualTransformation {
     /// Kotlin: `VisualTransformation(filter: (AnnotatedString) -> TransformedText)`
     pub fn new(filter: impl Fn(&AnnotatedString) -> TransformedText + 'static) -> VisualTransformation {
         struct Closure<F>(F);
-        impl<F: Fn(&AnnotatedString) -> TransformedText> FilterText for Closure<F> {
+        impl<F: Fn(&AnnotatedString) -> TransformedText + 'static> FilterText for Closure<F> {
             fn filter(&self, text: &AnnotatedString) -> TransformedText {
                 (self.0)(text)
             }

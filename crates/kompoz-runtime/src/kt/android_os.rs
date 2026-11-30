@@ -495,7 +495,7 @@ impl fmt::Debug for Parcel {
 /// What writes itself into a [`Parcel`] (Android's `android.os.Parcelable`): a value an Android app keeps in a
 /// `Bundle` across its process's end (an adaptive navigator's key). KompozR saves it as its parcel's values
 /// ([`save_parcelable`]); its class's `CREATOR` (a [`ParcelableCreator`]) reads it back.
-pub trait Parcelable {
+pub trait Parcelable: crate::kt::KtClassOf {
     /// What special objects it holds (Android's `CONTENTS_FILE_DESCRIPTOR`): 0 for none.
     fn describe_contents(&self) -> i32;
     /// Writes its values into `dest`, read back in the same order by its creator.
@@ -505,7 +505,7 @@ pub trait Parcelable {
 /// What makes a [`Parcelable`]'s values from a [`Parcel`] (Android's `Parcelable.Creator<T>`, a class's `CREATOR`).
 ///
 /// Kotlin: `Parcelable.Creator`
-pub trait ParcelableCreator<T> {
+pub trait ParcelableCreator<T>: crate::kt::KtClassOf {
     /// A value of what `source` holds, read from its position.
     fn create_from_parcel(&self, source: Parcel) -> T;
     /// An array of `size` of them, null (Kotlin's `newArray(size): Array<T?>`, `arrayOfNulls(size)`).

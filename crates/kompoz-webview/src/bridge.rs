@@ -14,7 +14,7 @@ use std::rc::{Rc, Weak};
 /// `callback(result)` answers it (the page's callback is given the result).
 ///
 /// Kotlin: `IJsMessageHandler`
-pub trait IJsMessageHandler {
+pub trait IJsMessageHandler: kompoz_runtime::kt::KtClassOf {
     fn method_name(&self) -> String;
     fn can_handle(&self, method_name: String) -> bool {
         self.method_name() == method_name

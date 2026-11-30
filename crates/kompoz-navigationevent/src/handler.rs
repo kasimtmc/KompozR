@@ -15,7 +15,9 @@ use std::rc::{Rc, Weak};
 /// [`NavigationEventHandler`] of an implementation of it.
 ///
 /// Kotlin: `abstract class NavigationEventHandler<T>(initialInfo: T, isBackEnabled: Boolean, isForwardEnabled: Boolean)`
-pub trait NavigationEventHandlerCallbacks<T: NavigationEventInfo + Clone>: 'static {
+pub trait NavigationEventHandlerCallbacks<T: NavigationEventInfo + Clone>:
+    kompoz_runtime::kt::KtClassOf + 'static
+{
     /// A back gesture started (predictive: a press goes straight to its completion).
     fn on_back_started(&self, handler: &NavigationEventHandler<T>, event: NavigationEvent) {
         let _ = (handler, event);

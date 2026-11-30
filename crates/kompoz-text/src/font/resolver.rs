@@ -52,7 +52,7 @@ impl std::error::Error for FontLoadError {}
 /// font finishes loading (text laid out in the fallback meanwhile lays out again); `preload` loads a family's
 /// fonts ahead; `backend` is what shapes and measures with the faces it resolves (they come from one collection,
 /// one registry).
-pub trait FontFamilyResolver {
+pub trait FontFamilyResolver: kompoz_runtime::kt::KtClassOf {
     /// Loads `family`'s fonts (their async ones too) so text in them lays out at once (Compose's preload); fails
     /// if a font can't be loaded.
     fn preload(&self, family: &FontFamily) -> Pin<Box<dyn Future<Output = Result<(), FontLoadError>>>>;

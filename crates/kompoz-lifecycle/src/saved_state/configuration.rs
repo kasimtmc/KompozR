@@ -50,6 +50,15 @@ pub trait PolymorphicBase<K>: 'static {
     fn upcast(value: K) -> Rc<Self>;
 }
 
+/// (stage 16 K4) Every class's values are Kotlin's `Any`'s (`polymorphic(Any::class) { subclass(Home::class) }`): a
+/// value read back as `Any` (`Rc<dyn KtObject>`), its class's `equals` and `toString()` those of `Any`'s values.
+impl<K: Any + PartialEq + fmt::Debug> PolymorphicBase<K> for dyn kompoz_runtime::kt::KtObject {
+    fn upcast(value: K) -> Rc<Self> {
+        kompoz_runtime::kt::kt_any_class_of::<K>();
+        Rc::new(value)
+    }
+}
+
 /// One subclass of an open base: its class's name (what a value saved with its class says, Rust's name of the type)
 /// and what reads a value of it back as the base's (an `Rc<dyn Fn(&SavedValue) -> Option<Rc<B>>>`, held as `Any`).
 #[derive(Clone)]
@@ -57,6 +66,9 @@ struct Subclass {
     base: std::any::TypeId,
     name: &'static str,
     restore: Rc<dyn Any>,
+    /// (stage 16 K4) Its type's id, and what writes a value of it out (given as `Any`).
+    class: std::any::TypeId,
+    save: Rc<dyn Fn(&dyn Any) -> Option<SavedValue>>,
 }
 
 type Restore<B> = Rc<dyn Fn(&SavedValue) -> Option<Rc<B>>>;
@@ -78,6 +90,14 @@ impl SerializersModule {
             .rev()
             .find(|s| s.base == base && s.name == name)
             .and_then(|s| s.restore.downcast_ref::<Restore<B>>().cloned())
+    }
+
+    /// (stage 16 K4) The name of the subclass of `B` that `value` is of, and `value` written out by its serializer, if
+    /// this module has its class.
+    fn saved<B: ?Sized + 'static>(&self, value: &dyn Any) -> Option<(&'static str, SavedValue)> {
+        let base = std::any::TypeId::of::<B>();
+        let s = self.subclasses.iter().rev().find(|s| s.base == base && s.class == value.type_id())?;
+        Some((s.name, (s.save)(value)?))
     }
 
     /// The names of the subclasses of `B` it has, in the order they were given.
@@ -162,11 +182,14 @@ impl<B: ?Sized + 'static> PolymorphicModuleBuilder<B> {
     where
         B: PolymorphicBase<K>,
     {
+        let writer = serializer.clone();
         let restore: Restore<B> = Rc::new(move |v: &SavedValue| serializer.restore(v).map(B::upcast));
         self.subclasses.push(Subclass {
             base: std::any::TypeId::of::<B>(),
             name: std::any::type_name::<K>(),
             restore: Rc::new(restore),
+            class: std::any::TypeId::of::<K>(),
+            save: Rc::new(move |v: &dyn Any| v.downcast_ref::<K>().map(|k| writer.save(k))),
         });
     }
 }
@@ -248,6 +271,13 @@ thread_local! {
 /// effect (the innermost first): what a polymorphic value's reader asks for a class it doesn't know otherwise.
 pub fn polymorphic_restorer<B: ?Sized + 'static>(name: &str) -> Option<Rc<dyn Fn(&SavedValue) -> Option<Rc<B>>>> {
     MODULES.with(|m| m.borrow().iter().rev().find_map(|module| module.restorer::<B>(name)))
+}
+
+/// (stage 16 K4) A value of the open base `B` written out with its class's name (`value`, the object, as `Any`), by
+/// the configurations in effect (the innermost first) that have its class as a subclass of `B`: what a polymorphic
+/// value's writer asks for a class it doesn't know otherwise (kotlinx's polymorphic serializer of `Any`).
+pub fn polymorphic_saver<B: ?Sized + 'static>(value: &dyn Any) -> Option<(&'static str, SavedValue)> {
+    MODULES.with(|m| m.borrow().iter().rev().find_map(|module| module.saved::<B>(value)))
 }
 
 /// `serializer` with `configuration` in effect while it saves and restores (what a configured saver is).

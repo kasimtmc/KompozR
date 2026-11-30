@@ -38,7 +38,7 @@ impl TextContextMenuAction {
 /// What a text context menu acts on (Compose for desktop's `TextContextMenu.TextManager`): the selected text, the
 /// four actions (none: not offered — a selection container can't cut, say), and the macOS right click's word
 /// selection.
-pub trait TextManager {
+pub trait TextManager: kompoz_runtime::kt::KtClassOf {
     /// The selected text (Compose's `selectedText`).
     fn selected_text(&self) -> AnnotatedString;
     /// Cutting the selected text to the clipboard (Compose's `cut`).
@@ -56,7 +56,7 @@ pub trait TextManager {
 
 /// How texts' context menus show (Compose for desktop's `interface TextContextMenu`): an area over the content,
 /// opening the menu of `text_manager`'s actions (usually through [`TextContextMenuArea`]).
-pub trait TextContextMenu {
+pub trait TextContextMenu: kompoz_runtime::kt::KtClassOf {
     /// The area (Compose's composable `Area`).
     fn area(&self, text_manager: Rc<dyn TextManager>, state: ContextMenuState, content: Rc<dyn Fn()>);
 }

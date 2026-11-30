@@ -39,7 +39,7 @@ pub(crate) const SpacingBetweenTooltipAndAnchor: Dp = Dp(4.0);
 
 /// The state that is associated with a tooltip box; each should have its own (Compose's interface
 /// `TooltipState`).
-pub trait TooltipState {
+pub trait TooltipState: kompoz_runtime::kt::KtClassOf {
     /// The current transition state of the tooltip, which starts its fading in and out (Compose's `transition`).
     fn transition(&self) -> MutableTransitionState<bool>;
 

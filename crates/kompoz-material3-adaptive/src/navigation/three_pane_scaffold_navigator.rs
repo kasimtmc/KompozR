@@ -62,7 +62,7 @@ impl<T: Clone + PartialEq + Saveable + 'static> NavigatorContentKey for T {}
 /// state the scaffold lays out by, its value (of the destination history), the history it navigates to and back in.
 /// [`remember_list_detail_pane_scaffold_navigator`] and [`remember_supporting_pane_scaffold_navigator`] make the
 /// default one.
-pub trait ThreePaneScaffoldNavigator<T> {
+pub trait ThreePaneScaffoldNavigator<T>: kompoz_runtime::kt::KtClassOf {
     /// The directive the scaffold lays out by.
     fn scaffold_directive(&self) -> PaneScaffoldDirective;
 

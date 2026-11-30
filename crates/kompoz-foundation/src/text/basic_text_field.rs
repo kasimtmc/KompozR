@@ -55,12 +55,12 @@ use std::rc::Rc;
 /// must call exactly once (`inner_text_field`), adding decorations (an icon, a placeholder, a border) that
 /// widen the field's touch target. Any `Fn(&dyn Fn())` is one (Kotlin's `TextFieldDecorator { innerTextField ->
 /// … }`).
-pub trait TextFieldDecorator {
+pub trait TextFieldDecorator: kompoz_runtime::kt::KtClassOf {
     /// Composes the decoration around `inner_text_field` (Compose's `Decoration`).
     fn decoration(&self, inner_text_field: &dyn Fn());
 }
 
-impl<F: Fn(&dyn Fn())> TextFieldDecorator for F {
+impl<F: Fn(&dyn Fn()) + 'static> TextFieldDecorator for F {
     fn decoration(&self, inner_text_field: &dyn Fn()) {
         self(inner_text_field)
     }

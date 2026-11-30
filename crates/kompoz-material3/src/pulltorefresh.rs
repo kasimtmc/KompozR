@@ -648,7 +648,7 @@ impl PullToRefreshDefaults {
 
 /// The state of a pull to refresh, the distance its container and indicator have been pulled (Compose's interface
 /// `PullToRefreshState`): each pull to refresh its own. Other progress indicators can show it too.
-pub trait PullToRefreshState {
+pub trait PullToRefreshState: kompoz_runtime::kt::KtClassOf {
     /// How far towards the refresh threshold it is (Compose's `distanceFraction`): 0 none, 1 at the threshold's
     /// offset, more past it.
     fn distance_fraction(&self) -> f32;

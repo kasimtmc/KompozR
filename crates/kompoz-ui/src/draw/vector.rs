@@ -262,7 +262,7 @@ pub enum VectorProperty {
 
 /// The values a group or a path is drawn with (Compose's VectorConfig): its own, but for those a config of one's own
 /// gives (each kind of value its method; by default the group's or path's own).
-pub trait VectorConfig {
+pub trait VectorConfig: kompoz_runtime::kt::KtClassOf {
     fn get_float(&self, property: VectorProperty, default_value: f32) -> f32 {
         let _ = property;
         default_value

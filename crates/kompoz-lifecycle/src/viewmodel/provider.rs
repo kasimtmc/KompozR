@@ -198,7 +198,7 @@ pub fn CreationExtras(
 /// given the class and the [`CreationExtras`], it gives a ViewModel of that class.
 ///
 /// Kotlin: `ViewModelProvider.Factory`
-pub trait ViewModelProviderFactory: Any {
+pub trait ViewModelProviderFactory: kompoz_runtime::kt::KtClassOf + Any {
     /// A new ViewModel of `model_class` (Compose's `create(modelClass, extras)`). The default can't: it panics
     /// (Kotlin's UnsupportedOperationException).
     #[track_caller]
@@ -221,7 +221,7 @@ pub trait ViewModelProviderFactory: Any {
 /// `ViewModelProvider.OnRequeryFactory`).
 ///
 /// Kotlin: `ViewModelProvider.OnRequeryFactory`
-pub trait OnRequeryFactory {
+pub trait OnRequeryFactory: kompoz_runtime::kt::KtClassOf {
     fn on_requery(&self, view_model: &Rc<dyn ViewModel>) {
         let _ = view_model;
     }

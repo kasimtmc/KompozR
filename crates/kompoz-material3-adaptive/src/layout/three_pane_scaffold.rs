@@ -208,7 +208,7 @@ impl PartialEq for LookaheadKey {
 
 /// How a three-pane scaffold is laid out (Compose's experimental `ThreePaneScaffoldOverride`): provided by
 /// [`LocalThreePaneScaffoldOverride`] to the scaffolds below.
-pub trait ThreePaneScaffoldOverride {
+pub trait ThreePaneScaffoldOverride: kompoz_runtime::kt::KtClassOf {
     /// Lays out the scaffold of `scope`'s arguments (Compose's `ThreePaneScaffoldOverrideScope.ThreePaneScaffold()`).
     fn ThreePaneScaffold(&self, scope: &ThreePaneScaffoldOverrideScope);
 }

@@ -42,7 +42,7 @@ impl NestedScrollSource {
 /// A link of the nested scroll chain (Compose's NestedScrollConnection): it may take part of a scroll before what
 /// is under it does (`on_pre_scroll`), and of what that left (`on_post_scroll`); the same for flings, which take
 /// time (`on_pre_fling`, `on_post_fling` give futures). Each gives back what it used. Nothing, by default.
-pub trait NestedScrollConnection {
+pub trait NestedScrollConnection: kompoz_runtime::kt::KtClassOf {
     fn on_pre_scroll(&self, available: Offset, source: NestedScrollSource) -> Offset {
         let _ = (available, source);
         Offset::Zero

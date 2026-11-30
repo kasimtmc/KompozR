@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 /// Maps each code point of a field's text to the one shown (Compose's CodepointTransformation): given its index
 /// (in code points) and itself. Any `Fn(usize, char) -> char` is one.
-pub trait CodepointTransformation: Any {
+pub trait CodepointTransformation: kompoz_runtime::kt::KtClassOf + Any {
     fn transform(&self, codepoint_index: usize, codepoint: char) -> char;
 }
 

@@ -97,7 +97,7 @@ impl fmt::Debug for ChipImpl {
 /// tint: Color) : Chip(text)` in the Kotlin syntax is such a type).
 ///
 /// Kotlin: `open class Chip`
-pub trait Chip {
+pub trait Chip: kompoz_runtime::kt::KtClassOf {
     /// The chip's own part.
     fn chip_impl(&self) -> &ChipImpl;
 

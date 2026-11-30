@@ -13,7 +13,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 /// What draws into bitmaps: the platform's renderer, set on the UI thread while there is one.
-pub trait BitmapRenderer {
+pub trait BitmapRenderer: kompoz_runtime::kt::KtClassOf {
     /// `bitmap` drawn into by `draws` (over what it holds, a unit a pixel), now: its new pixels stored
     /// (`ImageBitmap::store`) or kept by the renderer (`ImageBitmap::drawn_on_renderer`).
     fn draw(&self, bitmap: &ImageBitmap, draws: &Picture);

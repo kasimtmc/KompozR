@@ -990,17 +990,18 @@ impl<K: PartialEq + Clone + 'static, V: Clone + 'static> MutableMap<K, V> {
         let read = self.clone();
         ListView::live(move || read.cell.borrow().as_slice().iter().map(|(_, v)| v.clone()).collect())
     }
-    /// (stage 16 K3) Its entries, a live view of pairs (Kotlin's `MutableMap.entries`: removing an entry removes it
-    /// from the map).
+    /// (stage 16 K3) Its entries, a live view (Kotlin's `MutableMap.entries`: removing an entry removes it from the
+    /// map; (K4) each entry Kotlin's `MutableEntry`, its `setValue` the map's).
     /// Kotlin: `entries: MutableSet<MutableMap.MutableEntry<K, V>>`
-    pub fn entries(&self) -> SetView<(K, V)>
+    pub fn entries(&self) -> SetView<MutableEntry<K, V>>
     where
         V: PartialEq,
     {
         let (read, write) = (self.clone(), self.clone());
         SetView::live(
-            move || read.cell.borrow().as_slice().iter().cloned().collect(),
-            Some(Rc::new(move |(k, v): (K, V)| {
+            move || read.entry_list().into_iter().collect(),
+            Some(Rc::new(move |e: MutableEntry<K, V>| {
+                let (k, v) = (e.key(), e.value());
                 let there = write.cell.borrow().get_ref(&k).is_some_and(|x| *x == v);
                 if there {
                     write.remove(k);
@@ -1008,6 +1009,18 @@ impl<K: PartialEq + Clone + 'static, V: Clone + 'static> MutableMap<K, V> {
                 there
             })),
         )
+    }
+    /// (stage 16 K4) Its entries as they are now, each Kotlin's `MutableEntry` of it (what `for (e in map)` gives).
+    pub fn entry_list(&self) -> Vec<MutableEntry<K, V>> {
+        let pairs: Vec<(K, V)> = self.cell.borrow().as_slice().to_vec();
+        let (read, write) = (self.clone(), self.clone());
+        let backing: Rc<EntryBacking<K, V>> = Rc::new(EntryBacking {
+            read: Box::new(move |k: &K| read.cell.borrow().get_ref(k).cloned()),
+            write: Box::new(move |k: K, v: V| {
+                write.put(k, v);
+            }),
+        });
+        pairs.into_iter().map(|(k, v)| MutableEntry::new(k, v, backing.clone())).collect()
     }
     /// Kotlin's `getOrPut(key) { … }`: its value, else `default`'s (made with the map not borrowed), put first.
     /// Kotlin: `getOrPut(key: K, defaultValue: () -> V): V`
@@ -1267,5 +1280,160 @@ impl<K: fmt::Debug + PartialEq + Clone + 'static, V: fmt::Debug + Clone + 'stati
 impl<K: KtToString + PartialEq + Clone + 'static, V: KtToString + Clone + 'static> fmt::Display for MapView<K, V> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.kt_to_string())
+    }
+}
+
+// ---- MutableMap.MutableEntry ----
+
+/// What a [`MutableEntry`] reads its map's value through and writes it with.
+pub(crate) struct EntryBacking<K, V> {
+    pub(crate) read: Box<dyn Fn(&K) -> Option<V>>,
+    pub(crate) write: Box<dyn Fn(K, V)>,
+}
+
+struct EntryCell<K, V> {
+    key: K,
+    /// Its value as last seen (what it keeps once its key has left the map, as a JVM map's entry does).
+    value: RefCell<V>,
+    backing: Rc<EntryBacking<K, V>>,
+}
+
+/// (stage 16 K4) Kotlin's `MutableMap.MutableEntry<K, V>`: an entry of a mutable map (its `entries`, its iteration),
+/// one object shared by its clones. Its `value` is the map's for its key (its last one once the key is removed); its
+/// `setValue(v)` sets the map's value for its key and gives the one it had. `==` and `hashCode()` are Kotlin's
+/// entries' (its key's and its value's), its text `key=value`. Where a read-only `Map.Entry` is taken it is the pair
+/// it holds.
+pub struct MutableEntry<K, V> {
+    cell: Rc<EntryCell<K, V>>,
+}
+
+impl<K, V> Clone for MutableEntry<K, V> {
+    fn clone(&self) -> Self {
+        MutableEntry { cell: self.cell.clone() }
+    }
+}
+
+impl<K: Clone + 'static, V: Clone + 'static> MutableEntry<K, V> {
+    pub(crate) fn new(key: K, value: V, backing: Rc<EntryBacking<K, V>>) -> MutableEntry<K, V> {
+        MutableEntry { cell: Rc::new(EntryCell { key, value: RefCell::new(value), backing }) }
+    }
+    /// Kotlin: `key: K`
+    pub fn key(&self) -> K {
+        self.cell.key.clone()
+    }
+    /// Kotlin: `value: V`
+    pub fn value(&self) -> V {
+        let now = (self.cell.backing.read)(&self.cell.key);
+        match now {
+            Some(v) => {
+                *self.cell.value.borrow_mut() = v.clone();
+                v
+            }
+            None => self.cell.value.borrow().clone(),
+        }
+    }
+    /// Sets its value in its map: the one it had.
+    /// Kotlin: `setValue(newValue: V): V`
+    pub fn set_value(&self, new_value: V) -> V {
+        let old = self.value();
+        *self.cell.value.borrow_mut() = new_value.clone();
+        (self.cell.backing.write)(self.cell.key.clone(), new_value);
+        old
+    }
+    /// Kotlin: `component1(): K`
+    pub fn component1(&self) -> K {
+        self.key()
+    }
+    /// Kotlin: `component2(): V`
+    pub fn component2(&self) -> V {
+        self.value()
+    }
+    /// Its key and value (what a read-only `Map.Entry` is here).
+    pub fn to_pair(&self) -> (K, V) {
+        (self.key(), self.value())
+    }
+}
+
+impl<K: Clone + 'static, V: Clone + 'static> From<MutableEntry<K, V>> for (K, V) {
+    fn from(e: MutableEntry<K, V>) -> (K, V) {
+        e.to_pair()
+    }
+}
+
+impl<K: Clone + 'static, V: Clone + 'static> super::collections::KtMapEntry for MutableEntry<K, V> {
+    type K = K;
+    type V = V;
+    fn key(&self) -> K {
+        MutableEntry::key(self)
+    }
+    fn value(&self) -> V {
+        MutableEntry::value(self)
+    }
+}
+
+impl<K: Clone + 'static, V: Clone + 'static> super::collections::KtComponents for MutableEntry<K, V> {
+    type C1 = K;
+    type C2 = V;
+    fn component1(&self) -> K {
+        self.key()
+    }
+    fn component2(&self) -> V {
+        self.value()
+    }
+}
+
+impl<K: PartialEq + Clone + 'static, V: PartialEq + Clone + 'static> PartialEq for MutableEntry<K, V> {
+    fn eq(&self, other: &Self) -> bool {
+        self.key() == other.key() && self.value() == other.value()
+    }
+}
+
+impl<K: KtHashCode + Clone + 'static, V: KtHashCode + Clone + 'static> KtHashCode for MutableEntry<K, V> {
+    /// Java's `Map.Entry.hashCode()`: its key's hash XOR its value's.
+    fn kt_hash_code(&self) -> i32 {
+        self.key().kt_hash_code() ^ self.value().kt_hash_code()
+    }
+}
+
+impl<K: KtToString + Clone + 'static, V: KtToString + Clone + 'static> KtToString for MutableEntry<K, V> {
+    fn kt_write(&self, out: &mut String) {
+        self.key().kt_write(out);
+        out.push('=');
+        self.value().kt_write(out);
+    }
+}
+
+impl<K: fmt::Debug + Clone + 'static, V: fmt::Debug + Clone + 'static> fmt::Debug for MutableEntry<K, V> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?}={:?}", self.key(), self.value())
+    }
+}
+
+impl<K: KtToString + Clone + 'static, V: KtToString + Clone + 'static> fmt::Display for MutableEntry<K, V> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.kt_to_string())
+    }
+}
+
+#[cfg(test)]
+mod entry_tests {
+    use super::*;
+
+    #[test]
+    fn set_value_writes_through_to_the_map() {
+        let m: MutableMap<String, i32> = [("a".to_string(), 1), ("b".to_string(), 2)].into_iter().collect();
+        for e in m.entry_list() {
+            e.set_value(e.value() * 10);
+        }
+        assert_eq!(m.get("a".into()), Some(10));
+        let first = m.entries().to_set().as_slice()[0].clone();
+        assert_eq!(first.set_value(7), 10);
+        assert_eq!(m.get("a".into()), Some(7));
+        m.put("a".into(), 8);
+        assert_eq!(first.value(), 8);
+        assert_eq!(first.kt_to_string(), "a=8");
+        m.remove("a".into());
+        assert_eq!(first.value(), 8);
+        assert!(m.entries().to_set().as_slice().iter().any(|e| e.to_pair() == ("b".to_string(), 20)));
     }
 }

@@ -76,7 +76,7 @@ pub fn PopupProperties(
 /// composed in), the window's size, the layout direction and its own size, its top left in the window, px.
 /// (`Any`: what Kotlin's `provider is SomeProvider` checks, `(provider as &dyn Any).downcast_ref::<T>()` — WP5:
 /// material3's tooltip caret asks whether its provider is the tooltip's own.)
-pub trait PopupPositionProvider: std::any::Any {
+pub trait PopupPositionProvider: kompoz_runtime::kt::KtClassOf + std::any::Any {
     fn calculate_position(
         &self,
         anchor_bounds: IntRect,

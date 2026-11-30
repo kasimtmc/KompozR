@@ -61,7 +61,7 @@ impl Saveable for WideNavigationRailValue {
 
 /// A state an app hoists to watch a wide navigation rail and to collapse or expand it (Compose's interface
 /// `WideNavigationRailState`); [`remember_wide_navigation_rail_state`] makes the default one.
-pub trait WideNavigationRailState {
+pub trait WideNavigationRailState: kompoz_runtime::kt::KtClassOf {
     /// Whether the state is currently animating (Compose's `isAnimating`).
     fn is_animating(&self) -> bool;
 

@@ -10,7 +10,7 @@ use kompoz_ui::layout::PinnableContainerRef;
 
 /// Something a selection container selects in (Compose's Selectable): a text subscribed to the container's
 /// [`SelectionRegistrar`](super::SelectionRegistrar). Offsets are UTF-8 byte offsets into its text.
-pub trait Selectable {
+pub trait Selectable: kompoz_runtime::kt::KtClassOf {
     /// Its id from the registrar ([`SelectionRegistrar::next_selectable_id`](super::SelectionRegistrar)), never
     /// [`InvalidSelectableId`](super::InvalidSelectableId).
     fn selectable_id(&self) -> u64;

@@ -63,7 +63,7 @@ use std::any::Any;
 /// A node that measures and places what it wraps (Compose's LayoutModifierNode): `measurable` is the rest of the
 /// chain and the layout itself. Its intrinsic sizes come, by default, from measuring with the wrapped content
 /// answering with its own (Compose's MeasuringIntrinsics).
-pub trait LayoutModifierNode {
+pub trait LayoutModifierNode: kompoz_runtime::kt::KtClassOf {
     fn measure(&mut self, scope: &MeasureScope, measurable: &dyn Measurable, constraints: Constraints)
     -> MeasureResult;
 
@@ -125,12 +125,12 @@ fn measuring_intrinsic<N: LayoutModifierNode + ?Sized>(
 
 /// A node that tells the parent layout something about its child (Compose's ParentDataModifierNode): given what
 /// the nodes after it said (`parent_data`), it returns what the parent gets.
-pub trait ParentDataModifierNode {
+pub trait ParentDataModifierNode: kompoz_runtime::kt::KtClassOf {
     fn modify_parent_data(&mut self, density: &Density, parent_data: Option<Box<dyn Any>>) -> Option<Box<dyn Any>>;
 }
 
 /// A node told about its layout's measurement and placement (Compose's LayoutAwareModifierNode).
-pub trait LayoutAwareModifierNode {
+pub trait LayoutAwareModifierNode: kompoz_runtime::kt::KtClassOf {
     /// The layout it belongs to was measured, to `size`.
     fn on_remeasured(&mut self, size: IntSize) {
         let _ = size;
@@ -148,11 +148,11 @@ pub trait LayoutAwareModifierNode {
 
 /// A node told where its layout is after each layout pass that moved or resized it or an ancestor (Compose's
 /// GlobalPositionAwareModifierNode).
-pub trait GlobalPositionAwareModifierNode {
+pub trait GlobalPositionAwareModifierNode: kompoz_runtime::kt::KtClassOf {
     fn on_globally_positioned(&mut self, coordinates: &LayoutCoordinates);
 }
 
 /// A node told when its layout stops being placed (Compose's UnplacedAwareModifierNode).
-pub trait UnplacedAwareModifierNode {
+pub trait UnplacedAwareModifierNode: kompoz_runtime::kt::KtClassOf {
     fn on_unplaced(&mut self);
 }

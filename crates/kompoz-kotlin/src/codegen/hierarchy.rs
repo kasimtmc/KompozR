@@ -352,7 +352,7 @@ impl Gen<'_, '_> {
     /// The first root trait among a trait's own and its ancestors (the one whose hidden methods answer `==`,
     /// `toString()` and casts), as a path.
     /// (`args`: the trait's type arguments, none for its own type parameters)
-    fn root_path(&mut self, d: &ClassDecl, args: Option<&[Type]>, span: Span) -> TokenStream {
+    pub(crate) fn root_path(&mut self, d: &ClassDecl, args: Option<&[Type]>, span: Span) -> TokenStream {
         let args: Vec<Type> = match args {
             Some(a) => a.to_vec(),
             None => d.info.type_params.iter().map(|p| named_type(p, Loc::default())).collect(),
@@ -499,7 +499,7 @@ impl Gen<'_, '_> {
             }
         }
         if root {
-            items.push(root_hidden(span));
+            items.push(root_hidden(span, &self.kt(span)));
         }
         items.extend(shared_decl(&c.body.members, &info.rust, &g_use, span));
         self.classes.trait_where = saved_where;
@@ -518,6 +518,8 @@ impl Gen<'_, '_> {
         };
         let fun = if info.fun_interface { self.fun_interface_impl(d, &g_decl, span) } else { quote!() };
         let dyn_impls = self.dyn_impls(d, span);
+        // ((stage 16 K4) the adapter Kotlin's variance of it makes one object of other type arguments with)
+        let adapter = self.variance_adapter(d, span);
         let ext = self.trait_ext(&info.rust, &c.type_params, &vis, span);
         quote_spanned! {span=>
             #allow
@@ -526,6 +528,7 @@ impl Gen<'_, '_> {
             #companion
             #fun
             #dyn_impls
+            #adapter
         }
     }
 
@@ -620,7 +623,7 @@ impl Gen<'_, '_> {
             #allow
             impl #g ::core::cmp::PartialEq for dyn #name #g_use {
                 fn eq(&self, other: &Self) -> bool {
-                    #root::__kz_eq(self, #kt::KtObject::as_any(other))
+                    #root::__kz_eq(self, #root::__kz_object(other))
                 }
             }
             #allow
@@ -639,7 +642,7 @@ impl Gen<'_, '_> {
             #allow
             impl<#(#inner,)* __KzT: ::core::any::Any + ::core::clone::Clone> #kt::KtAs<__KzT> for dyn #name #g_use {
                 fn kt_as_safe(&self) -> ::core::option::Option<__KzT> {
-                    #kt::kt_dyn_as::<__KzT>(#kt::KtObject::as_any(self), || {
+                    #kt::kt_dyn_as::<__KzT>(#root::__kz_object(self), || {
                         #root::__kz_cast(self, ::core::any::TypeId::of::<__KzT>())
                     })
                 }
@@ -1374,7 +1377,23 @@ impl Gen<'_, '_> {
                         let mut by: Option<TokenStream> = None;
                         if overrides(&own_members, &own_ctor, s) {
                             let m = ident(&s.rust, span);
-                            let names: Vec<&proc_macro2::Ident> = s.params.iter().map(|(n, _)| n).collect();
+                            // ((stage 16 K4) a function's value: the trait's method has the shared closure, the
+                            // class's method takes a closure — one calling it)
+                            let kotlin = super::variance::kotlin_types_of(&ad, s).map(|(ps, _)| ps).unwrap_or_default();
+                            let names: Vec<TokenStream> = s
+                                .params
+                                .iter()
+                                .enumerate()
+                                .map(|(k, (n, _))| match kotlin.get(k).map(|t| (&t.kind, t.nullable)) {
+                                    Some((TypeKind::Function(ft), false)) => {
+                                        let xs: Vec<proc_macro2::Ident> = (0..ft.params.len())
+                                            .map(|k| format_ident!("__kz_a{}", k, span = span))
+                                            .collect();
+                                        quote_spanned!(span=> move |#(#xs),*| #n(#(#xs),*))
+                                    }
+                                    _ => quote_spanned!(span=> #n),
+                                })
+                                .collect();
                             let recv = this(self);
                             by = Some(if s.suspend {
                                 quote_spanned!(span=> ::std::boxed::Box::pin(#name::#m(#recv, #(#names),*)))
@@ -1807,10 +1826,10 @@ impl Gen<'_, '_> {
             };
             let m = ident(&snake(&f.name.name), span);
             let recv = if place == Place::Enum { quote_spanned!(span=> *self) } else { quote_spanned!(span=> self) };
-            let names: Vec<proc_macro2::Ident> = item.params[..ext]
+            let names: Vec<TokenStream> = item.params[..ext]
                 .iter()
-                .map(|p| ident(p.rust, span))
-                .chain(f.params.iter().map(|p| ident(&snake(&p.name.name), span)))
+                .map(|p| ident(p.rust, span).into_token_stream())
+                .chain(f.params.iter().zip(&item.params[ext..]).map(|(p, ip)| lent_value_arg(p, ip, span)))
                 .collect();
             // ((stage 14 WPD) a suspending one the API's trait boxes, `LocalFuture<'static, T>`: the class's async
             // function run on a clone of the object, Kotlin's reference to it)
@@ -2509,7 +2528,7 @@ impl Gen<'_, '_> {
             (self.scopes, self.receivers) = saved;
         }
         if root {
-            items.push(root_hidden(span));
+            items.push(root_hidden(span, &self.kt(span)));
         }
         items.extend(shared_decl(&c.body.members, &trait_name, &g_use, span));
         let base_struct = if sealed_interface {
@@ -3819,6 +3838,10 @@ impl Gen<'_, '_> {
         if self.collection_coerces(from, to) {
             return true;
         }
+        // ((stage 16 K4) a mutable map's entry where a read-only `Map.Entry` (a pair) is taken)
+        if matches!((from.non_null(), to.non_null()), (Ty::Named(n, _), Ty::Pair(..)) if n == "MutableEntry") {
+            return true;
+        }
         // (a value of a type of its own where Kotlin's `Any` is: the shared object)
         if is_any(&to.non_null()) {
             return !matches!(from.non_null(), Ty::Unknown | Ty::Unit | Ty::Fun(_) | Ty::Nullable(_))
@@ -3832,9 +3855,10 @@ impl Gen<'_, '_> {
             return self.user_class_rust(&f).is_some_and(|c| !c.is_dyn() && c.shape != Shape::Interface);
         }
         let (Ty::Named(f, _), Ty::Named(t, _)) = (from.non_null(), to.non_null()) else { return false };
-        // ((stage 14 FINAL-T) one class of other type arguments: by its variance)
+        // ((stage 14 FINAL-T) one class of other type arguments: by its variance; (stage 16 K4) an interface's
+        // through its adapter)
         if f == t {
-            return self.out_coerces(from, to);
+            return self.out_coerces(from, to) || self.adapter_coerces(from, to);
         }
         if let Some(s) =
             self.user_class_rust(&t).filter(|c| c.inherit == Inherit::Sealed && c.shape != Shape::Companion)
@@ -3847,6 +3871,18 @@ impl Gen<'_, '_> {
             && self.user_class_rust(&f).is_some()
     }
 
+    /// (stage 16 K4) The user's interface `to` names as a class's value `from` is one: its type arguments as the class
+    /// gives them (`Source<Dog>` of `class DogSource : Source<Dog>`).
+    pub(crate) fn own_interface_args(&self, from: &Ty, to: &Ty) -> Option<Ty> {
+        let (Ty::Named(f, _), Ty::Named(t, _)) = (from.non_null(), to.non_null()) else { return None };
+        if f == t || !self.has_variance_adapter(&t) {
+            return None;
+        }
+        let d = self.decl_of(&f)?;
+        let a = self.ancestors(&d).into_iter().find(|a| matches!(&a.kind, SuperKind::Interface(r) if *r == t))?;
+        Some(Ty::Named(t.clone(), a.args.iter().map(|x| self.dyn_norm(&self.ty_of(x))).collect()))
+    }
+
     /// Whether a place of type `to` makes values of other types one ([`coerce`](Self::coerce)): a sealed class, an
     /// interface or open class of the user's, `Any`.
     pub(crate) fn takes_coerced(&self, to: &Ty) -> bool {
@@ -3855,6 +3891,8 @@ impl Gen<'_, '_> {
         let collection = matches!(&to, Ty::List(_) | Ty::Set(_) | Ty::Map(..))
             || matches!(&to, Ty::Named(n, _) if n == "MutableList" || n == "ListView");
         collection
+            // ((stage 16 K4) a read-only map entry, which a mutable map's entry is)
+            || matches!(&to, Ty::Pair(..))
             || is_any(&to)
             || api_shared(&to).is_some()
             || api_boxed(&to).is_some()
@@ -3879,9 +3917,35 @@ impl Gen<'_, '_> {
             Ok(made) => return made,
             Err(v) => v,
         };
+        if matches!((from.non_null(), to.non_null()), (Ty::Named(n, _), Ty::Pair(..)) if n == "MutableEntry") {
+            let p = if from.is_nullable() {
+                quote_spanned!(span=> ::core::option::Option::map(#v, |__kz_e| __kz_e.to_pair()))
+            } else {
+                quote_spanned!(span=> (#v).to_pair())
+            };
+            return if to.is_nullable() && !from.is_nullable() {
+                quote_spanned!(span=> ::core::option::Option::Some(#p))
+            } else {
+                p
+            };
+        }
 
         if self.out_coerces(from, to) {
             return self.out_coerce(v, from, to, span);
+        }
+        if self.adapter_coerces(from, to) {
+            return self.adapter_coerce(v, from, to, span);
+        }
+        // ((stage 16 K4) a class's value where its interface of other type arguments is: its own interface's object,
+        // then the adapter)
+        if let Some(own) = self.own_interface_args(from, to)
+            && own != to.non_null()
+            && self.adapter_coerces(&own, to)
+        {
+            let tt = self.rust_of_ty(&own, span);
+            let f = self.fresh("shared", span);
+            let mid = quote_spanned!(span=> { let #f: #tt = ::std::rc::Rc::new(#v); #f });
+            return self.adapter_coerce(mid, &own, to, span);
         }
         let Ty::Named(t, _) = to.non_null() else { return v };
         let v = if api_boxed(&to.non_null()).is_some() {
@@ -4741,7 +4805,7 @@ fn shared_decl(members: &[Member], trait_name: &str, g_use: &TokenStream, span: 
 
 /// The hidden methods a root trait declares, with the defaults an object without a class of its own (an object
 /// expression, a closure) answers with: identity, Kotlin's default text, no other types.
-fn root_hidden(span: Span) -> TokenStream {
+fn root_hidden(span: Span, kt: &TokenStream) -> TokenStream {
     quote_spanned! {span=>
         #[doc(hidden)]
         fn __kz_eq(&self, other: &dyn ::core::any::Any) -> bool {
@@ -4758,6 +4822,15 @@ fn root_hidden(span: Span) -> TokenStream {
         fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
             let _ = to;
             ::core::option::Option::None
+        }
+        // ((stage 16 K4) the object itself and its class: an adapter of the interface's variance gives its object's)
+        #[doc(hidden)]
+        fn __kz_object(&self) -> &dyn ::core::any::Any {
+            #kt::KtObject::as_any(self)
+        }
+        #[doc(hidden)]
+        fn __kz_class(&self) -> #kt::KtRuntimeClass {
+            #kt::KtClassOf::kt_class_of(self)
         }
     }
 }
@@ -4867,3 +4940,25 @@ fn base_path(place: Place, depth: usize, span: Span) -> TokenStream {
 }
 
 use quote::ToTokens;
+
+/// (stage 16 K4) A class's override's argument as its API trait's method gives it: a value the trait lends
+/// (`density: &Density` of `Shape.createOutline`) that the class's own method takes as Kotlin's value (`density:
+/// Density`) a copy of it; else the parameter itself.
+fn lent_value_arg(p: &Param, api: &index::Param, span: Span) -> TokenStream {
+    let n = ident(&snake(&p.name.name), span);
+    let lent = api.ty.trim().strip_prefix('&').map(str::trim).filter(|t| {
+        !t.starts_with("mut ")
+            && !t.starts_with("dyn ")
+            && t.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ':')
+    });
+    let kotlin = p.ty.as_ref().filter(|t| !t.nullable).and_then(|t| match &t.kind {
+        TypeKind::Named(segs) => segs.last().filter(|s| s.args.is_empty()).map(|s| s.name.name.as_str()),
+        _ => None,
+    });
+    match (lent, kotlin) {
+        (Some(l), Some(k)) if l.rsplit("::").next() == Some(index::rust_type(k).unwrap_or(k)) && l != "str" => {
+            quote_spanned!(span=> ::core::clone::Clone::clone(#n))
+        }
+        _ => n.into_token_stream(),
+    }
+}

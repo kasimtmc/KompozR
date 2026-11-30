@@ -19,8 +19,8 @@ mod serialization;
 pub use compose::LocalSavedStateRegistryOwner;
 pub use configuration::{
     PolymorphicBase, PolymorphicModuleBuilder, SavedStateConfiguration, SavedStateConfigurationBuilder, SerialClass,
-    SerializersModule, SerializersModuleBuilder, configured_saver, polymorphic_restorer, remember_serializable,
-    remember_serializable_configured,
+    SerializersModule, SerializersModuleBuilder, configured_saver, polymorphic_restorer, polymorphic_saver,
+    remember_serializable, remember_serializable_configured,
 };
 pub use registry::{SavedStateProvider, SavedStateRegistry, SavedStateRegistryController, SavedStateRegistryOwner};
 pub use serialization::{

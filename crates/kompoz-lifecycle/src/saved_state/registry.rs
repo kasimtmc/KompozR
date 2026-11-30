@@ -10,7 +10,7 @@ use std::rc::{Rc, Weak};
 /// What a component saves its state with (Compose's `SavedStateRegistry.SavedStateProvider`, a fun interface): asked
 /// as its owner's state is saved, what it gives is restored under its key ([`SavedStateRegistry::
 /// consume_restored_state_for_key`]). A closure `|| saved_state(…)` is one.
-pub trait SavedStateProvider: Any {
+pub trait SavedStateProvider: kompoz_runtime::kt::KtClassOf + Any {
     /// The state to save (Kotlin's `saveState()`).
     fn save_state(&self) -> SavedState;
 }

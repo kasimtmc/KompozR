@@ -20,7 +20,7 @@ pub type BringIntoViewFuture = Pin<Box<dyn Future<Output = ()>>>;
 /// A node that brings a rect of a node below it into view (Compose's BringIntoViewModifierNode: a scroll
 /// container scrolls it in, then asks the node above it with [`bring_into_view`]). It hands back a future (it may
 /// animate); what the future needs it takes along.
-pub trait BringIntoViewModifierNode {
+pub trait BringIntoViewModifierNode: kompoz_runtime::kt::KtClassOf {
     /// Brings `bounds()` of `child_coordinates` (in their coordinates) into view.
     fn bring_into_view(&mut self, child_coordinates: LayoutCoordinates, bounds: BoundsProvider) -> BringIntoViewFuture;
 }

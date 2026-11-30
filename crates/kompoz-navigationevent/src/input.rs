@@ -12,7 +12,7 @@ const FORWARD: i32 = NavigationEventTransitionState::TRANSITIONING_FORWARD;
 
 /// What an input hears of its dispatcher (Kotlin's open members of the abstract class `NavigationEventInput`, a
 /// subclass's overrides); each is given the input (Kotlin's `this`: what its `dispatch_on…` calls are made on).
-pub trait NavigationEventInputCallbacks: 'static {
+pub trait NavigationEventInputCallbacks: kompoz_runtime::kt::KtClassOf + 'static {
     /// Added to `dispatcher` (an input is added to one dispatcher at a time).
     fn on_added(&self, input: &NavigationEventInput, dispatcher: &NavigationEventDispatcher) {
         let _ = (input, dispatcher);

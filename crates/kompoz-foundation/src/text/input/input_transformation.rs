@@ -13,7 +13,7 @@ use kompoz_ui::semantics::SemanticsConfiguration;
 use std::rc::Rc;
 
 /// What an input transformation is (Compose's InputTransformation interface members), for one of the app's own.
-pub trait TransformInput {
+pub trait TransformInput: kompoz_runtime::kt::KtClassOf {
     /// Changes `buffer` (the user's edit applied to the field's value; its changes and original text there to read)
     /// to what the field takes; [`revert_all_changes`](TextFieldBuffer::revert_all_changes) refuses the edit.
     fn transform_input(&self, buffer: &mut TextFieldBuffer);
@@ -69,7 +69,7 @@ impl InputTransformation {
     /// One transforming with `transform` (Kotlin's `InputTransformation { … }`).
     pub fn new(transform: impl Fn(&mut TextFieldBuffer) + 'static) -> InputTransformation {
         struct Closure<F>(F);
-        impl<F: Fn(&mut TextFieldBuffer)> TransformInput for Closure<F> {
+        impl<F: Fn(&mut TextFieldBuffer) + 'static> TransformInput for Closure<F> {
             fn transform_input(&self, buffer: &mut TextFieldBuffer) {
                 (self.0)(buffer)
             }

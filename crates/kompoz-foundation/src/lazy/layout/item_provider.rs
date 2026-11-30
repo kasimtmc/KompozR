@@ -12,7 +12,7 @@ use std::ops::Range;
 /// The items of a lazy layout (Compose's LazyLayoutItemProvider): their count, and each one's content, key and
 /// content type. Made anew when the items change (a new one is a new set of items; the layout's items compare it
 /// with the last one through [`same_items`](Self::same_items) to tell whether they compose again).
-pub trait LazyLayoutItemProvider: std::any::Any {
+pub trait LazyLayoutItemProvider: kompoz_runtime::kt::KtClassOf + std::any::Any {
     /// How many items there are (in view or not).
     fn item_count(&self) -> i32;
 

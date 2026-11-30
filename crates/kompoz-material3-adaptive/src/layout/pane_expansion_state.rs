@@ -28,7 +28,7 @@ use std::sync::Arc;
 
 /// What gives a [`PaneExpansionStateKey`] to remember and find a pane expansion state by (Compose's sealed
 /// interface `PaneExpansionStateKeyProvider`): a scaffold's value.
-pub trait PaneExpansionStateKeyProvider {
+pub trait PaneExpansionStateKeyProvider: kompoz_runtime::kt::KtClassOf {
     /// The key of the provider's state.
     fn pane_expansion_state_key(&self) -> PaneExpansionStateKey;
 }

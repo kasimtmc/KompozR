@@ -550,6 +550,9 @@ impl Gen<'_, '_> {
                     let ety = match (&ty, k) {
                         (Ty::Pair(a, _), 0) => (**a).clone(),
                         (Ty::Pair(_, b), 1) => (**b).clone(),
+                        (Ty::Named(n, a), k) if n == "MutableEntry" && k < 2 => {
+                            a.get(k).cloned().unwrap_or(Ty::Unknown)
+                        }
                         // (a state's value and its setter: `val (checked, onCheckedChange) = remember { … }`)
                         (Ty::Named(n, a), 0) if n == "MutableState" && a.len() == 1 => a[0].clone(),
                         (Ty::Named(n, a), 1) if n == "MutableState" && a.len() == 1 => Ty::Fun(Box::new(FunTy {
@@ -706,7 +709,8 @@ impl Gen<'_, '_> {
                             && !matches!(d, Ty::Fun(_))
                             && (super::hierarchy::is_any(&d.non_null())
                                 || self.sealed_of(&d.non_null()).is_some()
-                                || self.collection_coerces(&value_ty, d))
+                                || self.collection_coerces(&value_ty, d)
+                                || self.variance_adapts(&value_ty, d))
                             && self.coerces(&value_ty, d)
                         {
                             let v = self.coerce(v, &value_ty, d, span);
@@ -1064,9 +1068,11 @@ impl Gen<'_, '_> {
             // (a text's characters: Kotlin's `for (c in text)` over a CharSequence)
             let o = self.expr(iterable).ts;
             quote_spanned!(span=> ::core::primitive::str::chars(&#o).collect::<::std::vec::Vec<char>>())
-        } else if matches!(&it_ty, Ty::Map(..))
-            || matches!(&it_ty, Ty::Named(n, _) if n == "MutableMap" || n == "MapView")
-        {
+        } else if matches!(&it_ty, Ty::Named(n, _) if n == "MutableMap" || n == "SnapshotStateMap") {
+            // ((stage 16 K4) a mutable map's entries, Kotlin's `MutableEntry`s of it)
+            let o = self.expr(iterable).ts;
+            quote_spanned!(span=> (#o).entry_list())
+        } else if matches!(&it_ty, Ty::Map(..)) || matches!(&it_ty, Ty::Named(n, _) if n == "MapView") {
             // ((stage 16 K3) a map's entries, pairs)
             let o = self.expr(iterable).ts;
             quote_spanned!(span=> #kt::KtMapExt::entries(&#o))

@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 /// The roles of panes in pane scaffold implementations (Compose's interface `PaneScaffoldRole`): what a scaffold
 /// indexes its panes and their adapted values by. [`ThreePaneScaffoldRole`] is the three-pane scaffolds'.
-pub trait PaneScaffoldRole: Any + fmt::Debug + fmt::Display {
+pub trait PaneScaffoldRole: kompoz_runtime::kt::KtClassOf + Any + fmt::Debug + fmt::Display {
     /// It as `Any` (Kotlin's `as? ThreePaneScaffoldRole`).
     fn as_any(&self) -> &dyn Any;
 

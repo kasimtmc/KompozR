@@ -45,7 +45,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// What a user did to a component (Compose's Interaction): an interface, not a closed set, so components can emit
 /// their own. Interactions go through [`MutableInteractionSource`]s as `Arc<dyn Interaction>`; look at one with
 /// [`downcast_ref`](<dyn Interaction>::downcast_ref).
-pub trait Interaction: Any + Send + Sync + fmt::Debug {}
+pub trait Interaction: kompoz_runtime::kt::KtClassOf + Any + Send + Sync + fmt::Debug {}
 
 impl dyn Interaction {
     /// The interaction as a `T`, if it is one (Compose's `is T`).

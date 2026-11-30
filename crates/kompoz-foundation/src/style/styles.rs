@@ -38,7 +38,7 @@ impl<S: ?Sized> CustomStyle<S> for Rc<dyn CustomStyle<S>> {
 /// A closure `|s: &dyn StyleScope| …` is a style; [`Style`](const@Style) is the empty one, [`then`](Style::then)
 /// and [`combined_style`] combine them. Combined or shared, a style is an `Rc<dyn Style>`, itself a style: equal to
 /// another when it is the same one, or combines equal ones.
-pub trait Style {
+pub trait Style: kompoz_runtime::kt::KtClassOf {
     /// Sets the style's properties on `scope` (Compose's `StyleScope.applyStyle()`).
     fn apply_style(&self, scope: &dyn StyleScope);
 
@@ -73,7 +73,7 @@ pub trait Style {
     }
 }
 
-impl<F: Fn(&dyn StyleScope)> Style for F {
+impl<F: Fn(&dyn StyleScope) + 'static> Style for F {
     fn apply_style(&self, scope: &dyn StyleScope) {
         self(scope)
     }

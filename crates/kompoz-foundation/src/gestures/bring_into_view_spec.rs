@@ -12,7 +12,7 @@ use std::sync::Arc;
 /// `offset` px from the container's start (its leading edge), `size` long, in a container `container_size` long
 /// (positive: forward). By default just enough to show it, nothing if it shows or is bigger than the container.
 /// Shared as `Rc<dyn BringIntoViewSpec>`; equal when their types say so.
-pub trait BringIntoViewSpec: Any + BringIntoViewSpecEq {
+pub trait BringIntoViewSpec: kompoz_runtime::kt::KtClassOf + Any + BringIntoViewSpecEq {
     /// The spring a scrollable animates along to bring things into view (Compose's deprecated
     /// `scrollAnimationSpec`: its customization is no longer supported; the default spring).
     fn scroll_animation_spec(&self) -> Arc<dyn AnimationSpec<f32>> {

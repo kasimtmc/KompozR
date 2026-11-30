@@ -3,7 +3,7 @@
 
 use super::decorated::BackStackList;
 use super::entry_dsl::EntryKeyOf;
-use super::nav_key::{NavKey, note_nav_key, restore_any_nav_key, save_any_nav_key};
+use super::nav_key::{NavKey, note_nav_key, restore_any_key, restore_any_nav_key, save_any_key, save_any_nav_key};
 use kompoz_runtime::kt::{KtIterable, panic_kt};
 use kompoz_runtime::{Saveable, SavedValue, Saver, SnapshotStateList, kompozable, remember_saveable_with};
 use std::fmt;
@@ -222,6 +222,29 @@ impl Saveable for NavBackStack<Rc<dyn NavKey>> {
     }
     fn restore(saved: &SavedValue) -> Option<Self> {
         let keys: Option<Vec<Rc<dyn NavKey>>> = saved.as_list()?.iter().map(restore_any_nav_key).collect();
+        keys.map(NavBackStack::new)
+    }
+}
+
+/// (stage 16 K4) A back stack of keys of Kotlin's `Any` (`NavBackStack<Any>`) is saved with each key's class, as
+/// kotlinx's polymorphic serializer of `Any` allows: a key of a class a configuration's serializers module has
+/// (`polymorphic(Any::class) { subclass(Home::class) }`), or a [`NavKey`]'s seen as `Any` in this process (Android's
+/// reflection finds its class). A key of another class can't be saved (kotlinx's "Serializer for class 'Any' is not
+/// found"): the back stack isn't saved.
+impl Saveable for NavBackStack<Rc<dyn kompoz_runtime::kt::KtObject>> {
+    fn descriptor() -> kompoz_runtime::SerialDescriptor {
+        kompoz_runtime::SerialDescriptor::new(
+            "androidx.navigation3.runtime.NavBackStack",
+            kompoz_runtime::SerialKind::List,
+        )
+    }
+    fn save(&self) -> SavedValue {
+        let saved: Option<Vec<SavedValue>> = self.base.with(|v| v.iter().map(save_any_key).collect());
+        saved.map(SavedValue::list).unwrap_or(SavedValue::Null)
+    }
+    fn restore(saved: &SavedValue) -> Option<Self> {
+        let keys: Option<Vec<Rc<dyn kompoz_runtime::kt::KtObject>>> =
+            saved.as_list()?.iter().map(restore_any_key).collect();
         keys.map(NavBackStack::new)
     }
 }

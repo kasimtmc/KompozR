@@ -52,7 +52,7 @@ impl LazyGridPrefetchResultScope for LazyGridPrefetchResultScopeImpl {
 
 /// How a lazy grid prefetches (Compose's LazyGridPrefetchStrategy): told when it scrolls, when its items in view
 /// change, and asked what to prefetch as a nested layout in an item another layout prefetches.
-pub trait LazyGridPrefetchStrategy: Any {
+pub trait LazyGridPrefetchStrategy: kompoz_runtime::kt::KtClassOf + Any {
     /// The grid scrolled by `delta` (negative forward), `layout_info` its layout now.
     fn on_scroll(&self, scope: &Rc<dyn LazyGridPrefetchScope>, delta: f32, layout_info: &LazyGridLayoutInfo);
     /// The grid measured with other items in view.

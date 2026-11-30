@@ -77,6 +77,50 @@ impl<T: Clone + 'static> BackStackList<T> for kt::ListView<T> {
     }
 }
 
+/// (stage 16 K4) A back stack of keys of one type seen as one of a wider type (Kotlin's covariance of `List<out E>`: a
+/// `NavBackStack<NavKey>` given where a `List<Any>` is, `NavDisplay(backStack, sceneStrategies = listOf(
+/// SceneStrategy<Any>))`): its keys each made a value of the wider type by `widen` as they are read, popped as the
+/// back stack is (the same back stack: Kotlin's one object, never a copy).
+pub struct CovariantBackStack<L, T, U> {
+    stack: L,
+    widen: Rc<dyn Fn(T) -> U>,
+}
+
+impl<L: Clone, T, U> Clone for CovariantBackStack<L, T, U> {
+    fn clone(&self) -> Self {
+        CovariantBackStack { stack: self.stack.clone(), widen: self.widen.clone() }
+    }
+}
+
+impl<L: BackStackList<T>, T, U> CovariantBackStack<L, T, U> {
+    /// `stack` seen as a back stack of `U`s, each key made one by `widen`.
+    pub fn new(stack: L, widen: impl Fn(T) -> U + 'static) -> CovariantBackStack<L, T, U> {
+        CovariantBackStack { stack, widen: Rc::new(widen) }
+    }
+
+    /// The back stack it sees.
+    pub fn stack(&self) -> &L {
+        &self.stack
+    }
+}
+
+impl<L: BackStackList<T>, T, U> BackStackList<U> for CovariantBackStack<L, T, U> {
+    fn keys(&self) -> Vec<U> {
+        self.stack.keys().into_iter().map(|k| (self.widen)(k)).collect()
+    }
+    fn remove_last_key(&self) -> bool {
+        self.stack.remove_last_key()
+    }
+}
+
+/// (stage 16 K4) A back stack of `NavKey`s as one of Kotlin's `Any` (`List<NavKey>` is a `List<Any>`): each key the
+/// same object as a value of `Any` (`nav_key_as_any`).
+pub fn nav_keys_as_any<L: BackStackList<Rc<dyn super::NavKey>>>(
+    stack: L,
+) -> CovariantBackStack<L, Rc<dyn super::NavKey>, Rc<dyn kt::KtObject>> {
+    CovariantBackStack::new(stack, super::nav_key::nav_key_as_any)
+}
+
 impl<T, L: BackStackList<T> + ?Sized> BackStackList<T> for &L {
     fn keys(&self) -> Vec<T> {
         (**self).keys()

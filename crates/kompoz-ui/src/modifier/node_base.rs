@@ -26,7 +26,7 @@ use std::cell::RefCell;
 /// `CompositionLocalConsumerModifierNode.currentValueOf(…)` ([`CompositionLocalConsumerModifierNode::current_value_of`]).
 ///
 /// Kotlin: `abstract class Modifier.Node`
-pub trait ModifierNodeBase: Any {
+pub trait ModifierNodeBase: kompoz_runtime::kt::KtClassOf + Any {
     /// Its base class's part (Kotlin's `Modifier.Node`'s own state): where it is while attached.
     fn modifier_node_impl(&self) -> &ModifierNodeImpl;
 
@@ -201,7 +201,7 @@ pub fn detach_node_base<N: ModifierNodeBase + ModifierNode>(node: &N, cx: &NodeC
 /// A node reading the composition locals where its layout is (Compose's interface
 /// `CompositionLocalConsumerModifierNode`): a class of Kotlin's `Modifier.Node` lists it to read them; a node of
 /// Rust's reads them through its [`NodeCx`].
-pub trait CompositionLocalConsumerModifierNode {
+pub trait CompositionLocalConsumerModifierNode: kompoz_runtime::kt::KtClassOf {
     /// `local`'s value where its layout is (Compose's `currentValueOf`): its default when it isn't attached.
     fn current_value_of<T: Clone + 'static>(&self, local: &'static KompozitionLocal<T>) -> T
     where

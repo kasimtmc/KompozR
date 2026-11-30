@@ -20,7 +20,7 @@ use std::rc::{Rc, Weak};
 
 /// Where an entry's ViewModels are kept (Compose's `NavViewModelStoreProvider`, the controller's, by entry id): what
 /// is cleared when an entry goes for good.
-pub trait NavViewModelStoreProvider: Any {
+pub trait NavViewModelStoreProvider: kompoz_runtime::kt::KtClassOf + Any {
     /// The store of the entry of id `key`, made the first time (Kotlin's `get(key)`).
     fn get(&self, key: &str) -> ViewModelStore;
     /// Clears and forgets the store of the entry of id `key` (Kotlin's `clear(key)`).

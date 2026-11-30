@@ -13,7 +13,7 @@ pub mod datasource {
 }
 
 /// What gives a preview's parameter its values (Compose's interface `PreviewParameterProvider<T>`).
-pub trait PreviewParameterProvider<T> {
+pub trait PreviewParameterProvider<T>: kompoz_runtime::kt::KtClassOf {
     /// The values, in order (Compose's `values`, a `Sequence` there).
     fn values(&self) -> Vec<T>;
 
@@ -123,7 +123,7 @@ impl<T: Clone> CollectionPreviewParameterProvider<T> {
     }
 }
 
-impl<T: Clone> PreviewParameterProvider<T> for CollectionPreviewParameterProvider<T> {
+impl<T: Clone + 'static> PreviewParameterProvider<T> for CollectionPreviewParameterProvider<T> {
     fn values(&self) -> Vec<T> {
         CollectionPreviewParameterProvider::values(self)
     }

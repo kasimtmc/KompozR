@@ -55,7 +55,7 @@ pub fn ShortNavigationBar(
 /// The short navigation bar of an override (Compose's experimental `ShortNavigationBarOverride`): what makes
 /// every [`ShortNavigationBar`] below a [`LocalShortNavigationBarOverride`] providing it, from the scope's
 /// arguments.
-pub trait ShortNavigationBarOverride {
+pub trait ShortNavigationBarOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the bar of `scope`'s arguments (Compose's `ShortNavigationBarOverrideScope.ShortNavigationBar()`).
     fn ShortNavigationBar(&self, scope: &ShortNavigationBarOverrideScope);
 }

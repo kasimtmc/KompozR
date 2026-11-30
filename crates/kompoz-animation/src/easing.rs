@@ -13,7 +13,7 @@ use std::sync::{Arc, OnceLock};
 /// Maps a fraction of an animation's time (0..1) to a fraction of its way (Compose's `fun interface Easing`): 0 and
 /// 1 to themselves, between them anything (past 0..1 too: an overshoot). A closure `Fn(f32) -> f32` is one. Specs
 /// keep them as `Arc<dyn Easing>`.
-pub trait Easing: Send + Sync + 'static {
+pub trait Easing: kompoz_runtime::kt::KtClassOf + Send + Sync + 'static {
     /// The fraction of the way at `fraction` of the time.
     fn transform(&self, fraction: f32) -> f32;
 

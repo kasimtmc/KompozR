@@ -86,11 +86,11 @@ impl KeyCommand {
 }
 
 /// Maps key events to commands (Compose's KeyMapping).
-pub trait KeyMapping {
+pub trait KeyMapping: kompoz_runtime::kt::KtClassOf {
     fn map(&self, event: &KeyEvent) -> Option<KeyCommand>;
 }
 
-impl<F: Fn(&KeyEvent) -> Option<KeyCommand>> KeyMapping for F {
+impl<F: Fn(&KeyEvent) -> Option<KeyCommand> + 'static> KeyMapping for F {
     fn map(&self, event: &KeyEvent) -> Option<KeyCommand> {
         self(event)
     }

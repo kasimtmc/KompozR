@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 /// Kotlin's `Any`: a value whose class can be asked at run time (`x is T`, `x as T`). Every `'static` type is one;
 /// a value held as `Rc<dyn KtObject>` (what Kotlin types `Any`) is cast with [`<dyn KtObject>::kt_as`].
-pub trait KtObject: Any {
+pub trait KtObject: Any + KtClassOf {
     /// The value as Rust's `Any` (what a cast downcasts).
     fn as_any(&self) -> &dyn Any;
 
@@ -57,8 +57,9 @@ impl<T: Any + Clone> KtAs<T> for dyn KtObject {
     }
 }
 
-/// Kotlin's `toString()` of a value of `Any`: a string's, a number's, a boolean's or a char's text, else its
-/// class's name and an identity hash (a value of `Any` whose text its class gives is held as its interface's).
+/// Kotlin's `toString()` of a value of `Any`: a string's, a number's, a boolean's or a char's text, a registered
+/// class's ([`kt_any_class_of`]), else its class's name and an identity hash (a value of `Any` whose text its class
+/// gives is held as its interface's).
 impl KtToString for dyn KtObject {
     fn kt_write(&self, out: &mut String) {
         let any = self.as_any();
@@ -70,13 +71,17 @@ impl KtToString for dyn KtObject {
             )*};
         }
         shown!(String, &'static str, i32, i64, f32, f64, bool, char, u8, u16, u32, u64, i8, i16, usize);
+        if let Some(c) = kt_any_class(any.type_id()) {
+            return (c.write)(any, out);
+        }
         out.push_str(&default_to_string(self.kt_class_name(), any as *const dyn Any as *const ()));
     }
 }
 
 /// Kotlin's `==` of two values of `Any` (a data class's property of `Any`, `TopLevelRoute(route: Any, …)`): the same
-/// object, or equal strings, numbers, booleans or chars (their classes' `equals`); values of other classes are equal
-/// when they are the one object (their `equals` isn't known through `Any` here).
+/// object, or equal strings, numbers, booleans or chars (their classes' `equals`), or (stage 16 K4) equal values of a
+/// registered class ([`kt_any_class_of`]); values of other classes are equal when they are the one object (their
+/// `equals` isn't known through `Any` here).
 /// (Of any lifetimes: a derived `==` of a field `Rc<dyn KtObject>` compares through them.)
 impl<'a, 'b> PartialEq<dyn KtObject + 'b> for dyn KtObject + 'a {
     fn eq(&self, other: &(dyn KtObject + 'b)) -> bool {
@@ -92,6 +97,11 @@ impl<'a, 'b> PartialEq<dyn KtObject + 'b> for dyn KtObject + 'a {
             )*};
         }
         same!(String, &'static str, i32, i64, f32, f64, bool, char, u8, u16, u32, u64, i8, i16, usize);
+        if a.type_id() == b.type_id()
+            && let Some(c) = kt_any_class(a.type_id())
+        {
+            return (c.eq)(a, b);
+        }
         false
     }
 }
@@ -237,12 +247,19 @@ pub fn kt_is<T, V: KtAs<T> + ?Sized>(value: &V) -> bool {
 
 /// A `val` property of a class: set once while the object is made (its initializer, or the constructor's
 /// parameter), read after. Reading it before (a member function an `init` block calls reading a property declared
-/// after it) is an error, where Kotlin reads the type's default.
-pub struct KtVal<T>(OnceCell<T>);
+/// after it) is an error, where Kotlin reads the type's default. (Stage 16 K4) Or a view of another object's
+/// property ([`view`](Self::view)): what an adapter of a class's variance reads its object's through.
+pub struct KtVal<T>(OnceCell<T>, Option<Box<dyn Fn() -> T>>);
 
 impl<T> KtVal<T> {
     pub const fn new() -> KtVal<T> {
-        KtVal(OnceCell::new())
+        KtVal(OnceCell::new(), None)
+    }
+
+    /// (stage 16 K4) A view: its value what `read` gives each time it is read (another object's property, mapped:
+    /// `Box<Dog>`'s `item` seen as `Box<Animal>`'s).
+    pub fn view(read: impl Fn() -> T + 'static) -> KtVal<T> {
+        KtVal(OnceCell::new(), Some(Box::new(read)))
     }
 
     /// Sets it (as the object is made).
@@ -255,6 +272,9 @@ impl<T> KtVal<T> {
     /// Its value, lent.
     #[track_caller]
     pub fn with<R>(&self, f: impl FnOnce(&T) -> R) -> R {
+        if let Some(read) = &self.1 {
+            return f(&read());
+        }
         match self.0.get() {
             Some(v) => f(v),
             None => panic_kt("UninitializedPropertyAccessException", "a property read before it was initialized"),
@@ -287,22 +307,38 @@ impl<T> Default for KtVal<T> {
     }
 }
 
-/// A `var` property of a class: set while the object is made, read and written after.
-pub struct KtVar<T>(RefCell<Option<T>>);
+/// A `var` property of a class: set while the object is made, read and written after. (Stage 16 K4) Or a view of
+/// another object's property ([`view`](Self::view)), read and written through.
+pub struct KtVar<T>(RefCell<Option<T>>, Option<VarView<T>>);
+
+/// What a [`KtVar`] view reads and writes through.
+type VarView<T> = (Box<dyn Fn() -> T>, Box<dyn Fn(T)>);
 
 impl<T> KtVar<T> {
     pub const fn new() -> KtVar<T> {
-        KtVar(RefCell::new(None))
+        KtVar(RefCell::new(None), None)
+    }
+
+    /// (stage 16 K4) A view: read by `read`, written by `write` (another object's property: an adapter of a class's
+    /// variance changing its object's).
+    pub fn view(read: impl Fn() -> T + 'static, write: impl Fn(T) + 'static) -> KtVar<T> {
+        KtVar(RefCell::new(None), Some((Box::new(read), Box::new(write))))
     }
 
     /// Sets it (as the object is made, or later: Kotlin's assignment).
     pub fn set(&self, value: T) {
+        if let Some((_, write)) = &self.1 {
+            return write(value);
+        }
         *self.0.borrow_mut() = Some(value);
     }
 
     /// Its value, lent (not across a write of it).
     #[track_caller]
     pub fn with<R>(&self, f: impl FnOnce(&T) -> R) -> R {
+        if let Some((read, _)) = &self.1 {
+            return f(&read());
+        }
         match &*self.0.borrow() {
             Some(v) => f(v),
             None => panic_kt("UninitializedPropertyAccessException", "a property read before it was initialized"),
@@ -562,6 +598,132 @@ pub fn kt_class_names(id: std::any::TypeId) -> Option<KtClassNames> {
     CLASS_NAMES.with(|n| n.borrow().get(&id).copied())
 }
 
+// ---- the class of an object held as an interface (stage 16 K4) ----
+
+/// The class of a value at run time (what Kotlin's `x::class` is of): its Rust type, by id and by name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct KtRuntimeClass {
+    pub type_id: std::any::TypeId,
+    /// Rust's name of the type, with its path (`kompoz_foundation::shape::RoundedCornerShape`).
+    pub rust_name: &'static str,
+}
+
+impl KtRuntimeClass {
+    /// The class of type `T`.
+    pub fn of<T: Any + ?Sized>() -> KtRuntimeClass {
+        KtRuntimeClass { type_id: std::any::TypeId::of::<T>(), rust_name: std::any::type_name::<T>() }
+    }
+
+    /// Kotlin's names of the class: those the Kotlin syntax said for a class of its own ([`kt_class_named`]), none
+    /// for an object expression's own class (Rust's `__Kz…`, which Kotlin doesn't name); `None` for a class of Rust's
+    /// (the API's), whose names are its Rust type's.
+    pub fn kotlin_names(&self) -> Option<KtClassNames> {
+        kt_class_names(self.type_id).or_else(|| {
+            self.simple_rust_name().starts_with("__Kz").then_some(KtClassNames { simple: None, qualified: None })
+        })
+    }
+
+    /// Rust's name of the type without its path and type arguments (`RoundedCornerShape`).
+    pub fn simple_rust_name(&self) -> &'static str {
+        let path = self.rust_name.split('<').next().unwrap_or(self.rust_name);
+        path.rsplit("::").next().unwrap_or(path)
+    }
+}
+
+/// What a value's class is asked through (Kotlin's `x::class`), the object's own also where it is held as a trait
+/// object: every sized `'static` type has it, and the API's traits standing for Kotlin's interfaces and abstract
+/// classes have it as a supertrait (`Shape: KtClassOf + …`), so that a `dyn Shape` answers with its object's class
+/// through its vtable (`RoundedCornerShape`, not the `Arc` holding it). Its one method has a name of its own: many of
+/// those traits have their own `as_any`, which a `KtObject` supertrait would make ambiguous.
+pub trait KtClassOf {
+    /// The value's class (call it on the object — `&*shape` of an `Arc<dyn Shape>` —, not on what holds it).
+    #[doc(hidden)]
+    fn kt_class_of(&self) -> KtRuntimeClass;
+}
+
+impl<T: Any> KtClassOf for T {
+    fn kt_class_of(&self) -> KtRuntimeClass {
+        KtRuntimeClass::of::<T>()
+    }
+}
+
+// ---- Kotlin's `equals`/`toString()` of the values of a class held as `Any` (stage 16 K4) ----
+
+/// What Kotlin's `==`, `toString()` and `hashCode()` of a value of `Any` are for one class: its `equals` (given
+/// another value of the class), its `toString()`, its `hashCode()`. Registered by what holds such values as `Any`
+/// ([`kt_any_class_of`]: navigation3's keys of any type, `NavDisplay<Any>`'s), so that two keys of one data class
+/// are equal as Kotlin's are, a key's text is its class's.
+#[derive(Clone, Copy)]
+pub struct KtAnyClass {
+    pub eq: fn(&dyn Any, &dyn Any) -> bool,
+    pub write: fn(&dyn Any, &mut String),
+    pub hash: fn(&dyn Any) -> i32,
+}
+
+thread_local! {
+    static ANY_CLASSES: RefCell<std::collections::HashMap<std::any::TypeId, KtAnyClass>> =
+        RefCell::new(std::collections::HashMap::new());
+}
+
+/// Says what Kotlin's `==`, `toString()` and `hashCode()` of `T`'s values are when they are held as `Any`
+/// (`Rc<dyn KtObject>`, whose own `==` knows only Kotlin's standard types and identity).
+pub fn kt_any_class_of<T: Any + PartialEq + fmt::Debug>() {
+    fn eq<T: Any + PartialEq>(a: &dyn Any, b: &dyn Any) -> bool {
+        matches!((a.downcast_ref::<T>(), b.downcast_ref::<T>()), (Some(x), Some(y)) if x == y)
+    }
+    fn write<T: Any + fmt::Debug>(a: &dyn Any, out: &mut String) {
+        if let Some(v) = a.downcast_ref::<T>() {
+            out.push_str(&format!("{v:?}"));
+        }
+    }
+    fn hash<T: Any + fmt::Debug>(a: &dyn Any) -> i32 {
+        // (Kotlin's contract: equal values, equal hashes — a value's text is its class's, equal for equal values)
+        let mut s = String::new();
+        write::<T>(a, &mut s);
+        s.kt_hash_code()
+    }
+    kt_register_any_class(std::any::TypeId::of::<T>(), KtAnyClass { eq: eq::<T>, write: write::<T>, hash: hash::<T> });
+}
+
+/// [`kt_any_class_of`] of the class of type `id`, its functions given (the first registration of a class holds).
+pub fn kt_register_any_class(id: std::any::TypeId, class: KtAnyClass) {
+    ANY_CLASSES.with(|c| {
+        c.borrow_mut().entry(id).or_insert(class);
+    });
+}
+
+/// The registered `equals`/`toString()`/`hashCode()` of the class of type `id` ([`kt_any_class_of`]).
+pub fn kt_any_class(id: std::any::TypeId) -> Option<KtAnyClass> {
+    ANY_CLASSES.with(|c| c.borrow().get(&id).copied())
+}
+
+/// Kotlin's `hashCode()` of a value of `Any`: a standard type's own, a registered class's ([`kt_any_class_of`]), else
+/// its identity's.
+impl KtHashCode for dyn KtObject {
+    fn kt_hash_code(&self) -> i32 {
+        let any = self.as_any();
+        macro_rules! own {
+            ($($t:ty),*) => {$(
+                if let Some(v) = any.downcast_ref::<$t>() {
+                    return v.kt_hash_code();
+                }
+            )*};
+        }
+        own!(String, i32, i64, bool, char);
+        if let Some(c) = kt_any_class(any.type_id()) {
+            return (c.hash)(any);
+        }
+        (any as *const dyn Any as *const () as usize) as i32
+    }
+}
+
+impl fmt::Debug for dyn KtObject {
+    /// Kotlin's `toString()`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.kt_to_string())
+    }
+}
+
 /// Kotlin's default `toString()` of an object of class `name` (`Ledger@1b6d3586`): its class's name and an
 /// identity hash (the object's address here).
 pub fn default_to_string(name: &str, address: *const ()) -> String {
@@ -581,6 +743,35 @@ mod tests {
         // (through the `Rc`: an `Rc` is a `KtObject` of its own)
         assert_eq!((*v).kt_class_name(), "i32");
         assert!(kt_is::<i32, _>(&3_i32));
+    }
+
+    #[test]
+    fn registered_classes_held_as_any() {
+        #[derive(PartialEq, Debug)]
+        struct Key(i32);
+        let (a, b): (Rc<dyn KtObject>, Rc<dyn KtObject>) = (Rc::new(Key(1)), Rc::new(Key(1)));
+        assert!(*a != *b);
+        kt_any_class_of::<Key>();
+        assert!(*a == *b && *a != *(Rc::new(Key(2)) as Rc<dyn KtObject>));
+        assert_eq!(a.kt_to_string(), "Key(1)");
+        assert_eq!(a.kt_hash_code(), b.kt_hash_code());
+        assert_eq!(format!("{:?}", &*a), "Key(1)");
+    }
+
+    #[test]
+    fn views_read_and_write_through() {
+        let a: Rc<KtVar<i32>> = Rc::new(KtVar::new());
+        a.set(1);
+        let (r, w) = (a.clone(), a.clone());
+        let v = KtVar::view(move || r.get() * 10, move |x| w.set(x / 10));
+        assert_eq!(v.get(), 10);
+        v.set(50);
+        assert_eq!(a.get(), 5);
+        let s = Rc::new(KtVal::new());
+        s.init(String::from("a"));
+        let t = s.clone();
+        let u = KtVal::view(move || t.get() + "!");
+        assert_eq!(u.get(), "a!");
     }
 
     #[test]
@@ -619,5 +810,67 @@ mod tests {
         assert_eq!(kt_dyn_as::<String>(&a, || None), None);
         let b = A(1);
         assert!(kt_same_object(&a, &a) && !kt_same_object(&a, &b));
+    }
+}
+
+#[cfg(test)]
+mod class_of_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    /// An interface of the API's kind: its trait objects tell their objects' classes.
+    trait Outline: KtClassOf {
+        fn sides(&self) -> u32;
+    }
+    /// One below it, its class asked through the root's method.
+    trait Rounded: Outline {}
+
+    struct Square;
+    impl Outline for Square {
+        fn sides(&self) -> u32 {
+            4
+        }
+    }
+    struct Pill<T>(T);
+    impl<T: 'static> Outline for Pill<T> {
+        fn sides(&self) -> u32 {
+            0
+        }
+    }
+    impl<T: 'static> Rounded for Pill<T> {}
+    struct __KzObject1;
+
+    #[test]
+    fn trait_objects_tell_their_objects_class() {
+        let a: Arc<dyn Outline> = Arc::new(Square);
+        let b: Rc<dyn Rounded> = Rc::new(Pill(1_u8));
+        let c: Box<dyn Outline> = Box::new(Square);
+        assert_eq!(a.sides() + b.sides(), 4);
+        let (ca, cb, cc) = ((*a).kt_class_of(), (*b).kt_class_of(), (*c).kt_class_of());
+        assert_eq!(ca.type_id, std::any::TypeId::of::<Square>());
+        assert_eq!(ca, cc);
+        assert_eq!(ca, KtRuntimeClass::of::<Square>());
+        assert_eq!(ca.simple_rust_name(), "Square");
+        assert!(ca.rust_name.ends_with("::Square"));
+        assert_eq!(cb.type_id, std::any::TypeId::of::<Pill<u8>>());
+        assert_eq!(cb.simple_rust_name(), "Pill");
+        // (asked of what holds it, the holder's: the object is reached through `&*`)
+        assert_eq!(a.kt_class_of().simple_rust_name(), "Arc");
+        // (a value of `Any` too)
+        let any: Rc<dyn KtObject> = Rc::new(Square);
+        assert_eq!((*any).kt_class_of(), ca);
+        assert_eq!(5_i32.kt_class_of().rust_name, "i32");
+    }
+
+    #[test]
+    fn kotlin_names_of_the_users_classes() {
+        struct Named;
+        let class = KtRuntimeClass::of::<Named>();
+        assert_eq!(class.kotlin_names(), None);
+        kt_class_named::<Named>(Some("Box"), None);
+        assert_eq!(class.kotlin_names(), Some(KtClassNames { simple: Some("Box"), qualified: None }));
+        // (an object expression's class: no names)
+        assert_eq!(__KzObject1.kt_class_of().kotlin_names(), Some(KtClassNames { simple: None, qualified: None }));
+        assert_eq!(Square.kt_class_of().kotlin_names(), None);
     }
 }

@@ -252,7 +252,7 @@ pub struct EngineContext {
 }
 
 /// A page engine (C++'s `detail::WebEngine`): made and called on the UI thread.
-pub trait WebEngine {
+pub trait WebEngine: kompoz_runtime::kt::KtClassOf {
     /// The page's size in px, at `scale` px a dp.
     fn resize(&mut self, width_px: i32, height_px: i32, scale: f32);
     /// Where the page is in the window, px (a platform view laid out there: its keyboard, selection handles and
@@ -331,7 +331,7 @@ pub trait WebEngine {
 pub type WebEngineFactory = Rc<dyn Fn(EngineEvents, &EngineContext) -> Option<Box<dyn WebEngine>>>;
 
 /// The platform's cookie store (its WebViews'): each call's `done` callable from any thread.
-pub trait WebCookieStore {
+pub trait WebCookieStore: kompoz_runtime::kt::KtClassOf {
     fn set(&self, url: &str, cookie: &Cookie, done: Box<dyn FnOnce() + Send>);
     fn get(&self, url: &str, done: Box<dyn FnOnce(Vec<Cookie>) + Send>);
     fn remove_all(&self, done: Box<dyn FnOnce() + Send>);

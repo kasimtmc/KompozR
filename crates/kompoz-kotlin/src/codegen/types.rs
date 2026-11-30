@@ -121,11 +121,13 @@ impl Gen<'_, '_> {
                     "Set" => Ty::Set(Box::new(first())),
                     "Map" => Ty::Map(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
                     "Pair" => Ty::Pair(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
-                    // ((stage 16) a map's entry: what its iteration gives, a pair (`key`, `value`))
-                    "Entry" | "MutableEntry"
-                        if segs.len() > 1 && matches!(segs[0].name.name.as_str(), "Map" | "MutableMap") =>
-                    {
+                    // ((stage 16) a read-only map's entry: what its iteration gives, a pair (`key`, `value`))
+                    "Entry" if segs.len() > 1 && segs[0].name.name == "Map" => {
                         Ty::Pair(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown)))
+                    }
+                    // ((stage 16 K4) a mutable map's: `kt::MutableEntry`, its `setValue` the map's)
+                    "MutableEntry" if segs.len() > 1 && segs[0].name.name == "MutableMap" => {
+                        Ty::Named("MutableEntry".into(), vec![first(), args.get(1).cloned().unwrap_or(Ty::Unknown)])
                     }
                     "IntRange" => Ty::Range(Box::new(Ty::Int)),
                     "ClosedFloatingPointRange" | "ClosedRange" => Ty::ClosedRange(Box::new(first())),
@@ -265,12 +267,16 @@ impl Gen<'_, '_> {
         if segs.len() > 1 && !segs[..segs.len() - 1].iter().all(|s| s.name.name.starts_with(char::is_lowercase)) {
             // (a nested type Rust names otherwise, by its doc line: `Arrangement.Vertical` → `VerticalArrangement`)
             let kotlin = segs.iter().map(|s| s.name.name.as_str()).collect::<Vec<_>>().join(".");
-            // ((stage 16) Kotlin's map entry: what a map's iteration gives, `(K, V)` (its `key`/`value` the kt
-            // shims'))
+            // ((stage 16) Kotlin's map entry: what a read-only map's iteration gives, `(K, V)` (its `key`/`value` the
+            // kt shims'); (K4) a mutable map's `kt::MutableEntry<K, V>`)
             if matches!(kotlin.as_str(), "Map.Entry" | "MutableMap.MutableEntry")
                 && let [TypeArg::Type { ty: k, .. }, TypeArg::Type { ty: v, .. }] = segs[segs.len() - 1].args.as_slice()
             {
                 let (k, v) = (self.rust_type(k, TypePos::Value), self.rust_type(v, TypePos::Value));
+                if kotlin == "MutableMap.MutableEntry" {
+                    let kt = self.kt(span);
+                    return quote_spanned!(span=> #kt::MutableEntry<#k, #v>);
+                }
                 return quote_spanned!(span=> (#k, #v));
             }
             if let Some(rust) = crate::index::rust_type(&kotlin)

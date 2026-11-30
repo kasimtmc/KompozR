@@ -11,14 +11,14 @@ use std::rc::Rc;
 
 /// A node that takes key events on the focused path (Compose's KeyInputModifierNode): previews on the way down
 /// (`on_pre_key_event`), then events on the way up (`on_key_event`); true takes the event.
-pub trait KeyInputModifierNode {
+pub trait KeyInputModifierNode: kompoz_runtime::kt::KtClassOf {
     fn on_key_event(&mut self, event: &KeyEvent) -> bool;
     fn on_pre_key_event(&mut self, event: &KeyEvent) -> bool;
 }
 
 /// A node that sees a hardware key before a software keyboard does (Compose's
 /// SoftKeyboardInterceptionModifierNode): previews down, then events up; true takes it.
-pub trait SoftKeyboardInterceptionModifierNode {
+pub trait SoftKeyboardInterceptionModifierNode: kompoz_runtime::kt::KtClassOf {
     fn on_intercept_key_before_soft_keyboard(&mut self, event: &KeyEvent) -> bool;
     fn on_pre_intercept_key_before_soft_keyboard(&mut self, event: &KeyEvent) -> bool;
 }
@@ -34,7 +34,7 @@ pub struct RotaryScrollEvent {
 
 /// A node that takes rotary input on the focused path (Compose's RotaryInputModifierNode): previews down, then
 /// events up; true takes it.
-pub trait RotaryInputModifierNode {
+pub trait RotaryInputModifierNode: kompoz_runtime::kt::KtClassOf {
     fn on_rotary_scroll_event(&mut self, event: &RotaryScrollEvent) -> bool;
     fn on_pre_rotary_scroll_event(&mut self, event: &RotaryScrollEvent) -> bool;
 }

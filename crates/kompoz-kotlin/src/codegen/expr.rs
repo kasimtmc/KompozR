@@ -476,6 +476,19 @@ impl Gen<'_, '_> {
         }
         let span = self.span(loc);
         let (at, bt) = (self.peek_ty(lhs).non_null(), self.peek_ty(rhs).non_null());
+        // ((stage 16 K4) two objects of one interface of other type arguments — one seen through its variance's
+        // adapter —: the same object only when they are one allocation, the adapter never the object it adapts)
+        if self.other_arguments_of_one_plain_class(&at, &bt) {
+            let (a, b) = (self.expr(lhs).ts, self.expr(rhs).ts);
+            let ts = quote_spanned!(span=> ::std::rc::Rc::as_ptr(&#a.__kz_this) as *const () == ::std::rc::Rc::as_ptr(&#b.__kz_this) as *const ());
+            return Out::plain(if same { ts } else { quote_spanned!(span=> !#ts) }, Ty::Bool);
+        }
+        if self.other_arguments_of_one_interface(&at, &bt) {
+            let (a, b) = (self.expr(lhs).ts, self.expr(rhs).ts);
+            let ts =
+                quote_spanned!(span=> ::core::ptr::addr_eq(::std::rc::Rc::as_ptr(&#a), ::std::rc::Rc::as_ptr(&#b)));
+            return Out::plain(if same { ts } else { quote_spanned!(span=> !#ts) }, Ty::Bool);
+        }
         let pointer = |t: &Ty| match t {
             Ty::Named(n, a) if matches!(n.as_str(), "Rc" | "Arc") && a.len() == 1 => Some(n.clone()),
             _ => None,
@@ -1342,7 +1355,7 @@ impl Gen<'_, '_> {
     /// A class literal, `r::class` (kotlin.reflect's KClass): of a type — a ViewModel's what a factory makes
     /// (`KClass::of`), another type's (`KClass::of_type`: a user's class that isn't one, Kotlin's standard types) —, or
     /// (stage 16) of a value, Kotlin's `x::class`/`this::class`: its runtime class (`KClass::of_value`; an object held
-    /// by one of the user's interfaces or open classes its own class's).
+    /// by one of the user's interfaces or open classes, or by one of the API's, its own class's).
     fn class_literal(&mut self, r: &Expr, loc: Loc) -> Out {
         let span = self.span(loc);
         let kclass = Ty::Named("KClass".into(), Vec::new());
@@ -1417,9 +1430,18 @@ impl Gen<'_, '_> {
         let o = self.expr(r);
         let v = o.ts;
         // (a value of the user's interface or open class: its `Rc<dyn …>`, whose object's class is asked)
-        // (and Kotlin's `Any`, an `Rc<dyn KtObject>`)
+        // (and Kotlin's `Any`, an `Rc<dyn KtObject>`; (stage 16 K4) an API interface's object, `Arc<dyn Shape>`)
         let shared_user = ty.owner().and_then(|o| self.user_class_rust(o)).is_some_and(|c| c.is_dyn())
-            || ty.owner() == Some("KtObject");
+            || ty.owner() == Some("KtObject")
+            || api_class_of(&ty);
+        // ((stage 16 K4) an object of the user's interface or open class: the class it says it is of — an adapter of
+        // an interface's variance its object's)
+        if !matches!(r.kind, ExprKind::This { .. })
+            && !ty.is_nullable()
+            && ty.owner().and_then(|o| self.user_class_rust(o)).is_some_and(|c| c.is_dyn())
+        {
+            return Out::plain(quote_spanned!(span=> KClass::of_runtime_class((#v).__kz_class())), kclass);
+        }
         let lent = if matches!(r.kind, ExprKind::This { .. }) && v.to_string() == "self" {
             quote_spanned!(span=> #v)
         } else if shared_user {
@@ -1598,6 +1620,18 @@ impl Gen<'_, '_> {
                     }
                 };
                 let (at, bt) = (a.ty.clone(), b.ty.clone());
+                // ((stage 16 K4) two objects of one interface of other type arguments, one seen through its
+                // variance's adapter: the first's `equals` of the second's object)
+                if self.other_arguments_of_one_plain_class(&at, &bt) {
+                    let (x, y) = (a.ts, b.ts);
+                    let ts = quote_spanned!(span=> #x.__kz_id() == #y.__kz_id());
+                    return Out::plain(if eq { ts } else { quote_spanned!(span=> !#ts) }, Ty::Bool);
+                }
+                if self.other_arguments_of_one_interface(&at, &bt) {
+                    let (x, y) = (a.ts, b.ts);
+                    let ts = quote_spanned!(span=> (*#x).__kz_eq((*#y).__kz_object()));
+                    return Out::plain(if eq { ts } else { quote_spanned!(span=> !#ts) }, Ty::Bool);
+                }
                 // ((stage 14 FINAL-T) a value compared with one of `Any`/`Any?`, `Money(5) == m`: Kotlin's `equals`
                 // of the value's class — the other a value of it equal to it —, null equal to null)
                 let any = |t: &Ty| super::hierarchy::is_any(&t.non_null());
@@ -3174,4 +3208,17 @@ pub(crate) fn lambda_operand(e: &Expr) -> bool {
         ExprKind::Annotated { expr, .. } | ExprKind::Paren(expr) => lambda_operand(expr),
         _ => false,
     }
+}
+
+/// (stage 16 K4) Whether a value of type `ty` is an object held as one of the API's traits that tell their objects'
+/// classes (`Arc<dyn Shape>`, `Box<dyn ModifierNode>`: a trait whose supertraits reach `kt::KtClassOf`): its
+/// `::class` is asked of the object (`&*v`), not of what holds it.
+fn api_class_of(ty: &Ty) -> bool {
+    // (typed as its holder, or as the interface itself — Kotlin's type of a local, a parameter —, which the API's
+    // trait is held as; not a type implementing it, whose supertypes reach it too)
+    let held = super::hierarchy::api_shared(ty).or_else(|| super::hierarchy::api_boxed(ty)).or_else(|| match ty {
+        Ty::Named(n, _) if trait_object(n).is_some() && !index::overlay::is_interface(n) => Some(n.clone()),
+        _ => None,
+    });
+    held.is_some_and(|t| index::deref_chain(&t).contains(&"KtClassOf"))
 }

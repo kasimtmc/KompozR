@@ -17,7 +17,7 @@ use std::rc::Rc;
 /// is composed in the one that is the latest target. [`previous_entries`](Self::previous_entries) are the entries
 /// after a back: their scene is what predictive back shows. Scenes compare structurally (Kotlin: a data class, or
 /// `equals`): `#[derive(PartialEq)]`. An [`OverlayScene`] says it is one ([`as_overlay_scene`](Self::as_overlay_scene)).
-pub trait Scene<T>: DynEq + fmt::Debug + 'static {
+pub trait Scene<T>: kompoz_runtime::kt::KtClassOf + DynEq + fmt::Debug + 'static {
     /// What identifies it among the scenes of its type (with its type: the key of `NavDisplay`'s animation).
     fn key(&self) -> SlotKey;
 
@@ -125,7 +125,7 @@ pub fn SceneStrategyScope<T>() -> SceneStrategyScope<T> {
 /// What calculates a scene from the back stack's entries (Compose's fun interface `SceneStrategy`): a scene showing
 /// some of the last entries, or none (then the next strategy is asked; at the end, a single pane). A closure
 /// `|scope, entries| …` is one (Kotlin's `SceneStrategy { entries -> … }`, `this` the scope).
-pub trait SceneStrategy<T>: 'static {
+pub trait SceneStrategy<T>: kompoz_runtime::kt::KtClassOf + 'static {
     /// The scene of `entries` this strategy shows, if it shows one (Compose's `SceneStrategyScope<T>.calculateScene`).
     fn calculate_scene(&self, scope: &SceneStrategyScope<T>, entries: Vec<NavEntry<T>>) -> Option<Rc<dyn Scene<T>>>;
 }
@@ -273,7 +273,7 @@ pub fn SceneDecoratorStrategyScope<T>() -> SceneDecoratorStrategyScope<T> {
 /// What decorates a scene with another (Compose's fun interface `SceneDecoratorStrategy`): the scene it gives may
 /// show the given one's content or not. Overlay scenes aren't decorated (they are animated apart). A closure `|scope,
 /// scene| …` is one.
-pub trait SceneDecoratorStrategy<T>: 'static {
+pub trait SceneDecoratorStrategy<T>: kompoz_runtime::kt::KtClassOf + 'static {
     /// `scene` decorated (Compose's `SceneDecoratorStrategyScope<T>.decorateScene`).
     fn decorate_scene(&self, scope: &SceneDecoratorStrategyScope<T>, scene: Rc<dyn Scene<T>>) -> Rc<dyn Scene<T>>;
 }

@@ -12,7 +12,7 @@ use std::sync::Arc;
 /// The state of a three-pane scaffold (Compose's sealed class `ThreePaneScaffoldState`): the value it is at, the one
 /// it is going to, how far it is between them, whether a predictive back gesture moves it.
 /// [`MutableThreePaneScaffoldState`] is the one an app moves; a navigator gives one too.
-pub trait ThreePaneScaffoldState {
+pub trait ThreePaneScaffoldState: kompoz_runtime::kt::KtClassOf {
     /// The value it is at (the transition's current state).
     fn current_state(&self) -> ThreePaneScaffoldValue;
 

@@ -370,7 +370,7 @@ impl<S: Clone + PartialEq> Segment<S> {
 
 /// A [`Transition`] of any state's type (Compose's `Transition<*>`): what [`Transition::transitions`] lists. Downcast
 /// with [`Transition::from_any`].
-pub trait AnyTransition {
+pub trait AnyTransition: kompoz_runtime::kt::KtClassOf {
     /// Its label (tools show it).
     fn label(&self) -> Option<String>;
     /// Whether any of its animations runs.

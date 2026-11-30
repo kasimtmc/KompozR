@@ -13,13 +13,13 @@ use std::rc::Rc;
 /// matcher declares a request must have (a request may have more). A closure `Fn(&DeepLinkRequest) -> bool` is one.
 ///
 /// Kotlin: `DeepLinkMatcher.Filter`
-pub trait DeepLinkFilter {
+pub trait DeepLinkFilter: kompoz_runtime::kt::KtClassOf {
     /// Whether `request` passes.
     /// Kotlin: `filterRequest(request: DeepLinkRequest): Boolean`
     fn filter_request(&self, request: &DeepLinkRequest) -> bool;
 }
 
-impl<F: Fn(&DeepLinkRequest) -> bool> DeepLinkFilter for F {
+impl<F: Fn(&DeepLinkRequest) -> bool + 'static> DeepLinkFilter for F {
     fn filter_request(&self, request: &DeepLinkRequest) -> bool {
         self(request)
     }
@@ -57,7 +57,7 @@ pub(crate) fn equals_ignore_case(a: &str, b: &str) -> bool {
 ///
 /// Kotlin's results are covariant (`out T`: a `UriMatchResult<Article>` is a `MatchResult<NavKey>`); here a result's
 /// key type is one type: results of different key types compare once mapped to one (`map_key`).
-pub trait MatchResultOf<T>: 'static {
+pub trait MatchResultOf<T>: kompoz_runtime::kt::KtClassOf + 'static {
     /// The navigation key of the deep link's target.
     /// Kotlin: `key: T`
     fn key(&self) -> &T;

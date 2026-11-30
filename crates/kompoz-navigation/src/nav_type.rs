@@ -35,7 +35,7 @@ impl std::error::Error for NavTypeError {}
 /// NavType<T>(isNullableAllowed = false) { override fun put(…) … }` is a [`NavType`] of an implementation of it.
 ///
 /// Kotlin: `abstract class NavType<T>(isNullableAllowed: Boolean)`
-pub trait NavTypeImpl: 'static {
+pub trait NavTypeImpl: kompoz_runtime::kt::KtClassOf + 'static {
     /// Kotlin's `T`.
     type Value: Clone + PartialEq + 'static;
 

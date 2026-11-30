@@ -68,7 +68,7 @@ pub fn NavigationRail(
 
 /// The navigation rail of an override (Compose's experimental `NavigationRailOverride`): what makes every
 /// [`NavigationRail`] below a [`LocalNavigationRailOverride`] providing it, from the scope's arguments.
-pub trait NavigationRailOverride {
+pub trait NavigationRailOverride: kompoz_runtime::kt::KtClassOf {
     /// Composes the rail of `scope`'s arguments (Compose's `NavigationRailOverrideScope.NavigationRail()`).
     fn NavigationRail(&self, scope: &NavigationRailOverrideScope);
 }

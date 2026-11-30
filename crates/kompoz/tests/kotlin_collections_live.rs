@@ -106,6 +106,33 @@ kompoz! {
     }
 }
 
+kompoz! {
+    // ---- (stage 16 K4) MutableMap.MutableEntry: setValue writes through to the map ----
+
+    fun takesEntry(e: MutableMap.MutableEntry<String, Int>, by: Int): Int = e.setValue(e.value + by)
+
+    fun readsEntry(e: Map.Entry<String, Int>): String = e.key + e.value
+
+    fun mutableEntries(): String {
+        val m = mutableMapOf("a" to 1, "b" to 2)
+        for (e in m.entries) e.setValue(e.value * 10)
+        for (e in m) {
+            if (e.key == "a") e.setValue(e.value + 1)
+        }
+        val first: MutableMap.MutableEntry<String, Int> = m.entries.first()
+        val old = first.setValue(7)
+        val was = takesEntry(m.entries.last(), 5)
+        m["a"] = 8
+        val now = first.value
+        val text = "" + first
+        var sum = 0
+        for ((_, v) in m) sum += v
+        val state = mutableStateMapOf("x" to 1)
+        for (e in state.entries) e.setValue(e.value + 41)
+        return "$m $old $was $now $text $sum ${state["x"]} ${readsEntry(first)} ${first == m.entries.first()}"
+    }
+}
+
 fn mutable_maps_views_are_live() {
     assert_eq!(map_views(), "[b, c] [2, 3] 2 true false {b=2, c=3} b=2;c=3;");
 }
@@ -135,6 +162,10 @@ fn extensions_kinds_and_mutable_collections() {
     assert_eq!(c.to_vec(), vec![1, 2, 10]);
 }
 
+fn mutable_entries_write_through() {
+    assert_eq!(mutable_entries(), "{a=8, b=25} 11 20 8 a=8 33 42 a8 true");
+}
+
 fn map_entries_by_kotlins_names() {
     assert_eq!(entries(), "x1y2xy3x1y2z3z3");
 }
@@ -145,5 +176,6 @@ fn main() {
         ("read_only_collections_are_the_callers", read_only_collections_are_the_callers),
         ("extensions_kinds_and_mutable_collections", extensions_kinds_and_mutable_collections),
         ("map_entries_by_kotlins_names", map_entries_by_kotlins_names),
+        ("mutable_entries_write_through", mutable_entries_write_through),
     ]);
 }

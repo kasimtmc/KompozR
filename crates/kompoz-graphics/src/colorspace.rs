@@ -594,7 +594,7 @@ pub const MAX_ID: i32 = 63;
 /// are of the same type with the same id, name and model (an [`Rgb`]'s: also its white point, primaries, range
 /// and transfer parameters; with none on either side, whatever its functions, as Compose's; with them on one side
 /// only, the same functions).
-pub trait ColorSpace: Any + Send + Sync + 'static {
+pub trait ColorSpace: kompoz_runtime::kt::KtClassOf + Any + Send + Sync + 'static {
     fn name(&self) -> &str;
     fn model(&self) -> ColorModel;
     /// Internal in Compose.

@@ -3609,6 +3609,12 @@ impl Gen<'_, '_> {
         };
         let unheld: Vec<proc_macro2::Ident> =
             own_params.iter().filter(|n| !held(n)).map(|n| proc_macro2::Ident::new(n, span)).collect();
+        // ((stage 16 K4) a class of `out`/`in` parameters: its identity, kept by an adapter of its variance)
+        let adaptable = self.plain_adaptable(&info.rust);
+        if adaptable {
+            fields.push(quote_spanned!(span=> #[doc(hidden)] pub __kz_id: ::core::cell::Cell<*const ()>));
+            empty.push(quote_spanned!(span=> __kz_id: ::core::cell::Cell::new(::core::ptr::null())));
+        }
         if !unheld.is_empty() {
             fields.push(quote_spanned!(span=> #[doc(hidden)] pub __kz_types: ::core::marker::PhantomData<fn() -> (#(#unheld,)*)>));
             empty.push(quote_spanned!(span=> __kz_types: ::core::marker::PhantomData));
@@ -3785,13 +3791,36 @@ impl Gen<'_, '_> {
             }
         };
         let exception_impls = exception.map(|x| x.impls);
-        // ((stage 14 WPB) `equals`/`hashCode` overridden: Kotlin's `==` and hash are theirs, else the identity's)
-        let (eq_body, hash_body) = self.equality_bodies(
-            &c.body.members,
-            quote_spanned!(span=> ::std::rc::Rc::ptr_eq(&self.__kz_this, &other.__kz_this)),
-            quote_spanned!(span=> ::core::ptr::hash(::std::rc::Rc::as_ptr(&self.__kz_this), state)),
-            span,
-        );
+        // ((stage 14 WPB) `equals`/`hashCode` overridden: Kotlin's `==` and hash are theirs, else the identity's;
+        // (stage 16 K4) an adaptable class's its object's, `__kz_id`)
+        let (eq_body, hash_body) = if adaptable {
+            self.equality_bodies(
+                &c.body.members,
+                quote_spanned!(span=> self.__kz_id() == other.__kz_id()),
+                quote_spanned!(span=> ::core::ptr::hash(self.__kz_id(), state)),
+                span,
+            )
+        } else {
+            self.equality_bodies(
+                &c.body.members,
+                quote_spanned!(span=> ::std::rc::Rc::ptr_eq(&self.__kz_this, &other.__kz_this)),
+                quote_spanned!(span=> ::core::ptr::hash(::std::rc::Rc::as_ptr(&self.__kz_this), state)),
+                span,
+            )
+        };
+        // ((stage 16 K4) `__kz_as`: the adapter of its variance, an object of its class viewing this one's state)
+        let adapter_methods = if adaptable {
+            let base: Vec<TokenStream> =
+                empty.iter().filter(|e| !e.to_string().starts_with("__kz_id")).cloned().collect();
+            self.plain_adapter_parts(d, &base, span).map(|(_, _, m)| m).unwrap_or_default()
+        } else {
+            quote!()
+        };
+        let display = if adaptable && !own_to_string && exception_impls.is_none() {
+            quote_spanned!(span=> __kz_out.push_str(&#kt::default_to_string(#kt_name, self.__kz_id())))
+        } else {
+            display
+        };
         quote_spanned! {span=>
             #exception_impls
 
@@ -3829,6 +3858,7 @@ impl Gen<'_, '_> {
                 }
                 #(#getters)*
                 #companion_const
+                #adapter_methods
             }
 
             #allow

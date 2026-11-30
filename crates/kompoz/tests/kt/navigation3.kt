@@ -11,7 +11,8 @@
 // (CustomSceneSamples.kt's scenes and strategies are generic classes of the crate implementing the API's generic
 // interfaces, their `T` bounded by what the API's types need of it; SceneStrategySamples.kt's are local ones;
 // ComplexBackStackSamples.kt casts keys to the crate's interfaces of `NavKey`; AnimatedOverlaySamples.kt's object
-// expression has a `lateinit var` its members share — see its section for what KompozR writes otherwise there.)
+// expression has a `lateinit var` its members share, its strategy a `SceneStrategy<Any>` given a back stack of
+// `NavKey`s — Kotlin's `List<NavKey>` is a `List<Any>`: the back stack seen as one of `Any`, stage 16 K4.)
 //
 // (stage 15 closing) BasicSamples.kt's SceneNavSharedEntrySample and SceneNavSharedElementSample as written: their
 // `Cat` key's `@DrawableRes val imageId: Int` an Android resource id (`R.drawable.cat_1`), a serializable property of
@@ -985,10 +986,6 @@ fun DetailScreen(backStackString: String, sourceTab: String) {
 }
 
 // ---- AnimatedOverlaySamples.kt ----
-// (KompozR's: its keys `NavKey`s where the sample's strategy takes `Any` — a `SceneStrategy<Any>` given a back stack
-// of `NavKey`s, Kotlin's variance of the display's `T` (`List<NavKey>` is a `List<Any>`), which Rust's types don't
-// have: the back stack would have to be one of `Any` (`Rc<dyn KtObject>`, compared by its class's `equals`) for the
-// display's `T` to be `Any`)
 
 @Serializable private object Landing : NavKey
 
@@ -1027,13 +1024,13 @@ fun AnimatedBottomSheetSample() {
 
 /** An [SceneStrategy] that renders a [NavEntry] within a [ModalBottomSheet]. */
 @OptIn(ExperimentalMaterial3Api::class)
-private class AnimatedBottomSheetSceneStrategy() : SceneStrategy<NavKey> {
+private class AnimatedBottomSheetSceneStrategy() : SceneStrategy<Any> {
 
-    override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>): Scene<NavKey>? {
+    override fun SceneStrategyScope<Any>.calculateScene(entries: List<NavEntry<Any>>): Scene<Any>? {
         val entry = entries.lastOrNull() ?: return null
         entry.metadata[MetadataKey] ?: return null
 
-        return object : OverlayScene<NavKey> {
+        return object : OverlayScene<Any> {
             override val key = entry.contentKey
             override val entries = listOf(entry)
             override val previousEntries = entries.dropLast(1)

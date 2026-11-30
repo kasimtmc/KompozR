@@ -196,7 +196,7 @@ impl Decoder {
 /// its descriptor, how it writes a value, how it reads one back. Given wherever a serializer is ([`IntoSaver`]).
 ///
 /// Kotlin: `abstract class KSerializer<T>()`
-pub trait KSerializerImpl: 'static {
+pub trait KSerializerImpl: crate::kt::KtClassOf + 'static {
     /// Kotlin's `T`.
     type Value: 'static;
 

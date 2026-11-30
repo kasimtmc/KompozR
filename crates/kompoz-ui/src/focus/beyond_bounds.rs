@@ -25,7 +25,7 @@ pub struct BeyondBoundsScope {
 /// A layout that can lay out more of its content past its bounds while asked (Compose's BeyondBoundsLayout, a
 /// lazy layout's): it lays out a step more at a time, calling `block` after each, until the block gives an answer
 /// (some) or there is no more; the extra content goes when it returns.
-pub trait BeyondBoundsLayout {
+pub trait BeyondBoundsLayout: kompoz_runtime::kt::KtClassOf {
     fn layout(
         &mut self,
         direction: BeyondBoundsDirection,

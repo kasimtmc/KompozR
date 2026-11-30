@@ -8,12 +8,12 @@ use std::rc::Rc;
 
 /// What changes a field's text for showing it (Compose's OutputTransformation, a `fun interface`): any
 /// `Fn(&mut TextFieldBuffer)` is one (Kotlin's `OutputTransformation { … }`).
-pub trait OutputTransformation {
+pub trait OutputTransformation: kompoz_runtime::kt::KtClassOf {
     /// Changes `buffer` (the text and selection now) to what is shown (Compose's `TextFieldBuffer.transformOutput()`).
     fn transform_output(&self, buffer: &mut TextFieldBuffer);
 }
 
-impl<F: Fn(&mut TextFieldBuffer)> OutputTransformation for F {
+impl<F: Fn(&mut TextFieldBuffer) + 'static> OutputTransformation for F {
     fn transform_output(&self, buffer: &mut TextFieldBuffer) {
         self(buffer)
     }

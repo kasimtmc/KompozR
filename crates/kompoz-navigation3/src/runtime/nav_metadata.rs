@@ -8,7 +8,7 @@ use std::rc::Rc;
 /// A key of a value of type `T` in a [`Metadata`] (Compose's `NavMetadataKey<T>`): the `metadata { put(key, value) }`
 /// DSL takes only these. A key is an object of its own (a unit struct): `impl NavMetadataKey<Dp> for PaneWidth {}`.
 /// Its name in the map is its type's (Kotlin's `key.toString()` of an `object`).
-pub trait NavMetadataKey<T>: 'static {
+pub trait NavMetadataKey<T>: kompoz_runtime::kt::KtClassOf + 'static {
     /// Its name in the map.
     fn metadata_key_name(&self) -> String {
         std::any::type_name::<Self>().to_string()

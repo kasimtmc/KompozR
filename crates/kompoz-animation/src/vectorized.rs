@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 /// An animation spec on vectors (Compose's VectorizedAnimationSpec): stateless as far as the animation goes — it is
 /// given the start, the target and the start velocity each time. Vectors are values here.
-pub trait VectorizedAnimationSpec<V: AnimationVector> {
+pub trait VectorizedAnimationSpec<V: AnimationVector>: kompoz_runtime::kt::KtClassOf {
     /// Whether it never ends (infiniteRepeatable's).
     fn is_infinite(&self) -> bool {
         false

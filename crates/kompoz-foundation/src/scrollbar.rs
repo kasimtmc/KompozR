@@ -138,7 +138,7 @@ pub fn remember_scrollbar_adapter(scroll_state: impl ScrollbarAdapterSource) -> 
 
 /// The deprecated scrollbar adapter (Compose for desktop's `ScrollbarAdapter` interface, "Use
 /// androidx.compose.foundation.v2.ScrollbarAdapter instead"): px as `f32`, sizes given the container's.
-pub trait OldScrollbarAdapter {
+pub trait OldScrollbarAdapter: kompoz_runtime::kt::KtClassOf {
     /// How far the content is scrolled from its start, px.
     fn scroll_offset(&self) -> f32;
     /// Jumps to `scroll_offset` px (kept within 0 and the maximum), the container `container_size` px long.
