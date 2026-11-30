@@ -137,12 +137,12 @@ impl Ty {
             Ty::Named(n, a)
                 if matches!(
                     n.as_str(),
-                    "SnapshotStateList" | "NavBackStack" | "MutableList" | "MutableSet" | "ListView"
+                    "SnapshotStateList" | "NavBackStack" | "MutableList" | "MutableSet" | "ListView" | "SetView"
                 ) =>
             {
                 a.first().cloned().unwrap_or(Ty::Unknown)
             }
-            Ty::Named(n, a) if n == "MutableMap" && a.len() == 2 => {
+            Ty::Named(n, a) if (n == "MutableMap" || n == "MapView") && a.len() == 2 => {
                 Ty::Pair(Box::new(a[0].clone()), Box::new(a[1].clone()))
             }
             // ((stage 14 FINAL) a state map: its entries, as a map's)
@@ -182,8 +182,10 @@ impl Ty {
             {
                 Some(Ty::List(Box::new(a[0].clone())))
             }
-            Ty::Named(n, a) if a.len() == 1 && n == "MutableSet" => Some(Ty::Set(Box::new(a[0].clone()))),
-            Ty::Named(n, a) if a.len() == 2 && n == "MutableMap" => {
+            Ty::Named(n, a) if a.len() == 1 && (n == "MutableSet" || n == "SetView") => {
+                Some(Ty::Set(Box::new(a[0].clone())))
+            }
+            Ty::Named(n, a) if a.len() == 2 && (n == "MutableMap" || n == "MapView") => {
                 Some(Ty::Map(Box::new(a[0].clone()), Box::new(a[1].clone())))
             }
             _ => None,
@@ -226,12 +228,12 @@ impl Ty {
             Ty::Named(n, _)
                 if matches!(
                     n.as_str(),
-                    "SnapshotStateList" | "NavBackStack" | "MutableList" | "MutableSet" | "ListView"
+                    "SnapshotStateList" | "NavBackStack" | "MutableList" | "MutableSet" | "ListView" | "SetView"
                 ) =>
             {
                 &["KtList", "KtListOfLists", "KtListOfNullable", "KtScope"]
             }
-            Ty::Named(n, _) if n == "MutableMap" => &["KtMapExt", "KtScope"],
+            Ty::Named(n, _) if n == "MutableMap" || n == "MapView" => &["KtMapExt", "KtScope"],
             // (a Rust `Result`: Kotlin's `Result<T>`, its members the kt shim's)
             Ty::Named(n, _) if n == "Result" => &["KtResult", "KtScope"],
             Ty::String => &["KtStr", "KtScope"],
@@ -242,7 +244,8 @@ impl Ty {
             Ty::Char => &["KtChar", "KtScope"],
             Ty::Float | Ty::Double => &["KtFloat", "KtNumber", "KtScope"],
             Ty::Int | Ty::Long | Ty::OtherInt => &["KtNumber", "KtScope"],
-            Ty::Pair(_, _) => &["KtPair", "KtComponents", "KtComponent3", "KtTriple", "KtScope"],
+            // ((stage 16 K3) a map's entry is a pair: `entry.key`, `entry.value` Kotlin's `Map.Entry`'s)
+            Ty::Pair(_, _) => &["KtPair", "KtMapEntry", "KtComponents", "KtComponent3", "KtTriple", "KtScope"],
             Ty::ClosedRange(_) => &["KtClosedRange", "KtScope"],
             _ => &["KtScope"],
         }
@@ -539,8 +542,8 @@ impl TypeText<'_, '_> {
             "Option" => Ty::Nullable(Box::new(first())),
             "Vec" | "VecDeque" | "List" => Ty::List(Box::new(first())),
             // ((stage 14 LISTS) kt's shared mutable collections, and a `List` that may be one)
-            "MutableList" | "MutableSet" | "ListView" => Ty::Named(name, vec![first()]),
-            "MutableMap" => Ty::Named(name, vec![first(), args.get(1).cloned().unwrap_or(Ty::Unknown)]),
+            "MutableList" | "MutableSet" | "ListView" | "SetView" => Ty::Named(name, vec![first()]),
+            "MutableMap" | "MapView" => Ty::Named(name, vec![first(), args.get(1).cloned().unwrap_or(Ty::Unknown)]),
             "KtSet" | "HashSet" | "BTreeSet" => Ty::Set(Box::new(first())),
             "KtMap" | "HashMap" | "BTreeMap" => {
                 Ty::Map(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown)))
@@ -1084,6 +1087,10 @@ pub(crate) struct CaptureFrame {
     pub used: Vec<String>,
     /// Whether the lambda is kept by what it is given to (it outlives the lambda around it).
     pub kept: bool,
+    /// (stage 16 K3) Whether its closure captures copies of the locals it uses though it isn't kept: one given to a
+    /// call `#[kompozable]` rewrites (by name, a PascalCase call), which the macro makes `move` with its captures
+    /// cloned. A `var` it assigns is shared (a `kt::Ref`) for Kotlin's lambda to change the outer one.
+    pub copies: bool,
 }
 
 /// A file's own function, as its calls see it.
@@ -1149,6 +1156,8 @@ pub(crate) struct FileTable {
     /// a.b.Direction.Companion.Bottom`, `import a.b.Defaults.value as v`), by the name the file calls them: the
     /// qualifier the member is of (`Defaults`, `Direction`: a companion's members are its class's) and the member.
     pub imports: HashMap<String, (Vec<crate::ast::Ident>, crate::ast::Ident)>,
+    /// (stage 16 K3) The file's package (`com.example.app`; empty: none): its classes' qualified names.
+    pub package: String,
 }
 
 impl FileTable {

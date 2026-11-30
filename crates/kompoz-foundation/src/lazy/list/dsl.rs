@@ -119,6 +119,35 @@ impl<T: Clone + 'static> LazyListItems<T> for &SnapshotStateList<T> {
     }
 }
 
+/// (stage 16 K3) The Kotlin syntax's read-only list as Kotlin holds one (the caller's: a shared read-only one, no
+/// copy made, or a mutable one's elements as they are), and its mutable list.
+impl<T: Clone + 'static> LazyListItems<T> for kompoz_runtime::kt::ListView<T> {
+    fn into_items(self) -> Rc<Vec<T>> {
+        match self {
+            kompoz_runtime::kt::ListView::Values(v) => v,
+            other => Rc::new(other.to_vec()),
+        }
+    }
+}
+
+impl<T: Clone + 'static> LazyListItems<T> for &kompoz_runtime::kt::ListView<T> {
+    fn into_items(self) -> Rc<Vec<T>> {
+        self.clone().into_items()
+    }
+}
+
+impl<T: Clone + 'static> LazyListItems<T> for kompoz_runtime::kt::MutableList<T> {
+    fn into_items(self) -> Rc<Vec<T>> {
+        Rc::new(self.to_vec())
+    }
+}
+
+impl<T: Clone + 'static> LazyListItems<T> for &kompoz_runtime::kt::MutableList<T> {
+    fn into_items(self) -> Rc<Vec<T>> {
+        Rc::new(self.to_vec())
+    }
+}
+
 /// A key function of a list's items for `items_list` (Rust's way to write Kotlin's `key = { it.id }`): the key
 /// `key` makes of an item.
 pub fn item_key<T: 'static, K: Hash + Eq + Clone + Into<SavedValue> + 'static>(

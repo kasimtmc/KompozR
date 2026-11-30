@@ -1111,6 +1111,35 @@ fn elvis_of_text_ranges_given_to_rust_and_closed_ranges_print_as_kotlin() {
 }
 
 #[test]
+fn views_of_mutable_collections_are_live() {
+    // (stage 16 K3) Kotlin's views: what they view as it is when read, removing through a map's `keys`/`entries`.
+    let m = mutable_map_of([("a", 1)]);
+    let (keys, values, entries) = (m.keys(), m.values(), m.entries());
+    m.set("b", 2);
+    assert!(keys.remove("a") && !keys.remove("z"));
+    assert_eq!(template!(keys, " ", values, " ", entries.size()), "[b] [2] 1");
+    assert!(entries.remove(("b", 2)) && m.is_empty());
+    let set = mutable_set_of([1]);
+    let seen = SetView::from(set.clone());
+    set.add(2);
+    assert!(seen.contains(2) && seen.is_mutable());
+    let read_only = SetView::from(KtSet::from_iter([3]));
+    // (a read-only one: UnsupportedOperationException)
+    let _ = thrown(|| {
+        read_only.remove(3);
+    });
+    let mm = mutable_map_of([("x", 9)]);
+    let map = MapView::from(mm.clone());
+    mm.set("y", 8);
+    assert_eq!(template!(map, " ", map.keys(), " ", map.get("y")), "{x=9, y=8} [x, y] 8");
+    let list = mutable_list_of([1]);
+    let any: std::rc::Rc<dyn KtObject> = std::rc::Rc::new(list.clone());
+    assert!(kt_is_collection(&*any, "MutableList") && kt_is_collection(&*any, "Collection"));
+    assert!(!kt_is_collection(&*any, "Set"));
+    assert_eq!(KtMapEntry::key(&("k", 1)), "k");
+}
+
+#[test]
 fn casts_of_a_value_to_its_own_type() {
     // Kotlin's `x as T` / `x as? T` of a value that is a `T`: the value (a clone of it).
     assert_eq!(KtAs::<String>::kt_as(&"a".to_string()), "a");

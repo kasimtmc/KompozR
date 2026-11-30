@@ -22,6 +22,10 @@ pub fn Cell(n: i32) -> Cell {
 impl Cell {
     #[doc(hidden)]
     pub fn __kz_new(n: i32) -> Cell {
+        ::kompoz::runtime::kt::kt_class_named::<Cell>(
+            ::core::option::Option::Some("Cell"),
+            ::core::option::Option::Some("Cell"),
+        );
         let __kz_this = Cell { __kz_this: ::std::rc::Rc::new(__KzCell { n: ::kompoz::runtime::kt::KtVar::new() }) };
         __kz_this.__kz_init(n);
         __kz_this
@@ -106,6 +110,10 @@ impl Point {
     pub fn __kz_new(x: i32, y: i32) -> Point {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Point>(
+            ::core::option::Option::Some("Point"),
+            ::core::option::Option::Some("Point"),
+        );
         ::kompoz::runtime::named_args!(types(Point(rr)), {
             Point { x: ::kompoz::runtime::kt::KtShared::new(x), y: ::kompoz::runtime::kt::KtShared::new(y) }
         })
@@ -263,9 +271,10 @@ pub fn locals(f: impl ::core::ops::Fn(i32) -> i32 + 'static) -> i32 {
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub fn in_loop(xs: ::std::vec::Vec<i32>) -> i32 {
+pub fn in_loop(xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<i32>>) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let xs: ::kompoz::runtime::kt::ListView<i32> = ::core::convert::Into::into(xs);
     ::kompoz::runtime::named_args!(types(InLoopTwice(r)), {
         let mut total = 0;
         for x in ::kompoz::runtime::kt::KtIterable::kt_iter(&xs) {
@@ -298,6 +307,10 @@ pub(crate) fn InLoopTwice(v: i32) -> InLoopTwice {
 impl InLoopTwice {
     #[doc(hidden)]
     pub(crate) fn __kz_new(v: i32) -> InLoopTwice {
+        ::kompoz::runtime::kt::kt_class_named::<InLoopTwice>(
+            ::core::option::Option::Some("Twice"),
+            ::core::option::Option::None,
+        );
         let __kz_this =
             InLoopTwice { __kz_this: ::std::rc::Rc::new(__KzInLoopTwice { v: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(v);
@@ -382,6 +395,10 @@ pub fn Maker() -> Maker {
 impl Maker {
     #[doc(hidden)]
     pub fn __kz_new() -> Maker {
+        ::kompoz::runtime::kt::kt_class_named::<Maker>(
+            ::core::option::Option::Some("Maker"),
+            ::core::option::Option::Some("Maker"),
+        );
         let __kz_this = Maker { __kz_this: ::std::rc::Rc::new(__KzMaker {}) };
         __kz_this.__kz_init();
         __kz_this
@@ -471,6 +488,10 @@ pub(crate) fn MakeLocal(a: i32) -> MakeLocal {
 impl MakeLocal {
     #[doc(hidden)]
     pub(crate) fn __kz_new(a: i32) -> MakeLocal {
+        ::kompoz::runtime::kt::kt_class_named::<MakeLocal>(
+            ::core::option::Option::Some("Local"),
+            ::core::option::Option::None,
+        );
         let __kz_this =
             MakeLocal { __kz_this: ::std::rc::Rc::new(__KzMakeLocal { a: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(a);
@@ -567,9 +588,10 @@ impl i32 {
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub fn jumps(xs: ::std::vec::Vec<i32>) -> i32 {
+pub fn jumps(xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<i32>>) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let xs: ::kompoz::runtime::kt::ListView<i32> = ::core::convert::Into::into(xs);
     ::kompoz::runtime::named_args!({
         {
             let __kz_leave55_5 = ::kompoz::runtime::kt::Leave::new();

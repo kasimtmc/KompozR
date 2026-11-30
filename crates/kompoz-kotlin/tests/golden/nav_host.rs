@@ -31,6 +31,10 @@ impl Detail {
     pub fn __kz_new(id: i32, tab: ::core::option::Option<::std::string::String>) -> Detail {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Detail>(
+            ::core::option::Option::Some("Detail"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.Detail"),
+        );
         ::kompoz::runtime::named_args!(types(Detail(rd)), { Detail { id, tab } })
     }
     pub fn id(&self) -> i32 {
@@ -136,6 +140,10 @@ impl Start {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Start>(
+            ::core::option::Option::Some("Start"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.Start"),
+        );
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -334,6 +342,10 @@ impl Shell {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Shell>(
+            ::core::option::Option::Some("Shell"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.Shell"),
+        );
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -402,6 +414,10 @@ impl AccountGraph {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<AccountGraph>(
+            ::core::option::Option::Some("AccountGraph"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.AccountGraph"),
+        );
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -460,6 +476,10 @@ impl Member {
     pub fn __kz_new(n: i32) -> Member {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Member>(
+            ::core::option::Option::Some("Member"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.Member"),
+        );
         ::kompoz::runtime::named_args!(types(Member(r)), { Member { n } })
     }
     pub fn n(&self) -> i32 {
@@ -689,6 +709,10 @@ impl Profile {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Profile>(
+            ::core::option::Option::Some("Profile"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.Profile"),
+        );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::profile());
         })
@@ -766,6 +790,10 @@ impl Scrollable {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Scrollable>(
+            ::core::option::Option::Some("Scrollable"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.Scrollable"),
+        );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::scrollable());
         })
@@ -843,6 +871,10 @@ impl Dialog {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Dialog>(
+            ::core::option::Option::Some("Dialog"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.Dialog"),
+        );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::dialog());
         })
@@ -912,6 +944,10 @@ impl Dashboard {
     pub fn __kz_new(user_id: ::core::option::Option<::std::string::String>) -> Dashboard {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Dashboard>(
+            ::core::option::Option::Some("Dashboard"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.Dashboard"),
+        );
         ::kompoz::runtime::named_args!(types(Dashboard(d)), { Dashboard { user_id } })
     }
     pub fn user_id(&self) -> ::core::option::Option<::std::string::String> {
@@ -1006,6 +1042,10 @@ impl DashboardCompanion {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<DashboardCompanion>(
+            ::core::option::Option::Some("Companion"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.Dashboard.Companion"),
+        );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::dashboard());
         })
@@ -1079,6 +1119,10 @@ impl Nested {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Nested>(
+            ::core::option::Option::Some("Nested"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.Nested"),
+        );
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -1143,6 +1187,10 @@ impl NestedWithArg {
     pub fn __kz_new(user_id: ::core::option::Option<::std::string::String>) -> NestedWithArg {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<NestedWithArg>(
+            ::core::option::Option::Some("NestedWithArg"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.NestedWithArg"),
+        );
         ::kompoz::runtime::named_args!(types(NestedWithArg(d)), { NestedWithArg { user_id } })
     }
     pub fn user_id(&self) -> ::core::option::Option<::std::string::String> {
@@ -1675,6 +1723,10 @@ impl WrappedUUIDNavType {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<WrappedUUIDNavType>(
+            ::core::option::Option::Some("WrappedUUIDNavType"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.WrappedUUIDNavType"),
+        );
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -1812,6 +1864,10 @@ pub fn User(id: WrappedUUID) -> User {
 impl User {
     #[doc(hidden)]
     pub fn __kz_new(id: WrappedUUID) -> User {
+        ::kompoz::runtime::kt::kt_class_named::<User>(
+            ::core::option::Option::Some("User"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.User"),
+        );
         let __kz_this = User { __kz_this: ::std::rc::Rc::new(__KzUser { id: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(id);
         __kz_this
@@ -1923,6 +1979,10 @@ pub fn WrappedUUID(uuid: UUID) -> WrappedUUID {
 impl WrappedUUID {
     #[doc(hidden)]
     pub fn __kz_new(uuid: UUID) -> WrappedUUID {
+        ::kompoz::runtime::kt::kt_class_named::<WrappedUUID>(
+            ::core::option::Option::Some("WrappedUUID"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.WrappedUUID"),
+        );
         let __kz_this = WrappedUUID {
             __kz_this: ::std::rc::Rc::new(__KzWrappedUUID { uuid: ::kompoz::runtime::kt::KtVal::new() }),
         };
@@ -2057,6 +2117,10 @@ impl UUIDSerializer {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<UUIDSerializer>(
+            ::core::option::Option::Some("UUIDSerializer"),
+            ::core::option::Option::Some("androidx.navigation.compose.samples.UUIDSerializer"),
+        );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().descriptor.init(PrimitiveSerialDescriptor("UUID", PrimitiveKind::STRING));
         })

@@ -276,7 +276,7 @@ kompoz! {
                 count += it
             }
             withDefaults { delay(1); count += 10 }
-            // (by name: through the builder, whose closures capture copies — a shared list for what they add)
+            // (by name: through the builder — what its lambdas change is the outer `var`s, shared (stage 16 K3))
             val added = mutableListOf<Int>()
             withDefaults(times = 1, before = { delay(1); added.add(100) }) { added.add(1000) }
             count += added.sum()

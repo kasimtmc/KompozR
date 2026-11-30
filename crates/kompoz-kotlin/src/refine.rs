@@ -12,59 +12,71 @@ use crate::ast::*;
 
 /// The file's declarations' types settled (see the module's doc).
 pub(crate) fn state_collections(file: &mut File) {
+    let mut own = std::collections::HashSet::new();
+    own_member_names(&file.decls, &mut own);
     for d in &mut file.decls {
-        decl(d);
+        decl(d, &own, true);
     }
 }
 
-fn decl(d: &mut Decl) {
+fn decl(d: &mut Decl, own: &std::collections::HashSet<String>, top: bool) {
     match d {
         Decl::Function(f) => {
-            list_views(f);
+            views(f, own);
             default_reads(f.params.iter_mut());
             if let Some(b) = &mut f.body {
-                body(b);
+                body(b, own);
             }
         }
-        Decl::Property(p) => property(p),
+        Decl::Property(p) => property(p, top),
         Decl::Class(c) => {
             if let Some(pc) = &mut c.primary_constructor {
                 default_reads(pc.params.iter_mut().map(|cp| &mut cp.param));
             }
             property_views(c);
-            members(&mut c.body.members)
+            members(&mut c.body.members, own)
         }
-        Decl::Object(o) => members(&mut o.body.members),
+        Decl::Object(o) => members(&mut o.body.members, own),
         Decl::TypeAlias(_) | Decl::Failed { .. } => {}
     }
 }
 
-fn members(ms: &mut [Member]) {
+fn members(ms: &mut [Member], own: &std::collections::HashSet<String>) {
     for m in ms {
         match m {
-            Member::Decl(d) => decl(d),
-            Member::Init(b) => block(b),
+            Member::Decl(d) => decl(d, own, false),
+            Member::Init(b) => block(b, own),
             Member::Constructor(c) => default_reads(c.params.iter_mut()),
         }
     }
 }
 
-fn body(b: &mut FunctionBody) {
+fn body(b: &mut FunctionBody, own: &std::collections::HashSet<String>) {
     if let FunctionBody::Block(b) = b {
-        block(b);
+        block(b, own);
     }
 }
 
-fn block(b: &mut Block) {
+fn block(b: &mut Block, own: &std::collections::HashSet<String>) {
     for s in &mut b.stmts {
         if let StmtKind::Decl(d) = &mut s.kind {
-            decl(d);
+            decl(d, own, false);
         }
     }
 }
 
-fn property(p: &mut Property) {
+fn property(p: &mut Property, top: bool) {
     let (PropertyInit::Value(e) | PropertyInit::Delegate(e)) = &p.init else { return };
+    // ((stage 16 K3) a top-level `val x: List<T>` (`Set`, `Map`) of a mutable one: Kotlin's one object, its view)
+    if top
+        && !p.is_delegated()
+        && p.ty.as_ref().is_some_and(|t| !t.nullable)
+        && mutable_collection_value(e)
+        && let Some(t) = &mut p.ty
+    {
+        view_type(t);
+        return;
+    }
     let Some(state) = state_collection(e) else { return };
     let Some(Type { kind: TypeKind::Named(segs), nullable: false, .. }) = &mut p.ty else { return };
     let [seg] = segs.as_mut_slice() else { return };
@@ -95,54 +107,98 @@ fn default_reads<'p>(params: impl Iterator<Item = &'p mut Param>) {
     }
 }
 
-/// (stage 14 LISTS) A parameter declared `List<T>` (`Collection<T>`, `Iterable<T>`) whose function asks whether it is
-/// a `MutableList` — `x is MutableList`, `x as? MutableList<T>`, `when (x) { is MutableList -> … }`, in its body or
-/// a default (`onBack: () -> Unit = { if (backstack is MutableList) backstack.removeAt(…) }`) — is the caller's list
-/// itself, which may be one: KompozR's `List<T>` is a value (a `Vec`), so its declared type becomes `ListView<T>`
-/// (`kt::ListView`: the caller's read-only list or mutable one), the type argument as written.
-fn list_views(f: &mut Function) {
-    let mut asked: Vec<String> = Vec::new();
-    {
-        let mut note = |e: &Expr| {
-            let (inner, ty) = match &e.kind {
-                ExprKind::Is { expr, ty, .. } | ExprKind::As { expr, ty, .. } => (expr, ty),
-                ExprKind::When(w) => {
-                    if let Some(s) = &w.subject
-                        && let ExprKind::Name(n) = &s.expr.kind
-                        && w.branches.iter().any(|b| {
-                            b.conditions
-                                .iter()
-                                .any(|c| matches!(c, WhenCondition::Is { ty, .. } if is_mutable_list(ty)))
-                        })
-                    {
-                        asked.push(n.name.clone());
-                    }
-                    return;
-                }
-                _ => return,
-            };
-            if let ExprKind::Name(n) = &inner.kind
-                && is_mutable_list(ty)
-            {
-                asked.push(n.name.clone());
-            }
-        };
-        crate::codegen::walk_body(f.body.as_ref(), &mut note);
-        for p in &f.params {
-            if let Some(d) = &p.default {
-                crate::codegen::walk_expr(d, &mut note);
-            }
-        }
+/// (stage 16 K3) The file's own functions' parameters and results declared Kotlin's read-only collections —
+/// `List<T>` (`Collection<T>`, `Iterable<T>`), `Set<T>`, `Map<K, V>` — are references to the caller's object in
+/// Kotlin, never copies: a mutable one given is seen changing (`is MutableList` true of it, changed through `as
+/// MutableList`), one kept past the call too. KompozR's read-only collections are values (`Vec`, `KtSet`, `KtMap`),
+/// so these declared types become views — `ListView<T>`, `SetView<T>`, `MapView<K, V>` (`kt::ListView`, …: the
+/// caller's read-only collection, shared, or the mutable one itself) —, the type arguments as written. Not a vararg's,
+/// nor an `external` function's, nor an override of another's than the file's (the API's methods take values).
+fn views(f: &mut Function, own_members: &std::collections::HashSet<String>) {
+    let overrides = f.modifiers.has(ModifierKind::Override);
+    if f.modifiers.has(ModifierKind::External) || (overrides && !own_members.contains(&f.name.name)) {
+        return;
     }
     for p in &mut f.params {
-        if !asked.contains(&p.name.name) || p.is_vararg() {
+        if p.is_vararg() {
             continue;
         }
-        if let Some(Type { kind: TypeKind::Named(segs), .. }) = &mut p.ty
-            && let [seg] = segs.as_mut_slice()
-            && matches!(seg.name.name.as_str(), "List" | "Collection" | "Iterable")
-        {
-            seg.name.name = "ListView".to_string();
+        if let Some(t) = &mut p.ty {
+            view_type(t);
+        }
+    }
+    // (a result: where it may be an object the caller then sees changing — a name, a property, `this` returned —;
+    // one the function makes, `xs.filter { … }`, `listOf(…)`, is its own value)
+    // (not an abstract, open or overriding one's: its overrides' results are the same type, whatever they return)
+    let virtual_ =
+        overrides || f.body.is_none() || f.modifiers.has(ModifierKind::Open) || f.modifiers.has(ModifierKind::Abstract);
+    if !virtual_
+        && returns_object(f)
+        && let Some(t) = &mut f.result
+    {
+        view_type(t);
+    }
+}
+
+/// Whether a function returns an object it holds (a name, a property, `this`), not only values it makes.
+fn returns_object(f: &Function) -> bool {
+    fn held(e: &Expr) -> bool {
+        match &e.kind {
+            ExprKind::Name(_) | ExprKind::This { .. } => true,
+            ExprKind::Member { .. } => true,
+            ExprKind::Paren(inner) => held(inner),
+            ExprKind::If { then, otherwise, .. } => last_held(then) || otherwise.as_ref().is_some_and(last_held),
+            _ => false,
+        }
+    }
+    fn last_held(b: &Block) -> bool {
+        matches!(b.stmts.last(), Some(Stmt { kind: StmtKind::Expr(e), .. }) if held(e))
+    }
+    match &f.body {
+        Some(FunctionBody::Expr(e)) => held(e),
+        Some(FunctionBody::Block(b)) => {
+            let mut found = false;
+            crate::codegen::walk_block(b, &mut |x: &Expr| {
+                if let ExprKind::Return { value: Some(v), label: None } = &x.kind {
+                    found |= held(v);
+                }
+            });
+            found
+        }
+        None => false,
+    }
+}
+
+/// `t` (a read-only collection's type, see [`views`]) made its view's.
+fn view_type(t: &mut Type) {
+    let TypeKind::Named(segs) = &mut t.kind else { return };
+    let [seg] = segs.as_mut_slice() else { return };
+    let to = match (seg.name.name.as_str(), seg.args.len()) {
+        ("List" | "Collection" | "Iterable", 1) => "ListView",
+        ("Set", 1) => "SetView",
+        ("Map", 2) => "MapView",
+        _ => return,
+    };
+    seg.name.name = to.to_string();
+}
+
+/// The names of the functions the file's classes, objects and interfaces declare (not overriding): what an override
+/// of the file's own overrides.
+fn own_member_names(decls: &[Decl], out: &mut std::collections::HashSet<String>) {
+    for d in decls {
+        let members = match d {
+            Decl::Class(c) => &c.body.members,
+            Decl::Object(o) => &o.body.members,
+            _ => continue,
+        };
+        for m in members {
+            match m {
+                Member::Decl(Decl::Function(f)) if !f.modifiers.has(ModifierKind::Override) => {
+                    out.insert(f.name.name.clone());
+                }
+                Member::Decl(d @ (Decl::Class(_) | Decl::Object(_))) => own_member_names(std::slice::from_ref(d), out),
+                _ => {}
+            }
         }
     }
 }
@@ -218,10 +274,39 @@ fn mutable_list_value(e: &Expr, mutable: &[String]) -> bool {
     }
 }
 
-/// Whether a type is Kotlin's `MutableList` (`ArrayList`), its arguments as written or none.
-fn is_mutable_list(t: &Type) -> bool {
-    matches!(&t.kind, TypeKind::Named(segs) if segs.len() == 1
-        && matches!(segs[0].name.name.as_str(), "MutableList" | "ArrayList"))
+/// (stage 16 K3) Whether an expression's value is a mutable collection, as written: a name (a top-level one's value
+/// another of the file's), a call making one.
+fn mutable_collection_value(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Name(_) => true,
+        ExprKind::Paren(inner) => mutable_collection_value(inner),
+        ExprKind::Call { callee, .. } => {
+            let name = match &callee.kind {
+                ExprKind::Name(n) => n.name.as_str(),
+                ExprKind::Member { name, .. } => name.name.as_str(),
+                _ => return false,
+            };
+            matches!(
+                name,
+                "mutableListOf"
+                    | "arrayListOf"
+                    | "ArrayList"
+                    | "MutableList"
+                    | "mutableStateListOf"
+                    | "toMutableList"
+                    | "toMutableStateList"
+                    | "mutableSetOf"
+                    | "hashSetOf"
+                    | "linkedSetOf"
+                    | "toMutableSet"
+                    | "mutableMapOf"
+                    | "hashMapOf"
+                    | "linkedMapOf"
+                    | "toMutableMap"
+            )
+        }
+        _ => false,
+    }
 }
 
 /// The state collection an expression's value is (its class's name), as written.

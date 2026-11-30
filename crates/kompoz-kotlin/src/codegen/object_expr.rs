@@ -418,11 +418,12 @@ impl Gen<'_, '_> {
         // ((stage 14 WPD) one with members of its own: its local class's object, `find_locals`)
         if let Some(rust) = self.local_object(loc) {
             let class = proc_macro2::Ident::new(&rust, span);
-            // ((stage 16) the function's locals it uses, given to its constructor)
-            let captures = self.classes.object_captures.get(&loc.start.offset).cloned().unwrap_or_default();
-            let args: Vec<TokenStream> =
-                captures.iter().map(|n| self.value(&Expr { kind: ExprKind::Name(n.clone()), loc: n.loc })).collect();
-            return quote_spanned!(span=> #class(#(#args),*));
+            // ((stage 16 K3) what it uses of the locals around it, given where it is made: `class::captures`)
+            self.record_object_captures(&rust, supers, body, loc);
+            return match self.capturing_lets(&rust, loc) {
+                Some(lets) => quote_spanned!(span=> { #lets #class() }),
+                None => quote_spanned!(span=> #class()),
+            };
         }
         let Some((iface, user)) = self.object_interface(supers) else {
             return self.object_expr_class(supers, body, loc);
@@ -483,6 +484,13 @@ impl Gen<'_, '_> {
                         continue;
                     };
                     let v = self.value_want(init, super::expr::Want { str_ok: false, ..Default::default() });
+                    // ((stage 16 K3) a view of a collection where the API's property holds a value: its elements)
+                    let (from, to) = (self.peek_ty(init), Ty::from_rust(&ty.to_string()));
+                    let v = if self.collection_coerces(&from, &to) {
+                        self.collection_coerce(v, &from, &to, pspan).unwrap_or_else(|v| v)
+                    } else {
+                        v
+                    };
                     fields.push(quote_spanned!(pspan=> #field: #ty));
                     methods.push((
                         via,
@@ -803,7 +811,7 @@ impl Gen<'_, '_> {
         };
         self.in_async = suspend;
         let boundary = self.scopes.len();
-        self.frames.push(CaptureFrame { boundary, used: Vec::new(), kept: true });
+        self.frames.push(CaptureFrame { boundary, used: Vec::new(), kept: true, copies: false });
         self.push_scope();
         let pushed = receiver.is_some();
         if let Some((_, tr)) = receiver {

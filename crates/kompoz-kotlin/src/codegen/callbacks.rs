@@ -278,10 +278,11 @@ impl Gen<'_, '_> {
                         .push(quote_spanned!(pspan=> fn #m(&self) -> #t { ::core::clone::Clone::clone(&self.#field) }));
                 }
                 // ((stage 16) an override computed by its getter (a stored one the object's state made a local of,
-                // `object_expr_value`): a closure of the object, its trait's method calling it)
-                Member::Decl(Decl::Property(p))
-                    if p.getter.as_ref().is_some_and(|g| g.body.is_some()) && !p.is_var() =>
-                {
+                // `object_expr_value`): a closure of the object, its trait's method calling it; ((stage 16 K3) a `var`
+                // overriding the base's `open val` (`override var name = "x"`, Kotlin allows it) too: the object's
+                // own members assign the local its accessors read — the base's callbacks read it, never set it, as
+                // Kotlin's base class only reads its `val`)
+                Member::Decl(Decl::Property(p)) if p.getter.as_ref().is_some_and(|g| g.body.is_some()) => {
                     let Binding::Name(n) = &p.binding else { continue };
                     let pspan = self.span(p.loc);
                     let Some(item) = trait_items.iter().find(|i| i.kotlin == n.name && i.params.is_empty()) else {

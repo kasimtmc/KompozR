@@ -7,9 +7,9 @@
 //! 3 string array, 4 plurals, 5 font) and the resource's place among its type's names in order. An id is the same in
 //! every run of the program (what a saved navigation key holding one reads back).
 //!
-//! An id is found by the `Res` that made it once that `Res` has been used in the process (it registers its ids with
-//! its files: any of its resources read or named); one no `Res` known has is Android's
-//! `Resources.NotFoundException`.
+//! An id is found by the `Res` that made it: every `Res` registers its ids (with its files) as the program starts
+//! (stage 16: a static constructor of the platform's — ELF, Mach-O, PE —; on wasm, which has none, once any of its
+//! resources is read or named); one no `Res` known has is Android's `Resources.NotFoundException`.
 
 use std::rc::Rc;
 use std::sync::RwLock;

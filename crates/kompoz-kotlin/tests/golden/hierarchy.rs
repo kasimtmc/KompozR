@@ -128,6 +128,10 @@ impl Tag {
     pub fn __kz_new(name: ::std::string::String) -> Tag {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Tag>(
+            ::core::option::Option::Some("Tag"),
+            ::core::option::Option::Some("Tag"),
+        );
         ::kompoz::runtime::named_args!(types(Tag(r)), { Tag { name } })
     }
     pub fn name(&self) -> ::std::string::String {
@@ -333,6 +337,10 @@ pub fn Round(r: f32) -> Round {
 impl Round {
     #[doc(hidden)]
     pub fn __kz_new(r: f32) -> Round {
+        ::kompoz::runtime::kt::kt_class_named::<Round>(
+            ::core::option::Option::Some("Round"),
+            ::core::option::Option::Some("Round"),
+        );
         let __kz_this = Round {
             __kz_this: ::std::rc::Rc::new(__KzRound {
                 __kz_super: PlateBase::__kz_empty(),
@@ -622,6 +630,10 @@ pub fn Stepper() -> Stepper {
 impl Stepper {
     #[doc(hidden)]
     pub fn __kz_new() -> Stepper {
+        ::kompoz::runtime::kt::kt_class_named::<Stepper>(
+            ::core::option::Option::Some("Stepper"),
+            ::core::option::Option::Some("Stepper"),
+        );
         let __kz_this =
             Stepper { __kz_this: ::std::rc::Rc::new(__KzStepper { __kz_super: StepperBase::__kz_empty() }) };
         __kz_this.__kz_init();
@@ -747,6 +759,10 @@ pub fn DoubleStepper() -> DoubleStepper {
 impl DoubleStepper {
     #[doc(hidden)]
     pub fn __kz_new() -> DoubleStepper {
+        ::kompoz::runtime::kt::kt_class_named::<DoubleStepper>(
+            ::core::option::Option::Some("DoubleStepper"),
+            ::core::option::Option::Some("DoubleStepper"),
+        );
         let __kz_this = DoubleStepper {
             __kz_this: ::std::rc::Rc::new(__KzDoubleStepper { __kz_super: StepperBase::__kz_empty() }),
         };
@@ -882,6 +898,10 @@ pub fn PageViewModel() -> PageViewModel {
 impl PageViewModel {
     #[doc(hidden)]
     pub fn __kz_new() -> PageViewModel {
+        ::kompoz::runtime::kt::kt_class_named::<PageViewModel>(
+            ::core::option::Option::Some("PageViewModel"),
+            ::core::option::Option::Some("PageViewModel"),
+        );
         let __kz_this = PageViewModel {
             __kz_this: ::std::rc::Rc::new(__KzPageViewModel { __kz_super: ::kompoz::runtime::kt::KtVal::new() }),
         };
@@ -1189,6 +1209,10 @@ impl ScreenHome {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<ScreenHome>(
+            ::core::option::Option::Some("Home"),
+            ::core::option::Option::Some("Screen.Home"),
+        );
         ::kompoz::runtime::named_args!({
             ScreenOpen::__kz_screen_init(self, ::std::string::String::from(::std::string::String::from("home")));
         })
@@ -1261,6 +1285,10 @@ impl ScreenDetail {
     pub fn __kz_new(id: i32) -> ScreenDetail {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<ScreenDetail>(
+            ::core::option::Option::Some("Detail"),
+            ::core::option::Option::Some("Screen.Detail"),
+        );
         ::kompoz::runtime::named_args!(types(ScreenDetail(r)), {
             let __kz_v = ScreenDetail {
                 id: ::core::clone::Clone::clone(&id),
@@ -1475,6 +1503,10 @@ impl Disc {
     pub fn __kz_new(r: f32) -> Disc {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Disc>(
+            ::core::option::Option::Some("Disc"),
+            ::core::option::Option::Some("Disc"),
+        );
         ::kompoz::runtime::named_args!(types(Disc(r)), { Disc { r } })
     }
     pub fn r(&self) -> f32 {
@@ -1810,15 +1842,11 @@ impl<
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub fn first_or<T: ::core::clone::Clone + 'static>(items: ::std::vec::Vec<T>, fallback: T) -> T {
+pub fn first_or<T: ::core::clone::Clone + 'static>(items: ::kompoz::runtime::kt::ListView<T>, fallback: T) -> T {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({
-        if ::kompoz::runtime::kt::KtList::is_empty(&items) {
-            fallback.clone()
-        } else {
-            ::kompoz::runtime::kt::KtList::first(&items)
-        }
+        if items.is_empty() { fallback.clone() } else { ::kompoz::runtime::kt::KtList::first(&items) }
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -1977,6 +2005,10 @@ pub fn Scoreboard(name: impl ::core::convert::Into<::std::string::String>) -> Sc
 impl Scoreboard {
     #[doc(hidden)]
     pub fn __kz_new(name: ::std::string::String) -> Scoreboard {
+        ::kompoz::runtime::kt::kt_class_named::<Scoreboard>(
+            ::core::option::Option::Some("Scoreboard"),
+            ::core::option::Option::Some("Scoreboard"),
+        );
         let __kz_this = Scoreboard {
             __kz_this: ::std::rc::Rc::new(__KzScoreboard {
                 name: ::kompoz::runtime::kt::KtVal::new(),
@@ -2076,6 +2108,10 @@ pub struct ScoreboardCounter {
 impl ScoreboardCounter {
     #[doc(hidden)]
     pub fn __kz_new(__kz_outer: Scoreboard, step: i32) -> ScoreboardCounter {
+        ::kompoz::runtime::kt::kt_class_named::<ScoreboardCounter>(
+            ::core::option::Option::Some("Counter"),
+            ::core::option::Option::Some("Scoreboard.Counter"),
+        );
         let __kz_this = ScoreboardCounter {
             __kz_this: ::std::rc::Rc::new(__KzScoreboardCounter {
                 __kz_outer,
@@ -2379,6 +2415,10 @@ pub fn Widget(size: i32) -> Widget {
 impl Widget {
     #[doc(hidden)]
     pub fn __kz_new(size: i32) -> Widget {
+        ::kompoz::runtime::kt::kt_class_named::<Widget>(
+            ::core::option::Option::Some("Widget"),
+            ::core::option::Option::Some("Widget"),
+        );
         let __kz_this =
             Widget { __kz_this: ::std::rc::Rc::new(__KzWidget { size: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(size);
@@ -2472,6 +2512,10 @@ impl WidgetCompanion {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<WidgetCompanion>(
+            ::core::option::Option::Some("Companion"),
+            ::core::option::Option::Some("Widget.Companion"),
+        );
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -2607,7 +2651,7 @@ pub fn forms() -> ::std::string::String {
                 (::kompoz::runtime::kt::KtAs::<::std::rc::Rc<dyn Shelf>>::kt_as_safe(&(*t))),
                 |__kz_it7| __kz_it7.count()
             ),
-            first_or(::kompoz::runtime::kt::list_of([1]), 0),
+            first_or(::kompoz::runtime::kt::ListView::from(::kompoz::runtime::kt::list_of([1])), 0),
             ::kompoz::runtime::kt::list_of([::std::string::String::from("a"), ::std::string::String::from("b")])
                 .second(),
             Calc::TIMES.apply(2, 3)
@@ -2621,10 +2665,10 @@ pub fn checks(x: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>) -> bool {
     ::kompoz::runtime::named_args!({ ::kompoz::runtime::kt::kt_is::<::std::string::String, _>(&(*x)) })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub fn count<__KzStar0: ::core::clone::Clone + 'static>(xs: ::std::vec::Vec<__KzStar0>) -> i32 {
+pub fn count<__KzStar0: ::core::clone::Clone + 'static>(xs: ::kompoz::runtime::kt::ListView<__KzStar0>) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    ::kompoz::runtime::named_args!({ ::kompoz::runtime::kt::KtList::size(&xs) })
+    ::kompoz::runtime::named_args!({ xs.size() })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -3106,6 +3150,10 @@ impl OutcomeFailed {
     pub fn __kz_new(reason: ::std::string::String) -> OutcomeFailed {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<OutcomeFailed>(
+            ::core::option::Option::Some("Failed"),
+            ::core::option::Option::Some("Outcome.Failed"),
+        );
         ::kompoz::runtime::named_args!(types(OutcomeFailed(r)), {
             let __kz_v = OutcomeFailed {
                 reason: ::core::clone::Clone::clone(&reason),
@@ -3225,6 +3273,10 @@ impl OutcomeLoading {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<OutcomeLoading>(
+            ::core::option::Option::Some("Loading"),
+            ::core::option::Option::Some("Outcome.Loading"),
+        );
         ::kompoz::runtime::named_args!({
             OutcomeOpen::<::kompoz::runtime::kt::KtNothing>::__kz_outcome_init(self);
         })
@@ -3368,6 +3420,10 @@ impl IntPairType {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<IntPairType>(
+            ::core::option::Option::Some("IntPairType"),
+            ::core::option::Option::Some("IntPairType"),
+        );
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -3586,6 +3642,10 @@ pub(crate) fn CountingObject() -> CountingObject {
 impl CountingObject {
     #[doc(hidden)]
     pub(crate) fn __kz_new() -> CountingObject {
+        ::kompoz::runtime::kt::kt_class_named::<CountingObject>(
+            ::core::option::Option::None,
+            ::core::option::Option::None,
+        );
         let __kz_this = CountingObject {
             __kz_this: ::std::rc::Rc::new(__KzCountingObject {
                 __kz_super: Fetcher2Base::__kz_empty(),
@@ -3844,6 +3904,10 @@ pub fn Panel2(w: i32, h: i32) -> Panel2 {
 impl Panel2 {
     #[doc(hidden)]
     pub fn __kz_new(w: i32, h: i32) -> Panel2 {
+        ::kompoz::runtime::kt::kt_class_named::<Panel2>(
+            ::core::option::Option::Some("Panel2"),
+            ::core::option::Option::Some("Panel2"),
+        );
         let __kz_this = Panel2 { __kz_this: ::std::rc::Rc::new(__KzPanel2 { __kz_super: Panel2Base::__kz_empty() }) };
         __kz_this.__kz_init(w, h);
         __kz_this
@@ -3985,6 +4049,10 @@ pub fn SquarePanel(s: i32) -> SquarePanel {
 impl SquarePanel {
     #[doc(hidden)]
     pub fn __kz_new(s: i32) -> SquarePanel {
+        ::kompoz::runtime::kt::kt_class_named::<SquarePanel>(
+            ::core::option::Option::Some("SquarePanel"),
+            ::core::option::Option::Some("SquarePanel"),
+        );
         let __kz_this =
             SquarePanel { __kz_this: ::std::rc::Rc::new(__KzSquarePanel { __kz_super: Panel2Base::__kz_empty() }) };
         __kz_this.__kz_init(s);
@@ -4246,6 +4314,10 @@ pub fn AppException(message: impl ::core::convert::Into<::std::string::String>) 
 impl AppException {
     #[doc(hidden)]
     pub fn __kz_new(message: ::std::string::String) -> AppException {
+        ::kompoz::runtime::kt::kt_class_named::<AppException>(
+            ::core::option::Option::Some("AppException"),
+            ::core::option::Option::Some("AppException"),
+        );
         let __kz_this = AppException {
             __kz_this: ::std::rc::Rc::new(__KzAppException { __kz_super: AppExceptionBase::__kz_empty() }),
         };
@@ -4401,6 +4473,10 @@ pub fn NetworkException(code: i32) -> NetworkException {
 impl NetworkException {
     #[doc(hidden)]
     pub fn __kz_new(code: i32) -> NetworkException {
+        ::kompoz::runtime::kt::kt_class_named::<NetworkException>(
+            ::core::option::Option::Some("NetworkException"),
+            ::core::option::Option::Some("NetworkException"),
+        );
         let __kz_this = NetworkException {
             __kz_this: ::std::rc::Rc::new(__KzNetworkException {
                 __kz_super: AppExceptionBase::__kz_empty(),

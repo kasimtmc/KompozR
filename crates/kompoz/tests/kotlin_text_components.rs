@@ -57,16 +57,32 @@ kompoz! {
                 onValueChange = { value = it },
                 onSubmit = { text -> TagChip(text, Color.Red) },
                 label = { Text("Etiketler") },
-                // (the C++ Kompoz's sample reads the chip given to these lambdas — `chip.tint`, `chip.text` —: a lambda
-                // parameter of a generic composable's type parameter isn't typed by the Kotlin syntax yet, its type
-                // only known from the state given beside it; left to stage 16 K3. The Rust API takes them typed:
-                // crates/kompoz-chiptextfield's tests.)
-                chipLeadingIcon = { Box(modifier = Modifier.size(8.dp).background(Color.Red)) },
+                // (the C++ Kompoz's sample reads the chip given to these lambdas — `chip.tint`, `chip.text` —: of the
+                // generic composable's type parameter, told by the state given beside it (stage 16 K3))
+                chipLeadingIcon = { chip -> Box(modifier = Modifier.size(8.dp).background(chip.tint)) },
                 readOnlyChips = true,
-                onChipClick = { clicked = "evet" },
+                onChipClick = { chip: TagChip -> clicked = chip.text },
                 modifier = Modifier.testTag("alan"),
             )
             Text("${state.chips.size} etiket, tıklanan: $clicked", modifier = Modifier.testTag("say"))
+        }
+    }
+
+    // ((stage 16 K3) plain chips: `Chip` itself the state's type, as Kotlin writes it)
+    @Composable
+    fun PlainChips() {
+        val state = rememberChipTextFieldState<Chip>()
+        var value by remember { mutableStateOf("") }
+        Column {
+            ChipTextField(
+                state = state,
+                value = value,
+                onValueChange = { value = it },
+                onSubmit = { text -> Chip(text) },
+                onChipClick = { chip -> value = "tık " + chip.text },
+                modifier = Modifier.testTag("düz alan"),
+            )
+            Text("${state.chips.size} çip: " + state.chips.joinToString { it.text }, modifier = Modifier.testTag("düz"))
         }
     }
 
@@ -175,7 +191,16 @@ fn chip_text_field_as_kotlin_writes_it() {
     rule.wait_for_idle();
     assert_eq!(text_of(&rule, "say"), "2 etiket, tıklanan: ");
     rule.on_node_with_text("kompoz").perform_click();
-    assert_eq!(text_of(&rule, "say"), "2 etiket, tıklanan: evet");
+    assert_eq!(text_of(&rule, "say"), "2 etiket, tıklanan: kompoz");
+}
+
+fn plain_chips_as_kotlin_writes_them() {
+    let rule = KompozTestRule::with_viewport(PlainChips, IntSize::new(400, 800));
+    rule.on_node_with_tag("düz alan").perform_text_input("bir");
+    rule.host().key_down(Key::Enter, KeyModifiers::None);
+    rule.host().key_up(Key::Enter, KeyModifiers::None);
+    rule.wait_for_idle();
+    assert_eq!(text_of(&rule, "düz"), "1 çip: bir");
 }
 
 fn accordion_as_kotlin_writes_it() {
@@ -231,6 +256,7 @@ fn main() {
         ("number_fields_as_kotlin_writes_them", number_fields_as_kotlin_writes_them),
         ("code_and_mask_as_kotlin_writes_them", code_and_mask_as_kotlin_writes_them),
         ("chip_text_field_as_kotlin_writes_it", chip_text_field_as_kotlin_writes_it),
+        ("plain_chips_as_kotlin_writes_them", plain_chips_as_kotlin_writes_them),
         ("accordion_as_kotlin_writes_it", accordion_as_kotlin_writes_it),
         ("placeholder_and_shimmer_as_kotlin_writes_them", placeholder_and_shimmer_as_kotlin_writes_them),
         ("toasts_as_kotlin_writes_them", toasts_as_kotlin_writes_them),

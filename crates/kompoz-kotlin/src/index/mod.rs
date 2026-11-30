@@ -255,6 +255,18 @@ pub fn base(kotlin: &str) -> Option<Base> {
         .or_else(|| BASES.iter().find(|b| b.kotlin == kotlin).copied())
 }
 
+/// (stage 16 K3) The Rust type a value of an API's open class is when it is of that class itself, not a subclass's
+/// (`Chip("x")` of `open class Chip`: a `ChipImpl`, the base's own part a plain one is): the type named after it
+/// that derefs to it (`(ChipImpl, Chip)` of [`DEREFS`]).
+pub fn base_value_type(kotlin: &str) -> Option<&'static str> {
+    let b = base(kotlin)?;
+    if !b.open || !b.value.is_empty() {
+        return None;
+    }
+    let own = format!("{}Impl", b.rust);
+    DEREFS.iter().find(|(from, to)| *from == own && *to == b.rust).map(|(from, _)| *from)
+}
+
 /// What [`Item::flags`] holds.
 pub mod flags {
     /// `#[kompozable]`.

@@ -508,8 +508,26 @@ pub trait Parcelable {
 pub trait ParcelableCreator<T> {
     /// A value of what `source` holds, read from its position.
     fn create_from_parcel(&self, source: Parcel) -> T;
-    /// An array of `size` of them (Kotlin's `arrayOfNulls(size)`).
-    fn new_array(&self, size: i32) -> Vec<T>;
+    /// An array of `size` of them, null (Kotlin's `newArray(size): Array<T?>`, `arrayOfNulls(size)`).
+    fn new_array(&self, size: i32) -> Vec<Option<T>>;
+}
+
+/// (stage 16 K3) Kotlin's `Array<T?>` of a `T` that is nullable itself (`Parcelable.Creator<P?>`'s `newArray` giving
+/// an `Array<P?>`): Kotlin's `P??` is `P?`, Rust's `Option<Option<P>>` another type — the array given as either.
+pub trait KtNullArray<Target> {
+    fn kt_null_array(self) -> Target;
+}
+
+impl<T> KtNullArray<Vec<Option<T>>> for Vec<Option<T>> {
+    fn kt_null_array(self) -> Vec<Option<T>> {
+        self
+    }
+}
+
+impl<T> KtNullArray<Vec<Option<Option<T>>>> for Vec<Option<T>> {
+    fn kt_null_array(self) -> Vec<Option<Option<T>>> {
+        self.into_iter().map(Some).collect()
+    }
 }
 
 /// A parcelable's saved value: what it writes into a parcel (`writeToParcel(parcel, 0)`), its values a list (what

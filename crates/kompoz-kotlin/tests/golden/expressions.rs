@@ -39,11 +39,12 @@ pub fn arithmetic(width: f32, n: i32) -> f32 {
 pub fn templates(
     name: impl ::core::convert::Into<::std::string::String>,
     ratio: f32,
-    items: ::std::vec::Vec<::std::string::String>,
+    items: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<::std::string::String>>,
 ) -> ::std::string::String {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     let name: ::std::string::String = ::core::convert::Into::into(name);
+    let items: ::kompoz::runtime::kt::ListView<::std::string::String> = ::core::convert::Into::into(items);
     ::kompoz::runtime::named_args!({
         let a = ::kompoz::runtime::kt::template!(
             "Ad: ",
@@ -59,7 +60,7 @@ pub fn templates(
             "liste: ",
             items,
             ", boş mu: ",
-            ::kompoz::runtime::kt::KtList::is_empty(&items),
+            items.is_empty(),
             ", ",
             if ratio > 1_f32 {
                 ::std::string::String::from("büyük")

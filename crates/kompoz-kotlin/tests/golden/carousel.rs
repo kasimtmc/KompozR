@@ -44,7 +44,7 @@ pub fn Browse(count: i32) {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
-pub fn Aspects(widths: ::std::vec::Vec<Dp>) {
+pub fn Aspects(widths: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<Dp>>) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     MultiAspectCarouselScope(|this| {

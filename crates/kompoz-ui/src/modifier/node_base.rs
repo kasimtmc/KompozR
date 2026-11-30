@@ -6,7 +6,7 @@
 //! (what a chain holds) calls them ([`attach_node_base`], [`detach_node_base`]). Rust's own nodes implement
 //! [`ModifierNode`] directly, given a [`NodeCx`] in each callback.
 
-use super::{ModifierNode, NodeCx, NodeHandle};
+use super::{DelegatableNode, ModifierNode, NodeCx, NodeHandle};
 use kompoz_coroutines::CoroutineScope;
 use kompoz_graphics::{Density, LayoutDirection};
 use kompoz_runtime::KompozitionLocal;
@@ -71,6 +71,70 @@ pub trait ModifierNodeBase: Any {
     fn require_layout_direction(&self) -> LayoutDirection {
         self.modifier_node_impl().require_handle().require_layout_direction()
     }
+
+    /// (stage 16) The node holding its place (Compose's `DelegatableNode.node`): itself.
+    fn node(&self) -> &Self
+    where
+        Self: Sized,
+    {
+        self
+    }
+
+    /// (stage 16) Its layout measured again (Compose's `LayoutModifierNode.invalidateMeasurement()`): nothing when it
+    /// isn't attached.
+    fn invalidate_measurement(&self) {
+        if let Some(h) = self.node_handle() {
+            h.invalidate_measurement();
+        }
+    }
+
+    /// (stage 16) Its layout placed again (Compose's `LayoutModifierNode.invalidatePlacement()`).
+    fn invalidate_placement(&self) {
+        if let Some(h) = self.node_handle() {
+            h.invalidate_placement();
+        }
+    }
+
+    /// (stage 16) Its semantics read again (Compose's `SemanticsModifierNode.invalidateSemantics()`).
+    fn invalidate_semantics(&self) {
+        if let Some(h) = self.node_handle() {
+            h.invalidate_semantics();
+        }
+    }
+
+    /// (stage 16) Makes `node` its delegate (Compose's `DelegatingNode.delegate`, Kotlin's `class N :
+    /// DelegatingNode()`: KompozR's `Modifier.Node` class is one): its capabilities are this node's, it is attached
+    /// and detached with it — now if this node is attached, else as it is. The node given back (a class of Kotlin's
+    /// is one object: its clone).
+    fn delegate<T: ModifierNode + Clone>(&self, node: T) -> T
+    where
+        Self: Sized,
+    {
+        let d = DelegatableNode::new(node.clone());
+        if let Some(cx) = self.node_handle().and_then(|h| h.cx()) {
+            cx.delegate_node(&d);
+        }
+        self.modifier_node_impl().delegates.borrow_mut().push(d);
+        node
+    }
+
+    /// (stage 16) Takes back a delegate `delegate` gave (Compose's `DelegatingNode.undelegate`): detached if it was
+    /// attached. Panics if `node` isn't one of its delegates.
+    #[track_caller]
+    fn undelegate<T: ModifierNode + PartialEq>(&self, node: &T)
+    where
+        Self: Sized,
+    {
+        let found = {
+            let mut delegates = self.modifier_node_impl().delegates.borrow_mut();
+            let at = delegates.iter().position(|d| d.holds(node));
+            at.map(|i| delegates.remove(i))
+        };
+        let Some(d) = found else { panic_kt("IllegalStateException", "Could not find delegate") };
+        if let Some(cx) = self.node_handle().and_then(|h| h.cx()) {
+            cx.undelegate_node(&d);
+        }
+    }
 }
 
 /// What Kotlin's `Modifier.Node` holds of a node of its class (Compose's base class's own fields): the node's place,
@@ -78,6 +142,8 @@ pub trait ModifierNodeBase: Any {
 #[derive(Default)]
 pub struct ModifierNodeImpl {
     handle: RefCell<Option<NodeHandle>>,
+    /// Its delegates (`ModifierNodeBase::delegate`), delegated to where it is attached.
+    delegates: RefCell<Vec<DelegatableNode>>,
 }
 
 impl ModifierNodeImpl {
@@ -116,6 +182,11 @@ impl ModifierNodeImpl {
 /// (ModifierNodeBase::on_attach). What its [`ModifierNode::on_attach`] does.
 pub fn attach_node_base<N: ModifierNodeBase + ModifierNode>(node: &N, cx: &NodeCx) {
     *node.modifier_node_impl().handle.borrow_mut() = Some(cx.handle());
+    // (its delegates made before it was attached: delegated to where it is — nothing for one already its own)
+    let delegates = node.modifier_node_impl().delegates.borrow().clone();
+    for d in &delegates {
+        cx.delegate_node(d);
+    }
     ModifierNodeBase::on_attach(node);
 }
 

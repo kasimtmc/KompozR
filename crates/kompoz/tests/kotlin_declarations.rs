@@ -434,6 +434,38 @@ kompoz! {
         }
     }
 
+    // ((stage 16 K3) a creator of non-null values, `Parcelable.Creator<Mark>`: its `newArray` an `Array<Mark?>`)
+    data class Mark(val n: Int) : Parcelable {
+        override fun describeContents(): Int = 0
+
+        override fun writeToParcel(dest: Parcel, flags: Int) {
+            dest.writeInt(n)
+        }
+
+        companion object CREATOR : Parcelable.Creator<Mark> {
+            override fun createFromParcel(source: Parcel): Mark = Mark(source.readInt() * 10)
+
+            override fun newArray(size: Int): Array<Mark?> = arrayOfNulls(size)
+        }
+    }
+
+    data class Pin(val n: Int) : Parcelable {
+        override fun describeContents(): Int = 0
+
+        override fun writeToParcel(dest: Parcel, flags: Int) {
+            dest.writeInt(n)
+        }
+
+        companion object {
+            @JvmField
+            val CREATOR = object : Parcelable.Creator<Pin> {
+                override fun createFromParcel(source: Parcel): Pin = Pin(source.readInt() + 1)
+
+                override fun newArray(size: Int): Array<Pin?> = arrayOfNulls(size)
+            }
+        }
+    }
+
     // (no `CREATOR`: written, but Android can't read it back)
     data class Lost(val n: Int) : Parcelable {
         override fun describeContents(): Int = 0
@@ -447,6 +479,9 @@ kompoz! {
 fn parcelable_creators() {
     let saved = Saveable::save(&Spot(4, "a"));
     assert_eq!(<Spot as Saveable>::restore(&saved), Some(Spot(4, "a!")));
+    assert_eq!(<Mark as Saveable>::restore(&Saveable::save(&Mark(3))), Some(Mark(30)));
+    assert_eq!(<Pin as Saveable>::restore(&Saveable::save(&Pin(3))), Some(Pin(4)));
+    assert_eq!(Mark::Companion.new_array(2), vec![None, None]);
     let saved = Saveable::save(&Lost(1));
     let thrown = common::thrown(|| <Lost as Saveable>::restore(&saved));
     assert!(

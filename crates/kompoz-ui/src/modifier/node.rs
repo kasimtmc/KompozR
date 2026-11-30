@@ -936,6 +936,13 @@ impl DelegatableNode {
         NodeCx { cell: self.cell.clone() }
     }
 
+    /// (stage 16) Whether it is a `T` equal to `node` (a class of Kotlin's: the same object).
+    pub fn holds<T: ModifierNode + PartialEq>(&self, node: &T) -> bool {
+        let n = self.cell.node.borrow();
+        let any: &dyn Any = &*n;
+        any.downcast_ref::<T>().is_some_and(|n| n == node)
+    }
+
     /// Whether `other` is the same node.
     pub fn ptr_eq(&self, other: &DelegatableNode) -> bool {
         Rc::ptr_eq(&self.cell, &other.cell)

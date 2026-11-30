@@ -217,6 +217,11 @@ impl Gen<'_, '_> {
                 SuperKind::Class(c.rust.clone())
             });
         }
+        // ((stage 16 K3) Compose's `DelegatingNode`: KompozR's `Modifier.Node` class delegates (`ModifierNodeBase`'s
+        // `delegate`))
+        if last_segment(name) == "DelegatingNode" {
+            return index::base("ModifierNodeBase").map(SuperKind::Base);
+        }
         // (a nested type Rust names otherwise: `ViewModelProvider.Factory` → `ViewModelProviderFactory`)
         let last = index::rust_type(name).unwrap_or_else(|| last_segment(name));
         if let Some(b) = index::base(last) {
@@ -662,15 +667,20 @@ impl Gen<'_, '_> {
         // ((stage 14 FINAL-T) Kotlin's virtual call of it: the object's class's override when the object is of a
         // class of the text overriding it — `generic_dispatch` —; an abstract one's body that alone)
         if !f.type_params.is_empty() {
+            // ((stage 16 K3) an open class's (or an interface's) override of a supertype's generic function: its body
+            // a hidden method of its extension trait, which the supertype's dispatch calls for the objects whose
+            // nearest override it is, `generic_dispatch`)
             if is_override(&f.modifiers) {
-                self.error(f.loc, "an override of a generic function: it is its interface's extension, not overridden");
+                let hidden = Self::hidden_name(owner, &snake(&f.name.name));
+                let m = self.trait_fn(f, cx, &hidden, true);
+                self.classes.trait_ext.push(m);
                 return Vec::new();
             }
             let dispatch = self.generic_dispatch(owner, f);
             let f = &if f.body.is_none() {
                 let mut g = f.clone();
                 let msg = format!("abstract function {} called on an object that doesn't override it", f.name.name);
-                g.body = Some(FunctionBody::Expr(Expr {
+                let todo = Expr {
                     kind: ExprKind::Call {
                         callee: Box::new(Expr {
                             kind: ExprKind::Name(Ident { name: "TODO".into(), backticked: false, loc: f.loc }),
@@ -692,7 +702,17 @@ impl Gen<'_, '_> {
                         trailing_lambda: None,
                     },
                     loc: f.loc,
-                }));
+                };
+                // ((stage 16 K3) a composable one's (it gives nothing): a statement)
+                g.body = Some(if f.is_kompozable() {
+                    FunctionBody::Block(Block {
+                        stmts: vec![Stmt { kind: StmtKind::Expr(todo), loc: f.loc }],
+                        braced: true,
+                        loc: f.loc,
+                    })
+                } else {
+                    FunctionBody::Expr(todo)
+                });
                 g
             } else {
                 f.clone()
@@ -735,35 +755,84 @@ impl Gen<'_, '_> {
         else {
             return quote!();
         };
-        let rust = snake(&f.name.name);
+        let rust = if f.name.name.starts_with(char::is_uppercase) { f.name.name.clone() } else { snake(&f.name.name) };
         let names: Vec<proc_macro2::Ident> =
             f.params.iter().map(|p| self.name_ident(&snake(&p.name.name), p.name.loc)).collect();
+        // ((stage 16 K3) a function's value: the trait's method has the shared closure, the class's method takes a
+        // closure — one calling it)
+        let args: Vec<TokenStream> = f
+            .params
+            .iter()
+            .zip(&names)
+            .map(|(p, n)| match p.ty.as_ref().map(|t| &t.kind) {
+                Some(TypeKind::Function(ft)) if !p.ty.as_ref().is_some_and(|t| t.nullable) => {
+                    let xs: Vec<proc_macro2::Ident> =
+                        (0..ft.params.len()).map(|k| format_ident!("__kz_a{}", k, span = span)).collect();
+                    quote_spanned!(span=> { let __kz_f = ::core::clone::Clone::clone(&#n); move |#(#xs),*| __kz_f(#(#xs),*) })
+                }
+                _ => quote_spanned!(span=> #n),
+            })
+            .collect();
         let tps: Vec<proc_macro2::Ident> = f.type_params.iter().map(|t| ident(&t.name.name, span)).collect();
         let mut out = TokenStream::new();
+        let overrides = |d: &ClassDecl| {
+            members_of_ast(&d.ast).iter().any(|m| {
+                matches!(m, Member::Decl(Decl::Function(g))
+                    if is_override(&g.modifiers) && g.name.name == f.name.name && g.params.len() == f.params.len()
+                        && g.type_params.len() == f.type_params.len())
+            })
+        };
         for d in self.classes.decls.clone() {
-            if !d.own || d.info.is_dyn() || !d.info.type_params.is_empty() || d.info.rust == od.info.rust {
+            // (a class whose objects are of its own Rust type: a final one, an open one's own objects)
+            if !d.own || !d.info.type_params.is_empty() || d.info.rust == od.info.rust {
                 continue;
             }
-            if !matches!(d.info.shape, Shape::Data | Shape::Plain | Shape::Object) || d.info.inherit != Inherit::Final {
+            if !matches!(d.info.shape, Shape::Data | Shape::Plain | Shape::Object)
+                || !matches!(d.info.inherit, Inherit::Final | Inherit::Open)
+            {
                 continue;
             }
             let derives = self.ancestors(&d).iter().any(|a| match &a.kind {
                 SuperKind::Class(r) | SuperKind::Interface(r) => *r == od.info.rust,
                 _ => false,
             });
-            let overrides = members_of_ast(&d.ast).iter().any(|m| {
-                matches!(m, Member::Decl(Decl::Function(g))
-                    if is_override(&g.modifiers) && g.name.name == f.name.name && g.params.len() == f.params.len()
-                        && g.type_params.len() == f.type_params.len())
-            });
-            if !derives || !overrides {
+            if !derives {
                 continue;
             }
+            // ((stage 16 K3) the override nearest it: its own, or an open class's between it and the trait's class
+            // — `open class Middle : Wrapper { override fun <T> wrap(…) }`, `class Leaf : Middle()` —, that class's
+            // body a method of its extension trait, `trait_function`)
+            let mut at = Some(d.clone());
+            let mut found = None;
+            while let Some(c) = at {
+                if c.info.rust == od.info.rust {
+                    break;
+                }
+                if overrides(&c) {
+                    found = Some(c);
+                    break;
+                }
+                at = self.superclass(&c).and_then(|s| match s.kind {
+                    SuperKind::Class(r) => self.decl_of(&r),
+                    _ => None,
+                });
+            }
+            let Some(c) = found else { continue };
             let k = ident(&d.info.rust, span);
-            let m = ident(&rust, span);
+            let call = match c.info.members_trait() {
+                Some(t) if c.info.inherit != Inherit::Final => {
+                    let ext = format_ident!("{t}Ext", span = span);
+                    let h = ident(&Self::hidden_name(&t, &rust), span);
+                    quote_spanned!(span=> #ext::#h::<#(#tps),*>(__kz_o, #(#args),*))
+                }
+                _ => {
+                    let m = ident(&rust, span);
+                    quote_spanned!(span=> #k::#m::<#(#tps),*>(__kz_o, #(#args),*))
+                }
+            };
             out.extend(quote_spanned! {span=>
                 if let ::core::option::Option::Some(__kz_o) = #kt::KtObject::as_any(self).downcast_ref::<#k>() {
-                    return #k::#m::<#(#tps),*>(__kz_o, #(#names),*);
+                    return #call;
                 }
             });
         }
@@ -856,8 +925,11 @@ impl Gen<'_, '_> {
         let ret_ty = Ty::from_rust(&ret_text);
         let unit = ret_ty == Ty::Unit;
         let suspend = f.is_suspend();
+        // ((stage 16 K3) a generic composable of an interface or open class (a method of its extension trait, see
+        // `trait_function`): its body composes, through the caller's place (`#[track_caller]`)
+        let composable = f.is_kompozable();
         self.fun = FnState {
-            kompozable: false,
+            kompozable: composable,
             nullable_result: ret_ty.is_nullable(),
             shared_result: None,
             result: Some(ret_ty.clone()),
@@ -892,7 +964,19 @@ impl Gen<'_, '_> {
         };
         for p in &f.params {
             let ty = p.ty.as_ref().map(|t| self.ty_of(t)).unwrap_or(Ty::Unknown);
+            // ((stage 16 K3) a function's: the trait's method takes the shared closure, `trait_signature`)
+            let shared = matches!(ty, Ty::Fun(_));
+            let ty = match ty {
+                Ty::Fun(mut f) => {
+                    f.shared = true;
+                    Ty::Fun(f)
+                }
+                t => t,
+            };
             self.declare_at(&p.name, snake(&p.name.name), LocalKind::Param, ty);
+            if shared && let Some(l) = self.scopes.last_mut().and_then(|s| s.get_mut(&p.name.name)) {
+                l.shared_closure = true;
+            }
         }
         let body = match &f.body {
             Some(FunctionBody::Block(b)) => self.fn_block(b, unit),
@@ -911,6 +995,20 @@ impl Gen<'_, '_> {
         let kz_types = self.types_arg(span);
         let lets = self.member_lets(cx, span);
         let dispatch = std::mem::take(&mut self.classes.dispatch);
+        if composable {
+            // (the object's own override called before the body composes: a jump out of its group would leave it
+            // open)
+            let wc = self.classes.trait_where.clone();
+            return quote_spanned! {span=>
+                #[track_caller]
+                fn #i #generics (&self, #(#ps),*) #ret #wc {
+                    #[allow(unused_imports)]
+                    use #kt::ext::*;
+                    #dispatch
+                    #rt::kompozable_block!({ #lets #rt::named_args!(#kz_types { #body }) })
+                }
+            };
+        }
         let inner = quote_spanned! {span=>
             #[allow(unused_imports)]
             use #kt::ext::*;
@@ -1740,6 +1838,10 @@ impl Gen<'_, '_> {
             let call = quote_spanned!(span=> #name::#m(#recv, #(#names),*));
             let call = if bound.starts_with("Option<") || bound.starts_with("::core::option::Option<") {
                 quote_spanned!(span=> ::core::convert::Into::into(#call))
+            } else if ret.replace(' ', "").starts_with("Vec<Option<") {
+                // ((stage 16 K3) Kotlin's `Array<T?>` of a nullable `T`: `kt::KtNullArray`)
+                let kt = self.kt(span);
+                quote_spanned!(span=> #kt::KtNullArray::kt_null_array(#call))
             } else {
                 call
             };
@@ -2232,6 +2334,11 @@ impl Gen<'_, '_> {
             }
         }
         if let Some((f, e)) = self.super_field(d, Place::Plain, span) {
+            fields.push(f);
+            empties.push(e);
+        }
+        // ((stage 16 K3) a local class's captures, given where it (or a subclass) is constructed)
+        if let Some((f, e)) = self.env_field(&info.rust, false, span) {
             fields.push(f);
             empties.push(e);
         }
@@ -3505,9 +3612,30 @@ impl Gen<'_, '_> {
 
     /// `super.f(…)` in a class's member: the nearest base class's body of `f` (its hidden method), or an
     /// interface's default (`super<I>.f()` naming it).
-    pub(crate) fn super_call(&mut self, ty: Option<&Type>, name: &Ident, args: &[Arg], loc: Loc) -> super::expr::Out {
+    pub(crate) fn super_call(
+        &mut self,
+        ty: Option<&Type>,
+        label: Option<&Ident>,
+        name: &Ident,
+        args: &[Arg],
+        loc: Loc,
+    ) -> super::expr::Out {
         let span = self.span(loc);
-        let owner = self.receivers.iter().rev().find(|r| r.rust == "self").map(|r| r.ty.clone());
+        // ((stage 16 K3) `super@Outer.f()` in an inner class: the outer object's superclass's `f`, on it)
+        let labeled = label.and_then(|l| {
+            self.receivers.iter().rev().find(|r| r.rust != "self" && r.labels.contains(&l.name)).cloned()
+        });
+        let (owner, this) = match labeled {
+            Some(r) => {
+                let r = self.use_receiver(&r);
+                let i = ident(&r.rust, span);
+                (Some(r.ty.clone()), quote_spanned!(span=> &#i))
+            }
+            None => (
+                self.receivers.iter().rev().find(|r| r.rust == "self").map(|r| r.ty.clone()),
+                quote_spanned!(span=> self),
+            ),
+        };
         let Some(owner) = owner else {
             return super::expr::Out::plain(self.error_ts(loc, "`super` is a class's member's"), Ty::Unknown);
         };
@@ -3543,7 +3671,7 @@ impl Gen<'_, '_> {
                 .map(|x| self.value_want(&x.value, super::expr::Want { str_ok: false, ..Default::default() }))
                 .collect();
             let ret = s.ret.as_ref().map(|r| Ty::from_rust(&r.to_string())).unwrap_or(Ty::Unit);
-            let ts = quote_spanned!(span=> #path::#h(self, #(#vals),*));
+            let ts = quote_spanned!(span=> #path::#h(#this, #(#vals),*));
             let ts = if s.suspend {
                 let a = self.awaited(Some(&name.name), loc);
                 quote_spanned!(span=> #ts #a)
@@ -3570,7 +3698,7 @@ impl Gen<'_, '_> {
                 .collect();
             let _ = rust;
             return super::expr::Out::plain(
-                quote_spanned!(span=> #path::#h(self, #(#vals),*)),
+                quote_spanned!(span=> #path::#h(#this, #(#vals),*)),
                 Ty::from_rust(item.ret),
             );
         }

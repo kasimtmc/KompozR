@@ -1195,6 +1195,7 @@ kompoz-material3-adaptive/samples kompozable ListPaneContent rrrdr crates/kompoz
 * super ListScrollScope - LazyLayoutScrollScope
 * super ListScrollScope - ScrollScope
 * super ListView - BackStackList
+* super ListView - LazyListItems
 * kompozable LoadingIndicator rddd crates/kompoz-material3/src/loading_indicator.rs
 * method LoadingIndicator rrddddd crates/kompoz-material3/src/pulltorefresh.rs PullToRefreshDefaults
 kompoz-material3/swipe_pull kompozable LoadingIndicatorPullToRefreshSample - crates/kompoz-material3/tests/swipe_pull.rs
@@ -1323,6 +1324,7 @@ kompoz-material3/lists kompozable MultiSelectionSegmentedListItemSample - crates
 * super MutableInteractionSource - InteractionSource
 * super MutableIntervalList - IntervalList
 * super MutableList - BackStackList
+* super MutableList - LazyListItems
 * super MutableSharedFlow - AsFlow
 * super MutableSharedFlow - SharedFlow
 * super MutableSnapshot - Snapshot

@@ -84,9 +84,12 @@ pub fn counting(n: i32) -> i32 {
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub fn destructure(pairs: ::std::vec::Vec<(::std::string::String, i32)>) -> ::std::string::String {
+pub fn destructure(
+    pairs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<(::std::string::String, i32)>>,
+) -> ::std::string::String {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let pairs: ::kompoz::runtime::kt::ListView<(::std::string::String, i32)> = ::core::convert::Into::into(pairs);
     ::kompoz::runtime::named_args!({
         let mut out = ::std::string::String::from("");
         let __kz_d3 = ::kompoz::runtime::kt::to(::std::string::String::from("a"), 1);
@@ -135,9 +138,10 @@ pub fn branches(n: i32) -> ::std::string::String {
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub fn loopy(xs: ::std::vec::Vec<i32>) -> i32 {
+pub fn loopy(xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<i32>>) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let xs: ::kompoz::runtime::kt::ListView<i32> = ::core::convert::Into::into(xs);
     ::kompoz::runtime::named_args!({
         let mut found = -1;
         ::kompoz::runtime::kt::KtList::for_each(&xs, |it| {

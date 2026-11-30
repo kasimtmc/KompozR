@@ -25,9 +25,10 @@ pub fn greet(
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub(crate) fn sum(values: ::std::vec::Vec<i32>) -> i32 {
+pub(crate) fn sum(values: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<i32>>) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let values: ::kompoz::runtime::kt::ListView<i32> = ::core::convert::Into::into(values);
     ::kompoz::runtime::named_args!({
         let mut total = 0;
         for v in ::kompoz::runtime::kt::KtIterable::kt_iter(&values) {

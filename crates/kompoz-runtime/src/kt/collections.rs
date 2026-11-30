@@ -311,6 +311,27 @@ impl<A: Clone, B: Clone, C> KtPair for (A, B, C) {
         self.1.clone()
     }
 }
+/// (stage 16 K3) A map's entry by Kotlin's names (`Map.Entry<K, V>`'s `entry.key`, `entry.value`): a map's entries
+/// are pairs (`(K, V)`: what its iteration, `forEach` and `entries` give).
+pub trait KtMapEntry {
+    type K;
+    type V;
+    /// Kotlin: `key: K`
+    fn key(&self) -> Self::K;
+    /// Kotlin: `value: V`
+    fn value(&self) -> Self::V;
+}
+impl<K: Clone, V: Clone> KtMapEntry for (K, V) {
+    type K = K;
+    type V = V;
+    fn key(&self) -> K {
+        self.0.clone()
+    }
+    fn value(&self) -> V {
+        self.1.clone()
+    }
+}
+
 /// A triple's `third`.
 pub trait KtTriple {
     type C;

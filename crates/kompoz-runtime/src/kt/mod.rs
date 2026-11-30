@@ -83,17 +83,17 @@ pub(crate) fn forget_system_time_zone() {
 mod tests;
 
 pub use android_os::{
-    AndroidLocaleList, Build, BuildVersion, BuildVersionCodes, Parcel, Parcelable, ParcelableCreator,
+    AndroidLocaleList, Build, BuildVersion, BuildVersionCodes, KtNullArray, Parcel, Parcelable, ParcelableCreator,
     restore_parcelable, save_parcelable,
 };
 pub use cast::KtAs;
 pub use closeable::AutoCloseable;
 pub use collections::{
     Array, ArrayList, HashMap, HashSet, KtComponent3, KtComponent4, KtComponent5, KtComponents, KtIterable, KtList,
-    KtListOfLists, KtListOfNullable, KtMap, KtMapExt, KtMapLike, KtMutableList, KtPair, KtSet, KtTriple, LinkedHashMap,
-    LinkedHashSet, List, MutableList, Pair, Triple, array_list_of, array_of_nulls, empty_list, empty_map, empty_set,
-    float_array_of, hash_map_of, hash_set_of, int_array_of, linked_map_of, linked_set_of, list_of, list_of_not_null,
-    map_of, mutable_list_of, mutable_map_of, mutable_set_of, set_of, to,
+    KtListOfLists, KtListOfNullable, KtMap, KtMapEntry, KtMapExt, KtMapLike, KtMutableList, KtPair, KtSet, KtTriple,
+    LinkedHashMap, LinkedHashSet, List, MutableList, Pair, Triple, array_list_of, array_of_nulls, empty_list,
+    empty_map, empty_set, float_array_of, hash_map_of, hash_set_of, int_array_of, linked_map_of, linked_set_of,
+    list_of, list_of_not_null, map_of, mutable_list_of, mutable_map_of, mutable_set_of, set_of, to,
 };
 #[doc(hidden)]
 pub use collections::{Array_async, List_async, MutableList_async};
@@ -110,20 +110,21 @@ pub use math::{
     E, KtAbs, KtFloat, KtNumber, KtSum, PI, abs, acos, asin, atan, atan2, cbrt, ceil, cos, cosh, exp, floor, hypot, ln,
     log2, log10, max, max_of, min, min_of, pow, round, sign, sin, sinh, sqrt, tan, tanh, to_char, truncate,
 };
-pub use mutable::{ListView, MutableList, MutableMap, MutableSet};
+pub use mutable::{ListView, MapView, MutableList, MutableMap, MutableSet, SetView, kt_is_collection};
 pub use null::{KtElvis, KtScope, elvis, not_null, run, safe, with};
 #[doc(hidden)]
 pub use null::{elvis_async, run_async, safe_async, with_async};
 pub use object::{
-    KtBits, KtEqAny, KtFuture, KtHashCode, KtNothing, KtObject, KtShared, KtSingleton, KtVal, KtVar, default_to_string,
-    eq_any, eq_object, hash_code_of, kt_as_object, kt_as_this, kt_dyn_as, kt_is, kt_same_as, kt_same_object,
+    KtBits, KtClassNames, KtEqAny, KtFuture, KtHashCode, KtNothing, KtObject, KtShared, KtSingleton, KtVal, KtVar,
+    default_to_string, eq_any, eq_object, hash_code_of, kt_as_object, kt_as_this, kt_class_named, kt_class_names,
+    kt_dyn_as, kt_is, kt_same_as, kt_same_object,
 };
 pub use random::{KtShuffle, Random};
 pub use range::{
     IndexedValue, KtClosedRange, KtContains, KtProgression, KtProgressionIter, KtRangeBound, KtStep, down_to,
     eq_nullable, is_in, range_to, step, to_closed_range, until,
 };
-pub use reference::Ref;
+pub use reference::{Captured, Capturing, Ref, captured, capturing};
 pub use reflect::{KType, type_of};
 pub use regex::{KtToRegex, MatchGroup, MatchGroupCollection, MatchResult, Regex, RegexOption};
 pub use result::KtResult;
@@ -143,7 +144,7 @@ pub use text::{FormatArg, KtProbe, KtViaDisplay, KtViaToString};
 pub mod ext {
     pub use super::collections::{
         KtComponent3 as _, KtComponent4 as _, KtComponent5 as _, KtComponents as _, KtList as _, KtListOfLists as _,
-        KtListOfNullable as _, KtMapExt as _, KtMutableList as _, KtPair as _, KtTriple as _,
+        KtListOfNullable as _, KtMapEntry as _, KtMapExt as _, KtMutableList as _, KtPair as _, KtTriple as _,
     };
     pub use super::delegate::{KtDelegate as _, KtInc as _, KtMutableDelegate as _};
     pub use super::math::{KtFloat as _, KtNumber as _};

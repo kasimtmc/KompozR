@@ -607,6 +607,10 @@ pub fn Closed(n: i32) -> Closed {
 impl Closed {
     #[doc(hidden)]
     pub fn __kz_new(n: i32) -> Closed {
+        ::kompoz::runtime::kt::kt_class_named::<Closed>(
+            ::core::option::Option::Some("Closed"),
+            ::core::option::Option::Some("Closed"),
+        );
         let __kz_this = Closed { __kz_this: ::std::rc::Rc::new(__KzClosed { n: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(n);
         __kz_this
@@ -750,9 +754,12 @@ impl<__KzT: ::core::any::Any + ::core::clone::Clone> ::kompoz::runtime::kt::KtAs
 pub fn repeater(times: i32) -> ::std::rc::Rc<dyn Wrapper> {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    ::kompoz::runtime::named_args!(types(RepeaterObject(r)), {
+    ::kompoz::runtime::named_args!(types(RepeaterObject()), {
         {
-            let __kz_shared5: ::std::rc::Rc<dyn Wrapper> = ::std::rc::Rc::new(RepeaterObject(times));
+            let __kz_shared5: ::std::rc::Rc<dyn Wrapper> = ::std::rc::Rc::new({
+                let __kz_capturing0 = ::kompoz::runtime::kt::capturing(__KzEnvRepeaterObject { cap_times: times });
+                RepeaterObject()
+            });
             __kz_shared5
         }
     })
@@ -761,7 +768,8 @@ pub fn repeater(times: i32) -> ::std::rc::Rc<dyn Wrapper> {
 #[allow(dead_code)]
 #[doc(hidden)]
 pub(crate) struct __KzRepeaterObject {
-    times: ::kompoz::runtime::kt::KtVal<i32>,
+    #[doc(hidden)]
+    pub __kz_env: __KzEnvRepeaterObject,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -773,30 +781,34 @@ pub(crate) struct RepeaterObject {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[::kompoz::runtime::named(type)]
-pub(crate) fn RepeaterObject(times: i32) -> RepeaterObject {
-    RepeaterObject::__kz_new(times)
+pub(crate) fn RepeaterObject() -> RepeaterObject {
+    RepeaterObject::__kz_new()
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl RepeaterObject {
     #[doc(hidden)]
-    pub(crate) fn __kz_new(times: i32) -> RepeaterObject {
+    pub(crate) fn __kz_new() -> RepeaterObject {
+        ::kompoz::runtime::kt::kt_class_named::<RepeaterObject>(
+            ::core::option::Option::None,
+            ::core::option::Option::None,
+        );
         let __kz_this = RepeaterObject {
-            __kz_this: ::std::rc::Rc::new(__KzRepeaterObject { times: ::kompoz::runtime::kt::KtVal::new() }),
+            __kz_this: ::std::rc::Rc::new(__KzRepeaterObject {
+                __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvRepeaterObject>(),
+            }),
         };
-        __kz_this.__kz_init(times);
+        __kz_this.__kz_init();
         __kz_this
     }
     #[doc(hidden)]
     #[allow(unused_variables)]
-    fn __kz_init(&self, times: i32) {
+    fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
-        self.__kz_this.times.init(times);
+        #[allow(unused_variables)]
+        let __kz_cap_times = ::core::clone::Clone::clone(&self.__kz_this.__kz_env.cap_times);
         ::kompoz::runtime::named_args!({})
-    }
-    fn times(&self) -> i32 {
-        self.__kz_this.times.get()
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -806,9 +818,11 @@ impl RepeaterObject {
     pub fn wrap<T: ::core::clone::Clone + 'static>(&self, x: T) -> ::std::vec::Vec<T> {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        #[allow(unused_variables)]
+        let __kz_cap_times = ::core::clone::Clone::clone(&self.__kz_this.__kz_env.cap_times);
         let _ = (&x,);
         ::kompoz::runtime::named_args!({
-            ::kompoz::runtime::kt::KtList::map(&(::kompoz::runtime::kt::range_to(1, self.times())), |_| x.clone())
+            ::kompoz::runtime::kt::KtList::map(&(::kompoz::runtime::kt::range_to(1, __kz_cap_times)), |_| x.clone())
         })
     }
 }
@@ -890,6 +904,13 @@ impl ::kompoz::runtime::kt::KtAs<::std::rc::Rc<dyn Wrapper>> for RepeaterObject 
     fn kt_as_safe(&self) -> ::core::option::Option<::std::rc::Rc<dyn Wrapper>> {
         ::core::option::Option::Some(::std::rc::Rc::new(::core::clone::Clone::clone(self)))
     }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+#[doc(hidden)]
+#[derive(:: core :: clone :: Clone)]
+pub struct __KzEnvRepeaterObject {
+    pub cap_times: i32,
 }
 // error 55:38: an object expression can't extend the sealed `Mode` (Kotlin's rule: a sealed type's subclasses are declared, not local or anonymous)
 // error 61:36: `Closed` is final: it can't be extended (Kotlin's rule)

@@ -107,6 +107,13 @@ impl Gen<'_, '_> {
                     }
                     // ((stage 14 LISTS) a `List` that may be a `MutableList`: see `kt::ListView`)
                     "ListView" if self.user_class("ListView").is_none() => Ty::Named("ListView".into(), vec![first()]),
+                    // ((stage 16 K3) a read-only `Set`/`Map` as Kotlin holds one, the caller's object: `kt::SetView`,
+                    // `kt::MapView`; Kotlin's `MutableCollection`/`MutableIterable` its mutable list)
+                    "SetView" if self.user_class("SetView").is_none() => Ty::Named("SetView".into(), vec![first()]),
+                    "MapView" if self.user_class("MapView").is_none() => {
+                        Ty::Named("MapView".into(), vec![first(), args.get(1).cloned().unwrap_or(Ty::Unknown)])
+                    }
+                    "MutableCollection" | "MutableIterable" => Ty::Named("MutableList".into(), vec![first()]),
                     "IntArray" => Ty::List(Box::new(Ty::Int)),
                     "FloatArray" => Ty::List(Box::new(Ty::Float)),
                     "Set" => Ty::Set(Box::new(first())),
@@ -124,8 +131,13 @@ impl Gen<'_, '_> {
                     name if self.exception_type(name) => Ty::named("Throwable"),
                     // (a user's type by its Rust name: a nested one named alone inside its class; an open or
                     // abstract class's values its trait's objects)
-                    name if self.user_class(name).is_some() => {
-                        Ty::Named(self.user_class(name).map(|c| c.value_rust()).unwrap_or_default(), args)
+                    name if self.type_user_class(name).is_some() => {
+                        Ty::Named(self.type_user_class(name).map(|c| c.value_rust()).unwrap_or_default(), args)
+                    }
+                    // ((stage 16 K3) an API's open class as a value's type, `ChipTextFieldState<Chip>`: its own part's
+                    // type, a plain one's)
+                    name if args.is_empty() && crate::index::base_value_type(name).is_some() => {
+                        Ty::named(crate::index::base_value_type(name).unwrap_or_default())
                     }
                     // (an alias of the API's or of the crate's Rust: what it names, for its members)
                     name if args.is_empty() && crate::index::alias(name).is_some() => {
@@ -208,6 +220,18 @@ impl Gen<'_, '_> {
             TypeKind::Error => quote_spanned!(span=> _),
         };
         let is_string = self.ty_of(t) == Ty::String;
+        // ((stage 16 K3) a read-only collection's view: given any collection converting to it — a `Vec` (a Rust
+        // caller's), a mutable one, the view)
+        // (not of a type parameter's elements, `List<T>`: Rust infers `T` from the view's type, not through `Into`)
+        let generic_arg = |a: &TypeArg| match a {
+            TypeArg::Type { ty, .. } => ty.simple_name().is_some_and(|n| {
+                let mut c = n.chars();
+                c.next().is_some_and(|f| f.is_ascii_uppercase()) && c.all(|x| x.is_ascii_digit())
+            }),
+            TypeArg::Star(_) => true,
+        };
+        let is_view = matches!(self.ty_of(t), Ty::Named(ref n, _) if matches!(n.as_str(), "ListView" | "SetView" | "MapView"))
+            && !matches!(&t.kind, TypeKind::Named(segs) if segs.iter().flat_map(|s| &s.args).any(generic_arg));
         // (a drawing object's parameter: a `&mut` of it, lent by the caller)
         if !t.nullable && matches!(pos, TypePos::Param | TypePos::DefaultedParam) && self.lent_mut(t) {
             return quote_spanned!(span=> &mut #base);
@@ -215,7 +239,7 @@ impl Gen<'_, '_> {
         match (t.nullable, pos) {
             (true, TypePos::Param) => quote_spanned!(span=> impl ::core::convert::Into<::core::option::Option<#base>>),
             (true, _) => quote_spanned!(span=> ::core::option::Option<#base>),
-            (false, TypePos::Param) if is_string => quote_spanned!(span=> impl ::core::convert::Into<#base>),
+            (false, TypePos::Param) if is_string || is_view => quote_spanned!(span=> impl ::core::convert::Into<#base>),
             _ => base,
         }
     }
@@ -376,6 +400,18 @@ impl Gen<'_, '_> {
                 let t = a(0);
                 quote_spanned!(span=> #kt::ListView<#t>)
             }
+            "SetView" if self.user_class("SetView").is_none() => {
+                let t = a(0);
+                quote_spanned!(span=> #kt::SetView<#t>)
+            }
+            "MapView" if self.user_class("MapView").is_none() => {
+                let (k, v) = (a(0), a(1));
+                quote_spanned!(span=> #kt::MapView<#k, #v>)
+            }
+            "MutableCollection" | "MutableIterable" => {
+                let t = a(0);
+                quote_spanned!(span=> #kt::MutableList<#t>)
+            }
             "IntArray" => quote_spanned!(span=> ::std::vec::Vec<i32>),
             "LongArray" => quote_spanned!(span=> ::std::vec::Vec<i64>),
             "FloatArray" => quote_spanned!(span=> ::std::vec::Vec<f32>),
@@ -405,6 +441,20 @@ impl Gen<'_, '_> {
             }
             // (stage 14 WPB) Kotlin's exception classes: kt's Throwable (the class is the object's)
             _ if self.exception_type(name) => quote_spanned!(span=> #kt::Throwable),
+            // ((stage 16 K3) an API's open class as a value's type: its own part's, `Chip` a `ChipImpl`)
+            _ if args.is_empty()
+                && self.type_user_class(name).is_none()
+                && crate::index::base_value_type(name).is_some() =>
+            {
+                let i = proc_macro2::Ident::new(crate::index::base_value_type(name).unwrap_or_default(), span);
+                quote_spanned!(span=> #i)
+            }
+            // (a user's type by its Rust name: a nested one named alone inside its class; ((stage 16 K3) before the
+            // API's of its name — a local class `Shape`, the file's own declaration, is what Kotlin sees)
+            _ if self.type_user_class(name).is_some() => {
+                let c = self.type_user_class(name).cloned().expect("a user's type");
+                self.user_type_tokens(&c, args, span)
+            }
             // (an interface the API has as a trait: its object shared, as Kotlin's references are — `shape: Shape` is
             // an `Arc<dyn Shape>`, as the API's own shapes are; `AnimationSpec<Float>` an `Arc<dyn AnimationSpec<f32>>`)
             _ if super::resolve::trait_object(name).is_some() => {
@@ -414,11 +464,6 @@ impl Gen<'_, '_> {
                     Some("Arc") => quote_spanned!(span=> ::std::sync::Arc<dyn #i #g>),
                     _ => quote_spanned!(span=> ::std::rc::Rc<dyn #i #g>),
                 }
-            }
-            // (a user's type by its Rust name: a nested one named alone inside its class)
-            _ if self.user_class(name).is_some() => {
-                let c = self.user_class(name).cloned().expect("a user's type");
-                self.user_type_tokens(&c, args, span)
             }
             // ((WPA-rest) a base of the second kind whose struct isn't generic, `NavType<Point>`: the struct, its value
             // type the object's own)
@@ -473,7 +518,12 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> #kt::KtMap<#k, #v>)
             }
             // ((stage 14 LISTS) kt's shared mutable collections, a `List` that may be one: their kt paths)
-            Ty::Named(n, args) if matches!(n.as_str(), "MutableList" | "MutableSet" | "MutableMap" | "ListView") => {
+            Ty::Named(n, args)
+                if matches!(
+                    n.as_str(),
+                    "MutableList" | "MutableSet" | "MutableMap" | "ListView" | "SetView" | "MapView"
+                ) =>
+            {
                 let i = proc_macro2::Ident::new(n, span);
                 let a = args.iter().map(|t| self.rust_of_ty(t, span));
                 quote_spanned!(span=> #kt::#i<#(#a),*>)

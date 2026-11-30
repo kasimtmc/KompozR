@@ -31,6 +31,10 @@ impl Note {
     ) -> Note {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Note>(
+            ::core::option::Option::Some("Note"),
+            ::core::option::Option::Some("Note"),
+        );
         ::kompoz::runtime::named_args!(types(Note(rrdd)), { Note { id, title, pinned, tags } })
     }
     pub fn id(&self) -> i32 {
@@ -187,6 +191,10 @@ impl Tally {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Tally>(
+            ::core::option::Option::Some("Tally"),
+            ::core::option::Option::Some("Tally"),
+        );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().Step.init(2);
             Self::__kz_state().total.set(0);
@@ -275,6 +283,10 @@ pub fn Ledger(id: i32) -> Ledger {
 impl Ledger {
     #[doc(hidden)]
     pub fn __kz_new(id: i32) -> Ledger {
+        ::kompoz::runtime::kt::kt_class_named::<Ledger>(
+            ::core::option::Option::Some("Ledger"),
+            ::core::option::Option::Some("Ledger"),
+        );
         let __kz_this =
             Ledger { __kz_this: ::std::rc::Rc::new(__KzLedger { id: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(id);
@@ -387,6 +399,10 @@ impl LedgerCompanion {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<LedgerCompanion>(
+            ::core::option::Option::Some("Companion"),
+            ::core::option::Option::Some("Ledger.Companion"),
+        );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().PREFIX.init(::std::string::String::from("hesap-"));
             Self::__kz_state().made.set(0);
@@ -661,6 +677,10 @@ pub fn Catalog() -> Catalog {
 impl Catalog {
     #[doc(hidden)]
     pub fn __kz_new() -> Catalog {
+        ::kompoz::runtime::kt::kt_class_named::<Catalog>(
+            ::core::option::Option::Some("Catalog"),
+            ::core::option::Option::Some("Catalog"),
+        );
         let __kz_this =
             Catalog { __kz_this: ::std::rc::Rc::new(__KzCatalog { items: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init();
@@ -760,6 +780,10 @@ impl CatalogEntry {
     pub fn __kz_new(title: ::std::string::String, kind: CatalogKind) -> CatalogEntry {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<CatalogEntry>(
+            ::core::option::Option::Some("Entry"),
+            ::core::option::Option::Some("Catalog.Entry"),
+        );
         ::kompoz::runtime::named_args!(types(CatalogEntry(rd)), { CatalogEntry { title, kind } })
     }
     pub fn title(&self) -> ::std::string::String {
@@ -941,6 +965,10 @@ impl CatalogDefaults {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<CatalogDefaults>(
+            ::core::option::Option::Some("Defaults"),
+            ::core::option::Option::Some("Catalog.Defaults"),
+        );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().limit.init(2);
         })
@@ -1038,6 +1066,10 @@ impl LocalItemsItem {
     pub(crate) fn __kz_new(id: i32, label: ::std::string::String) -> LocalItemsItem {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<LocalItemsItem>(
+            ::core::option::Option::Some("Item"),
+            ::core::option::Option::None,
+        );
         ::kompoz::runtime::named_args!(types(LocalItemsItem(rd)), { LocalItemsItem { id, label } })
     }
     pub fn id(&self) -> i32 {
@@ -1128,6 +1160,10 @@ pub(crate) fn LocalItemsCounter() -> LocalItemsCounter {
 impl LocalItemsCounter {
     #[doc(hidden)]
     pub(crate) fn __kz_new() -> LocalItemsCounter {
+        ::kompoz::runtime::kt::kt_class_named::<LocalItemsCounter>(
+            ::core::option::Option::Some("Counter"),
+            ::core::option::Option::None,
+        );
         let __kz_this = LocalItemsCounter {
             __kz_this: ::std::rc::Rc::new(__KzLocalItemsCounter { count: ::kompoz::runtime::kt::KtVar::new() }),
         };
@@ -1226,6 +1262,10 @@ impl LocalSizesItem {
     pub(crate) fn __kz_new(id: i32, size: i32) -> LocalSizesItem {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<LocalSizesItem>(
+            ::core::option::Option::Some("Item"),
+            ::core::option::Option::None,
+        );
         ::kompoz::runtime::named_args!(types(LocalSizesItem(rr)), { LocalSizesItem { id, size } })
     }
     pub fn id(&self) -> i32 {
@@ -1307,6 +1347,10 @@ impl Meters {
     pub fn __kz_new(value: i32) -> Meters {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Meters>(
+            ::core::option::Option::Some("Meters"),
+            ::core::option::Option::Some("Meters"),
+        );
         ::kompoz::runtime::named_args!(types(Meters(r)), { Meters { value } })
     }
     pub fn value(&self) -> i32 {

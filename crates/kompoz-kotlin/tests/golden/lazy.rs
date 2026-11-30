@@ -20,6 +20,10 @@ impl Todo {
     pub fn __kz_new(id: i32, title: ::std::string::String, done: bool) -> Todo {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Todo>(
+            ::core::option::Option::Some("Todo"),
+            ::core::option::Option::Some("Todo"),
+        );
         ::kompoz::runtime::named_args!(types(Todo(rrd)), { Todo { id, title, done } })
     }
     pub fn id(&self) -> i32 {

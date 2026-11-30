@@ -342,11 +342,36 @@ impl Gen<'_, '_> {
                 // ((stage 14 FINAL) one taking a lambda: where a jump out of it lands, `jumps`)
                 // ((stage 16) an annotated or parenthesized lambda too: `run(@Suppress("x") { … })`)
                 let takes_lambda = trailing_lambda.is_some() || args.iter().any(|a| lambda_operand(&a.value));
+                // ((stage 16 K3) a local class using its function's locals: given them, `class::captures`)
+                let capturing = match &callee.kind {
+                    ExprKind::Name(n) if !self.is_local(&n.name) => {
+                        match self.user_class(&n.name).map(|c| c.rust.clone()) {
+                            Some(rust) => self.capturing_lets(&rust, e.loc),
+                            None => None,
+                        }
+                    }
+                    _ => None,
+                };
+                // ((stage 16 K3) a generic class's constructor of its type argument given (`Box<Animal>(dog)`) or
+                // told by the type wanted (`val x: Keeping<Animal> = Keeping.Value(Dog())`): what is given as its
+                // type parameter's value made that type, as the receiver's type argument is)
+                let bound = self.constructor_type_arg(e, callee, type_args);
+                let outer_owner_arg = match bound {
+                    Some(t) => Some(self.owner_arg.replace(t)),
+                    None => None,
+                };
                 let mut o = if takes_lambda {
                     self.leaving_call(e.loc, |g| g.call(e, callee, type_args, args, trailing_lambda.as_deref()))
                 } else {
                     self.call(e, callee, type_args, args, trailing_lambda.as_deref())
                 };
+                if let Some(outer) = outer_owner_arg {
+                    self.owner_arg = outer;
+                }
+                if let Some(lets) = capturing {
+                    let ts = &o.ts;
+                    o.ts = quote_spanned!(span=> { #lets #ts });
+                }
                 // (what the call's own reading of its type leaves unknown, the expression's may tell)
                 if o.ty.is_vague() {
                     let p = self.peek_ty(e);
@@ -373,8 +398,8 @@ impl Gen<'_, '_> {
             }
             // ((stage 14 FINAL-T) `super.metadata`: a property of the base (an API interface's default getter too))
             ExprKind::Member { receiver, safe: false, name } if matches!(receiver.kind, ExprKind::Super { .. }) => {
-                let ExprKind::Super { ty, .. } = &receiver.kind else { unreachable!() };
-                self.super_call(ty.as_deref(), name, &[], e.loc)
+                let ExprKind::Super { ty, label } = &receiver.kind else { unreachable!() };
+                self.super_call(ty.as_deref(), label.as_ref(), name, &[], e.loc)
             }
             ExprKind::Member { receiver, safe, name } => self.member(receiver, *safe, name, e.loc),
             ExprKind::Index { receiver, indices } => self.index(receiver, indices, e.loc),
@@ -1262,7 +1287,7 @@ impl Gen<'_, '_> {
             }
             Ty::String => Out::plain(quote_spanned!(span=> #kt::KtStr::get(&#r, #(#args),*)), Ty::Char),
             // ((stage 14 LISTS) kt's shared list or map, a `List` that may be mutable: their own `get`)
-            Ty::Named(n, a) if n == "MutableMap" && a.len() == 2 => {
+            Ty::Named(n, a) if (n == "MutableMap" || n == "MapView") && a.len() == 2 => {
                 let v = a[1].clone();
                 Out::plain(quote_spanned!(span=> #r.get(#(#args),*)), v.nullable())
             }
@@ -1368,10 +1393,23 @@ impl Gen<'_, '_> {
                     };
                 }
             };
+            // ((stage 16 K3) a class of the file's: Kotlin's names)
+            let named = match &user {
+                Some(c) => {
+                    let (s, q) = self.kotlin_class_names(&c.rust, &c.kotlin);
+                    let opt = |v: Option<String>| match v {
+                        Some(v) => quote_spanned!(span=> ::core::option::Option::Some(#v)),
+                        None => quote_spanned!(span=> ::core::option::Option::None),
+                    };
+                    let (s, q) = (opt(s), opt(q));
+                    quote_spanned!(span=> .named(#s, #q))
+                }
+                None => quote!(),
+            };
             return if view_model {
-                Out::plain(quote_spanned!(span=> KClass::of::<#t>()), kclass)
+                Out::plain(quote_spanned!(span=> KClass::of::<#t>() #named), kclass)
             } else {
-                Out::plain(quote_spanned!(span=> KClass::of_type::<#t>()), kclass)
+                Out::plain(quote_spanned!(span=> KClass::of_type::<#t>() #named), kclass)
             };
         }
         // A value: lent (no copy made), an object of the user's interface or open class through its trait object.
@@ -1390,6 +1428,46 @@ impl Gen<'_, '_> {
             quote_spanned!(span=> &#v)
         };
         Out::plain(quote_spanned!(span=> KClass::of_value(#lent)), kclass)
+    }
+
+    /// (stage 16 K3) The type argument of a call of a generic class's constructor of one type parameter: written
+    /// (`Box<Animal>(dog)`), or told by the type the call is to have — the class's, or its superclass's of that
+    /// parameter (`val x: Keeping<Animal> = Keeping.Value(Dog())`, `class Value<out T> : Keeping<T>()`).
+    fn constructor_type_arg(&self, e: &Expr, callee: &Expr, type_args: &[TypeArg]) -> Option<Ty> {
+        // (a value of the user's interface or open class: its shared object, as the class holds it)
+        let shared = |t: Ty| match &t {
+            Ty::Named(n, _) if self.user_class_rust(n).is_some_and(|u| u.is_dyn()) => Ty::Named("Rc".into(), vec![t]),
+            _ => t,
+        };
+        self.constructor_type_arg_of(e, callee, type_args).map(shared)
+    }
+
+    fn constructor_type_arg_of(&self, e: &Expr, callee: &Expr, type_args: &[TypeArg]) -> Option<Ty> {
+        let c = self.user_type_expr(callee)?;
+        if c.type_params.len() != 1 {
+            return None;
+        }
+        if let [TypeArg::Type { ty, .. }] = type_args {
+            let t = self.ty_of(ty);
+            return (!t.is_vague()).then_some(t);
+        }
+        let (at, want) = self.expected.clone()?;
+        if at != e.loc {
+            return None;
+        }
+        let Ty::Named(n, a) = &want else { return None };
+        let [arg] = a.as_slice() else { return None };
+        if *n == c.value_rust() || *n == c.rust {
+            return Some(arg.clone());
+        }
+        let d = self.decl_of(&c.rust)?;
+        let s = self.superclass(&d)?;
+        let super::hierarchy::SuperKind::Class(r) = &s.kind else { return None };
+        let sc = self.user_class_rust(r)?;
+        let own = &c.type_params[0];
+        let passes = matches!(super::hierarchy::type_args_of(&s.ty).as_slice(),
+            [Type { kind: TypeKind::Named(segs), .. }] if segs.len() == 1 && segs[0].name.name == *own);
+        (passes && (*n == sc.value_rust() || *n == sc.rust)).then(|| arg.clone())
     }
 
     /// (stage 16) Whether the user's class `rust` is a ViewModel (`ViewModel` among its ancestors).
@@ -2467,6 +2545,10 @@ impl Gen<'_, '_> {
             // (WP1b: fab_segmented — a pair's parts, `KtPair`'s `Self::A`/`Self::B`: `item.first` of a
             // `listOf(Icons.Filled.X to "…")` an ImageVector, which picks `Icon`'s overload)
             "Self::A" | "Self::B" => pair_part(recv, ret),
+            // ((stage 16 K3) a map's entry, a pair: `entry.key`, `entry.value` (`KtMapEntry`))
+            "Self::K" | "Self::V" if matches!(recv, Ty::Pair(..)) => {
+                pair_part(recv, if ret == "Self::K" { "Self::A" } else { "Self::B" })
+            }
             "" => Ty::Unknown,
             r if r.starts_with("Vec<R>") => Ty::List(Box::new(Ty::Unknown)),
             r => Ty::from_rust(r),
@@ -2905,9 +2987,9 @@ fn lent_binds(ty: &Ty) -> TypeBinds {
     let mut binds = TypeBinds::new();
     binds.insert("Self".to_string(), ty.clone());
     binds.insert("Self::Item".to_string(), ty.element());
-    if let Ty::Map(k, v) = ty {
-        binds.insert("Self::K".to_string(), (**k).clone());
-        binds.insert("Self::V".to_string(), (**v).clone());
+    if let Ty::Map(k, v) = ty.read_only().unwrap_or_else(|| ty.clone()) {
+        binds.insert("Self::K".to_string(), (*k).clone());
+        binds.insert("Self::V".to_string(), (*v).clone());
     }
     binds
 }

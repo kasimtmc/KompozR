@@ -515,8 +515,25 @@ fn a_provided_environment_decides() {
     assert_eq!(e, env("tr", "TR", false, DensityQualifier::Mdpi));
 }
 
+/// (stage 16 K3) The `Res`'s Android ids are known from the program's start, before anything of it is used (a back
+/// stack restored at start holding `R.drawable.a`): run first.
+fn ids_are_known_from_the_start() {
+    let first_drawable = (0x10..0x7f)
+        .map(|p: i32| (p << 24) | (1 << 16))
+        .find_map(|id| kompoz_resources::resource_of_id(id).map(|r| (id, r)));
+    #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "windows"))]
+    {
+        let (id, r) = first_drawable.expect("the Res's ids registered at the program's start");
+        assert!(matches!(r, ResourceOfId::DrawableResource(_)));
+        assert_eq!(id, Res::id::drawable::a());
+    }
+    let _ = first_drawable;
+}
+
 fn main() {
     set_ui_thread();
+    ids_are_known_from_the_start();
+    println!("ok     ids_are_known_from_the_start");
     let tests: &[(&str, fn())] = &[
         ("image_resource_loads_once", image_resource_loads_once),
         ("image_assets_are_decoded_once_wherever_they_are_used", image_assets_are_decoded_once_wherever_they_are_used),

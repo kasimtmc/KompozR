@@ -290,6 +290,8 @@ impl<V: ViewModel + ?Sized> ViewModelExtensions for V {}
 pub struct KClass {
     type_id: TypeId,
     qualified_name: &'static str,
+    /// (stage 16 K3) Kotlin's names where the class is one the Kotlin syntax wrote (`kt::kt_class_named`).
+    names: Option<kompoz_runtime::kt::KtClassNames>,
     new_instance: fn(&CreationExtras) -> Option<Rc<dyn ViewModel>>,
 }
 
@@ -305,13 +307,28 @@ impl KClass {
     /// (stage 16) The class of a type that isn't a ViewModel (Kotlin's `String::class`, `Point::class`): no factory
     /// makes one ([`create_instance`](Self::create_instance) says so).
     pub fn of_type<T: Any + ?Sized>() -> KClass {
-        KClass { type_id: TypeId::of::<T>(), qualified_name: std::any::type_name::<T>(), new_instance: no_instance }
+        let type_id = TypeId::of::<T>();
+        let names = kompoz_runtime::kt::kt_class_names(type_id);
+        KClass { type_id, qualified_name: std::any::type_name::<T>(), names, new_instance: no_instance }
+    }
+
+    /// (stage 16 K3) The class with Kotlin's names (the Kotlin syntax's `Box::class` of a class of its own: a local
+    /// class's qualified name none, an object expression's no name at all).
+    pub fn named(self, simple: Option<&'static str>, qualified: Option<&'static str>) -> KClass {
+        KClass { names: Some(kompoz_runtime::kt::KtClassNames { simple, qualified }), ..self }
     }
 
     /// (stage 16) A value's class, Kotlin's `x::class`: its runtime class — an object held by one of its interfaces
     /// (a `dyn` trait whose supertrait is `KtObject`) the object's own class. Its names are the class's simple name.
     pub fn of_value<T: kompoz_runtime::kt::KtObject + ?Sized>(value: &T) -> KClass {
-        KClass { type_id: value.as_any().type_id(), qualified_name: value.kt_class_name(), new_instance: no_instance }
+        let type_id = value.as_any().type_id();
+        let rust = value.kt_class_name();
+        // ((stage 16 K3) a class the Kotlin syntax wrote: Kotlin's names; one of an object expression's own
+        // (`__KzObject…`) has none)
+        let names = kompoz_runtime::kt::kt_class_names(type_id).or_else(|| {
+            rust.starts_with("__Kz").then_some(kompoz_runtime::kt::KtClassNames { simple: None, qualified: None })
+        });
+        KClass { type_id, qualified_name: rust, names, new_instance: no_instance }
     }
 
     /// `T`'s class (Kotlin's `T::class`).
@@ -319,6 +336,7 @@ impl KClass {
         KClass {
             type_id: TypeId::of::<T>(),
             qualified_name: std::any::type_name::<T>(),
+            names: kompoz_runtime::kt::kt_class_names(TypeId::of::<T>()),
             new_instance: new_instance_of::<T>,
         }
     }
@@ -328,9 +346,13 @@ impl KClass {
         *self
     }
 
-    /// Its full name (Kotlin's `qualifiedName`; Rust's type name, with its path).
-    pub fn qualified_name(&self) -> &'static str {
-        self.qualified_name
+    /// Its full name (Kotlin's `qualifiedName`: a class of the Kotlin syntax's its Kotlin name — none for a local
+    /// class or an object expression's —, another Rust's type name, with its path).
+    pub fn qualified_name(&self) -> Option<&'static str> {
+        match self.names {
+            Some(n) => n.qualified,
+            None => Some(self.qualified_name),
+        }
     }
 
     /// Kotlin's `canonicalName` (what a provider's default key is made of): its full name.
@@ -338,10 +360,14 @@ impl KClass {
         self.qualified_name
     }
 
-    /// Its name without its path (Kotlin's `simpleName`).
-    pub fn simple_name(&self) -> &'static str {
+    /// Its name without its path (Kotlin's `simpleName`: a class of the Kotlin syntax's its Kotlin name — none for
+    /// an object expression's —, another Rust's type name's last segment).
+    pub fn simple_name(&self) -> Option<&'static str> {
+        if let Some(n) = self.names {
+            return n.simple;
+        }
         let base = self.qualified_name.split('<').next().unwrap_or(self.qualified_name);
-        base.rsplit("::").next().unwrap_or(base)
+        Some(base.rsplit("::").next().unwrap_or(base))
     }
 
     /// Whether `value` is one (Kotlin's `isInstance`).

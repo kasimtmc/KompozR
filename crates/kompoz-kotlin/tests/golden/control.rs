@@ -49,6 +49,10 @@ pub fn Refused(code: i32) -> Refused {
 impl Refused {
     #[doc(hidden)]
     pub fn __kz_new(code: i32) -> Refused {
+        ::kompoz::runtime::kt::kt_class_named::<Refused>(
+            ::core::option::Option::Some("Refused"),
+            ::core::option::Option::Some("Refused"),
+        );
         let __kz_this = Refused {
             __kz_this: ::std::rc::Rc::new(__KzRefused {
                 code: ::kompoz::runtime::kt::KtVal::new(),
@@ -160,9 +164,12 @@ pub fn parsed_or(text: impl ::core::convert::Into<::std::string::String>, fallba
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub fn first_label(items: ::std::vec::Vec<::std::string::String>) -> ::std::string::String {
+pub fn first_label(
+    items: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<::std::string::String>>,
+) -> ::std::string::String {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let items: ::kompoz::runtime::kt::ListView<::std::string::String> = ::core::convert::Into::into(items);
     ::kompoz::runtime::named_args!(types(Refused(r)), {
         for item in ::kompoz::runtime::kt::KtIterable::kt_iter(&items) {
             match ::kompoz::runtime::kt::catching(|| {
@@ -234,6 +241,10 @@ impl Vec2 {
     pub fn __kz_new(x: i32, y: i32) -> Vec2 {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Vec2>(
+            ::core::option::Option::Some("Vec2"),
+            ::core::option::Option::Some("Vec2"),
+        );
         ::kompoz::runtime::named_args!(types(Vec2(rr)), { Vec2 { x, y } })
     }
     pub fn x(&self) -> i32 {
@@ -392,6 +403,10 @@ pub fn Counter() -> Counter {
 impl Counter {
     #[doc(hidden)]
     pub fn __kz_new() -> Counter {
+        ::kompoz::runtime::kt::kt_class_named::<Counter>(
+            ::core::option::Option::Some("Counter"),
+            ::core::option::Option::Some("Counter"),
+        );
         let __kz_this = Counter {
             __kz_this: ::std::rc::Rc::new(__KzCounter {
                 count: ::kompoz::runtime::kt::KtVal::new(),
@@ -520,6 +535,10 @@ pub fn Profile(handle: SavedStateHandle) -> Profile {
 impl Profile {
     #[doc(hidden)]
     pub fn __kz_new(handle: SavedStateHandle) -> Profile {
+        ::kompoz::runtime::kt::kt_class_named::<Profile>(
+            ::core::option::Option::Some("Profile"),
+            ::core::option::Option::Some("Profile"),
+        );
         let __kz_this = Profile {
             __kz_this: ::std::rc::Rc::new(__KzProfile {
                 handle: ::kompoz::runtime::kt::KtVal::new(),
@@ -616,12 +635,13 @@ pub async fn twice_async(mut block: impl ::core::ops::AsyncFnMut()) {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 pub fn forms(
-    more: ::std::vec::Vec<i32>,
+    more: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<i32>>,
     on_done: ::core::option::Option<::std::rc::Rc<dyn ::core::ops::Fn()>>,
     load: impl ::core::ops::AsyncFn() -> i32 + 'static,
 ) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let more: ::kompoz::runtime::kt::ListView<i32> = ::core::convert::Into::into(more);
     ::kompoz::runtime::named_args!(types(Vec2(rr), Counter()), {
         let clicks = ::kompoz::runtime::kt::Ref::new(0);
         let click = {
@@ -782,6 +802,10 @@ pub fn Cents(cents: i32) -> Cents {
 impl Cents {
     #[doc(hidden)]
     pub fn __kz_new(cents: i32) -> Cents {
+        ::kompoz::runtime::kt::kt_class_named::<Cents>(
+            ::core::option::Option::Some("Cents"),
+            ::core::option::Option::Some("Cents"),
+        );
         let __kz_this =
             Cents { __kz_this: ::std::rc::Rc::new(__KzCents { cents: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(cents);

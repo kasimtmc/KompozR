@@ -377,15 +377,18 @@ impl<T: KtToString + Clone + 'static> fmt::Display for MutableList<T> {
 
 // ---- ListView: a List that may be a MutableList ----
 
-/// Kotlin's `List<T>` where the function holding it asks whether it is a `MutableList` (`backStack is MutableList`):
-/// the caller's list as it is — a read-only one's elements, or the mutable list itself (read as it is when read,
-/// changed through [`as_mutable`](Self::as_mutable)).
+/// Kotlin's read-only `List<T>` (`Collection<T>`, `Iterable<T>`) as Kotlin holds one — a reference to the caller's
+/// object, never a copy: a read-only one's elements, the mutable list itself (read as it is when read, changed
+/// through [`as_mutable`](Self::as_mutable): `list is MutableList`), or a view of another object (a `MutableMap`'s
+/// `values`: what it is when read). The Kotlin syntax's `List<T>` parameters, results and properties holding one.
 #[derive(Clone)]
 pub enum ListView<T> {
     /// A read-only list's elements.
     Values(Rc<Vec<T>>),
     /// A mutable list (a state list too).
     Mutable(MutableList<T>),
+    /// (stage 16 K3) A live view of another object: its elements as they are when read.
+    Live(Rc<dyn Fn() -> Vec<T>>),
 }
 
 impl<T> ListView<T> {
@@ -397,7 +400,7 @@ impl<T> ListView<T> {
     pub fn as_mutable(&self) -> Option<MutableList<T>> {
         match self {
             ListView::Mutable(m) => Some(m.clone()),
-            ListView::Values(_) => None,
+            ListView::Values(_) | ListView::Live(_) => None,
         }
     }
     /// Whether it is the same list as `other` (Kotlin's `===`).
@@ -405,8 +408,13 @@ impl<T> ListView<T> {
         match (self, other) {
             (ListView::Values(a), ListView::Values(b)) => Rc::ptr_eq(a, b),
             (ListView::Mutable(a), ListView::Mutable(b)) => a.same(b),
+            (ListView::Live(a), ListView::Live(b)) => Rc::ptr_eq(a, b),
             _ => false,
         }
+    }
+    /// (stage 16 K3) A view whose elements are what `read` gives when read.
+    pub fn live(read: impl Fn() -> Vec<T> + 'static) -> ListView<T> {
+        ListView::Live(Rc::new(read))
     }
 }
 
@@ -416,6 +424,7 @@ impl<T: Clone + 'static> ListView<T> {
         match self {
             ListView::Values(v) => (**v).clone(),
             ListView::Mutable(m) => m.to_vec(),
+            ListView::Live(f) => f(),
         }
     }
     /// Kotlin: `size: Int`
@@ -423,7 +432,12 @@ impl<T: Clone + 'static> ListView<T> {
         match self {
             ListView::Values(v) => v.len() as i32,
             ListView::Mutable(m) => m.size(),
+            ListView::Live(f) => f().len() as i32,
         }
+    }
+    /// Kotlin: `isEmpty(): Boolean`
+    pub fn is_empty(&self) -> bool {
+        self.size() == 0
     }
     /// Kotlin's `list[index]`.
     /// Kotlin: `get(index: Int): E`
@@ -432,6 +446,10 @@ impl<T: Clone + 'static> ListView<T> {
         match self {
             ListView::Values(v) => v[checked(index, v.len())].clone(),
             ListView::Mutable(m) => m.get(index),
+            ListView::Live(f) => {
+                let v = f();
+                v[checked(index, v.len())].clone()
+            }
         }
     }
 }
@@ -460,7 +478,43 @@ impl<T> From<SnapshotStateList<T>> for ListView<T> {
 impl<T: Clone + 'static> KtIterable for ListView<T> {
     type Item = T;
     fn kt_iter(&self) -> impl Iterator<Item = T> {
-        self.to_vec().into_iter()
+        // (a read-only list's elements cloned as they go, not the whole list first)
+        let (values, rest) = match self {
+            ListView::Values(v) => (Some(v.clone()), Vec::new()),
+            other => (None, other.to_vec()),
+        };
+        let n = values.as_ref().map_or(0, |v| v.len());
+        (0..n).map(move |i| values.as_ref().expect("its elements")[i].clone()).chain(rest)
+    }
+}
+impl<T: PartialEq + Clone + 'static> PartialEq<Vec<T>> for ListView<T> {
+    fn eq(&self, other: &Vec<T>) -> bool {
+        self.to_vec() == *other
+    }
+}
+impl<T: PartialEq + Clone + 'static, const N: usize> PartialEq<[T; N]> for ListView<T> {
+    fn eq(&self, other: &[T; N]) -> bool {
+        self.to_vec() == other.as_slice()
+    }
+}
+impl<T: PartialEq + Clone + 'static> PartialEq<ListView<T>> for Vec<T> {
+    fn eq(&self, other: &ListView<T>) -> bool {
+        *self == other.to_vec()
+    }
+}
+impl<T: PartialEq + Clone + 'static> PartialEq<MutableList<T>> for ListView<T> {
+    fn eq(&self, other: &MutableList<T>) -> bool {
+        self.to_vec() == other.to_vec()
+    }
+}
+impl<T: PartialEq + Clone + 'static> PartialEq<ListView<T>> for MutableList<T> {
+    fn eq(&self, other: &ListView<T>) -> bool {
+        self.to_vec() == other.to_vec()
+    }
+}
+impl<T: KtToString + Clone + 'static> fmt::Display for ListView<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.kt_to_string())
     }
 }
 impl<T: Clone + 'static> IntoIterator for ListView<T> {
@@ -500,6 +554,177 @@ impl<T: KtHashCode + Clone + 'static> KtHashCode for ListView<T> {
 impl<T: fmt::Debug + Clone + 'static> fmt::Debug for ListView<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_list().entries(self.to_vec()).finish()
+    }
+}
+
+/// (stage 16 K3) Kotlin's `x is MutableList<*>` (`List<*>`, `Collection<*>`, `MutableSet<*>`, `Map<*, *>`, …) of a
+/// value of `Any`: whether its class is one of that kind, whatever its elements (Kotlin checks an erased type so) —
+/// a mutable list (a state list too) is a `MutableList` and a `List`, a read-only list (a `Vec`, a `ListView`) a
+/// `List`, a set or map of any kind a `Set` or `Map`, lists and sets `Collection`s.
+pub fn kt_is_collection(value: &dyn super::KtObject, kind: &str) -> bool {
+    let class = value.kt_class_name();
+    let mutable_list = matches!(class, "MutableList" | "SnapshotStateList" | "NavBackStack");
+    let list = mutable_list || matches!(class, "Vec" | "ListView" | "VecDeque");
+    let mutable_set = class == "MutableSet";
+    let set = mutable_set || matches!(class, "KtSet" | "SetView");
+    let mutable_map = matches!(class, "MutableMap" | "SnapshotStateMap");
+    let map = mutable_map || matches!(class, "KtMap" | "MapView");
+    match kind {
+        "MutableList" | "ArrayList" => mutable_list,
+        "List" => list,
+        "MutableCollection" | "MutableIterable" => mutable_list || mutable_set,
+        "Collection" | "Iterable" => list || set,
+        "MutableSet" => mutable_set,
+        "Set" => set,
+        "MutableMap" => mutable_map,
+        "Map" => map,
+        _ => false,
+    }
+}
+
+// ---- SetView: Kotlin's read-only Set (stage 16 K3) ----
+
+/// Kotlin's read-only `Set<T>` as Kotlin holds one — a reference to the caller's object: a read-only set's
+/// elements, the mutable set itself (read as it is when read), or a view of another object (a `MutableMap`'s `keys`
+/// and `entries`: what they are when read, removing from them removing from the map, as Kotlin's views do). The Kotlin
+/// syntax's `Set<T>` parameters, results and properties holding one.
+#[derive(Clone)]
+pub enum SetView<T> {
+    /// A read-only set's elements.
+    Values(Rc<KtSet<T>>),
+    /// A mutable set.
+    Mutable(MutableSet<T>),
+    /// A live view of another object: its elements when read, and what removes one from it (none: it can't).
+    Live(Rc<dyn Fn() -> KtSet<T>>, Option<Rc<dyn Fn(T) -> bool>>),
+}
+
+impl<T> SetView<T> {
+    /// Kotlin's `set is MutableSet`.
+    pub fn is_mutable(&self) -> bool {
+        matches!(self, SetView::Mutable(_) | SetView::Live(_, Some(_)))
+    }
+    /// Kotlin's `set as? MutableSet<T>`: the mutable set it is, if it is one.
+    pub fn as_mutable(&self) -> Option<MutableSet<T>> {
+        match self {
+            SetView::Mutable(m) => Some(m.clone()),
+            _ => None,
+        }
+    }
+    /// Whether it is the same set as `other` (Kotlin's `===`).
+    pub fn same(&self, other: &SetView<T>) -> bool {
+        match (self, other) {
+            (SetView::Values(a), SetView::Values(b)) => Rc::ptr_eq(a, b),
+            (SetView::Mutable(a), SetView::Mutable(b)) => a.same(b),
+            (SetView::Live(a, _), SetView::Live(b, _)) => Rc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+    /// A view whose elements are what `read` gives when read; `remove` (if any) removes one from what it views.
+    pub fn live(read: impl Fn() -> KtSet<T> + 'static, remove: Option<Rc<dyn Fn(T) -> bool>>) -> SetView<T> {
+        SetView::Live(Rc::new(read), remove)
+    }
+}
+
+impl<T: PartialEq + Clone + 'static> SetView<T> {
+    /// Its elements as they are now.
+    pub fn to_set(&self) -> KtSet<T> {
+        match self {
+            SetView::Values(v) => (**v).clone(),
+            SetView::Mutable(m) => m.to_set(),
+            SetView::Live(f, _) => f(),
+        }
+    }
+    /// Kotlin: `size: Int`
+    pub fn size(&self) -> i32 {
+        match self {
+            SetView::Values(v) => v.size(),
+            SetView::Mutable(m) => m.size(),
+            SetView::Live(f, _) => f().size(),
+        }
+    }
+    /// Kotlin: `isEmpty(): Boolean`
+    pub fn is_empty(&self) -> bool {
+        self.size() == 0
+    }
+    /// Kotlin: `contains(element: E): Boolean`
+    pub fn contains(&self, element: T) -> bool {
+        match self {
+            SetView::Values(v) => v.contains(element),
+            SetView::Mutable(m) => m.contains(element),
+            SetView::Live(f, _) => f().contains(element),
+        }
+    }
+    /// Kotlin's `remove(element)` of a mutable one (a `MutableMap`'s `keys` too: the entry removed from the map):
+    /// whether it was there; an UnsupportedOperationException on a read-only one.
+    /// Kotlin: `remove(element: E): Boolean`
+    #[track_caller]
+    pub fn remove(&self, element: T) -> bool {
+        match self {
+            SetView::Mutable(m) => m.remove(element),
+            SetView::Live(_, Some(r)) => r(element),
+            _ => panic_kt("UnsupportedOperationException", ""),
+        }
+    }
+}
+
+impl<T> From<KtSet<T>> for SetView<T> {
+    fn from(items: KtSet<T>) -> Self {
+        SetView::Values(Rc::new(items))
+    }
+}
+impl<T> From<MutableSet<T>> for SetView<T> {
+    fn from(set: MutableSet<T>) -> Self {
+        SetView::Mutable(set)
+    }
+}
+impl<T: PartialEq + Clone + 'static> KtIterable for SetView<T> {
+    type Item = T;
+    fn kt_iter(&self) -> impl Iterator<Item = T> {
+        self.to_set().into_iter()
+    }
+}
+impl<T: PartialEq + Clone + 'static> IntoIterator for SetView<T> {
+    type Item = T;
+    type IntoIter = std::vec::IntoIter<T>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.to_set().into_iter()
+    }
+}
+impl<T: PartialEq + Clone + 'static> IntoIterator for &SetView<T> {
+    type Item = T;
+    type IntoIter = std::vec::IntoIter<T>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.to_set().into_iter()
+    }
+}
+impl<T: PartialEq + Clone + 'static> KtContains<T> for SetView<T> {
+    fn kt_contains(&self, value: &T) -> bool {
+        self.contains(value.clone())
+    }
+}
+impl<T: PartialEq + Clone + 'static> PartialEq for SetView<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.to_set() == other.to_set()
+    }
+}
+impl<T: PartialEq + Clone + 'static> PartialEq<KtSet<T>> for SetView<T> {
+    fn eq(&self, other: &KtSet<T>) -> bool {
+        self.to_set() == *other
+    }
+}
+impl<T: KtToString + PartialEq + Clone + 'static> KtToString for SetView<T> {
+    fn kt_write(&self, out: &mut String) {
+        write_list(out, self.to_set().as_slice());
+    }
+}
+impl<T: fmt::Debug + PartialEq + Clone + 'static> fmt::Debug for SetView<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_set().entries(self.to_set().iter()).finish()
+    }
+}
+impl<T: KtToString + PartialEq + Clone + 'static> fmt::Display for SetView<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.kt_to_string())
     }
 }
 
@@ -750,6 +975,40 @@ impl<K: PartialEq + Clone + 'static, V: Clone + 'static> MutableMap<K, V> {
     pub fn clear(&self) {
         self.cell.borrow_mut().clear();
     }
+    /// (stage 16 K3) Its keys, a live view (Kotlin's `MutableMap.keys`: removing a key removes its entry).
+    /// Kotlin: `keys: MutableSet<K>`
+    pub fn keys(&self) -> SetView<K> {
+        let (read, write) = (self.clone(), self.clone());
+        SetView::live(
+            move || read.cell.borrow().as_slice().iter().map(|(k, _)| k.clone()).collect(),
+            Some(Rc::new(move |k: K| write.remove(k).is_some())),
+        )
+    }
+    /// (stage 16 K3) Its values, a live view (Kotlin's `MutableMap.values`).
+    /// Kotlin: `values: MutableCollection<V>`
+    pub fn values(&self) -> ListView<V> {
+        let read = self.clone();
+        ListView::live(move || read.cell.borrow().as_slice().iter().map(|(_, v)| v.clone()).collect())
+    }
+    /// (stage 16 K3) Its entries, a live view of pairs (Kotlin's `MutableMap.entries`: removing an entry removes it
+    /// from the map).
+    /// Kotlin: `entries: MutableSet<MutableMap.MutableEntry<K, V>>`
+    pub fn entries(&self) -> SetView<(K, V)>
+    where
+        V: PartialEq,
+    {
+        let (read, write) = (self.clone(), self.clone());
+        SetView::live(
+            move || read.cell.borrow().as_slice().iter().cloned().collect(),
+            Some(Rc::new(move |(k, v): (K, V)| {
+                let there = write.cell.borrow().get_ref(&k).is_some_and(|x| *x == v);
+                if there {
+                    write.remove(k);
+                }
+                there
+            })),
+        )
+    }
     /// Kotlin's `getOrPut(key) { … }`: its value, else `default`'s (made with the map not borrowed), put first.
     /// Kotlin: `getOrPut(key: K, defaultValue: () -> V): V`
     pub fn get_or_put(&self, key: K, default: impl FnOnce() -> V) -> V {
@@ -843,6 +1102,169 @@ impl<K: fmt::Debug, V: fmt::Debug> fmt::Debug for MutableMap<K, V> {
     }
 }
 impl<K: KtToString, V: KtToString> fmt::Display for MutableMap<K, V> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.kt_to_string())
+    }
+}
+
+// ---- MapView: Kotlin's read-only Map (stage 16 K3) ----
+
+/// Kotlin's read-only `Map<K, V>` as Kotlin holds one — a reference to the caller's object: a read-only map's
+/// entries, or the mutable map itself (read as it is when read). The Kotlin syntax's `Map<K, V>` parameters, results
+/// and properties holding one.
+#[derive(Clone)]
+pub enum MapView<K, V> {
+    /// A read-only map's entries.
+    Values(Rc<KtMap<K, V>>),
+    /// A mutable map.
+    Mutable(MutableMap<K, V>),
+}
+
+impl<K, V> MapView<K, V> {
+    /// Kotlin's `map is MutableMap`.
+    pub fn is_mutable(&self) -> bool {
+        matches!(self, MapView::Mutable(_))
+    }
+    /// Kotlin's `map as? MutableMap<K, V>`: the mutable map it is, if it is one.
+    pub fn as_mutable(&self) -> Option<MutableMap<K, V>> {
+        match self {
+            MapView::Mutable(m) => Some(m.clone()),
+            MapView::Values(_) => None,
+        }
+    }
+    /// Whether it is the same map as `other` (Kotlin's `===`).
+    pub fn same(&self, other: &MapView<K, V>) -> bool {
+        match (self, other) {
+            (MapView::Values(a), MapView::Values(b)) => Rc::ptr_eq(a, b),
+            (MapView::Mutable(a), MapView::Mutable(b)) => a.same(b),
+            _ => false,
+        }
+    }
+}
+
+impl<K: PartialEq + Clone + 'static, V: Clone + 'static> MapView<K, V> {
+    /// Its entries as they are now.
+    pub fn to_map(&self) -> KtMap<K, V> {
+        match self {
+            MapView::Values(m) => (**m).clone(),
+            MapView::Mutable(m) => m.to_map(),
+        }
+    }
+    /// Kotlin: `size: Int`
+    pub fn size(&self) -> i32 {
+        match self {
+            MapView::Values(m) => m.as_slice().len() as i32,
+            MapView::Mutable(m) => m.size(),
+        }
+    }
+    /// Kotlin: `isEmpty(): Boolean`
+    pub fn is_empty(&self) -> bool {
+        self.size() == 0
+    }
+    /// Kotlin's `map[key]`.
+    /// Kotlin: `get(key: K): V?`
+    pub fn get(&self, key: K) -> Option<V> {
+        match self {
+            MapView::Values(m) => m.get(key),
+            MapView::Mutable(m) => m.get(key),
+        }
+    }
+    /// Kotlin: `containsKey(key: K): Boolean`
+    pub fn contains_key(&self, key: K) -> bool {
+        match self {
+            MapView::Values(m) => m.get_ref(&key).is_some(),
+            MapView::Mutable(m) => m.contains_key(key),
+        }
+    }
+    /// Its keys, a live view (Kotlin's `keys: Set<K>`).
+    pub fn keys(&self) -> SetView<K> {
+        match self {
+            MapView::Values(m) => SetView::from(m.as_slice().iter().map(|(k, _)| k.clone()).collect::<KtSet<K>>()),
+            MapView::Mutable(m) => {
+                let read = m.clone();
+                SetView::live(move || read.to_map().as_slice().iter().map(|(k, _)| k.clone()).collect(), None)
+            }
+        }
+    }
+    /// Its values, a live view (Kotlin's `values: Collection<V>`).
+    pub fn values(&self) -> ListView<V> {
+        match self {
+            MapView::Values(m) => ListView::from(m.as_slice().iter().map(|(_, v)| v.clone()).collect::<Vec<V>>()),
+            MapView::Mutable(m) => {
+                let read = m.clone();
+                ListView::live(move || read.to_map().as_slice().iter().map(|(_, v)| v.clone()).collect())
+            }
+        }
+    }
+    /// Its entries, a live view of pairs (Kotlin's `entries: Set<Map.Entry<K, V>>`).
+    pub fn entries(&self) -> SetView<(K, V)>
+    where
+        V: PartialEq,
+    {
+        let me = self.clone();
+        match self {
+            MapView::Values(m) => SetView::from(m.as_slice().iter().cloned().collect::<KtSet<(K, V)>>()),
+            MapView::Mutable(_) => SetView::live(move || me.to_map().as_slice().iter().cloned().collect(), None),
+        }
+    }
+}
+
+impl<K: PartialEq, V> From<KtMap<K, V>> for MapView<K, V> {
+    fn from(map: KtMap<K, V>) -> Self {
+        MapView::Values(Rc::new(map))
+    }
+}
+impl<K, V> From<MutableMap<K, V>> for MapView<K, V> {
+    fn from(map: MutableMap<K, V>) -> Self {
+        MapView::Mutable(map)
+    }
+}
+/// Its entries as they are when asked.
+impl<K: PartialEq + Clone + 'static, V: Clone + 'static> KtMapLike for MapView<K, V> {
+    type K = K;
+    type V = V;
+    fn kt_entries(&self) -> Vec<(K, V)> {
+        match self {
+            MapView::Values(m) => m.as_slice().to_vec(),
+            MapView::Mutable(m) => m.kt_entries(),
+        }
+    }
+}
+impl<K: PartialEq + Clone + 'static, V: Clone + 'static> IntoIterator for &MapView<K, V> {
+    type Item = (K, V);
+    type IntoIter = std::vec::IntoIter<(K, V)>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.kt_entries().into_iter()
+    }
+}
+impl<K: PartialEq + Clone + 'static, V: Clone + 'static> KtContains<K> for MapView<K, V> {
+    fn kt_contains(&self, key: &K) -> bool {
+        self.contains_key(key.clone())
+    }
+}
+impl<K: PartialEq + Clone + 'static, V: PartialEq + Clone + 'static> PartialEq for MapView<K, V> {
+    fn eq(&self, other: &Self) -> bool {
+        self.to_map() == other.to_map()
+    }
+}
+impl<K: PartialEq + Clone + 'static, V: PartialEq + Clone + 'static> PartialEq<KtMap<K, V>> for MapView<K, V> {
+    fn eq(&self, other: &KtMap<K, V>) -> bool {
+        self.to_map() == *other
+    }
+}
+impl<K: KtToString + PartialEq + Clone + 'static, V: KtToString + Clone + 'static> KtToString for MapView<K, V> {
+    fn kt_write(&self, out: &mut String) {
+        let m = self.to_map();
+        write_map(out, m.as_slice().iter().map(|(k, v)| (k, v)));
+    }
+}
+impl<K: fmt::Debug + PartialEq + Clone + 'static, V: fmt::Debug + Clone + 'static> fmt::Debug for MapView<K, V> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let m = self.to_map();
+        f.debug_map().entries(m.as_slice().iter().map(|(k, v)| (k, v))).finish()
+    }
+}
+impl<K: KtToString + PartialEq + Clone + 'static, V: KtToString + Clone + 'static> fmt::Display for MapView<K, V> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.kt_to_string())
     }

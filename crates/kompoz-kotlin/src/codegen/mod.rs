@@ -15,6 +15,7 @@
 //! | `Int Long Float Double Boolean Char String Unit` | `i32 i64 f32 f64 bool char String ()` |
 //! | `T?`, `List<T>`, `Map<K, V>`, `Set<T>`, `Pair<A, B>` | `Option<T>`, `Vec<T>`, `kt::KtMap<K, V>`, `kt::KtSet<T>`, `(A, B)` |
 //! | `MutableList<T>`, `MutableMap<K, V>`, `MutableSet<T>` (`ArrayList`, `HashMap`, …) | `kt::MutableList<T>`, `kt::MutableMap<K, V>`, `kt::MutableSet<T>`: one shared object, as Kotlin's (`collections`) |
+//! | (stage 16) a function's `List<T>`/`Set<T>`/`Map<K, V>` parameter or result, a `val` of one holding a mutable one | `kt::ListView<T>`, `kt::SetView<T>`, `kt::MapView<K, V>` (a parameter's `impl Into<…>`): the caller's object, a mutable one seen changing (`collections`) |
 //! | parameter `String`, `T?`, `(A) -> R` | `impl Into<String>`, `impl Into<Option<T>>`, `impl Fn(A) -> R + 'static` |
 //! | parameter of an interface the API has as a trait (`shape: Shape`) | its object shared as the API holds it (`Arc<dyn Shape>`) |
 //! | `val x = e`, `var x = e` | `let x = e;`, `let mut x = e;` (a value read again is cloned: Kotlin shares values) |
@@ -95,13 +96,35 @@
 //! `@Parcelize`/`@Serializable` constructor parameters that aren't properties and the like are Kotlin's (or its
 //! plugins') errors.
 //!
+//! Stage 16 K3 gives the rest Kotlin's semantics: a local class (and an object expression made one) sees what its
+//! function has — its `val`s' values, its `var`s shared, delegated locals, local functions, the implicit receivers
+//! around it (`class::captures`: given where it is constructed, `kt::capturing`); object expressions anywhere (in a
+//! member, an accessor, an initializer) are classes where they must be: a generic override or a member extension of
+//! the user's interface, an inner class, their own members used from outside; a `var` overriding an API base's `open
+//! val`; a lambda given by name to a call `#[kompozable]` rewrites shares the `var`s it changes; `super@Outer.f()`;
+//! `KClass.simpleName`/`qualifiedName` Kotlin's names (`kt::kt_class_named`: a local class's qualified name null, an
+//! object expression's no name); a nested class's own name in a type outside its outer class the API's type of that
+//! name; a generic composable member of an interface (a `#[track_caller]` method of its extension trait, the classes'
+//! overrides called by the object's class, as other generic members are) and a generic override in an intermediate
+//! open class (`generic_dispatch`: each object's nearest override); a generic class's constructor typed by the type
+//! wanted (`val x: Keeping<Animal> = Keeping.Value(Dog())`) or by its type argument; a generic composable's lambda
+//! parameters typed by an argument holding its type parameter (`state: ChipTextFieldState<T>`); an API open class as
+//! a value's type its own part's (`Chip` → `ChipImpl`); `Parcelable.Creator<P>` of a non-null `P` (`newArray`'s
+//! `Array<P?>`, `kt::KtNullArray`); `DelegatingNode` (`delegate`/`undelegate`), `shouldAutoInvalidate`, `node`,
+//! `invalidateMeasurement`/`Placement`/`Semantics` of `Modifier.Node` classes; read-only collections as views of the
+//! caller's object (below).
+//!
 //! Where the Rust differs from Kotlin, on purpose:
 //!
 //! - A data class is a Rust value (`#[derive(Clone, PartialEq)]`, its copies Rust's): `==` compares it as Kotlin's
 //!   does, `===` of two data class values is an error (they have no identity of their own; compare them with `==`).
 //!   A plain class, an object and a mutable collection are shared objects, `===` their identity.
-//! - A read-only `List`/`Set`/`Map` is a value: given where Kotlin would share it (a parameter not asked
-//!   `is MutableList`, a function's result), a snapshot of a mutable one is taken at the call.
+//! - A read-only `List`/`Set`/`Map` is a value where it is one's own (a local made of `listOf`, a data class's
+//!   property); where Kotlin would share the caller's object — the file's functions' parameters and results, a `val`
+//!   (local, top-level, a class's) of a mutable one, a `MutableMap`'s `keys`/`values`/`entries` — it is a view
+//!   (`kt::ListView`/`SetView`/`MapView`), the object itself; given to the API (whose Rust takes `Vec`s and slices),
+//!   it is the elements as they are then. A map's entries are pairs (`entry.key`/`entry.value` read them; their text
+//!   is a pair's `(k, v)`, not Kotlin's `k=v`).
 //! - A value class is a data class's struct of its one property (it has `copy` and `componentN`, Kotlin's hasn't).
 //! - A state holding an interface's value is compared structurally, as Compose's policy is: writing the same object
 //!   again is no change.
@@ -114,8 +137,13 @@
 //!   device's names `Build.UNKNOWN`; the app is one activity (`LocalActivity`, its window the host's), Kotlin's
 //!   `Activity` a `ComponentActivity`, one of the app's own made and restored at once (no `onCreate`).
 //! - Android's resource ids (`R.drawable.x`) are a `Res`'s own (`0xPPTTEEEE`, its package's byte of its name, not
-//!   0x7f), found by `painterResource(id)` once that `Res` has been used in the process; `Res.drawable.x` is Compose
+//!   0x7f), found by `painterResource(id)` from the program's start (each `Res` registers itself through the
+//!   platform's static constructors; on wasm, which has none, once it has been used); `Res.drawable.x` is Compose
 //!   Multiplatform's resource object.
+//! - Declaration-site variance (`out T`) holds for the user's value types (data classes, sealed classes of data
+//!   cases: `variance`), not for a plain class's or an interface's objects (Kotlin's one object can't be another
+//!   type's in Rust without a copy); a value's `::class` of an API interface held as its trait object is the
+//!   holder's (`Arc`), the API's traits not telling their objects' classes.
 //! - A member property's `saved { }` key (Kotlin's qualified name of the property) is the class's simple name and the
 //!   property's.
 //!
@@ -146,7 +174,7 @@ mod types;
 mod variance;
 mod visibility;
 
-pub(crate) use generics::{walk_body, walk_expr};
+pub(crate) use generics::{walk_block, walk_expr};
 
 use crate::Paths;
 use crate::ast::*;
@@ -186,7 +214,10 @@ pub fn generate(
                 .map(|s| {
                     let mut d = Diagnostics::default();
                     let tokens = crate::lexer::lex(&s.text, s.base, &mut d);
-                    crate::parser::parse(&tokens, &mut d)
+                    // ((stage 16 K3) its declared types settled as the text's are: one function's the same in both)
+                    let mut f = crate::parser::parse(&tokens, &mut d);
+                    crate::refine::state_collections(&mut f);
+                    f
                 })
                 .collect()
         })
@@ -702,6 +733,11 @@ impl<'a, 'd> Gen<'a, 'd> {
     /// member of it, a companion's (`Type.Companion.member`) being its class's. The file's names that are none of its
     /// locals or its receivers' members are those members (`ScreenOffset` → `FloatingToolbarDefaults.ScreenOffset`).
     fn collect_imports(&mut self, file: &File) {
+        self.file.package = file
+            .package
+            .as_ref()
+            .map(|p| p.segments.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join("."))
+            .unwrap_or_default();
         for import in file.imports.iter().filter(|i| !i.star) {
             let segs = &import.path.segments;
             let Some(class) = segs.iter().position(|s| s.name.starts_with(|c: char| c.is_ascii_uppercase())) else {
@@ -1416,7 +1452,14 @@ impl<'a, 'd> Gen<'a, 'd> {
             ValForm::ThreadLocal => {
                 let value_ty = self.peek_ty(init);
                 let v = self.value(init);
-                let v = self.as_declared(v, &value_ty, &rt, span);
+                // ((stage 16 K3) a read-only collection's view of a mutable one: `collections`)
+                let declared = p.ty.as_ref().map(|t| self.ty_of(t));
+                let v = match declared {
+                    Some(d) if self.collection_coerces(&value_ty, &d) => {
+                        self.collection_coerce(v, &value_ty, &d, span).unwrap_or_else(|v| v)
+                    }
+                    _ => self.as_declared(v, &value_ty, &rt, span),
+                };
                 let kt = self.kt(span);
                 let rtp = respan(self.rt().clone(), span);
                 let kz_types = self.types_arg(span);

@@ -1,13 +1,13 @@
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
-pub fn Rows(xs: ::std::vec::Vec<::std::string::String>) {
+pub fn Rows(xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<::std::string::String>>) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     {
         let __kz_leave8_5 = &::kompoz::runtime::kt::Leave::new();
         match ::kompoz::runtime::kt::leaving(__kz_leave8_5, || {
             Column(|| {
-                if ::kompoz::runtime::kt::KtList::is_empty(&xs) {
+                if xs.is_empty() {
                     ::kompoz::runtime::kt::leave(&__kz_leave8_5, ::kompoz::runtime::kt::Jump::Return(()));
                 }
                 Text(::kompoz::runtime::kt::KtList::first(&xs));
@@ -24,7 +24,7 @@ pub fn Rows(xs: ::std::vec::Vec<::std::string::String>) {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
-pub fn Cut(xs: ::std::vec::Vec<::std::string::String>, limit: i32) {
+pub fn Cut(xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<::std::string::String>>, limit: i32) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     Column(|| {
@@ -59,7 +59,7 @@ pub fn Cut(xs: ::std::vec::Vec<::std::string::String>, limit: i32) {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
-pub fn Labeled(xs: ::std::vec::Vec<::std::string::String>) {
+pub fn Labeled(xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<::std::string::String>>) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     Column(|| {
@@ -67,7 +67,7 @@ pub fn Labeled(xs: ::std::vec::Vec<::std::string::String>) {
             let __kz_leave31_9 = &::kompoz::runtime::kt::Leave::new();
             match ::kompoz::runtime::kt::leaving(__kz_leave31_9, || {
                 Row(|| {
-                    if ::kompoz::runtime::kt::KtList::size(&xs) > 1 {
+                    if xs.size() > 1 {
                         ::kompoz::runtime::kt::leave(&__kz_leave31_9, ::kompoz::runtime::kt::Jump::Return(()));
                     }
                     Text("tek");
@@ -97,9 +97,10 @@ pub fn Framed(content: impl ::core::ops::Fn()) {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable(inline)]
-pub fn Keyed(xs: ::std::vec::Vec<::std::string::String>) -> i32 {
+pub fn Keyed(xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<::std::string::String>>) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let xs: ::kompoz::runtime::kt::ListView<::std::string::String> = ::core::convert::Into::into(xs);
     for x in ::kompoz::runtime::kt::KtIterable::kt_iter(&xs) {
         {
             let __kz_leave48_9 = &::kompoz::runtime::kt::Leave::new();
@@ -122,5 +123,5 @@ pub fn Keyed(xs: ::std::vec::Vec<::std::string::String>) -> i32 {
             }
         };
     }
-    return ::kompoz::runtime::kt::KtList::size(&xs);
+    return xs.size();
 }

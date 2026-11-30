@@ -19,9 +19,10 @@ pub fn tally(
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub fn total(xs: ::std::vec::Vec<i32>) -> i32 {
+pub fn total(xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<i32>>) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let xs: ::kompoz::runtime::kt::ListView<i32> = ::core::convert::Into::into(xs);
     ::kompoz::runtime::named_args!({ ::kompoz::runtime::kt::KtList::sum(&xs) })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -66,6 +67,10 @@ pub fn Basket(
 impl Basket {
     #[doc(hidden)]
     pub fn __kz_new(items: ::kompoz::runtime::kt::MutableList<::std::string::String>) -> Basket {
+        ::kompoz::runtime::kt::kt_class_named::<Basket>(
+            ::core::option::Option::Some("Basket"),
+            ::core::option::Option::Some("Basket"),
+        );
         let __kz_this = Basket {
             __kz_this: ::std::rc::Rc::new(__KzBasket {
                 items: ::kompoz::runtime::kt::KtVal::new(),
@@ -180,7 +185,7 @@ pub fn shared() -> ::std::string::String {
             let __kz_g5 = ::kompoz::runtime::kt::to(::std::string::String::from("m"), 2);
             counts.put(__kz_g5.0, __kz_g5.1);
         }
-        let sum = total(xs.clone().to_vec()) + view.size();
+        let sum = total(xs.clone()) + view.size();
         return ::kompoz::runtime::kt::template!(
             xs,
             " ",
@@ -284,6 +289,10 @@ pub fn Frame(
 impl Frame {
     #[doc(hidden)]
     pub fn __kz_new(width: i32, height: i32) -> Frame {
+        ::kompoz::runtime::kt::kt_class_named::<Frame>(
+            ::core::option::Option::Some("Frame"),
+            ::core::option::Option::Some("Frame"),
+        );
         let __kz_this = Frame {
             __kz_this: ::std::rc::Rc::new(__KzFrame {
                 width: ::kompoz::runtime::kt::KtVal::new(),

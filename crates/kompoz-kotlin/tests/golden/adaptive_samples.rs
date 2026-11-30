@@ -56,7 +56,7 @@ pub fn Routed(route: impl ::core::convert::Into<::std::string::String>) {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn Compared(
-    items: ::std::vec::Vec<::std::string::String>,
+    items: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<::std::string::String>>,
     selected: impl ::core::convert::Into<::core::option::Option<i32>>,
 ) {
     #[allow(unused_imports)]
@@ -71,7 +71,7 @@ pub fn Compared(
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn Picked(
-    items: ::std::vec::Vec<::std::string::String>,
+    items: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<::std::string::String>>,
     picked: impl ::core::convert::Into<::core::option::Option<NavItemData>>,
 ) {
     #[allow(unused_imports)]

@@ -121,9 +121,9 @@ impl Gen<'_, '_> {
     ) -> Out {
         // (stage 14 WPA) `super.f(…)`: the base class's (or an interface's) body of `f`
         if let ExprKind::Member { receiver, name, .. } = &callee.kind
-            && let ExprKind::Super { ty, .. } = &receiver.kind
+            && let ExprKind::Super { ty, label } = &receiver.kind
         {
-            return self.super_call(ty.as_deref(), name, args, e.loc);
+            return self.super_call(ty.as_deref(), label.as_ref(), name, args, e.loc);
         }
         // ((stage 14 FINAL-T) `x.hashCode()` of a value whose class has no `hashCode()` of the user's: Kotlin's of
         // the standard types and the API's (`kt::KtHashCode`), a user's data class's or enum's its `Hash`)
@@ -1813,7 +1813,10 @@ impl Gen<'_, '_> {
             None => c,
         };
         let bound = mapped.and_then(|m| {
-            self.collection_type_arg(c, &m).map(|t| ("T".to_string(), t)).or_else(|| self.direct_type_arg(c, &m))
+            self.collection_type_arg(c, &m)
+                .map(|t| ("T".to_string(), t))
+                .or_else(|| self.direct_type_arg(c, &m))
+                .or_else(|| self.held_type_arg(c, &m))
         });
         // ((stage 14 FINAL) the type the call is to have: its result `T`, `Saver<T>` — its lambdas' parameters of it
         // written with it, Rust inferring it only from the arguments after them)
@@ -1905,6 +1908,30 @@ impl Gen<'_, '_> {
             match m.given[k][0].value {
                 ArgValue::Expr(e) => Some((t.to_string(), self.peek_ty(e))).filter(|(_, ty)| *ty != Ty::Unknown),
                 ArgValue::Lambda(_) | ArgValue::Sam { .. } => None,
+            }
+        })
+    }
+
+    /// (stage 16 K3) A generic callee's type parameter a parameter's type holds (`state: ChipTextFieldState<T>`), and
+    /// the type of the argument given to it, of that type and known (`ChipTextFieldState<TagChip>`): what its lambdas'
+    /// parameters of `T` are (`chipLeadingIcon = { chip -> chip.tint }`), as Kotlin infers `T` from the argument.
+    fn held_type_arg(&self, c: &Callee, m: &Mapping) -> Option<(String, Ty)> {
+        c.params.iter().enumerate().find_map(|(k, p)| {
+            let t = plain_type_text(&p.ty);
+            let t = t.trim().trim_start_matches("impl ").trim_start_matches('&').trim();
+            let (outer, inner) = t.strip_suffix('>')?.split_once('<')?;
+            let inner = inner.trim();
+            if !is_type_parameter(inner) || m.given[k].len() != 1 {
+                return None;
+            }
+            let ArgValue::Expr(e) = m.given[k][0].value else { return None };
+            match self.peek_ty(e) {
+                Ty::Named(n, a)
+                    if n == outer.trim().rsplit("::").next().unwrap_or("") && a.len() == 1 && !a[0].is_vague() =>
+                {
+                    Some((inner.to_string(), a[0].clone()))
+                }
+                _ => None,
             }
         })
     }

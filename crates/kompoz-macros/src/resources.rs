@@ -650,6 +650,29 @@ pub(crate) fn expand(options: Options) -> Result<Ts, String> {
                 });
             }
 
+            /// (stage 16 K3) Registered as the program starts (the platform's static constructors: ELF's
+            /// `.init_array`, Mach-O's `__mod_init_func`, PE's `.CRT$XCU`), before any of its resources is used: an
+            /// Android id of it (`R.drawable.x`) read back from saved state (a restored back stack) is found though
+            /// nothing named it yet. (wasm has no static constructors: there it is registered at its first use.)
+            #[cfg(any(
+                target_os = "linux",
+                target_os = "android",
+                target_os = "freebsd",
+                target_os = "macos",
+                target_os = "ios",
+                target_os = "windows"
+            ))]
+            #[used]
+            #[cfg_attr(any(target_os = "linux", target_os = "android", target_os = "freebsd"), unsafe(link_section = ".init_array"))]
+            #[cfg_attr(any(target_os = "macos", target_os = "ios"), unsafe(link_section = "__DATA,__mod_init_func"))]
+            #[cfg_attr(target_os = "windows", unsafe(link_section = ".CRT$XCU"))]
+            static __KZ_REGISTER_AT_START: extern "C" fn() = {
+                extern "C" fn at_start() {
+                    register();
+                }
+                at_start
+            };
+
             /// The resource of an Android id of this directory's (`R.drawable.x`'s), if it is one.
             fn resource_of_id(id: i32) -> ::core::option::Option<#r::__private::ResourceOfId> {
                 match id {

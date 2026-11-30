@@ -159,6 +159,10 @@ pub fn AppFault(message: impl ::core::convert::Into<::std::string::String>) -> A
 impl AppFault {
     #[doc(hidden)]
     pub fn __kz_new(message: ::std::string::String) -> AppFault {
+        ::kompoz::runtime::kt::kt_class_named::<AppFault>(
+            ::core::option::Option::Some("AppFault"),
+            ::core::option::Option::Some("AppFault"),
+        );
         let __kz_this =
             AppFault { __kz_this: ::std::rc::Rc::new(__KzAppFault { __kz_super: AppFaultBase::__kz_empty() }) };
         __kz_this.__kz_init(message);
@@ -312,6 +316,10 @@ pub fn DiskFault() -> DiskFault {
 impl DiskFault {
     #[doc(hidden)]
     pub fn __kz_new() -> DiskFault {
+        ::kompoz::runtime::kt::kt_class_named::<DiskFault>(
+            ::core::option::Option::Some("DiskFault"),
+            ::core::option::Option::Some("DiskFault"),
+        );
         let __kz_this =
             DiskFault { __kz_this: ::std::rc::Rc::new(__KzDiskFault { __kz_super: AppFaultBase::__kz_empty() }) };
         __kz_this.__kz_init();
@@ -731,6 +739,10 @@ pub fn TroubleNotFound() -> TroubleNotFound {
 impl TroubleNotFound {
     #[doc(hidden)]
     pub fn __kz_new() -> TroubleNotFound {
+        ::kompoz::runtime::kt::kt_class_named::<TroubleNotFound>(
+            ::core::option::Option::Some("NotFound"),
+            ::core::option::Option::Some("Trouble.NotFound"),
+        );
         let __kz_this = TroubleNotFound {
             __kz_this: ::std::rc::Rc::new(__KzTroubleNotFound { __kz_super: TroubleBase::__kz_empty() }),
         };
@@ -867,6 +879,10 @@ pub fn TroubleSnapped(why: impl ::core::convert::Into<::std::string::String>) ->
 impl TroubleSnapped {
     #[doc(hidden)]
     pub fn __kz_new(why: ::std::string::String) -> TroubleSnapped {
+        ::kompoz::runtime::kt::kt_class_named::<TroubleSnapped>(
+            ::core::option::Option::Some("Snapped"),
+            ::core::option::Option::Some("Trouble.Snapped"),
+        );
         let __kz_this = TroubleSnapped {
             __kz_this: ::std::rc::Rc::new(__KzTroubleSnapped {
                 __kz_super: TroubleBase::__kz_empty(),
@@ -1167,6 +1183,10 @@ impl Coin {
     pub fn __kz_new(amount: i32) -> Coin {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Coin>(
+            ::core::option::Option::Some("Coin"),
+            ::core::option::Option::Some("Coin"),
+        );
         ::kompoz::runtime::named_args!(types(Coin(r)), { Coin { amount } })
     }
     pub fn amount(&self) -> i32 {
@@ -1259,6 +1279,10 @@ impl Speckle {
     pub fn __kz_new(x: i32, y: f32) -> Speckle {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Speckle>(
+            ::core::option::Option::Some("Speckle"),
+            ::core::option::Option::Some("Speckle"),
+        );
         ::kompoz::runtime::named_args!(types(Speckle(rr)), { Speckle { x, y } })
     }
     pub fn x(&self) -> i32 {
@@ -1377,6 +1401,10 @@ pub fn KtVec(x: i32) -> KtVec {
 impl KtVec {
     #[doc(hidden)]
     pub fn __kz_new(x: i32) -> KtVec {
+        ::kompoz::runtime::kt::kt_class_named::<KtVec>(
+            ::core::option::Option::Some("Vec"),
+            ::core::option::Option::Some("Vec"),
+        );
         let __kz_this = KtVec { __kz_this: ::std::rc::Rc::new(__KzKtVec { x: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(x);
         __kz_this
@@ -1560,6 +1588,10 @@ pub fn Creature(name: impl ::core::convert::Into<::std::string::String>) -> Crea
 impl Creature {
     #[doc(hidden)]
     pub fn __kz_new(name: ::std::string::String) -> Creature {
+        ::kompoz::runtime::kt::kt_class_named::<Creature>(
+            ::core::option::Option::Some("Creature"),
+            ::core::option::Option::Some("Creature"),
+        );
         let __kz_this =
             Creature { __kz_this: ::std::rc::Rc::new(__KzCreature { __kz_super: CreatureBase::__kz_empty() }) };
         __kz_this.__kz_init(name);
@@ -1686,6 +1718,10 @@ pub fn Hound(name: impl ::core::convert::Into<::std::string::String>) -> Hound {
 impl Hound {
     #[doc(hidden)]
     pub fn __kz_new(name: ::std::string::String) -> Hound {
+        ::kompoz::runtime::kt::kt_class_named::<Hound>(
+            ::core::option::Option::Some("Hound"),
+            ::core::option::Option::Some("Hound"),
+        );
         let __kz_this = Hound { __kz_this: ::std::rc::Rc::new(__KzHound { __kz_super: CreatureBase::__kz_empty() }) };
         __kz_this.__kz_init(name);
         __kz_this
@@ -2415,6 +2451,10 @@ impl LookupMissing {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<LookupMissing>(
+            ::core::option::Option::Some("Missing"),
+            ::core::option::Option::Some("Lookup.Missing"),
+        );
         ::kompoz::runtime::named_args!({
             LookupOpen::<::kompoz::runtime::kt::KtNothing>::__kz_lookup_init(self);
         })
@@ -3488,6 +3528,10 @@ impl PolygonRegular {
     pub fn __kz_new(n: i32) -> PolygonRegular {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<PolygonRegular>(
+            ::core::option::Option::Some("Regular"),
+            ::core::option::Option::Some("Polygon.Regular"),
+        );
         ::kompoz::runtime::named_args!(types(PolygonRegular(r)), {
             let __kz_v = PolygonRegular {
                 n: ::core::clone::Clone::clone(&n),
@@ -3605,6 +3649,10 @@ impl PolygonNamed {
     pub fn __kz_new(label: ::std::string::String) -> PolygonNamed {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<PolygonNamed>(
+            ::core::option::Option::Some("Named"),
+            ::core::option::Option::Some("Polygon.Named"),
+        );
         ::kompoz::runtime::named_args!(types(PolygonNamed(r)), {
             let __kz_v = PolygonNamed {
                 label: ::core::clone::Clone::clone(&label),
@@ -3722,6 +3770,10 @@ pub fn PolygonPlain(k: i32) -> PolygonPlain {
 impl PolygonPlain {
     #[doc(hidden)]
     pub fn __kz_new(k: i32) -> PolygonPlain {
+        ::kompoz::runtime::kt::kt_class_named::<PolygonPlain>(
+            ::core::option::Option::Some("Plain"),
+            ::core::option::Option::Some("Polygon.Plain"),
+        );
         let __kz_this = PolygonPlain {
             __kz_this: ::std::rc::Rc::new(__KzPolygonPlain {
                 __kz_super: PolygonBase::__kz_empty(),
@@ -4070,6 +4122,10 @@ impl QuietOff {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<QuietOff>(
+            ::core::option::Option::Some("Off"),
+            ::core::option::Option::Some("Quiet.Off"),
+        );
         ::kompoz::runtime::named_args!({
             QuietOpen::<::kompoz::runtime::kt::KtNothing>::__kz_quiet_init(self);
         })
@@ -4142,6 +4198,10 @@ impl QuietNote {
     pub fn __kz_new(text: ::std::string::String) -> QuietNote {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<QuietNote>(
+            ::core::option::Option::Some("Note"),
+            ::core::option::Option::Some("Quiet.Note"),
+        );
         ::kompoz::runtime::named_args!(types(QuietNote(r)), {
             let __kz_v = QuietNote {
                 text: ::core::clone::Clone::clone(&text),
@@ -4572,6 +4632,10 @@ impl Spot2 {
     pub fn __kz_new(x: i32, y: i32) -> Spot2 {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Spot2>(
+            ::core::option::Option::Some("Spot2"),
+            ::core::option::Option::Some("Spot2"),
+        );
         ::kompoz::runtime::named_args!(types(Spot2(rr)), { Spot2 { x, y } })
     }
     pub fn x(&self) -> i32 {
@@ -4795,6 +4859,10 @@ impl BackLog {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<BackLog>(
+            ::core::option::Option::Some("BackLog"),
+            ::core::option::Option::Some("BackLog"),
+        );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().log.set(::std::string::String::from(""));
         })
@@ -5042,6 +5110,10 @@ pub fn Wrapper() -> Wrapper {
 impl Wrapper {
     #[doc(hidden)]
     pub fn __kz_new() -> Wrapper {
+        ::kompoz::runtime::kt::kt_class_named::<Wrapper>(
+            ::core::option::Option::Some("Wrapper"),
+            ::core::option::Option::Some("Wrapper"),
+        );
         let __kz_this =
             Wrapper { __kz_this: ::std::rc::Rc::new(__KzWrapper { __kz_super: WrapperBase::__kz_empty() }) };
         __kz_this.__kz_init();
@@ -5167,6 +5239,10 @@ pub fn TwinWrapper() -> TwinWrapper {
 impl TwinWrapper {
     #[doc(hidden)]
     pub fn __kz_new() -> TwinWrapper {
+        ::kompoz::runtime::kt::kt_class_named::<TwinWrapper>(
+            ::core::option::Option::Some("TwinWrapper"),
+            ::core::option::Option::Some("TwinWrapper"),
+        );
         let __kz_this =
             TwinWrapper { __kz_this: ::std::rc::Rc::new(__KzTwinWrapper { __kz_super: WrapperBase::__kz_empty() }) };
         __kz_this.__kz_init();
@@ -5310,6 +5386,10 @@ pub(crate) fn WrapperObject() -> WrapperObject {
 impl WrapperObject {
     #[doc(hidden)]
     pub(crate) fn __kz_new() -> WrapperObject {
+        ::kompoz::runtime::kt::kt_class_named::<WrapperObject>(
+            ::core::option::Option::None,
+            ::core::option::Option::None,
+        );
         let __kz_this = WrapperObject {
             __kz_this: ::std::rc::Rc::new(__KzWrapperObject { __kz_super: WrapperBase::__kz_empty() }),
         };
@@ -5560,6 +5640,10 @@ pub(crate) fn DoublerObject() -> DoublerObject {
 impl DoublerObject {
     #[doc(hidden)]
     pub(crate) fn __kz_new() -> DoublerObject {
+        ::kompoz::runtime::kt::kt_class_named::<DoublerObject>(
+            ::core::option::Option::None,
+            ::core::option::Option::None,
+        );
         let __kz_this = DoublerObject {
             __kz_this: ::std::rc::Rc::new(__KzDoublerObject { __kz_super: DoublerBase::__kz_empty() }),
         };
@@ -5710,6 +5794,10 @@ pub fn Brick(side: i32) -> Brick {
 impl Brick {
     #[doc(hidden)]
     pub fn __kz_new(side: i32) -> Brick {
+        ::kompoz::runtime::kt::kt_class_named::<Brick>(
+            ::core::option::Option::Some("Brick"),
+            ::core::option::Option::Some("Brick"),
+        );
         let __kz_this =
             Brick { __kz_this: ::std::rc::Rc::new(__KzBrick { side: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(side);

@@ -28,6 +28,10 @@ impl SnapshotStateViewModelItem {
     pub(crate) fn __kz_new(id: UUID, value: ::std::string::String) -> SnapshotStateViewModelItem {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<SnapshotStateViewModelItem>(
+            ::core::option::Option::Some("Item"),
+            ::core::option::Option::None,
+        );
         ::kompoz::runtime::named_args!(types(SnapshotStateViewModelItem(rr)), {
             SnapshotStateViewModelItem { id, value }
         })
@@ -116,6 +120,10 @@ pub(crate) fn SnapshotStateViewModelSnapshotStateViewModel(
 impl SnapshotStateViewModelSnapshotStateViewModel {
     #[doc(hidden)]
     pub(crate) fn __kz_new(handle: SavedStateHandle) -> SnapshotStateViewModelSnapshotStateViewModel {
+        ::kompoz::runtime::kt::kt_class_named::<SnapshotStateViewModelSnapshotStateViewModel>(
+            ::core::option::Option::Some("SnapshotStateViewModel"),
+            ::core::option::Option::None,
+        );
         let __kz_this = SnapshotStateViewModelSnapshotStateViewModel {
             __kz_this: ::std::rc::Rc::new(__KzSnapshotStateViewModelSnapshotStateViewModel {
                 __kz_super: ::kompoz::runtime::kt::KtVal::new(),
@@ -331,6 +339,10 @@ impl SnapshotStateViewModelWithDelegatesItem {
     pub(crate) fn __kz_new(id: UUID, value: ::std::string::String) -> SnapshotStateViewModelWithDelegatesItem {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<SnapshotStateViewModelWithDelegatesItem>(
+            ::core::option::Option::Some("Item"),
+            ::core::option::Option::None,
+        );
         ::kompoz::runtime::named_args!(types(SnapshotStateViewModelWithDelegatesItem(rr)), {
             SnapshotStateViewModelWithDelegatesItem { id, value }
         })
@@ -425,6 +437,10 @@ pub(crate) fn SnapshotStateViewModelWithDelegatesSnapshotStateViewModel(
 impl SnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
     #[doc(hidden)]
     pub(crate) fn __kz_new(handle: SavedStateHandle) -> SnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
+        ::kompoz::runtime::kt::kt_class_named::<SnapshotStateViewModelWithDelegatesSnapshotStateViewModel>(
+            ::core::option::Option::Some("SnapshotStateViewModel"),
+            ::core::option::Option::None,
+        );
         let __kz_this = SnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
             __kz_this: ::std::rc::Rc::new(__KzSnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
                 __kz_super: ::kompoz::runtime::kt::KtVal::new(),
@@ -655,6 +671,10 @@ pub(crate) fn EncodeWithExplicitSerializerUUIDSerializer() -> EncodeWithExplicit
 impl EncodeWithExplicitSerializerUUIDSerializer {
     #[doc(hidden)]
     pub(crate) fn __kz_new() -> EncodeWithExplicitSerializerUUIDSerializer {
+        ::kompoz::runtime::kt::kt_class_named::<EncodeWithExplicitSerializerUUIDSerializer>(
+            ::core::option::Option::Some("UUIDSerializer"),
+            ::core::option::Option::None,
+        );
         let __kz_this = EncodeWithExplicitSerializerUUIDSerializer {
             __kz_this: ::std::rc::Rc::new(__KzEncodeWithExplicitSerializerUUIDSerializer {}),
         };
@@ -794,6 +814,10 @@ pub(crate) fn DecodeWithExplicitSerializerUUIDSerializer() -> DecodeWithExplicit
 impl DecodeWithExplicitSerializerUUIDSerializer {
     #[doc(hidden)]
     pub(crate) fn __kz_new() -> DecodeWithExplicitSerializerUUIDSerializer {
+        ::kompoz::runtime::kt::kt_class_named::<DecodeWithExplicitSerializerUUIDSerializer>(
+            ::core::option::Option::Some("UUIDSerializer"),
+            ::core::option::Option::None,
+        );
         let __kz_this = DecodeWithExplicitSerializerUUIDSerializer {
             __kz_this: ::std::rc::Rc::new(__KzDecodeWithExplicitSerializerUUIDSerializer {}),
         };

@@ -8,6 +8,16 @@
 //! view) where its read-only kind is taken is a snapshot of it (`toList()`), as reading it there would be; a state list
 //! where a `MutableList` is taken is that list (`MutableList::of_state`); a list of any kind where a `ListView` is
 //! taken is that list.
+//!
+//! (stage 16 K3) Kotlin's read-only collections are references to the caller's object: the file's functions'
+//! `List`/`Set`/`Map` parameters and results are views (`refine::views`: `kt::ListView`, `kt::SetView`,
+//! `kt::MapView`, a parameter's `impl Into<…>` so a Rust caller gives a `Vec`), as are a `val` (local, top-level, a
+//! class's) of a mutable one and a `MutableMap`'s `keys`, `values` and `entries` (live: what they are when read,
+//! `keys.remove(k)` removing the entry). A view holds a read-only collection shared (an `Rc`, no copy), or the mutable
+//! one itself; only where the API's Rust takes a `Vec`, a `KtSet`, a `KtMap` or a slice are its elements taken then
+//! (`to_vec`/`to_set`/`to_map`). `x is MutableList<*>` (any of Kotlin's collections) of a value of `Any` asks its
+//! class's kind (`kt::kt_is_collection`); `MutableCollection<T>`/`MutableIterable<T>` are mutable lists; an extension
+//! property of a read-only collection is implemented for its mutable kind and view too.
 
 use super::Gen;
 use super::resolve::Ty;
@@ -21,21 +31,27 @@ impl Gen<'_, '_> {
     /// a view): Kotlin's one object, read where it is read; its type `ListView<T>` then (none otherwise).
     pub(crate) fn list_view_type(&self, declared: Option<&Type>, init: &PropertyInit) -> Option<Type> {
         let (Some(t), PropertyInit::Value(e)) = (declared, init) else { return None };
-        if !matches!(self.ty_of(t), Ty::List(_)) || t.nullable {
+        if t.nullable {
             return None;
         }
         let TypeKind::Named(segs) = &t.kind else { return None };
         let [seg] = segs.as_slice() else { return None };
-        if !matches!(seg.name.name.as_str(), "List" | "Collection" | "Iterable") {
-            return None;
-        }
+        // ((stage 16 K3) a `Set`/`Map` of a mutable one (a view: a map's `keys`) too: `kt::SetView`, `kt::MapView`)
+        let (view, of): (&str, &[&str]) = match (seg.name.name.as_str(), self.ty_of(t)) {
+            ("List" | "Collection" | "Iterable", Ty::List(_)) => {
+                ("ListView", &["MutableList", "ListView", "SnapshotStateList"])
+            }
+            ("Set", Ty::Set(_)) => ("SetView", &["MutableSet", "SetView"]),
+            ("Map", Ty::Map(..)) => ("MapView", &["MutableMap", "MapView"]),
+            _ => return None,
+        };
         let v = self.peek_ty(e);
-        if !matches!(&v, Ty::Named(n, _) if matches!(n.as_str(), "MutableList" | "ListView" | "SnapshotStateList")) {
+        if !matches!(&v, Ty::Named(n, _) if of.contains(&n.as_str())) {
             return None;
         }
         let mut viewed = t.clone();
         if let TypeKind::Named(segs) = &mut viewed.kind {
-            segs[0].name.name = "ListView".to_string();
+            segs[0].name.name = view.to_string();
         }
         Some(viewed)
     }
@@ -95,6 +111,37 @@ impl Gen<'_, '_> {
         loc: Loc,
     ) -> Option<super::expr::Out> {
         let TypeKind::Named(segs) = &ty.kind else { return None };
+        // ((stage 16 K3) a value of `Any` asked whether it is one of Kotlin's collections — `x is MutableList<*>`,
+        // `x is Map<*, *>` —: its class's kind, whatever its elements (Kotlin's check of an erased type))
+        if is_check
+            && segs.len() == 1
+            && matches!(
+                segs[0].name.name.as_str(),
+                "MutableList"
+                    | "ArrayList"
+                    | "List"
+                    | "Collection"
+                    | "Iterable"
+                    | "MutableCollection"
+                    | "MutableIterable"
+                    | "Set"
+                    | "MutableSet"
+                    | "Map"
+                    | "MutableMap"
+            )
+            && super::hierarchy::is_any(&self.peek_ty(inner).non_null())
+        {
+            let span = self.span(loc);
+            let kt = self.kt(span);
+            let kind = segs[0].name.name.as_str();
+            let x = self.expr(inner).ts;
+            let ts = if self.peek_ty(inner).is_nullable() {
+                quote_spanned!(span=> ::core::option::Option::as_ref(&#x).is_some_and(|x| #kt::kt_is_collection(&**x, #kind)))
+            } else {
+                quote_spanned!(span=> #kt::kt_is_collection(&*#x, #kind))
+            };
+            return Some(super::expr::Out::plain(ts, Ty::Bool));
+        }
         if !(segs.len() == 1 && matches!(segs[0].name.name.as_str(), "MutableList" | "ArrayList")) {
             return None;
         }
@@ -212,7 +259,12 @@ impl Gen<'_, '_> {
     pub(crate) fn collection_identical(&mut self, same: bool, lhs: &Expr, rhs: &Expr, loc: Loc) -> Option<TokenStream> {
         let (a, b) = (self.peek_ty(lhs), self.peek_ty(rhs));
         let kind = |t: &Ty| match t {
-            Ty::Named(n, _) if matches!(n.as_str(), "MutableList" | "MutableSet" | "MutableMap" | "ListView") => {
+            Ty::Named(n, _)
+                if matches!(
+                    n.as_str(),
+                    "MutableList" | "MutableSet" | "MutableMap" | "ListView" | "SetView" | "MapView"
+                ) =>
+            {
                 Some(n.clone())
             }
             _ => None,
@@ -312,6 +364,14 @@ fn collection_conversion(from: &Ty, to: &Ty) -> Option<Conversion> {
         {
             Some(Conversion::View)
         }
+        // ((stage 16 K3) a set or map of any kind where Kotlin's read-only one is held: the object itself, a view of
+        // it — `kt::SetView`, `kt::MapView`)
+        (Ty::Set(_), _) if t.as_deref() == Some("SetView") => Some(Conversion::Into),
+        (_, _) if t.as_deref() == Some("SetView") && f.as_deref() == Some("MutableSet") => Some(Conversion::Into),
+        (Ty::Map(..), _) if t.as_deref() == Some("MapView") => Some(Conversion::Into),
+        (_, _) if t.as_deref() == Some("MapView") && f.as_deref() == Some("MutableMap") => Some(Conversion::Into),
+        (_, Ty::Set(_)) if f.as_deref() == Some("SetView") => Some(Conversion::Snapshot("to_set")),
+        (_, Ty::Map(..)) if f.as_deref() == Some("MapView") => Some(Conversion::Snapshot("to_map")),
         // (a state list where a `MutableList` is taken)
         (_, _) if t.as_deref() == Some("MutableList") && f.as_deref() == Some("SnapshotStateList") => {
             Some(Conversion::OfState)

@@ -77,6 +77,10 @@ pub fn MyActivity() -> MyActivity {
 impl MyActivity {
     #[doc(hidden)]
     pub fn __kz_new() -> MyActivity {
+        ::kompoz::runtime::kt::kt_class_named::<MyActivity>(
+            ::core::option::Option::Some("MyActivity"),
+            ::core::option::Option::Some("MyActivity"),
+        );
         let __kz_this = MyActivity {
             __kz_this: ::std::rc::Rc::new(__KzMyActivity {
                 __kz_super: ::kompoz::runtime::kt::KtVal::new(),
@@ -175,6 +179,10 @@ impl Place {
     pub fn __kz_new(name: ::std::string::String, visits: i32) -> Place {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Place>(
+            ::core::option::Option::Some("Place"),
+            ::core::option::Option::Some("Place"),
+        );
         ::kompoz::runtime::named_args!(types(Place(rr)), { Place { name, visits } })
     }
     pub fn name(&self) -> ::std::string::String {
@@ -287,6 +295,10 @@ impl Item {
     pub fn __kz_new(index: i32) -> Item {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Item>(
+            ::core::option::Option::Some("Item"),
+            ::core::option::Option::Some("Item"),
+        );
         ::kompoz::runtime::named_args!(types(Item(r)), { Item { index } })
     }
     pub fn index(&self) -> i32 {
@@ -416,6 +428,10 @@ impl ItemCREATOR {
     fn __kz_init(&self) {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<ItemCREATOR>(
+            ::core::option::Option::Some("CREATOR"),
+            ::core::option::Option::Some("Item.CREATOR"),
+        );
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -466,7 +482,7 @@ impl ParcelableCreator<Item> for ItemCREATOR {
     fn create_from_parcel(&self, source: Parcel) -> Item {
         ItemCREATOR::create_from_parcel(self, source)
     }
-    fn new_array(&self, size: i32) -> ::std::vec::Vec<Item> {
-        ItemCREATOR::new_array(self, size)
+    fn new_array(&self, size: i32) -> ::std::vec::Vec<::core::option::Option<Item>> {
+        ::kompoz::runtime::kt::KtNullArray::kt_null_array(ItemCREATOR::new_array(self, size))
     }
 }

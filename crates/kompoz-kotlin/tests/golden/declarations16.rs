@@ -169,6 +169,10 @@ pub fn Meter() -> Meter {
 impl Meter {
     #[doc(hidden)]
     pub fn __kz_new() -> Meter {
+        ::kompoz::runtime::kt::kt_class_named::<Meter>(
+            ::core::option::Option::Some("Meter"),
+            ::core::option::Option::Some("Meter"),
+        );
         let __kz_this = Meter { __kz_this: ::std::rc::Rc::new(__KzMeter { __kz_super: MeterBase::__kz_empty() }) };
         __kz_this.__kz_init();
         __kz_this
@@ -534,6 +538,10 @@ pub fn Shape(tag: impl ::core::convert::Into<::std::string::String>) -> Shape {
 impl Shape {
     #[doc(hidden)]
     pub fn __kz_new(tag: ::std::string::String) -> Shape {
+        ::kompoz::runtime::kt::kt_class_named::<Shape>(
+            ::core::option::Option::Some("Shape"),
+            ::core::option::Option::Some("Shape"),
+        );
         let __kz_this = Shape { __kz_this: ::std::rc::Rc::new(__KzShape { __kz_super: ShapeBase::__kz_empty() }) };
         __kz_this.__kz_init(tag);
         __kz_this
@@ -652,12 +660,20 @@ pub struct Circle {
 impl Circle {
     #[doc(hidden)]
     pub fn __kz_new() -> Circle {
+        ::kompoz::runtime::kt::kt_class_named::<Circle>(
+            ::core::option::Option::Some("Circle"),
+            ::core::option::Option::Some("Circle"),
+        );
         let __kz_this = Circle { __kz_this: ::std::rc::Rc::new(__KzCircle { __kz_super: ShapeBase::__kz_empty() }) };
         __kz_this.__kz_init();
         __kz_this
     }
     #[doc(hidden)]
     pub fn __kz_new_with(made: impl ::core::ops::FnOnce(&Circle)) -> Circle {
+        ::kompoz::runtime::kt::kt_class_named::<Circle>(
+            ::core::option::Option::Some("Circle"),
+            ::core::option::Option::Some("Circle"),
+        );
         let __kz_this = Circle { __kz_this: ::std::rc::Rc::new(__KzCircle { __kz_super: ShapeBase::__kz_empty() }) };
         made(&__kz_this);
         __kz_this.__kz_init();
@@ -1127,7 +1143,7 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
 pub fn entries(e: (::std::string::String, i32)) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    ::kompoz::runtime::named_args!({ e.value() })
+    ::kompoz::runtime::named_args!({ ::kompoz::runtime::kt::KtMapEntry::value(&e) })
 }
 // error 17:24: `stride` is protected in `Meter`: seen in its class and its subclasses only (Kotlin's rule)
 // error 52:5: a destructuring declaration is a local one only, not a member (Kotlin's rule)

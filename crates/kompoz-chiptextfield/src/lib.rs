@@ -79,6 +79,13 @@ impl PartialEq for ChipImpl {
     }
 }
 
+/// Kotlin's `toString()` of a plain chip: its class's default (`Chip@1b6d3586`), as dokar3's `Chip` has no own.
+impl kompoz_runtime::kt::KtToString for ChipImpl {
+    fn kt_write(&self, out: &mut String) {
+        out.push_str(&kompoz_runtime::kt::default_to_string("Chip", Rc::as_ptr(&self.data) as *const ()));
+    }
+}
+
 impl fmt::Debug for ChipImpl {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "Chip({})", self.data.text.peek())

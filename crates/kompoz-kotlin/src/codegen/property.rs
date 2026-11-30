@@ -588,6 +588,8 @@ impl Gen<'_, '_> {
             Ty::Map(..) => vec!["Map".into(), "MutableMap".into()],
             // ((stage 16) a function's: `extension_owner`)
             Ty::Fun(_) => vec![FUNCTION_OWNER.into()],
+            // ((stage 16 K3) a mutable collection (a view) is its read-only kind too)
+            t if t.read_only().is_some() => Self::extension_owners(&t.read_only().expect("its read-only kind")),
             t => t.owner().map(|o| vec![o.to_string()]).unwrap_or_default(),
         }
     }
@@ -749,6 +751,45 @@ impl Gen<'_, '_> {
             });
         }
         let allow = super::allow_attr(span);
+        // ((stage 16 K3) of a read-only collection, `val List<Int>.total`: Kotlin's mutable ones (and the views
+        // holding one) are that collection too — implemented for them, reading their elements as they are)
+        let mut others = TokenStream::new();
+        if !r.nullable && !p.is_var() {
+            let (kinds, snapshot): (&[&str], &str) = match self.ty_of(&r) {
+                Ty::List(_) => (&["MutableList", "ListView"], "to_vec"),
+                Ty::Set(_) => (&["MutableSet", "SetView"], "to_set"),
+                Ty::Map(..) => (&["MutableMap", "MapView"], "to_map"),
+                _ => (&[], ""),
+            };
+            // (the element types as the receiver's type writes them: `Vec<i32>`'s `i32`)
+            let elems: Vec<TokenStream> = match &r.kind {
+                TypeKind::Named(segs) => segs
+                    .last()
+                    .map(|s| {
+                        s.args
+                            .iter()
+                            .map(|a| match a {
+                                TypeArg::Type { ty, .. } => self.rust_type(ty, TypePos::Value),
+                                TypeArg::Star(l) => self.star_projection(*l),
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                _ => Vec::new(),
+            };
+            for k in kinds {
+                let snap = format_ident!("{}", snapshot, span = span);
+                let kind = format_ident!("{}", k, span = span);
+                others.extend(quote_spanned! {span=>
+                    #allow
+                    impl #bounds #trait_name #generics for #kt::#kind<#(#elems),*> {
+                        fn #getter_name(&self) -> #t {
+                            #trait_name::#getter_name(&self.#snap())
+                        }
+                    }
+                });
+            }
+        }
         quote_spanned! {span=>
             #allow
             #[allow(non_camel_case_types)]
@@ -759,6 +800,7 @@ impl Gen<'_, '_> {
             impl #bounds #trait_name #generics for #self_ty {
                 #(#impls)*
             }
+            #others
         }
     }
 }

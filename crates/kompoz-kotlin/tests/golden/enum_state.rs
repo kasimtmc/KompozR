@@ -685,6 +685,10 @@ pub fn Base() -> Base {
 impl Base {
     #[doc(hidden)]
     pub fn __kz_new() -> Base {
+        ::kompoz::runtime::kt::kt_class_named::<Base>(
+            ::core::option::Option::Some("Base"),
+            ::core::option::Option::Some("Base"),
+        );
         let __kz_this = Base { __kz_this: ::std::rc::Rc::new(__KzBase { __kz_super: BaseBase::__kz_empty() }) };
         __kz_this.__kz_init();
         __kz_this

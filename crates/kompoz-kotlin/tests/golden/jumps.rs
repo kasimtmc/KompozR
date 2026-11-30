@@ -57,9 +57,10 @@ pub fn underline_subsequence(
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub fn loops(xs: ::std::vec::Vec<i32>) -> i32 {
+pub fn loops(xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<i32>>) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let xs: ::kompoz::runtime::kt::ListView<i32> = ::core::convert::Into::into(xs);
     ::kompoz::runtime::named_args!({
         let mut n = 0;
         for x in ::kompoz::runtime::kt::KtIterable::kt_iter(&xs) {
@@ -90,9 +91,10 @@ pub fn loops(xs: ::std::vec::Vec<i32>) -> i32 {
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub fn outer_label(xs: ::std::vec::Vec<i32>) -> i32 {
+pub fn outer_label(xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<i32>>) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let xs: ::kompoz::runtime::kt::ListView<i32> = ::core::convert::Into::into(xs);
     ::kompoz::runtime::named_args!({
         ::kompoz::runtime::kt::run(|| {
             {
@@ -213,16 +215,17 @@ pub fn through_own(log: SnapshotStateList<::std::string::String>, stop: bool) ->
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
-pub async fn waits_then_leaves(xs: ::std::vec::Vec<i32>) -> i32 {
+pub async fn waits_then_leaves(xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<i32>>) -> i32 {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
+    let xs: ::kompoz::runtime::kt::ListView<i32> = ::core::convert::Into::into(xs);
     ::kompoz::runtime::named_args!({
         {
             let __kz_leave57_5 = ::kompoz::runtime::kt::Leave::new();
             match ::kompoz::runtime::kt::leaving_async(&__kz_leave57_5, async {
                 ::kompoz::runtime::kt::KtScope::let_async(xs.clone(), async |it| {
                     delay(1).await;
-                    if ::kompoz::runtime::kt::KtList::size(&it) > 1 {
+                    if it.size() > 1 {
                         ::kompoz::runtime::kt::leave(
                             &__kz_leave57_5,
                             ::kompoz::runtime::kt::Jump::Return(::kompoz::runtime::kt::KtList::first(&it) + 100),

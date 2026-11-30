@@ -186,7 +186,9 @@ impl Gen<'_, '_> {
             StmtKind::Decl(Decl::Function(f)) => self.local_function(f),
             StmtKind::Decl(Decl::Failed { .. }) => quote!(),
             // ((stage 14 WPD) a function's local class: written beside it, `find_locals`; one it refused, its error)
+            // ((stage 16 K3) what it uses of the scopes here recorded: its constructions give it, `class::captures`)
             StmtKind::Decl(d @ (Decl::Class(_) | Decl::Object(_))) if self.is_hoisted_local(d.loc()) => {
+                self.record_class_captures(d);
                 quote!()
             }
             // ((stage 16) Kotlin's UNSUPPORTED: "Local type aliases are not supported"; a local class or object every
@@ -1062,6 +1064,12 @@ impl Gen<'_, '_> {
             // (a text's characters: Kotlin's `for (c in text)` over a CharSequence)
             let o = self.expr(iterable).ts;
             quote_spanned!(span=> ::core::primitive::str::chars(&#o).collect::<::std::vec::Vec<char>>())
+        } else if matches!(&it_ty, Ty::Map(..))
+            || matches!(&it_ty, Ty::Named(n, _) if n == "MutableMap" || n == "MapView")
+        {
+            // ((stage 16 K3) a map's entries, pairs)
+            let o = self.expr(iterable).ts;
+            quote_spanned!(span=> #kt::KtMapExt::entries(&#o))
         } else {
             let o = self.expr(iterable).ts;
             quote_spanned!(span=> #kt::KtIterable::kt_iter(&#o))

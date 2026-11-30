@@ -530,6 +530,38 @@ impl<F: 'static> Default for KtSingleton<F> {
     }
 }
 
+// ---- Kotlin's names of the user's classes (stage 16 K3) ----
+
+/// A class's names as Kotlin's reflection gives them (`KClass.simpleName`, `qualifiedName`): an anonymous object's
+/// none, a local class's no qualified one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KtClassNames {
+    pub simple: Option<&'static str>,
+    pub qualified: Option<&'static str>,
+}
+
+thread_local! {
+    /// The Kotlin names of the classes the Kotlin syntax wrote whose objects have been made (see
+    /// [`kt_class_named`]).
+    static CLASS_NAMES: RefCell<std::collections::HashMap<std::any::TypeId, KtClassNames>> =
+        RefCell::new(std::collections::HashMap::new());
+}
+
+/// Says that `T` is the Kotlin class named so (the Kotlin syntax writes it where an object of one of the file's
+/// classes is made: its Rust name may differ — a local class's has its function's, a nested one's its outer's, an
+/// object expression's is none of Kotlin's): what [`kt_class_names`] gives for an object of it held as one of its
+/// interfaces or as `Any`.
+pub fn kt_class_named<T: Any>(simple: Option<&'static str>, qualified: Option<&'static str>) {
+    CLASS_NAMES.with(|n| {
+        n.borrow_mut().entry(std::any::TypeId::of::<T>()).or_insert(KtClassNames { simple, qualified });
+    });
+}
+
+/// The Kotlin names of the class of type `id`, if the Kotlin syntax said them ([`kt_class_named`]).
+pub fn kt_class_names(id: std::any::TypeId) -> Option<KtClassNames> {
+    CLASS_NAMES.with(|n| n.borrow().get(&id).copied())
+}
+
 /// Kotlin's default `toString()` of an object of class `name` (`Ledger@1b6d3586`): its class's name and an
 /// identity hash (the object's address here).
 pub fn default_to_string(name: &str, address: *const ()) -> String {

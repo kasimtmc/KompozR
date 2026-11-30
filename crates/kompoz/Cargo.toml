@@ -374,6 +374,17 @@ harness = false
 name = "kotlin_statements"
 harness = false
 
+# (stage 16 K3) Kotlin's semantics translated last: local classes capturing their function's locals, lambdas given by
+# name sharing what they change, class names, object expressions of every kind, generic composable members.
+[[test]]
+name = "kotlin_semantics"
+harness = false
+
+# (stage 16 K3) Kotlin's read-only collections as references to the caller's object: live views of mutable ones.
+[[test]]
+name = "kotlin_collections_live"
+harness = false
+
 # (stage 16 C1) Compose Rich Editor and mikepenz's Markdown renderer in Kotlin's syntax (the C++ Kompoz's Notebook and Readme,
 # the libraries' README samples).
 [[test]]

@@ -1,6 +1,9 @@
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
-pub fn Launched(xs: ::std::vec::Vec<i32>, log: impl ::core::ops::Fn(i32) + 'static) {
+pub fn Launched(
+    xs: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<i32>>,
+    log: impl ::core::ops::Fn(i32) + 'static,
+) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     let scope = remember_coroutine_scope();

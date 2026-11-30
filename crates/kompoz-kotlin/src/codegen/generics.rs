@@ -336,7 +336,18 @@ fn element_param(t: &Type) -> Option<String> {
     let [seg] = segs.as_slice() else { return None };
     if !matches!(
         seg.name.name.as_str(),
-        "List" | "MutableList" | "Collection" | "Iterable" | "Set" | "MutableSet" | "ArrayList" | "ListView" | "Array"
+        "List"
+            | "MutableList"
+            | "Collection"
+            | "Iterable"
+            | "MutableCollection"
+            | "MutableIterable"
+            | "Set"
+            | "MutableSet"
+            | "ArrayList"
+            | "ListView"
+            | "SetView"
+            | "Array"
     ) {
         return None;
     }

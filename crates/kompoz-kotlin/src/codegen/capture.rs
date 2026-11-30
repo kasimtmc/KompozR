@@ -302,7 +302,12 @@ impl Gen<'_, '_> {
         let used = self.quiet(|g| {
             let mut probe = f.clone();
             probe.type_params.clear();
-            g.frames.push(super::resolve::CaptureFrame { boundary: g.scopes.len(), used: Vec::new(), kept: true });
+            g.frames.push(super::resolve::CaptureFrame {
+                boundary: g.scopes.len(),
+                used: Vec::new(),
+                kept: true,
+                copies: false,
+            });
             let _ = g.closure_fn(&probe, None);
             g.frames.pop().map(|fr| fr.used).unwrap_or_default()
         });
@@ -471,7 +476,7 @@ impl Gen<'_, '_> {
         };
         self.in_async = suspend;
         let boundary = self.scopes.len();
-        self.frames.push(CaptureFrame { boundary, used: Vec::new(), kept: true });
+        self.frames.push(CaptureFrame { boundary, used: Vec::new(), kept: true, copies: false });
         self.push_scope();
         self.ranges.push(f.loc);
         let receivers = self.receivers.len();
@@ -602,11 +607,16 @@ impl Gen<'_, '_> {
         }
         if let Some(at) = l.at {
             self.control.assigned_vars.insert(var_key(at));
+            // ((stage 16 K3) assigned inside a lambda whose closure captures copies, run in place: the outer `var`
+            // changes only if shared — a copy read there is the value it has, as Kotlin's inline lambda reads it)
+            if self.frames.iter().any(|f| l.depth < f.boundary && f.copies) {
+                self.control.captured_vars.insert(var_key(at));
+            }
         }
     }
 
     /// Notes that the local `l` is used here: from inside a kept lambda (or a local function) declared below it, a
-    /// `var` is captured (see [`Gen::shared_pass`]).
+    /// `var` is captured (see [`Gen::shared_pass`]; one a lambda capturing copies assigns, `note_assigned`).
     pub(crate) fn note_used(&mut self, l: &super::resolve::Local) {
         if l.kind != super::resolve::LocalKind::Var {
             return;

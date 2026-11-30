@@ -1,8 +1,8 @@
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn Picker(
-    options: ::std::vec::Vec<::std::string::String>,
-    supporting: ::std::vec::Vec<::core::option::Option<::std::string::String>>,
+    options: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<::std::string::String>>,
+    supporting: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<::core::option::Option<::std::string::String>>>,
 ) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
@@ -33,7 +33,7 @@ pub fn Picker(
             StringTextField(
                 modifier =
                     this.menu_anchor(Modifier, ExposedDropdownMenuAnchorType::PrimaryNotEditable).fill_max_width(),
-                value = ::kompoz::runtime::kt::KtList::get(&options, 0),
+                value = options.get(0),
                 on_value_change = |_| {},
                 read_only = true,
                 label = ::core::option::Option::Some({
@@ -78,19 +78,16 @@ pub fn Picker(
                                     ::core::option::Option::Some(index),
                                 );
                             },
-                            shapes = MenuDefaults::item_shape(index, ::kompoz::runtime::kt::KtList::size(&options)),
-                            supporting_text = ::core::option::Option::map(
-                                ::kompoz::runtime::kt::KtList::get(&supporting, index),
-                                |s| {
-                                    let __kz_f4: ::std::rc::Rc<dyn ::core::ops::Fn()> = ::std::rc::Rc::new({
-                                        let s = ::kompoz::runtime::__private::capture(&s);
-                                        move || {
-                                            Text(s.clone());
-                                        }
-                                    });
-                                    __kz_f4
-                                },
-                            ),
+                            shapes = MenuDefaults::item_shape(index, options.size()),
+                            supporting_text = ::core::option::Option::map(supporting.get(index), |s| {
+                                let __kz_f4: ::std::rc::Rc<dyn ::core::ops::Fn()> = ::std::rc::Rc::new({
+                                    let s = ::kompoz::runtime::__private::capture(&s);
+                                    move || {
+                                        Text(s.clone());
+                                    }
+                                });
+                                __kz_f4
+                            }),
                             leading_icon = ::core::option::Option::map(
                                 ::kompoz::runtime::kt::KtList::get(
                                     &::kompoz::runtime::kt::KtList::get(&icons, 0),

@@ -81,3 +81,67 @@ impl<T: Clone> KtMutableDelegate for super::KtVar<T> {
         self.set(value);
     }
 }
+
+// ---- What a local class captures (stage 16 K3) ----
+
+thread_local! {
+    /// The captures of the local classes being constructed, innermost last (see [`capturing`]).
+    static CAPTURING: RefCell<Vec<Rc<dyn std::any::Any>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// While alive, the captures a construction of a local class gives it (see [`capturing`]).
+#[must_use = "the captures are given while the guard lives"]
+pub struct Capturing(());
+
+impl Drop for Capturing {
+    fn drop(&mut self) {
+        CAPTURING.with(|c| c.borrow_mut().pop());
+    }
+}
+
+/// Gives `env` — a local class's captures of its function's locals (Kotlin's local class sees them: its `val`s'
+/// values, its `var`s shared in a [`Ref`]) — to the constructions of that class until the guard is dropped. The
+/// Kotlin syntax writes `{ let _g = capturing(Env { … }); Class(…) }` where a local class that uses its function's
+/// locals is constructed (the class's own constructor, a secondary one, a subclass's base part read them with
+/// [`captured`]), so neither its constructor's parameters nor its callers' named arguments change.
+pub fn capturing<E: 'static>(env: E) -> Capturing {
+    CAPTURING.with(|c| c.borrow_mut().push(Rc::new(env)));
+    Capturing(())
+}
+
+/// The captures of type `E` the innermost construction of a local class was given (see [`capturing`]).
+///
+/// # Panics
+/// Outside such a construction (the Kotlin syntax gives them at each one).
+pub fn captured<E: Clone + 'static>() -> E {
+    CAPTURING.with(|c| {
+        c.borrow()
+            .iter()
+            .rev()
+            .find_map(|e| e.downcast_ref::<E>().cloned())
+            .expect("a local class constructed where its captures are given (`kt::capturing`)")
+    })
+}
+
+/// A data class's captures (see [`capturing`]): not part of its value — equal, hashed and shown as nothing, so
+/// `==`, `hashCode()` and `toString()` stay Kotlin's (of the constructor's properties).
+#[derive(Clone)]
+pub struct Captured<E>(pub E);
+
+impl<E> PartialEq for Captured<E> {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl<E> Eq for Captured<E> {}
+
+impl<E> std::hash::Hash for Captured<E> {
+    fn hash<H: std::hash::Hasher>(&self, _: &mut H) {}
+}
+
+impl<E> fmt::Debug for Captured<E> {
+    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Ok(())
+    }
+}

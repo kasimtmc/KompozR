@@ -135,6 +135,10 @@ pub(crate) fn kotlin_ty(t: &Ty) -> String {
         }
         // ((stage 14 LISTS) a `List` that may be mutable: Kotlin's `List`)
         Ty::Named(n, args) if n == "ListView" && args.len() == 1 => format!("List<{}>", arg(&args[0])),
+        Ty::Named(n, args) if n == "SetView" && args.len() == 1 => format!("Set<{}>", arg(&args[0])),
+        Ty::Named(n, args) if n == "MapView" && args.len() == 2 => {
+            format!("Map<{}, {}>", arg(&args[0]), arg(&args[1]))
+        }
         Ty::Named(n, args) => {
             let name = index::kotlin_type(n);
             if args.is_empty() {

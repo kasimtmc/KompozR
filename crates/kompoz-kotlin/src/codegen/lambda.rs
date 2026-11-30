@@ -135,7 +135,7 @@ impl Gen<'_, '_> {
         self.push_scope();
         self.ranges.push(l.loc);
         let boundary = self.scopes.len() - 1;
-        self.frames.push(CaptureFrame { boundary, used: Vec::new(), kept: info.stored });
+        self.frames.push(CaptureFrame { boundary, used: Vec::new(), kept: info.stored, copies: transform_wraps });
         // (a result of Kotlin's `Any` — a key lambda's —: made the Rust type holding it)
         let any = known.and_then(|k| super::expr::AnyWrap::of_rust(&k.output));
         let some =
