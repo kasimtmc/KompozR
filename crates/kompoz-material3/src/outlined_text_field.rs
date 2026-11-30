@@ -21,7 +21,8 @@ use crate::text_field::{
     text_padding,
 };
 use crate::text_field_defaults::{
-    OutlinedTextFieldDefaults, TextFieldColors, TextFieldLabel, TextFieldLabelPosition, TextFieldSlot,
+    OutlinedTextFieldDefaults, TextFieldColors, TextFieldInnerDecorator, TextFieldLabel, TextFieldLabelPosition,
+    TextFieldSlot, inner_decorated, inner_decorated_box,
 };
 use kompoz_foundation::prelude::*;
 use kompoz_foundation::text::input::internal::OnTextFieldLayout;
@@ -66,6 +67,10 @@ fn outlined_label_room(attached_label: bool) -> Modifier {
 /// `shape`; with a label attached, half the minimized label's height above it (where the label sits in the
 /// outline) and its semantics merged.
 ///
+/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
+/// its text would be.
+///
 /// Kotlin: `OutlinedTextField(state: TextFieldState, modifier: Modifier = Modifier)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
@@ -95,6 +100,7 @@ pub fn OutlinedTextField(
     #[default(OutlinedTextFieldDefaults.colors())] colors: TextFieldColors,
     #[default(OutlinedTextFieldDefaults.content_padding())] content_padding: PaddingValues,
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
+    #[default(None)] inner_decorator: Option<TextFieldInnerDecorator>,
 ) {
     let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
     let merged_text_style = merged_text_style(&text_style, &interaction_source, &colors, enabled, is_error);
@@ -153,7 +159,7 @@ pub fn OutlinedTextField(
             input_transformation = input_transformation.clone(),
             output_transformation = output_transformation.clone(),
             scroll_state = scroll_state.clone(),
-            decorator = Some(decorator),
+            decorator = Some(inner_decorated(decorator.clone(), inner_decorator.clone())),
         );
     });
 }
@@ -161,6 +167,10 @@ pub fn OutlinedTextField(
 /// An outlined text field of the text `value` (Compose's `OutlinedTextField(value: String, onValueChange, …)`,
 /// on foundation's `BasicTextFieldString`): as [`StringTextField`](crate::StringTextField), decorated by
 /// [`OutlinedTextFieldDefaults`]`.DecorationBox(…)` on its container in `shape`.
+///
+/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
+/// its text would be.
 ///
 /// Kotlin: `OutlinedTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier)`
 #[kompozable]
@@ -189,6 +199,7 @@ pub fn StringOutlinedTextField(
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
     #[default(OutlinedTextFieldDefaults::shape())] shape: Arc<dyn Shape>,
     #[default(OutlinedTextFieldDefaults.colors())] colors: TextFieldColors,
+    #[default(None)] inner_decorator: Option<TextFieldInnerDecorator>,
 ) {
     let value: String = value;
     let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
@@ -239,7 +250,7 @@ pub fn StringOutlinedTextField(
             single_line = single_line,
             max_lines = max_lines,
             min_lines = min_lines,
-            decoration_box = Some(decoration_box),
+            decoration_box = Some(inner_decorated_box(decoration_box.clone(), inner_decorator.clone())),
         );
     });
 }
@@ -247,6 +258,10 @@ pub fn StringOutlinedTextField(
 /// An outlined text field of `value` — its text, selection and composition (Compose's `OutlinedTextField(value:
 /// TextFieldValue, onValueChange, …)`, on foundation's `BasicTextFieldValue`): as [`StringOutlinedTextField`],
 /// each value the user makes given to `on_value_change`.
+///
+/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
+/// its text would be.
 ///
 /// Kotlin: `OutlinedTextField(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit, modifier: Modifier = Modifier)`
 #[kompozable]
@@ -275,6 +290,7 @@ pub fn ValueOutlinedTextField(
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
     #[default(OutlinedTextFieldDefaults::shape())] shape: Arc<dyn Shape>,
     #[default(OutlinedTextFieldDefaults.colors())] colors: TextFieldColors,
+    #[default(None)] inner_decorator: Option<TextFieldInnerDecorator>,
 ) {
     let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
     let merged_text_style = merged_text_style(&text_style, &interaction_source, &colors, enabled, is_error);
@@ -324,7 +340,7 @@ pub fn ValueOutlinedTextField(
             single_line = single_line,
             max_lines = max_lines,
             min_lines = min_lines,
-            decoration_box = Some(decoration_box),
+            decoration_box = Some(inner_decorated_box(decoration_box.clone(), inner_decorator.clone())),
         );
     });
 }

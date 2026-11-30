@@ -73,7 +73,10 @@ mod motion_scheme;
 mod outlined_text_field;
 // (WP4b: bar)
 mod navigation_bar;
+// (stage 16 C1: the C++ Kompoz's own number field and one-time code field, in Material's look)
 mod navigation_item;
+mod number_field;
+mod otp_field;
 mod short_navigation_bar;
 // (WP4b: rail)
 mod navigation_rail;
@@ -365,6 +368,8 @@ pub use drag_handle::{
 #[allow(deprecated)]
 pub use modal_bottom_sheet::remember_modal_bottom_sheet_state;
 pub use modal_bottom_sheet::{ModalBottomSheet, ModalBottomSheetDefaults, ModalBottomSheetProperties};
+pub use number_field::{NumberField, NumberFieldValue, OutlinedNumberField};
+pub use otp_field::OtpField;
 #[allow(deprecated)]
 pub use sheet_defaults::SheetStateSkipping;
 pub use sheet_defaults::{BottomSheet, BottomSheetDefaults, SheetState, SheetValue, remember_bottom_sheet_state};
@@ -372,8 +377,8 @@ pub use switch::{Switch, SwitchColors, SwitchDefaults};
 pub use text::{LocalTextStyle, ProvideTextStyle, Text, TextColorProducer};
 pub use text_field::{IndicatorLineModifiers, StringTextField, TextField, ValueTextField};
 pub use text_field_defaults::{
-    OutlinedTextFieldDefaults, TextFieldColors, TextFieldDefaults, TextFieldLabel, TextFieldLabelPosition,
-    TextFieldLabelScope, TextFieldSlot,
+    OutlinedTextFieldDefaults, TextFieldColors, TextFieldDefaults, TextFieldInnerDecorator, TextFieldLabel,
+    TextFieldLabelPosition, TextFieldLabelScope, TextFieldSlot,
 };
 pub use tooltip::{TooltipAnchorPosition, TooltipDefaults, TooltipScope, TooltipState};
 // (WP5: snackbars — Snackbar, SnackbarHost, SnackbarHostState)

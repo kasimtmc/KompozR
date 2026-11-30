@@ -67,8 +67,8 @@ pub use font::{
     FontVariationSetting, FontVariationSettings, FontWeight, GenericFontFamily, Typeface, lerp_font_weight,
 };
 pub use input::{
-    EditCommand, EditProcessor, EditingBuffer, OffsetMapping, PasswordVisualTransformation, TextFieldValue,
-    TransformedText, VisualTransformation,
+    EditCommand, EditProcessor, EditingBuffer, MaskVisualTransformation, OffsetMapping, PasswordVisualTransformation,
+    TextFieldValue, TransformedText, VisualTransformation,
 };
 pub use intl::{Locale, LocaleList};
 pub use line_break::{

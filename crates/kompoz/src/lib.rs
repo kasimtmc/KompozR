@@ -38,7 +38,17 @@ pub use kompoz_gpu as gpu;
 pub use kompoz_graphics as graphics;
 // (stage 13: androidx.lifecycle)
 pub use kompoz_lifecycle as lifecycle;
+// (stage 16 C1: mikepenz's multiplatform-markdown-renderer and its CommonMark/GFM parser; Compose Rich Editor)
+pub use kompoz_markdown as markdown;
 pub use kompoz_material_icons_core as material_icons_core;
+pub use kompoz_richtext as richtext;
+// (stage 16 C1: dokar3's ChipTextField and compose-sonner, eygraber's compose-placeholder, valentinilk's
+// compose-shimmer, Compose Unstyled)
+pub use kompoz_chiptextfield as chiptextfield;
+pub use kompoz_placeholder as placeholder;
+pub use kompoz_shimmer as shimmer;
+pub use kompoz_sonner as sonner;
+pub use kompoz_unstyled as unstyled;
 // (WP4b: icons)
 pub use kompoz_material_icons_extended as material_icons_extended;
 pub use kompoz_material_ripple as material_ripple;
@@ -154,8 +164,20 @@ pub mod prelude {
     // (stage 13: androidx.lifecycle and androidx.lifecycle.compose — Lifecycle, its states and events, the observers,
     // LocalLifecycleOwner, the lifecycle effects, collectAsStateWithLifecycle…; navigation's)
     pub use kompoz_lifecycle::*;
+    // (stage 16 C1: com.mikepenz.markdown.m3 — Markdown, markdownColor, markdownTypography, markdownPadding,
+    // markdownComponents; its parser stays in `markdown::parser` —, com.mohamedrejeb.richeditor — RichTextState,
+    // rememberRichTextState, RichTextEditor, OutlinedRichTextEditor, BasicRichTextEditor, RichText)
+    pub use kompoz_markdown::prelude::*;
     pub use kompoz_material_ripple::prelude::*;
     pub use kompoz_material3::prelude::*;
+    pub use kompoz_richtext::prelude::*;
+    // (stage 16 C1: com.dokar.chiptextfield(.m3), com.dokar.sonner, com.eygraber.compose.placeholder(.material3),
+    // com.valentinilk.shimmer, com.composables.core)
+    pub use kompoz_chiptextfield::prelude::*;
+    pub use kompoz_placeholder::prelude::*;
+    pub use kompoz_shimmer::prelude::*;
+    pub use kompoz_sonner::prelude::*;
+    pub use kompoz_unstyled::prelude::*;
     // (WP8: adaptive — androidx.compose.material3.adaptive{,.layout,.navigation}, androidx.window.core.layout,
     // androidx.compose.material3.adaptive.navigationsuite)
     pub use kompoz_material3_adaptive::prelude::*;
@@ -194,6 +216,9 @@ pub mod prelude {
     pub use kompoz_runtime::kt::{
         AndroidLocaleList, Build, BuildVersion, BuildVersionCodes, Parcel, Parcelable, ParcelableCreator,
     };
+    // (stage 16 C1: kotlin.time's Duration and DurationUnit — `6.seconds`, `Duration.ZERO` —, what compose-sonner's
+    // toasts last and `delay` waits)
+    pub use kompoz_runtime::kt::{Duration, DurationUnit};
 
     pub use kompoz_graphics::{shape, unit};
     pub use kompoz_ui::{draw, input};

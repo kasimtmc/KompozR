@@ -1,0 +1,29 @@
+[package]
+name = "kompoz-placeholder"
+description = "KompozR's port of eygraber's compose-placeholder (Accompanist's placeholder, Material 3's defaults): Modifier.placeholder, PlaceholderHighlight.fade and .shimmer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../kompoz-animation" }
+kompoz-coroutines = { path = "../kompoz-coroutines" }
+kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-material3 = { path = "../kompoz-material3" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-ui = { path = "../kompoz-ui" }
+
+[dev-dependencies]
+kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-shimmer = { path = "../kompoz-shimmer" }
+kompoz-test = { path = "../kompoz-test" }
+
+# The C++ Kompoz's placeholder and shimmer tests (placeholder_highlights_and_defaults,
+# placeholder_and_shimmer_compose_and_go), one thread, in sequence.
+[[test]]
+name = "placeholder"
+harness = false

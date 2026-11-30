@@ -24,6 +24,16 @@ kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-kotlin-macro = { path = "../kompoz-kotlin-macro" }
 # (stage 13: lifecycles; navigation)
 kompoz-lifecycle = { path = "../kompoz-lifecycle" }
+# (stage 16 C1: mikepenz's Markdown renderer and its parser; Compose Rich Editor)
+kompoz-markdown = { path = "../kompoz-markdown" }
+kompoz-richtext = { path = "../kompoz-richtext" }
+# (stage 16 C1: dokar3's ChipTextField and compose-sonner, eygraber's compose-placeholder, valentinilk's
+# compose-shimmer, Compose Unstyled)
+kompoz-chiptextfield = { path = "../kompoz-chiptextfield" }
+kompoz-placeholder = { path = "../kompoz-placeholder" }
+kompoz-shimmer = { path = "../kompoz-shimmer" }
+kompoz-sonner = { path = "../kompoz-sonner" }
+kompoz-unstyled = { path = "../kompoz-unstyled" }
 kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
 # (WP4b: icons)
 kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended" }
@@ -360,4 +370,16 @@ harness = false
 # every kind, kompozc's parser points.
 [[test]]
 name = "kotlin_statements"
+harness = false
+
+# (stage 16 C1) Compose Rich Editor and mikepenz's Markdown renderer in Kotlin's syntax (the C++ Kompoz's Notebook and Readme,
+# the libraries' README samples).
+[[test]]
+name = "kotlin_richtext_markdown"
+harness = false
+
+# (stage 16 C1) The text components in Kotlin's syntax: the C++ Kompoz's Quantities, Verification, TagField, Faq,
+# Profile and SaveWithToast (kompozable_tests.cpp), and kotlin.time's Durations.
+[[test]]
+name = "kotlin_text_components"
 harness = false

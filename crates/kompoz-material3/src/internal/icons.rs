@@ -95,6 +95,50 @@ pub(crate) mod Icons {
             .clone()
         }
 
+        /// A plus (material-icons-core's `Icons.Filled.Add`): a number field's increase button (stage 16 C1).
+        pub(crate) fn Add() -> ImageVector {
+            static ICON: OnceLock<ImageVector> = OnceLock::new();
+            ICON.get_or_init(|| {
+                material_icon("Filled.Add", false, |b| {
+                    material_path(b, |p| {
+                        p.move_to(19.0, 13.0);
+                        p.horizontal_line_to_relative(-6.0);
+                        p.vertical_line_to_relative(6.0);
+                        p.horizontal_line_to_relative(-2.0);
+                        p.vertical_line_to_relative(-6.0);
+                        p.horizontal_line_to(5.0);
+                        p.vertical_line_to_relative(-2.0);
+                        p.horizontal_line_to_relative(6.0);
+                        p.vertical_line_to(5.0);
+                        p.horizontal_line_to_relative(2.0);
+                        p.vertical_line_to_relative(6.0);
+                        p.horizontal_line_to_relative(6.0);
+                        p.vertical_line_to_relative(2.0);
+                        p.close();
+                    });
+                })
+            })
+            .clone()
+        }
+
+        /// A minus (material-icons-extended's `Icons.Filled.Remove`): a number field's decrease button.
+        pub(crate) fn Remove() -> ImageVector {
+            static ICON: OnceLock<ImageVector> = OnceLock::new();
+            ICON.get_or_init(|| {
+                material_icon("Filled.Remove", false, |b| {
+                    material_path(b, |p| {
+                        p.move_to(19.0, 13.0);
+                        p.horizontal_line_to(5.0);
+                        p.vertical_line_to_relative(-2.0);
+                        p.horizontal_line_to_relative(14.0);
+                        p.vertical_line_to_relative(2.0);
+                        p.close();
+                    });
+                })
+            })
+            .clone()
+        }
+
         /// A check mark (Compose's internal `Icons.Filled.Check`).
         pub(crate) fn Check() -> ImageVector {
             static ICON: OnceLock<ImageVector> = OnceLock::new();

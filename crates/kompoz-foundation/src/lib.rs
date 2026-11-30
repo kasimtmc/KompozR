@@ -153,9 +153,10 @@ pub mod prelude {
     // (Compose's experimental foundation.style)
     pub use crate::style::*;
     pub use crate::text::input::{
-        ChangeList, ExpandPolicy, InputTransformation, KeyboardActionHandler, OutputTransformation, TextFieldBuffer,
-        TextFieldLineLimits, TextFieldState, TextFieldTextStyles, TextObfuscationMode, TrackedRange, TransformInput,
-        UndoState, input_transformation, output_transformation, remember_text_field_state,
+        ChangeList, ExpandPolicy, InputTransformation, KeyboardActionHandler, MaskOutputTransformation,
+        OutputTransformation, TextFieldBuffer, TextFieldLineLimits, TextFieldState, TextFieldTextStyles,
+        TextObfuscationMode, TrackedRange, TransformInput, UndoState, input_transformation, output_transformation,
+        remember_text_field_state,
     };
     pub use crate::text::selection::{
         DisableSelection, LocalTextSelectionColors, SelectionContainer, SelectionContainerWithSelection,

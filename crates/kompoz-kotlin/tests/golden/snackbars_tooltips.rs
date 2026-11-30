@@ -75,7 +75,7 @@ pub fn Snackbars() {
                 scope.launch({
                     let tooltip_state = ::kompoz::runtime::__private::capture(&tooltip_state);
                     async move {
-                        tooltip_state.show(MutatePriority::Default).await;
+                        tooltip_state.r#show(MutatePriority::Default).await;
                     }
                 });
             },

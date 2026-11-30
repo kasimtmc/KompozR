@@ -66,6 +66,15 @@ const API_CRATES: &[&str] = &[
     "kompoz-coil",
     // (stage 13 WP4: Navigation 3)
     "kompoz-navigation3",
+    // (stage 16 C1: mikepenz's Markdown renderer, Compose Rich Editor)
+    "kompoz-markdown",
+    "kompoz-richtext",
+    // (stage 16 C1: ChipTextField, compose-sonner, compose-placeholder, compose-shimmer, Compose Unstyled)
+    "kompoz-chiptextfield",
+    "kompoz-placeholder",
+    "kompoz-shimmer",
+    "kompoz-sonner",
+    "kompoz-unstyled",
     "kompoz-test",
 ];
 
@@ -2168,6 +2177,8 @@ fn receiver_of(first: &Type) -> String {
                 | "SavedStateReader"
                 | "CreationExtras"
                 | "MutableCreationExtras"
+                // ((stage 16 C1) `rememberRichTextState { setHtml(…) }`: the state its block makes it in)
+                | "RichTextState"
         );
     if scope { name } else { String::new() }
 }

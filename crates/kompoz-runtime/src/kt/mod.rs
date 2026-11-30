@@ -43,6 +43,8 @@ pub mod cast;
 pub mod closeable;
 pub mod collections;
 pub mod delegate;
+// (stage 16 C1: kotlin.time.Duration)
+pub mod duration;
 pub mod format;
 // (stage 14 WPD: what TimePickerSamples write times with) java.text's SimpleDateFormat, on ICU4X.
 pub mod java_text;
@@ -99,6 +101,7 @@ pub use delegate::{
     KtDelegate, KtInc, KtLateinit, KtLazy, KtMutableDelegate, KtValue, delegate_of, lazy, post_dec, post_inc, pre_dec,
     pre_inc,
 };
+pub use duration::{Duration, DurationUnit};
 pub use format::format;
 pub use java_text::SimpleDateFormat;
 pub use java_time::{DayOfWeek, Instant, LocalDate, YearMonth, ZoneId, ZonedDateTime};

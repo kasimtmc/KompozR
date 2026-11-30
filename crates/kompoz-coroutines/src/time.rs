@@ -27,6 +27,12 @@ impl DelayTime for Duration {
         self.as_nanos().min(i64::MAX as u128) as i64
     }
 }
+/// (stage 16 C1) Kotlin's `kotlin.time.Duration` (`delay(500.milliseconds)`): negative, none; infinite, forever.
+impl DelayTime for kompoz_runtime::kt::Duration {
+    fn nanos(self) -> i64 {
+        self.in_whole_nanoseconds().max(0)
+    }
+}
 impl DelayTime for i64 {
     fn nanos(self) -> i64 {
         self.saturating_mul(1_000_000)

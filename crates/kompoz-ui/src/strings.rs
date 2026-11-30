@@ -57,6 +57,23 @@ pub struct Strings {
     /// A tooltip anchor's long-click action, and a tooltip's pane title (Compose's BasicTooltipStrings).
     pub tooltip_label: String,
     pub tooltip_description: String,
+    /// (stage 16 C1) An expandable part's state and the actions that open and close it (a Disclosure's button).
+    pub expanded: String,
+    pub collapsed: String,
+    pub expand: String,
+    pub collapse: String,
+    /// A number field's buttons (NumberField).
+    pub increase: String,
+    pub decrease: String,
+    /// A chip's close button (ChipTextField), before the chip's text.
+    pub remove: String,
+    /// A toast's type, said for its icon (Toaster).
+    pub success: String,
+    pub information: String,
+    pub warning: String,
+    pub error: String,
+    /// The language's decimal separator: a number field's text, typed and shown.
+    pub decimal_separator: String,
 }
 
 impl Strings {
@@ -92,6 +109,18 @@ impl Strings {
             minute: s("Minute"),
             tooltip_label: s("show tooltip"),
             tooltip_description: s("tooltip"),
+            expanded: s("Expanded"),
+            collapsed: s("Collapsed"),
+            expand: s("Expand"),
+            collapse: s("Collapse"),
+            increase: s("Increase"),
+            decrease: s("Decrease"),
+            remove: s("Remove"),
+            success: s("Success"),
+            information: s("Information"),
+            warning: s("Warning"),
+            error: s("Error"),
+            decimal_separator: s("."),
         }
     }
 
@@ -127,6 +156,18 @@ impl Strings {
             minute: s("Dakika"),
             tooltip_label: s("ipucunu göster"),
             tooltip_description: s("ipucu"),
+            expanded: s("Açık"),
+            collapsed: s("Kapalı"),
+            expand: s("Aç"),
+            collapse: s("Kapat"),
+            increase: s("Artır"),
+            decrease: s("Azalt"),
+            remove: s("Kaldır"),
+            success: s("Başarılı"),
+            information: s("Bilgi"),
+            warning: s("Uyarı"),
+            error: s("Hata"),
+            decimal_separator: s(","),
         }
     }
 

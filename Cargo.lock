@@ -540,6 +540,7 @@ dependencies = [
  "kompoz",
  "kompoz-animation",
  "kompoz-animation-graphics",
+ "kompoz-chiptextfield",
  "kompoz-coil",
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -547,6 +548,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-kotlin-macro",
  "kompoz-lifecycle",
+ "kompoz-markdown",
  "kompoz-material-icons-core",
  "kompoz-material-icons-extended",
  "kompoz-material-ripple",
@@ -556,12 +558,17 @@ dependencies = [
  "kompoz-navigation",
  "kompoz-navigation3",
  "kompoz-navigationevent",
+ "kompoz-placeholder",
  "kompoz-platform",
  "kompoz-resources",
+ "kompoz-richtext",
  "kompoz-runtime",
+ "kompoz-shimmer",
+ "kompoz-sonner",
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-unstyled",
  "trybuild",
 ]
 
@@ -588,6 +595,20 @@ dependencies = [
  "kompoz-resources",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-chiptextfield"
+version = "0.1.0"
+dependencies = [
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material-icons-core",
+ "kompoz-material3",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-text",
  "kompoz-ui",
 ]
 
@@ -704,6 +725,20 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "kompoz-markdown"
+version = "0.1.0"
+dependencies = [
+ "kompoz-coil",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material3",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-text",
+ "kompoz-ui",
 ]
 
 [[package]]
@@ -842,6 +877,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-placeholder"
+version = "0.1.0"
+dependencies = [
+ "kompoz-animation",
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material3",
+ "kompoz-runtime",
+ "kompoz-shimmer",
+ "kompoz-test",
+ "kompoz-ui",
+]
+
+[[package]]
 name = "kompoz-platform"
 version = "0.1.0"
 dependencies = [
@@ -883,6 +933,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-richtext"
+version = "0.1.0"
+dependencies = [
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-markdown",
+ "kompoz-material3",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-text",
+ "kompoz-ui",
+]
+
+[[package]]
 name = "kompoz-runtime"
 version = "0.1.0"
 dependencies = [
@@ -897,6 +961,33 @@ dependencies = [
  "trybuild",
  "windows-sys",
  "writeable",
+]
+
+[[package]]
+name = "kompoz-shimmer"
+version = "0.1.0"
+dependencies = [
+ "kompoz-animation",
+ "kompoz-coroutines",
+ "kompoz-graphics",
+ "kompoz-runtime",
+ "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-sonner"
+version = "0.1.0"
+dependencies = [
+ "kompoz-animation",
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material-icons-core",
+ "kompoz-material3",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-text",
+ "kompoz-ui",
 ]
 
 [[package]]
@@ -942,6 +1033,19 @@ dependencies = [
  "kompoz-test",
  "kompoz-text",
  "parking_lot",
+]
+
+[[package]]
+name = "kompoz-unstyled"
+version = "0.1.0"
+dependencies = [
+ "kompoz-animation",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material3",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-ui",
 ]
 
 [[package]]

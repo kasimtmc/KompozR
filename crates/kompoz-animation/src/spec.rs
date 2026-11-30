@@ -662,6 +662,18 @@ pub struct InfiniteRepeatableSpec<T> {
     pub initial_start_offset: StartOffset,
 }
 
+// (a copy shares the animation it repeats, as Kotlin's references to one spec do: what holds one — a placeholder's
+// highlight, a shimmer's theme — is a value)
+impl<T> Clone for InfiniteRepeatableSpec<T> {
+    fn clone(&self) -> Self {
+        InfiniteRepeatableSpec {
+            animation: self.animation.clone(),
+            repeat_mode: self.repeat_mode,
+            initial_start_offset: self.initial_start_offset,
+        }
+    }
+}
+
 impl<T: 'static> InfiniteRepeatableSpec<T> {
     #[track_caller]
     pub fn new(

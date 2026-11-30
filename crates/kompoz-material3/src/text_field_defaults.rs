@@ -35,6 +35,33 @@ pub type TextFieldLabel = Rc<dyn Fn(&dyn TextFieldLabelScope)>;
 /// A slot of a field (Compose's `@Composable () -> Unit`): an icon, a placeholder, a prefix…
 pub type TextFieldSlot = Rc<dyn Fn()>;
 
+/// (stage 16 C1) What a Material field holds where its text goes (the C++ Kompoz's `innerDecorator`, KompozR's own:
+/// Compose's fields have none): given the inner text field, it composes it with more around it (ChipTextField's
+/// chips before it), laid out by the field where its text would be.
+pub type TextFieldInnerDecorator = Rc<dyn Fn(&dyn Fn())>;
+
+/// `decorator` with `inner` around its inner text field.
+pub(crate) fn inner_decorated(
+    decorator: Rc<dyn TextFieldDecorator>,
+    inner: Option<TextFieldInnerDecorator>,
+) -> Rc<dyn TextFieldDecorator> {
+    match inner {
+        None => decorator,
+        Some(inner) => Rc::new(move |inner_text_field: &dyn Fn()| decorator.decoration(&|| inner(inner_text_field))),
+    }
+}
+
+/// A value-based field's `decoration_box` with `inner` around its inner text field.
+pub(crate) fn inner_decorated_box(
+    decoration_box: DecorationBox,
+    inner: Option<TextFieldInnerDecorator>,
+) -> DecorationBox {
+    match inner {
+        None => decoration_box,
+        Some(inner) => Rc::new(move |inner_text_field: &dyn Fn()| decoration_box(&|| inner(inner_text_field))),
+    }
+}
+
 /// The filled text field's defaults (Compose's `object TextFieldDefaults`).
 pub struct TextFieldDefaults;
 

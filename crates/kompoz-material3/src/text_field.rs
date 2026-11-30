@@ -27,8 +27,8 @@ use crate::internal::text_field_impl::{
 use crate::material_theme::MaterialTheme;
 use crate::text::LocalTextStyle;
 use crate::text_field_defaults::{
-    TextFieldColors, TextFieldDefaults, TextFieldLabel, TextFieldLabelPosition, TextFieldSlot,
-    default_text_field_colors,
+    TextFieldColors, TextFieldDefaults, TextFieldInnerDecorator, TextFieldLabel, TextFieldLabelPosition, TextFieldSlot,
+    default_text_field_colors, inner_decorated, inner_decorated_box,
 };
 use crate::tokens::{FilledTextFieldTokens, MotionSchemeKeyTokens, MotionTokens};
 use kompoz_animation::{
@@ -66,6 +66,10 @@ use std::sync::Arc;
 /// `None`: one remembered (Compose's `rememberScrollState()`). In error (`is_error`) it tells accessibility the
 /// default error message. The other parameters as `BasicTextField`'s.
 ///
+/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
+/// its text would be.
+///
 /// Kotlin: `TextField(state: TextFieldState, modifier: Modifier = Modifier)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
@@ -95,6 +99,7 @@ pub fn TextField(
     #[default(TextFieldDefaults.colors())] colors: TextFieldColors,
     #[default(None)] content_padding: Option<PaddingValues>,
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
+    #[default(None)] inner_decorator: Option<TextFieldInnerDecorator>,
 ) {
     let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
     let merged_text_style = merged_text_style(&text_style, &interaction_source, &colors, enabled, is_error);
@@ -148,7 +153,7 @@ pub fn TextField(
             input_transformation = input_transformation.clone(),
             output_transformation = output_transformation.clone(),
             scroll_state = scroll_state.clone(),
-            decorator = Some(decorator),
+            decorator = Some(inner_decorated(decorator.clone(), inner_decorator.clone())),
         );
     });
 }
@@ -158,6 +163,10 @@ pub fn TextField(
 /// [`TextFieldDefaults`]`.DecorationBox(…)` (its label attached), its container in `shape`. `max_lines`: one
 /// when `single_line`, whatever it says (Compose's default `if (singleLine) 1 else Int.MAX_VALUE`). The other
 /// parameters as [`TextField`]'s and `BasicTextFieldString`'s.
+///
+/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
+/// its text would be.
 ///
 /// Kotlin: `TextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier)`
 #[kompozable]
@@ -186,6 +195,7 @@ pub fn StringTextField(
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
     #[default(TextFieldDefaults::shape())] shape: Arc<dyn Shape>,
     #[default(TextFieldDefaults.colors())] colors: TextFieldColors,
+    #[default(None)] inner_decorator: Option<TextFieldInnerDecorator>,
 ) {
     let value: String = value;
     let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
@@ -245,7 +255,7 @@ pub fn StringTextField(
             single_line = single_line,
             max_lines = max_lines,
             min_lines = min_lines,
-            decoration_box = Some(decoration_box),
+            decoration_box = Some(inner_decorated_box(decoration_box.clone(), inner_decorator.clone())),
         );
     });
 }
@@ -253,6 +263,10 @@ pub fn StringTextField(
 /// A filled text field of `value` — its text, selection and composition (Compose's `TextField(value:
 /// TextFieldValue, onValueChange, …)`, on foundation's `BasicTextFieldValue`): each value the user makes given to
 /// `on_value_change`; as [`StringTextField`] otherwise.
+///
+/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
+/// its text would be.
 ///
 /// Kotlin: `TextField(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit, modifier: Modifier = Modifier)`
 #[kompozable]
@@ -281,6 +295,7 @@ pub fn ValueTextField(
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
     #[default(TextFieldDefaults::shape())] shape: Arc<dyn Shape>,
     #[default(TextFieldDefaults.colors())] colors: TextFieldColors,
+    #[default(None)] inner_decorator: Option<TextFieldInnerDecorator>,
 ) {
     let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
     let merged_text_style = merged_text_style(&text_style, &interaction_source, &colors, enabled, is_error);
@@ -339,7 +354,7 @@ pub fn ValueTextField(
             single_line = single_line,
             max_lines = max_lines,
             min_lines = min_lines,
-            decoration_box = Some(decoration_box),
+            decoration_box = Some(inner_decorated_box(decoration_box.clone(), inner_decorator.clone())),
         );
     });
 }

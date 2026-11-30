@@ -259,3 +259,77 @@ impl MapOffsets for MaskMapping {
         self.boundaries[chars]
     }
 }
+
+/// A mask's visual transformation (KompozR's own, as the C++ Kompoz's: Compose has none, apps write this one
+/// themselves): the text typed shown in `mask`'s places — each `mask_char` in it a place for one character typed —
+/// with the mask's own characters between them, as far as the text goes (none after the last character typed), and
+/// the characters beyond its places after it as they are. The caret steps over what the mask adds: an offset in its
+/// own characters maps to before the character they lead to. For a field's state, foundation's
+/// `MaskOutputTransformation` is the same.
+///
+/// ```
+/// # use kompoz_text::{AnnotatedString, input::MaskVisualTransformation};
+/// let phone = MaskVisualTransformation("(###) ### ## ##");
+/// assert_eq!(phone.filter(&AnnotatedString::new("5551234567")).text.text(), "(555) 123 45 67");
+/// assert_eq!(phone.filter(&AnnotatedString::new("5551")).text.text(), "(555) 1");
+/// ```
+///
+/// Kotlin: `MaskVisualTransformation(mask: String, maskChar: Char = '#')`
+#[named]
+pub fn MaskVisualTransformation(mask: impl Into<String>, #[default('#')] mask_char: char) -> VisualTransformation {
+    let mask: String = mask.into();
+    let parts = mask.chars().map(|c| (c.to_string(), c == mask_char)).collect();
+    VisualTransformation::of(Mask { parts })
+}
+
+/// A mask's characters: each its text and whether it is a place for one character typed.
+struct Mask {
+    parts: Vec<(String, bool)>,
+}
+
+impl FilterText for Mask {
+    fn filter(&self, typed: &AnnotatedString) -> TransformedText {
+        let text = typed.text();
+        // Where each character typed starts, then the text's length.
+        let from: Vec<usize> = text.char_indices().map(|(i, _)| i).chain([text.len()]).collect();
+        let count = from.len() - 1;
+        // Shown: the mask's own characters before each one typed it has a place for (none after the last one typed),
+        // the character, then those beyond its places as they are.
+        let mut shown = String::new();
+        let mut at = vec![0; count + 1];
+        let mut next = 0;
+        for (part, place) in &self.parts {
+            if next == count {
+                break;
+            }
+            if !place {
+                shown.push_str(part);
+                continue;
+            }
+            at[next] = shown.len();
+            shown.push_str(&text[from[next]..from[next + 1]]);
+            next += 1;
+        }
+        for k in next..count {
+            at[k] = shown.len();
+            shown.push_str(&text[from[k]..from[k + 1]]);
+        }
+        at[count] = shown.len();
+        let shown_len = shown.len();
+        let (from, at) = (Rc::new(from), Rc::new(at));
+        let (from2, at2) = (from.clone(), at.clone());
+        let mapping = OffsetMapping::new(
+            // (a character's start: where it is shown; the end: the shown text's end)
+            move |offset| from.iter().position(|&f| f >= offset).map_or(at[at.len() - 1], |k| at[k]),
+            // (in the mask's own characters: before the character they lead to)
+            move |offset| {
+                let end = from2[from2.len() - 1];
+                if offset >= shown_len {
+                    return end;
+                }
+                at2[..at2.len() - 1].iter().position(|&a| a >= offset).map_or(end, |k| from2[k])
+            },
+        );
+        TransformedText::new(AnnotatedString::new(shown), mapping)
+    }
+}

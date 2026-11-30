@@ -1,0 +1,28 @@
+[package]
+name = "kompoz-richtext"
+description = "KompozR's rich text editor (Compose Rich Editor, com.mohamedrejeb.richeditor: RichTextState, RichTextEditor, OutlinedRichTextEditor, BasicRichTextEditor, RichText): styles, links, code spans, headings, lists, history, HTML and Markdown in and out"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-markdown = { path = "../kompoz-markdown" }
+kompoz-material3 = { path = "../kompoz-material3" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-text = { path = "../kompoz-text" }
+kompoz-ui = { path = "../kompoz-ui" }
+
+[dev-dependencies]
+kompoz-test = { path = "../kompoz-test" }
+
+# The C++ Kompoz's rich text tests (rich_text_state_styles_lists_history_and_formats,
+# rich_text_editor_keys_and_typing_shortcuts), one thread, in sequence.
+[[test]]
+name = "richtext"
+harness = false

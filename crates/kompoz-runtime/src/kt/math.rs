@@ -1,6 +1,7 @@
 //! Kotlin's numbers: conversions and bounds ([`KtNumber`]: `toInt()`, `roundToInt()`, `coerceIn(…)`), sums
 //! ([`KtSum`]), `maxOf`/`minOf`, and `kotlin.math` ([`sin`], [`sqrt`], [`PI`]…; a `Float` in, a `Float` out).
 
+use super::duration::{Duration, DurationUnit};
 use super::panic_kt;
 use super::range::kt_compare;
 use std::cmp::Ordering;
@@ -110,6 +111,46 @@ pub trait KtNumber: Copy + PartialOrd {
     fn coerce_at_most(self, maximum_value: Self) -> Self {
         if self > maximum_value { maximum_value } else { self }
     }
+
+    // ((stage 16 C1) kotlin.time's extension properties of Int, Long and Double: `6.seconds`, `500.milliseconds`)
+    /// Kotlin: `nanoseconds: Duration`
+    fn nanoseconds(self) -> Duration {
+        to_duration(self, DurationUnit::NANOSECONDS)
+    }
+    /// Kotlin: `microseconds: Duration`
+    fn microseconds(self) -> Duration {
+        to_duration(self, DurationUnit::MICROSECONDS)
+    }
+    /// Kotlin: `milliseconds: Duration`
+    fn milliseconds(self) -> Duration {
+        to_duration(self, DurationUnit::MILLISECONDS)
+    }
+    /// Kotlin: `seconds: Duration`
+    fn seconds(self) -> Duration {
+        to_duration(self, DurationUnit::SECONDS)
+    }
+    /// Kotlin: `minutes: Duration`
+    fn minutes(self) -> Duration {
+        to_duration(self, DurationUnit::MINUTES)
+    }
+    /// Kotlin: `hours: Duration`
+    fn hours(self) -> Duration {
+        to_duration(self, DurationUnit::HOURS)
+    }
+    /// Kotlin: `days: Duration`
+    fn days(self) -> Duration {
+        to_duration(self, DurationUnit::DAYS)
+    }
+    /// Kotlin: `toDuration(unit: DurationUnit): Duration`
+    fn to_duration(self, unit: DurationUnit) -> Duration {
+        to_duration(self, unit)
+    }
+}
+
+/// `n` of `unit`: exactly where it is whole (an `Int`'s, a `Long`'s), else rounded to a nanosecond.
+fn to_duration<N: KtNumber>(n: N, unit: DurationUnit) -> Duration {
+    let d = n.to_double();
+    if d.fract() == 0.0 && d.abs() < 9.0e18 { Duration::of_whole(n.to_long(), unit) } else { Duration::of(d, unit) }
 }
 
 macro_rules! numbers {

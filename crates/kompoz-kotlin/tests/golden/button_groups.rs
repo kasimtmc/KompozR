@@ -24,7 +24,7 @@ pub fn Groups(source: MutableInteractionSource, bold: bool) {
                     if __kz_menu_state.is_showing() {
                         __kz_menu_state.r#dismiss();
                     } else {
-                        __kz_menu_state.show();
+                        __kz_menu_state.r#show();
                     }
                 },
                 || {

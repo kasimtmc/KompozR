@@ -264,3 +264,8 @@ harness = false
 [[test]]
 name = "cross_area"
 harness = false
+
+# (stage 16 C1) The C++ Kompoz's own number field, masks and one-time code field (its tests by name).
+[[test]]
+name = "number_and_code_fields"
+harness = false
