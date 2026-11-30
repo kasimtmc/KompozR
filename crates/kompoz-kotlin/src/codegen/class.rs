@@ -2219,7 +2219,8 @@ impl Gen<'_, '_> {
                     let nullable = cp.param.ty.as_ref().is_some_and(|t| t.nullable);
                     let v = self.value_want(d, super::expr::Want { some: nullable, ..Default::default() });
                     self.scopes = saved;
-                    quote_spanned!(pspan=> #[route(default = #v)])
+                    // (kotlinx's too: a key the JSON lacks keeps the value, `processParams<T>`'s)
+                    quote_spanned!(pspan=> #[route(default = #v)] #[saveable(default = #v)])
                 }
                 _ => quote!(),
             };

@@ -105,6 +105,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         AppContent::Window(_) => WindowId::MAIN,
     };
     wayland.borrow_mut().app_id = app_id;
+    // (The WebView's engine: WPE WebKit, where it is installed.)
+    crate::linux::webview::install_web_engine();
     let root = content.core(WaylandWindow::new(&wayland, app_id), config);
     let make = {
         let wayland = wayland.clone();

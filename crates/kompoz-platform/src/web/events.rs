@@ -128,6 +128,13 @@ pub enum Record {
         start: u32,
         end: u32,
     },
+    /// A WebView's iframe told something (web/webview.rs reads it): its id, what (`loading`, `loaded`, `message`,
+    /// `result`, `navigate`), the rest.
+    WebView {
+        id: u32,
+        what: String,
+        fields: Vec<String>,
+    },
 }
 
 /// A percent-encoded string field.
@@ -246,6 +253,11 @@ pub fn parse(line: &str) -> Option<Record> {
             },
         },
         "select" => Record::Select { start: int(1)? as u32, end: int(2)? as u32 },
+        "webview" => Record::WebView {
+            id: int(1)?.try_into().ok()?,
+            what: f.get(2)?.to_string(),
+            fields: f[3..].iter().map(|v| decoded(v)).collect(),
+        },
         _ => return None,
     })
 }

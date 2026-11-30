@@ -23,6 +23,7 @@ platform = [
     "dep:kompoz-text",
     "dep:kompoz-ui",
     "dep:kompoz-web",
+    "dep:kompoz-webview",
     "dep:libc",
     "dep:windows",
     "dep:windows-core",
@@ -34,6 +35,7 @@ platform = [
     "dep:objc2-core-video",
     "dep:objc2-foundation",
     "dep:objc2-quartz-core",
+    "dep:objc2-web-kit",
 ]
 
 [dependencies]
@@ -45,6 +47,9 @@ kompoz-lifecycle = { path = "../kompoz-lifecycle", optional = true }
 kompoz-runtime = { path = "../kompoz-runtime", optional = true }
 kompoz-text = { path = "../kompoz-text", optional = true }
 kompoz-ui = { path = "../kompoz-ui", optional = true }
+# (stage 16) The WebView's engines, each platform's own (WPE WebKit, android.webkit.WebView, WebView2, WKWebView, an
+# <iframe>), set as the platform starts.
+kompoz-webview = { path = "../kompoz-webview", optional = true }
 
 # The unix module (Linux and Android): eventfd, timerfd, poll, dlopen.
 [target.'cfg(unix)'.dependencies]
@@ -112,6 +117,9 @@ objc2-core-foundation = { version = "0.3.2", optional = true }
 objc2-core-video = { version = "0.3.2", optional = true, default-features = false, features = ["std", "CVBase", "CVDisplayLink", "CVReturn"] }
 objc2-foundation = { version = "0.3.2", optional = true }
 objc2-quartz-core = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2-core-foundation", "CADisplayLink", "CALayer", "CAMetalLayer"] }
+# (stage 16) The WebView's engine on macOS: WKWebView laid over the window (its navigation and UI delegates, script
+# message handlers, user scripts, the default data store's cookies, its interaction state).
+objc2-web-kit = { version = "0.3.2", optional = true, default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "WKBackForwardList", "WKBackForwardListItem", "WKFrameInfo", "WKHTTPCookieStore", "WKNavigation", "WKNavigationAction", "WKNavigationDelegate", "WKPreferences", "WKScriptMessage", "WKScriptMessageHandler", "WKUIDelegate", "WKUserContentController", "WKUserScript", "WKWebView", "WKWebViewConfiguration", "WKWebpagePreferences", "WKWebsiteDataRecord", "WKWebsiteDataStore", "WKWindowFeatures"] }
 
 [target.'cfg(target_os = "macos")'.dependencies.objc2-app-kit]
 version = "0.3.2"
@@ -307,5 +315,21 @@ required-features = ["platform"]
 # own (its fake input drives them; skipped on Weston, which has none), X11 on the X server DISPLAY names (XTEST).
 [[test]]
 name = "drag_display"
+harness = false
+required-features = ["platform"]
+
+# The WebView on the platform's own engine in a real window (KOMPOZ_DISPLAY_TESTS=1; Windows' WebView2, macOS's
+# WKWebView): HTML and its title, a script's result, the JS bridge both ways, the console, the history back and
+# forward, cookies set, read and removed, a navigation rejected and one turned into another by the interceptor.
+[[test]]
+name = "webview_display"
+harness = false
+required-features = ["platform"]
+
+# The WebView on Linux's engine, WPE WebKit, for real (no display: KompozR's own WPE display), against an HTTP server
+# of the test's own: frames, title, scripts, the JS bridge and the console, history, cookies, the interceptor
+# (skipped without WPE WebKit unless KOMPOZ_WPE_REQUIRED=1).
+[[test]]
+name = "wpe_webview"
 harness = false
 required-features = ["platform"]

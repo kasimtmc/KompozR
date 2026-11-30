@@ -75,6 +75,8 @@ pub use kompoz_runtime::kt;
 pub use kompoz_test as test;
 pub use kompoz_text as text;
 pub use kompoz_ui as ui;
+// (stage 16: KevinnZou's compose-webview-multiplatform: WebView, its state and navigator, the JS bridge, cookies)
+pub use kompoz_webview as webview;
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
 pub use kompoz_runtime::{kompozable, kompozable_block, kompozable_lambda, named, named_args};
@@ -197,6 +199,9 @@ pub mod prelude {
     pub use kompoz_runtime::*;
     pub use kompoz_text::*;
     pub use kompoz_ui::*;
+    // (stage 16: com.multiplatform.webview's web, jsbridge, request, setting, cookie and util packages: WebView,
+    // rememberWebViewState…, WebViewNavigator, WebViewJsBridge, IJsMessageHandler, Cookie, KLogSeverity…)
+    pub use kompoz_webview::prelude::*;
 
     // (Material's icons, Compose's `Icons`, and building one's own; Material's names win over the lower crates' where
     // both have one, as in a Compose app's imports)

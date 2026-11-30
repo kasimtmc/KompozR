@@ -76,7 +76,10 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
             Ok(())
         }
         Some("test") => test(workspace, args, &plain[1..], release),
-        _ => Err("web: build <app> | serve <app> [--port <n>] | test [--firefox] [--gpu] [--release] [apps…]".into()),
+        Some("webview-check") => webview_check(workspace, args.contains(&"--firefox"), release),
+        _ => Err("web: build <app> | serve <app> [--port <n>] | test [--firefox] [--gpu] [--release] [apps…] | \
+                  webview-check [--firefox] [--release]"
+            .into()),
     }
 }
 
@@ -521,6 +524,50 @@ fn run_web(dist: &Path, run: &Run, dir: &Path, firefox: bool, gpu: bool) -> Resu
         return Err(format!("web test: {}: WebGPU reported errors (above)", run.app.name));
     }
     Ok(())
+}
+
+/// `webview-check`: the WebView's engine on the web (an iframe over the canvas) checked by examples/webview's check
+/// (`KOMPOZ_WEBVIEW_CHECK=1`) in a headless browser: its log followed to its verdict and its end.
+fn webview_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), String> {
+    let app = app_of("webview");
+    let dist = build_dist(workspace, &app, release)?;
+    let dir = workspace.join("target/web-test/webview-check");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the server: {e}"))?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let (sender, messages) = mpsc::channel();
+    let (d, out) = (dist.clone(), dir.clone());
+    std::thread::spawn(move || serve(listener, d, out, sender));
+    let url = format!("http://127.0.0.1:{port}/?KOMPOZ_WEBVIEW_CHECK=1&KOMPOZ_WEB_REPORT=1");
+    let mut browser = if firefox { open_firefox(&dir, &url)? } else { open_chrome(&dir, &url, false)? };
+    println!("web: webview check in {}: {url}", if firefox { "Firefox" } else { "Chrome" });
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let mut passed = false;
+    let result = loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break Err("web: the webview check didn't end in 300 s".to_string());
+        }
+        match messages.recv_timeout(left.min(Duration::from_secs(1))) {
+            Ok(Message::Line(line)) => {
+                passed |= line.contains("kompoz: webview check: passed");
+                println!("  {line}");
+            }
+            Ok(Message::Done(_)) => {
+                break if passed { Ok(()) } else { Err("web: the webview check didn't pass (above)".to_string()) };
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if let Ok(Some(status)) = browser.try_wait() {
+                    break Err(format!("web: the browser exited ({status})"));
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => break Err("web: the server stopped".into()),
+        }
+    };
+    let _ = browser.kill();
+    let _ = browser.wait();
+    result
 }
 
 /// The screen readers' mirror as the page dumped it: each file there, holding what it must.

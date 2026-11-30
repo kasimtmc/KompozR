@@ -8,7 +8,7 @@
 //! - any other enum (Kotlin's sealed class): a map with the variant's name under `"type"` (kotlinx's class
 //!   discriminator; `#[saveable(name = "…")]` on a variant) and its fields (a tuple variant's by index: `"0"`, …);
 //! - `#[saveable(default)]` on a field: missing (or unreadable) when read back, it is `Default::default()` (Kotlin's
-//!   property with a default value); `#[saveable(skip)]`: not written, read back as `Default::default()` (Kotlin's
+//!   property with a default value; `#[saveable(default = expr)]`: that value, the Kotlin syntax's data classes'); `#[saveable(skip)]`: not written, read back as `Default::default()` (Kotlin's
 //!   `@Transient`).
 //!
 //! Each field's type is `Saveable` (numbers, strings, bools, vectors, options, states, other derived types); a
@@ -23,6 +23,8 @@ use syn::*;
 struct Options {
     name: Option<String>,
     default: bool,
+    /// The value a missing field takes (`default = …`; none: `Default::default()`).
+    default_value: Option<Expr>,
     skip: bool,
 }
 
@@ -35,10 +37,13 @@ fn options(attrs: &[Attribute]) -> Result<Options> {
                 o.name = Some(s.value());
             } else if m.path.is_ident("default") {
                 o.default = true;
+                if m.input.peek(Token![=]) {
+                    o.default_value = Some(m.value()?.parse()?);
+                }
             } else if m.path.is_ident("skip") {
                 o.skip = true;
             } else {
-                return Err(m.error("kompoz: `#[saveable(…)]` takes `name = \"…\"`, `default` or `skip`"));
+                return Err(m.error("kompoz: `#[saveable(…)]` takes `name = \"…\"`, `default` (`= value`) or `skip`"));
             }
             Ok(())
         })?;
@@ -74,6 +79,8 @@ fn fields_code(rt: &Ts, fields: &Fields, access: impl Fn(&Member) -> Ts, as_map:
         let read = if as_map { quote!(__kz_map.get(#key)) } else { quote!(__kz_list.get(#i)) };
         let restored = if o.skip {
             quote!(::core::default::Default::default())
+        } else if let Some(value) = &o.default_value {
+            quote!(#read.and_then(|v| <#ty as #rt::Saveable>::restore(v)).unwrap_or_else(|| #value))
         } else if o.default {
             quote!(#read.and_then(|v| <#ty as #rt::Saveable>::restore(v)).unwrap_or_default())
         } else {

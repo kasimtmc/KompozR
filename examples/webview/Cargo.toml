@@ -1,0 +1,14 @@
+[package]
+name = "webview"
+description = "KompozR's WebView as compose-webview-multiplatform's sample writes a browser (its UI in Kotlin's syntax), and a check of the platform's engine (KOMPOZ_WEBVIEW_CHECK=1: a page loaded, its title, a script, the JS bridge, history, cookies, the interceptor, logged and the app quit)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz = { path = "../../crates/kompoz" }

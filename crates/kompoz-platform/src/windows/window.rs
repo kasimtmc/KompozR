@@ -1331,6 +1331,12 @@ impl PlatformCallbacks for Win32Callbacks {
         Some(self.waker.as_fn())
     }
 
+    /// The window's HWND (a WebView's WebView2 controller is laid over it), while it is made.
+    fn native_window(&self) -> Option<kompoz_ui::platform::NativeWindow> {
+        let hwnd = self.state.hwnd.get();
+        (!hwnd.is_none()).then(|| kompoz_ui::platform::NativeWindow::Win32 { hwnd: hwnd.value() })
+    }
+
     /// The window's input method given the focused field (IMM32's context, TSF's document), or taken from it.
     fn text_input(&self, active: bool, area: Rect, state: &TextEditState, options: &ImeOptions) {
         self.state.ime.text_input(active, area, state, options);

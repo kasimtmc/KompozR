@@ -2352,6 +2352,9 @@ impl PlatformCallbacks for AppCallbacks {
     }
     /// The platform's own drag of a drag within the app that left the window; while it runs, the window is told
     /// the app's own MIME types as it comes back over it.
+    fn native_window(&self) -> Option<kompoz_ui::platform::NativeWindow> {
+        self.platform.native_window()
+    }
     fn start_drag_and_drop(&self, drag: &kompoz_ui::draganddrop::PlatformDragAndDrop) -> bool {
         let taken = self.platform.start_drag_and_drop(drag);
         if taken {

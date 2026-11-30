@@ -12,7 +12,7 @@
 //! the activity's surface, frames and lifecycle; its input's decoding built on every target).
 //!
 //! `unsafe` code is confined to `unix::sys`, `linux::sys`, `windows::sys` and the FFI modules (`linux::xkb`'s,
-//! `linux::wayland`'s `ffi` and Vulkan surface, `linux::x11`'s, `linux::curl`'s, `windows`' Vulkan surface, WinHTTP,
+//! `linux::wayland`'s `ffi` and Vulkan surface, `linux::x11`'s, `linux::curl`'s, `linux::webview`'s (WPE WebKit), `windows`' Vulkan surface, WinHTTP,
 //! IMM32, TSF, UI Automation's providers and OLE's drag and drop, `android`'s JNI, NDK, natives (and the input
 //! method's own native, in `text_input`) and Vulkan surface, `web::sys`) and the macOS platform's that define or
 //! call Objective-C classes through objc2 (`macos`), each block with a `// SAFETY:` comment; everything else is safe.
@@ -61,6 +61,11 @@ pub mod wallpaper_palette;
 pub mod web;
 #[cfg(all(feature = "platform", windows))]
 pub mod windows;
+// (What the WebView's engines share — Linux's WPE WebKit, Android's WebView, Windows' WebView2, macOS's WKWebView,
+// the web's iframe: the page's scripts and messages —, its plain Rust tested on every host.)
+#[cfg(feature = "platform")]
+#[allow(dead_code)] // (each platform uses its part)
+mod webview_overlay;
 
 // The Windows platform's transfer formats (the clipboard's and drag and drop's), its input methods' translations
 // (what they see of a field, what they do to it), UI Automation's view of the semantics tree, its pens' and fingers'

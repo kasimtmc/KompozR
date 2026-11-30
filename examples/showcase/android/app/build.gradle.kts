@@ -11,6 +11,9 @@ plugins {
 val kompozrWorkspace: File = rootProject.file("../../..").canonicalFile
 val rustAbis: List<String> =
     providers.gradleProperty("kompozr.abis").get().split(',').map(String::trim).filter(String::isNotEmpty)
+// The crate whose library the app is (`-Pkompozr.crate=webview`: examples/webview, the WebView's engine checked on
+// Android by `cargo xtask android webview-check`), the showcase's by default; another crate's app is another app.
+val rustCrate: String = providers.gradleProperty("kompozr.crate").orElse("showcase").get()
 val minSdkLevel = 29
 val ndkRelease = "29.0.14206865"
 
@@ -23,6 +26,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.kompozr.showcase"
+        if (rustCrate != "showcase") applicationIdSuffix = ".$rustCrate"
+        manifestPlaceholders["kompozrLibrary"] = rustCrate
         minSdk = minSdkLevel
         targetSdk = 36
         versionCode = 1
@@ -49,6 +54,7 @@ dependencies {
  */
 abstract class CargoNdk : DefaultTask() {
     @get:Input abstract val abis: ListProperty<String>
+    @get:Input abstract val crate: Property<String>
     @get:Input abstract val profile: Property<String>
     @get:Input abstract val workspace: Property<String>
     @get:Input abstract val ndkDirectory: Property<String>
@@ -62,7 +68,7 @@ abstract class CargoNdk : DefaultTask() {
         out.deleteRecursively()
         val cargo = mutableListOf("ndk")
         abis.get().forEach { cargo += listOf("-t", it) }
-        cargo += listOf("--platform", platform.get().toString(), "rustc", "-p", "showcase", "--lib")
+        cargo += listOf("--platform", platform.get().toString(), "rustc", "-p", crate.get(), "--lib")
         cargo += listOf("--crate-type", "cdylib", "--profile", profile.get())
         exec.exec {
             workingDir = File(workspace.get())
@@ -80,15 +86,17 @@ abstract class CargoNdk : DefaultTask() {
         )
         for (abi in abis.get()) {
             val triple = triples[abi] ?: throw GradleException("no Rust target for the ABI $abi")
-            val built = File(target, "$triple/$profileDir/libshowcase.so")
+            val library = "lib${crate.get()}.so"
+            val built = File(target, "$triple/$profileDir/$library")
             if (!built.isFile) throw GradleException("cargo-ndk left no $built")
-            built.copyTo(File(out, "$abi/libshowcase.so"), overwrite = true)
+            built.copyTo(File(out, "$abi/$library"), overwrite = true)
         }
     }
 }
 
 val cargoNdk = tasks.register<CargoNdk>("cargoNdk") {
     abis.set(rustAbis)
+    crate.set(rustCrate)
     profile.set(providers.gradleProperty("kompozr.cargoProfile"))
     workspace.set(kompozrWorkspace.path)
     ndkDirectory.set(androidComponents.sdkComponents.sdkDirectory.map { it.dir("ndk/$ndkRelease").asFile.path })

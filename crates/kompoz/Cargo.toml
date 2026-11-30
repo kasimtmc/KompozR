@@ -54,6 +54,8 @@ kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-test = { path = "../kompoz-test", optional = true }
 kompoz-text = { path = "../kompoz-text" }
 kompoz-ui = { path = "../kompoz-ui" }
+# (stage 16: compose-webview-multiplatform's WebView)
+kompoz-webview = { path = "../kompoz-webview" }
 
 [dev-dependencies]
 # (its own tests use `kompoz::test`)
@@ -382,4 +384,10 @@ harness = false
 # Profile and SaveWithToast (kompozable_tests.cpp), and kotlin.time's Durations.
 [[test]]
 name = "kotlin_text_components"
+harness = false
+
+# (stage 16) The WebView in Kotlin's syntax (the C++ Kompoz's Browser, BridgedPage and SavedPage: compose-webview-
+# multiplatform's sample and README), over an engine of the test's.
+[[test]]
+name = "kotlin_webview"
 harness = false

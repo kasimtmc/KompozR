@@ -31,6 +31,9 @@
 //!     arriving in a field; a deep link, cold and to the running app; process death (HOME, `am kill`, relaunch: the
 //!     state restored); rotation (the landscape layout's shots against the headless run's at that size). Logcat
 //!     and the shots kept in <dir> (target/android-ci).
+//! cargo xtask android webview-check [--serial <device>] [--apk <apk>] [--out <dir>]
+//!     the WebView's engine checked (webview.rs): examples/webview's app (`-Pkompozr.crate=webview`, built for the
+//!     device's ABI without --apk) installed and run with its check asked for, its log followed to its verdict
 //! cargo xtask android foreground [--serial <device>]
 //!     fails if the device's screen shows another app in use (phone.rs): what every task that runs the app on a
 //!     phone (not an emulator) checks first, so the user's own apps are never interrupted
@@ -47,6 +50,7 @@
 
 mod ci;
 mod phone;
+mod webview;
 
 use crate::xml;
 use std::path::{Path, PathBuf};
@@ -81,6 +85,10 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
             a11y(&options)
         }
         "ci-emulator" => ci::run(workspace, &options),
+        "webview-check" => {
+            phone::guard(&options)?;
+            webview::run(workspace, &options)
+        }
         "foreground" => phone::foreground(&options),
         "latency" => {
             phone::guard(&options)?;
@@ -103,6 +111,7 @@ const USAGE: &str = "usage: cargo xtask android build|install [--abi <abi>]… [
                      [--headless --abi <abi>] [--timeout <s>] | cargo xtask android compare <dir> <dir> | \
                      cargo xtask android a11y [--serial <device>] [--steps <steps>] [--autofill] [--out <dir>] | \
                      cargo xtask android ci-emulator [--serial <device>] [--apk <apk>] [--out <dir>] | \
+                     cargo xtask android webview-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android foreground [--serial <device>] | cargo xtask android latency [--serial \
                      <device>] [--seconds <s>] [--script <script>] [--option N=V]… | cargo xtask android cold-start \
                      [--serial <device>] [--runs <n>]";

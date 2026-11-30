@@ -63,6 +63,7 @@ open class KompozActivity : Activity() {
         super.onCreate(savedInstanceState)
         System.loadLibrary(library())
         KompozContent.context = applicationContext
+        KompozWebView.activity = java.lang.ref.WeakReference(this)
         view = KompozView(this)
         setContentView(view)
         view.requestFocus()
@@ -101,6 +102,9 @@ open class KompozActivity : Activity() {
             else registerReceiver(it, filter)
         }
     }
+
+    /** The app's view (what takes the focus back from a WebView's page). */
+    internal fun kompozView(): KompozView = view
 
     /** The configuration as the app reads it, told again. */
     private fun configurationChanged() {

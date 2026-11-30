@@ -74,6 +74,8 @@ pub struct Strings {
     pub error: String,
     /// The language's decimal separator: a number field's text, typed and shown.
     pub decimal_separator: String,
+    /// What a WebView shows where its platform has no engine to show pages with (C++'s `webViewUnavailable`).
+    pub web_view_unavailable: String,
 }
 
 impl Strings {
@@ -121,6 +123,7 @@ impl Strings {
             warning: s("Warning"),
             error: s("Error"),
             decimal_separator: s("."),
+            web_view_unavailable: s("Web pages can't be shown here"),
         }
     }
 
@@ -168,6 +171,7 @@ impl Strings {
             warning: s("Uyarı"),
             error: s("Hata"),
             decimal_separator: s(","),
+            web_view_unavailable: s("Web sayfaları burada gösterilemiyor"),
         }
     }
 

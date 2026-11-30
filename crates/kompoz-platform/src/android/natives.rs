@@ -71,6 +71,8 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp) -> jint {
         }
         // (HTTP, content:// and BitmapFactory for the worker threads: found here, where the app's classes are.)
         super::network::load(&env);
+        // (The WebView's engine: android.webkit.WebView through KompozWebView, found and set here too.)
+        super::webview::load(&env);
         JNI_VERSION_1_6
     })
 }

@@ -1252,6 +1252,244 @@ class WebPlatform {
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
 
+    // ---- WebViews: an <iframe> each, laid over the canvas (kompoz-platform's web/webview.rs) ----------------------
+    //
+    // What a page of another origin keeps to itself (the browser's same-origin policy): its scripts (a result, the JS
+    // bridge, the console, links intercepted), its title, its URL as it navigates. A page of the app's own origin
+    // (a srcdoc's, a same-origin URL's) has them: the scripts the engine sets are run in it as it loads, posting to
+    // functions of this window's (`kompozFrame<id>`, `kompozFrameGo<id>`). The history is the frame's own list
+    // (its loads as this side saw them: back and forward load its entries again).
+
+    frame(id) {
+        return this.webFrames && this.webFrames.get(id);
+    }
+
+    frameNew(id) {
+        if (!this.webFrames) this.webFrames = new Map();
+        const box = document.createElement("div");
+        Object.assign(box.style, { position: "fixed", overflow: "hidden", display: "none", zIndex: "1" });
+        const iframe = document.createElement("iframe");
+        iframe.name = `kompoz-frame-${id}`;
+        Object.assign(iframe.style, { position: "absolute", border: "0", left: "0", top: "0" });
+        iframe.setAttribute("allowfullscreen", "");
+        box.appendChild(iframe);
+        document.body.appendChild(box);
+        const f = { box, iframe, entries: [], index: -1, going: null, scripts: {}, intercept: false };
+        this.webFrames.set(id, f);
+        window[`kompozFrame${id}`] = (text) => this.record("webview", id, "message", encoded(String(text)));
+        window[`kompozFrameGo${id}`] = (url) => this.record("webview", id, "navigate", encoded(String(url)));
+        iframe.addEventListener("load", () => this.frameLoaded(id));
+        return 1;
+    }
+
+    frameDrop(id) {
+        const f = this.frame(id);
+        if (!f) return;
+        f.box.remove();
+        delete window[`kompozFrame${id}`];
+        delete window[`kompozFrameGo${id}`];
+        this.webFrames.delete(id);
+    }
+
+    // The page's window and document where they are the app's origin's (else null).
+    frameWindow(f) {
+        try {
+            const w = f.iframe.contentWindow;
+            void w.document.title; // (throws for another origin)
+            return w;
+        } catch {
+            return null;
+        }
+    }
+
+    frameLoaded(id) {
+        const f = this.frame(id);
+        if (!f) return;
+        const w = this.frameWindow(f);
+        let url = f.iframe.getAttribute("src") || "about:srcdoc";
+        if (w) {
+            try {
+                url = w.location.href;
+            } catch {}
+        }
+        // (an entry: its URL, and a page given as HTML its document, shown again by back and forward)
+        const doc = url === "about:srcdoc" ? f.iframe.srcdoc : null;
+        const here = f.entries[f.index];
+        if (f.going !== null) {
+            f.index = f.going;
+            f.going = null;
+        } else if (!here || here.url !== url || here.doc !== doc) {
+            f.entries = f.entries.slice(0, f.index + 1);
+            f.entries.push({ url, doc });
+            f.index = f.entries.length - 1;
+        }
+        let title = "";
+        if (w) {
+            title = w.document.title || "";
+            // (the title as the page changes it: a same-origin page's document watched)
+            try {
+                let told = title;
+                new w.MutationObserver(() => {
+                    const now = w.document.title || "";
+                    if (now !== told) {
+                        told = now;
+                        this.record("webview", id, "title", encoded(now));
+                    }
+                }).observe(w.document, { subtree: true, childList: true, characterData: true });
+            } catch {}
+            for (const name of ["intercept", "bridge", "console"]) {
+                const script = f.scripts[name];
+                if (script) {
+                    try {
+                        w.eval(script);
+                    } catch (e) {
+                        this.glue.log(1, `kompoz: webview: ${name}: ${(e && e.message) || e}`);
+                    }
+                }
+            }
+        }
+        const back = f.index > 0 ? 1 : 0;
+        const forward = f.index < f.entries.length - 1 ? 1 : 0;
+        this.record("webview", id, "loaded", encoded(url), encoded(title), w ? 1 : 0, back, forward);
+    }
+
+    // Where the WebView is (px of the canvas's), the part of it shown (px from its top left; visible 0: none).
+    frameSet(id, x, y, w, h, vl, vt, vr, vb, visible) {
+        const f = this.frame(id);
+        if (!f) return;
+        const c = this.canvas;
+        const r = c.getBoundingClientRect();
+        const k = c.width > 0 ? r.width / c.width : 1;
+        Object.assign(f.box.style, {
+            display: visible ? "block" : "none",
+            left: `${r.left + (x + vl) * k}px`,
+            top: `${r.top + (y + vt) * k}px`,
+            width: `${Math.max(0, vr - vl) * k}px`,
+            height: `${Math.max(0, vb - vt) * k}px`,
+        });
+        Object.assign(f.iframe.style, {
+            left: `${-vl * k}px`,
+            top: `${-vt * k}px`,
+            width: `${w * k}px`,
+            height: `${h * k}px`,
+        });
+    }
+
+    // kind 0: a URL; 1: HTML (`b` its base URL); 2: `a` posted `b` (a form's body).
+    frameLoad(id, kind, a, b) {
+        const f = this.frame(id);
+        if (!f) return;
+        this.record("webview", id, "loading");
+        if (kind === 0) {
+            f.iframe.removeAttribute("srcdoc");
+            f.iframe.src = a;
+        } else if (kind === 1) {
+            f.iframe.removeAttribute("src");
+            f.iframe.srcdoc = b ? `<base href="${b.replace(/"/g, "&quot;")}">${a}` : a;
+        } else {
+            const form = document.createElement("form");
+            form.method = "post";
+            form.action = a;
+            form.target = f.iframe.name;
+            form.style.display = "none";
+            for (const field of b.split("&").filter((x) => x)) {
+                const eq = field.indexOf("=");
+                const input = document.createElement("input");
+                input.type = "hidden";
+                const part = (t) => decodeURIComponent(t.replace(/\+/g, " "));
+                input.name = part(eq < 0 ? field : field.substring(0, eq));
+                input.value = eq < 0 ? "" : part(field.substring(eq + 1));
+                form.appendChild(input);
+            }
+            document.body.appendChild(form);
+            form.submit();
+            form.remove();
+        }
+    }
+
+    // 0 back, 1 forward (the frame's list's entry loaded again), 2 reload, 3 stop, 4 focus, 5 blur.
+    frameGo(id, what) {
+        const f = this.frame(id);
+        if (!f) return;
+        const w = this.frameWindow(f);
+        if (what === 0 || what === 1) {
+            const to = f.index + (what === 0 ? -1 : 1);
+            if (to < 0 || to >= f.entries.length) return;
+            f.going = to;
+            this.record("webview", id, "loading");
+            const entry = f.entries[to];
+            if (entry.doc !== null) {
+                f.iframe.removeAttribute("src");
+                f.iframe.srcdoc = entry.doc;
+            } else {
+                f.iframe.removeAttribute("srcdoc");
+                f.iframe.src = entry.url;
+            }
+        } else if (what === 2) {
+            this.record("webview", id, "loading");
+            if (w) w.location.reload();
+            else f.iframe.src = f.iframe.src;
+        } else if (what === 3) {
+            if (w) w.stop();
+        } else if (what === 4) {
+            f.iframe.focus();
+        } else if (what === 5) {
+            f.iframe.blur();
+        }
+    }
+
+    // A script run in the page (the app's origin's only), its result as JSON to `callback` (0: none).
+    frameEval(id, script, callback) {
+        const f = this.frame(id);
+        if (!f) return;
+        const w = this.frameWindow(f);
+        let json = "";
+        if (w) {
+            try {
+                const value = w.eval(script);
+                json = value === undefined ? "null" : JSON.stringify(value);
+                if (json === undefined) json = "null";
+            } catch (e) {
+                this.glue.log(1, `kompoz: webview: a script threw: ${(e && e.message) || e}`);
+            }
+        }
+        if (callback) this.record("webview", id, "result", callback, encoded(json));
+    }
+
+    // The engine's scripts (`bridge`, `console`, `intercept`: run in each page as it loads, and now) and the frame's
+    // settings (`settings`: `name=value` lines).
+    frameOption(id, name, value) {
+        const f = this.frame(id);
+        if (!f) return;
+        if (name === "settings") {
+            const o = {};
+            for (const line of value.split("\n")) {
+                const eq = line.indexOf("=");
+                if (eq > 0) o[line.substring(0, eq)] = decodeURIComponent(line.substring(eq + 1));
+            }
+            f.iframe.style.background = o.background || "transparent";
+            f.iframe.style.border = o.border || "0";
+            if (o.sandbox !== undefined) f.iframe.setAttribute("sandbox", o.sandbox);
+            else f.iframe.removeAttribute("sandbox");
+            if (o.fullscreen === "1") f.iframe.setAttribute("allowfullscreen", "");
+            else f.iframe.removeAttribute("allowfullscreen");
+            if (o.style) f.box.style.cssText += `;${o.style}`;
+            return;
+        }
+        f.scripts[name] = value;
+        const w = this.frameWindow(f);
+        if (w && value) {
+            try {
+                w.eval(value);
+            } catch {}
+        }
+    }
+
+    // The app's origin's cookies (what its pages and a WebView of a page of its own share).
+    cookies() {
+        return document.cookie || "";
+    }
+
     imports() {
         const glue = this.glue;
         const s = (pointer, length) => glue.string(pointer, length);
@@ -1354,6 +1592,17 @@ class WebPlatform {
             web_image_load: (p, l, w, h, fill) => this.loadImage(s(p, l), w, h, fill),
             web_image_result: (id) => this.imageResult(id),
             web_aria: (p, l) => this.ariaApply(s(p, l)),
+            web_frame_new: (id) => this.frameNew(id),
+            web_frame_drop: (id) => this.frameDrop(id),
+            web_frame_set: (id, x, y, w, h, vl, vt, vr, vb, visible) => this.frameSet(id, x, y, w, h, vl, vt, vr, vb, visible),
+            web_frame_load: (id, kind, ap, al, bp, bl) => this.frameLoad(id, kind, s(ap, al), s(bp, bl)),
+            web_frame_go: (id, what) => this.frameGo(id, what),
+            web_frame_eval: (id, p, l, callback) => this.frameEval(id, s(p, l), callback),
+            web_frame_option: (id, np, nl, vp, vl) => this.frameOption(id, s(np, nl), s(vp, vl)),
+            web_cookies: () => glue.hold(this.cookies()),
+            web_cookie_set: (p, l) => {
+                document.cookie = s(p, l);
+            },
         };
         // What a call throws is logged, and the call returns 0 (none): a JavaScript exception must not unwind
         // through Rust's frames.

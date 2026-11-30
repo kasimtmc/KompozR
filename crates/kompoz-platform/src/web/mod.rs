@@ -57,6 +57,8 @@ mod run;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod sys;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod webview;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod window;
 
 pub use files::embed_assets;

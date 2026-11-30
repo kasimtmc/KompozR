@@ -75,6 +75,8 @@ mod services;
 mod text_input;
 #[cfg(target_os = "android")]
 mod vulkan;
+#[cfg(target_os = "android")]
+mod webview;
 
 #[cfg(target_os = "android")]
 pub use natives::on_load;

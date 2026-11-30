@@ -569,6 +569,7 @@ dependencies = [
  "kompoz-text",
  "kompoz-ui",
  "kompoz-unstyled",
+ "kompoz-webview",
  "trybuild",
 ]
 
@@ -907,6 +908,7 @@ dependencies = [
  "kompoz-text",
  "kompoz-ui",
  "kompoz-web",
+ "kompoz-webview",
  "libc",
  "objc2",
  "objc2-app-kit",
@@ -914,6 +916,7 @@ dependencies = [
  "objc2-core-video",
  "objc2-foundation",
  "objc2-quartz-core",
+ "objc2-web-kit",
  "windows",
  "windows-core",
 ]
@@ -1053,6 +1056,19 @@ name = "kompoz-web"
 version = "0.1.0"
 dependencies = [
  "kompoz-runtime",
+]
+
+[[package]]
+name = "kompoz-webview"
+version = "0.1.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-ui",
+ "parking_lot",
 ]
 
 [[package]]
@@ -1264,6 +1280,20 @@ dependencies = [
  "objc2-core-video",
  "objc2-foundation",
  "objc2-metal",
+]
+
+[[package]]
+name = "objc2-web-kit"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b2e5aaab980c433cf470df9d7af96a7b46a9d892d521a2cbbb2f8a4c16751e7f"
+dependencies = [
+ "bitflags",
+ "block2",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-foundation",
 ]
 
 [[package]]
@@ -1657,6 +1687,13 @@ name = "utf_types"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
+
+[[package]]
+name = "webview"
+version = "0.1.0"
+dependencies = [
+ "kompoz",
+]
 
 [[package]]
 name = "winapi-util"

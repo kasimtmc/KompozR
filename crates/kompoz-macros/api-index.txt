@@ -265,6 +265,7 @@ kompoz-material3/floating_toolbar kompozable CenteredHorizontalFloatingToolbarWi
 * method CenteredTrack rdddddddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
 kompoz-material3/floating_toolbar kompozable CenteredVerticalFloatingToolbarWithFabSample - crates/kompoz-material3/tests/floating_toolbar.rs
 * super ChangeTracker - ChangeList
+* kompozable Check - examples/webview/src/lib.rs
 * kompozable CheckableDropdownMenuItem rrrrddddddddd crates/kompoz-material3/src/menu.rs
 kompoz-material3/split_buttons kompozable CheckableSample rr crates/kompoz-material3/tests/split_buttons.rs
 * kompozable Checkbox rrdddd crates/kompoz-material3/src/checkbox.rs
@@ -386,6 +387,7 @@ kompoz-runtime/runtime kompozable ContextUser - crates/kompoz-runtime/tests/runt
 * kompozable ContextualFlowColumn rdddddddr crates/kompoz-foundation/src/layout/contextual_flow_layout.rs
 * kompozable ContextualFlowRow rdddddddr crates/kompoz-foundation/src/layout/contextual_flow_layout.rs
 * super ControllerNavigatorState - NavigatorStateImpl
+* fn Cookie rrdddddddd crates/kompoz-webview/src/types.rs
 * super CopyDisabledToolbar - TextToolbar
 * super CoreSemanticsModifierNode - ModifierNode
 * super CoreSemanticsModifierNode - SemanticsModifierNode
@@ -1522,6 +1524,7 @@ kompoz-runtime/macros super PaddingsHolder - Paddings
 * super PagerState - LazyLayoutScrollScopeState
 * super PagerState - ScrollableState
 * super PagerWrapperFlingBehavior - FlingBehavior
+kompoz-platform/webview_display kompozable Pages - crates/kompoz-platform/tests/webview_display.rs
 * super PainterElement - ModifierNodeElement
 * super PainterNode - DrawModifierNode
 * super PainterNode - LayoutModifierNode
@@ -1636,6 +1639,7 @@ kompoz-material3-adaptive/samples kompozable RadioButtonRow rrrd crates/kompoz-m
 * kompozable RangeTrackImpl rrrrrrrrr crates/kompoz-material3/src/slider/defaults.rs
 * super Rc - BackStackList
 * super Rc - Instance
+* super Rc - IntoJsMessageHandler
 kompoz-runtime/runtime kompozable Reader - crates/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable ReadsItsCallback rrr crates/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable ReadsItsImplCallback rrrr crates/kompoz-runtime/tests/runtime.rs
@@ -2459,6 +2463,9 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * super VisibleModifier - ModifierNodeElement
 * super WaylandCallbacks - Rc
 * super Weak - Instance
+* fn WebRequest rdddd crates/kompoz-webview/src/types.rs
+* kompozable WebView rddddddd crates/kompoz-webview/src/web_view.rs
+* kompozable WebViewApp - examples/webview/src/lib.rs
 * kompozable WeekDays rr crates/kompoz-material3/src/date_picker.rs
 * kompozable WideNavigationRail ddddddddr crates/kompoz-material3/src/wide_navigation_rail.rs
 * kompozable WideNavigationRailItem rrrrrdddddd crates/kompoz-material3/src/wide_navigation_rail.rs
@@ -2808,6 +2815,7 @@ kompoz-runtime/runtime kompozable effect rrr crates/kompoz-runtime/tests/runtime
 * method entry ddr crates/kompoz-navigation3/src/runtime/entry_dsl.rs EntryProviderScope
 * method entry_of_key rddr crates/kompoz-navigation3/src/runtime/entry_dsl.rs EntryProviderScope
 * fn entry_provider dr crates/kompoz-navigation3/src/runtime/entry_dsl.rs
+* method evaluate_java_script rd crates/kompoz-webview/src/navigator.rs WebViewNavigator
 * method exit d crates/kompoz-test/src/input.rs MouseInjectionScope
 * method exit_always_scroll_behavior dDdd crates/kompoz-material3/src/bottom_app_bar.rs BottomAppBarDefaults
 * method exit_always_scroll_behavior rddd crates/kompoz-material3/src/floating_toolbar.rs FloatingToolbarDefaults
@@ -2941,6 +2949,9 @@ kompoz-runtime/macros method item rd crates/kompoz-runtime/tests/macros.rs {S} a
 * fn lazy_list_snap_layout_info_provider rd crates/kompoz-foundation/src/gestures/snapping/lazy_list.rs
 kompoz-material3-adaptive/samples kompozable levitate_as_dialog_sample - crates/kompoz-material3-adaptive/tests/samples.rs
 * fn light_color_scheme dddddddddddddddddddddddddddddddddddddddddddddddd crates/kompoz-material3/src/color_scheme.rs
+* method load_html rdddd crates/kompoz-webview/src/navigator.rs WebViewNavigator
+* method load_html_file rd crates/kompoz-webview/src/navigator.rs WebViewNavigator
+* method load_url rd crates/kompoz-webview/src/navigator.rs WebViewNavigator
 * method local_lookahead_position_of rdd crates/kompoz-ui/src/layout/coordinates.rs LayoutCoordinates
 * method long_click dd crates/kompoz-test/src/input.rs MouseInjectionScope
 * method long_click dd crates/kompoz-test/src/input.rs TouchInjectionScope
@@ -3141,6 +3152,7 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_rich_text_state ddd crates/kompoz-richtext/src/state.rs
 * method remember_rich_tooltip_position_provider d crates/kompoz-material3/src/tooltip.rs TooltipDefaults
 * kompozable remember_saveable_state_holder_nav_entry_decorator d crates/kompoz-navigation3/src/runtime/saveable_decorator.rs
+* kompozable remember_saveable_web_view_state rd crates/kompoz-webview/src/state.rs
 * kompozable remember_scaffold_transition r crates/kompoz-material3-adaptive/src/layout/three_pane_scaffold_state.rs
 * kompozable remember_scene_setup_nav_entry_decorator - crates/kompoz-navigation3/src/scene/state.rs
 * kompozable remember_scene_state rrddr crates/kompoz-navigation3/src/scene/state.rs
@@ -3202,10 +3214,16 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_view_model_store_provider dddd crates/kompoz-lifecycle/src/viewmodel/compose.rs
 * kompozable remember_view_model_store_provider_keyed rdddd crates/kompoz-lifecycle/src/viewmodel/compose.rs
 * kompozable remember_visible_list r crates/kompoz-navigation/src/compose/dialog.rs
+* kompozable remember_web_view_js_bridge d crates/kompoz-webview/src/bridge.rs
+* kompozable remember_web_view_navigator d crates/kompoz-webview/src/navigator.rs
+* kompozable remember_web_view_state rdd crates/kompoz-webview/src/state.rs
+* kompozable remember_web_view_state_with_html_data rdddd crates/kompoz-webview/src/state.rs
+* kompozable remember_web_view_state_with_html_file rd crates/kompoz-webview/src/state.rs
 * kompozable remember_wide_navigation_rail_state d crates/kompoz-material3/src/wide_navigation_rail_state.rs
 * kompozable remember_window_focus - crates/kompoz-ui/src/window/popup.rs
 * kompozable remember_window_navigation - crates/kompoz-ui/src/navigationevent.rs
 * kompozable remember_window_state dddd crates/kompoz-ui/src/window/application.rs
+* kompozable remember_with_content rr crates/kompoz-webview/src/state.rs
 * kompozable remember_with_gap_search_bar_state ddddd crates/kompoz-material3/src/search_bar.rs
 * kompozable remembered_spline_based_decay - crates/kompoz-material3/src/floating_toolbar.rs
 * method render_in_shared_transition_scope_overlay rdd crates/kompoz-animation/src/shared_transition.rs SharedTransitionScope

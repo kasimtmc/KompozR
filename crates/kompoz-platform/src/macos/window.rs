@@ -939,6 +939,13 @@ impl PlatformCallbacks for MacCallbacks {
         Some(host_waker())
     }
 
+    /// The window's content view, KompozR's (a WebView's WKWebView is laid over it as its subview), while it is
+    /// made.
+    fn native_window(&self) -> Option<kompoz_ui::platform::NativeWindow> {
+        let view = self.state.view.borrow();
+        view.as_ref().map(|v| kompoz_ui::platform::NativeWindow::AppKit { ns_view: Retained::as_ptr(v) as usize })
+    }
+
     fn text_input(&self, active: bool, area: Rect, state: &TextEditState, options: &ImeOptions) {
         self.state.a11y.set_field_multi_line(active && !options.single_line);
         self.state.set_text_input(active, area, state);

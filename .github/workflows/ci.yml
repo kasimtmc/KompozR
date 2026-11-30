@@ -44,6 +44,25 @@ jobs:
           KOMPOZ_DBUS_REQUIRED: "1"
           KOMPOZ_CURL_REQUIRED: "1"
 
+  # The WebView's engine on Linux, WPE WebKit with its WPE Platform API, for real (kompoz-platform's wpe_webview test:
+  # pages from a server of the test's own, their frames, title, scripts, the JS bridge and the console, history,
+  # cookies, the interceptor, KompozR's input method typing into a field). Ubuntu ships no WPE WebKit 2.x (its
+  # wpewebkit was removed in 2022), so it runs in an Arch Linux container, whose wpewebkit is the current one (as
+  # the machine it was written on).
+  linux-wpe:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: WPE WebKit, a toolchain, git
+        run: pacman -Syu --noconfirm --needed wpewebkit rustup gcc git
+      - uses: actions/checkout@v7
+      - run: rustup default stable
+      - run: cargo test -p kompoz-platform --test wpe_webview
+        env:
+          KOMPOZ_WPE_REQUIRED: "1"
+          # (a container has no user namespaces for WebKit's bubblewrap sandbox; the pages are the test's own)
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
+
   # The Linux platforms on display servers, on lavapipe with the validation layers (an error they report fails the
   # run, so does their absence): the Counter clicked and resized by a script on Weston's headless backend (Wayland:
   # lavapipe's WSI presents through wl_shm, which needs no GPU) and on Xvfb (X11), its shots compared and kept; then
@@ -385,6 +404,18 @@ jobs:
         with:
           name: kompozr-showcase-android
           path: examples/showcase/android/app/build/outputs/apk/debug/app-debug.apk
+      # (examples/webview's app, the WebView's engine checked on the emulator: the same project, another crate's
+      # library; x86_64 only, the emulator's)
+      - name: The WebView check's APK (x86_64)
+        working-directory: examples/showcase/android
+        run: |
+          ./gradlew --no-daemon assembleDebug -Pkompozr.crate=webview -Pkompozr.abis=x86_64
+          mkdir -p ../../../webview-apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../../webview-apk/webview-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kompozr-webview-android
+          path: webview-apk/webview-debug.apk
 
   # Android on an emulator (stage 15 A4): the android job's APK on an API 34 x86_64 emulator (google_apis; KVM; its
   # GPU the host's software renderer, `-gpu swiftshader_indirect`: GLES on SwiftShader, Vulkan 1.1 through gfxstream
@@ -420,6 +451,10 @@ jobs:
         with:
           name: kompozr-showcase-android
           path: android-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: kompozr-webview-android
+          path: webview-apk
       - uses: actions/cache@v4
         id: ndk
         with:
@@ -482,6 +517,21 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: cargo xtask android ci-emulator --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
+      # (the WebView's engine, android.webkit.WebView through KompozWebView: examples/webview's check, its log's verdict)
+      - name: cargo xtask android webview-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android webview-check --serial emulator-5554 --apk webview-apk/webview-debug.apk --out android-ci
       - name: The emulator run's logcat and shots
         if: always()
         uses: actions/upload-artifact@v4
@@ -631,6 +681,15 @@ jobs:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
         run: cargo test -p kompoz-platform --test chrome_windows
+      # (The WebView on WebView2, the runner's preinstalled Evergreen runtime found through EdgeUpdate's registry by our
+      # own loader: HTML and its title, a script's result, the JS bridge both ways, the console, the history, cookies,
+      # the interceptor rejecting and modifying navigations — its controller laid over the app's window.)
+      - name: The WebView on WebView2 in the app's window (lavapipe)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: cargo test -p kompoz-platform --test webview_display
       - name: The Counter in a window by CI's script, clicked and resized (lavapipe)
         if: success() || failure()
         env:
@@ -775,6 +834,17 @@ jobs:
           cargo test -p kompoz-platform --test macos_display
           cargo test -p counter --test macos
           cargo test -p showcase --test macos
+      # The WebView on WKWebView laid over the app's view: HTML and its title, a script's result, the JS bridge both
+      # ways, the console, the history, the default data store's cookies, the interceptor rejecting and modifying
+      # navigations.
+      - name: The WebView on WKWebView in the app's window (Metal, validated)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: cargo test -p kompoz-platform --test webview_display
       - name: The Counter in a window by CI's script, clicked and resized
         if: success() || failure()
         env:
@@ -865,6 +935,10 @@ jobs:
         run: cargo xtask web-gpu-test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       - name: The apps in ${{ matrix.browser }}
         run: cargo xtask web test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+      # (the WebView's engine on the web, an iframe over the canvas: examples/webview's check, its log's verdict)
+      - name: The WebView's iframe in ${{ matrix.browser }}
+        if: success() || failure()
+        run: cargo xtask web webview-check ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -874,6 +948,7 @@ jobs:
             target/web-gpu-test/browser.log
             target/web-test/*/*.png
             target/web-test/*/web/browser.log
+            target/web-test/webview-check/browser.log
           if-no-files-found: ignore
 
   # The VS Code extension: its unit and grammar tests, and its package (kept as an artifact; publishing is by hand).

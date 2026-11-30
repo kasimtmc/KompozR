@@ -17,5 +17,6 @@ pub mod sys;
 pub use crate::transfer; // (shared with Windows: the crate's own)
 pub mod wallpaper;
 pub mod wayland;
+pub mod webview;
 pub mod x11;
 pub mod xkb;

@@ -28,10 +28,10 @@
             android:launchMode="singleTask"
             android:preferMinimalPostProcessing="true"
             android:windowSoftInputMode="adjustResize">
-            <!-- The app's library: libshowcase.so (KompozActivity loads it). -->
+            <!-- The app's library: libshowcase.so (KompozActivity loads it), another crate's with -Pkompozr.crate. -->
             <meta-data
                 android:name="dev.kompozr.library"
-                android:value="showcase" />
+                android:value="${kompozrLibrary}" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

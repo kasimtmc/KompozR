@@ -87,6 +87,7 @@ mod uia;
 mod uia_bridge;
 mod vulkan;
 mod wallpaper;
+mod webview;
 mod window;
 
 pub use ole::drop_target;
@@ -137,6 +138,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
             return None;
         }
     };
+    // (The WebView's engine: WebView2, over this thread's windows.)
+    webview::install();
     let root = content.core(Win32Window::new(&shared, app_id), config);
     let make = {
         let shared = shared.clone();
@@ -151,6 +154,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         ended: Cell::new(false),
     });
     if !looping.windows.borrow_mut().start() {
+        webview::uninstall();
         shared.close();
         return Some(ExitCode::FAILURE);
     }
@@ -173,6 +177,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     shared.set_stepper(None);
     looping.end();
     drop(looping); // (the windows and their devices before the platform's own window)
+    webview::uninstall();
     shared.close();
     Some(ExitCode::SUCCESS)
 }

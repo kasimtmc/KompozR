@@ -205,6 +205,21 @@ pub struct ImageRequestSize {
     pub fill: bool,
 }
 
+/// The platform's own window the UI is drawn in, for what lays a view of the platform's over it (a `WebView`'s page
+/// on Windows, macOS and the web: WebView2's controller, a WKWebView, an `<iframe>`): its native handle, read on the
+/// UI thread while the window is there.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NativeWindow {
+    /// A Win32 window: its `HWND`.
+    Win32 { hwnd: isize },
+    /// An AppKit window: its content view (the `NSView` KompozR draws into), as an address.
+    AppKit { ns_view: usize },
+    /// The web page's canvas (there is one: the page's glue knows it).
+    Web,
+    /// Android's activity (there is one: the platform's own).
+    Android,
+}
+
 /// What a platform does for the UI (C++'s `KompozHost::Callbacks`). Every method does nothing by default (a
 /// headless host).
 pub trait PlatformCallbacks {
@@ -347,6 +362,11 @@ pub trait PlatformCallbacks {
     fn start_drag_and_drop(&self, drag: &crate::draganddrop::PlatformDragAndDrop) -> bool {
         let _ = drag;
         false
+    }
+    /// The platform's own window the UI is in (what a platform view is laid over: a `WebView`'s page on Windows,
+    /// macOS and the web); none for a headless host.
+    fn native_window(&self) -> Option<NativeWindow> {
+        None
     }
 }
 

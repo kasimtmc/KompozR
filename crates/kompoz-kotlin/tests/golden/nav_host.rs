@@ -4,6 +4,7 @@
 pub struct Detail {
     pub id: i32,
     # [route (default = :: core :: option :: Option :: None)]
+    # [saveable (default = :: core :: option :: Option :: None)]
     pub tab: ::core::option::Option<::std::string::String>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -883,6 +884,7 @@ impl ::core::fmt::Debug for Dialog {
 #[derive(:: core :: clone :: Clone, :: core :: cmp :: PartialEq, Route, :: kompoz :: runtime :: Saveable)]
 pub struct Dashboard {
     # [route (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("no value given")))]
+    # [saveable (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("no value given")))]
     #[saveable(name = "userId")]
     pub user_id: ::core::option::Option<::std::string::String>,
 }
@@ -1113,6 +1115,7 @@ impl ::core::fmt::Debug for Nested {
 #[derive(:: core :: clone :: Clone, :: core :: cmp :: PartialEq, Route, :: kompoz :: runtime :: Saveable)]
 pub struct NestedWithArg {
     # [route (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("default nested arg")))]
+    # [saveable (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("default nested arg")))]
     #[saveable(name = "userId")]
     pub user_id: ::core::option::Option<::std::string::String>,
 }

@@ -94,6 +94,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         AppContent::Window(_) => WindowId::MAIN,
     };
     x11.borrow_mut().app_id = app_id;
+    // (The WebView's engine: WPE WebKit, where it is installed.)
+    crate::linux::webview::install_web_engine();
     let root = content.core(X11Window::new(&x11, app_id), config);
     let make = {
         let x11 = x11.clone();

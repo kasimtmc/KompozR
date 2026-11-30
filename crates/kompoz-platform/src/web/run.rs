@@ -55,6 +55,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     if !sys::start(CANVAS_ID) {
         return None;
     }
+    // (The WebView's engine: an iframe over the canvas.)
+    super::webview::install();
     let canvas = kompoz_web::page_object("kompoz.canvas");
     let gpu = kompoz_web::page_object("gpu.device");
     let shared = Shared::new(canvas, gpu);
@@ -189,6 +191,8 @@ impl Loop {
         } else if let Some(at) = next_wake {
             let ms = (at - kompoz_web::now_nanos()) as f64 / 1e6;
             sys::wake_in(ms.max(0.0));
+            // (the turn it wakes runs the cores: what is due then — a coroutine's delay — is theirs to run)
+            self.need_frame = true;
         }
         false
     }
@@ -325,6 +329,11 @@ impl Loop {
                     let (start, end) = (start as i32, end as i32);
                     self.perform(node, SemanticsAction::SetSelection { start, end, relative_to_original_text: true });
                 }
+            }
+            Record::WebView { id, what, fields } => {
+                super::webview::record(id, &what, &fields);
+                // (what the WebView was told may have woken a coroutine or changed a state: a frame looks)
+                self.need_frame = true;
             }
         }
     }

@@ -104,7 +104,7 @@ fn shell(o: &Options, command: &str) -> Result<String, String> {
 }
 
 /// Until the device has booted (`sys.boot_completed`), at most five minutes.
-fn boot(o: &Options) -> Result<(), String> {
+pub(super) fn boot(o: &Options) -> Result<(), String> {
     adb(o, &["wait-for-device"])?;
     let started = Instant::now();
     while shell(o, "getprop sys.boot_completed").unwrap_or_default().trim() != "1" {
@@ -118,7 +118,7 @@ fn boot(o: &Options) -> Result<(), String> {
 
 /// The device as the checks need it: awake and unlocked, its display upright and not turned by its sensor, its
 /// animations at their normal speed (the app follows the animator's scale; the headless run has none).
-fn prepare(o: &Options) -> Result<(), String> {
+pub(super) fn prepare(o: &Options) -> Result<(), String> {
     for command in [
         "svc power stayon true",
         "input keyevent KEYCODE_WAKEUP",

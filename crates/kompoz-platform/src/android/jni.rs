@@ -116,6 +116,7 @@ mod slot {
     pub const CALL_VOID_METHOD_A: usize = 63;
     pub const GET_STATIC_METHOD_ID: usize = 113;
     pub const CALL_STATIC_OBJECT_METHOD_A: usize = 116;
+    pub const CALL_STATIC_VOID_METHOD_A: usize = 143;
     pub const GET_ARRAY_LENGTH: usize = 171;
     pub const NEW_BYTE_ARRAY: usize = 176;
     pub const NEW_INT_ARRAY: usize = 179;
@@ -130,6 +131,8 @@ mod slot {
     pub const REGISTER_NATIVES: usize = 215;
     pub const GET_JAVA_VM: usize = 219;
     pub const EXCEPTION_CHECK: usize = 228;
+    pub const GET_DIRECT_BUFFER_ADDRESS: usize = 230;
+    pub const GET_DIRECT_BUFFER_CAPACITY: usize = 231;
 }
 
 /// The slots of `JNIInvokeInterface` used here.
@@ -507,6 +510,41 @@ impl<'a> Env<'a> {
             call(self.raw, class.0, method.0, args.as_ptr())
         };
         self.local(raw)
+    }
+
+    /// `class.method(args)` of a static method returning nothing; false if it threw (the exception logged and
+    /// cleared); `class` a global reference of the class the method was found in.
+    pub fn call_static_void(&self, class: JObject, method: MethodId, args: &[jvalue]) -> bool {
+        if class.is_null() {
+            return false;
+        }
+        // SAFETY: CallStaticVoidMethodA of a live class's static method, with the arguments its signature takes (the
+        // caller's).
+        unsafe {
+            let call: unsafe extern "system" fn(*mut JNIEnv, jclass, jmethodID, *const jvalue) =
+                self.f(slot::CALL_STATIC_VOID_METHOD_A);
+            call(self.raw, class.0, method.0, args.as_ptr());
+        }
+        !self.check()
+    }
+
+    /// A direct `ByteBuffer`'s memory (none for null, or a buffer that isn't direct), valid while the buffer is
+    /// (the native call it was passed to, as the caller holds it).
+    pub fn direct_buffer(&self, buffer: JObject) -> Option<&'a [u8]> {
+        if buffer.is_null() {
+            return None;
+        }
+        // SAFETY: GetDirectBufferAddress and GetDirectBufferCapacity of a live buffer reference; the memory is the
+        // buffer's, `capacity` bytes, alive while the buffer (and so this call's reference to it) is.
+        unsafe {
+            let address: unsafe extern "system" fn(*mut JNIEnv, jobject) -> *mut c_void =
+                self.f(slot::GET_DIRECT_BUFFER_ADDRESS);
+            let capacity: unsafe extern "system" fn(*mut JNIEnv, jobject) -> jlong =
+                self.f(slot::GET_DIRECT_BUFFER_CAPACITY);
+            let p = address(self.raw, buffer.0);
+            let n = capacity(self.raw, buffer.0);
+            (!p.is_null() && n > 0).then(|| std::slice::from_raw_parts(p.cast::<u8>(), n as usize))
+        }
     }
 
     /// The length of the array `array` (0 for null).

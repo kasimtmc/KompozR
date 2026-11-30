@@ -46,6 +46,7 @@ mod text_input;
 mod tray;
 mod types;
 mod view;
+mod webview;
 mod window;
 
 pub use window::MacWindow;
@@ -96,6 +97,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         AppContent::Window(_) => WindowId::MAIN,
     };
     let shared = Shared::connect(mtm, app_id, &config.title);
+    // (The WebView's engine: WKWebView, over this thread's windows.)
+    webview::install();
     let root = content.core(MacWindow::new(&shared, app_id), config);
     let make = {
         let shared = shared.clone();
@@ -111,6 +114,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         ended: Cell::new(false),
     });
     if !looping.windows.borrow_mut().start() {
+        webview::uninstall();
         shared.close();
         return Some(ExitCode::FAILURE);
     }
@@ -132,6 +136,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     shared.set_stepper(None);
     looping.end();
     drop(looping); // (the windows and their devices before the platform)
+    webview::uninstall();
     shared.close();
     Some(ExitCode::SUCCESS)
 }

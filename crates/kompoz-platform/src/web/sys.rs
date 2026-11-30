@@ -59,7 +59,88 @@ mod imports {
         pub(super) fn web_image_load(url: *const u8, length: usize, width: u32, height: u32, fill: u32) -> u32;
         pub(super) fn web_image_result(image: u32) -> i32;
         pub(super) fn web_aria(ops: *const u8, length: usize);
+        pub(super) fn web_frame_new(id: u32) -> u32;
+        pub(super) fn web_frame_drop(id: u32);
+        #[allow(clippy::too_many_arguments)]
+        pub(super) fn web_frame_set(
+            id: u32,
+            x: f64,
+            y: f64,
+            width: f64,
+            height: f64,
+            left: f64,
+            top: f64,
+            right: f64,
+            bottom: f64,
+            visible: u32,
+        );
+        pub(super) fn web_frame_load(id: u32, kind: u32, a: *const u8, a_length: usize, b: *const u8, b_length: usize);
+        pub(super) fn web_frame_go(id: u32, what: u32);
+        pub(super) fn web_frame_eval(id: u32, script: *const u8, length: usize, callback: u32);
+        pub(super) fn web_frame_option(id: u32, name: *const u8, name_length: usize, value: *const u8, length: usize);
+        pub(super) fn web_cookies() -> i32;
+        pub(super) fn web_cookie_set(cookie: *const u8, length: usize);
     }
+}
+
+// ---- WebViews' iframes ----------------------------------------------------------------------------------------------
+
+/// A WebView's `<iframe>` (id `id`), laid over the canvas, hidden until placed; false if the page has no room for it.
+pub fn frame_new(id: u32) -> bool {
+    // SAFETY: a number.
+    unsafe { imports::web_frame_new(id) != 0 }
+}
+
+/// The iframe `id` gone.
+pub fn frame_drop(id: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_frame_drop(id) }
+}
+
+/// Where the iframe `id` is (its top left and size, px of the canvas's) and the part of it shown (px from its top
+/// left; none: hidden).
+pub fn frame_set(id: u32, place: (f64, f64, f64, f64), visible: Option<(f64, f64, f64, f64)>) {
+    let (x, y, w, h) = place;
+    let (l, t, r, b) = visible.unwrap_or_default();
+    // SAFETY: numbers.
+    unsafe { imports::web_frame_set(id, x, y, w, h, l, t, r, b, visible.is_some() as u32) }
+}
+
+/// What the iframe `id` loads: `kind` 0 the URL `a`, 1 the HTML `a` with the base URL `b` (empty: none), 2 `b` (a
+/// form's body) posted to `a`.
+pub fn frame_load(id: u32, kind: u32, a: &str, b: &str) {
+    // SAFETY: a number, then each string's bytes at its pointer.
+    unsafe { imports::web_frame_load(id, kind, a.as_ptr(), a.len(), b.as_ptr(), b.len()) }
+}
+
+/// The iframe `id` moved: 0 back, 1 forward, 2 reloaded, 3 stopped, 4 focused, 5 blurred.
+pub fn frame_go(id: u32, what: u32) {
+    // SAFETY: numbers.
+    unsafe { imports::web_frame_go(id, what) }
+}
+
+/// `script` run in the iframe `id`'s page, its result recorded for `callback` (0: none).
+pub fn frame_eval(id: u32, script: &str, callback: u32) {
+    // SAFETY: numbers, and the script's bytes at its pointer.
+    unsafe { imports::web_frame_eval(id, script.as_ptr(), script.len(), callback) }
+}
+
+/// One of the iframe `id`'s scripts (`bridge`, `console`, `intercept`; empty: none) or its `settings`.
+pub fn frame_option(id: u32, name: &str, value: &str) {
+    // SAFETY: a number, then each string's bytes at its pointer.
+    unsafe { imports::web_frame_option(id, name.as_ptr(), name.len(), value.as_ptr(), value.len()) }
+}
+
+/// The app's origin's cookies (`document.cookie`).
+pub fn cookies() -> String {
+    // SAFETY: the import holds the text as the result and returns its length.
+    take_string(unsafe { imports::web_cookies() }).unwrap_or_default()
+}
+
+/// A cookie of the app's origin set (`document.cookie = …`: a Set-Cookie line).
+pub fn cookie_set(cookie: &str) {
+    // SAFETY: the line's bytes at its pointer.
+    unsafe { imports::web_cookie_set(cookie.as_ptr(), cookie.len()) }
 }
 
 /// The page made ready for the app (once): its canvas (the element of id `canvas_id`, or one made to fill the page),

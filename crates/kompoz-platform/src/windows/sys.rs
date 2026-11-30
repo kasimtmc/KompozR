@@ -414,6 +414,18 @@ pub fn resume_panic() {
     }
 }
 
+/// `f`'s answer, or `fallback` if it panicked — the panic kept for [`resume_panic`] (what a COM object's method
+/// called by Windows does: WebView2's handlers can't unwind through its frames either).
+pub fn catch_panic<R>(fallback: R, f: impl FnOnce() -> R) -> R {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(r) => r,
+        Err(payload) => {
+            PANIC.with(|p| *p.borrow_mut() = Some(payload));
+            fallback
+        }
+    }
+}
+
 // ---- Windows ----------------------------------------------------------------------------------------------------
 
 /// What a window's messages are handed to: its answer, or none for Windows' own handling (`DefWindowProcW`).

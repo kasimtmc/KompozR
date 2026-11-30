@@ -75,6 +75,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-shimmer",
     "kompoz-sonner",
     "kompoz-unstyled",
+    // (stage 16: compose-webview-multiplatform's WebView)
+    "kompoz-webview",
     "kompoz-test",
 ];
 
@@ -2179,6 +2181,9 @@ fn receiver_of(first: &Type) -> String {
                 | "MutableCreationExtras"
                 // ((stage 16 C1) `rememberRichTextState { setHtml(…) }`: the state its block makes it in)
                 | "RichTextState"
+                // (compose-webview-multiplatform's `rememberWebViewState(url) { customUserAgentString = … }`:
+                // `extraSettings: WebSettings.() -> Unit`)
+                | "WebSettings"
         );
     if scope { name } else { String::new() }
 }
