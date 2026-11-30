@@ -18,7 +18,7 @@ use super::text_input::{Ime, NOT_FOUND};
 use super::types;
 use super::view::{KompozView, KompozWindow};
 use super::{StepKind, now};
-use crate::app::{Event, Metrics, MouseButton, Platform, TrayIcon, TrayImage, TrayMenuItem, WindowSpec};
+use crate::app::{Event, Metrics, MouseButton, Platform, TrayIcon, TrayImage, TrayMenuItem, WindowAction, WindowSpec};
 use crate::system::{log, preferred_language};
 use crate::transfer::Payload;
 use kompoz_gpu::device::{Backend, MetalSurface, Surface};
@@ -121,6 +121,9 @@ pub struct WindowState {
     rotating: Cell<bool>,
     /// The last press or drag of the mouse: what a drag of the app's own out of the window starts from.
     last_mouse: RefCell<Option<Retained<NSEvent>>>,
+    /// The primary button's last press: what a window drag (`WindowDraggableArea`) is handed to the Window Server
+    /// with.
+    last_press: RefCell<Option<Retained<NSEvent>>>,
     /// The drag coming over the window is the app's own.
     drop_own: Cell<bool>,
     /// What a drop from another app brought, read as it dropped (the core takes it: `take_drop_entry`).
@@ -165,6 +168,7 @@ impl WindowState {
             magnifying: Cell::new(false),
             rotating: Cell::new(false),
             last_mouse: RefCell::new(None),
+            last_press: RefCell::new(None),
             drop_own: Cell::new(false),
             drop_entry: RefCell::new(None),
             own_drag: RefCell::new(None),
@@ -343,6 +347,9 @@ impl WindowState {
         let time = time_of(event);
         if matches!(kind, MouseKind::Down(_) | MouseKind::Drag) {
             *self.last_mouse.borrow_mut() = Some(event.retain());
+        }
+        if matches!(kind, MouseKind::Down(MouseButton::Left)) {
+            *self.last_press.borrow_mut() = Some(event.retain());
         }
         self.push(match kind {
             MouseKind::Down(button) => Event::MouseDown { x, y, button, modifiers, time },
@@ -1125,6 +1132,7 @@ impl Platform for MacWindow {
         let window = self.state.window.borrow_mut().take();
         let view = self.state.view.borrow_mut().take();
         self.state.last_mouse.borrow_mut().take();
+        self.state.last_press.borrow_mut().take();
         if let Some(window) = window {
             window.setDelegate(None);
             window.orderOut(None);
@@ -1280,6 +1288,27 @@ impl Platform for MacWindow {
             } else {
                 window.deminiaturize(None);
             }
+        }
+    }
+
+    /// What the app asks of its window from its content (`WindowDraggableArea`'s move): dragged by the Window Server
+    /// from the primary button's press that started it (`performWindowDragWithEvent:`: it returns at once and the
+    /// release may never reach the view, so the press is let go here), minimized, zoomed or unzoomed, closed (the
+    /// app's close request, as the close button's); macOS has no window manager's menu: nothing then.
+    fn window_action(&mut self, action: WindowAction, _x: f32, _y: f32) {
+        let Some(window) = self.window() else { return };
+        match action {
+            WindowAction::Move => {
+                let Some(event) = self.state.last_press.borrow().clone() else { return };
+                window.performWindowDragWithEvent(&event);
+                let (x, y) = self.state.last_point.get();
+                let (modifiers, time) = (modifiers_of(&event), time_of(&event));
+                self.state.push(Event::MouseUp { x, y, button: MouseButton::Left, modifiers, time });
+            }
+            WindowAction::Minimize => window.miniaturize(None),
+            WindowAction::ToggleMaximize => window.zoom(None),
+            WindowAction::Close => self.state.push(Event::CloseRequest),
+            WindowAction::Menu => {}
         }
     }
 

@@ -432,7 +432,8 @@ impl<P: Platform> AppCore<P> {
         self.title_bar.clone()
     }
 
-    /// What the title bar asks of the window, at `at` (px in the window): to the platform, in its points.
+    /// What the title bar (or a `WindowDraggableArea`) asks of the window, at `at` (px in the window): to the
+    /// platform, in its points.
     pub fn window_action(&mut self, action: WindowAction, at: Offset) {
         let k = 1.0 / self.point_to_px;
         self.platform.window_action(action, at.x * k, at.y * k);
@@ -441,6 +442,11 @@ impl<P: Platform> AppCore<P> {
     /// What the title bar asked while the host was busy, done in order (C++'s WindowFrame called the platform from
     /// inside the host; here the platform is the core's, so the bar's requests wait for the host to be done).
     fn do_window_actions(&mut self) {
+        // (A `Window`'s content's moves first: `WindowDraggableArea`'s.)
+        if let Kind::Window(request) = &self.kind {
+            let moves = request.take_moves();
+            self.window_actions.borrow_mut().extend(moves.into_iter().map(|at| (WindowAction::Move, at)));
+        }
         let asked = std::mem::take(&mut *self.window_actions.borrow_mut());
         for (action, at) in asked {
             self.window_action(action, at);

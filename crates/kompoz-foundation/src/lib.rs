@@ -14,6 +14,7 @@
 //! transformations —, keyboard options and actions, key mappings), and Compose for desktop's extras: scrollbars
 //! ([`scrollbar`]: `VerticalScrollbar`, `HorizontalScrollbar`; their adapters [`v2`]), context menus
 //! ([`context_menu`]: `ContextMenuArea`; texts' own: [`text::context_menu_area`]), `TooltipArea` ([`tooltip_area`]),
+//! `WindowDraggableArea` ([`window`]),
 //! `Modifier.on_click` ([`on_click`]) and `Modifier.on_drag` of a [`pointer_matcher::PointerMatcher`]. Its modifiers
 //! extend `Modifier` through traits: `use kompoz_foundation::prelude::*`.
 
@@ -60,6 +61,7 @@ mod suspending_twins_tests;
 pub mod text;
 pub mod tooltip_area;
 pub mod v2;
+pub mod window;
 
 pub use background::BackgroundModifiers;
 pub use border::{BorderModifierNode, BorderModifiers};
@@ -170,6 +172,8 @@ pub mod prelude {
         remember_text_field_scroll_state, remember_text_field_vertical_scroll_state,
     };
     pub use crate::tooltip_area::{BoxWithTooltip, TooltipArea, TooltipPlacement};
+    // (stage 16 C2: Compose Desktop's androidx.compose.foundation.window.WindowDraggableArea)
+    pub use crate::window::WindowDraggableAreaScope;
     pub use crate::{
         BackgroundModifiers, BitmapImage, BorderModifiers, Canvas, ComposeFoundationFlags, Image, VectorImage,
     };

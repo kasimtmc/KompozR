@@ -1,0 +1,27 @@
+[package]
+name = "kompoz-zoomable"
+description = "KompozR's port of saket's telephoto (its zoomable module): Modifier.zoomable, rememberZoomableState, ZoomableState, ZoomSpec, ZoomableContentLocation, DoubleClickToZoomListener"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../kompoz-animation" }
+kompoz-coroutines = { path = "../kompoz-coroutines" }
+kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-ui = { path = "../kompoz-ui" }
+
+[dev-dependencies]
+kompoz-test = { path = "../kompoz-test" }
+
+# The C++ Kompoz's zoomable tests (zoomable_zooms_pans_and_keeps_the_content_in_bounds,
+# zoomable_content_location_and_saved_state), one thread, in sequence.
+[[test]]
+name = "zoomable"
+harness = false

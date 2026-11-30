@@ -49,6 +49,19 @@ pub use kompoz_placeholder as placeholder;
 pub use kompoz_shimmer as shimmer;
 pub use kompoz_sonner as sonner;
 pub use kompoz_unstyled as unstyled;
+// (stage 16 C2: Calvin-LL's Reorderable, Compose Multiplatform's SplitPane, JetBrains Jewel's LazyTree,
+// compose-data-table)
+pub use kompoz_datatable as datatable;
+pub use kompoz_jewel as jewel;
+pub use kompoz_reorderable as reorderable;
+pub use kompoz_splitpane as splitpane;
+// (stage 16 C2: saket's telephoto (zoomable), compose-ratingbar, KotStep, compose-fluent-ui's BreadcrumbBar,
+// skydoves' colorpicker-compose)
+pub use kompoz_colorpicker as colorpicker;
+pub use kompoz_fluent as fluent;
+pub use kompoz_kotstep as kotstep;
+pub use kompoz_ratingbar as ratingbar;
+pub use kompoz_zoomable as zoomable;
 // (WP4b: icons)
 pub use kompoz_material_icons_extended as material_icons_extended;
 pub use kompoz_material_ripple as material_ripple;
@@ -180,6 +193,19 @@ pub mod prelude {
     pub use kompoz_shimmer::prelude::*;
     pub use kompoz_sonner::prelude::*;
     pub use kompoz_unstyled::prelude::*;
+    // (stage 16 C2: sh.calvin.reorderable, org.jetbrains.compose.splitpane, org.jetbrains.jewel.foundation.lazy.tree,
+    // com.seanproctor.datatable)
+    pub use kompoz_datatable::prelude::*;
+    pub use kompoz_jewel::prelude::*;
+    pub use kompoz_reorderable::prelude::*;
+    pub use kompoz_splitpane::prelude::*;
+    // (stage 16 C2: me.saket.telephoto.zoomable, com.gowtham.ratingbar, io.github.binayshaw7777.kotstep(.v3),
+    // io.github.composefluent.component (BreadcrumbBar), com.github.skydoves.colorpicker.compose)
+    pub use kompoz_colorpicker::prelude::*;
+    pub use kompoz_fluent::prelude::*;
+    pub use kompoz_kotstep::prelude::*;
+    pub use kompoz_ratingbar::prelude::*;
+    pub use kompoz_zoomable::prelude::*;
     // (WP8: adaptive — androidx.compose.material3.adaptive{,.layout,.navigation}, androidx.window.core.layout,
     // androidx.compose.material3.adaptive.navigationsuite)
     pub use kompoz_material3_adaptive::prelude::*;

@@ -28,7 +28,7 @@ use super::tray::TrayRequest;
 use crate::alignment::Alignment;
 use crate::draw::Painter;
 use crate::input::KeyEvent;
-use kompoz_graphics::{Dp, DpSize, IntOffset};
+use kompoz_graphics::{Dp, DpSize, IntOffset, Offset};
 use kompoz_runtime::{
     DisposableEffect, KompozitionLocal, KompozitionLocalContext, MutableState, SavedValue, Saver, SideEffect,
     current_kompozition_local_context, kompozable, kompozable_block, mutable_confined_state_of,
@@ -420,6 +420,9 @@ pub struct WindowRequest {
     /// Bumped as its properties change (the platform's window follows).
     version: Cell<u64>,
     menu_bar: MenuBarSlot,
+    /// Moves its content asked for (`WindowDraggableArea`'s drags: where each began, px in the window), for the
+    /// platform's app core to hand to the window manager once the host is done.
+    moves: RefCell<Vec<Offset>>,
 }
 
 /// A window's menu bar ([`FrameWindowScope::MenuBar`]): its menus as last composed (their callbacks the latest),
@@ -468,6 +471,7 @@ impl WindowRequest {
             locals: mutable_confined_state_of(locals),
             version: Cell::new(0),
             menu_bar: MenuBarSlot::new(),
+            moves: RefCell::new(Vec::new()),
         }
     }
 
@@ -515,6 +519,16 @@ impl WindowRequest {
     /// Bumped as its properties change.
     pub fn version(&self) -> u64 {
         self.version.get()
+    }
+    /// The window to be moved by the window manager with the pointer (or finger) that pressed on it, a drag having
+    /// begun at `at` (px in the window): what `WindowDraggableArea` asks (Compose Desktop moves an AWT window by
+    /// hand; a window manager's move is what every platform here offers, and the only one Wayland's has).
+    pub fn request_move(&self, at: Offset) {
+        self.moves.borrow_mut().push(at);
+    }
+    /// The moves asked since the last call (the app core's, after the host's events).
+    pub fn take_moves(&self) -> Vec<Offset> {
+        std::mem::take(&mut *self.moves.borrow_mut())
     }
 
     // ---- Its menu bar ----

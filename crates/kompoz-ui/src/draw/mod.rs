@@ -16,6 +16,7 @@ mod layer_draw;
 pub mod modifiers;
 pub mod painter;
 mod picture;
+mod recompose_highlighter;
 pub mod scope;
 mod style;
 mod text;

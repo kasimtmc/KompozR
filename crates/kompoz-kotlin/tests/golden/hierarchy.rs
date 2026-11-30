@@ -545,7 +545,7 @@ pub trait StepperOpen: ::kompoz::runtime::kt::KtObject {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::named_args!({
-            self.set_total(self.total() + self.step());
+            self.set_total(self.total() + self.r#step());
         })
     }
     fn tick(&self) {

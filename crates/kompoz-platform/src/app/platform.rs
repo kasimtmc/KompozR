@@ -255,7 +255,8 @@ pub trait Platform {
     fn pixel_size(&self) -> (i32, i32);
     /// Resizes the window (in points).
     fn set_window_size(&mut self, width: i32, height: i32);
-    /// What KompozR's title bar asks ([`Metrics::title_bar`]); (x, y): where, in points.
+    /// What KompozR's title bar asks ([`Metrics::title_bar`]), or a `WindowDraggableArea` (a move); (x, y): where, in
+    /// points. (None on the platforms of one window the app doesn't move: Android, the web.)
     fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
         let _ = (action, x, y);
     }

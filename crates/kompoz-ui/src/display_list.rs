@@ -93,6 +93,14 @@ fn empty(r: Rect) -> bool {
     r.width() <= 0.0 || r.height() <= 0.0
 }
 
+/// What is left of a shape in the clip, thinner than 1/256 px, changes no pixel: counted as nothing, so that the same
+/// shape moved (a node kept, replayed further on) and drawn afresh there, a float's rounding apart at the clip's edge,
+/// come out the same (one drew a text 3.8e-6 px tall where the other culled it, and a list scrolled by fractions of a
+/// px failed its keep check). Culling, `shows` and `quick_reject` go by it (the C++ Kompoz's c669204).
+fn invisible(area: Rect) -> bool {
+    area.width() <= 1.0 / 256.0 || area.height() <= 1.0 / 256.0
+}
+
 fn overlaps(a: Rect, b: Rect) -> bool {
     a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
@@ -862,7 +870,7 @@ impl DisplayList {
         let reach = local.inflate(pad);
         // Two pixels more: anti-aliased edges, and backends snapping to whole pixels.
         let area = intersect(s.m.map_rect(reach).inflate(2.0), s.clip);
-        if empty(area) && !self.shows(reach) {
+        if invisible(area) && !self.shows(reach) {
             // Clipped away: it changes no pixel (kept in a layer if it shows there at rest). (A shadow's reach is
             // from the light, not moved with its node.)
             if self.keep_nodes {
@@ -879,8 +887,8 @@ impl DisplayList {
     /// What reaches `reach` (px where drawn) shows on the screen, now or at rest (`draw()`'s test).
     fn shows(&self, reach: Rect) -> bool {
         let s = self.state();
-        !empty(intersect(s.m.map_rect(reach).inflate(2.0), s.clip))
-            || !empty(intersect(s.rest_m.map_rect(reach).inflate(2.0), s.rest_clip))
+        !invisible(intersect(s.m.map_rect(reach).inflate(2.0), s.clip))
+            || !invisible(intersect(s.rest_m.map_rect(reach).inflate(2.0), s.rest_clip))
     }
 
     /// Records text (any kind of it) whose glyphs may reach `blur` further: what it touches is its glyphs' ink
@@ -2180,8 +2188,8 @@ impl GraphicsContext for DisplayList {
 
     fn quick_reject(&self, rect: Rect) -> bool {
         let s = self.state();
-        let rejected = empty(intersect(s.m.map_rect(rect).inflate(1.0), s.clip))
-            && empty(intersect(s.rest_m.map_rect(rect).inflate(1.0), s.rest_clip));
+        let rejected = invisible(intersect(s.m.map_rect(rect).inflate(1.0), s.clip))
+            && invisible(intersect(s.rest_m.map_rect(rect).inflate(1.0), s.rest_clip));
         if self.keep_nodes {
             self.event(if rejected { EventKind::Rejected(rect) } else { EventKind::Accepted(rect) });
         }

@@ -34,6 +34,18 @@ kompoz-placeholder = { path = "../kompoz-placeholder" }
 kompoz-shimmer = { path = "../kompoz-shimmer" }
 kompoz-sonner = { path = "../kompoz-sonner" }
 kompoz-unstyled = { path = "../kompoz-unstyled" }
+# (stage 16 C2: Calvin-LL's Reorderable, Compose Multiplatform's SplitPane, Jewel's LazyTree, compose-data-table)
+kompoz-datatable = { path = "../kompoz-datatable" }
+kompoz-jewel = { path = "../kompoz-jewel" }
+kompoz-reorderable = { path = "../kompoz-reorderable" }
+kompoz-splitpane = { path = "../kompoz-splitpane" }
+# (stage 16 C2: saket's telephoto (zoomable), a914-gowtham's compose-ratingbar, binayshaw7777's KotStep,
+# compose-fluent-ui's BreadcrumbBar, skydoves' colorpicker-compose)
+kompoz-colorpicker = { path = "../kompoz-colorpicker" }
+kompoz-fluent = { path = "../kompoz-fluent" }
+kompoz-kotstep = { path = "../kompoz-kotstep" }
+kompoz-ratingbar = { path = "../kompoz-ratingbar" }
+kompoz-zoomable = { path = "../kompoz-zoomable" }
 kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
 # (WP4b: icons)
 kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended" }
@@ -401,4 +413,16 @@ harness = false
 # multiplatform's sample and README), over an engine of the test's.
 [[test]]
 name = "kotlin_webview"
+harness = false
+
+# (stage 16 C2) The C++ Kompoz's Kotlin-syntax tests of zoomable content, rating bars, steppers, breadcrumbs and color
+# pickers (kompozable_tests.cpp).
+[[test]]
+name = "kotlin_widget_components"
+harness = false
+
+# (stage 16 C2) The C++ Kompoz's Kotlin-syntax tests of reorderable lists and grids, split panes, trees and data tables
+# (kompozable_tests.cpp).
+[[test]]
+name = "kotlin_layout_components"
 harness = false

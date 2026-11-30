@@ -3653,4 +3653,38 @@ tests!(
     a_picture_replays_what_was_drawn_into_it,
     a_cache_reads_and_records_what_it_builds,
     drawn_texts_are_the_texts_drawn,
+    recompose_highlighter_counts_compositions,
 );
+
+// The C++ Kompoz's rekompoz_highlighter_counts_compositions (android/snippets' RecomposeHighlighter): the border's
+// count is its layout's compositions — the box's emitted by the scope that recomposes, the text's skipped.
+fn recompose_highlighter_counts_compositions() {
+    let tick = mutable_state_of(0);
+    let t = tick.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let t = t.clone();
+        Column(
+            content = move || {
+                Box(modifier = Modifier.size(10.dp()).recompose_highlighter().test_tag("box"));
+                BasicText(format!("tick={}", t.get()));
+                Fixed();
+            },
+        );
+    }));
+    let first = rule.draw();
+    assert!(first.stroke_colors.contains(&Color::from_argb(0xFF00_00FF))); // once: blue
+    tick.set(1);
+    rule.wait_for_idle();
+    tick.set(2);
+    rule.wait_for_idle();
+    assert_eq!(rule.on_node_with_tag("box").layout_node().compositions(), 3); // emitted by the root scope
+    assert_eq!(rule.on_node_with_tag("fixed").layout_node().compositions(), 1); // its own scope was skipped
+    let after = rule.draw();
+    let third = lerp_color(Color::new(1.0, 1.0, 0.0, 0.8), Color::new(1.0, 0.0, 0.0, 0.5), 0.02);
+    assert!(after.stroke_colors.contains(&third), "{:?}", after.stroke_colors);
+}
+
+#[kompozable]
+fn Fixed() {
+    BasicText("fixed", modifier = Modifier.recompose_highlighter().test_tag("fixed"));
+}

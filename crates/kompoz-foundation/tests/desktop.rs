@@ -706,6 +706,7 @@ fn on_drag_follows_the_matched_pointer() {
 }
 
 tests!(
+    window_draggable_area_moves_its_window_from_a_drag,
     on_drag_follows_the_matched_pointer,
     value_based_field_has_its_context_menu_and_scrollbar,
     scrollbars_show_where_the_content_is_and_move_it,
@@ -713,3 +714,55 @@ tests!(
     tooltip_area_shows_by_the_mouse_after_a_moment,
     right_click_opens_context_menus,
 );
+
+// Compose Desktop's WindowDraggableArea: a click doesn't move the window; a drag past the slop asks the window
+// manager to move it once, from where it began (px in the window: the area 40 px down); outside the area nothing.
+fn window_draggable_area_moves_its_window_from_a_drag() {
+    use kompoz_ui::window::{ComposeWindow, FrameWindowScope, WindowProperties, WindowRequest, WindowState};
+    let request = Rc::new(WindowRequest::new(
+        WindowProperties::default(),
+        WindowState::default(),
+        Rc::new(|| {}),
+        Rc::new(|_: &FrameWindowScope| {}),
+        Default::default(),
+    ));
+    let r = request.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let scope = FrameWindowScope::new(ComposeWindow::new(&r));
+            Column(
+                content = || {
+                    Box(modifier = Modifier.size_wh(100.dp(), 40.dp()));
+                    scope.WindowDraggableArea(
+                        modifier = Modifier.size_wh(200.dp(), 50.dp()).test_tag("başlık"),
+                        content = || {
+                            BasicText("Başlık");
+                        },
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    );
+    click(&rule, at(50.0, 60.0));
+    assert!(request.take_moves().is_empty(), "a click isn't a move");
+    rule.host().pointer_down(at(50.0, 60.0), -1, 0, PointerType::Mouse);
+    for i in 1..=6 {
+        rule.advance_frame();
+        rule.host().pointer_move(at(50.0 + i as f32 * 5.0, 60.0), -1, 0);
+    }
+    rule.host().pointer_up(at(80.0, 60.0), -1, 0);
+    rule.advance_frame();
+    let moves = request.take_moves();
+    assert_eq!(moves.len(), 1, "{moves:?}");
+    assert!((moves[0].y - 60.0).abs() < 1.0 && moves[0].x > 50.0 && moves[0].x < 80.0, "{moves:?}");
+    rule.host().pointer_move(at(50.0, 20.0), -1, 0); // (the mouse comes there first, as a platform's does)
+    rule.host().pointer_down(at(50.0, 20.0), -1, 0, PointerType::Mouse);
+    for i in 1..=6 {
+        rule.advance_frame();
+        rule.host().pointer_move(at(50.0 + i as f32 * 5.0, 20.0), -1, 0);
+    }
+    rule.host().pointer_up(at(80.0, 20.0), -1, 0);
+    rule.advance_frame();
+    assert!(request.take_moves().is_empty(), "outside the area");
+}

@@ -77,6 +77,18 @@ const API_CRATES: &[&str] = &[
     "kompoz-unstyled",
     // (stage 16: compose-webview-multiplatform's WebView)
     "kompoz-webview",
+    // (stage 16 C2: Reorderable, SplitPane, Jewel's LazyTree, compose-data-table)
+    "kompoz-reorderable",
+    "kompoz-splitpane",
+    "kompoz-jewel",
+    "kompoz-datatable",
+    // (stage 16 C2: telephoto's zoomable, compose-ratingbar, KotStep, compose-fluent-ui's BreadcrumbBar,
+    // colorpicker-compose)
+    "kompoz-zoomable",
+    "kompoz-ratingbar",
+    "kompoz-kotstep",
+    "kompoz-fluent",
+    "kompoz-colorpicker",
     "kompoz-test",
 ];
 

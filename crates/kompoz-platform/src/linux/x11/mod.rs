@@ -48,8 +48,8 @@ use super::desktop::{DesktopServices, open_uri};
 use super::event_loop::{EventLoop, Waker};
 use super::sys::{self, PollFd};
 use crate::app::{
-    AppConfig, AppContent, AppWindows, DisplayPlatform, Event, MenuBarShown, Metrics, Platform, TrayIcon, TrayImage,
-    TrayMenuItem, WindowSpec,
+    AppConfig, AppContent, AppWindows, DisplayPlatform, Event, MenuBarShown, Metrics, MouseButton, Platform, TrayIcon,
+    TrayImage, TrayMenuItem, WindowAction, WindowSpec,
 };
 use crate::linux::transfer::{Payload, X11_TEXT_TYPES};
 use crate::system::{log, preferred_language};
@@ -218,6 +218,8 @@ atoms! {
     _NET_WM_STATE_ABOVE = c"_NET_WM_STATE_ABOVE",
     _NET_WM_STATE_SKIP_TASKBAR = c"_NET_WM_STATE_SKIP_TASKBAR",
     _NET_WM_STATE_SKIP_PAGER = c"_NET_WM_STATE_SKIP_PAGER",
+    _NET_WM_MOVERESIZE = c"_NET_WM_MOVERESIZE",
+    _GTK_SHOW_WINDOW_MENU = c"_GTK_SHOW_WINDOW_MENU",
     _NET_WORKAREA = c"_NET_WORKAREA",
     _NET_ACTIVE_WINDOW = c"_NET_ACTIVE_WINDOW",
     _NET_WM_ICON = c"_NET_WM_ICON",
@@ -1307,6 +1309,67 @@ impl X11Platform {
         }
     }
 
+    /// What the app asks of its window from its content (`WindowDraggableArea`'s move; the actions of KompozR's own
+    /// title bar where one is drawn): moved by the window manager with the pointer or finger last pressed on it
+    /// (EWMH's `_NET_WM_MOVERESIZE`, as GTK and Qt begin a move: the press's grab let go first, the window manager
+    /// taking the pointer, so the press is let go here too — its release never comes), minimized, maximized or
+    /// restored, closed (as the window manager's close: the app's close request), the window manager's menu
+    /// (`_GTK_SHOW_WINDOW_MENU`, which KWin, Mutter and others read).
+    fn act(&mut self, action: WindowAction, x: f32, y: f32) {
+        let window = self.window();
+        if window == NONE {
+            return;
+        }
+        let a = self.shared.atoms;
+        let d = self.shared.display.clone();
+        let mask = ffi::SUBSTRUCTURE_NOTIFY_MASK | ffi::SUBSTRUCTURE_REDIRECT_MASK;
+        // (Where the pointer is on the screen: the press's own place, else the window's point given.)
+        let root = self.pointer.map(|p| (p.root.0 as c_long, p.root.1 as c_long)).or_else(|| {
+            d.translate_coordinates(window, d.root(), x as i32, y as i32).map(|(x, y)| (x as c_long, y as c_long))
+        });
+        match action {
+            WindowAction::Move => {
+                let (Some((rx, ry)), Some(at)) = (root, self.pointer) else { return };
+                if let drag::Follow::Mouse { device } = at.follow {
+                    d.xi_ungrab_device(device, ffi::CURRENT_TIME);
+                }
+                // (8: _NET_WM_MOVERESIZE_MOVE; the first button; 1: a normal application asks)
+                d.send_client_message(d.root(), window, a._NET_WM_MOVERESIZE, [rx, ry, 8, 1, 1], mask);
+                d.flush();
+                let (wx, wy) =
+                    d.translate_coordinates(d.root(), window, rx as i32, ry as i32).unwrap_or((x as i32, y as i32));
+                let time = sys::monotonic_now();
+                self.win.events.push_back(match at.follow {
+                    drag::Follow::Mouse { .. } => Event::MouseUp {
+                        x: wx as f32,
+                        y: wy as f32,
+                        button: MouseButton::Left,
+                        modifiers: input::modifiers_of(at.mods),
+                        time,
+                    },
+                    drag::Follow::Touch { touch, .. } => {
+                        Event::TouchUp { pointer: touch as i64, x: wx as f32, y: wy as f32, time }
+                    }
+                });
+            }
+            WindowAction::Minimize => self.set_minimized(true),
+            WindowAction::ToggleMaximize => {
+                let maximized = self.win.placement == WindowPlacement::Maximized;
+                self.set_placement(if maximized { WindowPlacement::Floating } else { WindowPlacement::Maximized });
+            }
+            WindowAction::Close => self.win.events.push_back(Event::CloseRequest),
+            WindowAction::Menu => {
+                let Some((rx, ry)) = root else { return };
+                let device = match self.pointer.map(|p| p.follow) {
+                    Some(drag::Follow::Mouse { device } | drag::Follow::Touch { device, .. }) => device as c_long,
+                    None => 0,
+                };
+                d.send_client_message(d.root(), window, a._GTK_SHOW_WINDOW_MENU, [device, rx, ry, 0, 0], mask);
+                d.flush();
+            }
+        }
+    }
+
     /// A `_NET_WM_STATE` change asked of the window manager (EWMH: 1 adds, 0 removes the states).
     fn ask_wm_state(&self, add: bool, first: Atom, second: Atom) {
         let (d, a) = (self.display(), self.shared.atoms);
@@ -1702,6 +1765,10 @@ impl Platform for X11Platform {
         }
     }
 
+    fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
+        self.act(action, x, y);
+    }
+
     /// To the front with the focus: EWMH's `_NET_ACTIVE_WINDOW` (from an application: source 1), the last input's
     /// time.
     fn to_front(&mut self) {
@@ -1927,6 +1994,9 @@ impl Platform for X11Window {
     }
     fn set_position(&mut self, x: i32, y: i32) {
         self.on().set_position(x, y);
+    }
+    fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
+        self.on().act(action, x, y);
     }
     fn to_front(&mut self) {
         self.on().to_front();

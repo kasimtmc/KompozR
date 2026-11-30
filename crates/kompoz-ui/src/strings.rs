@@ -76,6 +76,14 @@ pub struct Strings {
     pub decimal_separator: String,
     /// What a WebView shows where its platform has no engine to show pages with (C++'s `webViewUnavailable`).
     pub web_view_unavailable: String,
+    /// (stage 16 C2) A stepper's step (KotStep), said for its indicator, and its state.
+    pub step: String,
+    pub step_not_completed: String,
+    pub step_current: String,
+    pub step_completed: String,
+    /// A data table's sorted column, said of its header (DataTable).
+    pub sorted_ascending: String,
+    pub sorted_descending: String,
 }
 
 impl Strings {
@@ -124,6 +132,12 @@ impl Strings {
             error: s("Error"),
             decimal_separator: s("."),
             web_view_unavailable: s("Web pages can't be shown here"),
+            step: s("Step"),
+            step_not_completed: s("Not completed"),
+            step_current: s("Current step"),
+            step_completed: s("Completed"),
+            sorted_ascending: s("Sorted ascending"),
+            sorted_descending: s("Sorted descending"),
         }
     }
 
@@ -172,6 +186,12 @@ impl Strings {
             error: s("Hata"),
             decimal_separator: s(","),
             web_view_unavailable: s("Web sayfaları burada gösterilemiyor"),
+            step: s("Adım"),
+            step_not_completed: s("Tamamlanmadı"),
+            step_current: s("Şimdiki adım"),
+            step_completed: s("Tamamlandı"),
+            sorted_ascending: s("Artan sırada"),
+            sorted_descending: s("Azalan sırada"),
         }
     }
 
