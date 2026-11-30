@@ -1,6 +1,6 @@
-//! The host's focus (Compose's FocusOwnerImpl and FocusInvalidationManager): the active target, moving and
-//! clearing the focus, focus search from the root of the window that has it, key and rotary events along the
-//! focused path, and the invalidations worked off after each frame.
+//! A window's focus (Compose's FocusOwnerImpl and FocusInvalidationManager): the active target, moving and
+//! clearing the focus, focus search from the window's root, key and rotary events along the focused path, and the
+//! invalidations worked off after each frame.
 
 use super::search::{custom_focus_search, focus_search, scoped_active};
 use super::target::{
@@ -17,13 +17,17 @@ use std::rc::{Rc, Weak};
 
 type WeakCell = Weak<NodeCell<dyn ModifierNode>>;
 
-/// The host's focus state (Compose's FocusOwner): which target has the focus, whether it is captured, the targets
-/// and event nodes whose focus is to be worked out again, the keys down. Each window's root (the host's, each
-/// popup's) has a root target that never takes the focus; search starts at the root of the window on top that
-/// takes the focus (a focusable popup's, a dialog's), else the host's.
+/// A window's focus state (Compose's FocusOwner): which target of the window has the focus, whether it is
+/// captured, the targets and event nodes whose focus is to be worked out again, the keys down. Each window has one
+/// (Compose's owner per window: the host's, and each popup's and dialog's, as Android's windows and Compose for
+/// desktop's scene layers): a focusable popup takes the keys while it is on top, the focus below it staying where
+/// it was. Its root (the host's, a popup's root layout) has a root target that never takes the focus; search starts
+/// there.
 #[derive(Default)]
 pub struct FocusOwner {
     pub(crate) owner: RefCell<Weak<Owner>>,
+    /// A popup's or a dialog's root layout (none: the host's window, its owner's root).
+    pub(crate) window_root: RefCell<Weak<LayoutNode>>,
     active: RefCell<Option<WeakCell>>,
     captured: Cell<bool>,
     pending_targets: RefCell<Vec<WeakCell>>,
@@ -34,7 +38,18 @@ pub struct FocusOwner {
 
 impl FocusOwner {
     fn owner(&self) -> Option<Rc<Owner>> {
-        self.owner.borrow().upgrade()
+        match self.window_root.borrow().upgrade() {
+            Some(root) => root.owner(),
+            None => self.owner.borrow().upgrade(),
+        }
+    }
+
+    /// Its window's root layout: a popup's or a dialog's root, else the host's.
+    fn root_layout(&self) -> Option<Rc<LayoutNode>> {
+        match self.window_root.borrow().upgrade() {
+            Some(root) => Some(root),
+            None => self.owner.borrow().upgrade()?.root(),
+        }
     }
 
     /// The target with the focus, if it is attached (Compose's `activeFocusTargetNode`).
@@ -100,14 +115,9 @@ impl FocusOwner {
         self.captured.set(captured);
     }
 
-    /// The root target search starts at (Compose's `rootFocusNode`): the top focusable popup's or dialog's, else
-    /// the host window's.
+    /// The root target search starts at (Compose's `rootFocusNode`): its window's.
     pub(crate) fn root_focus_node(&self) -> Option<NodeRc> {
-        let owner = self.owner()?;
-        match owner.top_focusable_popup() {
-            Some(popup) => root_target_of(&popup),
-            None => root_target_of(&owner.root()?),
-        }
+        root_target_of(&self.root_layout()?)
     }
 
     /// The root target of the window the active target is in.
@@ -117,7 +127,7 @@ impl FocusOwner {
     }
 
     fn layout_direction(&self) -> LayoutDirection {
-        self.owner().and_then(|o| o.root()).map_or(LayoutDirection::Ltr, |r| r.layout_direction())
+        self.root_layout().map_or(LayoutDirection::Ltr, |r| r.layout_direction())
     }
 
     /// The state of the root target search starts at (Compose's `rootState`).
@@ -228,7 +238,7 @@ impl FocusOwner {
     }
 
     /// Searches `direction` (Compose's FocusOwnerImpl `focusSearch`): first the active target's custom
-    /// destination (when it is in the window on top), then from the root; none if called off.
+    /// destination (when it is in its window), then from the root; none if called off.
     pub(crate) fn focus_search(
         &self,
         direction: FocusDirection,

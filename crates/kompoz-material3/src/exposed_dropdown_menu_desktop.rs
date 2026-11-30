@@ -1,6 +1,7 @@
 //! The exposed dropdown menu's platform parts, as Compose for desktop's actuals (ExposedDropdownMenu.skiko.kt): the
 //! window's bounds (its container's size), following them as they change, and whether the menu's popup takes the
-//! focus by its anchor's type.
+//! focus by its anchor's type — or, where the popups follow Android ([`LocalWindowBehavior`]), Android's actual
+//! (ExposedDropdownMenu.android.kt) of that last one, whose popup also lets a touch outside it through.
 
 use crate::exposed_dropdown_menu::ExposedDropdownMenuAnchorType;
 use crate::internal::accessibility_service_state_provider::remember_accessibility_service_state;
@@ -8,7 +9,7 @@ use kompoz_coroutines::{LaunchedEffect, snapshot_flow};
 use kompoz_graphics::{IntOffset, IntRect};
 use kompoz_runtime::{kompozable, remember_keyed};
 use kompoz_ui::platform::{LocalWindowInfo, WindowInfo};
-use kompoz_ui::window::PopupProperties;
+use kompoz_ui::window::{LocalWindowBehavior, PopupProperties, WindowBehavior};
 
 /// The window's bounds (Compose's internal `expect class WindowBoundsCalculator`, Compose for desktop's actual: its
 /// window info's container size).
@@ -44,9 +45,12 @@ pub(crate) fn OnPlatformWindowBoundsChange(block: impl Fn() + 'static) {
     });
 }
 
-/// The menu's popup properties for its anchor's type (Compose's internal `popupPropertiesForAnchorType`, Compose for
-/// desktop's actual): not focusable — so that typing stays with the input method — where typing is needed (an
-/// editable primary anchor, or a secondary one with no accessibility service on), unless `always_focusable`.
+/// The menu's popup properties for its anchor's type (Compose's internal `popupPropertiesForAnchorType`): not
+/// focusable — so that typing stays with the input method — where typing is needed (an editable primary anchor, or
+/// a secondary one with no accessibility service on), unless `always_focusable` (Compose for desktop's actual). On
+/// Android also not touch modal while no accessibility service is on (Android's actual: FLAG_NOT_TOUCH_MODAL, so
+/// that a touch outside the menu reaches what is under it as it dismisses the menu; with a service on, the menu is
+/// touch modal so that the accessibility focus can go into it).
 #[kompozable]
 pub(crate) fn popup_properties_for_anchor_type(
     anchor_type: ExposedDropdownMenuAnchorType,
@@ -58,5 +62,13 @@ pub(crate) fn popup_properties_for_anchor_type(
     // in order to prevent stealing focus from the input method.
     let ime_required = anchor_type == ExposedDropdownMenuAnchorType::PrimaryEditable
         || (anchor_type == ExposedDropdownMenuAnchorType::SecondaryEditable && !a11y_services_enabled);
-    PopupProperties { focusable: !ime_required || always_focusable, ..PopupProperties::default() }
+    let focusable = !ime_required || always_focusable;
+    match LocalWindowBehavior.current() {
+        WindowBehavior::Desktop => PopupProperties { focusable, ..PopupProperties::default() },
+        // In order for a11y focus to jump to the menu when opened, it needs to be
+        // focusable and touch modal (NOT_FOCUSABLE and NOT_TOUCH_MODAL are *not* set).
+        WindowBehavior::Android => {
+            PopupProperties { focusable, touch_modal: a11y_services_enabled, ..PopupProperties::default() }
+        }
+    }
 }

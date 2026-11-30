@@ -257,7 +257,8 @@ pub struct KompozHost {
     font_family_resolver: Rc<RefCell<Rc<dyn FontFamilyResolver>>>,
     /// The input package's state.
     pub input: RefCell<InputState>,
-    /// The focus: the active target, moving and clearing it, key dispatch.
+    /// The host window's focus: its active target, moving and clearing it, key dispatch. Each popup and dialog
+    /// has its own ([`active_focus`](Self::active_focus): the one taking the keys).
     pub focus: Rc<FocusOwner>,
     /// The popups' and dialogs' roots.
     pub overlays: Overlays,
@@ -372,6 +373,7 @@ impl KompozHost {
         let overlays = Overlays { owner: Rc::downgrade(&owner) };
         let autofill = crate::autofill::HostAutofillManager::new(platform.clone());
         owner.set_autofill(autofill.clone());
+        let ime_owner = Rc::downgrade(&owner);
         let host = KompozHost {
             owner,
             root: root.clone(),
@@ -386,7 +388,7 @@ impl KompozHost {
             environment,
             window_info: WindowInfo::default(),
             input_mode_manager: InputModeManager::default(),
-            ime_controller: ImeController::new(platform.clone(), system_insets.clone(), Some(Rc::downgrade(&focus))),
+            ime_controller: ImeController::new(platform.clone(), system_insets.clone(), Some(ime_owner)),
             system_insets,
             saveable: SaveableStateRegistry::new(None),
             viewport: Cell::new(IntSize::Zero),
@@ -788,7 +790,7 @@ impl KompozHost {
                 Snapshot::send_apply_notifications();
                 self.owner.snapshot_observer().process_changes();
                 // (focus targets whose properties read what changed, worked out)
-                self.focus.process_invalidations();
+                self.process_focus_invalidations();
                 if self.handle.invalid.swap(false, Ordering::AcqRel) {
                     self.generation.set(self.generation.get() + 1);
                     composition.invalidate_all();
@@ -801,7 +803,7 @@ impl KompozHost {
                 if recomposed {
                     self.owner.run_end_apply_listeners();
                     // (the focus nodes the composition changed, worked out: Compose's FocusInvalidationManager)
-                    self.focus.process_invalidations();
+                    self.process_focus_invalidations();
                     // (what the composition's own snapshot changed reaches the layout's readers too)
                     self.owner.snapshot_observer().process_changes();
                 }
@@ -813,8 +815,10 @@ impl KompozHost {
                 }
                 self.owner.measure_and_layout();
                 self.owner.dispatch_on_positioned_callbacks();
-                self.focus.process_invalidations();
-                self.focus.prune();
+                self.process_focus_invalidations();
+                for focus in self.owner.focus_owners() {
+                    focus.prune();
+                }
                 if global_snapshot_changed() || self.owner.snapshot_observer().has_pending() {
                     continue;
                 }
@@ -919,7 +923,7 @@ impl KompozHost {
             || self.owner.has_pending_measure_or_layout()
             || self.dispatcher.has_ready()
             || self.dispatcher.has_frame_waiters()
-            || self.focus.has_pending_invalidation()
+            || self.has_pending_focus_invalidation()
             || !self.handle.posted.lock().is_empty()
             || self.handle.invalid.load(Ordering::Acquire)
     }
@@ -941,7 +945,7 @@ impl KompozHost {
             || self.owner.snapshot_observer().has_pending()
             || self.owner.has_pending_measure_or_layout()
             || self.dispatcher.has_ready()
-            || self.focus.has_pending_invalidation()
+            || self.has_pending_focus_invalidation()
             || !self.handle.posted.lock().is_empty()
             || self.handle.invalid.load(Ordering::Acquire)
     }
@@ -1196,19 +1200,39 @@ impl KompozHost {
 
     // ---- Focus ----
 
-    /// The layout node of the focused target, if any.
+    /// The focus of the window taking the keys (Compose for desktop's scene's `focusedOwner`): the top focusable
+    /// popup's or dialog's, else the host window's.
+    pub fn active_focus(&self) -> Rc<FocusOwner> {
+        self.owner.active_focus().unwrap_or_else(|| self.focus.clone())
+    }
+
+    /// The focus invalidations of each window worked off.
+    fn process_focus_invalidations(&self) {
+        for focus in self.owner.focus_owners() {
+            focus.process_invalidations();
+        }
+    }
+
+    fn has_pending_focus_invalidation(&self) -> bool {
+        self.focus.has_pending_invalidation()
+            || (self.owner.has_popups() && self.owner.focus_owners().iter().any(|f| f.has_pending_invalidation()))
+    }
+
+    /// The layout node of the focused target of the window taking the keys, if any.
     pub fn focused_node(&self) -> Option<Rc<LayoutNode>> {
-        self.focus.focused_layout_node()
+        self.active_focus().focused_layout_node()
     }
 
-    /// Moves the focus (the focus manager's `move_focus`); whether it moved.
+    /// Moves the focus in the window taking the keys (Compose for desktop's scene focus manager's `moveFocus`);
+    /// whether it moved.
     pub fn move_focus(&self, direction: FocusDirection) -> bool {
-        self.focus.move_focus(direction)
+        self.active_focus().move_focus(direction)
     }
 
-    /// Takes the focus from where it is (the focus manager's `clear_focus`); whether it was cleared.
+    /// Takes the focus from where it is in the window taking the keys (the scene focus manager's `clearFocus`);
+    /// whether it was cleared.
     pub fn clear_focus(&self, force: bool) -> bool {
-        self.focus.clear_focus(force)
+        self.active_focus().clear_focus(force)
     }
 
     /// The window info's keyboard modifiers (what key events carry).

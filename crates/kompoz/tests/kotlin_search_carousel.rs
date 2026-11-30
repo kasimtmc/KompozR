@@ -501,7 +501,17 @@ fn search_bar_state_expands_full_screen_or_docked() {
     assert!(s.current_value() == SearchBarValue::Expanded);
     sb_escape(&rule);
     rule.wait_for_idle();
-    assert!(s.current_value() == SearchBarValue::Collapsed && host.overlay_count() == 0);
+    // The bar's field kept the focus of the main window while the expanded view had its own (Compose's owner per
+    // window), and Escape put the host in keyboard mode, where collapsing leaves the focus be
+    // (`shouldClearFocusOnCollapse` is for touch mode): its cursor handle (the tap's) is the one popup left.
+    assert!(s.current_value() == SearchBarValue::Collapsed && host.overlay_count() == 1);
+    rule.on_node_with_tag("bar-field").assert_is_focused();
+    let handle = kompoz::foundation::text::selection::SelectionHandleInfoKey;
+    assert!(rule.all_nodes(true).iter().any(|n| n.config().get(handle).is_some_and(|h| h.visible)));
+    // (the focus taken from it, as a mouse press elsewhere would: the handle goes)
+    assert!(host.clear_focus(false));
+    rule.wait_for_idle();
+    assert!(host.overlay_count() == 0);
     let ss = s.clone();
     sb_launch(&rule, async move { ss.snap_to(1.0).await });
     rule.advance_frame();
@@ -517,7 +527,9 @@ fn search_bar_state_expands_full_screen_or_docked() {
     let bar = sb_bounds(&rule, "bar");
     rule.on_node_with_tag("bar-field").perform_click();
     rule.wait_for_idle();
-    assert!(host.overlay_count() == 1 && s.current_value() == SearchBarValue::Expanded);
+    // (two: the docked view, and the cursor handle of the bar's field, tapped with its text in it, which keeps the
+    // main window's focus while the view's popup has its own)
+    assert!(host.overlay_count() == 2 && s.current_value() == SearchBarValue::Expanded);
     let first = sb_text_bounds(&rule, "Ankara");
     assert!(
         sb_near(first.left, bar.left, 0.5)
@@ -527,7 +539,11 @@ fn search_bar_state_expands_full_screen_or_docked() {
     );
     sb_tap(&rule, Offset::new(200.0, 750.0));
     rule.wait_for_idle();
-    assert!(s.current_value() == SearchBarValue::Collapsed && host.overlay_count() == 0);
+    assert!(s.current_value() == SearchBarValue::Collapsed && host.overlay_count() == 1);
+    // (collapsed in touch mode, the bar's field lets the focus go AnimationDelayMillis later, its handle with it)
+    rule.advance_time_by(100);
+    rule.wait_for_idle();
+    assert!(host.overlay_count() == 0);
 }
 
 /// C++ `full_screen_search_grows_out_of_its_bar_and_follows_the_back_gesture` in Kotlin: M15's
@@ -799,6 +815,12 @@ fn simple_search_bar_sample() {
     rule.wait_for_idle();
     rule.on_all_nodes_with_content_description("Back").on_last().perform_click();
     rule.wait_for_idle();
+    // The bar's field kept the main window's focus through the expanded view's life (Compose's owner per window):
+    // collapsed in touch mode it lets it go AnimationDelayMillis later, its cursor handle with it.
+    rule.on_node_with_content_description("Search").assert_is_focused();
+    rule.advance_time_by(100);
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("Search").assert_is_not_focused();
     assert!(rule.host().overlay_count() == 0);
 }
 

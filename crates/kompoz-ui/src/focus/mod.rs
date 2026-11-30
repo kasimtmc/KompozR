@@ -2,10 +2,13 @@
 //! requesters, restorers, focus events, the host's focus owner and the focus manager the locals give, and focus
 //! search — one-dimensional (Tab: placement order) and two-dimensional (arrows: Android's beam search).
 //!
-//! The focus is one target at a time, anywhere in the host: in its window, in a popup or a dialog. Each window's
-//! root has a root target that never takes it; search (Tab, arrows, `move_focus`) starts at the root of the window
-//! on top that takes the focus (a focusable popup's, a dialog's), else the host's, and keys go along the focused
-//! path when the focus is in that window (else to its root's key node). A node's focus methods are on its
+//! Each window has a focus of its own, as each of Compose's windows has its owner (Android's popup and dialog
+//! windows, Compose for desktop's scene layers): the host's window, each popup and each dialog keep one target
+//! each. Each window's root has a root target that never takes it; search (Tab, arrows, `move_focus`) starts at the
+//! root of the window. Keys go to the window on top that takes them (a focusable popup, a dialog; else the
+//! host's), along its focused path (else to its root's key node); the windows below keep their focus untold (no
+//! focus event when a focusable popup comes or goes: the anchor that opened a menu is still focused once it
+//! closes). A node's focus methods are on its
 //! [`NodeCx`] (`request_focus`, `focus_state`, `capture_focus`, …: Compose's FocusRequesterModifierNode and
 //! FocusTargetModifierNode functions).
 
@@ -160,15 +163,20 @@ fn self_and_children(cell: &NodeRc, kind: NodeKind) -> Vec<NodeRc> {
     if kind.is_in(cell.meta.self_kind_set.get()) { vec![cell.clone()] } else { children(cell, kind) }
 }
 
-/// The focus owner of the host `cell` is in.
+/// The focus owner of the window `cell` is in: its popup's or dialog's, else the host's.
 pub(crate) fn focus_owner_of(cell: &NodeRc) -> Option<Rc<FocusOwner>> {
-    cell.layout_node()?.owner()?.focus()
+    let layout = cell.layout_node()?;
+    let owner = layout.owner()?;
+    match layout.window_root().popup_spec() {
+        Some(spec) => Some(spec.focus.clone()),
+        None => owner.focus(),
+    }
 }
 
 /// A focus node of a chain changed (Compose's autoInvalidate of the focus kinds): a property node that says
 /// whether its targets can take the focus has them worked out again; an event node is told the state below it.
 pub(crate) fn on_focus_node_changed(node: &NodeRc, kinds: u32, _removed: bool) {
-    let Some(owner) = node.layout_node().and_then(|n| n.owner()).and_then(|o| o.focus()) else { return };
+    let Some(owner) = focus_owner_of(node) else { return };
     if NodeKind::FocusProperties.is_in(kinds) && specifies_can_focus(node) {
         for t in children(node, NodeKind::FocusTarget) {
             owner.schedule_target_invalidation(&t);
@@ -192,9 +200,25 @@ fn specifies_can_focus(node: &NodeRc) -> bool {
 }
 
 impl Owner {
-    /// The layout node of the target with the focus.
+    /// The focus of the window that takes the keys (Compose for desktop's scene's `focusedOwner`): the top
+    /// focusable popup's or dialog's, else the host's.
+    pub(crate) fn active_focus(&self) -> Option<Rc<FocusOwner>> {
+        match self.top_focusable_popup().and_then(|p| p.popup_spec()) {
+            Some(spec) => Some(spec.focus.clone()),
+            None => self.focus(),
+        }
+    }
+
+    /// The focus owners of its windows: the host's, then each popup's and dialog's, bottom first.
+    pub(crate) fn focus_owners(&self) -> Vec<Rc<FocusOwner>> {
+        let mut owners: Vec<Rc<FocusOwner>> = self.focus().into_iter().collect();
+        owners.extend(self.popup_roots().iter().filter_map(|r| r.popup_spec()).map(|s| s.focus.clone()));
+        owners
+    }
+
+    /// The layout node of the target with the focus in the window that takes the keys.
     pub(crate) fn focused_layout_node(&self) -> Option<Rc<LayoutNode>> {
-        self.focus()?.focused_layout_node()
+        self.active_focus()?.focused_layout_node()
     }
 }
 

@@ -20,9 +20,10 @@ use kompoz_runtime::*;
 use kompoz_test::{KompozTestRule, RecordingCanvas, has_role, has_test_tag};
 use kompoz_ui::graphics_context::CornerRadii;
 use kompoz_ui::input::{Key, KeyModifiers, PointerType};
+use kompoz_ui::platform::{AccessibilityServices, set_accessibility_services};
 use kompoz_ui::semantics::{Role, SemanticsProperties};
 use kompoz_ui::strings::{LocalStrings, Strings, is_rtl_language};
-use kompoz_ui::window::PopupProperties;
+use kompoz_ui::window::{LocalWindowBehavior, PopupProperties, WindowBehavior};
 use kompoz_ui::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -49,6 +50,7 @@ tests!(
     menus_take_an_offset_and_keep_their_margins_at_the_windows_edges,
     menus_take_their_properties_shapes_colors_and_paddings,
     the_keyboard_opens_walks_and_closes_an_exposed_menu_from_its_anchor,
+    on_android_an_exposed_menu_lets_a_tap_outside_through_unless_accessibility_is_on,
 );
 
 // ---- Helpers --------------------------------------------------------------------------------------------------
@@ -557,10 +559,10 @@ fn exposed_dropdown_menu_picks_an_option() {
     assert!(near(box_.bottom, 76.0, 0.5), "{box_:?}");
     // (the surface around the column: the column's 676 tall, 8 dp padded inside)
     assert!(near(menu.height(), 676.0, 0.5), "{menu:?}");
-    // Read-only: focused, but typing changes nothing.
+    // Read-only: focused (in the main window: the menu has its own focus), but typing changes nothing.
     rule.host().text_input("x");
     rule.wait_for_idle();
-    assert!(choice.peek() == "Ankara" && rule.host().focused_node().is_some());
+    assert!(choice.peek() == "Ankara" && rule.host().focus.focused_layout_node().is_some());
     rule.on_node_with_text("Bursa").perform_click(); // the menu's item
     rule.wait_for_idle();
     assert!(choice.peek() == "Bursa" && !open.peek() && rule.host().overlay_count() == 0);
@@ -1883,8 +1885,8 @@ fn menus_take_their_properties_shapes_colors_and_paddings() {
 /// focused anchor that isn't edited, Enter opens the menu (going up, as a click) and the anchor keeps the focus;
 /// Down moves it into the menu, Enter picks the item there (its clickable) and closes it; Enter opens it again,
 /// Space too. Escape the menu's items leave unused closes it (back: the focusable popup's dismissal); on the closed
-/// anchor it goes nowhere. (Compose's windows keep a focus each, so there the anchor is still focused once the menu
-/// goes; KompozR's one focus went into the menu and goes with it: the anchor is focused again by hand.)
+/// anchor it goes nowhere. The menu's window has a focus of its own (Compose's owner per window): the anchor stays
+/// focused all along, and the keys come back to it once the menu goes.
 fn the_keyboard_opens_walks_and_closes_an_exposed_menu_from_its_anchor() {
     let open = mutable_state_of(false);
     let choice = mutable_state_of(String::new());
@@ -1942,16 +1944,14 @@ fn the_keyboard_opens_walks_and_closes_an_exposed_menu_from_its_anchor() {
     rule.on_node_with_text("İki").assert_is_focused();
     key(&rule, Key::Enter);
     assert!(choice.peek() == "İki" && !open.peek());
-    rule.on_node_with_tag("çapa").request_focus();
-    rule.wait_for_idle();
+    rule.on_node_with_tag("çapa").assert_is_focused();
     key(&rule, Key::Enter);
     assert!(open.peek());
     key(&rule, Key::DirectionDown);
     rule.on_node_with_text("Bir").assert_is_focused();
     assert!(escape());
     assert!(!open.peek());
-    rule.on_node_with_tag("çapa").request_focus();
-    rule.wait_for_idle();
+    rule.on_node_with_tag("çapa").assert_is_focused();
     assert!(!escape());
     rule.on_node_with_tag("çapa").assert_is_focused();
     key(&rule, Key::Spacebar);
@@ -1959,4 +1959,84 @@ fn the_keyboard_opens_walks_and_closes_an_exposed_menu_from_its_anchor() {
     // (Escape with nothing focused in the menu closes it too)
     assert!(escape());
     assert!(!open.peek() && choice.peek() == "İki");
+}
+
+/// ExposedDropdownMenu.android.kt's `popupPropertiesForAnchorType` against the skiko one: followed on Android, the
+/// menu of an anchor that isn't edited is focusable yet not touch modal while no accessibility service is on
+/// (FLAG_NOT_TOUCH_MODAL), so a tap outside it reaches the button under it as it closes the menu; with a screen
+/// reader on (accessibility and touch exploration: `rememberAccessibilityServiceState`) it is touch modal, the tap
+/// eaten. On the desktop the tap is eaten either way.
+fn on_android_an_exposed_menu_lets_a_tap_outside_through_unless_accessibility_is_on() {
+    let behavior = mutable_state_of(WindowBehavior::Android);
+    let open = mutable_state_of(false);
+    let log = new_log();
+    let (b, o, l) = (behavior.clone(), open.clone(), log.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (o, l) = (o.clone(), l.clone());
+        KompozitionLocalProvider(&[LocalWindowBehavior.provides(b.get())], move || {
+            let (o, l) = (o.clone(), l.clone());
+            MaterialTheme(
+                content = move || {
+                    let (o, l) = (o.clone(), l.clone());
+                    Column(
+                        content = move || {
+                            let (o, o2) = (o.clone(), o.clone());
+                            ExposedDropdownMenuBox(
+                                o.get(),
+                                move |x| o2.set(x),
+                                content = move |scope: &ExposedDropdownMenuBoxScope| {
+                                    let m = scope.menu_anchor(
+                                        Modifier.size_wh(200.dp(), 56.dp()),
+                                        ExposedDropdownMenuAnchorType::PrimaryNotEditable,
+                                    );
+                                    Box(modifier = m.focusable().test_tag("çapa"));
+                                    let o3 = o.clone();
+                                    scope.ExposedDropdownMenu(
+                                        o.get(),
+                                        move || o3.set(false),
+                                        content = || {
+                                            DropdownMenuItem(|| Text("Seçenek"), on_click = || {});
+                                        },
+                                    );
+                                },
+                            );
+                            let l = l.clone();
+                            Button(
+                                move || push(&l, "altta"),
+                                modifier = Modifier.padding_sides(top = 300.dp()),
+                                content = || Text("Altta"),
+                            );
+                        },
+                    );
+                },
+            );
+        });
+    }));
+    let below = text_bounds(&rule, "Altta").center();
+    let anchor = bounds(&rule, "çapa").center();
+    let tap_outside = || {
+        tap(&rule, anchor);
+        assert!(open.peek());
+        rule.on_node_with_text("Seçenek").assert_exists();
+        tap(&rule, below);
+        rule.wait_for_idle();
+        assert!(!open.peek());
+        taken(&log)
+    };
+    assert_eq!(tap_outside(), ["altta"]);
+    set_accessibility_services(AccessibilityServices {
+        enabled: true,
+        touch_exploration: true,
+        ..AccessibilityServices::default()
+    });
+    rule.wait_for_idle();
+    assert!(tap_outside().is_empty());
+    // (on but no service listened to: as off)
+    set_accessibility_services(AccessibilityServices { enabled: true, ..AccessibilityServices::default() });
+    rule.wait_for_idle();
+    assert_eq!(tap_outside(), ["altta"]);
+    behavior.set(WindowBehavior::Desktop);
+    rule.wait_for_idle();
+    assert!(tap_outside().is_empty());
+    set_accessibility_services(AccessibilityServices::default());
 }

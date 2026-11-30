@@ -66,7 +66,7 @@ use kompoz_graphics::{IntSize, Offset};
 use pointer::{PointerInputEvent, PointerInputEventData};
 use processor::PointerInputEventProcessor;
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 /// A node that takes pointer events (Compose's PointerInputModifierNode): each event of the pointers that hit it
 /// (positions local to it) in each pass, and a cancel when the gesture is taken away.
@@ -261,6 +261,8 @@ pub struct InputState {
     swallowed: RefCell<Vec<i64>>,
     /// Each indirect pointer's last time (ms), position and press, what the next event of it was from.
     indirect: RefCell<Vec<(i64, i64, Offset, bool)>>,
+    /// The key a window on top tracks, Android's way (a popup's Back or Escape, a dialog's Escape): its root.
+    pub(crate) window_key: RefCell<Option<(Weak<LayoutNode>, Key)>>,
     /// The positions a pointer (by its host id) passed through since its last event, as the platform batched them
     /// (Android's historical samples), for the next event of it.
     historical: RefCell<Vec<(i64, Vec<HistoricalChange>)>>,
@@ -277,6 +279,7 @@ impl Default for InputState {
             keyboard_modifiers: Cell::new(KeyModifiers::None),
             swallowed: RefCell::new(Vec::new()),
             indirect: RefCell::new(Vec::new()),
+            window_key: RefCell::new(None),
             historical: RefCell::new(Vec::new()),
         }
     }
@@ -752,12 +755,13 @@ pub(crate) fn mouse_button(
 /// A mouse press outside the focused node clears the focus, after the press is handled (so it can move the focus
 /// elsewhere first: Compose's cursor-based AutoClearFocusBehavior).
 fn clear_focus_pressed_outside(host: &KompozHost, position: Offset) {
-    let Some(focused) = host.focus.focused_layout_node() else { return };
+    let focus = host.active_focus();
+    let Some(focused) = focus.focused_layout_node() else { return };
     if !focused.is_attached() || !focused.is_placed() {
         return;
     }
     if !focused.coordinates().bounds_in_root().contains(position) {
-        host.focus.clear_focus(false);
+        focus.clear_focus(false);
     }
 }
 
@@ -932,9 +936,11 @@ pub(crate) fn pan(host: &KompozHost, position: Offset, r#type: PointerEventType,
     process(host, event, true).any_change_consumed
 }
 
-/// A key event (Compose's AndroidComposeView `dispatchKeyEventPreIme` then `dispatchKeyEvent`): the soft
-/// keyboard interception nodes first, then the key nodes along the focused path (previews down, events up); one
-/// none took that is Escape or Back going down goes back (the platform's back). The modifiers held are what pointer
+/// A key event (Compose's AndroidComposeView `dispatchKeyEventPreIme` then `dispatchKeyEvent`), to the window that
+/// takes the keys (the top focusable popup or dialog, else the host's): what it takes before its content Android's
+/// way (a popup's Back and Escape), the soft keyboard interception nodes, then the key nodes along its focused path
+/// (previews down, events up); one none took is the window's on Android (a dialog's Escape; nothing for a popup),
+/// else Escape or Back going down goes back (the platform's back). The modifiers held are what pointer
 /// events and the window info carry; a key down puts the UI in keyboard mode. Whether it was taken.
 pub(crate) fn key_event(host: &KompozHost, event: KeyEvent) -> bool {
     let modifiers_changed = host.input.borrow().keyboard_modifiers.get() != event.modifiers;
@@ -957,21 +963,24 @@ pub(crate) fn key_event(host: &KompozHost, event: KeyEvent) -> bool {
     if event.r#type == KeyEventType::KeyDown {
         host.request_keyboard_mode();
     }
-    let focus = host.focus.clone();
+    if crate::window::window_takes_key_first(host, &event) {
+        return true;
+    }
+    let focus = host.active_focus();
     if focus.dispatch_intercepted_soft_keyboard_event(&event) {
         return true;
     }
     if focus.dispatch_key_event(&event, &mut || false) {
         return true;
     }
-    host.back_key(&event)
+    crate::window::window_takes_unused_key(host, &event).unwrap_or_else(|| host.back_key(&event))
 }
 
 /// A rotary scroll along the focused path; whether a node took it.
 /// An indirect pointer event along the focused path (the platform's touchpad or remote; Compose's
 /// `sendIndirectPointerEvent`).
 pub(crate) fn indirect_pointer_event(host: &KompozHost, event: &IndirectPointerEvent) -> bool {
-    let focus = host.focus.clone();
+    let focus = host.active_focus();
     focus.dispatch_indirect_pointer_event(event)
 }
 
@@ -1028,11 +1037,11 @@ pub(crate) fn indirect_pointer(
 /// forgotten.
 pub(crate) fn indirect_pointer_cancel(host: &KompozHost) {
     host.input.borrow().indirect.borrow_mut().clear();
-    let focus = host.focus.clone();
+    let focus = host.active_focus();
     focus.dispatch_indirect_pointer_cancel();
 }
 
 pub(crate) fn rotary_event(host: &KompozHost, event: RotaryScrollEvent) -> bool {
-    let focus = host.focus.clone();
+    let focus = host.active_focus();
     focus.dispatch_rotary_event(&event, &mut || false)
 }

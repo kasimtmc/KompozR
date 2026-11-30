@@ -716,15 +716,26 @@ fn a_touch_just_outside_a_small_popup_goes_to_the_window_under_it() {
     assert_eq!(taken(&log), ["popup"]);
 }
 
+/// Each window has its focus (Compose's owner per window: Android's popup window, Compose for desktop's scene
+/// layer): the keys go to the focusable popup on top, Tab going round in it, while the main window keeps its focused
+/// node, told nothing (no focus lost as the popup opens or its content takes the focus, none gained as it closes:
+/// FocusOwnerImpl's states don't follow the window's focus). Once it closes the keys go back to the main window,
+/// whose node is still focused: Tab goes on from it.
 fn a_focusable_popup_scopes_the_focus_keys_and_accessibility() {
     let log = new_log();
+    let main_events = new_log();
     let open = mutable_state_of(false);
-    let (l, o) = (log.clone(), open.clone());
+    let (l, o, m) = (log.clone(), open.clone(), main_events.clone());
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
-        let (l, o) = (l.clone(), o.clone());
+        let (l, o, m) = (l.clone(), o.clone(), m.clone());
         Column(
             content = move || {
-                Box(Modifier.size(20.dp()).focus_target().test_tag("ana1"));
+                let m = m.clone();
+                Box(Modifier
+                    .size(20.dp())
+                    .on_focus_changed(move |s| push(&m, format!("{:?}", s)))
+                    .focus_target()
+                    .test_tag("ana1"));
                 Box(Modifier.size(20.dp()).focus_target().test_tag("ana2"));
                 if o.get() {
                     let l = l.clone();
@@ -757,12 +768,16 @@ fn a_focusable_popup_scopes_the_focus_keys_and_accessibility() {
     };
     rule.host().key_down(Key::Tab, KeyModifiers::None);
     assert!(at("ana1"));
+    rule.wait_for_idle();
+    assert_eq!(taken(&main_events), ["Inactive", "Active"]);
     open.set(true);
     rule.wait_for_idle();
-    // Tab goes in the popup's window, round and round in it; the main window's focus moves into it.
+    // Tab goes in the popup's window, round and round in it; the main window keeps its own focus.
     for expected in ["p1", "p2", "p1"] {
         rule.host().key_down(Key::Tab, KeyModifiers::None);
         assert!(at(expected), "{expected}");
+        let main = rule.host().focus.focused_layout_node();
+        assert!(main.is_some_and(|f| Rc::ptr_eq(&f, &rule.on_node_with_tag("ana1").layout_node())));
     }
     // Its key nodes see the keys once the focus is in it (before, they go to its root's).
     assert_eq!(taken(&log).len(), 2);
@@ -771,11 +786,12 @@ fn a_focusable_popup_scopes_the_focus_keys_and_accessibility() {
     assert!(tree.iter().any(|n| n.label == "menü") && !tree.iter().any(|n| n.test_tag.as_deref() == Some("ana1")));
     // Two roots now: the host's window's and the popup's.
     rule.on_all_nodes(is_root()).assert_count_equals(2);
-    open.set(false); // closed with the focus in it: the focus is cleared
+    open.set(false); // closed with its focus in it: the main window's focus is where it was
     rule.wait_for_idle();
-    assert!(rule.host().focused_node().is_none());
-    rule.host().key_down(Key::Tab, KeyModifiers::None);
     assert!(at("ana1"));
+    assert!(taken(&main_events).is_empty(), "the main window's node told nothing over the popup's life");
+    rule.host().key_down(Key::Tab, KeyModifiers::None);
+    assert!(at("ana2"));
 }
 
 fn a_dialog_dismissed_only_as_it_says() {
@@ -936,6 +952,206 @@ fn run_on_ui_thread_from_background() {
     rule.on_node_with_text("v=42").assert_exists();
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Android's windows against the desktop's (LocalWindowBehavior)
+
+/// A key logged as it goes down (a content's key node that takes nothing).
+fn key_name(e: &KeyEvent) -> &'static str {
+    match e.key {
+        Key::Escape => "esc",
+        Key::Back => "geri",
+        _ => "tuş",
+    }
+}
+
+/// A focusable popup and its content's back handler and key node, following `behavior`; the window's own back
+/// handler under it.
+fn popup_back_rule(behavior: WindowBehavior, log: &Log, open: &MutableState<bool>) -> KompozTestRule {
+    let (l, o) = (log.clone(), open.clone());
+    KompozTestRule::new(kompozable_lambda!(move || {
+        let (l, o) = (l.clone(), o.clone());
+        KompozitionLocalProvider(&[LocalWindowBehavior.provides(behavior)], move || {
+            let l1 = l.clone();
+            BackHandler(true, move || push(&l1, "pencere"));
+            if o.get() {
+                let (o2, l2, l3) = (o.clone(), l.clone(), l.clone());
+                Popup(
+                    on_dismiss_request = move || {
+                        push(&l2, "kapan");
+                        o2.set(false);
+                    },
+                    properties = PopupProperties { focusable: true, ..PopupProperties::default() },
+                    content = move || {
+                        let (l3, l4) = (l3.clone(), l3.clone());
+                        BackHandler(true, move || push(&l3, "içeride"));
+                        Box(
+                            Modifier
+                                .size(50.dp())
+                                .on_key_event(move |e| {
+                                    if e.r#type == KeyEventType::KeyDown {
+                                        push(&l4, key_name(e));
+                                    }
+                                    false
+                                })
+                                .focusable()
+                                .test_tag("içerik"),
+                            content = || {},
+                        );
+                    },
+                );
+            }
+        });
+    }))
+}
+
+/// AndroidPopup's PopupLayout against Compose for desktop's popup: on Android a focusable popup takes Back and
+/// Escape before its content (`dispatchKeyEvent`: the press tracked, a repeat going on to the content, dismissed as
+/// the key comes up) and the platform's back goes straight to its dismissal (its window's overlay callback), its
+/// content's back handlers being the window's below (never reached while it is on top); on the desktop its content
+/// sees them first, its back handlers before its dismissal.
+fn android_popups_take_back_before_their_content() {
+    let log = new_log();
+    let open = mutable_state_of(true);
+    let rule = popup_back_rule(WindowBehavior::Android, &log, &open);
+    let focus = |rule: &KompozTestRule| {
+        rule.on_node_with_tag("içerik").request_focus();
+        rule.wait_for_idle();
+    };
+    focus(&rule);
+    let host = rule.host();
+    assert!(host.key_down(Key::Escape, KeyModifiers::None));
+    assert!(!host.key_down(Key::Escape, KeyModifiers::None)); // a repeat: the content's, which leaves it
+    assert!(open.peek());
+    assert!(host.key_up(Key::Escape, KeyModifiers::None));
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["esc", "kapan"]);
+    open.set(true);
+    rule.wait_for_idle();
+    focus(&rule);
+    assert!(host.key_down(Key::Back, KeyModifiers::None) && host.key_up(Key::Back, KeyModifiers::None));
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["kapan"]);
+    open.set(true);
+    rule.wait_for_idle();
+    host.back_started(BackEventCompat::default());
+    assert!(host.back_invoked());
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["kapan"]);
+    // Gone: back is the window's again.
+    assert!(host.back_invoked());
+    assert_eq!(taken(&log), ["pencere"]);
+
+    // The desktop: the content first, its back handler before the popup's dismissal.
+    let log = new_log();
+    let open = mutable_state_of(true);
+    let rule = popup_back_rule(WindowBehavior::Desktop, &log, &open);
+    focus(&rule);
+    assert!(escape(&rule));
+    assert!(rule.host().back_invoked());
+    rule.wait_for_idle();
+    assert!(open.peek());
+    assert_eq!(taken(&log), ["esc", "içeride", "içeride"]);
+}
+
+/// A dialog and its content's back handler and key node, following `behavior`.
+fn dialog_back_rule(behavior: WindowBehavior, log: &Log, open: &MutableState<bool>) -> KompozTestRule {
+    let (l, o) = (log.clone(), open.clone());
+    KompozTestRule::new(kompozable_lambda!(move || {
+        let (l, o) = (l.clone(), o.clone());
+        KompozitionLocalProvider(&[LocalWindowBehavior.provides(behavior)], move || {
+            if o.get() {
+                let (o2, l2, l3) = (o.clone(), l.clone(), l.clone());
+                Dialog(
+                    on_dismiss_request = move || {
+                        push(&l2, "kapan");
+                        o2.set(false);
+                    },
+                    content = move || {
+                        let (l3, l4) = (l3.clone(), l3.clone());
+                        BackHandler(true, move || push(&l3, "içeride"));
+                        Box(
+                            Modifier
+                                .size(50.dp())
+                                .on_key_event(move |e| {
+                                    if e.r#type == KeyEventType::KeyDown {
+                                        push(&l4, key_name(e));
+                                    }
+                                    false
+                                })
+                                .focusable()
+                                .test_tag("içerik"),
+                            content = || {},
+                        );
+                    },
+                );
+            }
+        });
+    }))
+}
+
+/// AndroidDialog's DialogWrapper against Compose for desktop's dialog: on both an Escape goes to the content first;
+/// one it leaves dismisses an Android dialog directly as it comes up (`onKeyUp`), its back handlers left out, while
+/// on the desktop it goes back (its back handlers first). Back goes back on both (Android's `onBackPressed`: the
+/// dialog's own dispatcher, its content's handlers first).
+fn android_dialogs_close_on_an_unused_escape_without_their_back_handlers() {
+    let log = new_log();
+    let open = mutable_state_of(true);
+    let rule = dialog_back_rule(WindowBehavior::Android, &log, &open);
+    rule.on_node_with_tag("içerik").request_focus();
+    rule.wait_for_idle();
+    let host = rule.host();
+    assert!(host.key_down(Key::Back, KeyModifiers::None));
+    assert!(host.back_invoked());
+    assert_eq!(taken(&log), ["geri", "içeride", "içeride"]);
+    assert!(host.key_down(Key::Escape, KeyModifiers::None));
+    assert!(open.peek());
+    assert!(host.key_up(Key::Escape, KeyModifiers::None));
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["esc", "kapan"]);
+
+    let log = new_log();
+    let open = mutable_state_of(true);
+    let rule = dialog_back_rule(WindowBehavior::Desktop, &log, &open);
+    rule.on_node_with_tag("içerik").request_focus();
+    rule.wait_for_idle();
+    assert!(escape(&rule));
+    rule.wait_for_idle();
+    assert!(open.peek());
+    assert_eq!(taken(&log), ["esc", "içeride"]);
+}
+
+/// A focusable popup that isn't touch modal (Android's FLAG_NOT_TOUCH_MODAL, what material3's exposed menu sets on
+/// Android with no accessibility service on): it takes the keys, but a press outside it — dismissing it, as
+/// PopupLayout's `onTouchEvent` hears the outside touch — reaches what is under it, its release too.
+fn a_focusable_popup_not_touch_modal_lets_the_press_outside_through() {
+    let log = new_log();
+    let open = mutable_state_of(true);
+    let (l, o) = (log.clone(), open.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (l, o) = (l.clone(), o.clone());
+        Tappable(l.clone(), "alttaki", Modifier.fill_max_size(), move || {
+            if o.get() {
+                let (o2, l2) = (o.clone(), l.clone());
+                Popup(
+                    offset = IntOffset::new(0, 200),
+                    on_dismiss_request = move || {
+                        push(&l2, "kapan");
+                        o2.set(false);
+                    },
+                    properties = PopupProperties { focusable: true, touch_modal: false, ..PopupProperties::default() },
+                    content = || Box(Modifier.size(50.dp()).focusable().test_tag("içerik"), content = || {}),
+                );
+            }
+        });
+    }));
+    rule.on_node_with_tag("içerik").request_focus();
+    rule.wait_for_idle();
+    assert!(rule.host().focused_node().is_some(), "the popup takes the keys");
+    tap(&rule, Offset::new(300.0, 50.0));
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["kapan", "alttaki"]);
+}
+
 tests!(
     dialog_draws_on_top_takes_input_and_dismisses,
     dropdown_menu_opens_below_its_anchor_and_closes_outside,
@@ -953,6 +1169,9 @@ tests!(
     a_focusable_popup_eats_the_press_outside_and_closes_on_an_unused_escape,
     a_dialog_dismissed_only_as_it_says,
     popups_nest_above_the_one_they_were_opened_from,
+    android_popups_take_back_before_their_content,
+    android_dialogs_close_on_an_unused_escape_without_their_back_handlers,
+    a_focusable_popup_not_touch_modal_lets_the_press_outside_through,
     frame_times_fall_on_the_displays_beat,
     run_on_ui_thread_from_background,
 );

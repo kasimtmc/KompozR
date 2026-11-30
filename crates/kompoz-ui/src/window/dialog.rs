@@ -57,8 +57,9 @@ const PLATFORM_MARGIN_X: Dp = Dp(48.0);
 const PLATFORM_MARGIN_Y: Dp = Dp(24.0);
 
 /// Content over the whole window, centered (Compose's `Dialog`): `on_dismiss_request` runs on back and on a press
-/// outside the content, as `properties` say. Composed where it is called; its content has the IsDialog semantics
-/// and its back handlers belong to it.
+/// outside the content, as `properties` say. Composed where it is called; its content has the IsDialog semantics,
+/// its own focus, and its back handlers belong to it. Following Android ([`super::LocalWindowBehavior`]), an
+/// Escape its content leaves dismisses it directly (DialogWrapper's `onKeyUp`), not through its back handlers.
 #[kompozable]
 pub fn Dialog(
     on_dismiss_request: impl Fn() + 'static,
@@ -74,9 +75,11 @@ pub fn Dialog(
     let insets = LocalSystemInsets.current();
     let spec = Rc::new(PopupSpec {
         kind: PopupKind::Dialog { properties },
+        behavior: super::LocalWindowBehavior.current(),
         on_dismiss_request,
         navigation: Some(navigation),
         layout_direction: LocalLayoutDirection.current(),
+        focus: super::popup::remember_window_focus(),
     });
     let mut margins = Insets::Zero;
     if properties.use_platform_default_width {
@@ -94,7 +97,8 @@ pub fn Dialog(
     }
     let policy: Rc<dyn MeasurePolicy> =
         remember_keyed(margins, move || Rc::new(DialogRootPolicy { margins }) as Rc<dyn MeasurePolicy>);
-    emit_popup_root(spec, policy, Modifier.semantics(|c| c.dialog()), (None, None), content);
+    // (its content's back handlers its own, on Android too: a ComponentDialog's dispatcher)
+    emit_popup_root(spec, true, policy, Modifier.semantics(|c| c.dialog()), (None, None), content);
 }
 
 /// A dialog root's policy: the window's size, its content measured within the margins and centered in them.

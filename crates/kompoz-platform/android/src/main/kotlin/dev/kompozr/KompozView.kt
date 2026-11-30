@@ -75,6 +75,7 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         devices.start()
+        accessibility.attached()
         if (windowVisibility == View.VISIBLE) contentCapture.start()
     }
 
@@ -345,6 +346,9 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     // What KompozAccessibility, KompozAutofill, KompozContentCapture and KompozScrollCapture ask the app.
     internal fun accessibilityTree(withEvents: Boolean): ByteArray? = nativeAccessibilityTree(withEvents)
 
+    internal fun accessibilityServices(enabled: Boolean, touchExploration: Boolean, switchAccess: Boolean, voiceAccess: Boolean) =
+        nativeAccessibilityServices(enabled, touchExploration, switchAccess, voiceAccess)
+
     internal fun accessibilityHit(x: Float, y: Float): Int = nativeAccessibilityHit(x, y)
 
     internal fun accessibilityAction(id: Int, request: Int, a: Int, b: Int, value: Float, text: ByteArray?): Boolean =
@@ -415,6 +419,8 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private external fun nativeToolbarAction(item: Int)
 
     private external fun nativeAccessibilityTree(withEvents: Boolean): ByteArray?
+
+    private external fun nativeAccessibilityServices(enabled: Boolean, touchExploration: Boolean, switchAccess: Boolean, voiceAccess: Boolean)
 
     private external fun nativeAccessibilityHit(x: Float, y: Float): Int
 

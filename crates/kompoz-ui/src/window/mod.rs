@@ -2,12 +2,20 @@
 //! mechanism: a popup's root layout node is emitted inline where it is composed (so composition locals flow into
 //! it), split out of its anchor's children into the anchor's overlays, laid out against the host's window after the
 //! main tree (its position worked out from its anchor's bounds), drawn after the main tree and hit first. A
-//! focusable popup or a dialog on top takes the focus search, the keys, the back handlers and the accessibility
+//! focusable popup or a dialog on top takes the keys (to its own focus), the back handlers and the accessibility
 //! tree; a press outside it dismisses it (if it says so) and goes nowhere else. A non-focusable popup lets input
 //! outside it through (a press outside still dismisses it).
 //!
 //! A popup's coordinates are the host window's (C++'s): its content's `bounds_in_root` are where it is on the
 //! window.
+//!
+//! Each popup and dialog has its own focus, as each of Compose's windows has its owner (see [`crate::focus`]).
+//! Where Compose's platforms differ, a popup or a dialog follows the one [`LocalWindowBehavior`] says (Android's on
+//! Android, the desktop's elsewhere): on Android a focusable popup takes Back and Escape before its content (its
+//! window's `dispatchKeyEvent`, dismissed on the key's release) and back (its window's overlay back callback), its
+//! content's back handlers belonging to the window below; a dialog dismissed by an Escape its content leaves (the
+//! dialog's `onKeyUp`), not through its back handlers; a focusable popup that isn't touch modal
+//! ([`PopupProperties::touch_modal`]) lets a press outside it through.
 //!
 //! Windows of the desktop's (Compose Desktop's `Window`, `WindowState`, `application`'s `ApplicationScope`:
 //! [`application`]; `singleWindowApplication`'s scope), its tray icons and notifications ([`tray`]), their menus and
@@ -45,20 +53,27 @@ pub use popup::{AlignmentOffsetPositionProvider, Popup, PopupPositionProvider, P
 
 use crate::graphics_context::GraphicsContext;
 use crate::host::KompozHost;
+use crate::input::{Key, KeyEvent, KeyEventType};
 use crate::node::{LayoutNode, Owner};
 use crate::unit::Constraints;
 use kompoz_graphics::{IntOffset, IntRect, IntSize, LayoutDirection, Offset, Rect};
+use kompoz_runtime::KompozitionLocal;
 use std::rc::{Rc, Weak};
 
 /// What a popup root is (C++'s OverlaySpec): a popup placed by its provider, or a dialog over the whole window;
 /// what dismisses it; the back scope of its handlers.
 pub(crate) struct PopupSpec {
     pub(crate) kind: PopupKind,
+    /// Whose Compose it follows where they differ (as composed).
+    pub(crate) behavior: WindowBehavior,
     pub(crate) on_dismiss_request: Rc<dyn Fn()>,
     /// Its window's navigation (a focusable popup's, a dialog's): where back goes while it is on top.
     pub(crate) navigation: Option<Rc<crate::navigationevent::WindowNavigation>>,
     /// The layout direction where it was composed (its provider's).
     pub(crate) layout_direction: LayoutDirection,
+    /// Its window's focus (Compose's owner per window): what its content focuses, kept apart from the windows
+    /// below; remembered while it is composed.
+    pub(crate) focus: Rc<crate::focus::FocusOwner>,
 }
 
 pub(crate) enum PopupKind {
@@ -74,6 +89,20 @@ impl PopupSpec {
             PopupKind::Dialog { .. } => true,
         }
     }
+    /// Whether a press outside it goes nowhere else (a dialog; a focusable popup that is touch modal: Android's
+    /// window without FLAG_NOT_TOUCH_MODAL, Compose for desktop's focused layer).
+    pub(crate) fn blocks_input_outside(&self) -> bool {
+        match &self.kind {
+            PopupKind::Popup { properties, .. } => properties.focusable && properties.touch_modal,
+            PopupKind::Dialog { .. } => true,
+        }
+    }
+    fn dismiss_on_back_press(&self) -> bool {
+        match &self.kind {
+            PopupKind::Popup { properties, .. } => properties.dismiss_on_back_press,
+            PopupKind::Dialog { properties } => properties.dismiss_on_back_press,
+        }
+    }
     pub(crate) fn dismiss_on_click_outside(&self) -> bool {
         match &self.kind {
             PopupKind::Popup { properties, .. } => properties.dismiss_on_click_outside,
@@ -84,6 +113,26 @@ impl PopupSpec {
         matches!(self.kind, PopupKind::Dialog { .. })
     }
 }
+
+/// Whose Compose a popup or a dialog follows where Compose's platforms differ (its androidMain window actuals —
+/// AndroidPopup's PopupLayout, AndroidDialog's DialogWrapper, material3's Android menus — or its skikoMain ones).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum WindowBehavior {
+    Android,
+    Desktop,
+}
+
+impl WindowBehavior {
+    /// The platform's: Android's on Android, the desktop's elsewhere (the web's Compose is skiko's too).
+    pub fn current() -> WindowBehavior {
+        if cfg!(target_os = "android") { WindowBehavior::Android } else { WindowBehavior::Desktop }
+    }
+}
+
+/// Whose Compose the popups and dialogs below follow ([`WindowBehavior::current`] unless provided: a test of the
+/// other platform's provides it).
+pub static LocalWindowBehavior: KompozitionLocal<WindowBehavior> =
+    KompozitionLocal::new_static(WindowBehavior::current);
 
 /// The overlays of a host: the roots of its popups and dialogs, bottom first.
 pub struct Overlays {
@@ -122,9 +171,10 @@ impl LayoutNode {
         self.popup.borrow().is_some()
     }
 
-    /// Whether it is the root of a focusable popup or a dialog (what is below it gets no input).
+    /// Whether it is the root of a dialog or a focusable popup that is touch modal (what is below it gets no
+    /// pointer input).
     pub fn is_modal_popup_root(&self) -> bool {
-        self.popup.borrow().as_ref().is_some_and(|s| s.focusable())
+        self.popup.borrow().as_ref().is_some_and(|s| s.blocks_input_outside())
     }
 
     /// The node it is a popup of (the node it was composed in), if it is a popup's root.
@@ -221,6 +271,9 @@ impl Owner {
 
     /// A popup root came into the tree.
     pub(crate) fn register_popup(&self, node: &Rc<LayoutNode>) {
+        if let Some(spec) = node.popup_spec() {
+            *spec.focus.window_root.borrow_mut() = Rc::downgrade(node);
+        }
         self.popups.borrow_mut().push(Rc::downgrade(node));
         self.sort_popups();
         self.semantics_changed();
@@ -309,9 +362,10 @@ impl Owner {
 }
 
 /// Whether a press at `position` (the host's window) is outside the popups on top (C++'s pointerDown overlay
-/// check): the non-focusable popups above the first focusable one it is outside of are dismissed (if they say
-/// so) and the press goes on; the first focusable one (a dialog too) it is outside of is dismissed if it says so,
-/// and the press goes nowhere else (true). A press inside a focusable popup goes to it.
+/// check): the non-focusable popups (and focusable ones that aren't touch modal) above the first touch-modal one
+/// it is outside of are dismissed (if they say so) and the press goes on; the first touch-modal one (a dialog
+/// too) it is outside of is dismissed if it says so, and the press goes nowhere else (true). A press inside a
+/// focusable popup goes to it.
 pub(crate) fn press_outside_popup(host: &KompozHost, position: Offset) -> bool {
     let roots = host.overlays.roots();
     for root in roots.into_iter().rev() {
@@ -320,10 +374,10 @@ pub(crate) fn press_outside_popup(host: &KompozHost, position: Offset) -> bool {
             continue;
         }
         let inside = dismiss_bounds(&root, &spec).contains(position);
-        if spec.focusable() {
-            if inside {
-                return false;
-            }
+        if spec.focusable() && inside {
+            return false;
+        }
+        if spec.blocks_input_outside() {
             if spec.dismiss_on_click_outside() {
                 let dismiss = spec.on_dismiss_request.clone();
                 dismiss();
@@ -336,6 +390,72 @@ pub(crate) fn press_outside_popup(host: &KompozHost, position: Offset) -> bool {
         }
     }
     false
+}
+
+/// The keys a window on top takes before its content, Android's way (AndroidPopup's PopupLayout
+/// `dispatchKeyEvent`, from PopupWindow): a focusable popup on top that is dismissed by back, following Android,
+/// takes Back and Escape going down (a repeat goes on to its content) and is dismissed as the key comes up.
+/// Whether the key was taken.
+pub(crate) fn window_takes_key_first(host: &KompozHost, event: &KeyEvent) -> bool {
+    let Some(root) = host.overlays.owner.upgrade().and_then(|o| o.top_focusable_popup()) else { return false };
+    let Some(spec) = root.popup_spec() else { return false };
+    let PopupKind::Popup { .. } = spec.kind else { return false };
+    if spec.behavior != WindowBehavior::Android || !spec.dismiss_on_back_press() {
+        return false;
+    }
+    if event.key != Key::Back && event.key != Key::Escape {
+        return false;
+    }
+    track_window_key(host, &root, &spec, event)
+}
+
+/// A key the content of the window on top left, Android's way: whether it was taken, none if it goes back as on the
+/// desktop (Escape and Back going down: the window's back handlers). A dialog on top that is dismissed by back
+/// (AndroidDialog's DialogWrapper `onKeyUp`, Android's `Dialog.onKeyDown`) tracks an Escape going down and is
+/// dismissed as it comes up — directly, its back handlers left out (Back goes back as on the desktop:
+/// `onBackPressed`, its handlers first). A focusable popup on top (PopupLayout, a window of its own) leaves it to
+/// nothing: its back is its window's back callback, which keys don't reach (what it takes of them it took first).
+pub(crate) fn window_takes_unused_key(host: &KompozHost, event: &KeyEvent) -> Option<bool> {
+    let root = host.overlays.owner.upgrade().and_then(|o| o.top_focusable_popup())?;
+    let spec = root.popup_spec()?;
+    if spec.behavior != WindowBehavior::Android {
+        return None;
+    }
+    match spec.kind {
+        PopupKind::Popup { .. } => Some(false),
+        PopupKind::Dialog { .. } if spec.dismiss_on_back_press() && event.key == Key::Escape => {
+            Some(track_window_key(host, &root, &spec, event))
+        }
+        PopupKind::Dialog { .. } => None,
+    }
+}
+
+/// Android's key tracking (`KeyEvent.DispatcherState`): a key going down starts being tracked by the window (taken;
+/// one already tracked is a repeat, which goes on), its release while tracked dismisses it (taken).
+fn track_window_key(host: &KompozHost, root: &Rc<LayoutNode>, spec: &PopupSpec, event: &KeyEvent) -> bool {
+    let input = host.input.borrow();
+    let tracked =
+        input.window_key.borrow().as_ref().is_some_and(|(w, k)| *k == event.key && w.as_ptr() == Rc::as_ptr(root));
+    match event.r#type {
+        KeyEventType::KeyDown => {
+            if tracked {
+                return false;
+            }
+            *input.window_key.borrow_mut() = Some((Rc::downgrade(root), event.key));
+            true
+        }
+        KeyEventType::KeyUp => {
+            if !tracked {
+                return false;
+            }
+            *input.window_key.borrow_mut() = None;
+            drop(input);
+            let dismiss = spec.on_dismiss_request.clone();
+            dismiss();
+            true
+        }
+        KeyEventType::Unknown => false,
+    }
 }
 
 /// What counts as inside a popup: its bounds; a dialog's, its content's.

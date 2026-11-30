@@ -211,14 +211,15 @@ pub fn SelectableDropdownMenuItem(
     );
 }
 
-/// The properties of the menus' popups (Compose's internal `DefaultMenuProperties`, Compose for desktop's actual):
-/// focusable, dismissed by back and by a press outside, kept in the window.
+/// The properties of the menus' popups (Compose's internal `DefaultMenuProperties`, the same actual on Android and
+/// the desktop): focusable, dismissed by back and by a press outside, kept in the window, touch modal.
 pub(crate) const DefaultMenuProperties: PopupProperties = PopupProperties {
     focusable: true,
     dismiss_on_back_press: true,
     dismiss_on_click_outside: true,
     clipping_enabled: true,
     use_platform_default_width: false,
+    touch_modal: true,
 };
 
 // ---- Colors and shapes ----------------------------------------------------------------------------------------

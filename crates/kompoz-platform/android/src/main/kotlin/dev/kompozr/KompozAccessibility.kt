@@ -1,5 +1,7 @@
 package dev.kompozr
 
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.annotation.TargetApi
 import android.content.ClipboardManager
 import android.graphics.Rect
 import android.graphics.RectF
@@ -71,6 +73,15 @@ internal class KompozAccessibility(private val view: KompozView) : View.Accessib
     /** Accessibility is on (a service listens). */
     val enabled: Boolean get() = manager.isEnabled
 
+    /**
+     * Which services are on, told to the app as they change while the view is in its window (Compose material3's
+     * AccessibilityServiceStateProvider listener: accessibility on, touch exploration, and on Android 13+ switch and
+     * voice access by their services' settings activities).
+     */
+    private val stateListener = AccessibilityManager.AccessibilityStateChangeListener { tellServices() }
+    private val touchExplorationListener = AccessibilityManager.TouchExplorationStateChangeListener { tellServices() }
+    private var servicesListener: Any? = null
+
     private val touchExploration: Boolean get() = manager.isEnabled && manager.isTouchExplorationEnabled
 
     override fun getAccessibilityNodeProvider(host: View): AccessibilityNodeProvider = provider
@@ -81,8 +92,26 @@ internal class KompozAccessibility(private val view: KompozView) : View.Accessib
         if (enabled) schedule()
     }
 
-    /** The view is gone from its window: nothing posted left behind. */
+    /** The view is in its window: the services listened to, and told as they are now. */
+    fun attached() {
+        manager.addAccessibilityStateChangeListener(stateListener)
+        manager.addTouchExplorationStateChangeListener(touchExplorationListener)
+        if (Build.VERSION.SDK_INT >= 33) servicesListener = Api33.addServicesListener(manager) { tellServices() }
+        tellServices()
+    }
+
+    private fun tellServices() {
+        val switchAccess = Build.VERSION.SDK_INT >= 33 && Api33.serviceOn(manager, SWITCH_ACCESS_ACTIVITY_NAME)
+        val voiceAccess = Build.VERSION.SDK_INT >= 33 && Api33.serviceOn(manager, VOICE_ACCESS_ACTIVITY_NAME)
+        view.accessibilityServices(manager.isEnabled, manager.isTouchExplorationEnabled, switchAccess, voiceAccess)
+    }
+
+    /** The view is gone from its window: nothing posted left behind, the services no longer listened to. */
     fun detached() {
+        manager.removeAccessibilityStateChangeListener(stateListener)
+        manager.removeTouchExplorationStateChangeListener(touchExplorationListener)
+        if (Build.VERSION.SDK_INT >= 33) Api33.removeServicesListener(manager, servicesListener)
+        servicesListener = null
         view.removeCallbacks(checker)
         checkPosted = false
         tree = null
@@ -977,9 +1006,35 @@ internal class KompozAccessibility(private val view: KompozView) : View.Accessib
         }
     }
 
+    /** Android 13's services listener (Compose's Api33Impl). */
+    @TargetApi(33)
+    private object Api33 {
+        fun addServicesListener(manager: AccessibilityManager, changed: () -> Unit): Any {
+            val listener = AccessibilityManager.AccessibilityServicesStateChangeListener { changed() }
+            manager.addAccessibilityServicesStateChangeListener(listener)
+            return listener
+        }
+
+        fun removeServicesListener(manager: AccessibilityManager, listener: Any?) {
+            if (listener is AccessibilityManager.AccessibilityServicesStateChangeListener) {
+                manager.removeAccessibilityServicesStateChangeListener(listener)
+            }
+        }
+
+        /** A generic feedback service on whose settings activity is `name`'s (Compose's switch/voice access check). */
+        fun serviceOn(manager: AccessibilityManager, name: String): Boolean =
+            manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_GENERIC).any {
+                it.settingsActivityName?.contains(name, ignoreCase = true) == true
+            }
+    }
+
     companion object {
         const val HOST_VIEW_ID = AccessibilityNodeProvider.HOST_VIEW_ID
         const val INVALID_ID = Int.MIN_VALUE
+
+        /** What switch and voice access's settings activities are called (Compose's). */
+        private const val SWITCH_ACCESS_ACTIVITY_NAME = "SwitchAccess"
+        private const val VOICE_ACCESS_ACTIVITY_NAME = "VoiceAccess"
 
         /** How often the changes are told at most (ms). */
         private const val SEND_INTERVAL_MS = 100L

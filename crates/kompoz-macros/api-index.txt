@@ -1544,7 +1544,7 @@ kompoz-platform/dbus kompozable Plus r crates/kompoz-platform/tests/dbus.rs
 * kompozable PopulateVisibleList rr crates/kompoz-navigation/src/compose/dialog.rs
 * kompozable Popup dddddddr crates/kompoz-ui/src/window/popup.rs
 * super PopupPositionProviderAtPosition - PopupPositionProvider
-* fn PopupProperties ddddd crates/kompoz-ui/src/window/popup.rs
+* fn PopupProperties dddddd crates/kompoz-ui/src/window/popup.rs
 * method PositionsTrack rddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
 * fn Posture dd crates/kompoz-material3-adaptive/src/posture.rs
 * super Posture - PostureHingeBounds
@@ -3133,6 +3133,7 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_view_model_store_provider_keyed rdddd crates/kompoz-lifecycle/src/viewmodel/compose.rs
 * kompozable remember_visible_list r crates/kompoz-navigation/src/compose/dialog.rs
 * kompozable remember_wide_navigation_rail_state d crates/kompoz-material3/src/wide_navigation_rail_state.rs
+* kompozable remember_window_focus - crates/kompoz-ui/src/window/popup.rs
 * kompozable remember_window_navigation - crates/kompoz-ui/src/navigationevent.rs
 * kompozable remember_window_state dddd crates/kompoz-ui/src/window/application.rs
 * kompozable remember_with_gap_search_bar_state ddddd crates/kompoz-material3/src/search_bar.rs

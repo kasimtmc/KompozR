@@ -322,6 +322,7 @@ fn scroll_capture_by(host: &KompozHost, s: &ScrollCapture, delta: f32, done: Rc<
 pub(super) fn view_natives() -> Vec<JNINativeMethod> {
     vec![
         native(c"nativeAccessibilityTree", c"(Z)[B", native_tree as *mut c_void),
+        native(c"nativeAccessibilityServices", c"(ZZZZ)V", native_accessibility_services as *mut c_void),
         native(c"nativeAccessibilityHit", c"(FF)I", native_hit as *mut c_void),
         native(c"nativeAccessibilityAction", c"(IIIIF[B)Z", native_action as *mut c_void),
         native(c"nativeCharacterBounds", c"(III)[F", native_character_bounds as *mut c_void),
@@ -371,6 +372,30 @@ extern "system" fn native_tree(raw: *mut JNIEnv, view: JObject, with_events: jbo
         let env = unsafe { env(raw) };
         let bytes = with_host(&env, view, |host| build(host, with_events != 0));
         bytes_out(&env, bytes)
+    })
+}
+
+/// `nativeAccessibilityServices(enabled, touchExploration, switchAccess, voiceAccess)`: which accessibility services
+/// are on, as KompozAccessibility's listeners hear (what material3's `remember_accessibility_service_state` reads:
+/// an exposed menu's touch modality, a tooltip's or a toolbar's behaviour); a frame asked for, if the app runs.
+extern "system" fn native_accessibility_services(
+    raw: *mut JNIEnv,
+    view: JObject,
+    enabled: jboolean,
+    touch_exploration: jboolean,
+    switch_access: jboolean,
+    voice_access: jboolean,
+) {
+    guard("nativeAccessibilityServices", (), || {
+        kompoz_ui::platform::set_accessibility_services(kompoz_ui::platform::AccessibilityServices {
+            enabled: enabled != 0,
+            touch_exploration: touch_exploration != 0,
+            switch_access: switch_access != 0,
+            voice_access: voice_access != 0,
+        });
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        with_view(&env, view, |app| app.request_frame());
     })
 }
 

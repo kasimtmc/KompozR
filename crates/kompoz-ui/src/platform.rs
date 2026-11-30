@@ -1229,7 +1229,8 @@ impl std::fmt::Debug for SystemInsetsHolder {
 struct ImeControlState {
     platform: PlatformHandle,
     insets: SystemInsetsHolder,
-    focus: Option<std::rc::Weak<crate::focus::FocusOwner>>,
+    /// The host's owner: the focus of the window taking the keys says which field the keyboard is for.
+    owner: Option<std::rc::Weak<crate::node::Owner>>,
     controlling: Cell<bool>,
     /// Where the keyboard's top is (its height, px) as it is moved.
     height: Cell<f32>,
@@ -1245,12 +1246,12 @@ impl ImeController {
     pub(crate) fn new(
         platform: PlatformHandle,
         insets: SystemInsetsHolder,
-        focus: Option<std::rc::Weak<crate::focus::FocusOwner>>,
+        owner: Option<std::rc::Weak<crate::node::Owner>>,
     ) -> ImeController {
         ImeController(Rc::new(ImeControlState {
             platform,
             insets,
-            focus,
+            owner,
             controlling: Cell::new(false),
             height: Cell::new(0.0),
         }))
@@ -1263,7 +1264,9 @@ impl ImeController {
 
     /// Whether a field that can be edited has the focus (what the keyboard is for).
     fn editable_focused(&self) -> bool {
-        let Some(focus) = self.0.focus.as_ref().and_then(|f| f.upgrade()) else { return false };
+        let Some(focus) = self.0.owner.as_ref().and_then(|o| o.upgrade()).and_then(|o| o.active_focus()) else {
+            return false;
+        };
         let Some(node) = focus.focused_layout_node() else { return false };
         node.semantics_configuration()
             .and_then(|c| c.get(crate::semantics::SemanticsProperties::IsEditable))
@@ -1339,6 +1342,39 @@ pub trait AccessibilityManager {
         contains_text: bool,
         contains_controls: bool,
     ) -> i64;
+}
+
+/// Which of the platform's accessibility services are on, as Android's AccessibilityManager tells its listeners
+/// (what material3's internal `rememberAccessibilityServiceState` listens to): accessibility at all, touch
+/// exploration (a screen reader), switch access, voice access (Android 13+: by the enabled services' settings
+/// activities). Only Android's platform tells them; on the desktop and the web none is on (Compose for desktop's
+/// actual listens to nothing).
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
+pub struct AccessibilityServices {
+    pub enabled: bool,
+    pub touch_exploration: bool,
+    pub switch_access: bool,
+    pub voice_access: bool,
+}
+
+/// The services as the platform last told them, one state for all hosts (Android's AccessibilityManager is the
+/// process's).
+fn accessibility_services_state() -> MutableState<AccessibilityServices> {
+    static STATE: std::sync::OnceLock<MutableState<AccessibilityServices>> = std::sync::OnceLock::new();
+    STATE.get_or_init(|| mutable_state_of(AccessibilityServices::default())).clone()
+}
+
+/// Which accessibility services are on (read in a composition or a snapshot reader: it hears when they change).
+pub fn accessibility_services() -> AccessibilityServices {
+    accessibility_services_state().get()
+}
+
+/// The platform tells which accessibility services are on (Android's listeners; a test of Android's behaviour).
+pub fn set_accessibility_services(services: AccessibilityServices) {
+    let state = accessibility_services_state();
+    if kompoz_runtime::without_read_observation(|| state.get()) != services {
+        state.set(services);
+    }
 }
 
 /// The desktop's accessibility manager (Compose for desktop's `DefaultAccessibilityManager`): what times out does
