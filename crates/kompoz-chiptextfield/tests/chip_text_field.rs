@@ -11,7 +11,7 @@ use kompoz_foundation::prelude::*;
 use kompoz_graphics::*;
 use kompoz_material3::{Text, TextFieldLabel, TextFieldLabelScope};
 use kompoz_runtime::*;
-use kompoz_test::{KompozTestRule, shortcut_modifier};
+use kompoz_test::KompozTestRule;
 use kompoz_ui::input::{Key, KeyModifiers};
 use kompoz_ui::*;
 use std::cell::RefCell;
@@ -25,9 +25,10 @@ fn key(rule: &KompozTestRule, key: Key) {
     rule.wait_for_idle();
 }
 
+// (Ctrl+A on every platform: `default_key_mapping` gives the fields Linux's mapping, macOS too)
 fn select_all(rule: &KompozTestRule) {
-    rule.host().key_down(Key::A, shortcut_modifier());
-    rule.host().key_up(Key::A, shortcut_modifier());
+    rule.host().key_down(Key::A, KeyModifiers::Ctrl);
+    rule.host().key_up(Key::A, KeyModifiers::Ctrl);
     rule.wait_for_idle();
 }
 

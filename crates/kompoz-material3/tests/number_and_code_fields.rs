@@ -13,7 +13,7 @@ use kompoz_foundation::text::input::TextFieldCharSequence;
 use kompoz_graphics::*;
 use kompoz_material3::prelude::*;
 use kompoz_runtime::*;
-use kompoz_test::{KompozTestRule, shortcut_modifier};
+use kompoz_test::KompozTestRule;
 use kompoz_text::input::MaskVisualTransformation;
 use kompoz_text::{AnnotatedString, TextRange};
 use kompoz_ui::input::{Key, KeyModifiers, PointerType};
@@ -23,6 +23,7 @@ use kompoz_ui::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+// (Ctrl for the shortcuts on every platform: `default_key_mapping` gives the fields Linux's mapping, macOS too)
 tests!(
     default_key_mapping;
     number_field_steps_types_and_keeps_to_its_range,
@@ -85,7 +86,7 @@ fn number_field_steps_types_and_keeps_to_its_range() {
     assert!(count.peek() == 4 && *told.borrow() == 3);
     // Typed: letters and a separator refused; 12 kept to 10 as Enter makes it the value; + is then disabled.
     rule.on_node_with_tag("n").perform_click();
-    rule.host().key_down(Key::A, shortcut_modifier());
+    rule.host().key_down(Key::A, KeyModifiers::Ctrl);
     rule.host().text_input("1a,2");
     rule.wait_for_idle();
     assert!(field_text(&rule) == "12" && count.peek() == 4); // (not yet the value)
@@ -141,7 +142,7 @@ fn number_field_decimals_and_a_held_button() {
     );
     assert_eq!(field_text(&rule), "2,5");
     rule.on_node_with_tag("w").perform_click();
-    rule.host().key_down(Key::A, shortcut_modifier());
+    rule.host().key_down(Key::A, KeyModifiers::Ctrl);
     rule.host().text_input("3.26");
     rule.wait_for_idle();
     let w_text = || node(&rule, "w").value;
@@ -224,8 +225,8 @@ fn otp_field_takes_a_code_in_boxes() {
     key(&rule, Key::Backspace);
     assert_eq!(code.peek(), "123");
     // (a value-based field takes a selection made by a key at its next composition, as Compose's does: then the paste)
-    rule.host().key_down(Key::A, shortcut_modifier());
-    rule.host().key_up(Key::A, shortcut_modifier());
+    rule.host().key_down(Key::A, KeyModifiers::Ctrl);
+    rule.host().key_up(Key::A, KeyModifiers::Ctrl);
     rule.wait_for_idle();
     rule.host().text_input("98-76-54"); // pasted: the digits, as many as fit
     rule.wait_for_idle();

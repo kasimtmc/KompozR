@@ -1141,47 +1141,69 @@ macro_rules! config_property {
 impl RichTextConfig {
     config_property!(
         /// A link's color (unspecified: the scheme's primary).
-        Color, link_color, set_link_color
+        Color,
+        link_color,
+        set_link_color
     );
     config_property!(
         /// A link's lines (underlined).
-        TextDecoration, link_text_decoration, set_link_text_decoration
+        TextDecoration,
+        link_text_decoration,
+        set_link_text_decoration
     );
     config_property!(
         /// A code span's text color (unspecified: the text's).
-        Color, code_span_color, set_code_span_color
+        Color,
+        code_span_color,
+        set_code_span_color
     );
     config_property!(
         /// A code span's background (unspecified: `onSurface` at 10%).
-        Color, code_span_background_color, set_code_span_background_color
+        Color,
+        code_span_background_color,
+        set_code_span_background_color
     );
     config_property!(
         /// The sp each level of an ordered list goes in (38).
-        i32, ordered_list_indent, set_ordered_list_indent
+        i32,
+        ordered_list_indent,
+        set_ordered_list_indent
     );
     config_property!(
         /// The sp each level of an unordered list goes in (38).
-        i32, unordered_list_indent, set_unordered_list_indent
+        i32,
+        unordered_list_indent,
+        set_unordered_list_indent
     );
     config_property!(
         /// Whether Enter on an empty item leaves the list (true).
-        bool, exit_list_on_empty_item, set_exit_list_on_empty_item
+        bool,
+        exit_list_on_empty_item,
+        set_exit_list_on_empty_item
     );
     config_property!(
         /// Whether "- " and "1. " at a paragraph's start make lists (true).
-        bool, list_typing_shortcuts_enabled, set_list_typing_shortcuts_enabled
+        bool,
+        list_typing_shortcuts_enabled,
+        set_list_typing_shortcuts_enabled
     );
     config_property!(
         /// Whether "# " at a paragraph's start makes a heading (false).
-        bool, heading_typing_shortcuts_enabled, set_heading_typing_shortcuts_enabled
+        bool,
+        heading_typing_shortcuts_enabled,
+        set_heading_typing_shortcuts_enabled
     );
     config_property!(
         /// Whether `**bold**`, `*italic*`, `` `code` `` and `~~strike~~` typed make their styles (false).
-        bool, inline_typing_shortcuts_enabled, set_inline_typing_shortcuts_enabled
+        bool,
+        inline_typing_shortcuts_enabled,
+        set_inline_typing_shortcuts_enabled
     );
     config_property!(
         /// The bullets' and numbers' own style.
-        SpanStyle, list_marker_style, set_list_marker_style
+        SpanStyle,
+        list_marker_style,
+        set_list_marker_style
     );
 
     /// The sp each level of a list goes in (both kinds': the ordered ones' read).
