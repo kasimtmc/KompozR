@@ -828,6 +828,87 @@ fn popups_nest_above_the_one_they_were_opened_from() {
     rule.on_all_nodes(is_popup()).assert_count_equals(2);
 }
 
+/// A focusable popup (Compose's PopupLayout on Android: a touch-modal window whose outside touch it eats; Compose
+/// for desktop: the focused scene layer, past which `processPress` sends nothing): a press outside it — any mouse
+/// button (desktop's "any mouse buttons should be accepted") — dismisses it and reaches nothing under it, nor do
+/// the rest of that press and its release; one with `dismiss_on_click_outside = false` stays, the press still
+/// eaten. Its keys go to its content first: an Escape the content takes leaves it open, one it leaves unused goes
+/// back, which dismisses it.
+fn a_focusable_popup_eats_the_press_outside_and_closes_on_an_unused_escape() {
+    let log = new_log();
+    let open = mutable_state_of(true);
+    let dismissible = mutable_state_of(true);
+    let content_takes_escape = mutable_state_of(false);
+    let (l, o, d, t) = (log.clone(), open.clone(), dismissible.clone(), content_takes_escape.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (l, o, d, t) = (l.clone(), o.clone(), d.clone(), t.clone());
+        Tappable(l.clone(), "alttaki", Modifier.fill_max_size(), move || {
+            if o.get() {
+                let (o2, l2, t2) = (o.clone(), l.clone(), t.clone());
+                Popup(
+                    offset = IntOffset::new(0, 200),
+                    on_dismiss_request = move || {
+                        push(&l2, "kapan");
+                        o2.set(false);
+                    },
+                    properties = PopupProperties {
+                        focusable: true,
+                        dismiss_on_click_outside: d.get(),
+                        ..PopupProperties::default()
+                    },
+                    content = move || {
+                        let t3 = t2.clone();
+                        Box(
+                            Modifier
+                                .size(50.dp())
+                                .on_key_event(move |e| t3.get() && e.key == Key::Escape)
+                                .focusable()
+                                .test_tag("içerik"),
+                            content = || {},
+                        );
+                    },
+                );
+            }
+        });
+    }));
+    let press = |button: PointerButton| {
+        let at = Offset::new(300.0, 50.0);
+        rule.host().mouse_button(at, -1, button, true);
+        rule.advance_frame();
+        rule.host().pointer_move(Offset::new(310.0, 60.0), -1, 0);
+        rule.host().mouse_button(Offset::new(310.0, 60.0), -1, button, false);
+        rule.wait_for_idle();
+    };
+    press(PointerButton::Secondary);
+    assert_eq!(taken(&log), ["kapan"]);
+    open.set(true);
+    rule.wait_for_idle();
+    tap(&rule, Offset::new(300.0, 50.0));
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["kapan"]);
+    // Not dismissed by a press outside: it stays, and the press still goes nowhere.
+    dismissible.set(false);
+    open.set(true);
+    rule.wait_for_idle();
+    press(PointerButton::Primary);
+    tap(&rule, Offset::new(300.0, 50.0));
+    assert!(taken(&log).is_empty() && open.peek());
+    // Escape: the content's first (the focus in it).
+    content_takes_escape.set(true);
+    rule.wait_for_idle();
+    rule.on_node_with_tag("içerik").request_focus();
+    rule.wait_for_idle();
+    assert!(escape(&rule));
+    rule.wait_for_idle();
+    assert!(taken(&log).is_empty() && open.peek());
+    content_takes_escape.set(false);
+    rule.wait_for_idle();
+    assert!(escape(&rule));
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["kapan"]);
+    assert!(!open.peek());
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The host
 
@@ -869,6 +950,7 @@ tests!(
     input_outside_a_non_focusable_popup_passes_through_and_dismisses_it,
     a_touch_just_outside_a_small_popup_goes_to_the_window_under_it,
     a_focusable_popup_scopes_the_focus_keys_and_accessibility,
+    a_focusable_popup_eats_the_press_outside_and_closes_on_an_unused_escape,
     a_dialog_dismissed_only_as_it_says,
     popups_nest_above_the_one_they_were_opened_from,
     frame_times_fall_on_the_displays_beat,

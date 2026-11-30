@@ -48,6 +48,7 @@ tests!(
     items_lay_out_their_icons_and_text,
     menus_take_an_offset_and_keep_their_margins_at_the_windows_edges,
     menus_take_their_properties_shapes_colors_and_paddings,
+    the_keyboard_opens_walks_and_closes_an_exposed_menu_from_its_anchor,
 );
 
 // ---- Helpers --------------------------------------------------------------------------------------------------
@@ -1876,4 +1877,86 @@ fn menus_take_their_properties_shapes_colors_and_paddings() {
     tap(&rule, text_bounds(&rule, "Altta").center());
     assert_eq!(taken(&log), ["altta"]);
     assert!(!open.peek());
+}
+
+/// Compose's `menuAnchor` keys (ExposedDropdownMenu.kt's `expandable`) with Compose for desktop's menu keys: on a
+/// focused anchor that isn't edited, Enter opens the menu (going up, as a click) and the anchor keeps the focus;
+/// Down moves it into the menu, Enter picks the item there (its clickable) and closes it; Enter opens it again,
+/// Space too. Escape the menu's items leave unused closes it (back: the focusable popup's dismissal); on the closed
+/// anchor it goes nowhere. (Compose's windows keep a focus each, so there the anchor is still focused once the menu
+/// goes; KompozR's one focus went into the menu and goes with it: the anchor is focused again by hand.)
+fn the_keyboard_opens_walks_and_closes_an_exposed_menu_from_its_anchor() {
+    let open = mutable_state_of(false);
+    let choice = mutable_state_of(String::new());
+    let (o, ch) = (open.clone(), choice.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (o, ch) = (o.clone(), ch.clone());
+        MaterialTheme(
+            content = move || {
+                let (o, o2, ch) = (o.clone(), o.clone(), ch.clone());
+                ExposedDropdownMenuBox(
+                    o.get(),
+                    move |x| o2.set(x),
+                    content = move |scope: &ExposedDropdownMenuBoxScope| {
+                        let m = scope.menu_anchor(
+                            Modifier.size_wh(200.dp(), 56.dp()),
+                            ExposedDropdownMenuAnchorType::PrimaryNotEditable,
+                        );
+                        Box(modifier = m.focusable().test_tag("çapa"));
+                        let (o3, o4, ch) = (o.clone(), o.clone(), ch.clone());
+                        scope.ExposedDropdownMenu(
+                            o.get(),
+                            move || o3.set(false),
+                            content = move || {
+                                for name in ["Bir", "İki", "Üç"] {
+                                    let (ch, o) = (ch.clone(), o4.clone());
+                                    DropdownMenuItem(
+                                        move || Text(name),
+                                        on_click = move || {
+                                            ch.set(name.to_string());
+                                            o.set(false);
+                                        },
+                                    );
+                                }
+                            },
+                        );
+                    },
+                );
+            },
+        );
+    }));
+    let escape = || {
+        let taken = rule.host().key_down(Key::Escape, KeyModifiers::None);
+        rule.host().key_up(Key::Escape, KeyModifiers::None);
+        rule.wait_for_idle();
+        taken
+    };
+    rule.on_node_with_tag("çapa").request_focus();
+    rule.wait_for_idle();
+    key(&rule, Key::Enter);
+    assert!(open.peek());
+    rule.on_node_with_tag("çapa").assert_is_focused();
+    key(&rule, Key::DirectionDown);
+    rule.on_node_with_text("Bir").assert_is_focused();
+    key(&rule, Key::DirectionDown);
+    rule.on_node_with_text("İki").assert_is_focused();
+    key(&rule, Key::Enter);
+    assert!(choice.peek() == "İki" && !open.peek());
+    rule.on_node_with_tag("çapa").request_focus();
+    rule.wait_for_idle();
+    key(&rule, Key::Enter);
+    assert!(open.peek());
+    key(&rule, Key::DirectionDown);
+    rule.on_node_with_text("Bir").assert_is_focused();
+    assert!(escape());
+    assert!(!open.peek());
+    rule.on_node_with_tag("çapa").request_focus();
+    rule.wait_for_idle();
+    assert!(!escape());
+    rule.on_node_with_tag("çapa").assert_is_focused();
+    key(&rule, Key::Spacebar);
+    assert!(open.peek());
+    // (Escape with nothing focused in the menu closes it too)
+    assert!(escape());
+    assert!(!open.peek() && choice.peek() == "İki");
 }
