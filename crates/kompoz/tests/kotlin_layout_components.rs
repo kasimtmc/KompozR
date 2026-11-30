@@ -238,11 +238,6 @@ fn lazy_tree_as_jewel_writes_it() {
 
 fn data_table_as_compose_data_table_writes_it() {
     let rule = KompozTestRule::with_viewport(People, IntSize::new(400, 800));
-    // (The layout check off: a LazyColumn whose keyed items are reordered in the frame a sibling of it is measured
-    // again — here the header, its sort arrow turned — is laid out right, but a layout from scratch then puts the
-    // items in their old places. kompoz-foundation's lazy list's, not the table's: `Column { Text(changing);
-    // LazyColumn(keyed, reversed) }` does the same. Left to the lazy layout's owner; see the stage 16 C2 notes.)
-    rule.set_layout_check(false);
     assert!(bounds(&rule, "Ali").top < bounds(&rule, "Ayşe").top); // youngest first
     rule.on_node_with_text("Yaş").perform_click();
     assert!(bounds(&rule, "Cem").top < bounds(&rule, "Ayşe").top); // oldest first

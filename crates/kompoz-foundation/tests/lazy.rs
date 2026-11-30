@@ -1732,6 +1732,46 @@ fn a_cache_window_keeps_items_composed_ahead() {
     assert!(has(&rule, "row 6") && !has(&rule, "row 9"), "{} {}", has(&rule, "row 6"), has(&rule, "row 9"));
 }
 
+fn keyed_items_reordered_as_a_sibling_is_measured_again_are_laid_out_the_same_from_scratch() {
+    // A header above a keyed list, both changed by one state: the header measured again in the frame the list's
+    // items are reordered. The layout check (on in every rule) lays the tree out again from scratch, which must put
+    // the items where the frame put them (stage 16 C2: it put them back in their old order).
+    let descending = mutable_state_of(false);
+    let d = descending.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let d = d.clone();
+            Column(
+                modifier = Modifier.fill_max_size(),
+                content = move || {
+                    let down = d.get();
+                    BasicText(if down { "yaş v" } else { "yaş ^" }.to_string());
+                    let items: Vec<i32> = if down { vec![3, 2, 1] } else { vec![1, 2, 3] };
+                    LazyColumn(
+                        modifier = Modifier.fill_max_width().weight(1.0),
+                        content = move |this: &mut LazyListScope| {
+                            this.items_list(
+                                items.clone(),
+                                key = item_key(|v: &i32| *v),
+                                item_content = |v: &i32| {
+                                    Box(modifier =
+                                        Modifier.fill_max_width().height(20.dp()).test_tag(format!("row {v}")));
+                                },
+                            );
+                        },
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 800),
+    );
+    assert!(bounds(&rule, "row 1").top < bounds(&rule, "row 3").top);
+    descending.set(true);
+    rule.advance_frame(); // (laid out — and checked — in the frame that takes the change)
+    rule.wait_for_idle();
+    assert!(bounds(&rule, "row 3").top < bounds(&rule, "row 1").top);
+}
+
 /// A list remembering its state, with items keeping a saveable count (the same content for both hosts).
 fn saved_list(
     shown: &MutableState<bool>,
@@ -1828,4 +1868,5 @@ tests!(
     focus_moves_beyond_the_bounds,
     a_cache_window_keeps_items_composed_ahead,
     lazy_list_state_is_saved_with_the_host,
+    keyed_items_reordered_as_a_sibling_is_measured_again_are_laid_out_the_same_from_scratch,
 );

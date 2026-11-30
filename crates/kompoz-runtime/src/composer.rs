@@ -2074,6 +2074,18 @@ impl Composition {
                 any |= child.recompose(frame_time_nanos);
             }
         }
+        if any {
+            // What the passes applied is sorted to its readers now, as Compose tells its apply observers as a
+            // snapshot is applied: a derived state made in a composition that read what was written is brought up
+            // to date (Compose's observer computes it again to compare) and, its value changed, its readers outside
+            // the composition are told — a lazy list's measure reading its items, laid out again in this frame, not
+            // with the old items until the next recomposition takes the change.
+            for composer in std::iter::once(self.composer.clone()).chain(self.composer.descendants()) {
+                if composer.recomposes() && !composer.state.borrow().composing {
+                    composer.take_pending();
+                }
+            }
+        }
         any
     }
 

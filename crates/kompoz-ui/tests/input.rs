@@ -799,6 +799,7 @@ fn pointer_events_enter_move_exit_press_release_and_scroll() {
             "move 20,15",
             "press 20,15 b0 ctrl",
             "release 20,15 b0 ctrl",
+            "move 30,20", // (pressed elsewhere: moved there first, as Compose Multiplatform does)
             "press 30,20 b2",
             "release 30,20 b2",
             "exit 290,10",
@@ -817,6 +818,34 @@ fn pointer_events_enter_move_exit_press_release_and_scroll() {
     h.scroll(at(50.0, 120.0), at(0.0, 1.0));
     rule.wait_for_idle();
     assert!(scroll.value() == scrolled && taken(&log) == ["scroll d1"]);
+}
+
+fn a_mouse_pressed_where_it_did_not_move_goes_where_it_is_pressed() {
+    // The mouse hovering one box is pressed over another with no move reported before (a test's press; a platform
+    // moves it first): it moves there first (Compose Multiplatform's synthetic move), so the press is hit tested
+    // where it is — the box it left told it left, the press the other's — and so is its release and a scroll.
+    let log = new_log();
+    let l = log.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let l = l.clone();
+        Row(move || {
+            Box(modifier = Modifier.size(50.dp()).pointer_input(0, recording(l.clone(), "sol", PointerEventPass::Main)));
+            Box(modifier = Modifier.size(50.dp()).pointer_input(0, recording(l.clone(), "sağ", PointerEventPass::Main)));
+        });
+    }));
+    let h = rule.host();
+    h.pointer_move(at(10.0, 10.0), -1, 0);
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["sol giriş 10,10"]);
+    h.pointer_down(at(70.0, 10.0), -1, 0, PointerType::Mouse);
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["sol çıkış 70,10", "sağ giriş 20,10", "sağ basış 20,10"]);
+    h.pointer_up(at(75.0, 10.0), -1, 0);
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["sağ hareket 25,10", "sağ bırakış 25,10"]);
+    h.scroll(at(10.0, 20.0), at(0.0, 1.0));
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["sağ çıkış -40,20", "sol giriş 10,20", "sol kaydırma 10,20"]);
 }
 
 fn mouse_input_injected_on_a_node_hovers_presses_and_scrolls_it() {
@@ -844,6 +873,7 @@ fn mouse_input_injected_on_a_node_hovers_presses_and_scrolls_it() {
         [
             "fare giriş 10,10",
             "fare hareket 20,10",
+            "fare hareket 50,50", // (clicked at the center: moved there first, as Compose Multiplatform does)
             "fare basış 50,50",
             "fare bırakış 50,50",
             "fare kaydırma 50,50",
@@ -1397,6 +1427,7 @@ tests!(
     siblings_share_only_when_told_and_parents_intercept_out_of_bounds_children,
     a_node_leaving_while_a_pointer_is_down_on_it_is_cancelled,
     pointer_events_enter_move_exit_press_release_and_scroll,
+    a_mouse_pressed_where_it_did_not_move_goes_where_it_is_pressed,
     mouse_input_injected_on_a_node_hovers_presses_and_scrolls_it,
     pointer_hover_icon_picks_the_innermost_say_unless_overridden,
     a_stylus_hovers_touches_with_pressure_and_goes,

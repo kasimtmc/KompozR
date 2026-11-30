@@ -874,6 +874,9 @@ impl KompozHost {
         {
             let composition = self.composition.borrow();
             let Some(composition) = composition.as_ref() else { return false };
+            // (whether this run measured or placed something: once it settles, the layout check checks it — in the
+            // pass that laid out, or in a later one that only took what that layout wrote)
+            let mut laid_out = false;
             for pass in 0..4 {
                 Snapshot::send_apply_notifications();
                 self.owner.snapshot_observer().process_changes();
@@ -899,9 +902,13 @@ impl KompozHost {
                     if global_snapshot_changed() || self.owner.snapshot_observer().has_pending() {
                         continue;
                     }
+                    if laid_out {
+                        self.check_layout_if_on(composition);
+                    }
                     break;
                 }
                 self.owner.measure_and_layout();
+                laid_out = true;
                 self.owner.dispatch_on_positioned_callbacks();
                 self.process_focus_invalidations();
                 for focus in self.owner.focus_owners() {
@@ -910,10 +917,7 @@ impl KompozHost {
                 if global_snapshot_changed() || self.owner.snapshot_observer().has_pending() {
                     continue;
                 }
-                if self.layout_check.get() && !composition.has_invalidations() {
-                    let mismatches = self.owner.check_layout();
-                    self.layout_check_mismatches.borrow_mut().extend(mismatches);
-                }
+                self.check_layout_if_on(composition);
                 break;
             }
         }
@@ -1459,6 +1463,15 @@ impl KompozHost {
     /// How many times nodes were measured or placed so far (C++'s `relaidOutCount`; tests read it).
     pub fn relaid_out_count(&self) -> u64 {
         self.owner.relaid_out.get()
+    }
+
+    /// The layout check, when it is on, of a pass that settled (nothing left to compose: a layout from scratch
+    /// of a tree still to be composed again would differ for that alone).
+    fn check_layout_if_on(&self, composition: &Composition) {
+        if self.layout_check.get() && !composition.has_invalidations() {
+            let mismatches = self.owner.check_layout();
+            self.layout_check_mismatches.borrow_mut().extend(mismatches);
+        }
     }
 
     /// Turns the layout check on (C++'s KOMPOZ_LAYOUT_CHECK): after each settled frame every node is measured and

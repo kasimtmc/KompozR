@@ -720,6 +720,7 @@ pub(crate) fn mouse_button(
             return false;
         }
     }
+    send_missing_move_for_hover(host, position, time_nanos, pointer_id);
     let first_press = pressed && !host.input.borrow().mouse_buttons().are_any_pressed();
     if first_press && crate::window::press_outside_popup(host, position) {
         let state = host.input.borrow();
@@ -750,6 +751,26 @@ pub(crate) fn mouse_button(
         clear_focus_pressed_outside(host, position);
     }
     dispatched
+}
+
+/// The mouse reported somewhere else than its last event left it, by an event that isn't a move (a press, a
+/// release, a scroll): it moves there first, as Compose Multiplatform's SyntheticEventSender sends the missing move
+/// (`sendMissingMoveForHover`) — what it hovers is worked out where it is, the event then hit tested and delivered
+/// there, not to what it hovered before (a platform moves the mouse before it presses it; a test may not).
+fn send_missing_move_for_hover(host: &KompozHost, position: Offset, time_nanos: i64, pointer_id: Option<i64>) {
+    let event = {
+        let state = host.input.borrow();
+        // (no event of the mouse before: nothing to compare with, as for Compose's first event)
+        match state.mouse_position() {
+            Some(at) if at != position => {}
+            _ => return,
+        }
+        state.mouse_at(pointer_id, position);
+        let mut e = state.event(PointerEventType::Move, state.mouse_pointer(time_nanos).into_iter().collect());
+        e.buttons = state.mouse_buttons();
+        e
+    };
+    process(host, event, true);
 }
 
 /// A mouse press outside the focused node clears the focus, after the press is handled (so it can move the focus
@@ -889,6 +910,7 @@ pub(crate) fn stylus_exit(host: &KompozHost, pointer_id: i64) {
 /// A wheel or touchpad scrolled by `delta` notches (down and right positive: the change's `scroll_delta`) with the
 /// mouse at `position`.
 pub(crate) fn scroll(host: &KompozHost, position: Offset, delta: Offset) -> bool {
+    send_missing_move_for_hover(host, position, host.dispatcher().now(), None);
     let event = {
         let state = host.input.borrow();
         state.mouse_at(None, position);
@@ -905,6 +927,7 @@ pub(crate) fn scroll(host: &KompozHost, position: Offset, delta: Offset) -> bool
 /// A trackpad's pinch with the mouse at `position` (Compose's ScaleStart, ScaleChange and ScaleEnd events): the
 /// change's `scale_factor` and `rotation` (degrees clockwise) since the last; whether a node consumed it.
 pub(crate) fn scale(host: &KompozHost, position: Offset, r#type: PointerEventType, factor: f32, rotation: f32) -> bool {
+    send_missing_move_for_hover(host, position, host.dispatcher().now(), None);
     let event = {
         let state = host.input.borrow();
         state.mouse_at(None, position);
@@ -923,6 +946,7 @@ pub(crate) fn scale(host: &KompozHost, position: Offset, r#type: PointerEventTyp
 /// Android makes of a touchpad's swipe): the change's `pan_offset` (px since the last, Compose's: the scroll the
 /// fingers make, the opposite of their movement); whether a node consumed it.
 pub(crate) fn pan(host: &KompozHost, position: Offset, r#type: PointerEventType, offset: Offset) -> bool {
+    send_missing_move_for_hover(host, position, host.dispatcher().now(), None);
     let event = {
         let state = host.input.borrow();
         state.mouse_at(None, position);

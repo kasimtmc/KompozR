@@ -756,7 +756,7 @@ fn window_draggable_area_moves_its_window_from_a_drag() {
     let moves = request.take_moves();
     assert_eq!(moves.len(), 1, "{moves:?}");
     assert!((moves[0].y - 60.0).abs() < 1.0 && moves[0].x > 50.0 && moves[0].x < 80.0, "{moves:?}");
-    rule.host().pointer_move(at(50.0, 20.0), -1, 0); // (the mouse comes there first, as a platform's does)
+    // (pressed where it isn't, no move first: hit tested there, not given to the area it was let go over)
     rule.host().pointer_down(at(50.0, 20.0), -1, 0, PointerType::Mouse);
     for i in 1..=6 {
         rule.advance_frame();
