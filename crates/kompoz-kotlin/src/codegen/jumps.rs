@@ -57,16 +57,15 @@ enum Lowered<'e> {
 }
 
 impl Gen<'_, '_> {
-    /// Whether a function of the file has a suspending twin (`<name>_async`): an `inline fun` (not a composable, not
-    /// `suspend`, no defaults, not an extension) taking a lambda, which Kotlin lets suspend in a coroutine.
+    /// Whether a function of the file has a suspending twin (`<name>_async`): an `inline fun` (not a composable;
+    /// stage 16: a `suspend` one, an extension, a generic one, one with defaults or a vararg too) taking a lambda,
+    /// which Kotlin lets suspend in a coroutine.
     pub(crate) fn has_inline_twin(&self, f: &Function) -> bool {
         f.modifiers.has(ModifierKind::Inline)
             && !f.is_kompozable()
-            && !f.is_suspend()
-            && f.receiver.is_none()
-            && f.type_params.is_empty()
-            && f.params.iter().all(|p| p.default.is_none() && !p.is_vararg())
-            && f.params.iter().any(|p| {
+            // (an extension of a type the extension trait is implemented for: what `function` writes as one)
+            && f.receiver.as_ref().is_none_or(|r| r.simple_name().is_some() && !r.nullable)
+            && f.params.iter().filter(|p| !p.modifiers.has(ModifierKind::Noinline)).any(|p| {
                 p.ty.as_ref().is_some_and(|t| {
                     let t = self.unaliased(t);
                     matches!(t.kind, TypeKind::Function(_)) && !t.nullable
@@ -75,7 +74,7 @@ impl Gen<'_, '_> {
     }
 
     /// The suspending twin of a file's `inline fun` (see [`Gen::has_inline_twin`]): `async fn <name>_async`, its
-    /// lambdas async closures (`impl AsyncFn(A) -> R`, called awaited), its body written in the coroutine — what a call
+    /// lambdas async closures (`impl AsyncFnMut(A) -> R`, called awaited), its body written in the coroutine — what a call
     /// whose lambda suspends goes to, awaited (as the kt shims' and Compose's inline functions' twins are).
     pub(crate) fn inline_twin(&mut self, f: &Function) -> TokenStream {
         use super::resolve::{FunTy, LocalKind, Ty};
@@ -86,6 +85,7 @@ impl Gen<'_, '_> {
         let kz_types = self.types_arg(span);
         let info = self.quiet(|g| g.file_fn(f));
         let unit = info.ret == Ty::Unit;
+        let has_defaults = f.params.iter().any(|p| p.default.is_some());
         let (saved_fun, saved_async) = (self.fun.clone(), self.in_async);
         self.fun = super::FnState {
             kompozable: false,
@@ -99,13 +99,41 @@ impl Gen<'_, '_> {
         self.loops.clear();
         self.lambdas.clear();
         self.in_async = true;
+        // (stage 16) An extension's receiver, `self`, as `function` makes it.
+        let mut self_ty = None;
+        let mut self_mut = false;
+        if let Some(r) = &f.receiver
+            && let Some(n) = r.simple_name()
+        {
+            let rust_ty = self.rust_type(r, TypePos::Value);
+            let owner = super::resolve::owner_name(super::last_segment(&n));
+            self_mut = self.lent_mut(r);
+            self.receivers.push(super::resolve::ImplicitReceiver {
+                rust: "self".into(),
+                ty: owner.clone(),
+                value: self.ty_of(r),
+                labels: vec![f.name.name.clone()],
+                depth: 0,
+                by_ref: false,
+                by_mut: self_mut,
+                owned_used: Default::default(),
+            });
+            self.declare("this", "self".into(), LocalKind::Param, self.ty_of(r));
+            if self_mut {
+                self.mark_mut_ref("this");
+            }
+            self_ty = Some((rust_ty, owner));
+        }
+        let generics = self.fn_generics(f, span);
         let mut params = Vec::new();
         let mut converts = Vec::new();
         for p in &f.params {
             let Some(t) = &p.ty else { continue };
             let ut = self.unaliased(t);
             match &ut.kind {
-                TypeKind::Function(ft) if !ut.nullable => {
+                // ((stage 16) one with a default too: a lambda written as an async closure, another function value
+                // called by one; not a `noinline` one, a value the function keeps)
+                TypeKind::Function(ft) if !ut.nullable && !p.modifiers.has(ModifierKind::Noinline) => {
                     let mut inputs = Vec::new();
                     let mut tys = Vec::new();
                     for fp in &ft.params {
@@ -113,6 +141,7 @@ impl Gen<'_, '_> {
                         tys.push(self.ty_of(&fp.ty));
                     }
                     let ret = self.ty_of(&ft.result);
+                    let out_ty = if ret == Ty::Unit { quote!(()) } else { self.rust_type(&ft.result, TypePos::Value) };
                     let output = if ret == Ty::Unit {
                         quote!()
                     } else {
@@ -121,7 +150,35 @@ impl Gen<'_, '_> {
                     };
                     let rust = super::names::snake(&p.name.name);
                     let i = self.name_ident(&rust, p.name.loc);
-                    params.push(quote_spanned!(span=> #i: impl ::core::ops::AsyncFn(#(#inputs),*) #output));
+                    let default = match &p.default {
+                        Some(Expr { kind: ExprKind::Lambda(l), loc }) => {
+                            // (a closure giving the boxed future, which the builder holds as a function pointer:
+                            // a function giving a future is an `AsyncFn`)
+                            let mut info = self.quiet(|g| g.param_info(p, true)).lambda;
+                            if let Some(info) = info.as_mut() {
+                                (info.suspend, info.boxed, info.stored, info.typed) = (true, true, true, true);
+                                (info.twin, info.file_inline) = (false, false);
+                            }
+                            let v = self.lambda_for(l, info.as_ref(), Some(&p.name.name), false);
+                            let s = self.span(*loc);
+                            quote_spanned!(s=> #[default(#v)])
+                        }
+                        Some(d) => {
+                            let v = self.value(d);
+                            let s = self.span(d.loc);
+                            let args: Vec<proc_macro2::Ident> =
+                                (0..ft.params.len()).map(|k| quote::format_ident!("__kz_a{}", k, span = s)).collect();
+                            let fut = quote_spanned!(s=> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = #out_ty>>>);
+                            quote_spanned!(s=> #[default(move |#(#args),*| -> #fut {
+                                ::std::boxed::Box::pin(async move { (#v)(#(#args),*) })
+                            })])
+                        }
+                        None => quote!(),
+                    };
+                    // (`AsyncFnMut`: Kotlin's inline lambda changes the locals it uses, `count += it`)
+                    params.push(
+                        quote_spanned!(span=> #default mut #i: impl ::core::ops::AsyncFnMut(#(#inputs),*) #output),
+                    );
                     let fty =
                         Ty::Fun(Box::new(FunTy { params: tys, ret, receiver: None, suspend: true, shared: false }));
                     self.declare_at(&p.name, rust, LocalKind::Param, fty);
@@ -157,18 +214,44 @@ impl Gen<'_, '_> {
         };
         self.fun = saved_fun;
         self.in_async = saved_async;
+        self.receivers.clear();
         let vis = self.visibility(&f.modifiers, f.loc);
         let name = proc_macro2::Ident::new(&format!("{}_async", self.fn_rust_name(f)), self.span(f.name.loc));
         let allow = super::allow_attr(span);
+        let body = quote_spanned! {span=> {
+            #[allow(unused_imports)]
+            use #kt::ext::*;
+            #(#converts)*
+            #rt::named_args!(#kz_types { #body })
+        }};
+        // ((stage 16) an extension's: a method of an extension trait of its own, as the function's is)
+        if let Some((self_ty, owner)) = self_ty {
+            let trait_name = proc_macro2::Ident::new(
+                &format!("{}{}AsyncExt", super::names::pascal(&owner), super::names::pascal(&f.name.name)),
+                span,
+            );
+            let trait_vis = match f.modifiers.visibility() {
+                Visibility::Private => quote_spanned!(span=> pub(self)),
+                _ => vis.clone(),
+            };
+            let receiver = if self_mut { quote_spanned!(span=> &mut self) } else { quote_spanned!(span=> self) };
+            return quote_spanned! {span=>
+                #allow
+                #[doc(hidden)]
+                #[#rt::named(#trait_vis trait #trait_name)]
+                impl #generics #self_ty {
+                    #[allow(async_fn_in_trait)]
+                    async fn #name(#receiver, #(#params),*) #ret #body
+                }
+            };
+        }
+        // ((stage 16) defaults: through its builder, as the function's)
+        let named = if has_defaults { quote_spanned!(span=> #[#rt::named]) } else { quote!() };
         quote_spanned! {span=>
             #allow
+            #named
             #[doc(hidden)]
-            #vis async fn #name(#(#params),*) #ret {
-                #[allow(unused_imports)]
-                use #kt::ext::*;
-                #(#converts)*
-                #rt::named_args!(#kz_types { #body })
-            }
+            #vis async fn #name #generics (#(#params),*) #ret #body
         }
     }
 

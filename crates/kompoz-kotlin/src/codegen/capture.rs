@@ -258,9 +258,6 @@ impl Gen<'_, '_> {
         if f.is_kompozable() {
             return self.generic_local_function(f);
         }
-        if let Some(p) = f.params.iter().find(|p| p.is_vararg()) {
-            return self.later(p.loc, "a local function's `vararg` parameter");
-        }
         let rust = super::names::snake(&f.name.name);
         let name = self.name_ident(&rust, f.name.loc);
         // (its name first, in its own body too: a call of itself)
@@ -361,7 +358,7 @@ impl Gen<'_, '_> {
         if let Some(r) = &f.receiver {
             params.push(self.ty_of(r));
         }
-        params.extend(f.params.iter().map(|p| p.ty.as_ref().map(|t| self.ty_of(t)).unwrap_or(Ty::Unknown)));
+        params.extend(f.params.iter().map(|p| self.local_param_ty(p)));
         let ret = match (&f.result, &f.body) {
             (Some(t), _) => self.ty_of(t),
             (None, Some(crate::ast::FunctionBody::Expr(e))) => {
@@ -371,7 +368,7 @@ impl Gen<'_, '_> {
                     self.push_local_receiver(r);
                 }
                 for p in &f.params {
-                    let ty = p.ty.as_ref().map(|t| self.ty_of(t)).unwrap_or(Ty::Unknown);
+                    let ty = self.local_param_ty(p);
                     self.declare(&p.name.name, super::names::snake(&p.name.name), super::resolve::LocalKind::Param, ty);
                 }
                 let t = self.peek_ty(e);
@@ -382,6 +379,13 @@ impl Gen<'_, '_> {
             _ => Ty::Unit,
         };
         Ty::Fun(Box::new(FunTy { params, ret, receiver: None, suspend: f.is_suspend(), shared: true }))
+    }
+
+    /// A local function's parameter's type (stage 16: a `vararg xs: T` is a `List<T>` in its body, a `Vec<T>` of the
+    /// arguments as the file's function's vararg is).
+    fn local_param_ty(&mut self, p: &crate::ast::Param) -> super::resolve::Ty {
+        let ty = p.ty.as_ref().map(|t| self.ty_of(t)).unwrap_or(super::resolve::Ty::Unknown);
+        if p.is_vararg() { super::resolve::Ty::List(Box::new(ty)) } else { ty }
     }
 
     /// A local extension function's receiver, `this` (its closure's first parameter, `__kz_recv`).
@@ -429,7 +433,9 @@ impl Gen<'_, '_> {
                 self.error(p.loc, "a parameter needs a type");
                 return None;
             };
-            params.push(self.rust_type(t, TypePos::Value));
+            let t = self.rust_type(t, TypePos::Value);
+            // ((stage 16) a vararg: the arguments' `Vec`, gathered where it is called)
+            params.push(if p.is_vararg() { quote_spanned!(span=> ::std::vec::Vec<#t>) } else { t });
         }
         let value_ret = match (&f.result, &ret_ty) {
             (_, Ty::Unit) => None,
@@ -477,7 +483,7 @@ impl Gen<'_, '_> {
             names.push(quote_spanned!(span=> __kz_recv: #t));
         }
         for (p, t) in f.params.iter().zip(it) {
-            let ty = p.ty.as_ref().map(|t| self.ty_of(t)).unwrap_or(Ty::Unknown);
+            let ty = self.local_param_ty(p);
             let i = self.name_ident(&super::names::snake(&p.name.name), p.name.loc);
             self.declare_at(&p.name, super::names::snake(&p.name.name), LocalKind::Param, ty);
             names.push(quote_spanned!(span=> #i: #t));

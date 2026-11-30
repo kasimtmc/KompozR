@@ -374,29 +374,60 @@ impl Gen<'_, '_> {
             };
             // ((stage 14 WPB) a local function's call naming its arguments or leaving defaults out: its parameters'
             // values in order, the defaults written here)
+            // ((stage 16) or with a vararg: the arguments it takes gathered in a `Vec`, a spread's elements in their
+            // place)
             if let Some(ps) = self.control.local_fns.get(&l.rust).cloned()
-                && (args.iter().any(|a| a.name.is_some()) || args.len() < ps.len())
+                && (args.iter().any(|a| a.name.is_some()) || args.len() < ps.len() || ps.iter().any(|p| p.is_vararg()))
             {
-                let mut given: Vec<Option<&ArgRef>> = vec![None; ps.len()];
+                let mut given: Vec<Vec<&ArgRef>> = vec![Vec::new(); ps.len()];
                 let mut next = 0;
                 for a in args {
                     let at = match a.name {
                         Some(an) => ps.iter().position(|p| p.name.name == an.name),
                         None => {
-                            while next < ps.len() && given[next].is_some() {
+                            while next < ps.len() && !given[next].is_empty() && !ps[next].is_vararg() {
                                 next += 1;
                             }
                             (next < ps.len()).then_some(next)
                         }
                     };
                     match at {
-                        Some(k) => given[k] = Some(a),
+                        Some(k) if a.spread && !ps[k].is_vararg() => {
+                            self.error(a.loc, "a spread (`*xs`) is a `vararg` parameter's argument")
+                        }
+                        Some(k) if !given[k].is_empty() && !ps[k].is_vararg() => {
+                            self.error(a.loc, format!("`{}` is given twice", ps[k].name.name))
+                        }
+                        Some(k) => given[k].push(a),
                         None => self.error(a.loc, format!("`{}` takes no argument like this", n.name)),
                     }
                 }
                 let mut vals = Vec::new();
                 for (k, p) in ps.iter().enumerate() {
-                    match (given[k], &p.default) {
+                    if p.is_vararg() {
+                        let v = self.fresh("va", span);
+                        let mut steps = Vec::new();
+                        for a in &given[k] {
+                            match a.value {
+                                ArgValue::Expr(e) if a.spread => {
+                                    let xs = self.value(e);
+                                    steps.push(quote_spanned!(span=> ::core::iter::Extend::extend(&mut #v, #kt::KtIterable::kt_iter(&#xs));));
+                                }
+                                // (a `String` element takes a `String`: a literal made one)
+                                ArgValue::Expr(e) if p.ty.as_ref().is_some_and(|t| self.ty_of(t) == Ty::String) => {
+                                    let x = self.value_want(e, Want { str_ok: false, ..Want::default() });
+                                    steps.push(quote_spanned!(span=> #v.push(#x);));
+                                }
+                                _ => {
+                                    let x = self.with_label(&n.name, |me| me.loose_arg(a));
+                                    steps.push(quote_spanned!(span=> #v.push(#x);));
+                                }
+                            }
+                        }
+                        vals.push(quote_spanned!(span=> { let mut #v = ::std::vec::Vec::new(); #(#steps)* #v }));
+                        continue;
+                    }
+                    match (given[k].first().copied(), &p.default) {
                         // (a `String` parameter takes a `String`: a literal made one)
                         (Some(ArgRef { value: ArgValue::Expr(e), .. }), _) if params.get(k) == Some(&Ty::String) => {
                             vals.push(self.value_want(e, Want { str_ok: false, ..Want::default() }))

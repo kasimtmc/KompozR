@@ -150,7 +150,7 @@ pub fn guarded(log: SnapshotStateList<::std::string::String>, block: impl ::core
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[doc(hidden)]
-pub async fn guarded_async(log: SnapshotStateList<::std::string::String>, block: impl ::core::ops::AsyncFn()) {
+pub async fn guarded_async(log: SnapshotStateList<::std::string::String>, mut block: impl ::core::ops::AsyncFnMut()) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({

@@ -3,8 +3,9 @@
 use kompoz::prelude::*;
 
 kompoz! {
-    fun reset(count: MutableState<Int>?) {
-        count?.value = 0
+    enum class Level(var weight: Int) {
+        Low(1),
+        High(2),
     }
 }
 

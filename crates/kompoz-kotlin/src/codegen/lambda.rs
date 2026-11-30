@@ -400,8 +400,17 @@ impl Gen<'_, '_> {
                 self.inline_async = true;
             } else {
                 let (name, at) = self.last_await.clone().unwrap_or_else(|| (String::new(), l.loc));
+                // ((stage 16) every inline function of the file taking a lambda has a suspending twin but a composable
+                // one, which Kotlin calls in a composition only, never in a coroutine)
                 if info.file_inline {
-                    self.later(at, "a suspending call in a lambda given to the file's own `inline fun`");
+                    let callee = call_label.unwrap_or("its callee");
+                    self.error(
+                        at,
+                        format!(
+                            "`{name}` suspends in a lambda of the composable `{callee}`: a composable is called in a \
+                             composition, not in a coroutine (Kotlin's rule)"
+                        ),
+                    );
                 } else if let Some(Crossinline { overload, suspending }) = &info.crossinline {
                     let may: Vec<String> = suspending.iter().map(|s| format!("`{s}`'s")).collect();
                     self.error(

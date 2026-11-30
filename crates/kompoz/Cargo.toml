@@ -343,3 +343,10 @@ harness = false
 [[test]]
 name = "kotlin_navigation3"
 harness = false
+
+# (stage 16) Kotlin statements and expressions translated last: safe-call assignments, local varargs, any infix,
+# function types' extension properties, local classes anywhere, class literals of values, the inline twins of
+# every kind, kompozc's parser points.
+[[test]]
+name = "kotlin_statements"
+harness = false

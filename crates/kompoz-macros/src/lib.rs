@@ -422,6 +422,7 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, own_type: bool) -> Resu
     let rt = runtime();
     let mut params = take_params(&mut f.sig)?;
     let output = f.sig.output.clone();
+    let is_async = f.sig.asyncness.is_some();
     let returns_unit = matches!(output, ReturnType::Default);
     let restartable = composable.as_ref().is_some_and(|o| !o.inline) && returns_unit;
     if restartable && let Some(span) = params.iter().find_map(|p| p.memoized) {
@@ -526,6 +527,7 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, own_type: bool) -> Resu
         wants_id: &wants_id,
         // (a composable's marker names its builder's type in an associated type: no generics free there)
         free_ok: !(composable.is_some() && is_pascal(&name.to_string())),
+        asyncness: is_async,
     })?;
     let (items, new_type, new_generics) = (built.items, built.new_type, built.new_generics);
 
@@ -620,18 +622,25 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, own_type: bool) -> Resu
                 }
             }
         };
+        // ((stage 16) an `async fn`'s: async too, awaiting it; not `#[track_caller]`, which Rust's async fns aren't)
+        let (track, async_kw, await_kw) = if is_async {
+            (quote!(), quote!(async), quote!(.await))
+        } else {
+            (quote!(#[track_caller]), quote!(), quote!())
+        };
         quote! {
             #ty
             #(#attrs)*
-            #[track_caller]
+            #track
             #[allow(non_snake_case, clippy::too_many_arguments)]
-            #vis fn #name #gi(#(#req),*) #output #wc { #(#hoists)* #imp(#(#all,)* #no_ids) }
+            #vis #async_kw fn #name #gi(#(#req),*) #output #wc { #(#hoists)* #imp(#(#all,)* #no_ids) #await_kw }
         }
     };
+    let imp_track = if is_async { quote!() } else { quote!(#[track_caller]) };
     Ok(quote! {
         #[doc(hidden)]
         #[allow(non_snake_case, clippy::too_many_arguments)]
-        #[track_caller]
+        #imp_track
         #imp_fn
 
         #entry
@@ -772,6 +781,7 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
             vis: &vis,
             wants_id: &wants_id,
             free_ok: true,
+            asyncness: m.sig.asyncness.is_some(),
         })?;
         gens.clear();
         let (b, new_type, new_generics) = (built.items, built.new_type, built.new_generics);

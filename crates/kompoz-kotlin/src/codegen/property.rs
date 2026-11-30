@@ -543,8 +543,7 @@ impl Gen<'_, '_> {
     pub(crate) fn collect_extension_property(&mut self, p: &Property) {
         let Binding::Name(n) = &p.binding else { return };
         let Some(r) = &p.receiver else { return };
-        let Some(recv) = r.simple_name() else { return };
-        let owner = owner_name(super::last_segment(&recv));
+        let Some(owner) = extension_owner(r) else { return };
         let ret = match (&p.ty, &p.getter) {
             (Some(t), _) => self.ty_of(t),
             (None, Some(Accessor { body: Some(FunctionBody::Expr(e)), .. })) => self.quiet(|g| {
@@ -589,6 +588,8 @@ impl Gen<'_, '_> {
             Ty::List(_) => vec!["List".into(), "MutableList".into(), "Collection".into(), "Iterable".into()],
             Ty::Set(_) => vec!["Set".into(), "MutableSet".into(), "Collection".into(), "Iterable".into()],
             Ty::Map(..) => vec!["Map".into(), "MutableMap".into()],
+            // ((stage 16) a function's: `extension_owner`)
+            Ty::Fun(_) => vec![FUNCTION_OWNER.into()],
             t => t.owner().map(|o| vec![o.to_string()]).unwrap_or_default(),
         }
     }
@@ -626,14 +627,15 @@ impl Gen<'_, '_> {
         let span = self.span(p.loc);
         let Binding::Name(n) = &p.binding else { return quote!() };
         let Some(r) = p.receiver.clone() else { return quote!() };
-        let Some(recv) = r.simple_name() else {
-            return self.later(r.loc, "an extension property of a function type");
-        };
+        let Some(owner) = extension_owner(&r) else { return quote!() };
         if !matches!(p.init, PropertyInit::None) {
             self.error(p.loc, "an extension property has no value of its own (no backing field): give it a getter");
             return quote!();
         }
-        let owner = owner_name(super::last_segment(&recv));
+        // ((stage 16) of a function type, `val ((Int) -> Int).atZero get() = this(0)`: implemented for every function
+        // of that type — a closure, a shared one (`Rc<dyn Fn>`, through its `dyn Fn`) —, `this` the function lent; a
+        // nullable one's for its `Option`)
+        let function = matches!(r.kind, TypeKind::Function(_));
         let kt = self.kt(span);
         let rtp = respan(self.rt().clone(), span);
         let kz_types = self.types_arg(span);
@@ -641,7 +643,8 @@ impl Gen<'_, '_> {
             Visibility::Private => quote_spanned!(span=> pub(self)),
             _ => self.visibility(&p.modifiers, p.loc),
         };
-        let trait_name = format_ident!("{}{}Ext", pascal(&owner), pascal(&n.name), span = span);
+        let named = if function { "Fn".to_string() } else { pascal(&owner) };
+        let trait_name = format_ident!("{}{}Ext", named, pascal(&n.name), span = span);
         let getter_name = self.name_ident(&snake(&n.name), n.loc);
         let setter_name = format_ident!("set_{}", getter_name.to_string().trim_start_matches("r#"), span = span);
         // Its type parameters (`<T>`), each `Clone + 'static` (a value of it given by value, Kotlin's reference).
@@ -651,6 +654,21 @@ impl Gen<'_, '_> {
         let bounds =
             if tps.is_empty() { quote!() } else { quote_spanned!(span=> <#(#tps: ::core::clone::Clone + 'static),*>) };
         let self_ty = self.rust_type(&r, TypePos::Value);
+        let (bounds, self_ty) = if function && !r.nullable {
+            let TypeKind::Function(ft) = &r.kind else { unreachable!() };
+            let f = self.fn_bound(ft, span);
+            let fp = quote_spanned!(span=> __KzF);
+            let tps = tps.iter().map(|t| quote_spanned!(span=> #t: ::core::clone::Clone + 'static));
+            (quote_spanned!(span=> <#(#tps,)* #fp: ?::core::marker::Sized + #f>), fp)
+        } else {
+            (bounds, self_ty)
+        };
+        // (the receiver: a clone of the value, a lent function)
+        let recv = if function && !r.nullable {
+            quote_spanned!(span=> self)
+        } else {
+            quote_spanned!(span=> ::core::clone::Clone::clone(self))
+        };
         // Its type: written, or its getter's.
         let ty = self.file.extension(&n.name, Some(&owner)).map(|f| f.ret.clone()).unwrap_or(Ty::Unknown);
         let t = match &p.ty {
@@ -704,7 +722,7 @@ impl Gen<'_, '_> {
         let mut impls = vec![quote_spanned! {span=>
             fn #getter_name(&self) -> #t {
                 #[allow(unused_variables)]
-                let __kz_recv = ::core::clone::Clone::clone(self);
+                let __kz_recv = #recv;
                 #[allow(unused_imports)]
                 use #kt::ext::*;
                 #rtp::named_args!(#kz_types { #get_body })
@@ -725,7 +743,7 @@ impl Gen<'_, '_> {
             impls.push(quote_spanned! {span=>
                 fn #setter_name(&self, #(#ps),*) {
                     #[allow(unused_variables)]
-                    let __kz_recv = ::core::clone::Clone::clone(self);
+                    let __kz_recv = #recv;
                     #[allow(unused_imports)]
                     use #kt::ext::*;
                     #rtp::named_args!(#kz_types { #set_body })
@@ -747,9 +765,47 @@ impl Gen<'_, '_> {
     }
 }
 
+/// (stage 16) The owner an extension property of a function type is noted by (no Kotlin type has the name).
+const FUNCTION_OWNER: &str = "<function>";
+
+/// The owner an extension property of `r` is noted by: its type's name (Rust's for `Int`, `Float`), a function
+/// type's [`FUNCTION_OWNER`].
+fn extension_owner(r: &Type) -> Option<String> {
+    if matches!(r.kind, TypeKind::Function(_)) {
+        return Some(FUNCTION_OWNER.into());
+    }
+    let recv = r.simple_name()?;
+    Some(owner_name(super::last_segment(&recv)))
+}
+
 /// Whether a value of `t` is a state (a `by` delegate itself).
 fn is_state_ty(t: &Ty) -> bool {
     matches!(t, Ty::Named(n, _) if matches!(n.as_str(),
         "MutableState" | "State" | "DerivedState" | "MutableIntState" | "MutableFloatState" | "MutableLongState"
             | "MutableDoubleState" | "IntState" | "FloatState" | "LongState" | "DoubleState"))
+}
+
+impl Gen<'_, '_> {
+    /// (stage 16) The `Fn` bound of a function type's values (`Fn(i32) -> i32`; a receiver its first parameter, lent
+    /// mutably; a suspending one's giving the boxed future Rust holds it by): what an extension property of it is
+    /// implemented for.
+    fn fn_bound(&mut self, f: &FunctionType, span: proc_macro2::Span) -> TokenStream {
+        let mut inputs = Vec::new();
+        if let Some(r) = &f.receiver {
+            let rt = self.rust_type(r, TypePos::Value);
+            inputs.push(quote_spanned!(span=> &mut #rt));
+        }
+        for p in &f.params {
+            let i = self.rust_type(&p.ty, TypePos::Value);
+            inputs.push(if self.lent_mut(&p.ty) { quote_spanned!(span=> &mut #i) } else { i });
+        }
+        let unit = self.ty_of(&f.result) == Ty::Unit;
+        let r = if unit { quote_spanned!(span=> ()) } else { self.rust_type(&f.result, TypePos::Value) };
+        if f.suspend {
+            quote_spanned!(span=> ::core::ops::Fn(#(#inputs),*)
+                -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = #r>>>)
+        } else {
+            quote_spanned!(span=> ::core::ops::Fn(#(#inputs),*) -> #r)
+        }
+    }
 }

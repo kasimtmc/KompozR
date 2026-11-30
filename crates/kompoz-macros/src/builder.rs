@@ -88,6 +88,20 @@ pub(crate) fn fn_sugar(p: &Param) -> Option<&ParenthesizedGenericArguments> {
     None
 }
 
+/// (stage 16) `A, B` and `-> R` of an `impl AsyncFn(A, B) -> R` (`AsyncFnMut`) parameter.
+fn async_fn_sugar(p: &Param) -> Option<&ParenthesizedGenericArguments> {
+    p.bounds().into_iter().flatten().find_map(|b| match b {
+        TypeParamBound::Trait(t) => {
+            let seg = t.path.segments.last().unwrap();
+            match &seg.arguments {
+                PathArguments::Parenthesized(args) if seg.ident == "AsyncFn" || seg.ident == "AsyncFnMut" => Some(args),
+                _ => None,
+            }
+        }
+        _ => None,
+    })
+}
+
 /// The type of an `impl Trait` parameter's default: a fn pointer for an `impl Fn…` (its default a closure or a
 /// function), else the unit struct its default names (`#[default(DefaultFlexBoxConfig)] config: impl FlexBoxConfig`:
 /// Compose's companion object standing for the default).
@@ -113,6 +127,22 @@ fn fn_pointer(p: &Param, capturing: bool) -> Result<Type> {
         Some(args) => {
             let (inputs, output) = (&args.inputs, &args.output);
             Ok(parse_quote!(fn(#inputs) #output))
+        }
+        // ((stage 16) an `impl AsyncFn(A) -> R` — the Kotlin syntax's suspending twin of an inline function, its lambda
+        // with a default —: a function giving the boxed future, which is one; its default a closure giving
+        // `Box::pin(async move { … })`)
+        None if let Some(args) = async_fn_sugar(p) => {
+            let inputs = &args.inputs;
+            let output = match &args.output {
+                ReturnType::Default => quote!(()),
+                ReturnType::Type(_, t) => quote!(#t),
+            };
+            let fut = quote!(::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = #output>>>);
+            if capturing {
+                Ok(parse_quote!(::std::boxed::Box<dyn ::core::ops::Fn(#inputs) -> #fut>))
+            } else {
+                Ok(parse_quote!(fn(#inputs) -> #fut))
+            }
         }
         None => match &p.default {
             Some(Expr::Path(ExprPath { qself: None, path, .. })) => Ok(parse_quote!(#path)),
@@ -482,11 +512,15 @@ pub(crate) struct Spec<'a> {
     /// its start (`new` and the entry point generic over them, inferred where the call's value goes: `tween(300)`'s
     /// `T`); else they start as `Infer` (a composable's marker, whose builder type is an associated type).
     pub(crate) free_ok: bool,
+    /// (stage 16) An `async fn` (the Kotlin syntax's suspending twin of an inline function with defaults): `__call`
+    /// is one too, awaiting the function's future.
+    pub(crate) asyncness: bool,
 }
 
 /// The builder of a function or method.
 pub(crate) fn builder(spec: Spec<'_>) -> Result<Built> {
-    let Spec { rt, params, generics, where_clause, output, call, recv, prefix, vis, wants_id, free_ok } = spec;
+    let Spec { rt, params, generics, where_clause, output, call, recv, prefix, vis, wants_id, free_ok, asyncness } =
+        spec;
     let pass_ids = wants_id.iter().any(|w| *w);
     let mut output = output.clone();
     let own_lifetimes: Vec<&Generic> = generics.iter().filter(|g| g.lifetime && g.inferred).collect();
@@ -833,6 +867,12 @@ pub(crate) fn builder(spec: Spec<'_>) -> Result<Built> {
         }
     }
     let recv_let = recv.map(|_| quote!(let __self = self.recv;));
+    // (an async one's caller isn't tracked: `#[track_caller]` isn't Rust's on an `async fn`)
+    let (call_attrs, async_kw, await_kw) = if asyncness {
+        (quote!(), quote!(async), quote!(.await))
+    } else {
+        (quote!(#[track_caller]), quote!(), quote!())
+    };
     let ids_let = pass_ids.then(|| quote!(let __kz_ids = self.__kz_ids;));
     let new_param = recv_ty.as_ref().map(|t| quote!(recv: #t));
     let new_init = recv.map(|_| quote!(recv,));
@@ -896,13 +936,13 @@ pub(crate) fn builder(spec: Spec<'_>) -> Result<Built> {
         }
         #[allow(clippy::type_complexity, clippy::too_many_arguments)]
         impl<#recv_lt #(#all_g,)* #(#ps),*> #builder_name<#recv_lt #(#all_g,)* #(#ps),*> where #(#bounds),* {
-            #[track_caller]
+            #call_attrs
             #[allow(clippy::needless_lifetimes)]
-            pub fn __call(self) #output {
+            pub #async_kw fn __call(self) #output {
                 #ids_let
                 #recv_let
                 #(#lets)*
-                #call
+                #call #await_kw
             }
         }
     };

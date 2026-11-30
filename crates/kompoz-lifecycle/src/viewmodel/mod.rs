@@ -297,7 +297,23 @@ fn new_instance_of<T: ViewModel>(extras: &CreationExtras) -> Option<Rc<dyn ViewM
     T::new_instance(extras).map(|vm| Rc::new(vm) as Rc<dyn ViewModel>)
 }
 
+fn no_instance(_: &CreationExtras) -> Option<Rc<dyn ViewModel>> {
+    None
+}
+
 impl KClass {
+    /// (stage 16) The class of a type that isn't a ViewModel (Kotlin's `String::class`, `Point::class`): no factory
+    /// makes one ([`create_instance`](Self::create_instance) says so).
+    pub fn of_type<T: Any + ?Sized>() -> KClass {
+        KClass { type_id: TypeId::of::<T>(), qualified_name: std::any::type_name::<T>(), new_instance: no_instance }
+    }
+
+    /// (stage 16) A value's class, Kotlin's `x::class`: its runtime class — an object held by one of its interfaces
+    /// (a `dyn` trait whose supertrait is `KtObject`) the object's own class. Its names are the class's simple name.
+    pub fn of_value<T: kompoz_runtime::kt::KtObject + ?Sized>(value: &T) -> KClass {
+        KClass { type_id: value.as_any().type_id(), qualified_name: value.kt_class_name(), new_instance: no_instance }
+    }
+
     /// `T`'s class (Kotlin's `T::class`).
     pub fn of<T: ViewModel>() -> KClass {
         KClass {

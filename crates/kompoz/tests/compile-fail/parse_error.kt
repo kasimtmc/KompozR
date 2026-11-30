@@ -1,4 +1,4 @@
-// A parse error and a construct of stage 16 in a .kt file (tests/compile-fail/file_errors.rs).
+// A parse error and a construct Kotlin refuses (a local type alias) in a .kt file (tests/compile-fail/file_errors.rs).
 
 package com.example.errors
 
@@ -9,6 +9,6 @@ fun Greeting(name: ) {
 
 fun outer() {
     fun inner() {
-        class Local
+        typealias Name = String
     }
 }

@@ -606,7 +606,7 @@ pub fn twice(block: impl ::core::ops::Fn()) {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[doc(hidden)]
-pub async fn twice_async(block: impl ::core::ops::AsyncFn()) {
+pub async fn twice_async(mut block: impl ::core::ops::AsyncFnMut()) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({

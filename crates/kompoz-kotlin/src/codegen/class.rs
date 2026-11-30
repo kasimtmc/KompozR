@@ -430,6 +430,27 @@ impl Gen<'_, '_> {
         overlay::enter_locals(names.map_or(&[], |l| l.as_slice()))
     }
 
+    /// (stage 16) Puts the local classes `stmts` declare in scope (their Kotlin names theirs, over any of an outer
+    /// block's), until the guard is dropped.
+    pub(crate) fn enter_block_locals(&self, stmts: &[Stmt]) -> Option<overlay::LocalsEntered> {
+        let mut names = Vec::new();
+        for s in stmts {
+            let StmtKind::Decl(d @ (Decl::Class(_) | Decl::Object(_))) = &s.kind else { continue };
+            let at = d.loc();
+            for c in &self.classes.decls {
+                let l = class_loc(&c.ast);
+                if c.own
+                    && l.start.offset >= at.start.offset
+                    && l.end.offset <= at.end.offset
+                    && self.classes.local_fn.contains_key(&c.info.rust)
+                {
+                    names.push((overlay::intern(&c.info.kotlin), overlay::intern(&c.info.rust)));
+                }
+            }
+        }
+        (!names.is_empty()).then(|| overlay::enter_locals(&names))
+    }
+
     /// Whether a declaration at `loc` is a local class hoisted beside its function (written there, not where
     /// declared), or one refused.
     pub(crate) fn is_hoisted_local(&self, loc: Loc) -> bool {
@@ -816,25 +837,26 @@ impl Gen<'_, '_> {
         self.classes.decls = decls;
     }
 
-    /// (stage 14 WPD) The local classes of the text's functions (declared in their bodies' statements): hoisted
-    /// beside their function, private, their Rust names the function's (`StateFlowSampleExampleState`; several
-    /// functions may have one of a name), their Kotlin names seen only in their function. They capture nothing of
+    /// (stage 14 WPD) The local classes of the text's functions (declared in their bodies' statements; stage 16: in
+    /// any block of them — a loop's, a lambda's, a local function's —, and of a class's members, init blocks,
+    /// constructors and accessors, a local class's too): hoisted beside their function, private, their Rust names the
+    /// function's (`StateFlowSampleExampleState`; several functions may have one of a name), their Kotlin names seen
+    /// in the block declaring them (`Gen::enter_block_locals`). They capture nothing of
     /// it (what Kotlin's would capture is rustc's unknown name). An object expression with members of its own
     /// (`remember { object : ViewModel() { fun refresh() … } }`, its members seen through its value's type, Kotlin's
     /// anonymous one) is one too, when it uses none of the function's locals (else it stays an object expression,
     /// its value its supertype's).
     fn find_locals(&mut self, own: &[&Decl], out: &mut Vec<ClassDecl>) {
+        // (what declares local classes: its name (theirs' prefix), its place (their key), the local declarations)
+        let mut hosts: Vec<(String, usize, Vec<Decl>)> = Vec::new();
         for d in own {
-            let Decl::Function(f) = d else { continue };
-            // ((stage 14 FINAL-T) an expression body's object expressions too: `fun box(): Box = object : Box() {
-            // … }`)
-            let stmts = match &f.body {
-                Some(FunctionBody::Block(b)) => b.stmts.as_slice(),
-                Some(FunctionBody::Expr(_)) => &[],
-                None => continue,
-            };
-            for s in stmts {
-                let StmtKind::Decl(local) = &s.kind else { continue };
+            local_hosts(d, &mut hosts);
+        }
+        let mut next = 0;
+        while next < hosts.len() {
+            let (host, key, locals) = hosts[next].clone();
+            next += 1;
+            for local in locals {
                 let mut local = local.clone();
                 let (modifiers, loc) = match &mut local {
                     Decl::Class(c) if matches!(c.kind, ClassKind::Interface | ClassKind::FunInterface) => {
@@ -867,7 +889,17 @@ impl Gen<'_, '_> {
                     self.error(m.loc, "a local class has no visibility (Kotlin's rule)");
                 }
                 modifiers.list.push(Modifier { kind: ModifierKind::Private, loc });
-                self.hoist_local(&local, f, out);
+                self.hoist_local(&local, &host, key, out);
+                // (its own members' local classes)
+                local_hosts(&local, &mut hosts);
+            }
+        }
+        for d in own {
+            let Decl::Function(f) = d else { continue };
+            // ((stage 14 FINAL-T) an expression body's object expressions too: `fun box(): Box = object : Box() {
+            // … }`)
+            if f.body.is_none() {
+                continue;
             }
             // (its object expressions with members of their own)
             let mut objects = Vec::new();
@@ -894,7 +926,7 @@ impl Gen<'_, '_> {
                     body,
                     loc,
                 };
-                let start = self.hoist_local(&Decl::Class(Box::new(class)), f, out);
+                let start = self.hoist_local(&Decl::Class(Box::new(class)), &f.name.name, f.loc.start.offset, out);
                 // (no name of Kotlin's: its value's type only)
                 let rust = out[start].info.rust.clone();
                 out[start].info.kotlin = "<object>".into();
@@ -907,13 +939,12 @@ impl Gen<'_, '_> {
     }
 
     /// A function's local class (or object expression made one) beside it: its declarations found, their Rust names
-    /// the function's, their Kotlin names its; where they start in `out`.
-    fn hoist_local(&mut self, local: &Decl, f: &Function, out: &mut Vec<ClassDecl>) -> usize {
-        let key = f.loc.start.offset;
+    /// the function's (`host`, at `key`), their Kotlin names its; where they start in `out`.
+    fn hoist_local(&mut self, local: &Decl, host: &str, key: usize, out: &mut Vec<ClassDecl>) -> usize {
         let start = out.len();
         find_in(local, None, true, out);
         // (its Rust name the function's; one more of that name a number)
-        let mut prefix = super::names::pascal(&f.name.name);
+        let mut prefix = super::names::pascal(host);
         let root = out[start].info.rust.clone();
         let taken = |p: &str, out: &[ClassDecl]| out.iter().any(|o| o.info.rust == format!("{p}{root}"));
         if taken(&prefix, &out[..start]) {
@@ -4192,6 +4223,62 @@ fn m_loc(m: &Member) -> Loc {
         Member::Decl(d) => d.loc(),
         Member::Init(b) => b.loc,
         Member::Constructor(s) => s.loc,
+    }
+}
+
+/// (stage 16) What `d` has that may declare local classes — a function, an accessor, a class's (an object's) members,
+/// init blocks and constructors —, each with its name, its place and the declarations of its blocks (`stmt`'s
+/// `local_decls`).
+fn local_hosts(d: &Decl, hosts: &mut Vec<(String, usize, Vec<Decl>)>) {
+    let mut push = |name: String, key: usize, decls: Vec<Decl>| {
+        if !decls.is_empty() {
+            hosts.push((name, key, decls));
+        }
+    };
+    match d {
+        Decl::Function(f) => {
+            push(f.name.name.clone(), f.loc.start.offset, super::stmt::body_local_decls(f.body.as_ref()))
+        }
+        Decl::Property(p) => {
+            let Binding::Name(n) = &p.binding else { return };
+            let mut decls = Vec::new();
+            for a in [&p.getter, &p.setter].into_iter().flatten() {
+                decls.extend(super::stmt::body_local_decls(a.body.as_ref()));
+            }
+            if let PropertyInit::Value(e) | PropertyInit::Delegate(e) = &p.init {
+                super::stmt::expr_local_decls(e, &mut decls);
+            }
+            push(n.name.clone(), p.loc.start.offset, decls);
+        }
+        Decl::Class(_) | Decl::Object(_) => {
+            let (name, body) = match d {
+                Decl::Class(c) => (c.name.name.clone(), &c.body),
+                Decl::Object(o) => (o.name.as_ref().map_or("Companion".to_string(), |n| n.name.clone()), &o.body),
+                _ => return,
+            };
+            for m in &body.members {
+                match m {
+                    Member::Decl(d) => local_hosts(d, hosts),
+                    Member::Init(b) => {
+                        let mut decls = Vec::new();
+                        super::stmt::local_decls(b, &mut decls);
+                        if !decls.is_empty() {
+                            hosts.push((format!("{name}Init"), b.loc.start.offset, decls));
+                        }
+                    }
+                    Member::Constructor(c) => {
+                        let mut decls = Vec::new();
+                        if let Some(b) = &c.body {
+                            super::stmt::local_decls(b, &mut decls);
+                        }
+                        if !decls.is_empty() {
+                            hosts.push((format!("{name}Constructor"), c.loc.start.offset, decls));
+                        }
+                    }
+                }
+            }
+        }
+        Decl::TypeAlias(_) | Decl::Failed { .. } => {}
     }
 }
 

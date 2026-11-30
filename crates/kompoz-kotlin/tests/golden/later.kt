@@ -5,6 +5,7 @@ fun stillTranslated(x: Int) = x + 1
 
 fun inferred(x: Int) = unknownFunction(x)
 
-fun reset(count: MutableState<Int>?) {
-    count?.value = 0
+enum class Level(var weight: Int) {
+    Low(1),
+    High(2),
 }

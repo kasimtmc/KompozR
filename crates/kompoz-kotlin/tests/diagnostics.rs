@@ -14,8 +14,6 @@ fn diagnose(text: &str) -> Vec<String> {
     diagnose_at(text, 1).0
 }
 
-const LATER: &str = "isn't translated by KompozR's Kotlin syntax yet (it comes with stage 16)";
-
 #[test]
 fn stage_15_constructs_at_their_positions() {
     let text = "\
@@ -93,9 +91,38 @@ fun f(xs: List<Int>) {
     assert_eq!(
         diagnose(text),
         [
-            format!("3:5: `break`/`continue` outside a loop (or out of a lambda) {LATER}"),
+            "3:5: `break` is only allowed inside a loop (Kotlin's rule)".to_string(),
             "4:21: no loop labeled `outer` around it".to_string(),
             "5:13: `this` here has nothing to be (no extension function or receiver lambda around it)".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn what_kotlin_refuses_at_its_positions() {
+    // ((stage 16) each an error saying it is Kotlin's rule, the declaration it is in left out)
+    let text = "\
+val (a, b) = Pair(1, 2)
+fun f(xs: List<Int>, m: MutableMap<String, Int>) {
+    val (c, d)
+    typealias Name = String
+    xs.forEach { continue }
+    val s = super
+    xs.size() = 3
+    m[\"k\"]++
+}
+";
+    assert_eq!(
+        diagnose(text),
+        [
+            "1:1: a destructuring declaration is only allowed for local variables (Kotlin's rule)",
+            "3:5: a destructuring declaration needs its value (Kotlin's rule): `val (a, b) = value`",
+            "4:5: a type alias can't be local (Kotlin's rule): declare it at the top level",
+            "5:18: `continue` is only allowed inside a loop (Kotlin's rule): no loop around this lambda",
+            "6:13: `super` is not an expression (Kotlin's rule): it is only written before a member, `super.name` or \
+             `super.f()` (`super<Base>.f()`)",
+            "7:5: this can't be assigned (Kotlin's rule): a variable, a property or an element (`a[i]`) can",
+            "8:5: `++`/`--` can't change a map's value: `m[k]` may be null (`m[k] = (m[k] ?: 0) + 1`) (Kotlin's rule)",
         ]
     );
 }

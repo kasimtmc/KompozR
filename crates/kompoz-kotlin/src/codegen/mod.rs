@@ -64,6 +64,19 @@
 //! saved as what it writes into its parcel, read back by its `CREATOR`; kotlin-parcelize's `@Parcelize` written for it)
 //! and resources by id (`R.drawable.cat_1` an `Int`, `painterResource(id)`).
 //!
+//! Stage 16 translates the statements and expressions left: an assignment or increment through a safe call (`a?.b =
+//! v`, `a?.b += v`, `a?.b++`: `a` bound once and lent, nothing done — the value not evaluated — where it is null;
+//! `stmt::safe_target`) or to a parenthesized place, `a[k]++` of a type with keyed `get`/`set`, a local function's
+//! `vararg` (its arguments gathered in a `Vec`), any infix function (the call `a.f(b)` it is), an extension property
+//! of a function type (a trait implemented for every `Fn` of it), local classes in any block, member, accessor or
+//! init block (hoisted, their names seen in their block: `class::find_locals`, `Gen::enter_block_locals`), a value's
+//! class literal (`x::class`: `KClass::of_value`, the runtime class), jumps out of an annotated lambda or an
+//! operator's or infix function's (`jumps`), and the suspending twins of every inline function of the file (an
+//! extension's, a generic one's, with defaults, a vararg or `suspend`). What Kotlin itself refuses — a local
+//! extension property or a local with accessors, a destructuring declaration without a value or at the top level,
+//! a local type alias, `break` outside a loop, `super` alone, a place that isn't one — is an error saying it is
+//! Kotlin's rule.
+//!
 //! Where the Rust differs from Kotlin, on purpose:
 //!
 //! - A data class is a Rust value (`#[derive(Clone, PartialEq)]`, its copies Rust's): `==` compares it as Kotlin's
@@ -757,7 +770,12 @@ impl<'a, 'd> Gen<'a, 'd> {
                 out.extend(self.class_decl(decl));
                 out
             }
-            Decl::Property(p) => self.top_property(p),
+            // ((stage 16) and the local classes of its accessors, its value's lambdas, beside it)
+            Decl::Property(p) => {
+                let mut out = self.top_property(p);
+                out.extend(self.class_decl(decl));
+                out
+            }
             // (its diagnostics are given)
             Decl::Failed { .. } => TokenStream::new(),
             // (an annotation class: Kotlin's annotations tell its compiler and tools; the generator reads the ones it
@@ -1013,6 +1031,8 @@ impl<'a, 'd> Gen<'a, 'd> {
             let receiver = if self_mut { quote_spanned!(span=> &mut self) } else { quote_spanned!(span=> self) };
             // (a suspending one: an `async fn` of a public trait, no `Send` wanted — coroutines are single-threaded)
             let async_allow = if suspend { quote_spanned!(span=> #[allow(async_fn_in_trait)]) } else { quote!() };
+            // ((stage 16) an `inline fun` taking lambdas: its suspending twin beside it, `jumps`)
+            let twin = if self.has_inline_twin(f) { self.inline_twin(f) } else { quote!() };
             return quote_spanned! {span=>
                 #allow
                 #[#rt::named(#trait_vis trait #trait_name)]
@@ -1020,6 +1040,7 @@ impl<'a, 'd> Gen<'a, 'd> {
                     #async_allow
                     #asyncness #fn_kw #name(#receiver, #(#params),*) #ret #body
                 }
+                #twin
             };
         }
         let attr = if kompozable {
@@ -1166,7 +1187,9 @@ impl<'a, 'd> Gen<'a, 'd> {
                 let pos = if plain { types::TypePos::DefaultedParam } else { types::TypePos::Param };
                 let rust = self.rust_type(t, pos).to_string();
                 let ut = self.unaliased(t);
-                let lambda = ut.as_function().filter(|_| !ut.nullable).map(|ft| self.lambda_info(ft, !inline));
+                // ((stage 16) a `noinline` one's: a value the function keeps, as Kotlin's)
+                let stored = !inline || p.modifiers.has(ModifierKind::Noinline);
+                let lambda = ut.as_function().filter(|_| !ut.nullable).map(|ft| self.lambda_info(ft, stored));
                 // (a fun interface's value — `style: Style` — takes a lambda as its SAM conversion: the interface's
                 // lambda, kept, its parameters typed for Rust to find the trait's blanket impl)
                 let lambda = lambda.or_else(|| {
@@ -1233,8 +1256,11 @@ impl<'a, 'd> Gen<'a, 'd> {
 
     fn top_property(&mut self, p: &Property) -> TokenStream {
         let span = self.span(p.loc);
+        // ((stage 16) Kotlin's parser refuses one at the top level: "Destructuring declarations are only allowed for local
+        // variables/values")
         let Binding::Name(n) = &p.binding else {
-            return self.later(p.loc, "a top-level destructuring declaration");
+            self.error(p.loc, "a destructuring declaration is only allowed for local variables (Kotlin's rule)");
+            return quote!();
         };
         // ((stage 14 WPB) an extension property, a top-level `var`, a delegated one, one with accessors: `property`)
         if p.receiver.is_some() {

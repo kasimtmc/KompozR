@@ -328,11 +328,20 @@ impl Gen<'_, '_> {
                     Out::plain(quote_spanned!(span=> ::core::unreachable!()), Ty::Unknown)
                 }
             },
-            ExprKind::Super { .. } => Out::plain(self.later(e.loc, "`super`"), Ty::Unknown),
+            // ((stage 16) `super.member` and `super.f()` are a member's of the base, `super_call`; `super` alone —
+            // `val s = super`, `super?.f()` — is Kotlin's SUPER_IS_NOT_AN_EXPRESSION)
+            ExprKind::Super { .. } => {
+                self.error(
+                    e.loc,
+                    "`super` is not an expression (Kotlin's rule): it is only written before a member, \
+                     `super.name` or `super.f()` (`super<Base>.f()`)",
+                );
+                Out::plain(quote_spanned!(span=> ::core::unreachable!()), Ty::Unknown)
+            }
             ExprKind::Call { callee, type_args, args, trailing_lambda } => {
                 // ((stage 14 FINAL) one taking a lambda: where a jump out of it lands, `jumps`)
-                let takes_lambda =
-                    trailing_lambda.is_some() || args.iter().any(|a| matches!(a.value.kind, ExprKind::Lambda(_)));
+                // ((stage 16) an annotated or parenthesized lambda too: `run(@Suppress("x") { … })`)
+                let takes_lambda = trailing_lambda.is_some() || args.iter().any(|a| lambda_operand(&a.value));
                 let mut o = if takes_lambda {
                     self.leaving_call(e.loc, |g| g.call(e, callee, type_args, args, trailing_lambda.as_deref()))
                 } else {
@@ -371,14 +380,7 @@ impl Gen<'_, '_> {
             ExprKind::Index { receiver, indices } => self.index(receiver, indices, e.loc),
             // (stage 13 WP1) A class reference `Type::class` (a ViewModel's, what a factory is given): the API's
             // `KClass::of::<Type>()` (kotlin.reflect's KClass of a ViewModel).
-            ExprKind::CallableRef { receiver: Some(r), name } if name.name == "class" => match &r.kind {
-                ExprKind::Name(n) if n.name.chars().next().is_some_and(char::is_uppercase) => {
-                    let span = self.span(e.loc);
-                    let t = ident(&n.name, self.span(n.loc));
-                    Out::plain(quote_spanned!(span=> KClass::of::<#t>()), Ty::Named("KClass".into(), Vec::new()))
-                }
-                _ => Out::plain(self.later(e.loc, "a callable reference (`::name`)"), Ty::Unknown),
-            },
+            ExprKind::CallableRef { receiver: Some(r), name } if name.name == "class" => self.class_literal(r, e.loc),
             // ((stage 14 WPB) the lambda calling it: `capture`)
             ExprKind::CallableRef { receiver, name } => self.callable_ref(receiver.as_deref(), name, e.loc),
             ExprKind::Lambda(l) => {
@@ -406,7 +408,15 @@ impl Gen<'_, '_> {
             }
             ExprKind::Prefix { op, operand } => self.prefix(*op, operand, e.loc),
             ExprKind::Postfix { op, operand } => self.postfix(*op, operand, e.loc),
+            // ((stage 16) an operator or infix function given a lambda — `x then { if (…) return }` of an `inline infix
+            // fun` —: where a jump out of it lands, as a call's, `jumps`)
+            ExprKind::Binary { op, lhs, rhs } if lambda_operand(lhs) || lambda_operand(rhs) => {
+                self.leaving_call(e.loc, |g| g.binary(*op, lhs, rhs, e.loc))
+            }
             ExprKind::Binary { op, lhs, rhs } => self.binary(*op, lhs, rhs, e.loc),
+            ExprKind::Infix { name, lhs, rhs } if lambda_operand(lhs) || lambda_operand(rhs) => {
+                self.leaving_call(e.loc, |g| g.infix(name, lhs, rhs, e.loc))
+            }
             ExprKind::Infix { name, lhs, rhs } => self.infix(name, lhs, rhs, e.loc),
             ExprKind::Is { expr: inner, negated, ty } => self.is_check(inner, *negated, ty, e.loc),
             ExprKind::As { expr: inner, safe, ty } => self.cast_expr(inner, *safe, ty, e.loc),
@@ -1304,8 +1314,101 @@ impl Gen<'_, '_> {
         }
     }
 
+    /// A class literal, `r::class` (kotlin.reflect's KClass): of a type — a ViewModel's what a factory makes
+    /// (`KClass::of`), another type's (`KClass::of_type`: a user's class that isn't one, Kotlin's standard types) —, or
+    /// (stage 16) of a value, Kotlin's `x::class`/`this::class`: its runtime class (`KClass::of_value`; an object held
+    /// by one of the user's interfaces or open classes its own class's).
+    fn class_literal(&mut self, r: &Expr, loc: Loc) -> Out {
+        let span = self.span(loc);
+        let kclass = Ty::Named("KClass".into(), Vec::new());
+        // (a type: a name — not a local's — or a nested one's path)
+        let type_name = match &r.kind {
+            ExprKind::Name(n) if n.name.chars().next().is_some_and(char::is_uppercase) && !self.is_local(&n.name) => {
+                Some(n.clone())
+            }
+            _ => None,
+        };
+        let user = self.user_type_expr(r);
+        if type_name.is_some() || user.is_some() {
+            let (t, view_model) = match &user {
+                Some(c) => (ident(&c.rust, span), self.is_view_model(&c.rust)),
+                None => {
+                    let n = type_name.expect("a type's name");
+                    let standard = matches!(
+                        n.name.as_str(),
+                        "Int"
+                            | "Long"
+                            | "Short"
+                            | "Byte"
+                            | "Float"
+                            | "Double"
+                            | "Boolean"
+                            | "Char"
+                            | "String"
+                            | "Unit"
+                            | "Any"
+                    );
+                    let t = if standard {
+                        let written = Type {
+                            kind: TypeKind::Named(vec![TypeSegment { name: n.clone(), args: Vec::new() }]),
+                            nullable: false,
+                            annotations: Vec::new(),
+                            loc: n.loc,
+                        };
+                        self.rust_type(&written, super::types::TypePos::Value)
+                    } else {
+                        let i = ident(&n.name, self.span(n.loc));
+                        quote!(#i)
+                    };
+                    return if standard {
+                        Out::plain(quote_spanned!(span=> KClass::of_type::<#t>()), kclass)
+                    } else {
+                        // (another type of the API, or a reified type parameter: a ViewModel's, as a factory is given)
+                        Out::plain(quote_spanned!(span=> KClass::of::<#t>()), kclass)
+                    };
+                }
+            };
+            return if view_model {
+                Out::plain(quote_spanned!(span=> KClass::of::<#t>()), kclass)
+            } else {
+                Out::plain(quote_spanned!(span=> KClass::of_type::<#t>()), kclass)
+            };
+        }
+        // A value: lent (no copy made), an object of the user's interface or open class through its trait object.
+        let ty = self.peek_ty(r);
+        let o = self.expr(r);
+        let v = o.ts;
+        // (a value of the user's interface or open class: its `Rc<dyn …>`, whose object's class is asked)
+        // (and Kotlin's `Any`, an `Rc<dyn KtObject>`)
+        let shared_user = ty.owner().and_then(|o| self.user_class_rust(o)).is_some_and(|c| c.is_dyn())
+            || ty.owner() == Some("KtObject");
+        let lent = if matches!(r.kind, ExprKind::This { .. }) && v.to_string() == "self" {
+            quote_spanned!(span=> #v)
+        } else if shared_user {
+            quote_spanned!(span=> &*#v)
+        } else {
+            quote_spanned!(span=> &#v)
+        };
+        Out::plain(quote_spanned!(span=> KClass::of_value(#lent)), kclass)
+    }
+
+    /// (stage 16) Whether the user's class `rust` is a ViewModel (`ViewModel` among its ancestors).
+    fn is_view_model(&self, rust: &str) -> bool {
+        let Some(d) = self.decl_of(rust) else { return false };
+        self.ancestors(&d).iter().any(|a| {
+            matches!(&a.kind, super::hierarchy::SuperKind::Base(b) if b.kotlin == "ViewModel" || b.kotlin == "AndroidViewModel")
+        })
+    }
+
     /// `++x`, `x++` (`pre`), `--x`, `x--` as values.
     fn step_expr(&mut self, operand: &Expr, inc: bool, pre: bool, loc: Loc) -> Out {
+        // ((stage 16) `(x)++`: the place inside; `a?.b++`: null where `a` is)
+        if let ExprKind::Paren(inner) = &operand.kind {
+            return self.step_expr(inner, inc, pre, loc);
+        }
+        if let Some(o) = self.safe_value(operand, loc, |g, t| g.step_expr(t, inc, pre, loc)) {
+            return o;
+        }
         if let Some(o) = self.user_step_expr(operand, inc, pre, loc) {
             return o;
         }
@@ -1720,8 +1823,11 @@ impl Gen<'_, '_> {
                 // `val` of another file).
                 let items: Vec<&'static index::Item> =
                     lookup(other).iter().filter(|i| i.kind == Kind::Method && i.params.len() == 1).collect();
+                // ((stage 16) any other: Kotlin's infix call is the call `lhs.name(rhs)` — a local extension
+                // function's, a generic one's, one of another file —, which finds its function or says it finds none)
                 let Some(item) = items.first().copied() else {
-                    return Out::plain(self.later(loc, &format!("the infix function `{other}`")), Ty::Unknown);
+                    let call = super::operators::method_call(lhs, other, &[rhs], loc);
+                    return self.expr(&call);
                 };
                 // (a name whose declaration isn't seen, in place: a static of another file, `LocalSpacing provides …`)
                 let recv = match &lhs.kind {
@@ -2381,6 +2487,11 @@ impl Gen<'_, '_> {
             }
         }
         match &callee.kind {
+            // ((stage 16) `this(x)` of an extension of a function type: its result)
+            ExprKind::This { .. } => match self.peek_ty(callee) {
+                Ty::Fun(f) => f.ret,
+                _ => Ty::Unknown,
+            },
             ExprKind::Name(n) => {
                 if let Some(l) = self.scopes.iter().rev().find_map(|s| s.get(&n.name)) {
                     return match &l.ty {
@@ -2970,5 +3081,15 @@ fn class_literal(e: &Expr) -> Option<&Ident> {
         },
         ExprKind::Member { receiver, safe: false, name } if name.name == "java" => class_literal(receiver),
         _ => None,
+    }
+}
+
+/// (stage 16) Whether `e` is a lambda given as it is written: annotated (`@Suppress("x") { … }`) or parenthesized
+/// (`({ … })`) too — Kotlin's inlined lambda argument either way.
+pub(crate) fn lambda_operand(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Lambda(_) => true,
+        ExprKind::Annotated { expr, .. } | ExprKind::Paren(expr) => lambda_operand(expr),
+        _ => false,
     }
 }

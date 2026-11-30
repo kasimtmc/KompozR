@@ -1,5 +1,5 @@
-error: kompoz: an assignment through `?.` isn't translated by KompozR's Kotlin syntax yet (it comes with stage 16)
- --> tests/compile-fail/stage16.rs:7:9
+error: kompoz: an enum class's `var` property isn't translated by KompozR's Kotlin syntax yet (it comes with stage 16)
+ --> tests/compile-fail/stage16.rs:6:22
   |
-7 |         count?.value = 0
-  |         ^^^^^
+6 |     enum class Level(var weight: Int) {
+  |                      ^^^

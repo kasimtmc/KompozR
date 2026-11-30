@@ -50,6 +50,8 @@ impl Gen<'_, '_> {
     }
 
     pub(crate) fn stmts(&mut self, stmts: &[Stmt], tail: Tail) -> TokenStream {
+        // ((stage 16) the local classes it declares, by their Kotlin names, here)
+        let _locals = self.enter_block_locals(stmts);
         let mut out = TokenStream::new();
         for (k, s) in stmts.iter().enumerate() {
             let last = k + 1 == stmts.len();
@@ -187,12 +189,17 @@ impl Gen<'_, '_> {
             StmtKind::Decl(d @ (Decl::Class(_) | Decl::Object(_))) if self.is_hoisted_local(d.loc()) => {
                 quote!()
             }
+            // ((stage 16) Kotlin's UNSUPPORTED: "Local type aliases are not supported"; a local class or object every
+            // block may have is hoisted, `class::find_locals`)
+            StmtKind::Decl(Decl::TypeAlias(a)) => {
+                self.error(a.loc, "a type alias can't be local (Kotlin's rule): declare it at the top level");
+                quote!()
+            }
+            // (every local class is found, `stmt::local_decls`: one that isn't is the generator's own fault)
             StmtKind::Decl(d) => {
-                let t = self.later(
-                    d.loc(),
-                    "a local class in a local function, a block or a class's member, or a local type alias",
-                );
-                quote_spanned!(span=> #t;)
+                let _ = span;
+                self.error(d.loc(), "KompozR didn't find this local class where it hoists them (a bug: report it)");
+                quote!()
             }
             StmtKind::Assign { target, op, value } => self.assign(target, *op, value, s.loc),
             StmtKind::For { label, binding, ty, iterable, body } => {
@@ -250,6 +257,13 @@ impl Gen<'_, '_> {
 
     /// `x++`/`x--` (and `++x`, `--x`) as a statement.
     fn step_stmt(&mut self, operand: &Expr, inc: bool, loc: Loc) -> TokenStream {
+        // ((stage 16) `(x)++`: the place inside; `a?.b++`: nothing where `a` is null)
+        if let ExprKind::Paren(inner) = &operand.kind {
+            return self.step_stmt(inner, inc, loc);
+        }
+        if let Some(ts) = self.safe_target(operand, loc, |g, t| g.step_stmt(t, inc, loc)) {
+            return ts;
+        }
         // ((stage 14 WPB) an operator function of the user)
         if let Some(ts) = self.user_step_stmt(operand, inc, loc) {
             return ts;
@@ -269,7 +283,10 @@ impl Gen<'_, '_> {
                     if let Some(o) = self.file_var_step(n, inc, None, loc) {
                         return o.ts;
                     }
-                    return self.later(loc, "`++`/`--` on what isn't a local or a property");
+                    // ((stage 16) anything else assignment reaches — or its error: a `val`, a name not seen —, read,
+                    // stepped and set as Kotlin's `x = x.inc()`)
+                    let o = self.step_value(operand, inc, true, loc).ts;
+                    return quote_spanned!(span=> #o;);
                 };
                 let i = ident(&l.rust, self.span(n.loc));
                 if l.kind == LocalKind::Delegated {
@@ -294,6 +311,7 @@ impl Gen<'_, '_> {
             ExprKind::Index { receiver, indices }
                 if indices.len() == 1
                     && !matches!(self.peek_ty(receiver), Ty::Map(..) | Ty::String)
+                    && !matches!(self.peek_ty(receiver), Ty::Named(n, _) if n == "MutableMap" || n == "SnapshotStateMap")
                     && !super::expr::keyed_operator(&self.peek_ty(receiver), "get") =>
             {
                 let ty = self.peek_ty(receiver);
@@ -314,7 +332,45 @@ impl Gen<'_, '_> {
                     #set;
                 })
             }
-            _ => self.later(loc, "`++`/`--` on this"),
+            // ((stage 16) `a[k]++` of a type with operators `get` and `set` taking a key: `a.set(k, a.get(k).inc())`,
+            // the key evaluated once)
+            ExprKind::Index { receiver, indices }
+                if indices.len() == 1
+                    && !matches!(self.peek_ty(receiver), Ty::Named(n, _) if n == "MutableMap" || n == "SnapshotStateMap")
+                    && super::expr::keyed_operator(&self.peek_ty(receiver), "get")
+                    && super::expr::keyed_operator(&self.peek_ty(receiver), "set") =>
+            {
+                let key_ty = self.peek_ty(&indices[0]);
+                let key = self.value(&indices[0]);
+                let el = self.peek_ty(operand);
+                self.push_scope();
+                let (k, v) = (self.fresh("k", span).to_string(), self.fresh("v", span).to_string());
+                self.declare(&k, k.clone(), LocalKind::Val, key_ty);
+                self.declare(&v, v.clone(), LocalKind::Val, el);
+                let name =
+                    |n: &str| Expr { kind: ExprKind::Name(Ident { name: n.into(), backticked: false, loc }), loc };
+                let (kn, vn) = (name(&k), name(&v));
+                let read = self.operator_call(receiver, "get", &[&kn], loc).ts;
+                let set = self.operator_call(receiver, "set", &[&kn, &vn], loc).ts;
+                self.pop_scope();
+                let (ki, vi) = (ident(&k, span), ident(&v, span));
+                quote_spanned!(span=> { let #ki = #key; let #vi = #kt::KtInc::#f(#read); #set; })
+            }
+            // ((stage 16) what Kotlin can't increment: a map's or a string's element (`m[k]++`: `get` gives a
+            // nullable, a string has no `set`), no place — `f()++`, `1++` (VARIABLE_EXPECTED))
+            ExprKind::Index { receiver, .. } => {
+                let what = if self.peek_ty(receiver) == Ty::String {
+                    "a string's character: a `String` can't be changed"
+                } else {
+                    "a map's value: `m[k]` may be null (`m[k] = (m[k] ?: 0) + 1`)"
+                };
+                self.error(loc, format!("`++`/`--` can't change {what} (Kotlin's rule)"));
+                quote!()
+            }
+            _ => {
+                self.error(loc, "`++`/`--` needs a variable, a property or an element (Kotlin's rule)");
+                quote!()
+            }
         }
     }
 
@@ -336,6 +392,92 @@ impl Gen<'_, '_> {
         Some((r, ident(&setter, span)))
     }
 
+    /// (stage 16) A place reached through a safe call — `a?.b`, `a?.b.c`, `a?.f().b`, `a?.b[i]` —, written by
+    /// `write` on the place with its outermost `?.` made a plain `.` on `a`'s value (bound once, lent: a data class's
+    /// own `var` is set, not a copy's): `if let Some(a) = &a { … }`, Kotlin's assignment of a safe call doing nothing
+    /// where `a` is null. None where the place has no `?.`.
+    pub(crate) fn safe_target(
+        &mut self,
+        target: &Expr,
+        loc: Loc,
+        write: impl FnOnce(&mut Self, &Expr) -> TokenStream,
+    ) -> Option<TokenStream> {
+        let (receiver, b, place) = self.split_safe(target, loc)?;
+        let span = self.span(loc);
+        let rty = self.peek_ty(&receiver);
+        let v = self.expr(&receiver).ts;
+        let bi = ident(&b, span);
+        self.push_scope();
+        self.declare(&b, b.clone(), LocalKind::Val, rty.non_null());
+        let inner = write(self, &place);
+        self.pop_scope();
+        Some(if rty.is_nullable() {
+            quote_spanned!(span=> if let ::core::option::Option::Some(#bi) = &#v { #inner })
+        } else {
+            // (`?.` on a value that can't be null: Kotlin's warning, a plain call)
+            quote_spanned!(span=> { let #bi = &#v; #inner })
+        })
+    }
+
+    /// (stage 16) [`Gen::safe_target`] as a value (`val old = a?.b++`): `write`'s value where `a` isn't null, else
+    /// null.
+    pub(crate) fn safe_value(
+        &mut self,
+        target: &Expr,
+        loc: Loc,
+        write: impl FnOnce(&mut Self, &Expr) -> Out,
+    ) -> Option<Out> {
+        let (receiver, b, place) = self.split_safe(target, loc)?;
+        let span = self.span(loc);
+        let rty = self.peek_ty(&receiver);
+        let v = self.expr(&receiver).ts;
+        let bi = ident(&b, span);
+        self.push_scope();
+        self.declare(&b, b.clone(), LocalKind::Val, rty.non_null());
+        let inner = write(self, &place);
+        self.pop_scope();
+        let ts = inner.ts;
+        Some(if rty.is_nullable() {
+            Out::plain(
+                quote_spanned!(span=> match &#v {
+                    ::core::option::Option::Some(#bi) => ::core::option::Option::Some(#ts),
+                    ::core::option::Option::None => ::core::option::Option::None,
+                }),
+                Ty::Nullable(Box::new(inner.ty)),
+            )
+        } else {
+            Out::plain(quote_spanned!(span=> { let #bi = &#v; #ts }), inner.ty)
+        })
+    }
+
+    /// `target` with its outermost `?.` (along its receivers) made a plain `.` on a fresh local: that `?.`'s receiver,
+    /// the local's name, the place.
+    pub(crate) fn split_safe(&mut self, target: &Expr, loc: Loc) -> Option<(Expr, String, Expr)> {
+        fn find(e: &mut Expr, b: &str) -> Option<Expr> {
+            match &mut e.kind {
+                ExprKind::Member { receiver, safe, .. } if *safe => {
+                    *safe = false;
+                    let local = Expr {
+                        kind: ExprKind::Name(Ident { name: b.to_string(), backticked: false, loc: receiver.loc }),
+                        loc: receiver.loc,
+                    };
+                    Some(std::mem::replace(&mut **receiver, local))
+                }
+                ExprKind::Member { receiver, .. } | ExprKind::Index { receiver, .. } => find(receiver, b),
+                ExprKind::Call { callee, .. } => find(callee, b),
+                ExprKind::Paren(x) => find(x, b),
+                _ => None,
+            }
+        }
+        // (found first under a placeholder: no fresh name is taken for a place without `?.`)
+        let mut place = target.clone();
+        let receiver = find(&mut place, "__kz_safe")?;
+        let b = self.fresh("safe", self.span(loc)).to_string();
+        let mut place = target.clone();
+        find(&mut place, &b);
+        Some((receiver, b, place))
+    }
+
     // ---- Locals ------------------------------------------------------------------------------------------------
 
     fn local_property(&mut self, p: &Property) -> TokenStream {
@@ -354,9 +496,23 @@ impl Gen<'_, '_> {
 
     fn local_property_decl(&mut self, p: &Property) -> TokenStream {
         let span = self.span(p.loc);
-        if p.receiver.is_some() || p.getter.is_some() || p.setter.is_some() {
-            let t = self.later(p.loc, "a local property with a receiver, getter or setter");
-            return quote_spanned!(span=> #t;);
+        // ((stage 16) what Kotlin's compiler refuses of a local: LOCAL_EXTENSION_PROPERTY, LOCAL_VARIABLE_WITH_GETTER,
+        // LOCAL_VARIABLE_WITH_SETTER)
+        if let Some(r) = &p.receiver {
+            self.error(
+                r.loc,
+                "a local variable can't be an extension property (Kotlin's rule): declare it at the top level, or \
+                 write a local function",
+            );
+            return quote!();
+        }
+        if let Some(a) = p.getter.as_ref().or(p.setter.as_ref()) {
+            let which = if p.getter.is_some() { "getter" } else { "setter" };
+            self.error(
+                a.loc,
+                format!("a local variable can't have a {which} (Kotlin's rule): write a local function instead"),
+            );
+            return quote!();
         }
         // ((stage 14 FINAL-T) `lateinit var x: T`: a `kt::KtLateinit` cell, its clones the one variable — a lambda's
         // or an object's capture of it too)
@@ -415,9 +571,15 @@ impl Gen<'_, '_> {
                 }
                 out
             }
-            (Binding::Destructure(_), _) => {
-                let t = self.later(p.loc, "a destructuring declaration without a value");
-                quote_spanned!(span=> #t;)
+            // ((stage 16) Kotlin's INITIALIZER_REQUIRED_FOR_DESTRUCTURING_DECLARATION; nor can one be delegated)
+            (Binding::Destructure(_), init) => {
+                let msg = if matches!(init, PropertyInit::Delegate(_)) {
+                    "a destructuring declaration can't be delegated (Kotlin's rule): `val (a, b) = value`"
+                } else {
+                    "a destructuring declaration needs its value (Kotlin's rule): `val (a, b) = value`"
+                };
+                self.error(p.loc, msg);
+                quote!()
             }
             (Binding::Name(n), PropertyInit::Delegate(d)) => {
                 // (a declared type is what a `mutableStateOf` it is delegated to holds: `mutable_state_of!` reads it)
@@ -661,6 +823,15 @@ impl Gen<'_, '_> {
     // ---- Assignments -------------------------------------------------------------------------------------------
 
     pub(crate) fn assign(&mut self, target: &Expr, op: AssignOp, value: &Expr, loc: Loc) -> TokenStream {
+        // ((stage 16) `(x) = v`: Kotlin's parenthesized assignable expression is the place inside)
+        if let ExprKind::Paren(inner) = &target.kind {
+            return self.assign(inner, op, value, loc);
+        }
+        // ((stage 16) `a?.b = v`, `a?.b += v`, `a?.b[i] = v`: nothing — `v` not evaluated — where `a` is null)
+        if let Some(ts) = self.safe_target(target, loc, |g, t| g.assign(t, op, value, loc)) {
+            let span = self.span(loc);
+            return quote_spanned!(span=> #ts;);
+        }
         // ((stage 14 WPB) an operator function of the user: `a += b`, `a[i] = v`)
         if let Some(ts) = self.user_assign(target, op, value, loc) {
             return ts;
@@ -758,11 +929,7 @@ impl Gen<'_, '_> {
                 self.error(target.loc, format!("`{}` isn't a local or a property here", n.name));
                 quote!()
             }
-            ExprKind::Member { receiver, safe, name } => {
-                if *safe {
-                    let t = self.later(loc, "an assignment through `?.`");
-                    return quote_spanned!(span=> #t;);
-                }
+            ExprKind::Member { receiver, name, .. } => {
                 let setter = ident(&format!("set_{}", snake(&name.name)), self.span(name.loc));
                 let read_ty = self.peek_ty(target);
                 // (a property of an API type taking a function — `state.onValueChange = { … }`, a nullable callback
@@ -835,9 +1002,13 @@ impl Gen<'_, '_> {
                     _ => quote_spanned!(span=> #kt::KtMutableList::set(&mut #r, #(#idx,)* #v);),
                 }
             }
+            // ((stage 16) Kotlin's VARIABLE_EXPECTED: `this = …`, `f() = …`, `x!! = …` are no places)
             _ => {
-                let t = self.later(loc, "an assignment to this");
-                quote_spanned!(span=> #t;)
+                self.error(
+                    target.loc,
+                    "this can't be assigned (Kotlin's rule): a variable, a property or an element (`a[i]`) can",
+                );
+                quote!()
             }
         }
     }
@@ -1027,7 +1198,7 @@ impl Gen<'_, '_> {
                     let v = value.as_ref().map(|v| self.value_want(v, want));
                     return match self.leave_return(depth, v, e.loc) {
                         Some(ts) => ts,
-                        None => self.later(e.loc, "a `return` out of a lambda no call around it lands"),
+                        None => self.no_inline_call(e.loc, "`return`"),
                     };
                 }
                 match value {
@@ -1079,7 +1250,7 @@ impl Gen<'_, '_> {
                         // ((stage 14 FINAL) out of an inline function's lambda: `jumps`)
                         return match self.leave_loop(t, is_break, label.as_ref(), e.loc) {
                             Some(ts) => ts,
-                            None => self.later(e.loc, "a `break`/`continue` out of a lambda no call around it lands"),
+                            None => self.no_inline_call(e.loc, if is_break { "`break`" } else { "`continue`" }),
                         };
                     }
                     return match label {
@@ -1087,7 +1258,18 @@ impl Gen<'_, '_> {
                             self.error(e.loc, format!("no loop labeled `{}` around it", l.name));
                             quote!()
                         }
-                        None => self.later(e.loc, "`break`/`continue` outside a loop (or out of a lambda)"),
+                        // ((stage 16) Kotlin's BREAK_OR_CONTINUE_OUTSIDE_A_LOOP: a lambda's body isn't the loop's)
+                        None => {
+                            let what = if is_break { "`break`" } else { "`continue`" };
+                            self.error(
+                                e.loc,
+                                format!(
+                                    "{what} is only allowed inside a loop (Kotlin's rule){}",
+                                    if self.lambdas.is_empty() { "" } else { ": no loop around this lambda" }
+                                ),
+                            );
+                            quote_spanned!(span=> ::core::unreachable!())
+                        }
                     };
                 };
                 // (out of a `try` body's closure too: see `exceptions`)
@@ -1095,6 +1277,21 @@ impl Gen<'_, '_> {
             }
             _ => unreachable!(),
         }
+    }
+
+    /// (stage 16) A jump out of a lambda no call around it runs in place (each lambda given to a call, an operator or
+    /// an infix function lands its jumps there, `jumps`): Kotlin's NOT_ALLOWED / BREAK_OR_CONTINUE_JUMPS_ACROSS_FUNCTION
+    /// _BOUNDARY.
+    fn no_inline_call(&mut self, loc: Loc, what: &str) -> TokenStream {
+        self.error(
+            loc,
+            format!(
+                "{what} isn't allowed here: no inline function's call around it runs this lambda (Kotlin jumps out of \
+                 an inline function's lambda only)"
+            ),
+        );
+        let span = self.span(loc);
+        quote_spanned!(span=> ::core::unreachable!())
     }
 
     // ---- if / when ---------------------------------------------------------------------------------------------
@@ -1651,4 +1848,95 @@ pub(crate) fn unused_narrowings(condition: TokenStream, branch: &TokenStream) ->
         k += 1;
     }
     out.into_iter().collect()
+}
+
+/// (stage 16) The local class, object and type alias declarations of a function's body, in any block of it (a loop's,
+/// a lambda's, an `if`'s, a local or anonymous function's), not those of the classes they declare.
+pub(crate) fn body_local_decls(b: Option<&FunctionBody>) -> Vec<Decl> {
+    let mut out = Vec::new();
+    match b {
+        Some(FunctionBody::Block(b)) => local_decls(b, &mut out),
+        Some(FunctionBody::Expr(e)) => expr_local_decls(e, &mut out),
+        None => {}
+    }
+    out
+}
+
+/// [`body_local_decls`] of a block.
+pub(crate) fn local_decls(b: &Block, out: &mut Vec<Decl>) {
+    stmt_local_decls(b, out);
+    super::generics::walk_block(b, &mut |e| expr_blocks(e, out));
+}
+
+/// [`body_local_decls`] of an expression.
+pub(crate) fn expr_local_decls(e: &Expr, out: &mut Vec<Decl>) {
+    super::generics::walk_expr(e, &mut |e| expr_blocks(e, out));
+}
+
+/// The declarations of the blocks `e` itself has (its own expressions are walked by the walker calling this).
+fn expr_blocks(e: &Expr, out: &mut Vec<Decl>) {
+    match &e.kind {
+        ExprKind::Lambda(l) => stmt_local_decls(&l.body, out),
+        // (a trailing lambda is no expression the walker gives)
+        ExprKind::Call { trailing_lambda: Some(l), .. } => stmt_local_decls(&l.body, out),
+        ExprKind::If { then, otherwise, .. } => {
+            stmt_local_decls(then, out);
+            if let Some(o) = otherwise {
+                stmt_local_decls(o, out);
+            }
+        }
+        ExprKind::When(w) => {
+            for b in &w.branches {
+                stmt_local_decls(&b.body, out);
+            }
+        }
+        ExprKind::Try(t) => {
+            stmt_local_decls(&t.body, out);
+            for c in &t.catches {
+                stmt_local_decls(&c.body, out);
+            }
+            if let Some(f) = &t.finally {
+                stmt_local_decls(f, out);
+            }
+        }
+        // (the walker doesn't go into an anonymous function's body, nor an object expression's members)
+        ExprKind::AnonymousFunction(f) => out.extend(body_local_decls(f.body.as_ref())),
+        ExprKind::Object { body, .. } => {
+            for m in &body.members {
+                match m {
+                    Member::Decl(Decl::Function(f)) => out.extend(body_local_decls(f.body.as_ref())),
+                    Member::Decl(Decl::Property(p)) => {
+                        for a in [&p.getter, &p.setter].into_iter().flatten() {
+                            out.extend(body_local_decls(a.body.as_ref()));
+                        }
+                        if let PropertyInit::Value(e) | PropertyInit::Delegate(e) = &p.init {
+                            expr_local_decls(e, out);
+                        }
+                    }
+                    Member::Init(b) => local_decls(b, out),
+                    _ => {}
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The declarations of a block's statements, and of the blocks its statements have (loops', local functions'):
+/// those of its expressions' blocks are `expr_blocks`'.
+fn stmt_local_decls(b: &Block, out: &mut Vec<Decl>) {
+    for s in &b.stmts {
+        match &s.kind {
+            StmtKind::Decl(d @ (Decl::Class(_) | Decl::Object(_) | Decl::TypeAlias(_))) => out.push(d.clone()),
+            StmtKind::Decl(Decl::Function(f)) => {
+                if let Some(FunctionBody::Block(b)) = &f.body {
+                    stmt_local_decls(b, out);
+                }
+            }
+            StmtKind::For { body, .. } | StmtKind::While { body, .. } | StmtKind::DoWhile { body, .. } => {
+                stmt_local_decls(body, out)
+            }
+            _ => {}
+        }
+    }
 }
