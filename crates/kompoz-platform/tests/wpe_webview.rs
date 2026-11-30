@@ -193,10 +193,18 @@ mod linux {
         navigator.navigate_back();
         // (the history's change comes as its own event, after the page's: waited for with it)
         wait(&rule, "back to the bridge page", || {
-            state.last_loaded_url() == Some(format!("{base}/bridge")) && navigator.can_go_forward()
+            state.last_loaded_url() == Some(format!("{base}/bridge"))
+                && navigator.can_go_forward()
+                && !state.is_loading()
         });
         navigator.navigate_forward();
-        wait(&rule, "forward to B", || state.last_loaded_url() == Some(format!("{base}/b")));
+        // (the URL is the navigation's from its start: its load waited for too, or the next load cancels it and the
+        // page stays the one before)
+        wait(&rule, "forward to B", || {
+            state.last_loaded_url() == Some(format!("{base}/b"))
+                && state.page_title().as_deref() == Some("B")
+                && !state.is_loading()
+        });
         // The interceptor: a rejected page doesn't show; a modified one loads another instead.
         navigator.load_url(format!("{base}/bad"));
         wait(&rule, "the rejection", || asked.borrow().iter().any(|u| u.ends_with("/bad")));
