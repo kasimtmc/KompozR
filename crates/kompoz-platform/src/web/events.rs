@@ -135,6 +135,13 @@ pub enum Record {
         what: String,
         fields: Vec<String>,
     },
+    /// A file dialog answered (web/filekit.rs reads it): its id, the transfer of what was picked (0: nothing), why
+    /// it failed (empty: it didn't).
+    FilePick {
+        id: u32,
+        transfer: u32,
+        error: String,
+    },
 }
 
 /// A percent-encoded string field.
@@ -253,6 +260,11 @@ pub fn parse(line: &str) -> Option<Record> {
             },
         },
         "select" => Record::Select { start: int(1)? as u32, end: int(2)? as u32 },
+        "filepick" => Record::FilePick {
+            id: int(1)?.try_into().ok()?,
+            transfer: int(2)?.try_into().ok()?,
+            error: f.get(3).map(|v| decoded(v)).unwrap_or_default(),
+        },
         "webview" => Record::WebView {
             id: int(1)?.try_into().ok()?,
             what: f.get(2)?.to_string(),

@@ -188,6 +188,8 @@ impl WaylandPlatform {
             toplevel.set_min_size(self.win.width, self.win.height);
             toplevel.set_max_size(self.win.width, self.win.height);
         }
+        // Exported (xdg-foreign) for the desktop portal's dialogs to be this window's own: over it, modal.
+        let exported = g.exporter.as_ref().and_then(|e| e.export_toplevel(&surface));
         surface.commit();
         self.win.window = Some(Window {
             icon: None,
@@ -195,6 +197,7 @@ impl WaylandPlatform {
             edges: Default::default(),
             frame_callback: None,
             inhibitor: None,
+            exported,
             role: Role::Toplevel { decoration, toplevel, xdg_surface },
             viewport,
             _fractional: fractional,
@@ -258,6 +261,7 @@ impl WaylandPlatform {
             edges: Default::default(),
             frame_callback: None,
             inhibitor: None,
+            exported: None,
             role: Role::Layer(layer),
             viewport,
             _fractional: fractional,

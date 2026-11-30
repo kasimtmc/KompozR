@@ -19,6 +19,7 @@ pub mod wayland;
 pub mod wlr_layer_shell_unstable_v1;
 pub mod xdg_activation_v1;
 pub mod xdg_decoration_unstable_v1;
+pub mod xdg_foreign_unstable_v2;
 pub mod xdg_output_unstable_v1;
 pub mod xdg_shell;
 pub mod xdg_toplevel_icon_v1;
@@ -35,6 +36,7 @@ pub use self::wayland::*;
 pub use self::wlr_layer_shell_unstable_v1::*;
 pub use self::xdg_activation_v1::*;
 pub use self::xdg_decoration_unstable_v1::*;
+pub use self::xdg_foreign_unstable_v2::*;
 pub use self::xdg_output_unstable_v1::*;
 pub use self::xdg_shell::*;
 pub use self::xdg_toplevel_icon_v1::*;
@@ -74,6 +76,8 @@ pub enum Event {
     ZwlrLayerSurfaceV1(ZwlrLayerSurfaceV1Event),
     XdgActivationTokenV1(XdgActivationTokenV1Event),
     ZxdgToplevelDecorationV1(ZxdgToplevelDecorationV1Event),
+    ZxdgExportedV2(ZxdgExportedV2Event),
+    ZxdgImportedV2(ZxdgImportedV2Event),
     ZxdgOutputV1(ZxdgOutputV1Event),
     XdgWmBase(XdgWmBaseEvent),
     XdgSurface(XdgSurfaceEvent),
@@ -135,6 +139,8 @@ impl Event {
             b"zxdg_toplevel_decoration_v1" => {
                 Event::ZxdgToplevelDecorationV1(ZxdgToplevelDecorationV1Event::decode(opcode, &mut args)?)
             }
+            b"zxdg_exported_v2" => Event::ZxdgExportedV2(ZxdgExportedV2Event::decode(opcode, &mut args)?),
+            b"zxdg_imported_v2" => Event::ZxdgImportedV2(ZxdgImportedV2Event::decode(opcode, &mut args)?),
             b"zxdg_output_v1" => Event::ZxdgOutputV1(ZxdgOutputV1Event::decode(opcode, &mut args)?),
             b"xdg_wm_base" => Event::XdgWmBase(XdgWmBaseEvent::decode(opcode, &mut args)?),
             b"xdg_surface" => Event::XdgSurface(XdgSurfaceEvent::decode(opcode, &mut args)?),

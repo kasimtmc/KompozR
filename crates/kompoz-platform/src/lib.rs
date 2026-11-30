@@ -13,7 +13,7 @@
 //!
 //! `unsafe` code is confined to `unix::sys`, `linux::sys`, `windows::sys` and the FFI modules (`linux::xkb`'s,
 //! `linux::wayland`'s `ffi` and Vulkan surface, `linux::x11`'s, `linux::curl`'s, `linux::webview`'s (WPE WebKit), `windows`' Vulkan surface, WinHTTP,
-//! IMM32, TSF, UI Automation's providers and OLE's drag and drop, `android`'s JNI, NDK, natives (and the input
+//! IMM32, TSF, UI Automation's providers, OLE's drag and drop and the file dialogs, `android`'s JNI, NDK, natives, files (and the input
 //! method's own native, in `text_input`) and Vulkan surface, `web::sys`) and the macOS platform's that define or
 //! call Objective-C classes through objc2 (`macos`), each block with a `// SAFETY:` comment; everything else is safe.
 
@@ -76,6 +76,7 @@ mod webview_overlay;
 #[path = "windows"]
 mod windows_tested_here {
     // (on the hosts with the clipboard's `transfer` it shares)
+    mod file_filters;
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     mod formats;
     mod frame;

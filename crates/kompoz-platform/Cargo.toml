@@ -24,6 +24,7 @@ platform = [
     "dep:kompoz-ui",
     "dep:kompoz-web",
     "dep:kompoz-webview",
+    "dep:kompoz-filekit",
     "dep:libc",
     "dep:windows",
     "dep:windows-core",
@@ -50,6 +51,9 @@ kompoz-ui = { path = "../kompoz-ui", optional = true }
 # (stage 16) The WebView's engines, each platform's own (WPE WebKit, android.webkit.WebView, WebView2, WKWebView, an
 # <iframe>), set as the platform starts.
 kompoz-webview = { path = "../kompoz-webview", optional = true }
+# (stage 16) FileKit's files that aren't paths (Android's content:// URIs, the web's picked files) and the web's
+# downloads, set as the platform starts.
+kompoz-filekit = { path = "../kompoz-filekit", optional = true }
 
 # The unix module (Linux and Android): eventfd, timerfd, poll, dlopen.
 [target.'cfg(unix)'.dependencies]
@@ -102,6 +106,7 @@ features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Input_Pointer",
     "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_TextServices",
     "Win32_UI_WindowsAndMessaging",
 ]
@@ -156,11 +161,13 @@ features = [
     "NSImageRep",
     "NSMenu",
     "NSMenuItem",
+    "NSOpenPanel",
     "NSPanel",
     "NSPasteboard",
     "NSPasteboardItem",
     "NSResponder",
     "NSRunningApplication",
+    "NSSavePanel",
     "NSScreen",
     "NSStatusBar",
     "NSStatusBarButton",
@@ -323,6 +330,14 @@ required-features = ["platform"]
 # forward, cookies set, read and removed, a navigation rejected and one turned into another by the interceptor.
 [[test]]
 name = "webview_display"
+harness = false
+required-features = ["platform"]
+
+# The platform's own file dialogs for real (KOMPOZ_DISPLAY_TESTS=1; Windows' common item dialogs — under wine here —,
+# macOS's NSSavePanel and NSOpenPanel): a name typed and saved, a file opened through the type box's filter, a dialog
+# cancelled.
+[[test]]
+name = "file_dialog_display"
 harness = false
 required-features = ["platform"]
 

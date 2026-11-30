@@ -416,6 +416,17 @@ jobs:
         with:
           name: kompozr-webview-android
           path: webview-apk/webview-debug.apk
+      # (examples/filekit's app, FileKit's dialogs checked on the emulator: the same project, another crate's library)
+      - name: The FileKit check's APK (x86_64)
+        working-directory: examples/showcase/android
+        run: |
+          ./gradlew --no-daemon assembleDebug -Pkompozr.crate=filekit -Pkompozr.abis=x86_64
+          mkdir -p ../../../filekit-apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../../filekit-apk/filekit-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kompozr-filekit-android
+          path: filekit-apk/filekit-debug.apk
 
   # Android on an emulator (stage 15 A4): the android job's APK on an API 34 x86_64 emulator (google_apis; KVM; its
   # GPU the host's software renderer, `-gpu swiftshader_indirect`: GLES on SwiftShader, Vulkan 1.1 through gfxstream
@@ -455,6 +466,10 @@ jobs:
         with:
           name: kompozr-webview-android
           path: webview-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: kompozr-filekit-android
+          path: filekit-apk
       - uses: actions/cache@v4
         id: ndk
         with:
@@ -532,6 +547,22 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: cargo xtask android webview-check --serial emulator-5554 --apk webview-apk/webview-debug.apk --out android-ci
+      # (FileKit's dialogs, the system's document picker through KompozFiles: examples/filekit's check, the pickers it
+      # shows answered through UI Automator, its log's verdict)
+      - name: cargo xtask android filekit-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android filekit-check --serial emulator-5554 --apk filekit-apk/filekit-debug.apk --out android-ci
       - name: The emulator run's logcat and shots
         if: always()
         uses: actions/upload-artifact@v4
@@ -690,6 +721,14 @@ jobs:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
         run: cargo test -p kompoz-platform --test webview_display
+      # (Windows' file dialogs, the common item dialogs on a thread of their own, owned by a window of the test's:
+      # a name typed into a save dialog and saved, a file opened through the type box's filter, a folder picker
+      # cancelled.)
+      - name: The file dialogs
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+        run: cargo test -p kompoz-platform --test file_dialog_display
       - name: The Counter in a window by CI's script, clicked and resized (lavapipe)
         if: success() || failure()
         env:
@@ -845,6 +884,13 @@ jobs:
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
         run: cargo test -p kompoz-platform --test webview_display
+      # (macOS's file panels, free-standing: a save panel with its suggested name and folder ok-ed, an open panel for
+      # images — UTType's public.image — cancelled.)
+      - name: The file panels
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+        run: cargo test -p kompoz-platform --test file_dialog_display
       - name: The Counter in a window by CI's script, clicked and resized
         if: success() || failure()
         env:

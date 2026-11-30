@@ -1,0 +1,14 @@
+[package]
+name = "filekit"
+description = "KompozR's FileKit: Notes as FileKit's README writes an app (its UI in Kotlin's syntax) on the platform's file dialogs, and a check of those dialogs (KOMPOZ_FILEKIT_CHECK=1: a file saved, written, read back, opened again, a folder picked and written in, logged and the app quit)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz = { path = "../../crates/kompoz" }

@@ -271,6 +271,7 @@ kompoz-material3/floating_toolbar kompozable CenteredHorizontalFloatingToolbarWi
 * method CenteredTrack rdddddddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
 kompoz-material3/floating_toolbar kompozable CenteredVerticalFloatingToolbarWithFabSample - crates/kompoz-material3/tests/floating_toolbar.rs
 * super ChangeTracker - ChangeList
+* kompozable Check - examples/filekit/src/lib.rs
 * kompozable Check - examples/webview/src/lib.rs
 * kompozable CheckableDropdownMenuItem rrrrddddddddd crates/kompoz-material3/src/menu.rs
 kompoz-material3/split_buttons kompozable CheckableSample rr crates/kompoz-material3/tests/split_buttons.rs
@@ -762,6 +763,14 @@ kompoz-material3/top_app_bars kompozable FavoriteButton - crates/kompoz-material
 * super FieldEditorState - TextEditorState
 * super FieldTextManager - TextManager
 * super FieldTextToolbarHandler - TextToolbarHandler
+* kompozable FileKitApp - examples/filekit/src/lib.rs
+* fn FileKitDialogSettings dd crates/kompoz-filekit/src/mode.rs
+* super FileKitModeMultiple - PickerMode
+* super FileKitModeMultiple - SuspendPickerMode
+* super FileKitModeMultipleWithState - PickerMode
+* super FileKitModeSingle - PickerMode
+* super FileKitModeSingle - SuspendPickerMode
+* super FileKitModeSingleWithState - PickerMode
 * method Fill dd crates/kompoz-ratingbar/src/lib.rs RatingBarStyle
 * super FillCrossAxisSizeElement - ModifierNodeElement
 * super FillCrossAxisSizeNode - ModifierNode
@@ -1615,6 +1624,7 @@ kompoz-material3/top_app_bars kompozable PinnedTopAppBarWithReversedLazyGrid - c
 * super PlainTooltipPositionProvider - PopupPositionProvider
 kompoz-material3/snackbars_tooltips kompozable PlainTooltipSampleOf rr crates/kompoz-material3/tests/snackbars_tooltips.rs
 kompoz-material3/snackbars_tooltips kompozable PlainTooltipWithManualInvocationSample - crates/kompoz-material3/tests/snackbars_tooltips.rs
+* super PlatformFile - WriteSource
 * super PlatformTextInputModifierNode - ModifierNode
 * super PlatformTextToolbar - TextToolbar
 kompoz-platform/dbus kompozable Plus r crates/kompoz-platform/tests/dbus.rs
@@ -2180,6 +2190,7 @@ kompoz-material3-adaptive/samples kompozable SupportingPaneScaffoldSample - crat
 * kompozable SurfaceIconButtonWithShapes rrrrrrrr crates/kompoz-material3/src/icon_button.rs
 * kompozable SurfaceIconToggleButton rrrrrrrrr crates/kompoz-material3/src/icon_button.rs
 * kompozable SurfaceIconToggleButtonWithShapes rrrrrrrrr crates/kompoz-material3/src/icon_button.rs
+* super SuspendPickerMode - PickerMode
 * super SuspendPointerInputElement - ModifierNodeElement
 * super SuspendingBuilderStyle - BuilderStyle
 * super SuspendingPointerInputModifierNode - ModifierNode
@@ -2908,6 +2919,7 @@ kompoz-runtime/runtime kompozable effect rrr crates/kompoz-runtime/tests/runtime
 * method fade_highlight_color dd crates/kompoz-placeholder/src/lib.rs PlaceholderDefaults
 * fn fade_in dd crates/kompoz-animation/src/enter_exit.rs
 * fn fade_out dd crates/kompoz-animation/src/enter_exit.rs
+* kompozable file_picker_launcher rrrrrr crates/kompoz-filekit/src/launcher.rs
 * method fill_max_column_width d crates/kompoz-foundation/src/layout/flow_layout.rs Modifier as FlowLayoutScopeModifiers
 * method fill_max_height d crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
 kompoz-runtime/macros method fill_max_height d crates/kompoz-runtime/tests/macros.rs Modifier
@@ -3180,10 +3192,17 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_decorated_nav_entries_of rd crates/kompoz-navigation3/src/runtime/decorated.rs
 * kompozable remember_default_prefetch_scheduler - crates/kompoz-foundation/src/lazy/layout/prefetch.rs
 * kompozable remember_deferred_transition rd crates/kompoz-animation/src/transition.rs
+* kompozable remember_directory_picker_launcher dddr crates/kompoz-filekit/src/launcher.rs
 * kompozable remember_draggable2d_state r crates/kompoz-foundation/src/gestures/draggable2d.rs
 * kompozable remember_draggable_state r crates/kompoz-foundation/src/gestures/draggable.rs
 * kompozable remember_drawer_state rd crates/kompoz-material3/src/navigation_drawer.rs
 * kompozable remember_fading_search_bar_state rrrrr crates/kompoz-material3/src/search_bar.rs
+* kompozable remember_file_launcher r crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_file_picker_launcher dddddr crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_file_picker_launcher_multiple drdddr crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_file_picker_launcher_multiple_with_state drdddr crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_file_picker_launcher_single_with_state drdddr crates/kompoz-filekit/src/launcher.rs
+* kompozable remember_file_saver_launcher ddr crates/kompoz-filekit/src/launcher.rs
 * kompozable remember_floating_toolbar_state ddd crates/kompoz-material3/src/floating_toolbar.rs
 * kompozable remember_graphics_layer - crates/kompoz-ui/src/draw/graphics_layer.rs
 * kompozable remember_infinite_transition d crates/kompoz-animation/src/infinite_transition.rs

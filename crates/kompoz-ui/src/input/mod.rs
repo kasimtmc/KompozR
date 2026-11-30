@@ -485,7 +485,7 @@ pub(crate) fn drag_and_drop_takes_pointer(host: &KompozHost) {
         }
     };
     pointer_cancel(host);
-    host.drag_and_drop.take_pointer(pointer_id, at);
+    host.drag_and_drop.take_pointer(pointer_id, at, host.density());
     host.request_redraw();
 }
 

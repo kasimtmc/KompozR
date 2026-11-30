@@ -89,6 +89,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-kotstep",
     "kompoz-fluent",
     "kompoz-colorpicker",
+    // (stage 16: vinceglb's FileKit: file dialogs, PlatformFile)
+    "kompoz-filekit",
     "kompoz-test",
 ];
 

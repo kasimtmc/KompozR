@@ -1,0 +1,26 @@
+[package]
+name = "kompoz-filekit"
+description = "KompozR's file dialogs and files (vinceglb's FileKit: rememberFilePickerLauncher, rememberFileSaverLauncher, rememberDirectoryPickerLauncher, FileKit's coroutine API, PlatformFile) over each platform's own dialogs (kompoz-platform's: the desktop portal, zenity or kdialog on Linux, the common item dialogs on Windows, NSOpenPanel/NSSavePanel, Android's document and photo pickers, the browser's)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../kompoz-coroutines" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-ui = { path = "../kompoz-ui" }
+
+[dev-dependencies]
+kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-test = { path = "../kompoz-test" }
+
+# The C++ Kompoz's FileKit tests (kompoz_tests.cpp's) on a file dialog of the test's: the launchers and what they
+# give back, the WithState modes' states, the coroutine API, no dialogs, PlatformFile's operations on real files and
+# on content URIs through a provider of the test's.
+[[test]]
+name = "filekit"
+harness = false

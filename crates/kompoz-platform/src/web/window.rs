@@ -330,6 +330,29 @@ impl PlatformCallbacks for WebCallbacks {
         sys::open_uri(uri);
     }
 
+    /// The app's drag began: its icon drawn and read back now (WebGPU reads back a turn later), for the page's drag a
+    /// `dragstart` may begin of it (`setDragImage` takes it then, at once).
+    fn in_app_drag_started(&self, drag: &PlatformDragAndDrop) {
+        let (x, y) = (drag.decoration_offset.x as f64, drag.decoration_offset.y as f64);
+        drag.render_icon_async(
+            1.0,
+            Box::new(move |image| {
+                if let Some(i) = image {
+                    sys::drag_image(&i.pixels(), i.width() as u32, i.height() as u32, x, y);
+                }
+            }),
+        );
+    }
+
+    /// The browser's file pickers (its save picker, or a download as the file is written): web.js's.
+    fn file_dialog(
+        &self,
+        request: &kompoz_ui::file_dialog::FileDialogRequest,
+        done: kompoz_ui::file_dialog::FileDialogDone,
+    ) {
+        super::filekit::show(request, done);
+    }
+
     /// The Vibration API (C++'s 25 ms for a long press, a confirmation or a refusal; 8 for the light ones).
     fn haptic_feedback(&self, kind: HapticFeedbackType) {
         let strong =

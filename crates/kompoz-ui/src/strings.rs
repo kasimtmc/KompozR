@@ -84,6 +84,12 @@ pub struct Strings {
     /// A data table's sorted column, said of its header (DataTable).
     pub sorted_ascending: String,
     pub sorted_descending: String,
+    /// A file dialog's title where the platform's has none of its own (Linux's portal, zenity, kdialog): FileKit's
+    /// launchers (C++'s `openFile`, `openFiles`, `saveFile`, `selectFolder`).
+    pub open_file: String,
+    pub open_files: String,
+    pub save_file: String,
+    pub select_folder: String,
 }
 
 impl Strings {
@@ -138,6 +144,10 @@ impl Strings {
             step_completed: s("Completed"),
             sorted_ascending: s("Sorted ascending"),
             sorted_descending: s("Sorted descending"),
+            open_file: s("Open File"),
+            open_files: s("Open Files"),
+            save_file: s("Save File"),
+            select_folder: s("Select Folder"),
         }
     }
 
@@ -192,6 +202,10 @@ impl Strings {
             step_completed: s("Tamamlandı"),
             sorted_ascending: s("Artan sırada"),
             sorted_descending: s("Azalan sırada"),
+            open_file: s("Dosya Aç"),
+            open_files: s("Dosyaları Aç"),
+            save_file: s("Dosyayı Kaydet"),
+            select_folder: s("Klasör Seç"),
         }
     }
 

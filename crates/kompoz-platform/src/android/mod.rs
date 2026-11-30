@@ -58,6 +58,8 @@ mod app;
 #[cfg(target_os = "android")]
 mod delegate;
 #[cfg(target_os = "android")]
+mod files;
+#[cfg(target_os = "android")]
 pub mod jni;
 #[cfg(target_os = "android")]
 mod natives;

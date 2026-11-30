@@ -128,7 +128,7 @@ pub use reference::{Captured, Capturing, Ref, captured, capturing};
 pub use reflect::{KType, type_of};
 pub use regex::{KtToRegex, MatchGroup, MatchGroupCollection, MatchResult, Regex, RegexOption};
 pub use result::KtResult;
-pub use string::{KtChar, KtDelimiters, KtNeedle, KtNullableStr, KtStr};
+pub use string::{KtByteArray, KtChar, KtDelimiters, KtNeedle, KtNullableStr, KtStr};
 pub use text::{KtDisplay, KtToString, to_string};
 pub use throwable::{
     Jump, KtExceptionArg, KtThrowable, KtThrowableObject, Leave, OnCancel, Throwable, catching, catching_async,
@@ -152,7 +152,7 @@ pub mod ext {
     pub use super::random::KtShuffle as _;
     pub use super::regex::KtToRegex as _;
     pub use super::result::KtResult as _;
-    pub use super::string::{KtChar as _, KtNullableStr as _, KtStr as _};
+    pub use super::string::{KtByteArray as _, KtChar as _, KtNullableStr as _, KtStr as _};
     pub use super::text::KtToString as _;
 }
 

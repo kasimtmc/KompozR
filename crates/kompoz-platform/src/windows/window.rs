@@ -1406,6 +1406,15 @@ impl PlatformCallbacks for Win32Callbacks {
             log(&format!("kompoz: can't open {uri} ({})", sys::last_error()));
         }
     }
+
+    /// The common item dialogs, on a thread of their own, owned by the window (C++'s `showWin32FileDialog`).
+    fn file_dialog(
+        &self,
+        request: &kompoz_ui::file_dialog::FileDialogRequest,
+        done: kompoz_ui::file_dialog::FileDialogDone,
+    ) {
+        super::file_dialog::show(self.state.hwnd.get().value(), request.clone(), done);
+    }
 }
 
 impl Platform for Win32Window {

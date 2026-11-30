@@ -1112,7 +1112,16 @@ class WebPlatform {
         const copy = actions & 1, move = actions & 2, link = actions & 4;
         dt.effectAllowed = copy && move && link ? "all" : copy && move ? "copyMove" : copy && link ? "copyLink"
             : move && link ? "linkMove" : move ? "move" : link ? "link" : "copy";
-        // (The decoration drawn by the app isn't read back synchronously: a label of what it carries.)
+        // The decoration drawn by the app, read back as its drag began (WebGPU reads back a turn later: the drag's
+        // own `dragstart` can't wait for it); a label of what it carries where it isn't there yet.
+        const drawn = this.dragImage;
+        this.dragImage = null;
+        if (drawn) {
+            document.body.appendChild(drawn.canvas);
+            dt.setDragImage(drawn.canvas, drawn.x, drawn.y);
+            setTimeout(() => drawn.canvas.remove(), 0);
+            return 1;
+        }
         const image = document.createElement("canvas");
         const g = image.getContext("2d");
         g.font = "13px sans-serif";
@@ -1250,6 +1259,167 @@ class WebPlatform {
         a.download = path.split(/[\\/]/).pop() || "file";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    // ---- File dialogs (FileKit's: kompoz-platform's web/filekit.rs) ------------------------------------------------
+    //
+    // The browser's pickers: showOpenFilePicker, showDirectoryPicker and showSaveFilePicker where it has them (their
+    // handles kept, so that what the app writes goes to the user's file), else a file input (what it picked read;
+    // a save then a download of what is written, under its name). What was picked comes back as a `filepick` record:
+    // the dialog's id, a transfer of its items (their paths under the pick, their bytes; folders as `dir` items), or
+    // why it failed. Handles are kept by `<id>/<path>`, the app's file's key.
+
+    pickTypes(accept) {
+        if (!accept) return undefined;
+        const parts = accept.split(",").filter((p) => p);
+        const extensions = parts.filter((p) => p.startsWith("."));
+        const types = {};
+        if (extensions.length) types["application/octet-stream"] = extensions;
+        for (const m of parts.filter((p) => !p.startsWith("."))) types[m] = [];
+        return [{ description: accept, accept: types }];
+    }
+
+    async readDirectory(id, dir, path, items) {
+        for await (const [name, h] of dir.entries()) {
+            const at = `${path}/${name}`;
+            this.fileHandles.set(`${id}/${at}`, h);
+            if (h.kind === "file") {
+                const f = await h.getFile();
+                items.push({ kind: "file", mime: f.type, name: at, data: new Uint8Array(await f.arrayBuffer()) });
+            } else {
+                items.push({ kind: "dir", mime: "", name: at });
+                await this.readDirectory(id, h, at, items);
+            }
+        }
+    }
+
+    // kind: 0 files to open, 1 a folder, 2 where to save.
+    async pickFiles(id, kind, accept, multiple, name) {
+        if (!this.fileHandles) this.fileHandles = new Map();
+        const done = (items, error) =>
+            this.record("filepick", id, items && items.length ? this.glue.add({ items }) : 0, encoded(error || ""));
+        const aborted = (e) => e && e.name === "AbortError";
+        try {
+            if (kind === 2) {
+                if (window.showSaveFilePicker) {
+                    let handle;
+                    try {
+                        handle = await showSaveFilePicker({ suggestedName: name, types: this.pickTypes(accept) });
+                    } catch (e) {
+                        if (aborted(e)) return done([]);
+                        throw e;
+                    }
+                    this.fileHandles.set(`${id}/${handle.name}`, handle);
+                    return done([{ kind: "file", mime: "", name: handle.name }]);
+                }
+                // (no save picker: written, it is downloaded under its name)
+                return done([{ kind: "file", mime: "", name: name || "file" }]);
+            }
+            if (kind === 1 && window.showDirectoryPicker) {
+                let dir;
+                try {
+                    dir = await showDirectoryPicker({ mode: "readwrite" });
+                } catch (e) {
+                    if (aborted(e)) return done([]);
+                    throw e;
+                }
+                const items = [{ kind: "dir", mime: "", name: dir.name }];
+                this.fileHandles.set(`${id}/${dir.name}`, dir);
+                await this.readDirectory(id, dir, dir.name, items);
+                return done(items);
+            }
+            if (kind === 0 && window.showOpenFilePicker) {
+                let handles;
+                try {
+                    handles = await showOpenFilePicker({ multiple: !!multiple, types: this.pickTypes(accept) });
+                } catch (e) {
+                    if (aborted(e)) return done([]);
+                    throw e;
+                }
+                const items = [];
+                for (const h of handles) {
+                    const f = await h.getFile();
+                    this.fileHandles.set(`${id}/${f.name}`, h);
+                    items.push({ kind: "file", mime: f.type, name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
+                }
+                return done(items);
+            }
+            const input = document.createElement("input");
+            input.type = "file";
+            input.accept = accept;
+            input.multiple = !!multiple;
+            if (kind === 1) input.webkitdirectory = true;
+            let answered = false;
+            input.addEventListener("change", async () => {
+                if (answered) return;
+                answered = true;
+                const items = [];
+                const files = [...input.files];
+                // (a folder: the one picked, the first part of its files' paths; an empty one isn't told)
+                if (kind === 1 && files.length) items.push({ kind: "dir", mime: "", name: files[0].webkitRelativePath.split("/")[0] });
+                for (const f of files) {
+                    const at = kind === 1 && f.webkitRelativePath ? f.webkitRelativePath : f.name;
+                    const data = new Uint8Array(await f.arrayBuffer().catch(() => new ArrayBuffer(0)));
+                    items.push({ kind: "file", mime: f.type, name: at, data });
+                }
+                done(items);
+            });
+            input.addEventListener("cancel", () => {
+                if (!answered) {
+                    answered = true;
+                    done([]);
+                }
+            });
+            input.click();
+        } catch (e) {
+            done(null, `kompoz: the browser's file dialog failed: ${(e && e.message) || e}`);
+        }
+    }
+
+    // What the app wrote to a picked file (`key`: `<id>/<path>`): to the user's file through its handle (a new one
+    // made in a picked folder's), else downloaded under its name.
+    async fileWrite(key, bytes) {
+        const handles = this.fileHandles || new Map();
+        try {
+            let handle = handles.get(key);
+            if (!handle) {
+                const slash = key.lastIndexOf("/");
+                const dir = handles.get(key.substring(0, slash));
+                if (dir && dir.kind === "directory") {
+                    handle = await dir.getFileHandle(key.substring(slash + 1), { create: true });
+                    handles.set(key, handle);
+                }
+            }
+            if (handle && handle.kind === "file" && handle.createWritable) {
+                const w = await handle.createWritable();
+                await w.write(bytes);
+                await w.close();
+                return;
+            }
+        } catch (e) {
+            this.glue.log(1, `kompoz: can't write ${key}: ${(e && e.message) || e}`);
+            return;
+        }
+        this.saveFile(key, bytes);
+    }
+
+    // A folder made in a picked folder (through its handle), or an entry of one removed.
+    async fileFolder(key, remove) {
+        const handles = this.fileHandles || new Map();
+        const slash = key.lastIndexOf("/");
+        const dir = handles.get(key.substring(0, slash));
+        if (!dir || dir.kind !== "directory") return;
+        const name = key.substring(slash + 1);
+        try {
+            if (remove) {
+                await dir.removeEntry(name, { recursive: true });
+                for (const k of [...handles.keys()]) if (k === key || k.startsWith(`${key}/`)) handles.delete(k);
+            } else {
+                handles.set(key, await dir.getDirectoryHandle(name, { create: true }));
+            }
+        } catch (e) {
+            this.glue.log(1, `kompoz: ${key}: ${(e && e.message) || e}`);
+        }
     }
 
     // ---- WebViews: an <iframe> each, laid over the canvas (kompoz-platform's web/webview.rs) ----------------------
@@ -1543,6 +1713,21 @@ class WebPlatform {
                 return item && item.data !== undefined ? glue.hold(item.data) : glue.hold(null);
             },
             web_drag_out: (actions) => this.dragOut(actions),
+            web_drag_image: (p, l, w, h, x, y) => {
+                const canvas = document.createElement("canvas");
+                canvas.width = w;
+                canvas.height = h;
+                const ratio = window.devicePixelRatio || 1;
+                Object.assign(canvas.style, {
+                    position: "fixed",
+                    left: "-10000px",
+                    top: "0px",
+                    width: `${w / ratio}px`,
+                    height: `${h / ratio}px`,
+                });
+                canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(glue.view(p, l).slice()), w, h), 0, 0);
+                this.dragImage = { canvas, x: x / ratio, y: y / ratio };
+            },
             web_open_uri: (p, l) => {
                 window.open(s(p, l), "_blank", "noopener");
             },
@@ -1587,6 +1772,15 @@ class WebPlatform {
                 else setTimeout(() => window.alert(message), 0);
             },
             web_file_save: (pp, pl, dp, dl) => this.saveFile(s(pp, pl), glue.view(dp, dl).slice()),
+            web_file_pick: (id, kind, ap, al, multiple, np, nl) => {
+                this.pickFiles(id, kind, s(ap, al), multiple, s(np, nl));
+            },
+            web_file_write: (kp, kl, dp, dl) => {
+                this.fileWrite(s(kp, kl), glue.view(dp, dl).slice());
+            },
+            web_file_folder: (kp, kl, remove) => {
+                this.fileFolder(s(kp, kl), remove);
+            },
             web_text_measure: (tp, tl, fp, fl) => glue.hold(this.measure(s(tp, tl), s(fp, fl))),
             web_text_draw: (tp, tl, fp, fl, w, h, x, y) => glue.hold(this.draw(s(tp, tl), s(fp, fl), w, h, x, y)),
             web_image_load: (p, l, w, h, fill) => this.loadImage(s(p, l), w, h, fill),

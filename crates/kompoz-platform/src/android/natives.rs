@@ -73,6 +73,8 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp) -> jint {
         super::network::load(&env);
         // (The WebView's engine: android.webkit.WebView through KompozWebView, found and set here too.)
         super::webview::load(&env);
+        // (FileKit's dialogs and content:// files: KompozFiles, found and set here too.)
+        super::files::load(&env);
         JNI_VERSION_1_6
     })
 }

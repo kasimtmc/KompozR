@@ -116,6 +116,7 @@ mod slot {
     pub const CALL_VOID_METHOD_A: usize = 63;
     pub const GET_STATIC_METHOD_ID: usize = 113;
     pub const CALL_STATIC_OBJECT_METHOD_A: usize = 116;
+    pub const CALL_STATIC_BOOLEAN_METHOD_A: usize = 119;
     pub const CALL_STATIC_VOID_METHOD_A: usize = 143;
     pub const GET_ARRAY_LENGTH: usize = 171;
     pub const NEW_BYTE_ARRAY: usize = 176;
@@ -510,6 +511,22 @@ impl<'a> Env<'a> {
             call(self.raw, class.0, method.0, args.as_ptr())
         };
         self.local(raw)
+    }
+
+    /// `class.method(args)` of a static method returning a boolean; false if it threw (the exception logged and
+    /// cleared); `class` a global reference of the class the method was found in.
+    pub fn call_static_boolean(&self, class: JObject, method: MethodId, args: &[jvalue]) -> bool {
+        if class.is_null() {
+            return false;
+        }
+        // SAFETY: CallStaticBooleanMethodA of a live class's static method, with the arguments its signature takes
+        // (the caller's).
+        let r = unsafe {
+            let call: unsafe extern "system" fn(*mut JNIEnv, jclass, jmethodID, *const jvalue) -> jboolean =
+                self.f(slot::CALL_STATIC_BOOLEAN_METHOD_A);
+            call(self.raw, class.0, method.0, args.as_ptr())
+        };
+        !self.check() && r != 0
     }
 
     /// `class.method(args)` of a static method returning nothing; false if it threw (the exception logged and

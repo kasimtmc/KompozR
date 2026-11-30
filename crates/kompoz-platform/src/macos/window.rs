@@ -994,6 +994,16 @@ impl PlatformCallbacks for MacCallbacks {
     fn start_drag_and_drop(&self, drag: &PlatformDragAndDrop) -> bool {
         self.state.start_drag(drag)
     }
+
+    /// An NSOpenPanel or NSSavePanel, a sheet of the window while it is made (C++'s `showPanel`).
+    fn file_dialog(
+        &self,
+        request: &kompoz_ui::file_dialog::FileDialogRequest,
+        done: kompoz_ui::file_dialog::FileDialogDone,
+    ) {
+        let window = self.state.window();
+        super::file_dialog::show(self.shared.mtm, window.as_deref().map(|w| &**w), request, done);
+    }
 }
 
 impl Platform for MacWindow {

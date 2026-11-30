@@ -178,6 +178,25 @@ pub fn set_stylus_handwriting_supported(supported: bool) {
     STYLUS_HANDWRITING_SUPPORTED.store(supported, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// What opens the system's emoji and symbols palette (Compose desktop's `showCharacterPalette`: macOS's
+/// `orderFrontCharacterPalette`), set by a platform that has one as it starts; none: there is none (Linux, Windows,
+/// a headless host). Process-wide, as the palette is the system's.
+static CHARACTER_PALETTE: std::sync::Mutex<Option<fn()>> = std::sync::Mutex::new(None);
+
+/// Opens the system's emoji and symbols palette where the platform has one (a text field's
+/// `KeyCommand::CHARACTER_PALETTE`, macOS's Control-Command-Space); nothing elsewhere.
+pub fn show_character_palette() {
+    let open = *CHARACTER_PALETTE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(open) = open {
+        open();
+    }
+}
+
+/// The platform's way of opening the character palette ([`show_character_palette`]); none: it has none.
+pub fn set_character_palette(open: Option<fn()>) {
+    *CHARACTER_PALETTE.lock().unwrap_or_else(|e| e.into_inner()) = open;
+}
+
 /// A kind of haptic feedback (Compose's HapticFeedbackType).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum HapticFeedbackType {
@@ -367,6 +386,29 @@ pub trait PlatformCallbacks {
     /// macOS and the web); none for a headless host.
     fn native_window(&self) -> Option<NativeWindow> {
         None
+    }
+    /// [`render_image`](PlatformCallbacks::render_image) where the device reads its pixels back later (WebGPU maps
+    /// a buffer a turn after): `draw` drawn now, `done` given the image once it is read (on the UI thread). By default
+    /// `render_image`'s, at once.
+    fn render_image_async(
+        &self,
+        size: Size,
+        draw: &dyn Fn(&mut dyn GraphicsContext),
+        done: Box<dyn FnOnce(Option<ImageBitmap>)>,
+    ) {
+        done(self.render_image(size, draw));
+    }
+    /// A drag within the app began (the host gave it the pointer): what a platform whose own drag needs the drag's
+    /// icon at once when it begins (the web's `dragstart`: `setDragImage`) prepares now.
+    fn in_app_drag_started(&self, drag: &crate::draganddrop::PlatformDragAndDrop) {
+        let _ = drag;
+    }
+    /// A file dialog (FileKit's, kompoz-filekit) shown over the window, modal to it: `done` called once, from any
+    /// thread, with the files chosen (none: closed without a choice) or why it couldn't be shown. A host without
+    /// dialogs answers at once that there are none.
+    fn file_dialog(&self, request: &crate::file_dialog::FileDialogRequest, done: crate::file_dialog::FileDialogDone) {
+        let _ = request;
+        done(crate::file_dialog::FileDialogResult::failed("kompoz: there are no file dialogs here"));
     }
 }
 

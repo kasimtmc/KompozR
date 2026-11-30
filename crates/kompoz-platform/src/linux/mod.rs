@@ -10,6 +10,7 @@ pub mod curl;
 pub mod dbus;
 pub mod desktop;
 pub mod event_loop;
+pub mod file_chooser;
 pub mod media;
 pub mod portal;
 pub mod status_notifier;

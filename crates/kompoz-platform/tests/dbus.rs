@@ -17,10 +17,12 @@ mod linux {
     use kompoz_platform::linux::dbus::message::NO_REPLY_EXPECTED;
     use kompoz_platform::linux::dbus::{Connection, Error, MatchRule, Message, MessageType, Type, Value};
     use kompoz_platform::linux::desktop::{DesktopOptions, DesktopServices, Notify};
+    use kompoz_platform::linux::file_chooser::{ChooserOptions, choose};
     use kompoz_platform::linux::portal::{DesktopSettings, PortalOptions};
     use kompoz_platform::linux::status_notifier::StatusNotifier;
     use kompoz_platform::linux::wallpaper::WallpaperOptions;
     use kompoz_runtime::*;
+    use kompoz_ui::file_dialog::{FileDialogKind, FileDialogRequest, FileDialogResult, FileKitType};
     use kompoz_ui::input::{Key as UiKey, KeyModifiers};
     use kompoz_ui::platform_text_layout::{CharacterBounds, LineBounds, PlatformTextLayout};
     use kompoz_ui::semantics::{AccessibilityNode, LiveRegionMode, ProgressBarRangeInfo, Role, SemanticsAction};
@@ -761,6 +763,156 @@ mod linux {
         let (_, notify) = counter();
         let none = DesktopSettings::new(notify, PortalOptions { address: None, accent: true });
         assert!(!none.listening() && none.settings() == Default::default());
+    }
+
+    /// A file chooser portal of the test's: each OpenFile / SaveFile call's arguments sent to the test, answered
+    /// with the next of `answers` (a Response's code and URIs) on the Request's path (the token's, or with
+    /// `own_path` one of its own as older portals answer).
+    fn file_chooser_portal(
+        bus: &TestBus,
+        answers: Vec<(u32, Vec<&'static str>)>,
+        own_path: bool,
+    ) -> (mpsc::Receiver<(String, Vec<Value>)>, JoinHandle<()>) {
+        let (asked, heard) = mpsc::channel();
+        let (ready, is_ready) = mpsc::channel();
+        let mut c = bus.connect();
+        let thread = std::thread::spawn(move || {
+            assert_eq!(c.request_name("org.freedesktop.portal.Desktop", 4).unwrap(), 1);
+            ready.send(()).unwrap();
+            for (code, uris) in answers {
+                let call = loop {
+                    let m = c.read(Some(TIMEOUT), None).unwrap().expect("a call to the portal");
+                    if m.kind == MessageType::MethodCall
+                        && m.interface.as_deref() == Some("org.freedesktop.portal.FileChooser")
+                    {
+                        break m;
+                    }
+                };
+                let options = call.arg(2).unwrap().clone();
+                let token = options
+                    .get("handle_token")
+                    .map(Value::unwrap_variants)
+                    .and_then(Value::as_str)
+                    .unwrap()
+                    .to_string();
+                let sender = call.sender.clone().unwrap().trim_start_matches(':').replace('.', "_");
+                let path = if own_path {
+                    "/org/freedesktop/portal/desktop/request/other/7".to_string()
+                } else {
+                    format!("/org/freedesktop/portal/desktop/request/{sender}/{token}")
+                };
+                c.reply(&call, vec![Value::path(path.clone())]).unwrap();
+                asked.send((call.member.clone().unwrap(), call.body.clone())).unwrap();
+                let uris = Value::array(Type::String, uris.iter().map(|u| Value::str(*u)).collect());
+                let results =
+                    Value::dict(Type::String, Type::Variant, vec![(Value::str("uris"), Value::variant(uris))]);
+                let response = Message::signal(&path, "org.freedesktop.portal.Request", "Response")
+                    .with_body(vec![Value::Uint32(code), results]);
+                c.send(&response).unwrap();
+            }
+        });
+        is_ready.recv_timeout(TIMEOUT).unwrap();
+        (heard, thread)
+    }
+
+    pub fn file_chooser_asks_the_portal_then_zenity_and_kdialog() {
+        let Some(bus) = TestBus::start() else { return };
+        let options = ChooserOptions { address: Some(bus.address.clone()), only: None, programs: None };
+        // The portal: an open dialog's files (URIs, as it gives them), its arguments as the request says.
+        let open = FileDialogRequest {
+            multiple: true,
+            r#type: FileKitType::File(["txt"]),
+            directory: "/home/ada".into(),
+            ..FileDialogRequest::default()
+        };
+        let (heard, portal) = file_chooser_portal(
+            &bus,
+            vec![(0, vec!["file:///home/ada/a%20b.txt", "file:///home/ada/c.txt"]), (1, vec![]), (2, vec![])],
+            false,
+        );
+        let r = choose(&options, "x11:1c00007", "Dosyaları Aç", &open);
+        assert_eq!(
+            r,
+            FileDialogResult::chosen(vec!["file:///home/ada/a%20b.txt".into(), "file:///home/ada/c.txt".into()])
+        );
+        let (member, body) = heard.recv_timeout(TIMEOUT).unwrap();
+        assert_eq!(member, "OpenFile");
+        assert_eq!((body[0].as_str(), body[1].as_str()), (Some("x11:1c00007"), Some("Dosyaları Aç")));
+        let flag = |o: &Value, k: &str| o.get(k).map(Value::unwrap_variants).and_then(Value::as_bool);
+        assert_eq!((flag(&body[2], "multiple"), flag(&body[2], "modal")), (Some(true), Some(true)));
+        let filter = body[2].get("current_filter").map(Value::unwrap_variants).unwrap();
+        assert_eq!(filter.fields().unwrap()[0].as_str(), Some("txt"));
+        // Cancelled; failed; a save dialog's name.
+        let save = FileDialogRequest {
+            kind: FileDialogKind::SaveFile,
+            suggested_name: "notlar".into(),
+            default_extension: Some("md".into()),
+            ..FileDialogRequest::default()
+        };
+        assert_eq!(choose(&options, "", "Kaydet", &save), FileDialogResult::cancelled());
+        let (member, body) = heard.recv_timeout(TIMEOUT).unwrap();
+        assert_eq!(member, "SaveFile");
+        let name = body[2].get("current_name").map(Value::unwrap_variants).and_then(Value::as_str);
+        assert_eq!(name, Some("notlar.md"));
+        assert!(
+            choose(
+                &options,
+                "",
+                "Klasör Seç",
+                &FileDialogRequest { kind: FileDialogKind::OpenDirectory, ..Default::default() }
+            )
+            .error
+            .is_some()
+        );
+        let (_, body) = heard.recv_timeout(TIMEOUT).unwrap();
+        assert_eq!(flag(&body[2], "directory"), Some(true));
+        portal.join().unwrap();
+        // An older portal answering on a Request path of its own.
+        let (_heard, portal) = file_chooser_portal(&bus, vec![(0, vec!["file:///x.txt"])], true);
+        assert_eq!(choose(&options, "", "Aç", &FileDialogRequest::default()).files, ["file:///x.txt"]);
+        portal.join().unwrap();
+        // No portal on the bus: zenity's (a script of the test's), then kdialog's where there is no zenity.
+        let programs = std::env::temp_dir().join(format!("kompoz-file-chooser-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&programs);
+        std::fs::create_dir_all(&programs).unwrap();
+        let script = |name: &str, code: i32, out: &str| {
+            use std::os::unix::fs::PermissionsExt;
+            let path = programs.join(name);
+            let log = programs.join(format!("{name}.args"));
+            std::fs::write(
+                &path,
+                format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\nprintf '{out}'\nexit {code}\n", log.display()),
+            )
+            .unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        script("zenity", 0, "/home/ada/a.txt\\n/home/ada/b.txt\\n");
+        let only = |o: &str| ChooserOptions {
+            address: Some(bus.address.clone()),
+            only: Some(o.into()),
+            programs: Some(programs.clone()),
+        };
+        let r = choose(&only("zenity"), "", "Dosyaları Aç", &open);
+        assert_eq!(r.files, ["/home/ada/a.txt", "/home/ada/b.txt"]);
+        let args = std::fs::read_to_string(programs.join("zenity.args")).unwrap();
+        assert!(
+            args.contains("--multiple")
+                && args.contains("--title=Dosyaları Aç")
+                && args.contains("--filename=/home/ada/")
+        );
+        // (no portal there: zenity's, without KOMPOZ_FILE_DIALOG too)
+        let any = ChooserOptions { address: Some(bus.address.clone()), only: None, programs: Some(programs.clone()) };
+        assert_eq!(choose(&any, "", "Aç", &open).files.len(), 2);
+        script("kdialog", 1, "");
+        assert_eq!(choose(&only("kdialog"), "", "Kaydet", &save), FileDialogResult::cancelled());
+        let args = std::fs::read_to_string(programs.join("kdialog.args")).unwrap();
+        assert!(args.contains("--getsavefilename\n./notlar.md"));
+        script("kdialog", 3, "");
+        assert!(choose(&only("kdialog"), "", "Kaydet", &save).error.unwrap().contains("kdialog"));
+        let _ = std::fs::remove_dir_all(&programs);
+        // None of them: why.
+        let nothing = ChooserOptions { address: None, only: Some("portal".into()), programs: None };
+        assert!(choose(&nothing, "", "Aç", &open).error.unwrap().contains("no file dialog"));
     }
 
     pub fn desktop_services_tell_the_app() {
@@ -1590,6 +1742,10 @@ fn main() {
             ("desktop_services_serve_the_hosts_tree", linux::desktop_services_serve_the_hosts_tree),
             ("tray_icons_and_notifications_on_the_bus", linux::tray_icons_and_notifications_on_the_bus),
             ("window_menus_on_a_global_menu", linux::window_menus_on_a_global_menu),
+            (
+                "file_chooser_asks_the_portal_then_zenity_and_kdialog",
+                linux::file_chooser_asks_the_portal_then_zenity_and_kdialog,
+            ),
         ];
         let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
         let mut failed = 0;

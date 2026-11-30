@@ -90,6 +90,8 @@ pub use kompoz_text as text;
 pub use kompoz_ui as ui;
 // (stage 16: KevinnZou's compose-webview-multiplatform: WebView, its state and navigator, the JS bridge, cookies)
 pub use kompoz_webview as webview;
+// (stage 16: vinceglb's FileKit: the system's file dialogs, PlatformFile)
+pub use kompoz_filekit as filekit;
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
 pub use kompoz_runtime::{kompozable, kompozable_block, kompozable_lambda, named, named_args};
@@ -228,6 +230,8 @@ pub mod prelude {
     // (stage 16: com.multiplatform.webview's web, jsbridge, request, setting, cookie and util packages: WebView,
     // rememberWebViewState…, WebViewNavigator, WebViewJsBridge, IJsMessageHandler, Cookie, KLogSeverity…)
     pub use kompoz_webview::prelude::*;
+    // (stage 16: io.github.vinceglb.filekit's dialogs and files: rememberFilePickerLauncher…, FileKit, PlatformFile)
+    pub use kompoz_filekit::prelude::*;
 
     // (Material's icons, Compose's `Icons`, and building one's own; Material's names win over the lower crates' where
     // both have one, as in a Compose app's imports)

@@ -57,6 +57,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     }
     // (The WebView's engine: an iframe over the canvas.)
     super::webview::install();
+    // (FileKit's picked files and downloads: the page's.)
+    super::filekit::install();
     let canvas = kompoz_web::page_object("kompoz.canvas");
     let gpu = kompoz_web::page_object("gpu.device");
     let shared = Shared::new(canvas, gpu);
@@ -329,6 +331,10 @@ impl Loop {
                     let (start, end) = (start as i32, end as i32);
                     self.perform(node, SemanticsAction::SetSelection { start, end, relative_to_original_text: true });
                 }
+            }
+            Record::FilePick { id, transfer, error } => {
+                super::filekit::picked(id, transfer, &error);
+                self.need_frame = true; // (a coroutine waiting for it, a launcher's block: a frame looks)
             }
             Record::WebView { id, what, fields } => {
                 super::webview::record(id, &what, &fields);

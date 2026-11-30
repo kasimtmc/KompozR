@@ -1416,10 +1416,10 @@ fn graphics_layer_records_content_and_draws_it_again() {
     let layer = kept.borrow().clone().unwrap();
     assert!(faded && layer.size() == IntSize::new(100, 40));
     // As pixels: the platform draws the recording, from its top left; nothing without one.
-    assert!(layer.to_image_bitmap().is_none());
+    assert!(layer.to_image_bitmap_now().is_none());
     let platform = Rc::new(Offscreen { asked: Cell::new(Size::Zero), drawn: RefCell::new(Vec::new()) });
     rule.host().set_callbacks(platform.clone());
-    let shot = layer.to_image_bitmap().unwrap();
+    let shot = layer.to_image_bitmap_now().unwrap();
     assert!(shot.width() == 100 && shot.height() == 40 && near(platform.asked.get().width, 100.0));
     assert!(platform.drawn.borrow().len() == 1 && *platform.drawn.borrow() == [Offset::Zero]);
 }

@@ -68,6 +68,8 @@ kompoz-text = { path = "../kompoz-text" }
 kompoz-ui = { path = "../kompoz-ui" }
 # (stage 16: compose-webview-multiplatform's WebView)
 kompoz-webview = { path = "../kompoz-webview" }
+# (stage 16: vinceglb's FileKit: file dialogs, PlatformFile)
+kompoz-filekit = { path = "../kompoz-filekit" }
 
 [dev-dependencies]
 # (its own tests use `kompoz::test`)
@@ -425,4 +427,10 @@ harness = false
 # (kompozable_tests.cpp).
 [[test]]
 name = "kotlin_layout_components"
+harness = false
+
+# (stage 16) FileKit in Kotlin's syntax (the C++ Kompoz's Notes: launchers, a mode's result, the WithState states, the
+# coroutine API, a file's text and bytes), over a file dialog of the test's.
+[[test]]
+name = "kotlin_filekit"
 harness = false

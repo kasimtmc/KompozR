@@ -873,20 +873,31 @@ impl PlatformDragAndDrop {
     /// host's offscreen drawing ([`PlatformCallbacks::render_image`](crate::platform::PlatformCallbacks)): what a
     /// platform makes its drag icon of. None where nothing draws offscreen (or the decoration is empty).
     pub fn render_icon(&self, scale: f32) -> Option<ImageBitmap> {
+        let size = self.icon_size(scale)?;
+        self.platform.get().render_image(size, &|canvas| self.draw_icon(canvas, size, scale))
+    }
+
+    /// [`render_icon`](Self::render_icon) where the platform's offscreen drawing is read back later (WebGPU's):
+    /// `done` given the image once it is (at once elsewhere).
+    pub fn render_icon_async(&self, scale: f32, done: Box<dyn FnOnce(Option<ImageBitmap>)>) {
+        let Some(size) = self.icon_size(scale) else { return done(None) };
+        self.platform.get().render_image_async(size, &|canvas| self.draw_icon(canvas, size, scale), done);
+    }
+
+    fn icon_size(&self, scale: f32) -> Option<Size> {
         let size = Size::new(self.decoration_size.width * scale, self.decoration_size.height * scale);
-        if !(size.width >= 1.0 && size.height >= 1.0) {
-            return None;
-        }
-        self.platform.get().render_image(size, &|canvas| {
-            let bounds = Rect::new(0.0, 0.0, size.width, size.height);
-            canvas.push_layer(bounds, CornerRadii::Zero, DecorationAlpha, LayerTransform::Identity);
-            let mut by = Matrix::IDENTITY;
-            by.scale(scale, scale, 1.0);
-            canvas.push_transform(&by);
-            self.draw(canvas);
-            canvas.pop_transform();
-            canvas.pop_layer();
-        })
+        (size.width >= 1.0 && size.height >= 1.0).then_some(size)
+    }
+
+    fn draw_icon(&self, canvas: &mut dyn GraphicsContext, size: Size, scale: f32) {
+        let bounds = Rect::new(0.0, 0.0, size.width, size.height);
+        canvas.push_layer(bounds, CornerRadii::Zero, DecorationAlpha, LayerTransform::Identity);
+        let mut by = Matrix::IDENTITY;
+        by.scale(scale, scale, 1.0);
+        canvas.push_transform(&by);
+        self.draw(canvas);
+        canvas.pop_transform();
+        canvas.pop_layer();
     }
 }
 
@@ -994,7 +1005,7 @@ impl DragAndDropManager {
     /// The drag within the app just started, once the gesture that started it is handled: the host gives it the
     /// pointer (`pointer_id`: a finger's, none for the mouse; `at`: where it is) — its other handlers were cancelled
     /// — and the targets are asked whether they want it and told it started and where it is.
-    pub(crate) fn take_pointer(&self, pointer_id: Option<i64>, at: Offset) {
+    pub(crate) fn take_pointer(&self, pointer_id: Option<i64>, at: Offset, density: Density) {
         let event = {
             let mut in_app = self.in_app.borrow_mut();
             let Some(drag) = in_app.as_mut().filter(|d| d.pending) else { return };
@@ -1018,6 +1029,25 @@ impl DragAndDropManager {
         }
         // (where it is: entered at once, as a drag coming in)
         moved(&root, &event, &interested);
+        // (what a platform that must have the drag's icon at once as its own drag begins prepares now: the web's)
+        if let Some(drag) = self.platform_drag(density) {
+            self.platform.get().in_app_drag_started(&drag);
+        }
+    }
+
+    /// The drag within the app as a platform is given it.
+    fn platform_drag(&self, density: Density) -> Option<PlatformDragAndDrop> {
+        let in_app = self.in_app.borrow();
+        let d = in_app.as_ref()?;
+        Some(PlatformDragAndDrop {
+            transfer_data: d.data.clone(),
+            decoration_size: d.decoration_size,
+            decoration_offset: d.decoration_offset,
+            pointer: d.pointer,
+            density,
+            draw_drag_decoration: d.draw_drag_decoration.clone(),
+            platform: self.platform.clone(),
+        })
     }
 
     /// Whether a drag within the app waits for the host to give it the pointer.
@@ -1065,19 +1095,7 @@ impl DragAndDropManager {
     /// The drag within the app left the window: the platform asked to take it (its own drag from here on); if it
     /// does, the targets are told it left and ended (as a platform's drag leaving the window: AWT's dragExit).
     fn hand_off(&self, density: Density) -> bool {
-        let drag = {
-            let in_app = self.in_app.borrow();
-            let Some(d) = in_app.as_ref() else { return false };
-            PlatformDragAndDrop {
-                transfer_data: d.data.clone(),
-                decoration_size: d.decoration_size,
-                decoration_offset: d.decoration_offset,
-                pointer: d.pointer,
-                density,
-                draw_drag_decoration: d.draw_drag_decoration.clone(),
-                platform: self.platform.clone(),
-            }
-        };
+        let Some(drag) = self.platform_drag(density) else { return false };
         let callbacks = self.platform.get();
         if !callbacks.start_drag_and_drop(&drag) {
             return false;

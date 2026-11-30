@@ -232,6 +232,14 @@ impl PlatformCallbacks for AndroidCallbacks {
             s.open_uri(uri);
         }
     }
+    /// The system's document picker (or photo picker) over the activity: KompozFiles'.
+    fn file_dialog(
+        &self,
+        request: &kompoz_ui::file_dialog::FileDialogRequest,
+        done: kompoz_ui::file_dialog::FileDialogDone,
+    ) {
+        super::files::show(request, done);
+    }
     fn haptic_feedback(&self, kind: HapticFeedbackType) {
         if let Some(s) = self.shared.services() {
             s.haptic(kind);

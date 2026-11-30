@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- KompozR's Android side declares no component of its own: an app's manifest declares its activity
-     (KompozActivity or its own extending it). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<!-- KompozR's Android side: an app's manifest declares its activity (KompozActivity or its own extending it); this
+     one's components are merged into it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- FileKit's dialogs (kompoz-filekit): a transparent activity starting the system's document and photo
+             pickers, their results its own. -->
+        <activity
+            android:name="dev.kompozr.KompozFiles"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

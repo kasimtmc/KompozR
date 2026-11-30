@@ -70,6 +70,7 @@ use kompoz_graphics::Rect;
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
+use kompoz_ui::file_dialog::{FileDialogDone, FileDialogRequest};
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
@@ -214,6 +215,8 @@ struct Globals {
     idle_inhibits: Option<ZwpIdleInhibitManagerV1>,
     gestures: Option<ZwpPointerGesturesV1>,
     activation: Option<XdgActivationV1>,
+    /// xdg-foreign (a window exported, for the desktop portal's dialogs to be its own: over it, modal).
+    exporter: Option<ZxdgExporterV2>,
     /// KDE's appmenu (a window's menu bar's address on the bus, for the global menu).
     appmenu: Option<OrgKdeKwinAppmenuManager>,
     /// xdg-toplevel-icon (a window's own icon).
@@ -240,6 +243,8 @@ struct Window {
     edges: decorations::Edges,
     frame_callback: Option<WlCallback>,
     inhibitor: Option<ZwpIdleInhibitorV1>,
+    /// It exported (xdg-foreign): its handle the portal's dialogs' parent ([`Shared::exported`]).
+    exported: Option<ZxdgExportedV2>,
     role: Role,
     viewport: Option<WpViewport>,
     _fractional: Option<WpFractionalScaleV1>,
@@ -320,6 +325,8 @@ pub(crate) struct Shared {
     can_drag: Cell<bool>,
     /// A drag of the app's own runs (the compositor's).
     dragging: Cell<bool>,
+    /// Each window's handle as xdg-foreign exported it: a file dialog's parent (`wayland:<handle>`).
+    exported: RefCell<HashMap<WindowId, String>>,
 }
 
 /// A window's field as its host told it: whether it takes typing, where (points), its text, what it wants.
@@ -438,6 +445,14 @@ impl PlatformCallbacks for WaylandCallbacks {
 
     fn open_uri(&self, uri: &str) {
         super::desktop::open_uri(uri);
+    }
+
+    /// The desktop's file dialog (the portal's, zenity's, kdialog's) over the window: the portal's
+    /// `wayland:<handle>` of the window xdg-foreign exported (none where the compositor has no xdg-foreign).
+    fn file_dialog(&self, request: &FileDialogRequest, done: FileDialogDone) {
+        let handle = self.shared.exported.borrow().get(&self.window).cloned();
+        let parent = handle.map(|h| format!("wayland:{h}")).unwrap_or_default();
+        super::file_chooser::show_file_chooser(parent, request, done);
     }
 
     /// Taken where the compositor can run it (data device 3: a drag's actions and end are told; a source allowing
@@ -565,6 +580,7 @@ impl WindowData {
             || w.role_owns(id)
             || w._fractional.as_ref().is_some_and(|f| f.id() == id)
             || w.frame_callback.as_ref().is_some_and(|c| c.id() == id)
+            || w.exported.as_ref().is_some_and(|e| e.id() == id)
             || w.edges.edge_of(id).is_some()
     }
 }
@@ -663,6 +679,7 @@ impl WaylandPlatform {
             drag_request: RefCell::new(None),
             can_drag: Cell::new(false),
             dragging: Cell::new(false),
+            exported: RefCell::new(HashMap::new()),
         });
         let mut p = WaylandPlatform {
             desktop: DesktopServices::new(),
@@ -802,6 +819,7 @@ impl WaylandPlatform {
         }
         self.shared.icons.borrow_mut().remove(&id);
         self.shared.fields.borrow_mut().remove(&id);
+        self.shared.exported.borrow_mut().remove(&id);
         if self.shared.pointer_window.get() == Some(id) {
             self.shared.pointer_window.set(None);
         }
@@ -1051,6 +1069,11 @@ impl WaylandPlatform {
         }
         match event {
             E::XdgActivationTokenV1(XdgActivationTokenV1Event::Done { token }) => self.activate(sender, &token),
+            E::ZxdgExportedV2(ZxdgExportedV2Event::Handle { handle }) => {
+                if let Some(window) = self.window_of(sender) {
+                    self.shared.exported.borrow_mut().insert(window, handle);
+                }
+            }
             E::WlRegistry(e) => self.on_registry(e),
             E::XdgWmBase(XdgWmBaseEvent::Ping { serial }) => {
                 if let Some(base) = &self.globals.wm_base {
@@ -1151,6 +1174,7 @@ impl WaylandPlatform {
                     "zwp_pointer_gestures_v1" => g.gestures = bind(registry, name, version, 1),
                     "zwp_idle_inhibit_manager_v1" => g.idle_inhibits = bind(registry, name, version, 1),
                     "xdg_activation_v1" => g.activation = bind(registry, name, version, 1),
+                    "zxdg_exporter_v2" => g.exporter = bind(registry, name, version, 1),
                     "org_kde_kwin_appmenu_manager" => g.appmenu = bind(registry, name, version, 1),
                     "xdg_toplevel_icon_manager_v1" => g.toplevel_icons = bind(registry, name, version, 1),
                     "zwlr_layer_shell_v1" => g.layer_shell = bind(registry, name, version, 4),
@@ -1313,6 +1337,7 @@ impl Platform for WaylandPlatform {
             self.outgoing = None; // (its source and icon go with the window they started from)
         }
         self.win.window = None;
+        self.shared.exported.borrow_mut().remove(&self.win.id); // (its export went with it)
         self.win.configured = false;
         self.win.awaiting_callback = false;
         self.win.entered.clear();

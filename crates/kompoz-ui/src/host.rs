@@ -368,12 +368,15 @@ impl KompozHost {
         if main {
             dispatcher.make_main();
         }
+        let platform = PlatformHandle::default();
+        // (the effects' coroutines reach the host's platform through their context: what a dialog shown from a
+        // coroutine — FileKit's `openFilePicker` — is shown over, as C++'s coroutines reach their composition's host)
+        let effect_coroutine_context = effect_coroutine_context.plus_element(platform.clone());
         let owner = Owner::new(dispatcher.clone());
-        owner.set_effect_coroutine_context(effect_coroutine_context);
+        owner.set_effect_coroutine_context(effect_coroutine_context.clone());
         let root = LayoutNode::new();
         root.set_measure_policy(Rc::new(RootMeasurePolicy { layer: Rc::new(|_| {}) }));
         let system_insets = SystemInsetsHolder::default();
-        let platform = PlatformHandle::default();
         let drag_and_drop = DragAndDropManager::new(platform.clone());
         owner.set_drag_and_drop(&drag_and_drop);
         root.set_modifier(

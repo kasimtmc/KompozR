@@ -466,6 +466,11 @@ pub trait KtStr: AsRef<str> {
     fn last_index(&self) -> i32 {
         self.length() - 1
     }
+    /// Its UTF-8 bytes (Kotlin's `encodeToByteArray()`; a `ByteArray` is a `Vec<u8>`: a file's bytes).
+    /// Kotlin: `encodeToByteArray(): ByteArray`
+    fn encode_to_byte_array(&self) -> Vec<u8> {
+        self.as_ref().as_bytes().to_vec()
+    }
 
     /// Kotlin: `uppercase(): String`
     fn uppercase(&self) -> String {
@@ -1030,6 +1035,16 @@ impl<N: KtNeedle + ?Sized> KtContains<N> for String {
         self.as_str().contains(&*value.kt_needle())
     }
 }
+
+/// Kotlin's `ByteArray`'s text (a `Vec<u8>`, a file's bytes): `bytes.decodeToString()`, UTF-8 (what isn't, U+FFFD).
+pub trait KtByteArray: AsRef<[u8]> {
+    /// Kotlin: `decodeToString(): String`
+    fn decode_to_string(&self) -> String {
+        String::from_utf8_lossy(self.as_ref()).into_owned()
+    }
+}
+
+impl<B: AsRef<[u8]> + ?Sized> KtByteArray for B {}
 
 /// Kotlin's functions of a nullable string.
 pub trait KtNullableStr {

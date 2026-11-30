@@ -58,6 +58,7 @@ use kompoz_graphics::{IntOffset, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::{ClipDataReader, ClipEntry, ClipItem, ClipMetadata, is_plain_text_type};
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
+use kompoz_ui::file_dialog::{FileDialogDone, FileDialogRequest};
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
@@ -704,6 +705,13 @@ impl PlatformCallbacks for X11Callbacks {
 
     fn open_uri(&self, uri: &str) {
         open_uri(uri);
+    }
+
+    /// The desktop's file dialog (the portal's, zenity's, kdialog's) over the window: the portal's `x11:<window>`.
+    fn file_dialog(&self, request: &FileDialogRequest, done: FileDialogDone) {
+        let window = self.window.get();
+        let parent = if window == NONE { String::new() } else { format!("x11:{window:x}") };
+        crate::linux::file_chooser::show_file_chooser(parent, request, done);
     }
 
     /// Taken where the window is open and the pointer known, for a source allowing an action; started (XDND's

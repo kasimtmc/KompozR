@@ -38,6 +38,7 @@ mod ax;
 mod clipboard;
 mod desktop;
 mod display_link;
+pub mod file_dialog;
 mod keyboard;
 mod notifications;
 mod services;
@@ -99,6 +100,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     let shared = Shared::connect(mtm, app_id, &config.title);
     // (The WebView's engine: WKWebView, over this thread's windows.)
     webview::install();
+    // (The fields' Control-Command-Space: AppKit's character palette, as Compose Desktop's showCharacterPalette.)
+    kompoz_ui::platform::set_character_palette(Some(character_palette));
     let root = content.core(MacWindow::new(&shared, app_id), config);
     let make = {
         let shared = shared.clone();
@@ -115,6 +118,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     });
     if !looping.windows.borrow_mut().start() {
         webview::uninstall();
+        kompoz_ui::platform::set_character_palette(None);
         shared.close();
         return Some(ExitCode::FAILURE);
     }
@@ -137,8 +141,16 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     looping.end();
     drop(looping); // (the windows and their devices before the platform)
     webview::uninstall();
+    kompoz_ui::platform::set_character_palette(None);
     shared.close();
     Some(ExitCode::SUCCESS)
+}
+
+/// AppKit's character palette (Emoji & Symbols), opened for the focused field (`orderFrontCharacterPalette:`).
+fn character_palette() {
+    if let Some(mtm) = MainThreadMarker::new() {
+        objc2_app_kit::NSApplication::sharedApplication(mtm).orderFrontCharacterPalette(None);
+    }
 }
 
 /// What the platform's views ask of the loop from inside AppKit.

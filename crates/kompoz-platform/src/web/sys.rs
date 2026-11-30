@@ -37,6 +37,7 @@ mod imports {
         pub(super) fn web_transfer_items(transfer: u32) -> i32;
         pub(super) fn web_transfer_data(transfer: u32, item: u32) -> i32;
         pub(super) fn web_drag_out(actions: u32) -> u32;
+        pub(super) fn web_drag_image(rgba: *const u8, length: usize, width: u32, height: u32, x: f64, y: f64);
         pub(super) fn web_open_uri(uri: *const u8, length: usize);
         pub(super) fn web_vibrate(ms: u32);
         pub(super) fn web_keep_awake(on: u32);
@@ -45,6 +46,17 @@ mod imports {
         pub(super) fn web_storage_set(key: *const u8, key_length: usize, data: *const u8, length: usize);
         pub(super) fn web_alert(message: *const u8, length: usize);
         pub(super) fn web_file_save(path: *const u8, path_length: usize, data: *const u8, length: usize);
+        pub(super) fn web_file_pick(
+            id: u32,
+            kind: u32,
+            accept: *const u8,
+            accept_length: usize,
+            multiple: u32,
+            name: *const u8,
+            name_length: usize,
+        );
+        pub(super) fn web_file_write(key: *const u8, key_length: usize, data: *const u8, length: usize);
+        pub(super) fn web_file_folder(key: *const u8, key_length: usize, remove: u32);
         pub(super) fn web_text_measure(text: *const u8, length: usize, font: *const u8, font_length: usize) -> i32;
         pub(super) fn web_text_draw(
             text: *const u8,
@@ -250,6 +262,13 @@ pub fn transfer_data(transfer: u32, item: u32) -> Option<Vec<u8>> {
     take_result(unsafe { imports::web_transfer_data(transfer, item) })
 }
 
+/// The icon the page's drag of the app's drag shows (`rgba`, unpremultiplied, `width` x `height` px; the pointer at
+/// `x`, `y` in it), read back as the app's drag began: what its `dragstart` sets, once.
+pub fn drag_image(rgba: &[u8], width: u32, height: u32, x: f64, y: f64) {
+    // SAFETY: the import reads the slice's range; numbers.
+    unsafe { imports::web_drag_image(rgba.as_ptr(), rgba.len(), width, height, x, y) }
+}
+
 /// The app's drag handed to the page's own drag and drop (what it carries: what `clip_add` gathered since
 /// `clip_begin`; `actions`: a bit each for copy, move, link): whether the page took it — only while it handles the
 /// `dragstart` of a press the browser begins a drag with.
@@ -300,6 +319,28 @@ pub fn alert(message: &str) {
 pub fn file_save(path: &str, data: &[u8]) {
     // SAFETY: the import reads the two ranges, which are the string's and the slice's.
     unsafe { imports::web_file_save(path.as_ptr(), path.len(), data.as_ptr(), data.len()) }
+}
+
+/// The browser's file dialog `id` (`kind` 0 files to open, 1 a folder, 2 where to save; `accept` its input's:
+/// `.txt,.md`, `image/*`; `name` a save's): its answer comes as a `filepick` record.
+pub fn file_pick(id: u32, kind: u32, accept: &str, multiple: bool, name: &str) {
+    // SAFETY: numbers, then each string's bytes at its pointer.
+    unsafe {
+        imports::web_file_pick(id, kind, accept.as_ptr(), accept.len(), multiple as u32, name.as_ptr(), name.len())
+    }
+}
+
+/// What the app wrote to a picked file (`key`: `<id>/<path>`): the user's file written through its handle, or
+/// downloaded under its name.
+pub fn file_write(key: &str, data: &[u8]) {
+    // SAFETY: the import reads the two ranges, which are the string's and the slice's.
+    unsafe { imports::web_file_write(key.as_ptr(), key.len(), data.as_ptr(), data.len()) }
+}
+
+/// A folder made in a picked folder (`remove`: an entry of one removed), through its handle where there is one.
+pub fn file_folder(key: &str, remove: bool) {
+    // SAFETY: the string's bytes at its pointer, then a number.
+    unsafe { imports::web_file_folder(key.as_ptr(), key.len(), remove as u32) }
 }
 
 /// What the browser measures of `text` in CSS font `font`: its advance; its ink's left, right, ascent and descent

@@ -43,6 +43,8 @@ pub fn cancels_text_selection(event: &KeyEvent) -> bool {
 }
 
 /// Opens the platform's emoji and symbols palette (Compose desktop's `showCharacterPalette`: macOS's
-/// `orderFrontCharacterPalette`; Linux and Windows have none a program opens, and their mapping has no key for
-/// it).
-pub fn show_character_palette() {}
+/// `orderFrontCharacterPalette`, which the macOS platform sets as it starts; Linux and Windows have none a program
+/// opens, and their mapping has no key for it).
+pub fn show_character_palette() {
+    kompoz_ui::platform::show_character_palette();
+}

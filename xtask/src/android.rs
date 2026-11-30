@@ -34,6 +34,10 @@
 //! cargo xtask android webview-check [--serial <device>] [--apk <apk>] [--out <dir>]
 //!     the WebView's engine checked (webview.rs): examples/webview's app (`-Pkompozr.crate=webview`, built for the
 //!     device's ABI without --apk) installed and run with its check asked for, its log followed to its verdict
+//! cargo xtask android filekit-check [--serial <device>] [--apk <apk>] [--out <dir>]
+//!     FileKit's dialogs checked (filekit.rs): examples/filekit's app (`-Pkompozr.crate=filekit`) installed and run
+//!     with its check asked for, the system's pickers it shows answered through UI Automator, its log followed to
+//!     its verdict
 //! cargo xtask android foreground [--serial <device>]
 //!     fails if the device's screen shows another app in use (phone.rs): what every task that runs the app on a
 //!     phone (not an emulator) checks first, so the user's own apps are never interrupted
@@ -49,6 +53,7 @@
 //! `ANDROID_HOME`'s (else ~/Android/Sdk), adb its platform-tools' one.
 
 mod ci;
+mod filekit;
 mod phone;
 mod webview;
 
@@ -89,6 +94,10 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
             phone::guard(&options)?;
             webview::run(workspace, &options)
         }
+        "filekit-check" => {
+            phone::guard(&options)?;
+            filekit::run(workspace, &options)
+        }
         "foreground" => phone::foreground(&options),
         "latency" => {
             phone::guard(&options)?;
@@ -112,6 +121,7 @@ const USAGE: &str = "usage: cargo xtask android build|install [--abi <abi>]… [
                      cargo xtask android a11y [--serial <device>] [--steps <steps>] [--autofill] [--out <dir>] | \
                      cargo xtask android ci-emulator [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android webview-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
+                     cargo xtask android filekit-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android foreground [--serial <device>] | cargo xtask android latency [--serial \
                      <device>] [--seconds <s>] [--script <script>] [--option N=V]… | cargo xtask android cold-start \
                      [--serial <device>] [--runs <n>]";

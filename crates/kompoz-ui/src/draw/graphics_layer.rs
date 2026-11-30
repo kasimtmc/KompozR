@@ -8,7 +8,7 @@
 //!     d.record(&layer, |d| d.draw_content());
 //!     d.draw_layer(&layer);
 //! }));
-//! let shot = layer.to_image_bitmap(); // later, a "share" button
+//! let shot = layer.to_image_bitmap().await; // later, a "share" button (in a coroutine)
 //! ```
 
 use super::layer_draw::{LayerDraw, draw_layer};
@@ -535,17 +535,49 @@ impl GraphicsLayer {
         d.released = false;
     }
 
-    /// The recording as pixels, drawn offscreen by the platform from its top left; none where it can't be (nothing
-    /// recorded, no platform renderer: tests). Compose's toImageBitmap, here right away.
-    pub fn to_image_bitmap(&self) -> Option<ImageBitmap> {
-        let (picture, size, platform) = {
-            let d = self.data.borrow();
-            (d.picture.clone()?, d.size, d.platform.clone()?)
-        };
-        if size.width <= 0 || size.height <= 0 {
-            return None;
-        }
+    /// The recording as pixels, drawn offscreen by the platform from its top left (Compose's suspending
+    /// `toImageBitmap`): read back as the device can — at once, or a turn later on WebGPU, which maps its buffers
+    /// asynchronously; none where it can't be (nothing recorded, no platform renderer: tests).
+    pub async fn to_image_bitmap(&self) -> Option<ImageBitmap> {
+        let (picture, size, platform) = self.recording()?;
+        let answer: Rc<RefCell<(Option<Option<ImageBitmap>>, Option<std::task::Waker>)>> = Rc::default();
+        let a = answer.clone();
+        let done = Box::new(move |image: Option<ImageBitmap>| {
+            let waker = {
+                let mut a = a.borrow_mut();
+                a.0 = Some(image);
+                a.1.take()
+            };
+            if let Some(w) = waker {
+                w.wake();
+            }
+        });
+        platform.get().render_image_async(size.to_size(), &|g| picture.replay(g), done);
+        std::future::poll_fn(move |cx| {
+            let mut a = answer.borrow_mut();
+            match a.0.take() {
+                Some(image) => std::task::Poll::Ready(image),
+                None => {
+                    a.1 = Some(cx.waker().clone());
+                    std::task::Poll::Pending
+                }
+            }
+        })
+        .await
+    }
+
+    /// The recording as pixels now, where the device reads them back at once (all but WebGPU: none there); Rust's
+    /// synchronous [`to_image_bitmap`](Self::to_image_bitmap).
+    pub fn to_image_bitmap_now(&self) -> Option<ImageBitmap> {
+        let (picture, size, platform) = self.recording()?;
         platform.get().render_image(size.to_size(), &|g| picture.replay(g))
+    }
+
+    /// What it recorded, its size and the platform drawing it (none: nothing, or no platform).
+    fn recording(&self) -> Option<(Rc<Picture>, IntSize, PlatformHandle)> {
+        let d = self.data.borrow();
+        let found = (d.picture.clone()?, d.size, d.platform.clone()?);
+        (found.1.width > 0 && found.1.height > 0).then_some(found)
     }
 
     /// What it is drawn through in a scope at `origin`.

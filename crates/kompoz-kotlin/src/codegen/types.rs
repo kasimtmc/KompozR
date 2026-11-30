@@ -115,6 +115,8 @@ impl Gen<'_, '_> {
                     }
                     "MutableCollection" | "MutableIterable" => Ty::Named("MutableList".into(), vec![first()]),
                     "IntArray" => Ty::List(Box::new(Ty::Int)),
+                    // ((stage 16) a file's bytes, FileKit's: Rust's `Vec<u8>`)
+                    "ByteArray" => Ty::List(Box::new(Ty::OtherInt)),
                     "FloatArray" => Ty::List(Box::new(Ty::Float)),
                     "Set" => Ty::Set(Box::new(first())),
                     "Map" => Ty::Map(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
@@ -413,6 +415,7 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> #kt::MutableList<#t>)
             }
             "IntArray" => quote_spanned!(span=> ::std::vec::Vec<i32>),
+            "ByteArray" => quote_spanned!(span=> ::std::vec::Vec<u8>),
             "LongArray" => quote_spanned!(span=> ::std::vec::Vec<i64>),
             "FloatArray" => quote_spanned!(span=> ::std::vec::Vec<f32>),
             "DoubleArray" => quote_spanned!(span=> ::std::vec::Vec<f64>),

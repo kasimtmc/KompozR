@@ -610,6 +610,7 @@ impl<P: Platform> AppCore<P> {
         };
         let callbacks = AppCallbacks {
             platform: self.platform.attach(&host),
+            reading: self.reading.clone(),
             renderer: self.renderer_slot.clone(),
             in_frame: self.in_frame.clone(),
             own_drag: self.own_drag.clone(),
@@ -2236,11 +2237,65 @@ fn unpremultiplied(width: i32, height: i32, mut pixels: Vec<u8>) -> Option<Image
 /// AppCore callbacks with the platform's `attach`ed).
 struct AppCallbacks {
     platform: Rc<dyn PlatformCallbacks>,
+    /// The core's reads under way (an offscreen image read back later: the core turns until they are done).
+    reading: Rc<Cell<usize>>,
     /// The core's renderer (another as a hidden window is shown again; none while it is hidden).
     renderer: Rc<RefCell<Weak<RefCell<Renderer>>>>,
     in_frame: Rc<Cell<bool>>,
     /// The MIME types of the app's own drag the platform took, until it ends (`Event::OwnDragEnded`).
     own_drag: Rc<RefCell<Option<Vec<String>>>>,
+}
+
+impl AppCallbacks {
+    /// `draw` (px, from 0, 0) into a texture of `size` at the window's density, its pixels to `done` (unpremultiplied)
+    /// as the device reads them back; `at_once`: only where it reads them at once (none given elsewhere). In the
+    /// frame going on, or one of its own between frames; none while the renderer is busy.
+    fn render_offscreen(
+        &self,
+        size: Size,
+        draw: &dyn Fn(&mut dyn GraphicsContext),
+        at_once: bool,
+        done: Box<dyn FnOnce(Option<ImageBitmap>)>,
+    ) {
+        let Some(renderer) = self.renderer.borrow().upgrade() else { return done(None) };
+        let Ok(mut r) = renderer.try_borrow_mut() else { return done(None) };
+        let (w, h) = ((size.width.ceil() as i32).max(1), (size.height.ceil() as i32).max(1));
+        if w > kompoz_graphics::MAX_IMAGE_DIMENSION
+            || h > kompoz_graphics::MAX_IMAGE_DIMENSION
+            || (at_once && !r.device_mut().reads_pixels_at_once())
+        {
+            return done(None);
+        }
+        let own = !self.in_frame.get(); // (asked for between frames: a frame of its own)
+        if own {
+            r.device_mut().begin_frame();
+        }
+        let usage = TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET;
+        let target = r.device_mut().create_texture(w, h, Format::Rgba8, usage);
+        match &target {
+            Some(target) => {
+                r.begin_target(target.id(), Some(ClearColor::TRANSPARENT));
+                draw(&mut *r);
+                r.end_target();
+                r.flush();
+                let reading = self.reading.clone();
+                reading.set(reading.get() + 1);
+                // (the copy is submitted as it is asked for: the texture may go after it)
+                r.device_mut().read_pixels_async(
+                    target.id(),
+                    IRect::new(0, 0, w, h),
+                    Box::new(move |pixels| {
+                        reading.set(reading.get() - 1);
+                        done(unpremultiplied(w, h, pixels));
+                    }),
+                );
+            }
+            None => done(None),
+        }
+        if own {
+            r.device_mut().end_frame(false);
+        }
+    }
 }
 
 impl PlatformCallbacks for AppCallbacks {
@@ -2301,33 +2356,27 @@ impl PlatformCallbacks for AppCallbacks {
     fn ime_control_end(&self, velocity: f32) {
         self.platform.ime_control_end(velocity);
     }
-    /// `draw` (px, from 0, 0) into a texture of `size` at the window's density, read back (GraphicsLayer's
-    /// `toImageBitmap`): in the frame going on, or one of its own between frames; none while the renderer is busy.
+    /// `draw` (px, from 0, 0) into a texture of `size` at the window's density, read back at once (GraphicsLayer's
+    /// `to_image_bitmap_now`, a drag's icon): in the frame going on, or one of its own between frames; none while
+    /// the renderer is busy, and where the device reads back only later (WebGPU: `render_image_async`).
     fn render_image(&self, size: Size, draw: &dyn Fn(&mut dyn GraphicsContext)) -> Option<ImageBitmap> {
-        let renderer = self.renderer.borrow().upgrade()?;
-        let mut r = renderer.try_borrow_mut().ok()?;
-        let (w, h) = ((size.width.ceil() as i32).max(1), (size.height.ceil() as i32).max(1));
-        if w > kompoz_graphics::MAX_IMAGE_DIMENSION || h > kompoz_graphics::MAX_IMAGE_DIMENSION {
-            return None;
-        }
-        let own = !self.in_frame.get(); // (asked for between frames: a frame of its own)
-        if own {
-            r.device_mut().begin_frame();
-        }
-        let usage = TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET;
-        let target = r.device_mut().create_texture(w, h, Format::Rgba8, usage);
-        let mut pixels = Vec::new();
-        if let Some(target) = &target {
-            r.begin_target(target.id(), Some(ClearColor::TRANSPARENT));
-            draw(&mut *r);
-            r.end_target();
-            r.flush();
-            pixels = r.device_mut().read_pixels(target.id(), IRect::new(0, 0, w, h));
-        }
-        if own {
-            r.device_mut().end_frame(false);
-        }
-        unpremultiplied(w, h, pixels)
+        let image: Rc<RefCell<Option<Option<ImageBitmap>>>> = Rc::default();
+        let into = image.clone();
+        self.render_offscreen(size, draw, true, Box::new(move |i| *into.borrow_mut() = Some(i)));
+        image.borrow_mut().take().flatten()
+    }
+    /// [`render_image`](Self::render_image) read back as the device can: at once, or once WebGPU mapped its buffer
+    /// (the page's loop hands it over; the core keeps turning until it has).
+    fn render_image_async(
+        &self,
+        size: Size,
+        draw: &dyn Fn(&mut dyn GraphicsContext),
+        done: Box<dyn FnOnce(Option<ImageBitmap>)>,
+    ) {
+        self.render_offscreen(size, draw, false, done);
+    }
+    fn in_app_drag_started(&self, drag: &kompoz_ui::draganddrop::PlatformDragAndDrop) {
+        self.platform.in_app_drag_started(drag);
     }
     fn autofill_focus(&self, id: u64, bounds: Rect, entered: bool) {
         self.platform.autofill_focus(id, bounds, entered);
@@ -2360,6 +2409,13 @@ impl PlatformCallbacks for AppCallbacks {
     /// the app's own MIME types as it comes back over it.
     fn native_window(&self) -> Option<kompoz_ui::platform::NativeWindow> {
         self.platform.native_window()
+    }
+    fn file_dialog(
+        &self,
+        request: &kompoz_ui::file_dialog::FileDialogRequest,
+        done: kompoz_ui::file_dialog::FileDialogDone,
+    ) {
+        self.platform.file_dialog(request, done);
     }
     fn start_drag_and_drop(&self, drag: &kompoz_ui::draganddrop::PlatformDragAndDrop) -> bool {
         let taken = self.platform.start_drag_and_drop(drag);
