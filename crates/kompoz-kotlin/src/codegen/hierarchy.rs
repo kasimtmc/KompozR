@@ -110,6 +110,8 @@ pub(crate) struct Sig {
     pub arity: usize,
     /// It has no body: a class implementing the trait must give it.
     pub required: bool,
+    /// (stage 16) A composable function: `#[track_caller]` where it is written, its call site the composition's key.
+    pub composable: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,7 +184,9 @@ pub(crate) fn overrides(members: &[Member], ctor: &[ConstructorParam], sig: &Sig
     match sig.role {
         Role::Function => members.iter().any(|m| {
             matches!(m, Member::Decl(Decl::Function(f)) if is_override(&f.modifiers) && f.name.name == sig.kotlin
-                && f.params.len() == sig.arity && f.receiver.is_none())
+                && f.params.len() == sig.arity
+                // ((stage 16) a member extension overrides one: its signature's value `__kz_ext` first)
+                && f.receiver.is_some() == sig.params.first().is_some_and(|(n, _)| n == "__kz_ext"))
         }),
         Role::Getter | Role::Setter => {
             members.iter().any(|m| {
@@ -278,10 +282,16 @@ impl Gen<'_, '_> {
     pub(crate) fn class_chain(&self, d: &ClassDecl) -> Vec<ClassDecl> {
         let mut out = Vec::new();
         let mut cur = d.clone();
+        let mut first = true;
         while let Some(s) = self.superclass(&cur) {
             let SuperKind::Class(r) = &s.kind else { break };
             let Some(sd) = self.decl_of(r) else { break };
-            if out.iter().any(|x: &ClassDecl| x.info.rust == sd.info.rust) || sd.info.rust == d.info.rust {
+            // ((stage 16) an open class's own objects' class (`open_class_itself`) derives from the open class of
+            // its name: that one, then what it derives from)
+            let own_open = first && sd.info.rust == d.info.rust && sd.info.inherit != Inherit::Final;
+            first = false;
+            if out.iter().any(|x: &ClassDecl| x.info.rust == sd.info.rust) || (sd.info.rust == d.info.rust && !own_open)
+            {
                 break;
             }
             out.push(sd.clone());
@@ -478,9 +488,7 @@ impl Gen<'_, '_> {
                 Member::Decl(Decl::Function(f)) => items.extend(self.trait_function(f, &cx, &info.rust)),
                 Member::Decl(Decl::Property(p)) => items.extend(self.trait_property(p, &cx, &info.rust)),
                 Member::Decl(Decl::Class(_) | Decl::Object(_) | Decl::TypeAlias(_)) => {}
-                Member::Decl(d) => {
-                    self.later(d.loc(), "this member of an interface");
-                }
+                Member::Decl(Decl::Failed { .. }) => {}
                 Member::Init(b) => self.error(b.loc, "an interface has no `init` blocks"),
                 Member::Constructor(s) => self.error(s.loc, "an interface has no constructors"),
             }
@@ -488,6 +496,7 @@ impl Gen<'_, '_> {
         if root {
             items.push(root_hidden(span));
         }
+        items.extend(shared_decl(&c.body.members, &info.rust, &g_use, span));
         self.classes.trait_where = saved_where;
         let companion = match &info.companion {
             Some(cc) => {
@@ -643,9 +652,11 @@ impl Gen<'_, '_> {
     /// A trait's function: required (abstract), or its body a hidden method and the function calling it (an
     /// override of a supertype's: the hidden method alone, what the supertype's impls call).
     fn trait_function(&mut self, f: &Function, cx: &MemberCx, owner: &str) -> Vec<TokenStream> {
-        if f.receiver.is_some() {
-            return vec![self.later(f.loc, "a member extension function")];
+        // ((stage 16) `tailrec`: a loop; the modifiers a member may have, as a class's)
+        if f.modifiers.has(ModifierKind::Tailrec) {
+            return self.trait_function(&super::tailrec::rewrite(f), cx, owner);
         }
+        self.check_member_fn_modifiers(f);
         // (a generic one with a body: a method of the trait's extension trait, implemented for every value of it —
         // its objects too, `dyn I` —, which a trait object's own methods can't be)
         // ((stage 14 FINAL-T) Kotlin's virtual call of it: the object's class's override when the object is of a
@@ -692,8 +703,9 @@ impl Gen<'_, '_> {
             self.classes.trait_ext.push(m);
             return Vec::new();
         }
+        // ((stage 16) a composable one: `class::composable_virtual`)
         if f.is_kompozable() {
-            return vec![self.later(f.loc, "a composable member function")];
+            return self.composable_virtual(f, cx, owner);
         }
         let rust = self.member_fn_rust(&cx.owner, f);
         let Some(body) = &f.body else {
@@ -771,13 +783,19 @@ impl Gen<'_, '_> {
     }
 
     /// A trait method's parameters (value types) and result (`-> R`, a suspending one's `-> kt::KtFuture<'_, R>`).
-    fn trait_signature(
+    pub(crate) fn trait_signature(
         &mut self,
         f: &Function,
         cx: &MemberCx,
     ) -> (Vec<(proc_macro2::Ident, TokenStream)>, TokenStream) {
         let span = self.span(f.loc);
         let mut params = Vec::new();
+        // ((stage 16) a member extension's: the value it extends first, lent — `__kz_ext: &i32` —, as a class's is)
+        if let Some(r) = &f.receiver {
+            let t = self.rust_type(r, TypePos::Value);
+            let t = if self.lent_mut(r) { quote_spanned!(span=> &mut #t) } else { quote_spanned!(span=> &#t) };
+            params.push((ident("__kz_ext", span), t));
+        }
         for p in &f.params {
             let n = self.name_ident(&snake(&p.name.name), p.name.loc);
             let t = match &p.ty {
@@ -847,6 +865,31 @@ impl Gen<'_, '_> {
         self.enter_member(cx, &f.name.name, true);
         self.in_async = suspend;
         self.inline_async = false;
+        // ((stage 16) a member extension's value: the innermost implicit receiver, `this`)
+        let renamed;
+        let f = match &f.receiver {
+            Some(r) => {
+                let lent_mut = self.lent_mut(r);
+                self.receivers.push(ImplicitReceiver {
+                    rust: "__kz_ext".into(),
+                    ty: r.simple_name().map(|n| owner_name(last_segment(&n))).unwrap_or_default(),
+                    value: self.ty_of(r),
+                    labels: vec![f.name.name.clone()],
+                    depth: 0,
+                    by_ref: true,
+                    by_mut: lent_mut,
+                    owned_used: Default::default(),
+                });
+                if r.nullable {
+                    self.declare("this", "__kz_ext".into(), LocalKind::Param, self.ty_of(r));
+                    renamed = super::this_name::renamed(f);
+                    &renamed
+                } else {
+                    f
+                }
+            }
+            None => f,
+        };
         for p in &f.params {
             let ty = p.ty.as_ref().map(|t| self.ty_of(t)).unwrap_or(Ty::Unknown);
             self.declare_at(&p.name, snake(&p.name.name), LocalKind::Param, ty);
@@ -886,10 +929,16 @@ impl Gen<'_, '_> {
     /// A trait's property: an abstract one's getter (and setter) required, a getter's body as a function's.
     fn trait_property(&mut self, p: &Property, cx: &MemberCx, owner: &str) -> Vec<TokenStream> {
         let Binding::Name(n) = &p.binding else {
-            return vec![self.later(p.loc, "a destructuring member")];
+            return vec![self.destructuring_member(p.loc)];
         };
+        // ((stage 16) a member extension property: its accessors' functions, `class::ext_property`)
         if p.receiver.is_some() {
-            return vec![self.later(p.loc, "a member extension property")];
+            let Some((_, g, s)) = super::class::ext_property::accessors(p) else { return Vec::new() };
+            let mut out = self.trait_function(&g, cx, owner);
+            if let Some(s) = s {
+                out.extend(self.trait_function(&s, cx, owner));
+            }
+            return out;
         }
         let pspan = self.span(p.loc);
         let rust = snake(&n.name);
@@ -898,10 +947,46 @@ impl Gen<'_, '_> {
             && matches!(p.init, PropertyInit::None)
         {
             let f = getter_function(p, n, g);
+            let mut out = self.trait_function(&f, cx, owner);
+            // ((stage 16) a `var`'s setter: its body the trait's too — an interface has no field to set, Kotlin's
+            // rule, so it has one)
             if p.is_var() {
-                self.later(p.loc, "a `var` property with a getter in an interface");
+                match p.setter.as_ref().and_then(|s| s.body.clone().map(|b| (s, b))) {
+                    Some((s, body)) => {
+                        let mut param = s.param.clone().unwrap_or(Param {
+                            annotations: Vec::new(),
+                            modifiers: Modifiers::default(),
+                            name: Ident { name: "value".into(), backticked: false, loc: s.loc },
+                            ty: None,
+                            default: None,
+                            read_by_default: false,
+                            loc: s.loc,
+                        });
+                        param.ty = param.ty.or_else(|| p.ty.clone()).or_else(|| g.ty.clone());
+                        let set = Function {
+                            annotations: Vec::new(),
+                            modifiers: p.modifiers.clone(),
+                            type_params: Vec::new(),
+                            receiver: None,
+                            name: Ident { name: format!("set_{rust}"), backticked: false, loc: s.loc },
+                            params: vec![param],
+                            result: None,
+                            constraints: Vec::new(),
+                            body: Some(body),
+                            loc: s.loc,
+                        };
+                        out.extend(self.trait_function(&set, cx, owner));
+                    }
+                    None => self.error(
+                        p.loc,
+                        format!(
+                            "`{}` needs a setter with a body: an interface's property has no backing field (Kotlin's rule)",
+                            n.name
+                        ),
+                    ),
+                }
             }
-            return self.trait_function(&f, cx, owner);
+            return out;
         }
         if !matches!(p.init, PropertyInit::None) || p.getter.is_some() || p.setter.is_some() {
             return vec![self.error_ts(
@@ -968,6 +1053,7 @@ impl Gen<'_, '_> {
                 role,
                 arity: f.params.len(),
                 required,
+                composable: f.is_kompozable(),
             }
         };
         if d.info.shape != Shape::Interface {
@@ -980,6 +1066,7 @@ impl Gen<'_, '_> {
                 role: Role::Hidden,
                 arity: 0,
                 required: true,
+                composable: false,
             });
         }
         let ctor: Vec<ConstructorParam> = match &d.ast {
@@ -1001,6 +1088,7 @@ impl Gen<'_, '_> {
                 role: if is_override(&cp.param.modifiers) { Role::Hidden } else { Role::Getter },
                 arity: 0,
                 required: false,
+                composable: false,
             });
             if cp.property == Some(Mutability::Var) {
                 out.push(Sig {
@@ -1012,13 +1100,14 @@ impl Gen<'_, '_> {
                     role: Role::Setter,
                     arity: 1,
                     required: false,
+                    composable: false,
                 });
             }
         }
         let members = members_of_ast(&d.ast).to_vec();
         for m in &members {
             match m {
-                Member::Decl(Decl::Function(f)) if f.receiver.is_none() && f.type_params.is_empty() => {
+                Member::Decl(Decl::Function(f)) if f.type_params.is_empty() => {
                     let rust = self.member_fn_rust(&d.info.rust, f);
                     if f.body.is_none() {
                         out.push(sig_of(self, f, &rust, &f.name.name, Role::Function, true));
@@ -1063,6 +1152,7 @@ impl Gen<'_, '_> {
                         role,
                         arity: 0,
                         required: abstract_,
+                        composable: false,
                     });
                     if getter_only && !overridden {
                         out.push(Sig {
@@ -1074,6 +1164,7 @@ impl Gen<'_, '_> {
                             role: Role::Hidden,
                             arity: 0,
                             required: false,
+                            composable: false,
                         });
                     }
                     if p.is_var() {
@@ -1086,6 +1177,7 @@ impl Gen<'_, '_> {
                             role: Role::Setter,
                             arity: 1,
                             required: abstract_,
+                            composable: false,
                         });
                     }
                 }
@@ -1245,6 +1337,16 @@ impl Gen<'_, '_> {
                         items.push(quote_spanned! {span=>
                             fn __kz_throwable(&self) -> #kt::Throwable {
                                 #kt::KtThrowable::to_throwable(self)
+                            }
+                        });
+                    }
+                    // ((stage 16) a trait with a composable body: the object as its shared value)
+                    if has_composable_body(members_of_ast(&ad.ast)) {
+                        let t = ad.info.members_trait().unwrap_or_else(|| ad.info.rust.clone());
+                        let shared = format_ident!("__kz_shared_{}", type_snake(&t), span = span);
+                        items.push(quote_spanned! {span=>
+                            fn #shared(&self) -> ::std::rc::Rc<dyn #tr> {
+                                ::std::rc::Rc::new(::core::clone::Clone::clone(self))
                             }
                         });
                     }
@@ -1726,7 +1828,12 @@ impl Gen<'_, '_> {
     /// base's state made (`ViewModelImpl::new(args)`). `this` is the object (`self`, `&__kz_v`); the class's
     /// constructor's parameters are in scope.
     pub(crate) fn super_init(&mut self, d: &ClassDecl, this: TokenStream, place: Place, span: Span) -> TokenStream {
-        let Some(s) = self.superclass(d) else { return quote!() };
+        let given = self.classes.super_args.take();
+        let Some(mut s) = self.superclass(d) else { return quote!() };
+        // ((stage 16) a secondary constructor's `: super(…)`: its arguments)
+        if given.is_some() {
+            s.args = given;
+        }
         let args = s.args.clone().unwrap_or_default();
         match &s.kind {
             SuperKind::Class(r) => {
@@ -1745,6 +1852,41 @@ impl Gen<'_, '_> {
                 };
                 let binds: HashMap<String, Type> =
                     sd.info.type_params.iter().cloned().zip(type_args_of(&s.ty)).collect();
+                // ((stage 16) one made by its secondary constructors: the maker of the one the arguments are for,
+                // `open_secondaries`)
+                if let ClassAst::Class(sc) = &sd.ast
+                    && made_by_secondaries(sc)
+                {
+                    let chosen = sc.body.members.iter().enumerate().find_map(|(n, m)| match m {
+                        Member::Constructor(c)
+                            if args.len() <= c.params.len()
+                                && args.len() >= c.params.iter().filter(|p| p.default.is_none()).count()
+                                && args.iter().zip(&c.params).all(|(a, p)| {
+                                    let given = self.peek_ty(&a.value);
+                                    let taken = p.ty.as_ref().map(|t| self.ty_of(&substitute(t, &binds)));
+                                    match taken {
+                                        Some(t) if a.name.is_none() && given != Ty::Unknown && t != Ty::Unknown => {
+                                            given.non_null() == t.non_null()
+                                                || !(given.is_number() || given == Ty::String)
+                                        }
+                                        _ => true,
+                                    }
+                                }) =>
+                        {
+                            Some((n, c.clone()))
+                        }
+                        _ => None,
+                    });
+                    let Some((n, c)) = chosen else {
+                        self.error(s.loc, format!("no constructor of `{}` takes these arguments", sd.info.kotlin));
+                        return quote!();
+                    };
+                    let values = self.super_args(&c.params, &args, &binds, s.loc);
+                    let a = Ancestor { kind: s.kind.clone(), args: type_args_of(&s.ty) };
+                    let tr = self.ancestor_trait(&a, true, span);
+                    let make = ident(&format!("__kz_{}_make{n}", type_snake(r)), span);
+                    return quote_spanned!(span=> #tr::#make(#this, #(#values),*););
+                }
                 // (a secondary constructor the arguments are of, when the primary one's parameters aren't: its
                 // parameters bound to them, the primary one called with its delegation's arguments)
                 let required = params.iter().filter(|p| p.default.is_none()).count();
@@ -1779,19 +1921,20 @@ impl Gen<'_, '_> {
                 // ((stage 14 FINAL-T) a data class's value being made, `&__kz_v`: the body's `this`, its members
                 // the base's through it)
                 let value_name = this.to_string().trim_start_matches('&').trim().to_string();
-                let by_value = !by_self && value_name.chars().all(|ch| ch.is_alphanumeric() || ch == '_');
+                // ((stage 16) another place of the object, an expression: bound first, the body's `this` that)
+                let named = value_name.chars().all(|ch| ch.is_alphanumeric() || ch == '_');
+                let (value_name, bound) = if by_self || named {
+                    (value_name, quote!())
+                } else {
+                    ("__kz_base_this".to_string(), quote_spanned!(span=> let __kz_base_this = #this;))
+                };
+                let by_value = !by_self;
                 let mut body = quote!();
                 let (lets, values) = match secondary {
                     Some(c) => {
-                        if let Some(b) = &c.body
-                            && !by_self
-                            && !by_value
-                        {
-                            self.later(b.loc, "a secondary constructor's body run by this super call");
-                        }
                         let given = self.super_args(&c.params, &args, &binds, s.loc);
                         self.push_scope();
-                        let mut lets = Vec::new();
+                        let mut lets = vec![bound];
                         for (p, v) in c.params.iter().zip(given) {
                             let rust = snake(&p.name.name);
                             let i = self.name_ident(&rust, p.name.loc);
@@ -1864,6 +2007,109 @@ impl Gen<'_, '_> {
             }
             _ => quote!(),
         }
+    }
+
+    /// (stage 16) An open (abstract, sealed) class without a primary constructor: each secondary constructor `n` the
+    /// trait's maker `__kz_x_make{n}(&self, …)` of the object a subclass makes — its superclass's part (`: super(…)`,
+    /// else `super()`, `__kz_x_super{n}`) then the class's initializers (`__kz_x_init`), or the constructor it
+    /// delegates to (`: this(…)`); then its body (`__kz_x_body{n}`). A subclass's super call is its maker's
+    /// (`super_init`), as the class's own objects' are (`open_class_itself`).
+    fn open_secondaries(
+        &mut self,
+        d: &ClassDecl,
+        c: &Class,
+        cx: &MemberCx,
+        wc: &TokenStream,
+        span: Span,
+    ) -> Vec<TokenStream> {
+        let kt = self.kt(span);
+        let rt = respan(self.rt().clone(), span);
+        let kz_types = self.types_arg(span);
+        let snake_name = type_snake(&d.info.rust);
+        let init_fn = ident(&format!("__kz_{snake_name}_init"), span);
+        let ctors: Vec<(usize, SecondaryConstructor)> = c
+            .body
+            .members
+            .iter()
+            .enumerate()
+            .filter_map(|(n, m)| match m {
+                Member::Constructor(s) => Some((n, (**s).clone())),
+                _ => None,
+            })
+            .collect();
+        let mut out = Vec::new();
+        for (n, s) in &ctors {
+            let make = format_ident!("__kz_{snake_name}_make{n}", span = span);
+            let body_fn = format_ident!("__kz_{snake_name}_body{n}", span = span);
+            let mut ps = Vec::new();
+            let mut names = Vec::new();
+            self.fun = FnState::default();
+            self.enter_member(cx, &c.name.name, true);
+            for p in &s.params {
+                let i = self.name_ident(&snake(&p.name.name), p.name.loc);
+                let t = p.ty.as_ref().map(|t| self.rust_type(t, TypePos::Value)).unwrap_or_default();
+                ps.push(quote_spanned!(span=> #i: #t));
+                let ty = p.ty.as_ref().map(|t| self.ty_of(t)).unwrap_or(Ty::Unknown);
+                self.declare_at(&p.name, snake(&p.name.name), LocalKind::Param, ty);
+                names.push(i);
+            }
+            let lets = self.member_lets(cx, span);
+            // (what makes the object before its body)
+            let first = match &s.delegation {
+                Some(dl) if !dl.to_super => {
+                    // (`: this(…)`: the other constructor's maker, of its arguments)
+                    let target = ctors.iter().find(|(m, t)| {
+                        m != n
+                            && dl.args.len() <= t.params.len()
+                            && dl.args.len() >= t.params.iter().filter(|p| p.default.is_none()).count()
+                    });
+                    match target {
+                        Some((m, t)) => {
+                            let values = self.super_args(&t.params, &dl.args, &HashMap::new(), dl.loc);
+                            let other = format_ident!("__kz_{snake_name}_make{m}", span = span);
+                            quote_spanned!(span=> self.#other(#(#values),*);)
+                        }
+                        None => {
+                            self.error(dl.loc, "no constructor of the class takes these arguments");
+                            quote!()
+                        }
+                    }
+                }
+                _ => {
+                    self.classes.super_args = Some(s.delegation.as_ref().map(|dl| dl.args.clone()).unwrap_or_default());
+                    let init = self.super_init(d, quote_spanned!(span=> self), Place::Trait, span);
+                    self.classes.super_args = None;
+                    quote_spanned!(span=> #init self.#init_fn();)
+                }
+            };
+            let body = match &s.body {
+                Some(b) => {
+                    let b = self.fn_block(b, true);
+                    quote_spanned!(span=> #rt::named_args!(#kz_types { #b }))
+                }
+                None => quote!(),
+            };
+            out.push(quote_spanned! {span=>
+                #[doc(hidden)]
+                #[allow(unused_variables)]
+                fn #make(&self, #(#ps),*) #wc {
+                    #[allow(unused_imports)]
+                    use #kt::ext::*;
+                    #lets
+                    #rt::named_args!(#kz_types { #first });
+                    self.#body_fn(#(::core::clone::Clone::clone(&#names)),*);
+                }
+                #[doc(hidden)]
+                #[allow(unused_variables)]
+                fn #body_fn(&self, #(#ps),*) #wc {
+                    #[allow(unused_imports)]
+                    use #kt::ext::*;
+                    #lets
+                    #body
+                }
+            });
+        }
+        out
     }
 
     /// The values of a super constructor's call, in its parameters' order: as given (by place or name), the others
@@ -2073,7 +2319,7 @@ impl Gen<'_, '_> {
                 }
                 Member::Decl(Decl::Property(p)) => {
                     let Binding::Name(n) = &p.binding else {
-                        self.later(p.loc, "a destructuring member");
+                        self.destructuring_member(p.loc);
                         continue;
                     };
                     let abstract_ = matches!(p.init, PropertyInit::None) && p.getter.is_none();
@@ -2109,22 +2355,17 @@ impl Gen<'_, '_> {
                 }
                 Member::Decl(Decl::Function(_)) => fns.push(m.clone()),
                 Member::Decl(Decl::Class(_) | Decl::Object(_) | Decl::TypeAlias(_)) => {}
-                Member::Decl(d) => {
-                    self.later(d.loc(), "this member");
-                }
+                Member::Decl(Decl::Failed { .. }) => {}
                 // (a secondary constructor: the open class's own objects' (its class's), and what a subclass's super
                 // call `: X(…)` of its parameters goes through — the primary one's arguments of them)
-                Member::Constructor(s) => {
-                    if s.delegation.as_ref().is_none_or(|d| d.to_super) {
-                        self.later(
-                            s.loc,
-                            "a secondary constructor of an open, abstract or sealed class not delegating to `this(…)`",
-                        );
-                    }
-                }
+                // ((stage 16) of one without a primary constructor: its makers, `open_secondaries`)
+                Member::Constructor(_) => {}
             }
         }
-        let super_init = self.super_init(d, quote_spanned!(span=> self), Place::Trait, span);
+        // ((stage 16) without a primary constructor, made by secondary ones: the superclass's part theirs)
+        let by_secondaries = !sealed_interface && made_by_secondaries(&c);
+        let super_init =
+            if by_secondaries { quote!() } else { self.super_init(d, quote_spanned!(span=> self), Place::Trait, span) };
         // ((WPA-rest) an exception class's: the message and cause its standard class is given, first)
         if let Some((std, args)) = self.exception_super(&c) {
             let args = args.to_vec();
@@ -2148,6 +2389,9 @@ impl Gen<'_, '_> {
                 }
             });
         }
+        if by_secondaries {
+            items.extend(self.open_secondaries(d, &c, &cx, &wc, span));
+        }
         for m in &fns {
             let saved = (std::mem::take(&mut self.scopes), std::mem::take(&mut self.receivers));
             match m {
@@ -2160,6 +2404,7 @@ impl Gen<'_, '_> {
         if root {
             items.push(root_hidden(span));
         }
+        items.extend(shared_decl(&c.body.members, &trait_name, &g_use, span));
         let base_struct = if sealed_interface {
             quote!()
         } else {
@@ -2180,7 +2425,10 @@ impl Gen<'_, '_> {
             quote_spanned!(span=> #(#supertraits)+*)
         };
         self.classes.trait_where = saved_where;
-        let dyn_impls = if info.is_dyn() { self.dyn_impls(d, span) } else { quote!() };
+        // ((stage 16) a sealed class with a case held as its shared object: that object's `==`, text, casts)
+        let dyn_cases = info.inherit == Inherit::Sealed
+            && self.sealed_cases(&info.rust).iter().any(|(_, k)| self.sealed_case_map(k, &info.rust).is_none());
+        let dyn_impls = if info.is_dyn() || dyn_cases { self.dyn_impls(d, span) } else { quote!() };
         let ext = self.trait_ext(&trait_name, &c.type_params, &vis, span);
         let rest = match info.inherit {
             Inherit::Open => self.open_class_itself(d, &c),
@@ -2333,6 +2581,28 @@ impl Gen<'_, '_> {
             },
             loc: c.loc,
         };
+        // ((stage 16) one made by its secondary constructors: each passing its parameters to the class's maker of it,
+        // `open_secondaries`)
+        let mut synth = synth;
+        if made_by_secondaries(c) {
+            synth.primary_constructor = None;
+            for m in &mut synth.body.members {
+                if let Member::Constructor(s) = m {
+                    let args = s
+                        .params
+                        .iter()
+                        .map(|p| Arg {
+                            name: None,
+                            spread: false,
+                            value: Expr { kind: ExprKind::Name(p.name.clone()), loc: p.loc },
+                            loc: p.loc,
+                        })
+                        .collect();
+                    s.delegation = Some(ConstructorDelegation { to_super: true, args, loc: s.loc });
+                    s.body = None;
+                }
+            }
+        }
         let mut info = d.info.clone();
         info.inherit = Inherit::Final;
         let sd = ClassDecl { info, ast: ClassAst::Class(Box::new(synth)), outer: d.outer.clone(), own: d.own };
@@ -2368,14 +2638,73 @@ impl Gen<'_, '_> {
         let mut variants = Vec::new();
         let mut impls = Vec::new();
         let mut writes = Vec::new();
+        // ((stage 16) the cases of other type arguments, `Many<T> : Outcome<List<T>>`, `Extra<T, U> : Outcome<T>`: held
+        // as the sealed class's shared objects (`Rc<dyn OutcomeOpen<X>>`), `is`/`as` their class by a downcast)
+        let mut dyn_cases: Vec<String> = Vec::new();
         for ((v, case), m) in cases.iter().zip(&maps) {
             let vi = ident(v, span);
             let Some(m) = m else {
-                let loc = self.decl_of(case).map(|c| c.info_loc()).unwrap_or_default();
-                self.later(
-                    loc,
-                    "a case of a generic sealed class whose type parameters aren't the sealed class's arguments as they are",
-                );
+                let Some(cd) = self.decl_of(case) else { continue };
+                let Some(anc) = self.ancestors(&cd).into_iter().find(|a| a.kind == SuperKind::Class(info.rust.clone()))
+                else {
+                    continue;
+                };
+                let Some(open) = info.members_trait() else { continue };
+                let open = ident(&open, span);
+                let (cg_decl, cg_use, _) = self.class_generics(&cd, span);
+                let ci_name = ident(case, span);
+                let ci = quote_spanned!(span=> #ci_name #cg_use);
+                // (the enum's arguments the case gives: as written, a `Nothing` any — a parameter of the impl)
+                let mut extra = Vec::new();
+                let mut target = Vec::new();
+                for (k, p) in tps.iter().enumerate() {
+                    match anc.args.get(k) {
+                        Some(t) if !is_nothing(t) => target.push(self.rust_type(t, TypePos::Value)),
+                        _ => {
+                            let fresh = format_ident!("__KzS{k}", span = span);
+                            let b = bounds[k].to_string().replacen(&p.name.name, &fresh.to_string(), 1);
+                            extra.push(respan(b.parse().unwrap_or_else(|_| quote!(#fresh)), span));
+                            target.push(quote_spanned!(span=> #fresh));
+                        }
+                    }
+                }
+                let extra = if extra.is_empty() { quote!() } else { quote_spanned!(span=> <#(#extra),*>) };
+                let decl = super::class::merge_generics(&cg_decl, &extra, span);
+                let target = quote_spanned!(span=> #name<#(#target),*>);
+                used.extend(pnames.iter().cloned());
+                variants.push(quote_spanned!(span=> #vi(::std::rc::Rc<dyn #open #g_use>)));
+                writes.push(quote_spanned!(span=> #name::#vi(v) => #kt::KtToString::kt_write(&**v, __kz_out)));
+                impls.push(quote_spanned! {span=>
+                    #allow
+                    impl #decl ::core::convert::From<#ci> for #target {
+                        fn from(value: #ci) -> #target { #name::#vi(::std::rc::Rc::new(value)) }
+                    }
+                    #allow
+                    impl #decl #kt::KtAs<#ci> for #target {
+                        fn kt_as_safe(&self) -> ::core::option::Option<#ci> {
+                            match self {
+                                #name::#vi(v) => #kt::KtObject::as_any(&**v).downcast_ref::<#ci>().cloned(),
+                                #[allow(unreachable_patterns)]
+                                _ => ::core::option::Option::None,
+                            }
+                        }
+                    }
+                    #allow
+                    impl #decl ::core::cmp::PartialEq<#ci> for #target {
+                        fn eq(&self, other: &#ci) -> bool {
+                            #[allow(unreachable_patterns)]
+                            match self {
+                                #name::#vi(v) => #kt::KtObject::as_any(&**v).downcast_ref::<#ci>().is_some_and(|c| c == other),
+                                _ => false,
+                            }
+                        }
+                    }
+                    #allow
+                    impl #decl ::core::cmp::PartialEq<#target> for #ci {
+                        fn eq(&self, other: &#target) -> bool { other == self }
+                    }
+                });
+                dyn_cases.push(v.clone());
                 continue;
             };
             for t in &m.case_args {
@@ -2483,10 +2812,19 @@ impl Gen<'_, '_> {
             for s in &sigs {
                 let m = ident(&s.rust, span);
                 let names: Vec<&proc_macro2::Ident> = s.params.iter().map(|(n, _)| n).collect();
-                let arms = cases.iter().map(|(v, _)| {
-                    let vi = ident(v, span);
-                    quote_spanned!(span=> #name::#vi(v) => #trp::#m(v, #(#names),*))
-                });
+                let arms = cases
+                    .iter()
+                    .map(|(v, _)| {
+                        let vi = ident(v, span);
+                        quote_spanned!(span=> #name::#vi(v) => #trp::#m(v, #(#names),*))
+                    })
+                    // ((stage 16) a shared object's: what it holds)
+                    .chain(dyn_cases.iter().map(|v| {
+                        let vi = ident(v, span);
+                        quote_spanned!(span=> #name::#vi(v) => #trp::#m(&**v, #(#names),*))
+                    }))
+                    .collect::<Vec<_>>();
+                let dyn_vs: Vec<proc_macro2::Ident> = dyn_cases.iter().map(|v| ident(v, span)).collect();
                 let ps = s.params.iter().map(|(n, t)| quote_spanned!(span=> #n: #t));
                 let ret = match (&s.ret, s.suspend) {
                     (Some(r), true) => quote_spanned!(span=> -> #kt::KtFuture<'_, #r>),
@@ -2520,11 +2858,20 @@ impl Gen<'_, '_> {
                 let vs = ident_list(&cases, span);
                 let body = match s.rust.as_str() {
                     "__kz_eq" => quote_spanned!(span=> other.downcast_ref::<Self>().is_some_and(|o| o == self)
-                        || match #scrut { #(#name::#vs(v) => #trp::__kz_eq(v, other),)* #phantom }),
+                    || match #scrut {
+                        #(#name::#vs(v) => #trp::__kz_eq(v, other),)*
+                        #(#name::#dyn_vs(v) => #trp::__kz_eq(&**v, other),)*
+                        #phantom
+                    }),
                     "__kz_write" => quote_spanned!(span=> #kt::KtToString::kt_write(self, __kz_out)),
-                    "__kz_cast" => {
-                        quote_spanned!(span=> let _ = &to; match #scrut { #(#name::#vs(v) => #trp::__kz_cast(v, to),)* #phantom })
-                    }
+                    "__kz_cast" => quote_spanned! {span=>
+                        let _ = &to;
+                        match #scrut {
+                            #(#name::#vs(v) => #trp::__kz_cast(v, to),)*
+                            #(#name::#dyn_vs(v) => #trp::__kz_cast(&**v, to),)*
+                            #phantom
+                        }
+                    },
                     _ => quote_spanned!(span=> match #scrut { #(#arms,)* #phantom }),
                 };
                 items.push(quote_spanned!(span=> fn #m(&self, #ps) #ret { #body }));
@@ -2612,7 +2959,8 @@ impl Gen<'_, '_> {
         let (derive, eq) = if tps.is_empty() {
             (quote_spanned!(span=> #[derive(::core::clone::Clone, ::core::cmp::PartialEq)]), quote!())
         } else {
-            let vs = ident_list(&cases, span);
+            let mut vs = ident_list(&cases, span);
+            vs.extend(dyn_cases.iter().map(|v| ident(v, span)));
             (
                 quote_spanned!(span=> #[derive(::core::clone::Clone)]),
                 quote_spanned! {span=>
@@ -2717,6 +3065,56 @@ impl Gen<'_, '_> {
         }
         let case_args = cq.iter().map(|q| map.get(*q).cloned()).collect::<Option<Vec<Type>>>()?;
         Some(CaseMap { case_args, fixed })
+    }
+
+    /// (stage 16) A case held as the sealed class's shared object (`Many<T> : Outcome<List<T>>`) as a value of the
+    /// sealed type `sty` has it: its type parameters what the sealed type's arguments give them (`Many<Int>` of an
+    /// `Outcome<List<Int>>`, Kotlin's inference of the smart cast), any other Rust's to infer.
+    pub(crate) fn dyn_case_ty(&self, case: &str, sealed: &str, sty: &Ty) -> Ty {
+        let Some(cd) = self.decl_of(case) else { return Ty::named(case) };
+        let Some(a) = self.ancestors(&cd).into_iter().find(|a| a.kind == SuperKind::Class(sealed.to_string())) else {
+            return Ty::named(case);
+        };
+        let actual: Vec<Ty> = match sty.non_null() {
+            Ty::Named(_, args) => args,
+            _ => Vec::new(),
+        };
+        let params = cd.info.type_params.clone();
+        let mut binds: HashMap<String, Ty> = HashMap::new();
+        fn unify(pat: &Type, actual: &Ty, params: &[String], binds: &mut HashMap<String, Ty>) {
+            if let Some(n) = pat.simple_name().filter(|n| params.contains(n))
+                && matches!(&pat.kind, TypeKind::Named(s) if s.iter().all(|x| x.args.is_empty()))
+            {
+                binds.entry(n).or_insert_with(|| actual.non_null());
+                return;
+            }
+            let TypeKind::Named(segs) = &pat.kind else { return };
+            let pargs: Vec<&Type> = segs
+                .last()
+                .map(|s| {
+                    s.args
+                        .iter()
+                        .filter_map(|a| match a {
+                            TypeArg::Type { ty, .. } => Some(ty),
+                            TypeArg::Star(_) => None,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let aargs: Vec<Ty> = match actual.non_null() {
+                Ty::List(e) | Ty::Set(e) => vec![*e],
+                Ty::Map(k, v) => vec![*k, *v],
+                Ty::Named(_, args) => args,
+                _ => Vec::new(),
+            };
+            for (p, x) in pargs.iter().zip(&aargs) {
+                unify(p, x, params, binds);
+            }
+        }
+        for (p, x) in a.args.iter().zip(&actual) {
+            unify(p, x, &params, &mut binds);
+        }
+        Ty::Named(case.to_string(), params.iter().map(|p| binds.get(p).cloned().unwrap_or(Ty::Unknown)).collect())
     }
 
     /// What a generic sealed class's values need of its type parameters: its members' uses and its cases' of the
@@ -2927,7 +3325,14 @@ impl Gen<'_, '_> {
                 };
                 let Ty::Named(case, _) = &t else { return None };
                 let v = cases.iter().find(|(_, c)| c == case).map(|(v, _)| v.clone())?;
-                smart = matches!(c, WhenCondition::Is { .. }).then(|| self.case_ty_in(&t, &sty));
+                smart = match (matches!(c, WhenCondition::Is { .. }), self.sealed_case_map(case, &sealed)) {
+                    (false, _) => None,
+                    (true, Some(_)) => Some(self.case_ty_in(&t, &sty)),
+                    // ((stage 16) a shared object's case: its arguments from the subject's, `dyn_case_ty`; one of
+                    // arguments the subject doesn't tell, `is Tagged<*, *>`, stays the sealed class's value)
+                    (true, None) => Some(self.dyn_case_ty(case, &sealed, &sty))
+                        .filter(|t| matches!(t, Ty::Named(_, a) if !a.contains(&Ty::Unknown))),
+                };
                 covered.push(v.clone());
                 variants.push(v);
             }
@@ -2966,6 +3371,18 @@ impl Gen<'_, '_> {
                     self.push_scope();
                     let receivers = self.receivers.len();
                     let bind = self.fresh("case", span);
+                    // ((stage 16) a case held as the sealed class's shared object: its class's value, downcast)
+                    let dyn_case = variants.len() == 1
+                        && cases.iter().any(|(v, c)| *v == variants[0] && self.sealed_case_map(c, &sealed).is_none());
+                    let value = match smart {
+                        Some(t) if dyn_case => {
+                            let kt = self.kt(span);
+                            let ct = self.rust_of_ty(t, span);
+                            quote_spanned!(span=> ::core::option::Option::unwrap(
+                                #kt::KtObject::as_any(&**#bind).downcast_ref::<#ct>().cloned()))
+                        }
+                        _ => quote_spanned!(span=> ::core::clone::Clone::clone(#bind)),
+                    };
                     let rebind = match (smart, &subject_local, &this_subject) {
                         (Some(t), Some(name), _) => {
                             let at = self.local(name).and_then(|l| l.at);
@@ -2973,13 +3390,13 @@ impl Gen<'_, '_> {
                             let i = ident(&rust, span);
                             self.declare(name, rust, LocalKind::Val, t.clone());
                             self.set_local_at(name, at);
-                            quote_spanned!(span=> #[allow(unused_variables)] let #i = ::core::clone::Clone::clone(#bind);)
+                            quote_spanned!(span=> #[allow(unused_variables)] let #i = #value;)
                         }
                         // (`when (this)`: the receiver smart-cast)
                         (Some(t @ Ty::Named(owner, _)), None, Some(r)) => {
                             let n = self.fresh("smart", span);
                             self.push_smart_receiver(r, n.to_string(), owner.clone(), t.clone());
-                            quote_spanned!(span=> #[allow(unused_variables)] let #n = ::core::clone::Clone::clone(#bind);)
+                            quote_spanned!(span=> #[allow(unused_variables)] let #n = #value;)
                         }
                         _ => quote!(),
                     };
@@ -3544,8 +3961,11 @@ impl Gen<'_, '_> {
                     &format!("`{}` isn't a class or interface KompozR knows", s.ty.simple_name().unwrap_or_default()),
                 );
             }
-            if s.delegate.is_some() {
-                return self.later(s.loc, "an object expression's interface by delegation");
+            // ((stage 16) `I by value`: as a class's, an interface of the crate's Kotlin)
+            if s.delegate.is_some()
+                && !matches!(s.ty.simple_name().and_then(|n| self.super_kind(&n)), Some(SuperKind::Interface(_)))
+            {
+                return self.error_ts(s.loc, "only an interface is implemented by delegation (`I by value`)");
             }
         }
         // ((WPA-rest) a base of the second kind, `NavigationEventHandler`, `NavType`: its struct made with the
@@ -3557,7 +3977,27 @@ impl Gen<'_, '_> {
             return self.object_expr_callbacks(b, s, body, loc);
         }
         let Some((main, main_args)) = self.object_class_trait(supers) else {
-            return self.later(loc, "an object expression of a sealed class");
+            // (Kotlin's rules: a sealed class's or interface's subclasses are its declared ones, never local or
+            // anonymous; a final class has none)
+            for s in supers {
+                if let Some(SuperKind::Class(r) | SuperKind::Interface(r)) =
+                    s.ty.simple_name().and_then(|n| self.super_kind(&n))
+                    && let Some(c) = self.user_class_rust(&r)
+                {
+                    let name = s.ty.simple_name().unwrap_or_default();
+                    if c.inherit == Inherit::Sealed {
+                        return self.error_ts(
+                            s.loc,
+                            &format!("an object expression can't extend the sealed `{name}` (Kotlin's rule: a sealed type's subclasses are declared, not local or anonymous)"),
+                        );
+                    }
+                    if c.members_trait().is_none() {
+                        return self
+                            .error_ts(s.loc, &format!("`{name}` is final: it can't be extended (Kotlin's rule)"));
+                    }
+                }
+            }
+            return self.error_ts(loc, "an object expression extends a class or interface KompozR knows");
         };
         let d = ClassDecl {
             info: super::class::UserClass {
@@ -3589,6 +4029,28 @@ impl Gen<'_, '_> {
             values.push(e);
         }
         let init = self.super_init(&d, quote_spanned!(span=> &__kz_o), Place::Data, span);
+        // ((stage 16) `I by value`: the delegate held (`__kz_by0`), what the object doesn't override of the
+        // interface (and of the interfaces above it) its)
+        let mut delegated: Vec<(SuperKind, TokenStream)> = Vec::new();
+        for (k, s) in supers.iter().enumerate() {
+            let Some(e) = &s.delegate else { continue };
+            let Some(SuperKind::Interface(r)) = s.ty.simple_name().and_then(|n| self.super_kind(&n)) else { continue };
+            let f = format_ident!("__kz_by{k}", span = span);
+            let ty = self.ty_of(&s.ty);
+            let t = self.rust_type(&s.ty, TypePos::Value);
+            let from = self.peek_ty(e);
+            let v = self.value(e);
+            let v = self.coerce(v, &from, &ty, span);
+            fields.push(quote_spanned!(span=> #f: #t));
+            values.push(quote_spanned!(span=> #f: #v));
+            let path = quote_spanned!(span=> self.#f);
+            delegated.push((SuperKind::Interface(r.clone()), path.clone()));
+            if let Some(sd) = self.decl_of(&r) {
+                for a in self.ancestors(&sd) {
+                    delegated.push((a.kind, path.clone()));
+                }
+            }
+        }
         let ancestors = self.ancestors(&d);
         let chain = self.class_chain(&d);
         // (the class trait the overrides' bodies see the object as: its members theirs)
@@ -3700,15 +4162,82 @@ impl Gen<'_, '_> {
                         quote_spanned!(pspan=> ::core::clone::Clone::clone(&self.#field)),
                     ));
                 }
-                Member::Decl(d) => {
-                    self.later(
-                        d.loc(),
-                        "this member of an object expression extending a class (one of its own, not an override; a generic function; a declaration)",
+                // ((stage 16) an override computed by its accessors (a stored one the object's state made a local
+                // of, `object_expr_value`, read and written by them): closures of the object, a getter's and a
+                // setter's)
+                Member::Decl(Decl::Property(p)) if p.getter.as_ref().is_some_and(|g| g.body.is_some()) => {
+                    let Binding::Name(n) = &p.binding else { continue };
+                    let ty = match &p.ty {
+                        Some(t) => Some(self.rust_type(t, TypePos::Value)),
+                        None => self.object_override_sig(&ancestors, &n.name, 0, true).and_then(|(_, t)| t),
+                    };
+                    let Some(t) = ty else {
+                        self.error(n.loc, format!("`{}` overrides no property of the object's supertypes", n.name));
+                        continue;
+                    };
+                    // (a setter where a supertype's property has one)
+                    let settable = ancestors.iter().any(|a| {
+                        self.ancestor_decl(a).is_some_and(|ad| {
+                            self.quiet(|me| me.trait_sigs(&ad, &a.args))
+                                .iter()
+                                .any(|s| s.kotlin == n.name && s.role == Role::Setter)
+                        })
+                    });
+                    for (f, param) in super::object_expr::accessor_functions(p, n) {
+                        if param.is_some() && !settable {
+                            continue;
+                        }
+                        let fspan = self.span(f.loc);
+                        let field = format_ident!("m{k}", span = fspan);
+                        k += 1;
+                        let (ps, names, ret) = match &param {
+                            None => (Vec::new(), Vec::new(), Some(t.clone())),
+                            Some(v) => (vec![t.clone()], vec![self.name_ident(&snake(&v.name.name), v.name.loc)], None),
+                        };
+                        let r = ret.as_ref().map(|r| quote_spanned!(fspan=> -> #r));
+                        fields.push(
+                            quote_spanned!(fspan=> #field: ::std::rc::Rc<dyn ::core::ops::Fn(&#obj, #(#ps),*) #r>),
+                        );
+                        let closure = self.object_fn_closure_with(
+                            &f,
+                            &ps,
+                            ret.as_ref(),
+                            &names,
+                            Some((&quote!(#obj), &recv_trait)),
+                        );
+                        values.push(quote_spanned!(fspan=> #field: ::std::rc::Rc::new(#closure)));
+                        match &param {
+                            None => overrides.push((n.name.clone(), 0, quote_spanned!(fspan=> (self.#field)(self)))),
+                            Some(_) => {
+                                setters.push((n.name.clone(), quote_spanned!(fspan=> (self.#field)(self, value))))
+                            }
+                        }
+                    }
+                }
+                // (its diagnostics are given)
+                Member::Decl(Decl::Failed { .. }) => {}
+                Member::Decl(Decl::Function(f)) if !f.type_params.is_empty() => {
+                    self.error(f.loc, super::object_expr::generic_override_error(f));
+                }
+                Member::Decl(Decl::Function(f)) => {
+                    // (a member extension, `override fun ContentDrawScope.draw()`: a class's member, `class.rs`)
+                    self.error(
+                        f.loc,
+                        format!(
+                            "`{}` is a member extension of an object expression: declare the object as a class (a class's member extensions are translated)",
+                            f.name.name
+                        ),
                     );
                 }
-                Member::Init(b) => {
-                    self.later(b.loc, "an `init` block in an object expression");
+                Member::Decl(Decl::Property(p)) => {
+                    self.error(
+                        p.loc,
+                        "this property of an object expression is the object's state: written so it is one",
+                    );
                 }
+                Member::Decl(d) => self.error(d.loc(), super::object_expr::object_declaration_error(d)),
+                // (run where the object is made: `object_expr_value` writes its state and `init` blocks first)
+                Member::Init(_) => {}
                 Member::Constructor(c) => self.error(c.loc, "an object has no constructors"),
             }
         }
@@ -3775,6 +4304,21 @@ impl Gen<'_, '_> {
                                     quote_spanned!(span=> #t::#h(self, #(#names),*))
                                 })
                             }),
+                        };
+                        // ((stage 16) else the delegate of `I by value`, where the interface is one)
+                        let body = match body {
+                            None if s.required || delegated.iter().any(|(k, _)| *k == a.kind) => {
+                                match delegated.iter().find(|(k, _)| *k == a.kind) {
+                                    Some((_, path)) => {
+                                        let m = ident(&s.rust, span);
+                                        let names: Vec<&proc_macro2::Ident> = s.params.iter().map(|(n, _)| n).collect();
+                                        let trp = self.ancestor_trait(a, true, span);
+                                        Some(quote_spanned!(span=> #trp::#m(&*#path, #(#names),*)))
+                                    }
+                                    None => None,
+                                }
+                            }
+                            b => b,
                         };
                         if let Some(b) = body {
                             items.push(sig_with_body(&s, b, span, &kt));
@@ -4042,6 +4586,31 @@ pub(crate) fn getter_function(p: &Property, n: &Ident, g: &Accessor) -> Function
     }
 }
 
+/// (stage 16) A class made by its secondary constructors only: none primary, some secondary.
+pub(crate) fn made_by_secondaries(c: &Class) -> bool {
+    c.primary_constructor.is_none() && c.body.members.iter().any(|m| matches!(m, Member::Constructor(_)))
+}
+
+/// (stage 16) Whether a trait's members have a composable function with a body (its hidden composable takes the
+/// trait's shared object: `class::composable_virtual`).
+pub(crate) fn has_composable_body(members: &[Member]) -> bool {
+    members.iter().any(|m| matches!(m, Member::Decl(Decl::Function(f)) if f.is_kompozable() && f.body.is_some()))
+}
+
+/// (stage 16) `fn __kz_shared_x(&self) -> Rc<dyn X>;` of a trait with a composable body: the object as Kotlin's
+/// value of it, which each class implementing the trait gives (`class_impls`).
+fn shared_decl(members: &[Member], trait_name: &str, g_use: &TokenStream, span: Span) -> Option<TokenStream> {
+    if !has_composable_body(members) {
+        return None;
+    }
+    let shared = format_ident!("__kz_shared_{}", type_snake(trait_name), span = span);
+    let t = ident(trait_name, span);
+    Some(quote_spanned! {span=>
+        #[doc(hidden)]
+        fn #shared(&self) -> ::std::rc::Rc<dyn #t #g_use>;
+    })
+}
+
 /// The hidden methods a root trait declares, with the defaults an object without a class of its own (an object
 /// expression, a closure) answers with: identity, Kotlin's default text, no other types.
 fn root_hidden(span: Span) -> TokenStream {
@@ -4078,6 +4647,7 @@ fn root_sigs() -> Vec<Sig> {
             role: Role::Hidden,
             arity: 0,
             required: false,
+            composable: false,
         })
         .collect()
 }
@@ -4092,7 +4662,9 @@ fn sig_with_body(s: &Sig, body: TokenStream, span: Span, kt: &TokenStream) -> To
         (Some(r), false) => quote_spanned!(span=> -> #r),
         (None, false) => quote!(),
     };
-    quote_spanned!(span=> fn #m(&self, #(#ps),*) #ret { #body })
+    // ((stage 16) a composable's: its caller's call site the composition's key, through the trait too)
+    let caller = if s.composable { quote_spanned!(span=> #[track_caller]) } else { quote!() };
+    quote_spanned!(span=> #caller fn #m(&self, #(#ps),*) #ret { #body })
 }
 
 /// An API trait's method written with its index signature, its body given.

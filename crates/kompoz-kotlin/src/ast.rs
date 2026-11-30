@@ -566,9 +566,9 @@ impl Class {
         self.modifiers.has(ModifierKind::Data) || self.is_value()
     }
 
-    /// A `value class`.
+    /// A `value class` (an `inline class`: Kotlin's older name of it).
     pub fn is_value(&self) -> bool {
-        self.modifiers.has(ModifierKind::Value)
+        self.modifiers.has(ModifierKind::Value) || self.modifiers.has(ModifierKind::Inline)
     }
 
     pub fn is_sealed(&self) -> bool {

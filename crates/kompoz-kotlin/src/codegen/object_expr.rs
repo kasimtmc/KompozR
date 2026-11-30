@@ -14,6 +14,16 @@
 //! Each overriding function is a closure kept by the object, capturing clones of the locals it uses (Kotlin's
 //! object holds what its functions use); the object's value is the interface's shared trait object, as Kotlin's
 //! references to it are. The interface's other functions keep their defaults (a trait's provided methods).
+//!
+//! (stage 16) An object's state — its own properties, its `init` blocks, its stored overrides that aren't a value
+//! it holds (`override var count = start`, delegated, `lateinit`) — is a block of locals before it, made in the
+//! members' order (an `init` block in `run { … }`, the object's own functions declared before the first one calling
+//! them), its closures sharing them (a `var` they assign a `kt::Ref`, the function's captured `var`s alike: Kotlin's
+//! one object); an override computed by accessors (written, or reading and writing such a local) closures of the
+//! object; a suspending function of the user's interface a closure giving the boxed future (`kt::KtFuture`); a
+//! composable one a composable closure. One with a generic function (Rust's closures can't be generic) is a local
+//! class (`class::find_locals`), given the function's parameters and typed `val`s it uses by its constructor. An
+//! object expression of a sealed type, or of a final class, is Kotlin's error.
 
 use super::Gen;
 use super::names::{ident, snake};
@@ -271,19 +281,71 @@ impl Gen<'_, '_> {
             })
             .map(|f| f.name.name.clone())
             .collect();
-        if !body.members.iter().any(own) && called.is_empty() {
+        // ((stage 16) its `init` blocks and its stored overrides that aren't a value it holds — a `var`, a delegated
+        // or `lateinit` one —: the object's state, made in their order with its own properties)
+        let stateful = |m: &Member| match m {
+            Member::Init(_) => true,
+            Member::Decl(Decl::Property(p)) => {
+                super::hierarchy::is_override(&p.modifiers) && stored_override(p) && !value_override(p)
+            }
+            _ => false,
+        };
+        let has_state = body.members.iter().any(stateful);
+        if !body.members.iter().any(own) && called.is_empty() && !has_state {
             return self.object_expr(supers, body, loc);
         }
         let span = self.span(loc);
         let mut props = Vec::new();
         let mut funs: Vec<Function> = Vec::new();
         let mut members = Vec::new();
+        // (where the first `init` block calling the object's own functions is: they are declared before it)
+        let mut fns_at: Option<usize> = None;
         for m in &body.members {
             match m {
                 Member::Decl(Decl::Property(_)) if own(m) => {
                     if let Member::Decl(d) = m {
                         props.push(Stmt { kind: StmtKind::Decl(d.clone()), loc: d.loc() });
                     }
+                }
+                // ((stage 16) an `init` block: run where it is among the properties' initializers)
+                Member::Init(b) => {
+                    let own_fns: Vec<&str> = body
+                        .members
+                        .iter()
+                        .filter_map(|m| match m {
+                            Member::Decl(Decl::Function(f)) => Some(f.name.name.as_str()),
+                            _ => None,
+                        })
+                        .collect();
+                    let mut calls = false;
+                    super::generics::walk_block(b, &mut |e| {
+                        if let ExprKind::Call { callee, .. } = &e.kind
+                            && let ExprKind::Name(n) = &callee.kind
+                        {
+                            calls |= own_fns.contains(&n.name.as_str());
+                        }
+                    });
+                    if calls && fns_at.is_none() {
+                        fns_at = Some(props.len());
+                    }
+                    props.push(Stmt { kind: StmtKind::Expr(run_block(b)), loc: b.loc });
+                }
+                // ((stage 16) a stored override (in an object with state, or one holding no plain value): a local
+                // of its name made in its place, the override its accessors reading and writing it)
+                Member::Decl(Decl::Property(p))
+                    if super::hierarchy::is_override(&p.modifiers)
+                        && stored_override(p)
+                        && (has_state || !value_override(p)) =>
+                {
+                    let Binding::Name(n) = &p.binding else { continue };
+                    let mut local = (**p).clone();
+                    local.modifiers.list.retain(|x| x.kind != ModifierKind::Override);
+                    // (the type the overridden property has, where the override doesn't write one)
+                    if local.ty.is_none() && local.is_delegated() {
+                        self.error(n.loc, format!("write `{}`'s type (a delegated override)", n.name));
+                    }
+                    props.push(Stmt { kind: StmtKind::Decl(Decl::Property(Box::new(local))), loc: p.loc });
+                    members.push(Member::Decl(Decl::Property(Box::new(local_accessors(p, n)))));
                 }
                 Member::Decl(Decl::Function(f)) if own(m) => funs.push((**f).clone()),
                 Member::Decl(Decl::Function(f)) if called.contains(&f.name.name) => {
@@ -332,10 +394,16 @@ impl Gen<'_, '_> {
         }
         let _ = names;
         let mut stmts = props;
-        stmts.extend(ordered.into_iter().map(|f| {
-            let loc = f.loc;
-            Stmt { kind: StmtKind::Decl(Decl::Function(Box::new(f))), loc }
-        }));
+        let fns: Vec<Stmt> = ordered
+            .into_iter()
+            .map(|f| {
+                let loc = f.loc;
+                Stmt { kind: StmtKind::Decl(Decl::Function(Box::new(f))), loc }
+            })
+            .collect();
+        // ((stage 16) before the first `init` block calling them; else after the properties)
+        let at = fns_at.unwrap_or(stmts.len());
+        stmts.splice(at..at, fns);
         let rest = ClassBody { members, loc: body.loc };
         self.push_scope();
         let lets = self.stmts(&stmts, super::stmt::Tail::Unit);
@@ -350,7 +418,11 @@ impl Gen<'_, '_> {
         // ((stage 14 WPD) one with members of its own: its local class's object, `find_locals`)
         if let Some(rust) = self.local_object(loc) {
             let class = proc_macro2::Ident::new(&rust, span);
-            return quote_spanned!(span=> #class());
+            // ((stage 16) the function's locals it uses, given to its constructor)
+            let captures = self.classes.object_captures.get(&loc.start.offset).cloned().unwrap_or_default();
+            let args: Vec<TokenStream> =
+                captures.iter().map(|n| self.value(&Expr { kind: ExprKind::Name(n.clone()), loc: n.loc })).collect();
+            return quote_spanned!(span=> #class(#(#args),*));
         }
         let Some((iface, user)) = self.object_interface(supers) else {
             return self.object_expr_class(supers, body, loc);
@@ -419,43 +491,114 @@ impl Gen<'_, '_> {
                     values.push(quote_spanned!(pspan=> #field: #v));
                     continue;
                 }
+                // ((stage 16) an override computed by its accessors — `override val size get() = items.size`, and a
+                // stored one the object's state made a local of, `object_expr_value`, its accessors reading and
+                // writing it —: closures of the object, as its functions are)
+                Member::Decl(Decl::Property(p)) if p.getter.as_ref().is_some_and(|g| g.body.is_some()) => {
+                    let Binding::Name(n) = &p.binding else { continue };
+                    let pspan = self.span(p.loc);
+                    let ty = match &p.ty {
+                        Some(t) => Some(self.rust_type(t, TypePos::Value)),
+                        None => self.object_property_ty(&iface, user, &n.name, pspan),
+                    };
+                    let Some(ty) = ty else {
+                        self.error(n.loc, format!("`{}` overrides no property of `{iface}`", n.name));
+                        continue;
+                    };
+                    let via = if user { String::new() } else { self.object_property_via(&iface, &n.name) };
+                    let rust = snake(&n.name);
+                    // (a setter where the interface's property has one: a `val` overridden by a `var` is read only
+                    // through the interface)
+                    let settable = self.object_property_settable(&iface, user, &n.name);
+                    for (k, (f, param)) in accessor_functions(p, n).into_iter().enumerate() {
+                        if param.is_some() && !settable {
+                            continue;
+                        }
+                        let fspan = self.span(f.loc);
+                        let field = format_ident!("m{}", fields.len(), span = fspan);
+                        let g = format_ident!("F{}", fields.len(), span = fspan);
+                        let (ps, names, ret, m) = match &param {
+                            None => (Vec::new(), Vec::new(), Some(ty.clone()), ident(&rust, fspan)),
+                            Some(v) => (
+                                vec![ty.clone()],
+                                vec![self.name_ident(&snake(&v.name.name), v.name.loc)],
+                                None,
+                                format_ident!("set_{}", rust.trim_start_matches("r#"), span = fspan),
+                            ),
+                        };
+                        let r = ret.as_ref().map(|r| quote_spanned!(fspan=> -> #r));
+                        fields.push(quote_spanned!(fspan=> #field: #g));
+                        generics.push(quote!(#g));
+                        bounds.push(quote_spanned!(fspan=> #g: ::core::ops::Fn(#(#ps),*) #r #threads + 'static));
+                        methods.push((
+                            via.clone(),
+                            quote_spanned!(fspan=> fn #m(&self, #(#names: #ps),*) #r { (self.#field)(#(#names),*) }),
+                        ));
+                        let closure = self.object_fn_closure_with(&f, &ps, ret.as_ref(), &names, None);
+                        values.push(quote_spanned!(fspan=> #field: #closure));
+                        let _ = k;
+                    }
+                    continue;
+                }
+                // (its diagnostics are given)
+                Member::Decl(Decl::Failed { .. }) => continue,
+                Member::Decl(Decl::Property(p)) => {
+                    // (a stored `var`, a delegated or `lateinit` one: the state `object_expr_value` makes locals)
+                    self.error(
+                        p.loc,
+                        "this property of an object expression is the object's state: written so it is one",
+                    );
+                    continue;
+                }
                 Member::Decl(d) => {
-                    self.later(d.loc(), "a `var`, delegated or declaration member in an object expression");
+                    self.error(d.loc(), object_declaration_error(d));
                     continue;
                 }
-                Member::Init(b) => {
-                    self.later(b.loc, "an `init` block in an object expression");
-                    continue;
-                }
+                // (run where the object is made: `object_expr_value` writes its state and `init` blocks first)
+                Member::Init(_) => continue,
                 Member::Constructor(c) => {
                     self.error(c.loc, "an object has no constructors");
                     continue;
                 }
             };
             let fspan = self.span(f.loc);
-            if f.is_kompozable() {
-                self.later(f.loc, "a composable function in an object expression of an interface");
-                continue;
-            }
             // ((WPA-rest) a generic override of the API's method that isn't (`ViewModelProvider.Factory`'s `fun <T :
             // ViewModel> create(modelClass: KClass<T>, …): T`): its type parameters their bounds, `x as T` the value)
+            // ((stage 16) a user's interface's generic function: the object a local class, `find_locals`, which
+            // gets here no more)
             let erased;
-            let f = if !f.type_params.is_empty() && !user {
+            let f = if !f.type_params.is_empty() {
+                if user {
+                    self.error(f.loc, generic_override_error(f));
+                    continue;
+                }
                 erased = erase_type_params(f);
                 &erased
-            } else if !f.type_params.is_empty() {
-                self.later(f.loc, "a generic function in an object expression of an interface");
-                continue;
             } else {
                 f
             };
-            let Some(sig) = self.interface_fn(&iface, user, f, fspan) else {
+            let Some(mut sig) = self.interface_fn(&iface, user, f, fspan) else {
                 self.error(f.name.loc, format!("`{}` overrides no function of `{iface}`", f.name.name));
                 continue;
             };
+            // ((stage 16) a user's interface's suspending function: its trait's method gives the boxed future
+            // (`kt::KtFuture`), the closure one that borrows nothing)
+            let mut method_ret = None;
+            if f.is_suspend() && user {
+                let kt = self.kt(fspan);
+                let out = sig.ret.clone().unwrap_or_else(|| quote_spanned!(fspan=> ()));
+                method_ret = Some(quote_spanned!(fspan=> #kt::KtFuture<'_, #out>));
+                sig.ret = Some(quote_spanned!(fspan=> #kt::KtFuture<'static, #out>));
+            }
             // ((WPA-rest) a suspending one: of a method giving a boxed future (`OverlayScene.onRemove`))
             if f.is_suspend() && sig.ret.as_ref().is_none_or(|r| future_output(&r.to_string()).is_none()) {
-                self.later(f.loc, "a suspending function in an object expression of an interface");
+                self.error(
+                    f.loc,
+                    format!(
+                        "`{}` is `suspend` and the function it overrides isn't (Kotlin's rule: an override is suspending as its function is)",
+                        f.name.name
+                    ),
+                );
                 continue;
             }
             let k = methods.len();
@@ -463,6 +606,7 @@ impl Gen<'_, '_> {
             let g = format_ident!("F{k}", span = fspan);
             let ps = &sig.params;
             let ret = sig.ret.as_ref().map(|r| quote_spanned!(fspan=> -> #r));
+            let method_ret = method_ret.map(|r| quote_spanned!(fspan=> -> #r)).or_else(|| ret.clone());
             let names: Vec<proc_macro2::Ident> =
                 f.params.iter().map(|p| self.name_ident(&snake(&p.name.name), p.name.loc)).collect();
             let rust = ident(&sig.rust, fspan);
@@ -472,7 +616,7 @@ impl Gen<'_, '_> {
             methods.push((
                 sig.via.clone(),
                 quote_spanned! {fspan=>
-                    fn #rust(&self, #(#names: #ps),*) #ret { (self.#field)(#(#names),*) }
+                    fn #rust(&self, #(#names: #ps),*) #method_ret { (self.#field)(#(#names),*) }
                 },
             ));
             let closure = self.object_fn_closure(f, &sig, &names);
@@ -601,6 +745,23 @@ impl Gen<'_, '_> {
         Some(super::callbacks::substituted(item.ret, &binds, span))
     }
 
+    /// (stage 16) Whether an interface's property has a setter (a user's `var`; the API's `set_x` method).
+    fn object_property_settable(&self, iface: &str, user: bool, name: &str) -> bool {
+        if user {
+            let Some(decl) = self.classes.decls.iter().find(|d| d.info.rust == iface) else { return false };
+            let super::class::ClassAst::Class(c) = &decl.ast else { return false };
+            return c.body.members.iter().any(|m| {
+                matches!(m, Member::Decl(Decl::Property(p))
+                    if p.is_var() && matches!(&p.binding, Binding::Name(n) if n.name == name))
+            });
+        }
+        let chain = api_chain(iface);
+        let setter = format!("set_{}", snake(name));
+        crate::index::ITEMS
+            .iter()
+            .any(|i| chain.contains(&i.via) && i.rust == setter && i.kind == crate::index::Kind::Method)
+    }
+
     /// An overriding function as the closure the object keeps: a function's body in a closure taking its
     /// parameters, the outer locals it uses cloned into it.
     fn object_fn_closure(&mut self, f: &Function, sig: &Signature, names: &[proc_macro2::Ident]) -> TokenStream {
@@ -704,7 +865,11 @@ impl Gen<'_, '_> {
         let this = receiver.map(|(t, _)| quote_spanned!(span=> __kz_this: &#t,));
         if suspend {
             // (a future borrowing the object, `KtFuture<'_, R>`: the closure's result told by the function it is given to)
-            let ret = if sig.ret.as_ref().is_some_and(|r| r.to_string().contains('\'')) { None } else { ret };
+            let ret = if sig.ret.as_ref().is_some_and(|r| r.to_string().replace("'static", "").contains('\'')) {
+                None
+            } else {
+                ret
+            };
             return quote_spanned! {span=>
                 {
                     #(#clones)*
@@ -830,4 +995,147 @@ fn erase_type_params(f: &Function) -> Function {
         None => None,
     };
     g
+}
+
+/// (stage 16) A property's accessors as functions of the object: its getter (taking nothing), its setter (taking the
+/// value, its parameter's name), each with its body.
+pub(crate) fn accessor_functions(p: &Property, n: &Ident) -> Vec<(Function, Option<Param>)> {
+    let mut out = Vec::new();
+    let function = |body: Option<FunctionBody>, params: Vec<Param>, result: Option<Type>, loc| Function {
+        annotations: Vec::new(),
+        modifiers: Modifiers::default(),
+        type_params: Vec::new(),
+        receiver: None,
+        name: n.clone(),
+        params,
+        result,
+        constraints: Vec::new(),
+        body,
+        loc,
+    };
+    if let Some(g) = &p.getter {
+        let result = p.ty.clone().or_else(|| g.ty.clone());
+        out.push((function(g.body.clone(), Vec::new(), result, p.loc), None));
+    }
+    if let Some(s) = &p.setter
+        && s.body.is_some()
+    {
+        let mut param = s.param.clone().unwrap_or_else(|| Param {
+            annotations: Vec::new(),
+            modifiers: Modifiers::default(),
+            name: Ident { name: "value".into(), backticked: false, loc: s.loc },
+            ty: None,
+            default: None,
+            read_by_default: false,
+            loc: s.loc,
+        });
+        if param.ty.is_none() {
+            param.ty = p.ty.clone();
+        }
+        out.push((function(s.body.clone(), vec![param.clone()], None, s.loc), Some(param)));
+    }
+    out
+}
+
+/// (stage 16) A property overriding with a value of its own: an initializer, a delegate, `lateinit`.
+pub(crate) fn stored_override(p: &Property) -> bool {
+    !matches!(p.init, PropertyInit::None) || p.modifiers.has(ModifierKind::Lateinit)
+}
+
+/// (stage 16) An `override val x = v` without accessors: a value the object holds.
+pub(crate) fn value_override(p: &Property) -> bool {
+    !p.is_var() && matches!(p.init, PropertyInit::Value(_)) && p.getter.is_none() && p.setter.is_none()
+}
+
+/// (stage 16) `run { … }` of an `init` block: its statements in a scope of their own, run there.
+fn run_block(b: &Block) -> Expr {
+    Expr {
+        kind: ExprKind::Call {
+            callee: Box::new(Expr {
+                kind: ExprKind::Name(Ident { name: "run".into(), backticked: false, loc: b.loc }),
+                loc: b.loc,
+            }),
+            type_args: Vec::new(),
+            args: Vec::new(),
+            trailing_lambda: Some(Box::new(Lambda {
+                label: None,
+                params: Some(Vec::new()),
+                body: b.clone(),
+                loc: b.loc,
+            })),
+        },
+        loc: b.loc,
+    }
+}
+
+/// (stage 16) A stored override made a local of its name (`object_expr_value`): the override itself its accessors
+/// reading it (and writing it, a `var`'s), the local's own accessors where it has some.
+fn local_accessors(p: &Property, n: &Ident) -> Property {
+    let name = Expr { kind: ExprKind::Name(n.clone()), loc: n.loc };
+    let mut q = p.clone();
+    q.init = PropertyInit::None;
+    q.modifiers.list.retain(|m| m.kind != ModifierKind::Lateinit);
+    q.getter = Some(Accessor {
+        annotations: Vec::new(),
+        modifiers: Modifiers::default(),
+        param: None,
+        ty: None,
+        body: Some(FunctionBody::Expr(name.clone())),
+        loc: p.loc,
+    });
+    q.setter = p.is_var().then(|| {
+        let value = Ident { name: "value".into(), backticked: false, loc: p.loc };
+        Accessor {
+            annotations: Vec::new(),
+            modifiers: Modifiers::default(),
+            param: Some(Param {
+                annotations: Vec::new(),
+                modifiers: Modifiers::default(),
+                name: value.clone(),
+                ty: p.ty.clone(),
+                default: None,
+                read_by_default: false,
+                loc: p.loc,
+            }),
+            ty: None,
+            body: Some(FunctionBody::Block(Block {
+                stmts: vec![Stmt {
+                    kind: StmtKind::Assign {
+                        target: name,
+                        op: AssignOp::Assign,
+                        value: Expr { kind: ExprKind::Name(value), loc: p.loc },
+                    },
+                    loc: p.loc,
+                }],
+                braced: true,
+                loc: p.loc,
+            })),
+            loc: p.loc,
+        }
+    });
+    q
+}
+
+/// (stage 16) What Kotlin says of a declaration in an object expression's body.
+pub(crate) fn object_declaration_error(d: &Decl) -> String {
+    match d {
+        Decl::TypeAlias(_) => "a type alias is declared at the top level only (Kotlin's rule)".into(),
+        Decl::Object(_) => "an object declaration isn't allowed in an object expression (Kotlin's rule)".into(),
+        Decl::Class(c) if c.is_inner() => "an object expression's inner class: declare the class in the file, outside \
+                                           the object (KompozR's object expressions hold their own members only)"
+            .into(),
+        _ => "a nested class isn't allowed in an object expression (Kotlin's rule): only an `inner` one".into(),
+    }
+}
+
+/// (stage 16) Why a generic function of an object expression of the user's interface that uses the function's locals
+/// isn't the object's.
+pub(crate) fn generic_override_error(f: &Function) -> String {
+    format!(
+        "`{}` is generic: its object expression is a class of its own, given the function's locals it uses — \
+         parameters and `val`s with their types written (Rust's closures can't be generic; a `var` Kotlin's object \
+         would share, a local function, an untyped `val` can't be given to it; or the object isn't in a top-level \
+         function)",
+        f.name.name
+    )
 }

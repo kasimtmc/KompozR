@@ -112,6 +112,12 @@ impl Gen<'_, '_> {
                     "Set" => Ty::Set(Box::new(first())),
                     "Map" => Ty::Map(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
                     "Pair" => Ty::Pair(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
+                    // ((stage 16) a map's entry: what its iteration gives, a pair (`key`, `value`))
+                    "Entry" | "MutableEntry"
+                        if segs.len() > 1 && matches!(segs[0].name.name.as_str(), "Map" | "MutableMap") =>
+                    {
+                        Ty::Pair(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown)))
+                    }
                     "IntRange" => Ty::Range(Box::new(Ty::Int)),
                     "ClosedFloatingPointRange" | "ClosedRange" => Ty::ClosedRange(Box::new(first())),
                     // (stage 14 WPB) Kotlin's exception classes: one Rust type, the class the object's
@@ -233,6 +239,14 @@ impl Gen<'_, '_> {
         if segs.len() > 1 && !segs[..segs.len() - 1].iter().all(|s| s.name.name.starts_with(char::is_lowercase)) {
             // (a nested type Rust names otherwise, by its doc line: `Arrangement.Vertical` → `VerticalArrangement`)
             let kotlin = segs.iter().map(|s| s.name.name.as_str()).collect::<Vec<_>>().join(".");
+            // ((stage 16) Kotlin's map entry: what a map's iteration gives, `(K, V)` (its `key`/`value` the kt
+            // shims'))
+            if matches!(kotlin.as_str(), "Map.Entry" | "MutableMap.MutableEntry")
+                && let [TypeArg::Type { ty: k, .. }, TypeArg::Type { ty: v, .. }] = segs[segs.len() - 1].args.as_slice()
+            {
+                let (k, v) = (self.rust_type(k, TypePos::Value), self.rust_type(v, TypePos::Value));
+                return quote_spanned!(span=> (#k, #v));
+            }
             if let Some(rust) = crate::index::rust_type(&kotlin)
                 && segs[..segs.len() - 1].iter().all(|s| s.args.is_empty())
             {
@@ -273,12 +287,27 @@ impl Gen<'_, '_> {
             }
             // (the API's nested types are Rust's types in a module of the outer's name: `PressInteraction.Press` is
             // `PressInteraction::Press`)
-            if segs.iter().all(|s| s.args.is_empty() && super::names::valid(&s.name.name)) {
+            // ((stage 16) with type arguments, `Outer<A>.Inner<B>`: the inner type's, the outer's first — a Rust type
+            // nested in a generic one has the outer's parameters as its own)
+            if segs.iter().all(|s| super::names::valid(&s.name.name)) {
                 let path: Vec<proc_macro2::Ident> =
                     segs.iter().map(|s| proc_macro2::Ident::new(&s.name.name, self.span(s.name.loc))).collect();
-                return quote_spanned!(span=> #(#path)::*);
+                let mut args = Vec::new();
+                for a in segs.iter().flat_map(|s| &s.args) {
+                    match a {
+                        TypeArg::Type { ty, .. } => args.push(self.rust_type(ty, TypePos::Value)),
+                        TypeArg::Star(l) => args.push(self.star_projection(*l)),
+                    }
+                }
+                if args.is_empty() {
+                    return quote_spanned!(span=> #(#path)::*);
+                }
+                return quote_spanned!(span=> #(#path)::*<#(#args),*>);
             }
-            return self.later(loc, "a nested type");
+            let bad = segs.iter().find(|s| !super::names::valid(&s.name.name)).expect("an invalid segment");
+            let name = bad.name.name.clone();
+            let i = self.name_ident(&name, bad.name.loc);
+            return quote!(#i);
         }
         let last = segs.last().expect("a type has a name");
         let mut args = Vec::new();

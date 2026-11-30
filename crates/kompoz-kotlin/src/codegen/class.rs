@@ -8,6 +8,7 @@
 //! | `object O { … }` | `pub struct O {}` (`O {}` its value: a braced struct, so a function `O` can be beside it); its members `&self` methods; its state the thread's (`kt::KtSingleton`), made at first use as Kotlin's object is |
 //! | `companion object { … }` of `C` | an object `CCompanion` (`C.Companion`; a named one `CName`), `C::Companion` its value; `C.f()` is `CCompanion {}.f()`; its members are in scope in `C`'s body (an implicit receiver, `__kz_companion`) |
 //! | `enum class E(val n: Int) { A(1), B(2) }` | `#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)] pub enum E { A, B }` with `name()`, `ordinal()`, `E::entries()`, `E::values()`, `E::value_of(…)`, the constructor's properties as getters (`n()`: a `match` of the entries' arguments), member functions taking `self` |
+//! | (stage 16) `enum class E(var n: Int) { A(1) { init { … } }, B("b"); val m = n * 2; init { … }; constructor(s: String) : this(s.length) }` | the same enum, its entries' state a table of one object per entry (`__KzE`, cells; the thread's `KtSingleton`) made at the enum's first use as Kotlin's class initialization: each entry in order, its arguments, the constructor they choose (by names, count, types), the body's initializers and `init` blocks, then the entry body's own; `n()`/`set_n(v)` the entry's cell; an overridden property a `match` of the entries (the class's value `__kz_super_x`), an entry's own members hidden methods (`__kz_a_x`) its body's uses name (`enum_state`) |
 //! | `interface I { fun f(): Int; val p: String }` | `pub trait I { fn f(&self) -> i32; fn p(&self) -> String; }` and what Kotlin's values of it are (`Rc<dyn I>`: see [`super::hierarchy`]); its companion an object as a class's (`I.Companion`) |
 //! | `inner class C(…)` of `O` | a plain class holding `O`'s value (`__kz_outer`), made by `O`'s method `C(…)` (`o.C(…)`, `C(…)` in `O`); its members see `O`'s (`this@O`) after their own |
 //! | `class C<T>(…)`, `fun <T> f(…)` | Rust's type parameters, bounded by their uses (see [`super::generics`]) |
@@ -22,9 +23,13 @@
 //! `sealed` classes, the API's base classes — is [`super::hierarchy`]'s (stage 14 WPA), what a class's own Rust
 //! holds of it written here (its base part `__kz_super`, its constructor's call first in its initializer, the trait
 //! impls); an enum entry's body is an arm of its class's members' `match`es; a data class's body holds stored and
-//! delegated (`by lazy`) properties, `==` and `toString()` of its constructor's properties only. Operator
-//! functions, `equals`/`hashCode` overrides, accessors with backing fields and class delegates, composable members,
-//! and interfaces implemented by delegation (`I by value`) aren't translated yet (an error saying so).
+//! delegated (`by lazy`) properties, `==` and `toString()` of its constructor's properties only. (Stage 16) A
+//! composable member is a hidden composable of the object beside the class (generic as its class and itself are; an
+//! interface's or open class's through the trait's shared object, `composable_virtual`); a member extension a method
+//! taking the extended value first (`__kz_ext`; its properties their accessors' functions, `ext_property`); a class
+//! without a primary constructor made by its secondary ones (`: super(…)` first, then the class's initializers,
+//! then their bodies: `__kz_new_with`); a nested class's constructor called by its own name only where Kotlin sees
+//! that name (`nested_seen`).
 
 use super::names::{ident, is_pascal, snake};
 use super::resolve::*;
@@ -36,6 +41,10 @@ use crate::pos::Loc;
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote, quote_spanned};
 use std::collections::HashMap;
+
+mod enum_state;
+pub(crate) mod ext_property;
+pub(crate) mod rewrite;
 
 /// What a user's class-like declaration is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -164,6 +173,12 @@ pub(crate) struct ClassTable {
     pub refused_locals: Vec<Loc>,
     /// The object expressions made local classes (`find_locals`), by their start's offset: the classes' Rust names.
     pub local_objects: HashMap<usize, String>,
+    /// (stage 16) The function's locals such a class is given by its constructor (an object expression with a
+    /// generic function), by the expression's start's offset.
+    pub object_captures: HashMap<usize, Vec<Ident>>,
+    /// (stage 16) The superclass constructor's arguments a secondary constructor gives (`constructor(x: Int) :
+    /// super(x)`), read by the next `super_init` in place of the class header's.
+    pub super_args: Option<Vec<Arg>>,
 }
 
 /// The Rust name of a companion of the class `outer_rust`, named `name` (none: `Companion`).
@@ -224,7 +239,11 @@ fn find_in(d: &Decl, outer: Option<(&str, &str)>, own: bool, out: &mut Vec<Class
             };
             let companion = c.companion().map(|o| companion_rust(&rust, o.name.as_ref()));
             let inherit = super::hierarchy::Inherit::of(&c.modifiers, shape);
-            let c = &api_typed_overrides(c);
+            let mut c = api_typed_overrides(c);
+            // ((stage 16) its member extension properties: their accessors' functions, `ext_property`)
+            let ext_properties = ext_property::as_functions(&mut c.body);
+            ext_property::reads_as_calls(&mut c.body, &ext_properties);
+            let c = &c;
             out.push(ClassDecl {
                 info: UserClass {
                     kotlin: kotlin.clone(),
@@ -267,7 +286,13 @@ fn find_in(d: &Decl, outer: Option<(&str, &str)>, own: bool, out: &mut Vec<Class
                     inner: None,
                     fun_interface: false,
                 },
-                ast: ClassAst::Object(o.clone()),
+                ast: ClassAst::Object({
+                    // ((stage 16) its member extension properties: `ext_property`)
+                    let mut o = o.clone();
+                    let names = ext_property::as_functions(&mut o.body);
+                    ext_property::reads_as_calls(&mut o.body, &names);
+                    o
+                }),
                 outer: outer.map(|(_, r)| r.to_string()),
                 own,
             });
@@ -416,6 +441,60 @@ impl Gen<'_, '_> {
         }
         let rust = self.classes.names.get(kotlin)?;
         self.classes.classes.get(rust)
+    }
+
+    /// (stage 16) Whether a nested class's own name is seen where the generator is: in its outer class (and what that
+    /// holds), a direct subclass of it, a file importing it — elsewhere a call `Stroke(…)` is another's, the API's, not
+    /// `RatingStyle.Stroke`'s (C++ kompozc's 6bc4fbf/0704e5d point; a type of that name outside stays the nested one,
+    /// as the generator read Kotlin's names before).
+    pub(crate) fn nested_seen(&self, c: &UserClass) -> bool {
+        let Some(range) = self.decl_range else { return true };
+        // (its outermost class)
+        let mut top = self.classes.decls.iter().find(|d| d.info.rust == c.rust);
+        let mut outers = Vec::new();
+        while let Some(d) = top {
+            match &d.outer {
+                Some(o) => {
+                    outers.push(o.clone());
+                    top = self.classes.decls.iter().find(|x| x.info.rust == *o);
+                }
+                None => break,
+            }
+        }
+        let Some(top) = top else { return true };
+        if !top.own {
+            return false;
+        }
+        let at = class_loc(&top.ast);
+        if at.start.offset >= range.start.offset && at.end.offset <= range.end.offset {
+            return true;
+        }
+        // (imported by its outer's name: `import ….RatingStyle.Stroke`)
+        let short = c.kotlin.rsplit('.').next().unwrap_or(&c.kotlin);
+        let outer_kotlin = c.kotlin.rsplit_once('.').map_or("", |(o, _)| o);
+        let outer_name = outer_kotlin.rsplit('.').next().unwrap_or(outer_kotlin);
+        if self.file.imports.get(short).is_some_and(|(q, _)| q.last().is_some_and(|l| l.name == outer_name)) {
+            return true;
+        }
+        // (in a direct subclass of an outer class: the classes of the declaration being written, by their supertypes'
+        // names — not `ancestors`, which reads names through here)
+        let outer_names: Vec<&str> = outers
+            .iter()
+            .filter_map(|o| self.classes.classes.get(o))
+            .map(|o| o.kotlin.rsplit('.').next().unwrap_or(&o.kotlin))
+            .collect();
+        self.classes.decls.iter().filter(|d| d.own).any(|d| {
+            let l = class_loc(&d.ast);
+            let supers = match &d.ast {
+                ClassAst::Class(k) => &k.supers,
+                ClassAst::Object(o) => &o.supers,
+            };
+            l.start.offset >= range.start.offset
+                && l.end.offset <= range.end.offset
+                && supers
+                    .iter()
+                    .any(|s| s.ty.simple_name().is_some_and(|n| outer_names.contains(&super::last_segment(&n))))
+        })
     }
 
     /// Puts the local classes of the function at `loc` in scope until the guard is dropped.
@@ -910,7 +989,43 @@ impl Gen<'_, '_> {
             });
             let locals = local_names(f);
             for (supers, body, loc) in objects {
-                if !has_own_members(&body) || uses_names(&body, &locals) {
+                if !has_own_members(&body) {
+                    continue;
+                }
+                // ((stage 16) one with a generic function (Rust's closures can't be generic) or a member extension
+                // using the function's parameters and typed `val`s: a local class too, given them by its
+                // constructor)
+                let used: Vec<String> =
+                    locals.iter().filter(|n| uses_names(&body, std::slice::from_ref(*n))).cloned().collect();
+                // (and one with a member extension, `override fun DrawScope.draw()`: a class's member)
+                // (of the user's types only: an API interface's generic function is erased, `object_expr`)
+                let users = supers.iter().any(|s| {
+                    s.ty.simple_name().is_some_and(|n| {
+                        out.iter().any(|d| d.info.kotlin == n || d.info.kotlin.rsplit('.').next() == Some(n.as_str()))
+                    })
+                });
+                let generic = users
+                    && body.members.iter().any(|m| {
+                        matches!(m, Member::Decl(Decl::Function(g)) if !g.type_params.is_empty() || g.receiver.is_some())
+                    });
+                let captures = match (used.is_empty(), generic) {
+                    (true, _) => Vec::new(),
+                    (false, true) => match typed_captures(f, &used) {
+                        Some(c) => c,
+                        None => continue,
+                    },
+                    (false, false) => continue,
+                };
+                // ((stage 16) of a sealed type: no local class — Kotlin's error, the object expression's)
+                let sealed = supers.iter().any(|s| {
+                    s.ty.simple_name().is_some_and(|n| {
+                        out.iter().any(|d| {
+                            (d.info.kotlin == n || d.info.kotlin.rsplit('.').next() == Some(n.as_str()))
+                                && d.info.inherit == super::hierarchy::Inherit::Sealed
+                        })
+                    })
+                });
+                if sealed {
                     continue;
                 }
                 let class = Class {
@@ -919,13 +1034,37 @@ impl Gen<'_, '_> {
                     kind: ClassKind::Class,
                     name: Ident { name: "Object".into(), backticked: false, loc },
                     type_params: Vec::new(),
-                    primary_constructor: None,
+                    primary_constructor: (!captures.is_empty()).then(|| PrimaryConstructor {
+                        annotations: Vec::new(),
+                        modifiers: Modifiers::default(),
+                        params: captures
+                            .iter()
+                            .map(|(n, t)| ConstructorParam {
+                                property: Some(Mutability::Val),
+                                param: Param {
+                                    annotations: Vec::new(),
+                                    modifiers: Modifiers { list: vec![Modifier { kind: ModifierKind::Private, loc }] },
+                                    name: n.clone(),
+                                    ty: Some(t.clone()),
+                                    default: None,
+                                    read_by_default: false,
+                                    loc,
+                                },
+                            })
+                            .collect(),
+                        loc,
+                    }),
                     supers,
                     constraints: Vec::new(),
                     enum_entries: Vec::new(),
                     body,
                     loc,
                 };
+                if !captures.is_empty() {
+                    self.classes
+                        .object_captures
+                        .insert(loc.start.offset, captures.iter().map(|(n, _)| n.clone()).collect());
+                }
                 let start = self.hoist_local(&Decl::Class(Box::new(class)), &f.name.name, f.loc.start.offset, out);
                 // (no name of Kotlin's: its value's type only)
                 let rust = out[start].info.rust.clone();
@@ -1029,7 +1168,11 @@ impl Gen<'_, '_> {
                         ctor.ret = overlay::intern(&self_ty);
                         ctor.flags |= flags::NAMED;
                         out.push(ctor);
-                    } else if makes {
+                    } else if makes
+                        // ((stage 16) one made by its secondary constructors only: theirs, below)
+                        && !(k.primary_constructor.is_none()
+                            && members.iter().any(|m| matches!(m, Member::Constructor(_))))
+                    {
                         let mut ctor = item(&k.name.name, &c.rust, Kind::Function, "");
                         ctor.params = self.item_params(&params, None);
                         ctor.ret = overlay::intern(&self_ty);
@@ -1111,23 +1254,23 @@ impl Gen<'_, '_> {
                     let mut values = item("values", "values", Kind::Function, &c.rust);
                     values.ret = overlay::intern(&list);
                     out.push(values);
-                    // (an entry's own functions: methods only its body calls)
+                    // (an entry's own functions: methods only its body calls, under their hidden names; its own
+                    // properties and the overridden ones' values: `enum_state`)
+                    let k = &enum_state::renamed_entries(k);
                     for e in &k.enum_entries {
                         for m in e.body.iter().flat_map(|b| &b.members) {
                             let Member::Decl(Decl::Function(f)) = m else { continue };
                             if super::hierarchy::is_override(&f.modifiers) || f.receiver.is_some() {
                                 continue;
                             }
-                            let rust = entry_own_name(&e.name.name, &f.name.name);
-                            let mut it = item(&f.name.name, &rust, Kind::Method, &c.rust);
+                            let mut it = item(&f.name.name, &f.name.name, Kind::Method, &c.rust);
                             it.receiver = Receiver::Value;
                             it.params = self.item_params(&f.params, None);
-                            let mut g = (**f).clone();
-                            g.name.name = rust.clone();
-                            it.ret = overlay::intern(&self.member_ret_text(&g, &cx));
+                            it.ret = overlay::intern(&self.member_ret_text(f, &cx));
                             out.push(it);
                         }
                     }
+                    out.extend(self.enum_hidden_items(k, &c.rust, &cx));
                     let mut value_of = item("valueOf", "value_of", Kind::Function, &c.rust);
                     value_of.params = overlay::intern_params(vec![index::Param {
                         rust: "value",
@@ -1142,7 +1285,8 @@ impl Gen<'_, '_> {
                     if let Some(p) = &k.primary_constructor {
                         for cp in p.params.iter().filter(|cp| cp.property.is_some()) {
                             let ty = cp.param.ty.as_ref().map(|t| self.value_type_text(t)).unwrap_or_default();
-                            let mut it = self.property_item(&cp.param.name.name, &c.rust, &ty, false);
+                            let var = cp.property == Some(Mutability::Var);
+                            let mut it = self.property_item(&cp.param.name.name, &c.rust, &ty, var);
                             it.receiver = Receiver::Value;
                             out.push(it);
                         }
@@ -1162,6 +1306,34 @@ impl Gen<'_, '_> {
                     // (a trait's method takes its values as they are: no `impl Into<…>`, which a trait object can't)
                     let in_trait = (mowner != c.rust || c.shape == Shape::Interface).then_some(&cx);
                     it.params = self.item_params(&f.params, in_trait);
+                    it.ret = overlay::intern(&self.member_ret_text(f, &cx));
+                    if f.params.iter().any(|p| p.default.is_some()) {
+                        it.flags |= flags::NAMED;
+                    }
+                    if f.is_suspend() {
+                        it.flags |= flags::SUSPEND;
+                    }
+                    out.push(it);
+                }
+                // ((stage 16) a member extension, `fun Point.scaled()`: a method of the class whose first parameter is
+                // the value it extends, lent — what a call on that value in the class's scope finds, `p.scaled()`)
+                Decl::Function(f) if f.type_params.is_empty() && !f.is_kompozable() => {
+                    let Some(r) = &f.receiver else { continue };
+                    let rust = self.member_fn_rust(&c.rust, f);
+                    let mut it = item(&f.name.name, &rust, Kind::Method, &mowner);
+                    it.receiver = if c.shape == Shape::Enum { Receiver::Value } else { Receiver::Ref };
+                    let in_trait = (mowner != c.rust || c.shape == Shape::Interface).then_some(&cx);
+                    let rt = self.quiet(|g| g.rust_type(r, TypePos::Value)).to_string();
+                    let mut params = vec![index::Param {
+                        rust: "__kz_ext",
+                        kotlin: "this",
+                        ty: overlay::intern(&format!("& {rt}")),
+                        default: index::Default::None,
+                        vararg: false,
+                        lambda: None,
+                    }];
+                    params.extend(self.item_params(&f.params, in_trait).iter().cloned());
+                    it.params = overlay::intern_params(params);
                     it.ret = overlay::intern(&self.member_ret_text(f, &cx));
                     if f.params.iter().any(|p| p.default.is_some()) {
                         it.flags |= flags::NAMED;
@@ -1419,6 +1591,14 @@ impl Gen<'_, '_> {
 
     fn write_class(&mut self, d: &ClassDecl) -> TokenStream {
         use super::hierarchy::Inherit;
+        // ((stage 16) an `expect` class or object: its `actual` one is the class, elsewhere — nothing written)
+        let modifiers = match &d.ast {
+            ClassAst::Class(c) => &c.modifiers,
+            ClassAst::Object(o) => &o.modifiers,
+        };
+        if modifiers.has(ModifierKind::Expect) {
+            return TokenStream::new();
+        }
         let _locals = self.enter_locals_of(&d.info.rust);
         let serializable = self.serializable_class(d);
         let parcelable = self.parcelable_class(d);
@@ -1461,9 +1641,13 @@ impl Gen<'_, '_> {
             let mut values = Vec::new();
             for p in c.primary_constructor.iter().flat_map(|p| p.params.iter()) {
                 let Some(ty) = &p.param.ty else { return quote!() };
+                // ((stage 16) kotlin-parcelize's error: it writes the constructor's properties)
                 if p.property.is_none() {
-                    return self
-                        .later(p.param.loc, "a `@Parcelize` class's constructor parameter that isn't a property");
+                    self.error(
+                        p.param.loc,
+                        "a `@Parcelize` class's constructor parameter must be a `val` or `var` (kotlin-parcelize's rule)",
+                    );
+                    return quote!();
                 }
                 let t = self.rust_type(ty, TypePos::Value);
                 values.push(quote_spanned!(span=> <#t as #rt::Saveable>::restore(&__kz_parcel.read_value())?));
@@ -1474,23 +1658,70 @@ impl Gen<'_, '_> {
             }
         } else {
             // (the companion `CREATOR : Parcelable.Creator<P>` (or `<P?>`) the class's own)
-            let Some(companion) = c.companion() else {
-                return self.later(c.loc, "a `Parcelable` class without its `CREATOR` companion (nor `@Parcelize`)");
+            let creator_of = |supers: &[SuperType]| {
+                supers.iter().find_map(|s| {
+                    let TypeKind::Named(segs) = &s.ty.kind else { return None };
+                    (segs.last().is_some_and(|l| l.name.name == "Creator")).then(|| segs.last().cloned()).flatten()
+                })
             };
-            let creator = companion.supers.iter().find_map(|s| {
-                let TypeKind::Named(segs) = &s.ty.kind else { return None };
-                (segs.last().is_some_and(|l| l.name.name == "Creator")).then(|| segs.last().cloned()).flatten()
+            let companion = c.companion();
+            let creator = companion.and_then(|o| creator_of(&o.supers));
+            // ((stage 16) Java's form, a companion's `@JvmField val CREATOR = object : Parcelable.Creator<P> { … }`:
+            // that object's)
+            let creator_property = companion.and_then(|o| {
+                o.body.members.iter().find_map(|m| match m {
+                    Member::Decl(Decl::Property(p)) => match (&p.binding, &p.init) {
+                        (Binding::Name(n), PropertyInit::Value(e)) if n.name == "CREATOR" => {
+                            let made = match &e.kind {
+                                ExprKind::Object { supers, .. } => creator_of(supers),
+                                _ => None,
+                            };
+                            let typed = p.ty.as_ref().and_then(|t| match &t.kind {
+                                TypeKind::Named(segs) if segs.last().is_some_and(|l| l.name.name == "Creator") => {
+                                    segs.last().cloned()
+                                }
+                                _ => None,
+                            });
+                            Some((n.clone(), typed.or(made)))
+                        }
+                        _ => None,
+                    },
+                    _ => None,
+                })
             });
-            let Some(creator) = creator else {
-                return self
-                    .later(companion.loc, "a `Parcelable` class's companion that isn't its `Parcelable.Creator`");
-            };
-            let nullable = matches!(creator.args.first(), Some(TypeArg::Type { ty, .. }) if ty.nullable);
-            let flatten = if nullable { quote_spanned!(span=> .flatten()) } else { quote!() };
-            quote_spanned! {span=>
-                #kt::restore_parcelable(__kz_saved, |__kz_parcel| {
-                    #kt::ParcelableCreator::create_from_parcel(&#name::Companion, __kz_parcel)
-                })#flatten
+            match (creator, creator_property) {
+                (Some(creator), _) => {
+                    let nullable = matches!(creator.args.first(), Some(TypeArg::Type { ty, .. }) if ty.nullable);
+                    let flatten = if nullable { quote_spanned!(span=> .flatten()) } else { quote!() };
+                    quote_spanned! {span=>
+                        #kt::restore_parcelable(__kz_saved, |__kz_parcel| {
+                            #kt::ParcelableCreator::create_from_parcel(&#name::Companion, __kz_parcel)
+                        })#flatten
+                    }
+                }
+                (None, Some((n, creator))) => {
+                    let nullable = creator
+                        .as_ref()
+                        .is_some_and(|c| matches!(c.args.first(), Some(TypeArg::Type { ty, .. }) if ty.nullable));
+                    let flatten = if nullable { quote_spanned!(span=> .flatten()) } else { quote!() };
+                    let getter = ident(&snake(&n.name), span);
+                    quote_spanned! {span=>
+                        #kt::restore_parcelable(__kz_saved, |__kz_parcel| {
+                            #kt::ParcelableCreator::create_from_parcel(&*#name::Companion.#getter(), __kz_parcel)
+                        })#flatten
+                    }
+                }
+                // ((stage 16) no `CREATOR`: Kotlin compiles it, Android's unparceling throws — so does its restore)
+                (None, None) => {
+                    let message = format!(
+                        "Parcelable protocol requires a Parcelable.Creator object called CREATOR on class {}",
+                        d.info.kotlin
+                    );
+                    quote_spanned! {span=>
+                        let _ = __kz_saved;
+                        #kt::panic_kt("BadParcelableException", #message)
+                    }
+                }
             }
         };
         quote_spanned! {span=>
@@ -1530,11 +1761,14 @@ impl Gen<'_, '_> {
                 let (mut saves, mut restores, mut elements) = (Vec::new(), Vec::new(), Vec::new());
                 for p in &params {
                     let Some(ty) = &p.param.ty else { return quote!() };
+                    // ((stage 16) kotlinx.serialization's error: it serializes the constructor's properties)
                     if p.property.is_none() {
-                        return self.later(
+                        self.error(
                             p.param.loc,
-                            "a `@Serializable` class's constructor parameter that isn't a property",
+                            "a `@Serializable` class's constructor parameter must be a `val` or `var` \
+                             (kotlinx.serialization's rule)",
                         );
+                        return quote!();
                     }
                     let key = p.param.name.name.clone();
                     let getter = ident(&snake(&key), span);
@@ -1627,9 +1861,16 @@ impl Gen<'_, '_> {
                 | ModifierKind::Open
                 | ModifierKind::Abstract
                 | ModifierKind::Sealed
-                | ModifierKind::Inner => {}
+                | ModifierKind::Inner
+                // ((stage 16) `inline class`: Kotlin's older `value class`; `actual`: the class as written (an
+                // `expect` one isn't written: `write_class`))
+                | ModifierKind::Inline
+                | ModifierKind::Actual
+                | ModifierKind::Expect => {}
+                // ((stage 16) a nested class's `protected`: its outer class's and their subclasses', the crate's here)
+                ModifierKind::Protected if d.outer.is_some() => {}
                 _ => {
-                    self.later(m.loc, &format!("`{}` on a class", m.kind.keyword()));
+                    not_applicable(self, m, if d.outer.is_some() { "a nested class" } else { "a top-level class" });
                     ok = false;
                 }
             }
@@ -1701,8 +1942,9 @@ impl Gen<'_, '_> {
     pub(crate) fn class_vis(&mut self, m: &Modifiers, loc: Loc) -> TokenStream {
         let span = self.span(loc);
         match m.visibility() {
-            // (a private class is the file's: the Rust module's)
-            Visibility::Private => quote_spanned!(span=> pub(crate)),
+            // (a private class is the file's: the Rust module's; (stage 16) a nested `protected` one its outer
+            // class's and their subclasses', the crate's — a top-level one is an error of its declaration's)
+            Visibility::Private | Visibility::Protected => quote_spanned!(span=> pub(crate)),
             _ => self.visibility(m, loc),
         }
     }
@@ -2070,7 +2312,7 @@ impl Gen<'_, '_> {
                 }
                 Member::Decl(Decl::Property(p)) => {
                     let Binding::Name(n) = &p.binding else {
-                        self.later(p.loc, "a destructuring member");
+                        self.destructuring_member(p.loc);
                         continue;
                     };
                     if p.getter.is_some() && matches!(p.init, PropertyInit::None) {
@@ -2268,11 +2510,9 @@ impl Gen<'_, '_> {
                     self.scopes = saved;
                 }
                 Member::Decl(Decl::Class(_) | Decl::Object(_) | Decl::TypeAlias(_)) => {}
-                Member::Decl(d) => {
-                    self.later(d.loc(), "this member");
-                }
+                Member::Decl(Decl::Failed { .. }) => {}
                 Member::Constructor(s) => {
-                    methods.push(self.secondary_ctor(s, &cx, &c.name.name));
+                    methods.push(self.secondary_ctor(s, &cx, &c.name.name, d));
                 }
             }
         }
@@ -2552,6 +2792,12 @@ impl Gen<'_, '_> {
         }
     }
 
+    /// (stage 16) `val (a, b) = …` as a class's member: Kotlin's destructuring declarations are local ones only.
+    pub(crate) fn destructuring_member(&mut self, loc: Loc) -> TokenStream {
+        self.error(loc, "a destructuring declaration is a local one only, not a member (Kotlin's rule)");
+        quote!()
+    }
+
     /// A member's visibility: `pub`, `pub(crate)`, private (Kotlin's `private` member: the class's, Rust's module's).
     fn member_vis(&mut self, m: &Modifiers, loc: Loc) -> TokenStream {
         let span = self.span(loc);
@@ -2572,7 +2818,11 @@ impl Gen<'_, '_> {
         let Binding::Name(n) = &p.binding else { return quote!() };
         let Some(g) = &p.getter else { return quote!() };
         let Some(body) = &g.body else {
-            self.later(p.loc, "a property without a value");
+            // ((stage 16) `val x: Int get` (an annotated default getter) with nothing to give: Kotlin's error)
+            self.error(
+                n.loc,
+                format!("`{}` must be initialized, have a getter's body or be abstract (Kotlin's rule)", n.name),
+            );
             return quote!();
         };
         let f = Function {
@@ -2607,14 +2857,75 @@ impl Gen<'_, '_> {
     /// clone of its handle, or its value) and the parameters, restartable as a composable function is, beside the
     /// class; the method `Content(…)` calls it (`state.Content()` in a composable).
     fn composable_member(&mut self, f: &Function, cx: &MemberCx) -> TokenStream {
-        let span = self.span(f.loc);
-        if !index::generics(&cx.owner).unwrap_or_default().is_empty() || !f.type_params.is_empty() {
-            return self.later(f.loc, "a composable member function of a generic class or with type parameters");
-        }
+        // ((stage 16) of an interface or an open class: the trait's method, `composable_virtual`)
         if cx.shape == Shape::Interface || self.user_class_rust(&cx.owner).is_none() {
-            return self.later(f.loc, "a composable member function of an interface or an open class");
+            return self.composable_virtual(f, cx, &cx.owner).into_iter().collect();
         }
-        let inline = f.modifiers.has(ModifierKind::Inline);
+        self.composable_parts(f, cx, None).1
+    }
+
+    /// (stage 16) A composable member of a trait (an interface's, an open class's `XOpen`), `@Composable fun
+    /// Content()`: an abstract one the trait's `#[track_caller]` method, one with a body a hidden composable of the
+    /// object as Kotlin's virtual call has it — the trait's shared object (`Rc<dyn X>`, from `__kz_shared_x`, which
+    /// every class implementing the trait gives) — called by the trait's hidden method (what overrides and
+    /// `super` reach) and the method calling that. Not restartable on its own, as Compose's open composables aren't.
+    pub(crate) fn composable_virtual(&mut self, f: &Function, cx: &MemberCx, owner: &str) -> Vec<TokenStream> {
+        let span = self.span(f.loc);
+        let caller = quote_spanned!(span=> #[track_caller]);
+        let rust = self.member_fn_rust(&cx.owner, f);
+        if f.body.is_none() {
+            let decl = self.trait_fn(f, cx, &rust, false);
+            return vec![quote!(#caller #decl)];
+        }
+        let (hidden, _, method_sig) = self.composable_parts(f, cx, Some(owner));
+        let Some((params, ret, names)) = method_sig else { return Vec::new() };
+        let rt = respan(self.rt().clone(), span);
+        let kz_types = self.types_arg(span);
+        let shared = format_ident!("__kz_shared_{}", super::hierarchy::type_snake(owner), span = span);
+        let hidden_m = ident(&Self::hidden_name(owner, &rust), span);
+        let i = self.name_ident(&rust, f.name.loc);
+        let mut out = vec![quote_spanned! {span=>
+            #[doc(hidden)]
+            #caller
+            fn #hidden_m(&self, #(#params),*) #ret {
+                let __kz_receiver = self.#shared();
+                #rt::kompozable_block!(#kz_types { #hidden(__kz_receiver, #(#names = #names),*) })
+            }
+        }];
+        if !super::hierarchy::is_override(&f.modifiers) {
+            out.push(quote_spanned!(span=> #caller fn #i(&self, #(#params),*) #ret { self.#hidden_m(#(#names),*) }));
+        }
+        out
+    }
+
+    /// A composable member's hidden composable (beside the class, `side_items`) and the method calling it; of a
+    /// trait (`virtual_of`), the hidden composable takes the trait's shared object and, instead of the method, its
+    /// trait signature's parameters, result and parameter names are given.
+    #[allow(clippy::type_complexity)]
+    fn composable_parts(
+        &mut self,
+        f: &Function,
+        cx: &MemberCx,
+        virtual_of: Option<&str>,
+    ) -> (proc_macro2::Ident, TokenStream, Option<(Vec<TokenStream>, TokenStream, Vec<proc_macro2::Ident>)>) {
+        let span = self.span(f.loc);
+        // ((stage 16) of a generic class, or generic itself: the hidden composable has the class's type parameters,
+        // then its own; the method its own)
+        let decl = match virtual_of {
+            Some(t) => self.classes.decls.iter().find(|d| d.info.members_trait().as_deref() == Some(t)).cloned(),
+            None => self.decl_of(&cx.owner),
+        };
+        let (class_generics, owner_args) = match &decl {
+            Some(d) => {
+                let (g, u, _) = self.class_generics(d, span);
+                (g, u)
+            }
+            None => (quote!(), quote!()),
+        };
+        self.collect_stars();
+        let fn_generics = self.fn_generics(f, span);
+        let hidden_generics = merge_generics(&class_generics, &fn_generics, span);
+        let inline = f.modifiers.has(ModifierKind::Inline) || virtual_of.is_some();
         let unit = f.result.as_ref().is_none_or(|t| self.ty_of(t) == Ty::Unit);
         let restartable = !inline && unit;
         self.fun = FnState { kompozable: true, nullable_result: false, shared_result: None, result: None };
@@ -2643,9 +2954,14 @@ impl Gen<'_, '_> {
         };
         let body = match &f.body {
             Some(FunctionBody::Block(b)) => self.fn_block(b, unit),
-            Some(FunctionBody::Expr(e)) => {
+            Some(FunctionBody::Expr(e)) if unit => {
                 let s = self.stmt_expr(e);
                 quote!(#s;)
+            }
+            // ((stage 16) one giving a value, `fun label(): String = stringResource(…)`: its value)
+            Some(FunctionBody::Expr(e)) => {
+                let nullable = f.result.as_ref().is_some_and(|t| t.nullable);
+                self.value_want(e, super::expr::Want { some: nullable, result: true, ..Default::default() })
             }
             None => {
                 self.error(f.name.loc, "a function here needs a body");
@@ -2657,7 +2973,15 @@ impl Gen<'_, '_> {
         let kz_types = self.types_arg(span);
         let lets = self.member_lets(cx, span).to_string().replace("self.", "__kz_this.");
         let lets: TokenStream = respan(lets.parse().unwrap_or_default(), span);
-        let owner = proc_macro2::Ident::new(&cx.owner, span);
+        let owner_ident = proc_macro2::Ident::new(&cx.owner, span);
+        // (a trait's: its shared object, as Kotlin's values of it are)
+        let owner = match virtual_of {
+            Some(t) => {
+                let t = proc_macro2::Ident::new(t, span);
+                quote_spanned!(span=> ::std::rc::Rc<dyn #t #owner_args>)
+            }
+            None => quote_spanned!(span=> #owner_ident #owner_args),
+        };
         let hidden = format_ident!("__kz_member_{}_{}", cx.owner, f.name.name, span = span);
         // ((stage 14 LISTS) a camelCase one — `fun toLayoutType(): NavigationSuiteType` of an enum — snake_case, as its
         // calls write it; a PascalCase one as written)
@@ -2678,7 +3002,7 @@ impl Gen<'_, '_> {
             #allow
             #attr
             #[doc(hidden)]
-            #vis fn #hidden(__kz_this: #owner, #(#params),*) #ret {
+            #vis fn #hidden #hidden_generics (__kz_this: #owner, #(#params),*) #ret {
                 #[allow(unused_imports)]
                 use #kt::ext::*;
                 #lets
@@ -2697,18 +3021,24 @@ impl Gen<'_, '_> {
                 t
             })
             .collect();
-        quote_spanned! {span=>
+        if virtual_of.is_some() {
+            let (tparams, tret) = self.trait_signature(f, cx);
+            let ps: Vec<TokenStream> = tparams.iter().map(|(n, t)| quote_spanned!(span=> #n: #t)).collect();
+            return (hidden, quote!(), Some((ps, tret, names)));
+        }
+        let method = quote_spanned! {span=>
             #[track_caller]
-            #vis fn #name(#recv, #(#mparams),*) #ret {
+            #vis fn #name #fn_generics (#recv, #(#mparams),*) #ret {
                 let __kz_receiver = #this;
                 #rt::kompozable_block!(#kz_types { #hidden(__kz_receiver, #(#names = #names),*) })
             }
-        }
+        };
+        (hidden, method, None)
     }
 
-    /// [`member_fn`](Self::member_fn), its body `given` where there is one (an enum class's `match` of its entries).
-    pub(crate) fn member_fn_with(&mut self, f: &Function, cx: &MemberCx, given: Option<TokenStream>) -> TokenStream {
-        let span = self.span(f.loc);
+    /// The modifiers a member function may have (a class's, an interface's, an open class's); the others are
+    /// Kotlin's errors.
+    pub(crate) fn check_member_fn_modifiers(&mut self, f: &Function) {
         for m in &f.modifiers.list {
             match m.kind {
                 ModifierKind::Public
@@ -2722,22 +3052,45 @@ impl Gen<'_, '_> {
                 | ModifierKind::Override
                 // ((stage 14 WPB) see `operators`)
                 | ModifierKind::Operator
-                | ModifierKind::Infix => {}
-                _ => {
-                    self.later(m.loc, &format!("`{}` on a member function", m.kind.keyword()));
-                }
+                | ModifierKind::Infix
+                // ((stage 16) `protected`: `member_vis`; `actual`: as written; `tailrec`: a loop, `tailrec`)
+                | ModifierKind::Protected
+                | ModifierKind::Actual
+                | ModifierKind::Tailrec => {}
+                ModifierKind::External => self.error(
+                    m.loc,
+                    "an `external` member function has no body KompozR can call (a JNI method's): a Rust function of \
+                     the module is a top-level `external fun`",
+                ),
+                _ => not_applicable(self, m, "a member function"),
             }
         }
+    }
+
+    /// [`member_fn`](Self::member_fn), its body `given` where there is one (an enum class's `match` of its entries).
+    pub(crate) fn member_fn_with(&mut self, f: &Function, cx: &MemberCx, given: Option<TokenStream>) -> TokenStream {
+        let span = self.span(f.loc);
+        // ((stage 16) its tail calls of itself a loop, `tailrec`)
+        if f.modifiers.has(ModifierKind::Tailrec) {
+            return self.member_fn_with(&super::tailrec::rewrite(f), cx, given);
+        }
+        self.check_member_fn_modifiers(f);
         if f.is_kompozable() {
             return self.composable_member(f, cx);
         }
         // ((stage 14 WPD) a member extension, `override fun SceneStrategyScope<T>.calculateScene(…)`: its receiver an
         // API type's value lent (`&SceneStrategyScope<T>`), the parameter `__kz_ext` before the others, the innermost
         // implicit receiver of its body)
-        let ext = match &f.receiver {
-            Some(r) if !r.nullable && r.simple_name().is_some_and(|n| self.user_class(&n).is_none()) => Some(r.clone()),
-            Some(r) => return self.later(r.loc, "a member extension function of a nullable type or the crate's class"),
-            None => None,
+        // ((stage 16) of the crate's class or a nullable type too: its value lent, `&Point`, `&Option<String>`)
+        let ext = f.receiver.clone();
+        // ((stage 16) a nullable one's `this`, smart-cast as a local: `this_name`)
+        let nullable_ext = ext.as_ref().is_some_and(|r| r.nullable);
+        let renamed;
+        let f = if nullable_ext {
+            renamed = super::this_name::renamed(f);
+            &renamed
+        } else {
+            f
         };
         let suspend = f.is_suspend();
         // ((stage 14 M3NODE) an override of the API's method giving a boxed trait object Kotlin writes as an interface
@@ -2775,6 +3128,9 @@ impl Gen<'_, '_> {
                 by_mut: false,
                 owned_used: ext_owned.clone(),
             });
+            if nullable_ext {
+                self.declare("this", "__kz_ext".into(), LocalKind::Param, self.ty_of(r));
+            }
             let i = proc_macro2::Ident::new("__kz_ext", span);
             // ((stage 14 M3NODE) a drawing object Rust lends mutably, `override fun ContentDrawScope.draw()` of a
             // `DrawModifierNode`: `&mut`, as the trait's method takes it)
@@ -2931,7 +3287,7 @@ impl Gen<'_, '_> {
 
     /// A secondary constructor: `C::__kz_ctorN(…)`, the primary constructor (`: this(…)`) then its body run on the
     /// object.
-    fn secondary_ctor(&mut self, s: &SecondaryConstructor, cx: &MemberCx, class: &str) -> TokenStream {
+    fn secondary_ctor(&mut self, s: &SecondaryConstructor, cx: &MemberCx, class: &str, d: &ClassDecl) -> TokenStream {
         let span = self.span(s.loc);
         let n = match self.classes.decls.iter().find(|d| d.info.rust == cx.owner).map(|d| &d.ast) {
             Some(ClassAst::Class(k)) => {
@@ -2939,9 +3295,20 @@ impl Gen<'_, '_> {
             }
             _ => 0,
         };
-        if s.delegation.as_ref().is_some_and(|d| d.to_super) {
-            return self.later(s.loc, "a constructor delegating to `super`");
+        // ((stage 16) of a class without a primary constructor: its superclass's constructor (`: super(…)`, else
+        // `super()`) on the object made empty, then the class's initializers, then its body — Kotlin's order)
+        let decl = Some(d.clone());
+        let no_primary =
+            matches!(decl.as_ref().map(|d| &d.ast), Some(ClassAst::Class(k)) if k.primary_constructor.is_none());
+        let to_super = s.delegation.as_ref().is_some_and(|d| d.to_super);
+        if to_super && !no_primary {
+            self.error(
+                s.loc,
+                "a class with a primary constructor is made by it: delegate to `this(…)` (Kotlin's rule)",
+            );
+            return quote!();
         }
+        let super_path = no_primary && s.delegation.as_ref().is_none_or(|d| d.to_super);
         let owner = proc_macro2::Ident::new(&cx.owner, span);
         let ctor = format_ident!("__kz_ctor{n}", span = span);
         let body_fn = format_ident!("__kz_ctor_body{n}", span = span);
@@ -2969,10 +3336,50 @@ impl Gen<'_, '_> {
             },
             loc: s.loc,
         };
-        let made = self.value(&primary);
         let kt = self.kt(span);
         let rt = respan(self.rt().clone(), span);
         let kz_types = self.types_arg(span);
+        let mut super_fn = quote!();
+        let made = if super_path {
+            // (the superclass's part made by a hidden method of the object, its parameters in scope)
+            let super_name = format_ident!("__kz_super{n}", span = span);
+            let value_params: Vec<TokenStream> = s
+                .params
+                .iter()
+                .map(|p| {
+                    let i = ident(&snake(&p.name.name), span);
+                    let t = p.ty.as_ref().map(|t| self.rust_type(t, TypePos::Value)).unwrap_or_default();
+                    quote_spanned!(span=> #i: #t)
+                })
+                .collect();
+            self.enter_member(cx, class, true);
+            for p in &s.params {
+                let ty = p.ty.as_ref().map(|t| self.ty_of(t)).unwrap_or(Ty::Unknown);
+                self.declare_at(&p.name, snake(&p.name.name), LocalKind::Param, ty);
+            }
+            self.classes.super_args = Some(s.delegation.as_ref().map(|d| d.args.clone()).unwrap_or_default());
+            let init = match &decl {
+                Some(d) => self.super_init(d, quote_spanned!(span=> self), super::hierarchy::Place::Plain, span),
+                None => quote!(),
+            };
+            self.classes.super_args = None;
+            let lets = self.member_lets(cx, span);
+            super_fn = quote_spanned! {span=>
+                #[doc(hidden)]
+                #[allow(unused_variables)]
+                fn #super_name(&self, #(#value_params),*) {
+                    #[allow(unused_imports)]
+                    use #kt::ext::*;
+                    #lets
+                    #rt::named_args!(#kz_types { #init })
+                }
+            };
+            quote_spanned! {span=>
+                #owner::__kz_new_with(|__kz_o: &#owner| __kz_o.#super_name(#(::core::clone::Clone::clone(&#names)),*))
+            }
+        } else {
+            self.value(&primary)
+        };
         let body = match &s.body {
             Some(b) => {
                 let value_params: Vec<TokenStream> = s
@@ -3016,6 +3423,7 @@ impl Gen<'_, '_> {
                 #call_body
                 __kz_this
             }
+            #super_fn
             #body
         }
     }
@@ -3149,7 +3557,11 @@ impl Gen<'_, '_> {
             };
             self.declare_at(&cp.param.name, snake(&cp.param.name.name), LocalKind::Param, ty);
         }
-        let super_init = self.super_init(d, quote_spanned!(span=> self), Place::Plain, span);
+        // ((stage 16) without a primary constructor, made by secondary ones: the superclass's part theirs)
+        let by_secondaries =
+            c.primary_constructor.is_none() && c.body.members.iter().any(|m| matches!(m, Member::Constructor(_)));
+        let super_init =
+            if by_secondaries { quote!() } else { self.super_init(d, quote_spanned!(span=> self), Place::Plain, span) };
         // ((stage 14 WPB) an exception class: the message and cause its base is given, first)
         let overrides_to_string =
             c.body.members.iter().any(
@@ -3203,14 +3615,12 @@ impl Gen<'_, '_> {
                 Member::Constructor(s) => {
                     let saved = std::mem::take(&mut self.scopes);
                     let saved_r = std::mem::take(&mut self.receivers);
-                    methods.push(self.secondary_ctor(s, &cx, &c.name.name));
+                    methods.push(self.secondary_ctor(s, &cx, &c.name.name, d));
                     self.scopes = saved;
                     self.receivers = saved_r;
                 }
                 Member::Decl(Decl::Class(_) | Decl::Object(_) | Decl::TypeAlias(_)) => {}
-                Member::Decl(d) => {
-                    self.later(d.loc(), "this member");
-                }
+                Member::Decl(Decl::Failed { .. }) => {}
             }
         }
         methods.extend(self.inner_ctors(info));
@@ -3251,7 +3661,22 @@ impl Gen<'_, '_> {
         } else {
             quote!()
         };
-        let ctor_fn = if outer.is_some() {
+        // ((stage 16) a secondary constructor's object: made empty, its superclass's part made by `made`, then the
+        // class's initializers)
+        let new_with = if by_secondaries && outer.is_none() {
+            quote_spanned! {span=>
+                #[doc(hidden)]
+                #vis fn __kz_new_with(made: impl ::core::ops::FnOnce(&#name #g_use)) -> #name #g_use {
+                    let __kz_this = #name { __kz_this: ::std::rc::Rc::new(#fields_ty { #(#empty),* }) };
+                    made(&__kz_this);
+                    __kz_this.__kz_init();
+                    __kz_this
+                }
+            }
+        } else {
+            quote!()
+        };
+        let ctor_fn = if outer.is_some() || by_secondaries {
             quote!()
         } else {
             quote_spanned! {span=>
@@ -3293,6 +3718,7 @@ impl Gen<'_, '_> {
                     __kz_this.__kz_init(#(#names),*);
                     __kz_this
                 }
+                #new_with
                 #default_new
                 #[doc(hidden)]
                 #[allow(unused_variables)]
@@ -3390,7 +3816,7 @@ impl Gen<'_, '_> {
         place: TokenStream,
     ) -> Option<(TokenStream, TokenStream, TokenStream, Option<TokenStream>)> {
         let Binding::Name(n) = &p.binding else {
-            self.later(p.loc, "a destructuring member");
+            self.destructuring_member(p.loc);
             return None;
         };
         let pspan = self.span(p.loc);
@@ -3453,10 +3879,13 @@ impl Gen<'_, '_> {
                 | ModifierKind::Private
                 | ModifierKind::Internal
                 | ModifierKind::Data
-                | ModifierKind::Companion => {}
-                _ => {
-                    self.later(m.loc, &format!("`{}` on an object", m.kind.keyword()));
-                }
+                | ModifierKind::Companion
+                // ((stage 16) `actual`: as written; `final`: what an object is anyway)
+                | ModifierKind::Actual
+                | ModifierKind::Final => {}
+                // ((stage 16) a nested object's `protected`: the crate's, as a nested class's)
+                ModifierKind::Protected if d.outer.is_some() => {}
+                _ => not_applicable(self, m, if d.outer.is_some() { "a nested object" } else { "a top-level object" }),
             }
         }
         if self.supers_of(d).len() < o.supers.len() {
@@ -3532,9 +3961,7 @@ impl Gen<'_, '_> {
                     self.receivers = saved_r;
                 }
                 Member::Decl(Decl::Class(_) | Decl::Object(_) | Decl::TypeAlias(_)) => {}
-                Member::Decl(d) => {
-                    self.later(d.loc(), "this member");
-                }
+                Member::Decl(Decl::Failed { .. }) => {}
                 Member::Constructor(s) => {
                     self.error(s.loc, "an object has no constructors");
                 }
@@ -3617,23 +4044,50 @@ impl Gen<'_, '_> {
         }
     }
     /// An enum class (see the module's doc): its entries' bodies are arms of its members' `match`es (an entry's
-    /// override; the class's own member for the others), its interfaces implemented through them.
+    /// override; the class's own member for the others), its interfaces implemented through them; its state, where
+    /// it has some, a table of the entries' objects (`enum_state`).
     fn enum_class(&mut self, c: &Class, d: &ClassDecl) -> TokenStream {
         use super::hierarchy::Place;
         let info = &d.info;
         let span = self.span(c.loc);
         for m in &c.modifiers.list {
-            if !matches!(m.kind, ModifierKind::Public | ModifierKind::Private | ModifierKind::Internal) {
-                self.later(m.loc, &format!("`{}` on an enum class", m.kind.keyword()));
+            match m.kind {
+                ModifierKind::Public | ModifierKind::Private | ModifierKind::Internal | ModifierKind::Actual => {}
+                // (a nested one's: the class's and its subclasses' — the crate's here)
+                ModifierKind::Protected if d.outer.is_some() => {}
+                // (an `expect` declaration: the `actual` one, another source set's, is the enum)
+                ModifierKind::Expect => return quote!(),
+                ModifierKind::Protected => {
+                    self.error(m.loc, "`protected` isn't allowed on a top-level enum class (Kotlin's rule)");
+                }
+                _ => {
+                    self.error(m.loc, format!("`{}` isn't allowed on an enum class (Kotlin's rule)", m.kind.keyword()));
+                }
             }
         }
-        if let Some(s) = c.supers.iter().find(|s| {
-            s.ty.simple_name().and_then(|n| self.super_kind(&n)).is_none_or(|k| {
-                !matches!(k, super::hierarchy::SuperKind::Interface(_) | super::hierarchy::SuperKind::Api(_))
-            })
-        }) {
-            return self.later(s.loc, "an enum class's supertype that isn't an interface");
+        for s in &c.supers {
+            match s.ty.simple_name().and_then(|n| self.super_kind(&n)) {
+                Some(super::hierarchy::SuperKind::Interface(_) | super::hierarchy::SuperKind::Api(_)) => {}
+                Some(_) => {
+                    self.error(
+                        s.loc,
+                        "an enum class can't extend a class (Kotlin's rule): it implements interfaces only",
+                    );
+                    return quote!();
+                }
+                None => {
+                    self.error(
+                        s.loc,
+                        format!("`{}` isn't an interface KompozR knows", s.ty.simple_name().unwrap_or_default()),
+                    );
+                    return quote!();
+                }
+            }
         }
+        // (the entries' own members under their hidden names)
+        let c = &enum_state::renamed_entries(c);
+        let stateful = enum_state::needs_state(c);
+        let overridden = enum_state::overridden_stored(c);
         let kt = self.kt(span);
         let rt = respan(self.rt().clone(), span);
         let kz_types = self.types_arg(span);
@@ -3657,10 +4111,13 @@ impl Gen<'_, '_> {
             names.push(quote_spanned!(span=> #name::#v => #text));
             parse.push(quote_spanned!(span=> #text => #name::#v));
         }
-        // (what the entries' bodies override, by member name: (entry, its member))
+        // (what the entries' bodies override, by member name: (entry, its member); an overriding `var`'s setters)
         let mut entry_fns: HashMap<String, Vec<(Ident, Function)>> = HashMap::new();
+        let mut entry_setters: HashMap<String, Vec<(Ident, String)>> = HashMap::new();
         let mut entry_strings: Vec<(Ident, Function)> = Vec::new();
         let mut entry_own: Vec<Function> = Vec::new();
+        let named_expr =
+            |name: String, loc: Loc| Expr { kind: ExprKind::Name(Ident { name, backticked: false, loc }), loc };
         for e in &c.enum_entries {
             let Some(b) = &e.body else { continue };
             for m in &b.members {
@@ -3672,9 +4129,26 @@ impl Gen<'_, '_> {
                         entry_fns.entry(f.name.name.clone()).or_default().push((e.name.clone(), (**f).clone()));
                     }
                     Member::Decl(Decl::Property(p)) if super::hierarchy::is_override(&p.modifiers) => {
-                        let (Binding::Name(n), PropertyInit::Value(v)) = (&p.binding, &p.init) else {
-                            self.later(p.loc, "this property of an enum entry");
+                        let Binding::Name(n) = &p.binding else {
+                            self.error(
+                                p.loc,
+                                "a destructuring declaration is for local variables only (Kotlin's rule)",
+                            );
                             continue;
+                        };
+                        let result = p.ty.clone().or_else(|| self.enum_property_type(c, &n.name));
+                        let body = if enum_state::getter_only(p) {
+                            p.getter.as_ref().and_then(|g| g.body.clone())
+                        } else if enum_state::abstract_property(p) {
+                            self.error(n.loc, format!("`{}` needs a value", n.name));
+                            continue;
+                        } else {
+                            // (its value the entry's state's, `enum_state`)
+                            let hidden = entry_own_name(&e.name.name, &n.name);
+                            if p.is_var() {
+                                entry_setters.entry(n.name.clone()).or_default().push((e.name.clone(), hidden.clone()));
+                            }
+                            Some(FunctionBody::Expr(named_expr(hidden, p.loc)))
                         };
                         let f = Function {
                             annotations: Vec::new(),
@@ -3683,37 +4157,94 @@ impl Gen<'_, '_> {
                             receiver: None,
                             name: n.clone(),
                             params: Vec::new(),
-                            result: p.ty.clone(),
+                            result,
                             constraints: Vec::new(),
-                            body: Some(FunctionBody::Expr(v.clone())),
+                            body,
                             loc: p.loc,
                         };
                         entry_fns.entry(n.name.clone()).or_default().push((e.name.clone(), f));
                     }
                     // (an entry's own function: a method of the enum only its body calls, `__kz_<entry>_<name>`)
-                    Member::Decl(Decl::Function(f)) if f.receiver.is_none() => {
-                        let mut own = (**f).clone();
-                        own.name.name = entry_own_name(&e.name.name, &f.name.name);
-                        entry_own.push(own);
+                    Member::Decl(Decl::Function(f)) => entry_own.push((**f).clone()),
+                    // (an entry's own computed property: a method too; a stored one the entry's state's)
+                    Member::Decl(Decl::Property(p)) if enum_state::getter_only(p) => {
+                        let (Binding::Name(n), Some(g)) = (&p.binding, &p.getter) else { continue };
+                        entry_own.push(Function {
+                            annotations: Vec::new(),
+                            modifiers: p.modifiers.clone(),
+                            type_params: Vec::new(),
+                            receiver: None,
+                            name: n.clone(),
+                            params: Vec::new(),
+                            result: p.ty.clone().or_else(|| g.ty.clone()),
+                            constraints: Vec::new(),
+                            body: g.body.clone(),
+                            loc: p.loc,
+                        });
                     }
-                    _ => {
-                        self.later(m_loc(m), "an enum entry's member that overrides none of its class's");
+                    Member::Decl(Decl::Property(p)) => {
+                        if !matches!(p.binding, Binding::Name(_)) {
+                            self.error(
+                                p.loc,
+                                "a destructuring declaration is for local variables only (Kotlin's rule)",
+                            );
+                        } else if enum_state::abstract_property(p) {
+                            self.error(p.loc, "an enum entry's own property needs a value (Kotlin's rule)");
+                        }
+                    }
+                    Member::Init(_) | Member::Decl(Decl::Failed { .. }) => {}
+                    Member::Constructor(s) => {
+                        self.error(s.loc, "an enum entry has no constructors (Kotlin's rule)");
+                    }
+                    Member::Decl(d) => {
+                        self.error(
+                            d.loc(),
+                            "an enum entry's body declares no classes, objects or type aliases (Kotlin's rule)",
+                        );
                     }
                 }
             }
         }
-        // The constructor's properties: a getter matching the entries' arguments (or the parameter's default).
+        // The constructor's properties: their cells in the entries' state (`enum_state`), else a getter matching
+        // the entries' arguments (or the parameter's default).
         let params: Vec<ConstructorParam> =
             c.primary_constructor.as_ref().map(|p| p.params.clone()).unwrap_or_default();
+        let state = if stateful { Some(self.enum_state(c, d, &cx, &overridden)) } else { None };
         self.fun = FnState::default();
         self.enter_member(&cx, &c.name.name, false);
         let mut getters = Vec::new();
+        let mut methods = Vec::new();
+        if let Some(s) = &state {
+            getters.extend(s.accessors.iter().cloned());
+        }
         for (k, cp) in params.iter().enumerate() {
             if cp.property.is_none() {
                 continue;
             }
-            if cp.property == Some(Mutability::Var) {
-                self.later(cp.param.loc, "an enum class's `var` property");
+            if overridden.contains(&cp.param.name.name) {
+                // (overridden: the entries' `match`, the class's value its hidden property)
+                let f = Function {
+                    annotations: Vec::new(),
+                    modifiers: cp.param.modifiers.clone(),
+                    type_params: Vec::new(),
+                    receiver: None,
+                    name: cp.param.name.clone(),
+                    params: Vec::new(),
+                    result: cp.param.ty.clone(),
+                    constraints: Vec::new(),
+                    body: Some(FunctionBody::Expr(named_expr(
+                        enum_state::super_name(&cp.param.name.name),
+                        cp.param.loc,
+                    ))),
+                    loc: cp.param.loc,
+                };
+                let saved = (std::mem::take(&mut self.scopes), std::mem::take(&mut self.receivers));
+                let overrides = entry_fns.remove(&cp.param.name.name).unwrap_or_default();
+                methods.push(self.enum_member(c, &f, &overrides, &cx));
+                (self.scopes, self.receivers) = saved;
+                continue;
+            }
+            if stateful {
                 continue;
             }
             let pspan = self.span(cp.param.loc);
@@ -3752,7 +4283,6 @@ impl Gen<'_, '_> {
                 }
             });
         }
-        let mut methods = Vec::new();
         for m in &c.body.members {
             match m {
                 Member::Decl(Decl::Function(f)) => {
@@ -3763,17 +4293,25 @@ impl Gen<'_, '_> {
                     self.scopes = saved;
                     self.receivers = saved_r;
                 }
-                Member::Decl(Decl::Property(p)) if p.getter.is_some() || matches!(p.init, PropertyInit::Value(_)) => {
-                    // (a computed property: Kotlin's value made once per entry, here each time it is read)
-                    let Binding::Name(n) = &p.binding else { continue };
-                    if p.is_var() {
-                        self.later(p.loc, "an enum class's `var` property");
+                Member::Decl(Decl::Property(p)) => {
+                    let Binding::Name(n) = &p.binding else {
+                        self.error(p.loc, "a destructuring declaration is for local variables only (Kotlin's rule)");
                         continue;
-                    }
-                    let body = match (&p.init, &p.getter) {
-                        (PropertyInit::Value(e), _) => FunctionBody::Expr(e.clone()),
-                        (_, Some(Accessor { body: Some(b), .. })) => b.clone(),
-                        _ => continue,
+                    };
+                    // (a computed property: its getter, the entries' overrides arms of it; an abstract one's the
+                    // entries' alone; a stored one the state's, overridden its hidden property the class's arm)
+                    let body = if enum_state::getter_only(p) {
+                        p.getter.as_ref().and_then(|g| g.body.clone())
+                    } else if enum_state::abstract_property(p) {
+                        if !p.modifiers.has(ModifierKind::Abstract) {
+                            self.error(n.loc, format!("`{}` needs a value (or `abstract`)", n.name));
+                            continue;
+                        }
+                        None
+                    } else if overridden.contains(&n.name) {
+                        Some(FunctionBody::Expr(named_expr(enum_state::super_name(&n.name), p.loc)))
+                    } else {
+                        continue;
                     };
                     let f = Function {
                         annotations: Vec::new(),
@@ -3782,9 +4320,9 @@ impl Gen<'_, '_> {
                         receiver: None,
                         name: n.clone(),
                         params: Vec::new(),
-                        result: p.ty.clone(),
+                        result: p.ty.clone().or_else(|| p.getter.as_ref().and_then(|g| g.ty.clone())),
                         constraints: Vec::new(),
-                        body: Some(body),
+                        body,
                         loc: p.loc,
                     };
                     let saved = std::mem::take(&mut self.scopes);
@@ -3795,16 +4333,30 @@ impl Gen<'_, '_> {
                     self.receivers = saved_r;
                 }
                 Member::Decl(Decl::Class(_) | Decl::Object(_) | Decl::TypeAlias(_)) => {}
-                Member::Decl(d) => {
-                    self.later(d.loc(), "this member of an enum class");
-                }
-                Member::Init(b) => {
-                    self.later(b.loc, "an enum class's `init` block");
-                }
-                Member::Constructor(s) => {
-                    self.later(s.loc, "an enum class's secondary constructor");
-                }
+                // (its diagnostics are given; `init` blocks and secondary constructors are the state's)
+                Member::Decl(Decl::Failed { .. }) | Member::Init(_) | Member::Constructor(_) => {}
             }
+        }
+        // (an overridden `var`'s setter: the entry's cell, else the class's)
+        let mut setter_names: Vec<&String> = entry_setters.keys().collect();
+        setter_names.sort();
+        for n in setter_names {
+            let setters = &entry_setters[n];
+            let Some(ty) = self.enum_property_type(c, n) else { continue };
+            let t = self.rust_type(&ty, TypePos::Value);
+            let set = format_ident!("set_{}", snake(n), span = span);
+            let base = format_ident!("set_{}", enum_state::super_name(n), span = span);
+            let arms = setters.iter().map(|(e, hidden)| {
+                let v = ident(&e.name, span);
+                let s = format_ident!("set_{}", hidden, span = span);
+                quote_spanned!(span=> #name::#v => self.#s(value))
+            });
+            getters.push(quote_spanned! {span=>
+                pub fn #set(self, value: #t) {
+                    #[allow(unreachable_patterns)]
+                    match self { #(#arms,)* _ => self.#base(value) }
+                }
+            });
         }
         for (n, fs) in entry_fns {
             if let Some((_, f)) = fs.first() {
@@ -3836,6 +4388,11 @@ impl Gen<'_, '_> {
             }));
         }
         let companion_const = self.companion_const(info, span);
+        // (a stateful enum's state made at its first use: Kotlin's enum class initialized)
+        let (state_items, touch) = match state {
+            Some(s) => (s.items, s.touch),
+            None => (quote!(), quote!()),
+        };
         let missing = format!("No enum constant {kt_name}.");
         let entries = variants.iter().map(|v| quote_spanned!(span=> #name::#v));
         let entries2 = entries.clone();
@@ -3865,23 +4422,28 @@ impl Gen<'_, '_> {
             impl #name {
                 /// The entry's name (Kotlin's `name`).
                 #vis fn name(self) -> ::std::string::String {
+                    #touch
                     ::std::string::String::from(match self { #(#names),* })
                 }
                 /// Its place among the entries (Kotlin's `ordinal`).
                 #vis fn ordinal(self) -> i32 {
+                    #touch
                     self as i32
                 }
                 /// The entries in order (Kotlin's `entries`).
                 #vis fn entries() -> ::std::vec::Vec<#name> {
+                    #touch
                     ::std::vec![#(#entries),*]
                 }
                 /// The entries in order (Kotlin's `values()`).
                 #vis fn values() -> ::std::vec::Vec<#name> {
+                    #touch
                     ::std::vec![#(#entries2),*]
                 }
                 /// The entry of a name (Kotlin's `valueOf`: an IllegalArgumentException for another name).
                 #[track_caller]
                 #vis fn value_of(value: impl ::core::convert::Into<::std::string::String>) -> #name {
+                    #touch
                     let value: ::std::string::String = value.into();
                     match value.as_str() {
                         #(#parse,)*
@@ -3925,6 +4487,7 @@ impl Gen<'_, '_> {
             }
 
             #impls
+            #state_items
         }
     }
 
@@ -4053,6 +4616,53 @@ impl Gen<'_, '_> {
         let g = if params.is_empty() { quote!() } else { quote_spanned!(span=> <#(#params),*>) };
         quote_spanned!(span=> #allow #vis type #name #g = #t;)
     }
+}
+
+/// (stage 16) The error of a modifier Kotlin doesn't allow on `on` (`a top-level function`).
+pub(crate) fn not_applicable(g: &mut Gen<'_, '_>, m: &Modifier, on: &str) {
+    g.error(m.loc, format!("`{}` isn't allowed on {on} (Kotlin's rule)", m.kind.keyword()));
+}
+
+/// An extension's receiver as the file's table names it (`Modifier`; (stage 16) a nullable type's `String?`, a
+/// function type's `Function`).
+pub(crate) fn receiver_owner(r: &Type) -> Option<String> {
+    let n = match &r.kind {
+        TypeKind::Function(_) => "Function".to_string(),
+        _ => super::resolve::owner_name(super::last_segment(&r.simple_name()?)),
+    };
+    Some(if r.nullable { format!("{n}?") } else { n })
+}
+
+/// (stage 16) Two generic parameter lists as one (`<T: A>` and `<R>` → `<T: A, R>`), either may be empty.
+pub(crate) fn merge_generics(a: &TokenStream, b: &TokenStream, span: Span) -> TokenStream {
+    let inner = |g: &TokenStream| -> Option<TokenStream> {
+        let tts: Vec<proc_macro2::TokenTree> = g.clone().into_iter().collect();
+        (tts.len() >= 2).then(|| tts[1..tts.len() - 1].iter().cloned().collect())
+    };
+    match (inner(a), inner(b)) {
+        (Some(x), Some(y)) => quote_spanned!(span=> <#x, #y>),
+        (Some(_), None) => a.clone(),
+        (None, Some(_)) => b.clone(),
+        (None, None) => quote!(),
+    }
+}
+
+/// (stage 16) The closure trait of a shared function's Rust type (`Rc<dyn Fn(A) -> R>` → `Fn(A) -> R`): what
+/// follows its `dyn` up to its last `>`.
+pub(crate) fn fn_bound(shared: &TokenStream) -> TokenStream {
+    let tts: Vec<proc_macro2::TokenTree> = shared.clone().into_iter().collect();
+    let start = tts.iter().position(|t| matches!(t, proc_macro2::TokenTree::Ident(i) if i == "dyn"));
+    let end = tts.iter().rposition(|t| matches!(t, proc_macro2::TokenTree::Punct(p) if p.as_char() == '>'));
+    match (start, end) {
+        (Some(s), Some(e)) if s < e => tts[s + 1..e].iter().cloned().collect(),
+        _ => shared.clone(),
+    }
+}
+
+/// (stage 16) A declaration whose body is another's: `expect` (its `actual` one's), `external` (a Rust function of
+/// the module, as Kotlin/JVM's is a native one).
+pub(crate) fn bodiless(m: &Modifiers) -> bool {
+    m.has(ModifierKind::Expect) || m.has(ModifierKind::External)
 }
 
 /// Whether a class is kotlin-parcelize's `@Parcelize` (its `Parcelable` members and saved value made of its
@@ -4217,15 +4827,6 @@ fn entry_own_name(entry: &str, name: &str) -> String {
     format!("__kz_{}_{}", entry.to_lowercase(), snake(name))
 }
 
-/// Where a member is.
-fn m_loc(m: &Member) -> Loc {
-    match m {
-        Member::Decl(d) => d.loc(),
-        Member::Init(b) => b.loc,
-        Member::Constructor(s) => s.loc,
-    }
-}
-
 /// (stage 16) What `d` has that may declare local classes — a function, an accessor, a class's (an object's) members,
 /// init blocks and constructors —, each with its name, its place and the declarations of its blocks (`stmt`'s
 /// `local_decls`).
@@ -4330,7 +4931,10 @@ pub(crate) fn substitute(t: &Type, binds: &HashMap<String, Type>) -> Type {
 fn has_own_members(body: &ClassBody) -> bool {
     body.members.iter().any(|m| match m {
         Member::Decl(Decl::Function(f)) => {
-            !super::hierarchy::is_override(&f.modifiers) || f.is_suspend() || !f.type_params.is_empty()
+            !super::hierarchy::is_override(&f.modifiers)
+                || f.is_suspend()
+                || !f.type_params.is_empty()
+                || f.receiver.is_some()
         }
         Member::Decl(Decl::Property(p)) => {
             !super::hierarchy::is_override(&p.modifiers) || p.is_var() || !matches!(p.init, PropertyInit::Value(_))
@@ -4380,6 +4984,29 @@ fn local_names(f: &Function) -> Vec<String> {
         }
     }
     out
+}
+
+/// (stage 16) The types of the function's locals `used` (its parameters, its typed `val`s): none when one isn't such
+/// (a `var` Kotlin's object would share, a local function, a `val` without its type).
+fn typed_captures(f: &Function, used: &[String]) -> Option<Vec<(Ident, Type)>> {
+    let mut out = Vec::new();
+    for n in used {
+        if let Some(p) = f.params.iter().find(|p| p.name.name == *n) {
+            out.push((p.name.clone(), p.ty.clone()?));
+            continue;
+        }
+        let Some(FunctionBody::Block(b)) = &f.body else { return None };
+        let p = b.stmts.iter().find_map(|s| match &s.kind {
+            StmtKind::Decl(Decl::Property(p)) if matches!(&p.binding, Binding::Name(x) if x.name == *n) => Some(p),
+            _ => None,
+        })?;
+        let Binding::Name(x) = &p.binding else { return None };
+        if p.is_var() || p.is_delegated() {
+            return None;
+        }
+        out.push((x.clone(), p.ty.clone()?));
+    }
+    Some(out)
 }
 
 /// Whether an object expression's members use any of `names`.

@@ -75,6 +75,12 @@ impl Gen<'_, '_> {
         if c.type_params.is_empty() {
             return false;
         }
+        // ((stage 16) a sealed class with a case of other arguments, a shared object: none mapped)
+        if d.info.inherit == Inherit::Sealed
+            && self.sealed_cases(rust).iter().any(|(_, k)| self.sealed_case_map(k, rust).is_none())
+        {
+            return false;
+        }
         let params: Vec<String> = c.type_params.iter().map(|p| p.name.name.clone()).collect();
         // (a class of `out` parameters, or a case of a sealed one: what Kotlin's variance converts)
         let out = |k: &Class| k.type_params.iter().any(|p| p.variance == Some(Variance::Out));

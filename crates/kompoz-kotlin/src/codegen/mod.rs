@@ -77,6 +77,24 @@
 //! a local type alias, `break` outside a loop, `super` alone, a place that isn't one — is an error saying it is
 //! Kotlin's rule.
 //!
+//! Stage 16 translates the class side's rest: `tailrec` functions (`tailrec`: their tail calls a loop), modifiers
+//! (`expect` and `external` declarations have their bodies elsewhere — an `external fun` is a Rust function of the
+//! module —, `actual` ones are as written, `inline class` is a value class; what Kotlin doesn't allow is its error),
+//! `protected` members (the crate's, a use outside the class and its subclasses Kotlin's error: `visibility`),
+//! extensions of nullable types (of `Option<T>`, `this` smart-cast as a local: `this_name`) and of function types
+//! (of every closure of the type), member extensions — functions and properties (`class::ext_property`) — of the
+//! crate's classes and in interfaces, composable members of generic classes, interfaces and open classes (a trait's
+//! composable through the object's shared value, not restartable on its own as Compose's open composables aren't),
+//! an interface's `var` with accessors, constructors delegating to `super` (a class without a primary constructor,
+//! open ones too: their objects made in Kotlin's order), a generic sealed class's cases of other type arguments
+//! (held as its shared object), nested types of type arguments (`Map.Entry<K, V>` a pair), a nested class's
+//! constructor by its own name only where Kotlin sees it (C++ kompozc's 6bc4fbf point), enum classes with state
+//! (`var`s, stored properties, `init` blocks, secondary constructors, entry bodies of their own: `class::enum_state`)
+//! and object expressions with state (`init` blocks, stored and accessor overrides, `I by value`, suspending and
+//! composable overrides; one with a generic function a local class given what it uses). Destructuring members,
+//! `@Parcelize`/`@Serializable` constructor parameters that aren't properties and the like are Kotlin's (or its
+//! plugins') errors.
+//!
 //! Where the Rust differs from Kotlin, on purpose:
 //!
 //! - A data class is a Rust value (`#[derive(Clone, PartialEq)]`, its copies Rust's): `==` compares it as Kotlin's
@@ -122,8 +140,11 @@ mod property;
 mod record;
 mod resolve;
 mod stmt;
+mod tailrec;
+mod this_name;
 mod types;
 mod variance;
+mod visibility;
 
 pub(crate) use generics::{walk_body, walk_expr};
 
@@ -197,6 +218,7 @@ pub fn generate(
     let mut g = Gen::new(cx, diags);
     g.overlay = Some(crate::index::overlay::install(rust_overlay(cx.module)));
     g.collect(file, &own, &module);
+    g.protected_uses(file);
     let mut out = TokenStream::new();
     for decl in &file.decls {
         let before = g.diags.list.len();
@@ -455,13 +477,6 @@ impl<'a, 'd> Gen<'a, 'd> {
     /// An error at `loc`.
     pub fn error(&mut self, loc: Loc, message: impl Into<String>) {
         self.diags.error(loc, message);
-    }
-
-    /// An error saying `what` comes with stage 16; the tokens standing in for it (`unreachable!()`).
-    pub fn later(&mut self, loc: Loc, what: &str) -> TokenStream {
-        self.error(loc, format!("{what} isn't translated by KompozR's Kotlin syntax yet (it comes with stage 16)"));
-        let span = self.span(loc);
-        quote_spanned!(span=> ::core::unreachable!())
     }
 
     /// A Kotlin name as a Rust identifier (raw for a Rust keyword); an error for one Rust can't have.
@@ -756,7 +771,7 @@ impl<'a, 'd> Gen<'a, 'd> {
             kompozable,
             suspend: f.is_suspend(),
             ret,
-            receiver: f.receiver.as_ref().and_then(|r| r.simple_name()).map(|n| owner_name(last_segment(&n))),
+            receiver: f.receiver.as_ref().and_then(class::receiver_owner),
             builder: kompozable || has_defaults,
         }
     }
@@ -815,18 +830,39 @@ impl<'a, 'd> Gen<'a, 'd> {
                 | ModifierKind::Inline => {}
                 // ((stage 14 WPB) see `operators`)
                 ModifierKind::Infix | ModifierKind::Operator => {}
-                _ => {
-                    self.later(m.loc, &format!("`{}` on a function", m.kind.keyword()));
-                }
+                // ((stage 16) `tailrec`: `tailrec`; `external`, `expect`: no body, the function another's; `actual`:
+                // the function as written)
+                ModifierKind::Tailrec | ModifierKind::External | ModifierKind::Expect | ModifierKind::Actual => {}
+                _ => class::not_applicable(self, m, "a top-level function"),
             }
         }
-        if f.body.is_none() {
+        if f.body.is_none() && !class::bodiless(&f.modifiers) {
             self.error(f.name.loc, "a function here needs a body");
         }
     }
 
     fn function(&mut self, f: &Function) -> TokenStream {
+        // ((stage 16) `tailrec`: its tail calls a loop; `expect`/`external`: another's body, nothing written)
+        if f.modifiers.has(ModifierKind::Tailrec) {
+            return self.function(&tailrec::rewrite(f));
+        }
+        // ((stage 16) a nullable receiver's `this`, smart-cast as a local is: `this_name`)
+        let nullable_receiver = f.receiver.as_ref().is_some_and(|r| r.nullable);
+        let renamed;
+        let f = if nullable_receiver {
+            renamed = this_name::renamed(f);
+            &renamed
+        } else {
+            f
+        };
         self.check_fn_modifiers(f);
+        if class::bodiless(&f.modifiers) {
+            if f.body.is_some() {
+                let at = f.modifiers.find(ModifierKind::Expect).or(f.modifiers.find(ModifierKind::External));
+                self.error(at.unwrap_or(f.loc), "an `expect` or `external` function has no body (Kotlin's rule)");
+            }
+            return TokenStream::new();
+        }
         let span = self.span(f.loc);
         let kompozable = f.is_kompozable();
         let inline = f.modifiers.has(ModifierKind::Inline);
@@ -860,24 +896,38 @@ impl<'a, 'd> Gen<'a, 'd> {
         let mut self_ty = None;
         // (a drawing object's extension: its receiver `&mut self`, as Rust lends it)
         let mut self_mut = false;
-        let receiver_rust = if kompozable { "__kz_this" } else { "self" };
+        let receiver_rust = match (kompozable, nullable_receiver) {
+            (true, _) => "__kz_this",
+            // ((stage 16) bound to a local, `let this = self;`, which the smart cast rebinds)
+            (false, true) => "this",
+            (false, false) => "self",
+        };
         // (the star projections of the receiver and the parameters: the function's type parameters, its extension
         // trait impl's for the receiver's — `ThreePaneScaffoldNavigator<*>.isExpanded(…)`)
         self.collect_stars();
         if let Some(r) = &f.receiver {
             let starred = matches!(&r.kind, TypeKind::Named(segs)
                 if segs.iter().any(|s| s.args.iter().any(|a| matches!(a, TypeArg::Star(_)))));
-            match (r.simple_name(), r.nullable, &r.kind) {
+            // ((stage 16) of a nullable type, `String?.orEmpty()`: of `Option<String>`, its trait's name the
+            // nullable's (`NullableString…Ext`); of a function type, `(() -> Unit).twice()`: of its shared closure)
+            let fn_owner = class::receiver_owner(r).filter(|_| matches!(r.kind, TypeKind::Function(_)));
+            match (r.simple_name().or(fn_owner), r.nullable, &r.kind) {
                 // (of a generic type, its arguments given: `List<String>.filteredBy` — a method of an extension trait
                 // implemented for `Vec<String>`; one of its own type parameters is a generic function's, stage 14's)
-                (Some(n), false, TypeKind::Named(segs))
-                    if segs.iter().all(|s| s.args.is_empty())
+                (Some(n), nullable, TypeKind::Named(_) | TypeKind::Function(_))
+                    if nullable
+                        || matches!(&r.kind, TypeKind::Function(_))
+                        || matches!(&r.kind, TypeKind::Named(segs) if segs.iter().all(|s| s.args.is_empty()))
                         || (f.type_params.is_empty() && !self.ty_of(r).is_vague())
                         || !f.type_params.is_empty()
                         || starred =>
                 {
                     let rust_ty = self.rust_type(r, types::TypePos::Value);
-                    let name = owner_name(last_segment(&n));
+                    let name = if nullable {
+                        format!("Nullable{}", owner_name(last_segment(n.trim_end_matches('?'))))
+                    } else {
+                        owner_name(last_segment(&n))
+                    };
                     self_mut = !kompozable && self.lent_mut(r);
                     self.receivers.push(ImplicitReceiver {
                         rust: receiver_rust.into(),
@@ -895,8 +945,15 @@ impl<'a, 'd> Gen<'a, 'd> {
                     }
                     self_ty = Some((rust_ty, name));
                 }
+                // ((stage 16) a generic type's arguments KompozR doesn't know: the type's error)
                 _ => {
-                    self.later(r.loc, "an extension of a nullable or generic type");
+                    self.error(
+                        r.loc,
+                        format!(
+                            "`{}` isn't a type KompozR knows (an extension's receiver: the API's, the crate's, Kotlin's)",
+                            r.simple_name().unwrap_or_default()
+                        ),
+                    );
                 }
             }
         }
@@ -905,6 +962,9 @@ impl<'a, 'd> Gen<'a, 'd> {
         // above).
         let mut params = Vec::new();
         let mut converts = Vec::new();
+        if receiver_rust == "this" {
+            converts.push(quote_spanned!(span=> #[allow(unused_variables)] let this = self;));
+        }
         for p in &f.params {
             let (tokens, convert) = self.param(p, restartable, inline);
             params.push(tokens);
@@ -1029,6 +1089,28 @@ impl<'a, 'd> Gen<'a, 'd> {
                 };
             }
             let receiver = if self_mut { quote_spanned!(span=> &mut self) } else { quote_spanned!(span=> self) };
+            // ((stage 16) of a function type: of every function of it, a closure or a shared one, `&self` — the trait
+            // implemented for `__KzF: Fn(…) -> R`)
+            let (generics, self_ty, receiver) = match &f.receiver {
+                Some(r @ Type { kind: TypeKind::Function(_), nullable: false, .. }) => {
+                    let _ = r;
+                    let bound = class::fn_bound(&self_ty);
+                    let inner: Vec<proc_macro2::TokenTree> = generics.clone().into_iter().collect();
+                    let inner: TokenStream = match inner.len() {
+                        0 => quote!(),
+                        n => {
+                            let i: TokenStream = inner[1..n - 1].iter().cloned().collect();
+                            quote!(, #i)
+                        }
+                    };
+                    (
+                        quote_spanned!(span=> <__KzF: ?::core::marker::Sized + #bound #inner>),
+                        quote_spanned!(span=> __KzF),
+                        quote_spanned!(span=> &self),
+                    )
+                }
+                _ => (generics, self_ty, receiver),
+            };
             // (a suspending one: an `async fn` of a public trait, no `Send` wanted — coroutines are single-threaded)
             let async_allow = if suspend { quote_spanned!(span=> #[allow(async_fn_in_trait)]) } else { quote!() };
             // ((stage 16) an `inline fun` taking lambdas: its suspending twin beside it, `jumps`)

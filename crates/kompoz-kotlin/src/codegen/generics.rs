@@ -199,8 +199,12 @@ impl Uses {
 
     /// What a function does with its type parameters (`kompozable`: its parameters compared).
     pub(crate) fn of_function(f: &Function) -> Uses {
-        let typed: Vec<(String, Option<String>)> =
+        let mut typed: Vec<(String, Option<String>)> =
             f.params.iter().filter_map(|p| p.ty.as_ref().map(|t| (p.name.name.clone(), type_name(t)))).collect();
+        // ((stage 16) its locals of a written type too: `val r: R = f(value)` shown)
+        if let Some(FunctionBody::Block(b)) = &f.body {
+            typed_locals(b, &mut typed);
+        }
         let mut uses = Uses { all: false, ..Default::default() };
         // ((stage 14 FINAL-T) the API's types' bounds)
         for t in f.params.iter().filter_map(|p| p.ty.as_ref()).chain(f.result.as_ref()).chain(f.receiver.as_ref()) {
@@ -381,6 +385,29 @@ pub(crate) fn walk_block(b: &Block, f: &mut impl FnMut(&Expr)) {
                 walk_block(body, f);
             }
             StmtKind::Expr(e) => walk_expr(e, f),
+        }
+    }
+}
+
+/// (stage 16) The locals of a block (and the blocks in it) whose type is written: their names and types' names.
+fn typed_locals(b: &Block, out: &mut Vec<(String, Option<String>)>) {
+    for s in &b.stmts {
+        match &s.kind {
+            StmtKind::Decl(Decl::Property(p)) => {
+                if let (Binding::Name(n), Some(t)) = (&p.binding, &p.ty) {
+                    out.push((n.name.clone(), type_name(t)));
+                }
+            }
+            StmtKind::For { body, .. } | StmtKind::While { body, .. } | StmtKind::DoWhile { body, .. } => {
+                typed_locals(body, out)
+            }
+            StmtKind::Expr(Expr { kind: ExprKind::If { then, otherwise, .. }, .. }) => {
+                typed_locals(then, out);
+                if let Some(o) = otherwise {
+                    typed_locals(o, out);
+                }
+            }
+            _ => {}
         }
     }
 }

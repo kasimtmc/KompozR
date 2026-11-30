@@ -626,6 +626,16 @@ impl Gen<'_, '_> {
         let sam =
             matches!(args, [a] if a.name.is_none() && a.value.lambda().is_some()) && fun_interface(&n.name).is_some();
         let mut items: Vec<&'static crate::index::Item> = free_functions(&n.name).collect();
+        // ((stage 16) a nested class's constructor by its own name only where Kotlin sees that name: `Stroke(…)`
+        // outside `RatingStyle` is the API's, not `RatingStyle.Stroke`'s — C++ kompozc's 6bc4fbf point)
+        items.retain(|i| {
+            !i.krate.is_empty()
+                || self
+                    .classes
+                    .classes
+                    .get(i.rust)
+                    .is_none_or(|c| !c.kotlin.contains('.') || c.kotlin == n.name || self.nested_seen(c))
+        });
         if !items.is_empty() && !sam && items.iter().any(|i| i.has(crate::index::flags::OVERLOADED)) {
             return self.overloaded(&n.name, items[0], args, loc);
         }
@@ -1137,6 +1147,17 @@ impl Gen<'_, '_> {
             let r = self.finish_recv(recv, Receiver::Value, loc);
             return self.emit(&f.callee(), Target::Method(r), args, loc, &name.name);
         }
+        // ((stage 16) an extension of the nullable type, `String?.orBlank()`, of a value that isn't null: given as
+        // one that may be, as Kotlin passes it)
+        if let Some(o) = &owner
+            && let Some(f) = self.file.extension(&name.name, Some(&format!("{o}?"))).cloned()
+        {
+            let span = self.span(loc);
+            let t = self.rust_of_ty(&recv.ty, span);
+            let r = self.finish_recv(recv, Receiver::Value, loc);
+            let r = quote_spanned!(span=> ::core::option::Option::<#t>::Some(::core::convert::Into::into(#r)));
+            return self.emit(&f.callee(), Target::Method(r), args, loc, &name.name);
+        }
         // The type's own methods (a generic one's lambdas take its type argument: `state.update { it… }`).
         if let Some(o) = &owner {
             let items: Vec<&'static crate::index::Item> =
@@ -1293,6 +1314,8 @@ impl Gen<'_, '_> {
                     || first.is_float() && ty.is_number()
                     || first == Ty::Unknown && is_type_parameter(i.params[0].ty)
                     || first.owner().is_some() && first.owner() == ty.owner()
+                    // ((stage 16) a member extension of the nullable type, of a value that isn't null)
+                    || first.is_nullable() && first.non_null() == *ty
             });
             (fits && owner_has_no(ty, name)).then(|| (r.clone(), items))
         })
@@ -1410,6 +1433,14 @@ impl Gen<'_, '_> {
         let rv = if matches!(first, "f32" | "f64") && !recv.ty.is_float() {
             let t = proc_macro2::Ident::new(first, span);
             quote_spanned!(span=> (#rv as #t))
+        } else {
+            rv
+        };
+        // ((stage 16) a value that isn't null given to an extension of its nullable type: as one that may be)
+        let first_ty = Ty::from_rust(first.trim_start_matches('&').trim());
+        let rv = if first_ty.is_nullable() && !recv.ty.is_nullable() && recv.ty != Ty::Unknown {
+            let t = self.rust_of_ty(&first_ty.non_null(), span);
+            quote_spanned!(span=> ::core::option::Option::<#t>::Some(::core::convert::Into::into(#rv)))
         } else {
             rv
         };

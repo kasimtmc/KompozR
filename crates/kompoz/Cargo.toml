@@ -75,10 +75,21 @@ harness = false
 name = "kotlin_hierarchy"
 harness = false
 
+# (stage 16) Kotlin's enum classes with state and object expressions with members of their own.
+[[test]]
+name = "kotlin_enums_objects"
+harness = false
+
 # (stage 14 WPB) The C++ Kompoz's Kotlin-syntax tests of functions and control flow: overloads, operators, extension
 # properties, varargs, delegates, lateinit, top-level vars, suspend funs, exceptions, the order of evaluation.
 [[test]]
 name = "kotlin_functions"
+harness = false
+
+# (stage 16) Kotlin's declarations translated since stage 16: tailrec, nullable/function-type extensions, protected,
+# composable members of generic/open/interface classes, member extensions, super constructors, nested types.
+[[test]]
+name = "kotlin_declarations"
 harness = false
 
 # Foundation's components in Kotlin's syntax.

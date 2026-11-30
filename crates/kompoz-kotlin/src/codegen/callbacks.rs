@@ -10,6 +10,9 @@
 //! The constructor function is the struct's whose last parameter takes the trait (`impl NavigationEventHandlerCallbacks<T>`)
 //! and whose others are the arguments given (`new(initial_info, is_back_enabled, …)`, `with_forward(…)` when
 //! `isForwardEnabled` is given too).
+//!
+//! (stage 16) The object's state and `init` blocks are locals made before it, as any object expression's
+//! (`object_expr_value`); an override computed by its getter a closure its method calls.
 
 use super::Gen;
 use super::names::{ident, snake};
@@ -274,12 +277,50 @@ impl Gen<'_, '_> {
                     methods
                         .push(quote_spanned!(pspan=> fn #m(&self) -> #t { ::core::clone::Clone::clone(&self.#field) }));
                 }
-                Member::Decl(d) => {
-                    self.later(d.loc(), "this member of an object expression extending a struct's class (`NavType`)");
+                // ((stage 16) an override computed by its getter (a stored one the object's state made a local of,
+                // `object_expr_value`): a closure of the object, its trait's method calling it)
+                Member::Decl(Decl::Property(p))
+                    if p.getter.as_ref().is_some_and(|g| g.body.is_some()) && !p.is_var() =>
+                {
+                    let Binding::Name(n) = &p.binding else { continue };
+                    let pspan = self.span(p.loc);
+                    let Some(item) = trait_items.iter().find(|i| i.kotlin == n.name && i.params.is_empty()) else {
+                        self.error(n.loc, format!("`{}` overrides no property of `{}`", n.name, b.kotlin));
+                        continue;
+                    };
+                    let k = fields.len();
+                    let field = format_ident!("p{k}", span = pspan);
+                    let t = substituted(item.ret, &binds, pspan);
+                    let Some((f, _)) = super::object_expr::accessor_functions(p, n).into_iter().next() else {
+                        continue;
+                    };
+                    let closure = self.object_fn_closure_with(&f, &[], Some(&t), &[], None);
+                    let m = ident(item.rust, pspan);
+                    fields.push(quote_spanned!(pspan=> #field: ::std::rc::Rc<dyn ::core::ops::Fn() -> #t>));
+                    values.push(quote_spanned!(pspan=> #field: ::std::rc::Rc::new(#closure)));
+                    methods.push(quote_spanned!(pspan=> fn #m(&self) -> #t { (self.#field)() }));
                 }
-                Member::Init(b) => {
-                    self.later(b.loc, "an `init` block in an object expression");
+                // (its diagnostics are given)
+                Member::Decl(Decl::Failed { .. }) => {}
+                Member::Decl(Decl::Function(f)) => {
+                    self.error(
+                        f.loc,
+                        format!(
+                            "`{}` overrides no function of `{}` (its callbacks are plain functions, none generic nor a member extension)",
+                            f.name.name, b.kotlin
+                        ),
+                    );
                 }
+                Member::Decl(Decl::Property(p)) => {
+                    // (`var`s: the class's callbacks have no setters)
+                    self.error(
+                        p.loc,
+                        format!("`{}`'s callbacks have no property to set: this one overrides none", b.kotlin),
+                    );
+                }
+                Member::Decl(d) => self.error(d.loc(), super::object_expr::object_declaration_error(d)),
+                // (run where the object is made: `object_expr_value` writes its state and `init` blocks first)
+                Member::Init(_) => {}
                 Member::Constructor(c) => self.error(c.loc, "an object has no constructors"),
             }
         }

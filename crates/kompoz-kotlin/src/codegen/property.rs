@@ -225,11 +225,9 @@ impl Gen<'_, '_> {
             Visibility::Public => quote_spanned!(span=> pub),
             Visibility::Internal => quote_spanned!(span=> pub(crate)),
             Visibility::Private => quote!(),
-            Visibility::Protected => {
-                let at = m.find(ModifierKind::Protected).unwrap_or(loc);
-                self.later(at, "a `protected` member");
-                quote!()
-            }
+            // ((stage 16) Kotlin's `protected`: the class's and its subclasses', the crate's here, where they are, as
+            // `member_vis`; a use from elsewhere is the generator's error, `protected_use`)
+            Visibility::Protected => quote_spanned!(span=> pub(crate)),
         }
     }
 
