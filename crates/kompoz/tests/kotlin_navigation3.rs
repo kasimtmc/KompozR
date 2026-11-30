@@ -33,6 +33,14 @@ mod runtime_samples {
     kompoz_file!("tests/kt/navigation3_runtime.kt");
 }
 
+/// kt/navigation3_list_detail.kt: ListDetailNavDisplaySample.kt (its object and composable of one name), and the
+/// test's caller.
+mod list_detail {
+    #![allow(non_snake_case, non_upper_case_globals)]
+    use kompoz::prelude::*;
+    kompoz_file!("tests/kt/navigation3_list_detail.kt");
+}
+
 /// kt/navigation3_common_ui.kt: CommonUiNavDisplaySample.kt (its object and composable of one name, its
 /// `TopLevelRoute`), and the test's caller.
 mod common_ui {
@@ -334,6 +342,36 @@ fn animated_bottom_sheet_sample_as_compose_writes_it() {
     assert!(!shown(&rule, "BottomSheet") && shown(&rule, "Click to open bottom sheet"));
 }
 
+/// BasicSamples.kt's SceneNavSharedEntrySample and SceneNavSharedElementSample: the cats' list (their images
+/// `painterResource(cat.imageId)` of Android's ids, `R.drawable.cat_N`), a cat's detail navigated to (its key holding
+/// the cat, its image the shared element of the id's key) and back (the button, then back again none: the list's the
+/// last entry); a key holding an id saved and read back.
+fn scene_nav_shared_samples_as_compose_write_them() {
+    for shared_entry in [true, false] {
+        let rule = KompozTestRule::new(kompozable_lambda!(move || if shared_entry {
+            SceneNavSharedEntrySample()
+        } else {
+            SceneNavSharedElementSample()
+        }));
+        assert!(shown(&rule, "happy") && shown(&rule, "lucky") && shown(&rule, "chocolate cake"));
+        click(&rule, "lucky");
+        assert!(shown(&rule, "cat playing") && !shown(&rule, "happy"));
+        click(&rule, "Go to Previous screen");
+        assert!(shown(&rule, "happy") && shown(&rule, "lucky") && !shown(&rule, "cat playing"));
+    }
+    // (an id is an `Int`, the same each time, of the resource it names)
+    let id = Res::id::drawable::cat_2();
+    assert_eq!(id, Res::id::drawable::cat_2());
+    assert_eq!(id >> 16 & 0xff, 1);
+    assert_eq!(kompoz::resources::drawable_resource_by_id(id), Res::drawable::cat_2());
+    assert_ne!(Res::id::drawable::cat_1(), id);
+    assert_eq!(Res::id::string::dialog() >> 16 & 0xff, 2);
+    // (a key holding one saved and read back: the id as it is)
+    let detail = CatDetail(Cat(Res::id::drawable::cat_3(), "chocolate cake", "cat upside down"));
+    let saved = Saveable::save(&detail);
+    assert_eq!(<CatDetail as Saveable>::restore(&saved), Some(detail));
+}
+
 /// BasicSamples.kt's SceneNav (NavigationSamples.kt's screens): Profile's ViewModel scoped to its entry; Dashboard
 /// navigated to and back (its predictive pop by the swipe's edge), Scrollable's list, DialogBase's dialog.
 fn scene_nav_as_compose_writes_it() {
@@ -397,9 +435,41 @@ fn common_ui_nav_display_sample_as_compose_writes_it() {
     assert!(shown(&rule, "yığın Ana"));
 }
 
+/// ListDetailNavDisplaySample.kt's ListDetailNavDisplay, given the caller's state list: in a compact window (400 px
+/// wide at a density of 1: under 600 dp, `calculateWindowSizeClass(LocalActivity.current!!)`'s Compact) one pane, the
+/// last entry, the display's back popping the caller's list; in a wide one (1000 dp, Expanded) a supporting pane
+/// beside the entry before it, a plain last entry with "Please select an item" beside it; back is the caller's there.
+fn list_detail_nav_display_sample_as_compose_writes_it() {
+    let rule = KompozTestRule::with_viewport(list_detail::ListDetailNavDisplayDemo, IntSize::new(400, 800));
+    assert!(shown(&rule, "ekran Liste") && shown(&rule, "yığın Liste"));
+    rule.on_node_with_text("ayrıntı").perform_click();
+    rule.wait_for_idle();
+    assert!(shown(&rule, "ekran Ayrıntı") && !shown(&rule, "ekran Liste"));
+    assert!(escape(&rule));
+    assert!(shown(&rule, "yığın Liste") && shown(&rule, "ekran Liste"));
+    assert!(!escape(&rule));
+    // (wide: the list and the detail)
+    rule.host().set_viewport_size(IntSize::new(1000, 800));
+    rule.on_node_with_text("ayrıntı").perform_click();
+    rule.wait_for_idle();
+    assert!(shown(&rule, "ekran Liste") && shown(&rule, "ekran Ayrıntı"));
+    assert!(!shown(&rule, "Please select an item"));
+    assert!(!escape(&rule));
+    rule.on_node_with_text("başka").perform_click();
+    rule.wait_for_idle();
+    assert!(shown(&rule, "ekran Başka") && shown(&rule, "Please select an item") && !shown(&rule, "ekran Liste"));
+    // (narrow again: one pane, back pops)
+    rule.host().set_viewport_size(IntSize::new(400, 800));
+    rule.wait_for_idle();
+    assert!(shown(&rule, "ekran Başka") && !shown(&rule, "Please select an item"));
+    assert!(escape(&rule));
+    assert!(shown(&rule, "yığın Liste/Ayrıntı") && shown(&rule, "ekran Ayrıntı"));
+}
+
 fn main() {
     common::run(&[
         ("common_ui_nav_display_sample_as_compose_writes_it", common_ui_nav_display_sample_as_compose_writes_it),
+        ("list_detail_nav_display_sample_as_compose_writes_it", list_detail_nav_display_sample_as_compose_writes_it),
         ("dialog_sample_as_compose_writes_it", dialog_sample_as_compose_writes_it),
         ("scene_state_sample_as_compose_writes_it", scene_state_sample_as_compose_writes_it),
         (
@@ -414,6 +484,7 @@ fn main() {
         ("complex_back_stack_samples_as_compose_writes_them", complex_back_stack_samples_as_compose_writes_them),
         ("animated_bottom_sheet_sample_as_compose_writes_it", animated_bottom_sheet_sample_as_compose_writes_it),
         ("scene_nav_as_compose_writes_it", scene_nav_as_compose_writes_it),
+        ("scene_nav_shared_samples_as_compose_write_them", scene_nav_shared_samples_as_compose_write_them),
         ("deep_link_ui_samples_as_compose_writes_them", deep_link_ui_samples_as_compose_writes_them),
         ("nav_back_stack_samples_as_compose_writes_them", nav_back_stack_samples_as_compose_writes_them),
         (

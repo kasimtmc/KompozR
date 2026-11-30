@@ -1339,7 +1339,9 @@ impl Composer {
                     let scope = st.scopes.get(s.0);
                     if !scope.invalid
                         && let (Some(eq), Some(last)) = (equals, &scope.args)
-                        && eq(&**last, &*args)
+                        // (compared unobserved: an argument whose `==` reads a state — a Kotlin `List` viewing a
+                        // state list, compared by its elements — subscribes nothing, and the composer stays lent)
+                        && crate::read::without_read_observation(|| eq(&**last, &*args))
                     {
                         st.stats.scopes_skipped += 1; // the same arguments, nothing it read changed: as it is
                         return;

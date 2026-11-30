@@ -1,8 +1,8 @@
 // Resources as Compose Multiplatform's users write them (`Res.string.x`, `Res.drawable.x`, `Res.plurals.x`,
 // `Res.array.x`, `Res.font.x`; stringResource with format arguments, pluralStringResource, stringArrayResource,
 // painterResource of a bitmap and of a vector drawable, imageResource, vectorResource, Font of a font resource), and
-// as Android's write them (`R.string.x`, `painterResource(id = R.drawable.x)`, `pluralStringResource(id, count)`):
-// both tests/composeResources' `Res`.
+// as Android's write them (`R.string.x`, `painterResource(id = R.drawable.x)`, `pluralStringResource(id, count)`:
+// Android's ids, `Int`s): both tests/composeResources' `Res`.
 
 @Composable
 fun ResourcesScreen(count: Int, name: String) {

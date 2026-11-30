@@ -651,7 +651,7 @@ pub fn AppShellApp(on_controller: impl ::core::ops::Fn(NavHostController) + 'sta
 #[allow(dead_code)]
 #[doc(hidden)]
 pub struct __KzProfile {
-    resource_id: ::kompoz::runtime::kt::KtVal<StringResource>,
+    resource_id: ::kompoz::runtime::kt::KtVal<i32>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -689,10 +689,10 @@ impl Profile {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::named_args!({
-            Self::__kz_state().resource_id.init(Res::string::profile());
+            Self::__kz_state().resource_id.init(Res::id::string::profile());
         })
     }
-    pub fn resource_id(&self) -> StringResource {
+    pub fn resource_id(&self) -> i32 {
         Self::__kz_state().resource_id.get()
     }
 }
@@ -728,7 +728,7 @@ impl ::core::fmt::Debug for Profile {
 #[allow(dead_code)]
 #[doc(hidden)]
 pub struct __KzScrollable {
-    resource_id: ::kompoz::runtime::kt::KtVal<StringResource>,
+    resource_id: ::kompoz::runtime::kt::KtVal<i32>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -766,10 +766,10 @@ impl Scrollable {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::named_args!({
-            Self::__kz_state().resource_id.init(Res::string::scrollable());
+            Self::__kz_state().resource_id.init(Res::id::string::scrollable());
         })
     }
-    pub fn resource_id(&self) -> StringResource {
+    pub fn resource_id(&self) -> i32 {
         Self::__kz_state().resource_id.get()
     }
 }
@@ -805,7 +805,7 @@ impl ::core::fmt::Debug for Scrollable {
 #[allow(dead_code)]
 #[doc(hidden)]
 pub struct __KzDialog {
-    resource_id: ::kompoz::runtime::kt::KtVal<StringResource>,
+    resource_id: ::kompoz::runtime::kt::KtVal<i32>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -843,10 +843,10 @@ impl Dialog {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::named_args!({
-            Self::__kz_state().resource_id.init(Res::string::dialog());
+            Self::__kz_state().resource_id.init(Res::id::string::dialog());
         })
     }
-    pub fn resource_id(&self) -> StringResource {
+    pub fn resource_id(&self) -> i32 {
         Self::__kz_state().resource_id.get()
     }
 }
@@ -974,7 +974,7 @@ impl ::core::fmt::Debug for Dashboard {
 #[allow(dead_code)]
 #[doc(hidden)]
 pub struct __KzDashboardCompanion {
-    resource_id: ::kompoz::runtime::kt::KtVal<StringResource>,
+    resource_id: ::kompoz::runtime::kt::KtVal<i32>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -1005,10 +1005,10 @@ impl DashboardCompanion {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::named_args!({
-            Self::__kz_state().resource_id.init(Res::string::dashboard());
+            Self::__kz_state().resource_id.init(Res::id::string::dashboard());
         })
     }
-    pub fn resource_id(&self) -> StringResource {
+    pub fn resource_id(&self) -> i32 {
         Self::__kz_state().resource_id.get()
     }
 }
@@ -1441,16 +1441,16 @@ pub fn Profile(nav_controller: NavHostController) {
     Column(
         Modifier.fill_max_size().then(Modifier.padding(8.dp())),
         content = || {
-            Text(string_resource(Profile {}.resource_id()));
-            NavigateButton(string_resource(DashboardCompanion {}.resource_id()), || {
+            Text(string_resource_of_id(Profile {}.resource_id()));
+            NavigateButton(string_resource_of_id(DashboardCompanion {}.resource_id()), || {
                 nav_controller.navigate(Dashboard());
             });
             HorizontalDivider(color = Color::Black);
-            NavigateButton(string_resource(Scrollable {}.resource_id()), || {
+            NavigateButton(string_resource_of_id(Scrollable {}.resource_id()), || {
                 nav_controller.navigate(Scrollable {});
             });
             HorizontalDivider(color = Color::Black);
-            NavigateButton(string_resource(Dialog {}.resource_id()), || {
+            NavigateButton(string_resource_of_id(Dialog {}.resource_id()), || {
                 nav_controller.navigate(Dialog {});
             });
             Spacer(Modifier.weight(1_f32));
@@ -1466,7 +1466,7 @@ pub fn ProfileWithArgs(nav_controller: NavController) {
     Column(
         Modifier.fill_max_size().then(Modifier.padding(8.dp())),
         content = || {
-            Text(string_resource(Profile {}.resource_id()));
+            Text(string_resource_of_id(Profile {}.resource_id()));
             HorizontalDivider(color = Color::Black);
             let state = remember_saveable(|| ::kompoz::runtime::mutable_state_of!(::std::string::String::from("")));
             Box(content = || {
@@ -1501,7 +1501,9 @@ pub fn Dashboard_nav_controller_string_or_null(
     Column(
         Modifier.fill_max_size().then(Modifier.padding(8.dp())),
         content = || {
-            Text(::kompoz::runtime::kt::elvis(title.clone(), || string_resource(DashboardCompanion {}.resource_id())));
+            Text(::kompoz::runtime::kt::elvis(title.clone(), || {
+                string_resource_of_id(DashboardCompanion {}.resource_id())
+            }));
             Spacer(Modifier.weight(1_f32));
             NavigateBackButton(nav_controller.clone());
         },
@@ -1515,7 +1517,7 @@ pub fn Scrollable(nav_controller: NavController) {
     Column(
         Modifier.fill_max_size().then(Modifier.padding(8.dp())),
         content = || {
-            NavigateButton(string_resource(DashboardCompanion {}.resource_id()), || {
+            NavigateButton(string_resource_of_id(DashboardCompanion {}.resource_id()), || {
                 nav_controller.navigate(Dashboard());
             });
             LazyColumn(

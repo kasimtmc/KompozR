@@ -8,8 +8,8 @@
 // one name (`Home` of NavBackStackSamples, of NavBackStackSerializerSamples, …) written qualified, not imported.
 // The withReflection forms run as on Android: KompozR's classes of the keys seen in this process are its reflection.
 //
-// CommonUiNavDisplaySample.kt is kt/navigation3_common_ui.kt (its package has names of its own). Not here yet:
-// ListDetailNavDisplaySample.kt — its `calculateWindowSizeClass(LocalActivity.current!!)` is Android's (stage 15).
+// CommonUiNavDisplaySample.kt is kt/navigation3_common_ui.kt, ListDetailNavDisplaySample.kt
+// kt/navigation3_list_detail.kt (their package has names of their own).
 
 package androidx.navigation3.runtime.samples
 

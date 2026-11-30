@@ -152,6 +152,33 @@ impl Gen<'_, '_> {
                 return Out::plain(ts, Ty::Int);
             }
         }
+        // ((stage 15 closing) `x.equals(y)` of a value whose class has no `equals` of the user's: Kotlin's `x == y` —
+        // its class's `equals`, what `==` calls (`metadata[KEY]?.equals(true)` of a value of `Any`, ListDetailNavDisplay))
+        if let ExprKind::Member { receiver, name, safe: false } = &callee.kind
+            && name.name == "equals"
+            && let [arg] = args
+            && arg.name.is_none()
+            && !arg.spread
+            && trailing.is_none()
+            && !matches!(receiver.kind, ExprKind::Super { .. })
+        {
+            let ty = self.peek_ty(receiver);
+            let own = ty.non_null().owner().map(str::to_string).filter(|o| self.user_class_rust(o).is_some());
+            let overridden = own.as_deref().is_some_and(|o| {
+                self.decl_of(o).is_some_and(|d| self.overrides_equality(super::hierarchy::members_of_ast(&d.ast)).0)
+            });
+            if !overridden {
+                let eq = Expr {
+                    kind: ExprKind::Binary {
+                        op: BinaryOp::Eq,
+                        lhs: Box::new((**receiver).clone()),
+                        rhs: Box::new(arg.value.clone()),
+                    },
+                    loc: e.loc,
+                };
+                return self.expr(&eq);
+            }
+        }
         let span = self.span(e.loc);
         // ((stage 14 WPB) `forEach`/`repeat` whose lambda jumps out of it: a loop, `jumps`)
         if let Some(ts) = self.lowered_call(callee, args, trailing, e.loc) {
@@ -894,6 +921,29 @@ impl Gen<'_, '_> {
             let it = self.fresh("it", span);
             let inner_ty = recv.ty.non_null();
             let value = self.safe_receiver(recv, receiver.loc);
+            // ((stage 15 closing) `a?.equals(b)`: `a?.let { it == b }`, Kotlin's `==` as `call`'s `equals` is)
+            if name.name == "equals"
+                && let [arg] = args
+                && arg.name.is_none()
+                && !arg.spread
+                && let ArgValue::Expr(value_expr) = arg.value
+                && inner_ty.owner().is_none_or(|o| self.user_class_rust(o).is_none())
+            {
+                self.push_scope();
+                self.declare(&it.to_string(), it.to_string(), LocalKind::Val, inner_ty.clone());
+                let at = Ident { name: it.to_string(), backticked: false, loc: receiver.loc };
+                let eq = Expr {
+                    kind: ExprKind::Binary {
+                        op: BinaryOp::Eq,
+                        lhs: Box::new(Expr { kind: ExprKind::Name(at), loc: receiver.loc }),
+                        rhs: Box::new(value_expr.clone()),
+                    },
+                    loc,
+                };
+                let ts = self.expr(&eq).ts;
+                self.pop_scope();
+                return Out::plain(quote_spanned!(span=> #kt::safe!(#value, |#it| #ts)), Ty::Bool.nullable());
+            }
             let inner_recv = Out { ts: quote!(#it), ty: inner_ty, kind: OutKind::Plain };
             let awaits = self.awaits;
             let inner = self.method_on(inner_recv, Some(receiver), name, args, loc);

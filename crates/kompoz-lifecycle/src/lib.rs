@@ -40,6 +40,8 @@
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
+// (stage 15 closing: androidx.activity's ComponentActivity, activity-compose's LocalActivity)
+mod activity;
 mod compose;
 mod lifecycle;
 mod pausing;
@@ -49,6 +51,7 @@ mod repeat;
 mod saved_state;
 mod viewmodel;
 
+pub use activity::{ActivityOwners, ComponentActivity, ComponentActivityImpl, LocalActivity};
 pub use compose::{
     FlowLifecycleExtensions, LifecycleEventEffect, LifecyclePauseOrDisposeEffectResult, LifecycleResumeEffect,
     LifecycleResumePauseEffectScope, LifecycleStartEffect, LifecycleStartStopEffectScope,

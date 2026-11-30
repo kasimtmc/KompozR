@@ -5,6 +5,8 @@
 //! environment for an app: a file of its name). Pure: tested on the host.
 
 use crate::app::Metrics;
+use kompoz_runtime::kt::AndroidLocaleList;
+use kompoz_ui::configuration::ConfigurationValues;
 
 /// The configuration as KompozConfiguration's `values()` lays it out, then its languages and time zone.
 #[derive(Clone, PartialEq, Debug)]
@@ -29,6 +31,9 @@ pub struct Configuration {
     pub languages: Vec<String>,
     /// The system's time zone (`TimeZone.getDefault().getID()`); empty: not told.
     pub time_zone: String,
+    /// (stage 15 closing) The activity's `resources.configuration` itself, its public fields and its locales: what
+    /// LocalConfiguration gives (none: a side of KompozActivity that doesn't tell them, the host's window's then).
+    pub android: Option<ConfigurationValues>,
 }
 
 impl Default for Configuration {
@@ -44,14 +49,15 @@ impl Default for Configuration {
             fastest_refresh_rate: 60.0,
             languages: Vec::new(),
             time_zone: String::new(),
+            android: None,
         }
     }
 }
 
 impl Configuration {
     /// KompozConfiguration's values (`[density, fontScale, refreshRate, dark, touchscreen, keyboard,
-    /// fontWeightAdjustment, fastestRefreshRate]`; what is missing or out of range: the defaults'), its languages
-    /// (one tag a line) and its time zone.
+    /// fontWeightAdjustment, fastestRefreshRate]`, then the configuration's own fields, [`ANDROID_FIELDS`]'s; what is
+    /// missing or out of range: the defaults'), its languages (one tag a line) and its time zone.
     pub fn from_java(values: &[f32], languages: &str, time_zone: &str) -> Configuration {
         let d = Configuration::default();
         let at = |i: usize| values.get(i).copied().filter(|v| v.is_finite());
@@ -67,6 +73,7 @@ impl Configuration {
             fastest_refresh_rate: positive(7, d.fastest_refresh_rate).max(positive(2, d.refresh_rate)),
             languages: languages.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect(),
             time_zone: time_zone.trim().to_string(),
+            android: android_fields(values, languages),
         }
     }
 
@@ -94,6 +101,45 @@ impl Configuration {
             title_bar: None,
         }
     }
+}
+
+/// Where the configuration's own fields start in KompozConfiguration's values, and how many there are:
+/// `screenWidthDp, screenHeightDp, smallestScreenWidthDp, densityDpi, orientation, uiMode, keyboard, keyboardHidden,
+/// hardKeyboardHidden, navigation, navigationHidden, touchscreen, screenLayout, colorMode, mcc, mnc,
+/// fontWeightAdjustment` (NaN for its undefined, `Integer.MAX_VALUE`, which a float can't hold), `fontScale` at 1.
+pub const ANDROID_FIELDS: (usize, usize) = (8, 17);
+
+/// The configuration's own fields, its locales `languages`' tags; none when they aren't all there.
+fn android_fields(values: &[f32], languages: &str) -> Option<ConfigurationValues> {
+    let (start, count) = ANDROID_FIELDS;
+    let fields = values.get(start..start + count)?;
+    let int = |i: usize| fields[i] as i32;
+    let tags: Vec<&str> = languages.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    Some(ConfigurationValues {
+        font_scale: values.get(1).copied().filter(|v| v.is_finite() && *v > 0.0).unwrap_or(1.0),
+        mcc: int(14),
+        mnc: int(15),
+        locales: AndroidLocaleList::for_language_tags(&tags.join(",")),
+        screen_layout: int(12),
+        color_mode: int(13),
+        touchscreen: int(11),
+        keyboard: int(6),
+        keyboard_hidden: int(7),
+        hard_keyboard_hidden: int(8),
+        navigation: int(9),
+        navigation_hidden: int(10),
+        orientation: int(4),
+        ui_mode: int(5),
+        screen_width_dp: int(0),
+        screen_height_dp: int(1),
+        smallest_screen_width_dp: int(2),
+        density_dpi: int(3),
+        font_weight_adjustment: if fields[16].is_finite() {
+            int(16)
+        } else {
+            kompoz_ui::configuration::Configuration::FONT_WEIGHT_ADJUSTMENT_UNDEFINED
+        },
+    })
 }
 
 /// A BCP 47 tag's language ("tr-TR": "tr"; "und": none).
@@ -143,6 +189,17 @@ mod tests {
         assert_eq!((m.pixel_width, m.point_height, m.scale, m.point_to_px), (1080, 2400, 2.625, 1.0));
         assert_eq!(m.language, "tr");
         assert!(m.safe_area.is_none() && m.title_bar.is_none());
+        assert_eq!(c.android, None);
+        // (the configuration's own fields after the app's)
+        let mut values = vec![2.625, 1.15, 120.0, 1.0, 1.0, 0.0, 300.0, 120.0];
+        values.extend([411.0, 914.0, 411.0, 420.0, 1.0, 0x21 as f32, 1.0, 1.0, 2.0, 1.0, 2.0, 3.0, 0x122 as f32]);
+        values.extend([5.0, 286.0, 1.0, f32::NAN]);
+        let android = Configuration::from_java(&values, "he\nen-US", "").android.expect("its fields");
+        assert_eq!((android.screen_width_dp, android.screen_height_dp, android.density_dpi), (411, 914, 420));
+        assert_eq!((android.ui_mode, android.screen_layout, android.mcc, android.mnc), (0x21, 0x122, 286, 1));
+        assert_eq!(android.locales.to_language_tags(), "he,en-US");
+        assert_eq!(android.font_scale, 1.15);
+        assert_eq!(android.font_weight_adjustment, i32::MAX);
         let m = c.metrics(1080, 2400, Some(1.0), Some(2.0));
         assert_eq!((m.scale, m.font_scale), (1.0, 2.0));
     }

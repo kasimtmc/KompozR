@@ -4,19 +4,18 @@
 // NavigationSamples.kt (the screens BasicSamples.kt imports), as written (their @Sampled/@OptIn annotations left out);
 // checked by kotlin_navigation3.rs. The runtime samples of their own package are kt/navigation3_runtime.kt.
 //
-// What KompozR has otherwise: NavigationSamples.kt's `R.string.*` are tests/navResources' (`compose_resources!`), so
-// its keys' `resourceId`s are Compose Multiplatform's StringResource where Android's are `Int`s (as kt/carousel.kt's),
-// its Material 2 `Divider` Material 3's `HorizontalDivider` (as kt/nav_host.kt's).
+// What KompozR has otherwise: NavigationSamples.kt's `R.string.*` and BasicSamples.kt's `R.drawable.cat_N` are
+// tests/navResources' (`compose_resources!`; Android's ids, `Int`s, stage 15 closing), its Material 2 `Divider`
+// Material 3's `HorizontalDivider` (as kt/nav_host.kt's).
 //
 // (CustomSceneSamples.kt's scenes and strategies are generic classes of the crate implementing the API's generic
 // interfaces, their `T` bounded by what the API's types need of it; SceneStrategySamples.kt's are local ones;
 // ComplexBackStackSamples.kt casts keys to the crate's interfaces of `NavKey`; AnimatedOverlaySamples.kt's object
 // expression has a `lateinit var` its members share — see its section for what KompozR writes otherwise there.)
 //
-// Stage 15's (Android): BasicSamples.kt's SceneNavSharedEntrySample and SceneNavSharedElementSample — their `Cat`
-// key's `@DrawableRes val imageId: Int`, Android's resource ids (`R.drawable.cat_1`), a serializable property of a
-// navigation key and the shared elements' key: Compose Multiplatform's resources are no integers (Rust's form of the
-// samples: crates/kompoz-navigation3/tests/navigation3.rs).
+// (stage 15 closing) BasicSamples.kt's SceneNavSharedEntrySample and SceneNavSharedElementSample as written: their
+// `Cat` key's `@DrawableRes val imageId: Int` an Android resource id (`R.drawable.cat_1`), a serializable property of
+// a navigation key, `painterResource(id)`'s argument and the shared elements' key.
 
 package androidx.navigation3.ui.samples
 
@@ -40,6 +39,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.LightGray
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -385,11 +388,115 @@ fun SceneNav() {
     }
 }
 
+@Composable
+fun SceneNavSharedEntrySample() {
+    val backStack = rememberNavBackStack(CatList)
+    SharedTransitionLayout {
+        NavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeAt(backStack.lastIndex) },
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+            sharedTransitionScope = this,
+            entryProvider =
+                entryProvider {
+                    entry<CatList> {
+                        CatList(this@SharedTransitionLayout) { cat ->
+                            backStack.add(CatDetail(cat))
+                        }
+                    }
+                    entry<CatDetail> { args ->
+                        CatDetail(args.cat, this@SharedTransitionLayout) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                    }
+                },
+        )
+    }
+}
+
+@Composable
+fun SceneNavSharedElementSample() {
+    val backStack = rememberNavBackStack(CatList)
+    SharedTransitionLayout {
+        NavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeAt(backStack.lastIndex) },
+            entryProvider =
+                entryProvider {
+                    entry<CatList> {
+                        CatList(this@SharedTransitionLayout) { cat ->
+                            backStack.add(CatDetail(cat))
+                        }
+                    }
+                    entry<CatDetail> { args ->
+                        CatDetail(args.cat, this@SharedTransitionLayout) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                    }
+                },
+        )
+    }
+}
+
+@Serializable object CatList : NavKey
+
+@Serializable data class CatDetail(val cat: Cat) : NavKey
+
+@Serializable
+data class Cat(@DrawableRes val imageId: Int, val name: String, val description: String)
+
+private val catList: List<Cat> =
+    listOf(
+        Cat(R.drawable.cat_1, "happy", "cat lying down"),
+        Cat(R.drawable.cat_2, "lucky", "cat playing"),
+        Cat(R.drawable.cat_3, "chocolate cake", "cat upside down"),
+    )
+
+@Composable
+fun CatList(sharedScope: SharedTransitionScope, onClick: (cat: Cat) -> Unit) {
+    Column {
+        catList.forEach { cat: Cat ->
+            Row(Modifier.clickable { onClick(cat) }) {
+                with(sharedScope) {
+                    val imageModifier =
+                        Modifier.size(100.dp)
+                            .sharedElement(
+                                sharedScope.rememberSharedContentState(key = cat.imageId),
+                                animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                            )
+                    Image(painterResource(cat.imageId), cat.description, imageModifier)
+                    Text(cat.name)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CatDetail(cat: Cat, sharedScope: SharedTransitionScope, onBack: () -> Unit) {
+    Column {
+        Box {
+            with(sharedScope) {
+                val imageModifier =
+                    Modifier.size(300.dp)
+                        .sharedElement(
+                            sharedScope.rememberSharedContentState(key = cat.imageId),
+                            animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        )
+                Image(painterResource(cat.imageId), cat.description, imageModifier)
+            }
+        }
+        Text(cat.name)
+        Text(cat.description)
+        NavigateBackButton(onBack)
+    }
+}
+
 // ---- navigation3-runtime's NavigationSamples.kt ----
 
 @Serializable
 object Profile : NavKey {
-    val resourceId: StringResource = R.string.profile
+    val resourceId: Int = R.string.profile
 }
 
 class ProfileViewModel : ViewModel() {
@@ -398,18 +505,18 @@ class ProfileViewModel : ViewModel() {
 
 @Serializable
 object Scrollable : NavKey {
-    val resourceId: StringResource = R.string.scrollable
+    val resourceId: Int = R.string.scrollable
 }
 
 @Serializable
 object DialogBase : NavKey {
-    val resourceId: StringResource = R.string.dialog
+    val resourceId: Int = R.string.dialog
 }
 
 @Serializable
 data class Dashboard(val userId: String? = "no value given") : NavKey {
     companion object {
-        val resourceId: StringResource = R.string.dashboard
+        val resourceId: Int = R.string.dashboard
     }
 }
 

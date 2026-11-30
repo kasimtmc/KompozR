@@ -1,14 +1,11 @@
 // Material's time pickers as Compose's samples write them (material3 1.5's TimePickerSamples.kt): the dial picker in
-// a dialog and the time input in a dialog, the time they show written by java.text's `SimpleDateFormat` in the
-// default locale from java.util's `Calendar` (the kt shims': CLDR's AM/PM markers through ICU4X; `Locale` is
-// java.util's by the import, as in Kotlin).
+// a dialog, the time input in a dialog and the dialog switching between the two, the time they show written by
+// java.text's `SimpleDateFormat` in the default locale from java.util's `Calendar` (the kt shims': CLDR's AM/PM
+// markers through ICU4X; `Locale` is java.util's by the import, as in Kotlin).
 //
-// Not here, with the reason (its twin, TimePickerSwitchableSampleTwin in kotlin_pickers.rs, is tested: the sample but
-// its `LocalConfiguration` lines, the window's height in dp read instead):
-// - TimePickerSwitchableSample, the dialog switching between the two: Android's `LocalConfiguration.current
-//   .screenHeightDp` decides whether the dial fits (`androidx.compose.ui.platform.LocalConfiguration`, androidMain
-//   only: Compose for desktop and the C++ Kompoz have none) — the Android platform, stage 15. It waits in the
-//   comment below, as written.
+// (stage 15 closing) TimePickerSwitchableSample reads Android's `LocalConfiguration.current.screenHeightDp`
+// (androidMain's composition local) to decide whether the dial fits: KompozR's LocalConfiguration is on every
+// platform, the activity's configuration on Android, the window's elsewhere (its height in dp).
 
 import androidx.compose.material3.TimePickerDialogDefaults.MinHeightForTimePicker
 import java.text.SimpleDateFormat
@@ -109,7 +106,6 @@ fun TimeInputSample() {
     }
 }
 
-/*
 @OptIn(ExperimentalMaterial3Api::class)
 @Sampled
 @Composable
@@ -178,4 +174,3 @@ fun TimePickerSwitchableSample() {
         }
     }
 }
-*/

@@ -13,6 +13,8 @@ pub mod alignment;
 pub mod autofill;
 pub mod back;
 pub mod clipboard;
+// (stage 15 closing) Android's Configuration and Context, LocalConfiguration and LocalContext, on every platform.
+pub mod configuration;
 pub mod display_list;
 pub mod draganddrop;
 pub mod draw;

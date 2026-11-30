@@ -3,11 +3,15 @@
 // levitated as a dialog, the supporting pane scaffold, the preferred size modifiers, the drag handle, and the
 // navigable list-detail scaffold of the back behaviors.
 //
-// Rust beside this file (kotlin_adaptive.rs), as written: the samples' `private data class NavItemData(…) :
-// Parcelable` — android.os's Parcel and Parcelable.Creator: stage 15, the Android platform —, saved as a desktop
-// navigator's keys are (Saveable). The generic `reflowAdaptStrategySample<T>()` and `levitateAsDialogSample<T>()` are
-// as written, their `T` bounded as the navigator's function bounds it (`NavigatorContentKey`). (The indentation of
-// NavigableListDetailPaneScaffoldSample's two composables is the earlier stand-in's, the source's lines otherwise.)
+// (stage 15 closing) The samples' `private data class NavItemData(…) : Parcelable` is here as written (at the end):
+// android.os's Parcel, Parcelable and Parcelable.Creator — a navigator's key saved as Android keeps it in a Bundle,
+// KompozR's saved state holding what it writes into its parcel, read back by its `CREATOR`. The generic
+// `reflowAdaptStrategySample<T>()` and `levitateAsDialogSample<T>()` are as written, their `T` bounded as the
+// navigator's function bounds it (`NavigatorContentKey`). (The indentation of NavigableListDetailPaneScaffoldSample's
+// two composables is the earlier stand-in's, the source's lines otherwise.)
+
+import android.os.Parcel
+import android.os.Parcelable
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
@@ -717,4 +721,21 @@ fun <T> levitateAsDialogSample(): ThreePaneScaffoldNavigator<T> {
                 ),
         )
     return navigator
+}
+
+private data class NavItemData(val index: Int, val showExtra: Boolean = false) : Parcelable {
+    constructor(parcel: Parcel) : this(parcel.readInt(), parcel.readBoolean())
+
+    override fun describeContents(): Int = 0
+
+    override fun writeToParcel(dest: Parcel, flags: Int) {
+        dest.writeInt(index)
+        dest.writeBoolean(showExtra)
+    }
+
+    companion object CREATOR : Parcelable.Creator<NavItemData?> {
+        override fun createFromParcel(source: Parcel) = NavItemData(source)
+
+        override fun newArray(size: Int): Array<NavItemData?> = arrayOfNulls(size)
+    }
 }

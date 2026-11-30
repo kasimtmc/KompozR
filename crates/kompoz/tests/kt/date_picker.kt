@@ -1,17 +1,20 @@
 // Material's date pickers as Compose's samples write them (material3 1.5's DatePickerSamples.kt): the date picker,
-// its java.time form, its dialog, its input mode, the date range picker and its java.time form.
-//
-// Not here, with the reason — the Android platform, stage 15 (their Rust twins are tested in
-// crates/kompoz-material3/tests/date_picker.rs, their Kotlin twins in kotlin_pickers.rs):
-// - DatePickerWithDateSelectableDatesSample: its `object : SelectableDates { … }` and its JVM classes (java.time's
-//   `Instant`/`ZoneId`, java.util's `Calendar`/`TimeZone`) are translated, but Android's `Build.VERSION.SDK_INT >=
-//   Build.VERSION_CODES.O` (android.os.Build) chooses between its two ways to the day of the week. Its Kotlin twin
-//   is the sample with that check a parameter, both ways tested.
-// - DatePickerCustomLocaleSample, DatePickerCustomLocaleApi26Sample: Android's `LocaleList.forLanguageTags`,
-//   `Configuration`, `LocalContext.current.createConfigurationContext` and `LocalConfiguration` (android.os,
-//   android.content.res, androidMain's composition locals) give the state its Hebrew locale. Their Kotlin twins are
-//   the samples with `Locale.forLanguageTag("HE")` (java.util's, Compose for desktop's `CalendarLocale`) instead,
-//   right to left.
+// its java.time form, its dialog, its input mode, the date range picker and its java.time form, (stage 15 closing)
+// the picker of selectable dates and the pickers in a Hebrew configuration — Android's: `Build.VERSION.SDK_INT`
+// (android.os.Build: the system's API level on Android, elsewhere the one KompozR's Android side is compiled against,
+// 36, so the java.time branch), `LocaleList` and `Configuration` (android.os, android.content.res: `LocaleList` is
+// android.os's by the import, as in Kotlin), `LocalContext.current.createConfigurationContext` and
+// `LocalConfiguration` (on every platform in KompozR). (The selectable dates' pre-Android-8 branch, the calendar's,
+// is checked by its twin in kt/date_picker_twins.kt.)
+
+import android.content.res.Configuration
+import android.os.Build
+import android.os.LocaleList
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Calendar
+import java.util.TimeZone
 
 @Preview
 @Sampled
@@ -218,5 +221,127 @@ fun DateRangePickerApi26Sample() {
             }
         }
         DateRangePicker(state = state, modifier = Modifier.weight(1f))
+    }
+}
+
+@Preview
+@Sampled
+@Composable
+fun DatePickerWithDateSelectableDatesSample() {
+    val datePickerState =
+        rememberDatePickerState(
+            selectableDates =
+                object : SelectableDates {
+                    // Blocks Sunday and Saturday from being selected.
+                    override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val dayOfWeek =
+                                Instant.ofEpochMilli(utcTimeMillis)
+                                    .atZone(ZoneId.of("UTC"))
+                                    .toLocalDate()
+                                    .dayOfWeek
+                            dayOfWeek != DayOfWeek.SUNDAY && dayOfWeek != DayOfWeek.SATURDAY
+                        } else {
+                            val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+                            calendar.timeInMillis = utcTimeMillis
+                            calendar[Calendar.DAY_OF_WEEK] != Calendar.SUNDAY &&
+                                calendar[Calendar.DAY_OF_WEEK] != Calendar.SATURDAY
+                        }
+                    }
+
+                    // Allow selecting dates from year 2023 forward.
+                    override fun isSelectableYear(year: Int): Boolean {
+                        return year > 2022
+                    }
+                }
+        )
+
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DatePicker(state = datePickerState)
+        Text(
+            "Selected date timestamp: ${datePickerState.selectedDateMillis ?: "no selection"}",
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.N)
+@Preview
+@Sampled
+@Composable
+fun DatePickerCustomLocaleSample() {
+    val preferredLocales = LocaleList.forLanguageTags("HE")
+    val config = Configuration()
+    config.setLocales(preferredLocales)
+    val newContext = LocalContext.current.createConfigurationContext(config)
+    CompositionLocalProvider(
+        LocalContext provides newContext,
+        LocalConfiguration provides config,
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Pre-select a date for January 4, 2020
+            // Initialize date picker with the preferred locale. Here we create a state directly,
+            // but since the Locale was set at the CompositionLocalProvider through a Configuration,
+            // a `val datePickerState = rememberDatePickerState(...)` will have the same effect.
+            val datePickerState = remember {
+                DatePickerState(
+                    initialSelectedDateMillis = 1578096000000,
+                    // Set to "HE" locale.
+                    locale = preferredLocales.get(0),
+                )
+            }
+            DatePicker(state = datePickerState, modifier = Modifier.padding(16.dp))
+
+            Text(
+                "Selected date timestamp: ${datePickerState.selectedDateMillis ?: "no selection"}",
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+@Preview
+@Sampled
+@Composable
+fun DatePickerCustomLocaleApi26Sample() {
+    val preferredLocales = LocaleList.forLanguageTags("HE")
+    val config = Configuration()
+    config.setLocales(preferredLocales)
+    val newContext = LocalContext.current.createConfigurationContext(config)
+    CompositionLocalProvider(
+        LocalContext provides newContext,
+        LocalConfiguration provides config,
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Pre-select a date for January 4, 2020
+            // Initialize date picker with the preferred locale. Here we create a state directly,
+            // but since the Locale was set at the CompositionLocalProvider through a Configuration,
+            // a `val datePickerState = rememberDatePickerState(...)` will have the same effect.
+            val datePickerState = remember {
+                DatePickerState(
+                    initialSelectedDate = LocalDate.of(2020, 1, 4),
+                    // Set to "HE" locale.
+                    locale = preferredLocales.get(0),
+                )
+            }
+            DatePicker(state = datePickerState, modifier = Modifier.padding(16.dp))
+
+            Text(
+                "Selected date: ${datePickerState.getSelectedDate() ?: "no selection"}",
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        }
     }
 }

@@ -914,9 +914,10 @@ impl Gen<'_, '_> {
         })
     }
 
-    /// A generated resource accessor `e` is: `Res.drawable.logo` (Compose Multiplatform's) or Android's
-    /// `R.drawable.logo` — the crate's `Res` (`compose_resources!`) either way, `Res::drawable::logo()` —, and the
-    /// resource class it gives; `Res.allDrawableResources` … (`Res::all_drawable_resources()`, a map by name).
+    /// A generated resource accessor `e` is: `Res.drawable.logo` (Compose Multiplatform's, the resource class it
+    /// gives: `Res::drawable::logo()`) or Android's `R.drawable.logo` (its id, an `Int`: `Res::id::drawable::logo()`)
+    /// — the crate's `Res` (`compose_resources!`) either way —; `Res.allDrawableResources` …
+    /// (`Res::all_drawable_resources()`, a map by name).
     pub(crate) fn resource_accessor(&mut self, e: &Expr) -> Option<Out> {
         let ExprKind::Member { receiver, safe: false, name } = &e.kind else { return None };
         let span = self.span(e.loc);
@@ -944,6 +945,11 @@ impl Gen<'_, '_> {
         let ExprKind::Member { name: kind, .. } = &receiver.kind else { return None };
         let m = self.name_ident(&kind.name, kind.loc);
         let f = self.name_ident(&name.name.replace('-', "_"), name.loc);
+        // ((stage 15 closing) Android's `R.drawable.logo` is its id, an `Int` (`@DrawableRes`), what `painterResource(id)`
+        // takes; Compose Multiplatform's `Res.drawable.logo` its resource object)
+        if android_r(receiver) {
+            return Some(Out::plain(quote_spanned!(span=> Res::id::#m::#f()), Ty::Int));
+        }
         Some(Out::plain(quote_spanned!(span=> Res::#m::#f()), Ty::named(class)))
     }
 
@@ -1939,7 +1945,8 @@ impl Gen<'_, '_> {
                     return Ty::named("ImageVector");
                 }
                 if !*safe && let Some(class) = self.resource_class(receiver) {
-                    return Ty::named(class);
+                    // (Android's `R.drawable.x`: its id, an `Int`)
+                    return if android_r(receiver) { Ty::Int } else { Ty::named(class) };
                 }
                 if !*safe && let Some(rust) = self.user_object_ty(receiver, &name.name) {
                     return if name.name == "Companion" {
@@ -2601,7 +2608,22 @@ impl Gen<'_, '_> {
             .split(|c: char| !(c.is_alphanumeric() || c == '_'))
             .filter(|w| w.len() == 1 && w.starts_with(|c: char| c.is_ascii_uppercase()))
             .collect();
-        let Some(g) = generics.first().copied().filter(|g| generics.iter().all(|x| x == g)) else { return ret };
+        let Some(g) = generics.first().copied().filter(|g| generics.iter().all(|x| x == g)) else {
+            // ((stage 15 closing) of several type parameters: bound by the arguments and lambdas — `a to b`'s `A` and
+            // `B` —, a map of pairs' `K` and `V` by its first pair, `mapOf(KEY to value)`)
+            if generics.is_empty() || !type_args.is_empty() {
+                return ret;
+            }
+            let mut binds = TypeBinds::new();
+            if let [p] = item.params
+                && p.vararg
+                && let Some(Ty::Pair(k, v)) = args.iter().find(|a| a.name.is_none()).map(|a| self.peek_ty(&a.value))
+            {
+                binds.insert("K".to_string(), *k);
+                binds.insert("V".to_string(), *v);
+            }
+            return self.bound_ret(item, binds, args, trailing, None);
+        };
         let told = match type_args {
             [TypeArg::Type { ty, .. }] => self.ty_of(ty),
             _ => {
@@ -2662,6 +2684,12 @@ impl Gen<'_, '_> {
         };
         if told == Ty::Unknown { ret } else { fill_unknown(ret, &told) }
     }
+}
+
+/// Whether the receiver of a resource accessor (`R.drawable`) is Android's `R` (its ids), not Compose Multiplatform's
+/// `Res`.
+fn android_r(receiver: &Expr) -> bool {
+    matches!(&receiver.kind, ExprKind::Member { receiver: r, .. } if matches!(&r.kind, ExprKind::Name(n) if n.name == "R"))
 }
 
 /// Whether `e` is a safe call or read (`a?.b`, `a?.f()`), nullable whatever it gives.

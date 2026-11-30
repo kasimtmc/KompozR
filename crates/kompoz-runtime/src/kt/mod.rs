@@ -36,6 +36,8 @@
 //! `TextFieldState::edit_async`, the draw transforms'…); a `#[named]` one's twin is a `fn` giving an `impl Future`
 //! (what `#[named]` takes), with the same defaults, so a call naming its arguments goes through its builder too.
 
+// (stage 15 closing: the Android-only APIs Compose's samples use) android.os's Build, LocaleList, Parcel, Parcelable.
+pub mod android_os;
 pub mod cast;
 // (stage 13 WP1: what a ViewModel closes)
 pub mod closeable;
@@ -78,14 +80,18 @@ pub(crate) fn forget_system_time_zone() {
 #[cfg(test)]
 mod tests;
 
+pub use android_os::{
+    AndroidLocaleList, Build, BuildVersion, BuildVersionCodes, Parcel, Parcelable, ParcelableCreator,
+    restore_parcelable, save_parcelable,
+};
 pub use cast::KtAs;
 pub use closeable::AutoCloseable;
 pub use collections::{
     Array, ArrayList, HashMap, HashSet, KtComponent3, KtComponent4, KtComponent5, KtComponents, KtIterable, KtList,
     KtListOfLists, KtListOfNullable, KtMap, KtMapExt, KtMapLike, KtMutableList, KtPair, KtSet, KtTriple, LinkedHashMap,
-    LinkedHashSet, List, MutableList, Pair, Triple, array_list_of, empty_list, empty_map, empty_set, float_array_of,
-    hash_map_of, hash_set_of, int_array_of, linked_map_of, linked_set_of, list_of, list_of_not_null, map_of,
-    mutable_list_of, mutable_map_of, mutable_set_of, set_of, to,
+    LinkedHashSet, List, MutableList, Pair, Triple, array_list_of, array_of_nulls, empty_list, empty_map, empty_set,
+    float_array_of, hash_map_of, hash_set_of, int_array_of, linked_map_of, linked_set_of, list_of, list_of_not_null,
+    map_of, mutable_list_of, mutable_map_of, mutable_set_of, set_of, to,
 };
 #[doc(hidden)]
 pub use collections::{Array_async, List_async, MutableList_async};

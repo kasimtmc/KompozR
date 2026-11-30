@@ -5,8 +5,9 @@
 //
 // The codec samples' `@Serializable data class User` is local to each sample there: one top-level class here, as
 // the functions give it back (the samples return nothing: these return what they make, for the test).
-// SavedStateRegistryOwnerDelegatesSamples' `class MyActivity : ComponentActivity()` is Android's (stage 15: an
-// Activity is the Android platform's).
+// (stage 15 closing) SavedStateRegistryOwnerDelegatesSamples' `class MyActivity : ComponentActivity()` with its
+// `val user by saved { … }`: androidx.activity's ComponentActivity, KompozR's on every platform (an activity of its own
+// owners, restored as it is made); each sample returns what its activity's `user` is, for the test.
 
 package androidx.lifecycle.viewmodel.compose.samples
 
@@ -27,7 +28,10 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.*
+import androidx.activity.ComponentActivity
 import androidx.savedstate.*
+import androidx.savedstate.serialization.saved
+import kotlinx.serialization.serializer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.KSerializer
@@ -308,6 +312,45 @@ fun decodeWithExplicitSerializer(): UUID {
     }
     val uuid = decodeFromSavedState(UUIDSerializer(), uuidSavedState)
     return uuid
+}
+
+// ---- SavedStateRegistryOwnerDelegatesSamples.kt (savedstate 1.4) ----
+
+@Sampled
+fun savedStateRegistryOwner_saved(): String {
+    @Serializable data class User(val id: Int, val name: String)
+    class MyActivity : ComponentActivity() {
+        val user by saved { User(id = 123, name = "John Doe") }
+    }
+    return MyActivity().user.toString() // (for the test)
+}
+
+@Sampled
+fun savedStateRegistryOwner_saved_withKey_withSerializer(): String {
+    @Serializable data class User(val id: Int, val name: String)
+    class MyActivity : ComponentActivity() {
+        val user by
+            saved(key = "myKey", serializer = serializer()) { User(id = 123, name = "John Doe") }
+    }
+    return MyActivity().user.toString() // (for the test)
+}
+
+@Sampled
+fun savedStateRegistryOwner_saved_withKey(): String {
+    @Serializable data class User(val id: Int, val name: String)
+    class MyActivity : ComponentActivity() {
+        val user by saved(key = "myKey") { User(id = 123, name = "John Doe") }
+    }
+    return MyActivity().user.toString() // (for the test)
+}
+
+@Sampled
+fun savedStateRegistryOwner_saved_withSerializer(): String {
+    @Serializable data class User(val id: Int, val name: String)
+    class MyActivity : ComponentActivity() {
+        val user by saved(serializer = serializer()) { User(id = 123, name = "John Doe") }
+    }
+    return MyActivity().user.toString() // (for the test)
 }
 
 // (what the sample's saved state holds, for the test)

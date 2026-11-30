@@ -15,6 +15,7 @@
 //! | `typealias N<T> = List<T>` | `pub type N<T> = Vec<T>;` and seen through wherever the generator reads a type (Kotlin's alias is the type) |
 //! | `@Serializable` on a data class or an object | `#[derive(Route, Saveable)]` (a typed navigation route: kompoz-navigation's; no route of a property of a class or of its own serializer), its companion `serializer()` |
 //! | `@Serializable` on a plain, open or sealed class | `impl Saveable` (its constructor's properties by name; a sealed class's case under `"type"`), `serializer()` |
+//! | `class P(…) : Parcelable` (android.os's) with its `companion object CREATOR : Parcelable.Creator<P>` | `impl Saveable` (what `writeToParcel` writes, `kt::save_parcelable`; read back by `CREATOR.createFromParcel`); `@Parcelize` its `writeToParcel` too (the constructor's properties in order) and read back by its constructor |
 //!
 //! A class's members are translated as functions are (named arguments and defaults through `#[named]`), with the
 //! class's value the implicit receiver (`self`). Inheritance — interfaces implemented, `open`, `abstract` and
@@ -1389,6 +1390,8 @@ impl Gen<'_, '_> {
         use super::hierarchy::Inherit;
         let _locals = self.enter_locals_of(&d.info.rust);
         let serializable = self.serializable_class(d);
+        let parcelable = self.parcelable_class(d);
+        let serializable = quote!(#serializable #parcelable);
         let out = match (&d.ast, d.info.shape, d.info.inherit) {
             (ClassAst::Class(_), Shape::Interface, Inherit::Sealed) => self.open_class(d),
             (ClassAst::Class(_), Shape::Interface, _) => self.interface_trait(d),
@@ -1402,6 +1405,75 @@ impl Gen<'_, '_> {
             _ => TokenStream::new(),
         };
         quote!(#out #serializable)
+    }
+
+    /// ((stage 15 closing) A class implementing android.os's `Parcelable`: `Saveable` as Android keeps it in a
+    /// `Bundle` — what it writes into a parcel (`writeToParcel`), read back by its companion `CREATOR`'s
+    /// `createFromParcel` (a `Parcelable.Creator<P?>`'s null: not restored); a `@Parcelize` one's (kotlin-parcelize's,
+    /// no `CREATOR` written) by its constructor, given its properties' values in their order.)
+    fn parcelable_class(&mut self, d: &ClassDecl) -> TokenStream {
+        use super::hierarchy::Inherit;
+        let ClassAst::Class(c) = &d.ast else { return quote!() };
+        if !matches!(d.info.shape, Shape::Data | Shape::Plain) || d.info.inherit != Inherit::Final {
+            return quote!();
+        }
+        let named = |t: &Type, n: &str| t.simple_name().is_some_and(|s| s == n);
+        if !c.supers.iter().any(|s| named(&s.ty, "Parcelable")) {
+            return quote!();
+        }
+        let span = self.span(c.loc);
+        let rt = respan(self.rt().clone(), span);
+        let kt = self.kt(span);
+        let allow = class_allow(span);
+        let name = ident(&d.info.rust, span);
+        let restore = if parcelized(c) {
+            let mut values = Vec::new();
+            for p in c.primary_constructor.iter().flat_map(|p| p.params.iter()) {
+                let Some(ty) = &p.param.ty else { return quote!() };
+                if p.property.is_none() {
+                    return self
+                        .later(p.param.loc, "a `@Parcelize` class's constructor parameter that isn't a property");
+                }
+                let t = self.rust_type(ty, TypePos::Value);
+                values.push(quote_spanned!(span=> <#t as #rt::Saveable>::restore(&__kz_parcel.read_value())?));
+            }
+            quote_spanned! {span=>
+                let __kz_parcel = #kt::Parcel::of_saved_value(__kz_saved)?;
+                ::core::option::Option::Some(#name::__kz_new(#(#values),*))
+            }
+        } else {
+            // (the companion `CREATOR : Parcelable.Creator<P>` (or `<P?>`) the class's own)
+            let Some(companion) = c.companion() else {
+                return self.later(c.loc, "a `Parcelable` class without its `CREATOR` companion (nor `@Parcelize`)");
+            };
+            let creator = companion.supers.iter().find_map(|s| {
+                let TypeKind::Named(segs) = &s.ty.kind else { return None };
+                (segs.last().is_some_and(|l| l.name.name == "Creator")).then(|| segs.last().cloned()).flatten()
+            });
+            let Some(creator) = creator else {
+                return self
+                    .later(companion.loc, "a `Parcelable` class's companion that isn't its `Parcelable.Creator`");
+            };
+            let nullable = matches!(creator.args.first(), Some(TypeArg::Type { ty, .. }) if ty.nullable);
+            let flatten = if nullable { quote_spanned!(span=> .flatten()) } else { quote!() };
+            quote_spanned! {span=>
+                #kt::restore_parcelable(__kz_saved, |__kz_parcel| {
+                    #kt::ParcelableCreator::create_from_parcel(&#name::Companion, __kz_parcel)
+                })#flatten
+            }
+        };
+        quote_spanned! {span=>
+            #allow
+            impl #rt::Saveable for #name {
+                fn save(&self) -> #rt::SavedValue {
+                    #kt::save_parcelable(self)
+                }
+                #[allow(unused_variables, clippy::question_mark)]
+                fn restore(__kz_saved: &#rt::SavedValue) -> ::core::option::Option<Self> {
+                    #restore
+                }
+            }
+        }
     }
 
     /// ((stage 14 WPD) A `@Serializable` plain class (final or open: Kotlin's reference, not a data class's derive)
@@ -3373,7 +3445,14 @@ impl Gen<'_, '_> {
         let kt = self.kt(span);
         let rt = respan(self.rt().clone(), span);
         let kz_types = self.types_arg(span);
-        let vis = self.class_vis(&o.modifiers, o.loc);
+        // ((stage 15 closing) a companion as visible as its class: a private class's `companion object CREATOR`)
+        let outer_modifiers = match d.outer.as_ref().and_then(|r| self.decl_of(r)).map(|o| o.ast) {
+            Some(ClassAst::Class(c)) if o.is_companion() && o.modifiers.visibility() == Visibility::Public => {
+                Some(c.modifiers.clone())
+            }
+            _ => None,
+        };
+        let vis = self.class_vis(outer_modifiers.as_ref().unwrap_or(&o.modifiers), o.loc);
         let name = proc_macro2::Ident::new(&info.rust, self.span(o.name.as_ref().map_or(o.loc, |n| n.loc)));
         let fields_ty = format_ident!("__Kz{}", info.rust, span = span);
         let allow = class_allow(span);
@@ -3943,6 +4022,12 @@ impl Gen<'_, '_> {
         let g = if params.is_empty() { quote!() } else { quote_spanned!(span=> <#(#params),*>) };
         quote_spanned!(span=> #allow #vis type #name #g = #t;)
     }
+}
+
+/// Whether a class is kotlin-parcelize's `@Parcelize` (its `Parcelable` members and saved value made of its
+/// constructor's properties).
+pub(crate) fn parcelized(c: &Class) -> bool {
+    c.annotations.iter().any(|a| a.name.last().name == "Parcelize")
 }
 
 /// The lints a class's Rust keeps quiet: [`allow_attr`]'s, and dead code (what Kotlin gives every class of its

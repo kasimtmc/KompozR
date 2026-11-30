@@ -1630,7 +1630,40 @@ impl Gen<'_, '_> {
                 ));
                 continue;
             }
-            out.push(api_method(item, quote_spanned!(span=> #name::#m(#recv, #(#names),*)), span));
+            // ((stage 15 closing) a nullable result the override gives as a value, Kotlin's covariant return —
+            // `override fun createFromParcel(source: Parcel) = NavItemData(source)` of a `Parcelable.Creator<
+            // NavItemData?>` —: in `Some` (a nullable one as it is))
+            let ret = item.ret.trim();
+            let bound = binds.get(ret).map(|t| t.to_string().replace(' ', "")).unwrap_or_else(|| ret.replace(' ', ""));
+            let call = quote_spanned!(span=> #name::#m(#recv, #(#names),*));
+            let call = if bound.starts_with("Option<") || bound.starts_with("::core::option::Option<") {
+                quote_spanned!(span=> ::core::convert::Into::into(#call))
+            } else {
+                call
+            };
+            out.push(api_method(item, call, span));
+        }
+        // ((stage 15 closing) `@Parcelize class P(…) : Parcelable`: kotlin-parcelize's `writeToParcel`, the
+        // constructor's properties written in their order (their saved values), no special contents)
+        if t == "Parcelable"
+            && let ClassAst::Class(c) = &d.ast
+            && super::class::parcelized(c)
+            && !own.iter().any(|m| matches!(m, Member::Decl(Decl::Function(f)) if is_override(&f.modifiers)))
+        {
+            let rt = respan(self.rt().clone(), span);
+            let getters: Vec<proc_macro2::Ident> = c
+                .primary_constructor
+                .iter()
+                .flat_map(|p| p.params.iter())
+                .map(|p| ident(&snake(&p.param.name.name), span))
+                .collect();
+            out.push(quote_spanned!(span=> fn describe_contents(&self) -> i32 { 0 }));
+            out.push(quote_spanned! {span=>
+                fn write_to_parcel(&self, dest: #rt::kt::Parcel, flags: i32) {
+                    let _ = flags;
+                    #(dest.write_value(#rt::Saveable::save(&self.#getters()));)*
+                }
+            });
         }
         out
     }

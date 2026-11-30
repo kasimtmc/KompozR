@@ -6,6 +6,9 @@
 kompoz-platform/macos_display kompozable Accessible - crates/kompoz-platform/tests/macos_display.rs
 kompoz-material3/floating_toolbar kompozable Action r crates/kompoz-material3/tests/floating_toolbar.rs
 kompoz-material3/snackbars_tooltips kompozable ActionButton r crates/kompoz-material3/tests/snackbars_tooltips.rs
+* super ActivityOwners - LifecycleOwner
+* super ActivityOwners - SavedStateRegistryOwner
+* super ActivityOwners - ViewModelStoreOwner
 * super AdapterEditorState - TextEditorState
 kompoz-material3/bottom_app_bars kompozable AddFab r crates/kompoz-material3/tests/bottom_app_bars.rs
 * kompozable AffixBoxes rrrr crates/kompoz-material3/src/text_field.rs
@@ -338,6 +341,7 @@ kompoz-runtime/subcomposition kompozable Column rr crates/kompoz-runtime/tests/c
 * super CommandsScope - TextEditingScope
 * kompozable CommonDecorationBox rrrrrrrrrrrrrrrrrr crates/kompoz-material3/src/internal/text_field_impl.rs
 * super CompatCallbacks - NavigationEventHandlerCallbacks
+* super ComponentActivity - ActivityOwners
 * super ComponentRectPositionProvider - PopupPositionProvider
 * super ComposeLifecycleOwner - LifecycleOwner
 * super ComposeNavGraphNavigator - Navigator
@@ -891,6 +895,7 @@ kompoz-material3/carousel kompozable HorizontalMultiBrowseCarouselSample - crate
 * kompozable HorizontalTimePicker rrrr crates/kompoz-material3/src/time_picker.rs
 * kompozable HorizontalUncontainedCarousel rrdddddr crates/kompoz-material3/src/carousel/carousel.rs
 kompoz-material3/carousel kompozable HorizontalUncontainedCarouselSample - crates/kompoz-material3/tests/carousel.rs
+* super HostActivity - ComponentActivity
 * super HostArchitectureComponentsOwner - HasDefaultViewModelProviderFactory
 * super HostArchitectureComponentsOwner - LifecycleOwner
 * super HostArchitectureComponentsOwner - NavigationEventDispatcherOwner
@@ -1307,6 +1312,7 @@ kompoz-material3/lists kompozable MultiSelectionSegmentedListItemSample - crates
 * super MutableThreePaneScaffoldState - ThreePaneScaffoldState
 * fn MutableTransform ddd crates/kompoz-animation/src/deferred_enter_exit.rs
 * super MutableTransformScopeRef - MutableTransformScope
+* super MyActivity - ComponentActivity
 * super Named - LazyLayoutInterval
 * super NavBackStack - BackStackList
 * super NavBackStack - Saveable
@@ -1328,7 +1334,6 @@ kompoz-material3/lists kompozable MultiSelectionSegmentedListItemSample - crates
 * kompozable NavHost rrddddddddddr crates/kompoz-navigation/src/compose/host.rs
 * kompozable NavHost_graph rrddddddddd crates/kompoz-navigation/src/compose/host.rs
 * kompozable NavHost_of rrdddddddddddr crates/kompoz-navigation/src/compose/host.rs
-kompoz/kotlin_adaptive fn NavItemData rd crates/kompoz/tests/kotlin_adaptive.rs
 * super NavKey - DynEq
 * super NavKey - SaveNavKey
 * super NavTarget - IntoNavTarget
@@ -1466,6 +1471,9 @@ kompoz-material3/floating_toolbar kompozable OverflowingVerticalFloatingToolbarS
 * super OverscrollFactory - OverscrollFactoryEq
 * super OverscrollModifierElement - ModifierNodeElement
 * super OverscrollModifierNode - ModifierNode
+* super OwnOwners - LifecycleOwner
+* super OwnOwners - SavedStateRegistryOwner
+* super OwnOwners - ViewModelStoreOwner
 * super PaddingElement - ModifierNodeElement
 * super PaddingNode - LayoutModifierNode
 * super PaddingNode - ModifierNode
@@ -1508,6 +1516,7 @@ kompoz-platform/wayland_display kompozable Panel - crates/kompoz-platform/tests/
 * fn ParagraphStyle ddddddddd crates/kompoz-text/src/paragraph_style.rs
 * super ParagraphStyle - BuilderStyle
 * super ParagraphStyle - Saveable
+* super Parcel - Saveable
 * super ParentClipImpl - OverlayClip
 * super ParentSemanticsNode - ModifierNode
 * super ParentSemanticsNode - SemanticsModifierNode
@@ -2568,6 +2577,8 @@ kompoz-runtime/macros method background rd crates/kompoz-runtime/tests/macros.rs
 * kompozable calculate_three_pane_motion rr crates/kompoz-material3-adaptive/src/layout/three_pane_motion.rs
 * fn calculate_three_pane_scaffold_value rrrd crates/kompoz-material3-adaptive/src/layout/three_pane_scaffold_value.rs
 * fn calculate_three_pane_scaffold_value_of_destination rrrd crates/kompoz-material3-adaptive/src/layout/three_pane_scaffold_value.rs
+* kompozable calculate_window_size_class r crates/kompoz-material3/src/window_size_class.rs
+* kompozable calculate_window_size_class_of_window - crates/kompoz-material3/src/window_size_class.rs
 * method can_navigate_back d crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs DynThreePaneScaffoldNavigator as ThreePaneScaffoldNavigatorExt
 * method card_colors dddd crates/kompoz-material3/src/card.rs CardDefaults
 * method card_elevation dddddd crates/kompoz-material3/src/card.rs CardDefaults
@@ -2954,6 +2965,7 @@ kompoz-runtime/macros method padding_sides dddd crates/kompoz-runtime/tests/macr
 * method page_up dr crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method paint rddddd crates/kompoz-ui/src/draw/painter.rs Modifier
 * kompozable painter_resource r crates/kompoz-resources/src/image.rs
+* kompozable painter_resource_of_id r crates/kompoz-resources/src/ids.rs
 * method pan_by rd crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
 * method pane_expansion_draggable_of rrrrd crates/kompoz-material3-adaptive/src/layout/pane_scaffold.rs {S} as PaneScaffoldScopeDraggable
 * method paste_text dr crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
@@ -2972,6 +2984,8 @@ kompoz-runtime/macros method padding_sides dddd crates/kompoz-runtime/tests/macr
 * kompozable platform_window_bounds_calculator - crates/kompoz-material3/src/exposed_dropdown_menu_desktop.rs
 * kompozable plural_string_resource rr crates/kompoz-resources/src/strings.rs
 * kompozable plural_string_resource_formatted rrr crates/kompoz-resources/src/strings.rs
+* kompozable plural_string_resource_of_id rr crates/kompoz-resources/src/ids.rs
+* kompozable plural_string_resource_of_id_formatted rrr crates/kompoz-resources/src/ids.rs
 * method pointer_hover_icon rd crates/kompoz-ui/src/input/hover_icon.rs Modifier
 kompoz-runtime/macros fn popper rd crates/kompoz-runtime/tests/macros.rs
 * kompozable popup_properties_for_anchor_type rr crates/kompoz-material3/src/exposed_dropdown_menu_desktop.rs
@@ -3241,8 +3255,11 @@ kompoz-runtime/macros method size rd crates/kompoz-runtime/tests/macros.rs Modif
 * method stop_scroll d crates/kompoz-foundation/src/gestures/scrollable_state.rs {S} as ScrollableStateExtensions
 * method stop_transformation d crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
 * kompozable string_array_resource r crates/kompoz-resources/src/strings.rs
+* kompozable string_array_resource_of_id r crates/kompoz-resources/src/ids.rs
 * kompozable string_resource r crates/kompoz-resources/src/strings.rs
 * kompozable string_resource_formatted rr crates/kompoz-resources/src/strings.rs
+* kompozable string_resource_of_id r crates/kompoz-resources/src/ids.rs
+* kompozable string_resource_of_id_formatted rr crates/kompoz-resources/src/ids.rs
 * method styleable dr crates/kompoz-foundation/src/style/modifier.rs Modifier as StyleModifiers
 * method stylus_hover_icon rdd crates/kompoz-ui/src/input/hover_icon.rs Modifier
 * kompozable subcompose_async_image_content rr crates/kompoz-coil/src/compose.rs

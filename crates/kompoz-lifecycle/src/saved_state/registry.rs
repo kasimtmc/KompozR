@@ -154,7 +154,7 @@ impl SavedStateRegistry {
         self.0.is_restored.set(true);
     }
 
-    fn perform_save(&self, out_bundle: &SavedState) {
+    pub(crate) fn perform_save(&self, out_bundle: &SavedState) {
         let restored = self.0.restored_state.borrow().clone();
         let providers = self.0.key_to_providers.borrow().clone();
         let in_state = saved_state(|w| {

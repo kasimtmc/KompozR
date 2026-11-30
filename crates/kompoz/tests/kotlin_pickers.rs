@@ -174,8 +174,8 @@ fn date_range_picker_picks_a_range() {
 
 kompoz_file!("tests/kt/date_picker.kt");
 
-// The Kotlin twins of DatePickerSamples' Android samples (in a `.kt` file: their nested string literals aren't Rust
-// tokens).
+// DatePickerWithDateSelectableDatesSample's twin, its Android version a parameter (in a `.kt` file: its nested string
+// literals aren't Rust tokens).
 kompoz_file!("tests/kt/date_picker_twins.kt");
 
 /// The samples of kt/date_picker.kt, checked as their Rust twins are.
@@ -212,7 +212,13 @@ fn date_picker_samples() {
     rule.on_node_with_text("Save").assert_is_enabled().perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text("Saved range: 2023-04-15..2023-04-20").assert_exists();
-    // The twins: weekends and 2022 disabled by java.time's day of the week, then by java.util's calendar's.
+    // Weekends and 2022 disabled: the sample (SDK_INT 36 off Android, its java.time branch), then its twin by
+    // java.time's day of the week and by java.util's calendar's.
+    let rule = KompozTestRule::with_viewport(DatePickerWithDateSelectableDatesSample, IntSize::new(400, 900));
+    rule.on_node_with_text("Saturday, April 1, 2023").assert_is_not_enabled();
+    rule.on_node_with_text("Today, Monday, April 3, 2023").assert_is_enabled().perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Selected date timestamp: 1680480000000").assert_exists();
     for java_time in [true, false] {
         let rule = KompozTestRule::with_viewport(
             kompozable_lambda!(move || DatePickerWithDateSelectableDatesSampleTwin(java_time)),
@@ -224,16 +230,17 @@ fn date_picker_samples() {
         rule.wait_for_idle();
         rule.on_node_with_text("Selected date timestamp: 1680480000000").assert_exists();
     }
-    // The Hebrew state's month and day, as CLDR writes them in Hebrew (not in English).
+    // The Hebrew state's month and day, as CLDR writes them in Hebrew (not in English): the samples' state's locale
+    // the first of their configuration's `LocaleList`.
     let he = CalendarLocale::for_language_tag("HE");
     let month = DatePickerDefaults.date_formatter().format_month_year(Some(1578096000000), &he).unwrap();
     let day = DatePickerDefaults.date_formatter().format_date(Some(1578096000000), &he, true).unwrap();
     assert_ne!(month, "January 2020");
-    let rule = KompozTestRule::with_viewport(DatePickerCustomLocaleSampleTwin, IntSize::new(400, 900));
+    let rule = KompozTestRule::with_viewport(DatePickerCustomLocaleSample, IntSize::new(400, 900));
     rule.on_node_with_text(&month).assert_exists();
     rule.on_node_with_text(&day).assert_is_selected();
     rule.on_node_with_text("Selected date timestamp: 1578096000000").assert_exists();
-    let rule = KompozTestRule::with_viewport(DatePickerCustomLocaleApi26SampleTwin, IntSize::new(400, 900));
+    let rule = KompozTestRule::with_viewport(DatePickerCustomLocaleApi26Sample, IntSize::new(400, 900));
     rule.on_node_with_text(&month).assert_exists();
     rule.on_node_with_text("Selected date: 2020-01-04").assert_exists();
     set_today_for_tests(None);
@@ -411,83 +418,6 @@ fn time_picker_dialog_switches_modes_and_confirms() {
 
 kompoz_file!("tests/kt/time_picker.kt");
 
-// TimePickerSwitchableSample's twin: the sample but its Android lines (`val configuration =
-// LocalConfiguration.current`, `configuration.screenHeightDp.dp`: Android's, stage 15), the window's height in dp
-// read instead; its time written by java.text's `SimpleDateFormat` from java.util's `Calendar` as the sample's.
-kompoz! {
-    import androidx.compose.material3.TimePickerDialogDefaults.MinHeightForTimePicker
-    import java.text.SimpleDateFormat
-    import java.util.Calendar
-    import java.util.Locale
-
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    fun TimePickerSwitchableSampleTwin() {
-        var showTimePicker by remember { mutableStateOf(false) }
-        val state = rememberTimePickerState()
-        val formatter = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
-        val snackState = remember { SnackbarHostState() }
-        var displayMode by remember { mutableStateOf(TimePickerDisplayMode.Picker) }
-        val snackScope = rememberCoroutineScope()
-        val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-
-        Box(propagateMinConstraints = false) {
-            Button(modifier = Modifier.align(Alignment.Center), onClick = { showTimePicker = true }) {
-                Text("Set Time")
-            }
-            SnackbarHost(hostState = snackState)
-        }
-
-        if (showTimePicker) {
-            TimePickerDialog(
-                title = { TimePickerDialogDefaults.Title(displayMode = displayMode) },
-                onDismissRequest = { showTimePicker = false },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            val cal = Calendar.getInstance()
-                            cal.set(Calendar.HOUR_OF_DAY, state.hour)
-                            cal.set(Calendar.MINUTE, state.minute)
-                            cal.isLenient = false
-                            snackScope.launch {
-                                snackState.showSnackbar("Entered time: ${formatter.format(cal.time)}")
-                            }
-                            showTimePicker = false
-                        }
-                    ) {
-                        Text("Ok")
-                    }
-                },
-                dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Cancel") } },
-                modeToggleButton = {
-                    if (screenHeight > MinHeightForTimePicker) {
-                        TimePickerDialogDefaults.DisplayModeToggle(
-                            onDisplayModeChange = {
-                                displayMode =
-                                    if (displayMode == TimePickerDisplayMode.Picker) {
-                                        TimePickerDisplayMode.Input
-                                    } else {
-                                        TimePickerDisplayMode.Picker
-                                    }
-                            },
-                            displayMode = displayMode,
-                        )
-                    }
-                },
-            ) {
-                if (
-                    displayMode == TimePickerDisplayMode.Picker &&
-                        screenHeight > MinHeightForTimePicker
-                ) {
-                    TimePicker(state = state)
-                } else {
-                    TimeInput(state = state)
-                }
-            }
-        }
-    }
-}
-
 /// TimePickerSample's behaviour: the dial in the dialog, Ok shows the time picked; Cancel closes it.
 fn kt_check_time_picker_sample(rule: KompozTestRule) {
     rule.on_node_with_text("Set Time").perform_click();
@@ -534,7 +464,7 @@ fn kt_check_time_input_sample(rule: KompozTestRule, shown: &str) {
 }
 
 /// TimePickerSwitchableSample's behaviour: the toggle switches the dial and the input while the window is taller
-/// than 300 dp; a shorter one has the input, no toggle.
+/// than 300 dp (LocalConfiguration's `screenHeightDp`); a shorter one has the input, no toggle.
 fn kt_check_time_picker_switchable_sample(rule: KompozTestRule) {
     rule.on_node_with_text("Set Time").perform_click();
     rule.wait_for_idle();
@@ -555,14 +485,15 @@ fn kt_check_time_picker_switchable_sample(rule: KompozTestRule) {
     rule.on_node_with_text("Entered time: 12:00 AM").assert_exists();
 }
 
-/// The samples of kt/time_picker.kt and TimePickerSwitchableSample's twin, their times in the default locale's
-/// (Java's `Locale.getDefault()`, the system's: English here, then Turkish's AM/PM markers).
+/// The samples of kt/time_picker.kt (TimePickerSwitchableSample's height LocalConfiguration's: the window's), their
+/// times in the default locale's (Java's `Locale.getDefault()`, the system's: English here, then Turkish's AM/PM
+/// markers).
 fn time_picker_samples() {
     let system = JavaLocale::get_default();
     JavaLocale::set_default(JavaLocale::US);
     kt_check_time_picker_sample(KompozTestRule::new(TimePickerSample));
     kt_check_time_input_sample(KompozTestRule::new(TimeInputSample), "07:45 AM");
-    kt_check_time_picker_switchable_sample(KompozTestRule::new(TimePickerSwitchableSampleTwin));
+    kt_check_time_picker_switchable_sample(KompozTestRule::new(TimePickerSwitchableSample));
     JavaLocale::set_default(JavaLocale::new("tr"));
     kt_check_time_input_sample(KompozTestRule::new(TimeInputSample), "07:45 ÖÖ");
     JavaLocale::set_default(system);

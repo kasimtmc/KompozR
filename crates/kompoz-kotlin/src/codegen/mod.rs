@@ -53,8 +53,16 @@
 //! top-level `var`s and extension properties (`property`), local and anonymous functions, callable references and
 //! Kotlin's capture of `var`s by reference (`capture`), jumps out of inline lambdas and inline functions' suspending
 //! twins (`jumps`), varargs and spreads, nullable and suspending function types. What isn't translated yet is an error
-//! saying it comes with stage 15, at the Kotlin construct (what remains is Android's: `LocalConfiguration`,
-//! `Build.VERSION`, activities, `Parcelable`, resources by `@DrawableRes` id).
+//! saying it comes with stage 16, at the Kotlin construct.
+//!
+//! Stage 15's closing adds the Android APIs Compose's samples use, on every platform: `LocalConfiguration` and
+//! `LocalContext` (an `android.content.res.Configuration`: the activity's on Android, the window's elsewhere;
+//! `createConfigurationContext`), android.os's `Build` (`Build.VERSION.SDK_INT`: the system's on Android, elsewhere the
+//! level KompozR's Android side is compiled against) and `LocaleList` (`AndroidLocaleList`, by the import, as
+//! `java.util.Locale` is `JavaLocale`), activities (`class MyActivity : ComponentActivity()` an API base, `LocalActivity`
+//! the app's, material3-window-size-class's `calculateWindowSizeClass(activity)`), `Parcelable` (a class implementing it
+//! saved as what it writes into its parcel, read back by its `CREATOR`; kotlin-parcelize's `@Parcelize` written for it)
+//! and resources by id (`R.drawable.cat_1` an `Int`, `painterResource(id)`).
 //!
 //! Where the Rust differs from Kotlin, on purpose:
 //!
@@ -70,6 +78,15 @@
 //!   composable lambda ends the groups it leaves through the composer's marker (`end_to_marker`), as Compose's does.
 //! - Java's date classes (`java.util.Calendar`, `Date`, `TimeZone`, `java.text.SimpleDateFormat`) run on ICU4X: zone
 //!   short names are CLDR's (not the JDK's legacy ones), `Y` reads as the year, there is no `SimpleDateFormat()`.
+//! - Android's APIs are KompozR's on every platform (Compose has them on Android only): `LocalConfiguration`'s values
+//!   off Android are derived from the window as Android derives its own, `Build.VERSION.SDK_INT` is 36 there and the
+//!   device's names `Build.UNKNOWN`; the app is one activity (`LocalActivity`, its window the host's), Kotlin's
+//!   `Activity` a `ComponentActivity`, one of the app's own made and restored at once (no `onCreate`).
+//! - Android's resource ids (`R.drawable.x`) are a `Res`'s own (`0xPPTTEEEE`, its package's byte of its name, not
+//!   0x7f), found by `painterResource(id)` once that `Res` has been used in the process; `Res.drawable.x` is Compose
+//!   Multiplatform's resource object.
+//! - A member property's `saved { }` key (Kotlin's qualified name of the property) is the class's simple name and the
+//!   property's.
 //!
 //! Errors are per declaration: a declaration with an error is left out, the others are translated.
 
@@ -427,9 +444,9 @@ impl<'a, 'd> Gen<'a, 'd> {
         self.diags.error(loc, message);
     }
 
-    /// An error saying `what` comes with stage 15; the tokens standing in for it (`unreachable!()`).
+    /// An error saying `what` comes with stage 16; the tokens standing in for it (`unreachable!()`).
     pub fn later(&mut self, loc: Loc, what: &str) -> TokenStream {
-        self.error(loc, format!("{what} isn't translated by KompozR's Kotlin syntax yet (it comes with stage 15)"));
+        self.error(loc, format!("{what} isn't translated by KompozR's Kotlin syntax yet (it comes with stage 16)"));
         let span = self.span(loc);
         quote_spanned!(span=> ::core::unreachable!())
     }

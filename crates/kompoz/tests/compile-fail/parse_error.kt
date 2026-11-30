@@ -1,4 +1,4 @@
-// A parse error and a construct of stage 15 in a .kt file (tests/compile-fail/file_errors.rs).
+// A parse error and a construct of stage 16 in a .kt file (tests/compile-fail/file_errors.rs).
 
 package com.example.errors
 

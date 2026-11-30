@@ -3,6 +3,9 @@
 //! input and the environment, and gets the callbacks only it can serve.
 
 use crate::back::BackEventCompat;
+use crate::configuration::{
+    Configuration, ConfigurationValues, Context, DisplayMetrics, LocalConfiguration, LocalContext, WindowFacts,
+};
 use crate::display_list::DisplayList;
 use crate::draganddrop::{DragAndDropManager, DragAndDropTransferAction, DragAndDropTransferData};
 use crate::focus::{FocusDirection, FocusManager, FocusOwner};
@@ -27,11 +30,12 @@ use kompoz_coroutines::{CoroutineContext, Dispatcher, LocalDispatcher, LocalEffe
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_graphics::{Density, Dp, IntOffset, IntSize, LayoutDirection, Offset};
 use kompoz_lifecycle::{
-    CreationExtras, HasDefaultViewModelProviderFactory, Lifecycle, LifecycleOwner, LifecycleRegistry, LifecycleState,
-    LocalLifecycleOwner, LocalSavedStateRegistryOwner, LocalViewModelStoreOwner, MutableCreationExtras,
-    SAVED_STATE_REGISTRY_OWNER_KEY, SavedState, SavedStateHandleSupport, SavedStateRegistry,
-    SavedStateRegistryController, SavedStateRegistryOwner, SavedStateViewModelFactory, VIEW_MODEL_STORE_OWNER_KEY,
-    ViewModelProviderFactory, ViewModelStore, ViewModelStoreOwner,
+    ActivityOwners, ComponentActivity, ComponentActivityImpl, CreationExtras, HasDefaultViewModelProviderFactory,
+    Lifecycle, LifecycleOwner, LifecycleRegistry, LifecycleState, LocalActivity, LocalLifecycleOwner,
+    LocalSavedStateRegistryOwner, LocalViewModelStoreOwner, MutableCreationExtras, SAVED_STATE_REGISTRY_OWNER_KEY,
+    SavedState, SavedStateHandleSupport, SavedStateRegistry, SavedStateRegistryController, SavedStateRegistryOwner,
+    SavedStateViewModelFactory, VIEW_MODEL_STORE_OWNER_KEY, ViewModelProviderFactory, ViewModelStore,
+    ViewModelStoreOwner,
 };
 use kompoz_navigationevent::{NavigationEventDispatcher, NavigationEventDispatcherOwner};
 use kompoz_runtime::{
@@ -57,6 +61,9 @@ struct Environment {
     strings: Strings,
     dynamic_palette: Option<DynamicTonalPalette>,
     wallpaper_palette: Option<DynamicTonalPalette>,
+    /// (stage 15 closing) LocalConfiguration's and LocalContext's: the platform's own (Android's), else the
+    /// window's (`ConfigurationValues::of_window`), worked out again as what it is made of changes.
+    configuration: ConfigurationValues,
 }
 
 /// The root's measure policy (Compose's RootMeasurePolicy): the children measured in the window's constraints, as
@@ -186,6 +193,18 @@ impl HostArchitectureComponentsOwner {
     }
 }
 
+/// (stage 15 closing) The app's activity (LocalActivity at the root): its owners the host's architecture components
+/// owner of the moment (made again as its state is restored), its window the host's.
+struct HostActivity {
+    base: ComponentActivityImpl,
+}
+
+impl ComponentActivity for HostActivity {
+    fn component_activity_impl(&self) -> &ComponentActivityImpl {
+        &self.base
+    }
+}
+
 /// What another thread may do to a host: post a task to run at the next frame, ask for a frame, have everything
 /// composed again. Cheap to clone, `Send` and `Sync`.
 #[derive(Clone)]
@@ -290,6 +309,11 @@ pub struct KompozHost {
     /// A window's key handlers (Compose Desktop's window's `onPreviewKeyEvent` and `onKeyEvent`), around the focused
     /// path.
     window_keys: RefCell<Option<WindowKeyHandlers>>,
+    /// The platform's own configuration (Android's activity's), what LocalConfiguration gives instead of the
+    /// window's.
+    platform_configuration: RefCell<Option<ConfigurationValues>>,
+    /// The app's activity (LocalActivity).
+    activity: Rc<HostActivity>,
 }
 
 /// A window's key handlers: before the focused path sees a key, after it left it; true takes the key.
@@ -369,8 +393,14 @@ impl KompozHost {
             strings: Strings::english(),
             dynamic_palette: None,
             wallpaper_palette: None,
+            configuration: ConfigurationValues::defaults(),
         });
         let overlays = Overlays { owner: Rc::downgrade(&owner) };
+        let architecture = mutable_confined_state_of_with_policy(
+            HostArchitectureComponentsOwner::new(None, WindowNavigation::new()),
+            never_equal_policy(),
+        );
+        let owners = architecture.clone();
         let autofill = crate::autofill::HostAutofillManager::new(platform.clone());
         owner.set_autofill(autofill.clone());
         let ime_owner = Rc::downgrade(&owner);
@@ -413,15 +443,17 @@ impl KompozHost {
             deep_links: DeepLinks::new(),
             idle_work: IdleWorkQueue::new(),
             scaling: Cell::new(false),
-            architecture: mutable_confined_state_of_with_policy(
-                HostArchitectureComponentsOwner::new(None, WindowNavigation::new()),
-                never_equal_policy(),
-            ),
+            architecture,
             windows: WindowRegistry::default(),
             main,
             parent_locals,
             window_keys: RefCell::new(None),
+            platform_configuration: RefCell::new(None),
+            activity: Rc::new(HostActivity {
+                base: ComponentActivityImpl::of(move || owners.peek() as Rc<dyn ActivityOwners>),
+            }),
         };
+        host.refresh_configuration();
         // (resumed from the start, as C++'s and CMP's on a focused window; the platform moves it)
         host.architecture.peek().set_lifecycle_state(LifecycleState::Resumed);
         host.semantics_owner().add_listener(autofill);
@@ -456,12 +488,26 @@ impl KompozHost {
         let architecture = self.architecture.clone();
         let windows = self.windows.clone();
         let parent_locals = self.parent_locals.clone();
+        let activity = self.activity.clone() as Rc<dyn ComponentActivity>;
         move || {
             let env = environment.get();
             let owner = architecture.get();
             let content = content.clone();
             let resolver = font_family_resolver.borrow().clone();
+            let configuration = Configuration::of_values(env.configuration.clone());
+            let density = env.density.density;
+            let metrics = DisplayMetrics {
+                density,
+                density_dpi: (density * 160.0).round() as i32,
+                scaled_density: density * env.density.font_scale,
+                width_pixels: window_info.container_size.get().width,
+                height_pixels: window_info.container_size.get().height,
+            };
+            let context = Context::new(configuration.clone(), metrics);
             let values = [
+                LocalConfiguration.provides(configuration),
+                LocalActivity.provides(Some(activity.clone())),
+                LocalContext.provides(context),
                 LocalDensity.provides(env.density),
                 LocalLayoutDirection.provides(env.layout_direction),
                 LocalViewConfiguration.provides(env.view_configuration),
@@ -604,6 +650,7 @@ impl KompozHost {
         self.viewport.set(size);
         self.owner.update_root_constraints(Constraints::new(0, size.width, 0, size.height));
         self.window_info.container_size.set(size);
+        self.activity.base.set_window_size(size.width, size.height);
         self.update_media();
     }
 
@@ -636,17 +683,55 @@ impl KompozHost {
     /// The system font size (LocalDensity's font scale).
     pub fn set_font_scale(&self, font_scale: f32) {
         self.update_environment(|e| e.density.font_scale = font_scale);
+        self.refresh_configuration();
     }
 
     /// The app's direction (LocalLayoutDirection).
     pub fn set_layout_direction(&self, direction: LayoutDirection) {
         self.update_environment(|e| e.layout_direction = direction);
+        self.refresh_configuration();
     }
 
     /// The system's theme (what `is_system_in_dark_theme` reads).
     pub fn set_system_dark_theme(&self, dark: bool) {
         set_current_system_theme(if dark { SystemTheme::Dark } else { SystemTheme::Light });
         self.update_environment(|e| e.theme = if dark { SystemTheme::Dark } else { SystemTheme::Light });
+        self.refresh_configuration();
+    }
+
+    /// The platform's own configuration (Android's activity's `resources.configuration`, as it changes): what
+    /// LocalConfiguration and LocalContext give instead of the one worked out from the window (none: that one,
+    /// every other platform's).
+    pub fn set_configuration(&self, configuration: Option<ConfigurationValues>) {
+        *self.platform_configuration.borrow_mut() = configuration;
+        self.refresh_configuration();
+    }
+
+    /// The configuration LocalConfiguration gives now.
+    pub fn configuration(&self) -> ConfigurationValues {
+        self.environment.peek().configuration
+    }
+
+    /// LocalConfiguration's values worked out again: the platform's own, else the window's (its size, the density,
+    /// the font scale, the theme, the layout direction, the system's languages, the media's keyboard and pointer).
+    fn refresh_configuration(&self) {
+        let configuration = match self.platform_configuration.borrow().clone() {
+            Some(own) => own,
+            None => {
+                let env = self.environment.peek();
+                let size = self.viewport.get();
+                let facts = WindowFacts {
+                    width_px: size.width,
+                    height_px: size.height,
+                    density: env.density.density,
+                    font_scale: env.density.font_scale,
+                    dark: env.theme == SystemTheme::Dark,
+                    layout_direction: env.layout_direction,
+                };
+                ConfigurationValues::of_window(facts, &self.media_info.get())
+            }
+        };
+        self.update_environment(|e| e.configuration = configuration);
     }
 
     /// What each kind of system UI covers (LocalSystemInsets, the window insets): the kinds that changed are set
@@ -1419,11 +1504,14 @@ impl KompozHost {
         let ime_visible = kompoz_runtime::without_read_observation(|| self.system_insets.is_visible(InsetsKind::Ime));
         let dp = |px: i32| Dp(px as f32 / density);
         self.media.update(dp(size.width), dp(size.height), ime_visible, self.media_info.get());
+        self.refresh_configuration();
     }
 
     /// The library's texts in the system's language (C++'s `setStrings`; LocalStrings at the root).
     pub fn set_strings(&self, strings: Strings) {
         self.update_environment(|e| e.strings = strings);
+        // (the system's languages may have changed with them)
+        self.refresh_configuration();
     }
 
     /// The library's texts as last set.

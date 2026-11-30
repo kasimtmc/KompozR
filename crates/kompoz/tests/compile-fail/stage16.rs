@@ -1,4 +1,4 @@
-// Kotlin the syntax doesn't translate yet: an error saying it comes with stage 15, on the Kotlin construct.
+// Kotlin the syntax doesn't translate yet: an error saying it comes with stage 16, on the Kotlin construct.
 
 use kompoz::prelude::*;
 

@@ -1,0 +1,5 @@
+error: kompoz: an assignment through `?.` isn't translated by KompozR's Kotlin syntax yet (it comes with stage 16)
+ --> tests/compile-fail/stage16.rs:7:9
+  |
+7 |         count?.value = 0
+  |         ^^^^^

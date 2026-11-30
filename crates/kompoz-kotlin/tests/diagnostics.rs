@@ -14,7 +14,7 @@ fn diagnose(text: &str) -> Vec<String> {
     diagnose_at(text, 1).0
 }
 
-const LATER: &str = "isn't translated by KompozR's Kotlin syntax yet (it comes with stage 15)";
+const LATER: &str = "isn't translated by KompozR's Kotlin syntax yet (it comes with stage 16)";
 
 #[test]
 fn stage_15_constructs_at_their_positions() {

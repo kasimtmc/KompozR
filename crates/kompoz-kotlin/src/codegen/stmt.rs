@@ -57,6 +57,10 @@ impl Gen<'_, '_> {
                 out.extend(ts);
                 continue;
             }
+            if !last && let Some(narrowed) = self.assigned_non_null(s, &stmts[k + 1..]) {
+                out.extend(self.stmt(&narrowed));
+                continue;
+            }
             match (&s.kind, last, tail) {
                 (StmtKind::Expr(e), true, Tail::Value(_) | Tail::Return) if gives_value(e) => {
                     out.extend(self.value_want(e, tail.want(&self.fun)));
@@ -65,6 +69,76 @@ impl Gen<'_, '_> {
             }
         }
         out
+    }
+
+    /// (stage 15 closing) `val x: T?` without a value, each of its assignments in the statements after it (`rest`, in
+    /// their branches) a value that isn't null: Kotlin's smart cast after a definite assignment — `x` is a `T` where it
+    /// is read (`leftEntry.Content()` of ListDetailNavDisplaySample) —, so the declaration of a `T` (Rust's `let x:
+    /// T;`, its assignments plain values). None where it isn't one.
+    fn assigned_non_null(&self, s: &Stmt, rest: &[Stmt]) -> Option<Stmt> {
+        let StmtKind::Decl(Decl::Property(p)) = &s.kind else { return None };
+        let (Binding::Name(n), false, Some(t), PropertyInit::None) = (&p.binding, p.is_var(), &p.ty, &p.init) else {
+            return None;
+        };
+        if !t.nullable || p.modifiers.has(ModifierKind::Lateinit) {
+            return None;
+        }
+        fn assigned<'e>(stmts: &'e [Stmt], name: &str, out: &mut Vec<&'e Expr>) {
+            for s in stmts {
+                match &s.kind {
+                    StmtKind::Assign { target, op: AssignOp::Assign, value } => {
+                        if matches!(&target.kind, ExprKind::Name(t) if t.name == name) {
+                            out.push(value);
+                        }
+                    }
+                    StmtKind::Expr(e) => match &e.kind {
+                        ExprKind::If { then, otherwise, .. } => {
+                            assigned(&then.stmts, name, out);
+                            if let Some(o) = otherwise {
+                                assigned(&o.stmts, name, out);
+                            }
+                        }
+                        ExprKind::When(w) => {
+                            for b in &w.branches {
+                                assigned(&b.body.stmts, name, out);
+                            }
+                        }
+                        _ => {}
+                    },
+                    _ => {}
+                }
+            }
+        }
+        let mut values = Vec::new();
+        assigned(rest, &n.name, &mut values);
+        let non_null = |e: &Expr| {
+            let ty = self.peek_ty(e);
+            !matches!(e.kind, ExprKind::Null) && !ty.is_nullable() && !ty.is_vague()
+        };
+        if values.is_empty() || !values.iter().all(|v| non_null(v)) {
+            return None;
+        }
+        // (asked of null after — `x?.f()`, `x ?: y`, `x == null` —: kept nullable, as those read it)
+        let is_it = |e: &Expr| matches!(&e.kind, ExprKind::Name(m) if m.name == n.name);
+        let mut asked = false;
+        let rest_block = Block { stmts: rest.to_vec(), braced: false, loc: s.loc };
+        super::generics::walk_block(&rest_block, &mut |e| match &e.kind {
+            ExprKind::Member { receiver, safe: true, .. } if is_it(receiver) => asked = true,
+            ExprKind::Binary { op: BinaryOp::Elvis, lhs, .. } if is_it(lhs) => asked = true,
+            ExprKind::Binary { op: BinaryOp::Eq | BinaryOp::NotEq, lhs, rhs }
+                if (is_it(lhs) && matches!(rhs.kind, ExprKind::Null))
+                    || (is_it(rhs) && matches!(lhs.kind, ExprKind::Null)) =>
+            {
+                asked = true
+            }
+            _ => {}
+        });
+        if asked {
+            return None;
+        }
+        let mut narrowed = p.clone();
+        narrowed.ty = Some(Type { nullable: false, ..t.clone() });
+        Some(Stmt { kind: StmtKind::Decl(Decl::Property(narrowed)), loc: s.loc })
     }
 
     /// (stage 14 FINAL-T) `if (x !is T) return …` (a jump out, no `else`) on a local: Kotlin's smart cast of `x` to
@@ -534,6 +608,18 @@ impl Gen<'_, '_> {
                     type_args.first().filter(|_| matches!(name, "mutableStateOf" | "mutableStateListOf"))
                 {
                     return self.ty_of(t);
+                }
+                // ((stage 15 closing) a saved state's and a lazy value's: what their block gives — their other
+                // arguments are a key, a serializer, a thread safety mode, not the value: `saved(key = "k") { … }`)
+                if matches!(name, "saved" | "lazy")
+                    && let Some(l) = trailing_lambda.as_deref().or_else(|| {
+                        args.iter().find_map(|a| match &a.value.kind {
+                            ExprKind::Lambda(l) if a.name.as_ref().is_none_or(|n| n.name == "init") => Some(l),
+                            _ => None,
+                        })
+                    })
+                {
+                    return self.peek_block(&l.body);
                 }
                 match name {
                     "mutableStateOf"

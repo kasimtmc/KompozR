@@ -115,26 +115,25 @@ fun AppShellApp(onController: (NavHostController) -> Unit) {
 
 // ---- navigation-compose's NavigationSamples.kt ------------------------------------------------------------------
 
-// (`resourceId: Int`, an Android R id, is a StringResource here: KompozR's resources are Compose Multiplatform's)
 @Serializable
 object Profile {
-    val resourceId: StringResource = R.string.profile
+    val resourceId: Int = R.string.profile
 }
 
 @Serializable
 object Scrollable {
-    val resourceId: StringResource = R.string.scrollable
+    val resourceId: Int = R.string.scrollable
 }
 
 @Serializable
 object Dialog {
-    val resourceId: StringResource = R.string.dialog
+    val resourceId: Int = R.string.dialog
 }
 
 @Serializable
 data class Dashboard(val userId: String? = "no value given") {
     companion object {
-        val resourceId: StringResource = R.string.dashboard
+        val resourceId: Int = R.string.dashboard
     }
 }
 

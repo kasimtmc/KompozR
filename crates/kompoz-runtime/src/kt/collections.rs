@@ -63,6 +63,11 @@ pub fn MutableList<T>(size: i32, init: impl FnMut(i32) -> T) -> MutableList<T> {
 pub fn Array<T>(size: i32, init: impl FnMut(i32) -> T) -> Vec<T> {
     List(size, init)
 }
+/// Kotlin's `arrayOfNulls(size)`: an array of `size` nulls (a `Vec` of `None`s here).
+/// Kotlin: `arrayOfNulls(size: Int): Array<T?>`
+pub fn array_of_nulls<T>(size: i32) -> Vec<Option<T>> {
+    (0..size.max(0)).map(|_| None).collect()
+}
 /// [`Array`]'s suspending twin (see the module's doc).
 #[doc(hidden)]
 #[allow(non_snake_case)]

@@ -189,6 +189,11 @@ pub mod prelude {
         Calendar, Date, DayOfWeek, Instant, JavaLocale, LocalDate, SimpleDateFormat, TimeZone, UUID, YearMonth, ZoneId,
         ZonedDateTime,
     };
+    // (stage 15 closing: android.os's Build, LocaleList — `AndroidLocaleList`, Kotlin's `LocaleList` where a file
+    // imports `android.os.LocaleList` —, Parcel and Parcelable, as Compose's Android samples import them)
+    pub use kompoz_runtime::kt::{
+        AndroidLocaleList, Build, BuildVersion, BuildVersionCodes, Parcel, Parcelable, ParcelableCreator,
+    };
 
     pub use kompoz_graphics::{shape, unit};
     pub use kompoz_ui::{draw, input};
@@ -247,6 +252,11 @@ pub mod prelude {
         LocalInputModeManager, LocalLayoutDirection, LocalPlatform, LocalSoftwareKeyboardController, LocalSystemInsets,
         LocalSystemTheme, LocalTextToolbar, LocalUriHandler, LocalViewConfiguration, LocalWallpaperTonalPalette,
         LocalWindowInfo,
+    };
+    // (stage 15 closing: Compose for Android's LocalConfiguration and LocalContext, android.content.res's
+    // Configuration and Resources, android.content's Context, android.util's DisplayMetrics — on every platform)
+    pub use kompoz_ui::configuration::{
+        Configuration, Context, DisplayMetrics, LocalConfiguration, LocalContext, Resources,
     };
     // (the system's theme, Compose's androidx.compose.foundation.isSystemInDarkTheme: what a theme picks its scheme
     // by)

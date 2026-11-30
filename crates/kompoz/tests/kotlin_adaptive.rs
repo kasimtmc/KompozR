@@ -219,48 +219,21 @@ fn layout_forms_take_compose_named_arguments_panes() {
 
 // ---- samples ------------------------------------------------------------------------------------------------------
 // adaptive-layout 1.2.0's ThreePaneScaffoldSample.kt from tests/kt/adaptive_layout.kt, their behaviour checked as
-// the Rust syntax's twins in kompoz-material3-adaptive's tests/samples.rs check it. Rust here, as Compose writes them:
-// their `NavItemData`, a Parcelable (android.os's Parcel and Parcelable.Creator: stage 15, the Android platform),
-// saved as a desktop navigator's keys are.
-
-/// Kotlin: `private data class NavItemData(val index: Int, val showExtra: Boolean = false) : Parcelable` (its
-/// parcel's two fields its saved value, Saveable's; its properties read as Kotlin's syntax reads them).
-#[derive(Clone, Copy, PartialEq, Debug)]
-struct NavItemData {
-    index: i32,
-    show_extra: bool,
-}
-
-/// Kotlin: `NavItemData(index: Int, showExtra: Boolean = false)`
-#[named(type)]
-fn NavItemData(index: i32, #[default(false)] show_extra: bool) -> NavItemData {
-    NavItemData { index, show_extra }
-}
-
-impl NavItemData {
-    /// Kotlin: `val index: Int`
-    fn index(&self) -> i32 {
-        self.index
-    }
-
-    /// Kotlin: `val showExtra: Boolean`
-    fn show_extra(&self) -> bool {
-        self.show_extra
-    }
-}
-
-impl Saveable for NavItemData {
-    fn save(&self) -> SavedValue {
-        SavedValue::List(std::sync::Arc::new(vec![self.index.save(), self.show_extra.save()]))
-    }
-
-    fn restore(saved: &SavedValue) -> Option<Self> {
-        let SavedValue::List(fields) = saved else { return None };
-        Some(NavItemData { index: i32::restore(fields.first()?)?, show_extra: bool::restore(fields.get(1)?)? })
-    }
-}
+// the Rust syntax's twins in kompoz-material3-adaptive's tests/samples.rs check it (their `NavItemData` a Parcelable
+// of the file's, saved by what it writes into its parcel).
 
 kompoz_file!("tests/kt/adaptive_layout.kt");
+
+/// The samples' `NavItemData : Parcelable`: saved as what its `writeToParcel` writes (its index, then its flag), read
+/// back by its `CREATOR`'s `createFromParcel` (its constructor of a `Parcel`); what isn't a parcel's isn't one.
+fn nav_item_data_is_saved_by_its_parcel() {
+    let item = NavItemData::__kz_new(3, true);
+    let saved = Saveable::save(&item);
+    assert_eq!(saved, SavedValue::list([SavedValue::Int(3), SavedValue::Bool(true)]));
+    assert_eq!(<NavItemData as Saveable>::restore(&saved), Some(item));
+    assert_eq!(<NavItemData as Saveable>::restore(&SavedValue::Int(3)), None);
+    assert_eq!(NavItemData::Companion.new_array(2), vec![None, None]);
+}
 
 const KT_HANDLE: &str = "Pane expansion drag handle";
 
@@ -804,6 +777,7 @@ fn main() {
             preferred_size_drag_handle_and_reflow_samples_in_kotlin,
         ),
         ("navigable_list_detail_pane_scaffold_sample_in_kotlin", navigable_list_detail_pane_scaffold_sample_in_kotlin),
+        ("nav_item_data_is_saved_by_its_parcel", nav_item_data_is_saved_by_its_parcel),
         // (navigation suite)
         ("navigation_suite_types_in_kotlin", navigation_suite_types_in_kotlin),
         ("navigation_suite_scaffold_moves_its_items_in_kotlin", navigation_suite_scaffold_moves_its_items_in_kotlin),

@@ -1,13 +1,11 @@
-// The Kotlin twins of DatePickerSamples' Android samples (kt/date_picker.kt says why they aren't there): the samples
-// but their Android lines — `Build.VERSION.SDK_INT >= Build.VERSION_CODES.O` a parameter; Android's `LocaleList` and
-// `Configuration` a java.util `Locale` given to the state (Compose for desktop's `CalendarLocale`), the layout right
-// to left.
+// DatePickerWithDateSelectableDatesSample's twin (kt/date_picker.kt has the sample as written): its
+// `Build.VERSION.SDK_INT >= Build.VERSION_CODES.O` a parameter, so its branch before Android 8 — java.util's calendar's
+// day of the week — is checked too (`SDK_INT` is 36 off Android: the sample takes the java.time branch there).
 
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Calendar
-import java.util.Locale
 import java.util.TimeZone
 
 @Composable
@@ -49,57 +47,5 @@ fun DatePickerWithDateSelectableDatesSampleTwin(javaTime: Boolean) {
             "Selected date timestamp: ${datePickerState.selectedDateMillis ?: "no selection"}",
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
-    }
-}
-
-@Composable
-fun DatePickerCustomLocaleSampleTwin() {
-    val preferredLocale = Locale.forLanguageTag("HE")
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // Pre-select a date for January 4, 2020
-            val datePickerState = remember {
-                DatePickerState(
-                    initialSelectedDateMillis = 1578096000000,
-                    // Set to "HE" locale.
-                    locale = preferredLocale,
-                )
-            }
-            DatePicker(state = datePickerState, modifier = Modifier.padding(16.dp))
-
-            Text(
-                "Selected date timestamp: ${datePickerState.selectedDateMillis ?: "no selection"}",
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-        }
-    }
-}
-
-@Composable
-fun DatePickerCustomLocaleApi26SampleTwin() {
-    val preferredLocale = Locale.forLanguageTag("HE")
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // Pre-select a date for January 4, 2020
-            val datePickerState = remember {
-                DatePickerState(
-                    initialSelectedDate = LocalDate.of(2020, 1, 4),
-                    // Set to "HE" locale.
-                    locale = preferredLocale,
-                )
-            }
-            DatePicker(state = datePickerState, modifier = Modifier.padding(16.dp))
-
-            Text(
-                "Selected date: ${datePickerState.getSelectedDate() ?: "no selection"}",
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-        }
     }
 }

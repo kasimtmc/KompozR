@@ -373,6 +373,11 @@ impl Platform for AndroidPlatform {
         }
         self.palettes(host);
         self.font_weight(host);
+        // (LocalConfiguration: the activity's own configuration — the window's worked out by the host instead while
+        // KOMPOZ_SCALE or KOMPOZ_FONT_SCALE stands in for the system's density or text size, so they agree)
+        let forced = self.number("KOMPOZ_SCALE").is_some() || self.number("KOMPOZ_FONT_SCALE").is_some();
+        let own = if forced { None } else { self.shared.configuration.borrow().android.clone() };
+        host.set_configuration(own);
     }
 
     /// The fingers on the screen counted (the app is busy while there are); the palettes read again as the

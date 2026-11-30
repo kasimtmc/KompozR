@@ -100,11 +100,17 @@ impl Metadata {
 }
 
 /// Kotlin's `Map<String, Any>` as an entry's metadata (`NavEntry(key, metadata = mapOf("name" to value))`): its values
-/// by their names, in order.
-impl From<KtMap<String, Rc<dyn KtObject>>> for Metadata {
-    fn from(map: KtMap<String, Rc<dyn KtObject>>) -> Metadata {
+/// by their names, in order. (A map of values of one type is one too, as Kotlin's `Map<String, Boolean>` is a
+/// `Map<String, Any>`: `mapOf(IS_SUPPORTING_PANE to true)`; each value then held as Kotlin's `Any`, a value already
+/// held so as it is.)
+impl<V: Clone + 'static> From<KtMap<String, V>> for Metadata {
+    fn from(map: KtMap<String, V>) -> Metadata {
         let mut m = Metadata::new();
         for (name, value) in map {
+            let value: Rc<dyn KtObject> = match (&value as &dyn std::any::Any).downcast_ref::<Rc<dyn KtObject>>() {
+                Some(held) => held.clone(),
+                None => Rc::new(value),
+            };
             m.put_by_name(name, value);
         }
         m

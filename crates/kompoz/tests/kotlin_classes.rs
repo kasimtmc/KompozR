@@ -319,9 +319,39 @@ fn value_and_annotation_classes() {
     assert_eq!(walked(vec![Meters(2), Meters(3)]), "Meters(value=5) 10 true");
 }
 
+// ---- (stage 15 closing) kotlin-parcelize's @Parcelize ---------------------------------------------------------------
+
+kompoz! {
+    @Parcelize
+    data class Place(val name: String, val visits: Int, val note: String? = null) : Parcelable
+
+    fun plainPlace() = Place("Kadıköy", 3)
+
+    fun notedPlace() = Place("Moda", 1, note = "deniz")
+
+    fun written(place: Place): String {
+        val parcel = Parcel.obtain()
+        place.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        return "${parcel.readString()} ${parcel.readInt()} ${parcel.readString()} ${place.describeContents()}"
+    }
+}
+
+/// A `@Parcelize` class: its `writeToParcel` its constructor's properties in their order, its saved value what it
+/// writes, read back by its constructor.
+fn parcelize_classes() {
+    let place = plain_place();
+    assert_eq!(written(place.clone()), "Kadıköy 3 null 0");
+    let saved = Saveable::save(&place);
+    assert_eq!(<Place as Saveable>::restore(&saved), Some(place));
+    let noted = noted_place();
+    assert_eq!(<Place as Saveable>::restore(&Saveable::save(&noted)), Some(noted));
+}
+
 fn main() {
     common::run(&[
         ("value_and_annotation_classes", value_and_annotation_classes),
+        ("parcelize_classes", parcelize_classes),
         ("data_classes", data_classes),
         ("objects_with_members", objects_with_members),
         ("companion_objects", companion_objects),

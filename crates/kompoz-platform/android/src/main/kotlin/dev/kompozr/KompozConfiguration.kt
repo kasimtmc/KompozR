@@ -9,12 +9,16 @@ import java.util.TimeZone
 /**
  * What the app reads of the display and the system (kompoz-platform's android::configuration): the density, the
  * text size, the refresh rate, the night mode, the touchscreen and the keyboard, bold text (the fonts' weight
- * adjustment), the display's fastest refresh rate, the user's languages, the time zone.
+ * adjustment), the display's fastest refresh rate, the user's languages, the time zone; and the configuration's own
+ * fields, what Compose's LocalConfiguration gives (kompoz-ui's configuration).
  */
 internal object KompozConfiguration {
     /**
      * `[density, fontScale, refreshRate, dark, touchscreen, keyboard, fontWeightAdjustment, fastestRefreshRate]`,
-     * the app's order.
+     * the app's order; then the configuration's own fields (configuration.rs's `ANDROID_FIELDS`): `screenWidthDp,
+     * screenHeightDp, smallestScreenWidthDp, densityDpi, orientation, uiMode, keyboard, keyboardHidden,
+     * hardKeyboardHidden, navigation, navigationHidden, touchscreen, screenLayout, colorMode, mcc, mnc,
+     * fontWeightAdjustment` (NaN where it is undefined: its `Integer.MAX_VALUE` isn't a float's).
      */
     fun values(activity: Activity): FloatArray {
         val configuration = activity.resources.configuration
@@ -40,8 +44,35 @@ internal object KompozConfiguration {
             if (keyboard) 1f else 0f,
             weightAdjustment.toFloat(),
             fastest,
+            configuration.screenWidthDp.toFloat(),
+            configuration.screenHeightDp.toFloat(),
+            configuration.smallestScreenWidthDp.toFloat(),
+            configuration.densityDpi.toFloat(),
+            configuration.orientation.toFloat(),
+            configuration.uiMode.toFloat(),
+            configuration.keyboard.toFloat(),
+            configuration.keyboardHidden.toFloat(),
+            configuration.hardKeyboardHidden.toFloat(),
+            configuration.navigation.toFloat(),
+            configuration.navigationHidden.toFloat(),
+            configuration.touchscreen.toFloat(),
+            configuration.screenLayout.toFloat(),
+            configuration.colorMode.toFloat(),
+            configuration.mcc.toFloat(),
+            configuration.mnc.toFloat(),
+            rawWeightAdjustment(configuration),
         )
     }
+
+    /** The configuration's bold text adjustment as it is, NaN where it is undefined (or before Android 12). */
+    private fun rawWeightAdjustment(configuration: Configuration): Float =
+        if (Build.VERSION.SDK_INT >= 31 &&
+            configuration.fontWeightAdjustment != Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED
+        ) {
+            configuration.fontWeightAdjustment.toFloat()
+        } else {
+            Float.NaN
+        }
 
     /** The display the activity is on. */
     private fun display(activity: Activity): Display? =

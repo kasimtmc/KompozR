@@ -26,6 +26,8 @@
 mod caches;
 pub mod environment;
 pub mod font;
+// (stage 15 closing: Android's resource ids, `R.drawable.x` as an `Int`)
+pub mod ids;
 pub mod image;
 pub mod plural;
 pub mod qualifier;
@@ -43,6 +45,11 @@ pub use environment::{
     set_resource_environment_provider, system_environment,
 };
 pub use font::{FontResourceError, default_font, font_resource, get_font_resource_bytes};
+pub use ids::{
+    ResourceOfId, drawable_resource_by_id, font_resource_by_id, painter_resource_of_id, plural_string_resource_by_id,
+    plural_string_resource_of_id, plural_string_resource_of_id_formatted, resource_of_id, string_array_resource_by_id,
+    string_array_resource_of_id, string_resource_by_id, string_resource_of_id, string_resource_of_id_formatted,
+};
 pub use image::{
     ImageResourceError, decode_to_image_bitmap, decode_to_svg_painter, get_drawable_resource_bytes, image_resource,
     painter_resource, vector_resource,
@@ -84,11 +91,17 @@ pub mod prelude {
         painter_resource, plural_string_resource, plural_string_resource_formatted, remember_resource_environment,
         string_array_resource, string_resource, string_resource_formatted, vector_resource,
     };
+    // (Compose for Android's resource ids: `painterResource(id)`, `stringResource(id)`, …)
+    pub use crate::{
+        painter_resource_of_id, plural_string_resource_of_id, plural_string_resource_of_id_formatted,
+        string_array_resource_of_id, string_resource_of_id, string_resource_of_id_formatted,
+    };
 }
 
 /// What the generated code names (CMP's `@InternalResourceApi`).
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::ids::{ResourceOfId, register_resource_ids};
     pub use crate::reader::{EmbeddedFile, register_drawables, register_embedded_files};
     pub use std::sync::OnceLock;
 }

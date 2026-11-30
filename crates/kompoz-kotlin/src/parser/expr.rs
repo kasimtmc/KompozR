@@ -511,33 +511,23 @@ impl<'t> Parser<'t, '_> {
         start: Pos,
     ) -> Expr {
         let mut args = args;
-        // Android's resource functions name their parameters as androidx.compose.ui.res does (`painterResource(id =
-        // R.drawable.x)`, `pluralStringResource(id, count)`); `R.*` is KompozR's `Res` (Compose Multiplatform's), whose
-        // functions call them `resource` and `quantity`.
+        // Android's resource functions of an id (`imageResource(id = R.drawable.x)`) KompozR has as Compose
+        // Multiplatform's of a resource, whose parameter is `resource`. ((stage 15 closing) `painterResource(id)`,
+        // `stringResource(id)`, `pluralStringResource(id, count)`, `stringArrayResource(id)` are Android's own, of
+        // `R.*`'s ids: their parameters as Android names them.)
         let called = match &callee.kind {
             ExprKind::Name(n) => Some(n),
             ExprKind::Member { name, .. } => Some(name),
             _ => None,
         };
         if let Some(n) = called
-            && matches!(
-                n.name.as_str(),
-                "painterResource"
-                    | "imageResource"
-                    | "vectorResource"
-                    | "stringResource"
-                    | "pluralStringResource"
-                    | "stringArrayResource"
-                    | "animatedVectorResource"
-            )
+            && matches!(n.name.as_str(), "imageResource" | "vectorResource" | "animatedVectorResource")
         {
             for a in &mut args {
-                if let Some(name) = &mut a.name {
-                    match name.name.as_str() {
-                        "id" => name.name = "resource".into(),
-                        "count" if n.name == "pluralStringResource" => name.name = "quantity".into(),
-                        _ => {}
-                    }
+                if let Some(name) = &mut a.name
+                    && name.name == "id"
+                {
+                    name.name = "resource".into();
                 }
             }
         }

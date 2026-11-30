@@ -107,6 +107,16 @@ fn savedstate_samples() {
     assert_eq!(decode_with_explicit_serializer().to_string(), uuid_saved_text());
     assert_eq!(user_name(user_saved_state()), "foo");
     assert_eq!(user_name(SavedState::new()), "?");
+    // (SavedStateRegistryOwnerDelegatesSamples: a ComponentActivity's `val user by saved { … }`, by the property's
+    // name, by a key, with a serializer)
+    for user in [
+        savedStateRegistryOwner_saved(),
+        savedStateRegistryOwner_saved_withKey_withSerializer(),
+        savedStateRegistryOwner_saved_withKey(),
+        savedStateRegistryOwner_saved_withSerializer(),
+    ] {
+        assert_eq!(user, "User(id=123, name=John Doe)");
+    }
 }
 
 /// LifecycleViewModelSamples' SnapshotStateViewModel (lifecycle-viewmodel-compose 2.11): its state list, state map

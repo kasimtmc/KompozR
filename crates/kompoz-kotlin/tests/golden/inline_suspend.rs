@@ -140,7 +140,7 @@ pub fn Collections(anim: Animatable<f32, AnimationVector1D>, log: impl ::core::o
                 let k = __kz_d3.component1();
                 let v = __kz_d3.component2();
                 delay(1).await;
-                log(k.length() + v.clone());
+                log(::kompoz::runtime::kt::KtStr::length(&k) + v);
             },
         )
         .await;

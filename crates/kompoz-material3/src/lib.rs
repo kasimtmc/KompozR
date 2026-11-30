@@ -78,7 +78,9 @@ mod short_navigation_bar;
 // (WP4b: rail)
 mod navigation_rail;
 mod wide_navigation_rail;
+// (stage 15 closing: material3-window-size-class)
 mod wide_navigation_rail_state;
+mod window_size_class;
 // (WP4b: drawer)
 mod navigation_drawer;
 mod precision_pointer;
@@ -145,6 +147,10 @@ pub use date_picker_java_time::{
 pub use date_range_picker::{
     DateRangePicker, DateRangePickerDefaults, DateRangePickerState, date_range_picker_state,
     remember_date_range_picker_state,
+};
+pub use window_size_class::{
+    Material3WindowHeightSizeClass, Material3WindowSizeClass, Material3WindowWidthSizeClass,
+    calculate_window_size_class, calculate_window_size_class_of_window,
 };
 // (WP1a: buttons — Button, FloatingActionButton)
 pub use button::{

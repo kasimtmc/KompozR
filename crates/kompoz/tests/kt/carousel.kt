@@ -1,9 +1,8 @@
 // Material's carousels as Compose's samples write them (material3 1.5's CarouselSamples, as written; their
 // @Sampled/@Preview annotations left out). Their Android resources — `R.drawable.carousel_image_N`,
-// `R.string.carousel_image_N_description`, `painterResource(id = …)`, `stringResource(…)` — are KompozR's (Compose
-// Multiplatform's): `R.*` is tests/composeResources' `Res` (its images 3:2 ones of a color of their own, its
-// descriptions "Carousel image N", what the samples' own aren't here), so their local `data class CarouselItem`s'
-// resource properties are CMP's DrawableResource and StringResource where Android's are `@DrawableRes Int`s.
+// `R.string.carousel_image_N_description` (`@DrawableRes`/`@StringRes Int`s: Android's ids, stage 15 closing),
+// `painterResource(id = …)`, `stringResource(…)` — are tests/composeResources' `Res`'s (its images 3:2 ones of a color
+// of their own, its descriptions "Carousel image N", what the samples' own aren't here).
 
 // ---- CarouselSamples.kt ----
 
@@ -12,8 +11,8 @@ fun HorizontalMultiBrowseCarouselSample() {
 
     data class CarouselItem(
         val id: Int,
-        @DrawableRes val imageResId: DrawableResource,
-        @StringRes val contentDescriptionResId: StringResource,
+        @DrawableRes val imageResId: Int,
+        @StringRes val contentDescriptionResId: Int,
     )
 
     val items =
@@ -55,8 +54,8 @@ fun HorizontalUncontainedCarouselSample() {
 
     data class CarouselItem(
         val id: Int,
-        @DrawableRes val imageResId: DrawableResource,
-        @StringRes val contentDescriptionResId: StringResource,
+        @DrawableRes val imageResId: Int,
+        @StringRes val contentDescriptionResId: Int,
     )
 
     val items =
@@ -90,8 +89,8 @@ fun HorizontalCenteredHeroCarouselSample() {
 
     data class CarouselItem(
         val id: Int,
-        @DrawableRes val imageResId: DrawableResource,
-        @StringRes val contentDescriptionResId: StringResource,
+        @DrawableRes val imageResId: Int,
+        @StringRes val contentDescriptionResId: Int,
     )
 
     val items =
@@ -131,8 +130,8 @@ fun FadingHorizontalMultiBrowseCarouselSample() {
 
     data class CarouselItem(
         val id: Int,
-        @DrawableRes val imageResId: DrawableResource,
-        @StringRes val contentDescriptionResId: StringResource,
+        @DrawableRes val imageResId: Int,
+        @StringRes val contentDescriptionResId: Int,
     )
 
     val items =
@@ -248,8 +247,8 @@ fun CarouselWithShowAllButtonSample() {
 
     data class CarouselItem(
         val id: Int,
-        @DrawableRes val imageResId: DrawableResource,
-        @StringRes val contentDescriptionResId: StringResource,
+        @DrawableRes val imageResId: Int,
+        @StringRes val contentDescriptionResId: Int,
     )
 
     val items =
@@ -335,8 +334,8 @@ fun MultiAspectCarouselLazyRowSample() {
 
     data class CarouselItem(
         val id: Int,
-        @DrawableRes val imageResId: DrawableResource,
-        @StringRes val contentDescriptionResId: StringResource,
+        @DrawableRes val imageResId: Int,
+        @StringRes val contentDescriptionResId: Int,
         val mainAxisSize: Dp,
     )
 

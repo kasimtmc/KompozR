@@ -520,6 +520,38 @@ pub(crate) fn expand(options: Options) -> Result<Ts, String> {
     }
     let mut accessor_mods = Vec::new();
     let mut all_fns = Vec::new();
+    // (stage 15 closing) Android's ids (`R.drawable.x`, an `Int`): `0xPPTTEEEE`, the package's byte (of its name:
+    // two `Res` of one program differ), the type's (its place among CMP's types, from 1), the name's place among its
+    // type's in order — the same in every build of the same resources.
+    let package_byte = 0x10 + fnv1a(module_dir.as_bytes()) % 0x6f;
+    let (mut id_mods, mut id_arms) = (Vec::new(), Vec::new());
+    for (t, kind) in ResourceType::ALL.into_iter().enumerate() {
+        let class = format_ident!("{}", kind.class_name());
+        let m = format_ident!("{}", kind.accessor_name());
+        let mut ids = Vec::new();
+        for (e, name) in
+            by_type.get(&kind).map(|r| r.keys().cloned().collect::<Vec<_>>()).unwrap_or_default().iter().enumerate()
+        {
+            let id = ((package_byte << 24) | ((t as u32 + 1) << 16) | e as u32) as i32;
+            let f = ident_of(name);
+            let doc = format!("Android's `R.{}.{name}`: 0x{:08x}.", kind.accessor_name(), id as u32);
+            ids.push(quote! {
+                #[doc = #doc]
+                pub fn #f() -> i32 {
+                    super::super::register();
+                    #id
+                }
+            });
+            id_arms.push(quote!(#id => ::core::option::Option::Some(#r::__private::ResourceOfId::#class(#m::#f()))));
+        }
+        let doc = format!("Android's `R.{}`: the {} resources' ids.", kind.accessor_name(), kind.type_name());
+        id_mods.push(quote! {
+            #[doc = #doc]
+            pub mod #m {
+                #(#ids)*
+            }
+        });
+    }
     for kind in ResourceType::ALL {
         let resources = by_type.remove(&kind).unwrap_or_default();
         let class = format_ident!("{}", kind.class_name());
@@ -614,7 +646,22 @@ pub(crate) fn expand(options: Options) -> Result<Ts, String> {
                     #r::__private::register_drawables(MD, || {
                         drawable::ALL.iter().map(|(n, f)| (n.to_string(), f())).collect()
                     });
+                    #r::__private::register_resource_ids(resource_of_id);
                 });
+            }
+
+            /// The resource of an Android id of this directory's (`R.drawable.x`'s), if it is one.
+            fn resource_of_id(id: i32) -> ::core::option::Option<#r::__private::ResourceOfId> {
+                match id {
+                    #(#id_arms,)*
+                    _ => ::core::option::Option::None,
+                }
+            }
+
+            /// Android's `R`: the resources' ids (`R.drawable.logo` an `Int`, `id::drawable::logo()`), what
+            /// Compose for Android's `painterResource(id)` and `stringResource(id)` take.
+            pub mod id {
+                #(#id_mods)*
             }
 
             /// A file's bytes by its path in this directory (CMP's `Res.readBytes("files/key.bin")`); panics if
@@ -645,6 +692,11 @@ pub(crate) fn expand(options: Options) -> Result<Ts, String> {
             #(#all_fns)*
         }
     })
+}
+
+/// FNV-1a's 32 bits of `bytes`.
+fn fnv1a(bytes: &[u8]) -> u32 {
+    bytes.iter().fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(*b)).wrapping_mul(0x0100_0193))
 }
 
 /// `DrawableResource` → `drawable_resource`.
