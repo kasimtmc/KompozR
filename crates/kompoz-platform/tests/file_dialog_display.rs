@@ -174,11 +174,22 @@ mod on_windows {
     fn answer(dialog: HWND, name: Option<&str>, button: wm::MESSAGEBOX_RESULT) {
         if let Some(name) = name {
             let edit = name_edit(dialog);
-            // SAFETY: the box's own messages, sent (answered on the dialog's thread before each returns).
-            unsafe {
-                wm::SendMessageW(edit, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
-                for unit in name.encode_utf16() {
-                    wm::SendMessageW(edit, wm::WM_CHAR, Some(WPARAM(unit as usize)), Some(LPARAM(1)));
+            // (Typed again until the box holds it: a dialog still finishing its showing sets its box — the save
+            // dialog's suggested name, the open dialog's empty one — over what came before, as CI's runner showed.)
+            let deadline = Instant::now() + Duration::from_secs(10);
+            loop {
+                // SAFETY: the box's own messages, sent (answered on the dialog's thread before each returns).
+                unsafe {
+                    wm::SendMessageW(edit, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
+                    for unit in name.encode_utf16() {
+                        wm::SendMessageW(edit, wm::WM_CHAR, Some(WPARAM(unit as usize)), Some(LPARAM(1)));
+                    }
+                }
+                pump();
+                std::thread::sleep(Duration::from_millis(200));
+                pump();
+                if text_of(edit) == name || Instant::now() > deadline {
+                    break;
                 }
             }
             assert_eq!(text_of(edit), name, "the file name box after typing");
