@@ -313,23 +313,25 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                 ],
             }),
             // The Windows test's: the Material tab's first page, the next as the page is dragged up, then the
-            // theme switched (the app bar's moon) and the page again.
+            // theme switched (the app bar's moon) and the page again; the app below the window's menu bar (28 dp:
+            // KompozR draws it on the web as on Linux).
             "showcase" => {
                 let mut s = String::from("resize 440 860; wait 10; click 385 830; wait 60; shot 00.png; ");
-                s.push_str("down 10 700; wait 1; ");
+                s.push_str("down 10 728; wait 1; ");
                 for k in 1..=12 {
-                    s.push_str(&format!("move 10 {}; wait 1; ", 700 - 50 * k));
+                    s.push_str(&format!("move 10 {}; wait 1; ", 728 - 50 * k));
                 }
-                s.push_str("wait 6; up 10 100; wait 60; shot 01.png; click 316 32; wait 60; shot 02.png; quit");
-                // On the web the mirror is dumped before each shot's frame (73, 167, 229); then, after the last shot
-                // (the web's script waits before it quits), a screen reader activates the e-mail field and types into
+                s.push_str("wait 6; up 10 128; wait 60; shot 01.png; click 316 60; wait 60; shot 02.png; quit");
+                // On the web the mirror is dumped before each shot's frame (73, 167, 229: the app of windows' root
+                // hands its commands to the window, which runs them a frame or a few later); then, a while after the
+                // last shot (the web's script waits before it quits), a screen reader activates the e-mail field and types into
                 // it (the text area linked to it), then the password field (a password input linked), then a message
                 // row's custom action (its button beside the row: the count of unread messages, a live region, said).
-                let web = s.replace("shot 02.png; quit", "shot 02.png; wait 90; quit");
+                let web = s.replace("shot 02.png; quit", "shot 02.png; wait 120; quit");
                 let drive = "72:aria:00.aria.txt;166:aria:01.aria.txt;228:aria:02.aria.txt;\
-                             232:ariaclick:textbox:E-posta E-posta;240:type:ali@ornek.com;250:aria:03.aria.txt;\
-                             252:ariaclick:textbox:Şifre Şifre;260:type:gizli;275:aria:04.aria.txt;\
-                             280:ariaclick:button:Okundu say;300:aria:05.aria.txt"
+                             262:ariaclick:textbox:E-posta E-posta;270:type:ali@ornek.com;280:aria:03.aria.txt;\
+                             282:ariaclick:textbox:Şifre Şifre;290:type:gizli;305:aria:04.aria.txt;\
+                             310:ariaclick:button:Okundu say;330:aria:05.aria.txt"
                     .to_string();
                 Ok(Run {
                     app: app_of("showcase"),
@@ -342,10 +344,10 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                         (
                             "00.aria.txt",
                             vec![
-                                "button \"Koyu tema\" @296,12 40x40",
-                                "textbox \"Arama Ara Şehir ara\" @36,124 368x56",
-                                "checkbox \"Üst\" @36,476 56x32 aria-checked=true",
-                                "combobox \"Meyve\" @36,692 368x57",
+                                "button \"Koyu tema\" @296,40 40x40",
+                                "textbox \"Arama Ara Şehir ara\" @36,152 368x56",
+                                "checkbox \"Üst\" @36,504 56x32 aria-checked=true",
+                                "combobox \"Meyve\" @36,720 368x57",
                                 "tab \"Material\" @330,795 110x65 aria-posinset=4 aria-selected=true aria-setsize=4",
                                 "radio \"Öğle\" … aria-checked=true aria-posinset=2 aria-setsize=3",
                                 "switch \"Hatırlatmalar\" … aria-checked=true",
@@ -361,15 +363,15 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                         (
                             "01.aria.txt",
                             vec![
-                                "combobox \"Meyve\" @36,128 368x57",
-                                "button \"Tarih seç\" @36,349 126x40",
-                                "checkbox \"12 saat\" @170,517 81x32 aria-checked=false",
+                                "combobox \"Meyve\" @36,156 368x57",
+                                "button \"Tarih seç\" @36,401 126x40",
+                                "checkbox \"12 saat\" @170,569 81x32 aria-checked=false",
                                 "tab \"Material\" @330,795 110x65 aria-posinset=4 aria-selected=true",
                             ],
                         ),
                         (
                             "02.aria.txt",
-                            vec!["button \"Tarih seç\" @36,349 126x40", "tab \"Material\" @330,795 110x65"],
+                            vec!["button \"Tarih seç\" @36,401 126x40", "tab \"Material\" @330,795 110x65"],
                         ),
                         (
                             "03.aria.txt",

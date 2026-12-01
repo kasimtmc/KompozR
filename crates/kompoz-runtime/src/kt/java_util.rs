@@ -29,6 +29,26 @@ pub(crate) fn current_time_millis() -> i64 {
     crate::clock::current_time_millis()
 }
 
+// ==== System =========================================================================================================
+
+/// Java's `System` as Kotlin/JVM code reads the clocks with it: `System.currentTimeMillis()` (the wall clock),
+/// `System.nanoTime()` (the monotonic one, for how long something took).
+///
+/// Kotlin: `java.lang.System`
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct JavaSystem;
+
+impl JavaSystem {
+    /// The milliseconds since 1970-01-01T00:00Z now.
+    pub fn current_time_millis() -> i64 {
+        current_time_millis()
+    }
+    /// The monotonic clock in nanoseconds (only differences mean something).
+    pub fn nano_time() -> i64 {
+        crate::clock::monotonic_nanos()
+    }
+}
+
 // ==== Locale =========================================================================================================
 
 /// A locale (Java's `java.util.Locale`): a language, a script, a country and a variant, as Java keeps them

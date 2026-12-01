@@ -86,6 +86,11 @@ struct Gpu {
     timed: bool,
 }
 
+thread_local! {
+    /// On the web: a core's renderer draws the app's bitmaps (see `AppCore::draws_bitmaps`).
+    static WEB_BITMAPS_TAKEN: Cell<bool> = const { Cell::new(false) };
+}
+
 /// The flags of the environment.
 #[derive(Clone, Copy, Debug, Default)]
 struct Flags {
@@ -165,6 +170,8 @@ pub struct AppCore<P: Platform> {
     gpu: Option<Gpu>,
     /// The renderer, for the host's callbacks (another as a hidden window is shown again).
     renderer_slot: Rc<RefCell<Weak<RefCell<Renderer>>>>,
+    /// Its renderer draws the app's bitmaps (see `draws_bitmaps`).
+    bitmaps_owner: bool,
     /// Between the device's begin_frame and end_frame (what is drawn into bitmaps then is drawn in that frame).
     in_frame: Rc<Cell<bool>>,
     window_open: bool,
@@ -266,6 +273,7 @@ impl<P: Platform> AppCore<P> {
             host: None,
             gpu: None,
             renderer_slot: Rc::new(RefCell::new(Weak::new())),
+            bitmaps_owner: false,
             in_frame: Rc::new(Cell::new(false)),
             window_open: false,
             opened_at: 0,
@@ -559,10 +567,12 @@ impl<P: Platform> AppCore<P> {
         {
             gpu.renderer.borrow_mut().warm_pipelines(&dir.join(format!("pipelines-{}.list", backend.name())));
         }
-        if self.is_root() {
+        if self.draws_bitmaps() {
             // (The app's bitmaps drawn by its root's renderer, which lives as long as the app: a window's draws them
             // read back from it.)
             kompoz_ui::draw::set_bitmap_renderer(Some(gpu.bitmaps.clone()));
+            self.bitmaps_owner = true;
+            WEB_BITMAPS_TAKEN.with(|t| t.set(true));
         }
         // The app's content in the window's frame: below KompozR's title bar while the platform reports one, what
         // the bar asks of the window queued for the core to do once the host is done. (The app's composition
@@ -727,6 +737,22 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
+    /// Whether its renderer draws the app's bitmaps: the root's, which lives as long as the app — but on the web,
+    /// where a bitmap can't be read back from one WebGPU device for another's frame in time (reading back waits for
+    /// the page), an app of windows' root, drawing nothing, leaves them to its first window that draws (the
+    /// canvas's).
+    fn draws_bitmaps(&self) -> bool {
+        if cfg!(all(target_family = "wasm", target_os = "unknown")) {
+            match &self.kind {
+                Kind::Application => false,
+                Kind::Window(_) => !WEB_BITMAPS_TAKEN.with(|t| t.get()),
+                Kind::Main => true,
+            }
+        } else {
+            self.is_root()
+        }
+    }
+
     /// The renderer's device on `backend`, in a window the platform opens for it; false (and the window closed
     /// again) if it can't be made.
     fn start_gpu(&mut self, backend: Backend) -> bool {
@@ -807,9 +833,11 @@ impl<P: Platform> AppCore<P> {
     fn release_gpu(&mut self) {
         if let Some(gpu) = self.gpu.take() {
             let Gpu { renderer, bitmaps, frame, .. } = gpu;
-            if self.is_root() {
+            if self.bitmaps_owner {
                 // What only the renderer has of bitmaps still about: back into them.
                 kompoz_ui::draw::set_bitmap_renderer(None);
+                self.bitmaps_owner = false;
+                WEB_BITMAPS_TAKEN.with(|t| t.set(false));
             }
             drop(bitmaps);
             drop(frame);
@@ -1720,6 +1748,11 @@ impl<P: Platform> AppCore<P> {
             }
             return None;
         }
+        // (an app of windows: its script goes on once its windows have run what it handed them — on a display their
+        // frames, not its own, are the pace; headless they come together)
+        if self.script.held {
+            return None;
+        }
         if self.script.wait_frames > 0 {
             self.script.wait_frames -= 1;
             return None;
@@ -1746,6 +1779,16 @@ impl<P: Platform> AppCore<P> {
                 continue;
             }
             let Some(command) = parse_command(&line) else { continue };
+            // An app of windows (`application { Window(…) }`, `singleWindowApplication`) has none of its own: what a
+            // script does to a window (a click, a key, a shot, a resize) goes to its first window, as the main
+            // window's would (the `@Title:`-less script of a single window app); the time it waits, sleeps or
+            // quits is the app's.
+            if self.is_application()
+                && !matches!(command, Command::Wait(_) | Command::Realtime | Command::Sleep(_) | Command::Quit)
+            {
+                self.script_out.push((String::new(), line));
+                continue;
+            }
             let host = self.host.as_ref()?;
             match command {
                 Command::Wait(frames) => {
@@ -1966,6 +2009,16 @@ impl<P: Platform> AppCore<P> {
     /// virtual time (its windows' frames follow it, one each of its).
     pub fn scripted(&self) -> bool {
         self.script.running() || self.virtual_clock.is_some()
+    }
+
+    /// Whether its script has commands it was handed and hasn't run yet (another core's "@Title: command"s).
+    pub fn script_pending(&self) -> bool {
+        self.script.next < self.script.commands.len()
+    }
+
+    /// Holds its script (an app of windows' root) while its windows run what it handed them.
+    pub fn hold_script(&mut self, held: bool) {
+        self.script.held = held;
     }
 
     /// The script's "@Title: command"s since, taken (for the windows they name).

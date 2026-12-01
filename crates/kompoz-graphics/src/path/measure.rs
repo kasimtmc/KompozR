@@ -753,6 +753,8 @@ impl PathMeasure {
     /// Adds the piece from `start_distance` to `stop_distance` (kept within 0..length; false unless start is under
     /// stop) to `destination`: its curves cut at those places, beginning with a move (else going on from where it
     /// was).
+    ///
+    /// Kotlin: `getSegment(startDistance: Float, stopDistance: Float, destination: Path, startWithMoveTo: Boolean = true): Boolean`
     pub fn get_segment(
         &self,
         mut start_distance: f32,

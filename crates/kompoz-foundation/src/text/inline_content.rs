@@ -20,6 +20,7 @@ pub struct InlineTextContent {
 }
 
 impl InlineTextContent {
+    /// Kotlin: `InlineTextContent(placeholder: Placeholder, children: @Composable (String) -> Unit)`
     pub fn new(placeholder: Placeholder, children: impl Fn(&str) + 'static) -> InlineTextContent {
         InlineTextContent { placeholder, children: Rc::new(children) }
     }

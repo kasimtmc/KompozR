@@ -63,6 +63,27 @@ macro_rules! elvis_to_text {
     )*};
 }
 elvis_to_text!(i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, bool, char);
+
+/// `a ?: ""` where one side is a borrowed text and the other an owned one (`clipboard.getText()?.text ?: ""`):
+/// Kotlin's `String` either way.
+impl<'a> KtElvis<&'a str> for String {
+    type Out = String;
+    fn kt_from_value(value: &'a str) -> String {
+        value.to_string()
+    }
+    fn kt_from_other(self) -> String {
+        self
+    }
+}
+impl KtElvis<String> for &str {
+    type Out = String;
+    fn kt_from_value(value: String) -> String {
+        value
+    }
+    fn kt_from_other(self) -> String {
+        self.to_string()
+    }
+}
 elvis_to_text!(crate::kt::LocalDate, crate::kt::YearMonth, crate::kt::DayOfWeek);
 
 /// Kotlin's `a ?: b`: `a`'s value, else `b` (made only then). `a ?: return`, `?: throw`, `?: error(…)` are a

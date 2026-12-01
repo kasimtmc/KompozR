@@ -104,6 +104,12 @@ pub fn unix_time() -> UnixTime {
     source::unix()
 }
 
+/// The monotonic clock's reading in nanoseconds since its origin (Java's `System.nanoTime`: only differences mean
+/// something).
+pub fn monotonic_nanos() -> i64 {
+    source::monotonic().as_nanos().min(i64::MAX as u128) as i64
+}
+
 /// The milliseconds since 1970-01-01T00:00Z now (Java's `System.currentTimeMillis`).
 pub fn current_time_millis() -> i64 {
     unix_time().as_millis()

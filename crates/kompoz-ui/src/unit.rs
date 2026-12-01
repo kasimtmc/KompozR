@@ -6,7 +6,7 @@ use std::fmt;
 
 /// How fast something moves, in px per second along each axis (Compose's `ui-unit` Velocity): what a velocity
 /// tracker measures, and what flings and nested scrolling hand on.
-#[derive(Clone, Copy, PartialEq, Default)]
+#[derive(Clone, Copy, PartialEq, Default, kompoz_runtime::KotlinProperties)]
 pub struct Velocity {
     pub x: f32,
     pub y: f32,

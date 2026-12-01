@@ -372,6 +372,17 @@ impl Gen<'_, '_> {
             } else {
                 quote!(#i)
             };
+            // ((stage 16 S) movable content, `val card = remember { movableContentOf { … } }`: Kotlin's composable
+            // lambda, `card()`, is composed here by its `call`; `movableContentOf { p -> … }`'s with its argument)
+            if matches!(&l.ty, Ty::Named(t, _) if t == "MovableContent" || t == "MovableContentOf") {
+                let vals: Vec<TokenStream> = args.iter().map(|a| self.loose_arg(a)).collect();
+                let arg = match vals.len() {
+                    0 => quote!(),
+                    1 => vals[0].clone(),
+                    _ => quote_spanned!(span=> (#(#vals),*)),
+                };
+                return Out::plain(quote_spanned!(span=> #f.call(#arg)), Ty::Unit);
+            }
             let (receiver, ret, params, suspend) = match &l.ty {
                 Ty::Fun(ft) => (ft.receiver.clone(), ft.ret.clone(), ft.params.clone(), ft.suspend),
                 _ => (None, Ty::Unknown, Vec::new(), false),
@@ -1660,7 +1671,11 @@ impl Gen<'_, '_> {
             if strict && mismatched {
                 continue;
             }
-            if best.as_ref().is_none_or(|(s, _)| score > *s) {
+            // (as well as the best so far, its arguments' types not telling them apart: the overload whose Rust name
+            // is its Kotlin name's — `width(Dp)` over `width(intrinsicSize)`'s `width_intrinsic` —, the rest being
+            // its variants named for what they take)
+            let primary = |c: &Callee| c.item.is_some_and(|i| i.rust == super::names::snake(i.kotlin));
+            if best.as_ref().is_none_or(|(s, b)| score > *s || (score == *s && primary(&c) && !primary(b))) {
                 best = Some((score, c));
             }
         }
@@ -2925,6 +2940,7 @@ impl Gen<'_, '_> {
         // (of plain types both: a generic one's arguments aren't known here, `Arrangement<A>`)
         let plain = |x: &Ty| matches!(x, Ty::Named(_, a) if a.is_empty());
         let converts = |a: &Ty, b: &Ty| plain(a) && plain(b) && a != b && plain_path(target) && !takes_any(target);
+        let target_ts: TokenStream = respan(target.parse().unwrap_or_default(), span);
         let v = match (&arg_ty.non_null(), Ty::from_rust(target)) {
             // (in an `Option`, named: a builder's setter takes anything `Into<Option<T>>`)
             (a, b) if converts(a, &b) && inner.is_some() => {
@@ -2932,6 +2948,17 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> ::core::convert::Into::<#ty>::into(#v))
             }
             (a, b) if converts(a, &b) => quote_spanned!(span=> ::core::convert::Into::into(#v)),
+            // (a string where the API takes a type of its own made from one — compose-sonner's `id = "yükleme"`, Kotlin's
+            // `Any` there, a `ToastId` here —: converted)
+            (Ty::String, Ty::Named(n, a))
+                if a.is_empty() && inner.is_none() && plain_path(target) && !takes_any(target) && n != "String" =>
+            {
+                quote_spanned!(span=> ::core::convert::Into::<#target_ts>::into(#v))
+            }
+            // (a `MutableState<T>` where a `State<T>` is taken: Kotlin's subtype, `PositionLines(where, placed)`)
+            (Ty::Named(a, _), Ty::Named(b, _)) if a == "MutableState" && b == "State" => {
+                quote_spanned!(span=> ::core::convert::Into::into(#v))
+            }
             _ => v,
         };
         // (a shared trait object of another trait, `Rc<dyn TargetedFlingBehavior>` given as an `Rc<dyn FlingBehavior>`:
@@ -2946,6 +2973,49 @@ impl Gen<'_, '_> {
                     Some(ty) => {
                         let f = self.fresh("f", span);
                         quote_spanned!(span=> { let #f: #ty = #v; #f })
+                    }
+                    None => v,
+                }
+            }
+            _ => v,
+        };
+        // (a Kotlin map, `mapOf("kalp" to InlineTextContent(…))`, given where the API takes a Rust `HashMap` — Text's
+        // `inlineContent` —: its entries collected into one)
+        let unaliased = index::alias(target).unwrap_or(target);
+        if matches!(arg_ty.non_null(), Ty::Map(..))
+            && !nullable_arg
+            && (unaliased.starts_with("HashMap<") || unaliased.starts_with("std::collections::HashMap<"))
+        {
+            let made = quote_spanned!(span=> ::core::iter::Iterator::collect::<::std::collections::HashMap<_, _>>(
+                ::core::iter::IntoIterator::into_iter(#v)));
+            return if inner.is_some() { quote_spanned!(span=> ::core::option::Option::Some(#made)) } else { made };
+        }
+        // (an API value given where an interface it is in Kotlin is taken, which its `as_<interface>` gives —
+        // `viewModel<VM>(entry)`, a `NavBackStackEntry` as the `Rc<dyn ViewModelStoreOwner>`: Kotlin's supertype)
+        let wanted = plain_type_text(target);
+        let wanted_trait = wanted
+            .strip_prefix("Rc<dyn")
+            .and_then(|r| r.strip_suffix('>'))
+            .filter(|w| shared_object(target).is_some() && w.chars().all(|c| c.is_alphanumeric() || c == '_'));
+        let v = match (&arg_ty, wanted_trait) {
+            (Ty::Named(name, a), Some(want))
+                if a.is_empty()
+                    && !nullable_arg
+                    && !matches!(name.as_str(), "Arc" | "Rc")
+                    && trait_object(name).is_none() =>
+            {
+                match members_of(name, &format!("as{want}"))
+                    .find(|i| i.kind == Kind::Method && i.params.is_empty() && plain_type_text(i.ret) == wanted)
+                {
+                    Some(item) => {
+                        let m = ident(item.rust, span);
+                        let made = quote_spanned!(span=> (#v).#m());
+                        // (the trait object already: nothing below wraps it again)
+                        return if inner.is_some() {
+                            quote_spanned!(span=> ::core::option::Option::Some(#made))
+                        } else {
+                            made
+                        };
                     }
                     None => v,
                 }
@@ -3015,6 +3085,9 @@ impl Gen<'_, '_> {
                 // (a local lent in place, not a clone of it: a temporary wouldn't outlive the call's hoisted arguments)
                 let v = place.unwrap_or(v);
                 quote_spanned!(span=> ::core::option::Option::as_ref(&#v))
+            } else if inner.is_some_and(|i| i.starts_with("&[")) {
+                // (a list to a nullable slice, `colorStops: Option<&[f32]>`: its slice, as a slice parameter takes one below)
+                quote_spanned!(span=> ::core::option::Option::Some(&(#v)[..]))
             } else {
                 quote_spanned!(span=> ::core::option::Option::Some(&#v))
             };
@@ -3064,6 +3137,11 @@ impl Gen<'_, '_> {
         if t.starts_with("&mut") {
             let v = super::cast_operand(v);
             return quote_spanned!(span=> &mut #v);
+        }
+        // (a list to a slice, `colors: &[Color]`: its slice, `&list[..]`, not `&list` — a call through `Positional`
+        // (Kotlin's defaults, overloads) doesn't coerce `&Vec<T>` to `&[T]`)
+        if t.starts_with("&[") {
+            return quote_spanned!(span=> &(#v)[..]);
         }
         if t.starts_with('&') && !t.starts_with("&str") && !t.starts_with("&'static str") {
             let v = super::cast_operand(v);

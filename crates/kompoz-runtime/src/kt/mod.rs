@@ -47,6 +47,8 @@ pub mod delegate;
 pub mod duration;
 pub mod format;
 // (stage 14 WPD: what TimePickerSamples write times with) java.text's SimpleDateFormat, on ICU4X.
+// (stage 16 S) java.io.File: a path, as Compose Desktop's Font(File) takes it.
+pub mod java_io;
 pub mod java_text;
 // (WP6: pickers) java.time's dates, what Compose's JVM date picker APIs take.
 pub mod java_time;
@@ -89,11 +91,13 @@ pub use android_os::{
 pub use cast::{KtAs, kt_same_type};
 pub use closeable::AutoCloseable;
 pub use collections::{
-    Array, ArrayList, HashMap, HashSet, KtComponent3, KtComponent4, KtComponent5, KtComponents, KtIterable, KtList,
-    KtListOfLists, KtListOfNullable, KtMap, KtMapEntry, KtMapExt, KtMapLike, KtMutableList, KtPair, KtSet, KtTriple,
-    LinkedHashMap, LinkedHashSet, List, MutableList, Pair, Triple, array_list_of, array_of_nulls, empty_list,
-    empty_map, empty_set, float_array_of, hash_map_of, hash_set_of, int_array_of, linked_map_of, linked_set_of,
-    list_of, list_of_not_null, map_of, mutable_list_of, mutable_map_of, mutable_set_of, set_of, to,
+    Array, ArrayList, BooleanArray, BooleanArray_init, ByteArray, ByteArray_init, CharArray, CharArray_init,
+    DoubleArray, DoubleArray_init, FloatArray, FloatArray_init, HashMap, HashSet, IntArray, IntArray_init,
+    KtComponent3, KtComponent4, KtComponent5, KtComponents, KtIterable, KtList, KtListOfLists, KtListOfNullable, KtMap,
+    KtMapEntry, KtMapExt, KtMapLike, KtMutableList, KtPair, KtSet, KtTriple, LinkedHashMap, LinkedHashSet, List,
+    LongArray, LongArray_init, MutableList, Pair, Triple, array_list_of, array_of_nulls, empty_list, empty_map,
+    empty_set, float_array_of, hash_map_of, hash_set_of, int_array_of, linked_map_of, linked_set_of, list_of,
+    list_of_not_null, map_of, mutable_list_of, mutable_map_of, mutable_set_of, set_of, to,
 };
 #[doc(hidden)]
 pub use collections::{Array_async, List_async, MutableList_async};
@@ -103,9 +107,10 @@ pub use delegate::{
 };
 pub use duration::{Duration, DurationUnit};
 pub use format::format;
+pub use java_io::JavaFile;
 pub use java_text::SimpleDateFormat;
 pub use java_time::{DayOfWeek, Instant, LocalDate, YearMonth, ZoneId, ZonedDateTime};
-pub use java_util::{Calendar, CalendarField, Date, JavaLocale, TimeZone, UUID};
+pub use java_util::{Calendar, CalendarField, Date, JavaLocale, JavaSystem, TimeZone, UUID};
 pub use math::{
     E, KtAbs, KtFloat, KtNumber, KtSum, PI, abs, acos, asin, atan, atan2, cbrt, ceil, cos, cosh, exp, floor, hypot, ln,
     log2, log10, max, max_of, min, min_of, pow, round, sign, sin, sinh, sqrt, tan, tanh, to_char, truncate,

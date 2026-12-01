@@ -1,13 +1,13 @@
 # The showcase's comparison fonts
 
-The fonts the showcase sets its text in when its shots are compared with the C++ Kompoz showcase's
-(`showcase::shots`): a fontconfig configuration of only this directory, so no other font of the machine takes part.
-The C++ showcase reads the same faces by path (Noto Sans Regular, Medium and Bold bundled next to its binary, which
-are these; Noto Sans Mono, Noto Sans Arabic and Noto Sans Symbols and Symbols 2 from /usr/share/fonts/noto).
+The fonts the showcase sets its text in when its shots are compared with its approved pictures (`showcase::shots`): a
+fontconfig configuration of only this directory (`KOMPOZ_FONTS` on every platform), so no other font of the machine
+takes part, and every machine draws the same text. What they don't cover (the text section's Devanagari, Hebrew,
+CJK and emoji) is drawn as the missing glyph there, alike everywhere.
 
 All are under the SIL Open Font License 1.1 (`OFL.txt`), Copyright 2022 The Noto Project Authors
 (https://github.com/notofonts), none with a Reserved Font Name. Nothing was downloaded: they are subsets of the fonts
-installed on the machine the C++ pictures were made on (Arch Linux `noto-fonts 1:2026.11.01-1`: Noto Sans 2.015, Noto
+installed on the machine they were made on (Arch Linux `noto-fonts 1:2026.11.01-1`: Noto Sans 2.015, Noto
 Sans Mono 2.014, Noto Sans Arabic 2.013, Noto Sans Symbols 2.003, Noto Sans Symbols 2 2.008), keeping every table but
 the characters the showcase doesn't use. KompozR draws the showcase with these subsets exactly as with the whole fonts
 (its shots byte for byte the same; checked when they were made).

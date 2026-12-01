@@ -136,6 +136,14 @@ pub struct VectorGroup {
     pub children: Vec<VectorNode>,
 }
 
+/// A group borrowed (an `ImageVector`'s `root`) as one of its own: a copy (Kotlin's values are shared, Rust's
+/// borrowed ones copied where one is taken).
+impl From<&VectorGroup> for VectorGroup {
+    fn from(group: &VectorGroup) -> VectorGroup {
+        group.clone()
+    }
+}
+
 impl Default for VectorGroup {
     fn default() -> VectorGroup {
         VectorGroup {

@@ -248,6 +248,9 @@ pub mod prelude {
         Calendar, Date, DayOfWeek, Instant, JavaLocale, LocalDate, SimpleDateFormat, TimeZone, UUID, YearMonth, ZoneId,
         ZonedDateTime,
     };
+    // (stage 16 S: java.lang's System — `JavaSystem`, Kotlin's `System.currentTimeMillis()` — and java.io's File —
+    // `JavaFile`, Kotlin's `File` where a file imports `java.io.File`, Compose Desktop's `Font(File(…))`)
+    pub use kompoz_runtime::kt::{JavaFile, JavaSystem};
     // (stage 15 closing: android.os's Build, LocaleList — `AndroidLocaleList`, Kotlin's `LocaleList` where a file
     // imports `android.os.LocaleList` —, Parcel and Parcelable, as Compose's Android samples import them)
     pub use kompoz_runtime::kt::{

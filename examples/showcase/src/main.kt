@@ -1,15 +1,13 @@
-// KompozR's showcase: the C++ Kompoz showcase's shell (examples/showcase/main.cpp) — the drawer, the navigation
-// suite, the app bar that scrolls away, the snackbars, the about dialog — around its screens. Turn on the eye in the
-// app bar to see which parts actually run again.
+// KompozR's showcase: its shell — the window's menu bar (on a desktop), the drawer, the navigation suite, the app bar
+// that scrolls away, the snackbars, the about dialog — around its screens. Turn on the eye in the app bar (or the
+// menu's Görünüm › Kompozisyonları göster) to see which parts actually run again.
 //
-// The screens are routes of a NavHost (Compose's typed routes, the C++ showcase's `routes::` namespace: Kotlin's
-// top-level @Serializable objects, common.kt's); of them the Material and places screens are here, the home,
-// list (with its item screen, its LikesViewModel and its scroll-to-top button) and components screens come with
-// stage 16 (their routes show LaterScreen). The C++ showcase's desktop menu bar (MenuBar: Dosya, Görünüm, Git) comes
-// with the window APIs (stage 15/16); its SystemBarsAppearance (the status bar icons on Android) with stage 15.
+// The screens are routes of a NavHost (Compose's typed routes: Kotlin's top-level @Serializable objects, common.kt's):
+// home, the list and its items (a nested graph with its LikesViewModel), the components, Material and places.
 
+// `window`: the desktop window it is in (Compose Desktop's FrameWindowScope: its menu bar), none on a phone.
 @Composable
-fun ShowcaseApp() {
+fun ShowcaseApp(window: FrameWindowScope? = null) {
     val system = isSystemInDarkTheme()
     var dark by remember { mutableStateOf(system) }
     // The system's, as it changes, until the switch is used: then the user's.
@@ -44,6 +42,7 @@ fun ShowcaseApp() {
             else -> nav.navigate(Material, tabs)
         }
     }
+    val listState = rememberLazyListState()
     val snackbar = remember { SnackbarHostState() }
     var overflow by remember { mutableStateOf(false) }
     // The whole app laid out right to left: the system language's direction at first, then the menu's.
@@ -69,9 +68,45 @@ fun ShowcaseApp() {
     val closeDrawer: () -> Unit = { scope.launch { drawer.close() } }
     var notified by remember { mutableStateOf(0) }
 
+    // On a desktop (and the web), the window's menus and their shortcuts (Compose Desktop's MenuBar): drawn across the
+    // window's top on Linux, Windows' and macOS's own menus there, a global menu where the desktop has one.
+    window?.MenuBar {
+        Menu("Dosya", mnemonic = 'D') {
+            Item("Hakkında", shortcut = KeyShortcut(Key.F1), onClick = { about = true })
+        }
+        Menu("Görünüm", mnemonic = 'G') {
+            CheckboxItem("Koyu tema", checked = dark, shortcut = KeyShortcut(Key.D, ctrl = true), onCheckedChange = {
+                dark = it
+                darkChosen = true
+            })
+            Separator()
+            RadioButtonItem("Uygulamanın renkleri", selected = colorSource.value == ColorSource.App,
+                            onClick = { colorSource.value = ColorSource.App })
+            RadioButtonItem("Sistemin renkleri", selected = colorSource.value == ColorSource.System,
+                            onClick = { colorSource.value = ColorSource.System })
+            RadioButtonItem("Duvar kağıdının renkleri", selected = colorSource.value == ColorSource.Wallpaper,
+                            onClick = { colorSource.value = ColorSource.Wallpaper })
+            Separator()
+            CheckboxItem("Sağdan sola", checked = rightToLeft, shortcut = KeyShortcut(Key.R, ctrl = true, shift = true),
+                         onCheckedChange = { rightToLeft = it })
+            Separator()
+            CheckboxItem("Kompozisyonları göster", checked = showRekompozitions, onCheckedChange = { showRekompozitions = it })
+        }
+        Menu("Git", mnemonic = 'i') {
+            val keys = listOf(Key.One, Key.Two, Key.Three, Key.Four)
+            for (i in 0 until 4) {
+                RadioButtonItem(destinations[i].first, selected = tab == i, shortcut = KeyShortcut(keys[i], ctrl = true),
+                                onClick = { goTab(i) })
+            }
+            Separator()
+            Item("Geri", enabled = nav.previousBackStackEntry != null, shortcut = KeyShortcut(Key.DirectionLeft, alt = true),
+                 onClick = { nav.popBackStack() })
+        }
+    }
+
     val drawerContent: @Composable () -> Unit = {
         ModalDrawerSheet {
-            Text("Kompoz", modifier = Modifier.padding(16.dp, 8.dp, 16.dp, 16.dp), style = MaterialTheme.typography.titleLarge)
+            Text("KompozR", modifier = Modifier.padding(16.dp, 8.dp, 16.dp, 16.dp), style = MaterialTheme.typography.titleLarge)
             for (i in 0 until 4) {
                 val (label, icon) = destinations[i]
                 NavigationDrawerItem(
@@ -98,7 +133,7 @@ fun ShowcaseApp() {
 
     val topBar: @Composable () -> Unit = {
         TopAppBar(
-            title = { Text("Kompoz") },
+            title = { Text("KompozR") },
             navigationIcon = {
                 IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, contentDescription = "Menü") }
             },
@@ -147,7 +182,6 @@ fun ShowcaseApp() {
             scrollBehavior = barScroll)
     }
 
-    // (The list screen's scroll-to-top button, the FAB of ListAll, comes with that screen: stage 16.)
     val fab: @Composable () -> Unit = {
         if (destination?.hasRoute<Home>() == true) {
             ExtendedFloatingActionButton(
@@ -165,6 +199,8 @@ fun ShowcaseApp() {
                 },
                 icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
                 text = { Text("Bildir") })
+        } else if (destination?.hasRoute<ListAll>() == true) {
+            ScrollToTopButton(listState)
         }
     }
 
@@ -180,17 +216,19 @@ fun ShowcaseApp() {
             enterTransition = { fadeIn(animationSpec = tween(220, delayMillis = 60)) },
             exitTransition = { fadeOut(animationSpec = tween(120)) },
         ) {
-            composable<Home> { LaterScreen(destinations[0].first) }
-            // The list and its items: a nested graph (its LikesViewModel comes with its screens).
+            composable<Home> { HomeScreen(Modifier.fillMaxSize()) }
+            // The list and its items: a nested graph, with a ViewModel of its own.
             navigation<ListGraph>(startDestination = ListAll) {
-                composable<ListAll> { LaterScreen(destinations[1].first) }
-                // Also opened by a link: `showcase kompoz://item/42`, or an Android intent.
+                composable<ListAll> { e ->
+                    ListScreen(Modifier.fillMaxSize(), listState, nav, viewModel<LikesViewModel>(remember(e) { nav.getBackStackEntry<ListGraph>() }))
+                }
+                // Also opened by a link: `showcase kompoz://item/42`, an Android intent, or #item/42 on the web.
                 composable<Item>(deepLinks = listOf(navDeepLink<Item>("kompoz://item"))) { e ->
-                    LaterScreen("Öğe ${e.toRoute<Item>().n}")
+                    ItemScreen(e.toRoute<Item>().n, nav, viewModel<LikesViewModel>(remember(e) { nav.getBackStackEntry<ListGraph>() }))
                 }
             }
             composable<Components>(deepLinks = listOf(navDeepLink { uriPattern = "kompoz://components" })) {
-                LaterScreen(destinations[2].first)
+                ComponentsScreen(Modifier.fillMaxSize())
             }
             composable<Material>(deepLinks = listOf(navDeepLink { uriPattern = "kompoz://material" })) {
                 MaterialScreen(Modifier.fillMaxSize(), colorSource, nav)
@@ -204,12 +242,11 @@ fun ShowcaseApp() {
                 onDismissRequest = { about = false },
                 confirmButton = { TextButton(onClick = { about = false }) { Text("Tamam") } },
                 icon = { Icon(Icons.Filled.Info, contentDescription = "Bilgi") },
-                title = { Text("Kompoz") },
+                title = { Text("KompozR") },
                 text = {
-                    Text("C++20 ile Jetpack Compose tarzı, çok platformlu bir arayüz kütüphanesi: Linux, Windows, Android " +
-                             "ve web. Apache 2.0 lisanslı.\n\n" +
-                             "İçindekiler: Noto Sans fontları (SIL OFL 1.1), FreeType (portions of this software are " +
-                             "copyright © 2026 The FreeType Project, www.freetype.org), HarfBuzz (MIT), libpng ve zlib. " +
+                    Text("Rust ile Jetpack Compose tarzı, çok platformlu bir arayüz kütüphanesi: Linux, Windows, macOS, " +
+                             "Android ve web; arayüzü Kotlin'in sözdizimiyle de yazılır. Apache 2.0 lisanslı.\n\n" +
+                             "İçindekiler: Noto Sans fontları (SIL OFL 1.1), resimler (assets/images/NOTICE.txt). " +
                              "Lisans metinleri uygulamanın licenses klasöründe.")
                 })
         }
@@ -255,15 +292,5 @@ fun ShowcaseApp() {
                 }
             }
         }
-    }
-}
-
-// The screens the C++ showcase has besides Material and places (home, list and its items, components) come with
-// stage 16: until then their routes say so.
-@Composable
-fun LaterScreen(name: String) {
-    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Text("$name ekranı KompozR'da 16. aşamada gelir; Material sekmesi hazır.", color = MaterialTheme.colorScheme.onSurfaceVariant,
-             textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
     }
 }

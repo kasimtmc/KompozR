@@ -21,7 +21,7 @@ mod weight;
 pub use collection::{CollectionFace, FontCollection, FontCollectionOptions, FontFamilyId, load_font_file};
 pub use family::{FontFamily, FontListFontFamily, GenericFontFamily};
 pub use feature::{FontFeature, parse_feature, parse_font_feature_settings};
-pub use font::{DeviceFontFamilyName, Font, FontLoadingStrategy, FontSource};
+pub use font::{DeviceFontFamilyName, Font, FontLoadingStrategy, FontSource, font_file};
 pub use matcher::FontMatcher;
 pub use registry::{FontBytes, FontData, FontId, FontRegistry};
 pub use resolver::{FixedState, FontFamilyResolver, FontLoadError, Typeface, fixed_state};

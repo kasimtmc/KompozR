@@ -80,6 +80,7 @@ pub use kompoz_macros::compose_resources;
 /// What an app writes with: the resource types, the composables and suspending readers, the macro (its modules
 /// left out, which share names with other crates').
 pub mod prelude {
+    pub use crate::image::ByteArrayImages as _;
     pub use crate::{
         ComposeEnvironment, DensityQualifier, DrawableResource, FontResource, LanguageQualifier,
         LocalComposeEnvironment, LocalResourceReader, MissingResourceException, PluralStringResource, RegionQualifier,

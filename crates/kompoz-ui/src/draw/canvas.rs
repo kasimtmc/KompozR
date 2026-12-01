@@ -11,7 +11,7 @@ use kompoz_graphics::{
     ImageBitmapConfig, IntOffset, IntSize, LayoutDirection, Matrix, Offset, Path, PathEffect, PathStroke, Rect, Shader,
     ShaderBrush, Size, SolidColor, StrokeCap, StrokeJoin, Vertices,
 };
-use kompoz_runtime::named;
+use kompoz_runtime::{KotlinProperties, named};
 use std::rc::Rc;
 
 /// How a paint paints a shape (Compose's PaintingStyle): filled, or outlined.
@@ -28,19 +28,31 @@ pub enum PaintingStyle {
 /// first (a fill's too, but for dashes: Skia dashes only strokes); its colors through `color_filter`; onto what is
 /// there by `blend_mode`; images sampled as `filter_quality` says; not anti-aliased where `is_anti_alias` is false.
 /// Equal by value.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, KotlinProperties)]
 pub struct Paint {
+    #[kotlin(set)]
     pub color: Color,
+    #[kotlin(set)]
     pub is_anti_alias: bool,
+    #[kotlin(set)]
     pub blend_mode: BlendMode,
+    #[kotlin(set)]
     pub style: PaintingStyle,
+    #[kotlin(set)]
     pub stroke_width: f32,
+    #[kotlin(set)]
     pub stroke_cap: StrokeCap,
+    #[kotlin(set)]
     pub stroke_join: StrokeJoin,
+    #[kotlin(set)]
     pub stroke_miter_limit: f32,
+    #[kotlin(set)]
     pub filter_quality: FilterQuality,
+    #[kotlin(set)]
     pub shader: Option<Shader>,
+    #[kotlin(set)]
     pub color_filter: Option<ColorFilter>,
+    #[kotlin(set)]
     pub path_effect: Option<PathEffect>,
 }
 
@@ -397,6 +409,8 @@ impl<'a> Canvas<'a> {
     }
 
     /// Turned about (`pivot_x`, `pivot_y`); nothing for 0 degrees (as Compose's).
+    ///
+    /// Kotlin: `rotate(degrees: Float, pivotX: Float, pivotY: Float)`
     pub fn rotate_about(&mut self, degrees: f32, pivot_x: f32, pivot_y: f32) {
         if degrees == 0.0 {
             return;
@@ -412,6 +426,8 @@ impl<'a> Canvas<'a> {
     }
 
     /// Scaled about (`pivot_x`, `pivot_y`); nothing for a scale of 1 (as Compose's).
+    ///
+    /// Kotlin: `scale(sx: Float, sy: Float, pivotX: Float, pivotY: Float)`
     pub fn scale_about(&mut self, sx: f32, sy: f32, pivot_x: f32, pivot_y: f32) {
         if sx == 1.0 && sy == 1.0 {
             return;
@@ -422,6 +438,8 @@ impl<'a> Canvas<'a> {
     }
 
     /// Within the clip there is and `rect` (sorted), or outside it (Difference).
+    ///
+    /// Kotlin: `clipRect(rect: Rect, clipOp: ClipOp = ClipOp.Intersect)`
     pub fn clip_rect(&mut self, rect: Rect, op: ClipOp) {
         let r = self.at(rect);
         let context = self.context();
@@ -437,6 +455,8 @@ impl<'a> Canvas<'a> {
     }
 
     /// Within (or outside) `path`, by its fill type.
+    ///
+    /// Kotlin: `clipPath(path: Path, clipOp: ClipOp = ClipOp.Intersect)`
     pub fn clip_path(&mut self, path: &Path, op: ClipOp) {
         let origin = self.origin();
         self.context().push_clip_path(path, origin, op);

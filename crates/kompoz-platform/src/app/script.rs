@@ -13,7 +13,9 @@
 //! `window focuslost|focusgained|minimized|restored|close`, `type text`, `key [ctrl+][shift+][alt+]name` (enter,
 //! backspace, escape, tab, space, up, down, left, right, home, end, delete, pageup, pagedown, a letter, a digit,
 //! f1–f24), `resize w h` (window points), `shot path.png`, `quit`; `@Title: command` runs `command` in the app's
-//! window of that title (a `Window`'s), at its next frame. Time is virtual while a script runs (16.7 ms a frame), so
+//! window of that title (a `Window`'s), at its next frame; in an app of windows (`application`,
+//! `singleWindowApplication`) a command without a title is its first window's (but `wait`, `sleep`, `realtime`,
+//! `quit`: the app's). Time is virtual while a script runs (16.7 ms a frame), so
 //! animations are deterministic (the app's windows' frames follow it); then it goes on in real time.
 
 use crate::keys::{DIGITS, FUNCTION_KEYS, LETTERS};
@@ -37,6 +39,8 @@ pub(crate) struct Script {
     pub swipe_step: i32,
     /// `realtime`: from there on the clock is real and frames are paced as without a script.
     pub realtime: bool,
+    /// Held: an app of windows' root waits for its windows to run what it handed them.
+    pub held: bool,
 }
 
 impl Script {

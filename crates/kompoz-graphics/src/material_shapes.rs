@@ -107,6 +107,8 @@ impl RoundedPolygon {
 impl Morph {
     /// The shape `progress` of the way as a path, turned to start at `start_angle` degrees about the origin
     /// (material3's Morph.toPath; Compose's default 0).
+    ///
+    /// Kotlin: `toPath(progress: Float, startAngle: Int = 0): Path`
     pub fn to_path(&self, progress: f32, start_angle: i32) -> Path {
         let mut path = Path::new();
         self.to_path_into(progress, &mut path, start_angle, false, true, 0.0, 0.0);

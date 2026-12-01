@@ -1,22 +1,20 @@
-//! The showcase's shots against the C++ Kompoz showcase's (stage 12's check: "the showcase's screenshots are
-//! compared with the C++ version's"): both run headless on lavapipe with one `KOMPOZ_SCRIPT` and one environment
-//! (no desktop accent, no wallpaper colors, Turkish, left to right), the Material tab shot page by page — light and
-//! dark, at scales 1 and 2 —, the pages laid end to end and cut into the top app bar, the navigation bar and the
-//! sections ([`cut`], [`parts`]) — and the places screen, opened by its deep link in a run of its own and shot once,
-//! cut into its bars, its map and its sheet ([`run_parts`]) —, each told apart from the C++ one's with kompoz-gpu's golden difference (every
-//! channel within 3), and what differs either listed with its reason in `reference/regions.txt` or reported.
+//! The showcase's scripted shots against its own approved pictures (examples/showcase/reference): its program run
+//! headless on lavapipe with one `KOMPOZ_SCRIPT` and one environment (no desktop accent, no wallpaper colors,
+//! Turkish, left to right, the fonts in fonts/ alone) through its screens — light and dark, at scales 1 and 2 —, the
+//! pictures cut into parts ([`run_parts`]): the window's menu bar, the top app bar, the navigation bar, the home,
+//! list and item screens, the Material tab's sections and (at scale 1) the components screen's, the places screen's
+//! bars, map and sheet; each told apart from its reference with kompoz-gpu's golden difference (every channel within
+//! the goldens' tolerance), and what may differ listed with its reason in `reference/regions.txt`.
 //!
-//! The C++ showcase draws its desktop menu bar (Dosya, Görünüm, Git: a 40 dp strip) above the app; KompozR's comes
-//! with the window APIs (stage 15/16). So the C++ one runs in its 440 × 900 dp window and its pictures are kept
-//! without the strip, and KompozR's runs 40 dp shorter (`resize 440 860` first; at scale 2, 880 × 1720 px): the app gets the same 440 × 860 dp
-//! in both, and the script's positions are the same in the app (the C++ ones 40 dp lower in the window).
+//! The references are the showcase's own: `showcase-shots reference` writes what this run shoots into
+//! examples/showcase/reference, to be looked at and approved before they are committed (a change of the showcase's
+//! look is a change of its references, approved the same way).
 //!
-//! Text is set in the same fonts in both: the C++ showcase reads Noto Sans (Regular, Medium, Bold) bundled next to
-//! its binary and the system's Noto fallbacks (Mono, Arabic, Symbols 2) by path; KompozR reads its fonts through
-//! fontconfig, here a configuration of only `fonts/` (the same files), so no other font of the machine's takes part.
+//! Text is set in the fonts of fonts/ alone: fontconfig's configuration of only that directory (Linux), the
+//! platform's font services told `KOMPOZ_FONTS`/`KOMPOZ_FONT_FAMILIES` (every platform).
 //!
-//! `cargo run -p showcase --release --bin showcase-shots -- compare` (or `reference --cpp <binary> --revision <rev>`
-//! to write the C++ pictures anew), or `cargo xtask showcase-shots …`.
+//! `cargo run -p showcase --release --bin showcase-shots -- compare` (or `reference` to write the pictures anew), or
+//! `cargo xtask showcase-shots …`.
 
 use kompoz::gpu::device::{Backend, NATIVE_BACKEND};
 use kompoz::gpu::golden::{self, Difference};
@@ -26,18 +24,29 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// The app's size in dp (both showcases' window is 440 × 900; the C++ one's menu bar takes the top 40).
-pub const APP_WIDTH: i32 = 440;
-pub const APP_HEIGHT: i32 = 860;
-/// The C++ showcase's menu bar (src/menu_bar.cpp's kBarHeight), above the app.
-pub const MENU_BAR: i32 = 40;
-/// How many pages the Material tab is shot in: the first, then one after each scroll, to its end.
-pub const PAGES: usize = 24;
+/// The window's size in dp (the program's first size: `WINDOW_WIDTH` × `WINDOW_HEIGHT`).
+pub const WINDOW_WIDTH: i32 = 440;
+pub const WINDOW_HEIGHT: i32 = 900;
+/// The window's menu bar as KompozR draws it (kompoz-platform's MENU_BAR_HEIGHT, dp): headless and on Linux it is
+/// drawn across the window's top, the app below it. Where the platform shows its own menu (Windows', macOS's) the
+/// headless run it is compared with is told so (`KOMPOZ_HEADLESS_MENU_BAR=native`): [`APP_TOP`] 0 there.
+pub const MENU_BAR: i32 = 28;
+/// Where the app starts in the window, dp (below the drawn menu bar).
+pub const APP_TOP: i32 = MENU_BAR;
 /// How far one scroll drags (dp): a finger down, moved up 50 dp a frame, held still, lifted (no fling).
 pub const DRAG: i32 = 600;
 /// Where it drags: in the screen's left margin (the sections' cards start 20 dp in), from 700 dp down the app.
 pub const DRAG_X: i32 = 10;
 pub const DRAG_FROM: i32 = 700;
+
+/// The navigation bar's items (x in dp; y: its middle, from the window's bottom).
+pub const TAB_HOME: i32 = 55;
+pub const TAB_LIST: i32 = 165;
+pub const TAB_COMPONENTS: i32 = 275;
+pub const TAB_MATERIAL: i32 = 385;
+pub const TAB_FROM_BOTTOM: i32 = 30;
+/// The app bar's moon (the dark theme's switch), in the app.
+pub const MOON: (i32, i32) = (316, 32);
 
 /// One run of the showcase: a theme at a scale.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -63,69 +72,110 @@ impl Config {
     }
 }
 
-/// The places screen's address: both showcases open an address given on their command line (the C++ showcase's
-/// `showcase kompoz://places`), as its NavHost's deep link.
-pub const PLACES_LINK: &str = "kompoz://places";
-
-/// Which showcase runs a script: positions in the app are the same; the C++ one's are `MENU_BAR` lower in its
-/// window, and KompozR's window is made the app's size first.
+/// A screen the shots go through: a run of its own (the program's arguments: a deep link), its pages.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Showcase {
-    Cpp,
-    KompozR,
+pub enum Screen {
+    /// The home screen (one page), then the list tab's (one page).
+    Home,
+    /// An item of the list, opened by its deep link.
+    Item,
+    /// The Material tab, page by page to its end.
+    Material,
+    /// The components tab, page by page to its end (at scale 1: its pictures are many).
+    Components,
+    /// The places screen, opened by its deep link.
+    Places,
 }
 
-/// The script of a run: the theme switched (the app bar's moon) for a dark one, the Material tab opened, a shot of
-/// each page (`00.png` …) in the current directory.
-pub fn script(config: Config, showcase: Showcase) -> String {
-    let dy = if showcase == Showcase::Cpp { MENU_BAR } else { 0 };
+impl Screen {
+    pub fn all() -> [Screen; 5] {
+        [Screen::Home, Screen::Item, Screen::Material, Screen::Components, Screen::Places]
+    }
+
+    /// Its directory's name.
+    pub fn name(self) -> &'static str {
+        match self {
+            Screen::Home => "home",
+            Screen::Item => "item",
+            Screen::Material => "material",
+            Screen::Components => "components",
+            Screen::Places => "places",
+        }
+    }
+
+    /// The program's arguments that open it.
+    pub fn args(self) -> Vec<&'static str> {
+        match self {
+            Screen::Item => vec!["kompoz://item/42"],
+            Screen::Places => vec!["kompoz://places"],
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether `config` shoots it.
+    pub fn shot_in(self, config: Config) -> bool {
+        self != Screen::Components || config.scale == 1
+    }
+
+    /// How many pages it is shot in: the first, then one after each scroll (past its end a page brings nothing).
+    pub fn pages(self) -> usize {
+        match self {
+            Screen::Material => 30,
+            Screen::Components => 90,
+            _ => 1,
+        }
+    }
+}
+
+/// The script of a run of `screen` with the app `app_top` dp below the window's top: the window made its size, the
+/// theme switched (the app bar's moon) for a dark one, the screen's tab opened, its pages shot (`00.png` …; the home
+/// run's second, `list.png`, the list tab's) in the current directory.
+pub fn script(config: Config, screen: Screen, app_top: i32) -> String {
+    script_with(config, screen, app_top, screen.pages())
+}
+
+/// The same with `pages` of a paged screen shot (its first ones: the real-window tests').
+pub fn script_with(config: Config, screen: Screen, app_top: i32, pages: usize) -> String {
     let mut s = String::new();
     // (Headless, a window's points are its pixels: at scale 2 it is made twice as many, to hold the same dp.)
     let k = config.scale as i32;
-    let _ = write!(s, "resize {} {}; ", APP_WIDTH * k, (APP_HEIGHT + dy) * k);
-    s.push_str("wait 10; ");
+    let _ = write!(s, "resize {} {}; wait 10; ", WINDOW_WIDTH * k, WINDOW_HEIGHT * k);
     if config.dark {
-        let _ = write!(s, "click 316 {}; wait 40; ", 32 + dy);
+        let _ = write!(s, "click {} {}; wait 40; ", MOON.0, MOON.1 + app_top);
     }
-    let _ = write!(s, "click 385 {}; wait 60; shot 00.png; ", 830 + dy);
-    for page in 1..PAGES {
-        let from = DRAG_FROM + dy;
-        let _ = write!(s, "down {DRAG_X} {from}; wait 1; ");
-        let steps = DRAG / 50;
-        for k in 1..=steps {
-            let _ = write!(s, "move {DRAG_X} {}; wait 1; ", from - 50 * k);
+    let tab_y = WINDOW_HEIGHT - TAB_FROM_BOTTOM;
+    match screen {
+        Screen::Home => {
+            let _ = write!(s, "wait 30; shot 00.png; click {TAB_LIST} {tab_y}; wait 60; shot list.png; ");
         }
-        let _ = write!(s, "wait 6; up {DRAG_X} {}; wait 60; shot {page:02}.png; ", from - DRAG);
+        Screen::Item | Screen::Places => s.push_str("wait 60; shot 00.png; "),
+        Screen::Material | Screen::Components => {
+            let tab = if screen == Screen::Material { TAB_MATERIAL } else { TAB_COMPONENTS };
+            let _ = write!(s, "click {tab} {tab_y}; wait 60; shot 00.png; ");
+            for page in 1..pages {
+                let from = DRAG_FROM + app_top;
+                let _ = write!(s, "down {DRAG_X} {from}; wait 1; ");
+                for k in 1..=DRAG / 50 {
+                    let _ = write!(s, "move {DRAG_X} {}; wait 1; ", from - 50 * k);
+                }
+                let _ = write!(s, "wait 6; up {DRAG_X} {}; wait 60; shot {page:02}.png; ", from - DRAG);
+            }
+        }
     }
     s.push_str("quit");
     s
 }
 
-/// The script of the places run (the app opened at [`PLACES_LINK`]): the theme switched for a dark one, the screen
-/// shot once its transition and the theme's have settled (`places.png`).
-pub fn places_script(config: Config, showcase: Showcase) -> String {
-    let dy = if showcase == Showcase::Cpp { MENU_BAR } else { 0 };
-    let mut s = String::new();
-    let k = config.scale as i32;
-    let _ = write!(s, "resize {} {}; ", APP_WIDTH * k, (APP_HEIGHT + dy) * k);
-    s.push_str("wait 10; ");
-    if config.dark {
-        let _ = write!(s, "click 316 {}; wait 40; ", 32 + dy);
-    }
-    s.push_str("wait 60; shot places.png; quit");
-    s
-}
-
 /// The generic families of the app's text in [`fonts_dir`]'s fonts alone (`KOMPOZ_FONT_FAMILIES`), as
-/// [`write_fontconfig`]'s configuration names them for the C++ showcase.
+/// [`write_fontconfig`]'s configuration names them.
 pub const FONT_FAMILIES: &str = "sans-serif=Noto Sans;serif=Noto Sans;cursive=Noto Sans;monospace=Noto Sans Mono";
 
-/// The directory of the fonts both showcases set their text in (examples/showcase/fonts).
+/// The directory of the fonts the showcase's shots set their text in (examples/showcase/fonts).
 pub fn fonts_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts")
 }
 
-/// The directory of the C++ showcase's pictures (examples/showcase/reference).
+/// The directory of the showcase's approved pictures (examples/showcase/reference).
 pub fn reference_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("reference")
 }
@@ -152,8 +202,8 @@ pub fn write_fontconfig(dir: &Path, fonts: &Path) -> std::io::Result<PathBuf> {
     Ok(path)
 }
 
-/// Runs `binary` headless with `args` and `script` in `dir` (its shots land there), the environment both share,
-/// within two minutes. Its stderr, or why it failed.
+/// Runs `binary` headless with `args` and `script` in `dir` (its shots land there), the environment every run
+/// shares, within five minutes. Its stderr, or why it failed.
 pub fn run(
     binary: &Path,
     args: &[&str],
@@ -185,18 +235,20 @@ pub fn run(
         .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
         .env("KOMPOZ_LANGUAGE", "tr")
         .env("KOMPOZ_LAYOUT_DIRECTION", "ltr")
-        // (the C++ showcase's text in fontconfig's configuration of the fonts; KompozR's in those fonts alone on
-        // every system, whose font services — CoreText's, DirectWrite's — no configuration narrows)
+        // (the showcase's text in fontconfig's configuration of the fonts; in those fonts alone on every system,
+        // whose font services — CoreText's, DirectWrite's — no configuration narrows)
         .env("FONTCONFIG_FILE", fontconfig)
         .env("KOMPOZ_FONTS", fonts_dir())
         .env("KOMPOZ_FONT_FAMILIES", FONT_FAMILIES)
+        // (the menu bar drawn, as on Linux)
+        .env_remove("KOMPOZ_HEADLESS_MENU_BAR")
         .env_remove("KOMPOZ_STATE_FILE")
         .env_remove("KOMPOZ_PREVIEW")
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("{}: {e}", binary.display()))?;
-    let deadline = Instant::now() + Duration::from_secs(120);
+    let deadline = Instant::now() + Duration::from_secs(300);
     let mut stderr = String::new();
     let reader = child.stderr.take().map(|mut e| {
         std::thread::spawn(move || {
@@ -213,7 +265,7 @@ pub fn run(
         if Instant::now() > deadline {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(format!("{} didn't quit within two minutes", binary.display()));
+            return Err(format!("{} didn't quit within five minutes", binary.display()));
         }
         std::thread::sleep(Duration::from_millis(50));
     };
@@ -226,16 +278,21 @@ pub fn run(
     Ok(stderr)
 }
 
-/// The runs of `showcase` (its `binary`) in `config` — the Material tab's pages, then the places screen —, shot into
-/// `dir` (made anew), on lavapipe (where Vulkan is the API; else on the target's), checked for the validation layers'
-/// errors.
-pub fn shoot(binary: &Path, showcase: Showcase, config: Config, dir: &Path) -> Result<(), String> {
+/// The runs of the showcase (its `binary`) in `config` — each screen's, into `dir/<screen>` (made anew) —, on
+/// lavapipe (where Vulkan is the API; else on the target's), checked for the validation layers' errors.
+pub fn shoot(binary: &Path, config: Config, dir: &Path) -> Result<(), String> {
     let _ = std::fs::remove_dir_all(dir);
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let fontconfig = write_fontconfig(dir, &fonts_dir()).map_err(|e| e.to_string())?;
-    let runs = [(script(config, showcase), Vec::new()), (places_script(config, showcase), vec![PLACES_LINK])];
-    for (script, args) in runs {
-        let log = run(binary, &args, dir, &script, config, &fontconfig)?;
+    for screen in Screen::all().into_iter().filter(|s| s.shot_in(config)) {
+        let log = run(
+            binary,
+            &screen.args(),
+            &dir.join(screen.name()),
+            &script(config, screen, APP_TOP),
+            config,
+            &fontconfig,
+        )?;
         if NATIVE_BACKEND == Backend::Vulkan && !log.contains("llvmpipe") {
             return Err(format!("{}: not drawn on lavapipe:\n{log}", config.name()));
         }
@@ -370,12 +427,13 @@ pub fn cut(pages: &[Picture], scale: u32) -> Cut {
     Cut { top, bottom, content }
 }
 
-/// The sections in a run's content: where the cards are (dp rows of `scale` px), told by the screen's background
-/// between them in the left margin (x 10 dp) and in a card's padding (x 28 dp) alike.
+/// The sections in a run's content: where the cards are (rows of px), told by rows of the screen's background alone
+/// between them — a whole row, as an outlined card's inside is the background's color too (its sides' borders keep
+/// its rows apart from a gap).
 pub fn sections(content: &Picture, scale: u32) -> Vec<(i32, i32)> {
     let k = scale as i32;
     let background = content.pixel(10 * k, 0);
-    let gap = |y: i32| content.pixel(10 * k, y) == background && content.pixel(28 * k, y) == background;
+    let gap = |y: i32| (0..content.width).all(|x| content.pixel(x, y) == background);
     let mut out = Vec::new();
     let mut start = None;
     for y in 0..content.height {
@@ -394,17 +452,17 @@ pub fn sections(content: &Picture, scale: u32) -> Vec<(i32, i32)> {
     out
 }
 
-/// What is compared of a run: its bars and each section (`top`, `bottom`, `s00` … in the content's order).
-pub fn parts(cut: &Cut, scale: u32) -> Vec<(String, Picture)> {
-    let mut out = vec![("top".to_string(), cut.top.clone()), ("bottom".to_string(), cut.bottom.clone())];
-    for (i, (from, to)) in sections(&cut.content, scale).into_iter().enumerate() {
-        out.push((format!("s{i:02}"), cut.content.rows(from, to)));
-    }
-    out
+/// The sections of a paged screen's content cut (`<screen>-s00` … in the content's order).
+pub fn section_parts(screen: &str, cut: &Cut, scale: u32) -> Vec<(String, Picture)> {
+    sections(&cut.content, scale)
+        .into_iter()
+        .enumerate()
+        .map(|(i, (from, to))| (format!("{screen}-s{i:02}"), cut.content.rows(from, to)))
+        .collect()
 }
 
-/// The section names, in the screen's order (MaterialScreen's calls), for the report.
-pub const SECTION_NAMES: [&str; 27] = [
+/// The Material screen's section names, in its order (MaterialScreen's calls), for the report.
+pub const MATERIAL_SECTIONS: [&str; 29] = [
     "SearchSection",
     "TooltipSection",
     "DropdownSection",
@@ -420,6 +478,8 @@ pub const SECTION_NAMES: [&str; 27] = [
     "ImeNestedScrollSection",
     "FrameRateSection",
     "TextFieldsSection",
+    "NumberFieldSection",
+    "CodeFieldsSection",
     "AnimateItemSection",
     "ButtonsSection",
     "ChipsSection",
@@ -434,9 +494,9 @@ pub const SECTION_NAMES: [&str; 27] = [
     "CardsSection",
 ];
 
-/// The pages a run shot into `dir` (`00.png` …).
-pub fn load_pages(dir: &Path) -> Result<Vec<Picture>, String> {
-    (0..PAGES)
+/// The pages a run shot into `dir` (`00.png` … `count`).
+pub fn load_pages(dir: &Path, count: usize) -> Result<Vec<Picture>, String> {
+    (0..count)
         .map(|p| {
             let path = dir.join(format!("{p:02}.png"));
             Picture::load(&path).ok_or_else(|| format!("no shot {}", path.display()))
@@ -444,9 +504,9 @@ pub fn load_pages(dir: &Path) -> Result<Vec<Picture>, String> {
         .collect()
 }
 
-/// The places screen's shot of a run in `dir` (`places.png`).
-pub fn load_places(dir: &Path) -> Result<Picture, String> {
-    let path = dir.join("places.png");
+/// A picture a run shot into `dir`.
+pub fn load_shot(dir: &Path, name: &str) -> Result<Picture, String> {
+    let path = dir.join(name);
     Picture::load(&path).ok_or_else(|| format!("no shot {}", path.display()))
 }
 
@@ -455,25 +515,48 @@ pub fn load_places(dir: &Path) -> Result<Picture, String> {
 pub const PLACES_PEEK: i32 = 128;
 pub const PLACES_SHADOW: i32 = 8;
 
-/// What is compared of `showcase`'s runs shot into `dir` at `scale` (the C++ showcase's pictures without its menu
-/// bar): the Material tab cut ([`cut`]) and its [`parts`], then the places screen's page cut as the first page is,
-/// into `places-top`, `places-map` (the map above the sheet), `places-sheet` (the peeking sheet: the content's last
-/// rows, so that it is compared where it lies — on the navigation bar's top, wherever that is) and `places-bottom`.
-pub fn run_parts(dir: &Path, showcase: Showcase, scale: u32) -> Result<(Cut, Vec<(String, Picture)>), String> {
-    let menu_bar = if showcase == Showcase::Cpp { MENU_BAR * scale as i32 } else { 0 };
-    let pages: Vec<Picture> = load_pages(dir)?.iter().map(|p| p.without_top(menu_bar)).collect();
-    let material = cut(&pages, scale);
-    let mut out = parts(&material, scale);
-    let places = cut(&[load_places(dir)?.without_top(menu_bar)], scale);
-    let sheet_top = places.content.height - (PLACES_PEEK + PLACES_SHADOW) * scale as i32;
+/// What is compared of the runs shot into `dir` (its screens' directories) in `config`, the app `app_top` dp below
+/// the window's top: the menu bar (`menubar`), the home page cut ([`cut`]) into `top`, `bottom` and `home`, the list
+/// tab's content (`list`), the item screen's (`item`), the Material tab's and the components tab's sections
+/// ([`section_parts`]), and the places screen's page into `places-top`, `places-map` (the map above the sheet),
+/// `places-sheet` (the peeking sheet: the content's last rows, so that it is compared where it lies — on the
+/// navigation bar's top, wherever that is) and `places-bottom`.
+pub fn run_parts(dir: &Path, config: Config, app_top: i32) -> Result<Vec<(String, Picture)>, String> {
+    let k = config.scale as i32;
+    let top = app_top * k;
+    let mut out = Vec::new();
+    let home_dir = dir.join(Screen::Home.name());
+    let home = load_shot(&home_dir, "00.png")?;
+    if top > 0 {
+        out.push(("menubar".to_string(), home.rows(0, top)));
+    }
+    let home = cut(&[home.without_top(top)], config.scale);
+    out.push(("top".to_string(), home.top));
+    out.push(("bottom".to_string(), home.bottom));
+    out.push(("home".to_string(), home.content));
+    out.push(("list".to_string(), cut(&[load_shot(&home_dir, "list.png")?.without_top(top)], config.scale).content));
+    let item = load_shot(&dir.join(Screen::Item.name()), "00.png")?;
+    out.push(("item".to_string(), cut(&[item.without_top(top)], config.scale).content));
+    for screen in [Screen::Material, Screen::Components] {
+        if !screen.shot_in(config) {
+            continue;
+        }
+        let pages: Vec<Picture> =
+            load_pages(&dir.join(screen.name()), screen.pages())?.iter().map(|p| p.without_top(top)).collect();
+        let c = cut(&pages, config.scale);
+        let _ = c.content.save(&dir.join(screen.name()).join("content.png"));
+        out.extend(section_parts(screen.name(), &c, config.scale));
+    }
+    let places = cut(&[load_shot(&dir.join(Screen::Places.name()), "00.png")?.without_top(top)], config.scale);
+    let sheet_top = places.content.height - (PLACES_PEEK + PLACES_SHADOW) * k;
     out.push(("places-top".to_string(), places.top));
     out.push(("places-map".to_string(), places.content.rows(0, sheet_top)));
     out.push(("places-sheet".to_string(), places.content.rows(sheet_top, places.content.height)));
     out.push(("places-bottom".to_string(), places.bottom));
-    Ok((material, out))
+    Ok(out)
 }
 
-/// A run's parts written into `dir` (`top.png`, `bottom.png`, `s00.png` …): the C++ pictures as kept.
+/// A run's parts written into `dir` (`top.png`, `home.png`, `material-s00.png` …): the references as kept.
 pub fn save_parts(parts: &[(String, Picture)], dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     for (name, p) in parts {
@@ -482,8 +565,9 @@ pub fn save_parts(parts: &[(String, Picture)], dir: &Path) -> Result<(), String>
     Ok(())
 }
 
-/// A place where the showcases differ for a reason: the config it holds for (a name, or every one: `*`), the part
-/// (`top`, `bottom`, `s00` …, or `*`), its rectangle in dp in the part, and why.
+/// A place where a part may differ from its reference for a reason (what isn't the same from run to run, or from
+/// machine to machine): the config it holds for (a name, or every one: `*`), the part (`top`, `material-s00` …, or
+/// `*`), its rectangle in dp in the part, and why.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Region {
     pub config: String,
@@ -607,8 +691,8 @@ pub fn compare(
         let theirs = Picture::load(&reference.join(&name).join(format!("{part}.png")));
         let ours = parts.iter().find(|(n, _)| *n == part).map(|(_, p)| p.clone());
         match (theirs, ours) {
-            (None, _) => c.problem = Some("no C++ picture of it".to_string()),
-            (_, None) => c.problem = Some("not in KompozR's shots".to_string()),
+            (None, _) => c.problem = Some("no reference picture of it".to_string()),
+            (_, None) => c.problem = Some("not in the shots".to_string()),
             (Some(a), Some(b)) if a.width != b.width => {
                 c.problem = Some(format!("{} px wide against {}", b.width, a.width));
             }
@@ -648,18 +732,17 @@ pub fn compare(
     result
 }
 
-/// How far a channel may be off the C++ showcase's pictures (drawn on lavapipe): the goldens' [`golden::TOLERANCE`]
-/// drawn on lavapipe too; where Metal is the API, on the system's GPU, twice it — its pictures within the goldens'
-/// three of lavapipe's (kompoz-gpu's tests check it), lavapipe's within three of the C++ ones (an Apple GPU's edge
-/// coverage and blending land a channel 4 off, never more, on the macOS runner).
+/// How far a channel may be off the references (drawn on lavapipe): the goldens' [`golden::TOLERANCE`] drawn on
+/// lavapipe too; where Metal is the API, on the system's GPU, twice it — its pictures within the goldens' three of
+/// lavapipe's (kompoz-gpu's tests check it), and an Apple GPU's edge coverage and blending land a channel one more off.
 pub fn tolerance() -> i32 {
     if NATIVE_BACKEND == Backend::Metal { 2 * golden::TOLERANCE } else { golden::TOLERANCE }
 }
 
-/// A part's name with its section's (`s05 InteractionSection`).
+/// A part's name with its section's (`material-s05 InteractionSection`).
 pub fn part_title(part: &str) -> String {
-    match part.strip_prefix('s').and_then(|n| n.parse::<usize>().ok()) {
-        Some(i) => format!("{part} {}", SECTION_NAMES.get(i).copied().unwrap_or("?")),
+    match part.strip_prefix("material-s").and_then(|n| n.parse::<usize>().ok()) {
+        Some(i) => format!("{part} {}", MATERIAL_SECTIONS.get(i).copied().unwrap_or("?")),
         None => part.to_string(),
     }
 }
@@ -703,4 +786,35 @@ pub fn all_match(comparisons: &[Comparison]) -> bool {
     comparisons
         .iter()
         .all(|c| c.problem.is_none() && (c.heights.is_none() || c.height_accepted.is_some()) && c.outside.count == 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A picture `width` × `height` of the background, with `paint(x, y)` where it says.
+    fn picture(width: i32, height: i32, paint: impl Fn(i32, i32) -> Option<[u8; 4]>) -> Picture {
+        let background = [250, 248, 255, 255];
+        let mut rgba = Vec::new();
+        for y in 0..height {
+            for x in 0..width {
+                rgba.extend(paint(x, y).unwrap_or(background));
+            }
+        }
+        Picture { width, height, rgba }
+    }
+
+    #[test]
+    fn sections_are_cards_filled_or_outlined_between_rows_of_background() {
+        let border = [120, 117, 126, 255];
+        let filled = [236, 230, 240, 255];
+        // A filled card in rows 4..20, an outlined one (its inside the background's color) in rows 30..60.
+        let p = picture(60, 70, |x, y| match y {
+            4..20 if (16..44).contains(&x) => Some(filled),
+            30 | 59 if (16..44).contains(&x) => Some(border),
+            31..59 if x == 16 || x == 43 => Some(border),
+            _ => None,
+        });
+        assert_eq!(sections(&p, 1), [(4, 20), (30, 60)]);
+    }
 }

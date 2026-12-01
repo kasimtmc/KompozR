@@ -462,6 +462,8 @@ fn unchecked_color(red: f32, green: f32, blue: f32, alpha: f32, color_space: &dy
 
 /// Between two colors, in Oklab, in `stop`'s color space (Compose's lerp: `fraction` kept within 0..1, so an
 /// easing's overshoot stays within the colors).
+///
+/// Kotlin: `lerp(start: Color, stop: Color, fraction: Float): Color`
 pub fn lerp_color(start: Color, stop: Color, fraction: f32) -> Color {
     let oklab = &ColorSpaces::Oklab;
     let (s, e) = (start.convert(oklab), stop.convert(oklab));

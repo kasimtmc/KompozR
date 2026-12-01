@@ -22,7 +22,7 @@ use kompoz_graphics::{
     BlendMode, BlurEffect, BlurRadiusSpec, Brush, Color, ColorFilter, Density, Dp, IntOffset, IntSize, LayoutDirection,
     Offset, Outline, Rect, RectangleShape, RenderEffect, Shape, Size, TileMode,
 };
-use kompoz_runtime::named;
+use kompoz_runtime::{KotlinProperties, named};
 use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::rc::Rc;
@@ -425,6 +425,8 @@ impl Modifier {
 
     /// Blurred as much as `blur_radius_spec` says where (a progressive blur), clipped to the edge treatment's shape
     /// if it has one, faded by `alpha`: always a layer, which a uniform radius of 0 leaves without an effect.
+    ///
+    /// Kotlin: `blur(blurRadiusSpec: BlurRadiusSpec, edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle, alpha: Float = 1f, blurType: BlurType = BlurType.Family)`
     pub fn blur_spec(
         self,
         blur_radius_spec: BlurRadiusSpec,
@@ -569,6 +571,8 @@ impl Modifier {
     }
 
     /// The same, set by `block` as it is drawn (Compose's dropShadow(shape) { }).
+    ///
+    /// Kotlin: `dropShadow(shape: Shape, block: ShadowScope.() -> Unit)`
     pub fn drop_shadow_block(
         self,
         shape: impl Shape + 'static,
@@ -589,6 +593,8 @@ impl Modifier {
     }
 
     /// The same, set by `block` as it is drawn (Compose's innerShadow(shape) { }).
+    ///
+    /// Kotlin: `innerShadow(shape: Shape, block: ShadowScope.() -> Unit)`
     pub fn inner_shadow_block(
         self,
         shape: impl Shape + 'static,
@@ -852,14 +858,21 @@ impl LayoutModifierNode for LayerBlockNode {
 // ---- drop_shadow, inner_shadow -----------------------------------------------------------------------------------
 
 /// What a shadow block sets (Compose's ShadowScope), px; the density (it derefs to it) to set them by.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, KotlinProperties)]
 pub struct ShadowScope {
+    #[kotlin(set)]
     pub radius: f32,
+    #[kotlin(set)]
     pub spread: f32,
+    #[kotlin(set)]
     pub color: Color,
+    #[kotlin(set)]
     pub brush: Option<Brush>,
+    #[kotlin(set)]
     pub alpha: f32,
+    #[kotlin(set)]
     pub blend_mode: BlendMode,
+    #[kotlin(set)]
     pub offset: Offset,
     density: Density,
 }
@@ -979,6 +992,14 @@ pub enum BlurredEdgeTreatment {
     Rectangle,
     Unbounded,
     Shape(Arc<dyn Shape>),
+}
+
+/// Cut to `shape` (Compose's `BlurredEdgeTreatment(shape)`): [`BlurredEdgeTreatment::of`].
+///
+/// Kotlin: `BlurredEdgeTreatment(shape: Shape)`
+#[allow(non_snake_case)]
+pub fn BlurredEdgeTreatment(shape: impl Shape + 'static) -> BlurredEdgeTreatment {
+    BlurredEdgeTreatment::of(shape)
 }
 
 impl BlurredEdgeTreatment {

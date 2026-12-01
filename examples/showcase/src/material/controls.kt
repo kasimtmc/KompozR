@@ -43,7 +43,7 @@ fun ButtonsSection() {
                 }
             }
         }
-        // From items: what doesn't fit goes into the ⋮ menu at the end. (Not fillMaxWidth as the C++ one: M15's
+        // From items: what doesn't fit goes into the ⋮ menu at the end. (Not fillMaxWidth: M15's
         // ButtonGroup measures its overflow indicator at most as wide as the room left, which a fixed width's
         // minimum exceeds — Constraints.copy throws there in Compose too.)
         var bold by remember { mutableStateOf(false) }
@@ -279,7 +279,7 @@ fun SelectionControlsSection() {
             // from the edge moves the first, but is the system's back on the second.
             var edgeA by remember { mutableStateOf(0.05f) }
             var edgeB by remember { mutableStateOf(0.05f) }
-            val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+            val window: Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
             Text("Kenardan kenara (üstteki systemGestureExclusion ile korunur):", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             Slider(value = edgeA, onValueChange = { edgeA = it }, modifier = Modifier.requiredWidth(window).systemGestureExclusion())
             Slider(value = edgeB, onValueChange = { edgeB = it }, modifier = Modifier.requiredWidth(window))

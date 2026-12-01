@@ -967,7 +967,19 @@ impl Gen<'_, '_> {
                 let recv = self.expr(receiver);
                 if op == AssignOp::Assign {
                     let r = recv.ts;
+                    // (a value that isn't null to a nullable property — `where.value = it` of a
+                    // `MutableState<LayoutCoordinates?>` —: Kotlin's `T` to its `T?`)
+                    let value_ty = self.peek_ty(value);
                     let v = self.value(value);
+                    let v = if read_ty.is_nullable()
+                        && !value_ty.is_nullable()
+                        && value_ty != Ty::Unknown
+                        && !matches!(value.kind, ExprKind::Null)
+                    {
+                        quote_spanned!(span=> ::core::option::Option::Some(#v))
+                    } else {
+                        v
+                    };
                     return quote_spanned!(span=> #r.#setter(#v););
                 }
                 let o = self.fresh("o", span);

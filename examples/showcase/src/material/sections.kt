@@ -170,29 +170,38 @@ fun TooltipSection() {
 
 private val fruits = listOf("Elma", "Armut", "Kiraz", "Muz", "Çilek", "Karpuz", "Kayısı", "Şeftali", "Üzüm", "İncir", "Nar", "Ayva")
 
-// ExposedDropdownMenuBox: a read-only field that picks from a menu, and one that filters as you type.
+// ExposedDropdownMenuBox as Compose writes it: a read-only field that picks from a menu, and an autocomplete that
+// filters as you type (its arrow a second anchor; Down/Up and Enter pick with the keyboard).
 @Composable
 fun DropdownSection() {
     var open by remember { mutableStateOf(false) }
     var fruit by remember { mutableStateOf("Elma") }
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    val matches = fruits.filter { startsWithIgnoringCase(it, query) }
     Section("ExposedDropdownMenuBox") {
         ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }, modifier = Modifier.fillMaxWidth()) {
             TextField(value = fruit, onValueChange = { }, modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                       readOnly = true, label = { Text("Meyve") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) })
             ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                for (f in fruits) DropdownMenuItem(text = { Text(f) }, onClick = { fruit = f; open = false })
+                for (f in fruits) {
+                    DropdownMenuItem(text = { Text(f) }, onClick = { fruit = f; open = false },
+                                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding)
+                }
             }
         }
         ExposedDropdownMenuBox(expanded = searching, onExpandedChange = { searching = it }, modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(value = query, onValueChange = { query = it; searching = true },
                               modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth(),
-                              singleLine = true, label = { Text("Meyve ara (yazdıkça süzülür)") },
-                              trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(searching) })
-            ExposedDropdownMenu(expanded = searching, onDismissRequest = { searching = false }) {
-                for (f in fruits) {
-                    if (startsWithIgnoringCase(f, query)) DropdownMenuItem(text = { Text(f) }, onClick = { query = f; searching = false })
+                              singleLine = true, label = { Text("Meyve ara (yazdıkça süzülür, ↓ ↑ ve Enter ile seçilir)") },
+                              trailingIcon = {
+                                  ExposedDropdownMenuDefaults.TrailingIcon(expanded = searching,
+                                      modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.SecondaryEditable))
+                              })
+            ExposedDropdownMenu(expanded = searching && matches.isNotEmpty(), onDismissRequest = { searching = false }) {
+                for (f in matches) {
+                    DropdownMenuItem(text = { Text(f) }, onClick = { query = f; searching = false },
+                                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding)
                 }
             }
         }
@@ -431,7 +440,7 @@ fun RippleSection() {
 }
 
 /**
- * The ripple section's flat state layer (the C++'s `Indication.Kind.StateLayer`): instead of the ripple, the content color laid over the component, at
+ * The ripple section's flat state layer: instead of the ripple, the content color laid over the component, at
  * Material's state-layer alphas (0.16 pressed, 0.10 focused, 0.08 hovered).
  */
 object FlatStateLayer : IndicationNodeFactory {
@@ -482,7 +491,7 @@ private class FlatStateLayerNode(private val interactionSource: InteractionSourc
 }
 
 /**
- * No indication at all for a subtree, `LocalIndication provides NoIndication` (the C++'s `LocalIndication provides
+ * No indication at all for a subtree, `LocalIndication provides NoIndication` (`LocalIndication provides
  * false`): its nodes draw the content alone.
  */
 object NoIndication : IndicationNodeFactory {

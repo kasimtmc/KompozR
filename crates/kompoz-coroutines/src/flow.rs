@@ -287,6 +287,13 @@ impl<T: 'static> Flow<T> {
         })
     }
 
+    /// [`debounce`](Flow::debounce) for `timeout_millis` milliseconds (Kotlin's `debounce(timeoutMillis: Long)`; none
+    /// or fewer: every value passes).
+    /// Kotlin: `debounce(timeoutMillis: Long)`
+    pub fn debounce_millis(&self, timeout_millis: i64) -> Flow<T> {
+        self.debounce(Duration::from_millis(timeout_millis.max(0) as u64))
+    }
+
     /// The values that rest for `timeout` before another comes (and the last one when the flow ends).
     pub fn debounce(&self, timeout: Duration) -> Flow<T> {
         let up = self.clone();

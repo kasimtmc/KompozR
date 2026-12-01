@@ -7,9 +7,37 @@
 
 use crate::lexer::{StringPiece, Token, TokenKind};
 
-/// Renames, in `tokens`, the names of the JVM classes their imports name whose Rust types are named otherwise.
+/// The `java.lang` classes Kotlin/JVM sees without an import (`System.currentTimeMillis()`), whose Rust types are
+/// named otherwise: a use of one's member (`System.` not after a `.`) is renamed as an import of it would rename
+/// it, unless the file imports or declares another of that name (a class, or an enum's entry `System`, whose uses
+/// are qualified: `ColorSource.System`).
+const JAVA_LANG: &[&str] = &["System"];
+
+/// Renames, in `tokens`, the names of the JVM classes their imports name whose Rust types are named otherwise (and
+/// of the `java.lang` ones, imported by themselves).
 pub(crate) fn rename_imported_jvm_classes(tokens: &mut [Token]) {
     let renames = jvm_imports(tokens);
+    for name in JAVA_LANG {
+        let imported = renames.iter().any(|(n, _)| n == name);
+        let declared = tokens.windows(2).any(|w| {
+            (w[0].is_word("class") || w[0].is_word("object") || w[0].is_word("interface")) && w[1].text == *name
+        });
+        if imported || declared {
+            continue;
+        }
+        let Some(rust) = crate::index::rust_type(&format!("java.lang.{name}")) else { continue };
+        for k in 0..tokens.len() {
+            let member = k > 0 && (tokens[k - 1].is_op(".") || tokens[k - 1].is_op("?."));
+            let used = tokens.get(k + 1).is_some_and(|t| t.is_op("."));
+            if !member
+                && used
+                && matches!(tokens[k].kind, TokenKind::Ident { backticked: false })
+                && tokens[k].text == *name
+            {
+                tokens[k].text = rust.to_string();
+            }
+        }
+    }
     if !renames.is_empty() {
         rename(tokens, &renames);
     }

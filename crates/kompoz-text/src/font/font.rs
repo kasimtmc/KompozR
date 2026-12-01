@@ -150,6 +150,19 @@ impl Font {
     }
 }
 
+/// Compose Desktop's `Font(file: File, weight = Normal, style = Normal, variationSettings = Settings(weight, style))`:
+/// a font file on the device, named by Kotlin's `java.io.File`.
+/// Kotlin: `Font(file: JavaFile, weight: FontWeight = FontWeight.Normal, style: FontStyle = FontStyle.Normal, variationSettings: FontVariationSettings? = null)`
+#[named]
+pub fn font_file(
+    file: kompoz_runtime::kt::JavaFile,
+    #[default(FontWeight::Normal)] weight: FontWeight,
+    #[default(FontStyle::Normal)] style: FontStyle,
+    #[default(None)] variation_settings: Option<FontVariationSettings>,
+) -> Font {
+    Font::new_with(FontSource::File(file.into()), weight, style, variation_settings, FontLoadingStrategy::Blocking)
+}
+
 /// Compose's `Font(file, weight = Normal, style = Normal, variationSettings = Settings(weight, style))` and its
 /// asset, bytes and device kinds, from a [`FontSource`] (`loading_strategy` Compose's ResourceFont's).
 #[named(type)]

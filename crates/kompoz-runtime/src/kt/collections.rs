@@ -63,6 +63,78 @@ pub fn MutableList<T>(size: i32, init: impl FnMut(i32) -> T) -> MutableList<T> {
 pub fn Array<T>(size: i32, init: impl FnMut(i32) -> T) -> Vec<T> {
     List(size, init)
 }
+// Kotlin's primitive arrays made by size (`BooleanArray(limit + 1)`, `IntArray(3) { it * it }`): a `Vec` of the
+// type's zero, or of `init` of each index.
+/// Kotlin: `BooleanArray(size: Int)`
+#[allow(non_snake_case)]
+pub fn BooleanArray(size: i32) -> Vec<bool> {
+    vec![false; size.max(0) as usize]
+}
+/// Kotlin: `BooleanArray(size: Int, init: (Int) -> Boolean)`
+#[allow(non_snake_case)]
+pub fn BooleanArray_init(size: i32, init: impl FnMut(i32) -> bool) -> Vec<bool> {
+    List(size, init)
+}
+/// Kotlin: `IntArray(size: Int)`
+#[allow(non_snake_case)]
+pub fn IntArray(size: i32) -> Vec<i32> {
+    vec![0; size.max(0) as usize]
+}
+/// Kotlin: `IntArray(size: Int, init: (Int) -> Int)`
+#[allow(non_snake_case)]
+pub fn IntArray_init(size: i32, init: impl FnMut(i32) -> i32) -> Vec<i32> {
+    List(size, init)
+}
+/// Kotlin: `LongArray(size: Int)`
+#[allow(non_snake_case)]
+pub fn LongArray(size: i32) -> Vec<i64> {
+    vec![0; size.max(0) as usize]
+}
+/// Kotlin: `LongArray(size: Int, init: (Int) -> Long)`
+#[allow(non_snake_case)]
+pub fn LongArray_init(size: i32, init: impl FnMut(i32) -> i64) -> Vec<i64> {
+    List(size, init)
+}
+/// Kotlin: `FloatArray(size: Int)`
+#[allow(non_snake_case)]
+pub fn FloatArray(size: i32) -> Vec<f32> {
+    vec![0.0; size.max(0) as usize]
+}
+/// Kotlin: `FloatArray(size: Int, init: (Int) -> Float)`
+#[allow(non_snake_case)]
+pub fn FloatArray_init(size: i32, init: impl FnMut(i32) -> f32) -> Vec<f32> {
+    List(size, init)
+}
+/// Kotlin: `DoubleArray(size: Int)`
+#[allow(non_snake_case)]
+pub fn DoubleArray(size: i32) -> Vec<f64> {
+    vec![0.0; size.max(0) as usize]
+}
+/// Kotlin: `DoubleArray(size: Int, init: (Int) -> Double)`
+#[allow(non_snake_case)]
+pub fn DoubleArray_init(size: i32, init: impl FnMut(i32) -> f64) -> Vec<f64> {
+    List(size, init)
+}
+/// Kotlin: `ByteArray(size: Int)`
+#[allow(non_snake_case)]
+pub fn ByteArray(size: i32) -> Vec<u8> {
+    vec![0; size.max(0) as usize]
+}
+/// Kotlin: `ByteArray(size: Int, init: (Int) -> Byte)`
+#[allow(non_snake_case)]
+pub fn ByteArray_init(size: i32, init: impl FnMut(i32) -> u8) -> Vec<u8> {
+    List(size, init)
+}
+/// Kotlin: `CharArray(size: Int)`
+#[allow(non_snake_case)]
+pub fn CharArray(size: i32) -> Vec<char> {
+    vec!['\0'; size.max(0) as usize]
+}
+/// Kotlin: `CharArray(size: Int, init: (Int) -> Char)`
+#[allow(non_snake_case)]
+pub fn CharArray_init(size: i32, init: impl FnMut(i32) -> char) -> Vec<char> {
+    List(size, init)
+}
 /// Kotlin's `arrayOfNulls(size)`: an array of `size` nulls (a `Vec` of `None`s here).
 /// Kotlin: `arrayOfNulls(size: Int): Array<T?>`
 pub fn array_of_nulls<T>(size: i32) -> Vec<Option<T>> {

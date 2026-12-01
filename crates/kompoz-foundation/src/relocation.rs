@@ -16,6 +16,14 @@ pub struct BringIntoViewRequester {
     nodes: Rc<RefCell<Vec<NodeHandle>>>,
 }
 
+/// A requester of no layout yet (Compose's `BringIntoViewRequester()`).
+///
+/// Kotlin: `BringIntoViewRequester()`
+#[allow(non_snake_case)]
+pub fn BringIntoViewRequester() -> BringIntoViewRequester {
+    BringIntoViewRequester::new()
+}
+
 impl PartialEq for BringIntoViewRequester {
     fn eq(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.nodes, &other.nodes)

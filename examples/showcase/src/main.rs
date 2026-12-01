@@ -1,23 +1,59 @@
-//! KompozR's showcase (the C++ Kompoz showcase's shell and Material screen, in Kotlin's syntax: see lib.rs), run on
-//! the platform's window (KOMPOZ_HEADLESS=1: without one), 440 × 900 dp as the C++ one.
+//! KompozR's showcase (its screens in Kotlin's syntax: see lib.rs) as a desktop program: one window, 440 × 900 dp, its
+//! menu bar the window's (Compose Desktop's `singleWindowApplication`); KOMPOZ_HEADLESS=1: without a display. On the
+//! web the same in the page's canvas.
 //!
 //! ```text
 //! cargo run -p showcase
-//! KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 10;click 385 830;wait 60;shot shot.png;quit" cargo run -p showcase
+//! KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 10; shot shot.png; quit" cargo run -p showcase
 //! ```
 
+use kompoz::platform::app::single_window_content;
 use kompoz::prelude::*;
+use kompoz::ui::input::KeyEvent;
+use kompoz::ui::window::{SingleWindowApplicationScope, WindowPlacement, WindowPosition, WindowState};
+use showcase::ShowcaseWindow;
 use std::process::ExitCode;
+use std::rc::Rc;
 
 fn main() -> ExitCode {
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     web_fonts();
-    App::new("Kompoz Showcase").size(440.dp(), 900.dp()).run(showcase::ShowcaseApp)
+    // (On Android the program — the headless run its scripted shots are compared with — is the app as the phone
+    // shows it: the screen's, no window or menu bar of its own.)
+    if cfg!(target_os = "android") {
+        return App::new(showcase::TITLE).run(showcase::ShowcaseOnPhone);
+    }
+    let state = WindowState::new(
+        WindowPlacement::Floating,
+        false,
+        WindowPosition::PlatformDefault,
+        DpSize(showcase::WINDOW_WIDTH.dp(), showcase::WINDOW_HEIGHT.dp()),
+    );
+    // (The app's title names its caches and its window class; the window is the app's one, closing it ends the app.)
+    App::new(showcase::TITLE).application(single_window_content(
+        state,
+        true,
+        showcase::TITLE.to_string(),
+        None,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        Rc::new(|_: &KeyEvent| false),
+        Rc::new(|_: &KeyEvent| false),
+        Rc::new(|window: &SingleWindowApplicationScope| {
+            let frame = (**window).clone();
+            kompoz::kompozable_block!({
+                ShowcaseWindow(frame.clone());
+            });
+        }),
+    ))
 }
 
-/// On the web the showcase brings its fonts (fonts/: the C++ showcase's, which its shots are compared in; natively
-/// fontconfig's configuration of that directory), sans-serif Noto Sans and monospace Noto Sans Mono, as that
-/// configuration names them: the web platform's bundled fonts then aren't added.
+/// On the web the showcase brings its fonts (fonts/: natively fontconfig's configuration of that directory names
+/// them), sans-serif Noto Sans and monospace Noto Sans Mono: the web platform's bundled fonts then aren't added.
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 fn web_fonts() {
     use kompoz::text::font::{FontFamilyResolverImpl, GenericFontFamily};

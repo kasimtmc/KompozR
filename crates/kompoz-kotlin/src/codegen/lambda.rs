@@ -287,8 +287,16 @@ impl Gen<'_, '_> {
                             if mut_refs.get(k) == Some(&true) {
                                 self.mark_mut_ref(&n.name);
                             }
+                            let lent_str = info
+                                .inputs
+                                .get(first_input + k)
+                                .is_some_and(|t| matches!(plain_type_text(t).as_str(), "&str" | "&'staticstr"));
                             if lent.get(k) == Some(&true) {
                                 unpack.extend(quote_spanned!(span=> let #i = ::core::clone::Clone::clone(#i);));
+                            } else if lent_str && p.ty.is_none() {
+                                // (a string the callee lends, `&str` — InlineTextContent's alternate text —: Kotlin's
+                                // `String` value, which goes where a `String` is taken, `contentDescription = alt`)
+                                unpack.extend(quote_spanned!(span=> let #i = ::std::string::ToString::to_string(#i);));
                             } else if shared_refs.get(k) == Some(&true) && p.ty.is_none() {
                                 lent_refs.push((i.clone(), self.mark_lent_ref(&n.name)));
                             }

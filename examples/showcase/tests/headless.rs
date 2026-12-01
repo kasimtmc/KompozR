@@ -1,12 +1,12 @@
-//! The showcase: each of the Material tab's sections composes (the test rule, in the showcase's theme, its title
-//! there), the shell shows the Material tab when its navigation item is clicked, the dialogs section's map button
-//! opens the places screen (kept on the Material tab's back stack while another tab is shown), the C++ showcase's
-//! deep links open their screens; and run headless as its binary runs
-//! (`KOMPOZ_HEADLESS=1`, a GPU device: lavapipe, the validation layers' errors failing it where
-//! `KOMPOZ_GPU_VALIDATION=1` turns them on, as CI does), the Material tab shot page by page (and the places screen
-//! opened by its deep link) in every config matches the C++ showcase's pictures
-//! (examples/showcase/reference) outside the regions reference/regions.txt lists with their reasons. The drawing
-//! needs a GPU device: without one it is skipped, unless `KOMPOZ_GPU_REQUIRED=1`.
+//! The showcase: each of the Material tab's and the components tab's sections composes (the test rule, in the
+//! showcase's theme, its title there), the shell starts on the home screen and shows the other tabs, the dialogs
+//! section's map button opens the places screen (kept on the Material tab's back stack while another tab is shown),
+//! the deep links open their screens, the window's menu bar (Compose Desktop's MenuBar) holds the shell's menus and
+//! runs them; and run headless as its program runs (`KOMPOZ_HEADLESS=1`, a GPU device: lavapipe, the validation
+//! layers' errors failing it where `KOMPOZ_GPU_VALIDATION=1` turns them on, as CI does), its screens shot in every
+//! config match the showcase's approved pictures (examples/showcase/reference) outside the regions
+//! reference/regions.txt lists with their reasons. The drawing needs a GPU device: without one it is skipped, unless
+//! `KOMPOZ_GPU_REQUIRED=1`.
 
 #![allow(non_snake_case)]
 
@@ -15,7 +15,7 @@ use kompoz::prelude::*;
 use kompoz::test::{InjectionScope, KompozTestRule};
 use kompoz::ui::input::{Key, KeyModifiers};
 use kompoz::ui::strings::{LocalStrings, Strings};
-use showcase::shots::{self, Config, Showcase};
+use showcase::shots::{self, APP_TOP, Config};
 use showcase::*;
 use std::path::Path;
 
@@ -44,19 +44,35 @@ kompoz::kompoz! {
                         12 -> ImeNestedScrollSection()
                         13 -> FrameRateSection()
                         14 -> TextFieldsSection()
-                        15 -> AnimateItemSection()
-                        16 -> ButtonsSection()
-                        17 -> ChipsSection()
-                        18 -> SelectionControlsSection()
-                        19 -> TabsSection()
-                        20 -> ListItemSection()
-                        21 -> DialogsSection(rememberNavController())
-                        22 -> FabMenuSection()
-                        23 -> ShortNavigationBarSection()
-                        24 -> WideNavigationRailSection()
-                        25 -> FloatingToolbarsSection()
+                        15 -> NumberFieldSection()
+                        16 -> CodeFieldsSection()
+                        17 -> AnimateItemSection()
+                        18 -> ButtonsSection()
+                        19 -> ChipsSection()
+                        20 -> SelectionControlsSection()
+                        21 -> TabsSection()
+                        22 -> ListItemSection()
+                        23 -> DialogsSection(rememberNavController())
+                        24 -> FabMenuSection()
+                        25 -> ShortNavigationBarSection()
+                        26 -> WideNavigationRailSection()
+                        27 -> FloatingToolbarsSection()
                         else -> CardsSection()
                     }
+                }
+            }
+        }
+    }
+}
+
+// A section of the components screen in the showcase's theme and strings (by its name: ComponentSection's).
+kompoz::kompoz! {
+    @Composable
+    fun ComponentInTheme(name: String) {
+        MaterialTheme(colorScheme = lightColorScheme()) {
+            CompositionLocalProvider(LocalStrings provides Strings.turkish()) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    ComponentSection(name)
                 }
             }
         }
@@ -81,6 +97,8 @@ fn every_section_composes() {
         "Modifier.imeNestedScroll",
         "Modifier.preferredFrameRate",
         "Metin alanları ve odak",
+        "NumberField · OutlinedNumberField",
+        "MaskVisualTransformation · OtpField",
         "animateItem · SwipeToDismissBox",
         "Butonlar",
         "Chip'ler",
@@ -104,22 +122,123 @@ fn every_section_composes() {
     }
 }
 
-const HOME: &str = "Ana sayfa ekranı KompozR'da 16. aşamada gelir; Material sekmesi hazır.";
+/// Every section of the components screen composes, its title there (each group's, in componentGroups' order).
+fn every_component_section_composes() {
+    let sections = [
+        ("StateFlowSection", "StateFlow · collectAsState · viewModel()"),
+        ("FlowSearchSection", "Flow · debounce · flatMapLatest · stateIn · SharedFlow"),
+        ("ChannelSection", "Channel · trySend · receive · produce"),
+        ("MovableContentSection", "movableContentOf"),
+        ("LifecycleSection", "Lifecycle · LifecycleResumeEffect · collectAsStateWithLifecycle"),
+        ("ChatSection", "Sohbet · reverseLayout · animateScrollToItem"),
+        ("LayoutSection", "Layout · IntrinsicSize · FlowRow · updateTransition"),
+        ("FlexBoxSection", "FlexBox · FlexConfig (grow, shrink, basis, order)"),
+        ("GridSection", "Grid · gridItem (satır, sütun, yayılma, alan)"),
+        ("PositionSection", "onGloballyPositioned · onPlaced · LayoutCoordinates"),
+        ("ZIndexSection", "Modifier.zIndex"),
+        ("ListDetailSection", "ListDetailPaneScaffold"),
+        ("SupportingPaneSection", "SupportingPaneScaffold"),
+        ("SplitPaneSection", "HorizontalSplitPane · VerticalSplitPane"),
+        ("TreeSection", "LazyTree · buildTree · TreeState"),
+        ("DataTableSection", "DataTable · DataColumn · TableColumnWidth"),
+        ("LayoutInfoSection", "LazyListState.layoutInfo · contentType"),
+        ("PagerSection", "HorizontalPager · PageSize · animateContentSize · BoxWithConstraints"),
+        ("HorizontalGridSection", "LazyHorizontalGrid · LazyHorizontalStaggeredGrid"),
+        ("SnapRowSection", "LazyRow · rememberSnapFlingBehavior · onFirstVisible · onLayoutRectChanged"),
+        (
+            "CarouselSection",
+            "Carousel (HorizontalMultiBrowseCarousel · HorizontalUncontainedCarousel · HorizontalCenteredHeroCarousel)",
+        ),
+        ("FlingSection", "animateDecay · VelocityTracker · spring(initialVelocity)"),
+        ("ScrollableSection", "Modifier.scrollable · rotate · scale"),
+        ("OverscrollSection", "OverscrollEffect · rememberOverscrollEffect"),
+        ("ScrollbarSection", "VerticalScrollbar · HorizontalScrollbar"),
+        ("NestedScrollSection", "İç içe kaydırma (nestedScroll)"),
+        ("PullToRefreshSection", "Modifier.pullToRefresh · IndicatorBox"),
+        ("BringIntoViewSection", "LocalBringIntoViewSpec · BringIntoViewSpec"),
+        ("PredictiveBackSection", "PredictiveBackHandler"),
+        ("DrawersSection", "PermanentNavigationDrawer · DismissibleNavigationDrawer"),
+        ("AnimationsSection", "AnimatedVisibility · AnimatedContent · Crossfade"),
+        ("ProgressSection", "İlerleme ve animasyon"),
+        ("SharedElementSection", "SharedTransitionLayout · sharedElement · sharedBounds"),
+        ("ShapesSection", "Şekiller (OutlineShape)"),
+        ("MaterialShapesSection", "MaterialShapes · Morph"),
+        ("ImagesSection", "Image, Shape, clip · Painter"),
+        ("AsyncImageSection", "AsyncImage · JPEG · WebP · ağ"),
+        ("BlendModeSection", "BlendMode · CompositingStrategy.Offscreen"),
+        ("TileModeSection", "Brush · TileMode · Shader"),
+        ("ColorSpaceSection", "Color · ColorSpace · Oklab"),
+        ("BlurSection", "Modifier.blur"),
+        ("ColorVectorSection", "ImageVector::Builder · renkli vektörler"),
+        ("IconButtons", "IconButton"),
+        ("IconGallery", "Icon"),
+        ("DrawingSection", "Çizim ve hareket"),
+        ("CanvasSection", "Canvas · Paint · drawVertices"),
+        ("PointerPassSection", "PointerEventPass (Initial · Main · Final)"),
+        ("CustomIndicationSection", "IndicationNodeFactory · özel göstergeler"),
+        ("SelectableTextSection", "SelectionContainer · DisableSelection"),
+        ("TextToolbarSection", "LocalTextToolbar · TextToolbar"),
+        ("MultiTouchSection", "Çoklu dokunma (transformable)"),
+        ("KeyboardSection", "Klavye ve odak (focusable, onKeyEvent)"),
+        ("DragAndDropSection", "Sürükle-bırak (dragAndDropSource / dragAndDropTarget)"),
+        ("ContentReceiverSection", "contentReceiver · TransferableContent"),
+        ("ContextMenuSection", "ContextMenuArea (sağ tık)"),
+        ("PointerSection", "onPointerEvent · onClick · TooltipArea (fare)"),
+        ("TextSection", "Metin: AnnotatedString · FontFamily · TextOverflow"),
+        ("TextMeasureSection", "rememberTextMeasurer · drawText · onTextLayout"),
+        ("RichTextSection", "RichTextEditor · RichText · HTML / Markdown"),
+        ("MarkdownSection", "Markdown · markdownColor · markdownTypography"),
+        ("ChipTextFieldSection", "ChipTextField"),
+        ("PlatformServicesSection", "Platform · bağlantı · klavye · titreşim · pano"),
+        ("FileDialogsSection", "FileKit · dosya aç · kaydet · klasör seç"),
+        ("WindowsSection", "Window · transparent · undecorated"),
+        ("WebViewSection", "WebView (compose-webview-multiplatform)"),
+        ("DisclosureSection", "Disclosure (Compose Unstyled)"),
+        ("PlaceholderSection", "Modifier.placeholder · Modifier.shimmer"),
+        ("ToastSection", "Toaster (compose-sonner)"),
+        ("ZoomableSection", "Modifier.zoomable (telephoto)"),
+        ("RatingSection", "RatingBar"),
+        ("StepperSection", "KotStep"),
+        ("BreadcrumbSection", "BreadcrumbBar (compose-fluent-ui)"),
+        ("ColorPickerSection", "HsvColorPicker (colorpicker-compose)"),
+    ];
+    for (name, title) in sections {
+        // (the clock stepped by hand, as Compose's tests do with `mainClock.autoAdvance = false`: the drawing
+        // section's wheel turns for as long as it is shown, so the composition is never idle)
+        let rule = KompozTestRule::empty();
+        rule.main_clock().set_auto_advance(false);
+        rule.set_content(kompozable_lambda!(move || ComponentInTheme(name.to_string())));
+        rule.main_clock().advance_time_by_frame();
+        rule.on_node_with_text(title).assert_exists();
+    }
+}
 
-/// The shell starts on its first tab (a screen that comes with stage 16); its Material item shows the Material screen.
-fn the_shell_opens_the_material_tab() {
-    let rule = KompozTestRule::new(showcase::ShowcaseApp);
+/// What the home screen shows (its counter's title).
+const HOME: &str = "Sayaç";
+
+/// The shell starts on the home screen; its navigation items show the list, components and Material screens; a row
+/// of the list opens its item, whose likes the list's ViewModel keeps (shown back on the list).
+fn the_shell_opens_its_tabs() {
+    let rule = KompozTestRule::new(showcase::ShowcaseOnPhone);
     rule.on_node_with_text(HOME).assert_exists();
+    rule.on_all_nodes_with_text("Liste").on_first().perform_click();
+    rule.on_node_with_text("Öğe 0").perform_click();
+    rule.on_node_with_text("Beğen · 0").perform_click();
+    rule.on_node_with_text("Beğen · 1").assert_exists();
+    rule.on_node_with_text("Listeye dön").perform_click();
+    rule.on_node_with_text("1 öğede 1 beğeni (liste grafiğinin ViewModel'i)").assert_exists();
+    rule.on_all_nodes_with_text("Bileşenler").on_first().perform_click();
+    rule.on_node_with_text("StateFlow · collectAsState · viewModel()").assert_exists();
     rule.on_all_nodes_with_text("Material").on_first().perform_click();
     rule.on_node_with_text("SearchBar · SearchBarState").assert_exists();
     rule.on_node_with_text(HOME).assert_does_not_exist();
 }
 
-/// The dialogs section's "Harita" opens the places screen (C++ containers.cpp:92): its sheet peeking, dragged open,
+/// The dialogs section's "Harita" opens the places screen: its sheet peeking, dragged open,
 /// closed by its button. It is on the Material tab's back stack: the home tab saves it (popUpTo the start with saveState), the
 /// Material tab brings it back (restoreState), and back leads to the Material screen, then home.
 fn the_map_button_opens_the_places_screen() {
-    let rule = KompozTestRule::new(showcase::ShowcaseApp);
+    let rule = KompozTestRule::new(showcase::ShowcaseOnPhone);
     rule.on_all_nodes_with_text("Material").on_first().perform_click();
     rule.on_node_with_text("Harita (BottomSheetScaffold)").perform_scroll_to().perform_click();
     rule.on_node_with_text("Yakındaki yerler").assert_exists();
@@ -147,19 +266,20 @@ fn the_map_button_opens_the_places_screen() {
     rule.on_node_with_text(HOME).assert_exists();
 }
 
-/// The C++ showcase's deep links (`showcase kompoz://item/42`): an item of the list graph (its typed route's path
+/// The showcase's deep links (`showcase kompoz://item/42`): an item of the list graph (its typed route's path
 /// argument), the components, Material and places screens.
 fn deep_links_open_their_screens() {
-    let rule = KompozTestRule::new(showcase::ShowcaseApp);
+    let rule = KompozTestRule::new(showcase::ShowcaseOnPhone);
     rule.host().open_deep_link("kompoz://item/42");
     rule.wait_for_idle();
-    rule.on_node_with_text("Öğe 42 ekranı KompozR'da 16. aşamada gelir; Material sekmesi hazır.").assert_exists();
+    rule.on_node_with_text("Öğe 42").assert_exists();
+    rule.on_node_with_text("Beğen · 0").assert_exists();
     rule.host().open_deep_link("kompoz://places");
     rule.wait_for_idle();
     rule.on_node_with_text("Yakındaki yerler").assert_exists();
     rule.host().open_deep_link("kompoz://components");
     rule.wait_for_idle();
-    rule.on_node_with_text("Bileşenler ekranı KompozR'da 16. aşamada gelir; Material sekmesi hazır.").assert_exists();
+    rule.on_node_with_text("StateFlow · collectAsState · viewModel()").assert_exists();
     rule.host().open_deep_link("kompoz://material");
     rule.wait_for_idle();
     rule.on_node_with_text("SearchBar · SearchBarState").assert_exists();
@@ -172,7 +292,7 @@ fn deep_links_open_their_screens() {
 fn the_keyboard_leaves_no_band_above_it() {
     use kompoz::test::{has_any_descendant, has_scroll_action, has_text};
     use kompoz::ui::platform::{Insets, SystemInsets};
-    let rule = KompozTestRule::with_viewport(showcase::ShowcaseApp, IntSize::new(1080, 2400));
+    let rule = KompozTestRule::with_viewport(showcase::ShowcaseOnPhone, IntSize::new(1080, 2400));
     rule.host().set_density(Density::new(2.625, 1.0));
     // As Android tells them for that phone: the status bar, the 16 dp gesture handle, the keyboard's 972 px
     // (the navigation bar's part in it).
@@ -197,9 +317,67 @@ fn the_keyboard_leaves_no_band_above_it() {
     assert_eq!(with.bottom, 2400.0 - 972.0, "the screen's content ends where the keyboard starts");
 }
 
-/// The showcase's binary, headless, through every config's pages: no validation errors (the layers on), and the
-/// pictures the C++ showcase's outside the listed regions.
-fn it_draws_as_the_cpp_showcase() {
+/// The window's menu bar (Compose Desktop's MenuBar, the showcase in a window as its program shows it): Dosya,
+/// Görünüm and Git, their items' kinds and shortcuts; a click by where an item is (the platform's menu, the drawn bar)
+/// runs it — Git's Liste opens the list, Görünüm's Koyu tema ticks itself —, a shortcut runs its item (Ctrl+3: the
+/// components, F1: the about dialog), Git's Geri goes back once there is somewhere to go.
+fn the_menu_bar_runs_the_shell() {
+    use kompoz::ui::input::{KeyEvent, KeyEventType};
+    use kompoz::ui::window::{
+        ComposeWindow, FrameWindowScope, KeyShortcut, MenuItemKind, WindowProperties, WindowRequest, WindowState,
+    };
+    use std::rc::Rc;
+    let request = Rc::new(WindowRequest::new(
+        WindowProperties { title: showcase::TITLE.into(), ..WindowProperties::default() },
+        WindowState::default(),
+        Rc::new(|| {}),
+        Rc::new(|_: &FrameWindowScope| {}),
+        Default::default(),
+    ));
+    let r = request.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || showcase::ShowcaseWindow(FrameWindowScope::new(ComposeWindow::new(&r)))),
+        IntSize::new(440, 872),
+    );
+    rule.wait_for_idle();
+    let menus = request.menu_bar_menus().expect("the window's menu bar");
+    let texts: Vec<&str> = menus.iter().map(|m| m.text.as_str()).collect();
+    assert_eq!(texts, ["Dosya", "Görünüm", "Git"]);
+    let go: Vec<&str> = menus[2].items.iter().map(|m| m.text.as_str()).collect();
+    assert_eq!(go, ["Ana sayfa", "Liste", "Bileşenler", "Material", "", "Geri"]);
+    assert_eq!(menus[2].items[0].kind, MenuItemKind::RadioButton { selected: true });
+    assert_eq!(
+        menus[2].items[2].shortcut,
+        Some(KeyShortcut { key: Key::Three, ctrl: true, meta: false, alt: false, shift: false })
+    );
+    assert!(!menus[2].items[5].enabled, "nowhere to go back to yet");
+    assert_eq!(menus[1].items[0].kind, MenuItemKind::Checkbox { checked: false });
+    // Git › Liste, by where it is.
+    assert!(request.click_menu_bar_item(&[2, 1]));
+    rule.wait_for_idle();
+    rule.on_node_with_text("Aşağı çekip yenileyin (PullToRefreshBox)").assert_exists();
+    assert_eq!(request.menu_bar_menus().unwrap()[2].items[1].kind, MenuItemKind::RadioButton { selected: true });
+    // Ctrl+3: the components.
+    let ctrl_3 = KeyEvent::new(Key::Three, KeyEventType::KeyDown, KeyModifiers::Ctrl);
+    assert!(request.menu_bar_key(&ctrl_3, true));
+    rule.wait_for_idle();
+    rule.on_node_with_text("StateFlow · collectAsState · viewModel()").assert_exists();
+    // Görünüm › Koyu tema ticks itself.
+    assert!(request.click_menu_bar_item(&[1, 0]));
+    rule.wait_for_idle();
+    assert_eq!(request.menu_bar_menus().unwrap()[1].items[0].kind, MenuItemKind::Checkbox { checked: true });
+    // F1: the about dialog.
+    let f1 = KeyEvent::new(Key::F1, KeyEventType::KeyDown, KeyModifiers::default());
+    assert!(request.menu_bar_key(&f1, true));
+    rule.wait_for_idle();
+    rule.on_node_with_text("Tamam").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Tamam").assert_does_not_exist();
+}
+
+/// The showcase's program, headless, through every config's screens: no validation errors (the layers on), and the
+/// pictures its approved ones outside the listed regions.
+fn it_draws_as_its_references() {
     let binary = Path::new(env!("CARGO_BIN_EXE_showcase"));
     let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("showcase-shots");
     let reference = shots::reference_dir();
@@ -207,14 +385,14 @@ fn it_draws_as_the_cpp_showcase() {
     let mut comparisons = Vec::new();
     for config in Config::all() {
         let dir = out.join(config.name());
-        shots::shoot(binary, Showcase::KompozR, config, &dir).unwrap_or_else(|e| panic!("{e}"));
-        let (_, parts) = shots::run_parts(&dir, Showcase::KompozR, config.scale).expect("its pages");
+        shots::shoot(binary, config, &dir).unwrap_or_else(|e| panic!("{e}"));
+        let parts = shots::run_parts(&dir, config, APP_TOP).expect("its pictures");
         comparisons.extend(shots::compare(config, &parts, &reference, &regions, &dir));
     }
     let report = shots::report(&comparisons);
     assert!(
         shots::all_match(&comparisons),
-        "the shots differ from the C++ showcase's (in {}):\n{report}",
+        "the shots differ from the showcase's references (in {}):\n{report}",
         out.display()
     );
 }
@@ -223,7 +401,9 @@ fn main() {
     kompoz::runtime::set_ui_thread();
     let mut tests: Vec<(&str, fn())> = vec![
         ("every_section_composes", every_section_composes),
-        ("the_shell_opens_the_material_tab", the_shell_opens_the_material_tab),
+        ("every_component_section_composes", every_component_section_composes),
+        ("the_shell_opens_its_tabs", the_shell_opens_its_tabs),
+        ("the_menu_bar_runs_the_shell", the_menu_bar_runs_the_shell),
         ("the_map_button_opens_the_places_screen", the_map_button_opens_the_places_screen),
         ("deep_links_open_their_screens", deep_links_open_their_screens),
         ("the_keyboard_leaves_no_band_above_it", the_keyboard_leaves_no_band_above_it),
@@ -232,10 +412,10 @@ fn main() {
     match device::create(NATIVE_BACKEND, Surface::default()) {
         Ok(d) => {
             println!("device: {}", d.device_name());
-            tests.push(("it_draws_as_the_cpp_showcase", it_draws_as_the_cpp_showcase));
+            tests.push(("it_draws_as_its_references", it_draws_as_its_references));
         }
         Err(why) if required => panic!("no GPU device (KOMPOZ_GPU_REQUIRED=1): {why}"),
-        Err(why) => println!("skipped it_draws_as_the_cpp_showcase: {why}"),
+        Err(why) => println!("skipped it_draws_as_its_references: {why}"),
     }
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = 0;

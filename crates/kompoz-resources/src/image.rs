@@ -237,6 +237,20 @@ pub fn decode_to_image_bitmap(bytes: &[u8]) -> Result<ImageBitmap, ImageResource
     to_image_bitmap(bytes, 0, 0)
 }
 
+/// CMP's image extensions of a `ByteArray` (`file.readBytes().decodeToImageBitmap()`): an image file's bytes, in
+/// memory (a picked file's, a download's).
+pub trait ByteArrayImages: AsRef<[u8]> {
+    /// The image decoded, unscaled (CMP's `ByteArray.decodeToImageBitmap()`): bytes that aren't an image throw (here
+    /// panic), as CMP's.
+    /// Kotlin: `decodeToImageBitmap(): ImageBitmap`
+    fn decode_to_image_bitmap(&self) -> ImageBitmap {
+        decode_to_image_bitmap(self.as_ref())
+            .unwrap_or_else(|e| kompoz_runtime::kt::panic_kt("IllegalArgumentException", &e.to_string()))
+    }
+}
+
+impl<B: AsRef<[u8]> + ?Sized> ByteArrayImages for B {}
+
 /// An SVG's bytes as a painter at `density` (CMP's `ByteArray.decodeToSvgPainter(density)`).
 pub fn decode_to_svg_painter(bytes: &[u8], density: Density) -> Result<Rc<dyn Painter>, ImageResourceError> {
     Ok(Rc::new(SvgPainter::decode(bytes, density).map_err(ImageResourceError::Svg)?))

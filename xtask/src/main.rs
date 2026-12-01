@@ -14,8 +14,9 @@
 //! cargo xtask material-icons     convert the material icons' Kotlin (core's) to their crate's data
 //!                                (each of the four with --check: convert and compare where the jar is, else skip)
 //! cargo xtask showcase-shots compare|reference …
-//!                                the showcase's shots against the C++ Kompoz showcase's: builds the showcase
-//!                                (release) and runs its showcase-shots with the rest (examples/showcase, shots.rs)
+//!                                the showcase's shots against its approved pictures (or written anew as
+//!                                them): builds the showcase (release) and runs its showcase-shots with the rest
+//!                                (examples/showcase, shots.rs)
 //! cargo xtask android build|install|shots|compare|a11y|ci-emulator|foreground|latency|cold-start …
 //!                                the showcase on Android: its APK built (Gradle offline, the library by
 //!                                cargo-ndk), installed, run by a script on a device or emulator, its shots pulled
@@ -71,7 +72,7 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      [--check] | cargo xtask material3-tokens [--check] | cargo xtask material3-strings [--check] | \
                      cargo xtask adaptive-strings [--check] | cargo xtask compose-ui-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
                      showcase-shots compare [--showcase <binary>] [--out <dir>] | cargo xtask showcase-shots reference \
-                     --cpp <binary> --revision <commit> | cargo xtask web-gpu-test [--firefox] [--gpu] [--release] \
+                     [--note <text>] | cargo xtask web-gpu-test [--firefox] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
                      android for its usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox] \
                      [--gpu] [--release] [apps…] | cargo xtask tzdata [--check] | cargo xtask windows-dist \

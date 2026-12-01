@@ -218,6 +218,7 @@ impl AnnotatedString {
     /// of its own), `<annotation key="value">` (string annotations), `<br>`, and `<p>`, `<div>`, `<ul>`/`<li>` (a
     /// "• " bullet), `<blockquote>`, `<pre>` each on lines of their own; entities; white space collapsed as HTML
     /// does (but in `<pre>`). Other tags are left out, their text kept; comments go.
+    /// Kotlin: `fromHtml(htmlString: String, linkStyles: TextLinkStyles? = null, linkInteractionListener: LinkInteractionListener? = null)`
     pub fn from_html_with(
         html: &str,
         link_styles: Option<TextLinkStyles>,

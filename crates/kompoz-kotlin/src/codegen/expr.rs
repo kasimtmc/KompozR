@@ -1076,6 +1076,13 @@ impl Gen<'_, '_> {
             let read = self.property_read(Out::plain(quote!(#it), inner_ty), name, loc);
             let kt = self.kt(span);
             let ts = read.ts;
+            // (a text the value lends, `clipboard.getText()?.text` — an `&str` of it —: Kotlin's `String`, owned, as
+            // the closure's value outlives its parameter)
+            let ts = if read.ty == Ty::String {
+                quote_spanned!(span=> ::std::borrow::ToOwned::to_owned(::core::convert::AsRef::<str>::as_ref(&#ts)))
+            } else {
+                ts
+            };
             return Out::plain(quote_spanned!(span=> #kt::safe!(#value, |#it| #ts)), read.ty.nullable());
         }
         self.property_read(recv, name, loc)
@@ -1841,7 +1848,13 @@ impl Gen<'_, '_> {
                 Out::plain(ts, ty)
             }
             BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div | BinaryOp::Rem => {
-                if op == BinaryOp::Add && (self.peek_ty(lhs).is_string() || self.peek_ty(rhs).is_string()) {
+                // (a list plus a string is the list with it, `events.value + line`: Kotlin's `List.plus(element)`)
+                let lhs_collection =
+                    matches!(self.peek_ty(lhs).read_only().unwrap_or(self.peek_ty(lhs)), Ty::List(_) | Ty::Set(_));
+                if op == BinaryOp::Add
+                    && !lhs_collection
+                    && (self.peek_ty(lhs).is_string() || self.peek_ty(rhs).is_string())
+                {
                     // String concatenation: Kotlin's `toString()` of what is added.
                     let mut pieces = Vec::new();
                     self.concat_pieces(lhs, &mut pieces);
@@ -1870,6 +1883,20 @@ impl Gen<'_, '_> {
                         _ => quote_spanned!(span=> #kt::KtList::minus_element(&#a, #b)),
                     };
                     return Out::plain(ts, ty);
+                }
+                // A map plus a pair (`likes + (item to n)`) or minus a key: a new read-only map (Kotlin's
+                // `Map.plus(pair)`, `Map.minus(key)`).
+                let map_ty = lhs_ty.read_only().unwrap_or(lhs_ty);
+                if matches!(op, BinaryOp::Add | BinaryOp::Sub)
+                    && let Ty::Map(k, v) = map_ty
+                {
+                    let a = self.expr(lhs).ts;
+                    let b = self.expr(rhs).ts;
+                    let ts = match op {
+                        BinaryOp::Add => quote_spanned!(span=> #kt::KtMapExt::plus(&#a, #b)),
+                        _ => quote_spanned!(span=> #kt::KtMapExt::minus(&#a, #b)),
+                    };
+                    return Out::plain(ts, Ty::Map(k, v));
                 }
                 let (a, b) = self.numeric_operands(lhs, rhs);
                 let ty = if a.ty == Ty::Unknown || (b.ty.is_float() && !a.ty.is_float()) {
@@ -2285,7 +2312,9 @@ impl Gen<'_, '_> {
                 self.joined(&tys, super::stmt::Tail::Value(Want::default())).0
             }
             ExprKind::Member { receiver, safe, name } => {
-                if let ExprKind::Number(_) = &receiver.kind {
+                // (a number's, or a numeric value's — `height.dp` of a local `Float` —: what Overloads go by,
+                // `width(height.dp)` beside `width(IntrinsicSize)`)
+                if matches!(&receiver.kind, ExprKind::Number(_)) || (!*safe && self.peek_ty(receiver).is_number()) {
                     match name.name.as_str() {
                         "dp" => return Ty::named("Dp"),
                         "sp" | "em" => return Ty::named("TextUnit"),

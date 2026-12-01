@@ -170,3 +170,36 @@ fun TextFieldsSection() {
         FocusPropertiesDemo()
     }
 }
+
+// NumberField (KompozR's, in Material's look): an Int's within 1..99, and a Double's in half steps with a unit;
+// − and + held step on, Up and Down step from the keyboard, the text typed becomes the value as the field is left.
+@Composable
+fun NumberFieldSection() {
+    var quantity by remember { mutableStateOf(1) }
+    var weight by remember { mutableStateOf(2.5) }
+    Section("NumberField · OutlinedNumberField") {
+        NumberField(value = quantity, onValueChange = { quantity = it }, valueRange = 1..99, label = { Text("Adet") },
+                    modifier = Modifier.fillMaxWidth())
+        OutlinedNumberField(value = weight, onValueChange = { weight = it }, valueRange = 0.0..20.0, step = 0.5, suffix = { Text("kg") },
+                            label = { Text("Ağırlık") }, modifier = Modifier.fillMaxWidth())
+        Text("$quantity adet, toplam ${quantity * weight} kg", style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+// A phone number in a mask (MaskVisualTransformation), and a one-time code in boxes (a code pasted fills them all).
+@Composable
+fun CodeFieldsSection() {
+    var phone by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var verified by remember { mutableStateOf("") }
+    Section("MaskVisualTransformation · OtpField") {
+        TextField(value = phone, onValueChange = { phone = it }, label = { Text("Telefon") },
+                  visualTransformation = MaskVisualTransformation("(###) ### ## ##"),
+                  keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
+        OtpField(value = code, onValueChange = {
+            code = it
+            verified = ""
+        }, length = 6, onComplete = { verified = it })
+        Text(if (verified.isEmpty()) "Kodu girin" else "Doğrulandı: $verified", style = MaterialTheme.typography.bodyMedium)
+    }
+}

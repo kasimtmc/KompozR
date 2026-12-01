@@ -26,6 +26,7 @@ pub struct Placeholder {
 
 impl Placeholder {
     /// An unspecified width or height panics (as Compose's).
+    /// Kotlin: `Placeholder(width: TextUnit, height: TextUnit, placeholderVerticalAlign: PlaceholderVerticalAlign)`
     pub fn new(width: TextUnit, height: TextUnit, placeholder_vertical_align: PlaceholderVerticalAlign) -> Placeholder {
         assert!(width.is_specified(), "kompoz: width cannot be TextUnit.Unspecified");
         assert!(height.is_specified(), "kompoz: height cannot be TextUnit.Unspecified");

@@ -312,6 +312,8 @@ impl AwaitPointerEventScope {
     }
 
     /// `.await`s the next event in `pass` (Compose's `awaitPointerEvent(pass)`).
+    ///
+    /// Kotlin: `awaitPointerEvent(pass: PointerEventPass): PointerEvent`
     pub fn await_pointer_event_with(&self, pass: PointerEventPass) -> AwaitPointerEvent {
         AwaitPointerEvent { handler: self.handler.clone(), pass, awaiter: None }
     }

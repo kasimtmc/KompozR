@@ -24,23 +24,27 @@ pub enum IntrinsicSize {
 impl Modifier {
     /// As wide as its content's min or max intrinsic width at the incoming max height, within the incoming
     /// constraints (Compose's `width(intrinsicSize)`).
+    /// Kotlin: `width(intrinsicSize: IntrinsicSize)`
     fn width_intrinsic(self, intrinsic_size: IntrinsicSize) -> Modifier {
         self.then_element(IntrinsicElement { side: Side::Width, size: intrinsic_size, enforce_incoming: true })
     }
 
     /// As high as its content's min or max intrinsic height at the incoming max width, within the incoming
     /// constraints (Compose's `height(intrinsicSize)`).
+    /// Kotlin: `height(intrinsicSize: IntrinsicSize)`
     fn height_intrinsic(self, intrinsic_size: IntrinsicSize) -> Modifier {
         self.then_element(IntrinsicElement { side: Side::Height, size: intrinsic_size, enforce_incoming: true })
     }
 
     /// Exactly as wide as its content's intrinsic width, whatever the incoming constraints (Compose's
     /// `requiredWidth(intrinsicSize)`).
+    /// Kotlin: `requiredWidth(intrinsicSize: IntrinsicSize)`
     fn required_width_intrinsic(self, intrinsic_size: IntrinsicSize) -> Modifier {
         self.then_element(IntrinsicElement { side: Side::Width, size: intrinsic_size, enforce_incoming: false })
     }
 
     /// Exactly as high as its content's intrinsic height (Compose's `requiredHeight(intrinsicSize)`).
+    /// Kotlin: `requiredHeight(intrinsicSize: IntrinsicSize)`
     fn required_height_intrinsic(self, intrinsic_size: IntrinsicSize) -> Modifier {
         self.then_element(IntrinsicElement { side: Side::Height, size: intrinsic_size, enforce_incoming: false })
     }

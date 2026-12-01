@@ -1,8 +1,7 @@
-// What the showcase's parts share (the C++ showcase's showcase.hpp and common.cpp): a section card, a desktop note,
+// What the showcase's parts share: the routes, a section card, a desktop note,
 // the theme animation, test colors, and the switch that outlines what recomposes.
 
-// The screens, as type-safe routes (named, so the addresses read "item/42", "list/all"): the C++ showcase's
-// `namespace routes` (a package has no namespace of its own: `Home`, not the C++'s `routes::Home()`).
+// The screens, as type-safe routes (named, so the addresses read "item/42", "list/all").
 @Serializable @SerialName("home") object Home
 
 // The list and its items: a nested graph.
@@ -19,10 +18,23 @@
 // BottomSheetScaffold over a map.
 @Serializable @SerialName("places") object Places
 
-// Whether the recompose highlighter is on (the eye in the app bar). The C++ showcase's `traced` modifier, which
-// outlines a node with the highlighter while it is on, is used by the screens that come with stage 16 (and the
-// highlighter, Compose's recomposeHighlighter snippet, with them).
+// Whether the recompose highlighter is on (the eye in the app bar, the Görünüm menu's item).
 val LocalShowRekompozitions = compositionLocalOf { false }
+
+// Outlines a node with the recompose highlighter (Compose's recomposeHighlighter snippet) while the switch in the
+// header is on.
+@Composable
+fun traced(m: Modifier = Modifier): Modifier = if (LocalShowRekompozitions.current) m.recomposeHighlighter() else m
+
+// The likes of the list's items. It belongs to the "list" navigation graph, so the list and the
+// item screens share it, and it lives as long as the graph: through trips to other tabs too.
+class LikesViewModel : ViewModel() {
+    val likes: MutableStateFlow<Map<Int, Int>> = MutableStateFlow(emptyMap())  // item -> likes
+
+    fun like(item: Int) {
+        likes.update { all -> all + (item to (all[item] ?: 0) + 1) }
+    }
+}
 
 // Where the theme's colors come from: the app's own scheme, the system's accent color, or the
 // wallpaper. The library offers all three; the app (here its user) picks.

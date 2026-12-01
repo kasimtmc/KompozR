@@ -2161,6 +2161,8 @@ kompoz-navigation3/navigation3 kompozable SharedCats r crates/kompoz-navigation3
 kompoz-material3/navigation_bar kompozable ShortNavigationBarSample - crates/kompoz-material3/tests/navigation_bar.rs
 kompoz-material3/navigation_bar kompozable ShortNavigationBarWithHorizontalItemsSample - crates/kompoz-material3/tests/navigation_bar.rs
 * super ShouldPauseCallback - KtClassOf
+* kompozable ShowcaseOnPhone - examples/showcase/src/lib.rs
+* kompozable ShowcaseWindow r examples/showcase/src/lib.rs
 kompoz-runtime/runtime kompozable Shown r crates/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable ShowsDerived rrr crates/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable ShowsShared rrr crates/kompoz-runtime/tests/runtime.rs
@@ -3152,6 +3154,7 @@ kompoz-runtime/macros fn first_word rd crates/kompoz-runtime/tests/macros.rs
 * method flow_with_lifecycle rd crates/kompoz-lifecycle/src/repeat.rs Flow as LifecycleFlowExtensions
 * method focus_restorer d crates/kompoz-ui/src/focus/restorer.rs Modifier
 * method focusable dd crates/kompoz-foundation/src/focusable.rs Modifier as FocusableModifiers
+* fn font_file rddd crates/kompoz-text/src/font/font.rs
 * kompozable font_resource rddd crates/kompoz-resources/src/font.rs
 * method get_color_flow d crates/kompoz-colorpicker/src/controller.rs ColorPickerController
 * method get_or_create_owner rdddd crates/kompoz-lifecycle/src/viewmodel/store_provider.rs ViewModelStoreProvider

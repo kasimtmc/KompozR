@@ -507,6 +507,12 @@ impl KompozHost {
                 height_pixels: window_info.container_size.get().height,
             };
             let context = Context::new(configuration.clone(), metrics);
+            // (A window's: the caller's locals first, its own over them.)
+            let parent = parent_locals.as_ref().map(MutableState::get).unwrap_or_default();
+            // (The links the app is opened with are the app's, not a window's: a window of an app of windows —
+            // `singleWindowApplication` — sees the app's, where its NavHost takes them.)
+            let deep_links =
+                if parent.provides(&LocalDeepLinks) { parent.peek(&LocalDeepLinks) } else { deep_links.clone() };
             let values = [
                 LocalConfiguration.provides(configuration),
                 LocalActivity.provides(Some(activity.clone())),
@@ -549,8 +555,6 @@ impl KompozHost {
             let same_generation: fn(&u64, &u64) -> bool = |a, b| a == b;
             let g = generation.get();
             let saveable = saveable.clone();
-            // (A window's: the caller's locals first, its own over them.)
-            let parent = parent_locals.as_ref().map(MutableState::get).unwrap_or_default();
             kompozable_block!({
                 KompozitionLocalProviderContext(&parent, move || {
                     KompozitionLocalProvider(&values, move || {

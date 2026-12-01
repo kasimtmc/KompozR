@@ -1,12 +1,12 @@
-//! KompozR's showcase: the C++ Kompoz showcase (~/Projects/kompoz/examples/showcase) ported — its shell (main.cpp:
-//! the drawer, the navigation suite, the app bar, the snackbars, the NavHost of its screens), its Material screen
-//! (material/*: 27 sections, one under another) and its places screen (places/places.cpp), in Kotlin's syntax: `.kt`
-//! files read by `kompoz_file!`, in the C++ showcase's folders and files (showcase.hpp + common.cpp → `common.kt`,
-//! main.cpp → `main.kt`, material/*.cpp → `material/*.kt`, places/places.cpp → `places/places.kt`).
+//! KompozR's showcase: every component KompozR has, in an app as Compose apps are written — its shell (main.kt: the
+//! window's menu bar, the drawer, the navigation suite, the app bar that scrolls away, the snackbars, the NavHost of
+//! its screens), the home screen (home/), the list with its item screen and their ViewModel (list/), the components
+//! screen in groups (components/: state, layout, scrolling, graphics, drawing, input, text, platform, the libraries
+//! KompozR brings with their Compose originals' APIs), the Material screen (material/) and the places screen
+//! (places/) — in Kotlin's syntax: `.kt` files read by `kompoz_file!`, a module each.
 //!
-//! Rust here: `onAndroid` (what the C++ checks with `__ANDROID__`). The two indications the ripple section provides
-//! (the C++'s `Indication.Kind.StateLayer` and `LocalIndication provides false`) are Kotlin's, as Compose writes them:
-//! `object … : IndicationNodeFactory` creating a `Modifier.Node(), DrawModifierNode` of its own (material/sections.kt). The other screens (home, list, components) come with stage 16: until then their routes say so.
+//! Rust here: `onAndroid`, the program's title and window size, the window's and the phone's entries
+//! ([`ShowcaseWindow`], [`ShowcaseOnPhone`]), and what Kotlin's syntax doesn't translate yet (each says why).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -14,6 +14,9 @@ use kompoz::foundation::interaction::{
     DragInteraction, FocusInteraction, HoverInteraction, InteractionSource, PressInteraction,
 };
 pub mod shots;
+
+// The showcase's images and vectors (composeResources/), as Compose Multiplatform's `Res`.
+kompoz::prelude::compose_resources!();
 
 use kompoz::graphics::Color;
 use kompoz::graphics::vector::ImageVector;
@@ -67,7 +70,7 @@ mod controls {
     kompoz::kompoz_file!("src/material/controls.kt");
 }
 mod containers {
-    // (the C++'s rememberModalBottomSheetState, deprecated by material3 1.5.0-alpha20: Kotlin warns of it as Rust does)
+    // (rememberModalBottomSheetState, deprecated by material3 1.5.0-alpha20: Kotlin warns of it as Rust does)
     #![allow(deprecated)]
     use super::*;
     use kompoz::prelude::*;
@@ -85,19 +88,314 @@ mod places {
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/places/places.kt");
 }
+mod home {
+    use super::*;
+    use kompoz::prelude::*;
+    kompoz::kompoz_file!("src/home/home.kt");
+}
+mod list {
+    use super::*;
+    use kompoz::prelude::*;
+    use kompoz::ui::media_query::*;
+    use kompoz::ui::platform::HapticFeedbackType;
+    kompoz::kompoz_file!("src/list/list.kt");
+}
+mod components {
+    use super::*;
+    use kompoz::prelude::*;
+    kompoz::kompoz_file!("src/components/components.kt");
+}
+mod libraries {
+    use super::*;
+    use kompoz::prelude::*;
+    use kompoz::ui::focus::FocusRequester;
+    kompoz::kompoz_file!("src/components/libraries.kt");
+}
+mod state {
+    use super::*;
+    use kompoz::prelude::*;
+    use kompoz::ui::autofill::LocalAutofillManager;
+    use kompoz::ui::platform::HapticFeedbackType;
+    use kompoz::ui::semantics::ContentType;
+    kompoz::kompoz_file!("src/components/state.kt");
+}
+mod layout {
+    use super::*;
+    use kompoz::prelude::*;
+    use kompoz::ui::text::remember_text_measurer;
+    kompoz::kompoz_file!("src/components/layout.kt");
+}
+mod text {
+    use super::*;
+    use kompoz::foundation::text::InlineTextContent;
+    use kompoz::prelude::*;
+    use kompoz::text::{Placeholder, PlaceholderVerticalAlign};
+    use kompoz::ui::text::remember_text_measurer;
+    kompoz::kompoz_file!("src/components/text.kt");
+}
+mod drawing {
+    use super::*;
+    use kompoz::prelude::*;
+    use kompoz::ui::draw::{PointMode, remember_graphics_layer};
+    use kompoz::ui::platform::PointerIcon;
+    use kompoz::ui::text::remember_text_measurer;
+    kompoz::kompoz_file!("src/components/drawing.kt");
+}
+mod graphics {
+    use super::*;
+    use kompoz::animation_graphics::{animated_vector_resource, remember_animated_vector_painter};
+    use kompoz::graphics::colorspace::ColorSpaces;
+    use kompoz::prelude::*;
+    use kompoz::ui::draw::vector::RenderVectorGroup;
+    use kompoz::ui::draw::{BlurType, BlurredEdgeTreatment};
+    use kompoz::ui::graphics_context::ClipOp;
+    use kompoz::ui::layout::CompositingStrategy;
+    kompoz::kompoz_file!("src/components/graphics.kt");
+}
+mod scroll {
+    use super::*;
+    use kompoz::foundation::gestures::BringIntoViewSpec;
+    use kompoz::foundation::relocation::BringIntoViewRequester;
+    use kompoz::prelude::*;
+    use kompoz::ui::back::SwipeEdge;
+    use kompoz::ui::input::{PointerEvent, PointerEventPass, PointerEventType, PointerInputChange};
+    use kompoz::ui::platform::no_system_insets;
+    use kompoz::ui::text::remember_text_measurer;
+    kompoz::kompoz_file!("src/components/scroll.kt");
+}
+mod input {
+    use super::*;
+    use kompoz::prelude::*;
+    use kompoz::ui::draganddrop::{DragAndDropEvent, DragAndDropTarget};
+    use kompoz::ui::draw::{ContentDrawScope, DrawModifierNode};
+    use kompoz::ui::input::{PointerButton, PointerEventType, PointerKeyboardModifiers};
+    use kompoz::ui::platform::{TextToolbar, TextToolbarStatus};
+    use kompoz::ui::window::{Popup, PopupPositionProvider, PopupProperties};
+    use std::any::Any;
+    use std::rc::Rc;
+    kompoz::kompoz_file!("src/components/input.kt");
+}
 pub use common::*;
+pub use components::*;
 pub use containers::*;
 pub use controls::*;
+pub use drawing::*;
+pub use graphics::*;
+pub use home::*;
+pub use input::*;
+pub use layout::*;
+pub use libraries::*;
+pub use list::*;
 pub use main::*;
 pub use material::*;
 pub use navigation::*;
 pub use places::*;
+pub use scroll::*;
 pub use sections::*;
+pub use state::*;
+pub use text::*;
 pub use text_fields::*;
 
-/// Where the app runs, for what differs (a phone has no hardware keyboard): the C++ showcase's `kOnAndroid`.
+/// The images section's Painter of its own (an `object : Painter()`): four rings in the wheel's
+/// colors, 56 × 56 px by itself. Rust: Compose's `override fun DrawScope.onDraw()` has no alpha and color filter, which
+/// KompozR's `Painter::on_draw` is given.
+#[derive(Clone, Default)]
+pub struct RingsPainter {}
+
+#[allow(non_snake_case)]
+pub fn RingsPainter() -> RingsPainter {
+    RingsPainter {}
+}
+
+impl kompoz::ui::draw::Painter for RingsPainter {
+    fn intrinsic_size(&self) -> kompoz::graphics::Size {
+        kompoz::graphics::Size::new(56.0, 56.0)
+    }
+    fn on_draw(
+        &self,
+        scope: &mut kompoz::ui::draw::DrawScope<'_>,
+        _alpha: f32,
+        _color_filter: Option<&kompoz::graphics::ColorFilter>,
+    ) {
+        let size = scope.size();
+        for i in 0..4 {
+            scope.draw_circle_with(
+                hue_color(i * 5),
+                size.width / 2.0 - i as f32 * 7.0,
+                kompoz::graphics::Offset::new(size.width / 2.0, size.height / 2.0),
+                1.0,
+                kompoz::ui::draw::Fill,
+                None,
+                kompoz::ui::draw::DefaultBlendMode,
+            );
+        }
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+/// A VectorConfig that turns a group (`Turn`): its rotation `degrees`, every other value the
+/// group's own.
+pub struct Turn {
+    pub degrees: f32,
+}
+
+impl kompoz::ui::draw::vector::VectorConfig for Turn {
+    fn get_float(&self, property: kompoz::ui::draw::vector::VectorProperty, default_value: f32) -> f32 {
+        if property == kompoz::ui::draw::vector::VectorProperty::Rotation { self.degrees } else { default_value }
+    }
+}
+
+/// The configs RenderVectorGroup draws the ball's stripes with: "çizgiler" turned to `degrees`. Rust: Kotlin's
+/// `mapOf("çizgiler" to Turn(…))` isn't the `HashMap<String, Rc<dyn VectorConfig>>` RenderVectorGroup takes.
+pub fn turn_configs(
+    degrees: f32,
+) -> std::collections::HashMap<String, std::rc::Rc<dyn kompoz::ui::draw::vector::VectorConfig>> {
+    let turn: std::rc::Rc<dyn kompoz::ui::draw::vector::VectorConfig> = std::rc::Rc::new(Turn { degrees });
+    std::collections::HashMap::from([("çizgiler".to_string(), turn)])
+}
+
+/// The overscroll section's effect of its own (Compose's OffsetOverscrollEffect sample:
+/// OffsetOverscroll): past an end the content follows the finger a tenth of the way, and springs back once let go
+/// (sideways). Rust: Kotlin's `override suspend fun applyToFling(velocity, performFling: suspend (Velocity) ->
+/// Velocity)` doesn't translate.
+pub struct OffsetOverscroll {
+    scope: kompoz::coroutines::CoroutineScope,
+    offset: kompoz::animation::Animatable<f32, kompoz::animation::AnimationVector1D>,
+}
+
+impl PartialEq for OffsetOverscroll {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self, other)
+    }
+}
+
+/// An [`OffsetOverscroll`] whose snaps run in `scope`.
+pub fn offset_overscroll(
+    scope: kompoz::coroutines::CoroutineScope,
+) -> std::rc::Rc<dyn kompoz::foundation::overscroll::OverscrollEffect> {
+    std::rc::Rc::new(OffsetOverscroll { scope, offset: kompoz::animation::Animatable(0.0_f32) })
+}
+
+impl OffsetOverscroll {
+    fn snap(&self, to: f32) {
+        let offset = self.offset.clone();
+        self.scope.launch(async move { offset.snap_to(to).await });
+    }
+}
+
+impl kompoz::foundation::overscroll::OverscrollEffect for OffsetOverscroll {
+    fn apply_to_scroll(
+        &self,
+        delta: kompoz::graphics::Offset,
+        source: kompoz::ui::input::NestedScrollSource,
+        perform_scroll: &dyn Fn(kompoz::graphics::Offset) -> kompoz::graphics::Offset,
+    ) -> kompoz::graphics::Offset {
+        // The finger takes the offset back first.
+        let current = self.offset.peek();
+        let mut pre = 0.0;
+        if current.abs() > 0.5 && (delta.x > 0.0) != (current > 0.0) {
+            let next = current + delta.x;
+            let crosses = (next > 0.0) != (current > 0.0);
+            pre = if crosses { -current } else { delta.x };
+            self.snap(if crosses { 0.0 } else { next });
+        }
+        let used = perform_scroll(kompoz::graphics::Offset::new(delta.x - pre, delta.y));
+        let left = delta.x - pre - used.x;
+        if left.abs() > 0.5 && source == kompoz::ui::input::NestedScrollSource::UserInput {
+            self.snap(current + pre + left * 0.1);
+        }
+        kompoz::graphics::Offset::new(pre + used.x, used.y)
+    }
+
+    fn apply_to_fling(
+        &self,
+        velocity: kompoz::ui::unit::Velocity,
+        perform_fling: kompoz::foundation::overscroll::PerformFling,
+    ) -> kompoz::foundation::gestures::LocalFuture<'_, ()> {
+        let offset = self.offset.clone();
+        Box::pin(async move {
+            let used = perform_fling(velocity).await;
+            let spec = std::sync::Arc::new(kompoz::animation::SpringSpec::new(0.5, 400.0, None));
+            kompoz::runtime::named_args!(offset.animate_to(
+                0.0,
+                animation_spec = spec,
+                initial_velocity = (velocity.x - used.x) * 0.1
+            ))
+            .await;
+        })
+    }
+
+    fn is_in_progress(&self) -> bool {
+        self.offset.value() != 0.0
+    }
+
+    fn node(&self) -> kompoz::ui::modifier::DelegatableNode {
+        kompoz::ui::modifier::DelegatableNode::new(OffsetOverscrollNode(self.offset.clone()))
+    }
+}
+
+/// What [`OffsetOverscroll`] draws: its content moved by the offset.
+struct OffsetOverscrollNode(kompoz::animation::Animatable<f32, kompoz::animation::AnimationVector1D>);
+
+impl kompoz::ui::ModifierNode for OffsetOverscrollNode {
+    kompoz::ui::node_capabilities!(draw);
+}
+
+impl kompoz::ui::draw::DrawModifierNode for OffsetOverscrollNode {
+    fn draw(&mut self, scope: &mut kompoz::ui::draw::ContentDrawScope) {
+        let left = self.0.value();
+        scope.translate_with(left, 0.0, |s| s.draw_content());
+    }
+}
+
+/// A VelocityTracker shared by whoever holds it (Kotlin's object: the fling section's drag callbacks each add to
+/// the one tracker). Rust: KompozR's VelocityTracker is a value whose methods take `&mut self`, which a lambda's
+/// captured copy can't call.
+#[derive(Clone, Default)]
+pub struct SharedVelocityTracker {
+    tracker: std::rc::Rc<std::cell::RefCell<kompoz::ui::input::VelocityTracker>>,
+}
+
+#[allow(non_snake_case)]
+pub fn SharedVelocityTracker() -> SharedVelocityTracker {
+    SharedVelocityTracker::default()
+}
+
+impl SharedVelocityTracker {
+    pub fn add_position(&self, time_millis: i64, position: kompoz::graphics::Offset) {
+        self.tracker.borrow_mut().add_position(time_millis, position);
+    }
+    pub fn reset_tracking(&self) {
+        self.tracker.borrow_mut().reset_tracking();
+    }
+    pub fn calculate_velocity(&self) -> kompoz::ui::unit::Velocity {
+        self.tracker.borrow().calculate_velocity()
+    }
+}
+
+/// Where the app runs, for what differs (a phone has no hardware keyboard, nor a mouse to right-click with).
 pub const on_android: bool = cfg!(target_os = "android");
 
 // The showcase on Android: this library built as the app's `libshowcase.so` (a cdylib, by cargo-ndk from the Gradle
 // project in android/: `cargo xtask android`), its activity showing what the desktop program's window does.
-kompoz::android_app!(kompoz::platform::App::new("Kompoz Showcase"), ShowcaseApp);
+/// The app's title (its window's; its caches' and window class's name).
+pub const TITLE: &str = "KompozR Showcase";
+/// Its window's first size, dp.
+pub const WINDOW_WIDTH: f32 = 440.0;
+pub const WINDOW_HEIGHT: f32 = 900.0;
+
+/// The showcase in a desktop window (`singleWindowApplication`'s content): its menu bar the window's.
+#[kompoz::kompozable]
+pub fn ShowcaseWindow(window: kompoz::ui::window::FrameWindowScope) {
+    ShowcaseApp(window = Some(window));
+}
+
+/// The showcase where the app is the screen's (a phone: no window of its own, no menu bar).
+#[kompoz::kompozable]
+pub fn ShowcaseOnPhone() {
+    ShowcaseApp();
+}
+
+kompoz::android_app!(kompoz::platform::App::new(TITLE), ShowcaseOnPhone);

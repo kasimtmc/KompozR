@@ -50,7 +50,7 @@ pub fn Conversions(
                     Offset(0_f32, 0_f32),
                     Offset(1_f32, 1_f32),
                     path_effect = ::core::option::Option::Some(PathEffect::dash_path_effect(
-                        &::kompoz::runtime::kt::float_array_of([2_f32, 1_f32]),
+                        &(::kompoz::runtime::kt::float_array_of([2_f32, 1_f32]))[..],
                         0_f32,
                     )),
                 );

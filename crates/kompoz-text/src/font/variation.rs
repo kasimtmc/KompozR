@@ -158,8 +158,15 @@ impl FontVariation {
         assert!((-1000..=1000).contains(&value), "kompoz: 'GRAD' must be in -1000..1000");
         FontVariationSetting { tag: *b"GRAD", value: SettingValue::Int(value) }
     }
+    /// These settings (Compose's `FontVariation.Settings(vararg settings)`, the class's constructor): an axis set
+    /// twice panics.
+    /// Kotlin: `Settings(vararg settings: FontVariationSetting)`
+    pub fn settings_of(settings: impl IntoIterator<Item = FontVariationSetting>) -> FontVariationSettings {
+        FontVariationSettings::new(settings)
+    }
     /// A weight's and a style's settings (`wght`, `ital`) and then `settings` (Compose's
     /// FontVariation.Settings(weight, style, vararg settings)).
+    /// Kotlin: `Settings(weight: FontWeight, style: FontStyle, vararg settings: FontVariationSetting)`
     pub fn settings(
         weight: FontWeight,
         style: FontStyle,

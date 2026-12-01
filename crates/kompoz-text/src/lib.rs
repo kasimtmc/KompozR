@@ -64,7 +64,7 @@ pub use draw::{Glyph, GlyphColorKind, GlyphRun, GlyphSynthesis, TextDraw, TextRu
 pub use font::{
     DeviceFontFamilyName, Font, FontCollection, FontFamily, FontFamilyResolver, FontFamilyResolverImpl, FontFeature,
     FontId, FontListFontFamily, FontLoadingStrategy, FontRegistry, FontSource, FontStyle, FontSynthesis, FontVariation,
-    FontVariationSetting, FontVariationSettings, FontWeight, GenericFontFamily, Typeface, lerp_font_weight,
+    FontVariationSetting, FontVariationSettings, FontWeight, GenericFontFamily, Typeface, font_file, lerp_font_weight,
 };
 pub use input::{
     EditCommand, EditProcessor, EditingBuffer, MaskVisualTransformation, OffsetMapping, PasswordVisualTransformation,

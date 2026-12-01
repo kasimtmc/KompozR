@@ -121,7 +121,8 @@ pub(super) fn push_clip(r: &mut Renderer, rect: Rect) {
             // Edges go to the nearest pixel (rounding outwards would show a row of what scrolled past).
             let (left, top) = (on.left.round() as i32, on.top.round() as i32);
             let (right, bottom) = (on.right.round() as i32, on.bottom.round() as i32);
-            clip.scissor = IRect::new(left, top, (right - left).max(0), (bottom - top).max(0));
+            // (an endless clip — a lazy list's, a pull-to-refresh box's — rounds to i32's ends: its size saturates)
+            clip.scissor = IRect::new(left, top, right.saturating_sub(left).max(0), bottom.saturating_sub(top).max(0));
         }
         _ => {
             // Turned (or in perspective): the pixels it can reach, and the rect itself in the chain, its edges

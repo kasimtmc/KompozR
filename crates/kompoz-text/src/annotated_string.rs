@@ -117,6 +117,7 @@ pub struct AnnotatedString {
 
 impl AnnotatedString {
     /// Plain text.
+    /// Kotlin: `AnnotatedString(text: String)`
     pub fn new(text: impl Into<Arc<str>>) -> AnnotatedString {
         AnnotatedString::from_annotations(text, Vec::new())
     }

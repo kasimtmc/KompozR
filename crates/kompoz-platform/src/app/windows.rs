@@ -241,18 +241,33 @@ impl<P: Platform> AppWindows<P> {
             w.core.sync_window();
             w.core.set_virtual_clock(clock);
         }
-        // "@Title: command": to the window of that title (the root's script's, or a window's).
+        // "@Title: command": to the window of that title (the root's script's, or a window's); an app of windows'
+        // own commands (no title) to its first window.
         let mut forwards = self.app.take_script_forwards();
         for w in &mut self.windows {
             forwards.extend(w.core.take_script_forwards());
         }
+        // (the root of an app of windows held while its windows still have commands it handed them before to run:
+        // where they frame in step with it, never; on a display whose windows frame at their own pace, until they
+        // have)
+        let behind = self.windows.iter().any(|w| w.core.script_pending());
         for (title, command) in forwards {
             let title = title.trim();
+            if title.is_empty() {
+                match self.windows.first_mut() {
+                    Some(w) => w.core.run_script(&command),
+                    None => log(&format!("kompoz: script: '{command}': the app has no window")),
+                }
+                continue;
+            }
             match self.windows.iter_mut().find(|w| w.core.title() == title) {
                 Some(w) => w.core.run_script(&command),
                 None if self.app.title() == title => self.app.run_script(&command),
                 None => log(&format!("kompoz: script: no window titled '{title}'")),
             }
+        }
+        if self.app.is_application() {
+            self.app.hold_script(behind);
         }
         self.sync_trays();
     }

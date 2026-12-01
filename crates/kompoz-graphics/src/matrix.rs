@@ -23,6 +23,14 @@ fn sin_cos(degrees: f32) -> (f32, f32) {
     (r.sin() as f32, r.cos() as f32)
 }
 
+/// The identity (Compose's `Matrix()`).
+///
+/// Kotlin: `Matrix()`
+#[allow(non_snake_case)]
+pub fn Matrix() -> Matrix {
+    Matrix::IDENTITY
+}
+
 impl Matrix {
     pub const ScaleX: usize = 0;
     pub const SkewY: usize = 1;
@@ -172,6 +180,7 @@ impl Matrix {
         }
     }
 
+    /// Kotlin: `scale(x: Float = 1f, y: Float = 1f, z: Float = 1f)`
     pub fn scale(&mut self, x: f32, y: f32, z: f32) {
         for col in 0..4 {
             self.values[col] *= x;
@@ -180,6 +189,7 @@ impl Matrix {
         }
     }
 
+    /// Kotlin: `translate(x: Float = 0f, y: Float = 0f, z: Float = 0f)`
     pub fn translate(&mut self, x: f32, y: f32, z: f32) {
         for col in 0..4 {
             let v = self.get(3, col) + self.get(0, col) * x + self.get(1, col) * y + self.get(2, col) * z;

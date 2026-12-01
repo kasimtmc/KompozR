@@ -11,7 +11,7 @@ pub mod PressInteraction {
     use kompoz_graphics::Offset;
 
     /// A component was pressed at `press_position` (in it).
-    #[derive(Clone, Copy, Debug)]
+    #[derive(Clone, Copy, Debug, kompoz_runtime::KotlinProperties)]
     pub struct Press {
         id: InteractionId,
         pub press_position: Offset,

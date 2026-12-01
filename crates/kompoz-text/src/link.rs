@@ -87,6 +87,7 @@ impl LinkAnnotation {
         LinkAnnotation::url_with(url, None, None)
     }
     /// A URL, its styles and listener given.
+    /// Kotlin: `Url(url: String, styles: TextLinkStyles? = null, linkInteractionListener: LinkInteractionListener? = null)`
     pub fn url_with(
         url: impl Into<String>,
         styles: Option<TextLinkStyles>,
@@ -101,6 +102,16 @@ impl LinkAnnotation {
         link_interaction_listener: impl Fn(&LinkAnnotation) + Send + Sync + 'static,
     ) -> LinkAnnotation {
         LinkAnnotation::clickable_with(tag, None, Some(LinkInteractionListener::new(link_interaction_listener)))
+    }
+    /// A tagged stretch with styles of its own, its listener told of clicks (Compose's
+    /// `LinkAnnotation.Clickable(tag, styles) { … }`).
+    /// Kotlin: `Clickable(tag: String, styles: TextLinkStyles?, linkInteractionListener: LinkInteractionListener)`
+    pub fn clickable_styled(
+        tag: impl Into<String>,
+        styles: Option<TextLinkStyles>,
+        link_interaction_listener: impl Fn(&LinkAnnotation) + Send + Sync + 'static,
+    ) -> LinkAnnotation {
+        LinkAnnotation::clickable_with(tag, styles, Some(LinkInteractionListener::new(link_interaction_listener)))
     }
     /// A tagged stretch, its styles and listener given.
     pub fn clickable_with(

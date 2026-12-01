@@ -31,11 +31,10 @@ fun PlacesScreen(modifier: Modifier) {
                 }
             }
         },
-        // (The C++ showcase gives the scaffold Modifier.fillMaxSize() itself: the one its caller passes.)
         modifier = modifier, scaffoldState = state, sheetPeekHeight = 128.dp,
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            // (Compose draws in px: the C++ DrawScope's lengths, dp, are `.dp.toPx()` here)
+            // (Compose draws in px: its lengths, dp, are `.dp.toPx()` here)
             Canvas(modifier = Modifier.fillMaxSize()) {  // streets, a park and the sea
                 drawRect(cs.surfaceContainerHighest)
                 drawRect(Color(0x734F8FBF), topLeft = Offset(0f, size.height * 0.62f), size = Size(size.width, size.height * 0.38f))

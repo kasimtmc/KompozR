@@ -502,6 +502,8 @@ pub fn SweepGradientShader(center: Offset, colors: &[Color], color_stops: Option
 
 /// `image` from its top left, a pixel a pixel, going on past its edges as `tile_mode_x` says across and
 /// `tile_mode_y` down (Compose's ImageShader; Compose's defaults: `TileMode::Clamp` both ways).
+///
+/// Kotlin: `ImageShader(image: ImageBitmap, tileModeX: TileMode = TileMode.Clamp, tileModeY: TileMode = TileMode.Clamp)`
 pub fn ImageShader(image: ImageBitmap, tile_mode_x: TileMode, tile_mode_y: TileMode) -> Shader {
     Shader {
         data: Arc::new(ShaderData {
@@ -1007,6 +1009,8 @@ impl Brush {
     }
     /// Round `center` out to `radius` (Compose's Brush.radialGradient; Compose's defaults: `Offset::Unspecified`,
     /// the middle, and infinity, half the shorter side).
+    ///
+    /// Kotlin: `radialGradient(colors: List<Color>, center: Offset = Offset.Unspecified, radius: Float = Float.POSITIVE_INFINITY, tileMode: TileMode = TileMode.Clamp)`
     pub fn radial_gradient(colors: &[Color], center: Offset, radius: f32, tile_mode: TileMode) -> Brush {
         Brush::of(BrushKind::RadialGradient(RadialGradient {
             colors: colors.to_vec(),
@@ -1026,6 +1030,8 @@ impl Brush {
         Brush::of(BrushKind::RadialGradient(RadialGradient { colors, stops, center, radius, tile_mode }))
     }
     /// Round `center` (unspecified: the middle), clockwise from 3 o'clock (Compose's Brush.sweepGradient).
+    ///
+    /// Kotlin: `sweepGradient(colors: List<Color>, center: Offset = Offset.Unspecified)`
     pub fn sweep_gradient(colors: &[Color], center: Offset) -> Brush {
         Brush::of(BrushKind::SweepGradient(SweepGradient { center, colors: colors.to_vec(), stops: None }))
     }
@@ -1433,6 +1439,20 @@ fn encode_points(points: &[Offset]) -> Vec<f32> {
     points.iter().flat_map(|p| [p.x, p.y]).collect()
 }
 
+/// Compose's `Vertices(vertexMode, positions, textureCoordinates, colors, indices)`: [`Vertices::new`].
+///
+/// Kotlin: `Vertices(vertexMode: VertexMode, positions: List<Offset>, textureCoordinates: List<Offset>, colors: List<Color>, indices: List<Int>)`
+#[allow(non_snake_case)]
+pub fn Vertices(
+    vertex_mode: VertexMode,
+    positions: Vec<Offset>,
+    texture_coordinates: Vec<Offset>,
+    colors: Vec<Color>,
+    indices: Vec<i32>,
+) -> Vertices {
+    Vertices::new(vertex_mode, &positions, &texture_coordinates, &colors, &indices)
+}
+
 impl Vertices {
     /// Panics, as Compose throws, unless there are as many texture coordinates and colors as positions and every
     /// index is one of a position.
@@ -1538,6 +1558,22 @@ impl Default for ColorMatrix {
     fn default() -> ColorMatrix {
         ColorMatrix::IDENTITY
     }
+}
+
+/// A color matrix of `values`, four rows of five (Compose's `ColorMatrix(floatArrayOf(…))`; fewer: the rest the
+/// identity's).
+///
+/// Kotlin: `ColorMatrix(values: FloatArray)`
+#[allow(non_snake_case)]
+pub fn ColorMatrix(values: Vec<f32>) -> ColorMatrix {
+    ColorMatrix::from_slice(&values)
+}
+
+/// The identity color matrix (Compose's `ColorMatrix()`).
+///
+/// Kotlin: `ColorMatrix()`
+pub fn color_matrix_identity() -> ColorMatrix {
+    ColorMatrix::IDENTITY
 }
 
 impl ColorMatrix {

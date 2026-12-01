@@ -389,6 +389,8 @@ impl Path {
     }
 
     /// Its contours, moved by `offset`.
+    ///
+    /// Kotlin: `addPath(path: Path, offset: Offset = Offset.Zero)`
     pub fn add_path(&mut self, path: &Path, offset: Offset) {
         let mut moved = path.clone();
         moved.translate(offset);

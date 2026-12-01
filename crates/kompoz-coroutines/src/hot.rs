@@ -213,6 +213,10 @@ pub trait AsFlow<T: 'static> {
     fn debounce(&self, timeout: Duration) -> Flow<T> {
         self.as_flow().debounce(timeout)
     }
+    /// Kotlin: `debounce(timeoutMillis: Long)`
+    fn debounce_millis(&self, timeout_millis: i64) -> Flow<T> {
+        self.as_flow().debounce_millis(timeout_millis)
+    }
     fn flat_map_latest<R: 'static>(&self, transform: impl Fn(T) -> Flow<R> + 'static) -> Flow<R> {
         self.as_flow().flat_map_latest(transform)
     }
@@ -525,6 +529,7 @@ impl<T: Clone + 'static> AsFlow<T> for MutableSharedFlow<T> {
 }
 
 impl<T: Clone + 'static> MutableSharedFlow<T> {
+    /// Kotlin: `MutableSharedFlow(replay: Int = 0)`
     pub fn new(replay: usize) -> Self {
         MutableSharedFlow {
             flow: SharedFlow {

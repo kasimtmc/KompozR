@@ -508,6 +508,14 @@ impl ViewConfiguration {
     pub fn double_tap_min_time_millis(&self) -> i64 {
         self.double_tap_min_time.as_millis() as i64
     }
+    /// Compose's `touchSlop` property (the field's value): how far a pointer moves before it is a drag.
+    pub fn touch_slop(&self) -> f32 {
+        self.touch_slop
+    }
+    /// Compose's `maximumFlingVelocity` property (the field's value): the fastest fling, px/s.
+    pub fn maximum_fling_velocity(&self) -> f32 {
+        self.maximum_fling_velocity
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1479,6 +1487,19 @@ pub static LocalClipboardManager: KompozitionLocal<ClipboardManager> =
 pub static LocalCursorBlinkEnabled: KompozitionLocal<bool> = KompozitionLocal::new_static(|| true);
 /// The floating toolbar over selected text (Compose's LocalTextToolbar): the host's, which hands it to the
 /// platform; an app provides its own to draw it itself. Readers are told when it is another one.
+/// Text toolbars are the same when they are the same toolbar (an app's own given to `LocalTextToolbar`).
+impl PartialEq for dyn TextToolbar {
+    fn eq(&self, other: &dyn TextToolbar) -> bool {
+        std::ptr::addr_eq(self as *const dyn TextToolbar, other as *const dyn TextToolbar)
+    }
+}
+
+/// No system insets (the C++ Kompoz's `SystemInsets()`): what a part of the window away from its edges is given,
+/// `LocalSystemInsets provides noSystemInsets()`.
+pub fn no_system_insets() -> SystemInsetsHolder {
+    SystemInsetsHolder::default()
+}
+
 pub static LocalTextToolbar: KompozitionLocal<Rc<dyn TextToolbar>> =
     KompozitionLocal::with_policy(SnapshotMutationPolicy::new(same_text_toolbar), || {
         Rc::new(PlatformTextToolbar::new(PlatformHandle::default()))

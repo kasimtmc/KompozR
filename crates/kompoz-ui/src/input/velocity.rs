@@ -199,6 +199,14 @@ pub struct VelocityTracker {
     last_move_event_time_stamp: i64,
 }
 
+/// A tracker of nothing yet (Compose's `VelocityTracker()`).
+///
+/// Kotlin: `VelocityTracker()`
+#[allow(non_snake_case)]
+pub fn VelocityTracker() -> VelocityTracker {
+    VelocityTracker::new()
+}
+
 impl Default for VelocityTracker {
     fn default() -> Self {
         VelocityTracker::new()

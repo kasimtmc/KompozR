@@ -286,10 +286,10 @@ impl VectorConfig for NoConfig {}
 /// with the config of its name in `configs` (a path's cap, join, miter and fill type, a group's name, its own).
 #[kompozable(inline)]
 pub fn RenderVectorGroup(
-    group: VectorGroup,
+    group: impl Into<VectorGroup>,
     #[default(HashMap::new())] configs: HashMap<String, Rc<dyn VectorConfig>>,
 ) {
-    render_vector_group(&group, &configs);
+    render_vector_group(&group.into(), &configs);
 }
 
 /// [`RenderVectorGroup`] for plain code.

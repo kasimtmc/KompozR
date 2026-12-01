@@ -286,6 +286,31 @@ pub fn stopping() -> bool {
     STOPPING.load(Ordering::Relaxed)
 }
 
+/// The file a `file://` URI names (Coil's file URIs: a resource's `Res.getUri`), its `%XX` escapes decoded, a
+/// Windows drive's `/C:/…` without its first slash; none for anything else.
+fn file_uri_path(model: &str) -> Option<String> {
+    let rest = model.strip_prefix("file://")?;
+    let bytes = rest.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |b: u8| (b as char).to_digit(16);
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let (Some(h), Some(l)) = (bytes.get(i + 1).and_then(|b| hex(*b)), bytes.get(i + 2).and_then(|b| hex(*b)))
+        {
+            out.push((h * 16 + l) as u8);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    let path = String::from_utf8_lossy(&out).into_owned();
+    let windows_drive = path.as_bytes().get(2) == Some(&b':') && path.starts_with('/');
+    Some(if cfg!(windows) && windows_drive { path[1..].to_string() } else { path })
+}
+
 fn is_url(model: &str) -> bool {
     model.starts_with("http://") || model.starts_with("https://")
 }
@@ -342,7 +367,7 @@ pub fn load_now(model: &str, size: ImageRequestSize) -> Option<ImageBitmap> {
                 None => log(&format!("kompoz: no HTTP client in this build: {model}")),
             }
         } else {
-            bytes = read_file(model);
+            bytes = read_file(&file_uri_path(model).unwrap_or_else(|| model.to_string()));
         }
     }
     let Some(bytes) = bytes.filter(|b| !b.is_empty()) else {

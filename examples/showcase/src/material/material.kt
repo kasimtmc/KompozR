@@ -19,6 +19,8 @@ fun MaterialScreen(modifier: Modifier, colorSource: MutableState<ColorSource>, n
         ImeNestedScrollSection()
         FrameRateSection()
         TextFieldsSection()
+        NumberFieldSection()
+        CodeFieldsSection()
         AnimateItemSection()
         ButtonsSection()
         ChipsSection()

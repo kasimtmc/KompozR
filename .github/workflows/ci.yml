@@ -215,10 +215,11 @@ jobs:
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
           cargo test -p counter-kotlin --test headless
-      # The showcase (examples/showcase: the C++ showcase's shell and Material screen, its UI .kt files): each
-      # section composed; run headless through the Material tab page by page (light and dark, scales 1 and 2), its
-      # sections against the C++ showcase's pictures (examples/showcase/reference) outside the listed regions.
-      - name: The showcase, headless, against the C++ showcase's pictures
+      # The showcase (examples/showcase: KompozR's components in an app, its UI .kt files): each section composed,
+      # its shell, deep links and menu bar driven; run headless through its screens page by page (light and dark,
+      # scales 1 and 2), its parts against its approved pictures (examples/showcase/reference) outside the listed
+      # regions.
+      - name: The showcase, headless, against its approved pictures
         env:
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
@@ -242,10 +243,7 @@ jobs:
           path: |
             crates/kompoz-gpu/tests/golden/*.actual.png
             crates/kompoz-gpu/tests/golden/*.diff.png
-            target/tmp/showcase-shots/*/s*.png
-            target/tmp/showcase-shots/*/top*.png
-            target/tmp/showcase-shots/*/bottom*.png
-            target/tmp/showcase-shots/*/places*.png
+            target/tmp/showcase-shots/*/*.png
           if-no-files-found: ignore
 
   # The shaders' generated SPIR-V, MSL and WGSL are what the .slang sources compile to (cargo xtask shaders --check),
@@ -574,7 +572,7 @@ jobs:
   # The Windows platform on windows-latest (MSVC, the runner's own target): clippy for Windows' cfg; then on Mesa's
   # lavapipe as mesa-dist-win builds it for Windows (cached; registered as the system's Vulkan driver: the runner is
   # elevated, so the loader ignores VK_DRIVER_FILES; the runner's own driver has no surfaces) the workspace's tests
-  # (the showcase's against the C++ showcase's pictures too: its text in the showcase's fonts alone, KOMPOZ_FONTS),
+  # (the showcase's against its approved pictures too: its text in the showcase's fonts alone, KOMPOZ_FONTS),
   # and in real windows: the Counter and the Kotlin Counter (their shots the headless Counter's, pixel for pixel), the
   # showcase (its window's shots its headless run's), the app's several windows, and the Counter by CI's script as
   # the Linux display job runs it (its shots checked and kept). Everything on lavapipe runs with Vulkan's validation
@@ -787,10 +785,7 @@ jobs:
             target/tmp/counter-kotlin-windows-*/
             target/tmp/showcase-windows-*/
             target/tmp/win32-windows/
-            target/tmp/showcase-shots/*/s*.png
-            target/tmp/showcase-shots/*/top*.png
-            target/tmp/showcase-shots/*/bottom*.png
-            target/tmp/showcase-shots/*/places*.png
+            target/tmp/showcase-shots/*/*.png
           if-no-files-found: ignore
 
   # macOS on Apple silicon (the runner's paravirtual Apple GPU), Metal: kompoz-gpu's tests against the same goldens
@@ -920,10 +915,7 @@ jobs:
             shot.png
             crates/kompoz-gpu/tests/golden/*.actual.png
             crates/kompoz-gpu/tests/golden/*.diff.png
-            target/tmp/showcase-shots/*/s*.png
-            target/tmp/showcase-shots/*/top*.png
-            target/tmp/showcase-shots/*/bottom*.png
-            target/tmp/showcase-shots/*/places*.png
+            target/tmp/showcase-shots/*/*.png
             shots/
             target/tmp/macos-display/
             target/tmp/counter-macos-*/
