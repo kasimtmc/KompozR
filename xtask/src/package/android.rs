@@ -1,0 +1,75 @@
+//! `cargo xtask package android`: the app's debug APK (Gradle's `assembleDebug`, signed with the debug key as
+//! Gradle signs debug builds: installable with `adb install`, no identity of anyone's — Q7), its library for
+//! arm64-v8a (phones) and x86_64 (emulators, Chromebooks) or the `--abi`s given, as
+//! `<package>-<version>-android.apk`.
+//!
+//! The Gradle project: the app's own (`android/` beside its manifest: what `cargo xtask new --android` writes),
+//! else the showcase's (examples/showcase/android) hosting the crate's library (`-Pkompozr.crate`), for KompozR's
+//! own apps, with the app's id, name and version (`-Pkompozr.applicationId`, `kompozr.label`,
+//! `kompozr.versionName`). Gradle runs offline (what it needs in ~/.gradle) unless `--online`.
+
+use super::app::App;
+use super::{Options, copy, run_checked};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const DEFAULT_ABIS: [&str; 2] = ["arm64-v8a", "x86_64"];
+
+pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec<PathBuf>, String> {
+    let own = app.dir.join("android");
+    let (project, hosted) = if own.join("settings.gradle.kts").is_file() {
+        (own, false)
+    } else if app.in_kompozr {
+        (root.join("examples/showcase/android"), true)
+    } else {
+        return Err(format!(
+            "{}: no android/ Gradle project beside {} (`cargo xtask new --android` writes one)",
+            app.package,
+            app.manifest.display()
+        ));
+    };
+    let abis: Vec<String> = if o.abis.is_empty() { DEFAULT_ABIS.map(String::from).to_vec() } else { o.abis.clone() };
+    let gradlew = project.join(if cfg!(windows) { "gradlew.bat" } else { "gradlew" });
+    let mut gradle = Command::new(&gradlew);
+    gradle.current_dir(&project).arg("--no-daemon");
+    if !o.online {
+        gradle.arg("--offline");
+    }
+    gradle.arg("assembleDebug").arg(format!("-Pkompozr.abis={}", abis.join(",")));
+    if hosted {
+        gradle.arg(format!("-Pkompozr.crate={}", app.package));
+        if app.package != "showcase" {
+            gradle.arg(format!("-Pkompozr.applicationId={}", app.id));
+        }
+        gradle.arg(format!("-Pkompozr.label={}", app.name)).arg(format!("-Pkompozr.versionName={}", app.version));
+    }
+    if o.build {
+        run_checked(&mut gradle)?;
+    }
+    let built = project.join("app/build/outputs/apk/debug/app-debug.apk");
+    let apk = out.join(format!("{}-{}-android.apk", app.package, app.version));
+    copy(&built, &apk)?;
+    if o.check {
+        check(app, &apk, &abis)?;
+    }
+    Ok(vec![apk])
+}
+
+/// `--check`: the APK holds the app's library for each ABI, and its signature verifies (apksigner, the SDK's
+/// newest build tools; said where there are none).
+fn check(app: &App, apk: &Path, abis: &[String]) -> Result<(), String> {
+    let zip = crate::jar::Jar::open(apk)?;
+    let libraries = zip.names("lib/", ".so");
+    let library = |abi: &str| format!("lib/{abi}/lib{}.so", app.package.replace('-', "_"));
+    for abi in abis {
+        if !libraries.contains(&library(abi)) {
+            return Err(format!("{}: no {} (its libraries: {libraries:?})", apk.display(), library(abi)));
+        }
+    }
+    match crate::android::newest_build_tools(&crate::android::sdk().join("build-tools")) {
+        Some(tools) => run_checked(Command::new(tools.join("apksigner")).args(["verify", "--print-certs"]).arg(apk))?,
+        None => println!("package: no Android build tools with apksigner: the APK's signature isn't verified"),
+    }
+    println!("package: checked: {} holds {abis:?}'s libraries, signed", apk.display());
+    Ok(())
+}

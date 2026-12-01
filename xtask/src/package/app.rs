@@ -1,0 +1,324 @@
+//! The app a package is made of: its crate (`cargo metadata`: name, version, description, license, repository, its
+//! programs, its target directory) and what the desktops want to know of it, from its manifest's
+//! `[package.metadata.kompoz]` table:
+//!
+//! ```toml
+//! [package.metadata.kompoz]
+//! name = "KompozR Showcase"          # the name people see (default: the package's, capitalized)
+//! id = "dev.kompozr.showcase"        # reverse DNS: the .desktop file's, AppStream's, Flatpak's, the bundle's
+//! summary = "Every KompozR component" # one line (default: the description's first sentence)
+//! developer = "KompozR"              # (default: the id's domain)
+//! icons = ["windows/icon-16.png", "windows/icon-256.png"]  # square PNGs, any sizes (default: icons/*.png)
+//! categories = ["Development"]       # freedesktop's main categories (default: Utility)
+//! include = ["data"]                 # files and folders read beside the program
+//! licenses = ["fonts/OFL.txt"]       # the app's own license files shipped with it (besides its crates')
+//! ```
+//!
+//! The same table is what `cargo xtask new` writes, so a new app packages as the showcase does.
+
+use super::json::{self, Json};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Which app: a package of KompozR's workspace by name, or any crate by its manifest.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Which {
+    Package(String),
+    Manifest(PathBuf),
+}
+
+/// One of the app's icons: its size (square) and file.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Icon {
+    pub size: u32,
+    pub path: PathBuf,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct App {
+    pub package: String,
+    pub version: String,
+    pub description: String,
+    pub license: String,
+    pub repository: String,
+    pub homepage: String,
+    pub manifest: PathBuf,
+    /// The crate's folder.
+    pub dir: PathBuf,
+    /// Cargo's target directory for it (its workspace's).
+    pub target_dir: PathBuf,
+    /// The program shipped.
+    pub bin: String,
+    /// Whether it is a member of KompozR's own workspace (`-p` works from KompozR's root).
+    pub in_kompozr: bool,
+    pub name: String,
+    pub id: String,
+    pub summary: String,
+    pub developer: String,
+    pub icons: Vec<Icon>,
+    pub categories: Vec<String>,
+    pub includes: Vec<String>,
+    pub licenses: Vec<String>,
+}
+
+impl App {
+    /// The largest icon (the one a single icon is made of).
+    pub fn largest_icon(&self) -> Option<&Icon> {
+        self.icons.iter().max_by_key(|i| i.size)
+    }
+
+    /// `cargo` run for this app: from its folder, `--manifest-path` its manifest (so an app outside KompozR's
+    /// workspace builds in its own).
+    pub fn cargo(&self, subcommand: &str) -> Command {
+        let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+        command.current_dir(&self.dir).arg(subcommand).arg("--manifest-path").arg(&self.manifest);
+        command.args(["-p", &self.package]);
+        command
+    }
+}
+
+/// The app `which` is, with `bin` (else its program of its own name, else its only one).
+pub(crate) fn load(root: &Path, which: &Which, bin: Option<&str>) -> Result<App, String> {
+    let manifest = match which {
+        Which::Package(_) => root.join("Cargo.toml"),
+        Which::Manifest(path) => {
+            let path = if path.is_dir() { path.join("Cargo.toml") } else { path.clone() };
+            std::fs::canonicalize(&path).map_err(|e| format!("{}: {e}", path.display()))?
+        }
+    };
+    let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .current_dir(manifest.parent().unwrap_or(root))
+        .args(["metadata", "--format-version", "1", "--no-deps", "--manifest-path"])
+        .arg(&manifest)
+        .output()
+        .map_err(|e| format!("cargo metadata: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&output.stderr)));
+    }
+    let metadata = json::parse(&String::from_utf8_lossy(&output.stdout))?;
+    let in_kompozr = matches!(which, Which::Package(_))
+        || std::fs::canonicalize(root).ok().as_deref()
+            == metadata
+                .get("workspace_root")
+                .as_str()
+                .map(Path::new)
+                .and_then(|p| std::fs::canonicalize(p).ok())
+                .as_deref();
+    let package = metadata
+        .get("packages")
+        .as_array()
+        .iter()
+        .find(|p| match which {
+            Which::Package(name) => p.get("name").as_str() == Some(name),
+            Which::Manifest(_) => p.get("manifest_path").as_str().map(Path::new) == Some(manifest.as_path()),
+        })
+        .ok_or_else(|| match which {
+            Which::Package(name) => {
+                format!("{name}: no such package in KompozR's workspace (--manifest-path for another)")
+            }
+            Which::Manifest(path) => format!("{}: no package there", path.display()),
+        })?;
+    let target_dir =
+        PathBuf::from(metadata.get("target_directory").as_str().ok_or("cargo metadata: no target_directory")?);
+    from_metadata(package, target_dir, in_kompozr, bin)
+}
+
+/// The app of a package of `cargo metadata`.
+fn from_metadata(p: &Json, target_dir: PathBuf, in_kompozr: bool, bin: Option<&str>) -> Result<App, String> {
+    let text = |key: &str| p.get(key).as_str().unwrap_or_default().to_string();
+    let package = text("name");
+    let manifest = PathBuf::from(text("manifest_path"));
+    let dir = manifest.parent().map(Path::to_path_buf).unwrap_or_default();
+    let bins: Vec<String> = p
+        .get("targets")
+        .as_array()
+        .iter()
+        .filter(|t| t.get("kind").strings().iter().any(|k| k == "bin"))
+        .filter_map(|t| t.get("name").as_str().map(String::from))
+        .collect();
+    let bin = match bin {
+        Some(b) if bins.iter().any(|n| n == b) => b.to_string(),
+        Some(b) => return Err(format!("{package} has no program {b} (its programs: {bins:?})")),
+        None => bins
+            .iter()
+            .find(|n| **n == package)
+            .or_else(|| bins.first())
+            .cloned()
+            .ok_or_else(|| format!("{package} has no program to ship"))?,
+    };
+    let kompoz = p.get("metadata").get("kompoz");
+    let meta = |key: &str| kompoz.get(key).as_str().map(String::from);
+    let description = text("description");
+    // (KompozR's own apps are KompozR's; any other app names itself: an id is its publisher's)
+    let id = match meta("id") {
+        Some(id) => id,
+        None if in_kompozr => format!("dev.kompozr.{}", package.replace('-', "_")),
+        None => {
+            return Err(format!(
+                "{package}: no app id: set [package.metadata.kompoz] id = \"<reverse DNS: com.example.{}>\" in {}",
+                package.replace('-', "_"),
+                manifest.display()
+            ));
+        }
+    };
+    validate_id(&id)?;
+    let name = meta("name").unwrap_or_else(|| capitalized(&package));
+    let summary = meta("summary").unwrap_or_else(|| first_sentence(&description, &name));
+    let developer = meta("developer").unwrap_or_else(|| developer_of(&id));
+    let icon_paths: Vec<String> = match kompoz.get("icons") {
+        Json::Array(_) => kompoz.get("icons").strings(),
+        _ => default_icons(&dir),
+    };
+    let mut icons = Vec::new();
+    for path in icon_paths {
+        let full = dir.join(&path);
+        let bytes = std::fs::read(&full).map_err(|e| format!("{}: {e} (an icon)", full.display()))?;
+        let (width, height) = png_size(&bytes).ok_or_else(|| format!("{}: not a PNG", full.display()))?;
+        if width != height {
+            return Err(format!("{}: an icon must be square ({width}×{height})", full.display()));
+        }
+        icons.push(Icon { size: width, path: full });
+    }
+    icons.sort_by_key(|i| i.size);
+    icons.dedup_by_key(|i| i.size);
+    let mut categories = kompoz.get("categories").strings();
+    if categories.is_empty() {
+        categories.push("Utility".into());
+    }
+    Ok(App {
+        version: text("version"),
+        license: text("license"),
+        repository: text("repository"),
+        homepage: p.get("homepage").as_str().map(String::from).unwrap_or_else(|| text("repository")),
+        description,
+        manifest,
+        dir,
+        target_dir,
+        bin,
+        in_kompozr,
+        name,
+        id,
+        summary,
+        developer,
+        icons,
+        categories,
+        includes: kompoz.get("include").strings(),
+        licenses: kompoz.get("licenses").strings(),
+        package,
+    })
+}
+
+/// A reverse-DNS id as AppStream and Flatpak take it: at least three parts of letters, digits and `_` (`-` only
+/// outside the last), none starting with a digit.
+pub(crate) fn validate_id(id: &str) -> Result<(), String> {
+    let parts: Vec<&str> = id.split('.').collect();
+    let part_ok = |p: &&str| {
+        !p.is_empty()
+            && !p.starts_with(|c: char| c.is_ascii_digit())
+            && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    };
+    if parts.len() >= 3 && parts.iter().all(part_ok) && !parts[parts.len() - 1].contains('-') && id.len() <= 255 {
+        Ok(())
+    } else {
+        Err(format!(
+            "{id}: not an app id (reverse DNS of three parts or more, letters, digits and _: dev.example.my_app); set \
+             [package.metadata.kompoz] id"
+        ))
+    }
+}
+
+fn capitalized(package: &str) -> String {
+    package
+        .split(['-', '_'])
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            let mut chars = w.chars();
+            chars.next().map(|c| c.to_uppercase().chain(chars).collect::<String>()).unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A summary from a description: its first sentence (to a `.`, `:` or `;`), else the name.
+fn first_sentence(description: &str, name: &str) -> String {
+    let first = description.split(['.', ':', ';', '(']).next().unwrap_or("").trim();
+    if first.is_empty() { name.to_string() } else { first.to_string() }
+}
+
+/// A developer's name from an id: its domain's name (`dev.kompozr.showcase` → `kompozr`).
+fn developer_of(id: &str) -> String {
+    id.split('.').nth(1).unwrap_or(id).to_string()
+}
+
+/// The icons by convention where none are named: `icons/*.png`, else `windows/icon-*.png`.
+fn default_icons(dir: &Path) -> Vec<String> {
+    for (folder, prefix) in [("icons", ""), ("windows", "icon-")] {
+        let Ok(entries) = std::fs::read_dir(dir.join(folder)) else { continue };
+        let mut found: Vec<String> = entries
+            .flatten()
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|n| n.starts_with(prefix) && n.ends_with(".png"))
+            .map(|n| format!("{folder}/{n}"))
+            .collect();
+        if !found.is_empty() {
+            found.sort();
+            return found;
+        }
+    }
+    Vec::new()
+}
+
+/// A PNG's width and height (its IHDR).
+pub(crate) fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
+    if bytes.get(..8)? != b"\x89PNG\r\n\x1a\n" || bytes.get(12..16)? != b"IHDR" {
+        return None;
+    }
+    let width = u32::from_be_bytes(bytes.get(16..20)?.try_into().ok()?);
+    let height = u32::from_be_bytes(bytes.get(20..24)?.try_into().ok()?);
+    Some((width, height))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_are_checked() {
+        assert!(validate_id("dev.kompozr.showcase").is_ok());
+        assert!(validate_id("io.github.some-one.my_app").is_ok());
+        assert!(validate_id("showcase").is_err());
+        assert!(validate_id("dev.kompozr.my-app").is_err());
+        assert!(validate_id("dev.1kompozr.app").is_err());
+    }
+
+    #[test]
+    fn defaults_come_from_the_package() {
+        assert_eq!(capitalized("my-new_app"), "My New App");
+        assert_eq!(first_sentence("KompozR's showcase: every component", "x"), "KompozR's showcase");
+        assert_eq!(first_sentence("", "Name"), "Name");
+        assert_eq!(developer_of("dev.kompozr.showcase"), "kompozr");
+    }
+
+    #[test]
+    fn metadata_gives_the_app() {
+        let dir = std::env::temp_dir().join(format!("kompoz-app-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("icons")).unwrap();
+        let picture = crate::png::Picture { width: 32, height: 32, rgba: vec![0; 32 * 32 * 4] };
+        std::fs::write(dir.join("icons/icon-32.png"), crate::png::encode(&picture)).unwrap();
+        let manifest = dir.join("Cargo.toml").to_string_lossy().replace('\\', "\\\\");
+        let text = format!(
+            r#"{{"name": "my-app", "version": "1.2.3", "description": "Mine. Really.", "license": "MIT",
+               "repository": null, "manifest_path": "{manifest}",
+               "targets": [{{"kind": ["lib"], "name": "my_app"}}, {{"kind": ["bin"], "name": "my-app"}}],
+               "metadata": {{"kompoz": {{"id": "org.example.my_app", "categories": ["Game"]}}}}}}"#
+        );
+        let app = from_metadata(&json::parse(&text).unwrap(), dir.join("target"), false, None).unwrap();
+        assert_eq!((app.bin.as_str(), app.name.as_str(), app.summary.as_str()), ("my-app", "My App", "Mine"));
+        assert_eq!(app.id, "org.example.my_app");
+        assert_eq!(app.icons, vec![Icon { size: 32, path: dir.join("icons/icon-32.png") }]);
+        assert_eq!(app.categories, vec!["Game".to_string()]);
+        assert!(from_metadata(&json::parse(&text).unwrap(), dir.join("target"), false, Some("other")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

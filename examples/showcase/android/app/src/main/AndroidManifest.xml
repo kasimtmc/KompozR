@@ -16,7 +16,7 @@
     <application
         android:enableOnBackInvokedCallback="true"
         android:icon="@drawable/ic_launcher"
-        android:label="KompozR"
+        android:label="${kompozrLabel}"
         android:theme="@style/KompozTheme">
 
         <!-- configChanges keeps the activity (and the app in it) across rotation, the window's size, the density,

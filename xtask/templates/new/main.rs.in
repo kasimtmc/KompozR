@@ -1,0 +1,13 @@
+//! {{title}} as a desktop (or web) program: one window showing the app.
+//!
+//! ```text
+//! cargo run
+//! KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 30; shot shot.png; quit" cargo run    (without a display)
+//! ```
+
+use kompoz::prelude::*;
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    App::new({{crate}}::TITLE).size(480.dp(), 640.dp()).run({{crate}}::App)
+}

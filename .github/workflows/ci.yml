@@ -989,6 +989,52 @@ jobs:
             target/web-test/webview-check/browser.log
           if-no-files-found: ignore
 
+  # The showcase's Linux packages on every run (`cargo xtask package linux --check`: the .tar.gz, the AppImage and
+  # the Flatpak made, then each run headless by a script as a user gets it; the desktop entry and AppStream metadata
+  # validated), and `cargo xtask new` for real: a Kotlin-syntax app and a Rust one made outside the workspace, built,
+  # run headless (a click changing the shot) and packaged from their own manifest.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Vulkan on lavapipe, fonts, Flatpak's tools, the desktop files' validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers fonts-dejavu-core \
+            libfontconfig1 flatpak flatpak-builder desktop-file-utils appstream
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      # (org.freedesktop.Platform and its SDK, installed for the user by flatpak-builder: a gigabyte, kept)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/flatpak
+          key: flatpak-freedesktop-26.08
+      - name: cargo xtask package linux --flatpak --check
+        run: cargo xtask package linux --flatpak --check --out dist
+      - name: cargo xtask new, built, run and packaged
+        env:
+          KOMPOZ_NEW_APP_TEST: "1"
+        run: cargo test -p xtask --test new_app -- --nocapture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: showcase-linux-packages
+          path: |
+            dist/*.tar.gz
+            dist/*.AppImage
+            dist/*.flatpak
+          if-no-files-found: error
+
+  # The other platforms' packages (Windows, macOS, Android, the web) by hand: the release workflow's jobs as a dry
+  # run (its packages kept as artifacts; a release only ever from a pushed tag).
+  packages:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/release.yml
+    # (what the called workflow's jobs may ask for, its release job's included: a called workflow can't be given
+    # less than it declares; that job runs only on a pushed tag, never from here)
+    permissions:
+      contents: write
+
   # The VS Code extension: its unit and grammar tests, and its package (kept as an artifact; publishing is by hand).
   vscode:
     runs-on: ubuntu-latest

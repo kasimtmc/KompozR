@@ -34,7 +34,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: cargo xtask windows-dist <package> [--target <triple>] [--profile <name>] [--bin <name>]… \
+const USAGE: &str = "usage: cargo xtask windows-dist <package> [--manifest-path <Cargo.toml>] [--target <triple>] [--profile <name>] [--bin <name>]… \
                      [--include <path>]… [--license <path>]… [--lavapipe <mesa-dist-win dir>] [--vulkan-loader \
                      <vulkan-1.dll or dir>] [--no-software-driver] [--no-build] [--out <dir>]";
 
@@ -50,6 +50,8 @@ const VULKAN_LOADER: &str = include_str!("../windows-dist/vulkan-loader.txt");
 #[derive(Debug, Default, PartialEq)]
 struct Options {
     package: String,
+    /// The app's manifest where it isn't a package of KompozR's workspace (`cargo xtask package`'s apps).
+    manifest: Option<PathBuf>,
     target: Option<String>,
     profile: String,
     bins: Vec<String>,
@@ -68,6 +70,7 @@ fn parse_options(args: &[&str]) -> Result<Options, String> {
     while i < args.len() {
         let value = |i: usize| args.get(i + 1).map(|s| s.to_string()).ok_or_else(|| format!("{}: a value", args[i]));
         match args[i] {
+            "--manifest-path" => o.manifest = Some(value(i)?.into()),
             "--target" => o.target = Some(value(i)?),
             "--profile" => o.profile = value(i)?,
             "--bin" => o.bins.push(value(i)?),
@@ -109,7 +112,7 @@ fn parse_options(args: &[&str]) -> Result<Options, String> {
 }
 
 /// The default target: this Windows host's, else MinGW's x86-64 (the cross build from Linux).
-fn default_target() -> String {
+pub(crate) fn default_target() -> String {
     if cfg!(windows) {
         let arch = if cfg!(target_arch = "aarch64") { "aarch64" } else { "x86_64" };
         let env = if cfg!(target_env = "gnu") { "gnu" } else { "msvc" };
@@ -129,7 +132,8 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let machine = pe::machine_of_arch(&arch).ok_or_else(|| format!("{target}: an architecture this doesn't know"))?;
     let msvc = target.ends_with("-msvc");
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let (package_dir, version) = package_of(&cargo, root, &o.package)?;
+    let manifest = o.manifest.as_deref();
+    let (package_dir, version) = package_of(&cargo, root, manifest, &o.package)?;
 
     if o.software_driver && (o.lavapipe.is_none() || o.vulkan_loader.is_none()) {
         return Err(format!(
@@ -141,7 +145,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     }
 
     // The program.
-    let target_dir = target_dir(root);
+    let target_dir = target_dir(&cargo, root, manifest)?;
     if o.build {
         build(&cargo, root, &o, &target, msvc)?;
     }
@@ -260,7 +264,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         let name = source.file_name().ok_or_else(|| format!("--license {license}: no file name"))?;
         copy(&source, &licenses.join(&o.package).join(name))?;
     }
-    let crates = crate_licenses(&cargo, root, &o.package, &target, &licenses.join("crates"))?;
+    let crates = crate_licenses(&cargo, root, manifest, &o.package, &target, &licenses.join("crates"))?;
 
     // What is in the folder.
     let notice = notice_text(&o, &version, shipped_driver.as_ref().map(|(v, _)| v.as_str()), &crates);
@@ -274,11 +278,25 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+/// `cargo <subcommand>` for the package: in KompozR's workspace, or `--manifest-path` its manifest's.
+pub(crate) fn cargo_for(cargo: &std::ffi::OsStr, root: &Path, manifest: Option<&Path>, subcommand: &str) -> Command {
+    let mut command = Command::new(cargo);
+    command.current_dir(manifest.and_then(Path::parent).unwrap_or(root)).arg(subcommand);
+    if let Some(manifest) = manifest {
+        command.arg("--manifest-path").arg(manifest);
+    }
+    command
+}
+
 /// The package's directory and version (`cargo pkgid`).
-fn package_of(cargo: &std::ffi::OsStr, root: &Path, package: &str) -> Result<(PathBuf, String), String> {
-    let output = Command::new(cargo)
-        .current_dir(root)
-        .args(["pkgid", "-p", package])
+fn package_of(
+    cargo: &std::ffi::OsStr,
+    root: &Path,
+    manifest: Option<&Path>,
+    package: &str,
+) -> Result<(PathBuf, String), String> {
+    let output = cargo_for(cargo, root, manifest, "pkgid")
+        .args(["-p", package])
         .output()
         .map_err(|e| format!("cargo pkgid: {e}"))?;
     if !output.status.success() {
@@ -315,18 +333,28 @@ fn parse_pkgid(id: &str) -> Option<(PathBuf, String)> {
     Some((PathBuf::from(path), version.to_string()))
 }
 
-/// Cargo's target directory.
-fn target_dir(root: &Path) -> PathBuf {
-    match std::env::var_os("CARGO_TARGET_DIR").filter(|v| !v.is_empty()) {
-        Some(dir) => std::env::current_dir().map(|cwd| cwd.join(&dir)).unwrap_or_else(|_| PathBuf::from(dir)),
-        None => root.join("target"),
+/// Cargo's target directory for the package (`cargo metadata`'s: CARGO_TARGET_DIR, the configuration's, or its
+/// workspace's `target`).
+fn target_dir(cargo: &std::ffi::OsStr, root: &Path, manifest: Option<&Path>) -> Result<PathBuf, String> {
+    let output = cargo_for(cargo, root, manifest, "metadata")
+        .args(["--format-version", "1", "--no-deps"])
+        .output()
+        .map_err(|e| format!("cargo metadata: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&output.stderr)));
     }
+    let metadata = crate::package::json::parse(&String::from_utf8_lossy(&output.stdout))?;
+    metadata
+        .get("target_directory")
+        .as_str()
+        .map(PathBuf::from)
+        .ok_or_else(|| "cargo metadata: no target_directory".into())
 }
 
 /// `cargo build` of the binaries; for MSVC with the C runtime linked in.
 fn build(cargo: &std::ffi::OsStr, root: &Path, o: &Options, target: &str, msvc: bool) -> Result<(), String> {
-    let mut command = Command::new(cargo);
-    command.current_dir(root).args(["build", "--target", target, "--profile", &o.profile, "-p", &o.package]);
+    let mut command = cargo_for(cargo, root, o.manifest.as_deref(), "build");
+    command.args(["--target", target, "--profile", &o.profile, "-p", &o.package]);
     for bin in &o.bins {
         command.args(["--bin", bin]);
     }
@@ -487,7 +515,7 @@ fn is_license_name(name: &str) -> bool {
 
 /// A crate built into the program.
 #[derive(Debug, PartialEq)]
-struct Crate {
+pub(crate) struct Crate {
     name: String,
     version: String,
     license: String,
@@ -499,16 +527,16 @@ struct Crate {
 /// The crates of the package's dependency tree for `target` (`cargo tree`: normal dependencies, those built into the
 /// program; KompozR's own path crates left out, their license KompozR's), each crate's license files copied from
 /// its source in Cargo's registry into `into/<name>-<version>/`, and `into/../THIRD-PARTY.txt`'s list.
-fn crate_licenses(
+pub(crate) fn crate_licenses(
     cargo: &std::ffi::OsStr,
     root: &Path,
+    manifest: Option<&Path>,
     package: &str,
     target: &str,
     into: &Path,
 ) -> Result<Vec<Crate>, String> {
-    let output = Command::new(cargo)
-        .current_dir(root)
-        .args(["tree", "-p", package, "--target", target, "-e", "normal", "--prefix", "none", "--format"])
+    let output = cargo_for(cargo, root, manifest, "tree")
+        .args(["-p", package, "--target", target, "-e", "normal", "--prefix", "none", "--format"])
         .arg("{p}\t{l}\t{r}")
         .output()
         .map_err(|e| format!("cargo tree: {e}"))?;
@@ -535,7 +563,9 @@ fn crate_licenses(
     }
     let list_path = into.parent().unwrap_or(into).join("THIRD-PARTY.txt");
     std::fs::create_dir_all(into).map_err(|e| format!("{}: {e}", into.display()))?;
-    std::fs::write(&list_path, list.replace('\n', "\r\n")).map_err(|e| format!("{}: {e}", list_path.display()))?;
+    // (Windows' Notepad wants its lines' ends; elsewhere Unix's)
+    let list = if target.contains("-windows-") { list.replace('\n', "\r\n") } else { list };
+    std::fs::write(&list_path, list).map_err(|e| format!("{}: {e}", list_path.display()))?;
     Ok(crates)
 }
 

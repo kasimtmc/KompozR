@@ -189,7 +189,7 @@ impl Options {
 }
 
 /// The Android SDK.
-fn sdk() -> PathBuf {
+pub(crate) fn sdk() -> PathBuf {
     std::env::var_os("ANDROID_HOME")
         .or_else(|| std::env::var_os("ANDROID_SDK_ROOT"))
         .map(PathBuf::from)
@@ -236,7 +236,7 @@ const DEBUG_KEY_PASSWORD: &str = "android";
 
 /// The newest of the SDK's build tools in `dir` (its `build-tools`: one folder a version, `37.0.0`, `36.1.0`,
 /// `35.0.0-rc1`) that has zipalign and apksigner, by their versions' numbers; none if there are none.
-fn newest_build_tools(dir: &Path) -> Option<PathBuf> {
+pub(crate) fn newest_build_tools(dir: &Path) -> Option<PathBuf> {
     let version = |name: &str| -> Option<Vec<u64>> {
         let numbers = name.split('-').next()?;
         numbers.split('.').map(|n| n.parse().ok()).collect()

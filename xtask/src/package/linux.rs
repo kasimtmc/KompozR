@@ -1,0 +1,410 @@
+//! `cargo xtask package linux`: the app for Linux three ways, from one layout of it (a prefix, as /usr's):
+//!
+//! ```text
+//! bin/<program>                              → ../lib/<package>/<program>
+//! lib/<package>/<program>                    and the files it reads beside itself (include)
+//! share/applications/<id>.desktop            its desktop entry (desktop.rs)
+//! share/metainfo/<id>.metainfo.xml           its AppStream metadata
+//! share/icons/hicolor/<n>x<n>/apps/<id>.png  its icons
+//! share/licenses/<package>/                  KompozR's, the app's own, the crates' (THIRD-PARTY.txt, crates/)
+//! ```
+//!
+//! - `<package>-<version>-linux-<arch>.tar.gz`: that layout in a folder of that name with a README.txt (copied into
+//!   ~/.local or /usr/local it is installed: the program on PATH, the menu entry, the icon).
+//! - `<package>-<version>-linux-<arch>.AppImage`: an AppDir of it (usr/ the layout; AppRun, the entry and the icon at
+//!   its top) made into one file by appimagetool, with the AppImage type 2 runtime. Both are downloaded once into
+//!   ~/.cache/kompoz/appimage, pinned (appimagetool 1.9.1, the runtime of 2025-11-08: their releases' SHA-256
+//!   checked), so a build is the same on every machine. appimagetool runs extracted
+//!   (`APPIMAGE_EXTRACT_AND_RUN`): no FUSE needed to build (CI's containers have none).
+//! - `<package>-<version>-linux-<arch>.flatpak`: a Flatpak manifest (JSON: flatpak-builder reads it as YAML's
+//!   equal) installing the layout into /app on org.freedesktop.Platform 26.08, built by flatpak-builder into a
+//!   repository and exported as a single-file bundle (`flatpak build-bundle`; `flatpak install --user <file>`).
+//!   The program is the one built here, not built again in the SDK: the bundle is what the other packages ship,
+//!   and the runtime's glibc (2.44) is newer than any the program is built against (CI's, this machine's 2.43),
+//!   which is what a prebuilt program needs. Its sandbox: Wayland (X11 where there's none), the GPU (Vulkan through
+//!   the runtime's Mesa), the network (images by URL), notifications and the tray's watcher.
+//!   flatpak-builder: the system's (`flatpak-builder`) or Flathub's (`flatpak run org.flatpak.Builder`); the
+//!   runtime and SDK installed from Flathub for the user (`--install-deps-from=flathub`) as it builds.
+
+use super::app::App;
+use super::desktop::{desktop_entry, metainfo};
+use super::{Flatpak, Options, archive, copy, copy_tree, licenses, on_path, run_checked, symlink, write_file};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// appimagetool's release and its files' SHA-256 (GitHub's digests of the release's assets).
+const APPIMAGETOOL: &str = "1.9.1";
+const APPIMAGETOOL_SHA256: [(&str, &str); 2] = [
+    ("x86_64", "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"),
+    ("aarch64", "f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158"),
+];
+/// The AppImage type 2 runtime (AppImage/type2-runtime's release) put before the image.
+const RUNTIME: &str = "20251108";
+const RUNTIME_SHA256: [(&str, &str); 2] = [
+    ("x86_64", "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"),
+    ("aarch64", "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444"),
+];
+/// The Flatpak runtime: freedesktop's newest (supported two years), its glibc 2.44.
+pub(crate) const FLATPAK_RUNTIME_VERSION: &str = "26.08";
+
+/// The layout (above) at `dir` from the built `program`.
+pub(crate) fn lay_out(root: &Path, app: &App, program: &Path, target: &str, dir: &Path) -> Result<(), String> {
+    let lib = dir.join("lib").join(&app.package);
+    copy(program, &lib.join(&app.bin))?;
+    for include in &app.includes {
+        let source = app.dir.join(include);
+        let name = source.file_name().ok_or_else(|| format!("include {include}: no file name"))?;
+        copy_tree(&source, &lib.join(name))?;
+    }
+    symlink(&format!("../lib/{}/{}", app.package, app.bin), &dir.join("bin").join(&app.bin))?;
+    let share = dir.join("share");
+    write_file(
+        &share.join("applications").join(format!("{}.desktop", app.id)),
+        desktop_entry(app, &app.bin).as_bytes(),
+        0o644,
+    )?;
+    write_file(&share.join("metainfo").join(format!("{}.metainfo.xml", app.id)), metainfo(app).as_bytes(), 0o644)?;
+    for icon in &app.icons {
+        let size = format!("{0}x{0}", icon.size);
+        copy(&icon.path, &share.join("icons/hicolor").join(size).join("apps").join(format!("{}.png", app.id)))?;
+    }
+    licenses(root, app, target, &share.join("licenses").join(&app.package))
+}
+
+fn readme(app: &App, top: &str) -> String {
+    format!(
+        "{name} {version} for Linux ({id})\n\n\
+         Run it from here: ./bin/{bin}\n\n\
+         Install it for yourself (the program on PATH, its menu entry and icon):\n\
+         \x20   cp -r bin lib share ~/.local/\n\
+         or for everyone:\n\
+         \x20   sudo cp -r bin lib share /usr/local/\n\
+         Remove it by deleting what was copied: bin/{bin}, lib/{package}/, share/applications/{id}.desktop,\n\
+         share/metainfo/{id}.metainfo.xml, share/icons/hicolor/*/apps/{id}.png, share/licenses/{package}/.\n\n\
+         It draws with Vulkan: the computer's driver (Mesa's on most; its lavapipe draws on the CPU where there is\n\
+         no GPU). It needs glibc, the Vulkan loader (libvulkan.so.1), and for its windows Wayland's or X11's client\n\
+         libraries and libxkbcommon, which desktops have.\n\n\
+         The licenses of what is in it: share/licenses/{package}/ ({top}).\n",
+        name = app.name,
+        version = app.version,
+        id = app.id,
+        bin = app.bin,
+        package = app.package,
+    )
+}
+
+/// The host's (or `--target`'s) triple and architecture.
+fn target_of(o: &Options) -> Result<(String, String), String> {
+    let target = match &o.target {
+        Some(t) => t.clone(),
+        None => super::macos::host_target()?,
+    };
+    if !target.contains("-linux-") {
+        return Err(format!("{target}: not a Linux target"));
+    }
+    let arch = target.split('-').next().unwrap_or_default().to_string();
+    Ok((target, arch))
+}
+
+pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec<PathBuf>, String> {
+    if app.icons.is_empty() {
+        return Err(format!("{}: no icon (icons/*.png, or [package.metadata.kompoz] icons)", app.package));
+    }
+    let (target, arch) = target_of(o)?;
+    // (the host's own build: --target only where asked, so the program is the one `cargo build` makes)
+    let program = super::build_program(app, o, o.target.as_deref())?;
+    let staging = out.join(format!("{}-linux", app.package));
+    if staging.exists() {
+        std::fs::remove_dir_all(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
+    }
+    let mut made = Vec::new();
+
+    // The archive.
+    let top = format!("{}-{}-linux-{arch}", app.package, app.version);
+    let tree = staging.join("tree");
+    lay_out(root, app, &program, &target, &tree)?;
+    validate(&tree, app)?;
+    let tar_dir = staging.join("tar");
+    copy_tree_links(&tree, &tar_dir)?;
+    write_file(&tar_dir.join("README.txt"), readme(app, &top).as_bytes(), 0o644)?;
+    let tar_gz = out.join(format!("{top}.tar.gz"));
+    archive::write_tar_gz(&tar_dir, &top, &tar_gz)?;
+    made.push(tar_gz.clone());
+
+    // The AppImage.
+    let mut appimage = None;
+    if o.appimage {
+        let path = out.join(format!("{top}.AppImage"));
+        make_appimage(app, &tree, &staging.join("AppDir"), &arch, &path)?;
+        made.push(path.clone());
+        appimage = Some(path);
+    }
+
+    // The Flatpak.
+    let mut flatpak = None;
+    if o.flatpak != Flatpak::No {
+        match builder() {
+            Some(builder) => {
+                let path = out.join(format!("{top}.flatpak"));
+                let build = make_flatpak(app, &builder, &tree, &staging.join("flatpak"), &arch, &path)?;
+                made.push(path.clone());
+                flatpak = Some((builder, build));
+            }
+            None if o.flatpak == Flatpak::Required => {
+                return Err("no flatpak-builder (the system's, or Flathub's org.flatpak.Builder)".into());
+            }
+            None => println!(
+                "package: no flatpak-builder here (the system's, or `flatpak install --user flathub org.flatpak.Builder`): \
+                 the Flatpak isn't made"
+            ),
+        }
+    }
+
+    if o.check {
+        let checks = staging.join("check");
+        // (unpacked by the system's tar, run from where it lands, as a user would)
+        let unpacked = checks.join("tar");
+        let _ = std::fs::remove_dir_all(&unpacked);
+        std::fs::create_dir_all(&unpacked).map_err(|e| format!("{}: {e}", unpacked.display()))?;
+        run_checked(Command::new("tar").arg("-xzf").arg(&tar_gz).arg("-C").arg(&unpacked))?;
+        super::run_headless(&unpacked.join(&top).join("bin").join(&app.bin), &[], &checks.join("tar-run"))?;
+        if let Some(appimage) = &appimage {
+            // (without FUSE, as CI's runners and containers are: the runtime extracts itself and runs that)
+            let fuse = Path::new("/dev/fuse").exists()
+                && (on_path("fusermount3").is_some() || on_path("fusermount").is_some());
+            let env: &[(&str, &str)] = if fuse { &[] } else { &[("APPIMAGE_EXTRACT_AND_RUN", "1")] };
+            println!("package: the AppImage run {}", if fuse { "mounted (FUSE)" } else { "extracted (no FUSE)" });
+            super::run_headless(appimage, env, &checks.join("appimage-run"))?;
+        }
+        if let Some((builder, (manifest, build_dir))) = &flatpak {
+            check_flatpak(app, builder, manifest, build_dir, &checks.join("flatpak-run"))?;
+        }
+    }
+    Ok(made)
+}
+
+/// The layout's tree copied, its links kept links.
+fn copy_tree_links(from: &Path, to: &Path) -> Result<(), String> {
+    let meta = std::fs::symlink_metadata(from).map_err(|e| format!("{}: {e}", from.display()))?;
+    if meta.file_type().is_symlink() {
+        let target = std::fs::read_link(from).map_err(|e| format!("{}: {e}", from.display()))?;
+        symlink(&target.to_string_lossy(), to)
+    } else if meta.is_dir() {
+        std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+        for entry in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))?.flatten() {
+            copy_tree_links(&entry.path(), &to.join(entry.file_name()))?;
+        }
+        Ok(())
+    } else {
+        copy(from, to)?;
+        let mode = std::fs::metadata(from).map_err(|e| e.to_string())?.permissions();
+        std::fs::set_permissions(to, mode).map_err(|e| format!("{}: {e}", to.display()))
+    }
+}
+
+/// The desktop entry and the AppStream metadata validated by freedesktop's tools where they are installed
+/// (desktop-file-validate; appstreamcli without the network): their errors fail the package.
+fn validate(tree: &Path, app: &App) -> Result<(), String> {
+    let entry = tree.join("share/applications").join(format!("{}.desktop", app.id));
+    match on_path("desktop-file-validate") {
+        Some(tool) => run_checked(Command::new(tool).arg(&entry))?,
+        None => println!("package: no desktop-file-validate: the desktop entry isn't validated"),
+    }
+    let info = tree.join("share/metainfo").join(format!("{}.metainfo.xml", app.id));
+    match on_path("appstreamcli") {
+        Some(tool) => {
+            // (its warnings and hints shown — an app without a homepage, say, which a store would want — its
+            // errors failing; its exit status counts warnings too, so its lines are read, in English)
+            let output = Command::new(tool)
+                .args(["validate", "--no-net", "--no-color"])
+                .arg(&info)
+                .env("LC_ALL", "C")
+                .output()
+                .map_err(|e| format!("appstreamcli: {e}"))?;
+            let text = String::from_utf8_lossy(&output.stdout);
+            print!("{text}");
+            if text.lines().any(|l| l.starts_with("E:")) {
+                return Err(format!("{}: AppStream's validator found errors (above)", info.display()));
+            }
+        }
+        None => println!("package: no appstreamcli: the AppStream metadata isn't validated"),
+    }
+    Ok(())
+}
+
+fn pinned(list: &[(&str, &'static str)], arch: &str) -> Result<&'static str, String> {
+    list.iter().find(|(a, _)| *a == arch).map(|(_, sha)| *sha).ok_or_else(|| format!("no AppImage tools for {arch}"))
+}
+
+/// The AppDir of the layout at `dir`, made into `out` by appimagetool.
+fn make_appimage(app: &App, tree: &Path, dir: &Path, arch: &str, out: &Path) -> Result<(), String> {
+    let host_arch = std::env::consts::ARCH;
+    let cache = super::cache_dir().join("appimage");
+    let tool = super::download_pinned(
+        &format!(
+            "https://github.com/AppImage/appimagetool/releases/download/{APPIMAGETOOL}/appimagetool-{host_arch}.AppImage"
+        ),
+        pinned(&APPIMAGETOOL_SHA256, host_arch)?,
+        &cache,
+        &format!("appimagetool-{APPIMAGETOOL}-{host_arch}.AppImage"),
+    )?;
+    write_file(&tool, &std::fs::read(&tool).map_err(|e| e.to_string())?, 0o755)?;
+    let runtime = super::download_pinned(
+        &format!("https://github.com/AppImage/type2-runtime/releases/download/{RUNTIME}/runtime-{arch}"),
+        pinned(&RUNTIME_SHA256, arch)?,
+        &cache,
+        &format!("runtime-{RUNTIME}-{arch}"),
+    )?;
+    copy_tree_links(tree, &dir.join("usr"))?;
+    // (appimagetool looks for AppStream's older name, `.appdata.xml`, and validates what it finds)
+    symlink(
+        &format!("{}.metainfo.xml", app.id),
+        &dir.join("usr/share/metainfo").join(format!("{}.appdata.xml", app.id)),
+    )?;
+    let launcher = format!(
+        "#!/bin/sh\n# {name}: the program in the AppImage, run with what it was given.\n\
+         HERE=\"$(dirname \"$(readlink -f \"$0\")\")\"\nexec \"$HERE/usr/lib/{package}/{bin}\" \"$@\"\n",
+        name = app.name,
+        package = app.package,
+        bin = app.bin
+    );
+    write_file(&dir.join("AppRun"), launcher.as_bytes(), 0o755)?;
+    write_file(&dir.join(format!("{}.desktop", app.id)), desktop_entry(app, &app.bin).as_bytes(), 0o644)?;
+    let icon = app.largest_icon().ok_or("no icon")?;
+    copy(&icon.path, &dir.join(format!("{}.png", app.id)))?;
+    symlink(&format!("{}.png", app.id), &dir.join(".DirIcon"))?;
+    let _ = std::fs::remove_file(out);
+    run_checked(
+        Command::new(&tool)
+            .env("APPIMAGE_EXTRACT_AND_RUN", "1")
+            .env("ARCH", arch)
+            // (its own extracted copy in a folder of its own, not the current one's)
+            .env("TMPDIR", dir.parent().unwrap_or(dir))
+            .arg("--runtime-file")
+            .arg(&runtime)
+            .arg(dir)
+            .arg(out),
+    )
+}
+
+/// flatpak-builder as it can be run here: the system's, or Flathub's app.
+fn builder() -> Option<Vec<String>> {
+    if on_path("flatpak-builder").is_some() {
+        return Some(vec!["flatpak-builder".into()]);
+    }
+    let installed = Command::new("flatpak").args(["info", "org.flatpak.Builder"]).output().ok()?;
+    installed.status.success().then(|| ["flatpak", "run", "org.flatpak.Builder"].map(String::from).to_vec())
+}
+
+fn command_of(parts: &[String]) -> Command {
+    let mut command = Command::new(&parts[0]);
+    command.args(&parts[1..]);
+    command
+}
+
+/// The Flatpak manifest: the layout (a `dir` source) installed into /app on the runtime.
+pub(crate) fn flatpak_manifest(app: &App, tree: &str) -> String {
+    let finish = [
+        "--share=ipc",
+        "--socket=wayland",
+        "--socket=fallback-x11",
+        "--device=dri",
+        "--share=network",
+        "--talk-name=org.freedesktop.Notifications",
+        "--talk-name=org.kde.StatusNotifierWatcher",
+    ];
+    let quoted = |items: &[&str]| items.iter().map(|s| format!("\"{s}\"")).collect::<Vec<_>>().join(", ");
+    let json = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+    format!(
+        "{{\n  \"id\": \"{id}\",\n  \"runtime\": \"org.freedesktop.Platform\",\n  \"runtime-version\": \
+         \"{FLATPAK_RUNTIME_VERSION}\",\n  \"sdk\": \"org.freedesktop.Sdk\",\n  \"command\": \"{bin}\",\n  \
+         \"finish-args\": [{finish}],\n  \"modules\": [\n    {{\n      \"name\": \"{package}\",\n      \
+         \"buildsystem\": \"simple\",\n      \"build-commands\": [\"cp -a bin lib share /app/\"],\n      \
+         \"sources\": [{{ \"type\": \"dir\", \"path\": \"{tree}\" }}]\n    }}\n  ]\n}}\n",
+        id = app.id,
+        bin = json(&app.bin),
+        finish = quoted(&finish),
+        package = json(&app.package),
+        tree = json(tree),
+    )
+}
+
+/// The Flatpak built from the layout at `tree` and exported as `out`; its manifest and build folder.
+fn make_flatpak(
+    app: &App,
+    builder: &[String],
+    tree: &Path,
+    dir: &Path,
+    arch: &str,
+    out: &Path,
+) -> Result<(PathBuf, PathBuf), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let manifest = dir.join(format!("{}.json", app.id));
+    write_file(&manifest, flatpak_manifest(app, &tree.to_string_lossy()).as_bytes(), 0o644)?;
+    let (build, repo) = (dir.join("build"), dir.join("repo"));
+    let flatpak_arch = if arch == "aarch64" { "aarch64" } else { "x86_64" };
+    run_checked(
+        command_of(builder)
+            .current_dir(dir)
+            .args(["--user", "--install-deps-from=flathub", "--force-clean", "--disable-rofiles-fuse"])
+            .arg(format!("--arch={flatpak_arch}"))
+            .arg(format!("--state-dir={}", dir.join(".flatpak-builder").display()))
+            .arg(format!("--repo={}", repo.display()))
+            .arg(&build)
+            .arg(&manifest),
+    )?;
+    let _ = std::fs::remove_file(out);
+    run_checked(
+        Command::new("flatpak")
+            .args(["build-bundle", &format!("--arch={flatpak_arch}")])
+            .arg(&repo)
+            .arg(out)
+            .arg(&app.id),
+    )?;
+    Ok((manifest, build))
+}
+
+/// The built Flatpak's program run in its sandbox (`flatpak-builder --run`: the build's /app on the runtime, its
+/// GL extension's Mesa) by the check's script.
+fn check_flatpak(app: &App, builder: &[String], manifest: &Path, build: &Path, dir: &Path) -> Result<(), String> {
+    let mut command = command_of(builder);
+    // (the sandbox's environment its own: what the program reads given through `env` in it)
+    command.arg("--run").arg(build).arg(manifest).args(["env", "KOMPOZ_HEADLESS=1"]);
+    // (Mesa's lavapipe from the runtime's GL extension, mounted at /usr/lib/<triple>/GL/default: as the other checks)
+    let arch = std::env::consts::ARCH;
+    command.arg(format!("VK_DRIVER_FILES=/usr/lib/{arch}-linux-gnu/GL/default/lib/vulkan/icd.d/lvp_icd.{arch}.json"));
+    // (the shot into /app, the build's own folder and the one the sandbox may write: build/files/ outside; taken
+    // out again after, so it isn't in a later export)
+    command.arg(format!("KOMPOZ_SCRIPT={}", super::CHECK_SCRIPT.replace("check.png", "/app/kompoz-check.png")));
+    // (its status said by a shell after it: Flathub's flatpak-builder passes none on)
+    command.args(["sh", "-c", &format!("{}; echo {}$?", app.bin, super::EXIT_MARKER)]);
+    let shot = build.join("files/kompoz-check.png");
+    let result = super::run_by_script_shot(command, &[], dir, &shot, true);
+    let _ = std::fs::rename(&shot, dir.join("check.png"));
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::package::desktop::tests::sample_app;
+
+    #[test]
+    fn the_manifest_installs_the_layout() {
+        let text = flatpak_manifest(&sample_app(), "/w/tree");
+        let manifest = crate::package::json::parse(&text).expect("JSON");
+        assert_eq!(manifest.get("id").as_str(), Some("dev.kompozr.showcase"));
+        assert_eq!(manifest.get("runtime-version").as_str(), Some(FLATPAK_RUNTIME_VERSION));
+        assert_eq!(manifest.get("command").as_str(), Some("showcase"));
+        assert!(manifest.get("finish-args").strings().contains(&"--device=dri".to_string()));
+        let module = &manifest.get("modules").as_array()[0];
+        assert_eq!(module.get("sources").as_array()[0].get("path").as_str(), Some("/w/tree"));
+    }
+
+    #[test]
+    fn the_readme_says_how_to_install() {
+        let text = readme(&sample_app(), "top");
+        assert!(text.contains("cp -r bin lib share ~/.local/"));
+        assert!(text.contains("./bin/showcase"));
+    }
+}

@@ -1,0 +1,239 @@
+name: Release
+
+# KompozR's release: the showcase packaged for every platform on that platform's runner (`cargo xtask package
+# <platform> --check`: each package made, then run as a user gets it — unpacked, started headless by a script, its
+# shot taken), then the GitHub release of the tag with the packages, their SHA-256 sums and the notes of the
+# version's entry in CHANGELOG.md.
+#
+# - A pushed tag `v*` (v0.1.0): everything, and the release (a pre-release where the version has a `-`).
+# - By hand (workflow_dispatch) or from CI (workflow_call): a dry run, the packages kept as the run's artifacts and
+#   no release.
+#
+# No identity signs anything (Q7): macOS's bundle is signed ad hoc, Android's APK with the debug key, Windows' and
+# Linux's packages not at all; GitHub's sums and the tag's commit say where they come from.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  # Linux: the .tar.gz, the AppImage (appimagetool and its runtime downloaded by xtask, pinned and checked) and the
+  # Flatpak bundle (flatpak-builder from Ubuntu; org.freedesktop.Platform and its SDK installed for the user from
+  # Flathub as it builds, cached). Lavapipe runs the checks; desktop-file-validate and appstreamcli validate the
+  # desktop entry and the AppStream metadata.
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Vulkan on lavapipe, fonts, Flatpak's tools, the desktop files' validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers fonts-dejavu-core \
+            libfontconfig1 flatpak flatpak-builder desktop-file-utils appstream
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/flatpak
+          key: flatpak-freedesktop-26.08
+      - name: cargo xtask package linux --flatpak --check
+        run: cargo xtask package linux --flatpak --check --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-linux
+          path: |
+            dist/*.tar.gz
+            dist/*.AppImage
+            dist/*.flatpak
+          if-no-files-found: error
+
+  # Windows: windows-dist's folder (the program, Mesa's lavapipe, the Vulkan loader, the licenses) zipped; checked by
+  # running the program from the unpacked zip on the lavapipe it ships. Mesa and the loader as CI's windows job gets
+  # them (pinned, cached).
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      MESA_DIST_WIN: "26.2.4"
+      VULKAN_SDK: "1.4.341.1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        id: mesa
+        with:
+          path: mesa
+          key: mesa-dist-win-${{ env.MESA_DIST_WIN }}
+      - name: Mesa's lavapipe for Windows (mesa-dist-win)
+        if: steps.mesa.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA_DIST_WIN/mesa3d-$MESA_DIST_WIN-release-msvc.7z"
+          7z x -omesa mesa.7z > /dev/null
+      - uses: actions/cache@v4
+        id: vulkan-sdk
+        with:
+          path: vulkan-sdk
+          key: vulkan-sdk-${{ env.VULKAN_SDK }}
+      - name: LunarG's Vulkan SDK (the loader to ship)
+        if: steps.vulkan-sdk.outputs.cache-hit != 'true'
+        run: |
+          name="vulkansdk-windows-X64-$VULKAN_SDK.exe"
+          curl -fsSL -o vulkan-sdk.exe "https://sdk.lunarg.com/sdk/download/$VULKAN_SDK/windows/$name"
+          sha="$(curl -fsSL "https://sdk.lunarg.com/sdk/sha/$VULKAN_SDK/windows/$name.json" | grep -o '[0-9a-fA-F]\{64\}' | head -n 1)"
+          [ -n "$sha" ] || { echo "no SHA-256 published for $name"; exit 1; }
+          echo "$sha  vulkan-sdk.exe" | sha256sum -c -
+          root="C:\\VulkanSDK\\$VULKAN_SDK"
+          ./vulkan-sdk.exe --root "$root" --accept-licenses --default-answer --confirm-command install
+          sdk="$(cygpath -u "$root")"
+          mkdir -p vulkan-sdk/layers vulkan-sdk/runtime vulkan-sdk/licenses
+          layer="$(find "$sdk" -iname 'VkLayer_khronos_validation.json' | head -n 1)"
+          if [ -n "$layer" ]; then cp "$layer" "$(dirname "$layer")/VkLayer_khronos_validation.dll" vulkan-sdk/layers/; fi
+          loader="$(find "$sdk" -iname vulkan-1.dll -ipath '*x64*' | head -n 1)"
+          [ -n "$loader" ] || loader=/c/Windows/System32/vulkan-1.dll
+          cp "$loader" vulkan-sdk/runtime/vulkan-1.dll
+          find "$sdk" -maxdepth 1 -type f -iname '*licen*' -exec cp {} vulkan-sdk/licenses/ \;
+      - name: cargo xtask package windows --check
+        env:
+          KOMPOZ_LAVAPIPE: mesa
+          KOMPOZ_VULKAN_LOADER: vulkan-sdk/runtime/vulkan-1.dll
+        run: cargo xtask package windows --check --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  # macOS: the .app signed ad hoc (codesign -s -), verified, run headless from the bundle; as a zip (ditto) and a
+  # disk image (hdiutil).
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo xtask package macos --check
+        run: cargo xtask package macos --check --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-macos
+          path: |
+            dist/*.zip
+            dist/*.dmg
+          if-no-files-found: error
+
+  # Android: the debug-signed APK, arm64-v8a and x86_64 (Gradle online here), its libraries and signature checked.
+  android:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: "29.0.14206865"
+      CARGO_NDK_VERSION: "4.1.2"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        id: ndk
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ env.NDK_VERSION }}
+          key: android-ndk-${{ env.NDK_VERSION }}
+      - name: The NDK (the app's ndkVersion), the SDK's platform 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          packages=("platforms;android-36")
+          [ -d "$ANDROID_HOME/ndk/$NDK_VERSION" ] || packages+=("ndk;$NDK_VERSION")
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${packages[@]}" > /dev/null
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+      - name: cargo xtask package android --online --check
+        run: cargo xtask package android --online --check --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-android
+          path: dist/*.apk
+          if-no-files-found: error
+
+  # The web: the static page zipped; checked by serving the unpacked folder and opening it in headless Chrome
+  # (SwiftShader's WebGPU), the script's shot sent back. Built on the web's pinned nightly.
+  web:
+    runs-on: ubuntu-latest
+    env:
+      KOMPOZ_WEB_TOOLCHAIN: nightly-2026-11-13
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.KOMPOZ_WEB_TOOLCHAIN }}
+          components: rust-src
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo xtask package web --check
+        run: cargo xtask package web --check --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-web
+          path: dist/*.zip
+          if-no-files-found: error
+
+  # The release: on a tag only. Its notes are the version's entry in CHANGELOG.md (`## [0.1.0]` or `## 0.1.0` up to
+  # the next `## `), else a heading of the version; the packages and SHA256SUMS attached.
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, macos, android, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - name: The notes (CHANGELOG.md's entry) and the sums
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          notes=notes.md
+          if [ -f CHANGELOG.md ]; then
+            awk -v v="$version" '
+              /^## / { if (found) exit; if ($0 ~ "^## \\[?" v "\\]?([ ]|$)") { found = 1; next } }
+              found { print }
+            ' CHANGELOG.md > "$notes"
+          fi
+          if [ ! -s "$notes" ]; then
+            echo "CHANGELOG.md has no entry for $version: the notes are a heading only"
+            printf '# KompozR %s\n' "$version" > "$notes"
+          fi
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          ls -l dist
+          cat "$notes"
+      - name: The GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=()
+          case "$TAG" in *-*) prerelease=(--prerelease) ;; esac
+          gh release create "$TAG" dist/* --title "KompozR ${TAG#v}" --notes-file notes.md --verify-tag "${prerelease[@]}"

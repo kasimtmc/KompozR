@@ -33,15 +33,17 @@ use std::time::{Duration, Instant};
 const TOLERANCE: i32 = 3;
 
 /// An app of the workspace: its package and its binary.
-struct WebApp {
-    name: String,
-    package: String,
-    binary: String,
+pub(crate) struct WebApp {
+    pub name: String,
+    pub package: String,
+    pub binary: String,
+    /// Its manifest where it isn't a package of KompozR's workspace (`cargo xtask package web --manifest-path`).
+    pub manifest: Option<PathBuf>,
 }
 
 fn app_of(name: &str) -> WebApp {
     let (package, binary) = name.split_once(':').unwrap_or((name, name));
-    WebApp { name: package.to_string(), package: package.to_string(), binary: binary.to_string() }
+    WebApp { name: package.to_string(), package: package.to_string(), binary: binary.to_string(), manifest: None }
 }
 
 pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
@@ -84,11 +86,11 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
 }
 
 /// The app built for the web; its module's path.
-fn build_wasm(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, String> {
+pub(crate) fn build_wasm(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, String> {
     let toolchain = web_toolchain();
     let mut cargo = Command::new("cargo");
     cargo
-        .current_dir(workspace)
+        .current_dir(app.manifest.as_deref().and_then(Path::parent).unwrap_or(workspace))
         .env_remove("RUSTUP_TOOLCHAIN")
         .env_remove("CARGO")
         // (No debug info: a module's size is limited, the showcase's with it is over a gigabyte.)
@@ -102,6 +104,9 @@ fn build_wasm(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, 
         .stderr(Stdio::inherit());
     if release {
         cargo.arg("--release");
+    }
+    if let Some(manifest) = &app.manifest {
+        cargo.arg("--manifest-path").arg(manifest);
     }
     println!("web: building {} for the web ({toolchain})", app.name);
     artifact(cargo, "web: the web build")
@@ -145,7 +150,13 @@ fn artifact(mut cargo: Command, what: &str) -> Result<PathBuf, String> {
 fn build_dist(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, String> {
     let wasm = build_wasm(workspace, app, release)?;
     let dist = workspace.join("target").join("web").join(&app.name);
-    std::fs::create_dir_all(&dist).map_err(|e| format!("{}: {e}", dist.display()))?;
+    put_page(workspace, &wasm, &dist)?;
+    Ok(dist)
+}
+
+/// The page's files and the module `wasm` put into `dist`: everything the page is, served from one folder.
+pub(crate) fn put_page(workspace: &Path, wasm: &Path, dist: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dist).map_err(|e| format!("{}: {e}", dist.display()))?;
     let page = workspace.join("crates/kompoz-platform/src/web/page");
     for (from, to) in [
         (page.join("index.html"), "index.html"),
@@ -153,11 +164,11 @@ fn build_dist(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, 
         (workspace.join("crates/kompoz-web/js/kompoz.js"), "kompoz.js"),
         (workspace.join("crates/kompoz-gpu/src/device/webgpu/webgpu.js"), "webgpu.js"),
         (workspace.join("crates/kompoz-platform/src/web/web.js"), "platform.js"),
-        (wasm, "app.wasm"),
+        (wasm.to_path_buf(), "app.wasm"),
     ] {
         std::fs::copy(&from, dist.join(to)).map_err(|e| format!("{}: {e}", from.display()))?;
     }
-    Ok(dist)
+    Ok(())
 }
 
 /// What the page sends.
@@ -491,15 +502,42 @@ fn run_web(dist: &Path, run: &Run, dir: &Path, firefox: bool, gpu: bool) -> Resu
         query.push(format!("KOMPOZ_WEB_DRIVE={}", percent_encoded(&drive)));
     }
     let url = format!("http://127.0.0.1:{port}/?{}", query.join("&"));
-    let mut browser = if firefox { open_firefox(dir, &url)? } else { open_chrome(dir, &url, gpu)? };
-    println!("web: {} in {}: {url}", run.app.name, if firefox { "Firefox" } else { "Chrome" });
+    watch_page(&run.app.name, &url, messages, dir, firefox, gpu)
+}
+
+/// The page `dist` (its own files at the top, as a static server serves them) opened in a headless browser with
+/// `env` as its query and reporting (`KOMPOZ_WEB_REPORT=1`): its log followed until the app ends (well: `Ok`), the
+/// files it writes (its script's shots) landing in `dir`. The browser stopped at the end, whatever it was.
+pub(crate) fn run_page(dist: &Path, name: &str, env: &[(&str, &str)], dir: &Path, firefox: bool) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the server: {e}"))?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let (sender, messages) = mpsc::channel();
+    let (dist, out) = (dist.to_path_buf(), dir.to_path_buf());
+    std::thread::spawn(move || serve(listener, dist, out, sender));
+    let mut query: Vec<String> = env.iter().map(|(n, v)| format!("{n}={}", percent_encoded(v))).collect();
+    query.push("KOMPOZ_WEB_REPORT=1".into());
+    let url = format!("http://127.0.0.1:{port}/?{}", query.join("&"));
+    watch_page(name, &url, messages, dir, firefox, false)
+}
+
+fn watch_page(
+    name: &str,
+    url: &str,
+    messages: mpsc::Receiver<Message>,
+    dir: &Path,
+    firefox: bool,
+    gpu: bool,
+) -> Result<(), String> {
+    let mut browser = if firefox { open_firefox(dir, url)? } else { open_chrome(dir, url, gpu)? };
+    println!("web: {name} in {}: {url}", if firefox { "Firefox" } else { "Chrome" });
     let timeout = std::env::var("KOMPOZ_WEB_TIMEOUT").ok().and_then(|s| s.parse().ok()).unwrap_or(900u64);
     let deadline = Instant::now() + Duration::from_secs(timeout);
     let mut validation = false;
     let result = loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
-            break Err(format!("web test: {} didn't end in {timeout} s", run.app.name));
+            break Err(format!("web test: {name} didn't end in {timeout} s"));
         }
         match messages.recv_timeout(left.min(Duration::from_secs(1))) {
             Ok(Message::Line(line)) => {
@@ -507,7 +545,7 @@ fn run_web(dist: &Path, run: &Run, dir: &Path, firefox: bool, gpu: bool) -> Resu
                 println!("  {line}");
             }
             Ok(Message::Done(0)) => break Ok(()),
-            Ok(Message::Done(code)) => break Err(format!("web test: {} ended with {code}", run.app.name)),
+            Ok(Message::Done(code)) => break Err(format!("web test: {name} ended with {code}")),
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 if let Ok(Some(status)) = browser.try_wait() {
                     break Err(format!(
@@ -523,7 +561,7 @@ fn run_web(dist: &Path, run: &Run, dir: &Path, firefox: bool, gpu: bool) -> Resu
     let _ = browser.wait();
     result?;
     if validation {
-        return Err(format!("web test: {}: WebGPU reported errors (above)", run.app.name));
+        return Err(format!("web test: {name}: WebGPU reported errors (above)"));
     }
     Ok(())
 }

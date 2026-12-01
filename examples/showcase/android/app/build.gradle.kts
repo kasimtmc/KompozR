@@ -14,6 +14,11 @@ val rustAbis: List<String> =
 // The crate whose library the app is (`-Pkompozr.crate=webview`: examples/webview, the WebView's engine checked on
 // Android by `cargo xtask android webview-check`), the showcase's by default; another crate's app is another app.
 val rustCrate: String = providers.gradleProperty("kompozr.crate").orElse("showcase").get()
+// Another app packaged in this project (`cargo xtask package android --package <crate>`): its own id, name and version
+// (its [package.metadata.kompoz]), else the showcase's id with the crate's name after it.
+val appId: String? = providers.gradleProperty("kompozr.applicationId").orNull
+val appLabel: String = providers.gradleProperty("kompozr.label").orElse("KompozR").get()
+val appVersion: String = providers.gradleProperty("kompozr.versionName").orElse("0.1.0").get()
 val minSdkLevel = 29
 val ndkRelease = "29.0.14206865"
 
@@ -25,13 +30,14 @@ android {
     ndkVersion = ndkRelease
 
     defaultConfig {
-        applicationId = "dev.kompozr.showcase"
-        if (rustCrate != "showcase") applicationIdSuffix = ".$rustCrate"
+        applicationId = appId ?: "dev.kompozr.showcase"
+        if (appId == null && rustCrate != "showcase") applicationIdSuffix = ".$rustCrate"
         manifestPlaceholders["kompozrLibrary"] = rustCrate
+        manifestPlaceholders["kompozrLabel"] = appLabel
         minSdk = minSdkLevel
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = appVersion
         ndk {
             abiFilters += rustAbis
         }

@@ -37,6 +37,14 @@
 //!                                an app laid out as a folder to ship for Windows: its program, its files, Mesa's
 //!                                lavapipe and the Vulkan loader for computers without them, the licenses
 //!                                (windows_dist.rs)
+//! cargo xtask package linux|windows|macos|android|web [--package <crate> | --manifest-path <Cargo.toml>] [--check] …
+//!                                an app made into what is shipped: Linux's .tar.gz, AppImage and Flatpak, Windows'
+//!                                .zip, macOS's signed .app as .zip and .dmg, Android's APK, the web's page as .zip;
+//!                                --check runs each as a user would get it (package.rs)
+//! cargo xtask new <name> [--kotlin | --rust] [--path <dir>] [--git] [--android] [--web]
+//!                                a new app's crate: its manifest, its UI (a .kt file or Rust), its icons and Windows
+//!                                resources, its package metadata; its Android project and web page with the
+//!                                options (new.rs)
 //! ```
 //!
 //! Std, and syn to read Rust sources (the workspace's own, already built for its macros): building the workspace
@@ -54,6 +62,8 @@ mod kotlin_index;
 mod material3_strings;
 mod material3_tokens;
 mod material_icons;
+mod new;
+mod package;
 mod pe;
 mod png;
 mod sha256;
@@ -76,7 +86,8 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
                      android for its usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox] \
                      [--gpu] [--release] [apps…] | cargo xtask tzdata [--check] | cargo xtask windows-dist \
-                     <package> … (cargo xtask windows-dist for its usage)";
+                     <package> … (cargo xtask windows-dist for its usage) | cargo xtask package \
+                     linux|windows|macos|android|web … | cargo xtask new <name> [--kotlin|--rust] [--path <dir>] …";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -104,6 +115,8 @@ fn main() -> ExitCode {
         ["tzdata"] => tzdata::run(&workspace(), false),
         ["tzdata", "--check"] => tzdata::run(&workspace(), true),
         ["windows-dist", rest @ ..] => windows_dist::run(&workspace(), rest),
+        ["package", rest @ ..] => package::run(&workspace(), rest),
+        ["new", rest @ ..] => new::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {
             println!("{USAGE}");
             Ok(())

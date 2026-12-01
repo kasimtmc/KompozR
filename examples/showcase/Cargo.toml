@@ -20,6 +20,17 @@ kompoz-platform = { path = "../../crates/kompoz-platform", default-features = fa
 [dev-dependencies]
 kompoz = { path = "../../crates/kompoz", features = ["test"] }
 
+# What its packages say of it (`cargo xtask package <platform>`): its name, id, icons, menu categories, and the
+# license of the fonts it brings.
+[package.metadata.kompoz]
+name = "KompozR Showcase"
+id = "dev.kompozr.showcase"
+summary = "Every KompozR component in one app"
+developer = "KompozR"
+icons = ["windows/icon-16.png", "windows/icon-32.png", "windows/icon-48.png", "windows/icon-256.png"]
+categories = ["Development", "GUIDesigner"]
+licenses = ["fonts/OFL.txt"]
+
 # The showcase composed section by section by the test rule, and run headless (a GPU device: lavapipe in CI) through
 # its screens: one thread, in sequence.
 [[test]]
