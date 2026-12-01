@@ -171,6 +171,8 @@ pub(crate) struct Owner {
     /// The system gesture exclusion nodes' rects, by node, and whether they changed since the platform was told.
     gesture_exclusion: RefCell<Vec<(usize, kompoz_graphics::IntRect)>>,
     gesture_exclusion_changed: Cell<bool>,
+    /// The layouts told what is drawn over them (`Modifier.on_occlusions_changed`: the spatial package's).
+    pub(crate) occlusion_watchers: RefCell<Vec<Weak<crate::spatial::OcclusionWatcher>>>,
     focus: RefCell<Weak<crate::focus::FocusOwner>>,
     /// The host's drag and drop (what source nodes start their drags through).
     drag_and_drop: RefCell<Weak<crate::draganddrop::DragAndDropManager>>,
@@ -237,6 +239,7 @@ impl Owner {
             frame_rates: RefCell::new(Vec::new()),
             gesture_exclusion: RefCell::new(Vec::new()),
             gesture_exclusion_changed: Cell::new(false),
+            occlusion_watchers: RefCell::new(Vec::new()),
             focus: RefCell::new(Weak::new()),
             drag_and_drop: RefCell::new(Weak::new()),
             popups: RefCell::new(Vec::new()),

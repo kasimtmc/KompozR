@@ -478,6 +478,11 @@ pub struct WindowState {
     modal: Cell<bool>,
     /// WM_MOUSELEAVE asked for.
     tracking_leave: Cell<bool>,
+    /// The child window that has the keyboard's focus (a WebView2's input window: the page's keys), or had it as
+    /// the window was deactivated (given back as it is activated again).
+    focus_child: Cell<Hwnd>,
+    /// Whether the app was last told the window has the keyboard's focus.
+    focused: Cell<bool>,
     /// The mouse's buttons held (the mouse captured while any is).
     buttons: Cell<u32>,
     characters: RefCell<Characters>,
@@ -541,6 +546,8 @@ impl WindowState {
             minimized: Cell::new(false),
             modal: Cell::new(false),
             tracking_leave: Cell::new(false),
+            focus_child: Cell::new(Hwnd::NONE),
+            focused: Cell::new(false),
             buttons: Cell::new(0),
             characters: RefCell::new(Characters::default()),
             cursor: Cell::new(PointerIcon::Default),
@@ -567,6 +574,13 @@ impl WindowState {
             pointer: PointerInput::default(),
             stylus_icon: Cell::new(None),
             manipulation: RefCell::new(None),
+        }
+    }
+
+    /// The app told the window has the keyboard's focus, or not, if that changed.
+    fn tell_focused(&self, focused: bool) {
+        if self.focused.replace(focused) != focused {
+            self.push(if focused { Event::FocusGained } else { Event::FocusLost });
         }
     }
 
@@ -1123,8 +1137,42 @@ impl WindowHandler for WindowState {
                 }
                 None
             }
-            wm::WM_SETFOCUS | wm::WM_KILLFOCUS => {
-                self.push(if message == wm::WM_SETFOCUS { Event::FocusGained } else { Event::FocusLost });
+            // The keyboard's focus: the app's while the window or one of its child windows has it (a WebView's page
+            // takes it into WebView2's own input window): moving between them is no change to the app. A child's
+            // focus ends unseen by the window as another window is activated (the app told then), and is given back
+            // to that child as the window is activated again (Windows' own handling would give it to the window).
+            wm::WM_SETFOCUS => {
+                self.focus_child.set(Hwnd::NONE);
+                self.tell_focused(true);
+                None
+            }
+            wm::WM_KILLFOCUS => {
+                let to = Hwnd::of_value(w);
+                if hwnd.is_parent_of(to) {
+                    self.focus_child.set(to);
+                } else {
+                    self.focus_child.set(Hwnd::NONE);
+                    self.tell_focused(false);
+                }
+                None
+            }
+            wm::WM_ACTIVATE => {
+                const WA_INACTIVE: usize = 0;
+                let child = self.focus_child.get();
+                if w & 0xffff == WA_INACTIVE {
+                    // (the child kept: where the focus goes back to)
+                    if !child.is_none() {
+                        self.tell_focused(false);
+                    }
+                    return None;
+                }
+                let minimized = (w >> 16) & 0xffff != 0;
+                if !minimized && hwnd.is_parent_of(child) {
+                    child.take_focus();
+                    self.tell_focused(true);
+                    return Some(0);
+                }
+                self.focus_child.set(Hwnd::NONE);
                 None
             }
             wm::WM_SETCURSOR => {

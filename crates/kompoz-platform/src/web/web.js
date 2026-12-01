@@ -1543,6 +1543,24 @@ class WebPlatform {
             width: `${w * k}px`,
             height: `${h * k}px`,
         });
+        f.k = k;
+        this.frameClip(f);
+    }
+
+    // The box cut to the parts of it the app doesn't draw over (`f.parts`: px of the canvas's from the box's top
+    // left, disjoint; null: all of it shows): a `clip-path` of their rectangles — a path, as a polygon can't have the
+    // holes. It clips what the box shows and where the mouse reaches the page alike, so a click on what the app
+    // draws there is the canvas's.
+    frameClip(f) {
+        const k = f.k || 1;
+        let clip = "";
+        if (f.parts && f.parts.length === 0) {
+            clip = "polygon(0 0, 0 0, 0 0)";
+        } else if (f.parts) {
+            const d = f.parts.map(([l, t, r, b]) => `M ${l * k} ${t * k} H ${r * k} V ${b * k} H ${l * k} Z`);
+            clip = `path('${d.join(" ")}')`;
+        }
+        f.box.style.clipPath = clip;
     }
 
     // kind 0: a URL; 1: HTML (`b` its base URL); 2: `a` posted `b` (a form's body).
@@ -1644,6 +1662,13 @@ class WebPlatform {
             if (o.fullscreen === "1") f.iframe.setAttribute("allowfullscreen", "");
             else f.iframe.removeAttribute("allowfullscreen");
             if (o.style) f.box.style.cssText += `;${o.style}`;
+            this.frameClip(f);
+            return;
+        }
+        // (what shows of the box: "" all of it, "-" none, else its parts "l,t,r,b;…")
+        if (name === "covered") {
+            f.parts = value === "" ? null : value === "-" ? [] : value.split(";").map((p) => p.split(",").map(Number));
+            this.frameClip(f);
             return;
         }
         f.scripts[name] = value;

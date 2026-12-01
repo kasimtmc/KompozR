@@ -1,7 +1,12 @@
-//! The WebView's engine on Windows: Microsoft Edge WebView2 (C++ Kompoz's has none here: this is KompozR's own),
-//! its controller's window laid over the app's where the WebView is — nothing of the app's drawn over it, cut to a
-//! rectangle (the part of the WebView that shows), its input Windows' own (the page's view takes the mouse, the
-//! keyboard and the input methods itself: the WebView's pointer, key and scroll calls are a drawing engine's).
+//! The WebView's engine on Windows: Microsoft Edge WebView2 through its composition controller (visual hosting: no
+//! window of its own shown), the page drawn into the app's content — WebView2 draws into a visual of
+//! Windows.UI.Composition that is captured (`capture`: Windows.Graphics.Capture) into the frames the WebView draws as
+//! any other content, so the app draws over it, clips it and shapes it as it does everything else (an overlay
+//! window, as before, can only be cut to rectangles and has nothing drawn over it). The mouse is sent to it
+//! (`SendMouseInput`: hover, presses, the wheel, where the WebView is told them); the keyboard and the input
+//! methods are WebView2's own input window's (a child of the app's, given the focus as the page is pressed or
+//! focused: Chromium's text input and IME then work as in Edge), the app's window taking the focus back as the
+//! WebView loses it; the page's cursor (`CursorChanged`) the WebView's hover icon.
 //!
 //! The WebView2 runtime is the system's (Windows 11 and updated Windows 10 have it; an app may ship the SDK's
 //! `WebView2Loader.dll` beside it instead: `loader`); without either, WebViews say pages can't be shown here. One
@@ -10,10 +15,11 @@
 //! for it, in order.
 //!
 //! How each part maps:
-//! - the page's place: a child window of the app's (`KompozWebView`) over the visible part, the controller's
-//!   bounds the whole page offset in it (Windows clips a child window to its parent: the cut); hidden (and the
-//!   controller's `IsVisible` off, its rendering paused) when none of it shows; WebView2 told as the app's window
-//!   moves (`NotifyParentWindowPositionChanged`, its dropdowns' places);
+//! - the page's place: the controller's bounds where the WebView is in the window, px (`BOUNDS_MODE_USE_RAW_PIXELS`,
+//!   its scale the WebView's density: `RasterizationScale`) — where WebView2 puts its dropdowns and the input
+//!   method's candidates; its visual drawn at the frame's corner whatever the bounds; the controller's
+//!   `IsVisible` off (its rendering paused) when none of it shows; WebView2 told as the app's window moves
+//!   (`NotifyParentWindowPositionChanged`);
 //! - loading: `NavigationStarting` (0.1), `ContentLoading` (0.5), `NavigationCompleted` (done; a failure its
 //!   `WebErrorStatus` as the error, a navigation cancelled being none), `SourceChanged`, `DocumentTitleChanged`,
 //!   `HistoryChanged`;
@@ -39,17 +45,19 @@
 
 #![allow(unsafe_code)]
 
+mod capture;
 mod com;
 mod cookies;
 mod loader;
 
+use self::capture::{Capture, Graphics};
 use self::com::*;
 use super::sys;
 use crate::webview_overlay::{
     OnThread, POST_CONTENT_TYPE, PageMessage, Session, bridge_script, console_script, file_path, file_url,
     page_message, scroll_script, scroll_to_script,
 };
-use ::windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use ::windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use ::windows::Win32::System::Com::{CoTaskMemFree, IStream};
 use ::windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
@@ -58,7 +66,7 @@ use ::windows::Win32::UI::WindowsAndMessaging as wm;
 use ::windows_core::{BOOL, HRESULT, Interface, PCWSTR, PWSTR};
 use kompoz_graphics::IntRect;
 use kompoz_ui::input::{KeyEvent, KeyModifiers};
-use kompoz_ui::platform::NativeWindow;
+use kompoz_ui::platform::{NativeWindow, PointerIcon};
 use kompoz_webview::engine::{
     EngineContext, EngineEvents, PointerKind, WebEngine, set_web_cookie_store, set_web_engine_factory,
 };
@@ -163,6 +171,7 @@ fn error_name(status: i32) -> &'static str {
 struct Web {
     env: ICoreWebView2Environment,
     controller: ICoreWebView2Controller,
+    composition: ICoreWebView2CompositionController,
     web: ICoreWebView2,
 }
 
@@ -246,8 +255,12 @@ type Command = Box<dyn FnOnce(&Rc<Inner>, &Web)>;
 struct Inner {
     events: EngineEvents,
     parent: HWND,
+    /// The engine's message-only window: what waited is run through its messages.
     container: HWND,
+    graphics: Rc<Graphics>,
     web: RefCell<Option<Rc<Web>>>,
+    /// The page's visuals and their capture (once the controller is there).
+    capture: RefCell<Option<Capture>>,
     gone: Cell<bool>,
     queue: RefCell<VecDeque<Command>>,
     posted: Cell<bool>,
@@ -256,7 +269,10 @@ struct Inner {
     handling: Cell<u32>,
     at: Cell<(f32, f32)>,
     size: Cell<(i32, i32)>,
+    scale: Cell<f32>,
     visible: Cell<Option<IntRect>>,
+    /// The mouse's buttons held on the page (`KEYS_*_BUTTON`: what its moves are sent with).
+    buttons: Cell<i32>,
     intercepting: Cell<bool>,
     skip_next: Cell<bool>,
     popups_here: Cell<bool>,
@@ -322,45 +338,43 @@ impl Inner {
         f()
     }
 
-    /// The container over the part of the page that shows, the page in it (hidden when none shows).
-    fn lay_out(&self) {
+    /// The page's bounds where the WebView is in the window, its scale, its visuals' and frames' size; its
+    /// rendering paused while none of it shows.
+    fn lay_out(self: &Rc<Self>) {
+        let Some(web) = self.web.borrow().clone() else { return };
         let (x, y) = self.at.get();
+        let (x, y) = (x.round() as i32, y.round() as i32);
         let (w, h) = self.size.get();
-        let part = self.visible.get().filter(|v| v.right > v.left && v.bottom > v.top && w > 0 && h > 0);
-        let web = self.web.borrow().clone();
-        // (nothing shown before the controller is there: its window would be an empty hole meanwhile)
-        let part = part.filter(|_| web.is_some());
-        match part {
-            None => {
-                // SAFETY: the engine's own window.
-                let _ = unsafe { wm::ShowWindow(self.container, wm::SW_HIDE) };
-                if let Some(web) = web {
-                    // SAFETY: a property of the controller's.
-                    let _ = unsafe { web.controller.put_IsVisible(BOOL(0)) };
-                }
-            }
-            Some(v) => {
-                // SAFETY: the engine's own window, placed among the app's window's children, on top.
-                let _ = unsafe {
-                    wm::SetWindowPos(
-                        self.container,
-                        Some(wm::HWND_TOP),
-                        x.round() as i32 + v.left,
-                        y.round() as i32 + v.top,
-                        v.right - v.left,
-                        v.bottom - v.top,
-                        wm::SWP_NOACTIVATE | wm::SWP_SHOWWINDOW,
-                    )
-                };
-                if let Some(web) = web {
-                    let bounds = RECT { left: -v.left, top: -v.top, right: w - v.left, bottom: h - v.top };
-                    // SAFETY: properties of the controller's.
-                    unsafe {
-                        let _ = web.controller.put_Bounds(bounds);
-                        let _ = web.controller.put_IsVisible(BOOL(1));
+        let shows = w > 0 && h > 0 && self.visible.get().is_some_and(|v| v.right > v.left && v.bottom > v.top);
+        let bounds = RECT { left: x, top: y, right: x + w.max(0), bottom: y + h.max(0) };
+        // SAFETY: properties of the controller's.
+        unsafe {
+            let _ = web.controller.put_Bounds(bounds);
+            let _ = web.controller.put_IsVisible(BOOL::from(shows));
+        }
+        if let Ok(c3) = web.controller.cast::<ICoreWebView2Controller3>() {
+            // SAFETY: as above.
+            let _ = unsafe { c3.put_RasterizationScale(f64::from(self.scale.get().max(0.1))) };
+        }
+        let weak = Rc::downgrade(self);
+        if let Some(capture) = self.capture.borrow_mut().as_mut() {
+            capture.resize(&self.graphics, w, h, move || {
+                let weak = OnThread::new(weak);
+                Box::new(move || {
+                    // (the frame pool's arrivals come through the UI thread's dispatcher queue)
+                    if let Some(inner) = weak.get().and_then(Weak::upgrade) {
+                        inner.frame_arrived();
                     }
-                }
-            }
+                })
+            });
+        }
+    }
+
+    /// A frame of the page captured: told to the WebView if it changed.
+    fn frame_arrived(&self) {
+        let frame = self.capture.borrow_mut().as_mut().and_then(|c| c.take_frame(&self.graphics));
+        if let Some(frame) = frame {
+            self.events.frame(frame);
         }
     }
 
@@ -496,20 +510,25 @@ impl WebView2Engine {
         if !loader::available() {
             return None;
         }
+        let graphics = capture::graphics()?;
         let parent = HWND(hwnd as *mut c_void);
-        let container = make_container(parent)?;
+        let container = make_container()?;
         let inner = Rc::new(Inner {
             events,
             parent,
             container,
+            graphics,
             web: RefCell::new(None),
+            capture: RefCell::new(None),
             gone: Cell::new(false),
             queue: RefCell::new(VecDeque::new()),
             posted: Cell::new(false),
             handling: Cell::new(0),
             at: Cell::new((0.0, 0.0)),
             size: Cell::new((-1, -1)),
+            scale: Cell::new(context.density),
             visible: Cell::new(None),
+            buttons: Cell::new(0),
             intercepting: Cell::new(false),
             skip_next: Cell::new(false),
             popups_here: Cell::new(false),
@@ -528,9 +547,6 @@ impl WebView2Engine {
         unsafe {
             wm::SetWindowLongPtrW(container, wm::GWLP_USERDATA, weak as isize);
             let _ = SetWindowSubclass(parent, Some(parent_moved), container.0 as usize, container.0 as usize);
-            // (the app's drawing leaves the engine's window alone)
-            let style = wm::GetWindowLongPtrW(parent, wm::GWL_STYLE);
-            wm::SetWindowLongPtrW(parent, wm::GWL_STYLE, style | wm::WS_CLIPCHILDREN.0 as isize);
         }
         let w = Rc::downgrade(&inner);
         loader::with_environment(move |env| {
@@ -544,8 +560,8 @@ impl WebView2Engine {
     }
 }
 
-/// The engine's own child window of the app's (hidden until part of the page shows).
-fn make_container(parent: HWND) -> Option<HWND> {
+/// The engine's own message-only window (what waited for WebView2 is run through its messages).
+fn make_container() -> Option<HWND> {
     let class = wide(CLASS);
     // SAFETY: the class's strings live through the calls (RegisterClassExW copies them); the procedure is a plain
     // function alive for the process's life; the window is the UI thread's.
@@ -563,12 +579,12 @@ fn make_container(parent: HWND) -> Option<HWND> {
             wm::WINDOW_EX_STYLE(0),
             PCWSTR(class.as_ptr()),
             PCWSTR::null(),
-            wm::WS_CHILD | wm::WS_CLIPCHILDREN | wm::WS_CLIPSIBLINGS,
+            wm::WINDOW_STYLE(0),
             0,
             0,
             0,
             0,
-            Some(parent),
+            Some(wm::HWND_MESSAGE),
             None,
             Some(instance.into()),
             None,
@@ -635,15 +651,21 @@ unsafe extern "system" fn parent_moved(
     unsafe { DefSubclassProc(hwnd, message, w, l) }
 }
 
-/// The controller made over the engine's window; its events handled, what waited run.
+/// The composition controller made in the app's window (its input window a child of it), its visual the capture's;
+/// its events handled, what waited run.
 fn create_controller(inner: &Rc<Inner>, env: &ICoreWebView2Environment) {
+    let Ok(env3) = env.cast::<ICoreWebView2Environment3>() else {
+        let why = "the WebView2 runtime is too old to draw its pages into the app (no composition controller)";
+        return inner.events.error(WebViewError::new(-1, why, true));
+    };
     let w = Rc::downgrade(inner);
     let env_kept = env.clone();
-    let handler = ControllerCompleted::make(move |code, result| {
+    let handler = CompositionControllerCompleted::make(move |code, result| {
         // SAFETY: the controller WebView2 hands the handler, borrowed for the call: cloned (AddRef) to keep.
-        let controller = (code.is_ok() && !result.is_null())
-            .then(|| unsafe { ICoreWebView2Controller::from_raw_borrowed(&result) }.cloned())
+        let composition = (code.is_ok() && !result.is_null())
+            .then(|| unsafe { ICoreWebView2CompositionController::from_raw_borrowed(&result) }.cloned())
             .flatten();
+        let controller = composition.as_ref().and_then(|c| c.cast::<ICoreWebView2Controller>().ok());
         let Some(inner) = w.upgrade().filter(|i| !i.gone.get()) else {
             if let Some(c) = controller {
                 // SAFETY: a method of the controller's (its WebView gone meanwhile).
@@ -651,24 +673,71 @@ fn create_controller(inner: &Rc<Inner>, env: &ICoreWebView2Environment) {
             }
             return HRESULT(0);
         };
-        let Some(controller) = controller else {
+        let (Some(composition), Some(controller)) = (composition, controller) else {
             let why = format!("WebView2's controller couldn't be made ({:#010x})", code.0);
             inner.events.error(WebViewError::new(code.0, why, true));
             return HRESULT(0);
         };
+        let Some(capture) = Capture::new(&inner.graphics) else {
+            // SAFETY: a method of the controller's.
+            let _ = unsafe { controller.Close() };
+            inner.events.error(WebViewError::new(-1, "the page's visual can't be captured here", true));
+            return HRESULT(0);
+        };
+        // SAFETY: the visual lent for the call (WebView2 keeps its own reference); properties of the controller's.
+        unsafe {
+            let _ = composition.put_RootVisualTarget(capture.target().as_raw());
+        }
+        if let Ok(c3) = controller.cast::<ICoreWebView2Controller3>() {
+            // SAFETY: properties of the controller's: the app's scale, not the monitor's; the bounds in px.
+            unsafe {
+                let _ = c3.put_ShouldDetectMonitorScaleChanges(BOOL(0));
+                let _ = c3.put_BoundsMode(BOUNDS_MODE_USE_RAW_PIXELS);
+            }
+        }
         // SAFETY: an out pointer of the interface's type.
         let Some(web) = interface_of::<ICoreWebView2>(|out| unsafe { controller.get_CoreWebView2(out) }) else {
             return HRESULT(0);
         };
-        let web = Rc::new(Web { env: env_kept.clone(), controller, web });
+        let web = Rc::new(Web { env: env_kept.clone(), controller, composition, web });
+        *inner.capture.borrow_mut() = Some(capture);
         wire(&inner, &web);
         *inner.web.borrow_mut() = Some(web);
         inner.lay_out();
         inner.run_queued();
         HRESULT(0)
     });
-    // SAFETY: the container is the engine's window; the handler is AddRef'ed by WebView2.
-    let _ = unsafe { env.CreateCoreWebView2Controller(inner.container, handler.as_raw()) };
+    // SAFETY: the app's window is the WebView's parent (its input window a child of it); the handler is AddRef'ed
+    // by WebView2.
+    let _ = unsafe { env3.CreateCoreWebView2CompositionController(inner.parent, handler.as_raw()) };
+}
+
+/// The pointer icon of a system cursor WebView2 asks for (`SystemCursorId`: the `IDC_` resource ids; 0, a cursor of
+/// the page's own image: the default).
+fn pointer_icon_of_cursor(id: u32) -> PointerIcon {
+    match id {
+        32649 => PointerIcon::Hand,             // IDC_HAND
+        32513 => PointerIcon::Text,             // IDC_IBEAM
+        32515 => PointerIcon::Crosshair,        // IDC_CROSS
+        32646 => PointerIcon::Move,             // IDC_SIZEALL
+        32644 => PointerIcon::ResizeHorizontal, // IDC_SIZEWE
+        32645 => PointerIcon::ResizeVertical,   // IDC_SIZENS
+        32648 => PointerIcon::NotAllowed,       // IDC_NO
+        32514 | 32650 => PointerIcon::Wait,     // IDC_WAIT, IDC_APPSTARTING
+        _ => PointerIcon::Default,
+    }
+}
+
+/// The `KEYS_*` flags of the keyboard's modifiers.
+fn keys_of(modifiers: KeyModifiers) -> i32 {
+    let mut keys = 0;
+    if modifiers.contains(KeyModifiers::Ctrl) {
+        keys |= KEYS_CONTROL;
+    }
+    if modifiers.contains(KeyModifiers::Shift) {
+        keys |= KEYS_SHIFT;
+    }
+    keys
 }
 
 /// The WebView's handlers added, its defaults set (the page's messages on, its scroll followed).
@@ -793,7 +862,8 @@ fn wire(inner: &Rc<Inner>, web: &Web) {
                 inner.events.console(level, content, source_id, line_number)
             }
             Some(PageMessage::Scroll(x, y)) => inner.scroll.set((x, y)),
-            None => {}
+            // (no cursor script here: WebView2 tells its cursor itself, `CursorChanged`)
+            Some(PageMessage::Cursor(_)) | None => {}
         });
         HRESULT(0)
     });
@@ -834,6 +904,21 @@ fn wire(inner: &Rc<Inner>, web: &Web) {
     });
     // SAFETY: a handler added, the token written; WebView2 keeps (AddRefs) it until the controller closes.
     let _ = unsafe { core.add_WebResourceRequested(h.as_raw(), &mut token) };
+
+    let w = Rc::downgrade(inner);
+    let h = CursorChanged::make(move |_, _| {
+        if let Some(inner) = w.upgrade()
+            && let Some(web) = inner.web.borrow().clone()
+        {
+            let mut id = 0;
+            // SAFETY: a property of the controller's.
+            let _ = unsafe { web.composition.get_SystemCursorId(&mut id) };
+            inner.handling(|| inner.events.cursor(pointer_icon_of_cursor(id)));
+        }
+        HRESULT(0)
+    });
+    // SAFETY: a handler added, the token written; WebView2 keeps (AddRefs) it until the controller closes.
+    let _ = unsafe { web.composition.add_CursorChanged(h.as_raw(), &mut token) };
 }
 
 /// A navigation starting: asked of the app while intercepting (decided now, or later: cancelled, loaded again if
@@ -944,8 +1029,9 @@ fn serve(inner: &Rc<Inner>, args: &ICoreWebView2WebResourceRequestedEventArgs) {
 }
 
 impl WebEngine for WebView2Engine {
-    fn resize(&mut self, width_px: i32, height_px: i32, _scale: f32) {
+    fn resize(&mut self, width_px: i32, height_px: i32, scale: f32) {
         self.inner.size.set((width_px, height_px));
+        self.inner.scale.set(scale);
         self.inner.lay_out();
     }
 
@@ -1040,15 +1126,82 @@ impl WebEngine for WebView2Engine {
         });
     }
 
-    // (The page's view takes Windows' input itself: what the WebView is given of it is a drawing engine's.)
-    fn pointer(&mut self, _: PointerKind, _: f32, _: f32, _: i32, _: KeyModifiers, _: i32) {}
+    /// The mouse on the page, sent to WebView2 where the WebView is told it (px from its top left): its hover
+    /// (moves without a button: links, the cursor), presses (a second one in a row its double click), releases, its
+    /// leaving. A press gives the page the keyboard (WebView2's input window takes the focus).
+    fn pointer(&mut self, kind: PointerKind, x: f32, y: f32, button: i32, modifiers: KeyModifiers, click_count: i32) {
+        let (bit, data) = match button {
+            2 => (KEYS_RIGHT_BUTTON, 0),
+            3 => (KEYS_MIDDLE_BUTTON, 0),
+            4 => (KEYS_X_BUTTON1, 1), // (XBUTTON1)
+            5 => (KEYS_X_BUTTON2, 2), // (XBUTTON2)
+            _ => (KEYS_LEFT_BUTTON, 0),
+        };
+        let inner = &self.inner;
+        let held = inner.buttons.get();
+        let held = match kind {
+            PointerKind::Press => held | bit,
+            PointerKind::Release => held & !bit,
+            _ => held,
+        };
+        inner.buttons.set(held);
+        let twice = click_count == 2;
+        let (down, double, up) = match bit {
+            KEYS_RIGHT_BUTTON => (MOUSE_RIGHT_DOWN, MOUSE_RIGHT_DOUBLE_CLICK, MOUSE_RIGHT_UP),
+            KEYS_MIDDLE_BUTTON => (MOUSE_MIDDLE_DOWN, MOUSE_MIDDLE_DOUBLE_CLICK, MOUSE_MIDDLE_UP),
+            KEYS_X_BUTTON1 | KEYS_X_BUTTON2 => (MOUSE_X_DOWN, MOUSE_X_DOUBLE_CLICK, MOUSE_X_UP),
+            _ => (MOUSE_LEFT_DOWN, MOUSE_LEFT_DOUBLE_CLICK, MOUSE_LEFT_UP),
+        };
+        let (event, data) = match kind {
+            PointerKind::Press => (if twice { double } else { down }, data),
+            PointerKind::Release => (up, data),
+            PointerKind::Move | PointerKind::Enter => (MOUSE_MOVE, 0),
+            PointerKind::Leave => (MOUSE_LEAVE, 0),
+        };
+        let keys = keys_of(modifiers) | held;
+        let at = if kind == PointerKind::Leave {
+            POINT::default()
+        } else {
+            POINT { x: x.round() as i32, y: y.round() as i32 }
+        };
+        inner.act(move |_, web| {
+            // SAFETY: a method of the controller's.
+            let _ = unsafe { web.composition.SendMouseInput(event, keys, data, at) };
+            if kind == PointerKind::Press {
+                // (the keyboard the page's as it is pressed, every press: the app's window may have taken it back)
+                // SAFETY: as above.
+                let _ = unsafe { web.controller.MoveFocus(MOVE_FOCUS_REASON_PROGRAMMATIC) };
+            }
+        });
+    }
 
-    fn scroll(&mut self, _: f32, _: f32, _: f32, _: f32, _: KeyModifiers) {}
+    /// A wheel's or touchpad's scroll at (`x`, `y`): notches as Windows' wheel tells them (`WHEEL_DELTA` each, up
+    /// and left positive vertically, right positive horizontally).
+    fn scroll(&mut self, x: f32, y: f32, dx: f32, dy: f32, modifiers: KeyModifiers) {
+        const WHEEL_DELTA: f32 = 120.0;
+        let keys = keys_of(modifiers) | self.inner.buttons.get();
+        let at = POINT { x: x.round() as i32, y: y.round() as i32 };
+        self.inner.act(move |_, web| {
+            // SAFETY: a method of the controller's (the wheel's amount a signed number in its unsigned slot).
+            unsafe {
+                if dy != 0.0 {
+                    let amount = (-dy * WHEEL_DELTA).round() as i32 as u32;
+                    let _ = web.composition.SendMouseInput(MOUSE_WHEEL, keys, amount, at);
+                }
+                if dx != 0.0 {
+                    let amount = (dx * WHEEL_DELTA).round() as i32 as u32;
+                    let _ = web.composition.SendMouseInput(MOUSE_HORIZONTAL_WHEEL, keys, amount, at);
+                }
+            }
+        });
+    }
 
+    // (The keys go to WebView2's own input window, which has the focus while the page has it: its text input and
+    // input methods Chromium's own.)
     fn key(&mut self, _: &KeyEvent) {}
 
-    /// The focus given to the page as the WebView takes it (the keyboard's traversal reaching it), taken back to
-    /// the app's window as it loses it.
+    /// The focus given to the page as the WebView takes it (a press, the keyboard's traversal reaching it), taken
+    /// back to the app's window as it loses it.
     fn focus(&mut self, focused: bool) {
         if focused {
             self.inner.act(|_, web| {
@@ -1056,14 +1209,7 @@ impl WebEngine for WebView2Engine {
                 let _ = unsafe { web.controller.MoveFocus(MOVE_FOCUS_REASON_PROGRAMMATIC) };
             });
         } else {
-            let (container, parent) = (self.inner.container, self.inner.parent);
-            // SAFETY: windows of the UI thread's.
-            unsafe {
-                let focus = GetFocus();
-                if focus == container || wm::IsChild(container, focus).as_bool() {
-                    let _ = SetFocus(Some(parent));
-                }
-            }
+            give_focus_back(self.inner.parent);
         }
     }
 
@@ -1109,9 +1255,16 @@ impl WebEngine for WebView2Engine {
         }
         self.load(&content);
     }
+}
 
-    fn is_overlay(&self) -> bool {
-        true
+/// The keyboard's focus back to the app's window if one of its child windows has it (WebView2's input window).
+fn give_focus_back(parent: HWND) {
+    // SAFETY: windows of the UI thread's (a query, then the focus given to the app's own window).
+    unsafe {
+        let focus = GetFocus();
+        if !focus.is_invalid() && focus != parent && wm::IsChild(parent, focus).as_bool() {
+            let _ = SetFocus(Some(parent));
+        }
     }
 }
 
@@ -1120,6 +1273,9 @@ impl Drop for WebView2Engine {
         let inner = &self.inner;
         inner.gone.set(true);
         inner.queue.borrow_mut().clear();
+        give_focus_back(inner.parent);
+        // (the capture first: its frames end before the visual's WebView goes)
+        drop(inner.capture.borrow_mut().take());
         if let Some(web) = inner.web.borrow_mut().take() {
             // SAFETY: a method of the controller's: its window and browser frame let go.
             let _ = unsafe { web.controller.Close() };

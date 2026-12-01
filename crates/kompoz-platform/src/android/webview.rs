@@ -1,7 +1,9 @@
 //! The WebView's engine on Android (C++ Kompoz's android_webview.cpp): KompozWebView (a Kotlin class of this crate's
 //! `android/` module), an android.webkit.WebView in the activity's window drawing into an ImageReader, its frames
-//! copied into the WebView's image; pointer events handed to it by KompozR, its keys and keyboard its own while its
-//! composable has the focus (Android's focus is the page's view then). All on the UI thread: the engine calls
+//! copied into the WebView's image; pointer events handed to it by KompozR (a mouse's hover too, as Android's hover
+//! events: the page's CSS `:hover` and its cursor follow it), its keys and keyboard its own while its composable has
+//! the focus (Android's focus is the page's view then); the cursor the page asks for (the WebView's
+//! `setPointerIcon`) told back as the WebView's hover icon. All on the UI thread: the engine calls
 //! KompozWebView's methods, its callbacks come back as this module's natives. The WebViews' cookies are
 //! android.webkit.CookieManager's.
 //!
@@ -15,6 +17,7 @@ use super::log_error;
 use super::natives::{env, guard};
 use crate::webview_overlay::{PageMessage, bridge_script, cookie_header, page_message};
 use kompoz_ui::input::{KeyEvent, KeyModifiers};
+use kompoz_ui::platform::PointerIcon;
 use kompoz_webview::engine::{
     EngineContext, EngineEvents, PointerKind, WebCookieStore, WebEngine, WebFrame, set_web_cookie_store,
     set_web_engine_factory,
@@ -154,8 +157,10 @@ fn object(local: &Option<Local<'_>>) -> jvalue {
 struct AndroidWebEngine {
     id: jlong,
     page: Global,
-    /// Whether the pointer is down on it (a touch page: hovers aren't its).
+    /// Whether the pointer is down on it.
     pressed: bool,
+    /// Whether a mouse hovers over it (told the page as Android's hover events: entered, moved, exited).
+    hovering: bool,
 }
 
 impl AndroidWebEngine {
@@ -165,7 +170,7 @@ impl AndroidWebEngine {
         let page = env.call_static_object(java.class.object(), java.make, &[id.into()])?;
         let page = env.new_global(page.object())?;
         ENGINES.with(|e| e.borrow_mut().insert(id, events));
-        Some(AndroidWebEngine { id, page, pressed: false })
+        Some(AndroidWebEngine { id, page, pressed: false, hovering: false })
     }
 
     /// `page.method(args)`.
@@ -275,15 +280,46 @@ impl WebEngine for AndroidWebEngine {
         ];
         env.call_void(self.page.object(), java.apply, &args);
     }
+    /// A press, a drag and a release as touches (the page scrolls under a finger, as KompozR's own content does); a
+    /// pointer moving over it unpressed — a mouse's, a stylus's hover: a touch has none — as Android's hover events
+    /// of a mouse (KompozWebView's actions 4 enter, 5 move, 6 exit), as Android's own input sends them: entered
+    /// before the first move, exited before a press and as it leaves.
     fn pointer(&mut self, kind: PointerKind, x: f32, y: f32, _: i32, _: KeyModifiers, _: i32) {
-        let action: jint = match kind {
-            PointerKind::Press => 0,
-            PointerKind::Release => 1,
-            PointerKind::Move if self.pressed => 2,
-            _ => return, // (a touch page: hovers aren't its)
+        let send = |action: jint| self.call(|j| j.pointer, &[action.into(), x.into(), y.into(), false.into()]);
+        let hovering = match kind {
+            PointerKind::Press => {
+                if self.hovering {
+                    send(6);
+                }
+                send(0);
+                false
+            }
+            PointerKind::Release => {
+                send(1);
+                false
+            }
+            PointerKind::Move if self.pressed => {
+                send(2);
+                false
+            }
+            PointerKind::Enter | PointerKind::Move => {
+                if !self.hovering {
+                    send(4);
+                }
+                if kind == PointerKind::Move {
+                    send(5);
+                }
+                true
+            }
+            PointerKind::Leave => {
+                if self.hovering {
+                    send(6);
+                }
+                false
+            }
         };
+        self.hovering = hovering;
         self.pressed = kind == PointerKind::Press || (self.pressed && kind != PointerKind::Release);
-        self.call(|j| j.pointer, &[action.into(), x.into(), y.into(), false.into()]);
     }
     fn scroll(&mut self, x: f32, y: f32, dx: f32, dy: f32, _: KeyModifiers) {
         self.call(|j| j.scroll, &[x.into(), y.into(), dx.into(), dy.into()]);
@@ -400,6 +436,7 @@ fn natives() -> Vec<super::jni::JNINativeMethod> {
         native(c"nativeNavigation", c"(J[B[BZZ[B)Z", native_navigation as *mut c_void),
         native(c"nativeCookiesDone", c"(J[B)V", native_cookies_done as *mut c_void),
         native(c"nativeBringIntoView", c"(JIIII)V", native_bring_into_view as *mut c_void),
+        native(c"nativeCursor", c"(JI)V", native_cursor as *mut c_void),
     ]
 }
 
@@ -481,8 +518,9 @@ extern "system" fn native_message(raw: *mut JNIEnv, _: JObject, id: jlong, messa
             Some(PageMessage::Console { level, content, source_id, line_number }) => {
                 with_events(id, |e| e.console(level, content, source_id, line_number))
             }
-            // (Android keeps the page's scroll itself: WebView.getScrollX/Y)
-            Some(PageMessage::Scroll(..)) | None => {}
+            // (Android keeps the page's scroll itself: WebView.getScrollX/Y; its cursor comes as the WebView's
+            // pointer icon: nativeCursor)
+            Some(PageMessage::Scroll(..) | PageMessage::Cursor(..)) | None => {}
         }
     });
 }
@@ -557,6 +595,29 @@ extern "system" fn native_bring_into_view(_: *mut JNIEnv, _: JObject, id: jlong,
         let r = kompoz_graphics::Rect::new(x as f32, y as f32, (x + w) as f32, (y + h) as f32);
         with_events(id, |e| e.bring_into_view(r));
     });
+}
+
+/// The cursor the page asks for (the WebView's pointer icon, as KompozWebView found its `PointerIcon.TYPE_*`), the
+/// WebView's hover icon: KompozR's view shows it over the WebView, as its own hover icon.
+extern "system" fn native_cursor(_: *mut JNIEnv, _: JObject, id: jlong, r#type: jint) {
+    guard("KompozWebView.nativeCursor", (), || with_events(id, |e| e.cursor(icon_of_type(r#type))));
+}
+
+/// An Android `PointerIcon.TYPE_*` as KompozR's icon (what KompozR's view shows of it: text_input's mapping back,
+/// the nearest where KompozR has none of its own — the default for a help's, a context menu's, a zoom's, an image's).
+fn icon_of_type(r#type: jint) -> PointerIcon {
+    match r#type {
+        1002 | 1020 | 1021 => PointerIcon::Hand, // TYPE_HAND, TYPE_GRAB, TYPE_GRABBING
+        1004 => PointerIcon::Wait,               // TYPE_WAIT
+        1006 | 1007 => PointerIcon::Crosshair,   // TYPE_CELL, TYPE_CROSSHAIR
+        1008 | 1009 => PointerIcon::Text,        // TYPE_TEXT, TYPE_VERTICAL_TEXT
+        1012 => PointerIcon::NotAllowed,         // TYPE_NO_DROP
+        1013 => PointerIcon::Move,               // TYPE_ALL_SCROLL
+        1014 => PointerIcon::ResizeHorizontal,   // TYPE_HORIZONTAL_DOUBLE_ARROW
+        1015 => PointerIcon::ResizeVertical,     // TYPE_VERTICAL_DOUBLE_ARROW
+        1022 => PointerIcon::Handwriting,        // TYPE_HANDWRITING
+        _ => PointerIcon::Default,
+    }
 }
 
 extern "system" fn native_cookies_done(raw: *mut JNIEnv, _: JObject, done: jlong, cookies: JObject) {

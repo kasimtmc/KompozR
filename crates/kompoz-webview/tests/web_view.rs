@@ -1,8 +1,8 @@
 //! The WebView over an engine of the test's: the C++ Kompoz's WebView tests by name
 //! (web_view_loads_what_its_state_says_and_its_navigator_moves_it, web_view_draws_its_frames_and_takes_input,
 //! web_view_js_bridge_console_and_request_interceptor, web_view_cookies_in_a_coroutine,
-//! web_view_saveable_state_shows_its_page_again, web_view_without_an_engine_says_pages_cant_be_shown), and the JSON
-//! of kotlinx.serialization's `Json` for the bridge's params.
+//! web_view_saveable_state_shows_its_page_again, web_view_without_an_engine_says_pages_cant_be_shown), KompozR's own
+//! hover, cursor and overlay covering, and the JSON of kotlinx.serialization's `Json` for the bridge's params.
 
 #![allow(non_snake_case)]
 
@@ -324,6 +324,116 @@ fn web_view_draws_its_frames_and_takes_input() {
     assert!(rule.host().key_down(Key::Tab, KeyModifiers::None));
     rule.host().scroll(Offset::new(20.0, 40.0), Offset::new(0.0, 1.0));
     assert_eq!(log_of(&log), ["text ğ", "key", "scroll 1"]);
+    set_web_engine_factory(None);
+}
+
+/// An overlay engine of the test's: its hover and what covers it, logged.
+struct OverlayEngine {
+    log: Log,
+}
+
+impl WebEngine for OverlayEngine {
+    fn resize(&mut self, _: i32, _: i32, _: f32) {}
+    fn set_covered(&mut self, covered: &[IntRect]) {
+        let rects: Vec<String> =
+            covered.iter().map(|r| format!("{},{},{},{}", r.left, r.top, r.right, r.bottom)).collect();
+        self.log.borrow_mut().push(format!("covered [{}]", rects.join(" ")));
+    }
+    fn load(&mut self, _: &WebContent) {}
+    fn go_back(&mut self) {}
+    fn go_forward(&mut self) {}
+    fn reload(&mut self) {}
+    fn stop_loading(&mut self) {}
+    fn evaluate_javascript(&mut self, _: &str, _: Option<u64>) {}
+    fn apply_settings(&mut self, _: &WebSettings) {}
+    fn pointer(&mut self, kind: PointerKind, x: f32, y: f32, _: i32, _: KeyModifiers, _: i32) {
+        let name = match kind {
+            PointerKind::Enter => "enter",
+            PointerKind::Move => "move",
+            PointerKind::Leave => "leave",
+            _ => return,
+        };
+        self.log.borrow_mut().push(format!("{name} {},{}", x.round() as i32, y.round() as i32));
+    }
+    fn scroll(&mut self, _: f32, _: f32, _: f32, _: f32, _: KeyModifiers) {}
+    fn key(&mut self, _: &KeyEvent) {}
+    fn focus(&mut self, _: bool) {}
+    fn is_overlay(&self) -> bool {
+        true
+    }
+}
+
+/// A platform that writes down the cursors it is told.
+struct Cursors(Rc<RefCell<Vec<kompoz_ui::platform::PointerIcon>>>);
+
+impl kompoz_ui::platform::PlatformCallbacks for Cursors {
+    fn cursor(&self, icon: kompoz_ui::platform::PointerIcon) {
+        self.0.borrow_mut().push(icon);
+    }
+}
+
+fn web_view_hover_cursor_and_what_covers_an_overlay() {
+    // KompozR's own: the mouse's hover told to the page (entering, moving, leaving), the page's cursor the
+    // WebView's hover icon, and an overlay engine told what the app draws over it (px from its top left) as that
+    // changes — a box drawn after it, a popup.
+    use kompoz_ui::platform::PointerIcon;
+    let log: Log = Rc::default();
+    let slot: Rc<RefCell<Option<EngineEvents>>> = Rc::default();
+    let (l, s) = (log.clone(), slot.clone());
+    set_web_engine_factory(Some(Rc::new(move |events: EngineEvents, _: &EngineContext| {
+        *s.borrow_mut() = Some(events);
+        Some(Box::new(OverlayEngine { log: l.clone() }) as Box<dyn WebEngine>)
+    })));
+    let (over, popup) = (mutable_state_of(false), mutable_state_of(false));
+    let (o, p) = (over.clone(), popup.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (o, p) = (o.clone(), p.clone());
+        Box(Modifier.size(300.dp()), || {
+            WebView(
+                remember_web_view_state_with_html_data("<p>hi</p>"),
+                modifier = Modifier.offset(10.dp(), 20.dp()).size_wh(200.dp(), 100.dp()),
+            );
+            if o.get() {
+                Box(Modifier.offset(150.dp(), 50.dp()).size(100.dp()));
+            }
+            if p.get() {
+                kompoz_ui::window::Popup(content = || Box(Modifier.size(30.dp())));
+            }
+        });
+    }));
+    let events = slot.borrow().clone().expect("an engine made");
+    let cursors = Rc::new(RefCell::new(Vec::new()));
+    rule.host().set_callbacks(Rc::new(Cursors(cursors.clone())));
+    // The hover: in, along, out; px from the page's top left.
+    for (x, y) in [(50.0, 50.0), (60.0, 55.0), (250.0, 250.0)] {
+        rule.host().pointer_move(Offset::new(x, y), -1, 0);
+        rule.wait_for_idle();
+    }
+    let hover: Vec<String> = log_of(&log).into_iter().filter(|l| !l.starts_with("covered")).collect();
+    assert_eq!(hover, ["enter 40,30", "move 50,35", "leave 240,230"]);
+    // The page's cursor: the hover icon over it.
+    events.cursor(PointerIcon::Hand);
+    rule.wait_for_idle();
+    rule.host().pointer_move(Offset::new(50.0, 50.0), -1, 0);
+    rule.wait_for_idle();
+    assert_eq!(cursors.borrow().last(), Some(&PointerIcon::Hand));
+    events.cursor(PointerIcon::Text);
+    rule.wait_for_idle();
+    rule.host().pointer_move(Offset::new(51.0, 50.0), -1, 0);
+    rule.wait_for_idle();
+    assert_eq!(cursors.borrow().last(), Some(&PointerIcon::Text));
+    // What covers it: a box drawn after it (150..250, 50..150 of the window: 140..200, 30..100 of the page), then
+    // a popup at the window's top left too (0..30: 0..20, 0..10 of the page), then neither.
+    log.borrow_mut().clear();
+    over.set(true);
+    rule.wait_for_idle();
+    popup.set(true);
+    rule.wait_for_idle();
+    popup.set(false);
+    over.set(false);
+    rule.wait_for_idle();
+    let covered: Vec<String> = log_of(&log).into_iter().filter(|l| l.starts_with("covered")).collect();
+    assert_eq!(covered, ["covered [140,30,200,100]", "covered [140,30,200,100 0,0,20,10]", "covered []"]);
     set_web_engine_factory(None);
 }
 
@@ -763,6 +873,7 @@ fn main() {
             web_view_loads_what_its_state_says_and_its_navigator_moves_it,
         ),
         ("web_view_draws_its_frames_and_takes_input", web_view_draws_its_frames_and_takes_input),
+        ("web_view_hover_cursor_and_what_covers_an_overlay", web_view_hover_cursor_and_what_covers_an_overlay),
         (
             "web_view_brings_what_its_page_asks_into_view_and_keeps_it_above_the_keyboard",
             web_view_brings_what_its_page_asks_into_view_and_keeps_it_above_the_keyboard,

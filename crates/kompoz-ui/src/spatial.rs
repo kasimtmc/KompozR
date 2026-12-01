@@ -7,14 +7,14 @@
 //! position callbacks), and keeps its own throttle and debounce on the frame clock — the same callbacks, at the
 //! same times.
 
-use crate::layout::{GlobalPositionAwareModifierNode, UnplacedAwareModifierNode};
+use crate::layout::{GlobalPositionAwareModifierNode, LayoutCoordinates, UnplacedAwareModifierNode};
 use crate::modifier::{DelegatedNode, ModifierNode, NodeCx, NodeHandle, ObserverModifierNode};
-use crate::node::LayoutNode;
+use crate::node::{LayoutNode, NodeCoordinator};
 use crate::node_capabilities;
 use crate::platform::LocalWindowInfo;
 use kompoz_coroutines::{Job, await_frame, delay_ms};
 use kompoz_graphics::{IntOffset, IntRect, IntSize};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::rc::{Rc, Weak};
 
@@ -447,7 +447,7 @@ impl ModifierNode for OnLayoutRectChangedNode {
 }
 
 impl GlobalPositionAwareModifierNode for OnLayoutRectChangedNode {
-    fn on_globally_positioned(&mut self, _: &crate::layout::LayoutCoordinates) {
+    fn on_globally_positioned(&mut self, _: &LayoutCoordinates) {
         self.check();
     }
 }
@@ -463,5 +463,183 @@ impl ObserverModifierNode for OnLayoutRectChangedNode {
     fn on_observed_reads_changed(&mut self) {
         self.observe_window();
         self.check();
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// What is drawn over a layout (`Modifier.on_occlusions_changed`)
+
+/// What `on_occlusions_changed` calls.
+pub(crate) type OcclusionsCallback = Rc<dyn Fn(&[IntRect])>;
+
+/// Where a layout is drawn, px in the window: its layout box in its window's root (a popup's root placed in the
+/// window), moved by where the content is in the window — and moved as its layout modifiers that only move what
+/// they wrap move it (an `offset`: Compose's occlusions keep the box where it was laid out, but nothing is drawn
+/// there), not shrunk by those that make it smaller (a `padding`: what is drawn before it fills the whole box).
+fn layout_rect_in_window(node: &LayoutNode, window: IntOffset) -> IntRect {
+    let outer = node.outer_coordinator();
+    let root = LayoutCoordinates::of(outer.clone()).find_root_coordinates();
+    let at = root.position_in_root();
+    let box_of =
+        |c: &Rc<NodeCoordinator>| root.local_bounding_box_of(&LayoutCoordinates::of(c.clone()), false).translate(at);
+    let mut rect = box_of(&outer);
+    let (mut previous, mut previous_box) = (outer, rect);
+    while !Rc::ptr_eq(&previous, &node.inner) {
+        let Some(next) = previous.wrapped() else { break };
+        let next_box = box_of(&next);
+        if (next_box.width() - previous_box.width()).abs() < 0.5
+            && (next_box.height() - previous_box.height()).abs() < 0.5
+        {
+            rect = rect.translate(next_box.top_left() - previous_box.top_left());
+        }
+        (previous, previous_box) = (next, next_box);
+    }
+    rect.round_to_int_rect().translate(window)
+}
+
+/// The part of `a` in `b`, if they overlap.
+fn intersection(a: IntRect, b: IntRect) -> Option<IntRect> {
+    intersects(a, b)
+        .then(|| IntRect::new(a.left.max(b.left), a.top.max(b.top), a.right.min(b.right), a.bottom.min(b.bottom)))
+}
+
+/// What is drawn over `target` now, px in the window and cut to its bounds: the layouts of its window's tree drawn
+/// after it (Compose's `calculateOcclusions`), then the content of the popups and dialogs above its window (all of
+/// them over the host's content; those after it over a popup's) — their roots aside, which only place it. A
+/// rectangle inside another one is left out.
+pub(crate) fn occlusions_in_window(target: &Rc<LayoutNode>) -> Vec<IntRect> {
+    if !target.is_attached() || !target.is_placed() {
+        return Vec::new();
+    }
+    let Some(owner) = target.owner() else { return Vec::new() };
+    let w = owner.window_offset();
+    let window = IntOffset::new(w.x.round() as i32, w.y.round() as i32);
+    let mine = layout_rect_in_window(target, window);
+    if mine.right <= mine.left || mine.bottom <= mine.top {
+        return Vec::new();
+    }
+    let root = target.window_root();
+    let mut out = Vec::new();
+    walk_placed(&root, &mut |node| {
+        if Rc::ptr_eq(node, target) {
+            return;
+        }
+        if let Some(cut) = intersection(mine, layout_rect_in_window(node, window))
+            && is_target_drawn_first(target, node)
+        {
+            out.push(cut);
+        }
+    });
+    let popups = owner.popup_roots();
+    let above = match popups.iter().position(|p| Rc::ptr_eq(p, &root)) {
+        Some(i) => &popups[i + 1..],
+        None if owner.root().is_some_and(|r| Rc::ptr_eq(&r, &root)) => &popups[..],
+        None => &[],
+    };
+    for popup in above.iter().filter(|p| p.is_placed()) {
+        for child in popup.children() {
+            walk_placed(&child, &mut |node| {
+                if let Some(cut) = intersection(mine, layout_rect_in_window(node, window)) {
+                    out.push(cut);
+                }
+            });
+        }
+    }
+    without_contained(out)
+}
+
+/// `rects` but those inside another one (the first of equal ones kept), in their order.
+fn without_contained(rects: Vec<IntRect>) -> Vec<IntRect> {
+    let inside =
+        |a: &IntRect, b: &IntRect| a.left >= b.left && a.top >= b.top && a.right <= b.right && a.bottom <= b.bottom;
+    rects
+        .iter()
+        .enumerate()
+        .filter(|(i, r)| !rects.iter().enumerate().any(|(j, o)| j != *i && inside(r, o) && (*r != o || j < *i)))
+        .map(|(_, r)| *r)
+        .collect()
+}
+
+/// A layout told what is drawn over it: kept by its owner (weakly) while its node is attached.
+pub(crate) struct OcclusionWatcher {
+    handle: NodeHandle,
+    callback: RefCell<OcclusionsCallback>,
+    last: RefCell<Vec<IntRect>>,
+}
+
+impl OcclusionWatcher {
+    /// What is drawn over it now, told if it changed.
+    fn check(&self) {
+        let now = self.handle.layout_node().map(|n| occlusions_in_window(&n)).unwrap_or_default();
+        if *self.last.borrow() == now {
+            return;
+        }
+        *self.last.borrow_mut() = now.clone();
+        let callback = self.callback.borrow().clone();
+        callback(&now);
+    }
+}
+
+impl crate::node::Owner {
+    /// The layouts watching what is drawn over them told what changed (after the frame's layout: the host's).
+    pub(crate) fn dispatch_occlusions(&self) {
+        let watchers: Vec<Rc<OcclusionWatcher>> = {
+            let mut list = self.occlusion_watchers.borrow_mut();
+            if list.is_empty() {
+                return;
+            }
+            list.retain(|w| w.strong_count() > 0);
+            list.iter().filter_map(Weak::upgrade).collect()
+        };
+        for watcher in watchers {
+            watcher.check();
+        }
+    }
+}
+
+/// The node of `on_occlusions_changed`: its watcher kept by the owner while it is attached; what was drawn over it
+/// told empty as it leaves.
+pub struct OnOcclusionsChangedNode {
+    callback: OcclusionsCallback,
+    watcher: Option<Rc<OcclusionWatcher>>,
+    owner: Option<Weak<crate::node::Owner>>,
+}
+
+impl OnOcclusionsChangedNode {
+    pub(crate) fn new(callback: OcclusionsCallback) -> OnOcclusionsChangedNode {
+        OnOcclusionsChangedNode { callback, watcher: None, owner: None }
+    }
+
+    pub(crate) fn update(&mut self, callback: OcclusionsCallback) {
+        if let Some(w) = &self.watcher {
+            *w.callback.borrow_mut() = callback.clone();
+        }
+        self.callback = callback;
+    }
+}
+
+impl ModifierNode for OnOcclusionsChangedNode {
+    fn on_attach(&mut self, cx: &NodeCx) {
+        let watcher = Rc::new(OcclusionWatcher {
+            handle: cx.handle(),
+            callback: RefCell::new(self.callback.clone()),
+            last: RefCell::new(Vec::new()),
+        });
+        if let Some(owner) = cx.layout_node().and_then(|n| n.owner()) {
+            owner.occlusion_watchers.borrow_mut().push(Rc::downgrade(&watcher));
+            self.owner = Some(Rc::downgrade(&owner));
+        }
+        self.watcher = Some(watcher);
+    }
+
+    fn on_detach(&mut self, _: &NodeCx) {
+        let Some(watcher) = self.watcher.take() else { return };
+        if let Some(owner) = self.owner.take().and_then(|o| o.upgrade()) {
+            owner.occlusion_watchers.borrow_mut().retain(|w| !std::ptr::eq(w.as_ptr(), Rc::as_ptr(&watcher)));
+        }
+        if !watcher.last.borrow().is_empty() {
+            let callback = watcher.callback.borrow().clone();
+            callback(&[]);
+        }
     }
 }

@@ -937,6 +937,8 @@ impl KompozHost {
             self.owner.snapshot_observer().process_changes();
         }
         self.owner.dispatch_semantics_changes();
+        // (the layouts watching what is drawn over them, after the frame's layout)
+        self.owner.dispatch_occlusions();
         if self.owner.take_gesture_exclusion_changed() {
             let rects = self.owner.gesture_exclusion();
             self.platform.get().system_gesture_exclusion(&rects);

@@ -1,6 +1,6 @@
 //! ui's spatial callbacks: `on_layout_rect_changed` with its throttle and debounce, `on_visibility_changed`,
-//! `on_first_visible`, `layout_bounds`, a node's registration, occlusions; scrolled by foundation's
-//! `vertical_scroll`.
+//! `on_first_visible`, `layout_bounds`, a node's registration, occlusions and `on_occlusions_changed`; scrolled by
+//! foundation's `vertical_scroll`.
 
 #![allow(non_snake_case)]
 
@@ -309,6 +309,64 @@ fn occlusions_are_what_is_drawn_over_it() {
     assert_eq!(occlusions, [IntRect::new(0, 0, 20, 20), IntRect::new(0, 0, 150, 150)]);
 }
 
+fn on_occlusions_changed_tells_what_is_drawn_over_it() {
+    // KompozR's own (what an overlay WebView cuts itself by): the layouts drawn after it and the popups above its
+    // window, px in the window cut to its bounds, told as they change, none as it leaves.
+    let told: Rc<RefCell<Vec<Vec<IntRect>>>> = Rc::new(RefCell::new(Vec::new()));
+    let (watched, over, popup) = (mutable_state_of(true), mutable_state_of(false), mutable_state_of(false));
+    let (t, w, o, p) = (told.clone(), watched.clone(), over.clone(), popup.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let t = t.clone();
+            let (w, o, p) = (w.clone(), o.clone(), p.clone());
+            Box(Modifier.fill_max_size(), || {
+                if w.get() {
+                    let t = t.clone();
+                    Box(
+                        Modifier
+                            .offset(10.dp(), 20.dp())
+                            .size(100.dp())
+                            .on_occlusions_changed(move |r: &[IntRect]| t.borrow_mut().push(r.to_vec())),
+                        // (its own content: not over it)
+                        content = || Box(Modifier.size(50.dp())),
+                    );
+                }
+                // Drawn after it, overlapping it.
+                if o.get() {
+                    Box(Modifier.offset(80.dp(), 30.dp()).size(50.dp()));
+                }
+                // Apart from it: nothing.
+                Box(Modifier.offset(200.dp(), 200.dp()).size(50.dp()));
+                // A popup above the window's content (its own window root, at the top left).
+                if p.get() {
+                    kompoz_ui::window::Popup(content = || Box(Modifier.size(30.dp())));
+                }
+            });
+        }),
+        IntSize::new(400, 400),
+    );
+    rule.wait_for_idle();
+    assert!(told.borrow().is_empty(), "{:?}", told.borrow());
+    over.set(true);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last().cloned(), Some(vec![IntRect::new(80, 30, 110, 80)]));
+    popup.set(true);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last().cloned(), Some(vec![IntRect::new(80, 30, 110, 80), IntRect::new(10, 20, 30, 30)]));
+    let n = told.borrow().len();
+    // Laid out again with nothing changed: not told again.
+    rule.advance_frame();
+    assert_eq!(told.borrow().len(), n);
+    popup.set(false);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last().cloned(), Some(vec![IntRect::new(80, 30, 110, 80)]));
+    // Leaving the composition: told none.
+    watched.set(false);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last().cloned(), Some(Vec::new()));
+    assert_eq!(told.borrow().len(), n + 2);
+}
+
 /// A node that registers a rect callback while attached, through `register_on_layout_rect_changed`.
 struct Registering {
     seen: Rc<RefCell<Vec<IntOffset>>>,
@@ -428,6 +486,7 @@ tests!(
     visibility_is_told_as_nodes_come_and_go,
     layout_bounds_and_relative_bounds_as_compose,
     occlusions_are_what_is_drawn_over_it,
+    on_occlusions_changed_tells_what_is_drawn_over_it,
     a_node_registers_rect_callbacks_and_unregisters_them,
     visibility_follows_the_window_and_the_plain_forms,
 );

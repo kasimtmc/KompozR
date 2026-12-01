@@ -903,6 +903,31 @@ impl Hwnd {
         let _ = unsafe { ::windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(Some(self.raw())) };
     }
 
+    /// The window of the given handle's value (`WPARAM`s of focus messages), `Hwnd::NONE` for 0.
+    pub fn of_value(value: usize) -> Hwnd {
+        Hwnd(value as isize)
+    }
+
+    /// Whether `other` is one of its child windows (at any depth; a page view's, a WebView2's own input window).
+    pub fn is_parent_of(self, other: Hwnd) -> bool {
+        // SAFETY: a query; any handle's value may be asked about (a gone one: false).
+        !self.is_none()
+            && !other.is_none()
+            && unsafe { ::windows::Win32::UI::WindowsAndMessaging::IsChild(self.raw(), other.raw()) }.as_bool()
+    }
+
+    /// The window that has the keyboard's focus on its thread (`Hwnd::NONE`: none).
+    pub fn focused() -> Hwnd {
+        // SAFETY: a query of the thread's focus.
+        Hwnd(unsafe { ::windows::Win32::UI::Input::KeyboardAndMouse::GetFocus() }.0 as isize)
+    }
+
+    /// The keyboard's focus given to it, unless it is gone.
+    pub fn take_focus(self) {
+        // SAFETY: see the module's notes on handles (a gone window: the call fails, nothing changes).
+        let _ = unsafe { ::windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(Some(self.raw())) };
+    }
+
     /// Whether it has the keyboard's focus.
     pub fn has_focus(self) -> bool {
         // SAFETY: a query of the thread's focus.

@@ -11,6 +11,9 @@
 //! through its main context; what it reports goes to the WebView through its `EngineEvents` (which reach the UI
 //! thread). The web thread's objects never leave it: what the two threads share is an engine's id.
 //!
+//! The page's cursor is told by WebKit through the view's `set_cursor_from_name` (its CSS names): the WebView's hover
+//! icon. The mouse's hover reaches the page as the view's pointer events (enter, move, leave), as presses do.
+//!
 //! Text from KompozR's input method reaches the page through an input method context of the display's (a
 //! `WPEInputMethodContext` subclass): WebKit tells it when an editable element takes and loses the focus and where its
 //! caret is (the WebView opens a text input session meanwhile), and is given its commits, compositions and
@@ -26,9 +29,10 @@ use crate::webview_overlay::{
 };
 use kompoz_graphics::IntRect;
 use kompoz_ui::input::{Key, KeyEvent, KeyEventType, KeyModifiers};
+use kompoz_ui::platform::PointerIcon;
 use kompoz_webview::engine::{
-    EngineContext, EngineEvents, PointerKind, WebCookieStore, WebEngine, WebFrame, set_web_cookie_store,
-    set_web_engine_factory,
+    EngineContext, EngineEvents, PointerKind, WebCookieStore, WebEngine, WebFrame, pointer_icon_of_css,
+    set_web_cookie_store, set_web_engine_factory,
 };
 use kompoz_webview::{
     Cookie, HTTPCookieSameSitePolicy, LoadingState, WebContent, WebRequest, WebSettings, WebViewError,
@@ -566,11 +570,42 @@ unsafe extern "C" fn toplevel_resize(toplevel: Ptr, width: c_int, height: c_int)
 // ---- The view: its frames -------------------------------------------------------------------------------------------
 
 unsafe extern "C" fn view_class_init(klass: Ptr, _: Ptr) {
-    // SAFETY: GObjectClass's `dispose`, WPEViewClass's `render_buffer` (its second), of their signatures.
+    // SAFETY: GObjectClass's `dispose`, WPEViewClass's `render_buffer` (its second), `set_cursor_from_name` (its
+    // fifth) and `set_cursor_from_bytes` (its sixth), of their signatures.
     unsafe {
         VIEW_PARENT.store((fns().g_type_class_peek_parent)(klass) as u64, Ordering::Relaxed);
         set_vfunc(klass, DISPOSE, view_dispose as *const c_void);
         set_vfunc(klass, OWN + 8, view_render_buffer as *const c_void);
+        set_vfunc(klass, OWN + 4 * 8, view_set_cursor_from_name as *const c_void);
+        set_vfunc(klass, OWN + 5 * 8, view_set_cursor_from_bytes as *const c_void);
+    }
+}
+
+/// The page's cursor where the pointer is (its CSS name, WebKit's names for them: `default`, `pointer`, `text`…): the
+/// WebView's hover icon.
+unsafe extern "C" fn view_set_cursor_from_name(view: Ptr, name: *const c_char) {
+    // SAFETY: WebKit's 0-terminated name, alive through the call (none: the default).
+    let name = (!name.is_null()).then(|| unsafe { CStr::from_ptr(name) }.to_string_lossy().into_owned());
+    let engine = WEB.with(|w| w.borrow().engine_of_view(view as usize));
+    if let Some(events) = engine {
+        events.cursor(pointer_icon_of_css(name.as_deref().unwrap_or("default")));
+    }
+}
+
+/// A cursor of the page's own image (CSS `cursor: url(..)`): KompozR's hover icons are the platform's own, so the
+/// default one (as a browser shows where it can't load the image and the page gives no fallback).
+unsafe extern "C" fn view_set_cursor_from_bytes(
+    view: Ptr,
+    _: Ptr,
+    _: c_uint,
+    _: c_uint,
+    _: c_uint,
+    _: c_uint,
+    _: c_uint,
+) {
+    let engine = WEB.with(|w| w.borrow().engine_of_view(view as usize));
+    if let Some(events) = engine {
+        events.cursor(PointerIcon::Default);
     }
 }
 
@@ -1621,6 +1656,8 @@ unsafe extern "C" fn script_message(_: Ptr, value: Ptr, data: Ptr) {
             s.events.console(level, content, source_id, line_number)
         }
         PageMessage::Scroll(x, y) => *s.shared.scroll.lock().unwrap_or_else(|e| e.into_inner()) = (x, y),
+        // (no cursor script here: WebKit tells the view's cursor itself)
+        PageMessage::Cursor(_) => {}
     });
 }
 

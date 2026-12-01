@@ -1,6 +1,7 @@
 package dev.kompozr
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -17,6 +18,7 @@ import android.os.Parcel
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.PointerIcon
 import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
@@ -40,12 +42,20 @@ import java.nio.ByteBuffer
  * its keyboard, selection handles and popups come where the page is shown), but drawing into an ImageReader's surface
  * instead of the screen: each frame goes to native code, which KompozR draws as any other content (clipped, drawn
  * over). It takes no touches of its own (what KompozR shows over it takes them): KompozR hands it the pointer when its
- * composable is pressed; with the composable focused it has Android's focus, so the keys and the keyboard are its own.
+ * composable is pressed, and a mouse's hover over it; with the composable focused it has Android's focus, so the keys
+ * and the keyboard are its own. The cursor the page asks for (the WebView sets it as its pointer icon) goes to native
+ * code: KompozR's view shows it, as the composable's hover icon (the page's view isn't under the mouse: KompozR's is).
  * All on the UI thread, as the native app runs. Text crosses as UTF-8 byte arrays, as everywhere in KompozR's JNI.
  */
 internal class KompozWebView private constructor(activity: KompozActivity, private val engine: Long) {
     private val host = Host(activity)
-    private val web = WebView(activity)
+    private val web: WebView = object : WebView(activity) {
+        // The page's cursor: Chromium sets it on its view as the page's CSS `cursor` under the mouse changes.
+        override fun setPointerIcon(pointerIcon: PointerIcon?) {
+            super.setPointerIcon(pointerIcon)
+            if (alive) nativeCursor(engine, cursorType(context, pointerIcon))
+        }
+    }
     private var reader: ImageReader? = null
     private var surface: Surface? = null
     private var alive = true
@@ -168,8 +178,10 @@ internal class KompozWebView private constructor(activity: KompozActivity, priva
 
     // ---- Input ------------------------------------------------------------------------------------------------------
 
-    /** KompozR's pointer on the page (px from its top left): 0 down, 1 up, 2 move, 3 cancel. */
+    /** KompozR's pointer on the page (px from its top left): 0 down, 1 up, 2 move, 3 cancel; a mouse's hover 4
+     * entering, 5 moving, 6 exiting. */
     fun pointer(action: Int, x: Float, y: Float, mouse: Boolean) {
+        if (action in 4..6) return hover(action, x, y)
         val now = SystemClock.uptimeMillis()
         if (action == 0) downTime = now
         val a = when (action) {
@@ -181,6 +193,28 @@ internal class KompozWebView private constructor(activity: KompozActivity, priva
         val event = MotionEvent.obtain(downTime, now, a, x, y, 0)
         event.source = if (mouse) InputDevice.SOURCE_MOUSE else InputDevice.SOURCE_TOUCHSCREEN
         web.dispatchTouchEvent(event)
+        event.recycle()
+    }
+
+    /** A mouse's hover as Android's own input gives it a view (a generic motion event of a mouse's: the page's
+     * CSS `:hover`, its mouse events, its cursor follow it). */
+    private fun hover(action: Int, x: Float, y: Float) {
+        val now = SystemClock.uptimeMillis()
+        val a = when (action) {
+            4 -> MotionEvent.ACTION_HOVER_ENTER
+            5 -> MotionEvent.ACTION_HOVER_MOVE
+            else -> MotionEvent.ACTION_HOVER_EXIT
+        }
+        val properties = arrayOf(MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_MOUSE
+        })
+        val coords = arrayOf(MotionEvent.PointerCoords().apply {
+            this.x = x
+            this.y = y
+        })
+        val event = MotionEvent.obtain(now, now, a, 1, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+        web.dispatchGenericMotionEvent(event)
         event.recycle()
     }
 
@@ -482,6 +516,25 @@ internal class KompozWebView private constructor(activity: KompozActivity, priva
 
         private fun ByteArray.text() = toString(Charsets.UTF_8)
 
+        /** The system's cursors a page's can be (CSS's, as Chromium sets them), each to its type. */
+        private val CURSOR_TYPES = intArrayOf(
+            PointerIcon.TYPE_ARROW, PointerIcon.TYPE_HAND, PointerIcon.TYPE_TEXT, PointerIcon.TYPE_VERTICAL_TEXT,
+            PointerIcon.TYPE_CROSSHAIR, PointerIcon.TYPE_CELL, PointerIcon.TYPE_WAIT, PointerIcon.TYPE_HELP,
+            PointerIcon.TYPE_CONTEXT_MENU, PointerIcon.TYPE_ALIAS, PointerIcon.TYPE_COPY, PointerIcon.TYPE_NO_DROP,
+            PointerIcon.TYPE_ALL_SCROLL, PointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW, PointerIcon.TYPE_VERTICAL_DOUBLE_ARROW,
+            PointerIcon.TYPE_TOP_LEFT_DIAGONAL_DOUBLE_ARROW, PointerIcon.TYPE_TOP_RIGHT_DIAGONAL_DOUBLE_ARROW,
+            PointerIcon.TYPE_ZOOM_IN, PointerIcon.TYPE_ZOOM_OUT, PointerIcon.TYPE_GRAB, PointerIcon.TYPE_GRABBING,
+        )
+
+        /** An icon's `PointerIcon.TYPE_*`: PointerIcon.getType() isn't public (not even at API 36), but a system
+         * icon equals the one of its type (`equals` compares the type); the default for none (a view's own) and for
+         * an image's (a page's `url(...)` cursor). */
+        @JvmStatic
+        private fun cursorType(context: Context, icon: PointerIcon?): Int {
+            if (icon == null) return PointerIcon.TYPE_ARROW
+            return CURSOR_TYPES.firstOrNull { PointerIcon.getSystemIcon(context, it) == icon } ?: PointerIcon.TYPE_ARROW
+        }
+
         @JvmStatic private external fun nativeFrame(engine: Long, pixels: ByteBuffer, width: Int, height: Int, rowStride: Int)
         @JvmStatic private external fun nativeLoading(engine: Long, progress: Float, finished: Boolean)
         @JvmStatic private external fun nativeTitle(engine: Long, title: ByteArray)
@@ -496,6 +549,7 @@ internal class KompozWebView private constructor(activity: KompozActivity, priva
         ): Boolean
         @JvmStatic private external fun nativeCookiesDone(done: Long, cookies: ByteArray?)
         @JvmStatic private external fun nativeBringIntoView(engine: Long, x: Int, y: Int, width: Int, height: Int)
+        @JvmStatic private external fun nativeCursor(engine: Long, type: Int)
     }
 
     private val owner = WeakReference(activity)

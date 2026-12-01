@@ -17,7 +17,7 @@ use kompoz_ui::back::BackHandler;
 use kompoz_ui::focus::{FocusRequester, FocusState};
 use kompoz_ui::input::{Key, KeyEvent, KeyEventType, KeyModifiers, PointerEventType, PointerInputScope};
 use kompoz_ui::platform::{ImeAction, ImeOptions, TextEditState};
-use kompoz_ui::platform::{InsetsKind, LocalDensity, LocalPlatform, LocalSystemInsets, LocalWindowInfo};
+use kompoz_ui::platform::{InsetsKind, LocalDensity, LocalPlatform, LocalSystemInsets, LocalWindowInfo, PointerIcon};
 use kompoz_ui::strings::LocalStrings;
 use kompoz_ui::text_input::{EditCommand, LocalTextInputService};
 use kompoz_ui::{Alignment, Modifier};
@@ -81,6 +81,10 @@ struct Holder {
     /// Brings a part of the WebView into view (the composition's requester and scope), and the bringing under way.
     bring: RefCell<Option<Rc<dyn Fn(Rect)>>>,
     bringing: RefCell<Option<kompoz_coroutines::Job>>,
+    /// The pointer's look the page asks for over it (its hover icon).
+    cursor: MutableState<PointerIcon>,
+    /// What the app draws over it, px from its top left, as an overlay engine was last told.
+    covered: RefCell<Option<Vec<IntRect>>>,
 }
 
 impl Holder {
@@ -117,6 +121,8 @@ impl Holder {
             room: Cell::new(-1.0),
             bring: RefCell::new(None),
             bringing: RefCell::new(None),
+            cursor: mutable_confined_state_of(PointerIcon::Default),
+            covered: RefCell::new(None),
         }
     }
 
@@ -319,6 +325,7 @@ impl Holder {
                     bring(r);
                 }
             }
+            EngineEvent::Cursor(icon) => self.cursor.set(icon),
         }
     }
 }
@@ -635,6 +642,8 @@ pub fn WebView(
             }
         })
         .clip_to_bounds()
+        // (the pointer looks as the page asks over it)
+        .pointer_hover_icon(holder.cursor.get())
         .draw_behind(move |d| {
             let _ = drawn.frame_tick.get(); // (drawn again with each frame)
             if let Some(frame) = drawn.frame.borrow().as_ref() {
@@ -672,6 +681,25 @@ pub fn WebView(
         .focus_requester(&requester)
         .bring_into_view_requester(&bring_requester)
         .focusable();
+    // An overlay engine's view cut where the app draws over the page (popups, menus, what is laid out over it), so
+    // that what is drawn there shows; a drawing engine's frames are content, drawn over as any.
+    let overlay = holder.engine().is_some_and(|e| e.borrow().is_overlay());
+    let m = if overlay {
+        let covered = holder.clone();
+        m.on_occlusions_changed(move |occlusions: &[IntRect]| {
+            let h = &covered;
+            let (x, y) = h.placed.get().unwrap_or((0.0, 0.0));
+            let (x, y) = (x.round() as i32, y.round() as i32);
+            let rects: Vec<IntRect> =
+                occlusions.iter().map(|r| IntRect::new(r.left - x, r.top - y, r.right - x, r.bottom - y)).collect();
+            if h.covered.borrow().as_ref() != Some(&rects) {
+                h.with_engine(|e| e.set_covered(&rects));
+                *h.covered.borrow_mut() = Some(rects);
+            }
+        })
+    } else {
+        m
+    };
     Box(modifier = m);
 
     // While an editable part of the page has the focus (the engine says so) and the WebView has it: a text input

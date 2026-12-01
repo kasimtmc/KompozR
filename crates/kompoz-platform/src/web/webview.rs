@@ -1,6 +1,11 @@
 //! The WebView's engine on the web: an `<iframe>` laid over the canvas where the WebView is (compose-webview-
-//! multiplatform's wasm target's way), placed and cut to the WebView's shown part as it moves; nothing of the app's
-//! is drawn over it, and it is cut to a rectangle (no rounded clip, no transform).
+//! multiplatform's wasm target's way), placed and cut to the WebView's shown part as it moves, and cut where the app
+//! draws over it (a `clip-path` of the parts left: what the app draws there shows, and has the mouse there); cut to
+//! rectangles (no rounded clip, no transform).
+//!
+//! Its input is the browser's: the mouse's moves, hover and cursor over the iframe are the page's own (the browser
+//! shows the cursor the page's CSS asks for over it, which the canvas's doesn't change), so nothing is forwarded
+//! and no cursor is told.
 //!
 //! The browser keeps a page of another origin to itself: no script runs in it (`evaluate_java_script`'s result is
 //! empty, the JS bridge and the console aren't there), its title and its URL as it navigates within itself aren't
@@ -12,7 +17,9 @@
 //! What the iframe tells comes back as the page's records (web.js's `webview` records, handed here by the loop).
 
 use super::sys;
-use crate::webview_overlay::{PageMessage, bridge_script, console_script, cookie_header, page_message};
+use crate::webview_overlay::{
+    PageMessage, bridge_script, console_script, cookie_header, covered_option, page_message, shown_parts,
+};
 use kompoz_graphics::IntRect;
 use kompoz_ui::input::{KeyEvent, KeyModifiers};
 use kompoz_webview::engine::{
@@ -69,7 +76,8 @@ pub(super) fn record(id: u32, what: &str, fields: &[String]) {
             Some(PageMessage::Console { level, content, source_id, line_number }) => {
                 events.console(level, content, source_id, line_number)
             }
-            Some(PageMessage::Scroll(..)) | None => {}
+            // (the browser shows the iframe's own cursor: its scripts don't post one)
+            Some(PageMessage::Scroll(..) | PageMessage::Cursor(..)) | None => {}
         },
         "result" => {
             if let Ok(callback) = field(0).parse::<u64>() {
@@ -118,6 +126,9 @@ struct FrameEngine {
     place: (f32, f32),
     size: (i32, i32),
     visible: Option<IntRect>,
+    /// What the app draws over the page (px from its top left), and what the iframe was last told shows of it.
+    covered: Vec<IntRect>,
+    shown: Option<String>,
     intercepting: Rc<Cell<bool>>,
     /// The HTML shown (what a reload of a page given as data shows again).
     data: Option<(String, String)>,
@@ -135,15 +146,32 @@ impl FrameEngine {
         }
         let intercepting = Rc::new(Cell::new(false));
         FRAMES.with(|f| f.borrow_mut().insert(id, Frame { events, intercepting: intercepting.clone() }));
-        Some(FrameEngine { id, density: 1.0, place: (0.0, 0.0), size: (0, 0), visible: None, intercepting, data: None })
+        Some(FrameEngine {
+            id,
+            density: 1.0,
+            place: (0.0, 0.0),
+            size: (0, 0),
+            visible: None,
+            covered: Vec::new(),
+            shown: None,
+            intercepting,
+            data: None,
+        })
     }
 
-    /// The iframe placed as the WebView is now.
-    fn update(&self) {
+    /// The iframe placed as the WebView is now, cut to what the app doesn't draw over.
+    fn update(&mut self) {
         let (x, y) = self.place;
         let (w, h) = self.size;
         let visible = self.visible.map(|r| (r.left as f64, r.top as f64, r.right as f64, r.bottom as f64));
         sys::frame_set(self.id, (x as f64, y as f64, w as f64, h as f64), visible.filter(|_| w > 0 && h > 0));
+        // (its parts from the shown part's top left, where the iframe's box starts; told as they change)
+        let parts = self.visible.and_then(|v| shown_parts(v, &self.covered));
+        let shown = covered_option(parts.as_deref());
+        if self.shown.as_ref() != Some(&shown) {
+            sys::frame_option(self.id, "covered", &shown);
+            self.shown = Some(shown);
+        }
     }
 }
 
@@ -166,6 +194,10 @@ impl WebEngine for FrameEngine {
     }
     fn set_visible_rect(&mut self, visible: Option<IntRect>) {
         self.visible = visible;
+        self.update();
+    }
+    fn set_covered(&mut self, covered: &[IntRect]) {
+        self.covered = covered.to_vec();
         self.update();
     }
     fn load(&mut self, content: &WebContent) {
@@ -238,7 +270,7 @@ impl WebEngine for FrameEngine {
         }
         sys::frame_option(self.id, "settings", &lines.join("\n"));
     }
-    /// (An overlay: the page has the browser's own pointer, keys and focus.)
+    /// (An overlay: the page has the browser's own pointer — its hover and cursor too —, keys and focus.)
     fn pointer(&mut self, _: PointerKind, _: f32, _: f32, _: i32, _: KeyModifiers, _: i32) {}
     fn scroll(&mut self, _: f32, _: f32, _: f32, _: f32, _: KeyModifiers) {}
     fn key(&mut self, _: &KeyEvent) {}

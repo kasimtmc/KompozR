@@ -16,10 +16,13 @@
 //!
 //! Each platform's own engine shows the page (kompoz-platform sets it as it starts: [`engine`]): on Linux WPE
 //! WebKit (loaded at run time when installed), drawing into frames shown as any other content (clipped, turned,
-//! drawn over); on Android android.webkit.WebView drawing into an ImageReader, the same; on Windows WebView2, on
-//! macOS WKWebView and on the web an `<iframe>`, each a view of the platform's laid over the window where the
-//! WebView is — nothing of the app's is drawn over it, and it is cut to a rectangle (no rounded clip, no
-//! transform). Without an engine, the WebView says pages can't be shown here.
+//! drawn over); on Android android.webkit.WebView drawing into an ImageReader, the same; on Windows WebView2 drawing
+//! into a visual that is captured into frames, the same (its keyboard and input methods WebView2's own); on macOS
+//! WKWebView and on the web an `<iframe>`, each a view of the platform's laid over the window where the WebView is,
+//! cut to what shows of it — the layouts around it clipping it, and the app's content drawn over it (the layouts
+//! after it, popups, dialogs) cut out of it, so that shows — but not turned or clipped to a shape. The page's cursor
+//! is the WebView's pointer hover icon on every platform. Without an engine, the WebView says pages can't be shown
+//! here.
 //!
 //! What the web's `<iframe>` can't do for a page of another origin (the browser forbids it): run scripts in it
 //! (`evaluate_java_script`, the JS bridge), hear its console, read or set its cookies (`CookieManager` is the

@@ -7,8 +7,11 @@
 //! Every message of the page comes as one string through the engine's channel (`post`: WebView2's
 //! `window.chrome.webview.postMessage`, WKWebView's `window.webkit.messageHandlers.kompoz.postMessage`), its first
 //! character saying whose it is: `b` the bridge's (the call's JSON), `c` the console's (`{level, content, sourceId,
-//! lineNumber}`), `s` the scroll's (`{x, y}`). One channel rather than one each: WebView2 has only the one.
+//! lineNumber}`), `s` the scroll's (`{x, y}`), `k` the cursor's (its CSS name). One channel rather than one each:
+//! WebView2 has only the one.
 
+use kompoz_graphics::IntRect;
+use kompoz_webview::engine::visible_parts;
 use kompoz_webview::json::{JsonValue, quoted};
 use std::path::Path;
 
@@ -21,6 +24,9 @@ pub(crate) enum PageMessage {
     Console { level: String, content: String, source_id: Option<String>, line_number: i32 },
     /// The page's scroll now, px.
     Scroll(i32, i32),
+    /// The mouse pointer's look the page now asks for where the mouse is: a CSS `cursor` keyword
+    /// (`kompoz_webview::engine::pointer_icon_of_css` makes it the WebView's hover icon).
+    Cursor(String),
 }
 
 /// What the page's message `text` is (none: not one of the scripts').
@@ -44,6 +50,7 @@ pub(crate) fn page_message(text: &str) -> Option<PageMessage> {
             let y = v.get("y").and_then(JsonValue::as_i64).unwrap_or(0) as i32;
             Some(PageMessage::Scroll(x, y))
         }
+        'k' => Some(PageMessage::Cursor(rest.to_string())),
         _ => None,
     }
 }
@@ -128,6 +135,82 @@ pub(crate) fn scroll_script(post: &str) -> String {
     }}, {{ passive: true }});
 }})();"#
     )
+}
+
+/// The page's cursor posted as it changes under the mouse, for an engine whose view sets the platform's cursor
+/// itself while the app's view sets it too from the WebView's hover icon (WKWebView: both must say the same). Given
+/// to every frame: a frame's document sees the mouse only while it is over it, so each reports its own cursor, a
+/// frame forgets the one it reported as the mouse leaves it, and a parent its own as the mouse enters a child frame
+/// (it reports again as the mouse comes back). The computed `cursor` (its last keyword, after an image's `url(..)`
+/// fallbacks); `auto` as the browser shows it: text over an editable field or over text, the default elsewhere.
+pub(crate) fn cursor_script(post: &str) -> String {
+    format!(
+        r#"(function () {{
+    if (window.__kompozCursor) return;
+    window.__kompozCursor = true;
+    var last = null;
+    function editable(t) {{
+        if (t.isContentEditable) return true;
+        var name = t.nodeName;
+        if (name === 'TEXTAREA') return !t.disabled;
+        if (name !== 'INPUT' || t.disabled) return false;
+        return ['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit']
+            .indexOf((t.type || 'text').toLowerCase()) < 0;
+    }}
+    function overText(e, t) {{
+        if (getComputedStyle(t).userSelect === 'none') return false;
+        var r = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
+        if (!r || r.startContainer.nodeType !== 3) return false;
+        // (the caret's text: over it only if one of its lines' boxes holds the point)
+        var all = document.createRange();
+        all.selectNodeContents(r.startContainer);
+        var boxes = all.getClientRects();
+        for (var i = 0; i < boxes.length; i++) {{
+            var b = boxes[i];
+            if (e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom) return true;
+        }}
+        return false;
+    }}
+    function report(e) {{
+        var t = e.target;
+        if (t && t.nodeType !== 1) t = t.parentElement;
+        if (!t) return;
+        if (t.nodeName === 'IFRAME' || t.nodeName === 'FRAME') {{ last = null; return; }}
+        var c = (getComputedStyle(t).cursor || 'auto').split(',').pop().trim();
+        if (c === 'auto') c = editable(t) || overText(e, t) ? 'text' : 'default';
+        if (c === last) return;
+        last = c;
+        try {{ {post}('k' + c); }} catch (x) {{}}
+    }}
+    document.addEventListener('mousemove', report, {{ capture: true, passive: true }});
+    document.addEventListener('mouseover', report, {{ capture: true, passive: true }});
+    document.addEventListener('mouseout', function (e) {{ if (!e.relatedTarget) last = null; }}, {{ capture: true, passive: true }});
+}})();"#
+    )
+}
+
+/// What an overlay engine's view shows of the page's `visible` part with `covered` drawn over it by the app (px
+/// from the page's top left): none while all of it shows (nothing covers it: no mask), else the parts left, px from
+/// the visible part's top left (where the view's own space starts; empty: none of it shows).
+pub(crate) fn shown_parts(visible: IntRect, covered: &[IntRect]) -> Option<Vec<IntRect>> {
+    let parts = visible_parts(visible, covered);
+    if parts.len() == 1 && parts[0] == visible {
+        return None;
+    }
+    let (x, y) = (visible.left, visible.top);
+    Some(parts.into_iter().map(|p| IntRect::new(p.left - x, p.top - y, p.right - x, p.bottom - y)).collect())
+}
+
+/// The web's iframe told what shows of it (web.js's `covered` option): "" all of it, "-" none, else its parts
+/// ("left,top,right,bottom", `;` between).
+pub(crate) fn covered_option(parts: Option<&[IntRect]>) -> String {
+    match parts {
+        None => String::new(),
+        Some([]) => "-".into(),
+        Some(parts) => {
+            parts.iter().map(|p| format!("{},{},{},{}", p.left, p.top, p.right, p.bottom)).collect::<Vec<_>>().join(";")
+        }
+    }
 }
 
 /// The page scrolled to (`x`, `y`) px (a restored session's, once it has loaded).
@@ -297,6 +380,12 @@ impl<T> OnThread<T> {
         OnThread { value: std::mem::ManuallyDrop::new(value), thread: std::thread::current().id() }
     }
 
+    /// The value, lent on its thread (none elsewhere): what a handler `Send` must be called with keeps (WinRT's,
+    /// which its thread's dispatcher queue calls).
+    pub(crate) fn get(&self) -> Option<&T> {
+        (std::thread::current().id() == self.thread).then(|| &*self.value)
+    }
+
     /// The value, on its thread (none elsewhere: it is leaked there).
     pub(crate) fn take(self) -> Option<T> {
         let mut this = std::mem::ManuallyDrop::new(self);
@@ -364,6 +453,7 @@ mod tests {
             Some(PageMessage::Console { level: "log".into(), content: "x".into(), source_id: None, line_number: 0 })
         );
         assert_eq!(page_message(r#"s{"x":3,"y":420}"#), Some(PageMessage::Scroll(3, 420)));
+        assert_eq!(page_message("kpointer"), Some(PageMessage::Cursor("pointer".into())));
         assert_eq!(page_message(""), None);
         assert_eq!(page_message("zzz"), None);
         assert_eq!(page_message("cnot json"), None);
@@ -377,6 +467,35 @@ mod tests {
         assert!(console_script("P").contains("P('c' + JSON.stringify("));
         assert!(scroll_script("P").contains("P('s' + JSON.stringify("));
         assert_eq!(scroll_to_script(0, 250), "window.scrollTo(0, 250)");
+        let k = cursor_script("P");
+        assert!(k.contains("P('k' + c)"), "{k}");
+        // (one script: the format's braces all doubled, so balanced in what it makes)
+        assert_eq!(k.matches('{').count(), k.matches('}').count());
+        assert!(k.starts_with("(function () {") && k.ends_with("})();"));
+    }
+
+    #[test]
+    fn what_shows_of_an_overlay() {
+        let visible = IntRect::new(0, 100, 300, 250);
+        // (nothing over it, or only what's outside it: all of it, no mask)
+        assert_eq!(shown_parts(visible, &[]), None);
+        assert_eq!(shown_parts(visible, &[IntRect::new(0, 0, 300, 100)]), None);
+        // (all of it covered: nothing)
+        assert_eq!(shown_parts(visible, &[IntRect::new(0, 0, 400, 400)]), Some(Vec::new()));
+        // (a box over its middle: the rest, from the visible part's top left, as much as all of it less the box)
+        let parts = shown_parts(visible, &[IntRect::new(200, 120, 260, 160)]).unwrap();
+        let area = |r: &IntRect| (r.right - r.left) * (r.bottom - r.top);
+        assert_eq!(parts.iter().map(area).sum::<i32>(), 300 * 150 - 60 * 40);
+        for p in &parts {
+            assert!(p.left >= 0 && p.top >= 0 && p.right <= 300 && p.bottom <= 150, "{p:?}");
+            assert!(p.right <= 200 || p.left >= 260 || p.bottom <= 20 || p.top >= 60, "{p:?} overlaps the box");
+        }
+        assert_eq!(covered_option(None), "");
+        assert_eq!(covered_option(Some(&[])), "-");
+        assert_eq!(
+            covered_option(Some(&[IntRect::new(0, 0, 300, 20), IntRect::new(260, 20, 300, 60)])),
+            "0,0,300,20;260,20,300,60"
+        );
     }
 
     #[test]

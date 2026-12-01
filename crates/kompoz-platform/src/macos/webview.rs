@@ -1,12 +1,20 @@
 //! The WebView's engine on macOS: WebKit's WKWebView (C++ Kompoz's has none here: this is KompozR's own), laid over
 //! the app's view where the WebView is — nothing of the app's drawn over it, cut to a rectangle (the part of the
-//! WebView that shows), its input AppKit's own (the page's view takes the mouse, the keyboard and the input methods
-//! itself: the WebView's pointer, key and scroll calls are a drawing engine's).
+//! WebView that shows, less what the app draws over it), its input AppKit's own (the page's view takes the mouse, the
+//! keyboard and the input methods itself: the WebView's pointer, key and scroll calls are a drawing engine's).
 //!
 //! How each part maps:
-//! - the page's place: a flipped clipping view (`KompozWebClip`) over the visible part, a subview of the app's
-//!   (KompozR's layer-backed content view), the WKWebView the whole page offset in it; hidden when none of it
-//!   shows. Points are the WebView's px over the window's px a point (the app's density);
+//! - the page's place: a flipped clipping view (`KompozWebClip`) over the visible part (what the layouts around the
+//!   WebView — a scroll container's — leave of it), a subview of the app's (KompozR's layer-backed content view),
+//!   the WKWebView the whole page offset in it; hidden when none of it shows. Points are the WebView's px over the
+//!   window's px a point (the app's density);
+//! - what the app draws over the page (its layouts after the WebView, popups, menus: `set_covered`): the clip's
+//!   layer masked to the rest (a shape layer's path of the disjoint parts left, `visible_parts`), and its hit
+//!   testing the same (a mask doesn't change AppKit's: a click there finds the app's view, as does WebKit's own
+//!   check of the view under the mouse before it sets the cursor);
+//! - the cursor: WebKit sets AppKit's cursor itself, and the app's view sets it too from the WebView's hover icon
+//!   as the mouse moves over the window, so the page tells its cursor (`webview_overlay::cursor_script`, every
+//!   frame) and the WebView's hover icon is it — the two say the same;
 //! - loading: the navigation delegate's provisional start, commit, finish and failures (a navigation cancelled —
 //!   NSURLErrorCancelled, a policy's interruption — is no error), the progress, the title, the URL and the history
 //!   followed by key-value observing (a script's `document.title`, `history.pushState` too);
@@ -26,22 +34,23 @@
 //!   the background (drawn or not: the WebView's `drawsBackground`; `underPageBackgroundColor`, macOS 12, from
 //!   `IOSWebSettings`), `IOSWebSettings.is_inspectable` (macOS 13.3). `media_playback_requires_user_gesture` is
 //!   WebKit's configuration's, fixed as the WKWebView is made, so it is WebKit's default here;
-//! - the saved state: the WKWebView's `interactionState` (macOS 12: its whole back and forward history and scroll),
-//!   its page alone before (its URL or HTML, and the scroll);
+//! - the saved state: the WKWebView's `interactionState` (macOS 12: its whole back and forward history and scroll;
+//!   WebKit's session state data, an NSData), its page alone before (its URL or HTML, and the scroll);
 //! - cookies: the default data store's WKHTTPCookieStore (every WebView of the app's).
 
 #![allow(unsafe_code)]
 
 use crate::webview_overlay::{
     OnThread, POST_CONTENT_TYPE, PageMessage, Session, bridge_script, console_script, cookie_expiry, cookie_matches,
-    file_path, host_of, now_seconds, page_message, scroll_script, scroll_to_script,
+    cursor_script, file_path, host_of, now_seconds, page_message, scroll_script, scroll_to_script, shown_parts,
 };
 use block2::RcBlock;
 use kompoz_graphics::IntRect;
 use kompoz_ui::input::{KeyEvent, KeyModifiers};
-use kompoz_ui::platform::NativeWindow;
+use kompoz_ui::platform::{NativeWindow, PointerIcon};
 use kompoz_webview::engine::{
-    EngineContext, EngineEvents, PointerKind, WebCookieStore, WebEngine, set_web_cookie_store, set_web_engine_factory,
+    EngineContext, EngineEvents, PointerKind, WebCookieStore, WebEngine, pointer_icon_of_css, set_web_cookie_store,
+    set_web_engine_factory,
 };
 use kompoz_webview::{
     Cookie, HTTPCookieSameSitePolicy, LoadingState, WebContent, WebRequest, WebSettings, WebViewError,
@@ -50,6 +59,7 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_app_kit::{NSColor, NSView};
+use objc2_core_graphics::CGMutablePath;
 use objc2_foundation::{
     NSArray, NSData, NSDate, NSError, NSHTTPCookie, NSHTTPCookieDiscard, NSHTTPCookieDomain, NSHTTPCookieExpires,
     NSHTTPCookieName, NSHTTPCookiePath, NSHTTPCookieSameSiteLax, NSHTTPCookieSameSitePolicy,
@@ -57,6 +67,7 @@ use objc2_foundation::{
     NSMutableURLRequest, NSNumber, NSObjectNSKeyValueObserverRegistration, NSObjectProtocol, NSPoint, NSRect, NSSet,
     NSSize, NSString, NSURL, ns_string,
 };
+use objc2_quartz_core::CAShapeLayer;
 use objc2_web_kit::{
     WKHTTPCookieStore, WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate,
     WKScriptMessage, WKScriptMessageHandler, WKUIDelegate, WKUserContentController, WKUserScript,
@@ -206,6 +217,7 @@ define_class!(
                     inner.events.console(level, content, source_id, line_number)
                 }
                 Some(PageMessage::Scroll(x, y)) => inner.scroll.set((x, y)),
+                Some(PageMessage::Cursor(name)) => inner.cursor_changed(pointer_icon_of_css(&name)),
                 None => {}
             }
         }
@@ -224,11 +236,18 @@ impl WebDelegate {
     }
 }
 
+/// The clip's state: the parts of it that show the page (its points), none while all of it does.
+pub struct ClipIvars {
+    parts: RefCell<Option<Vec<NSRect>>>,
+}
+
 define_class!(
-    // SAFETY: NSView's subclassing rules are kept: only `isFlipped` is overridden.
+    // SAFETY: NSView's subclassing rules are kept: `isFlipped` is overridden, and `hitTest:`, which calls super's
+    // where the page shows.
     #[unsafe(super(NSView, objc2_app_kit::NSResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "KompozWebClip"]
+    #[ivars = ClipIvars]
     pub struct WebClip;
 
     impl WebClip {
@@ -238,6 +257,31 @@ define_class!(
         fn is_flipped(&self) -> bool {
             true
         }
+
+        /// The view under a point of its superview's: none where the app draws over the page (masked out: the
+        /// search goes on to the views under it, the app's), the page's (super's answer) elsewhere.
+        #[unsafe(method_id(hitTest:))]
+        fn hit_test(&self, point: NSPoint) -> Option<Retained<NSView>> {
+            // (no early return: the macro's method body is an expression of its own)
+            let covered = self.ivars().parts.borrow().as_ref().is_some_and(|parts| {
+                // SAFETY: the view's superview (the app's content view), on the main thread.
+                let superview = unsafe { self.superview() };
+                let p = self.convertPoint_fromView(point, superview.as_deref());
+                let inside = |r: &NSRect| {
+                    p.x >= r.origin.x
+                        && p.x < r.origin.x + r.size.width
+                        && p.y >= r.origin.y
+                        && p.y < r.origin.y + r.size.height
+                };
+                !parts.iter().any(inside)
+            });
+            if covered {
+                None
+            } else {
+                // SAFETY: NSView's `hitTest:` with the point it was given.
+                unsafe { msg_send![super(self), hitTest: point] }
+            }
+        }
     }
 
     // SAFETY: NSObject's protocol, nothing of its own.
@@ -246,7 +290,7 @@ define_class!(
 
 impl WebClip {
     fn new(mtm: MainThreadMarker) -> Retained<WebClip> {
-        let this = WebClip::alloc(mtm).set_ivars(());
+        let this = WebClip::alloc(mtm).set_ivars(ClipIvars { parts: RefCell::new(None) });
         let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
         // SAFETY: NSView's designated initializer on a freshly allocated view.
         let clip: Retained<WebClip> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -261,6 +305,36 @@ impl WebClip {
         }
         clip.setHidden(true);
         clip
+    }
+
+    /// Shows the page only in `parts` (its points; none: all of it): its layer masked to them, its hit testing cut
+    /// to them. A new mask each time (cheap: a path of a few rectangles), its path set before it is the layer's —
+    /// a standalone layer's property change would animate, a view's layer's doesn't.
+    fn show_only(&self, parts: Option<Vec<NSRect>>) {
+        if let Some(layer) = self.layer() {
+            match &parts {
+                // SAFETY: the clip's layer, unmasked.
+                None => unsafe { layer.setMask(None) },
+                Some(parts) => {
+                    let path = CGMutablePath::new();
+                    for r in parts {
+                        // (in the layer's own space: AppKit's flipping of a flipped view's layer is its business)
+                        let r = self.convertRectToLayer(*r);
+                        // SAFETY: a rectangle added to a path of ours, with no transform (null).
+                        unsafe { CGMutablePath::add_rect(Some(&path), std::ptr::null(), r) };
+                    }
+                    let mask = CAShapeLayer::new();
+                    mask.setFrame(layer.bounds());
+                    mask.setContentsScale(layer.contentsScale());
+                    // (filled with its default fill, opaque black: the page shows there; disjoint, so no rule's
+                    // holes)
+                    mask.setPath(Some(&path));
+                    // SAFETY: the clip's layer masked by a layer of ours (retained by it).
+                    unsafe { layer.setMask(Some(&mask)) };
+                }
+            }
+        }
+        *self.ivars().parts.borrow_mut() = parts;
     }
 }
 
@@ -303,6 +377,10 @@ struct Inner {
     size: Cell<(i32, i32)>,
     scale: Cell<f32>,
     visible: Cell<Option<IntRect>>,
+    /// What the app draws over the page, px from its top left.
+    covered: RefCell<Vec<IntRect>>,
+    /// The cursor the page last told (its WebView's hover icon).
+    cursor: Cell<PointerIcon>,
     intercepting: Cell<bool>,
     skip_next: Cell<bool>,
     popups_here: Cell<bool>,
@@ -321,14 +399,30 @@ fn ns_url(url: &str) -> Option<Retained<NSURL>> {
 }
 
 impl Inner {
-    /// The clip over the part of the page that shows (points), the page in it; hidden when none shows.
+    /// The clip over the part of the page that shows (points), the page in it, masked to what the app doesn't draw
+    /// over; hidden when none shows.
     fn lay_out(&self) {
         let s = f64::from(self.scale.get().max(0.01));
         let (x, y) = self.at.get();
         let (w, h) = self.size.get();
-        match self.visible.get().filter(|v| v.right > v.left && v.bottom > v.top && w > 0 && h > 0) {
+        let visible = self.visible.get().filter(|v| v.right > v.left && v.bottom > v.top && w > 0 && h > 0);
+        // (the parts left of the visible one: all of it when nothing covers it, nothing when all is covered)
+        let parts = visible.map(|v| shown_parts(v, &self.covered.borrow()));
+        match visible.zip(parts).filter(|(_, parts)| parts.as_ref().is_none_or(|p| !p.is_empty())) {
             None => self.clip.setHidden(true),
-            Some(v) => {
+            Some((v, parts)) => {
+                // (each part in the clip's points)
+                let parts = parts.map(|parts| {
+                    let point = |px: i32| f64::from(px) / s;
+                    parts
+                        .iter()
+                        .map(|p| {
+                            let (left, top, right, bottom) =
+                                (point(p.left), point(p.top), point(p.right), point(p.bottom));
+                            NSRect::new(NSPoint::new(left, top), NSSize::new(right - left, bottom - top))
+                        })
+                        .collect()
+                });
                 let at = NSPoint::new((f64::from(x) + f64::from(v.left)) / s, (f64::from(y) + f64::from(v.top)) / s);
                 let size = NSSize::new(f64::from(v.right - v.left) / s, f64::from(v.bottom - v.top) / s);
                 self.clip.setFrame(NSRect::new(at, size));
@@ -337,31 +431,42 @@ impl Inner {
                     NSSize::new(f64::from(w) / s, f64::from(h) / s),
                 );
                 self.web.setFrame(page);
+                self.clip.show_only(parts);
                 self.clip.setHidden(false);
             }
         }
     }
 
-    /// The user scripts again: the scroll's always, the bridge's and the console's while on.
+    /// The page's cursor where the mouse is, the WebView's hover icon (told as it changes).
+    fn cursor_changed(&self, icon: PointerIcon) {
+        if self.cursor.replace(icon) != icon {
+            self.events.cursor(icon);
+        }
+    }
+
+    /// The user scripts again: the scroll's and the cursor's always, the bridge's and the console's while on.
     fn refresh_scripts(&self) {
         let mtm = MainThreadMarker::from(&*self.clip);
         // (the content controller the WebView was made with: its scripts apply to the next documents)
         let controller = &self.controller;
         // SAFETY: the content controller's method.
         unsafe { controller.removeAllUserScripts() };
-        let mut sources = vec![scroll_script(POST)];
-        sources.extend(self.bridge.borrow().as_deref().map(|name| bridge_script(name, POST)));
+        // (the cursor's in every frame: a frame's document alone sees the mouse over it; the others the main
+        // frame's)
+        let mut sources = vec![(scroll_script(POST), true), (cursor_script(POST), false)];
+        sources.extend(self.bridge.borrow().as_deref().map(|name| (bridge_script(name, POST), true)));
         if self.console.get() {
-            sources.push(console_script(POST));
+            sources.push((console_script(POST), true));
         }
-        for source in sources {
-            // SAFETY: a user script made of its source, at the document's start, the main frame's.
+        for (source, main_frame_only) in sources {
+            // SAFETY: a user script made of its source, at the document's start, the main frame's (or every
+            // frame's).
             unsafe {
                 let script = WKUserScript::initWithSource_injectionTime_forMainFrameOnly(
                     WKUserScript::alloc(mtm),
                     &NSString::from_str(&source),
                     WKUserScriptInjectionTime::AtDocumentStart,
-                    true,
+                    main_frame_only,
                 );
                 controller.addUserScript(&script);
             }
@@ -559,6 +664,8 @@ impl WkEngine {
             size: Cell::new((-1, -1)),
             scale: Cell::new(context.density),
             visible: Cell::new(None),
+            covered: RefCell::new(Vec::new()),
+            cursor: Cell::new(PointerIcon::Default),
             intercepting: Cell::new(false),
             skip_next: Cell::new(false),
             popups_here: Cell::new(false),
@@ -601,6 +708,11 @@ impl WebEngine for WkEngine {
 
     fn set_visible_rect(&mut self, visible: Option<IntRect>) {
         self.inner.visible.set(visible);
+        self.inner.lay_out();
+    }
+
+    fn set_covered(&mut self, covered: &[IntRect]) {
+        *self.inner.covered.borrow_mut() = covered.to_vec();
         self.inner.lay_out();
     }
 
@@ -686,7 +798,10 @@ impl WebEngine for WkEngine {
         }
     }
 
-    // (The page's view takes AppKit's input itself: what the WebView is given of it is a drawing engine's.)
+    // (The page's view takes AppKit's input itself: what the WebView is given of it is a drawing engine's. The
+    // mouse's hover too — the WKWebView's own tracking area gives the page its moves, entering and leaving, so CSS
+    // `:hover` and the cursor follow it with nothing forwarded; where the app draws over the page, the clip's hit
+    // testing lets the app's view have the clicks.)
     fn pointer(&mut self, _: PointerKind, _: f32, _: f32, _: i32, _: KeyModifiers, _: i32) {}
 
     fn scroll(&mut self, _: f32, _: f32, _: f32, _: f32, _: KeyModifiers) {}

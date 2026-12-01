@@ -9,7 +9,12 @@
 //! - the console's messages to the app's `ConsoleBridge`;
 //! - the history: two pages (files) one after the other, back and forward;
 //! - cookies: set, read back, removed for their URL, all removed;
-//! - interception: a page's own navigation rejected (it stays), a load turned into another page's (Modify).
+//! - interception: a page's own navigation rejected (it stays), a load turned into another page's (Modify);
+//! - (macOS) the WKWebView cut to a scroll container's clip and masked where the app draws over it (its hit testing
+//!   too), the page's cursor the app's, the interaction state's history kept as the WebView goes and comes back;
+//! - (Windows) the page drawn into the app's content (its pixels on the screen where the WebView is, the app's box
+//!   drawn over it), the mouse's hover reaching the page and its cursor the app's, a press giving the page the
+//!   keyboard (typed into its field through WebView2's own input window), a press elsewhere taking it back.
 
 #![allow(non_snake_case)]
 
@@ -211,8 +216,637 @@ mod on_platform {
             format!("title {:?}, url {url:?}", title())
         );
 
+        #[cfg(target_os = "macos")] // (macOS)
+        {
+            if !mac::steps(&dir).await {
+                return;
+            }
+        }
+        #[cfg(windows)] // (Windows)
+        {
+            if !win::steps().await {
+                return;
+            }
+        }
         say("done");
     }
+
+    /// macOS's own steps: WKWebView laid over the window, cut to what shows of the WebView — a scroll container's
+    /// clip, the app's content drawn over it (the clip's mask and its hit testing) —, the page's cursor the app's, the
+    /// interaction state (its history) saved as the WebView goes and restored as it comes back. A scene of its own
+    /// (`Scene`, in `Pages`, empty until these steps show it): over the whole window (the first WebView all covered,
+    /// so hidden), a 300×250 dp scroll container (a Column) holding 100 dp of space, a 300×300 dp WebView, 400 dp
+    /// more; a 60×40 dp box drawn over the WebView at (200, 120) dp of the window. The app at 1 px a dp a point
+    /// (`KOMPOZ_SCALE=1`): its points are dp, the page's CSS px too.
+    #[cfg(target_os = "macos")]
+    pub mod mac {
+        use super::{say, until};
+        use kompoz_coroutines::delay_ms;
+        use kompoz_foundation::prelude::*;
+        use kompoz_graphics::{Color, UnitExt};
+        use kompoz_runtime::*;
+        use kompoz_ui::Modifier;
+        use kompoz_webview::*;
+        use objc2::rc::Retained;
+        use objc2::{MainThreadMarker, msg_send};
+        use objc2_app_kit::{NSApplication, NSCursor, NSEvent, NSEventModifierFlags, NSEventType, NSView, NSWindow};
+        use objc2_core_graphics::CGPath;
+        use objc2_foundation::NSPoint;
+        use objc2_quartz_core::CAShapeLayer;
+        use std::cell::RefCell;
+        use std::path::Path;
+        use std::rc::Rc;
+
+        /// The page: a link (a pointing hand), text (an I-beam), a box asking for a vertical resize's cursor, CSS px
+        /// from its top left.
+        const PAGE: &str = "<html><head><title>Mac</title><style>body { margin: 0 } p { margin: 0 }</style></head><body>\
+            <a href='#' style='position: absolute; left: 10px; top: 10px; width: 120px; height: 40px; display: block; background: #ccd'></a>\
+            <p style='position: absolute; left: 10px; top: 70px; font-size: 20px; line-height: 24px'>metin metin metin</p>\
+            <div style='position: absolute; left: 10px; top: 110px; width: 100px; height: 30px; cursor: ns-resize'></div>\
+            </body></html>";
+
+        /// What the steps drive of the scene.
+        #[derive(Clone)]
+        struct Handles {
+            shown: MutableState<bool>,
+            web_shown: MutableState<bool>,
+            state: WebViewState,
+            navigator: WebViewNavigator,
+            scroll: ScrollState,
+        }
+
+        thread_local! {
+            static SCENE: RefCell<Option<Handles>> = const { RefCell::new(None) };
+        }
+
+        #[kompozable]
+        pub fn Scene() {
+            let shown = remember(|| mutable_state_of(false));
+            let web_shown = remember(|| mutable_state_of(true));
+            let state = remember_saveable_web_view_state("");
+            let navigator = remember_web_view_navigator();
+            let scroll = remember_scroll_state();
+            let handles = Handles { shown, web_shown, state, navigator, scroll };
+            SCENE.with(|s| *s.borrow_mut() = Some(handles.clone()));
+            if handles.shown.get() {
+                let h = handles.clone();
+                Box(
+                    modifier = Modifier.fill_max_size().background(Color::White),
+                    content = move || {
+                        let inner = h.clone();
+                        Column(
+                            modifier = Modifier.width(300.dp()).height(250.dp()).vertical_scroll(&h.scroll),
+                            content = move || {
+                                Spacer(Modifier.height(100.dp()));
+                                if inner.web_shown.get() {
+                                    WebView(
+                                        inner.state.clone(),
+                                        modifier = Modifier.width(300.dp()).height(300.dp()),
+                                        navigator = inner.navigator.clone(),
+                                    );
+                                } else {
+                                    Spacer(Modifier.height(300.dp()));
+                                }
+                                Spacer(Modifier.height(400.dp()));
+                            },
+                        );
+                        Box(modifier =
+                            Modifier.offset(200.dp(), 120.dp()).width(60.dp()).height(40.dp()).background(Color::Red));
+                    },
+                );
+            }
+        }
+
+        fn handles() -> Handles {
+            SCENE.with(|s| s.borrow().clone()).expect("Pages shows the scene")
+        }
+
+        fn mtm() -> MainThreadMarker {
+            MainThreadMarker::new().expect("the app's coroutines run on the main thread")
+        }
+
+        /// The app's window, and its content view.
+        fn window() -> Option<(Retained<NSWindow>, Retained<NSView>)> {
+            let w = NSApplication::sharedApplication(mtm()).windows().iter().find(|w| w.isVisible())?;
+            let content = w.contentView()?;
+            Some((w, content))
+        }
+
+        /// The views of class `name` under `view`, in their order (subviews in the order they were added).
+        fn views_of(view: &NSView, name: &std::ffi::CStr, out: &mut Vec<Retained<NSView>>) {
+            for v in view.subviews().iter() {
+                if v.class().name() == name {
+                    out.push(v.clone());
+                }
+                views_of(&v, name, out);
+            }
+        }
+
+        /// The WKWebViews' clips (KompozWebClip): the first WebView's first, the scene's after it.
+        fn clips() -> Vec<Retained<NSView>> {
+            let mut out = Vec::new();
+            if let Some((_, content)) = window() {
+                views_of(&content, c"KompozWebClip", &mut out);
+            }
+            out
+        }
+
+        /// `view`'s frame in the content view, top down (x, y, width, height).
+        fn frame_in_content(view: &NSView) -> (f64, f64, f64, f64) {
+            let Some((_, content)) = window() else { return (f64::NAN, f64::NAN, 0.0, 0.0) };
+            let r = content.convertRect_fromView(view.bounds(), Some(view));
+            let y = if content.isFlipped() {
+                r.origin.y
+            } else {
+                content.bounds().size.height - r.origin.y - r.size.height
+            };
+            (r.origin.x, y, r.size.width, r.size.height)
+        }
+
+        fn near(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)) -> bool {
+            (a.0 - b.0).abs() <= 1.0 && (a.1 - b.1).abs() <= 1.0 && (a.2 - b.2).abs() <= 1.0 && (a.3 - b.3).abs() <= 1.0
+        }
+
+        /// The scene's clip and its WKWebView (its only subview).
+        fn scene_clip() -> Option<(Retained<NSView>, Retained<NSView>)> {
+            let clips = clips();
+            let clip = clips.get(1)?.clone();
+            let web = clip.subviews().firstObject()?;
+            Some((clip, web))
+        }
+
+        /// Whether the clip's mask shows the page at (`x`, `y`) of the clip (its points, top down): none: no mask.
+        fn mask_shows(clip: &NSView, x: f64, y: f64) -> Option<bool> {
+            let layer = clip.layer()?;
+            let mask = layer.mask()?;
+            let shape = mask.downcast::<CAShapeLayer>().ok()?;
+            let path = shape.path()?;
+            let p = clip.convertPointToLayer(NSPoint::new(x, y));
+            // SAFETY: a path of the mask's, no transform (null).
+            Some(unsafe { CGPath::contains_point(Some(&path), std::ptr::null(), p, false) })
+        }
+
+        /// What the clip's hit testing finds at (`x`, `y`) of the clip: whether it's the page (a view in the
+        /// WKWebView), none where it lets the app's view have it.
+        fn hits_page(clip: &NSView, web: &NSView, x: f64, y: f64) -> bool {
+            // (hitTest: takes its superview's points)
+            let Some(superview) = (unsafe { clip.superview() }) else { return false };
+            let p = superview.convertPoint_fromView(NSPoint::new(x, y), Some(clip));
+            clip.hitTest(p).is_some_and(|v| v.isDescendantOf(web))
+        }
+
+        /// The mouse moved to (`x`, `y`) of the page (CSS px, its points): told to the app's view (as entered,
+        /// then moved: its hover) and to the WKWebView (WebKit's own handler: the page's mouse events), as AppKit's
+        /// tracking areas tell them.
+        fn move_mouse(web: &NSView, x: f64, y: f64) {
+            let Some((window, content)) = window() else { return };
+            let at = web.convertPoint_toView(NSPoint::new(x, y), None);
+            let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+                NSEventType::MouseMoved,
+                at,
+                NSEventModifierFlags(0),
+                0.0,
+                window.windowNumber(),
+                None,
+                0,
+                0,
+                0.0,
+            );
+            let Some(event) = event else { return };
+            // SAFETY: NSResponder's mouse methods, with a mouse event, on the main thread.
+            unsafe {
+                let _: () = msg_send![&*content, mouseEntered: &*event];
+                let _: () = msg_send![&*content, mouseMoved: &*event];
+                let _: () = msg_send![web, mouseMoved: &*event];
+            }
+        }
+
+        /// A script's result in the scene's page (its JSON), within 20 s.
+        async fn evaluated(navigator: &WebViewNavigator, script: &str) -> Option<String> {
+            let result: Rc<RefCell<Option<String>>> = Rc::default();
+            let r = result.clone();
+            kompoz_runtime::named_args!(navigator.evaluate_java_script(
+                script,
+                callback = Some(Rc::new(move |json: String| *r.borrow_mut() = Some(json)))
+            ));
+            until(20, || result.borrow().is_some()).await;
+            result.borrow().clone()
+        }
+
+        /// The page's `document.title` (asked of the page itself: the state's title is the last one told, kept as
+        /// the WebView goes), once it is `title` or after 15 s.
+        async fn title_becomes(navigator: &WebViewNavigator, title: &str) -> Option<String> {
+            let mut got = None;
+            for _ in 0..60 {
+                got = evaluated(navigator, "document.title")
+                    .await
+                    .and_then(|json| JsonValue::parse(&json).ok().and_then(|v| v.as_str().map(str::to_string)));
+                if got.as_deref() == Some(title) {
+                    break;
+                }
+                delay_ms(250).await;
+            }
+            got
+        }
+
+        /// The steps, each said as it ends; false at the first that fails.
+        pub async fn steps(dir: &Path) -> bool {
+            macro_rules! check {
+                ($step:expr, $ok:expr, $why:expr) => {
+                    if $ok {
+                        say(&format!("ok {}", $step));
+                    } else {
+                        say(&format!("FAILED {}: {}", $step, $why));
+                        return false;
+                    }
+                };
+            }
+            let h = handles();
+            h.shown.set(true);
+            h.navigator.load_html(PAGE);
+            let s = h.state.clone();
+            let loaded =
+                until(60, || s.loading_state().is_finished() && s.page_title().as_deref() == Some("Mac")).await;
+            check!("macos scene", loaded, format!("title {:?}", h.state.page_title()));
+
+            // The scroll container's clip: the WebView's top 150 dp shows (from 100 dp down to the container's 250),
+            // the page whole in the clip from its top; the first WebView, all covered by the scene, hidden.
+            let laid = until(20, || {
+                scene_clip().is_some_and(|(clip, web)| {
+                    !clip.isHidden()
+                        && near(frame_in_content(&clip), (0.0, 100.0, 300.0, 150.0))
+                        && near(frame_in_content(&web), (0.0, 100.0, 300.0, 300.0))
+                })
+            })
+            .await;
+            let first_hidden = clips().first().is_some_and(|c| c.isHidden());
+            let (clip, web) = scene_clip().expect("the scene's WebView");
+            check!(
+                "macos scroll clip",
+                laid && first_hidden,
+                format!(
+                    "clip {:?}, page {:?}, first hidden {first_hidden}",
+                    frame_in_content(&clip),
+                    frame_in_content(&web)
+                )
+            );
+
+            // The box drawn over it: at (200..260, 20..60) of the clip, masked out and not hit there; the page's
+            // elsewhere.
+            let masked = until(20, || mask_shows(&clip, 230.0, 40.0) == Some(false)).await;
+            let shows = mask_shows(&clip, 50.0, 40.0) == Some(true) && mask_shows(&clip, 230.0, 100.0) == Some(true);
+            check!(
+                "macos covered mask",
+                masked && shows,
+                format!(
+                    "under the box {:?}, beside it {:?}, below it {:?}",
+                    mask_shows(&clip, 230.0, 40.0),
+                    mask_shows(&clip, 50.0, 40.0),
+                    mask_shows(&clip, 230.0, 100.0)
+                )
+            );
+            let (under, beside) = (hits_page(&clip, &web, 230.0, 40.0), hits_page(&clip, &web, 50.0, 40.0));
+            check!("macos covered hit test", !under && beside, format!("under the box {under}, beside it {beside}"));
+
+            // The page's cursor, the app's: a link's hand, text's I-beam, a CSS ns-resize, the default elsewhere.
+            // (AppKit's up-down resize: deprecated for the row and frame resizes of macOS 15, still the one the app
+            // shows for ResizeVertical — services::cursor)
+            #[allow(deprecated)]
+            let cursors: [(f64, f64, Retained<NSCursor>, &str); 4] = [
+                (60.0, 30.0, NSCursor::pointingHandCursor(), "pointing hand"),
+                (30.0, 82.0, NSCursor::IBeamCursor(), "I-beam"),
+                (40.0, 125.0, NSCursor::resizeUpDownCursor(), "up-down resize"),
+                (150.0, 140.0, NSCursor::arrowCursor(), "arrow"),
+            ];
+            for (x, y, cursor, name) in cursors {
+                let shown = until(10, || {
+                    move_mouse(&web, x, y);
+                    NSCursor::currentCursor() == cursor
+                })
+                .await;
+                check!(
+                    format!("macos cursor {name}"),
+                    shown,
+                    format!("at ({x}, {y}): {:?}", NSCursor::currentCursor())
+                );
+            }
+
+            // Scrolled 150 dp: the WebView from -50 to 250 of the window, its top 50 cut by the container.
+            h.scroll.scroll_to(150).await;
+            let scrolled = until(20, || {
+                near(frame_in_content(&clip), (0.0, 0.0, 300.0, 250.0))
+                    && near(frame_in_content(&web), (0.0, -50.0, 300.0, 300.0))
+                    && mask_shows(&clip, 230.0, 140.0) == Some(false)
+            })
+            .await;
+            check!(
+                "macos scrolled clip",
+                scrolled,
+                format!(
+                    "clip {:?}, page {:?}, under the box {:?}",
+                    frame_in_content(&clip),
+                    frame_in_content(&web),
+                    mask_shows(&clip, 230.0, 140.0)
+                )
+            );
+            h.scroll.scroll_to(0).await;
+
+            // The interaction state: two pages, the WebView gone (its state saved) and back — the same page, its
+            // history with it (WKWebView's interactionState: only it has the history).
+            for (name, title) in [("a.html", "A"), ("b.html", "B")] {
+                kompoz_runtime::named_args!(h.navigator.load_html_file(
+                    dir.join(name).to_string_lossy().into_owned(),
+                    read_type = WebViewFileReadType::COMPOSE_RESOURCE_FILES
+                ));
+                let got = title_becomes(&h.navigator, title).await;
+                check!(format!("macos page {title}"), got.as_deref() == Some(title), format!("{got:?}"));
+            }
+            h.web_shown.set(false);
+            let gone = until(20, || clips().len() == 1).await;
+            check!("macos web view gone", gone && h.state.view_state().is_some(), format!("{} clips", clips().len()));
+            h.web_shown.set(true);
+            let back = until(20, || clips().len() == 2).await;
+            let title = title_becomes(&h.navigator, "B").await;
+            check!("macos state restored", back && title.as_deref() == Some("B"), format!("title {title:?}"));
+            h.navigator.navigate_back();
+            let previous = title_becomes(&h.navigator, "A").await;
+            check!("macos restored history", previous.as_deref() == Some("A"), format!("title {previous:?}"));
+            h.shown.set(false);
+            true
+        }
+    }
+
+    /// Windows' own steps: the page drawn into the app's content — captured from WebView2's visual, so that the app
+    /// draws over it —, the mouse's hover sent to the page and its cursor shown by the app, the keyboard the page's
+    /// as it is pressed (its field typed into through WebView2's input window, a child of the app's) and the app's
+    /// again as something else is pressed. A scene of its own (`Scene`, in `Pages`, empty until these steps show
+    /// it): over the whole window (white), a 300×200 dp WebView at its top left, a 60×40 dp red box drawn over it at
+    /// (200, 20) dp. The app at 1 px a dp (`KOMPOZ_SCALE=1`): the page's CSS px are the window's px.
+    #[cfg(windows)]
+    pub mod win {
+        use super::{say, until};
+        use kompoz_foundation::prelude::*;
+        use kompoz_graphics::{Color, UnitExt};
+        use kompoz_runtime::*;
+        use kompoz_ui::Modifier;
+        use kompoz_webview::*;
+        use std::cell::RefCell;
+        use std::rc::Rc;
+        use windows::Win32::Foundation::{HWND, POINT};
+        use windows::Win32::Graphics::Gdi::{ClientToScreen, GetDC, GetPixel, ReleaseDC};
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            GetFocus, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
+            MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT, SendInput,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CURSORINFO, FindWindowW, GetCursorInfo, IDC_ARROW, IDC_HAND, IDC_IBEAM, IsChild, LoadCursorW, SetCursorPos,
+            SetForegroundWindow,
+        };
+        use windows_core::{PCWSTR, w};
+
+        /// The page: a link (a pointing hand), a field, text; its mouse moves and presses kept for the steps to read.
+        const PAGE: &str = "<html><head><title>Win</title><style>body { margin: 0; background: rgb(0, 128, 255) }</style>\
+            <script>window.moves = []; document.addEventListener('mousemove', function (e) { window.moves.push(e.clientX + ',' + e.clientY); });</script>\
+            </head><body>\
+            <a href='#' style='position: absolute; left: 10px; top: 10px; width: 120px; height: 40px; display: block; background: #ccd'></a>\
+            <input id='i' style='position: absolute; left: 10px; top: 70px; width: 150px; height: 24px'>\
+            <p style='position: absolute; left: 10px; top: 110px; margin: 0; font-size: 20px; line-height: 24px'>metin metin metin</p>\
+            </body></html>";
+
+        #[derive(Clone)]
+        struct Handles {
+            shown: MutableState<bool>,
+            state: WebViewState,
+            navigator: WebViewNavigator,
+        }
+
+        thread_local! {
+            static SCENE: RefCell<Option<Handles>> = const { RefCell::new(None) };
+        }
+
+        #[kompozable]
+        pub fn Scene() {
+            let shown = remember(|| mutable_state_of(false));
+            let state = remember_web_view_state_with_html_data("");
+            let navigator = remember_web_view_navigator();
+            let handles = Handles { shown, state, navigator };
+            SCENE.with(|s| *s.borrow_mut() = Some(handles.clone()));
+            if handles.shown.get() {
+                let h = handles.clone();
+                Box(
+                    modifier = Modifier.fill_max_size().background(Color::White),
+                    content = move || {
+                        WebView(
+                            h.state.clone(),
+                            modifier = Modifier.width(300.dp()).height(200.dp()),
+                            navigator = h.navigator.clone(),
+                        );
+                        Box(modifier =
+                            Modifier.offset(200.dp(), 20.dp()).width(60.dp()).height(40.dp()).background(Color::Red));
+                    },
+                );
+            }
+        }
+
+        fn handles() -> Handles {
+            SCENE.with(|s| s.borrow().clone()).expect("Pages shows the scene")
+        }
+
+        /// The app's window (KompozR's class, the app's title).
+        fn window() -> Option<HWND> {
+            // SAFETY: a query by class and title.
+            unsafe { FindWindowW(w!("KompozWindow"), w!("WebView")) }.ok()
+        }
+
+        /// (`x`, `y`) of the window's client area on the screen.
+        fn on_screen(x: i32, y: i32) -> Option<POINT> {
+            let mut p = POINT { x, y };
+            // SAFETY: the window's handle, the point written.
+            unsafe { ClientToScreen(window()?, &mut p) }.as_bool().then_some(p)
+        }
+
+        /// The screen's color at (`x`, `y`) of the window's client area (r, g, b).
+        fn pixel(x: i32, y: i32) -> Option<(u8, u8, u8)> {
+            let p = on_screen(x, y)?;
+            // SAFETY: the screen's device context, released after the read.
+            let c = unsafe {
+                let dc = GetDC(None);
+                let c = GetPixel(dc, p.x, p.y);
+                ReleaseDC(None, dc);
+                c
+            };
+            (c.0 != u32::MAX).then_some((c.0 as u8, (c.0 >> 8) as u8, (c.0 >> 16) as u8))
+        }
+
+        fn near(a: Option<(u8, u8, u8)>, b: (u8, u8, u8)) -> bool {
+            a.is_some_and(|a| a.0.abs_diff(b.0) <= 8 && a.1.abs_diff(b.1) <= 8 && a.2.abs_diff(b.2) <= 8)
+        }
+
+        /// The mouse moved to (`x`, `y`) of the window's client area (the real mouse: its messages Windows' own).
+        fn move_mouse(x: i32, y: i32) {
+            if let (Some(window), Some(p)) = (window(), on_screen(x, y)) {
+                // SAFETY: the app's window brought forward, the cursor moved.
+                unsafe {
+                    let _ = SetForegroundWindow(window);
+                    let _ = SetCursorPos(p.x, p.y);
+                }
+            }
+        }
+
+        /// The left button pressed and released where the mouse is.
+        fn click() {
+            let input = |flags| INPUT {
+                r#type: INPUT_MOUSE,
+                Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, ..Default::default() } },
+            };
+            // SAFETY: inputs of the system's, their size told.
+            unsafe { SendInput(&[input(MOUSEEVENTF_LEFTDOWN), input(MOUSEEVENTF_LEFTUP)], size_of::<INPUT>() as i32) };
+        }
+
+        /// `text` typed (its characters, as an input method's).
+        fn type_text(text: &str) {
+            let mut inputs = Vec::new();
+            for unit in text.encode_utf16() {
+                for flags in [KEYEVENTF_UNICODE, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP] {
+                    inputs.push(INPUT {
+                        r#type: INPUT_KEYBOARD,
+                        Anonymous: INPUT_0 { ki: KEYBDINPUT { wScan: unit, dwFlags: flags, ..Default::default() } },
+                    });
+                }
+            }
+            // SAFETY: as above.
+            unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
+        }
+
+        /// Whether the cursor shown now is the system's `id`.
+        fn cursor_is(id: PCWSTR) -> bool {
+            let mut info = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
+            // SAFETY: the info written (its size told); a system cursor loaded (shared, never freed).
+            unsafe { GetCursorInfo(&mut info).is_ok() && LoadCursorW(None, id).is_ok_and(|c| c == info.hCursor) }
+        }
+
+        /// Who has the keyboard: the app's window itself, one of its child windows (WebView2's input window), or
+        /// neither.
+        fn focus() -> &'static str {
+            let Some(window) = window() else { return "no window" };
+            // SAFETY: queries of the thread's focus and of the windows' tree.
+            let focus = unsafe { GetFocus() };
+            if focus == window {
+                "the app"
+            } else if unsafe { IsChild(window, focus) }.as_bool() {
+                "a child"
+            } else {
+                "neither"
+            }
+        }
+
+        /// A script's result in the scene's page (its JSON), within 20 s.
+        async fn evaluated(navigator: &WebViewNavigator, script: &str) -> Option<String> {
+            let result: Rc<RefCell<Option<String>>> = Rc::default();
+            let r = result.clone();
+            kompoz_runtime::named_args!(navigator.evaluate_java_script(
+                script,
+                callback = Some(Rc::new(move |json: String| *r.borrow_mut() = Some(json)))
+            ));
+            until(20, || result.borrow().is_some()).await;
+            result.borrow().clone()
+        }
+
+        /// The steps, each said as it ends; false at the first that fails.
+        pub async fn steps() -> bool {
+            macro_rules! check {
+                ($step:expr, $ok:expr, $why:expr) => {
+                    if $ok {
+                        say(&format!("ok {}", $step));
+                    } else {
+                        say(&format!("FAILED {}: {}", $step, $why));
+                        return false;
+                    }
+                };
+            }
+            let h = handles();
+            h.shown.set(true);
+            h.navigator.load_html(PAGE);
+            let s = h.state.clone();
+            let loaded =
+                until(60, || s.loading_state().is_finished() && s.page_title().as_deref() == Some("Win")).await;
+            check!("windows scene", loaded, format!("title {:?}", h.state.page_title()));
+
+            // The page's pixels where the WebView is (its blue), the app's box drawn over it (red), the window's white
+            // beside it.
+            let drawn = until(30, || {
+                near(pixel(150, 170), (0, 128, 255))
+                    && near(pixel(230, 40), (255, 0, 0))
+                    && near(pixel(400, 100), (255, 255, 255))
+            })
+            .await;
+            check!(
+                "windows drawn into the content",
+                drawn,
+                format!("page {:?}, box {:?}, beside {:?}", pixel(150, 170), pixel(230, 40), pixel(400, 100))
+            );
+
+            // The hover: the page hears the mouse move where it is (CSS px = px here), its cursor the app's.
+            let n = h.navigator.clone();
+            let heard = {
+                let mut heard = false;
+                for _ in 0..40 {
+                    move_mouse(62, 31);
+                    kompoz_coroutines::delay_ms(100).await;
+                    move_mouse(60, 30);
+                    let moves = evaluated(&n, "window.moves.join(' ')").await.unwrap_or_default();
+                    if moves.contains("60,30") {
+                        heard = true;
+                        break;
+                    }
+                }
+                heard
+            };
+            let moves = evaluated(&n, "window.moves.slice(-3).join(' ')").await;
+            check!("windows hover", heard, format!("the page's last moves {moves:?}"));
+            for (x, y, id, name) in
+                [(60, 30, IDC_HAND, "hand"), (30, 120, IDC_IBEAM, "I-beam"), (250, 170, IDC_ARROW, "arrow")]
+            {
+                let shown = until(10, || {
+                    move_mouse(x, y);
+                    cursor_is(id)
+                })
+                .await;
+                check!(format!("windows cursor {name}"), shown, format!("at ({x}, {y})"));
+            }
+
+            // A press on the field: the keyboard the page's (WebView2's input window, a child of the app's), what is
+            // typed in the field.
+            move_mouse(50, 82);
+            click();
+            let focused = until(20, || focus() == "a child").await;
+            check!("windows page focused", focused, format!("the keyboard: {}", focus()));
+            type_text("kz");
+            let mut value = None;
+            for _ in 0..40 {
+                value = evaluated(&n, "document.getElementById('i').value").await;
+                if value.as_deref() == Some("\"kz\"") {
+                    break;
+                }
+                kompoz_coroutines::delay_ms(250).await;
+            }
+            check!("windows typed", value.as_deref() == Some("\"kz\""), format!("the field: {value:?}"));
+
+            // A press beside the WebView: the keyboard the app's window's again.
+            move_mouse(400, 300);
+            click();
+            let back = until(20, || focus() == "the app").await;
+            check!("windows focus back", back, format!("the keyboard: {}", focus()));
+            h.shown.set(false);
+            true
+        }
+    }
+
+    // (each platform's own scene, shown by its own steps)
+    #[cfg(target_os = "macos")]
+    use mac::Scene as PlatformScene;
+    #[cfg(windows)]
+    use win::Scene as PlatformScene;
 
     #[kompozable]
     pub fn Pages() {
@@ -233,6 +867,7 @@ mod on_platform {
             web_view_js_bridge = Some(bridge.clone()),
             console_bridge = Some(ConsoleBridge::new(move |line| heard.borrow_mut().push(line))),
         );
+        PlatformScene();
         LaunchedEffect((), steps(state, navigator, bridge, console, interceptor, dir));
     }
 

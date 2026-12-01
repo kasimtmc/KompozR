@@ -1,12 +1,12 @@
 //! WebView2's COM interfaces as the engine uses them, declared with windows-core's `#[interface]` (the `windows`
-//! crate has no WebView2 bindings): each in its vtable's order as the WebView2 SDK's `WebView2.h` (1.0.4370.26)
-//! declares it — every method up to the last one used, those not used kept for their slots —, their interface
+//! crate has no WebView2 bindings): each in its vtable's order, with its IID, as the WebView2 SDK's `WebView2.h`
+//! (1.0.4370.26) declares it — every method up to the last one used, those not used kept for their slots —, their interface
 //! pointers as raw pointers (wrapped by the caller: `from_raw` for what is handed over, `from_raw_borrowed` for what
 //! is lent), the handlers the engine implements (`Invoke`) likewise.
 
 #![allow(unsafe_code, non_snake_case, non_camel_case_types, clippy::missing_safety_doc)]
 
-use ::windows::Win32::Foundation::{HWND, RECT};
+use ::windows::Win32::Foundation::{HWND, POINT, RECT};
 use ::windows_core::{BOOL, HRESULT, IUnknown, IUnknown_Vtbl, PCWSTR, PWSTR, interface};
 use std::ffi::c_void;
 
@@ -34,6 +34,34 @@ pub const WEB_ERROR_STATUS_OPERATION_CANCELED: i32 = 14;
 pub const WEB_RESOURCE_CONTEXT_ALL: i32 = 0;
 /// `COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC`.
 pub const MOVE_FOCUS_REASON_PROGRAMMATIC: i32 = 0;
+/// `COREWEBVIEW2_BOUNDS_MODE_USE_RAW_PIXELS`: the bounds in the window's pixels, the page's scale the
+/// rasterization scale alone.
+pub const BOUNDS_MODE_USE_RAW_PIXELS: i32 = 0;
+/// `COREWEBVIEW2_MOUSE_EVENT_KIND_*`: the window messages' numbers.
+pub const MOUSE_HORIZONTAL_WHEEL: i32 = 0x020E;
+pub const MOUSE_LEFT_DOUBLE_CLICK: i32 = 0x0203;
+pub const MOUSE_LEFT_DOWN: i32 = 0x0201;
+pub const MOUSE_LEFT_UP: i32 = 0x0202;
+pub const MOUSE_LEAVE: i32 = 0x02A3;
+pub const MOUSE_MIDDLE_DOUBLE_CLICK: i32 = 0x0209;
+pub const MOUSE_MIDDLE_DOWN: i32 = 0x0207;
+pub const MOUSE_MIDDLE_UP: i32 = 0x0208;
+pub const MOUSE_MOVE: i32 = 0x0200;
+pub const MOUSE_RIGHT_DOUBLE_CLICK: i32 = 0x0206;
+pub const MOUSE_RIGHT_DOWN: i32 = 0x0204;
+pub const MOUSE_RIGHT_UP: i32 = 0x0205;
+pub const MOUSE_WHEEL: i32 = 0x020A;
+pub const MOUSE_X_DOUBLE_CLICK: i32 = 0x020D;
+pub const MOUSE_X_DOWN: i32 = 0x020B;
+pub const MOUSE_X_UP: i32 = 0x020C;
+/// `COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_*`: the `MK_` flags.
+pub const KEYS_LEFT_BUTTON: i32 = 0x1;
+pub const KEYS_RIGHT_BUTTON: i32 = 0x2;
+pub const KEYS_SHIFT: i32 = 0x4;
+pub const KEYS_CONTROL: i32 = 0x8;
+pub const KEYS_MIDDLE_BUTTON: i32 = 0x10;
+pub const KEYS_X_BUTTON1: i32 = 0x20;
+pub const KEYS_X_BUTTON2: i32 = 0x40;
 /// `COREWEBVIEW2_COOKIE_SAME_SITE_KIND_{NONE, LAX, STRICT}`.
 pub const COOKIE_SAME_SITE_NONE: i32 = 0;
 pub const COOKIE_SAME_SITE_LAX: i32 = 1;
@@ -71,6 +99,11 @@ pub unsafe trait ICoreWebView2Environment2: ICoreWebView2Environment {
     ) -> HRESULT;
 }
 
+#[interface("80A22AE3-BE7C-4CE2-AFE1-5A50056CDEEB")]
+pub unsafe trait ICoreWebView2Environment3: ICoreWebView2Environment2 {
+    pub fn CreateCoreWebView2CompositionController(&self, parent_window: HWND, handler: *mut c_void) -> HRESULT;
+}
+
 #[interface("4D00C0D1-9434-4EB6-8078-8697A560334F")]
 pub unsafe trait ICoreWebView2Controller: IUnknown {
     pub fn get_IsVisible(&self, is_visible: *mut BOOL) -> HRESULT;
@@ -102,6 +135,36 @@ pub unsafe trait ICoreWebView2Controller: IUnknown {
 pub unsafe trait ICoreWebView2Controller2: ICoreWebView2Controller {
     pub fn get_DefaultBackgroundColor(&self, value: *mut Color) -> HRESULT;
     pub fn put_DefaultBackgroundColor(&self, value: Color) -> HRESULT;
+}
+
+#[interface("F9614724-5D2B-41DC-AEF7-73D62B51543B")]
+pub unsafe trait ICoreWebView2Controller3: ICoreWebView2Controller2 {
+    pub fn get_RasterizationScale(&self, scale: *mut f64) -> HRESULT;
+    pub fn put_RasterizationScale(&self, scale: f64) -> HRESULT;
+    pub fn get_ShouldDetectMonitorScaleChanges(&self, value: *mut BOOL) -> HRESULT;
+    pub fn put_ShouldDetectMonitorScaleChanges(&self, value: BOOL) -> HRESULT;
+    pub fn add_RasterizationScaleChanged(
+        &self,
+        event_handler: *mut c_void,
+        token: *mut EventRegistrationToken,
+    ) -> HRESULT;
+    pub fn remove_RasterizationScaleChanged(&self, token: EventRegistrationToken) -> HRESULT;
+    pub fn get_BoundsMode(&self, bounds_mode: *mut i32) -> HRESULT;
+    pub fn put_BoundsMode(&self, bounds_mode: i32) -> HRESULT;
+}
+
+/// The controller of a WebView hosted in a visual (no window of its own shown): the visual it draws into, the mouse
+/// sent to it, the cursor it asks for.
+#[interface("3DF9B733-B9AE-4A15-86B4-EB9EE9826469")]
+pub unsafe trait ICoreWebView2CompositionController: IUnknown {
+    pub fn get_RootVisualTarget(&self, target: *mut *mut c_void) -> HRESULT;
+    pub fn put_RootVisualTarget(&self, target: *mut c_void) -> HRESULT;
+    pub fn SendMouseInput(&self, event_kind: i32, virtual_keys: i32, mouse_data: u32, point: POINT) -> HRESULT;
+    pub fn SendPointerInput(&self, event_kind: i32, pointer_info: *mut c_void) -> HRESULT;
+    pub fn get_Cursor(&self, cursor: *mut *mut c_void) -> HRESULT;
+    pub fn get_SystemCursorId(&self, system_cursor_id: *mut u32) -> HRESULT;
+    pub fn add_CursorChanged(&self, event_handler: *mut c_void, token: *mut EventRegistrationToken) -> HRESULT;
+    pub fn remove_CursorChanged(&self, token: EventRegistrationToken) -> HRESULT;
 }
 
 #[interface("76ECEACB-0462-4D94-AC83-423A6793775E")]
@@ -353,6 +416,16 @@ pub unsafe trait ICoreWebView2CreateCoreWebView2ControllerCompletedHandler: IUnk
     pub fn Invoke(&self, error_code: HRESULT, result: *mut c_void) -> HRESULT;
 }
 
+#[interface("02FAB84B-1428-4FB7-AD45-1B2E64736184")]
+pub unsafe trait ICoreWebView2CreateCoreWebView2CompositionControllerCompletedHandler: IUnknown {
+    pub fn Invoke(&self, error_code: HRESULT, result: *mut c_void) -> HRESULT;
+}
+
+#[interface("9DA43CCC-26E1-4DAD-B56C-D8961C94C571")]
+pub unsafe trait ICoreWebView2CursorChangedEventHandler: IUnknown {
+    pub fn Invoke(&self, sender: *mut c_void, args: *mut c_void) -> HRESULT;
+}
+
 #[interface("9ADBE429-F36D-432B-9DDC-F8881FBD76E3")]
 pub unsafe trait ICoreWebView2NavigationStartingEventHandler: IUnknown {
     pub fn Invoke(&self, sender: *mut c_void, args: *mut c_void) -> HRESULT;
@@ -452,6 +525,40 @@ impl ControllerCompleted {
         f: impl Fn(HRESULT, *mut c_void) -> HRESULT + 'static,
     ) -> ICoreWebView2CreateCoreWebView2ControllerCompletedHandler {
         ControllerCompleted(Box::new(f)).into()
+    }
+}
+
+#[::windows_core::implement(ICoreWebView2CreateCoreWebView2CompositionControllerCompletedHandler)]
+pub struct CompositionControllerCompleted(Box<dyn Fn(HRESULT, *mut c_void) -> HRESULT>);
+
+impl ICoreWebView2CreateCoreWebView2CompositionControllerCompletedHandler_Impl for CompositionControllerCompleted_Impl {
+    unsafe fn Invoke(&self, error_code: HRESULT, result: *mut c_void) -> HRESULT {
+        super::super::sys::catch_panic(::windows::Win32::Foundation::E_FAIL, || (self.0)(error_code, result))
+    }
+}
+
+impl CompositionControllerCompleted {
+    /// The handler calling `f`.
+    pub fn make(
+        f: impl Fn(HRESULT, *mut c_void) -> HRESULT + 'static,
+    ) -> ICoreWebView2CreateCoreWebView2CompositionControllerCompletedHandler {
+        CompositionControllerCompleted(Box::new(f)).into()
+    }
+}
+
+#[::windows_core::implement(ICoreWebView2CursorChangedEventHandler)]
+pub struct CursorChanged(Box<dyn Fn(*mut c_void, *mut c_void) -> HRESULT>);
+
+impl ICoreWebView2CursorChangedEventHandler_Impl for CursorChanged_Impl {
+    unsafe fn Invoke(&self, sender: *mut c_void, args: *mut c_void) -> HRESULT {
+        super::super::sys::catch_panic(::windows::Win32::Foundation::E_FAIL, || (self.0)(sender, args))
+    }
+}
+
+impl CursorChanged {
+    /// The handler calling `f`.
+    pub fn make(f: impl Fn(*mut c_void, *mut c_void) -> HRESULT + 'static) -> ICoreWebView2CursorChangedEventHandler {
+        CursorChanged(Box::new(f)).into()
     }
 }
 

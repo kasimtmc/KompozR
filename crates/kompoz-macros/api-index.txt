@@ -1584,6 +1584,8 @@ kompoz-material3/navigation_bar kompozable NavigationBarSample - crates/kompoz-m
 * super OnLayoutRectChangedNode - ModifierNode
 * super OnLayoutRectChangedNode - ObserverModifierNode
 * super OnLayoutRectChangedNode - UnplacedAwareModifierNode
+* super OnOcclusionsChangedElement - ModifierNodeElement
+* super OnOcclusionsChangedNode - ModifierNode
 * super OnPlacedElement - ModifierNodeElement
 * super OnPlacedNode - LayoutAwareModifierNode
 * super OnPlacedNode - ModifierNode
@@ -1984,6 +1986,7 @@ kompoz-material3/snackbars_tooltips kompozable ScaffoldWithSimpleSnackbar - crat
 * super ScaleScopeExt - ScaleScope
 * super Scene - DynEq
 * super Scene - KtClassOf
+kompoz-platform/webview_display kompozable Scene - crates/kompoz-platform/tests/webview_display.rs
 * super SceneDecoratorStrategy - KtClassOf
 * super SceneDecoratorStrategyScope - SceneStrategyScope
 kompoz-navigation3/navigation3 kompozable SceneNav - crates/kompoz-navigation3/tests/navigation3.rs

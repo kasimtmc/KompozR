@@ -28,11 +28,13 @@ platform = [
     "dep:libc",
     "dep:windows",
     "dep:windows-core",
+    "dep:windows-numerics",
     "dep:block2",
     "dep:dispatch2",
     "dep:objc2",
     "dep:objc2-app-kit",
     "dep:objc2-core-foundation",
+    "dep:objc2-core-graphics",
     "dep:objc2-core-video",
     "dep:objc2-foundation",
     "dep:objc2-quartz-core",
@@ -109,7 +111,28 @@ features = [
     "Win32_UI_Shell_Common",
     "Win32_UI_TextServices",
     "Win32_UI_WindowsAndMessaging",
+    # (stage 16) The WebView's page drawn into the app's content: WebView2's visual (Windows.UI.Composition) captured
+    # (Windows.Graphics.Capture) into Direct3D 11 textures read back.
+    "Foundation",
+    "Graphics",
+    "Graphics_Capture",
+    "Graphics_DirectX",
+    "Graphics_DirectX_Direct3D11",
+    "System",
+    "UI",
+    "UI_Composition",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Direct3D11",
 ]
+
+# (stage 16) The sizes WinRT's composition takes (its `Vector2`: the `windows` crate's own dependency, not re-exported).
+[target.'cfg(windows)'.dependencies.windows-numerics]
+version = "0.3.1"
+optional = true
 
 # (stage 15) The macOS platform: AppKit through objc2's thin bindings (its classes of our own defined with them: the
 # view, the delegates, the pasteboard's data provider), Grand Central Dispatch's main queue to wake the loop and its
@@ -121,7 +144,9 @@ objc2 = { version = "0.6.5", optional = true }
 objc2-core-foundation = { version = "0.3.2", optional = true }
 objc2-core-video = { version = "0.3.2", optional = true, default-features = false, features = ["std", "CVBase", "CVDisplayLink", "CVReturn"] }
 objc2-foundation = { version = "0.3.2", optional = true }
-objc2-quartz-core = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2-core-foundation", "CADisplayLink", "CALayer", "CAMetalLayer"] }
+objc2-quartz-core = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CADisplayLink", "CALayer", "CAMetalLayer", "CAShapeLayer"] }
+# (stage 16) The WKWebView's clip masked to the parts of the page the app doesn't draw over: a shape layer's path.
+objc2-core-graphics = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2", "CGPath"] }
 # (stage 16) The WebView's engine on macOS: WKWebView laid over the window (its navigation and UI delegates, script
 # message handlers, user scripts, the default data store's cookies, its interaction state).
 objc2-web-kit = { version = "0.3.2", optional = true, default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "WKBackForwardList", "WKBackForwardListItem", "WKFrameInfo", "WKHTTPCookieStore", "WKNavigation", "WKNavigationAction", "WKNavigationDelegate", "WKPreferences", "WKScriptMessage", "WKScriptMessageHandler", "WKUIDelegate", "WKUserContentController", "WKUserScript", "WKWebView", "WKWebViewConfiguration", "WKWebpagePreferences", "WKWebsiteDataRecord", "WKWebsiteDataStore", "WKWindowFeatures"] }
@@ -197,7 +222,10 @@ kompoz-test = { path = "../kompoz-test" }
 dispatch2 = "0.3.1"
 objc2 = "0.6.5"
 objc2-foundation = "0.3.2"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "NSAccessibility", "NSAccessibilityConstants", "NSAccessibilityProtocols", "NSApplication", "NSApplicationScripting", "NSButton", "NSControl", "NSEvent", "NSGraphics", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSStatusBarButton", "NSView", "NSWindow"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "objc2-quartz-core", "NSAccessibility", "NSAccessibilityConstants", "NSAccessibilityProtocols", "NSApplication", "NSApplicationScripting", "NSButton", "NSControl", "NSCursor", "NSEvent", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSStatusBarButton", "NSView", "NSWindow"] }
+# (webview_display's macOS steps: the WKWebView's clip, its mask's path and its hit testing read from the app)
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CALayer", "CAShapeLayer"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CGPath"] }
 
 # The app core on the headless platform (a GPU device: lavapipe in CI), one thread, in sequence.
 # Android's accessibility, content capture, translation, autofill and scroll capture over the host (plain Rust).

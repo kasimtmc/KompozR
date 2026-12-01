@@ -6,9 +6,11 @@ use super::{GlobalPositionAwareModifierNode, LayoutCoordinates, UnplacedAwareMod
 use crate::modifier::{Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle, ObserverModifierNode};
 use crate::node_capabilities;
 use crate::spatial::{
-    OnLayoutRectChangedNode, RectCallback, RelativeLayoutBounds, read_window_size, relative_layout_bounds,
+    OcclusionsCallback, OnLayoutRectChangedNode, OnOcclusionsChangedNode, RectCallback, RelativeLayoutBounds,
+    read_window_size, relative_layout_bounds,
 };
 use kompoz_coroutines::{Job, delay_ms};
+use kompoz_graphics::IntRect;
 use kompoz_runtime::{MutableState, mutable_confined_state_of, named};
 use std::rc::Rc;
 
@@ -28,6 +30,16 @@ impl Modifier {
         callback: impl Fn(&RelativeLayoutBounds) + 'static,
     ) -> Modifier {
         self.then_element(OnLayoutRectChangedElement { throttle_millis, debounce_millis, callback: Rc::new(callback) })
+    }
+
+    /// Calls `callback` with what is drawn over the layout — the bounds, px in the window and cut to its own, of
+    /// the layouts drawn after it that overlap it (Compose's `calculateOcclusions`), and of the popups' and dialogs'
+    /// content above its window's — whenever that changes, after the frame's layout, and with none as it leaves
+    /// the tree. KompozR's own (Compose has the calculation, not the callback): what a platform view laid over the
+    /// window where the layout is (a WebView's, on macOS and the web) cuts itself by, so that the app's content
+    /// drawn over the layout shows.
+    pub fn on_occlusions_changed(self, callback: impl Fn(&[IntRect]) + 'static) -> Modifier {
+        self.then_element(OnOcclusionsChangedElement { callback: Rc::new(callback) })
     }
 
     /// [`on_layout_rect_changed`](Modifier::on_layout_rect_changed) with all its parameters, for plain code.
@@ -136,6 +148,29 @@ impl ModifierNodeElement for OnLayoutRectChangedElement {
     }
     fn name(&self) -> &'static str {
         "onRectChanged"
+    }
+}
+
+struct OnOcclusionsChangedElement {
+    callback: OcclusionsCallback,
+}
+
+impl PartialEq for OnOcclusionsChangedElement {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.callback, &other.callback)
+    }
+}
+
+impl ModifierNodeElement for OnOcclusionsChangedElement {
+    type Node = OnOcclusionsChangedNode;
+    fn create(&self) -> OnOcclusionsChangedNode {
+        OnOcclusionsChangedNode::new(self.callback.clone())
+    }
+    fn update(&self, node: &mut OnOcclusionsChangedNode) {
+        node.update(self.callback.clone());
+    }
+    fn name(&self) -> &'static str {
+        "onOcclusionsChanged"
     }
 }
 
