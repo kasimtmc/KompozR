@@ -26,7 +26,7 @@ thread_local! {
     static SHOWN: RefCell<Vec<Retained<NSSavePanel>>> = const { RefCell::new(Vec::new()) };
 }
 
-/// The panels open now, the last shown last (tests answer them with `ok:` and `cancel:`).
+/// The panels open now, the last shown last (tests end their sheets with OK or Cancel).
 #[doc(hidden)]
 pub fn shown_panels() -> Vec<Retained<NSSavePanel>> {
     SHOWN.with(|s| s.borrow().clone())

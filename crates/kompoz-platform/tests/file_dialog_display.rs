@@ -4,8 +4,8 @@
 //!   title, a name typed into its file name box and Save pressed (IDOK): the path comes back with the default
 //!   extension added; an open dialog offering `.txt` and `.md` (its type box: that filter, then any file), an existing
 //!   file's name typed and Open pressed: that file; a folder picker cancelled (IDCANCEL): nothing, no error;
-//! - macOS: a free-standing save panel with the suggested name and folder, `ok:`-ed: that path; an open panel for
-//!   images (UTType's `public.image`) `cancel:`-ed: nothing, no error.
+//! - macOS: a save panel, a sheet of a window of the test's, with the suggested name and folder, its sheet ended with
+//!   OK: that path; an open panel for images (UTType's `public.image`) ended with Cancel: nothing, no error.
 
 #[cfg(any(windows, target_os = "macos"))]
 mod both {
@@ -37,6 +37,7 @@ mod on_windows {
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::UI::Controls::EM_SETSEL;
     use windows::Win32::UI::WindowsAndMessaging as wm;
     use windows::core::{BOOL, PCWSTR, w};
 
@@ -165,15 +166,48 @@ mod on_windows {
     }
 
     /// A name typed into the file name box, then the dialog's button pressed (`IDOK`, `IDCANCEL`).
+    ///
+    /// The name is typed as a user types it (each character's WM_CHAR), not set: after a WM_SETTEXT into its box and
+    /// a bare IDOK, Windows' save dialog saved the name it suggested (its common item dialog keeps the name apart
+    /// from the box's text). The box's text is selected first, so the typing replaces it, and read back after. The
+    /// button is clicked (BM_CLICK: a click as the mouse's), a bare WM_COMMAND where the dialog has no such button.
     fn answer(dialog: HWND, name: Option<&str>, button: wm::MESSAGEBOX_RESULT) {
         if let Some(name) = name {
             let edit = name_edit(dialog);
-            let text = wide(name);
-            // SAFETY: WM_SETTEXT's text lives across the (synchronous) call; the dialog's thread answers it.
-            unsafe { wm::SendMessageW(edit, wm::WM_SETTEXT, None, Some(LPARAM(text.as_ptr() as isize))) };
+            // SAFETY: the box's own messages, sent (answered on the dialog's thread before each returns).
+            unsafe {
+                wm::SendMessageW(edit, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
+                for unit in name.encode_utf16() {
+                    wm::SendMessageW(edit, wm::WM_CHAR, Some(WPARAM(unit as usize)), Some(LPARAM(1)));
+                }
+            }
+            assert_eq!(text_of(edit), name, "the file name box after typing");
         }
-        // SAFETY: a command posted to the dialog, as its button sends it.
-        unsafe { wm::PostMessageW(Some(dialog), wm::WM_COMMAND, WPARAM(button.0 as usize), LPARAM(0)) }.unwrap();
+        // (the dialog's own button of that id: Save or Open, Cancel)
+        // SAFETY: ids of the dialog's children just enumerated.
+        let pressed = descendants(dialog).into_iter().find(|&h| {
+            class_of(h).eq_ignore_ascii_case("Button")
+                && unsafe { wm::GetDlgCtrlID(h) } == button.0
+                && unsafe { wm::IsWindowVisible(h) }.as_bool()
+        });
+        match pressed {
+            // SAFETY: a click posted to the button, as the mouse's is.
+            Some(b) => unsafe { wm::PostMessageW(Some(b), wm::BM_CLICK, WPARAM(0), LPARAM(0)) }.unwrap(),
+            // SAFETY: a command posted to the dialog, as its button sends it.
+            None => {
+                unsafe { wm::PostMessageW(Some(dialog), wm::WM_COMMAND, WPARAM(button.0 as usize), LPARAM(0)) }.unwrap()
+            }
+        }
+    }
+
+    /// A control's text.
+    fn text_of(h: HWND) -> String {
+        let mut text = [0u16; 260];
+        // SAFETY: WM_GETTEXT into the buffer, its length given; answered on the control's thread before it returns.
+        let n = unsafe {
+            wm::SendMessageW(h, wm::WM_GETTEXT, Some(WPARAM(text.len())), Some(LPARAM(text.as_mut_ptr() as isize)))
+        };
+        String::from_utf16_lossy(&text[..n.0.clamp(0, text.len() as isize) as usize])
     }
 
     /// The type box's entries.
@@ -246,6 +280,11 @@ mod on_windows {
         // SAFETY: the dialog's owner, asked.
         let its_owner = unsafe { wm::GetWindow(dialog, wm::GW_OWNER) }.ok();
         assert_eq!(its_owner, Some(owner), "the dialog is the window's");
+        // The suggested name in its box before anything is typed: the dialog fills the box as it finishes showing
+        // (after its window is there), and a name typed before that would be replaced by the suggested one.
+        until("the suggested name in the file name box", || {
+            text_of(name_edit(dialog)).starts_with("taslak").then_some(())
+        });
         answer(dialog, Some("yazildi"), wm::IDOK);
         let saved = result(&answered);
         assert!(
@@ -305,8 +344,11 @@ mod on_macos {
     use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
     use objc2::{MainThreadMarker, msg_send, sel};
-    use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSEventMask, NSSavePanel};
-    use objc2_foundation::{NSArray, NSDate, NSDefaultRunLoopMode, NSString};
+    use objc2_app_kit::{
+        NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSEventMask, NSModalResponse,
+        NSModalResponseCancel, NSModalResponseOK, NSSavePanel, NSWindow, NSWindowStyleMask,
+    };
+    use objc2_foundation::{NSArray, NSDate, NSDefaultRunLoopMode, NSPoint, NSRect, NSSize, NSString};
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
 
@@ -335,12 +377,22 @@ mod on_macos {
 
     fn shown(
         mtm: MainThreadMarker,
+        window: &NSWindow,
         request: &FileDialogRequest,
     ) -> (Retained<NSSavePanel>, Receiver<FileDialogResult>) {
         let (send, answered) = channel();
-        file_dialog::show(mtm, None, request, Box::new(move |r| send.send(r).unwrap()));
+        file_dialog::show(mtm, Some(window), request, Box::new(move |r| send.send(r).unwrap()));
         let panel = file_dialog::shown_panels().pop().expect("the panel shown");
         (panel, answered)
+    }
+
+    /// The panel's sheet ended as its button would end it (`NSModalResponseOK`, `NSModalResponseCancel`). Not with
+    /// the panel's `ok:` and `cancel:`: macOS's panels run out of the app's process (the open and save panel
+    /// service), and the panel the app holds doesn't implement them ("-[NSSavePanel ok:] : not implemented"); a
+    /// sheet's session is the window's, ended by NSWindow's own `endSheet:returnCode:`.
+    fn end_sheet(app: &NSApplication, window: &NSWindow, response: NSModalResponse) {
+        let sheet = until(app, "the panel's sheet", || window.attachedSheet());
+        window.endSheet_returnCode(&sheet, response);
     }
 
     /// The panels answered, an Objective-C exception thrown on the way said (its name, reason and where it was
@@ -364,10 +416,24 @@ mod on_macos {
         app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
         app.finishLaunching();
         let dir = folder();
+        // SAFETY: a plain titled window of the test's, on the main thread, kept until the end.
+        let window = unsafe {
+            NSWindow::initWithContentRect_styleMask_backing_defer(
+                mtm.alloc(),
+                NSRect::new(NSPoint::new(100.0, 100.0), NSSize::new(600.0, 500.0)),
+                NSWindowStyleMask::Titled,
+                NSBackingStoreType::Buffered,
+                false,
+            )
+        };
+        // SAFETY: the window is ours; AppKit doesn't release it on close.
+        unsafe { window.setReleasedWhenClosed(false) };
+        window.makeKeyAndOrderFront(None);
 
         // Saved: the suggested name in the suggested folder.
         let (panel, answered) = shown(
             mtm,
+            &window,
             &FileDialogRequest {
                 kind: FileDialogKind::SaveFile,
                 title: Some("Kompoz Kaydet".into()),
@@ -378,11 +444,9 @@ mod on_macos {
                 ..Default::default()
             },
         );
-        until(&app, "save panel", || panel.isVisible().then_some(()));
         assert_eq!(panel.nameFieldStringValue().to_string(), "taslak.txt");
         assert_eq!(panel.message().to_string(), "Kompoz Kaydet");
-        // SAFETY: the panel's default button's action, as a click sends it.
-        unsafe { panel.ok(None) };
+        end_sheet(&app, &window, NSModalResponseOK);
         let saved = until(&app, "answer", || answered.try_recv().ok());
         assert!(
             saved.error.is_none() && saved.files.len() == 1 && is_in(&saved.files[0], &dir, "taslak.txt"),
@@ -394,13 +458,13 @@ mod on_macos {
         // Cancelled: an open panel for images.
         let (panel, answered) = shown(
             mtm,
+            &window,
             &FileDialogRequest {
                 r#type: FileKitType::Image,
                 directory: dir.to_string_lossy().into_owned(),
                 ..Default::default()
             },
         );
-        until(&app, "open panel", || panel.isVisible().then_some(()));
         // SAFETY: NSSavePanel's `allowedContentTypes` (UTTypes), each one's `identifier`.
         let identifiers: Vec<String> = unsafe {
             let types: Retained<NSArray<AnyObject>> = msg_send![&*panel, allowedContentTypes];
@@ -413,11 +477,12 @@ mod on_macos {
                 .collect()
         };
         assert_eq!(identifiers, ["public.image"]);
-        // SAFETY: the panel's Cancel button's action.
-        unsafe { panel.cancel(None) };
+        end_sheet(&app, &window, NSModalResponseCancel);
         let cancelled = until(&app, "answer", || answered.try_recv().ok());
         assert_eq!(cancelled, FileDialogResult::cancelled());
+        assert!(file_dialog::shown_panels().is_empty(), "the panel let go");
         println!("ok     cancelled");
+        window.close();
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

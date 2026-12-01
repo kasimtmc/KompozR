@@ -581,22 +581,30 @@ fn dump_ui(o: &Options) -> Result<String, String> {
 /// The "Wait" button of the system's dialog saying an app isn't responding.
 const ANR_WAIT: &str = "android:id/aerr_wait";
 
-/// One `uiautomator dump` (see [`dump_ui`]).
+/// One `uiautomator dump` (see [`dump_ui`]): the whole tree, or — where that dump fails — its `--compressed` one
+/// (the views that matter to accessibility only). The whole tree's dump can fail on a screen whose views change as
+/// it is walked: on DocumentsUI's folder picker it threw a NullPointerException in its NAF check
+/// (`AccessibilityNodeInfoDumper.childNafCheck`, a child gone) at every try on CI's emulator; the compressed tree
+/// leaves those views out and still holds every text and button a check taps.
 fn dump_once(o: &Options) -> Result<String, String> {
     let path = "/sdcard/kompozr-ui.xml";
     let mut why = String::new();
     for _ in 0..5 {
-        adb_output(o, &["shell", "rm", "-f", path], None)?;
-        let dumped = adb_command(o)
-            .args(["shell", "uiautomator", "dump", path, "2>&1"])
-            .output()
-            .map_err(|e| format!("adb: {e}"))?;
-        let xml = adb_output(o, &["exec-out", "cat", path], None).unwrap_or_default();
-        let xml = String::from_utf8_lossy(&xml).into_owned();
-        if xml.contains("<hierarchy") {
-            return Ok(xml);
+        for compressed in [false, true] {
+            adb_output(o, &["shell", "rm", "-f", path], None)?;
+            let mut command = adb_command(o);
+            command.args(["shell", "uiautomator", "dump"]);
+            if compressed {
+                command.arg("--compressed");
+            }
+            let dumped = command.args([path, "2>&1"]).output().map_err(|e| format!("adb: {e}"))?;
+            let xml = adb_output(o, &["exec-out", "cat", path], None).unwrap_or_default();
+            let xml = String::from_utf8_lossy(&xml).into_owned();
+            if xml.contains("<hierarchy") {
+                return Ok(xml);
+            }
+            why = String::from_utf8_lossy(&dumped.stdout).trim().to_string();
         }
-        why = String::from_utf8_lossy(&dumped.stdout).trim().to_string();
         std::thread::sleep(Duration::from_secs(1));
     }
     Err(format!("uiautomator dump: {why}"))
