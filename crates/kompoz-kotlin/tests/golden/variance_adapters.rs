@@ -1020,7 +1020,7 @@ impl<T: ::core::clone::Clone + 'static> Crate<T> {
             ::kompoz::runtime::kt::KtVar::view(__kz_read, __kz_write)
         };
         __kz_s.__kz_id = ::core::cell::Cell::new(__kz_o.__kz_id());
-        Crate { __kz_this: ::std::rc::Rc::new(__kz_s) }
+        Crate { __kz_this: ::core::convert::Into::into(::std::rc::Rc::new(__kz_s)) }
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -1087,10 +1087,10 @@ impl<T: ::core::clone::Clone + 'static> ::core::fmt::Debug for Crate<T> {
 pub struct __KzJudge<T> {
     #[doc(hidden)]
     pub __kz_id: ::core::cell::Cell<*const ()>,
-    #[doc(hidden)]
-    pub __kz_types: ::core::marker::PhantomData<fn() -> (T,)>,
     limit: ::kompoz::runtime::kt::KtVal<i32>,
     asked: ::kompoz::runtime::kt::KtVar<i32>,
+    #[doc(hidden)]
+    pub __kz_types: ::core::marker::PhantomData<fn() -> (T,)>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -1113,9 +1113,9 @@ impl<T: ::core::clone::Clone + 'static> Judge<T> {
         let __kz_this = Judge {
             __kz_this: ::std::rc::Rc::new(__KzJudge {
                 __kz_id: ::core::cell::Cell::new(::core::ptr::null()),
-                __kz_types: ::core::marker::PhantomData,
                 limit: ::kompoz::runtime::kt::KtVal::new(),
                 asked: ::kompoz::runtime::kt::KtVar::new(),
+                __kz_types: ::core::marker::PhantomData,
             }),
         };
         __kz_this.__kz_init(limit);
@@ -1155,9 +1155,9 @@ impl<T: ::core::clone::Clone + 'static> Judge<T> {
         let __kz_o = ::core::clone::Clone::clone(self);
         #[allow(unused_mut)]
         let mut __kz_s = __KzJudge {
-            __kz_types: ::core::marker::PhantomData,
             limit: ::kompoz::runtime::kt::KtVal::new(),
             asked: ::kompoz::runtime::kt::KtVar::new(),
+            __kz_types: ::core::marker::PhantomData,
             __kz_id: ::core::cell::Cell::new(::core::ptr::null()),
         };
         __kz_s.limit = {
@@ -1184,7 +1184,7 @@ impl<T: ::core::clone::Clone + 'static> Judge<T> {
             ::kompoz::runtime::kt::KtVar::view(__kz_read, __kz_write)
         };
         __kz_s.__kz_id = ::core::cell::Cell::new(__kz_o.__kz_id());
-        Judge { __kz_this: ::std::rc::Rc::new(__kz_s) }
+        Judge { __kz_this: ::core::convert::Into::into(::std::rc::Rc::new(__kz_s)) }
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -1270,13 +1270,16 @@ pub fn uses(k: DogSource) -> ::std::string::String {
             __kz_adapted
         };
         let j: Judge<Dog> = {
-            let __kz_adapted: Judge<Dog> =
-                (Judge(1)).__kz_as(::std::rc::Rc::new(|__kz_x: Dog| -> ::std::rc::Rc<dyn AnimalOpen> {
-                    {
-                        let __kz_shared4: ::std::rc::Rc<dyn AnimalOpen> = ::std::rc::Rc::new(__kz_x);
-                        __kz_shared4
-                    }
-                }));
+            let __kz_adapted: Judge<Dog> = ({
+                let __kz_made: Judge<::std::rc::Rc<dyn AnimalOpen>> = Judge(1);
+                __kz_made
+            })
+            .__kz_as(::std::rc::Rc::new(|__kz_x: Dog| -> ::std::rc::Rc<dyn AnimalOpen> {
+                {
+                    let __kz_shared4: ::std::rc::Rc<dyn AnimalOpen> = ::std::rc::Rc::new(__kz_x);
+                    __kz_shared4
+                }
+            }));
             __kz_adapted
         };
         let m = ::kompoz::runtime::kt::mutable_map_of([::kompoz::runtime::kt::to(::std::string::String::from("a"), 1)]);

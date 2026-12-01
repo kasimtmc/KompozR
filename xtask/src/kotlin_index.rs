@@ -951,6 +951,9 @@ struct Scan {
     /// type, a set for each parameter — Kotlin's `T : Any` of a key, what a class of the crate holding a `NavEntry<T>`
     /// bounds its own `T` by.
     param_bounds: BTreeMap<String, Vec<BTreeSet<String>>>,
+    /// (stage 16 K5) The traits that are `Send` or `Sync` themselves (a supertrait: `Shape: … + Send + Sync`): a
+    /// class of the Kotlin syntax implementing one (or one of its subtraits) has a thread-safe object.
+    thread_safe: BTreeSet<String>,
 }
 
 /// The traits of Rust's standard library a bound may name: not what [`Scan::param_bounds`] records (a Kotlin value is
@@ -1080,6 +1083,7 @@ fn kotlin_index(packages: &[Package]) -> Result<(String, BTreeSet<(String, Strin
     interface_supertypes(&items, &scan.trait_impls, &mut scan.derefs);
     let mut text = render_kotlin(&items, &scan.derefs, &scan.types, &scan.generics, &scan.type_aliases, &scan.bases);
     text.push_str(&render_param_bounds(&scan.param_bounds));
+    text.push_str(&render_thread_safe(&scan.thread_safe));
     let mut supers = scan.derefs;
     supers.extend(scan.alias_supers);
     Ok((text, supers))
@@ -1362,6 +1366,9 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                         let TypeParamBound::Trait(tb) = bound else { continue };
                         let Some(seg) = tb.path.segments.last() else { continue };
                         let name = seg.ident.to_string();
+                        if name == "Send" || name == "Sync" {
+                            scan.thread_safe.insert(ident.to_string());
+                        }
                         if name == "Deref" {
                             if let syn::PathArguments::AngleBracketed(a) = &seg.arguments
                                 && let Some(target) = a.args.iter().find_map(|g| match g {
@@ -2357,6 +2364,19 @@ fn render_param_bounds(bounds: &BTreeMap<String, Vec<BTreeSet<String>>>) -> Stri
             .map(|b| format!("&[{}]", b.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>().join(", ")))
             .collect();
         let _ = writeln!(out, "    ({name:?}, &[{}]),", each.join(", "));
+    }
+    out.push_str("];\n");
+    out
+}
+
+fn render_thread_safe(traits: &BTreeSet<String>) -> String {
+    let mut out = String::from(
+        "\n/// (stage 16 K5) The API's traits that are `Send` or `Sync` themselves (a supertrait): what a class implementing \
+         one has a thread-safe object for.\n",
+    );
+    out.push_str("pub static THREAD_SAFE: &[&str] = &[\n");
+    for name in traits {
+        let _ = writeln!(out, "    {name:?},");
     }
     out.push_str("];\n");
     out

@@ -124,6 +124,16 @@
 //! navigation3's keys of `Any` (`NavDisplay`'s `T` `Any` by its other arguments — a `SceneStrategy<Any>` —: a back
 //! stack of `NavKey`s given seen as one of `Any`, `nav_keys_as_any`, Kotlin's `List<NavKey>` a `List<Any>`).
 //!
+//! (Stage 16 K5) Variance adapters of every interface (composable, generic — through an erased form the extension
+//! trait's dispatch asks first — and member extension members, the API's interfaces above it) and every plain class
+//! (base classes' parts, delegations, delegated properties, inner and local classes: views of the object's state); a
+//! lambda given to a user's interface's function-typed member is kept (it captures and shares the locals, as
+//! Kotlin's); a generic user class's members typed through its value's type arguments (`s.all.map { }` of a
+//! `Source<Animal>`, a lambda's parameter), a constructor's written type arguments kept (`Holder<Int, String>(4)`), a
+//! property of no written type holding the type parameters its initializer's type names; a user's member named as a
+//! scope function (`run`, `apply`) called as Kotlin's member before the extension; `withContext(Dispatchers.IO)`
+//! running its suspending block on a worker (kompoz-coroutines' `with_context_background`).
+//!
 //! Where the Rust differs from Kotlin, on purpose:
 //!
 //! - A data class is a Rust value (`#[derive(Clone, PartialEq)]`, its copies Rust's): `==` compares it as Kotlin's
@@ -154,7 +164,10 @@
 //! - Declaration-site variance (`out T`, `in T`) of the user's value types (data classes, sealed classes of data
 //!   cases) maps the value; (stage 16 K4) of an interface's or a plain class's object it gives an adapter of the
 //!   object (`variance`): its members, `==`, `toString()`, class and casts the object's, but it isn't the object —
-//!   `adapter === object` is false where Kotlin's is true.
+//!   `adapter === object` is false where Kotlin's is true; held as a value of an API interface above the user's
+//!   (`val i: Indication = glow` of a `Glow<Animal>`), its class there (`i::class`) is the adapter's, not the object's.
+//! - `withContext(Dispatchers.IO) { … }`'s block runs on another thread: what it captures must be `Send` (a `String`,
+//!   numbers; not an object of the user's classes, which are the UI thread's); a `delay` in it holds its worker.
 //! - A member property's `saved { }` key (Kotlin's qualified name of the property) is the class's simple name and the
 //!   property's.
 //!

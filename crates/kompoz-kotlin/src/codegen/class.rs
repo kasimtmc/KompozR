@@ -632,8 +632,21 @@ impl Gen<'_, '_> {
     /// value (`Tally {}`, `LedgerCompanion {}`), its type's name.
     pub(crate) fn user_object_value(&self, receiver: &Expr, member: &str, span: Span) -> Option<(TokenStream, String)> {
         let rust = self.user_object_ty(receiver, member)?;
-        let i = proc_macro2::Ident::new(&rust, span);
-        Some((quote_spanned!(span=> #i {}), rust))
+        let v = self.object_value(&rust, span);
+        Some((v, rust))
+    }
+
+    /// (stage 16 K5) The value of the user's object `rust` (its struct, `Tally {}`), an object's through
+    /// `__kz_object()`: Kotlin's object is initialized at its first reference — its `init` blocks run, its class's
+    /// Kotlin names said (`kt_class_named`) —, whatever that reference is (`val i: Indication = NoIndication`, its
+    /// `::class`, a member); a companion's is its struct as it is (made where its class is).
+    pub(crate) fn object_value(&self, rust: &str, span: Span) -> TokenStream {
+        let i = proc_macro2::Ident::new(rust, span);
+        if self.user_class_rust(rust).is_some_and(|c| c.shape == Shape::Object) {
+            quote_spanned!(span=> #i::__kz_object())
+        } else {
+            quote_spanned!(span=> #i {})
+        }
     }
 
     /// The object [`Gen::user_object_value`] gives: its Rust type's name.
@@ -678,16 +691,15 @@ impl Gen<'_, '_> {
                 let v = proc_macro2::Ident::new(b.value, span);
                 let holes = (0..n).map(|_| quote_spanned!(span=> _));
                 let v = quote_spanned!(span=> #v<#(#holes),*>);
-                return Some((
-                    quote_spanned!(span=> <#v as ::core::convert::From<#i>>::from(#i {})),
-                    Ty::named(b.value),
-                ));
+                let o = self.object_value(&rust, span);
+                return Some((quote_spanned!(span=> <#v as ::core::convert::From<#i>>::from(#o)), Ty::named(b.value)));
             }
             let ty = self.callbacks_value_ty(b, &args);
             let v = self.rust_of_ty(&ty, span);
-            return Some((quote_spanned!(span=> <#v as ::core::convert::From<#i>>::from(#i {})), ty));
+            let o = self.object_value(&rust, span);
+            return Some((quote_spanned!(span=> <#v as ::core::convert::From<#i>>::from(#o)), ty));
         }
-        Some((quote_spanned!(span=> #i {}), Ty::named(&rust)))
+        Some((self.object_value(&rust, span), Ty::named(&rust)))
     }
 
     /// A Kotlin type alias's type for `t` (`Names` → `List<String>`, `Cells<Int>` → `List<List<Int>>`), its
@@ -2173,6 +2185,8 @@ impl Gen<'_, '_> {
                 names.push(self.name_ident(&snake(&cp.param.name.name), cp.param.name.loc));
             }
             let (_, g_use, _) = self.class_generics(&d, span);
+            // ((stage 16 K5) a generic one's own type parameters: the method's)
+            let own = self.inner_own_generics(&d, span);
             let ty = proc_macro2::Ident::new(&d.info.rust, span);
             let m = proc_macro2::Ident::new(&c.name.name, self.span(c.name.loc));
             let vis = self.member_vis(&c.modifiers, c.loc);
@@ -2183,7 +2197,7 @@ impl Gen<'_, '_> {
             };
             out.push(quote_spanned! {span=>
                 #[allow(non_snake_case)]
-                #vis fn #m(#recv, #(#params),*) -> #ty #g_use {
+                #vis fn #m #own (#recv, #(#params),*) -> #ty #g_use {
                     #(#converts)*
                     #ty::__kz_new(#this, #(#names),*)
                 }
@@ -2970,16 +2984,20 @@ impl Gen<'_, '_> {
         let shared = format_ident!("__kz_shared_{}", super::hierarchy::type_snake(owner), span = span);
         let hidden_m = ident(&Self::hidden_name(owner, &rust), span);
         let i = self.name_ident(&rust, f.name.loc);
+        // ((stage 16 K5) a generic trait's: its parameters' bounds, which the hidden composable has)
+        let wc = self.classes.trait_where.clone();
         let mut out = vec![quote_spanned! {span=>
             #[doc(hidden)]
             #caller
-            fn #hidden_m(&self, #(#params),*) #ret {
+            fn #hidden_m(&self, #(#params),*) #ret #wc {
                 let __kz_receiver = self.#shared();
                 #rt::kompozable_block!(#kz_types { #hidden(__kz_receiver, #(#names = #names),*) })
             }
         }];
         if !super::hierarchy::is_override(&f.modifiers) {
-            out.push(quote_spanned!(span=> #caller fn #i(&self, #(#params),*) #ret { self.#hidden_m(#(#names),*) }));
+            out.push(
+                quote_spanned!(span=> #caller fn #i(&self, #(#params),*) #ret #wc { self.#hidden_m(#(#names),*) }),
+            );
         }
         out
     }
@@ -3594,30 +3612,18 @@ impl Gen<'_, '_> {
             fields.push(f);
             empty.push(e);
         }
-        // ((stage 14 FINAL-T) type parameters none of its properties holds — `class Strategy<T : Any> :
-        // SceneStrategy<T>`, its `T` its interface's —: Rust's marker of them)
-        let own_params: Vec<&str> = c.type_params.iter().map(|t| t.name.name.as_str()).collect();
-        let held = |n: &str| {
-            params.iter().any(|cp| {
-                cp.property.is_some() && cp.param.ty.as_ref().is_some_and(|t| super::hierarchy::type_mentions(t, &[n]))
-            }) || c.body.members.iter().any(|m| match m {
-                Member::Decl(Decl::Property(p)) => {
-                    p.ty.as_ref().is_none_or(|t| super::hierarchy::type_mentions(t, &[n]))
-                }
-                _ => false,
-            })
-        };
-        let unheld: Vec<proc_macro2::Ident> =
-            own_params.iter().filter(|n| !held(n)).map(|n| proc_macro2::Ident::new(n, span)).collect();
         // ((stage 16 K4) a class of `out`/`in` parameters: its identity, kept by an adapter of its variance)
         let adaptable = self.plain_adaptable(&info.rust);
+        // ((stage 16 K5) an API interface Rust wants thread-safe among its supertypes (`Shape: Send + Sync`): its object
+        // bound to the thread that made it, `kt::KtThreadBound` — see there why that and not thread-safe cells)
+        let thread_bound = self.ancestors(d).iter().any(|a| match &a.kind {
+            super::hierarchy::SuperKind::Api(t) => crate::index::thread_safe(t),
+            super::hierarchy::SuperKind::Base(b) => crate::index::thread_safe(b.rust),
+            _ => false,
+        });
         if adaptable {
             fields.push(quote_spanned!(span=> #[doc(hidden)] pub __kz_id: ::core::cell::Cell<*const ()>));
             empty.push(quote_spanned!(span=> __kz_id: ::core::cell::Cell::new(::core::ptr::null())));
-        }
-        if !unheld.is_empty() {
-            fields.push(quote_spanned!(span=> #[doc(hidden)] pub __kz_types: ::core::marker::PhantomData<fn() -> (#(#unheld,)*)>));
-            empty.push(quote_spanned!(span=> __kz_types: ::core::marker::PhantomData));
         }
         for cp in params.iter().filter(|cp| cp.property.is_some()) {
             let pspan = self.span(cp.param.loc);
@@ -3726,7 +3732,33 @@ impl Gen<'_, '_> {
         // ((stage 14 WPB) a property of no field of its own: none)
         fields.retain(|f| !f.is_empty());
         empty.retain(|f| !f.is_empty());
+        // ((stage 14 FINAL-T) type parameters none of its fields holds — `class Strategy<T : Any> : SceneStrategy<T>`,
+        // its `T` its interface's —: Rust's marker of them) ((stage 16 K5) by the fields as written, a property of no
+        // type written its initializer's: `val tag = "h"` holds none)
+        let unheld: Vec<proc_macro2::Ident> = c
+            .type_params
+            .iter()
+            .map(|t| t.name.name.as_str())
+            .filter(|n| !fields.iter().any(|f| names_ident(f, n)))
+            .map(|n| proc_macro2::Ident::new(n, span))
+            .collect();
+        if !unheld.is_empty() {
+            fields.push(quote_spanned!(span=> #[doc(hidden)] pub __kz_types: ::core::marker::PhantomData<fn() -> (#(#unheld,)*)>));
+            empty.push(quote_spanned!(span=> __kz_types: ::core::marker::PhantomData));
+        }
         let lets = self.member_lets(&cx, span);
+        // (the object's state as it is held: its cells, made empty)
+        let (handle, made_state) = if thread_bound {
+            (
+                quote_spanned!(span=> #kt::KtThreadBound<::std::rc::Rc<#fields_ty #g_use>>),
+                quote_spanned!(span=> #kt::KtThreadBound::new(::std::rc::Rc::new(#fields_ty { #(#empty),* }))),
+            )
+        } else {
+            (
+                quote_spanned!(span=> ::std::rc::Rc<#fields_ty #g_use>),
+                quote_spanned!(span=> ::std::rc::Rc::new(#fields_ty { #(#empty),* })),
+            )
+        };
         let companion_const = self.companion_const(info, span);
         let kt_name = &c.name.name;
         let display = if let Some(x) = &exception {
@@ -3769,7 +3801,7 @@ impl Gen<'_, '_> {
                 #[doc(hidden)]
                 #vis fn __kz_new_with(made: impl ::core::ops::FnOnce(&#name #g_use)) -> #name #g_use {
                     #named
-                    let __kz_this = #name { __kz_this: ::std::rc::Rc::new(#fields_ty { #(#empty),* }) };
+                    let __kz_this = #name { __kz_this: #made_state };
                     made(&__kz_this);
                     __kz_this.__kz_init();
                     __kz_this
@@ -3831,7 +3863,7 @@ impl Gen<'_, '_> {
             #allow
             #[derive(::core::clone::Clone)]
             #route_attrs
-            #vis struct #name #g_struct { #[doc(hidden)] pub __kz_this: ::std::rc::Rc<#fields_ty #g_use> }
+            #vis struct #name #g_struct { #[doc(hidden)] pub __kz_this: #handle }
 
             #ctor_fn
 
@@ -3840,7 +3872,7 @@ impl Gen<'_, '_> {
                 #[doc(hidden)]
                 #vis fn __kz_new(#(#new_params),*) -> #name #g_use {
                     #named
-                    let __kz_this = #name { __kz_this: ::std::rc::Rc::new(#fields_ty { #(#empty),* }) };
+                    let __kz_this = #name { __kz_this: #made_state };
                     __kz_this.__kz_init(#(#names),*);
                     __kz_this
                 }
@@ -4112,7 +4144,14 @@ impl Gen<'_, '_> {
         };
         let impls = self.class_impls(d, Place::Object, &quote!(), &quote!());
         let serializer = self.serializer_fn(&route, &vis, quote!(#allow impl #name), span);
-        // ((stage 16 K3) Kotlin's names of its class, said as its state is made)
+        // ((stage 16 K5) read back from a saved state or a route as Kotlin's one object, first referenced so)
+        let route = if route.is_empty() {
+            route
+        } else {
+            quote_spanned!(span=> #route #[saveable(object = #name::__kz_object())] #[route(object = #name::__kz_object())])
+        };
+        // ((stage 16 K3) Kotlin's names of its class, said as its state is made; (stage 16 K5) made at the object's
+        // first reference, `__kz_object()`: what the Kotlin syntax writes for its name, `object_value`)
         let object_named = self.class_named(d, span);
         quote_spanned! {span=>
             #allow
@@ -4120,14 +4159,26 @@ impl Gen<'_, '_> {
             #vis struct #fields_ty { #(#fields),* }
 
             #allow
-            #[derive(::core::clone::Clone, ::core::marker::Copy, ::core::cmp::PartialEq, ::core::cmp::Eq, ::core::hash::Hash, ::core::default::Default)]
+            #[derive(::core::clone::Clone, ::core::marker::Copy, ::core::cmp::PartialEq, ::core::cmp::Eq, ::core::hash::Hash)]
             #route
             #vis struct #name {}
 
             #serializer
 
             #allow
+            impl ::core::default::Default for #name {
+                fn default() -> Self {
+                    #name::__kz_object()
+                }
+            }
+
+            #allow
             impl #name {
+                #[doc(hidden)]
+                #vis fn __kz_object() -> #name {
+                    let _ = Self::__kz_state();
+                    #name {}
+                }
                 #[doc(hidden)]
                 fn __kz_state() -> &'static #fields_ty {
                     ::std::thread_local! {
@@ -5333,4 +5384,13 @@ fn uses_names(body: &ClassBody, names: &[String]) -> bool {
         }
     }
     used
+}
+
+/// (stage 16 K5) Whether tokens name the identifier `name` anywhere in them (a field's type naming a type parameter).
+fn names_ident(ts: &TokenStream, name: &str) -> bool {
+    ts.clone().into_iter().any(|t| match t {
+        proc_macro2::TokenTree::Ident(i) => i == name,
+        proc_macro2::TokenTree::Group(g) => names_ident(&g.stream(), name),
+        _ => false,
+    })
 }

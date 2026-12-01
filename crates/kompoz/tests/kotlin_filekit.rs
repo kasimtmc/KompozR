@@ -1,6 +1,7 @@
 //! FileKit in Kotlin's syntax, as its README writes it: the C++ Kompoz's Notes (kompozable_tests.cpp
-//! `file_dialogs_as_filekit_writes_them`: launchers, a mode's result, the WithState states, the coroutine API, a
-//! file's text and bytes), over a file dialog of the test's and real files.
+//! `file_dialogs_as_filekit_writes_them`: launchers, a mode's result, the WithState states — (stage 16 K5) a
+//! multi-file mode's `is FileKitPickerState.Completed` too —, the coroutine API, a file's text and bytes), over a
+//! file dialog of the test's and real files.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -38,6 +39,18 @@ kompoz! {
                 else -> {}
             }
         }
+        // ((stage 16 K5) a multi-file WithState mode's states: `is`/`as?` of `Completed` typed as Kotlin infers it,
+        // its result a list)
+        val manyStates = rememberFilePickerLauncher(mode = FileKitMode.MultipleWithState(maxItems = 3)) { state ->
+            when (state) {
+                is FileKitPickerState.Started -> picked = "${state.total} başladı"
+                is FileKitPickerState.Completed -> picked = "${state.result.size}: " + state.result.joinToString { it.name }
+                else -> {}
+            }
+            val done = state as? FileKitPickerState.Completed
+            if (done != null) picked += " ${done.result.first().extension}"
+            if (state is FileKitPickerState.Completed) picked += " ${state.result.size}"
+        }
         Column {
             Text("metin: $text")
             Text("seçilen: $picked")
@@ -45,6 +58,7 @@ kompoz! {
             Button(onClick = { many.launch() }) { Text("Çok") }
             Button(onClick = { save.launch(suggestedName = "notlar", defaultExtension = "txt") }) { Text("Kaydet") }
             Button(onClick = { states.launch() }) { Text("Durum") }
+            Button(onClick = { manyStates.launch() }) { Text("Çok durum") }
             Button(onClick = {
                 scope.launch {
                     val dir = FileKit.openDirectoryPicker(directory = PlatformFile(folder))
@@ -120,6 +134,12 @@ fn file_dialogs_as_filekit_writes_them() {
     rule.on_node_with_text("Durum").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text("seçilen: pdf").assert_exists();
+
+    dialog.answer(&["/p/x.png".into(), "/p/y.mp4".into()]);
+    rule.on_node_with_text("Çok durum").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("seçilen: 2: x.png, y.mp4 png 2").assert_exists();
+    assert_eq!(dialog.last().max_items, Some(3));
 
     dialog.answer(std::slice::from_ref(&folder));
     rule.on_node_with_text("Klasör").perform_click();

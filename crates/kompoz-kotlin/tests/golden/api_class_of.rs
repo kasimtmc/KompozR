@@ -107,10 +107,11 @@ pub struct __KzHome {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
     Route,
     :: kompoz :: runtime :: Saveable,
 )]
+# [saveable (object = Home :: __kz_object ())]
+# [route (object = Home :: __kz_object ())]
 pub struct Home {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -122,7 +123,19 @@ impl Home {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for Home {
+    fn default() -> Self {
+        Home::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl Home {
+    #[doc(hidden)]
+    pub fn __kz_object() -> Home {
+        let _ = Self::__kz_state();
+        Home {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzHome {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzHome > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -171,7 +184,9 @@ impl NavKey for Home {}
 pub fn shape_name(shape: ::std::sync::Arc<dyn Shape>) -> ::core::option::Option<::std::string::String> {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    ::kompoz::runtime::named_args!({ KClass::of_value(&*shape).simple_name() })
+    ::kompoz::runtime::named_args!({
+        ::core::option::Option::map(KClass::of_value(&*shape).simple_name(), ::std::string::String::from)
+    })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 pub fn names() -> ::std::string::String {
@@ -181,27 +196,27 @@ pub fn names() -> ::std::string::String {
         let a: ::std::sync::Arc<dyn Shape> = ::std::sync::Arc::new(RoundedCornerShape(4.dp()));
         let c: ::std::sync::Arc<dyn Shape> = ::std::sync::Arc::new(Tri());
         let p: ::std::rc::Rc<dyn Painter> = ::std::rc::Rc::new(ColorPainter(Color::Red));
-        let k: ::std::rc::Rc<dyn NavKey> = ::std::rc::Rc::new(Home {});
+        let k: ::std::rc::Rc<dyn NavKey> = ::std::rc::Rc::new(Home::__kz_object());
         let n: ::std::rc::Rc<dyn DrawModifierNode> = ::std::rc::Rc::new(Dot());
         let m: ::std::rc::Rc<dyn ModifierNodeBase> = ::std::rc::Rc::new(Dot());
         let e: ::std::sync::Arc<dyn Easing> = ::std::sync::Arc::new(LinearEasing);
         return ::kompoz::runtime::kt::template!(
             ::kompoz::runtime::kt::template!(
-                KClass::of_value(&*a).simple_name(),
+                ::core::option::Option::map(KClass::of_value(&*a).simple_name(), ::std::string::String::from),
                 " ",
-                KClass::of_value(&*c).qualified_name(),
+                ::core::option::Option::map(KClass::of_value(&*c).qualified_name(), ::std::string::String::from),
                 " ",
-                KClass::of_value(&*p).simple_name(),
+                ::core::option::Option::map(KClass::of_value(&*p).simple_name(), ::std::string::String::from),
                 " ",
-                KClass::of_value(&*k).simple_name(),
+                ::core::option::Option::map(KClass::of_value(&*k).simple_name(), ::std::string::String::from),
                 " "
             ),
             ::kompoz::runtime::kt::template!(
-                KClass::of_value(&*n).simple_name(),
+                ::core::option::Option::map(KClass::of_value(&*n).simple_name(), ::std::string::String::from),
                 " ",
-                KClass::of_value(&*m).simple_name(),
+                ::core::option::Option::map(KClass::of_value(&*m).simple_name(), ::std::string::String::from),
                 " ",
-                KClass::of_value(&*e).simple_name(),
+                ::core::option::Option::map(KClass::of_value(&*e).simple_name(), ::std::string::String::from),
                 " ",
                 shape_name(::std::sync::Arc::new(CircleShape)),
                 " "
@@ -211,7 +226,7 @@ pub fn names() -> ::std::string::String {
                 " ",
                 KClass::of_value(&*a) == KClass::of_value(&*c),
                 " ",
-                ::kompoz::runtime::kt::kt_is::<Tri, _>(&c)
+                ::kompoz::runtime::kt::kt_is::<Tri, _>(&::kompoz::runtime::kt::KtDyn::of(&*c))
             )
         );
     })

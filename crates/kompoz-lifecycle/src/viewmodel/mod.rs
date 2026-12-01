@@ -309,7 +309,17 @@ impl KClass {
     pub fn of_type<T: Any + ?Sized>() -> KClass {
         let type_id = TypeId::of::<T>();
         let names = kompoz_runtime::kt::kt_class_names(type_id);
-        KClass { type_id, qualified_name: std::any::type_name::<T>(), names, new_instance: no_instance }
+        // ((stage 16 K5) an interface's, `dyn Shape`: the trait's name)
+        let name = std::any::type_name::<T>();
+        let name = name.strip_prefix("dyn ").unwrap_or(name);
+        KClass { type_id, qualified_name: name, names, new_instance: no_instance }
+    }
+
+    /// (stage 16 K5) The class with Kotlin's simple name where Rust names its type otherwise (`Modifier.Node::class`,
+    /// the trait `ModifierNodeBase`: `Node`), its qualified name its Rust type's as another class of the API's is.
+    pub fn kotlin_simple_name(self, simple: &'static str) -> KClass {
+        let qualified = self.qualified_name();
+        KClass { names: Some(kompoz_runtime::kt::KtClassNames { simple: Some(simple), qualified }), ..self }
     }
 
     /// (stage 16 K3) The class with Kotlin's names (the Kotlin syntax's `Box::class` of a class of its own: a local
@@ -359,7 +369,8 @@ impl KClass {
     pub fn qualified_name(&self) -> Option<&'static str> {
         match self.names {
             Some(n) => n.qualified,
-            None => Some(self.qualified_name),
+            // ((stage 16 K5) without a generic type's arguments, as Kotlin's has none)
+            None => Some(self.qualified_name.split('<').next().unwrap_or(self.qualified_name)),
         }
     }
 

@@ -115,10 +115,11 @@ pub struct __KzStart {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
     Route,
     :: kompoz :: runtime :: Saveable,
 )]
+# [saveable (object = Start :: __kz_object ())]
+# [route (object = Start :: __kz_object ())]
 pub struct Start {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -130,7 +131,19 @@ impl Start {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for Start {
+    fn default() -> Self {
+        Start::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl Start {
+    #[doc(hidden)]
+    pub fn __kz_object() -> Start {
+        let _ = Self::__kz_state();
+        Start {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzStart {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzStart > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -214,7 +227,7 @@ pub fn Navigator(nav: NavController) {
         );
         NavHost_of(
             nav_controller = nav.clone(),
-            start_destination = Start {},
+            start_destination = Start::__kz_object(),
             modifier = Modifier.size(200.dp()),
             enter_transition = |this| {
                 let _ = &this;
@@ -254,7 +267,7 @@ pub fn Navigator(nav: NavController) {
                         ));
                         Button(
                             || {
-                                nav.navigate_with(Start {}, |this2| {
+                                nav.navigate_with(Start::__kz_object(), |this2| {
                                     this2.pop_up_to_of::<Start>(|this| {
                                         let _ = &this;
                                     });
@@ -317,10 +330,11 @@ pub struct __KzShell {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
     Route,
     :: kompoz :: runtime :: Saveable,
 )]
+# [saveable (object = Shell :: __kz_object ())]
+# [route (object = Shell :: __kz_object ())]
 pub struct Shell {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -332,7 +346,19 @@ impl Shell {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for Shell {
+    fn default() -> Self {
+        Shell::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl Shell {
+    #[doc(hidden)]
+    pub fn __kz_object() -> Shell {
+        let _ = Self::__kz_state();
+        Shell {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzShell {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzShell > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -389,10 +415,11 @@ pub struct __KzAccountGraph {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
     Route,
     :: kompoz :: runtime :: Saveable,
 )]
+# [saveable (object = AccountGraph :: __kz_object ())]
+# [route (object = AccountGraph :: __kz_object ())]
 pub struct AccountGraph {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -404,7 +431,19 @@ impl AccountGraph {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for AccountGraph {
+    fn default() -> Self {
+        AccountGraph::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl AccountGraph {
+    #[doc(hidden)]
+    pub fn __kz_object() -> AccountGraph {
+        let _ = Self::__kz_state();
+        AccountGraph {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzAccountGraph {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzAccountGraph > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -584,7 +623,7 @@ pub fn AppShellForms(nav: NavController) {
                     !in_account,
                     || {
                         nav.navigate_options(
-                            Shell {},
+                            Shell::__kz_object(),
                             ::core::option::Option::Some(tabs.clone()),
                             ::core::option::Option::None,
                         );
@@ -603,7 +642,7 @@ pub fn AppShellForms(nav: NavController) {
                     in_account,
                     || {
                         nav.navigate_options(
-                            AccountGraph {},
+                            AccountGraph::__kz_object(),
                             ::core::option::Option::Some(tabs.clone()),
                             ::core::option::Option::None,
                         );
@@ -622,7 +661,7 @@ pub fn AppShellForms(nav: NavController) {
             navigation_suite_type = NavigationSuiteType::NavigationRail,
             modifier = Modifier.weight(1_f32),
             content = || {
-                NavHost_of(nav.clone(), Shell {}, |this| {
+                NavHost_of(nav.clone(), Shell::__kz_object(), |this| {
                     this.kompozable_of::<Shell>({
                         let destination = ::kompoz::runtime::__private::capture(&destination);
                         move |this1, _| {
@@ -682,10 +721,11 @@ pub struct __KzProfile {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
     Route,
     :: kompoz :: runtime :: Saveable,
 )]
+# [saveable (object = Profile :: __kz_object ())]
+# [route (object = Profile :: __kz_object ())]
 pub struct Profile {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -697,7 +737,19 @@ impl Profile {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for Profile {
+    fn default() -> Self {
+        Profile::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl Profile {
+    #[doc(hidden)]
+    pub fn __kz_object() -> Profile {
+        let _ = Self::__kz_state();
+        Profile {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzProfile {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzProfile > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -763,10 +815,11 @@ pub struct __KzScrollable {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
     Route,
     :: kompoz :: runtime :: Saveable,
 )]
+# [saveable (object = Scrollable :: __kz_object ())]
+# [route (object = Scrollable :: __kz_object ())]
 pub struct Scrollable {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -778,7 +831,19 @@ impl Scrollable {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for Scrollable {
+    fn default() -> Self {
+        Scrollable::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl Scrollable {
+    #[doc(hidden)]
+    pub fn __kz_object() -> Scrollable {
+        let _ = Self::__kz_state();
+        Scrollable {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzScrollable {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzScrollable > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -844,10 +909,11 @@ pub struct __KzDialog {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
     Route,
     :: kompoz :: runtime :: Saveable,
 )]
+# [saveable (object = Dialog :: __kz_object ())]
+# [route (object = Dialog :: __kz_object ())]
 pub struct Dialog {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -859,7 +925,19 @@ impl Dialog {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for Dialog {
+    fn default() -> Self {
+        Dialog::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl Dialog {
+    #[doc(hidden)]
+    pub fn __kz_object() -> Dialog {
+        let _ = Self::__kz_state();
+        Dialog {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzDialog {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzDialog > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -1022,12 +1100,23 @@ pub struct __KzDashboardCompanion {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct DashboardCompanion {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for DashboardCompanion {
+    fn default() -> Self {
+        DashboardCompanion::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl DashboardCompanion {
+    #[doc(hidden)]
+    pub fn __kz_object() -> DashboardCompanion {
+        let _ = Self::__kz_state();
+        DashboardCompanion {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzDashboardCompanion {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzDashboardCompanion > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -1094,10 +1183,11 @@ pub struct __KzNested {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
     Route,
     :: kompoz :: runtime :: Saveable,
 )]
+# [saveable (object = Nested :: __kz_object ())]
+# [route (object = Nested :: __kz_object ())]
 pub struct Nested {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -1109,7 +1199,19 @@ impl Nested {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for Nested {
+    fn default() -> Self {
+        Nested::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl Nested {
+    #[doc(hidden)]
+    pub fn __kz_object() -> Nested {
+        let _ = Self::__kz_state();
+        Nested {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzNested {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzNested > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -1255,7 +1357,7 @@ pub fn BasicNav() {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     let nav_controller = remember_nav_controller();
-    NavHost_of(nav_controller.clone(), Profile {}, |this| {
+    NavHost_of(nav_controller.clone(), Profile::__kz_object(), |this| {
         this.composable_of::<Profile>({
             let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
             move |this1, _| {
@@ -1345,8 +1447,8 @@ pub fn NestedNavStartDestination() {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     let nav_controller = remember_nav_controller();
-    NavHost_of(nav_controller.clone(), Nested {}, |this| {
-        this.navigation_of::<Nested>(Profile {}, |this1| {
+    NavHost_of(nav_controller.clone(), Nested::__kz_object(), |this| {
+        this.navigation_of::<Nested>(Profile::__kz_object(), |this1| {
             this1.composable_of::<Profile>({
                 let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
                 move |this2, _| {
@@ -1383,7 +1485,7 @@ pub fn NestedNavInGraph() {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     let nav_controller = remember_nav_controller();
-    NavHost_of(nav_controller.clone(), Profile {}, |this| {
+    NavHost_of(nav_controller.clone(), Profile::__kz_object(), |this| {
         this.composable_of::<Profile>({
             let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
             move |this1, _| {
@@ -1391,7 +1493,7 @@ pub fn NestedNavInGraph() {
                 Profile(::core::convert::Into::into(nav_controller.clone()));
             }
         });
-        this.navigation_of::<Dashboard>(Nested {}, |this1| {
+        this.navigation_of::<Dashboard>(Nested::__kz_object(), |this1| {
             this1.composable_of::<Nested>({
                 let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
                 move |this2, _| {
@@ -1424,7 +1526,7 @@ pub fn NavScaffold() {
     Scaffold(|inner_padding| {
         NavHost_of(
             nav_controller.clone(),
-            Profile {},
+            Profile::__kz_object(),
             Modifier.padding_values(inner_padding.clone()),
             builder = |this| {
                 this.composable_of::<Profile>({
@@ -1464,7 +1566,7 @@ pub fn NavWithArgsInNestedGraph() {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     let nav_controller = remember_nav_controller();
-    NavHost_of(nav_controller.clone(), Profile {}, |this| {
+    NavHost_of(nav_controller.clone(), Profile::__kz_object(), |this| {
         this.composable_of::<Profile>({
             let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
             move |this1, _| {
@@ -1492,17 +1594,17 @@ pub fn Profile(nav_controller: NavHostController) {
     Column(
         Modifier.fill_max_size().then(Modifier.padding(8.dp())),
         content = || {
-            Text(string_resource_of_id(Profile {}.resource_id()));
+            Text(string_resource_of_id(Profile::__kz_object().resource_id()));
             NavigateButton(string_resource_of_id(DashboardCompanion {}.resource_id()), || {
                 nav_controller.navigate(Dashboard());
             });
             HorizontalDivider(color = Color::Black);
-            NavigateButton(string_resource_of_id(Scrollable {}.resource_id()), || {
-                nav_controller.navigate(Scrollable {});
+            NavigateButton(string_resource_of_id(Scrollable::__kz_object().resource_id()), || {
+                nav_controller.navigate(Scrollable::__kz_object());
             });
             HorizontalDivider(color = Color::Black);
-            NavigateButton(string_resource_of_id(Dialog {}.resource_id()), || {
-                nav_controller.navigate(Dialog {});
+            NavigateButton(string_resource_of_id(Dialog::__kz_object().resource_id()), || {
+                nav_controller.navigate(Dialog::__kz_object());
             });
             Spacer(Modifier.weight(1_f32));
             NavigateBackButton(nav_controller.clone());
@@ -1517,7 +1619,7 @@ pub fn ProfileWithArgs(nav_controller: NavController) {
     Column(
         Modifier.fill_max_size().then(Modifier.padding(8.dp())),
         content = || {
-            Text(string_resource_of_id(Profile {}.resource_id()));
+            Text(string_resource_of_id(Profile::__kz_object().resource_id()));
             HorizontalDivider(color = Color::Black);
             let state = remember_saveable(|| ::kompoz::runtime::mutable_state_of!(::std::string::String::from("")));
             Box(content = || {
@@ -1678,7 +1780,7 @@ pub fn ThirdPartySerializableType() {
         this.composable_of::<User>(
             type_map = ::kompoz::runtime::kt::map_of([::kompoz::runtime::kt::to(
                 ::kompoz::runtime::kt::type_of::<WrappedUUID>(),
-                <NavType as ::core::convert::From<WrappedUUIDNavType>>::from(WrappedUUIDNavType {}),
+                <NavType as ::core::convert::From<WrappedUUIDNavType>>::from(WrappedUUIDNavType::__kz_object()),
             )]),
             content = |this1, entry| {
                 let _ = &this1;
@@ -1708,12 +1810,23 @@ pub struct __KzWrappedUUIDNavType {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct WrappedUUIDNavType {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for WrappedUUIDNavType {
+    fn default() -> Self {
+        WrappedUUIDNavType::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl WrappedUUIDNavType {
+    #[doc(hidden)]
+    pub fn __kz_object() -> WrappedUUIDNavType {
+        let _ = Self::__kz_state();
+        WrappedUUIDNavType {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzWrappedUUIDNavType {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzWrappedUUIDNavType > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -2059,7 +2172,7 @@ impl ::kompoz::runtime::Saveable for WrappedUUID {
         ::kompoz::runtime::SavedValue::map::<&str>([(
             "uuid",
             ::kompoz::runtime::IntoSaver::into_saver(
-                <KSerializer<UUID> as ::core::convert::From<UUIDSerializer>>::from(UUIDSerializer {}),
+                <KSerializer<UUID> as ::core::convert::From<UUIDSerializer>>::from(UUIDSerializer::__kz_object()),
             )
             .save(&self.uuid()),
         )])
@@ -2070,7 +2183,7 @@ impl ::kompoz::runtime::Saveable for WrappedUUID {
         ::core::option::Option::Some(WrappedUUID(
             ::kompoz::runtime::IntoSaver::<UUID>::into_saver(<KSerializer<UUID> as ::core::convert::From<
                 UUIDSerializer,
-            >>::from(UUIDSerializer {}))
+            >>::from(UUIDSerializer::__kz_object()))
             .restore(__kz_map.get("uuid")?)?,
         ))
     }
@@ -2097,12 +2210,23 @@ pub struct __KzUUIDSerializer {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct UUIDSerializer {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for UUIDSerializer {
+    fn default() -> Self {
+        UUIDSerializer::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl UUIDSerializer {
+    #[doc(hidden)]
+    pub fn __kz_object() -> UUIDSerializer {
+        let _ = Self::__kz_state();
+        UUIDSerializer {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzUUIDSerializer {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzUUIDSerializer > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }

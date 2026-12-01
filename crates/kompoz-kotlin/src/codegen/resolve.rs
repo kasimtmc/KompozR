@@ -255,16 +255,7 @@ impl Ty {
 
     /// A Rust type written as text (the API index's): what the generator needs to know of it.
     pub fn from_rust(text: &str) -> Ty {
-        // (WP7: search/tooltips) A type the generator wrote itself, its tokens printed with spaces round the paths'
-        // `::` (`:: std :: string :: String`, a file function's `(String) -> Unit` parameter): read as one path.
-        // ((stage 14 LISTS) printed by the compiler in a macro, a long one is broken into lines: `:: std :: rc\n:: Rc`)
-        let joined;
-        let text = if text.contains(":: ") || text.contains('\n') {
-            joined = text.replace('\n', " ").replace(":: ", "::").replace(" ::", "::");
-            joined.as_str()
-        } else {
-            text
-        };
+        let text = joined_paths(text);
         let mut p = TypeText { s: text.trim(), at: 0, params: Params::Unknown };
         p.ty()
     }
@@ -272,8 +263,21 @@ impl Ty {
     /// A Rust type's text naming type parameters (`R`, `Option<R>`, `KtMap<K, Self::Item>`, `Vec<I::Item>`) with what
     /// `binds` says they are ([`bind_type_params`]); one it doesn't say is unknown.
     pub fn from_rust_bound(text: &str, binds: &TypeBinds) -> Ty {
+        // ((stage 16 K5) the generator's own texts too: a user's generic class's member, `:: std :: vec :: Vec < T >`)
+        let text = joined_paths(text);
         let mut p = TypeText { s: text.trim(), at: 0, params: Params::Bound(binds) };
         p.ty()
+    }
+}
+
+/// A type's text as one path where the generator wrote it itself, its tokens printed with spaces round the paths' `::`
+/// (`:: std :: string :: String`, a file function's `(String) -> Unit` parameter) (WP7: search/tooltips); printed by
+/// the compiler in a macro, a long one is broken into lines: `:: std :: rc\n:: Rc` ((stage 14 LISTS)).
+fn joined_paths(text: &str) -> std::borrow::Cow<'_, str> {
+    if text.contains(":: ") || text.contains('\n') {
+        std::borrow::Cow::Owned(text.replace('\n', " ").replace(":: ", "::").replace(" ::", "::"))
+    } else {
+        std::borrow::Cow::Borrowed(text)
     }
 }
 
@@ -841,6 +845,9 @@ fn param_of_item(p: &'static index::Param) -> PInfo {
             crossinline: None,
         })
     } else {
+        // ((stage 16 K5) a text the generator wrote itself — a user's interface's member, `:: std :: rc :: Rc < dyn
+        // :: core :: ops :: Fn (i32) >` —: read without its spaces)
+        let compact = ty.replace(' ', "");
         p.lambda.map(|l| LInfo {
             kind: l.kind,
             inputs: l.inputs.iter().map(|s| s.to_string()).collect(),
@@ -854,11 +861,11 @@ fn param_of_item(p: &'static index::Param) -> PInfo {
             stored: ty.contains("'static")
                 || ty.len() <= 2
                 || l.suspend
-                || ["Rc<dyn", "Arc<dyn", "Box<dyn"].iter().any(|o| ty.contains(o)),
+                || ["Rc<dyn", "Arc<dyn", "Box<dyn"].iter().any(|o| compact.contains(o)),
             measure_policy: false,
             // (a trait object's, and a fun interface's — `impl FlexBoxConfig`, its closures' parameters typed for
             // Rust to find the trait's blanket impl)
-            typed: ["Rc<dyn", "Arc<dyn", "Box<dyn"].iter().any(|o| ty.contains(o))
+            typed: ["Rc<dyn", "Arc<dyn", "Box<dyn"].iter().any(|o| compact.contains(o))
                 || (ty.starts_with("impl ") && !["Fn(", "FnMut(", "FnOnce(", "Future"].iter().any(|f| ty.contains(f))),
             twin: false,
             file_inline: false,

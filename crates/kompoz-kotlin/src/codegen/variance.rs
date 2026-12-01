@@ -27,8 +27,12 @@
 //! | `interface Source<out T> { fun next(): T }`, `val s: Source<Animal> = dogs` | `struct __KzSourceAs<A0, B0> { inner: Rc<dyn Source<A0>>, __kz_f0: Rc<dyn Fn(A0) -> B0> }`, `impl Source<B0> for __KzSourceAs<…> { fn next(&self) -> B0 { (self.__kz_f0)(self.inner.next()) } }`; `Rc::new(__KzSourceAs { inner: dogs, __kz_f0: Rc::new(\|x: Dog\| …) })` |
 //! | `class Box<out T>(val item: T, var note: String)`, `val b: Box<Animal> = box` | `box.__kz_as(Rc::new(\|x: Dog\| …))`: a `Box<Rc<dyn AnimalOpen>>` whose `item` reads `box`'s mapped, whose `note` is `box`'s |
 //!
-//! Not adapted (rustc's error says where): an interface with a composable, generic or extension member or an API
-//! supertype; a plain class with a base class, a delegation, a delegated property, an inner or local one.
+//! (Stage 16 K5) Every interface of them is: its composable members forwarded (the call site the composition's key),
+//! its member extensions (the value extended first), its generic functions through their erased forms (a hidden
+//! method of the trait taking and giving the functions' own type parameters as `Rc<dyn Any>`, which the extension
+//! trait's dispatch asks first, `erased_generic`), the API's interfaces above it forwarded. Every plain class of them
+//! too: its base classes' parts (an API base class's lent, `kt::KtVal::lent`), its delegations, its delegated
+//! properties, an inner or local class's outer objects and captures, each the object's own (`plain_adapter_parts`).
 
 use super::Gen;
 use super::class::{ClassAst, Shape};
@@ -438,7 +442,9 @@ enum Dir {
 }
 
 /// A type parameter of an adapted interface: its variance and its function's local (`__kz_f0`).
-type AdaptParams = HashMap<String, (Option<Variance>, proc_macro2::Ident)>;
+/// ((stage 16 K5) a generic member's own type parameter erased for an adapter, `R` made `Rc<dyn Any>`: its function both
+/// ways, the value made `Any` (`New`) and back (`Old`, the third))
+type AdaptParams = HashMap<String, (Option<Variance>, proc_macro2::Ident, Option<proc_macro2::Ident>)>;
 
 impl Gen<'_, '_> {
     /// (stage 16 K4) Whether the user's interface `rust` has an adapter (`__Kz…As`): one of `out`/`in` type parameters
@@ -446,28 +452,14 @@ impl Gen<'_, '_> {
     pub(crate) fn has_variance_adapter(&self, rust: &str) -> bool {
         let Some(d) = self.decl_of(rust) else { return false };
         let ClassAst::Class(c) = &d.ast else { return false };
-        if d.info.shape != Shape::Interface
-            || d.info.inherit == Inherit::Sealed
-            || !c.type_params.iter().any(|p| p.variance.is_some())
-        {
-            return false;
-        }
-        let mut decls = vec![d.clone()];
-        for a in self.ancestors(&d) {
-            match &a.kind {
-                super::hierarchy::SuperKind::Interface(r) => decls.extend(self.decl_of(r)),
-                _ => return false,
-            }
-        }
-        decls.iter().all(|d| {
-            super::hierarchy::members_of_ast(&d.ast).iter().all(|m| match m {
-                Member::Decl(Decl::Function(f)) => {
-                    f.type_params.is_empty() && !f.is_kompozable() && f.receiver.is_none()
-                }
-                Member::Decl(Decl::Property(p)) => p.receiver.is_none(),
-                _ => true,
+        // ((stage 16 K5) whatever its members — composable, generic (`erased_generic`), member extensions — and its
+        // supertypes — the API's interfaces forwarded too, `api_forwards`)
+        d.info.shape == Shape::Interface
+            && d.info.inherit != Inherit::Sealed
+            && c.type_params.iter().any(|p| p.variance.is_some())
+            && self.ancestors(&d).iter().all(|a| {
+                matches!(a.kind, super::hierarchy::SuperKind::Interface(_) | super::hierarchy::SuperKind::Api(_))
             })
-        })
     }
 
     /// The adapter of a user's interface of `out`/`in` type parameters (`interface Source<out T>`), what Kotlin's
@@ -512,7 +504,7 @@ impl Gen<'_, '_> {
                     b_types.insert(p.name.name.clone(), super::hierarchy::named_type(&a.to_string(), c.loc));
                 }
             }
-            params.insert(p.name.name.clone(), (p.variance, f));
+            params.insert(p.name.name.clone(), (p.variance, f, None));
         }
         let allow = super::class::class_allow(span);
         let mut impls = Vec::new();
@@ -527,10 +519,15 @@ impl Gen<'_, '_> {
         }
         let locals: Vec<TokenStream> = params
             .values()
-            .filter(|(v, _)| v.is_some())
-            .map(|(_, f)| quote_spanned!(span=> let #f = ::core::clone::Clone::clone(&self.#f);))
+            .filter(|(v, _, _)| v.is_some())
+            .map(|(_, f, _)| quote_spanned!(span=> let #f = ::core::clone::Clone::clone(&self.#f);))
             .collect();
+        let names: Vec<String> = params.keys().cloned().collect();
+        let field_names: Vec<proc_macro2::Ident> =
+            params.values().filter(|(v, _, _)| v.is_some()).map(|(_, f, _)| f.clone()).collect();
         for (td, args) in traits {
+            // ((stage 16 K5) its member extension properties as the functions they are, as a class's)
+            let td = with_ext_functions(&td);
             // (the trait's members' Kotlin types in the interface's own parameters, and as the adapter's arguments)
             let kbinds: HashMap<String, Type> = td.info.type_params.iter().cloned().zip(args.iter().cloned()).collect();
             let b_args: Vec<Type> = args.iter().map(|t| super::class::substitute(t, &b_types)).collect();
@@ -544,7 +541,15 @@ impl Gen<'_, '_> {
                 for ((n, t), kt_ty) in s.params.iter().zip(ptys.iter()) {
                     ps.push(quote_spanned!(span=> #n: #t));
                     let kt_ty = super::class::substitute(kt_ty, &kbinds);
-                    given.push(self.adapt_value(&kt_ty, quote!(#n), Dir::Old, &params, span));
+                    // ((stage 16 K5) one lent, `__kz_ext: &T` of an `in T`: its value mapped, lent again)
+                    let lent = t.to_string().starts_with('&') && mentions(&kt_ty, &names);
+                    given.push(if lent {
+                        let v =
+                            self.adapt_value(&kt_ty, quote!(::core::clone::Clone::clone(#n)), Dir::Old, &params, span);
+                        quote_spanned!(span=> &#v)
+                    } else {
+                        self.adapt_value(&kt_ty, quote!(#n), Dir::Old, &params, span)
+                    });
                 }
                 let call = quote_spanned!(span=> self.inner.#m(#(#given),*));
                 let rty = rty.map(|t| super::class::substitute(&t, &kbinds));
@@ -574,7 +579,35 @@ impl Gen<'_, '_> {
                     }
                     (None, false) => quote_spanned!(span=> { #(#locals)* #call }),
                 };
-                methods.push(quote_spanned!(span=> #[allow(unused_variables)] fn #m(&self, #(#ps),*) #out));
+                // ((stage 16 K5) a composable one: the call site the composition's key, as the trait's)
+                let track = if s.composable { quote_spanned!(span=> #[track_caller]) } else { quote!() };
+                methods.push(quote_spanned!(span=> #[allow(unused_variables)] #track fn #m(&self, #(#ps),*) #out));
+            }
+            let tr = proc_macro2::Ident::new(&td.info.rust, span);
+            let targs: Vec<TokenStream> = b_args.iter().map(|t| self.type_arg(t)).collect();
+            let targs = if targs.is_empty() { quote!() } else { quote!(<#(#targs),*>) };
+            // ((stage 16 K5) a trait with a composable body: the object as its shared value — an adapter as this one)
+            if super::hierarchy::has_composable_body(super::hierarchy::members_of_ast(&td.ast)) {
+                let t = td.info.members_trait().unwrap_or_else(|| td.info.rust.clone());
+                let shared = format_ident!("__kz_shared_{}", super::hierarchy::type_snake(&t), span = span);
+                methods.push(quote_spanned! {span=>
+                    fn #shared(&self) -> ::std::rc::Rc<dyn #tr #targs> {
+                        ::std::rc::Rc::new(#adapter {
+                            inner: ::core::clone::Clone::clone(&self.inner),
+                            #(#field_names: ::core::clone::Clone::clone(&self.#field_names),)*
+                        })
+                    }
+                });
+            }
+            // ((stage 16 K5) its generic functions: through their erased forms, `erased_generic`)
+            for m in super::hierarchy::members_of_ast(&td.ast).to_vec() {
+                if let Member::Decl(Decl::Function(f)) = &m
+                    && !f.type_params.is_empty()
+                    && !super::hierarchy::is_override(&f.modifiers)
+                    && let Some(item) = self.erased_adapter_method(&td, f, &kbinds, &b_types, &params, span)
+                {
+                    methods.push(item);
+                }
             }
             if self.is_root(&td) {
                 methods.push(quote_spanned! {span=>
@@ -586,12 +619,35 @@ impl Gen<'_, '_> {
                     fn __kz_class(&self) -> #kt::KtRuntimeClass { self.inner.__kz_class() }
                 });
             }
-            let tr = proc_macro2::Ident::new(&td.info.rust, span);
-            let targs: Vec<TokenStream> = b_args.iter().map(|t| self.type_arg(t)).collect();
-            let targs = if targs.is_empty() { quote!() } else { quote!(<#(#targs),*>) };
             impls.push(quote_spanned! {span=>
                 #allow
                 impl<#(#decl),*> #tr #targs for #adapter<#(#a_use,)* #(#b_use),*> { #(#methods)* }
+            });
+        }
+        // ((stage 16 K5) the API's interfaces above it: each method the object's own; what the API's traits take of
+        // every value of theirs — Rust's `==` (an `Indication`'s), `Debug` (a `NavKey`'s) — the object's too)
+        let mut api_above = false;
+        for a in self.ancestors(d) {
+            if let super::hierarchy::SuperKind::Api(t) = &a.kind {
+                let t = t.clone();
+                impls.push(self.api_forwards(&t, &a.args, &adapter, &decl, &a_use, &b_use, span));
+                api_above = true;
+            }
+        }
+        if api_above {
+            impls.push(quote_spanned! {span=>
+                #allow
+                impl<#(#decl),*> ::core::cmp::PartialEq for #adapter<#(#a_use,)* #(#b_use),*> {
+                    fn eq(&self, other: &Self) -> bool { self.inner.__kz_eq(other.inner.__kz_object()) }
+                }
+                #allow
+                impl<#(#decl),*> ::core::fmt::Debug for #adapter<#(#a_use,)* #(#b_use),*> {
+                    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                        let mut __kz_out = ::std::string::String::new();
+                        self.inner.__kz_write(&mut __kz_out);
+                        f.write_str(&__kz_out)
+                    }
+                }
             });
         }
         // (the struct's parameters: each `A`, each variant one's `B`)
@@ -648,8 +704,11 @@ impl Gen<'_, '_> {
                 let r = self.adapt_value(&f.result, quote!(#g(#(#given),*)), dir, params, span);
                 let locals: Vec<TokenStream> = params
                     .values()
-                    .filter(|(v, _)| v.is_some())
-                    .map(|(_, f)| quote_spanned!(span=> let #f = ::core::clone::Clone::clone(&#f);))
+                    .filter(|(v, _, _)| v.is_some())
+                    .map(|(_, f, b)| {
+                        let b = b.iter();
+                        quote_spanned!(span=> let #f = ::core::clone::Clone::clone(&#f); #(let #b = ::core::clone::Clone::clone(&#b);)*)
+                    })
                     .collect();
                 quote_spanned!(span=> { let #g = #v; #(#locals)* ::std::rc::Rc::new(move |#(#xs),*| #r) })
             }
@@ -664,8 +723,9 @@ impl Gen<'_, '_> {
                     })
                     .collect();
                 if args.is_empty() && segs.len() == 1 {
-                    let Some((variance, f)) = params.get(&seg.name.name) else { return v };
+                    let Some((variance, f, back)) = params.get(&seg.name.name) else { return v };
                     return match (variance, dir) {
+                        (_, Dir::Old) if let Some(b) = back => quote_spanned!(span=> #b(#v)),
                         (Some(Variance::Out), Dir::New) | (Some(Variance::In), Dir::Old) => {
                             quote_spanned!(span=> #f(#v))
                         }
@@ -733,8 +793,11 @@ impl Gen<'_, '_> {
                                 }
                                 let locals: Vec<TokenStream> = params
                                     .values()
-                                    .filter(|(v, _)| v.is_some())
-                                    .map(|(_, f)| quote_spanned!(span=> let #f = ::core::clone::Clone::clone(&#f);))
+                                    .filter(|(v, _, _)| v.is_some())
+                                    .map(|(_, f, b)| {
+                                        let b = b.iter();
+                                        quote_spanned!(span=> let #f = ::core::clone::Clone::clone(&#f); #(let #b = ::core::clone::Clone::clone(&#b);)*)
+                                    })
                                     .collect();
                                 quote_spanned!(span=> { #(#locals)* ::std::rc::Rc::new(#a { inner: #v, #(#fields),* }) })
                             }
@@ -884,7 +947,13 @@ pub(crate) fn kotlin_types_of(
             Member::Decl(Decl::Function(f))
                 if s.role == Role::Function && f.name.name == s.kotlin && f.params.len() == s.arity =>
             {
-                let ps = f.params.iter().map(|p| p.ty.clone().unwrap_or_else(|| unit_type(p.loc))).collect();
+                // ((stage 16 K5) a member extension's: the value it extends first, as its signature has it)
+                let ps = f
+                    .receiver
+                    .iter()
+                    .cloned()
+                    .chain(f.params.iter().map(|p| p.ty.clone().unwrap_or_else(|| unit_type(p.loc))))
+                    .collect();
                 return Some((ps, f.result.clone()));
             }
             Member::Decl(Decl::Property(p)) => {
@@ -920,18 +989,149 @@ impl Gen<'_, '_> {
     pub(crate) fn plain_adaptable(&self, rust: &str) -> bool {
         let Some(d) = self.decl_of(rust) else { return false };
         let ClassAst::Class(c) = &d.ast else { return false };
+        // ((stage 16 K5) a base class (the user's, the API's), delegations, delegated properties, an inner or local
+        // class: their state the object's too, `state_views`)
         d.info.shape == Shape::Plain
             && d.info.inherit == Inherit::Final
-            && d.info.inner.is_none()
-            && d.outer.is_none()
-            && !self.classes.local_fn.contains_key(rust)
             && c.type_params.iter().any(|p| p.variance.is_some())
-            && self.ancestors(&d).iter().all(|a| matches!(a.kind, super::hierarchy::SuperKind::Interface(_)))
-            && c.supers.iter().all(|s| s.delegate.is_none() && s.constructor_args.is_none())
-            && c.body.members.iter().all(|m| match m {
-                Member::Decl(Decl::Property(p)) => !p.is_delegated(),
-                _ => true,
+            && self.ancestors(&d).iter().all(|a| {
+                matches!(
+                    a.kind,
+                    super::hierarchy::SuperKind::Interface(_)
+                        | super::hierarchy::SuperKind::Class(_)
+                        | super::hierarchy::SuperKind::Api(_)
+                        | super::hierarchy::SuperKind::Base(_)
+                )
             })
+    }
+
+    /// (stage 16 K5) The views a plain class's adapter (`__kz_as`) holds of the object's state, for the part of class
+    /// `d` (the class itself, then its base classes' parts, `__kz_super`): each stored property's cell a view of the
+    /// object's at `from` (`__kz_this`, `__kz_this.__kz_super`, …), set at `to` in the adapter's state; a delegated
+    /// property's delegate the object's (one of the parameters' types read mapped, `kt::mapped_delegate`); a base
+    /// part's delegates, outer object and captures the object's. `binds`: `d`'s type parameters as the adapted
+    /// class's Kotlin types.
+    #[allow(clippy::too_many_arguments)]
+    fn state_views(
+        &mut self,
+        d: &super::class::ClassDecl,
+        binds: &HashMap<String, Type>,
+        (root, rel): (&TokenStream, &TokenStream),
+        to: &TokenStream,
+        params: &AdaptParams,
+        clones: &[TokenStream],
+        o: &proc_macro2::Ident,
+        views: &mut Vec<TokenStream>,
+        span: Span,
+    ) {
+        let ClassAst::Class(c) = &d.ast else { return };
+        let c = (**c).clone();
+        let kt = self.kt(span);
+        let from = &quote_spanned!(span=> __kz_this #rel);
+        let names: Vec<String> = params.keys().cloned().collect();
+        let mut stored: Vec<(String, Option<Type>, bool, bool)> = Vec::new();
+        for cp in c.primary_constructor.iter().flat_map(|p| &p.params) {
+            if let Some(m) = cp.property {
+                stored.push((cp.param.name.name.clone(), cp.param.ty.clone(), m == Mutability::Var, false));
+            }
+        }
+        for m in &c.body.members {
+            if let Member::Decl(Decl::Property(p)) = m
+                && p.receiver.is_none()
+                && let Binding::Name(n) = &p.binding
+                && !(matches!(p.init, PropertyInit::None) && p.getter.is_some())
+            {
+                let delegated = p.is_delegated();
+                stored.push((n.name.clone(), p.ty.clone(), p.is_var() && !delegated, delegated));
+            }
+        }
+        for (n, ty, var, delegated) in &stored {
+            let i = self.name_ident(&super::names::snake(n), c.loc);
+            let ty = ty.as_ref().map(|t| super::class::substitute(t, binds));
+            let read = quote_spanned!(span=> #o.#from.#i.get());
+            let read = match &ty {
+                // (a delegated property's cell holds its delegate: one reading the object's, mapped)
+                Some(t) if *delegated && mentions(t, &names) => {
+                    let x = format_ident!("__kz_d", span = span);
+                    let mapped = self.adapt_value(t, quote!(#x), Dir::New, params, span);
+                    quote_spanned!(span=> #kt::mapped_delegate(#read, { #(#clones)* move |#x| #mapped }))
+                }
+                Some(_) if *delegated => read,
+                Some(t) => self.adapt_value(t, read, Dir::New, params, span),
+                None => read,
+            };
+            let view = if *var {
+                let x = format_ident!("__kz_v", span = span);
+                let back = match &ty {
+                    Some(t) => self.adapt_value(t, quote!(#x), Dir::Old, params, span),
+                    None => quote!(#x),
+                };
+                quote_spanned! {span=> {
+                    let (__kz_r, __kz_w) = (::core::clone::Clone::clone(&#o), ::core::clone::Clone::clone(&#o));
+                    let __kz_read = { #(#clones)* move || { let #o = &__kz_r; #read } };
+                    let __kz_write = { #(#clones)* move |#x| { let #o = &__kz_w; #o.#from.#i.set(#back) } };
+                    #kt::KtVar::view(__kz_read, __kz_write)
+                }}
+            } else {
+                quote_spanned! {span=> {
+                    let #o = ::core::clone::Clone::clone(&#o);
+                    #(#clones)*
+                    #kt::KtVal::view(move || #read)
+                }}
+            };
+            views.push(quote_spanned!(span=> #to.#i = #view;));
+        }
+        // (its base class's part: viewed so too, the base's parameters as the supertype names them)
+        if let Some(sup) = self.superclass(d)
+            && let super::hierarchy::SuperKind::Class(r) = &sup.kind
+            && let Some(bd) = self.decl_of(r)
+        {
+            let args = super::hierarchy::type_args_of(&sup.ty);
+            let bbinds: HashMap<String, Type> = bd
+                .info
+                .type_params
+                .iter()
+                .cloned()
+                .zip(args.iter().map(|t| super::class::substitute(t, binds)))
+                .collect();
+            let (bfrom, bto) = (quote_spanned!(span=> #from.__kz_super), quote_spanned!(span=> #to.__kz_super));
+            // (what the base's constructor was given: the object's)
+            if bd.info.inner.is_some() {
+                views
+                    .push(quote_spanned!(span=> #bto.__kz_outer = ::core::clone::Clone::clone(&#o.#bfrom.__kz_outer);));
+            }
+            if self.env_field(&bd.info.rust, false, span).is_some() {
+                views.push(quote_spanned!(span=> #bto.__kz_env = ::core::clone::Clone::clone(&#o.#bfrom.__kz_env);));
+            }
+            for (k, bs) in super::hierarchy::written_supers(&bd.ast).to_vec().iter().enumerate() {
+                if bs.delegate.is_none() {
+                    continue;
+                }
+                let f = format_ident!("__kz_by{k}", span = span);
+                let v = self.adapt_value(
+                    &super::class::substitute(&bs.ty, &bbinds),
+                    quote_spanned!(span=> ::core::clone::Clone::clone(&#o.#bfrom.#f)),
+                    Dir::New,
+                    params,
+                    span,
+                );
+                views.push(quote_spanned!(span=> #bto.#f = #v;));
+            }
+            let brel = quote_spanned!(span=> #rel.__kz_super);
+            self.state_views(&bd, &bbinds, (root, &brel), &bto, params, clones, o, views, span);
+        } else if let Some(sup) = self.superclass(d)
+            && let super::hierarchy::SuperKind::Base(_) = &sup.kind
+        {
+            // (an API base class's part — a ViewModel's `ViewModelImpl` —: the object's own, lent, not a copy)
+            views.push(quote_spanned! {span=>
+                #to.__kz_super = #kt::KtVal::lent(
+                    #kt::KtStateRc::kt_state_rc(&#o.__kz_this) as ::std::rc::Rc<dyn ::core::any::Any>,
+                    |__kz_a: &dyn ::core::any::Any| {
+                        __kz_a.downcast_ref::<#root>().expect("the object's state")#rel.__kz_super.get_ref()
+                    },
+                );
+            });
+        }
     }
 
     /// (stage 16 K4) What a plain class of `out`/`in` type parameters (`class Box<out T>(val item: T)`) has for
@@ -951,7 +1151,6 @@ impl Gen<'_, '_> {
         }
         let ClassAst::Class(c) = &d.ast else { return None };
         let c = (**c).clone();
-        let kt = self.kt(span);
         let name = proc_macro2::Ident::new(&d.info.rust, span);
         let fields_ty = format_ident!("__Kz{}", d.info.rust, span = span);
         let mut params: AdaptParams = HashMap::new();
@@ -973,58 +1172,61 @@ impl Gen<'_, '_> {
                 }
                 None => out_args.push(quote!(#t)),
             }
-            params.insert(p.name.name.clone(), (p.variance, f));
+            params.insert(p.name.name.clone(), (p.variance, f, None));
         }
-        // (each stored property: its cell a view of the object's)
-        let mut stored: Vec<(String, Option<Type>, bool)> = Vec::new();
-        for cp in c.primary_constructor.iter().flat_map(|p| &p.params) {
-            if let Some(m) = cp.property {
-                stored.push((cp.param.name.name.clone(), cp.param.ty.clone(), m == Mutability::Var));
-            }
-        }
-        for m in &c.body.members {
-            if let Member::Decl(Decl::Property(p)) = m
-                && p.receiver.is_none()
-                && let Binding::Name(n) = &p.binding
-                && !(matches!(p.init, PropertyInit::None) && p.getter.is_some())
-            {
-                stored.push((n.name.clone(), p.ty.clone(), p.is_var()));
-            }
-        }
+        // (each stored property: its cell a view of the object's; (stage 16 K5) its base class's part's too, its
+        // delegates, outer object and captures the object's own)
         let clones: Vec<TokenStream> = params
             .values()
-            .filter(|(v, _)| v.is_some())
-            .map(|(_, f)| quote_spanned!(span=> let #f = ::core::clone::Clone::clone(&#f);))
+            .filter(|(v, _, _)| v.is_some())
+            .map(|(_, f, _)| quote_spanned!(span=> let #f = ::core::clone::Clone::clone(&#f);))
             .collect();
         let o = format_ident!("__kz_o", span = span);
         let mut views = Vec::new();
-        for (n, ty, var) in &stored {
-            let i = self.name_ident(&super::names::snake(n), c.loc);
-            let read = quote_spanned!(span=> #o.__kz_this.#i.get());
-            let read = match ty {
-                Some(t) => self.adapt_value(t, read, Dir::New, &params, span),
-                None => read,
-            };
-            let view = if *var {
-                let x = format_ident!("__kz_v", span = span);
-                let back = match ty {
-                    Some(t) => self.adapt_value(t, quote!(#x), Dir::Old, &params, span),
-                    None => quote!(#x),
-                };
-                quote_spanned! {span=> {
-                    let (__kz_r, __kz_w) = (::core::clone::Clone::clone(&#o), ::core::clone::Clone::clone(&#o));
-                    let __kz_read = { #(#clones)* move || { let #o = &__kz_r; #read } };
-                    let __kz_write = { #(#clones)* move |#x| { let #o = &__kz_w; #o.__kz_this.#i.set(#back) } };
-                    #kt::KtVar::view(__kz_read, __kz_write)
-                }}
-            } else {
-                quote_spanned! {span=> {
-                    let #o = ::core::clone::Clone::clone(&#o);
-                    #(#clones)*
-                    #kt::KtVal::view(move || #read)
-                }}
-            };
-            views.push(quote_spanned!(span=> __kz_s.#i = #view;));
+        let own_binds: HashMap<String, Type> =
+            c.type_params.iter().map(|p| (p.name.name.clone(), named_type_of(p, c.loc))).collect();
+        let (_, g_use, _) = self.class_generics(d, span);
+        let root = quote_spanned!(span=> #fields_ty #g_use);
+        self.state_views(
+            d,
+            &own_binds,
+            (&root, &quote!()),
+            &quote_spanned!(span=> __kz_s),
+            &params,
+            &clones,
+            &o,
+            &mut views,
+            span,
+        );
+        // (what the constructor gives — the outer object, the delegates, the captures —: set from the object's)
+        let empty: Vec<TokenStream> = empty
+            .iter()
+            .filter(|e| {
+                let t = e.to_string();
+                !(t.starts_with("__kz_outer") || t.starts_with("__kz_by") || t.starts_with("__kz_env"))
+            })
+            .cloned()
+            .collect();
+        let mut given = Vec::new();
+        if d.info.inner.is_some() {
+            given.push(quote_spanned!(span=> __kz_outer: ::core::clone::Clone::clone(&#o.__kz_this.__kz_outer)));
+        }
+        if self.env_field(&d.info.rust, false, span).is_some() {
+            given.push(quote_spanned!(span=> __kz_env: ::core::clone::Clone::clone(&#o.__kz_this.__kz_env)));
+        }
+        for (k, sup) in super::hierarchy::written_supers(&d.ast).to_vec().iter().enumerate() {
+            if sup.delegate.is_none() {
+                continue;
+            }
+            let f = format_ident!("__kz_by{k}", span = span);
+            let v = self.adapt_value(
+                &sup.ty,
+                quote_spanned!(span=> ::core::clone::Clone::clone(&#o.__kz_this.#f)),
+                Dir::New,
+                &params,
+                span,
+            );
+            given.push(quote_spanned!(span=> #f: #v));
         }
         let field = quote_spanned!(span=> #[doc(hidden)] pub __kz_id: ::core::cell::Cell<*const ()>);
         let empty_id = quote_spanned!(span=> __kz_id: ::core::cell::Cell::new(::core::ptr::null()));
@@ -1040,10 +1242,10 @@ impl Gen<'_, '_> {
             pub fn __kz_as<#(#generics),*>(&self, #(#fparams),*) -> #name<#(#out_args),*> {
                 let #o = ::core::clone::Clone::clone(self);
                 #[allow(unused_mut)]
-                let mut __kz_s = #fields_ty { #(#empty,)* #empty_id };
+                let mut __kz_s = #fields_ty { #(#empty,)* #(#given,)* #empty_id };
                 #(#views)*
                 __kz_s.__kz_id = ::core::cell::Cell::new(#o.__kz_id());
-                #name { __kz_this: ::std::rc::Rc::new(__kz_s) }
+                #name { __kz_this: ::core::convert::Into::into(::std::rc::Rc::new(__kz_s)) }
             }
         };
         Some((field, empty_id, methods))
@@ -1066,6 +1268,250 @@ impl Gen<'_, '_> {
                         .is_some_and(|d| !self.overrides_equality(super::hierarchy::members_of_ast(&d.ast)).0)
             }
             _ => false,
+        }
+    }
+}
+
+/// (stage 16 K5) A declaration with its member extension properties made the functions they are (`val Int.nth: T` the
+/// getter `fun Int.nth(): T`, a `var`'s setter too), as a class's are.
+fn with_ext_functions(d: &super::class::ClassDecl) -> super::class::ClassDecl {
+    let mut d = d.clone();
+    if let ClassAst::Class(c) = &mut d.ast {
+        super::class::ext_property::as_functions(&mut c.body);
+    }
+    d
+}
+
+/// The marker a generic function's own type parameter is written as in its erased form (`R`), then made
+/// `Rc<dyn Any>` in the tokens ([`erased_tokens`]).
+const ERASED: &str = "__KzErased";
+
+/// Tokens with [`ERASED`] made `::std::rc::Rc<dyn ::core::any::Any>`.
+fn erased_tokens(ts: TokenStream, span: Span) -> TokenStream {
+    ts.into_iter()
+        .flat_map(|t| -> TokenStream {
+            match t {
+                TokenTree::Ident(i) if i == ERASED => quote_spanned!(span=> ::std::rc::Rc<dyn ::core::any::Any>),
+                TokenTree::Group(g) => {
+                    let mut n = proc_macro2::Group::new(g.delimiter(), erased_tokens(g.stream(), span));
+                    n.set_span(g.span());
+                    TokenTree::Group(n).into()
+                }
+                t => t.into(),
+            }
+        })
+        .collect()
+}
+
+impl Gen<'_, '_> {
+    /// (stage 16 K5) The hidden name of a generic function's erased form (`__kz_any_mapped_1`).
+    fn erased_name(f: &Function, span: Span) -> proc_macro2::Ident {
+        format_ident!(
+            "__kz_any_{}_{}",
+            super::names::snake(&f.name.name).trim_start_matches("r#"),
+            f.params.len(),
+            span = span
+        )
+    }
+
+    /// (stage 16 K5) A generic function `f` with its own type parameters erased and the trait's bound by `binds`: its
+    /// signature (parameters, result) as the trait writes it, each of `f`'s type parameters `Rc<dyn Any>`.
+    fn erased_signature(
+        &mut self,
+        f: &Function,
+        binds: &HashMap<String, Type>,
+        cx: &super::class::MemberCx,
+        span: Span,
+    ) -> (Vec<(proc_macro2::Ident, TokenStream)>, TokenStream) {
+        let mut erase: HashMap<String, Type> = binds.clone();
+        for tp in &f.type_params {
+            erase.insert(tp.name.name.clone(), super::hierarchy::named_type(ERASED, f.loc));
+        }
+        let mut g = f.clone();
+        g.type_params.clear();
+        g.constraints.clear();
+        g.body = None;
+        g.modifiers.list.retain(|m| m.kind != ModifierKind::Suspend);
+        for p in &mut g.params {
+            p.ty = p.ty.as_ref().map(|t| super::class::substitute(t, &erase));
+            p.default = None;
+        }
+        g.receiver = g.receiver.map(|t| super::class::substitute(&t, &erase));
+        g.result = g.result.map(|t| super::class::substitute(&t, &erase));
+        let (params, ret) = self.quiet(|me| me.trait_signature(&g, cx));
+        let params = params.into_iter().map(|(n, t)| (n, erased_tokens(t, span))).collect();
+        (params, erased_tokens(ret, span))
+    }
+
+    /// The erasing functions of a generic function's own type parameters, as an adapter's parameters
+    /// ([`AdaptParams`]: `R` made `Rc<dyn Any>` one way, back the other), and their definitions.
+    fn erasing(&mut self, f: &Function, span: Span) -> (AdaptParams, TokenStream) {
+        let mut params = AdaptParams::new();
+        let mut defs = TokenStream::new();
+        for (k, tp) in f.type_params.iter().enumerate() {
+            let (e, u) = (format_ident!("__kz_e{k}", span = span), format_ident!("__kz_u{k}", span = span));
+            let r = proc_macro2::Ident::new(&tp.name.name, span);
+            defs.extend(quote_spanned! {span=>
+                let #e = ::std::rc::Rc::new(|__kz_x: #r| -> ::std::rc::Rc<dyn ::core::any::Any> {
+                    ::std::rc::Rc::new(__kz_x)
+                });
+                let #u = ::std::rc::Rc::new(|__kz_x: ::std::rc::Rc<dyn ::core::any::Any>| -> #r {
+                    ::core::clone::Clone::clone(
+                        &*::std::rc::Rc::downcast::<#r>(__kz_x).ok().expect("a value of the type it was given as"),
+                    )
+                });
+            });
+            params.insert(tp.name.name.clone(), (Some(Variance::Out), e, Some(u)));
+        }
+        (params, defs)
+    }
+
+    /// (stage 16 K5) A generic function of an interface that has a variance adapter: the trait's hidden erased form
+    /// (`fn __kz_any_mapped_1(&self, f: Rc<dyn Fn(T) -> Rc<dyn Any>>) -> Option<Rc<dyn Any>> { None }`: none but an
+    /// adapter's answers), and what the extension trait's dispatch asks first — the object an adapter, the call made
+    /// through it, the arguments erased and the result given back.
+    pub(crate) fn erased_generic(
+        &mut self,
+        owner: &str,
+        f: &Function,
+        cx: &super::class::MemberCx,
+    ) -> Option<(TokenStream, TokenStream)> {
+        if !self.has_variance_adapter(owner) || f.is_suspend() || f.receiver.is_some() {
+            return None;
+        }
+        let span = self.span(f.loc);
+        let name = Self::erased_name(f, span);
+        let (ps, ret) = self.erased_signature(f, &HashMap::new(), cx, span);
+        let ret_ty: TokenStream = if ret.is_empty() { quote!(()) } else { ret.clone().into_iter().skip(2).collect() };
+        let pdecl: Vec<TokenStream> = ps.iter().map(|(n, t)| quote_spanned!(span=> #n: #t)).collect();
+        let track = if f.is_kompozable() { quote_spanned!(span=> #[track_caller]) } else { quote!() };
+        let decl = quote_spanned! {span=>
+            #[doc(hidden)]
+            #[allow(unused_variables)]
+            #track
+            fn #name(&self, #(#pdecl),*) -> ::core::option::Option<#ret_ty> { ::core::option::Option::None }
+        };
+        let (eparams, defs) = self.erasing(f, span);
+        let mut given = Vec::new();
+        for p in &f.params {
+            let n = self.name_ident(&super::names::snake(&p.name.name), p.name.loc);
+            let v = quote_spanned!(span=> ::core::clone::Clone::clone(&#n));
+            given.push(match &p.ty {
+                Some(t) => self.adapt_value(t, v, Dir::New, &eparams, span),
+                None => v,
+            });
+        }
+        let r = format_ident!("__kz_r", span = span);
+        let back = match &f.result {
+            Some(t) => self.adapt_value(t, quote!(#r), Dir::Old, &eparams, span),
+            None => quote!(#r),
+        };
+        let tr = proc_macro2::Ident::new(owner, span);
+        let dispatch = quote_spanned! {span=>
+            {
+                #defs
+                if let ::core::option::Option::Some(#r) = #tr::#name(self, #(#given),*) {
+                    return #back;
+                }
+            }
+        };
+        Some((decl, dispatch))
+    }
+
+    /// The adapter's answer to a generic function's erased form ([`erased_generic`](Self::erased_generic)): the
+    /// object's own generic function, of `Rc<dyn Any>`s, its arguments mapped back and its result mapped.
+    fn erased_adapter_method(
+        &mut self,
+        td: &super::class::ClassDecl,
+        f: &Function,
+        kbinds: &HashMap<String, Type>,
+        b_types: &HashMap<String, Type>,
+        params: &AdaptParams,
+        span: Span,
+    ) -> Option<TokenStream> {
+        if f.is_suspend() || f.receiver.is_some() {
+            return None;
+        }
+        let owner = td.info.members_trait().unwrap_or_else(|| td.info.rust.clone());
+        let cx = super::class::MemberCx {
+            owner: owner.clone(),
+            shape: td.info.shape,
+            companion: td.info.companion.clone(),
+            outers: Vec::new(),
+        };
+        // (the trait's parameters as the adapter's `B`s, as its impl writes them)
+        let bbinds: HashMap<String, Type> =
+            kbinds.iter().map(|(k, t)| (k.clone(), super::class::substitute(t, b_types))).collect();
+        let name = Self::erased_name(f, span);
+        let (ps, ret) = self.erased_signature(f, &bbinds, &cx, span);
+        let ret_ty: TokenStream = if ret.is_empty() { quote!(()) } else { ret.into_iter().skip(2).collect() };
+        let pdecl: Vec<TokenStream> = ps.iter().map(|(n, t)| quote_spanned!(span=> #n: #t)).collect();
+        // (the function's own parameters stay `Rc<dyn Any>`: only the trait's are mapped)
+        let mut given = Vec::new();
+        for (p, (n, _)) in f.params.iter().zip(&ps) {
+            given.push(match &p.ty {
+                Some(t) => self.adapt_value(&super::class::substitute(t, kbinds), quote!(#n), Dir::Old, params, span),
+                None => quote!(#n),
+            });
+        }
+        let ext = format_ident!("{}Ext", owner, span = span);
+        let m = self.name_ident(&super::names::snake(&f.name.name), f.name.loc);
+        let anys = f.type_params.iter().map(|_| quote_spanned!(span=> ::std::rc::Rc<dyn ::core::any::Any>));
+        let call = quote_spanned!(span=> #ext::#m::<#(#anys),*>(&*self.inner, #(#given),*));
+        let mapped = match &f.result {
+            Some(t) => self.adapt_value(&super::class::substitute(t, kbinds), call, Dir::New, params, span),
+            None => call,
+        };
+        let locals: Vec<TokenStream> = params
+            .values()
+            .filter(|(v, _, _)| v.is_some())
+            .map(|(_, f, _)| quote_spanned!(span=> let #f = ::core::clone::Clone::clone(&self.#f);))
+            .collect();
+        let track = if f.is_kompozable() { quote_spanned!(span=> #[track_caller]) } else { quote!() };
+        Some(quote_spanned! {span=>
+            #[allow(unused_variables)]
+            #track
+            fn #name(&self, #(#pdecl),*) -> ::core::option::Option<#ret_ty> {
+                #(#locals)*
+                ::core::option::Option::Some(#mapped)
+            }
+        })
+    }
+
+    /// (stage 16 K5) The adapter's impl of an API interface above the user's (`interface Screen<out T> : NavKey`):
+    /// each of the API trait's methods the object's own (`&self` ones: an adapter lends the object).
+    #[allow(clippy::too_many_arguments)]
+    fn api_forwards(
+        &mut self,
+        t: &str,
+        args: &[Type],
+        adapter: &proc_macro2::Ident,
+        decl: &[TokenStream],
+        a_use: &[TokenStream],
+        b_use: &[TokenStream],
+        span: Span,
+    ) -> TokenStream {
+        let a =
+            super::hierarchy::Ancestor { kind: super::hierarchy::SuperKind::Api(t.to_string()), args: args.to_vec() };
+        let path = self.ancestor_trait(&a, true, span);
+        let mut items = Vec::new();
+        for item in crate::index::ITEMS.iter().copied().chain(crate::index::overlay::items()) {
+            if item.via != t || item.kind != crate::index::Kind::Method || !item.owner.is_empty() {
+                continue;
+            }
+            if item.receiver != crate::index::Receiver::Ref {
+                continue;
+            }
+            let m = proc_macro2::Ident::new(item.rust, span);
+            let names: Vec<proc_macro2::Ident> =
+                item.params.iter().map(|p| proc_macro2::Ident::new(p.rust, span)).collect();
+            let body = quote_spanned!(span=> #path::#m(&*self.inner, #(#names),*));
+            items.push(super::hierarchy::api_method_pub(&item, body, span));
+        }
+        let allow = super::class::class_allow(span);
+        quote_spanned! {span=>
+            #allow
+            impl<#(#decl),*> #path for #adapter<#(#a_use,)* #(#b_use),*> { #(#items)* }
         }
     }
 }

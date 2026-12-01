@@ -405,13 +405,29 @@ impl Gen<'_, '_> {
     /// (what an impl and a constructor declare, what names them, what the struct declares: the bounds every use
     /// needs, `Clone + 'static`)
     pub(crate) fn class_generics(&mut self, d: &ClassDecl, span: Span) -> (TokenStream, TokenStream, TokenStream) {
+        self.class_generics_of(d, true, span)
+    }
+
+    /// (stage 16 K5) An inner class's own type parameters' list, without its outer class's: what the outer class's
+    /// method making it declares (the outer's impl has the others).
+    pub(crate) fn inner_own_generics(&mut self, d: &ClassDecl, span: Span) -> TokenStream {
+        self.class_generics_of(d, false, span).0
+    }
+
+    fn class_generics_of(
+        &mut self,
+        d: &ClassDecl,
+        with_outer: bool,
+        span: Span,
+    ) -> (TokenStream, TokenStream, TokenStream) {
         let (params, data) = match &d.ast {
             ClassAst::Class(c) => (c.type_params.clone(), d.info.shape == Shape::Data),
             ClassAst::Object(_) => (Vec::new(), false),
         };
         // (an inner class's: its outer class's too, first)
         let mut all: Vec<TypeParam> = Vec::new();
-        if let Some(o) = &d.info.inner
+        if with_outer
+            && let Some(o) = &d.info.inner
             && let Some(od) = self.decl_of(o)
             && let ClassAst::Class(oc) = &od.ast
         {
@@ -680,6 +696,13 @@ impl Gen<'_, '_> {
                 return Vec::new();
             }
             let dispatch = self.generic_dispatch(owner, f);
+            // ((stage 16 K5) an interface of a variance adapter: its erased form, which an adapter answers, asked
+            // first — `variance::erased_generic`)
+            let erased = self.erased_generic(owner, f, cx);
+            let dispatch = match &erased {
+                Some((_, ask)) => quote!(#ask #dispatch),
+                None => dispatch,
+            };
             let f = &if f.body.is_none() {
                 let mut g = f.clone();
                 let msg = format!("abstract function {} called on an object that doesn't override it", f.name.name);
@@ -724,7 +747,7 @@ impl Gen<'_, '_> {
             let m = self.trait_fn(f, cx, &snake(&f.name.name), true);
             self.classes.dispatch = saved;
             self.classes.trait_ext.push(m);
-            return Vec::new();
+            return erased.map(|(decl, _)| decl).into_iter().collect();
         }
         // ((stage 16) a composable one: `class::composable_virtual`)
         if f.is_kompozable() {
@@ -777,6 +800,37 @@ impl Gen<'_, '_> {
             })
             .collect();
         let tps: Vec<proc_macro2::Ident> = f.type_params.iter().map(|t| ident(&t.name.name, span)).collect();
+        // ((stage 16 K5) a generic trait's (`Shelf<T>`): the class's object is of its one implementation, `Shelf<Dog>`,
+        // so its `T` is `Dog` there — each value given and the result as that type, `kt_same_type`)
+        let trait_params: Vec<&str> = od.info.type_params.iter().map(String::as_str).collect();
+        let args: Vec<TokenStream> = if od.info.type_params.is_empty() {
+            args
+        } else {
+            f.params
+                .iter()
+                .zip(&names)
+                .zip(args)
+                .map(|((p, n), a)| match p.ty.as_ref().map(|t| &t.kind) {
+                    _ if !p.ty.as_ref().is_some_and(|t| type_mentions(t, &trait_params)) => a,
+                    Some(TypeKind::Function(ft)) if !p.ty.as_ref().is_some_and(|t| t.nullable) => {
+                        let xs: Vec<proc_macro2::Ident> =
+                            (0..ft.params.len()).map(|k| format_ident!("__kz_a{}", k, span = span)).collect();
+                        quote_spanned!(span=> {
+                            let __kz_f = ::core::clone::Clone::clone(&#n);
+                            move |#(#xs),*| #kt::kt_same_type(__kz_f(#(#kt::kt_same_type(#xs)),*))
+                        })
+                    }
+                    _ => quote_spanned!(span=> #kt::kt_same_type(#a)),
+                })
+                .collect()
+        };
+        let same = |call: TokenStream| {
+            if f.result.as_ref().is_some_and(|t| type_mentions(t, &trait_params)) {
+                quote_spanned!(span=> #kt::kt_same_type(#call))
+            } else {
+                call
+            }
+        };
         let mut out = TokenStream::new();
         let overrides = |d: &ClassDecl| {
             members_of_ast(&d.ast).iter().any(|m| {
@@ -833,6 +887,7 @@ impl Gen<'_, '_> {
                     quote_spanned!(span=> #k::#m::<#(#tps),*>(__kz_o, #(#args),*))
                 }
             };
+            let call = same(call);
             out.extend(quote_spanned! {span=>
                 if let ::core::option::Option::Some(__kz_o) = #kt::KtObject::as_any(self).downcast_ref::<#k>() {
                     return #call;
@@ -3340,6 +3395,35 @@ impl Gen<'_, '_> {
             let us = c.type_params.iter().map(|_| quote_spanned!(span=> _));
             return (base.clone(), quote_spanned!(span=> #i<#(#us),*>));
         }
+        // ((stage 16 K5) a generic type of the API named without its type arguments, of a value of a generic type of
+        // the API — `is FileKitPickerState.Completed` of a `FileKitPickerState<List<PlatformFile>>` —: Kotlin infers
+        // them from the value's type, here those of its type's parameters of the same names, else Rust's inference
+        // (`_`: the cast's one impl for the value's type tells them), as the C++ Kompoz's `AlternativeIn` does)
+        if let Ty::Named(n, a) = &base
+            && a.is_empty()
+            && self.user_class_rust(n).is_none()
+            && let Some(params) = index::generics(n).filter(|p| !p.is_empty())
+            && let Ty::Named(o, oa) = of.non_null()
+            && let Some(of_params) = index::generics(&o).filter(|p| p.len() == oa.len())
+        {
+            let args: Vec<Ty> = params
+                .iter()
+                .map(|p| {
+                    of_params
+                        .iter()
+                        .position(|q| q == p)
+                        .map(|k| oa[k].clone())
+                        .filter(|t| !t.is_vague())
+                        .unwrap_or(Ty::Unknown)
+                })
+                .collect();
+            let toks: Vec<TokenStream> = args
+                .iter()
+                .map(|t| if *t == Ty::Unknown { quote_spanned!(span=> _) } else { self.rust_of_ty(t, span) })
+                .collect();
+            let i = ident(n, span);
+            return (Ty::Named(n.clone(), args), quote_spanned!(span=> #i<#(#toks),*>));
+        }
         (base, self.rust_type(&t, TypePos::Value))
     }
 
@@ -3578,6 +3662,29 @@ impl Gen<'_, '_> {
             _ => false,
         };
         if dynamic && !ty.is_nullable() { quote_spanned!(span=> (*#ts)) } else { ts }
+    }
+
+    /// (stage 16 K5) A cast's operand when it takes an object held as one of the API's interfaces that tell their
+    /// objects' classes (`Arc<dyn Shape>`: `KtClassOf` among its supertraits) to a class of the user's (`s is Tri`,
+    /// `s as? Blob`, a `when`'s `is Tri ->`): the object itself, `kt::KtDyn::of(&*s)`, which casts by its class (a
+    /// nullable one's, `KtDyn(s.as_deref())`, none when null). None for another cast.
+    pub(crate) fn api_object_operand(
+        &self,
+        operand: &TokenStream,
+        from: &Ty,
+        target: &Type,
+        span: Span,
+    ) -> Option<TokenStream> {
+        let user_class = target.simple_name().and_then(|c| self.user_class(&c)).is_some_and(|c| !c.is_dyn());
+        if !user_class || !super::expr::api_class_of(&from.non_null()) {
+            return None;
+        }
+        let kt = self.kt(span);
+        Some(if from.is_nullable() {
+            quote_spanned!(span=> #kt::KtDyn(::core::option::Option::as_deref(&#operand)))
+        } else {
+            quote_spanned!(span=> #kt::KtDyn::of(&*#operand))
+        })
     }
 
     /// Whether a cast takes an API interface's shared object (`Rc<dyn SnackbarVisuals>`) to a user's class (one not
@@ -4869,6 +4976,11 @@ fn sig_with_body(s: &Sig, body: TokenStream, span: Span, kt: &TokenStream) -> To
 }
 
 /// An API trait's method written with its index signature, its body given.
+/// (stage 16 K5) [`api_method`], for an adapter's forwarding of an API trait (`variance`).
+pub(crate) fn api_method_pub(item: &index::Item, body: TokenStream, span: Span) -> TokenStream {
+    api_method(item, body, span)
+}
+
 fn api_method(item: &index::Item, body: TokenStream, span: Span) -> TokenStream {
     api_method_bound(item, body, &HashMap::new(), span)
 }

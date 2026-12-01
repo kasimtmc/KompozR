@@ -86,7 +86,7 @@ pub use android_os::{
     AndroidLocaleList, Build, BuildVersion, BuildVersionCodes, KtNullArray, Parcel, Parcelable, ParcelableCreator,
     restore_parcelable, save_parcelable,
 };
-pub use cast::KtAs;
+pub use cast::{KtAs, kt_same_type};
 pub use closeable::AutoCloseable;
 pub use collections::{
     Array, ArrayList, HashMap, HashSet, KtComponent3, KtComponent4, KtComponent5, KtComponents, KtIterable, KtList,
@@ -98,8 +98,8 @@ pub use collections::{
 #[doc(hidden)]
 pub use collections::{Array_async, List_async, MutableList_async};
 pub use delegate::{
-    KtDelegate, KtInc, KtLateinit, KtLazy, KtMutableDelegate, KtValue, delegate_of, lazy, post_dec, post_inc, pre_dec,
-    pre_inc,
+    KtDelegate, KtInc, KtLateinit, KtLazy, KtMutableDelegate, KtValue, delegate_of, lazy, mapped_delegate, post_dec,
+    post_inc, pre_dec, pre_inc,
 };
 pub use duration::{Duration, DurationUnit};
 pub use format::format;
@@ -121,6 +121,9 @@ pub use object::{
 };
 // (stage 16 K4) The class of an object held as one of the API's traits.
 pub use object::{KtClassOf, KtRuntimeClass};
+// (stage 16 K5) `is`/`as` of a class of the Kotlin syntax on an API interface's object; a class's object where the
+// API wants a thread-safe one.
+pub use object::{KtDyn, KtStateRc, KtThreadBound};
 // (stage 16 K4) Kotlin's `equals`/`toString()` of a class's values held as `Any`.
 pub use object::{KtAnyClass, kt_any_class, kt_any_class_of, kt_register_any_class};
 pub use random::{KtShuffle, Random};

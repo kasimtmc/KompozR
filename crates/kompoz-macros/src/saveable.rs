@@ -7,6 +7,8 @@
 //! - an enum of unit variants only: its variant's index (kotlinx's `encodeEnum`);
 //! - any other enum (Kotlin's sealed class): a map with the variant's name under `"type"` (kotlinx's class
 //!   discriminator; `#[saveable(name = "…")]` on a variant) and its fields (a tuple variant's by index: `"0"`, …);
+//! - `#[saveable(object = expr)]` on a struct without fields (the Kotlin syntax's `object`): read back as `expr`'s
+//!   value (its one object, as Kotlin's reference to it is — made by its first reference);
 //! - `#[saveable(default)]` on a field: missing (or unreadable) when read back, it is `Default::default()` (Kotlin's
 //!   property with a default value; `#[saveable(default = expr)]`: that value, the Kotlin syntax's data classes'); `#[saveable(skip)]`: not written, read back as `Default::default()` (Kotlin's
 //!   `@Transient`).
@@ -101,8 +103,25 @@ fn fields_code(rt: &Ts, fields: &Fields, access: impl Fn(&Member) -> Ts, as_map:
     Ok(FieldCode { save, restore })
 }
 
+/// `#[saveable(object = expr)]` on the type: the expression its value is read back as.
+fn object_value(attrs: &[Attribute]) -> Result<Option<Expr>> {
+    let mut object = None;
+    for a in attrs.iter().filter(|a| a.path().is_ident("saveable")) {
+        a.parse_nested_meta(|m| {
+            if m.path.is_ident("object") {
+                object = Some(m.value()?.parse()?);
+                Ok(())
+            } else {
+                Err(m.error("kompoz: `#[saveable(…)]` on a type takes `object = expr`"))
+            }
+        })?;
+    }
+    Ok(object)
+}
+
 pub(crate) fn derive(input: DeriveInput, rt: Ts) -> Result<Ts> {
     let name = &input.ident;
+    let object = object_value(&input.attrs)?;
     let mut generics = input.generics.clone();
     {
         let where_clause = generics.make_where_clause();
@@ -113,6 +132,14 @@ pub(crate) fn derive(input: DeriveInput, rt: Ts) -> Result<Ts> {
     }
     let (impl_g, ty_g, where_g) = generics.split_for_impl();
     let (save, restore) = match &input.data {
+        // (an object: an empty map, read back as the object)
+        Data::Struct(s) if s.fields.is_empty() && object.is_some() => (
+            quote!(#rt::SavedValue::map(::std::iter::empty::<(::std::string::String, #rt::SavedValue)>())),
+            quote! {
+                __kz_saved.as_map()?;
+                ::core::option::Option::Some(#object)
+            },
+        ),
         Data::Struct(s) => struct_code(&rt, &s.fields)?,
         Data::Enum(e) => enum_code(&rt, name, e)?,
         Data::Union(u) => {

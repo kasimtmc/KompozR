@@ -164,7 +164,11 @@ impl Gen<'_, '_> {
                     || self.type_arg_written
                         && self.type_arg.is_some()
                         && t.split(|c: char| !c.is_alphanumeric()).any(|w| w == self.type_param);
-                if info.typed || reified { self.written_type(&self.bind_type_arg(t, span), span) } else { None }
+                if info.typed || reified {
+                    self.written_type(&self.bind_owner_args(&self.bind_type_arg(t, span), span), span)
+                } else {
+                    None
+                }
             })
             .collect();
         let typed = |k: usize| -> TokenStream {
@@ -542,8 +546,11 @@ impl Gen<'_, '_> {
             None => bare,
         };
         if let Some((elem, recv)) = &self.elem_hint {
+            // ((stage 16 K5) a user's class of several type arguments has no one element: its `T` by its parameters'
+            // names, below)
+            let several = *elem == Ty::Unknown && matches!(recv, Ty::Named(_, a) if a.len() > 1);
             match bare {
-                "Self::Item" | "T" => return elem.clone(),
+                "Self::Item" | "T" if !several => return elem.clone(),
                 "(Self::K, Self::V)" => return recv.element(),
                 // (a scope function's `it`: the value itself, `x.let { it… }`)
                 "Self" if *recv != Ty::Unknown => return recv.clone(),
@@ -571,6 +578,40 @@ impl Gen<'_, '_> {
             return Ty::from_rust_bound(bare.strip_prefix("dyn ").unwrap_or(bare), &binds);
         }
         Ty::from_rust(text)
+    }
+
+    /// (stage 16 K5) A Rust type's text (a user's generic class's member's, `Rc<dyn Fn(T)>`'s `T`) with the type
+    /// arguments of the value whose method takes it, when they are known: `Source<Animal>`'s `each { it… }` takes an
+    /// `Rc<dyn AnimalOpen>`.
+    fn bind_owner_args(&self, text: &str, span: Span) -> String {
+        let Some((_, Ty::Named(n, a))) = &self.elem_hint else { return text.to_string() };
+        if self.user_class_rust(n).is_none() || a.iter().any(|t| *t == Ty::Unknown || t.is_vague()) {
+            return text.to_string();
+        }
+        let Some(ps) = crate::index::generics(n).filter(|ps| ps.len() == a.len() && !ps.is_empty()) else {
+            return text.to_string();
+        };
+        let binds: Vec<(&str, String)> =
+            ps.iter().zip(a).map(|(p, t)| (*p, self.rust_of_ty(t, span).to_string())).collect();
+        let mut out = String::new();
+        let mut word = String::new();
+        let flush = |word: &mut String, out: &mut String| {
+            match binds.iter().find(|(p, _)| *p == word.as_str()) {
+                Some((_, rust)) => out.push_str(rust),
+                None => out.push_str(word),
+            }
+            word.clear();
+        };
+        for c in text.chars() {
+            if c.is_alphanumeric() || c == '_' || (c == '\'' && word.is_empty()) {
+                word.push(c);
+            } else {
+                flush(&mut word, &mut out);
+                out.push(c);
+            }
+        }
+        flush(&mut word, &mut out);
+        out
     }
 
     /// A Rust type's text (an index's) with the generic call's element type for its `T`, when it is known

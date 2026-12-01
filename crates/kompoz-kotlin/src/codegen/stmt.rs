@@ -1588,6 +1588,8 @@ impl Gen<'_, '_> {
             if let Some((ty, s, name)) = smart {
                 let sty = subject.as_ref().map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
                 let s = self.cast_operand_of(quote!(#s), &sty, span);
+                // ((stage 16 K5) an API interface's object: of the user's class by its object's)
+                let s = self.api_object_operand(&s, &sty, &ty, span).unwrap_or(s);
                 let at = self.local(&name).and_then(|l| l.at);
                 self.push_scope();
                 let (tty, target) = self.cast_target(&ty, &sty, span);
@@ -1678,6 +1680,7 @@ impl Gen<'_, '_> {
                     (WhenCondition::Is { negated, ty, .. }, Some((s, sty))) => {
                         let (_, target) = self.cast_target(ty, sty, span);
                         let s = self.cast_operand_of(quote!(#s), sty, span);
+                        let s = self.api_object_operand(&s, sty, ty, span).unwrap_or(s);
                         let t = quote_spanned!(span=> #kt::kt_is::<#target, _>(&#s));
                         if *negated { quote_spanned!(span=> !#t) } else { t }
                     }

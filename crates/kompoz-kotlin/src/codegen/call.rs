@@ -88,6 +88,10 @@ enum Candidate {
     Owned(Callee),
 }
 
+/// (stage 16 K5) The methods kt's scope functions give every value (`KtScope`, by value): a member of the user's of
+/// one of their names is called through its type.
+const SCOPE_FUNCTIONS: &[&str] = &["let", "also", "apply", "run", "take_if", "take_unless"];
+
 /// How the callee is reached.
 #[derive(Clone)]
 enum Target {
@@ -1177,13 +1181,37 @@ impl Gen<'_, '_> {
                 let kind = c.item.map_or(Receiver::Ref, |i| i.receiver);
                 let hint = match recv.ty.through_shared() {
                     Ty::Named(_, a) if a.len() == 1 => Some((a[0].clone(), recv.ty.through_shared().clone())),
+                    // ((stage 16 K5) a user's class of several: its arguments, which its members' types name)
+                    Ty::Named(n, a) if !a.is_empty() && self.user_class_rust(n).is_some() => {
+                        Some((Ty::Unknown, recv.ty.through_shared().clone()))
+                    }
                     _ => None,
                 };
                 let owner_arg = hint.as_ref().map(|(a, _)| a.clone()).filter(|a| *a != Ty::Unknown);
+                // ((stage 16 K5) a member of the user's class named as one of Kotlin's scope functions — an interface's
+                // `fun run(times: Int, f: …)` —: Kotlin's member before the extension, so called through its type,
+                // which Rust's method call wouldn't (`KtScope::run` of every value, by value, comes first))
+                let ufcs = (kind == Receiver::Ref
+                    && !recv.ty.is_nullable()
+                    && (self.user_class_rust(o).is_some()
+                        || o.strip_suffix("Open").is_some_and(|c| self.user_class_rust(c).is_some()))
+                    && SCOPE_FUNCTIONS.contains(&snake(&name.name).as_str()))
+                .then(|| {
+                    let span = self.span(loc);
+                    // (a value of an interface's or open class's trait: its shared object, the trait object lent)
+                    let dyn_trait = self.user_class_rust(o).is_some_and(|u| u.is_dyn() && u.value_rust() == *o)
+                        || o.strip_suffix("Open").and_then(|c| self.user_class_rust(c)).is_some_and(|u| u.is_dyn());
+                    (ident(o, span), dyn_trait || recv.ty != *recv.ty.through_shared())
+                });
                 let r = self.finish_recv(recv, kind, loc);
+                let target = match ufcs {
+                    Some((t, true)) => Target::Ufcs(quote!(#t), quote!(&*#r)),
+                    Some((t, false)) => Target::Ufcs(quote!(#t), quote!(&#r)),
+                    None => Target::Method(r),
+                };
                 let saved = std::mem::replace(&mut self.elem_hint, hint);
                 let saved_owner = std::mem::replace(&mut self.owner_arg, owner_arg);
-                let out = self.emit(&c, Target::Method(r), args, loc, &name.name);
+                let out = self.emit(&c, target, args, loc, &name.name);
                 self.elem_hint = saved;
                 self.owner_arg = saved_owner;
                 return out;
@@ -1428,7 +1456,16 @@ impl Gen<'_, '_> {
         let item = self.choose_scoped(items, args);
         let first = item.params[0].ty;
         let first_param_ref = first.starts_with('&');
-        let rv = recv.ts;
+        // ((stage 16 K5) a string literal extended where a `String` is lent — a user's member extension `fun
+        // String.tagged()` called on `"x"` —: an owned one)
+        let owned_str =
+            recv.kind == OutKind::StrLit && Ty::from_rust(first.trim_start_matches('&').trim()) == Ty::String;
+        let rv = if owned_str {
+            let v = recv.ts;
+            quote_spanned!(span=> ::std::string::String::from(#v))
+        } else {
+            recv.ts
+        };
         // (Kotlin's `Int.toDp()` and `Float.toDp()` are one Rust method taking a float: the number given as one)
         let rv = if matches!(first, "f32" | "f64") && !recv.ty.is_float() {
             let t = proc_macro2::Ident::new(first, span);

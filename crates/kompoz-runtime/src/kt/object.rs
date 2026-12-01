@@ -249,17 +249,29 @@ pub fn kt_is<T, V: KtAs<T> + ?Sized>(value: &V) -> bool {
 /// parameter), read after. Reading it before (a member function an `init` block calls reading a property declared
 /// after it) is an error, where Kotlin reads the type's default. (Stage 16 K4) Or a view of another object's
 /// property ([`view`](Self::view)): what an adapter of a class's variance reads its object's through.
-pub struct KtVal<T>(OnceCell<T>, Option<Box<dyn Fn() -> T>>);
+pub struct KtVal<T>(OnceCell<T>, Option<Box<dyn Fn() -> T>>, Option<KtLent<T>>);
+
+/// (stage 16 K5) What a [`KtVal::lent`] cell lends: a part of another object, which it holds.
+struct KtLent<T> {
+    owner: std::rc::Rc<dyn Any>,
+    part: fn(&dyn Any) -> &T,
+}
 
 impl<T> KtVal<T> {
     pub const fn new() -> KtVal<T> {
-        KtVal(OnceCell::new(), None)
+        KtVal(OnceCell::new(), None, None)
     }
 
     /// (stage 16 K4) A view: its value what `read` gives each time it is read (another object's property, mapped:
     /// `Box<Dog>`'s `item` seen as `Box<Animal>`'s).
     pub fn view(read: impl Fn() -> T + 'static) -> KtVal<T> {
-        KtVal(OnceCell::new(), Some(Box::new(read)))
+        KtVal(OnceCell::new(), Some(Box::new(read)), None)
+    }
+
+    /// (stage 16 K5) A cell lending another object's (`part` of `owner`, which it holds): a variance adapter's base
+    /// part of the API's (a `ViewModel`'s `ViewModelImpl`, one state, not a copy — the object's own).
+    pub fn lent(owner: std::rc::Rc<dyn Any>, part: fn(&dyn Any) -> &T) -> KtVal<T> {
+        KtVal(OnceCell::new(), None, Some(KtLent { owner, part }))
     }
 
     /// Sets it (as the object is made).
@@ -274,6 +286,9 @@ impl<T> KtVal<T> {
     pub fn with<R>(&self, f: impl FnOnce(&T) -> R) -> R {
         if let Some(read) = &self.1 {
             return f(&read());
+        }
+        if let Some(l) = &self.2 {
+            return f((l.part)(&*l.owner));
         }
         match self.0.get() {
             Some(v) => f(v),
@@ -294,6 +309,9 @@ impl<T> KtVal<T> {
     /// `ViewModelImpl`).
     #[track_caller]
     pub fn get_ref(&self) -> &T {
+        if let Some(l) = &self.2 {
+            return (l.part)(&*l.owner);
+        }
         match self.0.get() {
             Some(v) => v,
             None => panic_kt("UninitializedPropertyAccessException", "a property read before it was initialized"),
@@ -639,11 +657,136 @@ pub trait KtClassOf {
     /// The value's class (call it on the object — `&*shape` of an `Arc<dyn Shape>` —, not on what holds it).
     #[doc(hidden)]
     fn kt_class_of(&self) -> KtRuntimeClass;
+
+    /// (stage 16 K5) The object as Rust's `Any` (what `is`/`as` of a class of the Kotlin syntax downcasts:
+    /// [`KtDyn`]).
+    #[doc(hidden)]
+    fn kt_class_any(&self) -> &dyn Any;
 }
 
 impl<T: Any> KtClassOf for T {
     fn kt_class_of(&self) -> KtRuntimeClass {
         KtRuntimeClass::of::<T>()
+    }
+
+    fn kt_class_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+/// (stage 16 K5) An object held as one of the API's interfaces (`&*shape` of an `Arc<dyn Shape>`, a trait whose
+/// supertraits reach [`KtClassOf`]) cast to a class of the Kotlin syntax's: Kotlin's `shape is Tri`, `shape as? Tri`,
+/// a `when`'s `is Tri ->` — the object itself (a clone of its reference), if it is of that class; a nullable one's
+/// (`None`: null) none.
+#[doc(hidden)]
+pub struct KtDyn<'a, D: ?Sized>(pub Option<&'a D>);
+
+impl<'a, D: ?Sized> KtDyn<'a, D> {
+    /// The object (`&*shape`).
+    #[doc(hidden)]
+    pub fn of(object: &'a D) -> KtDyn<'a, D> {
+        KtDyn(Some(object))
+    }
+}
+
+impl<T: Any + Clone, D: KtClassOf + ?Sized> KtAs<T> for KtDyn<'_, D> {
+    fn kt_as_safe(&self) -> Option<T> {
+        self.0?.kt_class_any().downcast_ref::<T>().cloned()
+    }
+}
+
+// ---- a class's object where the API wants a thread-safe one (stage 16 K5) ----
+
+/// (stage 16 K5) The object of a class of the Kotlin syntax that implements one of the API's interfaces Rust wants
+/// thread-safe (`Shape: Send + Sync`, held as `Arc<dyn Shape>`): its state (`Rc` of its cells — Kotlin's one object,
+/// its `var`s written in place) bound to the thread that made it. On that thread it is the object as any other class's
+/// is (identity, `var` state, `is`, `::class`); Rust may hold it anywhere the interface's objects go — a shape kept in
+/// a static or sent along — but only the thread that made it touches it: read or cloned on another, it throws
+/// (IllegalStateException), dropped on another it is left (never freed there, as its `Rc` mustn't be).
+///
+/// Why this and not cells made thread-safe: the class's properties keep Kotlin's types as every class's do (a lambda,
+/// an interface's object, a `MutableList` — `Rc`s Rust won't send), its object is one object (no copy that a lock
+/// would have to keep in step), and KompozR's UI — where Kotlin's code reads its shapes — is the one thread, so the
+/// check never fails where Kotlin's program runs; Kotlin's own object may be read from any thread, which only a
+/// program reading it off the UI thread sees differ.
+#[doc(hidden)]
+pub struct KtThreadBound<T> {
+    value: std::mem::ManuallyDrop<T>,
+    thread: std::thread::ThreadId,
+}
+
+// SAFETY: the value is reached only on the thread that made it (`get`, `clone` check; `drop` elsewhere leaves it):
+// another thread holding or sharing the wrapper never touches what isn't thread-safe in it.
+unsafe impl<T> Send for KtThreadBound<T> {}
+// SAFETY: as for `Send`: a shared reference gives the value only on its own thread.
+unsafe impl<T> Sync for KtThreadBound<T> {}
+
+thread_local! {
+    /// This thread's id (asked at every touch of a thread-bound object: no `thread::current()` handle made each time).
+    static THREAD_ID: std::thread::ThreadId = std::thread::current().id();
+}
+
+fn this_thread() -> std::thread::ThreadId {
+    THREAD_ID.with(|t| *t)
+}
+
+impl<T> KtThreadBound<T> {
+    /// The value, bound to this thread.
+    #[doc(hidden)]
+    pub fn new(value: T) -> KtThreadBound<T> {
+        KtThreadBound { value: std::mem::ManuallyDrop::new(value), thread: this_thread() }
+    }
+
+    /// Whether this is the thread that made it.
+    #[doc(hidden)]
+    pub fn is_here(&self) -> bool {
+        self.thread == this_thread()
+    }
+
+    /// The value (on the thread that made it; an IllegalStateException on another).
+    #[doc(hidden)]
+    #[track_caller]
+    pub fn get(&self) -> &T {
+        if !self.is_here() {
+            panic_kt(
+                "IllegalStateException",
+                "an object of a class of the Kotlin syntax used off the thread that made it (KompozR's UI thread)",
+            );
+        }
+        &self.value
+    }
+}
+
+/// (What the generator writes where a class's object is made from its state, whatever holds it: `Into::into(rc)`, the
+/// state itself for most classes, bound to this thread for these.)
+impl<T> From<T> for KtThreadBound<T> {
+    fn from(value: T) -> Self {
+        KtThreadBound::new(value)
+    }
+}
+
+impl<T> std::ops::Deref for KtThreadBound<T> {
+    type Target = T;
+    #[track_caller]
+    fn deref(&self) -> &T {
+        self.get()
+    }
+}
+
+impl<T: Clone> Clone for KtThreadBound<T> {
+    #[track_caller]
+    fn clone(&self) -> Self {
+        KtThreadBound::new(self.get().clone())
+    }
+}
+
+impl<T> Drop for KtThreadBound<T> {
+    fn drop(&mut self) {
+        // (on another thread left as it is: its `Rc`'s count isn't that thread's to change)
+        if self.is_here() {
+            // SAFETY: dropped once, here, never read again.
+            unsafe { std::mem::ManuallyDrop::drop(&mut self.value) }
+        }
     }
 }
 
@@ -872,5 +1015,62 @@ mod class_of_tests {
         // (an object expression's class: no names)
         assert_eq!(__KzObject1.kt_class_of().kotlin_names(), Some(KtClassNames { simple: None, qualified: None }));
         assert_eq!(Square.kt_class_of().kotlin_names(), None);
+    }
+
+    #[test]
+    fn interface_objects_cast_to_their_classes() {
+        // (stage 16 K5) an object held as a trait whose supertrait is `KtClassOf`: its own class, through `KtDyn`
+        trait Outline: KtClassOf {}
+        #[derive(Clone, PartialEq, Debug)]
+        struct Tri(i32);
+        #[derive(Clone)]
+        struct Square;
+        impl Outline for Tri {}
+        impl Outline for Square {}
+        let s: std::sync::Arc<dyn Outline> = std::sync::Arc::new(Tri(3));
+        assert_eq!(KtAs::<Tri>::kt_as_safe(&KtDyn::of(&*s)), Some(Tri(3)));
+        assert!(!kt_is::<Square, _>(&KtDyn::of(&*s)) && kt_is::<Tri, _>(&KtDyn::of(&*s)));
+        let none: Option<std::sync::Arc<dyn Outline>> = None;
+        assert!(!kt_is::<Tri, _>(&KtDyn(none.as_deref())));
+    }
+
+    #[test]
+    fn thread_bound_objects_stay_on_their_thread() {
+        // (stage 16 K5) one object on its thread; another thread may hold it, not touch it
+        let a = KtThreadBound::new(Rc::new(std::cell::Cell::new(1)));
+        let b = a.clone();
+        b.set(2);
+        assert!(Rc::ptr_eq(&a, &b) && a.get().get() == 2);
+        let back = std::thread::spawn(move || {
+            let touched = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| b.get().get()));
+            assert!(touched.is_err() && !b.is_here());
+            b
+        })
+        .join()
+        .expect("the thread ends");
+        // (given back, its own thread drops it: freed)
+        assert_eq!(back.get().get(), 2);
+        drop(back);
+        assert_eq!(Rc::strong_count(&a), 1);
+    }
+}
+
+/// (stage 16 K5) The shared state a class's object holds (`Rc` of its cells, bound to its thread for some,
+/// [`KtThreadBound`]): what a variance adapter's [`KtVal::lent`] base part holds of the object.
+#[doc(hidden)]
+pub trait KtStateRc<T> {
+    fn kt_state_rc(&self) -> Rc<T>;
+}
+
+impl<T> KtStateRc<T> for Rc<T> {
+    fn kt_state_rc(&self) -> Rc<T> {
+        self.clone()
+    }
+}
+
+impl<T> KtStateRc<T> for KtThreadBound<Rc<T>> {
+    #[track_caller]
+    fn kt_state_rc(&self) -> Rc<T> {
+        self.get().clone()
     }
 }

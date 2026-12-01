@@ -2474,12 +2474,23 @@ pub struct __KzLookupMissing {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct LookupMissing {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for LookupMissing {
+    fn default() -> Self {
+        LookupMissing::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl LookupMissing {
+    #[doc(hidden)]
+    pub fn __kz_object() -> LookupMissing {
+        let _ = Self::__kz_state();
+        LookupMissing {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzLookupMissing {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzLookupMissing > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -2723,7 +2734,14 @@ pub fn describe_lookup(o: Lookup<::std::rc::Rc<dyn CreatureOpen>>) -> ::std::str
                 Lookup::Found(__kz_case5) => {
                     #[allow(unused_variables)]
                     let o = ::core::clone::Clone::clone(__kz_case5);
-                    { ::kompoz::runtime::kt::template!("bulundu ", o.value().name(), " ", o.all().size()) }
+                    {
+                        ::kompoz::runtime::kt::template!(
+                            "bulundu ",
+                            o.value().name(),
+                            " ",
+                            ::kompoz::runtime::kt::KtList::size(&o.all())
+                        )
+                    }
                 }
                 Lookup::Pairs(__kz_case6) => {
                     #[allow(unused_variables)]
@@ -2748,7 +2766,9 @@ pub fn lookups() -> ::std::string::String {
                 }
             })),
             " ",
-            describe_lookup(::core::convert::Into::<Lookup<::std::rc::Rc<dyn CreatureOpen>>>::into(LookupMissing {})),
+            describe_lookup(::core::convert::Into::<Lookup<::std::rc::Rc<dyn CreatureOpen>>>::into(
+                LookupMissing::__kz_object()
+            )),
             " ",
             satchel().item().name()
         )
@@ -4171,12 +4191,23 @@ pub struct __KzQuietOff {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct QuietOff {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for QuietOff {
+    fn default() -> Self {
+        QuietOff::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl QuietOff {
+    #[doc(hidden)]
+    pub fn __kz_object() -> QuietOff {
+        let _ = Self::__kz_state();
+        QuietOff {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzQuietOff {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzQuietOff > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -4378,7 +4409,7 @@ pub fn quiet_line() -> ::std::string::String {
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!(types(QuietNote(r)), {
         let mut all: ::std::vec::Vec<Quiet<i32>> = ::kompoz::runtime::kt::list_of([
-            ::core::convert::Into::<Quiet<i32>>::into(QuietOff {}),
+            ::core::convert::Into::<Quiet<i32>>::into(QuietOff::__kz_object()),
             ::core::convert::Into::<Quiet<i32>>::into(QuietNote("a")),
         ]);
         return ::kompoz::runtime::kt::template!(
@@ -4923,12 +4954,23 @@ pub struct __KzBackLog {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct BackLog {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for BackLog {
+    fn default() -> Self {
+        BackLog::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl BackLog {
+    #[doc(hidden)]
+    pub fn __kz_object() -> BackLog {
+        let _ = Self::__kz_state();
+        BackLog {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzBackLog {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzBackLog > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -5036,14 +5078,14 @@ pub fn back_log() -> NavigationEventHandler<NavigationEventInfoNone> {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({
-        <NavigationEventHandler<NavigationEventInfoNone> as ::core::convert::From<BackLog>>::from(BackLog {})
+        <NavigationEventHandler<NavigationEventInfoNone> as ::core::convert::From<BackLog>>::from(BackLog::__kz_object())
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 pub fn back_log_text() -> ::std::string::String {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    ::kompoz::runtime::named_args!({ BackLog {}.log() })
+    ::kompoz::runtime::named_args!({ BackLog::__kz_object().log() })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 pub fn same_handler() -> bool {

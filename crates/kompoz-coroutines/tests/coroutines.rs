@@ -304,6 +304,48 @@ fn background_failures_reach_the_awaiting_coroutine() {
     assert_eq!(*seen.borrow(), ["behind (expected in this test)"]);
 }
 
+/// (stage 16 K5) Kotlin's `withContext(Dispatchers.IO) { … }`: a suspending block on a worker (its `delay` waiting there
+/// in real time), its value given back on the UI thread, its failure thrown there; the awaiting coroutine cancelled,
+/// the block is cancelled at its suspension and never goes on.
+fn with_context_runs_suspending_blocks_on_workers() {
+    let (rule, scope) = scope_rule();
+    let seen = new_log();
+    let s = seen.clone();
+    scope.launch(async move {
+        let here = std::thread::current().id();
+        let (n, worker) = with_context_background(Dispatchers::IO, move || async move {
+            delay_ms(5).await;
+            (21 * 2, std::thread::current().id())
+        })
+        .await;
+        push(&s, format!("{n} {} {}", worker != here, std::thread::current().id() == here));
+        let failed = run_catching(with_context_background(Dispatchers::Default, || async {
+            delay_ms(1).await;
+            panic!("io (expected in this test)")
+        }))
+        .await;
+        push(&s, failed.err().map(|f| f.message()).unwrap_or_default());
+    });
+    quietly(|| rule.wait_for_idle());
+    assert_eq!(*seen.borrow(), ["42 true true", "io (expected in this test)"]);
+    // (cancelled while the block waits: its rest never runs)
+    let went_on = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let g = went_on.clone();
+    let job = scope.launch(async move {
+        with_context_background(Dispatchers::IO, move || async move {
+            delay_ms(100).await;
+            g.store(true, std::sync::atomic::Ordering::SeqCst);
+        })
+        .await;
+    });
+    rule.frame();
+    job.cancel();
+    rule.wait_for_idle();
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(!went_on.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(background_work_in_flight(), 0);
+}
+
 fn launch_gives_a_job_and_async_a_deferred() {
     let (rule, scope) = scope_rule();
     let log = new_log();
@@ -2102,6 +2144,7 @@ tests!(
     launched_effect_ticks_and_is_cancelled_on_leave,
     coroutines_give_back_values_and_work_in_the_background,
     background_failures_reach_the_awaiting_coroutine,
+    with_context_runs_suspending_blocks_on_workers,
     launch_gives_a_job_and_async_a_deferred,
     coroutine_scopes_wait_for_their_children_and_fail_with_them,
     with_timeout_cancels_what_runs_too_long,

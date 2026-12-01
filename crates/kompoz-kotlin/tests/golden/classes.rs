@@ -167,12 +167,23 @@ pub struct __KzTally {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct Tally {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for Tally {
+    fn default() -> Self {
+        Tally::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl Tally {
+    #[doc(hidden)]
+    pub fn __kz_object() -> Tally {
+        let _ = Self::__kz_state();
+        Tally {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzTally {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzTally > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -376,12 +387,23 @@ pub struct __KzLedgerCompanion {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct LedgerCompanion {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for LedgerCompanion {
+    fn default() -> Self {
+        LedgerCompanion::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl LedgerCompanion {
+    #[doc(hidden)]
+    pub fn __kz_object() -> LedgerCompanion {
+        let _ = Self::__kz_state();
+        LedgerCompanion {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzLedgerCompanion {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzLedgerCompanion > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -945,12 +967,23 @@ pub struct __KzCatalogDefaults {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct CatalogDefaults {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for CatalogDefaults {
+    fn default() -> Self {
+        CatalogDefaults::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl CatalogDefaults {
+    #[doc(hidden)]
+    pub fn __kz_object() -> CatalogDefaults {
+        let _ = Self::__kz_state();
+        CatalogDefaults {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzCatalogDefaults {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzCatalogDefaults > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -1013,13 +1046,13 @@ pub fn uses() -> ::std::string::String {
         let e = CatalogEntry("d", CatalogKind::FILM);
         return ::kompoz::runtime::kt::template!(
             "",
-            Tally {}.add(),
-            Tally {}.describe(),
+            Tally::__kz_object().add(),
+            Tally::__kz_object().describe(),
             LedgerCompanion {}.create().label(),
             LedgerCompanion {}.made(),
             Rack::Bottom,
             Tier::PAID.price(),
-            CatalogDefaults {}.limit(),
+            CatalogDefaults::__kz_object().limit(),
             e,
             ::kompoz::runtime::kt::KtList::size(&Catalog().films()),
             Rack::value_of("Top").ordinal(),

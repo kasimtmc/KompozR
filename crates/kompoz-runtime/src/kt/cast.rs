@@ -35,3 +35,20 @@ impl<T: Clone> KtAs<T> for Option<T> {
         self.clone()
     }
 }
+
+/// (stage 16 K5) A value of `A` as the `B` it is known to be (Kotlin's smart cast of a generic value: a generic
+/// interface's function dispatched to the class of its object — `Shelf<T>`'s `mapped` to `DogShelf`'s, which
+/// implements only `Shelf<Dog>`, so `T` is `Dog` there —, which Rust's types can't tell). The same type checked: a
+/// ClassCastException if it isn't.
+#[doc(hidden)]
+#[track_caller]
+pub fn kt_same_type<A: 'static, B: 'static>(a: A) -> B {
+    let mut a = Some(a);
+    match (&mut a as &mut dyn std::any::Any).downcast_mut::<Option<B>>() {
+        Some(b) => b.take().expect("a value"),
+        None => panic_kt(
+            "ClassCastException",
+            &format!("{} cannot be cast to {}", std::any::type_name::<A>(), std::any::type_name::<B>()),
+        ),
+    }
+}

@@ -17,9 +17,14 @@ mod scope;
 pub mod sync;
 mod time;
 
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+pub use background::WithContextBackground;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use background::run_queued_background_work;
-pub use background::{Background, background_work_in_flight, run_in_background, with_background};
+pub use background::{
+    Background, BackgroundDispatcher, Dispatchers, MainDispatcher, background_work_in_flight, run_in_background,
+    with_background, with_context_background, with_context_main,
+};
 pub use channel::{BufferOverflow, Channel, ChannelResult, ProducerScope, ReceiveFuture, SendFuture, produce};
 pub use compose::{
     LaunchedEffect, LocalDispatcher, LocalEffectCoroutineContext, ProduceStateScope, current_effect_coroutine_context,

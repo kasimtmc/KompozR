@@ -1126,6 +1126,7 @@ kompoz-runtime/macros kompozable KeywordNamed rr crates/kompoz-runtime/tests/mac
 * super KtObject - KtClassOf
 * super KtShared - Saveable
 * super KtStep - KtRangeBound
+* super KtThreadBound - T
 * super Lab - ColorSpace
 * kompozable Label rdddr crates/kompoz-material3/src/label.rs
 * method Label ddr crates/kompoz-material3/src/menu_defaults.rs MenuDefaults

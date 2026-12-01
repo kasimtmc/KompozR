@@ -1217,12 +1217,23 @@ pub struct __KzScreenHome {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct ScreenHome {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for ScreenHome {
+    fn default() -> Self {
+        ScreenHome::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ScreenHome {
+    #[doc(hidden)]
+    pub fn __kz_object() -> ScreenHome {
+        let _ = Self::__kz_state();
+        ScreenHome {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzScreenHome {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzScreenHome > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -2553,12 +2564,23 @@ pub struct __KzWidgetCompanion {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct WidgetCompanion {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for WidgetCompanion {
+    fn default() -> Self {
+        WidgetCompanion::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl WidgetCompanion {
+    #[doc(hidden)]
+    pub fn __kz_object() -> WidgetCompanion {
+        let _ = Self::__kz_state();
+        WidgetCompanion {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzWidgetCompanion {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzWidgetCompanion > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -2692,7 +2714,7 @@ pub fn forms() -> ::std::string::String {
             __kz_object6
         };
         let mut all = ::core::convert::identity::<::std::vec::Vec<Screen>>(::kompoz::runtime::kt::list_of([
-            ::core::convert::Into::<Screen>::into(ScreenHome {}),
+            ::core::convert::Into::<Screen>::into(ScreenHome::__kz_object()),
             ::core::convert::Into::<Screen>::into(ScreenDetail(7)),
         ]));
         let t: ::std::rc::Rc<dyn Titled> = ::std::rc::Rc::new(Tag("x"));
@@ -3320,12 +3342,23 @@ pub struct __KzOutcomeLoading {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct OutcomeLoading {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for OutcomeLoading {
+    fn default() -> Self {
+        OutcomeLoading::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl OutcomeLoading {
+    #[doc(hidden)]
+    pub fn __kz_object() -> OutcomeLoading {
+        let _ = Self::__kz_state();
+        OutcomeLoading {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzOutcomeLoading {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzOutcomeLoading > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
@@ -3469,12 +3502,23 @@ pub struct __KzIntPairType {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct IntPairType {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for IntPairType {
+    fn default() -> Self {
+        IntPairType::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl IntPairType {
+    #[doc(hidden)]
+    pub fn __kz_object() -> IntPairType {
+        let _ = Self::__kz_state();
+        IntPairType {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzIntPairType {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzIntPairType > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }

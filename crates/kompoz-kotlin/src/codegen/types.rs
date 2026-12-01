@@ -74,7 +74,20 @@ impl Gen<'_, '_> {
                         &segs.iter().map(|s| s.name.name.as_str()).collect::<Vec<_>>().join("."),
                     ) =>
             {
-                Ty::Named(rust.to_string(), Vec::new())
+                // ((stage 16 K5) of its type arguments: a user's generic nested or inner class, `Outer.Inner<Animal>`)
+                let args = segs
+                    .last()
+                    .map(|l| {
+                        l.args
+                            .iter()
+                            .map(|a| match a {
+                                TypeArg::Type { ty, .. } => self.ty_of(ty),
+                                TypeArg::Star(_) => Ty::Unknown,
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                Ty::Named(rust.to_string(), args)
             }
             TypeKind::Named(segs) => {
                 let last = segs.last().expect("a type has a name");

@@ -269,3 +269,20 @@ where
     delegate.set_value(v.clone());
     v
 }
+
+/// (stage 16 K5) `d` read through `f`: what a variance adapter of a plain class holds for a delegated property of its
+/// type parameter (`val first: T by lazy { … }` of a `Box<out T>` seen as a `Box<Animal>`) — the object's delegate,
+/// its value mapped each time it is read.
+pub fn mapped_delegate<A: 'static, B: 'static>(
+    d: Rc<dyn KtDelegate<Value = A>>,
+    f: impl Fn(A) -> B + 'static,
+) -> Rc<dyn KtDelegate<Value = B>> {
+    struct Mapped<A, B>(Rc<dyn KtDelegate<Value = A>>, Box<dyn Fn(A) -> B>);
+    impl<A, B> KtDelegate for Mapped<A, B> {
+        type Value = B;
+        fn get_value(&self) -> B {
+            (self.1)(self.0.get_value())
+        }
+    }
+    Rc::new(Mapped(d, Box::new(f)))
+}

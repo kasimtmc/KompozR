@@ -372,6 +372,14 @@ impl Gen<'_, '_> {
                     let ts = &o.ts;
                     o.ts = quote_spanned!(span=> { #lets #ts });
                 }
+                // ((stage 16 K5) a generic class's constructor of its type arguments written, `Holder<Int, String>(4)`:
+                // an object of those, its type parameters no argument tells (one only a `val`'s type names) too)
+                if let Some(t) = self.written_constructor_ty(callee, type_args) {
+                    let rt = self.rust_of_ty(&t, span);
+                    let ts = &o.ts;
+                    o.ts = quote_spanned!(span=> { let __kz_made: #rt = #ts; __kz_made });
+                    o.ty = t;
+                }
                 // (what the call's own reading of its type leaves unknown, the expression's may tell)
                 if o.ty.is_vague() {
                     let p = self.peek_ty(e);
@@ -570,8 +578,11 @@ impl Gen<'_, '_> {
             o.ty.is_nullable() && self.cast_operand_of(quote!(x), &o.ty.non_null(), span).to_string() != "x";
         let operand = self.cast_operand_of(o.ts, &o.ty, span);
         let (_, target) = self.cast_target(ty, &o.ty, span);
+        // ((stage 16 K5) an API interface's object asked whether it is of the user's class: the object's class)
+        let ts = if let Some(object) = self.api_object_operand(&operand, &o.ty, ty, span) {
+            quote_spanned!(span=> #kt::kt_is::<#target, _>(&#object))
         // ((stage 14 WPB) a nullable shared object, `Any?`: what it holds, null being none)
-        let ts = if nullable_dyn {
+        } else if nullable_dyn {
             let v = self.fresh("o", span);
             quote_spanned!(span=> ::core::option::Option::is_some_and(::core::option::Option::as_ref(&#operand),
                 |#v| #kt::kt_is::<#target, _>(&**#v)))
@@ -668,11 +679,21 @@ impl Gen<'_, '_> {
             };
         }
         let operand = self.cast_operand_of(o.ts, &o.ty, span);
+        let (base, target) = self.cast_target(ty, &o.ty, span);
+        // ((stage 16 K5) an object of an API interface whose objects tell their class (`Arc<dyn Shape>`) cast to the
+        // user's class: the object, by its class)
+        if let Some(object) = self.api_object_operand(&operand, &o.ty, &target_ty, span) {
+            return if safe || ty.nullable {
+                Out::plain(quote_spanned!(span=> #kt::KtAs::<#target>::kt_as_safe(&#object)), base.nullable())
+            } else {
+                // (not one: Kotlin's ClassCastException)
+                Out::plain(quote_spanned!(span=> #kt::KtAs::<#target>::kt_as(&#object)), base)
+            };
+        }
         // ((stage 14 WPD) an API interface's shared object cast to the user's class implementing it — `data.visuals
         // as? MyVisuals` —: the trait object it holds, which its crate casts)
         let operand =
             if self.api_dyn_to_class(&o.ty, &target_ty) { quote_spanned!(span=> (*#operand)) } else { operand };
-        let (base, target) = self.cast_target(ty, &o.ty, span);
         // ((stage 14 WPB) a nullable shared object, `Any?` (`equals(other: Any?)`'s): what it holds, if it holds one)
         if o.ty.is_nullable() && self.cast_operand_of(quote!(x), &o.ty.non_null(), span).to_string() != "x" {
             let v = self.fresh("o", span);
@@ -1016,8 +1037,8 @@ impl Gen<'_, '_> {
             if let Some(c) = self.user_type_expr(&e)
                 && c.shape == super::class::Shape::Object
             {
-                let i = ident(&c.rust, self.span(name.loc));
-                return Out::plain(quote_spanned!(span=> #i {}), Ty::named(&c.rust));
+                let rust = c.rust.clone();
+                return Out::plain(self.object_value(&rust, self.span(name.loc)), Ty::named(&rust));
             }
         }
         // A Material icon (`Icons.Filled.Add`, `Icons.AutoMirrored.Filled.ArrowBack`): the icons crates' function of
@@ -1110,7 +1131,7 @@ impl Gen<'_, '_> {
         }
         // A member extension property of an implicit receiver (`LocalX.currentValue` in a `providesComputed { }`), the
         // value's type having no member of that name.
-        if recv.ty.owner().is_some_and(|o| members_of(o, &name.name).next().is_none())
+        if recv.ty.owner().map_or(recv.ty != Ty::Unknown, |o| members_of(o, &name.name).next().is_none())
             && let Some((r, item)) = self.extension_property(&recv.ty, &name.name)
         {
             return self.extension_property_read(recv, &r, item, loc);
@@ -1147,6 +1168,16 @@ impl Gen<'_, '_> {
             && super::call::is_type_parameter(lent.trim_start_matches('[').trim_end_matches(']').trim())
         {
             return Out::plain(quote_spanned!(span=> ::std::borrow::ToOwned::to_owned(#r.#m())), ty);
+        }
+        // ((stage 16 K5) a text Rust lends where Kotlin's is a `String?` — a class's `simpleName`, an URI's `query`
+        // (`Option<&str>`) —: Kotlin's, owned, in every place a `String?` goes)
+        if let Some(item) = found
+            && matches!(item.ret.trim(), "Option<&'static str>" | "Option<&str>")
+        {
+            return Out::plain(
+                quote_spanned!(span=> ::core::option::Option::map(#r.#m(), ::std::string::String::from)),
+                ty,
+            );
         }
         Out::plain(quote_spanned!(span=> #r.#m()), ty)
     }
@@ -1398,12 +1429,15 @@ impl Gen<'_, '_> {
                         let i = ident(&n.name, self.span(n.loc));
                         quote!(#i)
                     };
-                    return if standard {
-                        Out::plain(quote_spanned!(span=> KClass::of_type::<#t>()), kclass)
-                    } else {
-                        // (another type of the API, or a reified type parameter: a ViewModel's, as a factory is given)
-                        Out::plain(quote_spanned!(span=> KClass::of::<#t>()), kclass)
-                    };
+                    if standard {
+                        return Out::plain(quote_spanned!(span=> KClass::of_type::<#t>()), kclass);
+                    }
+                    // ((stage 16 K5) a type of the API's: its class, a ViewModel's as a factory is given it)
+                    if let Some(ts) = self.api_class_literal(&n.name, span) {
+                        return Out::plain(ts, kclass);
+                    }
+                    // (a reified type parameter: a ViewModel's, as a factory is given)
+                    return Out::plain(quote_spanned!(span=> KClass::of::<#t>()), kclass);
                 }
             };
             // ((stage 16 K3) a class of the file's: Kotlin's names)
@@ -1424,6 +1458,12 @@ impl Gen<'_, '_> {
             } else {
                 Out::plain(quote_spanned!(span=> KClass::of_type::<#t>() #named), kclass)
             };
+        }
+        // ((stage 16 K5) a nested type of the API's, `Modifier.Node::class`: its class)
+        if let Some(path) = self.api_type_path(r)
+            && let Some(ts) = self.api_class_literal(&path, span)
+        {
+            return Out::plain(ts, kclass);
         }
         // A value: lent (no copy made), an object of the user's interface or open class through its trait object.
         let ty = self.peek_ty(r);
@@ -1464,6 +1504,35 @@ impl Gen<'_, '_> {
         self.constructor_type_arg_of(e, callee, type_args).map(shared)
     }
 
+    /// (stage 16 K5) The type of a call of a final generic class's constructor of its type arguments written
+    /// (`Holder<Int, String>(4)`: `Holder<Int, String>`).
+    pub(crate) fn written_constructor_ty(&self, callee: &Expr, type_args: &[TypeArg]) -> Option<Ty> {
+        let c = self.user_type_expr(callee)?;
+        if c.is_dyn()
+            || !matches!(c.shape, super::class::Shape::Data | super::class::Shape::Plain)
+            || type_args.is_empty()
+            || c.type_params.len() != type_args.len()
+        {
+            return None;
+        }
+        let mut args = Vec::new();
+        for a in type_args {
+            let TypeArg::Type { ty, .. } = a else { return None };
+            let t = self.ty_of(ty);
+            if t.is_vague() {
+                return None;
+            }
+            // (a value of the user's interface or open class: its shared object, as the class holds it)
+            args.push(match &t {
+                Ty::Named(n, _) if self.user_class_rust(n).is_some_and(|u| u.is_dyn()) => {
+                    Ty::Named("Rc".into(), vec![t])
+                }
+                _ => t,
+            });
+        }
+        Some(Ty::Named(c.rust.clone(), args))
+    }
+
     fn constructor_type_arg_of(&self, e: &Expr, callee: &Expr, type_args: &[TypeArg]) -> Option<Ty> {
         let c = self.user_type_expr(callee)?;
         if c.type_params.len() != 1 {
@@ -1490,6 +1559,70 @@ impl Gen<'_, '_> {
         let passes = matches!(super::hierarchy::type_args_of(&s.ty).as_slice(),
             [Type { kind: TypeKind::Named(segs), .. }] if segs.len() == 1 && segs[0].name.name == *own);
         (passes && (*n == sc.value_rust() || *n == sc.rust)).then(|| arg.clone())
+    }
+
+    /// (stage 16 K5) A nested type of the API named as a value's path (`Modifier.Node`, `FileKitPickerState.Completed`):
+    /// its Kotlin name, when the API has a type of that name.
+    fn api_type_path(&self, e: &Expr) -> Option<String> {
+        fn path(g: &Gen, e: &Expr) -> Option<String> {
+            match &e.kind {
+                ExprKind::Name(n) if n.name.starts_with(char::is_uppercase) && !g.is_local(&n.name) => {
+                    Some(n.name.clone())
+                }
+                ExprKind::Member { receiver, safe: false, name } if name.name.starts_with(char::is_uppercase) => {
+                    Some(format!("{}.{}", path(g, receiver)?, name.name))
+                }
+                _ => None,
+            }
+        }
+        let p = path(self, e)?;
+        (p.contains('.') && index::rust_type(&p).is_some()).then_some(p)
+    }
+
+    /// (stage 16 K5) `Type::class` of a type of the API's (Kotlin's name `kotlin`: `Shape`, `RoundedCornerShape`,
+    /// `LayoutDirection`, `Modifier.Node`): a ViewModel's what a factory makes (`KClass::of`), another's its type's
+    /// (`KClass::of_type`) — an interface's its trait's (`dyn Shape`), a generic type's of no particular arguments
+    /// (`kt::KtNothing`'s) —, its simple name Kotlin's where Rust names it otherwise. None for a name the API has no
+    /// type of (a reified type parameter).
+    fn api_class_literal(&self, kotlin: &str, span: proc_macro2::Span) -> Option<TokenStream> {
+        let rust = index::rust_type(kotlin).unwrap_or_else(|| kotlin.rsplit('.').next().unwrap_or(kotlin));
+        // (a type the API names: one with members, supertypes or type parameters, or one its functions give or take —
+        // `RoundedCornerShape`, which the API makes by functions of its name)
+        let names = |ty: &str| {
+            ty.match_indices(rust).any(|(at, _)| {
+                let word = |c: char| c.is_alphanumeric() || c == '_';
+                !ty[..at].ends_with(word) && !ty[at + rust.len()..].starts_with(word)
+            })
+        };
+        let known = index::ITEMS.iter().any(|i| i.owner == rust || i.via == rust)
+            || index::DEREFS.iter().any(|(f, _)| *f == rust)
+            || index::TYPES.iter().any(|(_, r)| *r == rust)
+            || index::generics(rust).is_some()
+            || index::ITEMS.iter().any(|i| names(i.ret) || i.params.iter().any(|p| names(p.ty)));
+        if !known || self.user_class_rust(rust).is_some() {
+            return None;
+        }
+        let chain = index::deref_chain(rust);
+        let is_trait = chain.contains(&"KtClassOf")
+            || trait_object(rust).is_some()
+            || index::ITEMS.iter().any(|i| i.via == rust && i.owner.is_empty() && i.kind == Kind::Method);
+        let i = ident(rust, span);
+        let kt = self.kt(span);
+        let args = match index::generics(rust) {
+            Some(ps) if !ps.is_empty() => {
+                let nothing = ps.iter().map(|_| quote_spanned!(span=> #kt::KtNothing));
+                quote_spanned!(span=> <#(#nothing),*>)
+            }
+            _ => quote!(),
+        };
+        let t = if is_trait { quote_spanned!(span=> dyn #i #args) } else { quote_spanned!(span=> #i #args) };
+        let class = if !is_trait && chain.contains(&"ViewModel") {
+            quote_spanned!(span=> KClass::of::<#t>())
+        } else {
+            quote_spanned!(span=> KClass::of_type::<#t>())
+        };
+        let simple = kotlin.rsplit('.').next().unwrap_or(kotlin);
+        Some(if simple != rust { quote_spanned!(span=> #class.kotlin_simple_name(#simple)) } else { class })
     }
 
     /// (stage 16) Whether the user's class `rust` is a ViewModel (`ViewModel` among its ancestors).
@@ -2623,7 +2756,7 @@ impl Gen<'_, '_> {
                     !self.fits_file_fn(&n.name, &named, &positional, args.len() + usize::from(trailing.is_some()))
                 };
                 if class_ctor && let Some(c) = self.user_class(&n.name) {
-                    return Ty::named(&c.rust);
+                    return self.written_constructor_ty(callee, type_args).unwrap_or_else(|| Ty::named(&c.rust));
                 }
                 if self.file.function(&n.name).is_some() {
                     // ((stage 14 WPB) the overload the arguments are for)
@@ -3137,12 +3270,16 @@ fn value_object_ty(q: &str) -> Ty {
 /// of type `recv` (known: the method's first parameter of its type), of `params` parameters with that value (a
 /// property's: 1; any: `usize::MAX`).
 fn extension_member(receiver: &str, recv: &Ty, name: &str, params: usize) -> Option<&'static index::Item> {
-    let owner = recv.owner()?;
+    let owner = recv.owner();
     members_of(receiver, name).find(|i| {
         i.kind == Kind::Method
             && !i.params.is_empty()
             && (params == usize::MAX || i.params.len() == params)
-            && Ty::from_rust(i.params[0].ty).owner() == Some(owner)
+            && match owner {
+                Some(o) => Ty::from_rust(i.params[0].ty).owner() == Some(o),
+                // ((stage 16 K5) of one of Kotlin's own types — a user's interface's `val Int.nth: T` —: that type)
+                None => *recv != Ty::Unknown && Ty::from_rust(i.params[0].ty.trim().trim_start_matches('&')) == *recv,
+            }
     })
 }
 
@@ -3213,7 +3350,7 @@ pub(crate) fn lambda_operand(e: &Expr) -> bool {
 /// (stage 16 K4) Whether a value of type `ty` is an object held as one of the API's traits that tell their objects'
 /// classes (`Arc<dyn Shape>`, `Box<dyn ModifierNode>`: a trait whose supertraits reach `kt::KtClassOf`): its
 /// `::class` is asked of the object (`&*v`), not of what holds it.
-fn api_class_of(ty: &Ty) -> bool {
+pub(crate) fn api_class_of(ty: &Ty) -> bool {
     // (typed as its holder, or as the interface itself — Kotlin's type of a local, a parameter —, which the API's
     // trait is held as; not a type implementing it, whose supertypes reach it too)
     let held = super::hierarchy::api_shared(ty).or_else(|| super::hierarchy::api_boxed(ty)).or_else(|| match ty {

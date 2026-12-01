@@ -413,12 +413,23 @@ pub struct __KzItemCREATOR {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    :: core :: default :: Default,
 )]
 pub struct ItemCREATOR {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::default::Default for ItemCREATOR {
+    fn default() -> Self {
+        ItemCREATOR::__kz_object()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ItemCREATOR {
+    #[doc(hidden)]
+    pub fn __kz_object() -> ItemCREATOR {
+        let _ = Self::__kz_state();
+        ItemCREATOR {}
+    }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzItemCREATOR {
         ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzItemCREATOR > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }

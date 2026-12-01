@@ -55,7 +55,9 @@
 mod generated;
 pub mod overlay;
 
-pub use generated::{ALIASES, BASES, DEREFS, FN_BOUNDS, GENERICS, ITEMS, PARAM_BOUNDS, TWIN_BOUNDS, TYPES};
+pub use generated::{
+    ALIASES, BASES, DEREFS, FN_BOUNDS, GENERICS, ITEMS, PARAM_BOUNDS, THREAD_SAFE, TWIN_BOUNDS, TYPES,
+};
 
 /// An item of the Rust API.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -366,6 +368,12 @@ pub fn twin_bounds(item: &Item) -> impl Iterator<Item = &'static TwinBound> + us
     TWIN_BOUNDS
         .iter()
         .filter(move |b| (b.krate, b.module, b.owner, b.rust) == (item.krate, item.module, item.owner, item.rust))
+}
+
+/// (stage 16 K5) Whether the API's trait `name` is `Send`/`Sync` — itself or through a supertrait (`Shape`;
+/// `IndicationNodeFactory`'s `Indication`) —: what an object implementing it must be.
+pub fn thread_safe(name: &str) -> bool {
+    deref_chain(name).iter().any(|t| THREAD_SAFE.contains(t))
 }
 
 /// A generic type's type parameters, in order (`Animatable` → `["T", "V"]`).

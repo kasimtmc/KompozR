@@ -592,7 +592,9 @@ impl Gen<'_, '_> {
             (
                 quote_spanned!(span=> let __kz_weak_self = ::std::rc::Rc::downgrade(&self.__kz_this);),
                 quote_spanned!(span=> #[allow(unused_variables)] let __kz_self = Self {
-                    __kz_this: __kz_weak_self.upgrade().expect("the object whose initializer made this closure"),
+                    __kz_this: ::core::convert::Into::into(
+                        __kz_weak_self.upgrade().expect("the object whose initializer made this closure"),
+                    ),
                 };),
             )
         } else {

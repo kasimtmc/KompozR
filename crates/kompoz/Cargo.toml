@@ -406,6 +406,13 @@ harness = false
 name = "kotlin_api_classes"
 harness = false
 
+# (stage 16 K5) The API's interfaces with the user's classes: `is`/`as`/`when` of a user's class on an API interface's
+# object, a plain class as a thread-safe Shape, an object's Kotlin names from its first reference, `::class` of the
+# API's types and `simpleName` as `String?`, `withContext(Dispatchers.IO)`.
+[[test]]
+name = "kotlin_k5_api"
+harness = false
+
 # (stage 16 K3) Kotlin's read-only collections as references to the caller's object: live views of mutable ones.
 [[test]]
 name = "kotlin_collections_live"
@@ -445,4 +452,8 @@ harness = false
 # coroutine API, a file's text and bytes), over a file dialog of the test's.
 [[test]]
 name = "kotlin_filekit"
+harness = false
+
+[[test]]
+name = "kotlin_variance_k5"
 harness = false

@@ -7,6 +7,7 @@
 //!   (`None`), `#[route(default)]` (`Default::default()`), `#[route(default = expr)]` — is optional: a query
 //!   parameter, and what a value not given takes when its arguments are read back. Each field's type is a
 //!   `RouteValue`.
+//! - `#[route(object = expr)]` beside it (stage 16 K5): the Kotlin syntax's `object`, its value read back `expr`'s.
 //! - `#[route(class(name: Type, …))]` beside it (stage 14 FINAL): the Kotlin syntax's plain `@Serializable class`
 //!   (a reference to its object: a struct of a shared pointer), its constructor's properties in their order — each
 //!   read by its getter (`name` in snake case), the value made by its constructor function (the struct's name), two
@@ -47,6 +48,8 @@ struct RouteAttr {
     class: Option<Vec<(Ident, Type)>>,
     /// `Some(None)`: `#[route(default)]`; `Some(Some(e))`: `#[route(default = e)]`.
     default: Option<Option<Expr>>,
+    /// `object = expr` (stage 16 K5): a type without fields made by `expr` (the Kotlin syntax's object: its one object).
+    object: Option<Expr>,
 }
 
 fn route_attr(attrs: &[Attribute], on_field: bool) -> Result<RouteAttr> {
@@ -68,11 +71,16 @@ fn route_attr(attrs: &[Attribute], on_field: bool) -> Result<RouteAttr> {
                     Token![,],
                 )?;
                 out.class = Some(fields.into_iter().collect());
+            } else if m.path.is_ident("object") && !on_field {
+                out.object = Some(m.value()?.parse()?);
             } else if m.path.is_ident("default") && on_field {
                 out.default = Some(if m.input.peek(Token![=]) { Some(m.value()?.parse()?) } else { None });
             } else {
-                let allowed =
-                    if on_field { "`name = \"…\"`, `default` or `default = expr`" } else { "`name = \"…\"`" };
+                let allowed = if on_field {
+                    "`name = \"…\"`, `default` or `default = expr`"
+                } else {
+                    "`name = \"…\"`, `class(…)` or `object = expr`"
+                };
                 return Err(m.error(format!("kompoz: #[route(…)] here takes {allowed}")));
             }
             Ok(())
@@ -147,7 +155,11 @@ pub(crate) fn derive_route(input: DeriveInput) -> Result<Ts> {
         compared.push(quote!(&& self.#field == o.#field));
     }
     let count = elements.len();
-    let construct = if unit { quote!(#ident) } else { quote!(#ident { #(#decoded)* }) };
+    let construct = match &attr.object {
+        Some(o) if fields.is_empty() => quote!(#o),
+        _ if unit => quote!(#ident),
+        _ => quote!(#ident { #(#decoded)* }),
+    };
     let value_param = if unit { quote!(_value) } else { quote!(value) };
     let element_value = if unit {
         quote! {
