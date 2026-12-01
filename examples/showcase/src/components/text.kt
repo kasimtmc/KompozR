@@ -1,24 +1,14 @@
-import java.io.File
-
 // Components screen: text (AnnotatedString, fonts, overflow, fields).
 
-// FontVariation: one variable font file at three weights (here the system's Cantarell, where
-// there is one: Compose Desktop's Font(File, …) of a file on the device).
+// FontVariation: one variable font file at three weights (Cantarell's, a font resource the showcase brings, so
+// every machine draws it alike: Compose Multiplatform's Font(Res.font.x, weight, variationSettings = …)).
 @Composable
 fun VariableFontSample() {
-    val cantarell = remember {
-        val variable = File("/usr/share/fonts/cantarell/Cantarell-VF.otf")
-        if (variable.exists()) {
-            FontFamily(
-                Font(variable, FontWeight.Thin, variationSettings = FontVariation.Settings(FontVariation.weight(100))),
-                Font(variable, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
-                Font(variable, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800))),
-            )
-        } else {
-            null
-        }
-    }
-    if (cantarell == null) return
+    val cantarell = FontFamily(
+        Font(Res.font.cantarell_vf, FontWeight.Thin, variationSettings = FontVariation.Settings(FontVariation.weight(100))),
+        Font(Res.font.cantarell_vf, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+        Font(Res.font.cantarell_vf, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800))),
+    )
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         for (w in listOf(FontWeight.Thin, FontWeight.Normal, FontWeight.ExtraBold))
             Text("wght ${w.weight}", fontWeight = w, fontFamily = cantarell, style = MaterialTheme.typography.titleLarge)

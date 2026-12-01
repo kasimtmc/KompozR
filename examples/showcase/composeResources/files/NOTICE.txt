@@ -1,1 +1,2 @@
 landscape.png, mountains.jpg, lake.webp: procedurally generated for Kompoz (no third-party content).
+font/cantarell_vf.otf: Cantarell (variable), copyright (c) 2009--2019 The Cantarell Authors, SIL Open Font License 1.1 (files/Cantarell-OFL.txt); the components screen's FontVariation sample.

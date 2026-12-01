@@ -401,26 +401,37 @@ pub fn cut(pages: &[Picture], scale: u32) -> Cut {
     let mut content = first.rows(TOP_BAR * k, band_end);
     // (the last page's rows above the navigation bar)
     let mut last = first.rows(0, band_end);
+    // (the scroll a drag made last: every drag scrolls as far until the content's end)
+    let mut expected: Option<i32> = None;
     for page in &pages[1..] {
         let band = page.rows(0, band_end);
-        // the scroll: how far up the last page's rows moved, the shift its rows match best at
-        // (only rows unlike the row above them count: runs of like rows — a card's empty rows — match anywhere)
-        let telling: Vec<bool> = (0..band_end).map(|y| y > 0 && band.row(y) != band.row(y - 1)).collect();
+        // the scroll: how far up the last page's rows moved, the shift its rows match best at. Only rows unlike the
+        // row above them count (runs of like rows — a card's empty rows — match anywhere), and none of the top app
+        // bar's (cut off the content: where it stays, its rows match at no scroll at all and outvote the true one).
+        // At most the drag's length: the script's drags are slow and let go still, so a scroll never goes further.
+        let from = TOP_BAR * k;
+        let telling: Vec<bool> = (0..band_end).map(|y| y > from && band.row(y) != band.row(y - 1)).collect();
+        let score = |shift: i32| {
+            (from..band_end - shift).filter(|&y| telling[y as usize] && band.row(y) == last.row(y + shift)).count()
+        };
         let mut best = (0usize, 0i32);
-        for shift in 0..band_end {
-            let overlap = band_end - shift;
-            let mut same = 0;
-            for y in 0..overlap {
-                same += (telling[y as usize] && band.row(y) == last.row(y + shift)) as usize;
-            }
+        for shift in 0..band_end.min(DRAG * k + 1) {
+            let same = score(shift);
             if same > best.0 {
                 best = (same, shift);
             }
         }
-        let shift = best.1;
+        // (the last drag's scroll where it matches nearly as well: moving parts — a marquee, a shimmer, a progress
+        // indicator — spoil the true match and let a chance one win; a drag that reached the end scrolls less, and
+        // then that one matches best by far)
+        let shift = match expected {
+            Some(e) if e != best.1 && e < band_end && score(e) * 5 >= best.0 * 4 => e,
+            _ => best.1,
+        };
         if shift > 0 {
             // the rows it brings: past the last page's end
             content.append(&band.rows(band_end - shift, band_end));
+            expected = Some(shift);
         }
         last = band;
     }
