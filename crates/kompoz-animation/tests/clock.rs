@@ -126,7 +126,10 @@ fn waiting_until_and_running_on_idle() {
         });
     }));
     let k = count.clone();
-    named_args!(rule.wait_until(condition = move || k.get() == 2));
+    // (200 ms of the virtual clock: 13 frames, each followed by Compose's real 10 ms sleep — 130 ms here, but a
+    // loaded macOS runner stretches each sleep (timer coalescing) past the 77 ms the 1 s default leaves a frame: the
+    // test's budget, not the wait's, is what times out there)
+    named_args!(rule.wait_until(timeout_millis = 10_000, condition = move || k.get() == 2));
     assert_eq!(count.get(), 2);
     // (Compose's waitForIdle doesn't wait for a coroutine's delay: the third step comes when the clock gets to it —
     // the C++ rule's idling waited for delays due within 2 s)

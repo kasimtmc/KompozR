@@ -38,6 +38,7 @@ mod ax;
 mod clipboard;
 mod desktop;
 mod display_link;
+pub mod exception;
 pub mod file_dialog;
 mod keyboard;
 mod notifications;

@@ -47,10 +47,15 @@ class KompozFiles : Activity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         val uris = ArrayList<String>()
+        // (what the picker gave access to: a tree's own URI for a folder, under which its documents are reached)
+        val granted = ArrayList<Uri>()
         if (resultCode == RESULT_OK && data != null) {
             val clip = data.clipData
             if (clip != null) {
-                for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { uris.add(it.toString()) }
+                for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let {
+                    uris.add(it.toString())
+                    granted.add(it)
+                }
             } else {
                 data.data?.let { picked ->
                     var uri = picked
@@ -59,18 +64,22 @@ class KompozFiles : Activity() {
                         uri = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
                     }
                     uris.add(uri.toString())
+                    granted.add(picked)
                 }
             }
         }
         // The access the picker gave is this activity's, and goes with it: given to the app itself (its other
-        // activities, its native code's threads) until the app ends — and for good where the picker allows it.
-        val flags = (data?.flags ?: 0) and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        for (uri in uris) {
-            val u = Uri.parse(uri)
+        // activities, its native code's threads) until the app ends, as the picker gave it — a tree's with its prefix
+        // (every document under it: the folder's listing `…/children`, what is made in it, not only the folder's own
+        // URI), persistable where the picker allows it (bookmarkData keeps it then).
+        val flags = (data?.flags ?: 0) and (Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+        for (u in granted) {
             try {
                 if (flags != 0) grantUriPermission(packageName, u, flags)
             } catch (e: SecurityException) {
-                Log.w("kompoz", "can't keep the access to $uri: $e")
+                Log.w("kompoz", "can't keep the access to $u: $e")
             }
         }
         answer(uris, null)
@@ -287,7 +296,8 @@ class KompozFiles : Activity() {
                     }
                 }
             } catch (e: Exception) {
-                // (not a folder of a picked tree: none)
+                // (not a folder of a picked tree, or no access to it: none)
+                Log.w("kompoz", "can't list ${text(uri)}: $e")
             }
             return joined(out)
         }
@@ -299,6 +309,7 @@ class KompozFiles : Activity() {
             val mime = if (directory) DocumentsContract.Document.MIME_TYPE_DIR else mimeOfName(text(name))
             r?.let { DocumentsContract.createDocument(it, Uri.parse(text(parent)), mime, text(name)) }?.toString()?.toByteArray()
         } catch (e: Exception) {
+            Log.w("kompoz", "can't make ${text(name)} in ${text(parent)}: $e")
             null
         }
 

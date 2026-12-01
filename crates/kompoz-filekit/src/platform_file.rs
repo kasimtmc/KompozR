@@ -518,8 +518,9 @@ impl PlatformFile {
         if is_content_uri(&self.path) {
             let Some(p) = &self.pending else { return Ok(()) }; // (there already)
             p.parent.make_directories()?;
+            let parent = p.parent.made_uri()?;
             return content()
-                .and_then(|c| (c.create)(&p.parent.resolved_uri(), &p.name, true))
+                .and_then(|c| (c.create)(&parent, &p.name, true))
                 .map(|_| ())
                 .ok_or_else(|| format!("kompoz: can't make {}", p.name));
         }
@@ -542,7 +543,7 @@ impl PlatformFile {
                 // (a child of a picked folder not made yet)
                 Some(p) => {
                     p.parent.make_directories()?;
-                    (c.create)(&p.parent.resolved_uri(), &p.name, false)
+                    (c.create)(&p.parent.made_uri()?, &p.name, false)
                         .ok_or_else(|| format!("kompoz: can't make {}", p.name))?
                 }
                 None => self.path.clone(),
@@ -556,14 +557,23 @@ impl PlatformFile {
         fs::write(p, bytes).map_err(|e| format!("kompoz: can't write {}: {e}", self.path))
     }
 
-    /// A child made since it was resolved: its URI now.
+    /// A folder just made (or there already): its URI, to make things in. Not found among its parent's children, it
+    /// is an error — the path it was resolved as isn't a document's URI (a provider takes such a URI for the
+    /// document whose URI it starts with: what is made there would land in that folder instead).
+    fn made_uri(&self) -> Result<String, String> {
+        self.found_uri().ok_or_else(|| format!("kompoz: {} was made but isn't found in its folder", self.path))
+    }
+
+    /// A child made since it was resolved: its URI now (the path it was resolved as where it isn't found).
     fn resolved_uri(&self) -> String {
-        let Some(p) = &self.pending else { return self.path.clone() };
-        PlatformFile::new(p.parent.resolved_uri())
-            .list()
-            .into_iter()
-            .find(|c| c.name() == p.name)
-            .map_or_else(|| self.path.clone(), |c| c.path)
+        self.found_uri().unwrap_or_else(|| self.path.clone())
+    }
+
+    /// Its URI: its own, or — a child made since it was resolved — found among its parent's children (none where
+    /// it isn't there).
+    fn found_uri(&self) -> Option<String> {
+        let Some(p) = &self.pending else { return Some(self.path.clone()) };
+        PlatformFile::new(p.parent.found_uri()?).list().into_iter().find(|c| c.name() == p.name).map(|c| c.path)
     }
 }
 

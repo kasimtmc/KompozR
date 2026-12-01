@@ -1,11 +1,13 @@
 //! macOS's file dialogs (C++'s macos_platform.mm `showPanel`): an NSOpenPanel for files and folders, an NSSavePanel,
 //! a sheet of the app's window where there is one (free-standing otherwise); the files they offer as uniform types
 //! (the request's extensions', or images and movies), FileKit's title as the panel's message, its macOS settings
-//! (new folders, aliases resolved); `done` called on the main thread with the paths chosen. UTType's class is
+//! (new folders, aliases resolved); `done` called on the main thread with the paths chosen, or with the Objective-C
+//! exception AppKit threw on the way as the dialog's error (`exception`: none reaches Rust). UTType's class is
 //! reached through the runtime (UniformTypeIdentifiers linked: objc2's bindings of it aren't among our crates).
 
 #![allow(unsafe_code)]
 
+use super::exception;
 use block2::RcBlock;
 use kompoz_ui::file_dialog::{FileDialogDone, FileDialogKind, FileDialogRequest, FileDialogResult, FileKitTypeKind};
 use objc2::rc::Retained;
@@ -14,6 +16,7 @@ use objc2::{MainThreadMarker, msg_send};
 use objc2_app_kit::{NSModalResponse, NSModalResponseOK, NSOpenPanel, NSSavePanel, NSWindow};
 use objc2_foundation::{NSArray, NSString, NSURL};
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 #[link(name = "UniformTypeIdentifiers", kind = "framework")]
 unsafe extern "C" {}
@@ -30,8 +33,59 @@ pub fn shown_panels() -> Vec<Retained<NSSavePanel>> {
 }
 
 /// Shows the panel `r` asks for, a sheet of `window` where one is given; `done` called on the main thread once it
-/// closes.
+/// closes. An Objective-C exception AppKit throws on the way (making the panel, showing it, reading what was chosen)
+/// is caught (`exception`) and handed to `done` as the dialog's error: none unwinds into the app.
 pub fn show(mtm: MainThreadMarker, window: Option<&NSWindow>, r: &FileDialogRequest, done: FileDialogDone) {
+    // (shared by the completion handler and the failure below: whichever comes first answers)
+    let done = Rc::new(Cell::new(Some(done)));
+    let answer = |done: &Cell<Option<FileDialogDone>>, result: FileDialogResult| {
+        if let Some(done) = done.take() {
+            done(result);
+        }
+    };
+    let before = SHOWN.with(|s| s.borrow().len());
+    let shown = exception::catch(|| {
+        let (panel, open) = made(mtm, r);
+        let answered = panel.clone();
+        let theirs = done.clone();
+        let finish = RcBlock::new(move |response: NSModalResponse| {
+            SHOWN.with(|s| s.borrow_mut().retain(|p| !std::ptr::eq(Retained::as_ptr(p), Retained::as_ptr(&answered))));
+            let chosen = exception::catch(|| {
+                let mut files = Vec::new();
+                if response == NSModalResponseOK {
+                    match &open {
+                        Some(open) => {
+                            files.extend(open.URLs().iter().filter_map(|url| url.path()).map(|p| p.to_string()))
+                        }
+                        None => files.extend(answered.URL().and_then(|url| url.path()).map(|p| p.to_string())),
+                    }
+                }
+                files
+            });
+            answer(
+                &theirs,
+                match chosen {
+                    Ok(files) => FileDialogResult::chosen(files),
+                    Err(e) => FileDialogResult::failed(format!("kompoz: macOS's file panel gave no answer ({e})")),
+                },
+            );
+        });
+        SHOWN.with(|s| s.borrow_mut().push(panel.clone()));
+        match window {
+            Some(window) => panel.beginSheetModalForWindow_completionHandler(window, &finish),
+            None => panel.beginWithCompletionHandler(&finish),
+        }
+        panel
+    });
+    if let Err(e) = shown {
+        // (a panel that threw as it was shown is let go: it won't answer)
+        SHOWN.with(|s| s.borrow_mut().truncate(before));
+        answer(&done, FileDialogResult::failed(format!("kompoz: macOS's file panel couldn't be shown ({e})")));
+    }
+}
+
+/// The panel `r` asks for, set up (an NSOpenPanel too, for its URLs, where it is one).
+fn made(mtm: MainThreadMarker, r: &FileDialogRequest) -> (Retained<NSSavePanel>, Option<Retained<NSOpenPanel>>) {
     let open = (r.kind != FileDialogKind::SaveFile).then(|| NSOpenPanel::openPanel(mtm));
     let panel: Retained<NSSavePanel> = match &open {
         Some(open) => {
@@ -65,26 +119,7 @@ pub fn show(mtm: MainThreadMarker, window: Option<&NSWindow>, r: &FileDialogRequ
         // SAFETY: NSSavePanel's `allowedContentTypes` (macOS 11) takes an array of UTTypes, which these are.
         let _: () = unsafe { msg_send![&*panel, setAllowedContentTypes: &*types] };
     }
-    let done = Cell::new(Some(done));
-    let answered = panel.clone();
-    let finish = RcBlock::new(move |response: NSModalResponse| {
-        SHOWN.with(|s| s.borrow_mut().retain(|p| !std::ptr::eq(Retained::as_ptr(p), Retained::as_ptr(&answered))));
-        let mut files = Vec::new();
-        if response == NSModalResponseOK {
-            match &open {
-                Some(open) => files.extend(open.URLs().iter().filter_map(|url| url.path()).map(|p| p.to_string())),
-                None => files.extend(answered.URL().and_then(|url| url.path()).map(|p| p.to_string())),
-            }
-        }
-        if let Some(done) = done.take() {
-            done(FileDialogResult::chosen(files));
-        }
-    });
-    SHOWN.with(|s| s.borrow_mut().push(panel.clone()));
-    match window {
-        Some(window) => panel.beginSheetModalForWindow_completionHandler(window, &finish),
-        None => panel.beginWithCompletionHandler(&finish),
-    }
+    (panel, open)
 }
 
 /// The uniform types the panel offers: the extensions' (those the system knows), or images and movies; none: any

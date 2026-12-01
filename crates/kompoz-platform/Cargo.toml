@@ -182,6 +182,11 @@ features = [
     "NSWorkspace",
 ]
 
+# (stage 16) build.rs: on macOS, the catch of Objective-C exceptions (src/macos/exception.m) compiled — Rust can't
+# catch them, and one unwinding into it aborts the process.
+[build-dependencies]
+cc = "1.11"
+
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
 

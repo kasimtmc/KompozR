@@ -129,9 +129,17 @@ fn answer(o: &Options, dialog: &str) -> Result<(), String> {
             return Err(format!("{name} isn't in the open dialog"));
         }
     } else if dialog == "folder" {
-        to_downloads(o, &[FOLDER])?;
-        if !tap_within(o, &[FOLDER], 20)? {
-            return Err(format!("{FOLDER} isn't in the folder dialog"));
+        // (the tree picker may open at the storage's top, and a dump may fail while it settles: the way to
+        // Downloads tried again until the folder shows)
+        let until = Instant::now() + Duration::from_secs(60);
+        loop {
+            to_downloads(o, &[FOLDER])?;
+            if tap_within(o, &[FOLDER], 5)? {
+                break;
+            }
+            if Instant::now() > until {
+                return Err(format!("{FOLDER} isn't in the folder dialog"));
+            }
         }
         if !tap_within(o, &["Use this folder"], 20)? {
             return Err("the folder dialog's \"Use this folder\" isn't there".into());

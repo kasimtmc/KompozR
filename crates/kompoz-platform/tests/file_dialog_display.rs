@@ -40,9 +40,10 @@ mod on_windows {
     use windows::Win32::UI::WindowsAndMessaging as wm;
     use windows::core::{BOOL, PCWSTR, w};
 
-    // The common item dialog's controls (the ids pywinauto and AutoIt know them by): the file name's combo box
-    // (Windows' cmb13, its Edit inside; wine's an Edit of its own, edt1's 0x480) and the type box (cmb1).
-    const FILE_NAME: [i32; 2] = [0x47c, 0x480];
+    // The common item dialog's controls (the ids pywinauto and AutoIt know them by): the file name's combo box — an
+    // open dialog's cmb13 (0x47c), a save dialog's 1001 (0x3e9: its FloatNotifySink's ComboBox), each with its Edit
+    // inside; wine's an Edit of its own, edt1's 0x480 — and the type box (cmb1).
+    const FILE_NAME: [i32; 3] = [0x47c, 0x3e9, 0x480];
     const FILE_TYPES: i32 = 0x470;
 
     fn wide(s: &str) -> Vec<u16> {
@@ -107,15 +108,60 @@ mod on_windows {
         descendants(dialog).into_iter().find(|&h| unsafe { wm::GetDlgCtrlID(h) } == id)
     }
 
-    /// The file name box's Edit (the combo box's, or the control itself where it is one).
+    /// The window's parent's class ("" for none).
+    fn parent_class(h: HWND) -> String {
+        // SAFETY: a window just enumerated (a gone one has no parent).
+        unsafe { wm::GetParent(h) }.map(class_of).unwrap_or_default()
+    }
+
+    /// The file name box's Edit: the control of one of the file name ids (the combo box's Edit, or the control
+    /// itself where it is one); else the Edit of a combo box that isn't the address bar's (a ComboBoxEx32's) — the
+    /// file name's is the dialog's only other editable combo box (the type box is a drop-down list).
     fn name_edit(dialog: HWND) -> HWND {
-        until("file name box", || {
-            let c = FILE_NAME.iter().find_map(|&id| control(dialog, id))?;
+        let edit_of = |c: HWND| {
             if class_of(c).eq_ignore_ascii_case("Edit") {
                 return Some(c);
             }
             descendants(c).into_iter().find(|&h| class_of(h).eq_ignore_ascii_case("Edit"))
-        })
+        };
+        let not_the_address_bars = |edit: HWND| {
+            // SAFETY: a window just enumerated.
+            unsafe { wm::GetParent(edit) }.is_ok_and(|combo| !parent_class(combo).eq_ignore_ascii_case("ComboBoxEx32"))
+        };
+        let found = || {
+            let all = descendants(dialog);
+            // SAFETY: ids of windows just enumerated (a gone one says 0).
+            all.iter()
+                .filter(|&&h| FILE_NAME.contains(&unsafe { wm::GetDlgCtrlID(h) }))
+                .find_map(|&h| edit_of(h))
+                .or_else(|| {
+                    all.iter().copied().find(|&h| {
+                        class_of(h).eq_ignore_ascii_case("Edit")
+                            && parent_class(h).eq_ignore_ascii_case("ComboBox")
+                            && not_the_address_bars(h)
+                    })
+                })
+        };
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            pump();
+            if let Some(edit) = found() {
+                return edit;
+            }
+            // (what the dialog holds said where its box isn't found)
+            assert!(Instant::now() < deadline, "no file name box in time; the dialog holds {}", controls(dialog));
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// The dialog's controls, each as `class#id<its parent's class`.
+    fn controls(dialog: HWND) -> String {
+        descendants(dialog)
+            .into_iter()
+            // SAFETY: windows just enumerated (a gone one says 0).
+            .map(|h| format!("{}#{:#x}<{}", class_of(h), unsafe { wm::GetDlgCtrlID(h) }, parent_class(h)))
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 
     /// A name typed into the file name box, then the dialog's button pressed (`IDOK`, `IDCANCEL`).
@@ -254,11 +300,11 @@ mod on_windows {
 #[cfg(target_os = "macos")]
 mod on_macos {
     use super::both::{folder, is_in};
-    use kompoz_platform::macos::file_dialog;
+    use kompoz_platform::macos::{exception, file_dialog};
     use kompoz_ui::file_dialog::{FileDialogKind, FileDialogRequest, FileDialogResult, FileKitType};
     use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
-    use objc2::{MainThreadMarker, msg_send};
+    use objc2::{MainThreadMarker, msg_send, sel};
     use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSEventMask, NSSavePanel};
     use objc2_foundation::{NSArray, NSDate, NSDefaultRunLoopMode, NSString};
     use std::sync::mpsc::{Receiver, channel};
@@ -297,7 +343,22 @@ mod on_macos {
         (panel, answered)
     }
 
-    pub fn panels_answered() {
+    /// The panels answered, an Objective-C exception thrown on the way said (its name, reason and where it was
+    /// thrown from) as the test's failure — not left to abort the process at the harness's `catch_unwind`.
+    pub fn panels_answered_or_thrown() {
+        if let Err(e) = exception::catch(panels_answered) {
+            // SAFETY: NSException's `callStackSymbols` (NSStrings), asked only where the object answers it.
+            let stack: Vec<String> = unsafe {
+                let answers: bool = msg_send![&*e.0, respondsToSelector: sel!(callStackSymbols)];
+                let symbols: Option<Retained<NSArray<NSString>>> =
+                    if answers { msg_send![&*e.0, callStackSymbols] } else { None };
+                symbols.map(|s| s.iter().map(|s| s.to_string()).collect()).unwrap_or_default()
+            };
+            panic!("an Objective-C exception was thrown: {e}\n{}", stack.join("\n"));
+        }
+    }
+
+    fn panels_answered() {
         let mtm = MainThreadMarker::new().expect("the main thread");
         let app = NSApplication::sharedApplication(mtm);
         app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
@@ -370,7 +431,7 @@ fn main() -> std::process::ExitCode {
     #[cfg(windows)]
     let (name, test): (&str, fn()) = ("file_dialogs_answered", on_windows::file_dialogs_answered);
     #[cfg(target_os = "macos")]
-    let (name, test): (&str, fn()) = ("panels_answered", on_macos::panels_answered);
+    let (name, test): (&str, fn()) = ("panels_answered", on_macos::panels_answered_or_thrown);
     let ok = std::panic::catch_unwind(test).is_ok();
     println!("{} {name}", if ok { "ok    " } else { "FAILED" });
     if ok { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
