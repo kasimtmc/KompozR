@@ -1,4 +1,4 @@
-//! Kate's Kompoz Rust (`kate/kompoz-rust.xml`) and `kompoz-lsp --kate`.
+//! Kate's KompozR (`kate/kompoz-rust.xml`) and `kompoz-lsp --kate`.
 //!
 //! The definition, as KSyntaxHighlighting reads it (its command line highlighter, `ksyntaxhighlighter6`: the
 //! check is skipped without it, unless `KOMPOZ_KATE_REQUIRED=1`), on `tests/data/kate_sample.rs`: its Rust lines highlighted as Kate's Rust
@@ -256,7 +256,7 @@ fn highlighting() {
     let sample = std::fs::read_to_string(SAMPLE).unwrap();
     let lines: Vec<&str> = sample.split('\n').collect();
     let blanked: Vec<&str> = lines.iter().enumerate().map(|(i, l)| if is_kotlin(i + 1) { "" } else { l }).collect();
-    let mine = highlighted(&tool, "Kompoz Rust", &sample, &data_home.0);
+    let mine = highlighted(&tool, "KompozR", &sample, &data_home.0);
     let as_rust = highlighted(&tool, "Rust", &blanked.join("\n"), &data_home.0);
     assert_eq!(mine.len(), lines.len(), "a line each");
 
@@ -341,7 +341,7 @@ fn install() {
     assert_eq!(server["command"][0].str(), exe.to_str().unwrap(), "by its path");
     assert_eq!(server["command"][1].str(), "--lsp");
     assert_eq!(server["command"].array().len(), 2);
-    assert_eq!(server["highlightingModeRegex"].str(), "^Kompoz Rust$|^Kotlin$");
+    assert_eq!(server["highlightingModeRegex"].str(), "^KompozR$|^Kotlin$");
     assert_eq!(server["documentLanguageId"].as_bool(), Some(false), "no language id");
 
     std::fs::write(&settings, "{ not JSON").unwrap();

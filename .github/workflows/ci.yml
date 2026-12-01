@@ -296,7 +296,7 @@ jobs:
 
   # The language server with its tools (KOMPOZ_RUST_ANALYZER_REQUIRED, KOMPOZ_KATE_REQUIRED: a missing one fails
   # the run instead of skipping): the toolchain's rust-analyzer behind it and behind the shadow project (rustc's
-  # errors on Kotlin lines), KSyntaxHighlighting's command line highlighter for Kate's Kompoz Rust.
+  # errors on Kotlin lines), KSyntaxHighlighting's command line highlighter for Kate's KompozR.
   lsp:
     runs-on: ubuntu-latest
     steps:

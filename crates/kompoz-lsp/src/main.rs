@@ -23,7 +23,7 @@ usage: kompoz-lsp [--lsp] [--rust-analyzer PATH | --no-rust-analyzer] [--shadow-
                            the Rust it becomes; default: --rust-analyzer's, else rust-analyzer on PATH), started when
                            a package using KompozR has Kotlin open
   --no-shadow              no shadow project
-  --kate                   Kate's highlighting for Kompoz Rust and this server in its LSP client's settings
+  --kate                   Kate's highlighting for KompozR and this server in its LSP client's settings
   --version, --help
 ";
 

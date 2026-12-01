@@ -1260,7 +1260,7 @@ mod linux {
             peer.property(ROOT, "org.a11y.atspi.Accessible", "Parent"),
             "org.a11y.atspi.Registry /org/a11y/atspi/accessible/root"
         );
-        assert_eq!(peer.property(ROOT, "org.a11y.atspi.Application", "ToolkitName"), "Kompoz");
+        assert_eq!(peer.property(ROOT, "org.a11y.atspi.Application", "ToolkitName"), "KompozR");
         assert_eq!(peer.children(ROOT), ["window"]);
         assert_eq!(peer.property(WINDOW, "org.a11y.atspi.Accessible", "Name"), "Main");
         let bridge_name = peer.bridge.clone();

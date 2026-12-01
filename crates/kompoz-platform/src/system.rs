@@ -95,7 +95,7 @@ pub fn app_cache_directory(app_name: &str) -> Option<PathBuf> {
         return var("HOME").map(|home| home.join("Library").join("Caches").join(name));
     }
     if cfg!(windows) {
-        return var("LOCALAPPDATA").map(|local| local.join("Kompoz").join(name));
+        return var("LOCALAPPDATA").map(|local| local.join("KompozR").join(name));
     }
     if let Some(xdg) = var("XDG_CACHE_HOME") {
         return Some(xdg.join("kompoz").join(name));

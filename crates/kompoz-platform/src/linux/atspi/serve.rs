@@ -122,7 +122,7 @@ fn property(served: &Served, app_name: &str, bus: &Bus, o: Object, interface: &s
         } else {
             reference(bus, tree.parent_of(o))
         }),
-        (APPLICATION, "ToolkitName") => Some(Value::str("Kompoz")),
+        (APPLICATION, "ToolkitName") => Some(Value::str("KompozR")),
         (APPLICATION, "Version") => Some(Value::str("")),
         (APPLICATION, "AtspiVersion") => Some(Value::str("2.1")),
         (APPLICATION, "Id") => Some(Value::Int32(served.app_id)),

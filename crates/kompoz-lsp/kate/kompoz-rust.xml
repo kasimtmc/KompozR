@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE language>
 <!--
-  Kompoz Rust: a Rust source with KompozR's Kotlin in it, its Rust highlighted as Kate's Rust and its Kotlin by
+  KompozR: a Rust source with KompozR's Kotlin in it, its Rust highlighted as Kate's Rust and its Kotlin by
   the rules below (the Kotlin rules of the C++ Kompoz's kompoz-cpp.xml). The Kotlin is a kompoz! macro's body:
   kompoz! { … }, kompoz!( … ) or kompoz![ … ] (the delimiter on kompoz!'s line or at the start of a later one),
   up to the delimiter closing the one that opened it. Braces, parentheses and brackets are counted on the way
@@ -10,7 +10,7 @@
   Kotlin: kompoz! { in a Rust comment or string is Rust's comment or string, as Kate's Rust's own contexts take
   them. A source without kompoz! is Kate's Rust throughout; .kt files (kompoz_file!'s) stay Kate's Kotlin.
 -->
-<language name="Kompoz Rust" section="Sources" version="1" kateversion="5.79" extensions="*.rs"
+<language name="KompozR" section="Sources" version="1" kateversion="5.79" extensions="*.rs"
           mimetype="text/rust" priority="20" indenter="cstyle" license="Apache-2.0" author="plyGround">
   <highlighting>
     <list name="control">

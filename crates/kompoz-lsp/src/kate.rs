@@ -2,7 +2,7 @@
 //! (KSyntaxHighlighting's XML, in its data directory) and a language server in its LSP client's settings
 //! (`kate/lspclient/settings.json` in its configuration directory). This writes both: `kate/kompoz-rust.xml`,
 //! built into the binary, and a `"kompozr"` server, this `kompoz-lsp --lsp`, for the files Kate highlights as
-//! Kompoz Rust (`.rs` files) or Kotlin (`.kt` files); the settings' other servers and keys are kept (the C++
+//! KompozR (`.rs` files) or Kotlin (`.kt` files); the settings' other servers and keys are kept (the C++
 //! Kompoz's `"kompoz"` among them).
 
 use crate::json::Json;
@@ -68,7 +68,7 @@ pub(crate) fn merge(text: Option<&str>, exe: &str) -> Result<String, String> {
     let server = Json::object([
         ("command", Json::from(vec![Json::from(exe), Json::from("--lsp")])),
         // The .rs files Kate highlights with kate/kompoz-rust.xml, and .kt files in Kate's own Kotlin.
-        ("highlightingModeRegex", Json::from("^Kompoz Rust$|^Kotlin$")),
+        ("highlightingModeRegex", Json::from("^KompozR$|^Kotlin$")),
         ("rootIndicationFileNames", Json::from(vec![Json::from("Cargo.lock"), Json::from("Cargo.toml")])),
         // The server tells a document's language by its URI; Kate's id would be its highlighting's name.
         ("documentLanguageId", Json::from(false)),
@@ -100,7 +100,7 @@ pub fn install(exe: &Path) -> Result<String, String> {
     write(&syntax, SYNTAX)?;
     write(&settings, &merged)?;
     Ok(format!(
-        "Kate's highlighting for Kompoz Rust (.rs files): {}\n\
+        "Kate's highlighting for KompozR (.rs files): {}\n\
          KompozR's language server, {exe} --lsp, for them and .kt files: {}\n\
          Restart Kate; it asks once whether to start the server.\n",
         syntax.display(),
@@ -119,7 +119,7 @@ mod tests {
             let server = &config["servers"][SERVER];
             assert_eq!(server["command"][0].str(), "/bin/kompoz-lsp");
             assert_eq!(server["command"][1].str(), "--lsp");
-            assert_eq!(server["highlightingModeRegex"].str(), "^Kompoz Rust$|^Kotlin$");
+            assert_eq!(server["highlightingModeRegex"].str(), "^KompozR$|^Kotlin$");
             assert_eq!(server["documentLanguageId"].as_bool(), Some(false));
             assert_eq!(server["rootIndicationFileNames"][1].str(), "Cargo.toml");
         }

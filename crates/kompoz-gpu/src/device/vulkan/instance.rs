@@ -57,8 +57,8 @@ impl Instance {
             .drivers(&drivers);
         let layers = [VALIDATION_LAYER.as_ptr()];
         let app = vk::ApplicationInfo::default()
-            .application_name(c"Kompoz")
-            .engine_name(c"Kompoz")
+            .application_name(c"KompozR")
+            .engine_name(c"KompozR")
             .api_version(vk::API_VERSION_1_1);
         let info = vk::InstanceCreateInfo::default()
             .application_info(&app)
