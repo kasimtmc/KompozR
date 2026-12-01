@@ -6,6 +6,7 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.AssetManager
 import android.content.res.Configuration
@@ -59,9 +60,24 @@ open class KompozActivity : Activity() {
         return info.metaData?.getString(LIBRARY_META_DATA) ?: "main"
     }
 
+    /**
+     * The app's library: the APK's, or in a debuggable app the one `cargo xtask dev android` pushed into its files
+     * (`files/kompoz-dev/`), a newer build of it — hot restart: the tool then brings the app back through a process
+     * death, its saved state restored. A release build never looks there.
+     */
+    private fun loadLibrary() {
+        val name = library()
+        val pushed = java.io.File(filesDir, "kompoz-dev/lib$name.so")
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 && pushed.isFile) {
+            System.load(pushed.path)
+        } else {
+            System.loadLibrary(name)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        System.loadLibrary(library())
+        loadLibrary()
         KompozContent.context = applicationContext
         KompozWebView.activity = java.lang.ref.WeakReference(this)
         KompozFiles.context = applicationContext

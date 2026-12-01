@@ -41,7 +41,7 @@ pub(crate) struct WebApp {
     pub manifest: Option<PathBuf>,
 }
 
-fn app_of(name: &str) -> WebApp {
+pub(crate) fn app_of(name: &str) -> WebApp {
     let (package, binary) = name.split_once(':').unwrap_or((name, name));
     WebApp { name: package.to_string(), package: package.to_string(), binary: binary.to_string(), manifest: None }
 }
@@ -128,7 +128,7 @@ fn build_native(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf
 }
 
 /// What cargo built (its JSON's last executable).
-fn artifact(mut cargo: Command, what: &str) -> Result<PathBuf, String> {
+pub(crate) fn artifact(mut cargo: Command, what: &str) -> Result<PathBuf, String> {
     let mut child = cargo.spawn().map_err(|e| format!("cargo: {e}"))?;
     let stdout = child.stdout.take().ok_or("cargo's output")?;
     let mut built = None;
@@ -147,7 +147,7 @@ fn artifact(mut cargo: Command, what: &str) -> Result<PathBuf, String> {
 }
 
 /// The page's files, with the module: target/web/<app>/.
-fn build_dist(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, String> {
+pub(crate) fn build_dist(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, String> {
     let wasm = build_wasm(workspace, app, release)?;
     let dist = workspace.join("target").join("web").join(&app.name);
     put_page(workspace, &wasm, &dist)?;
@@ -172,22 +172,75 @@ pub(crate) fn put_page(workspace: &Path, wasm: &Path, dist: &Path) -> Result<(),
 }
 
 /// What the page sends.
-enum Message {
+pub(crate) enum Message {
     Line(String),
     Done(i64),
 }
 
 /// Serves `dist`'s files and takes what the page sends (its log, its files into `out`, its end).
 fn serve(listener: TcpListener, dist: PathBuf, out: PathBuf, messages: mpsc::Sender<Message>) {
+    serve_with(listener, dist, out, messages, None)
+}
+
+/// (stage 16 T1) `cargo xtask dev web`'s server: the page's files, and the builds it reloads at
+/// (`/kompoz-dev/build`, which the page served with [`DEV_RELOAD`] asks for).
+pub(crate) fn serve_with(
+    listener: TcpListener,
+    dist: PathBuf,
+    out: PathBuf,
+    messages: mpsc::Sender<Message>,
+    dev: Option<std::sync::Arc<DevBuilds>>,
+) {
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
-        if let Err(why) = answer(stream, &dist, &out, &messages)
-            && !matches!(why.kind(), std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::ConnectionReset)
-        {
-            let _ = messages.send(Message::Line(format!("web: a request failed: {why}")));
+        // (with `dev`, a request each on its own thread: the page's ask waits for the next build)
+        let (dist, out, messages, dev) = (dist.clone(), out.clone(), messages.clone(), dev.clone());
+        let threaded = dev.is_some();
+        let run = move || {
+            if let Err(why) = answer(stream, &dist, &out, &messages, dev.as_deref())
+                && !matches!(why.kind(), std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::ConnectionReset)
+            {
+                let _ = messages.send(Message::Line(format!("web: a request failed: {why}")));
+            }
+        };
+        if threaded {
+            std::thread::spawn(run);
+        } else {
+            run();
         }
     }
 }
+
+/// (stage 16 T1) What `cargo xtask dev web` has built: the page reloads when the number changes (the app's state
+/// kept in the tab's sessionStorage across it, as a reload keeps it); a failed build is told to its console.
+#[derive(Default)]
+pub(crate) struct DevBuilds {
+    pub build: std::sync::atomic::AtomicU64,
+    pub failed: std::sync::atomic::AtomicBool,
+}
+
+/// (stage 16 T1) What the dev server adds to the page: it asks for the build it was loaded at, then waits for
+/// another (each answer at most 20 s later), and reloads then.
+pub(crate) const DEV_RELOAD: &str = r#"<script>
+(() => {
+    let loaded = null;
+    let told = false;
+    const ask = async () => {
+        try {
+            const r = await fetch(`/kompoz-dev/build?since=${loaded ?? -1}`, { cache: "no-store" });
+            const { build, failed } = await r.json();
+            if (loaded === null) loaded = build;
+            else if (build !== loaded) { location.reload(); return; }
+            if (failed && !told) console.warn("kompoz dev: the last build failed (its errors are in the terminal)");
+            told = failed;
+        } catch {
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        ask();
+    };
+    ask();
+})();
+</script>"#;
 
 fn content_type(path: &str) -> &'static str {
     match path.rsplit('.').next() {
@@ -200,7 +253,13 @@ fn content_type(path: &str) -> &'static str {
     }
 }
 
-fn answer(mut stream: TcpStream, dist: &Path, out: &Path, messages: &mpsc::Sender<Message>) -> std::io::Result<()> {
+fn answer(
+    mut stream: TcpStream,
+    dist: &Path,
+    out: &Path,
+    messages: &mpsc::Sender<Message>,
+    dev: Option<&DevBuilds>,
+) -> std::io::Result<()> {
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut request = String::new();
     reader.read_line(&mut request)?;
@@ -231,6 +290,23 @@ fn answer(mut stream: TcpStream, dist: &Path, out: &Path, messages: &mpsc::Sende
         stream.write_all(content)
     };
     match method {
+        "GET" if path == "/kompoz-dev/build" && dev.is_some() => {
+            use std::sync::atomic::Ordering;
+            let dev = dev.expect("the dev server's builds");
+            let since: i64 =
+                query.split('&').find_map(|p| p.strip_prefix("since=")).and_then(|v| v.parse().ok()).unwrap_or(-1);
+            // (an answer at once for the page's first ask; else once the build changes, or after 20 s)
+            let until = Instant::now() + Duration::from_secs(20);
+            while since >= 0 && dev.build.load(Ordering::SeqCst) as i64 == since && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            let body = format!(
+                "{{\"build\":{},\"failed\":{}}}",
+                dev.build.load(Ordering::SeqCst),
+                dev.failed.load(Ordering::SeqCst)
+            );
+            respond(&mut stream, "200 OK", "application/json", body.as_bytes())
+        }
         "GET" => {
             let name = if path == "/" { "index.html" } else { path.trim_start_matches('/') };
             // (Only the page's own files, by name.)
@@ -238,6 +314,15 @@ fn answer(mut stream: TcpStream, dist: &Path, out: &Path, messages: &mpsc::Sende
                 return respond(&mut stream, "404 Not Found", "text/plain", b"not here");
             }
             match std::fs::read(dist.join(name)) {
+                // (the dev server's page: reloaded at each build)
+                Ok(content) if dev.is_some() && name == "index.html" => {
+                    let page = String::from_utf8_lossy(&content);
+                    let page = match page.rfind("</body>") {
+                        Some(at) => format!("{}{DEV_RELOAD}\n{}", &page[..at], &page[at..]),
+                        None => format!("{page}{DEV_RELOAD}\n"),
+                    };
+                    respond(&mut stream, "200 OK", content_type(name), page.as_bytes())
+                }
                 Ok(content) => respond(&mut stream, "200 OK", content_type(name), &content),
                 Err(_) => respond(&mut stream, "404 Not Found", "text/plain", b"not here"),
             }

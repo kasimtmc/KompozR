@@ -256,6 +256,10 @@ pub struct AppCore<P: Platform> {
     keep_wrong: i32,
     traced: RecompositionStats,
     device_factory: Option<DeviceFactory>,
+    /// (stage 16 T1) `KOMPOZ_DEV_CONTROL`: the hot restart tool's requests read (its `quit` ends the app).
+    dev_control: bool,
+    /// (stage 16 T1) The main window shows what is behind it where nothing is drawn (a preview's PNG).
+    transparent_main: bool,
 }
 
 impl<P: Platform> AppCore<P> {
@@ -298,6 +302,8 @@ impl<P: Platform> AppCore<P> {
             clock_offset: 0,
             flags: Flags::default(),
             profile: Profile::default(),
+            dev_control: false,
+            transparent_main: false,
             frame_times: FrameTimes::default(),
             show_frame: true,
             resize_frames: 0,
@@ -635,10 +641,15 @@ impl<P: Platform> AppCore<P> {
                     host.open_deep_link(arg);
                 }
             }
-            if let Some(path) = self.platform.option("KOMPOZ_STATE_FILE")
+            if let Some(path) = self.platform.option("KOMPOZ_STATE_FILE").filter(|p| !p.is_empty())
                 && let Some(state) = read_file(&path)
             {
                 host.restore_state(&state);
+            }
+            // (stage 16 T1) Hot restart's requests (`cargo xtask dev`).
+            if let Some(control) = self.platform.option("KOMPOZ_DEV_CONTROL").filter(|c| !c.is_empty()) {
+                super::dev::start_control(Some(control), host.handle());
+                self.dev_control = true;
             }
         }
         self.platform.started(&host);
@@ -700,8 +711,46 @@ impl<P: Platform> AppCore<P> {
             spec.always_on_top = p.always_on_top;
             spec.popup = p.popup;
             spec.position = self.position_on_screen(&position, spec.width, spec.height);
+        } else {
+            spec.transparent = self.transparent_main;
+        }
+        // (stage 16 T1) Where the window was before a hot restart (`KOMPOZ_WINDOW_FILE`, by its title).
+        if spec.popup.is_none()
+            && let Some(path) = self.platform.option("KOMPOZ_WINDOW_FILE").filter(|p| !p.is_empty())
+            && let Some(g) = super::dev::read_geometry(&path, &spec.title)
+        {
+            (spec.width, spec.height) = (Dp(g.size.0), Dp(g.size.1));
+            spec.position = g.position.map(|(x, y)| (Dp(x), Dp(y))).or(spec.position);
+            spec.placement = g.placement;
         }
         spec
+    }
+
+    /// (stage 16 T1) The main window drawn over nothing where the app draws nothing (a preview's PNG with its
+    /// transparent pixels), as a `Window(transparent = true)` is. Before it starts.
+    pub fn set_transparent(&mut self, transparent: bool) {
+        self.transparent_main = transparent;
+    }
+
+    /// (stage 16 T1) The window's place, size and placement kept in `KOMPOZ_WINDOW_FILE` by its title (hot restart:
+    /// the next build's window opens there). Where the platform places windows itself (Wayland), no position.
+    pub fn save_window_geometry(&self) {
+        let Some(path) = self.platform.option("KOMPOZ_WINDOW_FILE").filter(|p| !p.is_empty()) else { return };
+        if !self.window_open || self.is_application() || self.popup().is_some() {
+            return;
+        }
+        let m = self.platform.metrics();
+        let k = self.point_to_px / self.scale; // (dp per point)
+        let size = (m.point_width as f32 * k, m.point_height as f32 * k);
+        if size.0 <= 0.0 || size.1 <= 0.0 {
+            return;
+        }
+        let position = self.platform.window_position().map(|(x, y)| (x as f32 * k, y as f32 * k));
+        let placement = self.platform.window_placement().unwrap_or_default();
+        let geometry = super::dev::Geometry { position, size, placement };
+        if super::dev::write_geometry(&path, &self.title.peek(), geometry).is_err() {
+            self.logf(&format!("kompoz: can't write the window file {path}"));
+        }
     }
 
     /// Where `position` puts a window of `width` by `height` dp: dp from the screen's top left (none: the platform's
@@ -1521,6 +1570,9 @@ impl<P: Platform> AppCore<P> {
         }
         self.profile.busy = due;
         let wake_at = host.next_deadline().map(|deadline| deadline - self.clock_offset + 1_000_000);
+        if self.dev_control && super::dev::quit_requested() {
+            self.quit = true; // (the hot restart tool's `quit`: ended as its user closing it would)
+        }
         Next { busy, wake_at, quit: self.quit || self.exit.get() }
     }
 
@@ -1975,7 +2027,8 @@ impl<P: Platform> AppCore<P> {
     /// Before the platform goes (C++'s `quit`): `KOMPOZ_STATE_FILE` written, as Android keeps an app's state when
     /// it ends it.
     pub fn quit(&mut self) {
-        if let Some(path) = self.platform.option("KOMPOZ_STATE_FILE")
+        self.save_window_geometry();
+        if let Some(path) = self.platform.option("KOMPOZ_STATE_FILE").filter(|p| !p.is_empty())
             && let Some(host) = &self.host
             && std::fs::write(&path, host.save_state()).is_err()
         {

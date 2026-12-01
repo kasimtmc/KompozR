@@ -11,6 +11,8 @@ blocks of Rust sources, and in whole `.kt` files read by `kompoz_file!("screen.k
   its shadow-project bridge (a second rust-analyzer over the Rust the Kotlin translates to, for type errors and
   type-accurate hovers); hovers, completion and going to definitions in the Kotlin. It stands in front of the
   toolchain's rust-analyzer, which answers for the Rust around the Kotlin: no rust-analyzer extension is needed.
+- **Previews**: the previews of a source (`#[preview]` on a composable, Kotlin's `@Preview`) beside it, drawn by
+  `kompoz-lsp` each time it is saved (see below).
 
 ## Setting up
 
@@ -39,6 +41,16 @@ The server starts when a `.kt` file or a Rust source with `kompoz!` (or `kompoz_
 source while it is the one in front of rust-analyzer. **KompozR: Restart kompoz-lsp** starts it again (after a
 rebuild of `kompoz-lsp`, say).
 
+## Previews
+
+**KompozR: Show Previews** (the button in the editor's title bar of a Rust or Kotlin file) opens the preview pane
+beside the editor. It shows the source's previews, each under its name: the PNGs `kompoz-lsp` draws each time the
+source is saved (with `kompozr.previews.onSave`), building the source's package's program (`cargo build -p
+<package> --bins`, in the project's own target directory: a package needs a binary to draw its previews with) and
+running it headless with `KOMPOZ_PREVIEW_RENDER` (into `target/kompoz-previews/`). While they are drawn the last
+ones stay; a build's errors, or why a preview wasn't drawn, are shown in their place. A preview's name goes to its
+line; **Refresh** draws them again. The pane follows the editor from source to source.
+
 ## Settings
 
 | Setting | Default | |
@@ -48,6 +60,7 @@ rebuild of `kompoz-lsp`, say).
 | `kompozr.rustAnalyzer.path` | `""` | The rust-analyzer `kompoz-lsp` runs (`--rust-analyzer`), and its shadow bridge (`--shadow-rust-analyzer`). Empty: `rust-analyzer` on `PATH`. |
 | `kompozr.rustAnalyzer.mode` | `auto` | `auto`: `kompoz-lsp` runs rust-analyzer unless the rust-analyzer extension (`rust-lang.rust-analyzer`) is installed, which then has the Rust to itself (`--no-rust-analyzer`). `kompozr`: always (turn the extension off then). `off`: never. |
 | `kompozr.shadow.enabled` | `true` | The shadow-project bridge; off: `--no-shadow`. |
+| `kompozr.previews.onSave` | `true` | A source's previews drawn each time it is saved, for the preview pane; off: only when the pane asks. |
 | `kompozr.trace.server` | `off` | The messages between VS Code and the server, in the KompozR output channel. |
 
 With the rust-analyzer extension installed and no rust-analyzer set or on `PATH`, the shadow bridge runs the

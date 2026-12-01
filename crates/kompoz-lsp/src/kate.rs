@@ -3,7 +3,10 @@
 //! (`kate/lspclient/settings.json` in its configuration directory). This writes both: `kate/kompoz-rust.xml`,
 //! built into the binary, and a `"kompozr"` server, this `kompoz-lsp --lsp`, for the files Kate highlights as
 //! KompozR (`.rs` files) or Kotlin (`.kt` files); the settings' other servers and keys are kept (the C++
-//! Kompoz's `"kompoz"` among them).
+//! Kompoz's `"kompoz"` among them). (stage 16 T1) And an external tool, *KompozR Preview* (Tools ▸ External Tools,
+//! or the command line's `kompozr-preview`): Kate's LSP client has no panels of a server's, so the previews of the
+//! document (its package's program drawing them: [`crate::preview`]) are drawn by `kompoz-lsp --preview`, the one
+//! the cursor is in opened in the system's image viewer, the list of them in Kate's tool output pane.
 
 use crate::json::Json;
 use std::path::{Path, PathBuf};
@@ -78,6 +81,28 @@ pub(crate) fn merge(text: Option<&str>, exe: &str) -> Result<String, String> {
     Ok(config.pretty(2) + "\n")
 }
 
+/// Kate's external tool running `exe --preview` on the document, at its cursor's line (Kate's is 0-based): the file
+/// Kate reads from its `externaltools` directory.
+pub(crate) fn preview_tool(exe: &str) -> String {
+    format!(
+        "[General]\n\
+         actionName=externaltool_KompozRPreview\n\
+         arguments=--preview %{{Document:FilePath}} --line0 %{{Document:Cursor:Line}}\n\
+         category=KompozR\n\
+         cmdname=kompozr-preview\n\
+         executable={exe}\n\
+         icon=view-preview\n\
+         input=\n\
+         mimetypes=text/x-rust;text/x-kotlin\n\
+         name=KompozR Preview\n\
+         output=DisplayInPane\n\
+         reload=false\n\
+         save=CurrentDocument\n\
+         trigger=None\n\
+         workingDir=%{{Document:Path}}\n"
+    )
+}
+
 /// Installs Kate's support: the highlighting definition where Kate reads it and the `"kompozr"` server, `exe`
 /// (this binary) `--lsp`, in its LSP client's settings. Gives what to print, or what went wrong (with nothing
 /// written when the settings can't be read as an object).
@@ -85,6 +110,8 @@ pub fn install(exe: &Path) -> Result<String, String> {
     let paths = kate_paths().ok_or("no home directory to find Kate's in")?;
     let syntax = paths.data.join("org.kde.syntax-highlighting").join("syntax").join("kompoz-rust.xml");
     let settings = paths.config.join("kate").join("lspclient").join("settings.json");
+    // (a tool's file is named by its name, percent-encoded, as Kate names those it writes)
+    let tool = paths.config.join("kate").join("externaltools").join("KompozR%20Preview.ini");
 
     // The settings as they are (the user's own servers in them).
     let text = match std::fs::read_to_string(&settings) {
@@ -99,12 +126,15 @@ pub fn install(exe: &Path) -> Result<String, String> {
 
     write(&syntax, SYNTAX)?;
     write(&settings, &merged)?;
+    write(&tool, &preview_tool(&exe))?;
     Ok(format!(
         "Kate's highlighting for KompozR (.rs files): {}\n\
          KompozR's language server, {exe} --lsp, for them and .kt files: {}\n\
+         The previews' command, Tools > External Tools > KompozR > KompozR Preview: {}\n\
          Restart Kate; it asks once whether to start the server.\n",
         syntax.display(),
-        settings.display()
+        settings.display(),
+        tool.display()
     ))
 }
 

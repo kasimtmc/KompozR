@@ -1770,12 +1770,15 @@ kompoz-material3-adaptive/samples kompozable PreferredSizeModifierInProportionSa
 * super PreferredWidthNode - ModifierNode
 * super PreferredWidthNode - ParentDataModifierNode
 kompoz-material3/slider kompozable PressedAndDragged r crates/kompoz-material3/tests/slider.rs
+* kompozable PreviewContent rr crates/kompoz-preview/src/content.rs
 * super PreviewParameterProvider - KtClassOf
 kompoz-material3/tabs kompozable PrimaryIconTabs - crates/kompoz-material3/tests/tabs.rs
 * method PrimaryIndicator ddddd crates/kompoz-material3/src/tab_row.rs TabRowDefaults
 * kompozable PrimaryScrollableTabRow rddddddddr crates/kompoz-material3/src/tab_row.rs
 * kompozable PrimaryTabRow rdddddr crates/kompoz-material3/src/tab_row.rs
 kompoz-material3/tabs kompozable PrimaryTextTabs - crates/kompoz-material3/tests/tabs.rs
+kompoz-preview/previews kompozable Probe - crates/kompoz-preview/tests/previews.rs
+kompoz-preview/previews kompozable ProbePreview - crates/kompoz-preview/tests/previews.rs
 * super ProduceStateScope - MutableState
 * super ProducerScope - CoroutineScope
 * kompozable ProgressLine rrrrrrrrr crates/kompoz-kotstep/src/lib.rs
@@ -2115,6 +2118,7 @@ kompoz-material3/tabs kompozable SelectedText r crates/kompoz-material3/tests/ta
 * super Set - ImplArg
 * super Set - Required
 kompoz-runtime/runtime kompozable SetsShared rr crates/kompoz-runtime/tests/runtime.rs
+kompoz-preview/previews kompozable Several - crates/kompoz-preview/tests/previews.rs
 * fn Shadow ddd crates/kompoz-graphics/src/shadow.rs
 * super ShadowGraphicsLayerElement - ModifierNodeElement
 * super ShadowScope - Density

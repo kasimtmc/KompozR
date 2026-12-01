@@ -1,0 +1,56 @@
+error: kompoz: not a preview's parameter (Compose's @Preview's: name, group, api_level, width_dp, height_dp, locale, font_scale, show_system_ui, show_background, background_color, ui_mode, device, wallpaper)
+ --> tests/compile-fail/preview_errors.rs:9:11
+  |
+9 | #[preview(widht_dp = 100)]
+  |           ^^^^^^^^
+
+error: kompoz: #[preview_light_dark] takes no arguments
+  --> tests/compile-fail/preview_errors.rs:13:22
+   |
+13 | #[preview_light_dark(name = "x")]
+   |                      ^^^^
+
+error: kompoz: a preview can't be generic (Compose's @Preview)
+  --> tests/compile-fail/preview_errors.rs:18:11
+   |
+18 | fn Generic<T>() {}
+   |           ^
+
+error: kompoz: a preview is a free function (no `self`)
+  --> tests/compile-fail/preview_errors.rs:24:15
+   |
+24 |     fn method(&self) {}
+   |               ^
+
+error: kompoz: @Preview's `widthDp`: a constant (a literal, Configuration.UI_MODE_*, Devices.*, Wallpapers.*)
+  --> tests/compile-fail/preview_errors.rs:36:24
+   |
+36 |     @Preview(widthDp = size)
+   |                        ^^^^
+
+error[E0277]: the trait bound `__kz_Required_Marker: kompoz::prelude::Content` is not satisfied
+  --> tests/compile-fail/preview_errors.rs:29:4
+   |
+27 | #[preview]
+   | ---------- required by a bound introduced by this call
+28 | #[kompozable]
+29 | fn Required(label: String) {
+   |    ^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Fn()` is not implemented for `__kz_Required_Marker`
+  --> tests/compile-fail/preview_errors.rs:28:1
+   |
+28 | #[kompozable]
+   | ^^^^^^^^^^^^^
+   = help: the following other types implement trait `kompoz::prelude::Content`:
+             kompoz::kompoz_foundation::layout::box_::__kz_Box_Marker
+             kompoz::kompoz_material3_adaptive::layout::levitated_pane_scrim::__kz_LevitatedPaneScrim_Marker
+             material3::badge::__kz_Badge_Marker
+             material3::divider::__kz_Divider_Marker
+             material3::divider::__kz_HorizontalDivider_Marker
+             material3::divider::__kz_VerticalDivider_Marker
+             material3::drag_handle::__kz_VerticalDragHandle_Marker
+             material3::loading_indicator::__kz_IndeterminateContainedLoadingIndicator_Marker
+           and $N others
+   = note: required for `__kz_Required_Marker` to implement `kompoz::prelude::Content`
+   = note: this error originates in the attribute macro `kompozable` (in Nightly builds, run with -Z macro-backtrace for more info)

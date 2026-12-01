@@ -13,6 +13,12 @@ blocks of Rust sources, and in whole `.kt` files read by `kompoz_file!("screen.k
   own. The VS Code extension's injection for `kompoz!` has no counterpart here: a `.rs` file is the Rust plugin's,
   highlighted by its own lexer, not TextMate, so the Kotlin in a `kompoz!` block takes its colors from the server's
   semantic tokens.
+- **Previews**: the KompozR Previews tool window (on the right; Tools, Show KompozR Previews) shows the selected
+  source's previews (`#[preview]` on a composable, Kotlin's `@Preview`), each under its name (which goes to its
+  line), as `kompoz-lsp` draws them each time the source is saved: it builds the source's package's program
+  (`cargo build -p <package> --bins`, in the project's target directory: a package needs a binary to draw its
+  previews with) and runs it headless (`KOMPOZ_PREVIEW_RENDER`) into `target/kompoz-previews/`. A build's errors,
+  or why a preview wasn't drawn, are shown in its place; Refresh draws them again; the window follows the editor.
 
 ## Setting up
 

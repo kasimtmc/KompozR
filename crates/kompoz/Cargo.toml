@@ -60,6 +60,8 @@ kompoz-navigation = { path = "../kompoz-navigation" }
 kompoz-navigation3 = { path = "../kompoz-navigation3" }
 kompoz-navigationevent = { path = "../kompoz-navigationevent" }
 kompoz-platform = { path = "../kompoz-platform" }
+# (stage 16 T1: previews, Compose's @Preview)
+kompoz-preview = { path = "../kompoz-preview" }
 # (stage 13 WP-R: resources; Coil's AsyncImage)
 kompoz-coil = { path = "../kompoz-coil" }
 kompoz-resources = { path = "../kompoz-resources" }

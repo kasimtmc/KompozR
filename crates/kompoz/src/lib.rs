@@ -96,6 +96,12 @@ pub use kompoz_webview as webview;
 pub use kompoz_filekit as filekit;
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
+// (stage 16 T1: Compose's @Preview — `#[kompoz::preview(…)]`, `kompoz::preview::previews()`: the attribute and the
+// module share the name, in their namespaces)
+pub use kompoz_preview as preview;
+pub use kompoz_preview::{
+    preview, preview_dynamic_colors, preview_font_scale, preview_light_dark, preview_screen_sizes,
+};
 pub use kompoz_runtime::{kompozable, kompozable_block, kompozable_lambda, named, named_args};
 
 /// Material's icons (Compose's `Icons`), a module a theme, a function an icon: `Icons::Filled::Add()`, Kotlin's
@@ -221,6 +227,10 @@ pub mod prelude {
     // entryProvider, NavBackStack, rememberNavBackStack, the decorators, scenes, NavDisplay…; deep links stay in
     // `navigation3::runtime::deeplink`)
     pub use kompoz_navigation3::*;
+    // (stage 16 T1: androidx.compose.ui.tooling.preview — the attributes; the registry stays in `preview`)
+    pub use kompoz_preview::{
+        preview, preview_dynamic_colors, preview_font_scale, preview_light_dark, preview_screen_sizes,
+    };
     // (stage 13 WP-E: androidx.navigationevent{,.compose} — NavigationEvent, the dispatcher and its owner, handlers,
     // inputs, NavigationBackHandler, rememberNavigationEventState…)
     pub use kompoz_coil::prelude::*;

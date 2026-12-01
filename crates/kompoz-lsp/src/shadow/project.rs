@@ -111,6 +111,7 @@ fn paths_of(package: &str, deps: &[Json]) -> Paths {
         text: path("kompoz-text"),
         ui: path("kompoz-ui"),
         foundation: path("kompoz-foundation"),
+        preview: path("kompoz-preview"),
     }
 }
 

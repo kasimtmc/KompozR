@@ -1,0 +1,70 @@
+# Önizlemeler
+
+Bir önizleme, tek bir kompozable'ı, verdiğiniz boyut, tema, yazı ölçeği ve yerel ayarla, bütün uygulamayı çalıştırmadan tek başına gösterir. Rust'ta `#[preview]` ve Kotlin sözdiziminde `@Preview`, Compose'un `@Preview`'üdür:
+
+```kotlin
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Preview(widthDp = 200, fontScale = 1.5f, locale = "tr")
+@Composable
+fun CounterPreview() {
+    Counter()
+}
+```
+
+```rust
+#[preview(name = "Dark", ui_mode = Configuration::UI_MODE_NIGHT_YES, show_background = true)]
+#[preview(width_dp = 200, font_scale = 1.5, locale = "tr")]
+#[kompozable]
+fn CounterPreview() {
+    Counter();
+}
+```
+
+Önizleme, hiçbir şey almayan (ya da yalnızca varsayılanı olan parametreler alan) ve genel olmayan bir kompozable'dır. Kotlin'de başka bir işlevin üstündeki `@Preview`, Kotlin derleyicisinin yaptığı gibi yok sayılır; Rust'ta bir hatadır.
+
+## Parametreler
+
+| Rust | Kotlin | |
+| --- | --- | --- |
+| `name` | `name` | Adı (gösterildiği yerde "İşlev - ad"). |
+| `group` | `group` | Bir grup adı. |
+| `width_dp`, `height_dp` | `widthDp`, `heightDp` | Boyutu; verilmezse içeriğinin kendi boyutu, cihazın ekranına kadar. |
+| `show_background` | `showBackground` | Bir arka planın üstünde çizilir: beyaz ya da `background_color`. Verilmezse hiçbir şeyin üstünde (PNG'de saydam). |
+| `background_color` | `backgroundColor` | ARGB, Kotlin'in `Long`'u: `0xFF202020`. |
+| `ui_mode` | `uiMode` | Android'in `Configuration.UI_MODE_*` bitleri: `UI_MODE_NIGHT_YES` koyu temayı (`is_system_in_dark_theme`), `UI_MODE_NIGHT_NO` açık temayı gösterir. |
+| `font_scale` | `fontScale` | Yazı boyutu (`LocalDensity`'nin yazı ölçeği). |
+| `locale` | `locale` | Bir BCP 47 etiketi (`"tr-TR"`) ya da Android'in biçimi (`"fr-rCA"`, `"b+sr+Latn"`): yapılandırmanın yerel ayarları, kitaplığın metinleri, yerleşim yönü, kaynakların dili. |
+| `device` | `device` | `Devices.PIXEL_5`, `Devices.TABLET`, bir `"id:…"` ya da bir `"spec:width=…dp,height=…dp,dpi=…"` (`parent=` ve `orientation=` ile): ekranın boyutu ve yoğunluğu. |
+| `show_system_ui` | `showSystemUi` | Cihazın bütün ekranı (KompozR durum çubuğu çizmez). |
+| `wallpaper` | `wallpaper` | `Wallpapers.*`: Compose'un örnek duvar kâğıtlarının dinamik renk düzeni. |
+| `api_level` | `apiLevel` | Onu okuyan kod için tutulur; Android dışında API düzeyi yoktur. |
+
+`@Preview` yinelenebilir. Compose'un çoklu önizleme açıklamaları da vardır: `#[preview_light_dark]` / `@PreviewLightDark`, `#[preview_font_scale]` / `@PreviewFontScale`, `#[preview_screen_sizes]` / `@PreviewScreenSizes`, `#[preview_dynamic_colors]` / `@PreviewDynamicColors`. Kotlin sözdiziminde argümanlar sabit olmalıdır: değişmezler, `Configuration.UI_MODE_*` (`or` ile birleştirilmiş), `Devices.*`, `Wallpapers.*`.
+
+Rust: `#[preview]` `kompoz::preview`'dan (ayrıca `kompoz::prelude`'de) ya da `kompoz` crate'ini kullanmadığınız yerde `kompoz-preview` crate'inden gelir. `#[kompozable]`'dan önce ya da sonra yazılabilir.
+
+## Görmek
+
+**Bir pencerede.** Her KompozR programı, `KOMPOZ_PREVIEW` bir önizlemeyi adlandırdığında uygulamanın yerine onu gösterir: işlevinin adıyla, `name`'iyle, "İşlev - ad" ile ya da kimliğiyle (`modül::İşlev`, bir işlevin ikinci önizlemesi için `modül::İşlev#1`):
+
+```bash
+KOMPOZ_PREVIEW=CounterPreview cargo run -p counter
+cargo xtask preview -p counter             # listeler; birini açmak için numarasını yazın
+cargo xtask preview -p counter list
+cargo xtask preview -p counter "CounterPreview - Dark"
+cargo xtask preview -p counter render out/ --file src/counter.rs
+```
+
+`KOMPOZ_PREVIEW_LIST=1` programın önizlemelerini listeler; `KOMPOZ_PREVIEW_RENDER=<dizin>` onları ekransız olarak PNG'lere çizer (`KOMPOZ_PREVIEW_FILE`'ınkileri, ya da `KOMPOZ_PREVIEW`'un adlandırdığını, ya da hepsini), bir dizinle (`previews.tsv`) birlikte, ve biter. Bir PNG önizlemenin kendi boyutundadır (içeriğininki, ona göre kesilmiş, ya da istediği boyut), cihazının yoğunluğunda (cihaz yoksa bir telefonun 420 dpi'si; yerine `KOMPOZ_PREVIEW_SCALE`).
+
+**Düzenleyicide.** kompoz-lsp bir kaynağın önizlemelerini her kaydettiğinizde paketinizin programıyla çizer: onu derler (`cargo build -p <paket> --bins`, sizin hedef dizininizde; yani derleme zaten elinizde olandır) ve `KOMPOZ_PREVIEW_RENDER` ile `target/kompoz-previews/` içine çalıştırır. Bir paketin önizlemelerini çizmek için bir programı olmalıdır; bir kitaplığın önizlemelerini onu kullanan bir program çizer.
+
+- **VS Code**: *KompozR: Show Previews* (düzenleyicinin başlık çubuğundaki düğme) bölmeyi düzenleyicinin yanında açar. Düzenleyiciyi dosyadan dosyaya izler; bir önizlemenin adı sizi satırına götürür; *Refresh* onları yeniden çizer. `kompozr.previews.onSave` kayıtta çizmeyi kapatır.
+- **RustRover ve CLion**: *KompozR Previews* araç penceresi (Tools, Show KompozR Previews), aynısı.
+- **Kate**: `kompoz-lsp --kate` bir dış araç ekler, *KompozR Preview* (Tools, External Tools, KompozR): belgenin önizlemelerini çizer ve imlecin içinde olduğunu resim görüntüleyicinizde açar. Komut satırında: `kompoz-lsp --preview src/counter.rs --line 42`.
+
+Önizlemeler çizilirken sonuncular yerinde kalır; bir derlemenin hataları ya da bir önizlemenin neden çizilemediği onların yerinde gösterilir.
+
+## Nasıl bulunurlar
+
+`#[preview]`, programın bağlayıcının bağladığı her crate'ten topladığı bir bölümüne küçük bir kayıt koyar: Linux ve Android'de `kompoz_previews` (ELF, `__start_` ile `__stop_` arasında okunur), macOS'ta `__DATA,__kompozprev`, Windows'ta `.kpzprev$a` ile `.kpzprev$z` arasındaki `.kpzprev$m`. `main`'den önce hiçbir şey çalışmaz ve hiçbir şey elle kaydedilmez. Böyle bölümleri olmayan web'de her kayıt modülden dışa aktarılır ve sayfa onları listeler. Programın kullanmadığı bir crate bağlanmaz; onun önizlemeleri de orada olmaz.

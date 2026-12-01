@@ -10,10 +10,14 @@
 //! ```
 
 mod app_core;
+// (stage 16 T1: hot restart's side in the app, `cargo xtask dev`)
+mod dev;
 pub mod entry;
 mod event;
 pub mod menu_bar;
 mod platform;
+// (stage 16 T1: KOMPOZ_PREVIEW, the previews' PNGs)
+pub mod preview;
 mod profile;
 pub mod regions;
 mod script;
@@ -182,8 +186,20 @@ impl App {
         self.run_content(AppContent::Application(Rc::new(content)))
     }
 
-    /// Runs `content` as [`run`](App::run) does (headless, or on the first display platform that can).
+    /// Runs `content` as [`run`](App::run) does (headless, or on the first display platform that can); a preview
+    /// instead where `KOMPOZ_PREVIEW` names one ([`preview`]).
     pub fn run_content(self, content: AppContent) -> ExitCode {
+        // (stage 16 T1) A preview instead of the app (`KOMPOZ_PREVIEW`), or the previews listed or drawn.
+        let (config, content) = match preview::intercept(&self.config) {
+            Some(Ok((config, preview))) => (config, preview),
+            Some(Err(code)) => return code,
+            None => (self.config, content),
+        };
+        App { config }.run_now(content)
+    }
+
+    /// Runs `content` as it is (no preview instead).
+    fn run_now(self, content: AppContent) -> ExitCode {
         if crate::headless::headless_requested() {
             return crate::headless::run_headless(&self.config, content);
         }

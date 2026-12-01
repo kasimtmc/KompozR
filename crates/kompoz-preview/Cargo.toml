@@ -1,0 +1,31 @@
+[package]
+name = "kompoz-preview"
+description = "KompozR's previews (Compose's @Preview): #[preview] composables gathered by the linker into a section of their own (ELF, Mach-O, PE; exports on the web), shown with their configuration (size, background, dark theme, font scale, locale, device)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-macros = { path = "../kompoz-macros" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-ui = { path = "../kompoz-ui" }
+
+# (the web has no sections a module reads: the page's glue lists the previews' exports)
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+kompoz-web = { path = "../kompoz-web" }
+
+[dev-dependencies]
+# (previews of another crate: the registry gathers several crates' sections)
+kompoz-preview-fixture = { path = "fixture" }
+kompoz-test = { path = "../kompoz-test" }
+
+# The registry and what a preview shows: one thread, in sequence.
+[[test]]
+name = "previews"
+harness = false

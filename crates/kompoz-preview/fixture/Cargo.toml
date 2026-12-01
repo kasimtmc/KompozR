@@ -1,0 +1,24 @@
+[package]
+name = "kompoz-preview-fixture"
+description = "kompoz-preview's tests' fixture: previews in a crate of their own (the registry gathers several crates'), and a program showing them (kompoz-lsp's preview tests render them)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-foundation = { path = "../../kompoz-foundation" }
+kompoz-graphics = { path = "../../kompoz-graphics" }
+kompoz-platform = { path = "../../kompoz-platform" }
+kompoz-preview = { path = ".." }
+kompoz-runtime = { path = "../../kompoz-runtime" }
+kompoz-text = { path = "../../kompoz-text" }
+kompoz-ui = { path = "../../kompoz-ui" }
+
+[[bin]]
+name = "preview-fixture"
+path = "src/main.rs"

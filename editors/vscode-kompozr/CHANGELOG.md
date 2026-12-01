@@ -1,5 +1,13 @@
 # Changes
 
+## 0.2.0
+
+- The preview pane: **KompozR: Show Previews** (the editor title bar's button on Rust and Kotlin files) shows the
+  source's previews (`#[preview]`, Kotlin's `@Preview`) beside it, as `kompoz-lsp` draws them into PNGs each time it
+  is saved (its `kompoz/previews` notification), following the editor from source to source; a preview's name goes
+  to its line, **Refresh** draws them again; a build's errors are shown in their place. `kompozr.previews.onSave`
+  (on): drawn on each save, else only when the pane asks.
+
 ## 0.1.1
 
 - `kompoz-lsp` not found is said in a notification, naming where it was looked for and how to install it

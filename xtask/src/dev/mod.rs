@@ -1,0 +1,485 @@
+//! `cargo xtask dev`: hot restart. The app's sources are watched ([`watch`]); each time they change (a burst of
+//! changes debounced into one) the app is rebuilt and, if the build succeeds, the running app ends as its user
+//! closing it would and the new build starts in its place, with the state it saved (Compose's saved state:
+//! `remember_saveable`, `rememberSaveable`, a ViewModel's `SavedStateHandle`, the navigation's back stack) and its
+//! window where it was. A failed build's errors are cargo's, in the terminal; the old app goes on running.
+//!
+//! ```text
+//! cargo xtask dev [desktop] -p <package> [--bin <name>] [--release] [--headless] [--polling] [-- <app's args>…]
+//!     the app on this computer: KOMPOZ_STATE_FILE and KOMPOZ_WINDOW_FILE in target/kompoz-dev/<package>/ (fresh at
+//!     each `dev`), the restart asked on the app's standard input (KOMPOZ_DEV_CONTROL=stdin: kompoz-platform's
+//!     app/dev.rs); on Windows a copy of the program runs (the build can't replace a running one there)
+//! cargo xtask dev web -p <package> [--bin <name>] [--release] [--port <n>] [--polling]
+//!     the app built for the web and served (`cargo xtask web serve`'s page), the page reloading at each build;
+//!     the app's state kept in the tab's sessionStorage across the reload, as the web platform keeps it across any
+//! cargo xtask dev android -p <package> [--serial <device>] [--polling]
+//!     the app's APK (the showcase's Gradle project with -Pkompozr.crate=<package>, for the device's ABI) built and
+//!     installed, then at each change of the Rust its library alone rebuilt (cargo-ndk), pushed into the debuggable
+//!     app's files (KompozActivity loads it there first) and the activity restarted through a process death (HOME,
+//!     `am kill`, started again: Android's saved state restores it, as after any process death); a change of the
+//!     Gradle project's own files (its Kotlin, manifest, resources) builds and installs the APK again
+//! ```
+//!
+//! What is watched: the workspace's packages' directories (`cargo metadata`), without their build output; the
+//! Gradle project too for Android. `--polling`: the files looked at twice a second instead of the system's events.
+
+mod android;
+pub mod watch;
+
+use crate::web::{self, DevBuilds, Message, app_of, artifact, build_dist};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+use watch::{Debounced, watcher};
+
+const USAGE: &str = "usage: cargo xtask dev [desktop|web|android] -p <package> [--bin <name>] [--release] \
+                     [--headless] [--port <n>] [--serial <device>] [--polling] [-- <app's args>…]";
+
+/// How long changes must stop coming before a rebuild.
+const QUIET: Duration = Duration::from_millis(300);
+
+/// `cargo xtask dev`'s options.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Options {
+    pub target: String,
+    pub package: Option<String>,
+    pub bin: Option<String>,
+    pub release: bool,
+    pub headless: bool,
+    pub polling: bool,
+    pub port: u16,
+    pub serial: Option<String>,
+    pub app_args: Vec<String>,
+}
+
+impl Options {
+    pub fn parse(args: &[&str]) -> Result<Options, String> {
+        let mut o = Options { target: "desktop".into(), port: 8765, ..Options::default() };
+        let mut it = args.iter().copied();
+        let mut first = true;
+        while let Some(arg) = it.next() {
+            let mut value = || it.next().map(str::to_string).ok_or(format!("dev: {arg} wants a value"));
+            match arg {
+                "desktop" | "web" | "android" if first => o.target = arg.to_string(),
+                "-p" | "--package" => o.package = Some(value()?),
+                "--bin" => o.bin = Some(value()?),
+                "--release" => o.release = true,
+                "--headless" => o.headless = true,
+                "--polling" => o.polling = true,
+                "--port" => {
+                    let v = value()?;
+                    o.port = v.parse().map_err(|_| format!("dev: --port {v}: not a port"))?;
+                }
+                "--serial" => o.serial = Some(value()?),
+                "--" => {
+                    o.app_args = it.by_ref().map(str::to_string).collect();
+                }
+                other => return Err(format!("dev: {other}?\n{USAGE}")),
+            }
+            first = false;
+        }
+        Ok(o)
+    }
+
+    fn package(&self) -> Result<&str, String> {
+        self.package.as_deref().ok_or_else(|| format!("dev: which package (-p)?\n{USAGE}"))
+    }
+}
+
+pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
+    let o = Options::parse(args)?;
+    match o.target.as_str() {
+        "web" => web_session(workspace, &o),
+        "android" => android::session(workspace, &o),
+        _ => desktop_session(workspace, &o),
+    }
+}
+
+/// The directories watched: the workspace's packages' (their sources, manifests, resources).
+pub fn watched_dirs(workspace: &Path) -> Result<Vec<PathBuf>, String> {
+    let out = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .current_dir(workspace)
+        .args(["metadata", "--format-version", "1", "--no-deps", "--offline"])
+        .stderr(Stdio::inherit())
+        .output()
+        .map_err(|e| format!("cargo metadata: {e}"))?;
+    if !out.status.success() {
+        return Err("cargo metadata failed".into());
+    }
+    let mut dirs = manifest_dirs(&String::from_utf8_lossy(&out.stdout));
+    dirs.sort();
+    // (a package inside another's directory is watched with it)
+    let mut kept: Vec<PathBuf> = Vec::new();
+    for d in dirs {
+        if !kept.iter().any(|k| d.starts_with(k)) {
+            kept.push(d);
+        }
+    }
+    Ok(kept)
+}
+
+/// The directories of the packages `cargo metadata`'s JSON lists (their `manifest_path`s').
+fn manifest_dirs(json: &str) -> Vec<PathBuf> {
+    manifest_paths(json).iter().filter_map(|p| Path::new(p).parent().map(Path::to_path_buf)).collect()
+}
+
+/// The `manifest_path`s of `cargo metadata`'s JSON, unescaped.
+fn manifest_paths(json: &str) -> Vec<String> {
+    let key = "\"manifest_path\":\"";
+    let mut dirs = Vec::new();
+    let mut rest = json;
+    while let Some(at) = rest.find(key) {
+        rest = &rest[at + key.len()..];
+        let mut path = String::new();
+        let mut chars = rest.chars();
+        while let Some(c) = chars.next() {
+            match c {
+                '"' => break,
+                '\\' => match chars.next() {
+                    Some('n') => path.push('\n'),
+                    Some('t') => path.push('\t'),
+                    Some(other) => path.push(other),
+                    None => break,
+                },
+                c => path.push(c),
+            }
+        }
+        dirs.push(path);
+    }
+    dirs
+}
+
+/// The changes the session waits on.
+fn start_watching(workspace: &Path, o: &Options, extra: &[PathBuf]) -> Result<Debounced, String> {
+    let mut dirs = watched_dirs(workspace)?;
+    dirs.extend(extra.iter().filter(|d| d.is_dir()).cloned());
+    let (debounced, backend) = watcher(&dirs, o.polling, QUIET);
+    println!(
+        "dev: watching {} directories ({})",
+        dirs.len(),
+        match backend {
+            watch::Backend::Events => "the system's file events",
+            watch::Backend::Polling => "polling",
+        }
+    );
+    Ok(debounced)
+}
+
+/// What changed, said in a line.
+fn said(paths: &[PathBuf], workspace: &Path) -> String {
+    let names: Vec<String> =
+        paths.iter().take(3).map(|p| p.strip_prefix(workspace).unwrap_or(p).display().to_string()).collect();
+    let more = if paths.len() > 3 { format!(" and {} more", paths.len() - 3) } else { String::new() };
+    format!("{}{more}", names.join(", "))
+}
+
+// ---- The desktop ----
+
+/// The app's program built; its path (cargo's diagnostics in the terminal).
+fn build_desktop(workspace: &Path, o: &Options) -> Result<PathBuf, String> {
+    let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+    cargo
+        .current_dir(workspace)
+        .args(["build", "-p", o.package()?, "--message-format=json-render-diagnostics"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+    if let Some(bin) = &o.bin {
+        cargo.args(["--bin", bin]);
+    }
+    if o.release {
+        cargo.arg("--release");
+    }
+    artifact(cargo, "the build")
+}
+
+/// The app as it runs: its process, and its standard input (the tool's requests).
+pub struct Running {
+    child: Child,
+    stdin: Option<ChildStdin>,
+}
+
+impl Running {
+    /// `program` started with `args` and `env`, asked to end through its standard input; its output the terminal's.
+    pub fn start(program: &Path, args: &[String], env: &[(&str, String)]) -> Result<Running, String> {
+        let mut command = Command::new(program);
+        command.args(args).stdin(Stdio::piped()).env("KOMPOZ_DEV_CONTROL", "stdin");
+        for (name, value) in env {
+            command.env(name, value);
+        }
+        let mut child = command.spawn().map_err(|e| format!("{}: {e}", program.display()))?;
+        let stdin = child.stdin.take();
+        Ok(Running { child, stdin })
+    }
+
+    /// Its end, if it has ended (its user closed it).
+    pub fn ended(&mut self) -> Option<ExitStatus> {
+        self.child.try_wait().ok().flatten()
+    }
+
+    /// Ends it as its user closing it would (`quit`: its state written), waiting `timeout` for it; then killed.
+    pub fn stop(mut self, timeout: Duration) -> Option<ExitStatus> {
+        if let Some(mut stdin) = self.stdin.take() {
+            let _ = stdin.write_all(b"quit\n");
+            let _ = stdin.flush();
+        }
+        let until = Instant::now() + timeout;
+        while Instant::now() < until {
+            if let Some(status) = self.ended() {
+                return Some(status);
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        println!("dev: the app didn't end in {timeout:?}: killed (its state not saved)");
+        let _ = self.child.kill();
+        self.child.wait().ok()
+    }
+}
+
+/// Where a session keeps the app's state between its builds: target/kompoz-dev/<package>/, emptied.
+fn session_dir(workspace: &Path, package: &str) -> Result<PathBuf, String> {
+    let dir = workspace.join("target").join("kompoz-dev").join(package);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    Ok(dir)
+}
+
+/// The program to run: the build's (Windows: a copy, `n`th, which the next build doesn't need to replace).
+fn runnable(built: &Path, dir: &Path, n: u32) -> Result<PathBuf, String> {
+    if !cfg!(windows) {
+        return Ok(built.to_path_buf());
+    }
+    let copy = dir.join(format!("run-{n}-{}", built.file_name().map(|f| f.to_string_lossy()).unwrap_or_default()));
+    std::fs::copy(built, &copy).map_err(|e| format!("{}: {e}", copy.display()))?;
+    // (the one before, no longer running)
+    if n > 0
+        && let Ok(entries) = std::fs::read_dir(dir)
+    {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.starts_with("run-") && !name.starts_with(&format!("run-{n}-")) {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+    Ok(copy)
+}
+
+/// The app's environment in a session: its saved state's and its windows' files.
+pub fn session_env(dir: &Path, headless: bool) -> Vec<(&'static str, String)> {
+    let mut env = vec![
+        ("KOMPOZ_STATE_FILE", dir.join("state").to_string_lossy().into_owned()),
+        ("KOMPOZ_WINDOW_FILE", dir.join("windows").to_string_lossy().into_owned()),
+    ];
+    if headless {
+        env.push(("KOMPOZ_HEADLESS", "1".into()));
+    }
+    env
+}
+
+fn desktop_session(workspace: &Path, o: &Options) -> Result<(), String> {
+    let package = o.package()?.to_string();
+    let dir = session_dir(workspace, &package)?;
+    let env = session_env(&dir, o.headless);
+    let changes = start_watching(workspace, o, &[])?;
+    let mut app: Option<Running> = None;
+    let mut starts = 0u32;
+    let mut build = true;
+    loop {
+        if build {
+            build = false;
+            println!("dev: building {package}…");
+            let started = Instant::now();
+            match build_desktop(workspace, o) {
+                Ok(built) => {
+                    if let Some(old) = app.take() {
+                        old.stop(Duration::from_secs(10));
+                    }
+                    let program = runnable(&built, &dir, starts)?;
+                    app = Some(Running::start(&program, &o.app_args, &env)?);
+                    starts += 1;
+                    println!(
+                        "dev: {} ({:.1} s){}",
+                        if starts == 1 { "started" } else { "restarted, its state kept" },
+                        started.elapsed().as_secs_f32(),
+                        if starts == 1 { "; save a source to restart it (Ctrl+C: done)" } else { "" }
+                    );
+                }
+                Err(_) => {
+                    println!(
+                        "dev: the build failed (cargo's errors above){}",
+                        if app.is_some() { "; the app goes on as it was" } else { "" }
+                    );
+                }
+            }
+        }
+        match changes.next(Duration::from_millis(250)) {
+            Ok(Some(paths)) => {
+                println!("dev: changed: {}", said(&paths, workspace));
+                build = true;
+            }
+            Ok(None) => {}
+            Err(()) => return Err("dev: the watcher stopped".into()),
+        }
+        if let Some(running) = app.as_mut()
+            && let Some(status) = running.ended()
+        {
+            println!("dev: the app ended ({status}); the next change starts it again (Ctrl+C: done)");
+            app = None;
+        }
+    }
+}
+
+// ---- The web ----
+
+fn web_session(workspace: &Path, o: &Options) -> Result<(), String> {
+    let package = o.package()?;
+    let name = match &o.bin {
+        Some(bin) => format!("{package}:{bin}"),
+        None => package.to_string(),
+    };
+    let app = app_of(&name);
+    let changes = start_watching(workspace, o, &[])?;
+    let dist = loop {
+        match build_dist(workspace, &app, o.release) {
+            Ok(dist) => break dist,
+            Err(_) => {
+                println!("dev: the build failed (cargo's errors above); the next change builds it again");
+                while changes.next(Duration::from_secs(3600)).map_err(|()| "dev: the watcher stopped")?.is_none() {}
+            }
+        }
+    };
+    let builds = Arc::new(DevBuilds::default());
+    let listener =
+        std::net::TcpListener::bind(("127.0.0.1", o.port)).map_err(|e| format!("dev: port {}: {e}", o.port))?;
+    let (sender, messages) = std::sync::mpsc::channel();
+    {
+        let (dist, builds) = (dist.clone(), builds.clone());
+        std::thread::spawn(move || web::serve_with(listener, dist.clone(), dist, sender, Some(builds)));
+    }
+    std::thread::spawn(move || {
+        for message in messages {
+            if let Message::Line(line) = message {
+                println!("{line}");
+            }
+        }
+    });
+    println!("dev: http://127.0.0.1:{}/ — reloaded at each build, its state kept (Ctrl+C: done)", o.port);
+    loop {
+        let Some(paths) = changes.next(Duration::from_secs(3600)).map_err(|()| "dev: the watcher stopped")? else {
+            continue;
+        };
+        println!("dev: changed: {}", said(&paths, workspace));
+        match build_dist(workspace, &app, o.release) {
+            Ok(_) => {
+                builds.failed.store(false, Ordering::SeqCst);
+                let n = builds.build.fetch_add(1, Ordering::SeqCst) + 1;
+                println!("dev: build {n}: the page reloads");
+            }
+            Err(_) => {
+                builds.failed.store(true, Ordering::SeqCst);
+                println!("dev: the build failed (cargo's errors above); the page goes on as it was");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_as_written() {
+        let o = Options::parse(&["web", "-p", "counter", "--port", "9000", "--polling"]).unwrap();
+        assert_eq!((o.target.as_str(), o.package.as_deref(), o.port, o.polling), ("web", Some("counter"), 9000, true));
+        let o = Options::parse(&["-p", "showcase", "--bin", "showcase", "--", "kompoz://places", "--x"]).unwrap();
+        assert_eq!(o.target, "desktop");
+        assert_eq!(o.app_args, ["kompoz://places", "--x"]);
+        assert!(Options::parse(&["-p"]).is_err());
+        assert!(Options::parse(&["-p", "a", "web"]).is_err());
+        assert!(Options::parse(&["desktop"]).unwrap().package().is_err());
+    }
+
+    #[test]
+    fn packages_from_cargo_metadata() {
+        let json = r#"{"packages":[{"name":"a","manifest_path":"/w/crates/a/Cargo.toml"},{"name":"b","manifest_path":"C:\\w\\b\\Cargo.toml"}]}"#;
+        assert_eq!(manifest_dirs(json)[0], PathBuf::from("/w/crates/a"));
+        assert_eq!(manifest_paths(json)[1], "C:\\w\\b\\Cargo.toml");
+    }
+
+    /// A GET of `path` from the server at `port`: its body.
+    fn get(port: u16, path: &str) -> String {
+        use std::io::Read;
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(stream, "GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n").unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        answer.split_once("\r\n\r\n").map(|(_, body)| body.to_string()).unwrap_or_default()
+    }
+
+    /// The web session's server: its page asks for the next build and reloads at it.
+    #[test]
+    fn the_page_waits_for_the_next_build() {
+        let dist = std::env::current_dir()
+            .unwrap()
+            .join("../target/xtask-tests")
+            .join(format!("web-dev-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dist);
+        std::fs::create_dir_all(&dist).unwrap();
+        std::fs::write(dist.join("index.html"), "<html><body><canvas></canvas></body></html>").unwrap();
+        let builds = Arc::new(DevBuilds::default());
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (sender, _messages) = std::sync::mpsc::channel();
+        {
+            let (dist, builds) = (dist.clone(), builds.clone());
+            std::thread::spawn(move || web::serve_with(listener, dist.clone(), dist, sender, Some(builds)));
+        }
+        let page = get(port, "/");
+        assert!(page.contains("/kompoz-dev/build?since=") && page.ends_with("</body></html>"), "{page}");
+        assert_eq!(get(port, "/kompoz-dev/build?since=-1"), r#"{"build":0,"failed":false}"#);
+        // The page's ask waits until the next build.
+        let later = builds.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            later.failed.store(true, Ordering::SeqCst);
+            later.build.fetch_add(1, Ordering::SeqCst);
+        });
+        let started = Instant::now();
+        assert_eq!(get(port, "/kompoz-dev/build?since=0"), r#"{"build":1,"failed":true}"#);
+        assert!(started.elapsed() >= Duration::from_millis(300));
+        std::fs::remove_dir_all(&dist).unwrap();
+    }
+
+    /// The app's side of a restart, with a stand-in for an app (a shell that saves what it was told at `quit`): ended
+    /// through its input, its "state" there for the next one.
+    #[cfg(unix)]
+    #[test]
+    fn a_restart_asks_the_app_to_end_and_its_state_is_there_for_the_next() {
+        let dir = std::env::current_dir()
+            .unwrap()
+            .join("../target/xtask-tests")
+            .join(format!("restart-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let env = session_env(&dir, true);
+        let script = "read line; if [ \"$line\" = quit ] && [ \"$KOMPOZ_DEV_CONTROL\" = stdin ]; then \
+                      echo \"$(cat \"$KOMPOZ_STATE_FILE\" 2>/dev/null)+1\" > \"$KOMPOZ_STATE_FILE\"; fi";
+        let args = vec!["-c".to_string(), script.to_string()];
+        for _ in 0..3 {
+            let app = Running::start(Path::new("/bin/sh"), &args, &env).unwrap();
+            let status = app.stop(Duration::from_secs(10)).unwrap();
+            assert!(status.success());
+        }
+        assert_eq!(std::fs::read_to_string(dir.join("state")).unwrap().trim(), "+1+1+1");
+        // One that doesn't end is killed.
+        let stubborn =
+            Running::start(Path::new("/bin/sh"), &["-c".into(), "trap '' TERM; sleep 30".into()], &env).unwrap();
+        let started = Instant::now();
+        let status = stubborn.stop(Duration::from_millis(300)).unwrap();
+        assert!(!status.success() && started.elapsed() < Duration::from_secs(10));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

@@ -197,7 +197,7 @@ pub(crate) fn sdk() -> PathBuf {
 }
 
 /// The Gradle project.
-fn project(workspace: &Path) -> PathBuf {
+pub(crate) fn project(workspace: &Path) -> PathBuf {
     workspace.join("examples/showcase/android")
 }
 

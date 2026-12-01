@@ -32,6 +32,14 @@
 //!                                the Counter's and the showcase's scripted shots in a headless browser against
 //!                                their headless native runs' (web.rs)
 //! cargo xtask tzdata [--check]   the web's time zone database from /usr/share/zoneinfo (tzdata.rs)
+//! cargo xtask dev [desktop|web|android] -p <package> [--bin <name>] [--release] [--headless] [--port <n>]
+//!                [--serial <device>] [--polling] [-- <app's args>…]
+//!                                hot restart: the app's sources watched, the app rebuilt and started again at each
+//!                                change, its saved state and its window's place kept; on the web the page reloaded,
+//!                                on Android the library pushed and the activity brought back (dev/)
+//! cargo xtask preview -p <package> [--bin <name>] [list | <preview> | render <dir> [--file <source>]]
+//!                                a program's previews (#[preview], Kotlin's @Preview) listed, one opened in a
+//!                                window, or drawn into PNGs (preview.rs)
 //! cargo xtask windows-dist <package> [--target <triple>] [--include <path>]… [--lavapipe <dir>]
 //!                                [--vulkan-loader <dll>] [--no-software-driver] …
 //!                                an app laid out as a folder to ship for Windows: its program, its files, Mesa's
@@ -57,6 +65,7 @@ mod android;
 mod api_index;
 mod compose_l10n;
 mod compose_ui_strings;
+mod dev;
 mod jar;
 mod kotlin_index;
 mod material3_strings;
@@ -66,6 +75,7 @@ mod new;
 mod package;
 mod pe;
 mod png;
+mod preview;
 mod sha256;
 mod shaders;
 mod tzdata;
@@ -87,7 +97,9 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      android for its usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox] \
                      [--gpu] [--release] [apps…] | cargo xtask tzdata [--check] | cargo xtask windows-dist \
                      <package> … (cargo xtask windows-dist for its usage) | cargo xtask package \
-                     linux|windows|macos|android|web … | cargo xtask new <name> [--kotlin|--rust] [--path <dir>] …";
+                     linux|windows|macos|android|web … | cargo xtask new <name> [--kotlin|--rust] [--path <dir>] … | \
+                     cargo xtask dev [desktop|web|android] -p <package> … | cargo xtask preview -p <package> \
+                     [list | <preview> | render <dir>]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -117,6 +129,8 @@ fn main() -> ExitCode {
         ["windows-dist", rest @ ..] => windows_dist::run(&workspace(), rest),
         ["package", rest @ ..] => package::run(&workspace(), rest),
         ["new", rest @ ..] => new::run(&workspace(), rest),
+        ["dev", rest @ ..] => dev::run(&workspace(), rest),
+        ["preview", rest @ ..] => preview::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {
             println!("{USAGE}");
             Ok(())

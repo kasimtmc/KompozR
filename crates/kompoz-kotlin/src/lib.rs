@@ -44,6 +44,8 @@ pub struct Paths {
     pub text: TokenStream,
     pub ui: TokenStream,
     pub foundation: TokenStream,
+    /// kompoz-preview (`@Preview`).
+    pub preview: TokenStream,
 }
 
 impl Paths {
@@ -56,6 +58,7 @@ impl Paths {
             text: quote!(::#name::text),
             ui: quote!(::#name::ui),
             foundation: quote!(::#name::foundation),
+            preview: quote!(::#name::preview),
         }
     }
 }
@@ -70,6 +73,7 @@ impl Default for Paths {
             text: quote!(::kompoz_text),
             ui: quote!(::kompoz_ui),
             foundation: quote!(::kompoz_foundation),
+            preview: quote!(::kompoz_preview),
         }
     }
 }

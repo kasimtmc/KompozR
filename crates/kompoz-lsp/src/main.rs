@@ -5,6 +5,7 @@
 //! kompoz-lsp [--lsp] [--rust-analyzer PATH | --no-rust-analyzer] [--shadow-rust-analyzer PATH | --no-shadow]
 //!            [rust-analyzer's arguments…]
 //! kompoz-lsp --kate
+//! kompoz-lsp --preview FILE [--line N | --line0 N]
 //! ```
 
 use kompoz_lsp::server::{self, Config};
@@ -13,6 +14,7 @@ const USAGE: &str = "\
 usage: kompoz-lsp [--lsp] [--rust-analyzer PATH | --no-rust-analyzer] [--shadow-rust-analyzer PATH | --no-shadow]
                   [rust-analyzer's arguments...]
        kompoz-lsp --kate
+       kompoz-lsp --preview FILE [--line N | --line0 N]
 
   (no option), --lsp       the language server, on stdin/stdout: the Kotlin of kompoz! blocks and .kt files its own,
                            the Rust rust-analyzer's (the toolchain's, started when first needed)
@@ -23,7 +25,10 @@ usage: kompoz-lsp [--lsp] [--rust-analyzer PATH | --no-rust-analyzer] [--shadow-
                            the Rust it becomes; default: --rust-analyzer's, else rust-analyzer on PATH), started when
                            a package using KompozR has Kotlin open
   --no-shadow              no shadow project
-  --kate                   Kate's highlighting for KompozR and this server in its LSP client's settings
+  --kate                   Kate's highlighting for KompozR, this server in its LSP client's settings, and its
+                           KompozR Preview command
+  --preview FILE           FILE's previews (#[preview], @Preview) drawn into PNGs by its package's program, the one
+                           at the line (1-based; --line0: 0-based, Kate's) opened in the system's image viewer
   --version, --help
 ";
 
@@ -38,6 +43,30 @@ fn main() {
                 match kompoz_lsp::kate::install(&exe) {
                     Ok(done) => {
                         print!("{done}");
+                        return;
+                    }
+                    Err(e) => {
+                        eprintln!("kompoz-lsp: {e}");
+                        std::process::exit(1);
+                    }
+                }
+            }
+            "--preview" => {
+                let file = args.next().unwrap_or_default();
+                let rest: Vec<String> = args.by_ref().collect();
+                let line = match rest.as_slice() {
+                    [flag, n] if flag == "--line" => n.parse::<u32>().ok(),
+                    [flag, n] if flag == "--line0" => n.parse::<u32>().ok().map(|n| n + 1),
+                    [n] => n.parse::<u32>().ok(),
+                    _ => None,
+                };
+                if file.is_empty() {
+                    eprint!("kompoz-lsp: --preview takes a file\n{USAGE}");
+                    std::process::exit(2);
+                }
+                match kompoz_lsp::preview::open_command(std::path::Path::new(&file), line) {
+                    Ok(said) => {
+                        print!("{said}");
                         return;
                     }
                     Err(e) => {

@@ -3,11 +3,14 @@
 // into Rust's for kompoz!), and kompoz-lsp, KompozR's language server, answers for it: the generator's errors on
 // the Kotlin's lines (rustc's too, through its shadow-project bridge), hovers, completion, going to definitions.
 // In front of the toolchain's rust-analyzer it answers for the Rust around it as well, unless the rust-analyzer
-// extension is installed, which then keeps the Rust (kompozr.rustAnalyzer.mode).
+// extension is installed, which then keeps the Rust (kompozr.rustAnalyzer.mode). The preview pane (previewPanel.ts)
+// shows a source's previews (#[preview], @Preview) as kompoz-lsp draws them on each save.
 
 import * as path from "path";
 import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions, State } from "vscode-languageclient/node";
+import { PreviewsMessage } from "./preview";
+import { PreviewPanel } from "./previewPanel";
 import { findServer, notFoundMessage, onPath, proxiesRust, RustAnalyzerMode, serverArguments, startsServer } from "./server";
 
 const rustAnalyzerExtension = "rust-lang.rust-analyzer";
@@ -16,6 +19,7 @@ let toldMissing = false;  // (kompoz-lsp not found: said once, again after the s
 let starting: Promise<void> | undefined;
 let output: vscode.OutputChannel;
 const pending = new Map<string, NodeJS.Timeout>();  // a document's check after its edits, by URI
+const previews = new PreviewPanel(() => client);
 
 export function activate(context: vscode.ExtensionContext): void {
     output = vscode.window.createOutputChannel("KompozR");
@@ -47,6 +51,14 @@ export function activate(context: vscode.ExtensionContext): void {
             if (client && mode() === "auto" && proxying() !== runningProxied) void restart();
         }),
         vscode.commands.registerCommand("kompozr.restartServer", () => restart(true)),
+        vscode.commands.registerCommand("kompozr.showPreview", async () => {
+            const document = vscode.window.activeTextEditor?.document;
+            if (document) check(document);
+            await start(true);
+            previews.show(document);
+        }),
+        vscode.window.onDidChangeActiveTextEditor((editor) => previews.follow(editor)),
+        previews,
         { dispose: () => void client?.stop() },
     );
     vscode.workspace.textDocuments.forEach(check);
@@ -126,6 +138,8 @@ async function startClient(always: boolean): Promise<void> {
             { scheme: "file", language: "kotlin" },
         ],
         outputChannel: output,
+        // (the previews drawn as sources are saved, for the pane: kompoz-lsp's `kompoz/previews`)
+        initializationOptions: { previews: config.get<boolean>("previews.onSave", true) },
     };
     const created = new LanguageClient("kompozr", "KompozR (kompoz-lsp)", server, options);
     created.onDidChangeState((e) => {
@@ -134,6 +148,7 @@ async function startClient(always: boolean): Promise<void> {
     client = created;
     try {
         await created.start();
+        created.onNotification("kompoz/previews", (message: PreviewsMessage) => previews.told(message));
     } catch (error) {
         if (client === created) client = undefined;
         const message = `KompozR: ${command} didn't start (${error instanceof Error ? error.message : error}).`;

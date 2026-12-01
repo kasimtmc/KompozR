@@ -19,6 +19,7 @@ platform = [
     "dep:kompoz-gpu",
     "dep:kompoz-graphics",
     "dep:kompoz-lifecycle",
+    "dep:kompoz-preview",
     "dep:kompoz-runtime",
     "dep:kompoz-text",
     "dep:kompoz-ui",
@@ -47,6 +48,8 @@ kompoz-foundation = { path = "../kompoz-foundation", optional = true }
 kompoz-gpu = { path = "../kompoz-gpu", optional = true }
 kompoz-graphics = { path = "../kompoz-graphics", optional = true }
 kompoz-lifecycle = { path = "../kompoz-lifecycle", optional = true }
+# (stage 16 T1: KOMPOZ_PREVIEW and the previews' PNGs)
+kompoz-preview = { path = "../kompoz-preview", optional = true }
 kompoz-runtime = { path = "../kompoz-runtime", optional = true }
 kompoz-text = { path = "../kompoz-text", optional = true }
 kompoz-ui = { path = "../kompoz-ui", optional = true }

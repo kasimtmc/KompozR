@@ -327,6 +327,8 @@ impl<P: Platform> AppWindows<P> {
     /// (`KOMPOZ_STATE_FILE`).
     pub fn quit(&mut self) {
         while !self.windows.is_empty() {
+            // ((stage 16 T1) each window's place, for hot restart's next build)
+            self.windows[self.windows.len() - 1].core.save_window_geometry();
             self.close(self.windows.len() - 1);
         }
         if self.trays_key.take().is_some() {

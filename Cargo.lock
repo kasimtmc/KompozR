@@ -590,6 +590,7 @@ dependencies = [
  "kompoz-navigationevent",
  "kompoz-placeholder",
  "kompoz-platform",
+ "kompoz-preview",
  "kompoz-ratingbar",
  "kompoz-reorderable",
  "kompoz-resources",
@@ -826,6 +827,7 @@ dependencies = [
 name = "kompoz-lsp"
 version = "0.1.0"
 dependencies = [
+ "kompoz-graphics",
  "kompoz-kotlin",
  "proc-macro2",
  "quote",
@@ -1034,6 +1036,7 @@ dependencies = [
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-lifecycle",
+ "kompoz-preview",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",
@@ -1052,6 +1055,33 @@ dependencies = [
  "windows",
  "windows-core",
  "windows-numerics",
+]
+
+[[package]]
+name = "kompoz-preview"
+version = "0.1.0"
+dependencies = [
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-macros",
+ "kompoz-preview-fixture",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-ui",
+ "kompoz-web",
+]
+
+[[package]]
+name = "kompoz-preview-fixture"
+version = "0.1.0"
+dependencies = [
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-platform",
+ "kompoz-preview",
+ "kompoz-runtime",
+ "kompoz-text",
+ "kompoz-ui",
 ]
 
 [[package]]
@@ -2034,10 +2064,12 @@ dependencies = [
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "miniz_oxide 0.9.1",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+ "windows",
 ]
 
 [[package]]

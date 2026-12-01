@@ -17,6 +17,7 @@ unsafe extern "C" {
     fn page_languages() -> i32;
     fn page_time_zone() -> i32;
     fn page_find(name: *const u8, length: usize) -> u32;
+    fn exports_with_prefix(prefix: *const u8, length: usize) -> i32;
 }
 
 /// A JavaScript object of the glue's table that this value owns: dropped, the table lets go of it (the page's
@@ -128,6 +129,17 @@ pub fn log(level: Level, message: &str) {
 pub fn page_object(name: &str) -> Option<JsObject> {
     // SAFETY: the import reads `name.len()` bytes at its pointer, which are the string's.
     JsObject::from_raw(unsafe { page_find(name.as_ptr(), name.len()) })
+}
+
+/// The addresses the module's exported globals whose names start with `prefix` hold, in the module's order of
+/// exports (each a static's address in the memory, as rustc exports a `#[unsafe(export_name = …)]` static): what a
+/// registry of statics gathered by name reads (kompoz-preview's previews on the web, which has no sections a module
+/// can read). The page reads its own module's exports: no export is called.
+pub fn exported_addresses(prefix: &str) -> Vec<u32> {
+    // SAFETY: the import reads `prefix.len()` bytes at its pointer, which are the string's; it holds the addresses
+    // (4 bytes each, little-endian) as the result and returns their length.
+    let bytes = take_result(unsafe { exports_with_prefix(prefix.as_ptr(), prefix.len()) }).unwrap_or_default();
+    bytes.as_chunks::<4>().0.iter().map(|b| u32::from_le_bytes(*b)).collect()
 }
 
 /// Now on the page's monotonic clock (`performance.now()`), in ns: the clock its events' times are on.

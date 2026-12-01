@@ -44,6 +44,8 @@ mod api_index;
 mod builder;
 mod known;
 mod kotlin_properties;
+// (stage 16 T1: #[preview], Compose's @Preview)
+mod preview;
 // (stage 13 WP-R: compose_resources!)
 mod resources;
 // (stage 13 WP1: #[derive(Saveable)])
@@ -117,6 +119,37 @@ pub fn kompozable(attr: TokenStream, item: TokenStream) -> TokenStream {
     let options = parse_macro_input!(attr as Options);
     let f = parse_macro_input!(item as ItemFn);
     expand_fn(f, Some(options), false).unwrap_or_else(|e| e.to_compile_error()).into()
+}
+
+/// Compose's `@Preview`: the function shown on its own with this configuration (kompoz-preview's docs say what it
+/// takes and does). Repeatable.
+#[proc_macro_attribute]
+pub fn preview(attr: TokenStream, item: TokenStream) -> TokenStream {
+    preview::expand("preview", attr.into(), item.into()).unwrap_or_else(|e| e.to_compile_error()).into()
+}
+
+/// Compose's `@PreviewLightDark`: a light and a dark preview.
+#[proc_macro_attribute]
+pub fn preview_light_dark(attr: TokenStream, item: TokenStream) -> TokenStream {
+    preview::expand("preview_light_dark", attr.into(), item.into()).unwrap_or_else(|e| e.to_compile_error()).into()
+}
+
+/// Compose's `@PreviewFontScale`: previews at font scales 85% to 200%.
+#[proc_macro_attribute]
+pub fn preview_font_scale(attr: TokenStream, item: TokenStream) -> TokenStream {
+    preview::expand("preview_font_scale", attr.into(), item.into()).unwrap_or_else(|e| e.to_compile_error()).into()
+}
+
+/// Compose's `@PreviewScreenSizes`: previews on a phone (both ways), a foldable, a tablet and a desktop.
+#[proc_macro_attribute]
+pub fn preview_screen_sizes(attr: TokenStream, item: TokenStream) -> TokenStream {
+    preview::expand("preview_screen_sizes", attr.into(), item.into()).unwrap_or_else(|e| e.to_compile_error()).into()
+}
+
+/// Compose's `@PreviewDynamicColors`: previews with the dynamic colors of four example wallpapers.
+#[proc_macro_attribute]
+pub fn preview_dynamic_colors(attr: TokenStream, item: TokenStream) -> TokenStream {
+    preview::expand("preview_dynamic_colors", attr.into(), item.into()).unwrap_or_else(|e| e.to_compile_error()).into()
 }
 
 #[proc_macro_attribute]

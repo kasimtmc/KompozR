@@ -109,6 +109,11 @@ pub struct Server {
     /// When the due translations run.
     due: Option<Instant>,
     bridge: Option<Box<dyn Bridge>>,
+    /// (stage 16 T1) The editor shows previews (`initializationOptions.previews`): a saved source's are drawn.
+    previews: bool,
+    /// The source whose previews are being drawn, and those to draw after it (each once).
+    rendering: Option<String>,
+    render_queue: Vec<String>,
 }
 
 /// Runs the server on stdin/stdout until the editor's `exit`; the process's exit code.
@@ -150,6 +155,9 @@ impl Server {
             shut_down: false,
             due: None,
             bridge: None,
+            previews: false,
+            rendering: None,
+            render_queue: Vec::new(),
         }
     }
 
@@ -438,6 +446,7 @@ impl Server {
         match method.as_str() {
             "initialize" => {
                 self.init = m["params"].clone();
+                self.previews = self.init["initializationOptions"]["previews"].as_bool() == Some(true);
                 let caps = capabilities(&self.init);
                 self.respond(
                     &m["id"],
@@ -495,6 +504,17 @@ impl Server {
                     }
                 }
                 self.schedule();
+                if self.previews {
+                    self.previews_saved(&uri);
+                }
+            }
+            // (stage 16 T1) A source's previews drawn now (the panel's refresh): told with `kompoz/previews`.
+            "kompoz/renderPreviews" => {
+                let uri = m["params"]["uri"].str().to_string();
+                self.render_previews(uri);
+                if is_request {
+                    self.respond(&m["id"], Json::Null);
+                }
             }
             "workspace/symbol" => self.workspace_symbol(m),
             _ if method.starts_with("textDocument/") || method == "completionItem/resolve" => {
@@ -510,6 +530,52 @@ impl Server {
             }
         }
         None
+    }
+
+    /// A saved source's previews drawn, if it may have some; else the editor told it has none.
+    fn previews_saved(&mut self, uri: &str) {
+        let text = match self.docs.get(uri) {
+            Some(d) => d.text.clone(),
+            None => crate::doc::uri_to_path(uri).and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default(),
+        };
+        if crate::preview::may_have_previews(&text) {
+            self.render_previews(uri.to_string());
+        } else {
+            let params = crate::preview::notification(
+                uri,
+                &Ok(crate::preview::Previews { program: PathBuf::new(), previews: Vec::new() }),
+            );
+            self.to_editor(rpc::notification("kompoz/previews", params));
+        }
+    }
+
+    /// `uri`'s previews drawn on a thread of their own (after the one being drawn: one source at a time).
+    fn render_previews(&mut self, uri: String) {
+        if self.rendering.is_some() {
+            if !self.render_queue.contains(&uri) {
+                self.render_queue.push(uri);
+            }
+            return;
+        }
+        let Some(path) = crate::doc::uri_to_path(&uri) else { return };
+        self.rendering = Some(uri.clone());
+        self.to_editor(rpc::notification(
+            "kompoz/previews",
+            Json::object([("uri", uri.as_str().into()), ("state", "rendering".into())]),
+        ));
+        let events = self.events.clone();
+        std::thread::spawn(move || {
+            let result = crate::preview::render(&path, None);
+            let params = crate::preview::notification(&uri, &result);
+            let _ = events.send(Event::Call(Box::new(move |s: &mut Server| {
+                s.to_editor(rpc::notification("kompoz/previews", params));
+                s.rendering = None;
+                if !s.render_queue.is_empty() {
+                    let next = s.render_queue.remove(0);
+                    s.render_previews(next);
+                }
+            })));
+        });
     }
 
     fn did_open(&mut self, m: Json) {

@@ -188,6 +188,7 @@ pub(crate) mod names;
 mod object_expr;
 mod operators;
 mod overloads;
+mod preview;
 mod property;
 mod record;
 mod resolve;
@@ -1192,10 +1193,17 @@ impl<'a, 'd> Gen<'a, 'd> {
         } else {
             quote!()
         };
+        // ((stage 16 T1) `@Preview`s: kompoz-preview's attributes)
+        // (a preview is a composable of no type parameters returning nothing whose parameters all have defaults:
+        // `@Preview` elsewhere is taken as Kotlin's compiler takes it, unused)
+        let previewable =
+            kompozable && unit && f.type_params.is_empty() && f.params.iter().all(|p| p.default.is_some());
+        let previews = if previewable { self.preview_attrs(&f.annotations, span) } else { quote!() };
         // ((stage 14 WPB) an `inline fun` taking lambdas: its suspending twin beside it, `jumps`)
         let twin = if self.has_inline_twin(f) { self.inline_twin(f) } else { quote!() };
         quote_spanned! {span=>
             #allow
+            #previews
             #attr
             #vis #asyncness #fn_kw #name #generics (#(#params),*) #ret #body
             #twin

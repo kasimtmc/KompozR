@@ -1,5 +1,12 @@
 # Changes
 
+## 0.2.0
+
+- The KompozR Previews tool window (Tools, Show KompozR Previews): the selected source's previews (`#[preview]`,
+  Kotlin's `@Preview`) as `kompoz-lsp` draws them into PNGs each time it is saved (its `kompoz/previews`
+  notification), following the editor from source to source; a preview's name goes to its line, Refresh draws them
+  again; a build's errors are shown in their place.
+
 ## 0.1.1
 
 - `kompoz-lsp` not found is said in a notification, naming where it was looked for and how to install it

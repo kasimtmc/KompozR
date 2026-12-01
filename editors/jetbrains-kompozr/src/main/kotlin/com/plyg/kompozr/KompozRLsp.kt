@@ -19,11 +19,17 @@ import com.intellij.openapi.util.SystemInfo
 import com.intellij.util.EnvironmentUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.Lsp4jClient
 import com.intellij.platform.lsp.api.LspIntegrationProvider
+import com.intellij.platform.lsp.api.LspServerNotificationsHandler
 import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
+import com.intellij.openapi.components.service
 import com.intellij.psi.PsiFile
+import com.google.gson.JsonObject
+import org.eclipse.lsp4j.jsonrpc.services.JsonNotification
+import org.eclipse.lsp4j.services.LanguageServer
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -98,6 +104,13 @@ private class KompozRLspClientDescriptor(project: Project, private val server: S
         return GeneralCommandLine(listOf(server) + args).withWorkDirectory(project.basePath)
     }
 
+    // (stage 16 T1) The previews drawn as sources are saved (kompoz-lsp's `kompoz/previews`), for the preview pane.
+    override fun createInitializationOptions(): Any = JsonObject().apply { addProperty("previews", true) }
+
+    override fun createLsp4jClient(handler: LspServerNotificationsHandler): Lsp4jClient = KompozRLsp4jClient(handler, project)
+
+    override val lsp4jServerClass: Class<out LanguageServer> = KompozRLanguageServer::class.java
+
     // (by the file's name: in these IDEs a .kt file is a TextMate one, not Kotlin's)
     override fun getLanguageId(file: VirtualFile): String = if (KompozRSources.isKotlin(file)) "kotlin" else "rust"
 
@@ -111,5 +124,34 @@ private class KompozRLspClientDescriptor(project: Project, private val server: S
             override fun getTextAttributesKey(tokenType: String, modifiers: List<String>): TextAttributesKey? =
                 if (tokenType == "decorator") DefaultLanguageHighlighterColors.METADATA else super.getTextAttributesKey(tokenType, modifiers)
         }
+    }
+}
+
+/** kompoz-lsp's own messages to it: `kompoz/renderPreviews { uri }` (a source's previews drawn now). */
+interface KompozRLanguageServer : LanguageServer {
+    @JsonNotification("kompoz/renderPreviews")
+    fun renderPreviews(params: JsonObject)
+}
+
+/** The client side: kompoz-lsp's `kompoz/previews`, handed to the preview pane's service. */
+class KompozRLsp4jClient(handler: LspServerNotificationsHandler, private val project: Project) : Lsp4jClient(handler) {
+    @JsonNotification("kompoz/previews")
+    fun previews(params: JsonObject) {
+        val string = { o: JsonObject, key: String -> o.get(key)?.takeIf { it.isJsonPrimitive }?.asString }
+        val int = { o: JsonObject, key: String -> o.get(key)?.takeIf { it.isJsonPrimitive }?.asInt ?: 0 }
+        val uri = string(params, "uri") ?: return
+        val items = params.getAsJsonArray("previews")?.mapNotNull { e ->
+            val o = e.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+            PreviewItem(
+                id = string(o, "id") ?: "",
+                name = string(o, "name") ?: "",
+                line = int(o, "line"),
+                png = string(o, "png") ?: "",
+                width = int(o, "width"),
+                height = int(o, "height"),
+                error = string(o, "error"),
+            )
+        } ?: emptyList()
+        project.service<KompozRPreviewService>().told(uri, string(params, "state") ?: "done", items, string(params, "error"))
     }
 }

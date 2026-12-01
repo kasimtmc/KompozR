@@ -343,6 +343,13 @@ fn install() {
     assert_eq!(server["command"].array().len(), 2);
     assert_eq!(server["highlightingModeRegex"].str(), "^KompozR$|^Kotlin$");
     assert_eq!(server["documentLanguageId"].as_bool(), Some(false), "no language id");
+    // The previews' external tool: this binary's --preview on the document at its cursor.
+    let tool =
+        std::fs::read_to_string(config.join("kate").join("externaltools").join("KompozR%20Preview.ini")).unwrap();
+    assert!(tool.starts_with("[General]\n"));
+    assert!(tool.contains(&format!("\nexecutable={}\n", exe.to_str().unwrap())), "{tool}");
+    assert!(tool.contains("\narguments=--preview %{Document:FilePath} --line0 %{Document:Cursor:Line}\n"));
+    assert!(tool.contains("\nname=KompozR Preview\n") && tool.contains("\nsave=CurrentDocument\n"));
 
     std::fs::write(&settings, "{ not JSON").unwrap();
     let broken = run();

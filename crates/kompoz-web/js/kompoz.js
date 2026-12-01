@@ -123,6 +123,19 @@ export function coreImports(glue) {
             }
         },
         page_find: (pointer, length) => glue.add(glue.page.get(glue.string(pointer, length))),
+        // The addresses the module's exported globals of a prefix hold (glue.rs's exported_addresses: a registry of
+        // statics by name, as kompoz-preview's on the web), 4 bytes each, little-endian; read, not called.
+        exports_with_prefix: (pointer, length) => {
+            const prefix = glue.string(pointer, length);
+            const addresses = [];
+            for (const [name, value] of Object.entries(glue.instance.exports)) {
+                if (name.startsWith(prefix) && value instanceof WebAssembly.Global) addresses.push(Number(value.value));
+            }
+            const bytes = new Uint8Array(addresses.length * 4);
+            const view = new DataView(bytes.buffer);
+            addresses.forEach((address, i) => view.setUint32(i * 4, address >>> 0, true));
+            return glue.hold(bytes);
+        },
     };
 }
 

@@ -1,7 +1,8 @@
 //! What the compiler says when the Kotlin is wrong, in `kompoz! { … }` and in a `.kt` file (`kompoz_file!`): our
 //! errors (a parse error, what Kotlin itself refuses) at the Kotlin token, a `.kt` file's with its `file:line:column`
 //! in the message; rustc's errors in the Rust the Kotlin becomes on the Kotlin token (a `.kt` file's: at the call);
-//! what Rust's lexer rejects in `kompoz!`, rustc's error and ours saying what to write (or to use a `.kt` file).
+//! what Rust's lexer rejects in `kompoz!`, rustc's error and ours saying what to write (or to use a `.kt` file);
+//! what `#[preview]` refuses, and previews that compile, link and are found.
 
 use std::path::Path;
 
@@ -21,4 +22,6 @@ fn compile_fail() {
     }
     let t = trybuild::TestCases::new();
     t.compile_fail("tests/compile-fail/*.rs");
+    // (stage 16 T1) `#[preview]` and `@Preview` expanded, linked and the program's previews read back.
+    t.pass("tests/preview-pass/*.rs");
 }

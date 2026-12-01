@@ -2,7 +2,7 @@
   "name": "kompozr",
   "displayName": "KompozR",
   "description": "KompozR's UI code in Kotlin's syntax, in kompoz! blocks of Rust sources and in .kt files: kompoz-lsp's language server (in front of rust-analyzer) and highlighting for the Kotlin",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "plyground",
   "icon": "images/icon.png",
   "galleryBanner": {
@@ -119,6 +119,11 @@
           "default": "off",
           "scope": "window",
           "markdownDescription": "The messages between VS Code and `kompoz-lsp`, in the KompozR output channel."
+        },
+        "kompozr.previews.onSave": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Draw a Rust or Kotlin source's previews (`#[preview]`, `@Preview`) each time it is saved: `kompoz-lsp` builds its package's program and draws them headless into PNGs, which the preview pane (**KompozR: Show Previews**) shows. Off: only when the pane asks (its Refresh)."
         }
       }
     },
@@ -127,8 +132,23 @@
         "command": "kompozr.restartServer",
         "title": "Restart kompoz-lsp",
         "category": "KompozR"
+      },
+      {
+        "command": "kompozr.showPreview",
+        "title": "Show Previews",
+        "category": "KompozR",
+        "icon": "$(open-preview)"
       }
-    ]
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "kompozr.showPreview",
+          "when": "resourceLangId == rust || resourceLangId == kotlin",
+          "group": "navigation"
+        }
+      ]
+    }
   },
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --sourcemap",
