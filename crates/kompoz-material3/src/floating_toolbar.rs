@@ -4,8 +4,8 @@
 //! of it as it expands ([`HorizontalFloatingToolbarWithFab`], [`VerticalFloatingToolbarWithFab`]). A scroll behavior
 //! ([`FloatingToolbarDefaults::exit_always_scroll_behavior`]) moves it out of view as the content scrolls forwards
 //! and back as it scrolls back; [`FloatingToolbarDefaultsModifiers::floating_toolbar_vertical_nested_scroll`] expands
-//! and collapses it as a list scrolls. How each kind is made can be replaced below its `Local…Override` (Compose's
-//! experimental component override API).
+//! and collapses it as a list scrolls. (material3 1.6 removed the experimental component override API that
+//! could replace how each kind is made.)
 //!
 //! Compose caches each scheme's default toolbar colors in the scheme; KompozR's [`ColorScheme`] has no such caches
 //! (see `color_scheme.rs`): the defaults are made where they are asked for (the same values).
@@ -34,8 +34,8 @@ use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Dp, IntSize, LayoutDirection, Offset, Shape, lerp_dp};
 use kompoz_runtime::kt::KtFloat;
 use kompoz_runtime::{
-    KompozitionLocal, KompozitionLocalProvider, KotlinProperties, MutableState, Saver, State, derived_state_of,
-    kompozable, kompozable_block, list_saver, mutable_float_state_of, mutable_state_of, named, named_args, remember,
+    KompozitionLocalProvider, KotlinProperties, MutableState, Saver, State, derived_state_of, kompozable,
+    kompozable_block, list_saver, mutable_float_state_of, mutable_state_of, named, named_args, remember,
     remember_keyed, remember_saveable, remember_saveable_with, remember_updated_state,
 };
 use kompoz_ui::input::{FlingFuture, NestedScrollConnection, NestedScrollNode, NestedScrollSource};
@@ -65,8 +65,7 @@ use std::sync::Arc;
 /// its start and end while `expanded` (the content padded to balance its room while they are away). With
 /// `scroll_behavior` it moves as that behavior says (it can't take the keyboard's focus while moved out). A screen
 /// reader is given an action expanding or collapsing it (and while touch exploration is on it stays expanded and
-/// doesn't move). Made by [`LocalHorizontalFloatingToolbarOverride`]'s override
-/// ([`DefaultHorizontalFloatingToolbarOverride`] unless provided).
+/// doesn't move).
 ///
 /// Kotlin: `HorizontalFloatingToolbar(expanded: Boolean, modifier: Modifier = Modifier, colors: FloatingToolbarColors = FloatingToolbarDefaults.standardFloatingToolbarColors(), contentPadding: PaddingValues = FloatingToolbarDefaults.ContentPadding, scrollBehavior: FloatingToolbarScrollBehavior? = null, shape: Shape = FloatingToolbarDefaults.ContainerShape, leadingContent: @Composable (RowScope.() -> Unit)? = null, trailingContent: @Composable (RowScope.() -> Unit)? = null, expandedShadowElevation: Dp = FloatingToolbarDefaults.ContainerExpandedElevation, collapsedShadowElevation: Dp = FloatingToolbarDefaults.ContainerCollapsedElevation, content: @Composable RowScope.() -> Unit)`
 #[kompozable]
@@ -84,7 +83,7 @@ pub fn HorizontalFloatingToolbar(
     #[default(FloatingToolbarDefaults::ContainerCollapsedElevation)] collapsed_shadow_elevation: Dp,
     content: impl Fn() + 'static,
 ) {
-    let scope = HorizontalFloatingToolbarOverrideScope {
+    let scope = HorizontalFloatingToolbarArgs {
         is_expanded: expanded,
         modifier,
         colors,
@@ -97,17 +96,17 @@ pub fn HorizontalFloatingToolbar(
         collapsed_shadow_elevation,
         content: Rc::new(content),
     };
-    LocalHorizontalFloatingToolbarOverride.current().HorizontalFloatingToolbar(&scope);
+    HorizontalFloatingToolbarImpl.HorizontalFloatingToolbar(&scope);
 }
 
-/// The default way a horizontal floating toolbar is made (Compose's experimental
-/// `DefaultHorizontalFloatingToolbarOverride`).
+/// The default way a horizontal floating toolbar is made (until material3 1.6 Compose's experimental
+/// `HorizontalFloatingToolbarImpl`).
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultHorizontalFloatingToolbarOverride;
+struct HorizontalFloatingToolbarImpl;
 
-impl HorizontalFloatingToolbarOverride for DefaultHorizontalFloatingToolbarOverride {
+impl HorizontalFloatingToolbarImpl {
     #[track_caller]
-    fn HorizontalFloatingToolbar(&self, scope: &HorizontalFloatingToolbarOverrideScope) {
+    fn HorizontalFloatingToolbar(&self, scope: &HorizontalFloatingToolbarArgs) {
         let s = scope.clone();
         kompozable_block!({
             let touch_exploration_service_enabled = remember_touch_exploration_service().value();
@@ -158,8 +157,7 @@ fn unfocusable_unless(focusable: bool) -> Modifier {
 /// filled with `colors`' toolbar container color, casting a shadow from `collapsed_shadow_elevation` to
 /// `expanded_shadow_elevation` — grows out beside it, 8 dp from it, as `expanded` turns on (along
 /// `animation_spec`). With `scroll_behavior` both move as it says. A screen reader is given an action expanding or
-/// collapsing it. Made by [`LocalHorizontalFloatingToolbarWithFabOverride`]'s override
-/// ([`DefaultHorizontalFloatingToolbarWithFabOverride`] unless provided).
+/// collapsing it.
 ///
 /// Kotlin: `HorizontalFloatingToolbar(expanded: Boolean, floatingActionButton: @Composable () -> Unit, modifier: Modifier = Modifier, colors: FloatingToolbarColors = FloatingToolbarDefaults.standardFloatingToolbarColors(), contentPadding: PaddingValues = FloatingToolbarDefaults.ContentPadding, scrollBehavior: FloatingToolbarScrollBehavior? = null, shape: Shape = FloatingToolbarDefaults.ContainerShape, floatingActionButtonPosition: FloatingToolbarHorizontalFabPosition = FloatingToolbarHorizontalFabPosition.End, animationSpec: FiniteAnimationSpec<Float> = FloatingToolbarDefaults.animationSpec(), expandedShadowElevation: Dp = FloatingToolbarDefaults.ContainerExpandedElevationWithFab, collapsedShadowElevation: Dp = FloatingToolbarDefaults.ContainerCollapsedElevationWithFab, content: @Composable RowScope.() -> Unit)`
 #[kompozable]
@@ -179,7 +177,7 @@ pub fn HorizontalFloatingToolbarWithFab(
     #[default(FloatingToolbarDefaults::ContainerCollapsedElevationWithFab)] collapsed_shadow_elevation: Dp,
     content: impl Fn() + 'static,
 ) {
-    let scope = HorizontalFloatingToolbarWithFabOverrideScope {
+    let scope = HorizontalFloatingToolbarWithFabArgs {
         is_expanded: expanded,
         floating_action_button: Rc::new(floating_action_button),
         modifier,
@@ -193,17 +191,17 @@ pub fn HorizontalFloatingToolbarWithFab(
         collapsed_shadow_elevation,
         content: Rc::new(content),
     };
-    LocalHorizontalFloatingToolbarWithFabOverride.current().HorizontalFloatingToolbarWithFab(&scope);
+    HorizontalFloatingToolbarWithFabImpl.HorizontalFloatingToolbarWithFab(&scope);
 }
 
-/// The default way a horizontal floating toolbar with a FAB is made (Compose's experimental
-/// `DefaultHorizontalFloatingToolbarWithFabOverride`).
+/// The default way a horizontal floating toolbar with a FAB is made (until material3 1.6 Compose's experimental
+/// `HorizontalFloatingToolbarWithFabImpl`).
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultHorizontalFloatingToolbarWithFabOverride;
+struct HorizontalFloatingToolbarWithFabImpl;
 
-impl HorizontalFloatingToolbarWithFabOverride for DefaultHorizontalFloatingToolbarWithFabOverride {
+impl HorizontalFloatingToolbarWithFabImpl {
     #[track_caller]
-    fn HorizontalFloatingToolbarWithFab(&self, scope: &HorizontalFloatingToolbarWithFabOverrideScope) {
+    fn HorizontalFloatingToolbarWithFab(&self, scope: &HorizontalFloatingToolbarWithFabArgs) {
         let s = scope.clone();
         kompozable_block!({
             let touch_exploration_service_enabled = remember_touch_exploration_service().value();
@@ -239,8 +237,7 @@ impl HorizontalFloatingToolbarWithFabOverride for DefaultHorizontalFloatingToolb
 /// `colors`' toolbar container color, casting a shadow of `expanded_shadow_elevation` or
 /// `collapsed_shadow_elevation`; `leading_content` and `trailing_content` grow out above and below while `expanded`.
 /// With `scroll_behavior` it moves as that behavior says. A screen reader is given an action expanding or
-/// collapsing it. Made by [`LocalVerticalToolbarOverride`]'s override ([`DefaultVerticalFloatingToolbarOverride`]
-/// unless provided).
+/// collapsing it.
 ///
 /// Kotlin: `VerticalFloatingToolbar(expanded: Boolean, modifier: Modifier = Modifier, colors: FloatingToolbarColors = FloatingToolbarDefaults.standardFloatingToolbarColors(), contentPadding: PaddingValues = FloatingToolbarDefaults.ContentPadding, scrollBehavior: FloatingToolbarScrollBehavior? = null, shape: Shape = FloatingToolbarDefaults.ContainerShape, leadingContent: @Composable (ColumnScope.() -> Unit)? = null, trailingContent: @Composable (ColumnScope.() -> Unit)? = null, expandedShadowElevation: Dp = FloatingToolbarDefaults.ContainerExpandedElevation, collapsedShadowElevation: Dp = FloatingToolbarDefaults.ContainerCollapsedElevation, content: @Composable ColumnScope.() -> Unit)`
 #[kompozable]
@@ -258,7 +255,7 @@ pub fn VerticalFloatingToolbar(
     #[default(FloatingToolbarDefaults::ContainerCollapsedElevation)] collapsed_shadow_elevation: Dp,
     content: impl Fn() + 'static,
 ) {
-    let scope = VerticalFloatingToolbarOverrideScope {
+    let scope = VerticalFloatingToolbarArgs {
         is_expanded: expanded,
         modifier,
         colors,
@@ -271,17 +268,17 @@ pub fn VerticalFloatingToolbar(
         collapsed_shadow_elevation,
         content: Rc::new(content),
     };
-    LocalVerticalToolbarOverride.current().VerticalFloatingToolbar(&scope);
+    VerticalFloatingToolbarImpl.VerticalFloatingToolbar(&scope);
 }
 
-/// The default way a vertical floating toolbar is made (Compose's experimental
-/// `DefaultVerticalFloatingToolbarOverride`).
+/// The default way a vertical floating toolbar is made (until material3 1.6 Compose's experimental
+/// `VerticalFloatingToolbarImpl`).
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultVerticalFloatingToolbarOverride;
+struct VerticalFloatingToolbarImpl;
 
-impl VerticalFloatingToolbarOverride for DefaultVerticalFloatingToolbarOverride {
+impl VerticalFloatingToolbarImpl {
     #[track_caller]
-    fn VerticalFloatingToolbar(&self, scope: &VerticalFloatingToolbarOverrideScope) {
+    fn VerticalFloatingToolbar(&self, scope: &VerticalFloatingToolbarArgs) {
         let s = scope.clone();
         kompozable_block!({
             let touch_exploration_service_enabled = remember_touch_exploration_service().value();
@@ -315,8 +312,7 @@ impl VerticalFloatingToolbarOverride for DefaultVerticalFloatingToolbarOverride 
 /// `floating_action_button_position` (bottom or top), 80 dp collapsed, shrinking to 56 dp as `content` — a
 /// scrolling column `content_padding` in, on `shape` filled with `colors`' toolbar container color — grows out
 /// above (or below) it, 8 dp from it, as `expanded` turns on (along `animation_spec`). With `scroll_behavior` both
-/// move as it says. Made by [`LocalVerticalToolbarWithFabOverride`]'s override
-/// ([`DefaultVerticalFloatingToolbarWithFabOverride`] unless provided).
+/// move as it says.
 ///
 /// Kotlin: `VerticalFloatingToolbar(expanded: Boolean, floatingActionButton: @Composable () -> Unit, modifier: Modifier = Modifier, colors: FloatingToolbarColors = FloatingToolbarDefaults.standardFloatingToolbarColors(), contentPadding: PaddingValues = FloatingToolbarDefaults.ContentPadding, scrollBehavior: FloatingToolbarScrollBehavior? = null, shape: Shape = FloatingToolbarDefaults.ContainerShape, floatingActionButtonPosition: FloatingToolbarVerticalFabPosition = FloatingToolbarVerticalFabPosition.Bottom, animationSpec: FiniteAnimationSpec<Float> = FloatingToolbarDefaults.animationSpec(), expandedShadowElevation: Dp = FloatingToolbarDefaults.ContainerExpandedElevationWithFab, collapsedShadowElevation: Dp = FloatingToolbarDefaults.ContainerCollapsedElevationWithFab, content: @Composable ColumnScope.() -> Unit)`
 #[kompozable]
@@ -336,7 +332,7 @@ pub fn VerticalFloatingToolbarWithFab(
     #[default(FloatingToolbarDefaults::ContainerCollapsedElevationWithFab)] collapsed_shadow_elevation: Dp,
     content: impl Fn() + 'static,
 ) {
-    let scope = VerticalFloatingToolbarWithFabOverrideScope {
+    let scope = VerticalFloatingToolbarWithFabArgs {
         is_expanded: expanded,
         floating_action_button: Rc::new(floating_action_button),
         modifier,
@@ -350,17 +346,17 @@ pub fn VerticalFloatingToolbarWithFab(
         collapsed_shadow_elevation,
         content: Rc::new(content),
     };
-    LocalVerticalToolbarWithFabOverride.current().VerticalFloatingToolbarWithFab(&scope);
+    VerticalFloatingToolbarWithFabImpl.VerticalFloatingToolbarWithFab(&scope);
 }
 
-/// The default way a vertical floating toolbar with a FAB is made (Compose's experimental
-/// `DefaultVerticalFloatingToolbarWithFabOverride`).
+/// The default way a vertical floating toolbar with a FAB is made (until material3 1.6 Compose's experimental
+/// `VerticalFloatingToolbarWithFabImpl`).
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultVerticalFloatingToolbarWithFabOverride;
+struct VerticalFloatingToolbarWithFabImpl;
 
-impl VerticalFloatingToolbarWithFabOverride for DefaultVerticalFloatingToolbarWithFabOverride {
+impl VerticalFloatingToolbarWithFabImpl {
     #[track_caller]
-    fn VerticalFloatingToolbarWithFab(&self, scope: &VerticalFloatingToolbarWithFabOverrideScope) {
+    fn VerticalFloatingToolbarWithFab(&self, scope: &VerticalFloatingToolbarWithFabArgs) {
         let s = scope.clone();
         kompozable_block!({
             let touch_exploration_service_enabled = remember_touch_exploration_service().value();
@@ -2008,27 +2004,11 @@ fn remember_touch_exploration_service() -> State<bool> {
     remember_accessibility_service_state(true, false, false)
 }
 
-// ---- The overrides -----------------------------------------------------------------------------------------------
+// ---- The toolbars' bodies' arguments ----------------------------------------------------------------------------
 
-/// The horizontal floating toolbar of an override (Compose's experimental `HorizontalFloatingToolbarOverride`): what
-/// makes every [`HorizontalFloatingToolbar`] below a [`LocalHorizontalFloatingToolbarOverride`] providing it.
-pub trait HorizontalFloatingToolbarOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the toolbar of `scope`'s arguments (Compose's
-    /// `HorizontalFloatingToolbarOverrideScope.HorizontalFloatingToolbar()`).
-    fn HorizontalFloatingToolbar(&self, scope: &HorizontalFloatingToolbarOverrideScope);
-}
-
-impl PartialEq for dyn HorizontalFloatingToolbarOverride {
-    /// The same override (Kotlin's `==` of objects: their identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The arguments of a [`HorizontalFloatingToolbar`], given to its override (Compose's experimental
-/// `HorizontalFloatingToolbarOverrideScope`).
+/// The arguments of a [`HorizontalFloatingToolbar`], as its body takes them.
 #[derive(Clone)]
-pub struct HorizontalFloatingToolbarOverrideScope {
+struct HorizontalFloatingToolbarArgs {
     is_expanded: bool,
     modifier: Modifier,
     colors: FloatingToolbarColors,
@@ -2042,77 +2022,9 @@ pub struct HorizontalFloatingToolbarOverrideScope {
     content: Rc<dyn Fn()>,
 }
 
-impl HorizontalFloatingToolbarOverrideScope {
-    /// Whether the toolbar is expanded (Compose's `isExpanded`).
-    pub fn is_expanded(&self) -> bool {
-        self.is_expanded
-    }
-    /// Compose's `modifier`.
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-    /// Compose's `colors`.
-    pub fn colors(&self) -> FloatingToolbarColors {
-        self.colors
-    }
-    /// Compose's `contentPadding`.
-    pub fn content_padding(&self) -> PaddingValues {
-        self.content_padding.clone()
-    }
-    /// Compose's `scrollBehavior`.
-    pub fn scroll_behavior(&self) -> Option<Rc<dyn FloatingToolbarScrollBehavior>> {
-        self.scroll_behavior.clone()
-    }
-    /// Compose's `shape`.
-    pub fn shape(&self) -> Arc<dyn Shape> {
-        self.shape.clone()
-    }
-    /// Compose's `leadingContent`.
-    pub fn leading_content(&self) -> Option<Rc<dyn Fn()>> {
-        self.leading_content.clone()
-    }
-    /// Compose's `trailingContent`.
-    pub fn trailing_content(&self) -> Option<Rc<dyn Fn()>> {
-        self.trailing_content.clone()
-    }
-    /// Compose's `expandedShadowElevation`.
-    pub fn expanded_shadow_elevation(&self) -> Dp {
-        self.expanded_shadow_elevation
-    }
-    /// Compose's `collapsedShadowElevation`.
-    pub fn collapsed_shadow_elevation(&self) -> Dp {
-        self.collapsed_shadow_elevation
-    }
-    /// Compose's `content`.
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the horizontal floating toolbars below (Compose's experimental
-/// `LocalHorizontalFloatingToolbarOverride`): [`DefaultHorizontalFloatingToolbarOverride`] unless provided.
-pub static LocalHorizontalFloatingToolbarOverride: KompozitionLocal<Rc<dyn HorizontalFloatingToolbarOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultHorizontalFloatingToolbarOverride));
-
-/// The horizontal floating toolbar with a FAB of an override (Compose's experimental
-/// `HorizontalFloatingToolbarWithFabOverride`).
-pub trait HorizontalFloatingToolbarWithFabOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the toolbar of `scope`'s arguments (Compose's
-    /// `HorizontalFloatingToolbarWithFabOverrideScope.HorizontalFloatingToolbarWithFab()`).
-    fn HorizontalFloatingToolbarWithFab(&self, scope: &HorizontalFloatingToolbarWithFabOverrideScope);
-}
-
-impl PartialEq for dyn HorizontalFloatingToolbarWithFabOverride {
-    /// The same override (by identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The arguments of a [`HorizontalFloatingToolbarWithFab`], given to its override (Compose's experimental
-/// `HorizontalFloatingToolbarWithFabOverrideScope`).
+/// The arguments of a [`HorizontalFloatingToolbarWithFab`], as its body takes them.
 #[derive(Clone)]
-pub struct HorizontalFloatingToolbarWithFabOverrideScope {
+struct HorizontalFloatingToolbarWithFabArgs {
     is_expanded: bool,
     floating_action_button: Rc<dyn Fn()>,
     modifier: Modifier,
@@ -2127,82 +2039,9 @@ pub struct HorizontalFloatingToolbarWithFabOverrideScope {
     content: Rc<dyn Fn()>,
 }
 
-impl HorizontalFloatingToolbarWithFabOverrideScope {
-    /// Compose's `isExpanded`.
-    pub fn is_expanded(&self) -> bool {
-        self.is_expanded
-    }
-    /// Compose's `floatingActionButton`.
-    pub fn floating_action_button(&self) -> Rc<dyn Fn()> {
-        self.floating_action_button.clone()
-    }
-    /// Compose's `modifier`.
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-    /// Compose's `colors`.
-    pub fn colors(&self) -> FloatingToolbarColors {
-        self.colors
-    }
-    /// Compose's `contentPadding`.
-    pub fn content_padding(&self) -> PaddingValues {
-        self.content_padding.clone()
-    }
-    /// Compose's `scrollBehavior`.
-    pub fn scroll_behavior(&self) -> Option<Rc<dyn FloatingToolbarScrollBehavior>> {
-        self.scroll_behavior.clone()
-    }
-    /// Compose's `shape`.
-    pub fn shape(&self) -> Arc<dyn Shape> {
-        self.shape.clone()
-    }
-    /// Compose's `floatingActionButtonPosition`.
-    pub fn floating_action_button_position(&self) -> FloatingToolbarHorizontalFabPosition {
-        self.floating_action_button_position
-    }
-    /// Compose's `animationSpec`.
-    pub fn animation_spec(&self) -> Arc<dyn FiniteAnimationSpec<f32>> {
-        self.animation_spec.clone()
-    }
-    /// Compose's `expandedShadowElevation`.
-    pub fn expanded_shadow_elevation(&self) -> Dp {
-        self.expanded_shadow_elevation
-    }
-    /// Compose's `collapsedShadowElevation`.
-    pub fn collapsed_shadow_elevation(&self) -> Dp {
-        self.collapsed_shadow_elevation
-    }
-    /// Compose's `content`.
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the horizontal floating toolbars with a FAB below (Compose's experimental
-/// `LocalHorizontalFloatingToolbarWithFabOverride`): [`DefaultHorizontalFloatingToolbarWithFabOverride`] unless
-/// provided.
-pub static LocalHorizontalFloatingToolbarWithFabOverride: KompozitionLocal<
-    Rc<dyn HorizontalFloatingToolbarWithFabOverride>,
-> = KompozitionLocal::new(|| Rc::new(DefaultHorizontalFloatingToolbarWithFabOverride));
-
-/// The vertical floating toolbar of an override (Compose's experimental `VerticalFloatingToolbarOverride`).
-pub trait VerticalFloatingToolbarOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the toolbar of `scope`'s arguments (Compose's
-    /// `VerticalFloatingToolbarOverrideScope.VerticalFloatingToolbar()`).
-    fn VerticalFloatingToolbar(&self, scope: &VerticalFloatingToolbarOverrideScope);
-}
-
-impl PartialEq for dyn VerticalFloatingToolbarOverride {
-    /// The same override (by identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The arguments of a [`VerticalFloatingToolbar`], given to its override (Compose's experimental
-/// `VerticalFloatingToolbarOverrideScope`).
+/// The arguments of a [`VerticalFloatingToolbar`], as its body takes them.
 #[derive(Clone)]
-pub struct VerticalFloatingToolbarOverrideScope {
+struct VerticalFloatingToolbarArgs {
     is_expanded: bool,
     modifier: Modifier,
     colors: FloatingToolbarColors,
@@ -2216,77 +2055,9 @@ pub struct VerticalFloatingToolbarOverrideScope {
     content: Rc<dyn Fn()>,
 }
 
-impl VerticalFloatingToolbarOverrideScope {
-    /// Compose's `isExpanded`.
-    pub fn is_expanded(&self) -> bool {
-        self.is_expanded
-    }
-    /// Compose's `modifier`.
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-    /// Compose's `colors`.
-    pub fn colors(&self) -> FloatingToolbarColors {
-        self.colors
-    }
-    /// Compose's `contentPadding`.
-    pub fn content_padding(&self) -> PaddingValues {
-        self.content_padding.clone()
-    }
-    /// Compose's `scrollBehavior`.
-    pub fn scroll_behavior(&self) -> Option<Rc<dyn FloatingToolbarScrollBehavior>> {
-        self.scroll_behavior.clone()
-    }
-    /// Compose's `shape`.
-    pub fn shape(&self) -> Arc<dyn Shape> {
-        self.shape.clone()
-    }
-    /// Compose's `leadingContent`.
-    pub fn leading_content(&self) -> Option<Rc<dyn Fn()>> {
-        self.leading_content.clone()
-    }
-    /// Compose's `trailingContent`.
-    pub fn trailing_content(&self) -> Option<Rc<dyn Fn()>> {
-        self.trailing_content.clone()
-    }
-    /// Compose's `expandedShadowElevation`.
-    pub fn expanded_shadow_elevation(&self) -> Dp {
-        self.expanded_shadow_elevation
-    }
-    /// Compose's `collapsedShadowElevation`.
-    pub fn collapsed_shadow_elevation(&self) -> Dp {
-        self.collapsed_shadow_elevation
-    }
-    /// Compose's `content`.
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the vertical floating toolbars below (Compose's experimental
-/// `LocalVerticalToolbarOverride`): [`DefaultVerticalFloatingToolbarOverride`] unless provided.
-pub static LocalVerticalToolbarOverride: KompozitionLocal<Rc<dyn VerticalFloatingToolbarOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultVerticalFloatingToolbarOverride));
-
-/// The vertical floating toolbar with a FAB of an override (Compose's experimental
-/// `VerticalFloatingToolbarWithFabOverride`).
-pub trait VerticalFloatingToolbarWithFabOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the toolbar of `scope`'s arguments (Compose's
-    /// `VerticalFloatingToolbarWithFabOverrideScope.VerticalFloatingToolbarWithFab()`).
-    fn VerticalFloatingToolbarWithFab(&self, scope: &VerticalFloatingToolbarWithFabOverrideScope);
-}
-
-impl PartialEq for dyn VerticalFloatingToolbarWithFabOverride {
-    /// The same override (by identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The arguments of a [`VerticalFloatingToolbarWithFab`], given to its override (Compose's experimental
-/// `VerticalFloatingToolbarWithFabOverrideScope`).
+/// The arguments of a [`VerticalFloatingToolbarWithFab`], as its body takes them.
 #[derive(Clone)]
-pub struct VerticalFloatingToolbarWithFabOverrideScope {
+struct VerticalFloatingToolbarWithFabArgs {
     is_expanded: bool,
     floating_action_button: Rc<dyn Fn()>,
     modifier: Modifier,
@@ -2300,62 +2071,6 @@ pub struct VerticalFloatingToolbarWithFabOverrideScope {
     collapsed_shadow_elevation: Dp,
     content: Rc<dyn Fn()>,
 }
-
-impl VerticalFloatingToolbarWithFabOverrideScope {
-    /// Compose's `isExpanded`.
-    pub fn is_expanded(&self) -> bool {
-        self.is_expanded
-    }
-    /// Compose's `floatingActionButton`.
-    pub fn floating_action_button(&self) -> Rc<dyn Fn()> {
-        self.floating_action_button.clone()
-    }
-    /// Compose's `modifier`.
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-    /// Compose's `colors`.
-    pub fn colors(&self) -> FloatingToolbarColors {
-        self.colors
-    }
-    /// Compose's `contentPadding`.
-    pub fn content_padding(&self) -> PaddingValues {
-        self.content_padding.clone()
-    }
-    /// Compose's `scrollBehavior`.
-    pub fn scroll_behavior(&self) -> Option<Rc<dyn FloatingToolbarScrollBehavior>> {
-        self.scroll_behavior.clone()
-    }
-    /// Compose's `shape`.
-    pub fn shape(&self) -> Arc<dyn Shape> {
-        self.shape.clone()
-    }
-    /// Compose's `floatingActionButtonPosition`.
-    pub fn floating_action_button_position(&self) -> FloatingToolbarVerticalFabPosition {
-        self.floating_action_button_position
-    }
-    /// Compose's `animationSpec`.
-    pub fn animation_spec(&self) -> Arc<dyn FiniteAnimationSpec<f32>> {
-        self.animation_spec.clone()
-    }
-    /// Compose's `expandedShadowElevation`.
-    pub fn expanded_shadow_elevation(&self) -> Dp {
-        self.expanded_shadow_elevation
-    }
-    /// Compose's `collapsedShadowElevation`.
-    pub fn collapsed_shadow_elevation(&self) -> Dp {
-        self.collapsed_shadow_elevation
-    }
-    /// Compose's `content`.
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the vertical floating toolbars with a FAB below (Compose's experimental
-/// `LocalVerticalToolbarWithFabOverride`): [`DefaultVerticalFloatingToolbarWithFabOverride`] unless provided.
-pub static LocalVerticalToolbarWithFabOverride: KompozitionLocal<Rc<dyn VerticalFloatingToolbarWithFabOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultVerticalFloatingToolbarWithFabOverride));
 
 #[cfg(test)]
 mod tests {

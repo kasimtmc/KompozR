@@ -7,14 +7,9 @@ use crate::flags::ComposeMaterial3Flags;
 use kompoz_runtime::{MutableState, kompozable, mutable_state_of};
 use std::sync::OnceLock;
 
-/// Whether components should take their precision pointer sizes now (Compose's
-/// `shouldUsePrecisionPointerComponentSizing()`): a keyboard and a mouse attached, and the flag on.
-pub fn should_use_precision_pointer_component_sizing() -> bool {
-    should_use_precision_pointer_component_sizing_state().value()
-}
-
-/// The state behind it (Compose's internal `shouldUsePrecisionPointerComponentSizing`): what the platform's
-/// listeners set.
+/// Whether components should take their precision pointer sizes now (Compose's internal
+/// `shouldUsePrecisionPointerComponentSizing`; 1.6 removed its public function): a keyboard and a mouse attached,
+/// and the flag on, as the platform's listeners set it.
 pub(crate) fn should_use_precision_pointer_component_sizing_state() -> MutableState<bool> {
     static STATE: OnceLock<MutableState<bool>> = OnceLock::new();
     STATE.get_or_init(|| mutable_state_of(false)).clone()

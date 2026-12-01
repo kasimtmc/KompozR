@@ -2,8 +2,8 @@
 //! down the start of a wide screen ([`NavigationRail`], 80 dp wide, an optional header — a FAB or a logo — above
 //! its items, clear of the system bars at the top, bottom and start), each a [`NavigationRailItem`]: an icon with an
 //! optional label under it, a pill behind the icon growing in as the item is picked (the ripple in the pill, where
-//! it was pressed), the colors of [`NavigationRailItemColors`]. How a rail is made can be replaced below a
-//! [`LocalNavigationRailOverride`] (Compose's experimental override API).
+//! it was pressed), the colors of [`NavigationRailItemColors`]. (material3 1.6 removed the experimental
+//! override API that could replace how a rail is made.)
 
 use crate::badge::badge_bounds;
 use crate::color_scheme::{ColorScheme, DisabledAlpha, content_color_for};
@@ -26,8 +26,8 @@ use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Constraints, Dp, Offset, Shape};
 use kompoz_runtime::kt::KtFloat;
 use kompoz_runtime::{
-    KompozitionLocal, KompozitionLocalProvider, KotlinProperties, State, kompozable, kompozable_block, named,
-    named_args, remember, remember_keyed,
+    KompozitionLocalProvider, KotlinProperties, State, kompozable, kompozable_block, named, named_args, remember,
+    remember_keyed,
 };
 use kompoz_ui::layout::{Layout, Measurable, MeasureResult, MeasureScope, Placeable, measure_policy};
 use kompoz_ui::platform::LocalDensity;
@@ -41,8 +41,7 @@ use std::sync::Arc;
 /// at the top, bottom and start by default) and 4 dp at the top and bottom, its items centered and 4 dp apart —
 /// `header` (if any) first, 8 dp more under it, then `content` (typically 3 to 7 [`NavigationRailItem`]s). The
 /// column is a selectable group and a traversal group to accessibility. Content takes `content_color` (None is
-/// Kotlin's default, `content_color_for(container_color)`). Made by [`LocalNavigationRailOverride`]'s override
-/// ([`DefaultNavigationRailOverride`] unless provided).
+/// Kotlin's default, `content_color_for(container_color)`).
 ///
 /// Kotlin: `NavigationRail(modifier: Modifier = Modifier, containerColor: Color = NavigationRailDefaults.ContainerColor, contentColor: Color = contentColorFor(containerColor), header: @Composable (ColumnScope.() -> Unit)? = null, windowInsets: WindowInsets = NavigationRailDefaults.windowInsets, content: @Composable ColumnScope.() -> Unit)`
 #[kompozable]
@@ -55,8 +54,7 @@ pub fn NavigationRail(
     content: impl Fn() + 'static,
 ) {
     let content_color = content_color.unwrap_or_else(|| content_color_for(container_color));
-    let override_ = LocalNavigationRailOverride.current();
-    override_.NavigationRail(&NavigationRailOverrideScope {
+    NavigationRailImpl.NavigationRail(&NavigationRailArgs {
         modifier,
         container_color,
         content_color,
@@ -66,29 +64,16 @@ pub fn NavigationRail(
     });
 }
 
-/// The navigation rail of an override (Compose's experimental `NavigationRailOverride`): what makes every
-/// [`NavigationRail`] below a [`LocalNavigationRailOverride`] providing it, from the scope's arguments.
-pub trait NavigationRailOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the rail of `scope`'s arguments (Compose's `NavigationRailOverrideScope.NavigationRail()`).
-    fn NavigationRail(&self, scope: &NavigationRailOverrideScope);
-}
-
-impl PartialEq for dyn NavigationRailOverride {
-    /// The same override (Kotlin's `==` of objects: their identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The default way a navigation rail is made (Compose's experimental `DefaultNavigationRailOverride`): a surface
-/// holding the header and the items in a column, as [`NavigationRail`] says.
+/// The default way a navigation rail is made (until material3 1.6 Compose's experimental
+/// `DefaultNavigationRailOverride`): a surface holding the header and the items in a column, as [`NavigationRail`]
+/// says.
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultNavigationRailOverride;
+struct NavigationRailImpl;
 
-impl NavigationRailOverride for DefaultNavigationRailOverride {
+impl NavigationRailImpl {
     #[track_caller]
-    fn NavigationRail(&self, scope: &NavigationRailOverrideScope) {
-        let NavigationRailOverrideScope { modifier, container_color, content_color, header, window_insets, content } =
+    fn NavigationRail(&self, scope: &NavigationRailArgs) {
+        let NavigationRailArgs { modifier, container_color, content_color, header, window_insets, content } =
             scope.clone();
         kompozable_block!({
             Surface(
@@ -123,10 +108,9 @@ impl NavigationRailOverride for DefaultNavigationRailOverride {
     }
 }
 
-/// The arguments of a [`NavigationRail`], given to its override (Compose's experimental
-/// `NavigationRailOverrideScope`). Made by [`NavigationRail`].
+/// The arguments of a [`NavigationRail`], as its body takes them.
 #[derive(Clone)]
-pub struct NavigationRailOverrideScope {
+struct NavigationRailArgs {
     modifier: Modifier,
     container_color: Color,
     content_color: Color,
@@ -134,43 +118,6 @@ pub struct NavigationRailOverrideScope {
     window_insets: WindowInsets,
     content: Rc<dyn Fn()>,
 }
-
-impl NavigationRailOverrideScope {
-    /// The rail's modifier (Compose's `modifier`).
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-
-    /// The rail's background (Compose's `containerColor`).
-    pub fn container_color(&self) -> Color {
-        self.container_color
-    }
-
-    /// The color of the rail's content (Compose's `contentColor`).
-    pub fn content_color(&self) -> Color {
-        self.content_color
-    }
-
-    /// The rail's header, if any (Compose's `header`).
-    pub fn header(&self) -> Option<Rc<dyn Fn()>> {
-        self.header.clone()
-    }
-
-    /// The insets the rail keeps clear of (Compose's `windowInsets`).
-    pub fn window_insets(&self) -> WindowInsets {
-        self.window_insets.clone()
-    }
-
-    /// The rail's items (Compose's `content`).
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the navigation rails below (Compose's experimental `LocalNavigationRailOverride`):
-/// [`DefaultNavigationRailOverride`] unless provided.
-pub static LocalNavigationRailOverride: KompozitionLocal<Rc<dyn NavigationRailOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultNavigationRailOverride));
 
 /// A destination of a [`NavigationRail`] (Compose's `NavigationRailItem`): `icon` with `label` (if any) under it,
 /// at least 80 × 56 dp, the whole item selectable (the Tab role) calling `on_click` (not when `enabled` is false).
@@ -289,7 +236,11 @@ pub fn NavigationRailItem(
                     Box(modifier = Modifier
                         .layout_id(IndicatorRippleLayoutIdTag)
                         .clip(ClipShape(indicator_shape.clone()))
-                        .indication(offset_interaction_source.source(), Some(named_args!(ripple()))));
+                        .indication(
+                            offset_interaction_source.source(),
+                            // (1.6: a focus ring, where the theme draws one, follows the pill)
+                            Some(named_args!(ripple(focus_ring_shape = Some(indicator_shape.clone())))),
+                        ));
                 })
             };
             let indicator: Rc<dyn Fn()> = {

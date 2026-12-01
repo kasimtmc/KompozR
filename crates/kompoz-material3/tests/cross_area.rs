@@ -309,8 +309,8 @@ fn selection_controls_animate_composing_around_them_only_as_they_turn() {
                 VerticalDragHandle(modifier = Modifier.test_tag("tutamak"), interaction_source = Some(h.clone()));
                 let source = remember(MutableInteractionSource::new);
                 let thumb_source = source.clone();
-                SlotSlider(
-                    0.5,
+                StateSlider(
+                    remember(|| SliderState::new(0.5, 0, 0.0..=1.0)),
                     |_| {},
                     modifier = Modifier.width(200.dp()).test_tag("kaydırıcı"),
                     interaction_source = source,
@@ -747,8 +747,8 @@ fn material_states_come_back_after_the_process_ended() {
     // off its start edge
     assert!(rule.on_node_with_text("Satır").get_unclipped_bounds_in_root().right < 1.0);
     let time = get(&r.time);
-    // (M15's saver keeps the hour, the minute and the clock, not the selection — the C++'s kept it: the hour's again)
-    assert_eq!((time.hour(), time.minute(), time.selection()), (15, 42, TimePickerSelectionMode::Hour));
+    // (material3 1.6's saver keeps the selection too, as the C++'s did)
+    assert_eq!((time.hour(), time.minute(), time.selection()), (15, 42, TimePickerSelectionMode::Minute));
     // (the clock the state had: the locale's, English's 12 hours here; the C++'s locale had 24)
     assert_eq!(time.is24hour(), was_24_hour);
     assert_eq!(get(&r.rail).target_value(), WideNavigationRailValue::Expanded);

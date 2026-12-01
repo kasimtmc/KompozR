@@ -2,8 +2,8 @@
 //! 64 dp row of destinations along the bottom ([`ShortNavigationBar`]), sharing its width equally or centered
 //! together by its [`ShortNavigationBarArrangement`], each a [`ShortNavigationBarItem`] — the 1.5 navigation item
 //! (crate::navigation_item) with its icon on top of its label (phones in portrait) or at its start (medium
-//! widths), a pill behind it growing in as it is picked. How a bar is made can be replaced below a
-//! [`LocalShortNavigationBarOverride`] (Compose's experimental override API).
+//! widths), a pill behind it growing in as it is picked. (material3 1.6 removed the experimental override API
+//! that could replace how a bar is made.)
 
 use crate::color_scheme::{ColorScheme, DisabledAlpha, content_color_for};
 use crate::internal::system_bars_default_insets::system_bars_for_visual_components;
@@ -15,7 +15,7 @@ use kompoz_foundation::interaction::MutableInteractionSource;
 use kompoz_foundation::layout::{WindowInsets, WindowInsetsSides};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Constraints, Dp};
-use kompoz_runtime::{KompozitionLocal, kompozable, kompozable_block, named, named_args, remember};
+use kompoz_runtime::{kompozable, kompozable_block, named, named_args, remember};
 use kompoz_ui::Modifier;
 use kompoz_ui::layout::{Layout, Measurable, MeasurePolicy, MeasureResult, MeasureScope, Placeable};
 use std::fmt;
@@ -27,8 +27,7 @@ use std::rc::Rc;
 /// (the system bars at the bottom and the sides by default), a selectable group, its `content` (typically
 /// [`ShortNavigationBarItem`]s) as `arrangement` says: sharing the width equally
 /// ([`ShortNavigationBarArrangement::EqualWeight`], the default) or centered together
-/// ([`ShortNavigationBarArrangement::Centered`]); all the items as tall as the tallest. Made by
-/// [`LocalShortNavigationBarOverride`]'s override ([`DefaultShortNavigationBarOverride`] unless provided).
+/// ([`ShortNavigationBarArrangement::Centered`]); all the items as tall as the tallest.
 ///
 /// Kotlin: `ShortNavigationBar(modifier: Modifier = Modifier, containerColor: Color = ShortNavigationBarDefaults.containerColor, contentColor: Color = ShortNavigationBarDefaults.contentColor, windowInsets: WindowInsets = ShortNavigationBarDefaults.windowInsets, arrangement: ShortNavigationBarArrangement = ShortNavigationBarDefaults.arrangement, content: @Composable () -> Unit)`
 #[kompozable]
@@ -41,8 +40,7 @@ pub fn ShortNavigationBar(
     content: impl Fn() + 'static,
 ) {
     let content_color = content_color.unwrap_or_else(ShortNavigationBarDefaults::content_color);
-    let override_ = LocalShortNavigationBarOverride.current();
-    override_.ShortNavigationBar(&ShortNavigationBarOverrideScope {
+    ShortNavigationBarImpl.ShortNavigationBar(&ShortNavigationBarArgs {
         modifier,
         container_color,
         content_color,
@@ -52,37 +50,17 @@ pub fn ShortNavigationBar(
     });
 }
 
-/// The short navigation bar of an override (Compose's experimental `ShortNavigationBarOverride`): what makes
-/// every [`ShortNavigationBar`] below a [`LocalShortNavigationBarOverride`] providing it, from the scope's
-/// arguments.
-pub trait ShortNavigationBarOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the bar of `scope`'s arguments (Compose's `ShortNavigationBarOverrideScope.ShortNavigationBar()`).
-    fn ShortNavigationBar(&self, scope: &ShortNavigationBarOverrideScope);
-}
-
-impl PartialEq for dyn ShortNavigationBarOverride {
-    /// The same override (Kotlin's `==` of objects: their identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The default way a short navigation bar is made (Compose's experimental `DefaultShortNavigationBarOverride`): a
-/// surface holding the items laid out by the arrangement, as [`ShortNavigationBar`] says.
+/// The default way a short navigation bar is made (until material3 1.6 Compose's experimental
+/// `DefaultShortNavigationBarOverride`): a surface holding the items laid out by the arrangement, as
+/// [`ShortNavigationBar`] says.
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultShortNavigationBarOverride;
+struct ShortNavigationBarImpl;
 
-impl ShortNavigationBarOverride for DefaultShortNavigationBarOverride {
+impl ShortNavigationBarImpl {
     #[track_caller]
-    fn ShortNavigationBar(&self, scope: &ShortNavigationBarOverrideScope) {
-        let ShortNavigationBarOverrideScope {
-            modifier,
-            container_color,
-            content_color,
-            window_insets,
-            arrangement,
-            content,
-        } = scope.clone();
+    fn ShortNavigationBar(&self, scope: &ShortNavigationBarArgs) {
+        let ShortNavigationBarArgs { modifier, container_color, content_color, window_insets, arrangement, content } =
+            scope.clone();
         kompozable_block!({
             Surface(
                 color = container_color,
@@ -189,12 +167,15 @@ pub fn ShortNavigationBarItem(
         NavigationBarTokens::LabelTextFont.value(),
         NavigationBarTokens::ItemActiveIndicatorShape.value(),
         NavigationBarVerticalItemTokens::ActiveIndicatorWidth,
-        indicator_horizontal_padding,
-        indicator_vertical_padding,
+        PaddingValues::hv(indicator_horizontal_padding, indicator_vertical_padding),
         TopIconIndicatorToLabelPadding,
         StartIconToLabelPadding,
-        TopIconItemVerticalPadding,
-        colors,
+        // (1.6: no padding above and below an item without a label)
+        if label.is_some() { PaddingValues::hv(Dp(0.0), TopIconItemVerticalPadding) } else { PaddingValues::Zero },
+        PaddingValues::Zero,
+        named_args!(colors.text_color(selected, enabled, is_icon_position_top = is_icon_position_top)),
+        colors.icon_color(selected, enabled),
+        colors.selected_indicator_color,
         modifier,
         enabled,
         label,
@@ -239,16 +220,17 @@ pub struct ShortNavigationBarItemDefaults;
 impl ShortNavigationBarItemDefaults {
     /// A short navigation bar item's colors (Compose's `ShortNavigationBarItemDefaults.colors()` and
     /// `colors(selectedIconColor, …)`): by default the scheme's — selected, the icon in on-secondary-container, the
-    /// label in secondary, the pill in secondary container; unselected, both in on-surface-variant; disabled, the
-    /// unselected ones at 38% (None is Kotlin's default for `disabled_icon_color` and `disabled_text_color`:
-    /// `unselected_icon_color` / `unselected_text_color` at 38%).
+    /// label in secondary under its icon (on-secondary-container beside it), the pill in secondary container;
+    /// unselected, both in on-surface-variant; disabled, the unselected ones at 38% (None is Kotlin's default for
+    /// `disabled_icon_color` and `disabled_text_color`: `unselected_icon_color` / `unselected_text_color` at 38%).
     ///
-    /// Kotlin: `colors(selectedIconColor: Color = NavigationBarTokens.ItemActiveIconColor.value, selectedTextColor: Color = NavigationBarTokens.ItemActiveLabelTextColor.value, selectedIndicatorColor: Color = NavigationBarTokens.ItemActiveIndicatorColor.value, unselectedIconColor: Color = NavigationBarTokens.ItemInactiveIconColor.value, unselectedTextColor: Color = NavigationBarTokens.ItemInactiveLabelTextColor.value, disabledIconColor: Color = unselectedIconColor.copy(alpha = DisabledAlpha), disabledTextColor: Color = unselectedTextColor.copy(alpha = DisabledAlpha)): NavigationItemColors`
+    /// Kotlin: `colors(selectedIconColor: Color = NavigationBarTokens.ItemActiveIconColor.value, selectedTextColorTopIconPosition: Color = NavigationBarTokens.ItemActiveLabelTextColor.value, selectedTextColorStartIconPosition: Color = NavigationBarTokens.ItemActiveIconColor.value, selectedIndicatorColor: Color = NavigationBarTokens.ItemActiveIndicatorColor.value, unselectedIconColor: Color = NavigationBarTokens.ItemInactiveIconColor.value, unselectedTextColor: Color = NavigationBarTokens.ItemInactiveLabelTextColor.value, disabledIconColor: Color = unselectedIconColor.copy(alpha = DisabledAlpha), disabledTextColor: Color = unselectedTextColor.copy(alpha = DisabledAlpha)): NavigationItemColors`
     #[allow(clippy::too_many_arguments)]
     pub fn colors(
         &self,
         #[default(NavigationBarTokens::ItemActiveIconColor.value())] selected_icon_color: Color,
-        #[default(NavigationBarTokens::ItemActiveLabelTextColor.value())] selected_text_color: Color,
+        #[default(NavigationBarTokens::ItemActiveLabelTextColor.value())] selected_text_color_top_icon_position: Color,
+        #[default(NavigationBarTokens::ItemActiveIconColor.value())] selected_text_color_start_icon_position: Color,
         #[default(NavigationBarTokens::ItemActiveIndicatorColor.value())] selected_indicator_color: Color,
         #[default(NavigationBarTokens::ItemInactiveIconColor.value())] unselected_icon_color: Color,
         #[default(NavigationBarTokens::ItemInactiveLabelTextColor.value())] unselected_text_color: Color,
@@ -263,7 +245,8 @@ impl ShortNavigationBarItemDefaults {
             ShortNavigationBarItemDefaults::default_short_navigation_bar_item_colors(&MaterialTheme::color_scheme())
                 .copy(
                     selected_icon_color = selected_icon_color,
-                    selected_text_color = selected_text_color,
+                    selected_text_color_top_icon_position = selected_text_color_top_icon_position,
+                    selected_text_color_start_icon_position = selected_text_color_start_icon_position,
                     selected_indicator_color = selected_indicator_color,
                     unselected_icon_color = unselected_icon_color,
                     unselected_text_color = unselected_text_color,
@@ -280,7 +263,9 @@ impl ShortNavigationBarItemDefaults {
     pub(crate) fn default_short_navigation_bar_item_colors(scheme: &ColorScheme) -> NavigationItemColors {
         NavigationItemColors {
             selected_icon_color: scheme.from_token(NavigationBarTokens::ItemActiveIconColor),
-            selected_text_color: scheme.from_token(NavigationBarTokens::ItemActiveLabelTextColor),
+            selected_text_color_top_icon_position: scheme.from_token(NavigationBarTokens::ItemActiveLabelTextColor),
+            // (1.6: a selected label beside its icon takes the icon's color)
+            selected_text_color_start_icon_position: scheme.from_token(NavigationBarTokens::ItemActiveIconColor),
             selected_indicator_color: scheme.from_token(NavigationBarTokens::ItemActiveIndicatorColor),
             unselected_icon_color: scheme.from_token(NavigationBarTokens::ItemInactiveIconColor),
             unselected_text_color: scheme.from_token(NavigationBarTokens::ItemInactiveLabelTextColor),
@@ -294,10 +279,9 @@ impl ShortNavigationBarItemDefaults {
     }
 }
 
-/// The arguments of a [`ShortNavigationBar`], given to its override (Compose's experimental
-/// `ShortNavigationBarOverrideScope`). Made by [`ShortNavigationBar`].
+/// The arguments of a [`ShortNavigationBar`], as its body takes them.
 #[derive(Clone)]
-pub struct ShortNavigationBarOverrideScope {
+struct ShortNavigationBarArgs {
     modifier: Modifier,
     container_color: Color,
     content_color: Color,
@@ -305,43 +289,6 @@ pub struct ShortNavigationBarOverrideScope {
     arrangement: ShortNavigationBarArrangement,
     content: Rc<dyn Fn()>,
 }
-
-impl ShortNavigationBarOverrideScope {
-    /// The bar's modifier (Compose's `modifier`).
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-
-    /// The bar's background (Compose's `containerColor`).
-    pub fn container_color(&self) -> Color {
-        self.container_color
-    }
-
-    /// The color of the bar's content (Compose's `contentColor`).
-    pub fn content_color(&self) -> Color {
-        self.content_color
-    }
-
-    /// The insets the bar keeps clear of (Compose's `windowInsets`).
-    pub fn window_insets(&self) -> WindowInsets {
-        self.window_insets.clone()
-    }
-
-    /// How the bar lays out its items (Compose's `arrangement`).
-    pub fn arrangement(&self) -> ShortNavigationBarArrangement {
-        self.arrangement
-    }
-
-    /// The bar's items (Compose's `content`).
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the short navigation bars below (Compose's experimental
-/// `LocalShortNavigationBarOverride`): [`DefaultShortNavigationBarOverride`] unless provided.
-pub static LocalShortNavigationBarOverride: KompozitionLocal<Rc<dyn ShortNavigationBarOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultShortNavigationBarOverride));
 
 /// The items sharing the bar's width equally, all as tall as the tallest (by their maximum intrinsic heights at
 /// that width; Compose's private `EqualWeightContentMeasurePolicy`). Unbounded, each as wide as it is.

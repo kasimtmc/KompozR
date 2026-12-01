@@ -250,8 +250,8 @@ fn date_picker_samples() {
 // The C++ Kompoz's time picker tests (kompoz_tests.cpp: time_picker_dial_picks_hours_then_minutes,
 // time_picker_lays_out_side_by_side_in_landscape, time_picker_twelve_hour_clock, time_input_types_hours_and_minutes,
 // time_picker_dialog_switches_modes_and_confirms) written in Kotlin, checked as crates/kompoz-material3/tests/
-// time_picker.rs checks them (in English here; M15's behaviour, the differences from the C++'s said there), and
-// material3's TimePickerSamples from kt/time_picker.kt.
+// time_picker.rs checks them (in English here; material3 1.6's behaviour, the differences from the C++'s said there),
+// and material3's TimePickerSamples from kt/time_picker.kt, its ScrollFieldSamples from kt/scroll_field.kt.
 
 kompoz! {
     @Composable
@@ -386,15 +386,15 @@ fn time_picker_twelve_hour_clock() {
 fn time_input_types_hours_and_minutes() {
     use kompoz::ui::input::Key;
     let rule = KompozTestRule::with_viewport(TimeTyping, IntSize::new(400, 800));
-    rule.on_node_with_content_description("for hour").perform_click();
-    rule.wait_for_idle();
-    kt_key(&rule, Key::MoveEnd);
-    kt_key(&rule, Key::Backspace);
-    kt_key(&rule, Key::Backspace);
-    kt_type(&rule, "14");
+    // (the hour field has the focus, its caret at its start: a digit typed into a full field starts it over; two
+    // digits are a whole hour, on to the minute)
+    kt_type(&rule, "1");
+    kt_type(&rule, "4");
+    kt_settle(&rule);
     rule.on_node_with_text("time 14:30 typed 14 valid true").assert_exists();
-    kt_key(&rule, Key::MoveHome);
-    kt_type(&rule, "7"); // typed at the start of a full field: it starts over
+    rule.on_node_with_content_description("Select hour").perform_click();
+    kt_settle(&rule);
+    kt_type(&rule, "7"); // typed at the end of a full field: it starts over
     rule.on_node_with_text("time 7:30 typed 7 valid true").assert_exists();
     kt_type(&rule, "5"); // 75: taken as typed, not an hour
     rule.on_node_with_text("time 7:30 typed 75 valid false").assert_exists();
@@ -443,21 +443,14 @@ fn kt_check_time_picker_sample(rule: KompozTestRule) {
 /// TimeInputSample's behaviour: the input in the dialog; typed 7 (on to the minute) and 45, Ok shows it (`shown`:
 /// the default locale's text of 07:45).
 fn kt_check_time_input_sample(rule: KompozTestRule, shown: &str) {
-    use kompoz::ui::input::Key;
     rule.on_node_with_text("Set Time").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text("Enter Time").assert_exists();
-    rule.on_node_with_content_description("for hour").perform_click();
-    rule.wait_for_idle();
-    kt_key(&rule, Key::MoveEnd);
-    kt_key(&rule, Key::Backspace);
-    kt_key(&rule, Key::Backspace);
+    // (the hour field has the focus, its caret at its start: "7" starts it over and is a whole hour)
     kt_type(&rule, "7"); // on to the minute
     kt_settle(&rule);
-    kt_key(&rule, Key::MoveEnd);
-    kt_key(&rule, Key::Backspace);
-    kt_key(&rule, Key::Backspace);
-    kt_type(&rule, "45");
+    kt_type(&rule, "4");
+    kt_type(&rule, "5");
     rule.on_node_with_text("Ok").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text(&format!("Entered time: {shown}")).assert_exists();
@@ -485,6 +478,101 @@ fn kt_check_time_picker_switchable_sample(rule: KompozTestRule) {
     rule.on_node_with_text("Entered time: 12:00 AM").assert_exists();
 }
 
+/// A node's state description (a scroll field's: its option).
+fn kt_state_description(node: kompoz::test::SemanticsNodeInteraction) -> Option<String> {
+    node.fetch_semantics_node().config().get(kompoz::ui::semantics::SemanticsProperties::StateDescription)
+}
+
+/// VibrantTimePickerSample's behaviour: the vibrant dial in the vibrant dialog (no title), OK shows the time picked.
+fn kt_check_vibrant_time_picker_sample(rule: KompozTestRule) {
+    rule.on_node_with_text("Set Time").perform_click();
+    rule.wait_for_idle();
+    assert!(!rule.on_node_with_text("Select Time").exists());
+    kt_dial(&rule, "3 o'clock").perform_click();
+    kt_settle(&rule);
+    kt_dial(&rule, "30 minutes").perform_click();
+    kt_settle(&rule);
+    rule.on_node_with_text("PM").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("OK").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Entered time: 03:30 PM").assert_exists();
+    assert_eq!(rule.host().overlay_count(), 0);
+}
+
+/// VibrantTimeInputSample's behaviour: the vibrant input; typed 7 (on to the minute) and 45, OK shows it.
+fn kt_check_vibrant_time_input_sample(rule: KompozTestRule) {
+    rule.on_node_with_text("Set Input").perform_click();
+    rule.wait_for_idle();
+    kt_type(&rule, "7");
+    kt_settle(&rule);
+    kt_type(&rule, "4");
+    kt_type(&rule, "5");
+    rule.on_node_with_text("OK").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Entered time: 07:45 AM").assert_exists();
+}
+
+/// VibrantTimePickerSwitchableSample's behaviour: the toggle switches the vibrant dial and input.
+fn kt_check_vibrant_time_picker_switchable_sample(rule: KompozTestRule) {
+    rule.on_node_with_text("Set Time (Switchable)").perform_click();
+    rule.wait_for_idle();
+    assert!(kt_dial(&rule, "12 o'clock").exists());
+    rule.on_node_with_content_description("Switch to text input mode").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("for hour").assert_exists();
+    assert!(!kt_dial(&rule, "12 o'clock").exists());
+    rule.on_node_with_content_description("Switch to clock mode").perform_click();
+    rule.wait_for_idle();
+    assert!(kt_dial(&rule, "12 o'clock").exists());
+    rule.on_node_with_text("OK").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Entered time: 12:00 AM").assert_exists();
+}
+
+/// VibrantTimePickerScrollSample's behaviour: the scroll input (its wheels described "Select hour" and "Select
+/// minutes", their options said as times), the keyboard's down arrow on the hours' wheel one hour on; the toggle to
+/// the text input and back.
+fn kt_check_vibrant_time_picker_scroll_sample(rule: KompozTestRule) {
+    use kompoz::ui::input::Key;
+    rule.on_node_with_text("Set Time (Switchable, Scroll)").perform_click();
+    rule.wait_for_idle();
+    let hours = || rule.on_node_with_content_description("Select hour");
+    assert_eq!(kt_state_description(hours()).as_deref(), Some("12 o'clock"));
+    assert_eq!(
+        kt_state_description(rule.on_node_with_content_description("Select minutes")).as_deref(),
+        Some("0 minutes")
+    );
+    rule.on_node_with_content_description("Switch to text input mode").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("for hour").assert_exists();
+    rule.on_node_with_content_description("Switch to scroll mode for the time input.").perform_click();
+    rule.wait_for_idle();
+    hours().request_focus();
+    rule.wait_for_idle();
+    kt_key(&rule, Key::DirectionDown);
+    kt_settle(&rule);
+    assert_eq!(kt_state_description(hours()).as_deref(), Some("1 o'clock"));
+    rule.on_node_with_text("OK").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Entered time: 01:00 AM").assert_exists();
+}
+
+/// UncontainedTimePickerSample's behaviour: the scroll input with the toggle in its side column, switching to the
+/// text input (the toggle there too) and back.
+fn kt_check_uncontained_time_picker_sample(rule: KompozTestRule) {
+    rule.on_node_with_content_description("Select hour").assert_exists();
+    rule.on_node_with_content_description("Switch to text input mode").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("for hour").assert_exists();
+    rule.on_node_with_content_description("Switch to scroll mode for the time input.").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(
+        kt_state_description(rule.on_node_with_content_description("Select hour")).as_deref(),
+        Some("12 o'clock")
+    );
+}
+
 /// The samples of kt/time_picker.kt (TimePickerSwitchableSample's height LocalConfiguration's: the window's), their
 /// times in the default locale's (Java's `Locale.getDefault()`, the system's: English here, then Turkish's AM/PM
 /// markers).
@@ -494,9 +582,50 @@ fn time_picker_samples() {
     kt_check_time_picker_sample(KompozTestRule::new(TimePickerSample));
     kt_check_time_input_sample(KompozTestRule::new(TimeInputSample), "07:45 AM");
     kt_check_time_picker_switchable_sample(KompozTestRule::new(TimePickerSwitchableSample));
+    kt_check_vibrant_time_picker_sample(KompozTestRule::new(VibrantTimePickerSample));
+    kt_check_vibrant_time_input_sample(KompozTestRule::new(VibrantTimeInputSample));
+    kt_check_vibrant_time_picker_switchable_sample(KompozTestRule::new(VibrantTimePickerSwitchableSample));
+    kt_check_vibrant_time_picker_scroll_sample(KompozTestRule::new(VibrantTimePickerScrollSample));
+    kt_check_uncontained_time_picker_sample(KompozTestRule::with_viewport(
+        UncontainedTimePickerSample,
+        IntSize::new(400, 600),
+    ));
     JavaLocale::set_default(JavaLocale::new("tr"));
     kt_check_time_input_sample(KompozTestRule::new(TimeInputSample), "07:45 ÖÖ");
     JavaLocale::set_default(system);
+}
+
+/// kt/scroll_field.kt (its samples keep a selected value they never read, as Compose's do).
+mod scroll_field_kt {
+    #![allow(unused_variables)]
+    use kompoz::prelude::*;
+    kompoz_file!("tests/kt/scroll_field.kt");
+}
+use scroll_field_kt::{ScrollFieldSample, TimeScrollFieldSample, UnitScrollFieldSample};
+
+/// The samples of kt/scroll_field.kt: each wheel says its option (by the sample's description), the down arrow
+/// takes the focused one to the next.
+fn scroll_field_samples() {
+    use kompoz::ui::input::Key;
+    let rule = KompozTestRule::new(ScrollFieldSample);
+    let wheel = || rule.on_node_with_content_description("Select value between 1000 and 2000");
+    // (the options' texts are under the wheel's cleared semantics: it says the option)
+    assert_eq!(kt_state_description(wheel()).as_deref(), Some("1000"));
+    wheel().request_focus();
+    rule.wait_for_idle();
+    kt_key(&rule, Key::DirectionDown);
+    kt_settle(&rule);
+    assert_eq!(kt_state_description(wheel()).as_deref(), Some("1001"));
+
+    let rule = KompozTestRule::new(TimeScrollFieldSample);
+    let state = |d: &str| kt_state_description(rule.on_node_with_content_description(d));
+    assert_eq!(state("Select hour").as_deref(), Some("12 hours"));
+    assert_eq!(state("Select minute").as_deref(), Some("30 minutes"));
+
+    let rule = KompozTestRule::new(UnitScrollFieldSample);
+    let state = |d: &str| kt_state_description(rule.on_node_with_content_description(d));
+    assert_eq!(state("Select amount").as_deref(), Some("2.7"));
+    assert_eq!(state("Select unit").as_deref(), Some("L"));
 }
 
 fn main() {
@@ -515,5 +644,6 @@ fn main() {
         ("time_input_types_hours_and_minutes", time_input_types_hours_and_minutes),
         ("time_picker_dialog_switches_modes_and_confirms", time_picker_dialog_switches_modes_and_confirms),
         ("time_picker_samples", time_picker_samples),
+        ("scroll_field_samples", scroll_field_samples),
     ]);
 }

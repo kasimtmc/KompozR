@@ -39,6 +39,13 @@ mod ripple_animation;
 
 pub use ripple::{RippleAlpha, create_ripple_modifier_node};
 
+/// What material3's own ripple library (kompoz-material3-ripple, Compose's `androidx.compose.material3.ripple`)
+/// shares with this one: Compose copies its RippleAnimation.kt there unchanged, KompozR keeps one.
+#[doc(hidden)]
+pub mod __material3_ripple {
+    pub use crate::ripple_animation::{RippleAnimation, get_ripple_end_radius};
+}
+
 /// What an app using the ripple imports.
 pub mod prelude {
     pub use crate::{RippleAlpha, create_ripple_modifier_node};

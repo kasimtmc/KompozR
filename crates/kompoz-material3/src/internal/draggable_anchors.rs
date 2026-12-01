@@ -3,7 +3,9 @@
 //! rows), and the layout moved by the state's offset.
 
 use crate::flags::ComposeMaterial3Flags;
-use kompoz_foundation::gestures::{AnchorKey, AnchoredDraggableState, DraggableAnchors, Orientation};
+use kompoz_foundation::gestures::{
+    AnchorKey, AnchoredDraggableState, DraggableAnchors, DraggableAnchorsConfig, Orientation,
+};
 use kompoz_graphics::{IntSize, LayoutDirection};
 use kompoz_runtime::kt::panic_kt;
 use kompoz_runtime::named_args;
@@ -68,7 +70,7 @@ impl<T: AnchorKey + fmt::Debug> ModifierNodeElement for DraggableAnchorsElement<
             state: self.state.clone(),
             anchors: self.anchors.clone(),
             orientation: self.orientation,
-            did_initialize_anchors: Rc::new(Cell::new(false)),
+            did_lookahead: Rc::new(Cell::new(false)),
             handle: None,
         }
     }
@@ -88,7 +90,7 @@ struct DraggableAnchorsNode<T: AnchorKey> {
     anchors: AnchorsFn<T>,
     orientation: Orientation,
     /// (read by the placement as it runs, as Kotlin's field)
-    did_initialize_anchors: Rc<Cell<bool>>,
+    did_lookahead: Rc<Cell<bool>>,
     handle: Option<NodeHandle>,
 }
 
@@ -101,7 +103,7 @@ impl<T: AnchorKey + fmt::Debug> DraggableAnchorsNode<T> {
         self.anchors = anchors;
         self.orientation = orientation;
         if should_invalidate_measure {
-            self.did_initialize_anchors.set(false);
+            self.did_lookahead.set(false);
             if let Some(h) = &self.handle {
                 h.invalidate_measurement();
             }
@@ -117,7 +119,7 @@ impl<T: AnchorKey + fmt::Debug> ModifierNode for DraggableAnchorsNode<T> {
     }
 
     fn on_detach(&mut self, _: &NodeCx) {
-        self.did_initialize_anchors.set(false);
+        self.did_lookahead.set(false);
         self.handle = None;
     }
 }
@@ -133,30 +135,32 @@ impl<T: AnchorKey + fmt::Debug> LayoutModifierNode for DraggableAnchorsNode<T> {
         let is_looking_ahead = scope.is_looking_ahead();
         // If we are in a lookahead pass, we only want to update the anchors here and not in post-lookahead. If there
         // is no lookahead happening (!isLookingAhead && !didLookahead), update the anchors in the main pass.
-        if !is_looking_ahead || !self.did_initialize_anchors.get() {
+        if !is_looking_ahead || !self.did_lookahead.get() {
             let size = IntSize::new(placeable.width(), placeable.height());
             let (new_anchors, suggested_target) = (self.anchors)(size, constraints);
 
-            if ComposeMaterial3Flags::is_anchored_draggable_components_anchor_recovery_enabled() {
-                // Edge case where AnchoredDraggable target value is removed from set of available anchors before
-                // placement.
-                let validated_target = if new_anchors.has_position_for(&suggested_target) {
-                    suggested_target
-                } else {
-                    new_anchors.anchor_at(0).unwrap_or(suggested_target)
-                };
-                named_args!(self.state.update_anchors(new_anchors, new_target = Some(validated_target)));
+            // Edge case where AnchoredDraggable target value is removed from set of available anchors before
+            // placement (1.6: always, the anchor recovery flag gone).
+            let validated_target = if new_anchors.has_position_for(&suggested_target) {
+                suggested_target
             } else {
-                // Previous behavior which places provided target naively.
-                named_args!(self.state.update_anchors(new_anchors, new_target = Some(suggested_target)));
+                new_anchors.anchor_at(0).unwrap_or(suggested_target)
+            };
+            // (1.6: the same anchors again while the offset was never set — after the state was reset — are given
+            // as new ones, through empty anchors, so that the offset is set from them)
+            if *self.state.anchors() == *new_anchors && self.state.offset().is_nan() && new_anchors.size() > 0 {
+                named_args!(self.state.update_anchors(
+                    DraggableAnchors(|_: &mut DraggableAnchorsConfig<T>| {}),
+                    new_target = Some(validated_target.clone()),
+                ));
             }
-            self.did_initialize_anchors.set(true);
+            named_args!(self.state.update_anchors(new_anchors, new_target = Some(validated_target)));
         }
 
-        self.did_initialize_anchors.set(is_looking_ahead || self.did_initialize_anchors.get());
+        self.did_lookahead.set(is_looking_ahead || self.did_lookahead.get());
         let state = self.state.clone();
         let orientation = self.orientation;
-        let did_initialize_anchors = self.did_initialize_anchors.clone();
+        let did_lookahead = self.did_lookahead.clone();
         // (Compose's `isReverseDirection`, read as it places)
         let is_reverse_direction =
             scope.layout_direction() == LayoutDirection::Rtl && orientation == Orientation::Horizontal;
@@ -169,7 +173,7 @@ impl<T: AnchorKey + fmt::Debug> LayoutModifierNode for DraggableAnchorsNode<T> {
 
             // By default, we want to be strict about cases with uninitialized offsets and throw an exception.
             if ComposeMaterial3Flags::is_anchored_draggable_components_strict_offset_check_enabled() {
-                check_offset_is_valid(&state, offset, is_looking_ahead, did_initialize_anchors.get());
+                check_offset_is_valid(&state, offset, is_looking_ahead, did_lookahead.get());
             } else {
                 // For debugging purposes, we allow the offset to be uninitialized by disabling the flag. In that
                 // case, we don't place anything.

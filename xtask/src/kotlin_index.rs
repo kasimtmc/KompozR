@@ -50,6 +50,7 @@ const API_CRATES: &[&str] = &[
     "kompoz-animation-graphics",
     "kompoz-foundation",
     "kompoz-material-ripple",
+    "kompoz-material3-ripple",
     "kompoz-material3",
     // (its icons are the generator's rule, `Icons.<theme>.<name>`, not items: what its `icons!` makes isn't read)
     "kompoz-material-icons-core",

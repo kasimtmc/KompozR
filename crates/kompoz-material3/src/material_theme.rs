@@ -132,7 +132,7 @@ impl fmt::Debug for MaterialThemeValues {
 }
 
 /// The theme (Compose's `_localMaterialTheme`, a static local): Material's baseline where no `MaterialTheme` is.
-static LocalMaterialTheme: KompozitionLocal<MaterialThemeValues> =
+pub(crate) static LocalMaterialTheme: KompozitionLocal<MaterialThemeValues> =
     KompozitionLocal::new_static(MaterialThemeValues::default);
 
 /// Compose's deprecated `MaterialTheme.LocalMotionScheme`: the theme's motion scheme, computed where it is read.

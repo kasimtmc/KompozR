@@ -5,6 +5,10 @@
 //! layouts: an indicator pill behind the icon (or the icon and its label) growing out of its middle as the item is
 //! selected, a ripple of its own over the pill (the item's presses moved into the pill's place), the label in
 //! place. [`DynamicPaddingValues`] is the indicator's padding between a collapsed and an expanded one.
+//!
+//! material3 1.6: a selected label's color depends on where the icon is ([`NavigationItemColors`]' top-icon and
+//! start-icon selected text colors), the internal items take their colors already worked out and paddings as
+//! [`PaddingValues`] (around the item as well as inside the indicator), the animated item eases its label's color.
 
 use crate::badge::badge_bounds;
 use crate::content_color::LocalContentColor;
@@ -14,14 +18,14 @@ use crate::internal::provide_content_color_text_style::ProvideContentColorTextSt
 use crate::internal::shape_util::ClipShape;
 use crate::ripples::ripple;
 use crate::tokens::MotionSchemeKeyTokens;
-use kompoz_animation::{AnimationSpec, animate_float_as_state};
+use kompoz_animation::{AnimationSpec, animate_color_as_state, animate_float_as_state};
 use kompoz_foundation::interaction::{InteractionSource, MutableInteractionSource};
 use kompoz_foundation::layout::CustomPaddingValues;
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Constraints, Dp, LayoutDirection, Offset, Shape, lerp_dp};
 use kompoz_runtime::{
     KompozitionLocalProvider, KotlinProperties, State, derived_state_of, kompozable, mutable_int_state_of, named,
-    remember, remember_keyed,
+    named_args, remember, remember_keyed,
 };
 use kompoz_text::TextStyle;
 use kompoz_ui::layout::{
@@ -70,13 +74,16 @@ impl fmt::Debug for NavigationItemIconPosition {
 // ---- NavigationItemColors --------------------------------------------------------------------------------------
 
 /// The colors of a navigation item's parts (Compose's `NavigationItemColors`): its icon's and its label's when
-/// selected, unselected and disabled, and its indicator's when selected. Equal by its colors.
+/// selected (the label's by where the icon is), unselected and disabled, and its indicator's when selected. Equal
+/// by its colors.
 #[derive(Clone, Copy, PartialEq, Debug, KotlinProperties)]
 pub struct NavigationItemColors {
     /// The color to use for the icon when the item is selected.
     pub selected_icon_color: Color,
-    /// The color to use for the text label when the item is selected.
-    pub selected_text_color: Color,
+    /// The color to use for the text label when the item is selected and its icon on top of it.
+    pub selected_text_color_top_icon_position: Color,
+    /// The color to use for the text label when the item is selected and its icon at its start.
+    pub selected_text_color_start_icon_position: Color,
     /// The color to use for the indicator when the item is selected.
     pub selected_indicator_color: Color,
     /// The color to use for the icon when the item is unselected.
@@ -90,11 +97,12 @@ pub struct NavigationItemColors {
 }
 
 impl NavigationItemColors {
-    /// Kotlin: `NavigationItemColors(selectedIconColor: Color, selectedTextColor: Color, selectedIndicatorColor: Color, unselectedIconColor: Color, unselectedTextColor: Color, disabledIconColor: Color, disabledTextColor: Color)`
+    /// Kotlin: `NavigationItemColors(selectedIconColor: Color, selectedTextColorTopIconPosition: Color, selectedTextColorStartIconPosition: Color, selectedIndicatorColor: Color, unselectedIconColor: Color, unselectedTextColor: Color, disabledIconColor: Color, disabledTextColor: Color)`
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         selected_icon_color: Color,
-        selected_text_color: Color,
+        selected_text_color_top_icon_position: Color,
+        selected_text_color_start_icon_position: Color,
         selected_indicator_color: Color,
         unselected_icon_color: Color,
         unselected_text_color: Color,
@@ -103,13 +111,48 @@ impl NavigationItemColors {
     ) -> NavigationItemColors {
         NavigationItemColors {
             selected_icon_color,
-            selected_text_color,
+            selected_text_color_top_icon_position,
+            selected_text_color_start_icon_position,
             selected_indicator_color,
             unselected_icon_color,
             unselected_text_color,
             disabled_icon_color,
             disabled_text_color,
         }
+    }
+
+    /// The colors with one selected label color wherever the icon is (Compose's deprecated constructor taking
+    /// `selectedTextColor`).
+    ///
+    /// Kotlin: `NavigationItemColors(selectedIconColor: Color, selectedTextColor: Color, selectedIndicatorColor: Color, unselectedIconColor: Color, unselectedTextColor: Color, disabledIconColor: Color, disabledTextColor: Color)`
+    #[deprecated(note = "Use the NavigationItemColors constructor that takes selectedTextColorTopIconPosition and \
+                selectedTextColorStartIconPosition")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_selected_text_color(
+        selected_icon_color: Color,
+        selected_text_color: Color,
+        selected_indicator_color: Color,
+        unselected_icon_color: Color,
+        unselected_text_color: Color,
+        disabled_icon_color: Color,
+        disabled_text_color: Color,
+    ) -> NavigationItemColors {
+        NavigationItemColors::new(
+            selected_icon_color,
+            selected_text_color,
+            selected_text_color,
+            selected_indicator_color,
+            unselected_icon_color,
+            unselected_text_color,
+            disabled_icon_color,
+            disabled_text_color,
+        )
+    }
+
+    /// The selected label's color with its icon on top (Compose's deprecated `selectedTextColor`).
+    #[deprecated(note = "Use selectedTextColorTopIconPosition instead")]
+    pub fn selected_text_color(&self) -> Color {
+        self.selected_text_color_top_icon_position
     }
 
     /// The icon's color, whether the item is `selected` and `enabled` (Compose's `iconColor`): the disabled one
@@ -123,14 +166,19 @@ impl NavigationItemColors {
             self.unselected_icon_color
         }
     }
+}
 
-    /// The label's color, whether the item is `selected` and `enabled` (Compose's `textColor`): the disabled one
-    /// while it isn't enabled.
-    pub fn text_color(&self, selected: bool, enabled: bool) -> Color {
+#[named]
+impl NavigationItemColors {
+    /// The label's color, whether the item is `selected` and `enabled` and its icon on top of the label
+    /// (`is_icon_position_top`) or at its start (Compose's `textColor`): the disabled one while it isn't enabled.
+    pub fn text_color(&self, selected: bool, enabled: bool, #[default(true)] is_icon_position_top: bool) -> Color {
         if !enabled {
             self.disabled_text_color
+        } else if selected && !is_icon_position_top {
+            self.selected_text_color_start_icon_position
         } else if selected {
-            self.selected_text_color
+            self.selected_text_color_top_icon_position
         } else {
             self.unselected_text_color
         }
@@ -145,7 +193,8 @@ impl NavigationItemColors {
     pub fn copy(
         &self,
         #[default(self.selected_icon_color)] selected_icon_color: Color,
-        #[default(self.selected_text_color)] selected_text_color: Color,
+        #[default(self.selected_text_color_top_icon_position)] selected_text_color_top_icon_position: Color,
+        #[default(self.selected_text_color_start_icon_position)] selected_text_color_start_icon_position: Color,
         #[default(self.selected_indicator_color)] selected_indicator_color: Color,
         #[default(self.unselected_icon_color)] unselected_icon_color: Color,
         #[default(self.unselected_text_color)] unselected_text_color: Color,
@@ -154,7 +203,8 @@ impl NavigationItemColors {
     ) -> NavigationItemColors {
         NavigationItemColors::new(
             selected_icon_color.take_or_else(|| self.selected_icon_color),
-            selected_text_color.take_or_else(|| self.selected_text_color),
+            selected_text_color_top_icon_position.take_or_else(|| self.selected_text_color_top_icon_position),
+            selected_text_color_start_icon_position.take_or_else(|| self.selected_text_color_start_icon_position),
             selected_indicator_color.take_or_else(|| self.selected_indicator_color),
             unselected_icon_color.take_or_else(|| self.unselected_icon_color),
             unselected_text_color.take_or_else(|| self.unselected_text_color),
@@ -168,13 +218,14 @@ impl NavigationItemColors {
 
 /// A navigation suite component's item, such as the [`ShortNavigationBarItem`](crate::ShortNavigationBarItem)
 /// (Compose's internal `NavigationItem`): the whole item selectable (the Tab role, `on_click` unless disabled), at
-/// least the minimum interactive size each way; its icon (in its color by `colors`) on top of its label
-/// (`label_text_style`, in its color) or at its start by `icon_position`, the indicator (`indicator_shape`, in the
-/// selected indicator color) behind the icon (or both) growing out of its middle and fading in as it is
-/// selected, the ripple over the indicator only (an icon on top: the item's presses moved into the indicator's
-/// place, `indicator_width` wide and 12 dp down). The paddings: around the icon (or both) inside the indicator,
-/// between the indicator and a label under it, between a start icon and its label, and above and below an item
-/// of a top icon.
+/// least the minimum interactive size each way; its icon (in `icon_color`) on top of its label
+/// (`label_text_style`, in `text_color`) or at its start by `icon_position`, the indicator (`indicator_shape`, in
+/// `indicator_color`) behind the icon (or both) growing out of its middle and fading in as it is selected, the
+/// ripple over the indicator only (an icon on top: the item's presses moved into the indicator's place,
+/// `indicator_width` wide and 12 dp down; a focus ring following the indicator). The paddings: `indicator_padding`
+/// around the icon (or both) inside the indicator, between the indicator and a label under it, between a start
+/// icon and its label, and around the item: `top_icon_item_padding` with its icon on top (or alone),
+/// `start_icon_item_padding` with it at the start.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn NavigationItem(
@@ -184,26 +235,28 @@ pub(crate) fn NavigationItem(
     label_text_style: TextStyle,
     indicator_shape: Arc<dyn Shape>,
     indicator_width: Dp,
-    indicator_horizontal_padding: Dp,
-    indicator_vertical_padding: Dp,
+    indicator_padding: PaddingValues,
     indicator_to_label_vertical_padding: Dp,
     start_icon_to_label_horizontal_padding: Dp,
-    top_icon_item_vertical_padding: Dp,
-    colors: NavigationItemColors,
+    top_icon_item_padding: PaddingValues,
+    start_icon_item_padding: PaddingValues,
+    text_color: Color,
+    icon_color: Color,
+    indicator_color: Color,
     modifier: Modifier,
     enabled: bool,
     label: Option<Rc<dyn Fn()>>,
     icon_position: NavigationItemIconPosition,
     interaction_source: MutableInteractionSource,
 ) {
-    let icon_color = colors.icon_color(selected, enabled);
     let styled_icon: Rc<dyn Fn()> = Rc::new(move || {
         let icon = icon.clone();
         KompozitionLocalProvider(&[LocalContentColor.provides(icon_color)], move || icon());
     });
     let styled_label: Option<Rc<dyn Fn()>> = label.map(|label| {
         let label_text_style = label_text_style.clone();
-        Rc::new(move || StyledLabel(selected, label_text_style.clone(), colors, enabled, label.clone())) as Rc<dyn Fn()>
+        Rc::new(move || StyledLabel(selected, label_text_style.clone(), text_color, enabled, false, label.clone()))
+            as Rc<dyn Fn()>
     });
 
     let item_width = remember(|| mutable_int_state_of(0));
@@ -238,17 +291,17 @@ pub(crate) fn NavigationItem(
             let progress = indicator_animation_progress.clone();
             NavigationItemLayout(
                 offset_interaction_source.map_or_else(|| (&interaction_source).into(), InteractionSource::from),
-                colors.selected_indicator_color,
+                indicator_color,
                 indicator_shape.clone(),
                 styled_icon.clone(),
                 icon_position,
                 styled_label.clone(),
                 Rc::new(move || progress.value().max(0.0)),
-                indicator_horizontal_padding,
-                indicator_vertical_padding,
+                indicator_padding.clone(),
                 indicator_to_label_vertical_padding,
                 start_icon_to_label_horizontal_padding,
-                top_icon_item_vertical_padding,
+                top_icon_item_padding.clone(),
+                start_icon_item_padding.clone(),
             );
         },
     );
@@ -258,9 +311,9 @@ pub(crate) fn NavigationItem(
 /// internal `AnimatedNavigationItem`): a [`NavigationItem`] that moves its icon (and grows or shrinks its
 /// indicator, its label fading out and in) as `icon_position` changes, on the default spatial spec; the label in
 /// `top_icon_label_text_style` while its icon is on top (and less than half way), else in
-/// `start_icon_label_text_style`. Its indicator is `indicator_padding` around the icon (or the icon and its label;
-/// a [`DynamicPaddingValues`] is told how far the icon has moved), or `no_label_indicator_padding` each side
-/// without a label; `item_horizontal_padding` at the item's sides.
+/// `start_icon_label_text_style`, its color eased to `text_color` on the default effects spec. Its indicator is
+/// `indicator_padding` around the icon (or the icon and its label; a [`DynamicPaddingValues`] is told how far the
+/// icon has moved), or `no_label_indicator_padding` without a label; `content_padding` around the item.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn AnimatedNavigationItem(
@@ -273,17 +326,18 @@ pub(crate) fn AnimatedNavigationItem(
     start_icon_label_text_style: TextStyle,
     indicator_padding: PaddingValues,
     top_icon_indicator_to_label_vertical_padding: Dp,
-    no_label_indicator_padding: Dp,
+    no_label_indicator_padding: PaddingValues,
     start_icon_to_label_horizontal_padding: Dp,
-    item_horizontal_padding: Dp,
-    colors: NavigationItemColors,
+    content_padding: PaddingValues,
+    text_color: Color,
+    icon_color: Color,
+    indicator_color: Color,
     modifier: Modifier,
     enabled: bool,
     label: Option<Rc<dyn Fn()>>,
     icon_position: NavigationItemIconPosition,
     interaction_source: MutableInteractionSource,
 ) {
-    let icon_color = colors.icon_color(selected, enabled);
     let styled_icon: Rc<dyn Fn()> = Rc::new(move || {
         let icon = icon.clone();
         KompozitionLocalProvider(&[LocalContentColor.provides(icon_color)], move || icon());
@@ -329,7 +383,8 @@ pub(crate) fn AnimatedNavigationItem(
             };
             let styled_label: Option<Rc<dyn Fn()>> = label.clone().map(|label| {
                 let text_style = text_style.clone();
-                Rc::new(move || StyledLabel(selected, text_style.get(), colors, enabled, label.clone())) as Rc<dyn Fn()>
+                Rc::new(move || StyledLabel(selected, text_style.get(), text_color, enabled, true, label.clone()))
+                    as Rc<dyn Fn()>
             });
 
             let mut offset_interaction_source: Option<MappedInteractionSource> = None;
@@ -348,7 +403,7 @@ pub(crate) fn AnimatedNavigationItem(
                 (indicator_animation_progress.clone(), icon_position_progress.clone());
             AnimatedNavigationItemLayout(
                 offset_interaction_source.map_or_else(|| (&interaction_source).into(), InteractionSource::from),
-                colors.selected_indicator_color,
+                indicator_color,
                 indicator_shape.clone(),
                 Rc::new(move || indicator_progress.value().max(0.0)),
                 styled_icon.clone(),
@@ -357,9 +412,9 @@ pub(crate) fn AnimatedNavigationItem(
                 styled_label,
                 indicator_padding.clone(),
                 top_icon_indicator_to_label_vertical_padding,
-                no_label_indicator_padding,
+                no_label_indicator_padding.clone(),
                 start_icon_to_label_horizontal_padding,
-                item_horizontal_padding,
+                content_padding.clone(),
             );
         },
     );
@@ -402,11 +457,11 @@ fn NavigationItemLayout(
     icon_position: NavigationItemIconPosition,
     label: Option<Rc<dyn Fn()>>,
     indicator_animation_progress: Rc<dyn Fn() -> f32>,
-    indicator_horizontal_padding: Dp,
-    indicator_vertical_padding: Dp,
+    indicator_padding: PaddingValues,
     indicator_to_label_vertical_padding: Dp,
     start_icon_to_label_horizontal_padding: Dp,
-    top_icon_item_vertical_padding: Dp,
+    top_icon_item_padding: PaddingValues,
+    start_icon_item_padding: PaddingValues,
 ) {
     let has_label = label.is_some();
     let progress = indicator_animation_progress.clone();
@@ -431,10 +486,10 @@ fn NavigationItemLayout(
             measure_policy = TopIconOrIconOnlyMeasurePolicy {
                 has_label,
                 indicator_animation_progress,
-                indicator_horizontal_padding,
-                indicator_vertical_padding,
+                indicator_padding,
                 indicator_to_label_vertical_padding,
-                top_icon_item_vertical_padding,
+                top_icon_item_padding,
+                no_label_centered: true,
             },
         );
     } else {
@@ -443,9 +498,9 @@ fn NavigationItemLayout(
             content = content,
             measure_policy = StartIconMeasurePolicy {
                 indicator_animation_progress,
-                indicator_horizontal_padding,
-                indicator_vertical_padding,
+                indicator_padding,
                 start_icon_to_label_horizontal_padding,
+                start_icon_item_padding,
             },
         );
     }
@@ -467,9 +522,9 @@ fn AnimatedNavigationItemLayout(
     label: Option<Rc<dyn Fn()>>,
     indicator_padding: PaddingValues,
     top_icon_indicator_to_label_vertical_padding: Dp,
-    no_label_indicator_padding: Dp,
+    no_label_indicator_padding: PaddingValues,
     start_icon_to_label_horizontal_padding: Dp,
-    item_horizontal_padding: Dp,
+    content_padding: PaddingValues,
 ) {
     let has_label = label.is_some();
     let progress = indicator_animation_progress.clone();
@@ -498,7 +553,7 @@ fn AnimatedNavigationItemLayout(
                 indicator_padding,
                 top_icon_indicator_to_label_vertical_padding,
                 start_icon_to_label_horizontal_padding,
-                item_horizontal_padding,
+                content_padding,
             },
         );
     } else {
@@ -509,10 +564,10 @@ fn AnimatedNavigationItemLayout(
             measure_policy = TopIconOrIconOnlyMeasurePolicy {
                 has_label: false,
                 indicator_animation_progress,
-                indicator_horizontal_padding: no_label_indicator_padding,
-                indicator_vertical_padding: no_label_indicator_padding,
+                indicator_padding: no_label_indicator_padding,
                 indicator_to_label_vertical_padding: Dp(0.0),
-                top_icon_item_vertical_padding: Dp(0.0),
+                top_icon_item_padding: content_padding,
+                no_label_centered: false,
             },
         );
     }
@@ -533,14 +588,23 @@ fn loose(constraints: Constraints) -> Constraints {
     Constraints::new(0, constraints.max_width, 0, constraints.max_height)
 }
 
-/// An icon on top of its label, or a lone icon (Compose's private `TopIconOrIconOnlyMeasurePolicy`).
+/// An icon on top of its label, or a lone icon (centered in the item where `no_label_centered`) (Compose's
+/// private `TopIconOrIconOnlyMeasurePolicy`).
 struct TopIconOrIconOnlyMeasurePolicy {
     has_label: bool,
     indicator_animation_progress: Rc<dyn Fn() -> f32>,
-    indicator_horizontal_padding: Dp,
-    indicator_vertical_padding: Dp,
+    indicator_padding: PaddingValues,
     indicator_to_label_vertical_padding: Dp,
-    top_icon_item_vertical_padding: Dp,
+    top_icon_item_padding: PaddingValues,
+    no_label_centered: bool,
+}
+
+/// The sum of `padding`'s start and end, and of its top and bottom.
+fn padding_sums(padding: &PaddingValues, layout_direction: LayoutDirection) -> (Dp, Dp) {
+    (
+        padding.calculate_start_padding(layout_direction) + padding.calculate_end_padding(layout_direction),
+        padding.calculate_top_padding() + padding.calculate_bottom_padding(),
+    )
 }
 
 impl MeasurePolicy for TopIconOrIconOnlyMeasurePolicy {
@@ -552,14 +616,18 @@ impl MeasurePolicy for TopIconOrIconOnlyMeasurePolicy {
     ) -> MeasureResult {
         let indicator_animation_progress = (self.indicator_animation_progress)();
         let loose_constraints = loose(constraints);
+        let layout_direction = scope.layout_direction();
+        let (indicator_horizontal_padding, indicator_vertical_padding) =
+            padding_sums(&self.indicator_padding, layout_direction);
         // When measuring icon, account for the indicator in its constraints.
-        let icon_placeable = first_by_id(measurables, IconLayoutIdTag).measure(loose_constraints.offset(
-            -scope.round_to_px(self.indicator_horizontal_padding * 2.0),
-            -scope.round_to_px(self.indicator_vertical_padding * 2.0),
-        ));
+        let icon_placeable =
+            first_by_id(measurables, IconLayoutIdTag).measure(loose_constraints.offset(
+                -scope.round_to_px(indicator_horizontal_padding),
+                -scope.round_to_px(indicator_vertical_padding),
+            ));
         // Next, when measuring the indicator and ripple, still need to obey looseConstraints.
-        let total_indicator_width = icon_placeable.width() + scope.round_to_px(self.indicator_horizontal_padding * 2.0);
-        let indicator_height = icon_placeable.height() + scope.round_to_px(self.indicator_vertical_padding * 2.0);
+        let total_indicator_width = icon_placeable.width() + scope.round_to_px(indicator_horizontal_padding);
+        let indicator_height = icon_placeable.height() + scope.round_to_px(indicator_vertical_padding);
         let animated_indicator_width = round_to_int(total_indicator_width as f32 * indicator_animation_progress);
         let indicator_ripple_placeable = first_by_id(measurables, IndicatorRippleLayoutIdTag)
             .measure(loose_constraints.constrain(Constraints::fixed(total_indicator_width, indicator_height)));
@@ -582,12 +650,38 @@ impl MeasurePolicy for TopIconOrIconOnlyMeasurePolicy {
                 indicator_placeable,
                 constraints,
                 self.indicator_to_label_vertical_padding,
-                self.indicator_vertical_padding,
-                self.top_icon_item_vertical_padding,
+                self.indicator_padding.calculate_top_padding(),
+                self.indicator_padding.calculate_bottom_padding(),
+                self.top_icon_item_padding.calculate_top_padding(),
+                self.top_icon_item_padding.calculate_bottom_padding(),
+                self.top_icon_item_padding.calculate_start_padding(layout_direction),
+                self.top_icon_item_padding.calculate_end_padding(layout_direction),
             )
         } else {
-            place_icon(scope, icon_placeable, indicator_ripple_placeable, indicator_placeable, constraints)
+            place_icon(
+                scope,
+                self.no_label_centered,
+                icon_placeable,
+                indicator_ripple_placeable,
+                indicator_placeable,
+                &self.top_icon_item_padding,
+                constraints,
+            )
         }
+    }
+
+    fn max_intrinsic_width(
+        &self,
+        scope: &IntrinsicMeasureScope,
+        measurables: &[&dyn IntrinsicMeasurable],
+        height: i32,
+    ) -> i32 {
+        let icon_width = first_by_id(measurables, IconLayoutIdTag).max_intrinsic_width(height);
+        let label_width = find_by_id(measurables, LabelLayoutIdTag).map_or(0, |m| m.max_intrinsic_width(height));
+        let layout_direction = scope.layout_direction();
+        let indicator_horizontal_padding = scope.round_to_px(padding_sums(&self.indicator_padding, layout_direction).0);
+        let item_horizontal_padding = scope.round_to_px(padding_sums(&self.top_icon_item_padding, layout_direction).0);
+        label_width.max(icon_width + indicator_horizontal_padding) + item_horizontal_padding
     }
 
     fn max_intrinsic_height(
@@ -599,8 +693,10 @@ impl MeasurePolicy for TopIconOrIconOnlyMeasurePolicy {
         let icon_height = first_by_id(measurables, IconLayoutIdTag).max_intrinsic_height(width);
         let label_height = find_by_id(measurables, LabelLayoutIdTag).map_or(0, |m| m.max_intrinsic_height(width));
         let paddings = scope.round_to_px(
-            self.top_icon_item_vertical_padding * 2.0
-                + self.indicator_vertical_padding * 2.0
+            self.top_icon_item_padding.calculate_top_padding()
+                + self.top_icon_item_padding.calculate_bottom_padding()
+                + self.indicator_padding.calculate_top_padding()
+                + self.indicator_padding.calculate_bottom_padding()
                 + self.indicator_to_label_vertical_padding,
         );
 
@@ -611,9 +707,9 @@ impl MeasurePolicy for TopIconOrIconOnlyMeasurePolicy {
 /// An icon at the start of its label (Compose's private `StartIconMeasurePolicy`).
 struct StartIconMeasurePolicy {
     indicator_animation_progress: Rc<dyn Fn() -> f32>,
-    indicator_horizontal_padding: Dp,
-    indicator_vertical_padding: Dp,
+    indicator_padding: PaddingValues,
     start_icon_to_label_horizontal_padding: Dp,
+    start_icon_item_padding: PaddingValues,
 }
 
 impl MeasurePolicy for StartIconMeasurePolicy {
@@ -634,11 +730,13 @@ impl MeasurePolicy for StartIconMeasurePolicy {
                 .offset(-(icon_placeable.width() + scope.round_to_px(self.start_icon_to_label_horizontal_padding)), 0),
         );
 
+        let (indicator_horizontal_padding, indicator_vertical_padding) =
+            padding_sums(&self.indicator_padding, scope.layout_direction());
         let total_indicator_width = icon_placeable.width()
             + label_placeable.width()
-            + scope.round_to_px(self.start_icon_to_label_horizontal_padding + self.indicator_horizontal_padding * 2.0);
-        let indicator_height = icon_placeable.height().max(label_placeable.height())
-            + scope.round_to_px(self.indicator_vertical_padding * 2.0);
+            + scope.round_to_px(self.start_icon_to_label_horizontal_padding + indicator_horizontal_padding);
+        let indicator_height =
+            icon_placeable.height().max(label_placeable.height()) + scope.round_to_px(indicator_vertical_padding);
         let animated_indicator_width = round_to_int(total_indicator_width as f32 * indicator_animation_progress);
         // When measuring the indicator and ripple, still need to obey looseConstraints.
         let indicator_ripple_placeable = first_by_id(measurables, IndicatorRippleLayoutIdTag)
@@ -654,6 +752,7 @@ impl MeasurePolicy for StartIconMeasurePolicy {
             indicator_placeable,
             constraints,
             self.start_icon_to_label_horizontal_padding,
+            &self.start_icon_item_padding,
         )
     }
 
@@ -665,8 +764,12 @@ impl MeasurePolicy for StartIconMeasurePolicy {
     ) -> i32 {
         let icon_width = first_by_id(measurables, IconLayoutIdTag).max_intrinsic_width(height);
         let label_width = first_by_id(measurables, LabelLayoutIdTag).max_intrinsic_width(height);
-        let paddings =
-            scope.round_to_px(self.indicator_horizontal_padding * 2.0 + self.start_icon_to_label_horizontal_padding);
+        let layout_direction = scope.layout_direction();
+        let paddings = scope.round_to_px(
+            padding_sums(&self.indicator_padding, layout_direction).0
+                + self.start_icon_to_label_horizontal_padding
+                + padding_sums(&self.start_icon_item_padding, layout_direction).0,
+        );
 
         icon_width + label_width + paddings
     }
@@ -679,7 +782,12 @@ impl MeasurePolicy for StartIconMeasurePolicy {
     ) -> i32 {
         let icon_height = first_by_id(measurables, IconLayoutIdTag).max_intrinsic_height(width);
         let label_height = first_by_id(measurables, LabelLayoutIdTag).max_intrinsic_height(width);
-        let paddings = scope.round_to_px(self.indicator_vertical_padding * 2.0);
+        let layout_direction = scope.layout_direction();
+        // (as Compose: the indicator's vertical padding and the item's start and end ones — sic)
+        let paddings = scope.round_to_px(
+            padding_sums(&self.indicator_padding, layout_direction).1
+                + padding_sums(&self.start_icon_item_padding, layout_direction).0,
+        );
 
         icon_height.max(label_height) + paddings
     }
@@ -693,7 +801,7 @@ struct AnimatedMeasurePolicy {
     indicator_padding: PaddingValues,
     top_icon_indicator_to_label_vertical_padding: Dp,
     start_icon_to_label_horizontal_padding: Dp,
-    item_horizontal_padding: Dp,
+    content_padding: PaddingValues,
 }
 
 impl MeasurePolicy for AnimatedMeasurePolicy {
@@ -757,7 +865,7 @@ impl MeasurePolicy for AnimatedMeasurePolicy {
             self.top_icon_indicator_to_label_vertical_padding,
             &self.indicator_padding,
             self.start_icon_to_label_horizontal_padding,
-            self.item_horizontal_padding,
+            &self.content_padding,
         )
     }
 
@@ -776,44 +884,61 @@ impl MeasurePolicy for AnimatedMeasurePolicy {
                 + self.indicator_padding.calculate_end_padding(layout_direction),
         );
 
+        let item_horizontal_padding = scope.round_to_px(padding_sums(&self.content_padding, layout_direction).0);
+
         if self.icon_position == NavigationItemIconPosition::Top {
-            let paddings = indicator_horizontal_padding + scope.round_to_px(self.item_horizontal_padding * 2.0);
+            let paddings = indicator_horizontal_padding + item_horizontal_padding;
             label_width.max(icon_width + paddings)
         } else {
             let paddings = indicator_horizontal_padding
-                + scope.round_to_px(self.start_icon_to_label_horizontal_padding + self.item_horizontal_padding);
+                + scope.round_to_px(self.start_icon_to_label_horizontal_padding)
+                + item_horizontal_padding;
             icon_width + label_width + paddings
         }
     }
 }
 
-/// A lone icon in the middle of its indicator (Compose's private `placeIcon`).
+/// A lone icon in the middle of its indicator, `content_padding` around them, the whole centered in the item where
+/// `centered` (Compose's private `placeIcon`).
 fn place_icon(
     scope: &MeasureScope,
+    centered: bool,
     icon_placeable: Placeable,
     indicator_ripple_placeable: Placeable,
     indicator_placeable: Placeable,
+    content_padding: &PaddingValues,
     constraints: Constraints,
 ) -> MeasureResult {
-    let width = constraints.constrain_width(indicator_ripple_placeable.width());
-    let height = constraints.constrain_height(indicator_ripple_placeable.height());
+    let layout_direction = scope.layout_direction();
+    let start_padding = scope.round_to_px(content_padding.calculate_start_padding(layout_direction));
+    let end_padding = scope.round_to_px(content_padding.calculate_end_padding(layout_direction));
+    let top_padding = scope.round_to_px(content_padding.calculate_top_padding());
+    let bottom_padding = scope.round_to_px(content_padding.calculate_bottom_padding());
+    let no_paddings_width = indicator_ripple_placeable.width();
+    let width = constraints.constrain_width(no_paddings_width + start_padding + end_padding);
+    let no_paddings_height = indicator_ripple_placeable.height();
+    let height = constraints.constrain_height(no_paddings_height + top_padding + bottom_padding);
+    let centering_horizontal_offset = if centered { (width - indicator_ripple_placeable.width()) / 2 } else { 0 };
+    let centering_vertical_offset = if centered { (height - indicator_ripple_placeable.height()) / 2 } else { 0 };
+    let horizontal_offset = centering_horizontal_offset + start_padding;
+    let vertical_offset = centering_vertical_offset + top_padding;
 
-    let indicator_x = (width - indicator_placeable.width()) / 2;
-    let indicator_y = (height - indicator_placeable.height()) / 2;
-    let icon_x = (width - icon_placeable.width()) / 2;
-    let icon_y = (height - icon_placeable.height()) / 2;
-    let ripple_x = (width - indicator_ripple_placeable.width()) / 2;
-    let ripple_y = (height - indicator_ripple_placeable.height()) / 2;
+    let indicator_x = (no_paddings_width - indicator_placeable.width()) / 2;
+    let indicator_y = (no_paddings_height - indicator_placeable.height()) / 2;
+    let icon_x = (no_paddings_width - icon_placeable.width()) / 2;
+    let icon_y = (no_paddings_height - icon_placeable.height()) / 2;
+    let ripple_x = (no_paddings_width - indicator_ripple_placeable.width()) / 2;
+    let ripple_y = (no_paddings_height - indicator_ripple_placeable.height()) / 2;
 
     scope.layout(width, height, move |p| {
-        p.place_relative(&indicator_placeable, indicator_x, indicator_y);
-        p.place_relative(&icon_placeable, icon_x, icon_y);
-        p.place_relative(&indicator_ripple_placeable, ripple_x, ripple_y);
+        p.place_relative(&indicator_placeable, horizontal_offset + indicator_x, vertical_offset + indicator_y);
+        p.place_relative(&icon_placeable, horizontal_offset + icon_x, vertical_offset + icon_y);
+        p.place_relative(&indicator_ripple_placeable, horizontal_offset + ripple_x, vertical_offset + ripple_y);
     })
 }
 
-/// An icon (in its indicator) a set distance above its label, both centered (Compose's private
-/// `placeLabelAndTopIcon`).
+/// An icon (in its indicator) a set distance above its label, both centered, the item's paddings around them
+/// (Compose's private `placeLabelAndTopIcon`).
 #[allow(clippy::too_many_arguments)]
 fn place_label_and_top_icon(
     scope: &MeasureScope,
@@ -823,38 +948,47 @@ fn place_label_and_top_icon(
     indicator_placeable: Placeable,
     constraints: Constraints,
     indicator_to_label_vertical_padding: Dp,
-    indicator_vertical_padding: Dp,
-    top_icon_item_vertical_padding: Dp,
+    indicator_padding_top: Dp,
+    indicator_padding_bottom: Dp,
+    top_icon_item_top_padding: Dp,
+    top_icon_item_bottom_padding: Dp,
+    top_icon_item_start_padding: Dp,
+    top_icon_item_end_padding: Dp,
 ) -> MeasureResult {
     let width = constraints.constrain_width(label_placeable.width().max(indicator_ripple_placeable.width()));
     let content_height = indicator_ripple_placeable.height() as f32
         + scope.to_px(indicator_to_label_vertical_padding)
         + label_placeable.height() as f32;
-    let height =
-        constraints.constrain_height(round_to_int(content_height + scope.to_px(top_icon_item_vertical_padding) * 2.0));
+    let height = constraints.constrain_height(round_to_int(
+        content_height + scope.to_px(top_icon_item_top_padding) + scope.to_px(top_icon_item_bottom_padding),
+    ));
 
-    let icon_y = scope.round_to_px(top_icon_item_vertical_padding + indicator_vertical_padding);
+    let icon_y = scope.round_to_px(top_icon_item_top_padding + indicator_padding_top);
     let icon_x = (width - icon_placeable.width()) / 2;
     let indicator_x = (width - indicator_placeable.width()) / 2;
-    let indicator_y = icon_y - scope.round_to_px(indicator_vertical_padding);
+    let indicator_y = icon_y - scope.round_to_px(indicator_padding_top);
     let label_x = (width - label_placeable.width()) / 2;
     // Label should be fixed padding below icon.
     let label_y = icon_y
         + icon_placeable.height()
-        + scope.round_to_px(indicator_vertical_padding + indicator_to_label_vertical_padding);
+        + scope.round_to_px(indicator_padding_bottom + indicator_to_label_vertical_padding);
     let ripple_x = (width - indicator_ripple_placeable.width()) / 2;
     let ripple_y = indicator_y;
+    let start_padding_x = scope.round_to_px(top_icon_item_start_padding);
+    // (as Compose: the width the constraints allow, the side paddings added on top)
+    let content_width = width + start_padding_x + scope.round_to_px(top_icon_item_end_padding);
 
-    scope.layout(width, height, move |p| {
-        p.place_relative(&indicator_placeable, indicator_x, indicator_y);
-        p.place_relative(&label_placeable, label_x, label_y);
-        p.place_relative(&icon_placeable, icon_x, icon_y);
-        p.place_relative(&indicator_ripple_placeable, ripple_x, ripple_y);
+    scope.layout(content_width, height, move |p| {
+        p.place_relative(&indicator_placeable, start_padding_x + indicator_x, indicator_y);
+        p.place_relative(&label_placeable, start_padding_x + label_x, label_y);
+        p.place_relative(&icon_placeable, start_padding_x + icon_x, icon_y);
+        p.place_relative(&indicator_ripple_placeable, start_padding_x + ripple_x, ripple_y);
     })
 }
 
-/// An icon at the start of its label, together in the middle of their indicator (Compose's private
-/// `placeLabelAndStartIcon`).
+/// An icon at the start of its label, together in the middle of their indicator, `start_icon_item_padding` around
+/// them (Compose's private `placeLabelAndStartIcon`).
+#[allow(clippy::too_many_arguments)]
 fn place_label_and_start_icon(
     scope: &MeasureScope,
     label_placeable: Placeable,
@@ -863,26 +997,34 @@ fn place_label_and_start_icon(
     indicator_placeable: Placeable,
     constraints: Constraints,
     start_icon_to_label_horizontal_padding: Dp,
+    start_icon_item_padding: &PaddingValues,
 ) -> MeasureResult {
-    let width = constraints.constrain_width(indicator_ripple_placeable.width());
-    let height = constraints.constrain_height(indicator_ripple_placeable.height());
+    let content_width = constraints.constrain_width(indicator_ripple_placeable.width());
+    let content_height = constraints.constrain_height(indicator_ripple_placeable.height());
 
-    let indicator_x = (width - indicator_placeable.width()) / 2;
-    let indicator_y = (height - indicator_placeable.height()) / 2;
-    let icon_y = (height - icon_placeable.height()) / 2;
-    let label_y = (height - label_placeable.height()) / 2;
+    let indicator_x = (content_width - indicator_placeable.width()) / 2;
+    let indicator_y = (content_height - indicator_placeable.height()) / 2;
+    let icon_y = (content_height - icon_placeable.height()) / 2;
+    let label_y = (content_height - label_placeable.height()) / 2;
     let item_content_width =
         icon_placeable.width() + scope.round_to_px(start_icon_to_label_horizontal_padding) + label_placeable.width();
-    let icon_x = (width - item_content_width) / 2;
+    let icon_x = (content_width - item_content_width) / 2;
     let label_x = icon_x + icon_placeable.width() + scope.round_to_px(start_icon_to_label_horizontal_padding);
-    let ripple_x = (width - indicator_ripple_placeable.width()) / 2;
-    let ripple_y = (height - indicator_ripple_placeable.height()) / 2;
+    let ripple_x = (content_width - indicator_ripple_placeable.width()) / 2;
+    let ripple_y = (content_height - indicator_ripple_placeable.height()) / 2;
+    let layout_direction = scope.layout_direction();
+    let start_padding = scope.round_to_px(start_icon_item_padding.calculate_start_padding(layout_direction));
+    let end_padding = scope.round_to_px(start_icon_item_padding.calculate_end_padding(layout_direction));
+    let top_padding = scope.round_to_px(start_icon_item_padding.calculate_top_padding());
+    let bottom_padding = scope.round_to_px(start_icon_item_padding.calculate_bottom_padding());
+    let width = content_width + start_padding + end_padding;
+    let height = content_height + top_padding + bottom_padding;
 
     scope.layout(width, height, move |p| {
-        p.place_relative(&indicator_placeable, indicator_x, indicator_y);
-        p.place_relative(&label_placeable, label_x, label_y);
-        p.place_relative(&icon_placeable, icon_x, icon_y);
-        p.place_relative(&indicator_ripple_placeable, ripple_x, ripple_y);
+        p.place_relative(&indicator_placeable, start_padding + indicator_x, top_padding + indicator_y);
+        p.place_relative(&label_placeable, start_padding + label_x, top_padding + label_y);
+        p.place_relative(&icon_placeable, start_padding + icon_x, top_padding + icon_y);
+        p.place_relative(&indicator_ripple_placeable, start_padding + ripple_x, top_padding + ripple_y);
     })
 }
 
@@ -902,38 +1044,37 @@ fn place_animated_label_and_icon(
     top_icon_indicator_to_label_vertical_padding: Dp,
     indicator_padding: &PaddingValues,
     start_icon_to_label_horizontal_padding: Dp,
-    item_horizontal_padding: Dp,
+    content_padding: &PaddingValues,
 ) -> MeasureResult {
     let icon_position_progress = icon_position_progress();
     let layout_direction = scope.layout_direction();
     let is_icon_position_top = icon_position == NavigationItemIconPosition::Top;
-    let width_top_icon = constraints.constrain_width(label_placeable.width().max(
-        (top_icon_indicator_width + scope.round_to_px(item_horizontal_padding * 2.0))
+    let start_padding = scope.round_to_px(content_padding.calculate_start_padding(layout_direction));
+    let end_padding = scope.round_to_px(content_padding.calculate_end_padding(layout_direction));
+    let top_padding = scope.round_to_px(content_padding.calculate_top_padding());
+    let bottom_padding = scope.round_to_px(content_padding.calculate_bottom_padding());
+    let width_top_icon = constraints.constrain_width((label_placeable.width() + start_padding + end_padding).max(
+        (top_icon_indicator_width + start_padding + end_padding)
             + scope.round_to_px(
                 indicator_padding.calculate_end_padding(layout_direction)
                     + indicator_padding.calculate_start_padding(layout_direction),
             ),
     ));
     let width_start_icon =
-        constraints.constrain_width(indicator_ripple_placeable.width() + scope.round_to_px(item_horizontal_padding));
+        constraints.constrain_width(indicator_ripple_placeable.width() + start_padding + end_padding);
     let width = width_top_icon as f32 + (width_start_icon - width_top_icon) as f32 * icon_position_progress;
     let height_top_icon = constraints.constrain_height(round_to_int(
         indicator_ripple_placeable.height() as f32
             + scope.to_px(top_icon_indicator_to_label_vertical_padding)
-            + label_placeable.height() as f32,
+            + label_placeable.height() as f32
+            + top_padding as f32
+            + bottom_padding as f32,
     ));
-    let height_start_icon = constraints.constrain_height(indicator_ripple_placeable.height());
+    let height_start_icon =
+        constraints.constrain_height(indicator_ripple_placeable.height() + top_padding + bottom_padding);
     let height = lerp_int(height_top_icon, height_start_icon, icon_position_progress);
 
-    let ripple_x_top_icon = scope.round_to_px(item_horizontal_padding);
-    let ripple_x_start_icon = round_to_int(
-        (scope.round_to_px(item_horizontal_padding) as f32 + width - indicator_ripple_placeable.width() as f32) / 2.0,
-    );
-    let ripple_x = lerp_int(ripple_x_top_icon, ripple_x_start_icon, icon_position_progress);
-
-    let indicator_x = scope.round_to_px(item_horizontal_padding);
-    let icon_x = scope.round_to_px(item_horizontal_padding)
-        + scope.round_to_px(indicator_padding.calculate_start_padding(layout_direction));
+    let icon_x = scope.round_to_px(indicator_padding.calculate_start_padding(layout_direction));
 
     let icon_y_top_icon = scope.round_to_px(indicator_padding.calculate_top_padding());
     let icon_y_start_icon = (height - icon_placeable.height()) / 2 - icon_y_top_icon;
@@ -942,10 +1083,8 @@ fn place_animated_label_and_icon(
     let indicator_horizontal_padding = indicator_padding.calculate_start_padding(layout_direction)
         + indicator_padding.calculate_end_padding(layout_direction);
 
-    let label_x_top_icon = ((icon_placeable.width()
-        + scope.round_to_px(indicator_horizontal_padding + item_horizontal_padding * 2.0))
-        - label_placeable.width())
-        / 2;
+    let label_x_top_icon =
+        (icon_placeable.width() + scope.round_to_px(indicator_horizontal_padding) - label_placeable.width()) / 2;
 
     let label_y_top_icon = icon_y
         + icon_placeable.height()
@@ -955,7 +1094,7 @@ fn place_animated_label_and_icon(
     let label_x_start_icon_horizontal_offset = if is_icon_position_top && icon_position_progress > 0.0 {
         0.0
     } else {
-        scope.round_to_px(item_horizontal_padding) as f32 * (1.0 - icon_position_progress)
+        start_padding as f32 * (1.0 - icon_position_progress)
     };
     let label_x_start_icon =
         (icon_x + icon_placeable.width() + scope.round_to_px(start_icon_to_label_horizontal_padding)) as f32
@@ -969,25 +1108,32 @@ fn place_animated_label_and_icon(
     };
     let label_y = if icon_position_progress < 0.5 { label_y_top_icon } else { label_y_start_icon };
     scope.layout(round_to_int(width), height, move |p| {
-        p.place_relative_with_layer(&indicator_placeable, indicator_x, 0, |_| {});
-        p.place_relative_with_layer(&icon_placeable, icon_x, icon_y, |_| {});
-        p.place_relative_with_layer(&label_placeable, label_x, label_y, move |layer| {
+        p.place_relative_with_layer(&indicator_placeable, start_padding, top_padding, |_| {});
+        p.place_relative_with_layer(&icon_placeable, start_padding + icon_x, top_padding + icon_y, |_| {});
+        p.place_relative_with_layer(&label_placeable, start_padding + label_x, top_padding + label_y, move |layer| {
             layer.alpha = 4.0 * (icon_position_progress - 0.5) * (icon_position_progress - 0.5);
         });
-        p.place_relative_with_layer(&indicator_ripple_placeable, ripple_x, 0, |_| {});
+        p.place_relative_with_layer(&indicator_ripple_placeable, start_padding, top_padding, |_| {});
     })
 }
 
-/// A label in its color and `label_text_style` (Compose's private `StyledLabel`).
+/// A label in `color` (eased to it on the default effects spec where `animate_color`) and `label_text_style`
+/// (Compose's private `StyledLabel`; `selected` and `enabled` are Compose's parameters, the color already theirs).
 #[kompozable]
 fn StyledLabel(
-    selected: bool,
+    _selected: bool,
     label_text_style: TextStyle,
-    colors: NavigationItemColors,
-    enabled: bool,
+    color: Color,
+    _enabled: bool,
+    animate_color: bool,
     content: Rc<dyn Fn()>,
 ) {
-    let text_color = colors.text_color(selected, enabled);
+    let text_color = if animate_color {
+        let color_animation_spec = MotionSchemeKeyTokens::DefaultEffects.value::<Color>();
+        animate_color_as_state(color, animation_spec = color_animation_spec as Arc<dyn AnimationSpec<Color>>).value()
+    } else {
+        color
+    };
     ProvideContentColorTextStyle(text_color, label_text_style, move || content());
 }
 
@@ -1007,8 +1153,9 @@ fn animate_indicator_progress_as_state(selected: bool) -> State<f32> {
 fn IndicatorRipple(interaction_source: InteractionSource, indicator_shape: Arc<dyn Shape>) {
     Box(modifier = Modifier
         .layout_id(IndicatorRippleLayoutIdTag)
-        .clip(ClipShape(indicator_shape))
-        .indication(interaction_source, Some(ripple(true, Dp::Unspecified, Color::Unspecified))));
+        .clip(ClipShape(indicator_shape.clone()))
+        // (1.6: a focus ring, where the theme draws one, follows the indicator)
+        .indication(interaction_source, Some(named_args!(ripple(focus_ring_shape = Some(indicator_shape.clone()))))));
 }
 
 /// The indicator: its shape in its color, faded by its progress (Compose's private `Indicator`).

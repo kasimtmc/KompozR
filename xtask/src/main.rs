@@ -10,6 +10,7 @@
 //! cargo xtask material3-tokens   convert material3's design tokens (its sources jar's tokens/*.kt) to Rust
 //! cargo xtask material3-strings  convert material3's texts (Compose for desktop's l10n) to Rust data
 //! cargo xtask adaptive-strings   convert material3-adaptive's layout texts (Compose for desktop's l10n) likewise
+//! cargo xtask compose-ui-strings Compose ui's translated accessibility texts (its aar's res) for Android and kompoz-ui
 //! cargo xtask material-icons     convert the material icons' Kotlin (core's) to their crate's data
 //!                                (each of the four with --check: convert and compare where the jar is, else skip)
 //! cargo xtask showcase-shots compare|reference …
@@ -46,6 +47,7 @@ mod android;
 #[path = "../../crates/kompoz-macros/src/api_index.rs"]
 mod api_index;
 mod compose_l10n;
+mod compose_ui_strings;
 mod jar;
 mod kotlin_index;
 mod material3_strings;
@@ -67,7 +69,7 @@ use std::process::ExitCode;
 
 const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland [--check] | cargo xtask kotlin-index \
                      [--check] | cargo xtask material3-tokens [--check] | cargo xtask material3-strings [--check] | \
-                     cargo xtask adaptive-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
+                     cargo xtask adaptive-strings [--check] | cargo xtask compose-ui-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
                      showcase-shots compare [--showcase <binary>] [--out <dir>] | cargo xtask showcase-shots reference \
                      --cpp <binary> --revision <commit> | cargo xtask web-gpu-test [--firefox] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
@@ -90,6 +92,8 @@ fn main() -> ExitCode {
         ["material3-strings", "--check"] => material3_strings::run(&workspace(), true),
         ["adaptive-strings"] => adaptive_strings::run(&workspace(), false),
         ["adaptive-strings", "--check"] => adaptive_strings::run(&workspace(), true),
+        ["compose-ui-strings"] => compose_ui_strings::run(&workspace(), false),
+        ["compose-ui-strings", "--check"] => compose_ui_strings::run(&workspace(), true),
         ["material-icons"] => material_icons::run(&workspace(), false),
         ["material-icons", "--check"] => material_icons::run(&workspace(), true),
         ["showcase-shots", rest @ ..] => showcase_shots(rest),

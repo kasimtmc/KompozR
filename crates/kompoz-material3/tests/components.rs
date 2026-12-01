@@ -409,13 +409,14 @@ fn clickable_surfaces_click_select_and_toggle() {
     rule.on_node_with_tag("kapalı").assert_is_not_enabled();
 }
 
+#[allow(deprecated)] // (RippleDefaults.RippleAlpha, deprecated in 1.6)
 fn ripples_take_the_content_color_and_the_configuration() {
     // material3's ripple: MaterialTheme's indication, in the content color at Material's alphas; a configuration's
     // color and alphas where provided, none where it provides none.
     assert_eq!(RippleDefaults::RippleAlpha, RippleAlpha::new(0.16, 0.1, 0.08, 0.1));
     assert_eq!(
         format!("{}", RippleConfiguration::default()),
-        "RippleConfiguration(color=Color(0.0, 0.0, 0.0, 0.0, None), rippleAlpha=null)"
+        "RippleConfiguration(color=Color(0.0, 0.0, 0.0, 0.0, None), focus=null, rippleAlpha=null)"
     );
     assert!(*ripple() == *ripple() && *ripple() != *named_args!(ripple(bounded = false)));
     let configuration = mutable_state_of(0);

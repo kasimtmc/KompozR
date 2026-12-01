@@ -36,8 +36,6 @@ tests!(
     navigation_bar_items_without_labels_center_their_icons,
     navigation_bar_keeps_clear_of_its_insets_and_takes_its_colors,
     disabled_items_take_no_clicks_and_fade,
-    navigation_bar_override_makes_the_bars_below,
-    short_navigation_bar_override_makes_the_bars_below,
     item_colors_follow_the_tokens_and_copy,
     short_navigation_bar_items_put_their_icons_at_the_start,
     navigation_bar_items_tell_accessibility_their_tab_role_and_selection,
@@ -726,85 +724,6 @@ fn disabled_items_take_no_clicks_and_fade() {
     assert_eq!((color_of(&canvas, "Kapalı"), color_of(&canvas, "Kısa")), (Some(faded), Some(faded)));
 }
 
-struct Plain;
-
-impl NavigationBarOverride for Plain {
-    #[track_caller]
-    fn NavigationBar(&self, scope: &NavigationBarOverrideScope) {
-        let (content, color) = (scope.content(), scope.container_color());
-        kompozable_block!({
-            Row(modifier = scope.modifier().test_tag("düz").background(color), content = move || content());
-        })
-    }
-}
-
-fn navigation_bar_override_makes_the_bars_below() {
-    let rule = KompozTestRule::new(kompozable_lambda!(|| {
-        Column(|| {
-            KompozitionLocalProvider(
-                &[LocalNavigationBarOverride.provides(Rc::new(Plain) as Rc<dyn NavigationBarOverride>)],
-                || {
-                    NavigationBar(
-                        modifier = Modifier.width(100.dp()),
-                        container_color = Color::Red,
-                        content = || {
-                            Text("içinde");
-                        },
-                    );
-                },
-            );
-            NavigationBar(modifier = Modifier.test_tag("olağan"), content = || Text("dışında"));
-        });
-    }));
-    let plain = bounds(&rule, "düz");
-    assert!(near(plain.width(), 100.0, 0.01) && plain.height() < 80.0, "{plain:?}");
-    rule.on_node_with_text("içinde").assert_exists();
-    assert!(near(bounds(&rule, "olağan").height(), 80.0, 0.01));
-    assert!(rects_of(&rule.draw(), Color::Red).iter().any(|(r, _)| near(r.width(), 100.0, 0.01)));
-}
-
-struct Bare(Rc<RefCell<Vec<String>>>);
-
-impl ShortNavigationBarOverride for Bare {
-    #[track_caller]
-    fn ShortNavigationBar(&self, scope: &ShortNavigationBarOverrideScope) {
-        self.0.borrow_mut().push(format!(
-            "{:?} {:?}",
-            scope.arrangement(),
-            scope.window_insets() == WindowInsets::Zero
-        ));
-        let content = scope.content();
-        kompozable_block!({
-            Column(modifier = scope.modifier(), content = move || content());
-        })
-    }
-}
-
-fn short_navigation_bar_override_makes_the_bars_below() {
-    let seen = Rc::new(RefCell::new(Vec::new()));
-    let s = seen.clone();
-    let rule = KompozTestRule::new(kompozable_lambda!(move || {
-        let s = s.clone();
-        KompozitionLocalProvider(
-            &[LocalShortNavigationBarOverride.provides(Rc::new(Bare(s)) as Rc<dyn ShortNavigationBarOverride>)],
-            || {
-                ShortNavigationBar(
-                    modifier = Modifier.test_tag("çıplak"),
-                    arrangement = ShortNavigationBarArrangement::Centered,
-                    window_insets = WindowInsets::Zero,
-                    content = || {
-                        Text("bir");
-                        Text("iki");
-                    },
-                );
-            },
-        );
-    }));
-    assert_eq!(seen.borrow().last().map(String::as_str), Some("Centered true"));
-    // (a column: the second under the first)
-    assert!(text_bounds(&rule, "iki").top >= text_bounds(&rule, "bir").bottom);
-}
-
 fn item_colors_follow_the_tokens_and_copy() {
     let seen = Rc::new(RefCell::new(None));
     let s = seen.clone();
@@ -838,9 +757,11 @@ fn item_colors_follow_the_tokens_and_copy() {
         named_args!(expected.copy(selected_indicator_color = Color::Red, disabled_text_color = Color::Blue))
     );
     assert_eq!(given.copy(), given); // (unspecified keeps)
+    // (1.6: a selected label beside its icon in the icon's color)
     let item = NavigationItemColors::new(
         expected.selected_icon_color,
         expected.selected_text_color,
+        expected.selected_icon_color,
         expected.selected_indicator_color,
         expected.unselected_icon_color,
         expected.unselected_text_color,
@@ -861,6 +782,7 @@ fn item_colors_follow_the_tokens_and_copy() {
         (item.text_color(true, true), item.text_color(false, false)),
         (cs.secondary, faded(cs.on_surface_variant))
     );
+    assert_eq!(named_args!(item.text_color(true, true, is_icon_position_top = false)), cs.on_secondary_container);
     assert_eq!((container, content), (cs.surface_container, cs.on_surface));
     assert_eq!(NavigationBarDefaults::Elevation, 0.dp());
     assert_eq!(ShortNavigationBarDefaults::arrangement(), ShortNavigationBarArrangement::EqualWeight);

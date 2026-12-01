@@ -35,7 +35,6 @@ tests!(
     alert_dialog_defaults_follow_the_tokens,
     alert_dialogs_are_panes_titled_dialog,
     alert_dialog_buttons_follow_the_layout_direction,
-    basic_alert_dialogs_can_be_made_by_an_override,
     deprecated_alert_dialog_of_content_is_a_basic_one,
     alert_dialog_samples,
 );
@@ -456,64 +455,6 @@ fn alert_dialog_buttons_follow_the_layout_direction() {
         (bounds(&rule, "diyalog"), bounds(&rule, "onay"), bounds(&rule, "ret"), bounds(&rule, "başlık"));
     assert!(near(ok.left, dialog.left + 24.0, 0.5) && near(cancel.left - ok.right, 8.0, 0.5), "{ok:?} {cancel:?}");
     assert!(near(title.right, dialog.right - 24.0, 0.5)); // the title at the start: the right
-}
-
-/// An override drawing every basic alert dialog in a frame of its own (and telling it was used).
-struct FramedOverride(Rc<Cell<u32>>);
-
-impl BasicAlertDialogOverride for FramedOverride {
-    #[track_caller]
-    fn BasicAlertDialog(&self, scope: &BasicAlertDialogOverrideScope) {
-        self.0.set(self.0.get() + 1);
-        let (on_dismiss_request, content, properties, modifier) =
-            (scope.on_dismiss_request(), scope.content(), scope.properties(), scope.modifier());
-        kompozable_block!({
-            Dialog(
-                on_dismiss_request = move || on_dismiss_request(),
-                properties = properties,
-                content = move || {
-                    let content = content.clone();
-                    let (content, modifier) = (content.clone(), modifier.clone());
-                    Box(
-                        Modifier.test_tag("çerçeve").padding(10.dp()),
-                        content = move || {
-                            let content = content.clone();
-                            Box(modifier.clone(), content = move || content());
-                        },
-                    );
-                },
-            );
-        })
-    }
-}
-
-fn basic_alert_dialogs_can_be_made_by_an_override() {
-    // LocalBasicAlertDialogOverride: the dialogs below it (an AlertDialog's too) made by the override provided.
-    let used = Rc::new(Cell::new(0));
-    let u = used.clone();
-    let rule = KompozTestRule::with_viewport(
-        kompozable_lambda!(move || {
-            let over: Rc<dyn BasicAlertDialogOverride> = Rc::new(FramedOverride(u.clone()));
-            KompozitionLocalProvider(&[LocalBasicAlertDialogOverride.provides(over)], || {
-                AlertDialog(
-                    || {},
-                    || TextButton(|| {}, content = || Text("Tamam")),
-                    modifier = Modifier.test_tag("diyalog"),
-                );
-            });
-        }),
-        IntSize::new(400, 800),
-    );
-    assert!(used.get() >= 1);
-    let (frame, dialog) = (bounds(&rule, "çerçeve"), bounds(&rule, "diyalog"));
-    assert!(
-        near(dialog.left, frame.left + 10.0, 0.5) && near(dialog.top, frame.top + 10.0, 0.5),
-        "{frame:?} {dialog:?}"
-    );
-    // (no least width: the override's own way)
-    assert!(dialog.width() < 280.0, "{dialog:?}");
-    rule.on_node(SemanticsMatcher::expect_value(SemanticsProperties::PaneTitle, "Dialog".to_string()))
-        .assert_does_not_exist();
 }
 
 fn deprecated_alert_dialog_of_content_is_a_basic_one() {

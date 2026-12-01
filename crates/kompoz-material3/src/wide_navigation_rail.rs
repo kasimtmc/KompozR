@@ -3,8 +3,8 @@
 //! collapses (96 dp, each icon over its label) or expands (220 to 360 dp, each label after its icon) by its
 //! [`WideNavigationRailState`] ([`WideNavigationRail`]); its modal form ([`ModalWideNavigationRail`]) that opens
 //! over the content in a dialog with a scrim, or slides in from off screen; its items ([`WideNavigationRailItem`],
-//! moving between the two layouts as the rail does), colors ([`WideNavigationRailColors`]), defaults and the
-//! override API of both rails.
+//! moving between the two layouts as the rail does), colors ([`WideNavigationRailColors`]) and defaults
+//! (material3 1.6 removed the experimental override API of both rails).
 
 use crate::color_scheme::{ColorScheme, DisabledAlpha, content_color_for};
 use crate::interactive_component_size::LocalMinimumInteractiveComponentSize;
@@ -36,8 +36,8 @@ use kompoz_foundation::layout::{PaddingValues, VerticalArrangement, WindowInsets
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Constraints, Dp, LayoutDirection, Shape, lerp};
 use kompoz_runtime::{
-    KompozitionLocal, KotlinProperties, MovableContent, SideEffect, State, derived_state_of, kompozable,
-    kompozable_block, movable_content_of, mutable_int_state_of, named, named_args, remember, remember_keyed,
+    KotlinProperties, MovableContent, SideEffect, State, derived_state_of, kompozable, kompozable_block,
+    movable_content_of, mutable_int_state_of, named, named_args, remember, remember_keyed,
 };
 use kompoz_ui::Modifier;
 use kompoz_ui::input::{Key, KeyEventType};
@@ -56,8 +56,7 @@ use std::sync::Arc;
 /// accessibility. Collapsed (`state`'s target value) it is 96 dp wide, its items 4 dp apart and at least 64 dp
 /// tall; expanded at least 220 dp (as wide as its widest item and 20 dp, or its header, up to 360 dp), its items
 /// together and at least the minimum interactive size — the width and the spacing animated on the default spatial
-/// motion. `state` None is Kotlin's default, a [`remember_wide_navigation_rail_state`]. Made by
-/// [`LocalWideNavigationRailOverride`]'s override ([`DefaultWideNavigationRailOverride`] unless provided).
+/// motion. `state` None is Kotlin's default, a [`remember_wide_navigation_rail_state`].
 ///
 /// Kotlin: `WideNavigationRail(modifier: Modifier = Modifier, state: WideNavigationRailState = rememberWideNavigationRailState(), shape: Shape = WideNavigationRailDefaults.shape, colors: WideNavigationRailColors = WideNavigationRailDefaults.colors(), header: @Composable (() -> Unit)? = null, windowInsets: WindowInsets = WideNavigationRailDefaults.windowInsets, arrangement: Arrangement.Vertical = WideNavigationRailDefaults.arrangement, contentPadding: PaddingValues = WideNavigationRailDefaults.ContentPadding, content: @Composable () -> Unit)`
 #[kompozable]
@@ -77,8 +76,7 @@ pub fn WideNavigationRail(
         Some(state) => state,
         None => remember_wide_navigation_rail_state(),
     };
-    let override_ = LocalWideNavigationRailOverride.current();
-    override_.WideNavigationRail(&WideNavigationRailOverrideScope {
+    WideNavigationRailImpl.WideNavigationRail(&WideNavigationRailArgs {
         modifier,
         state,
         shape,
@@ -91,28 +89,14 @@ pub fn WideNavigationRail(
     });
 }
 
-/// The wide navigation rail of an override (Compose's experimental `WideNavigationRailOverride`): what makes every
-/// [`WideNavigationRail`] below a [`LocalWideNavigationRailOverride`] providing it, from the scope's arguments.
-pub trait WideNavigationRailOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the rail of `scope`'s arguments (Compose's `WideNavigationRailOverrideScope.WideNavigationRail()`).
-    fn WideNavigationRail(&self, scope: &WideNavigationRailOverrideScope);
-}
-
-impl PartialEq for dyn WideNavigationRailOverride {
-    /// The same override (Kotlin's `==` of objects: their identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The default way a wide navigation rail is made (Compose's experimental `DefaultWideNavigationRailOverride`):
-/// collapsed or expanded as its state's target value says.
+/// The default way a wide navigation rail is made (until material3 1.6 Compose's experimental
+/// `DefaultWideNavigationRailOverride`): collapsed or expanded as its state's target value says.
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultWideNavigationRailOverride;
+struct WideNavigationRailImpl;
 
-impl WideNavigationRailOverride for DefaultWideNavigationRailOverride {
+impl WideNavigationRailImpl {
     #[track_caller]
-    fn WideNavigationRail(&self, scope: &WideNavigationRailOverrideScope) {
+    fn WideNavigationRail(&self, scope: &WideNavigationRailArgs) {
         let scope = scope.clone();
         kompozable_block!({
             WideNavigationRailLayout(
@@ -131,10 +115,9 @@ impl WideNavigationRailOverride for DefaultWideNavigationRailOverride {
     }
 }
 
-/// The arguments of a [`WideNavigationRail`], given to its override (Compose's experimental
-/// `WideNavigationRailOverrideScope`). Made by [`WideNavigationRail`].
+/// The arguments of a [`WideNavigationRail`], as its body takes them.
 #[derive(Clone)]
-pub struct WideNavigationRailOverrideScope {
+struct WideNavigationRailArgs {
     modifier: Modifier,
     state: Rc<dyn WideNavigationRailState>,
     shape: Arc<dyn Shape>,
@@ -145,58 +128,6 @@ pub struct WideNavigationRailOverrideScope {
     content_padding: PaddingValues,
     content: Rc<dyn Fn()>,
 }
-
-impl WideNavigationRailOverrideScope {
-    /// The rail's modifier (Compose's `modifier`).
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-
-    /// The rail's state (Compose's `state`).
-    pub fn state(&self) -> Rc<dyn WideNavigationRailState> {
-        self.state.clone()
-    }
-
-    /// The rail's shape (Compose's `shape`).
-    pub fn shape(&self) -> Arc<dyn Shape> {
-        self.shape.clone()
-    }
-
-    /// The rail's colors (Compose's `colors`).
-    pub fn colors(&self) -> WideNavigationRailColors {
-        self.colors
-    }
-
-    /// The rail's header, if any (Compose's `header`).
-    pub fn header(&self) -> Option<Rc<dyn Fn()>> {
-        self.header.clone()
-    }
-
-    /// The insets the rail keeps clear of (Compose's `windowInsets`).
-    pub fn window_insets(&self) -> WindowInsets {
-        self.window_insets.clone()
-    }
-
-    /// How the rail arranges its items (Compose's `arrangement`).
-    pub fn arrangement(&self) -> VerticalArrangement {
-        self.arrangement.clone()
-    }
-
-    /// The padding inside the rail (Compose's `contentPadding`).
-    pub fn content_padding(&self) -> PaddingValues {
-        self.content_padding.clone()
-    }
-
-    /// The rail's items (Compose's `content`).
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the wide navigation rails below (Compose's experimental
-/// `LocalWideNavigationRailOverride`): [`DefaultWideNavigationRailOverride`] unless provided.
-pub static LocalWideNavigationRailOverride: KompozitionLocal<Rc<dyn WideNavigationRailOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultWideNavigationRailOverride));
 
 /// The rail itself (Compose's private `WideNavigationRailLayout`): a [`Surface`] (the modal colors if `is_modal`)
 /// holding the header and the items, collapsed or `expanded`, its widths animated (on the fast spatial motion for
@@ -304,8 +235,8 @@ fn WideNavigationRailLayout(
 
                     let mut items_placeables: Option<Vec<Placeable>> =
                         if items_count > 0 { Some(Vec::new()) } else { None };
-                    let item_expanded_max_width =
-                        loose_constraints.max_width - scope.round_to_px(WNRItemHorizontalPadding);
+                    // (1.6: the items' own padding is inside them, see WideNavigationRailItem)
+                    let item_expanded_max_width = loose_constraints.max_width;
                     let item_max_width_constraint = (if expanded { item_expanded_max_width } else { actual_min_width })
                         .max(scope.round_to_px(minimum_a11y_size));
                     let item_max_height_constraint =
@@ -324,7 +255,7 @@ fn WideNavigationRailLayout(
                                 ));
                             let max_item_width = measured_item.measured_width();
                             if expanded && expanded_item_max_width < max_item_width {
-                                expanded_item_max_width = max_item_width + scope.round_to_px(WNRItemHorizontalPadding);
+                                expanded_item_max_width = max_item_width;
                             }
                             // (Compose's: the offset of the last item measured, not of all of them)
                             constraints_offset = measured_item.height();
@@ -360,6 +291,8 @@ fn WideNavigationRailLayout(
                     let spaced_by = scope.round_to_px(item_vertical_spaced_by.value());
                     let density = **scope;
                     let arrangement = arrangement.clone();
+                    let top_padding = scope.round_to_px(content_padding.calculate_top_padding());
+                    let bottom_padding = scope.round_to_px(content_padding.calculate_bottom_padding());
                     scope.layout(width, height, move |p| {
                         let mut header_offset = 0;
                         if let Some(header_placeable) = header_placeable.as_ref().filter(|h| h.height() > 0) {
@@ -372,8 +305,8 @@ fn WideNavigationRailLayout(
                             let layout_size = if is_center {
                                 // For centered arrangement the items will be centered in
                                 // the container, not in the remaining space below the
-                                // header.
-                                height
+                                // header (1.6: the whole container, its padding too).
+                                height + top_padding + bottom_padding
                             } else {
                                 height - header_offset
                             };
@@ -386,7 +319,7 @@ fn WideNavigationRailLayout(
                             let mut y = vec![0; items_placeables.len()];
                             arrangement.arrange(&density, layout_size, &sizes, &mut y);
 
-                            let offset = if is_center { 0 } else { header_offset };
+                            let offset = if is_center { -top_padding } else { header_offset };
                             for (item, y) in items_placeables.iter().zip(&y) {
                                 p.place_relative(item, 0, y + offset);
                             }
@@ -406,9 +339,7 @@ fn WideNavigationRailLayout(
 /// `colors`' modal scrim color that collapses it when tapped, and it collapses by back or Escape too (as
 /// `expanded_properties` say); the one in place stays, empty, so that the screen's layout doesn't change. With
 /// `hide_on_collapse` nothing stays in place: the rail slides in from off screen and out again, and can be swiped
-/// away. `state` None is Kotlin's default, a [`remember_wide_navigation_rail_state`]. Made by
-/// [`LocalModalWideNavigationRailOverride`]'s override ([`DefaultModalWideNavigationRailOverride`] unless
-/// provided).
+/// away. `state` None is Kotlin's default, a [`remember_wide_navigation_rail_state`].
 ///
 /// Kotlin: `ModalWideNavigationRail(modifier: Modifier = Modifier, state: WideNavigationRailState = rememberWideNavigationRailState(), hideOnCollapse: Boolean = false, collapsedShape: Shape = WideNavigationRailDefaults.modalCollapsedShape, expandedShape: Shape = WideNavigationRailDefaults.modalExpandedShape, colors: WideNavigationRailColors = WideNavigationRailDefaults.colors(), header: @Composable (() -> Unit)? = null, expandedHeaderTopPadding: Dp = 0.dp, windowInsets: WindowInsets = WideNavigationRailDefaults.windowInsets, arrangement: Arrangement.Vertical = WideNavigationRailDefaults.arrangement, expandedProperties: ModalWideNavigationRailProperties = WideNavigationRailDefaults.ModalExpandedProperties, contentPadding: PaddingValues = WideNavigationRailDefaults.ContentPadding, content: @Composable () -> Unit)`
 #[kompozable]
@@ -433,7 +364,7 @@ pub fn ModalWideNavigationRail(
         Some(state) => state,
         None => remember_wide_navigation_rail_state(),
     };
-    let scope = ModalWideNavigationRailOverrideScope {
+    let scope = ModalWideNavigationRailArgs {
         modifier,
         state,
         should_hide_on_collapse: hide_on_collapse,
@@ -448,35 +379,18 @@ pub fn ModalWideNavigationRail(
         content_padding,
         content: Rc::new(content),
     };
-    let override_ = LocalModalWideNavigationRailOverride.current();
-    override_.ModalWideNavigationRail(&scope);
+    ModalWideNavigationRailImpl.ModalWideNavigationRail(&scope);
 }
 
-/// The modal wide navigation rail of an override (Compose's experimental `ModalWideNavigationRailOverride`): what
-/// makes every [`ModalWideNavigationRail`] below a [`LocalModalWideNavigationRailOverride`] providing it, from the
-/// scope's arguments.
-pub trait ModalWideNavigationRailOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the rail of `scope`'s arguments (Compose's
-    /// `ModalWideNavigationRailOverrideScope.ModalWideNavigationRail()`).
-    fn ModalWideNavigationRail(&self, scope: &ModalWideNavigationRailOverrideScope);
-}
-
-impl PartialEq for dyn ModalWideNavigationRailOverride {
-    /// The same override (Kotlin's `==` of objects: their identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The default way a modal wide navigation rail is made (Compose's experimental
+/// The default way a modal wide navigation rail is made (until material3 1.6 Compose's experimental
 /// `DefaultModalWideNavigationRailOverride`): as [`ModalWideNavigationRail`] says.
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultModalWideNavigationRailOverride;
+struct ModalWideNavigationRailImpl;
 
-impl ModalWideNavigationRailOverride for DefaultModalWideNavigationRailOverride {
+impl ModalWideNavigationRailImpl {
     #[track_caller]
-    fn ModalWideNavigationRail(&self, scope: &ModalWideNavigationRailOverrideScope) {
-        let ModalWideNavigationRailOverrideScope {
+    fn ModalWideNavigationRail(&self, scope: &ModalWideNavigationRailArgs) {
+        let ModalWideNavigationRailArgs {
             modifier,
             state,
             should_hide_on_collapse,
@@ -707,10 +621,9 @@ impl ModalWideNavigationRailOverride for DefaultModalWideNavigationRailOverride 
     }
 }
 
-/// The arguments of a [`ModalWideNavigationRail`], given to its override (Compose's experimental
-/// `ModalWideNavigationRailOverrideScope`). Made by [`ModalWideNavigationRail`].
+/// The arguments of a [`ModalWideNavigationRail`], as its body takes them.
 #[derive(Clone)]
-pub struct ModalWideNavigationRailOverrideScope {
+struct ModalWideNavigationRailArgs {
     modifier: Modifier,
     state: Rc<dyn WideNavigationRailState>,
     should_hide_on_collapse: bool,
@@ -725,78 +638,6 @@ pub struct ModalWideNavigationRailOverrideScope {
     content_padding: PaddingValues,
     content: Rc<dyn Fn()>,
 }
-
-impl ModalWideNavigationRailOverrideScope {
-    /// The rail's modifier (Compose's `modifier`).
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-
-    /// The rail's state (Compose's `state`).
-    pub fn state(&self) -> Rc<dyn WideNavigationRailState> {
-        self.state.clone()
-    }
-
-    /// Whether the rail slides off screen as it collapses (Compose's `shouldHideOnCollapse`).
-    pub fn should_hide_on_collapse(&self) -> bool {
-        self.should_hide_on_collapse
-    }
-
-    /// The collapsed rail's shape (Compose's `collapsedShape`).
-    pub fn collapsed_shape(&self) -> Arc<dyn Shape> {
-        self.collapsed_shape.clone()
-    }
-
-    /// The expanded rail's shape (Compose's `expandedShape`).
-    pub fn expanded_shape(&self) -> Arc<dyn Shape> {
-        self.expanded_shape.clone()
-    }
-
-    /// The rail's colors (Compose's `colors`).
-    pub fn colors(&self) -> WideNavigationRailColors {
-        self.colors
-    }
-
-    /// The rail's header, if any (Compose's `header`).
-    pub fn header(&self) -> Option<Rc<dyn Fn()>> {
-        self.header.clone()
-    }
-
-    /// The padding above the expanded rail's header (Compose's `expandedHeaderTopPadding`).
-    pub fn expanded_header_top_padding(&self) -> Dp {
-        self.expanded_header_top_padding
-    }
-
-    /// The insets the rail keeps clear of (Compose's `windowInsets`).
-    pub fn window_insets(&self) -> WindowInsets {
-        self.window_insets.clone()
-    }
-
-    /// How the rail arranges its items (Compose's `arrangement`).
-    pub fn arrangement(&self) -> VerticalArrangement {
-        self.arrangement.clone()
-    }
-
-    /// What the expanded rail's window does (Compose's `expandedProperties`).
-    pub fn expanded_properties(&self) -> ModalWideNavigationRailProperties {
-        self.expanded_properties
-    }
-
-    /// The padding inside the rail (Compose's `contentPadding`).
-    pub fn content_padding(&self) -> PaddingValues {
-        self.content_padding.clone()
-    }
-
-    /// The rail's items (Compose's `content`).
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the modal wide navigation rails below (Compose's experimental
-/// `LocalModalWideNavigationRailOverride`): [`DefaultModalWideNavigationRailOverride`] unless provided.
-pub static LocalModalWideNavigationRailOverride: KompozitionLocal<Rc<dyn ModalWideNavigationRailOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultModalWideNavigationRailOverride));
 
 /// What the expanded modal wide navigation rail's window does (Compose's `ModalWideNavigationRailProperties`,
 /// Compose for desktop's actual): whether back dismisses it. (Compose for desktop's `equals` compares it with a
@@ -1075,10 +916,21 @@ pub fn WideNavigationRailItem(
         NavigationRailHorizontalItemTokens::LabelTextFont.value(),
         indicator_padding,
         NavigationRailVerticalItemTokens::IconLabelSpace,
-        WNRItemNoLabelIndicatorPadding,
+        PaddingValues::all(WNRItemNoLabelIndicatorPadding),
         NavigationRailHorizontalItemTokens::IconLabelSpace,
-        WNRItemHorizontalPadding,
-        colors,
+        // (1.6: the item's own padding, at both sides with its icon on top or no label, else at its start)
+        if icon_position == NavigationItemIconPosition::Top || label.is_none() {
+            PaddingValues::hv(WNRItemHorizontalPadding, Dp(0.0))
+        } else {
+            PaddingValues::new(WNRItemHorizontalPadding, Dp(0.0), Dp(0.0), Dp(0.0))
+        },
+        named_args!(colors.text_color(
+            selected,
+            enabled,
+            is_icon_position_top = icon_position == NavigationItemIconPosition::Top
+        )),
+        colors.icon_color(selected, enabled),
+        colors.selected_indicator_color,
         modifier,
         enabled,
         label,
@@ -1133,26 +985,6 @@ impl WideNavigationRailColors {
             modal_scrim_color,
             modal_content_color,
         }
-    }
-
-    /// Colors of one's own, the modal rail's content in `content_color` (Compose's deprecated constructor without
-    /// `modalContentColor`).
-    ///
-    /// Kotlin: `WideNavigationRailColors(containerColor: Color, contentColor: Color, modalContainerColor: Color, modalScrimColor: Color)`
-    #[deprecated(note = "Deprecated in favor of constructor with modalContentColor parameter")]
-    pub fn without_modal_content_color(
-        container_color: Color,
-        content_color: Color,
-        modal_container_color: Color,
-        modal_scrim_color: Color,
-    ) -> WideNavigationRailColors {
-        WideNavigationRailColors::new(
-            container_color,
-            content_color,
-            modal_container_color,
-            modal_scrim_color,
-            content_color,
-        )
     }
 }
 
@@ -1214,9 +1046,10 @@ impl WideNavigationRailDefaults {
     pub const ModalExpandedProperties: ModalWideNavigationRailProperties =
         create_default_modal_wide_navigation_rail_properties();
 
-    /// The padding inside a wide navigation rail: 44 dp at the top and the bottom (Compose's `ContentPadding`).
+    /// The padding inside a wide navigation rail: 44 dp at the top (Compose's `ContentPadding`; 1.6 dropped the
+    /// bottom one).
     pub fn ContentPadding() -> PaddingValues {
-        PaddingValues::new(Dp(0.0), WNRVerticalPadding, Dp(0.0), WNRVerticalPadding)
+        PaddingValues::new(Dp(0.0), WNRTopPadding, Dp(0.0), Dp(0.0))
     }
 
     /// The deprecated shape of a wide navigation rail (Compose's deprecated `containerShape`): [`shape`](Self::shape).
@@ -1324,6 +1157,8 @@ impl WideNavigationRailItemDefaults {
         NavigationItemColors::new(
             scheme.from_token(NavigationRailColorTokens::ItemActiveIcon),
             scheme.from_token(NavigationRailColorTokens::ItemActiveLabelText),
+            // (1.6: a selected label beside its icon takes the icon's color)
+            scheme.from_token(NavigationRailColorTokens::ItemActiveIcon),
             scheme.from_token(NavigationRailColorTokens::ItemActiveIndicator),
             scheme.from_token(NavigationRailColorTokens::ItemInactiveIcon),
             scheme.from_token(NavigationRailColorTokens::ItemInactiveLabelText),
@@ -1360,16 +1195,18 @@ impl WideNavigationRailItemDefaults {
 
     /// A wide navigation rail item's colors (Compose's `WideNavigationRailItemDefaults.colors()` and
     /// `colors(selectedIconColor, …)`): by default the scheme's — selected, the icon in on-secondary-container,
-    /// the label in secondary, the indicator in secondary container; unselected, both in on-surface-variant;
-    /// disabled, the unselected ones at 38% (None is Kotlin's default for `disabled_icon_color` and
-    /// `disabled_text_color`: `unselected_icon_color` / `unselected_text_color` at 38%).
+    /// the label in secondary under its icon (on-secondary-container beside it), the indicator in secondary
+    /// container; unselected, both in on-surface-variant; disabled, the unselected ones at 38% (None is Kotlin's
+    /// default for `disabled_icon_color` and `disabled_text_color`: `unselected_icon_color` /
+    /// `unselected_text_color` at 38%).
     ///
-    /// Kotlin: `colors(selectedIconColor: Color = NavigationRailColorTokens.ItemActiveIcon.value, selectedTextColor: Color = NavigationRailColorTokens.ItemActiveLabelText.value, selectedIndicatorColor: Color = NavigationRailColorTokens.ItemActiveIndicator.value, unselectedIconColor: Color = NavigationRailColorTokens.ItemInactiveIcon.value, unselectedTextColor: Color = NavigationRailColorTokens.ItemInactiveLabelText.value, disabledIconColor: Color = unselectedIconColor.copy(alpha = DisabledAlpha), disabledTextColor: Color = unselectedTextColor.copy(alpha = DisabledAlpha)): NavigationItemColors`
+    /// Kotlin: `colors(selectedIconColor: Color = NavigationRailColorTokens.ItemActiveIcon.value, selectedTextColorTopIconPosition: Color = NavigationRailColorTokens.ItemActiveLabelText.value, selectedTextColorStartIconPosition: Color = NavigationRailColorTokens.ItemActiveIcon.value, selectedIndicatorColor: Color = NavigationRailColorTokens.ItemActiveIndicator.value, unselectedIconColor: Color = NavigationRailColorTokens.ItemInactiveIcon.value, unselectedTextColor: Color = NavigationRailColorTokens.ItemInactiveLabelText.value, disabledIconColor: Color = unselectedIconColor.copy(alpha = DisabledAlpha), disabledTextColor: Color = unselectedTextColor.copy(alpha = DisabledAlpha)): NavigationItemColors`
     #[allow(clippy::too_many_arguments)]
     pub fn colors(
         &self,
         #[default(NavigationRailColorTokens::ItemActiveIcon.value())] selected_icon_color: Color,
-        #[default(NavigationRailColorTokens::ItemActiveLabelText.value())] selected_text_color: Color,
+        #[default(NavigationRailColorTokens::ItemActiveLabelText.value())] selected_text_color_top_icon_position: Color,
+        #[default(NavigationRailColorTokens::ItemActiveIcon.value())] selected_text_color_start_icon_position: Color,
         #[default(NavigationRailColorTokens::ItemActiveIndicator.value())] selected_indicator_color: Color,
         #[default(NavigationRailColorTokens::ItemInactiveIcon.value())] unselected_icon_color: Color,
         #[default(NavigationRailColorTokens::ItemInactiveLabelText.value())] unselected_text_color: Color,
@@ -1384,7 +1221,8 @@ impl WideNavigationRailItemDefaults {
             WideNavigationRailItemDefaults::default_wide_navigation_rail_item_colors(&MaterialTheme::color_scheme())
                 .copy(
                     selected_icon_color = selected_icon_color,
-                    selected_text_color = selected_text_color,
+                    selected_text_color_top_icon_position = selected_text_color_top_icon_position,
+                    selected_text_color_start_icon_position = selected_text_color_start_icon_position,
                     selected_indicator_color = selected_indicator_color,
                     unselected_icon_color = unselected_icon_color,
                     unselected_text_color = unselected_text_color,
@@ -1395,19 +1233,6 @@ impl WideNavigationRailItemDefaults {
     }
 }
 
-/// The modal wide navigation rail's deprecated defaults (Compose's deprecated `ModalWideNavigationRailDefaults`):
-/// [`WideNavigationRailDefaults`]'s.
-#[deprecated(note = "Deprecated in favor of default values in WideNavigationRailDefaults")]
-pub struct ModalWideNavigationRailDefaults;
-
-#[allow(deprecated)]
-impl ModalWideNavigationRailDefaults {
-    /// The expanded modal rail's properties (Compose's deprecated `Properties`):
-    /// [`WideNavigationRailDefaults::ModalExpandedProperties`].
-    #[deprecated(note = "Deprecated in favor of function with WideNavigationRailDefaults.ModalExpandedProperties")]
-    pub const Properties: ModalWideNavigationRailProperties = create_default_modal_wide_navigation_rail_properties();
-}
-
 /// The indicator's padding at each side of a top icon without a label (Compose's internal
 /// `WNRItemNoLabelIndicatorPadding`): 16 dp.
 pub(crate) const WNRItemNoLabelIndicatorPadding: Dp =
@@ -1416,8 +1241,8 @@ pub(crate) const WNRItemNoLabelIndicatorPadding: Dp =
 /// The padding at each side of an item (Compose's internal `WNRItemHorizontalPadding`): 20 dp.
 pub(crate) const WNRItemHorizontalPadding: Dp = Dp(20.0);
 
-// Vertical padding between the contents of the wide navigation rail and its top/bottom.
-const WNRVerticalPadding: Dp = NavigationRailCollapsedTokens::TopSpace;
+// Padding between the contents of the wide navigation rail and its top (1.6: none at the bottom).
+const WNRTopPadding: Dp = NavigationRailCollapsedTokens::TopSpace;
 // Padding at the bottom of the rail's header. This padding will only be added when the header is
 // not null and the rail arrangement is Top.
 const WNRHeaderPadding: Dp = NavigationRailBaselineItemTokens::HeaderSpaceMinimum;

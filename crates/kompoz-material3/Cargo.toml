@@ -17,6 +17,7 @@ kompoz-graphics = { path = "../kompoz-graphics" }
 # (stage 15 closing: material3-window-size-class's calculateWindowSizeClass(activity))
 kompoz-lifecycle = { path = "../kompoz-lifecycle" }
 kompoz-material-ripple = { path = "../kompoz-material-ripple" }
+kompoz-material3-ripple = { path = "../kompoz-material3-ripple" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-text = { path = "../kompoz-text" }
 kompoz-ui = { path = "../kompoz-ui" }
@@ -26,6 +27,8 @@ icu_calendar = "2.4.0"
 icu_datetime = "2.4.0"
 icu_decimal = "2.4.0"
 icu_locale_core = "2.4.0"
+# (stage 16: the time input reads any script's digits as Kotlin's Char.isDigit/toIntOrNull do: Unicode's Nd)
+icu_properties = "2.4.0"
 writeable = "0.6.4"
 
 [dev-dependencies]

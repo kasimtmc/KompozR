@@ -1,10 +1,11 @@
 //! The navigation suite scaffold, as Compose's NavigationSuiteScaffold.kt (material3-adaptive-navigation-suite
-//! 1.5.0-alpha17): a screen whose navigation is a short bar, a wide rail (collapsed or expanded), a bar, a rail or
+//! 1.6.0-alpha01): a screen whose navigation is a short bar, a wide rail (collapsed or expanded), a bar, a rail or
 //! a permanent drawer as the window suits ([`NavigationSuiteScaffold`], [`NavigationSuiteType`],
 //! [`NavigationSuiteScaffoldDefaults::navigation_suite_type`]), hidden and shown by its state
 //! ([`NavigationSuiteScaffoldState`]); its parts on their own ([`NavigationSuiteScaffoldLayout`],
 //! [`NavigationSuite`], [`NavigationSuiteItem`]); the older API of items given to a scope
-//! ([`NavigationSuiteScaffoldWithLayoutType`], [`NavigationSuiteScope`]); colors, defaults and the override API.
+//! ([`NavigationSuiteScaffoldWithLayoutType`], [`NavigationSuiteScope`]); colors and defaults (1.6 removed the
+//! experimental override API).
 
 use crate::window_size_class_helper::{HeightSizeClasses, WidthSizeClasses, WindowSizeClassDp};
 use kompoz_animation::{
@@ -28,9 +29,9 @@ use kompoz_material3::{
 use kompoz_material3_adaptive::{WindowAdaptiveInfo, current_window_adaptive_info};
 use kompoz_runtime::kt::KtToString;
 use kompoz_runtime::{
-    DerivedState, KompozitionLocal, MovableContent, Saveable, SavedValue, Saver, State, derived_state_of,
-    derived_state_of_with_policy, kompozable, kompozable_block, movable_content_of, named, named_args,
-    never_equal_policy, remember, remember_saveable_with, remember_updated_state,
+    DerivedState, MovableContent, Saveable, SavedValue, Saver, State, derived_state_of, derived_state_of_with_policy,
+    kompozable, kompozable_block, movable_content_of, named, named_args, never_equal_policy, remember,
+    remember_saveable_with, remember_updated_state,
 };
 use kompoz_ui::layout::{Layout, measure_policy};
 use kompoz_ui::{Alignment, HorizontalAlignment, Modifier};
@@ -235,9 +236,7 @@ impl NavigationSuiteScaffoldState for NavigationSuiteScaffoldStateImpl {
 /// vertical one; `primary_action_content` (typically a floating action button) in a vertical component's header or
 /// above a horizontal one at `primary_action_content_horizontal_alignment` (the end by default); and the screen's
 /// `content` beside or above it, the insets the navigation component keeps clear of consumed while it shows.
-/// `state` hides and shows the navigation component, the screen taking its room. Made by
-/// [`LocalNavigationSuiteScaffoldWithPrimaryActionOverride`]'s override
-/// ([`DefaultNavigationSuiteScaffoldWithPrimaryActionOverride`] unless provided).
+/// `state` hides and shows the navigation component, the screen taking its room.
 ///
 /// Kotlin: `NavigationSuiteScaffold(navigationItems: @Composable () -> Unit, modifier: Modifier = Modifier, navigationSuiteType: NavigationSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(WindowAdaptiveInfoDefault), navigationSuiteColors: NavigationSuiteColors = NavigationSuiteDefaults.colors(), containerColor: Color = NavigationSuiteScaffoldDefaults.containerColor, contentColor: Color = NavigationSuiteScaffoldDefaults.contentColor, state: NavigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState(), navigationItemVerticalArrangement: Arrangement.Vertical = NavigationSuiteDefaults.verticalArrangement, primaryActionContent: @Composable (() -> Unit) = {}, primaryActionContentHorizontalAlignment: Alignment.Horizontal = NavigationSuiteScaffoldDefaults.primaryActionContentAlignment, content: @Composable () -> Unit)`
 #[kompozable]
@@ -258,7 +257,7 @@ pub fn NavigationSuiteScaffold(
     primary_action_content_horizontal_alignment: HorizontalAlignment,
     content: impl Fn() + 'static,
 ) {
-    let scope = NavigationSuiteScaffoldWithPrimaryActionOverrideScope {
+    let scope = NavigationSuiteScaffoldWithPrimaryActionArgs {
         navigation_items: remember_lambda(navigation_items),
         modifier,
         navigation_suite_type,
@@ -271,19 +270,18 @@ pub fn NavigationSuiteScaffold(
         primary_action_content_horizontal_alignment,
         content: remember_lambda(content),
     };
-    let override_ = LocalNavigationSuiteScaffoldWithPrimaryActionOverride.current();
-    override_.NavigationSuiteScaffoldWithPrimaryAction(&scope);
+    NavigationSuiteScaffoldWithPrimaryActionImpl.NavigationSuiteScaffoldWithPrimaryAction(&scope);
 }
 
 /// The default way a navigation suite scaffold with a primary action is made (Compose's experimental
-/// `DefaultNavigationSuiteScaffoldWithPrimaryActionOverride`): as [`NavigationSuiteScaffold`] says.
+/// `NavigationSuiteScaffoldWithPrimaryActionImpl`): as [`NavigationSuiteScaffold`] says.
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultNavigationSuiteScaffoldWithPrimaryActionOverride;
+struct NavigationSuiteScaffoldWithPrimaryActionImpl;
 
-impl NavigationSuiteScaffoldWithPrimaryActionOverride for DefaultNavigationSuiteScaffoldWithPrimaryActionOverride {
+impl NavigationSuiteScaffoldWithPrimaryActionImpl {
     #[track_caller]
-    fn NavigationSuiteScaffoldWithPrimaryAction(&self, scope: &NavigationSuiteScaffoldWithPrimaryActionOverrideScope) {
-        let NavigationSuiteScaffoldWithPrimaryActionOverrideScope {
+    fn NavigationSuiteScaffoldWithPrimaryAction(&self, scope: &NavigationSuiteScaffoldWithPrimaryActionArgs) {
+        let NavigationSuiteScaffoldWithPrimaryActionArgs {
             navigation_items,
             modifier,
             navigation_suite_type,
@@ -343,8 +341,7 @@ impl NavigationSuiteScaffoldWithPrimaryActionOverride for DefaultNavigationSuite
 /// [`NavigationSuiteScaffold`]): a [`Surface`] of `container_color` with `content_color` holding a
 /// [`NavigationSuiteScaffoldLayout`] of the [`NavigationSuiteWithLayoutType`] of `layout_type` (by default
 /// [`NavigationSuiteScaffoldDefaults::calculate_from_adaptive_info`]: a bar or a rail) and the screen's `content`,
-/// the insets of a bar, a rail or a drawer consumed while it shows. Made by
-/// [`LocalNavigationSuiteScaffoldOverride`]'s override ([`DefaultNavigationSuiteScaffoldOverride`] unless provided).
+/// the insets of a bar, a rail or a drawer consumed while it shows.
 ///
 /// Kotlin: `NavigationSuiteScaffold(navigationSuiteItems: NavigationSuiteScope.() -> Unit, modifier: Modifier = Modifier, layoutType: NavigationSuiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(WindowAdaptiveInfoDefault), navigationSuiteColors: NavigationSuiteColors = NavigationSuiteDefaults.colors(), containerColor: Color = NavigationSuiteScaffoldDefaults.containerColor, contentColor: Color = NavigationSuiteScaffoldDefaults.contentColor, state: NavigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState(), content: @Composable () -> Unit = {})`
 #[kompozable]
@@ -360,7 +357,7 @@ pub fn NavigationSuiteScaffoldWithLayoutType(
     #[default(remember_navigation_suite_scaffold_state())] state: Rc<dyn NavigationSuiteScaffoldState>,
     #[default(|| {})] content: impl Fn() + 'static,
 ) {
-    let scope = NavigationSuiteScaffoldOverrideScope {
+    let scope = NavigationSuiteScaffoldArgs {
         navigation_suite_items: remember_scope_lambda(move |s| navigation_suite_items(s)),
         modifier,
         layout_type,
@@ -370,20 +367,19 @@ pub fn NavigationSuiteScaffoldWithLayoutType(
         state,
         content: remember_lambda(content),
     };
-    let override_ = LocalNavigationSuiteScaffoldOverride.current();
-    override_.NavigationSuiteScaffold(&scope);
+    NavigationSuiteScaffoldImpl.NavigationSuiteScaffold(&scope);
 }
 
 /// The default way a navigation suite scaffold of scope items is made (Compose's experimental
-/// `DefaultNavigationSuiteScaffoldOverride`): as [`NavigationSuiteScaffoldWithLayoutType`] says — only a bar's, a
+/// `NavigationSuiteScaffoldImpl`): as [`NavigationSuiteScaffoldWithLayoutType`] says — only a bar's, a
 /// rail's or a drawer's insets are consumed (Compose's: the short bar and the wide rail types consume none here).
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultNavigationSuiteScaffoldOverride;
+struct NavigationSuiteScaffoldImpl;
 
-impl NavigationSuiteScaffoldOverride for DefaultNavigationSuiteScaffoldOverride {
+impl NavigationSuiteScaffoldImpl {
     #[track_caller]
-    fn NavigationSuiteScaffold(&self, scope: &NavigationSuiteScaffoldOverrideScope) {
-        let NavigationSuiteScaffoldOverrideScope {
+    fn NavigationSuiteScaffold(&self, scope: &NavigationSuiteScaffoldArgs) {
+        let NavigationSuiteScaffoldArgs {
             navigation_suite_items,
             modifier,
             layout_type,
@@ -937,7 +933,8 @@ fn NavigationSuiteItemOf(
             let actual_colors = if (!is_navigation_suite && navigation_item_colors.is_none()) || is_navigation_suite {
                 ShortNavigationBarItemDefaults.colors(
                     selected_icon_color = default_colors.selected_icon_color,
-                    selected_text_color = default_colors.selected_text_color,
+                    selected_text_color_top_icon_position = default_colors.selected_text_color,
+                    selected_text_color_start_icon_position = default_colors.selected_text_color,
                     selected_indicator_color = default_colors.selected_indicator_color,
                     unselected_icon_color = default_colors.unselected_icon_color,
                     unselected_text_color = default_colors.unselected_text_color,
@@ -970,7 +967,7 @@ fn NavigationSuiteItemOf(
             } else if let Some(navigation_item_colors) = navigation_item_colors {
                 NavigationRailItemDefaults.colors(
                     selected_icon_color = navigation_item_colors.selected_icon_color,
-                    selected_text_color = navigation_item_colors.selected_text_color,
+                    selected_text_color = navigation_item_colors.selected_text_color_top_icon_position,
                     indicator_color = navigation_item_colors.selected_indicator_color,
                     unselected_icon_color = navigation_item_colors.unselected_icon_color,
                     unselected_text_color = navigation_item_colors.unselected_text_color,
@@ -1002,7 +999,7 @@ fn NavigationSuiteItemOf(
             } else if let Some(navigation_item_colors) = navigation_item_colors {
                 NavigationDrawerItemDefaults.colors(
                     selected_icon_color = navigation_item_colors.selected_icon_color,
-                    selected_text_color = navigation_item_colors.selected_text_color,
+                    selected_text_color = navigation_item_colors.selected_text_color_start_icon_position,
                     unselected_icon_color = navigation_item_colors.unselected_icon_color,
                     unselected_text_color = navigation_item_colors.unselected_text_color,
                     selected_container_color = navigation_item_colors.selected_indicator_color,
@@ -1478,26 +1475,30 @@ fn navigation_suite_scaffold_consume_window_insets(
     navigation_suite_type: NavigationSuiteType,
     state: &dyn NavigationSuiteScaffoldState,
 ) -> Modifier {
-    let insets = if state.current_value() == NavigationSuiteScaffoldValue::Hidden && !state.is_animating() {
-        NoWindowInsets()
-    } else {
-        match navigation_suite_type {
-            NavigationSuiteType::ShortNavigationBarCompact | NavigationSuiteType::ShortNavigationBarMedium => {
-                ShortNavigationBarDefaults::window_insets().only(WindowInsetsSides::Bottom)
+    let insets =
+        if state.current_value() == NavigationSuiteScaffoldValue::Hidden && !state.is_animating() {
+            NoWindowInsets()
+        } else {
+            match navigation_suite_type {
+                // (1.6: a bar's own height too, as the layout takes it off the content's height)
+                NavigationSuiteType::ShortNavigationBarCompact | NavigationSuiteType::ShortNavigationBarMedium => {
+                    ShortNavigationBarDefaults::window_insets()
+                        .only(WindowInsetsSides::Bottom)
+                        .add(&WindowInsets::of_dp(Dp(0.0), Dp(0.0), Dp(0.0), ShortNavigationBarHeight))
+                }
+                NavigationSuiteType::WideNavigationRailCollapsed | NavigationSuiteType::WideNavigationRailExpanded => {
+                    WideNavigationRailDefaults::window_insets().only(WindowInsetsSides::Start)
+                }
+                NavigationSuiteType::NavigationBar => NavigationBarDefaults::window_insets()
+                    .only(WindowInsetsSides::Bottom)
+                    .add(&WindowInsets::of_dp(Dp(0.0), Dp(0.0), Dp(0.0), TallNavigationBarHeight)),
+                NavigationSuiteType::NavigationRail => {
+                    NavigationRailDefaults::window_insets().only(WindowInsetsSides::Start)
+                }
+                NavigationSuiteType::NavigationDrawer => DrawerDefaults::window_insets().only(WindowInsetsSides::Start),
+                _ => NoWindowInsets(),
             }
-            NavigationSuiteType::WideNavigationRailCollapsed | NavigationSuiteType::WideNavigationRailExpanded => {
-                WideNavigationRailDefaults::window_insets().only(WindowInsetsSides::Start)
-            }
-            NavigationSuiteType::NavigationBar => {
-                NavigationBarDefaults::window_insets().only(WindowInsetsSides::Bottom)
-            }
-            NavigationSuiteType::NavigationRail => {
-                NavigationRailDefaults::window_insets().only(WindowInsetsSides::Start)
-            }
-            NavigationSuiteType::NavigationDrawer => DrawerDefaults::window_insets().only(WindowInsetsSides::Start),
-            _ => NoWindowInsets(),
-        }
-    };
+        };
     modifier.consume_window_insets(insets)
 }
 
@@ -1509,7 +1510,7 @@ fn remember_movable_content(#[memoized] content: impl Fn() + 'static) -> Movable
     content.remember(movable_content_of)
 }
 
-/// A Kotlin lambda as the override scopes keep it: `f` in an `Rc` kept while its identity as a memoized closure
+/// A Kotlin lambda as the bodies' arguments keep it: `f` in an `Rc` kept while its identity as a memoized closure
 /// stays the same (Compose's lambdas are the same instance then), so what the scope's lambdas are given to (the
 /// navigation suite's movable content and items) sees the same lambda while it is.
 #[kompozable(inline)]
@@ -1536,6 +1537,8 @@ const ContentLayoutIdTag: &str = "content";
 /// The least height of a [`NavigationSuiteType::NavigationBar`]'s short bar (Compose's private
 /// `TallNavigationBarHeight`).
 const TallNavigationBarHeight: Dp = Dp(80.0);
+/// A short navigation bar's height, consumed with its insets (Compose's private `ShortNavigationBarHeight`, 1.6).
+const ShortNavigationBarHeight: Dp = Dp(64.0);
 /// The primary action's distance from a bar and the side (Compose's private `PrimaryActionContentPadding`).
 const PrimaryActionContentPadding: Dp = Dp(16.0);
 
@@ -1552,27 +1555,12 @@ fn AnimationSpec() -> Arc<dyn AnimationSpec<f32>> {
     Arc::new(spec)
 }
 
-// ---- The override API --------------------------------------------------------------------------------------------
+// ---- The scaffolds' bodies' arguments ---------------------------------------------------------------------------
 
-/// The navigation suite scaffold of an override (Compose's experimental `NavigationSuiteScaffoldOverride`): what
-/// makes every [`NavigationSuiteScaffoldWithLayoutType`] below a [`LocalNavigationSuiteScaffoldOverride`] providing
-/// it, from the scope's arguments.
-pub trait NavigationSuiteScaffoldOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the scaffold of `scope`'s arguments (Compose's `NavigationSuiteScaffoldOverrideScope.NavigationSuiteScaffold()`).
-    fn NavigationSuiteScaffold(&self, scope: &NavigationSuiteScaffoldOverrideScope);
-}
-
-impl PartialEq for dyn NavigationSuiteScaffoldOverride {
-    /// The same override (Kotlin's `==` of objects: their identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The arguments of a [`NavigationSuiteScaffoldWithLayoutType`], given to its override (Compose's experimental
-/// `NavigationSuiteScaffoldOverrideScope`; its constructor is internal).
+/// The arguments of a [`NavigationSuiteScaffoldWithLayoutType`], as its body takes them (until 1.6 Compose's
+/// experimental `NavigationSuiteScaffoldOverrideScope`).
 #[derive(Clone)]
-pub struct NavigationSuiteScaffoldOverrideScope {
+struct NavigationSuiteScaffoldArgs {
     navigation_suite_items: Rc<dyn Fn(&mut NavigationSuiteScope)>,
     modifier: Modifier,
     layout_type: NavigationSuiteType,
@@ -1583,73 +1571,10 @@ pub struct NavigationSuiteScaffoldOverrideScope {
     content: Rc<dyn Fn()>,
 }
 
-impl NavigationSuiteScaffoldOverrideScope {
-    /// The navigation items to be displayed (Compose's `navigationSuiteItems`).
-    pub fn navigation_suite_items(&self) -> Rc<dyn Fn(&mut NavigationSuiteScope)> {
-        self.navigation_suite_items.clone()
-    }
-
-    /// The scaffold's modifier (Compose's `modifier`).
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-
-    /// The current navigation suite type (Compose's `layoutType`).
-    pub fn layout_type(&self) -> NavigationSuiteType {
-        self.layout_type
-    }
-
-    /// The navigation component's colors (Compose's `navigationSuiteColors`).
-    pub fn navigation_suite_colors(&self) -> NavigationSuiteColors {
-        self.navigation_suite_colors
-    }
-
-    /// The scaffold's background (Compose's `containerColor`).
-    pub fn container_color(&self) -> Color {
-        self.container_color
-    }
-
-    /// The color of the scaffold's content (Compose's `contentColor`).
-    pub fn content_color(&self) -> Color {
-        self.content_color
-    }
-
-    /// The scaffold's state (Compose's `state`).
-    pub fn state(&self) -> Rc<dyn NavigationSuiteScaffoldState> {
-        self.state.clone()
-    }
-
-    /// The screen's content (Compose's `content`).
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the navigation suite scaffolds of scope items below (Compose's experimental
-/// `LocalNavigationSuiteScaffoldOverride`): [`DefaultNavigationSuiteScaffoldOverride`] unless provided.
-pub static LocalNavigationSuiteScaffoldOverride: KompozitionLocal<Rc<dyn NavigationSuiteScaffoldOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultNavigationSuiteScaffoldOverride));
-
-/// The navigation suite scaffold with a primary action of an override (Compose's experimental
-/// `NavigationSuiteScaffoldWithPrimaryActionOverride`): what makes every [`NavigationSuiteScaffold`] below a
-/// [`LocalNavigationSuiteScaffoldWithPrimaryActionOverride`] providing it, from the scope's arguments.
-pub trait NavigationSuiteScaffoldWithPrimaryActionOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the scaffold of `scope`'s arguments (Compose's
-    /// `NavigationSuiteScaffoldWithPrimaryActionOverrideScope.NavigationSuiteScaffoldWithPrimaryAction()`).
-    fn NavigationSuiteScaffoldWithPrimaryAction(&self, scope: &NavigationSuiteScaffoldWithPrimaryActionOverrideScope);
-}
-
-impl PartialEq for dyn NavigationSuiteScaffoldWithPrimaryActionOverride {
-    /// The same override (Kotlin's `==` of objects: their identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The arguments of a [`NavigationSuiteScaffold`], given to its override (Compose's experimental
-/// `NavigationSuiteScaffoldWithPrimaryActionOverrideScope`; its constructor is internal).
+/// The arguments of a [`NavigationSuiteScaffold`], as its body takes them (until 1.6 Compose's experimental
+/// `NavigationSuiteScaffoldWithPrimaryActionOverrideScope`).
 #[derive(Clone)]
-pub struct NavigationSuiteScaffoldWithPrimaryActionOverrideScope {
+struct NavigationSuiteScaffoldWithPrimaryActionArgs {
     navigation_items: Rc<dyn Fn()>,
     modifier: Modifier,
     navigation_suite_type: NavigationSuiteType,
@@ -1662,69 +1587,3 @@ pub struct NavigationSuiteScaffoldWithPrimaryActionOverrideScope {
     primary_action_content_horizontal_alignment: HorizontalAlignment,
     content: Rc<dyn Fn()>,
 }
-
-impl NavigationSuiteScaffoldWithPrimaryActionOverrideScope {
-    /// The navigation items to be displayed, typically [`NavigationSuiteItem`]s (Compose's `navigationItems`).
-    pub fn navigation_items(&self) -> Rc<dyn Fn()> {
-        self.navigation_items.clone()
-    }
-
-    /// The scaffold's modifier (Compose's `modifier`).
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-
-    /// The current navigation suite type (Compose's `navigationSuiteType`).
-    pub fn navigation_suite_type(&self) -> NavigationSuiteType {
-        self.navigation_suite_type
-    }
-
-    /// The navigation component's colors (Compose's `navigationSuiteColors`).
-    pub fn navigation_suite_colors(&self) -> NavigationSuiteColors {
-        self.navigation_suite_colors
-    }
-
-    /// The scaffold's background (Compose's `containerColor`).
-    pub fn container_color(&self) -> Color {
-        self.container_color
-    }
-
-    /// The color of the scaffold's content (Compose's `contentColor`).
-    pub fn content_color(&self) -> Color {
-        self.content_color
-    }
-
-    /// The scaffold's state (Compose's `state`).
-    pub fn state(&self) -> Rc<dyn NavigationSuiteScaffoldState> {
-        self.state.clone()
-    }
-
-    /// The vertical arrangement of the items in a vertical navigation component (Compose's
-    /// `navigationItemVerticalArrangement`).
-    pub fn navigation_item_vertical_arrangement(&self) -> VerticalArrangement {
-        self.navigation_item_vertical_arrangement.clone()
-    }
-
-    /// The primary action's content (Compose's `primaryActionContent`).
-    pub fn primary_action_content(&self) -> Rc<dyn Fn()> {
-        self.primary_action_content.clone()
-    }
-
-    /// Where the primary action goes above a horizontal navigation component (Compose's
-    /// `primaryActionContentHorizontalAlignment`).
-    pub fn primary_action_content_horizontal_alignment(&self) -> HorizontalAlignment {
-        self.primary_action_content_horizontal_alignment.clone()
-    }
-
-    /// The screen's content (Compose's `content`).
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the navigation suite scaffolds with a primary action below (Compose's experimental
-/// `LocalNavigationSuiteScaffoldWithPrimaryActionOverride`): [`DefaultNavigationSuiteScaffoldWithPrimaryActionOverride`]
-/// unless provided.
-pub static LocalNavigationSuiteScaffoldWithPrimaryActionOverride: KompozitionLocal<
-    Rc<dyn NavigationSuiteScaffoldWithPrimaryActionOverride>,
-> = KompozitionLocal::new(|| Rc::new(DefaultNavigationSuiteScaffoldWithPrimaryActionOverride));

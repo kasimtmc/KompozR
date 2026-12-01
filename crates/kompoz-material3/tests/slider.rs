@@ -30,6 +30,7 @@ use kompoz_ui::platform::LocalLayoutDirection;
 use kompoz_ui::semantics::{ProgressBarRangeInfo, SemanticsAction, SemanticsActions};
 use kompoz_ui::*;
 use std::cell::{Cell, RefCell};
+use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 tests!(
@@ -56,6 +57,7 @@ tests!(
     centered_and_corner_sized_tracks_as_compose,
     the_deprecated_positions_track_draws_lines_and_points,
     slider_states_are_saved_and_restored,
+    sliders_of_material3_1_6,
 );
 
 type Log = Rc<RefCell<Vec<&'static str>>>;
@@ -121,6 +123,22 @@ fn set_to<T: PartialEq + Clone + Send + Sync + 'static>(state: &MutableState<T>)
 }
 
 /// A callback counting its calls.
+/// The deprecated state overloads' default: the slider sets the state itself (Compose's hidden
+/// `Slider(state, …, onValueChange = null)`'s `{ state.value = it }`).
+fn setter(state: &SliderState) -> impl Fn(f32) + 'static {
+    let state = state.clone();
+    move |v| state.set_value(v)
+}
+
+/// [`setter`] of a range slider's state.
+fn range_setter(state: &RangeSliderState) -> impl Fn(RangeInclusive<f32>) + 'static {
+    let state = state.clone();
+    move |v| {
+        state.set_start_value(*v.start());
+        state.set_end_value(*v.end());
+    }
+}
+
 fn counting(count: &Rc<Cell<i32>>) -> Option<Rc<dyn Fn()>> {
     let count = count.clone();
     Some(Rc::new(move || count.set(count.get() + 1)))
@@ -159,6 +177,77 @@ fn interaction_name(i: &dyn Interaction) -> &'static str {
 }
 
 /// C++'s `LogInteractions`: what `source` tells, named, into `log`.
+/// 1.5's value slider with slots (`Slider(value, onValueChange, …, thumb, track, valueRange)`), which 1.6 removed: the
+/// tests that used it go through 1.6's state form as the deprecated value overload does — a state remembered for the
+/// steps and the range, holding `value`.
+#[kompozable]
+#[allow(clippy::too_many_arguments)]
+fn SlotSlider(
+    value: f32,
+    on_value_change: impl Fn(f32) + 'static,
+    #[default(Modifier)] modifier: Modifier,
+    #[default(true)] enabled: bool,
+    #[default(None)] on_value_change_finished: Option<Rc<dyn Fn()>>,
+    #[default(SliderDefaults.colors())] colors: SliderColors,
+    #[default(None)] interaction_source: Option<MutableInteractionSource>,
+    #[default(0)] steps: i32,
+    #[default(None)] thumb: Option<Rc<dyn Fn(SliderState)>>,
+    #[default(None)] track: Option<Rc<dyn Fn(SliderState)>>,
+    #[default(0.0..=1.0)] value_range: RangeInclusive<f32>,
+) {
+    let range = value_range.clone();
+    let state = remember_keyed((steps, value_range), move || SliderState::new(value, steps, range));
+    state.set_value(value);
+    StateSlider(
+        state,
+        on_value_change,
+        modifier = modifier,
+        enabled = enabled,
+        on_value_change_finished = on_value_change_finished,
+        colors = colors,
+        interaction_source = interaction_source,
+        thumb = thumb,
+        track = track,
+    );
+}
+
+/// 1.5's value range slider with slots, removed in 1.6 (see [`SlotSlider`]).
+#[kompozable]
+#[allow(clippy::too_many_arguments)]
+fn SlotRangeSlider(
+    value: RangeInclusive<f32>,
+    on_value_change: impl Fn(RangeInclusive<f32>) + 'static,
+    #[default(Modifier)] modifier: Modifier,
+    #[default(true)] enabled: bool,
+    #[default(0.0..=1.0)] value_range: RangeInclusive<f32>,
+    #[default(None)] on_value_change_finished: Option<Rc<dyn Fn()>>,
+    #[default(SliderDefaults.colors())] colors: SliderColors,
+    #[default(None)] start_interaction_source: Option<MutableInteractionSource>,
+    #[default(None)] end_interaction_source: Option<MutableInteractionSource>,
+    #[default(None)] start_thumb: Option<Rc<dyn Fn(RangeSliderState)>>,
+    #[default(None)] end_thumb: Option<Rc<dyn Fn(RangeSliderState)>>,
+    #[default(None)] track: Option<Rc<dyn Fn(RangeSliderState)>>,
+    #[default(0)] steps: i32,
+) {
+    let (start, end, range) = (*value.start(), *value.end(), value_range.clone());
+    let state = remember_keyed((steps, value_range), move || RangeSliderState::new(start, end, steps, range));
+    state.set_start_value(*value.start());
+    state.set_end_value(*value.end());
+    StateRangeSlider(
+        state,
+        on_value_change,
+        modifier = modifier,
+        enabled = enabled,
+        on_value_change_finished = on_value_change_finished,
+        colors = colors,
+        start_thumb_interaction_source = start_interaction_source,
+        end_thumb_interaction_source = end_interaction_source,
+        start_thumb = start_thumb,
+        end_thumb = end_thumb,
+        track = track,
+    );
+}
+
 #[kompozable]
 fn LogInteractions(source: MutableInteractionSource, log: Log) {
     let flow = source.interactions();
@@ -171,9 +260,10 @@ fn taken(log: &Log) -> Vec<&'static str> {
     std::mem::take(&mut *log.borrow_mut())
 }
 
-/// Where `v` is on a held 202 dp slider of 0..100 (its 2 dp held thumb's middle there: x = 1 + 2v).
+/// Where `v` is on a held 202 dp slider of 0..100: its thumb's middle there (1.6's held thumb keeps its 4 dp box,
+/// the thinner bar in its middle: x = 2 + 1.98v).
 fn x_of(v: f32) -> f32 {
-    1.0 + 2.0 * v
+    2.0 + 1.98 * v
 }
 
 /// Where `v` is on a 204 dp range slider of 0..100, its thumbs not held (4 dp bars: x = 2 + 2v).
@@ -261,7 +351,7 @@ fn slider_tap_drag_and_steps() {
     // A drag moves it by what the finger moved past the touch slop.
     swipe(&rule, at(x_of(25.0), 24.0), at(x_of(75.0), 24.0));
     rule.wait_for_idle();
-    assert!(near(value.peek(), 75.0 - Slop / 2.0, 0.01) && finished.get() == 2, "{} {}", value.peek(), finished.get());
+    assert!(near(value.peek(), 75.0 - Slop / 1.98, 0.01) && finished.get() == 2, "{} {}", value.peek(), finished.get());
     assert_eq!(scroll(), 0);
     // 42.5% on the stepped slider: 3 steps allow 0/25/50/75/100, so 50.
     let stepped = bounds(&rule, "stepped");
@@ -327,14 +417,16 @@ fn range_slider_moves_the_nearer_thumb() {
     // (C++'s one description "65% – 65%": Compose's thumbs have their own nodes and values)
     range.set(65.0..=65.0);
     rule.wait_for_idle();
-    let thumbs: Vec<String> = rule
+    // (1.6 says the values as progress, no state description of its own unless the range goes below 0)
+    let thumbs: Vec<f32> = rule
         .on_node_with_tag("range")
         .on_children()
         .fetch_semantics_nodes()
         .iter()
-        .filter_map(|n| n.config().get(kompoz_ui::semantics::SemanticsProperties::StateDescription))
+        .filter_map(|n| n.config().get(kompoz_ui::semantics::SemanticsProperties::ProgressBarRangeInfo))
+        .map(|info| info.current)
         .collect();
-    assert_eq!(thumbs, ["65.0", "65.0"]);
+    assert_eq!(thumbs, [65.0, 65.0]);
     // Together: the press's side picks the thumb (Compose's: the start one where the press is before them, the end
     // one after; C++'s picked by the drag's way).
     range.set(65.0..=65.0);
@@ -407,16 +499,16 @@ fn slider_tells_its_interaction_source_presses_drags_and_hovers() {
     rule.host().pointer_move(at(x_of(25.0) + 3.0, 24.0), -1, 0); // under the touch slop: still a press
     rule.wait_for_idle();
     assert_eq!(*log.borrow(), ["Press"]);
-    let mut x = x_of(30.0);
-    while x <= x_of(75.0) {
-        rule.host().pointer_move(at(x, 24.0), -1, 0);
-        x += 10.0;
+    let mut v = 30.0;
+    while v <= 75.0 {
+        rule.host().pointer_move(at(x_of(v), 24.0), -1, 0);
+        v += 5.0;
     }
     rule.wait_for_idle();
     // Past the slop it drags: the drag is told, the press cancelled (the tap's gesture sees its moves taken).
     assert_eq!(*log.borrow(), ["Press", "Cancel", "DragStart"]);
     rule.on_node_with_text("basılı false sürükleniyor true").assert_exists();
-    assert!(near(value.peek(), 75.0 - Slop / 2.0, 0.01), "{}", value.peek());
+    assert!(near(value.peek(), 75.0 - Slop / 1.98, 0.01), "{}", value.peek());
     rule.host().pointer_up(at(x_of(75.0), 24.0), -1, 0);
     rule.wait_for_idle();
     assert_eq!(*log.borrow(), ["Press", "Cancel", "DragStart", "DragStop"]);
@@ -597,27 +689,27 @@ fn range_slider_tells_each_thumbs_source() {
     assert_eq!(taken(&end_log), ["Press", "Cancel", "DragStart", "DragStop"]);
     let r = range.peek();
     assert!(near(*r.start(), 30.0, 0.5) && near(*r.end(), 90.0, 0.5), "{r:?}");
-    // Set equal from code, the thumbs keep their pixel places (Compose's range slider moves them from its ends only
-    // when they differ or its size changes): a press on them is the nearer one's by where it last was — the start
-    // (at 30, the end at 90). (C++ told the press once the drag's way picked a thumb.)
+    // Set equal from code, a press on them (1.6 places the thumbs from the values as the press goes down) is the end
+    // one's; the drag's way then picks the thumb — left, the start, which the drag is told to. (C++ told the press
+    // once the drag's way picked a thumb.)
     range.set(50.0..=50.0);
     rule.wait_for_idle();
     rule.host().pointer_down(at(rx(50.0), 24.0), -1, 0, PointerType::Touch);
     rule.wait_for_idle();
-    assert_eq!(*start_log.borrow(), ["Press"]);
-    assert!(end_log.borrow().is_empty());
+    assert_eq!(taken(&end_log), ["Press"]);
+    assert!(start_log.borrow().is_empty());
     let mut d = 5.0;
     while d <= 40.0 {
         rule.host().pointer_move(at(rx(50.0) - d, 24.0), -1, 0);
         d += 5.0;
     }
     rule.wait_for_idle();
-    assert_eq!(*start_log.borrow(), ["Press", "Cancel", "DragStart"]);
-    assert!(end_log.borrow().is_empty());
+    assert_eq!(*start_log.borrow(), ["DragStart"]);
+    assert_eq!(*end_log.borrow(), ["Cancel"]);
     rule.host().pointer_up(at(rx(50.0) - 40.0, 24.0), -1, 0);
     rule.wait_for_idle();
-    assert_eq!(taken(&start_log), ["Press", "Cancel", "DragStart", "DragStop"]);
-    assert!(end_log.borrow().is_empty());
+    assert_eq!(taken(&start_log), ["DragStart", "DragStop"]);
+    assert_eq!(taken(&end_log), ["Cancel"]);
     let r = range.peek();
     assert!(near(*r.start(), 30.0, 0.5) && near(*r.end(), 50.0, 0.01), "{r:?}");
 }
@@ -668,7 +760,7 @@ fn slider_thumbs_and_tracks_are_slots_given_its_state() {
     assert!(near(track.top + 3.0, slider.top + 24.0, 0.01)); // 48 dp to touch
     assert!(thumb.left - slider.left == (190.0f32 * 0.25 + 0.5).floor() && thumb.width() == 10.0, "{thumb:?}"); // (at whole px)
     let s = seen.borrow().clone().unwrap();
-    assert!(s.value() == 25.0 && s.value_range() == (0.0..=100.0) && near(s.coerced_value_as_fraction(), 0.25, 1e-4));
+    assert!(s.value() == 25.0 && s.track_range() == (0.0..=100.0) && near(s.coerced_value_as_fraction(), 0.25, 1e-4));
     rule.on_node_with_text("50.0").assert_exists(); // the thumb shows it
     // Held: the thumb knows it — and grows, which the tap's value is mapped by (M15 moves the value at the tap).
     let p = at(slider.left + 5.0 + 190.0 * 0.75, slider.top + 24.0);
@@ -691,13 +783,18 @@ fn remembered_slider_state_keeps_its_value_and_steps() {
     let (f, k) = (finished.clone(), kept.clone());
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
         // 1..5 in four parts
-        let state = remember_slider_state(2.0, 3, counting(&f), 1.0..=5.0);
+        let state = remember_slider_state(2.0, 3, 1.0..=5.0);
         *k.borrow_mut() = Some(state.clone());
-        // (its range is the state's: Slider(state) takes none)
-        StateSlider(state, modifier = Modifier.width(202.dp()).test_tag("puan"));
+        // (its range is the state's: Slider(state) takes none; 1.6's callbacks are the slider's)
+        StateSlider(
+            state.clone(),
+            setter(&state),
+            modifier = Modifier.width(202.dp()).test_tag("puan"),
+            on_value_change_finished = counting(&f),
+        );
     }));
     let kept = kept.borrow().clone().unwrap();
-    assert!(kept.value() == 2.0 && kept.steps() == 3 && kept.value_range() == (1.0..=5.0));
+    assert!(kept.value() == 2.0 && kept.steps() == 3 && kept.track_range() == (1.0..=5.0));
     let b = bounds(&rule, "puan");
     tap(&rule, at(b.left + 1.0 + 200.0 * 0.7, b.top + 24.0)); // nearest the step at 0.75
     rule.wait_for_idle();
@@ -745,8 +842,12 @@ fn material3_slider_track_keeps_apart_from_its_bar_thumb() {
                     }),
                     track = slot(move |s| SliderDefaults.Track(s, colors = colors)),
                 );
-                let upright = remember(|| SliderState::new(0.5, 0, None, 0.0..=1.0));
-                VerticalSlider(upright, modifier = Modifier.height(204.dp()).test_tag("dikey"));
+                let upright = remember(|| SliderState::new(0.5, 0, 0.0..=1.0));
+                VerticalSlider(
+                    upright.clone(),
+                    setter(&upright),
+                    modifier = Modifier.height(204.dp()).test_tag("dikey"),
+                );
             },
         );
     }));
@@ -809,11 +910,11 @@ fn range_slider_thumbs_and_track_are_slots() {
                     start_interaction_source = start,
                     end_interaction_source = end,
                     start_thumb = range_slot(move |s| {
-                        th1.borrow_mut()[0] = (s.active_range_start(), s1.collect_is_pressed_as_state().get());
+                        th1.borrow_mut()[0] = (s.start_value(), s1.collect_is_pressed_as_state().get());
                         Box(Modifier.size(10.dp()).test_tag("baş"));
                     }),
                     end_thumb = range_slot(move |s| {
-                        th2.borrow_mut()[1] = (s.active_range_end(), s2.collect_is_pressed_as_state().get());
+                        th2.borrow_mut()[1] = (s.end_value(), s2.collect_is_pressed_as_state().get());
                         Box(Modifier.size(10.dp()).test_tag("son"));
                     }),
                     track = range_slot(move |s| {
@@ -830,7 +931,7 @@ fn range_slider_thumbs_and_track_are_slots() {
     assert!(near(bounds(&rule, "baş").left, slider.left + 5.0 + 40.0 - 5.0, 0.01));
     assert!(near(bounds(&rule, "son").left, slider.left + 5.0 + 120.0 - 5.0, 0.01));
     let s = seen.borrow().clone().unwrap();
-    assert!(s.active_range_start() == 20.0 && s.active_range_end() == 60.0);
+    assert!(s.start_value() == 20.0 && s.end_value() == 60.0);
     assert_eq!(*thumbs.borrow(), [(20.0, false), (60.0, false)]);
     // Nearer the end thumb: it is held (its press told a frame after the down), and moves where it is let go.
     let p = at(slider.left + 5.0 + 150.0, slider.top + 24.0);
@@ -850,10 +951,15 @@ fn remembered_range_slider_state_and_its_material3_track() {
     let kept = Rc::new(RefCell::new(None::<RangeSliderState>));
     let (f, k) = (finished.clone(), kept.clone());
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
-        let state = remember_range_slider_state(1.0, 3.0, 3, counting(&f), 0.0..=4.0);
+        let state = remember_range_slider_state(1.0, 3.0, 3, 0.0..=4.0);
         *k.borrow_mut() = Some(state.clone());
         // (M15's default thumbs and track: SliderDefaults.Thumb and Track(rangeSliderState))
-        StateRangeSlider(state, modifier = Modifier.width(208.dp()).test_tag("m3"));
+        StateRangeSlider(
+            state.clone(),
+            range_setter(&state),
+            modifier = Modifier.width(208.dp()).test_tag("m3"),
+            on_value_change_finished = counting(&f),
+        );
     }));
     // 4 dp bar thumbs: a 204 dp track from 2 dp in. On steps the values sit 8 dp in from its ends: 1 at
     // 8 + 188/4 = 55, 3 at 149; each stretch keeps 2 + 6 from a thumb.
@@ -880,15 +986,15 @@ fn remembered_range_slider_state_and_its_material3_track() {
     let kept = kept.borrow().clone().unwrap();
     tap(&rule, at(b.left + 2.0 + 5.0, b.top + 24.0)); // by the start: the start thumb goes to the first step
     rule.wait_for_idle();
-    assert!(kept.active_range_start() == 0.0 && kept.active_range_end() == 3.0 && finished.get() == 1);
+    assert!(kept.start_value() == 0.0 && kept.end_value() == 3.0 && finished.get() == 1);
     // From code: each end on steps, kept on its side of the other (C++ set both at once and ordered them).
-    kept.set_active_range_end(3.6);
-    kept.set_active_range_start(2.0);
+    kept.set_end_value(3.6);
+    kept.set_start_value(2.0);
     rule.wait_for_idle();
-    assert!(kept.active_range_start() == 2.0 && kept.active_range_end() == 4.0);
-    kept.set_active_range_start(4.5);
+    assert!(kept.start_value() == 2.0 && kept.end_value() == 4.0);
+    kept.set_start_value(4.5);
     rule.wait_for_idle();
-    assert_eq!(kept.active_range_start(), 4.0);
+    assert_eq!(kept.start_value(), 4.0);
 }
 
 // ---- C++ labels_show_over_their_content_while_held_or_always ----------------------------------------------------
@@ -975,8 +1081,8 @@ fn vertical_slider_grows_upwards_and_follows_a_vertical_drag() {
     // 44 by 4 dp bar lying across it (2 dp thick while held), so its track runs from 2 dp in (1 dp held): a tap at y
     // is the fraction (y - 1) / 218 from the top. A press alone doesn't set the value (the C++'s did): Compose's tap
     // sets it as it ends, a drag by what the finger moved past the touch slop.
-    let value = SliderState::new(0.25, 0, None, 0.0..=1.0);
-    let reversed = SliderState::new(0.5, 3, None, 0.0..=1.0);
+    let value = SliderState::new(0.25, 0, 0.0..=1.0);
+    let reversed = SliderState::new(0.5, 3, 0.0..=1.0);
     let (v, r) = (value.clone(), reversed.clone());
     let cs = light_color_scheme();
     let rule = KompozTestRule::with_viewport(
@@ -985,8 +1091,8 @@ fn vertical_slider_grows_upwards_and_follows_a_vertical_drag() {
             Row(
                 modifier = Modifier.height(220.dp()),
                 content = move || {
-                    VerticalSlider(v.clone(), modifier = Modifier.test_tag("dikey"));
-                    VerticalSlider(r.clone(), modifier = Modifier.test_tag("ters"), reverse_direction = true);
+                    VerticalSlider(v.clone(), setter(&v), modifier = Modifier.test_tag("dikey"));
+                    VerticalSlider(r.clone(), setter(&r), modifier = Modifier.test_tag("ters"), top_to_bottom = false);
                 },
             );
         }),
@@ -1089,7 +1195,8 @@ fn semantics_ranges_live_regions_custom_actions_and_order() {
     let slider = node("ayar");
     assert!(slider.role.is_none() && slider.settable && slider.enabled);
     assert_eq!(slider.range, Some(ProgressBarRangeInfo::new(50.0, 0.0..=100.0, 3)));
-    assert_eq!(slider.state_description, "50.0");
+    // (1.6: no state description of its own over a range not below 0: the progress says it)
+    assert_eq!(slider.state_description, "");
     assert!(rule.host().perform_semantics_action(slider.id, SemanticsAction::SetProgress(70.0)));
     rule.wait_for_idle();
     assert!(value.peek() == 75.0 && finished.get() == 1);
@@ -1121,8 +1228,8 @@ fn slider_keys_step_the_value_and_finish_on_release() {
     let stepped = mutable_state_of(50.0f32);
     let rtl = mutable_state_of(0.0f32);
     let finished = Rc::new(Cell::new(0));
-    let upright = SliderState::new(0.5, 0, None, 0.0..=1.0);
-    let reversed = SliderState::new(0.5, 0, None, 0.0..=1.0);
+    let upright = SliderState::new(0.5, 0, 0.0..=1.0);
+    let reversed = SliderState::new(0.5, 0, 0.0..=1.0);
     let (v, st, r, f, u, rv) =
         (value.clone(), stepped.clone(), rtl.clone(), finished.clone(), upright.clone(), reversed.clone());
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1143,8 +1250,13 @@ fn slider_keys_step_the_value_and_finish_on_release() {
             Row(
                 modifier = Modifier.height(200.dp()),
                 content = move || {
-                    VerticalSlider(u.clone(), modifier = Modifier.test_tag("dikey"));
-                    VerticalSlider(rv.clone(), modifier = Modifier.test_tag("ters"), reverse_direction = true);
+                    VerticalSlider(u.clone(), setter(&u), modifier = Modifier.test_tag("dikey"));
+                    VerticalSlider(
+                        rv.clone(),
+                        setter(&rv),
+                        modifier = Modifier.test_tag("ters"),
+                        top_to_bottom = false,
+                    );
                 },
             );
         });
@@ -1220,7 +1332,7 @@ fn range_slider_thumbs_take_their_own_keys_and_set_progress() {
     let (start, end) = (node("Range start"), node("Range end"));
     assert_eq!(start.range, Some(ProgressBarRangeInfo::new(20.0, 0.0..=80.0, 0)));
     assert_eq!(end.range, Some(ProgressBarRangeInfo::new(80.0, 20.0..=100.0, 0)));
-    assert!(start.settable && end.settable && start.state_description == "20.0");
+    assert!(start.settable && end.settable && start.state_description.is_empty());
     // Its bounds: the thumb's, 10 dp wider each side for a screen reader.
     assert!(near(start.bounds.width(), 4.0 + 20.0, 0.01), "{:?}", start.bounds);
     assert!(rule.host().perform_semantics_action(start.id, SemanticsAction::SetProgress(30.0)));
@@ -1277,13 +1389,13 @@ fn rtl_sliders_drag_and_step_from_the_right() {
     }));
     let a = bounds(&rule, "a");
     // (held, x = right - 1 - 2v)
-    let rx_of = |v: f32| a.right - 1.0 - 2.0 * v;
+    let rx_of = |v: f32| a.right - 2.0 - 1.98 * v;
     swipe(&rule, at(rx_of(25.0), a.top + 24.0), at(rx_of(75.0), a.top + 24.0));
     rule.wait_for_idle();
-    assert!(near(value.peek(), 75.0 - Slop / 2.0, 0.01), "{}", value.peek());
+    assert!(near(value.peek(), 75.0 - Slop / 1.98, 0.01), "{}", value.peek());
     swipe(&rule, at(rx_of(75.0), a.top + 24.0), at(rx_of(55.0), a.top + 24.0)); // to the right: less
     rule.wait_for_idle();
-    assert!(near(value.peek(), 55.0 + Slop / 2.0, 0.01), "{}", value.peek());
+    assert!(near(value.peek(), 55.0 + Slop / 1.98, 0.01), "{}", value.peek());
     let b = bounds(&rule, "b");
     tap(&rule, at(b.right - 1.0 - 2.0 * 30.0, b.top + 24.0));
     rule.wait_for_idle();
@@ -1363,7 +1475,7 @@ fn slider_state_snaps_to_its_steps_unless_told_not_to() {
     // Compose's SliderState: its value set is coerced into the range and snapped to the nearest step — unless
     // `should_auto_snap` is off (a custom animation to the step); with `on_value_change` set, the slider gives it
     // the values instead of setting them; `is_dragging` while a drag lasts; `coerced_value_as_fraction`.
-    let state = SliderState::new(0.0, 3, None, 0.0..=1.0);
+    let state = SliderState::new(0.0, 3, 0.0..=1.0);
     state.set_value(0.3);
     assert_eq!(state.value(), 0.25);
     state.set_value(7.0);
@@ -1379,10 +1491,14 @@ fn slider_state_snaps_to_its_steps_unless_told_not_to() {
     let given = Rc::new(RefCell::new(Vec::new()));
     let g = given.clone();
     let s = state.clone();
-    state.set_on_value_change(Some(Rc::new(move |v| g.borrow_mut().push((v, s.is_dragging())))));
     let st = state.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
-        StateSlider(st.clone(), modifier = Modifier.width(202.dp()));
+        let (g, s) = (g.clone(), s.clone());
+        StateSlider(
+            st.clone(),
+            move |v| g.borrow_mut().push((v, s.is_dragging())),
+            modifier = Modifier.width(202.dp()),
+        );
     }));
     swipe(&rule, at(x_of(50.0), 24.0), at(x_of(90.0), 24.0));
     rule.wait_for_idle();
@@ -1455,7 +1571,7 @@ fn tracks_draw_their_stop_indicators_and_ticks_as_told() {
         let d = d.clone();
         Column(move || {
             let d = d.clone();
-            let state = remember(|| SliderState::new(0.5, 3, None, 0.0..=1.0));
+            let state = remember(|| SliderState::new(0.5, 3, 0.0..=1.0));
             let (d1, d2) = (d.clone(), d.clone());
             SlotSlider(
                 0.5,
@@ -1473,7 +1589,8 @@ fn tracks_draw_their_stop_indicators_and_ticks_as_told() {
             );
             let _ = state;
             StateSlider(
-                remember(|| SliderState::new(0.5, 0, None, 0.0..=1.0)),
+                remember(|| SliderState::new(0.5, 0, 0.0..=1.0)),
+                |_| {},
                 modifier = Modifier.width(204.dp()).test_tag("yalın"),
                 track = slot(|s| SliderDefaults.Track(s, draw_stop_indicator = Some(None))),
             );
@@ -1514,13 +1631,15 @@ fn centered_and_corner_sized_tracks_as_compose() {
         let d = d.clone();
         Column(move || {
             StateSlider(
-                remember(|| SliderState::new(25.0, 0, None, -50.0..=50.0)),
+                remember(|| SliderState::new(25.0, 0, -50.0..=50.0)),
+                |_| {},
                 modifier = Modifier.width(204.dp()).test_tag("ortalı"),
                 track = slot(|s| SliderDefaults.CenteredTrack(s)),
             );
             let d = d.clone();
             StateSlider(
-                remember(|| SliderState::new(0.5, 0, None, 0.0..=1.0)),
+                remember(|| SliderState::new(0.5, 0, 0.0..=1.0)),
+                |_| {},
                 modifier = Modifier.width(204.dp()).test_tag("köşeli"),
                 track = slot(move |s| {
                     let d = d.clone();
@@ -1596,8 +1715,8 @@ fn slider_states_are_saved_and_restored() {
         let (sh, k) = (shown.clone(), kept.clone());
         let content = kompozable_lambda!(move || {
             if sh.get() {
-                let one = remember_slider_state(0.0, 4, None, 0.0..=10.0);
-                let two = remember_range_slider_state(1.0, 9.0, 0, None, 0.0..=10.0);
+                let one = remember_slider_state(0.0, 4, 0.0..=10.0);
+                let two = remember_range_slider_state(1.0, 9.0, 0, 0.0..=10.0);
                 *k.borrow_mut() = Some((one, two));
             }
         });
@@ -1608,8 +1727,8 @@ fn slider_states_are_saved_and_restored() {
         let rule = KompozTestRule::new(content);
         let (one, two) = kept.borrow().clone().unwrap();
         one.set_value(6.0);
-        two.set_active_range_start(3.0);
-        two.set_active_range_end(7.5);
+        two.set_start_value(3.0);
+        two.set_end_value(7.5);
         rule.wait_for_idle();
         rule.host().save_state()
     };
@@ -1620,6 +1739,53 @@ fn slider_states_are_saved_and_restored() {
     shown.set(true);
     rule.wait_for_idle();
     let (one, two) = kept.borrow().clone().unwrap();
-    assert!(one.value() == 6.0 && one.steps() == 4 && one.value_range() == (0.0..=10.0));
-    assert!(two.active_range_start() == 3.0 && two.active_range_end() == 7.5 && two.steps() == 0);
+    assert!(one.value() == 6.0 && one.steps() == 4 && one.track_range() == (0.0..=10.0));
+    assert!(two.start_value() == 3.0 && two.end_value() == 7.5 && two.steps() == 0);
+}
+
+// ---- material3 1.6 -----------------------------------------------------------------------------------------------
+
+/// 1.6's sliders: the number pad's keys move them too; a range below 0 says its value as a state description (else
+/// none); with inset focus rings, a focused thumb has its ring 4 dp round it, the slider measured as without it (the
+/// thumb's core); a range state's saver keeps only the ends.
+fn sliders_of_material3_1_6() {
+    let state = SliderState::new(0.0, 0, -50.0..=50.0);
+    let plain = SliderState::new(50.0, 0, 0.0..=100.0);
+    let (s, p) = (state.clone(), plain.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (s, p) = (s.clone(), p.clone());
+        Column(move || {
+            StateSlider(s.clone(), setter(&s), modifier = Modifier.width(202.dp()).test_tag("eksi"));
+            let p = p.clone();
+            KompozitionLocalProvider(
+                &[LocalRippleThemeConfiguration.provides(RippleDefaults::InsetFocusRingThemeConfiguration)],
+                move || {
+                    StateSlider(p.clone(), setter(&p), modifier = Modifier.width(202.dp()).test_tag("halka"));
+                },
+            );
+        });
+    }));
+    let node =
+        |tag: &str| rule.host().accessibility_tree().into_iter().find(|n| n.test_tag.as_deref() == Some(tag)).unwrap();
+    assert_eq!(node("eksi").state_description, "0.0");
+    assert_eq!(node("halka").state_description, "");
+    // The number pad's right arrow: 1% of the range.
+    rule.on_node_with_tag("eksi").request_focus();
+    rule.wait_for_idle();
+    press(&rule, Key::NumPadDirectionRight);
+    assert!(near(state.value(), 1.0, 1e-4), "{}", state.value());
+    press(&rule, Key::NumPadMoveEnd);
+    assert_eq!(state.value(), 50.0);
+    // Focused with inset rings: the slider keeps its size, the thumb's box grows by the ring's 4 dp each side.
+    let before = bounds(&rule, "halka");
+    rule.on_node_with_tag("halka").request_focus();
+    rule.wait_for_idle();
+    let after = bounds(&rule, "halka");
+    assert!(near(before.width(), after.width(), 0.01) && near(before.height(), after.height(), 0.01), "{after:?}");
+
+    let saver = RangeSliderState::Saver(3, 0.0..=4.0);
+    let range = RangeSliderState::new(1.0, 3.0, 3, 0.0..=4.0);
+    let saved = saver.save(&range);
+    let back = saver.restore(&saved).unwrap();
+    assert!(back.start_value() == 1.0 && back.end_value() == 3.0 && back.steps() == 3);
 }

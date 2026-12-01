@@ -2708,8 +2708,8 @@ fun Expressive() {
     var volume by remember { mutableStateOf(40f) }
     var price by remember { mutableStateOf(200f..800f) }
     val source = remember { MutableInteractionSource() }
-    val stars = rememberSliderState(value = 3f, steps = 3, valueRange = 1f..5f)
-    val hours = rememberRangeSliderState(activeRangeStart = 9f, activeRangeEnd = 17f, steps = 23, valueRange = 0f..24f)
+    val stars = rememberSliderState(value = 3f, steps = 3, trackRange = 1f..5f)
+    val hours = rememberRangeSliderState(startValue = 9f, endValue = 17f, steps = 23, trackRange = 0f..24f)
     Column {
         ButtonGroup {
             Button(onClick = { last = "oynat" }, modifier = Modifier.animateWidth(source).testTag("oynat"), interactionSource = source) { Text("Oynat") }
@@ -2733,13 +2733,15 @@ fun Expressive() {
                 SplitButtonDefaults.TrailingButton(checked = open, onCheckedChange = { open = it }) { SplitButtonDefaults.TrailingButtonIcon(open) }
             },
         )
-        Slider(value = volume, onValueChange = { volume = it }, valueRange = 0f..100f, interactionSource = source,
-               thumb = { s -> Label(label = { PlainTooltip { Text("%.0f".format(volume)) } }, interactionSource = source) { SliderDefaults.Thumb(s) } },
+        val volumeState = remember { SliderState(volume, trackRange = 0f..100f) }
+        volumeState.value = volume
+        Slider(state = volumeState, onValueChange = { volume = it }, interactionSource = source,
+               thumb = { s -> Label(label = { PlainTooltip { Text("%.0f".format(s.value)) } }, interactionSource = source) { SliderDefaults.Thumb(interactionSource = source) } },
                track = if (bold) { { s -> SliderDefaults.Track(s) } } else null)
         RangeSlider(value = price, onValueChange = { price = it }, valueRange = 0f..1000f, steps = 19)
         val names = listOf<String>()
         Text("son: ${last.ifEmpty { "yok" }} · ${price.start.roundToInt()}–${price.endInclusive.roundToInt()} · ${names.ifEmpty { listOf("kimse") }.first()} · " +
-                 "${stars.value.roundToInt()} · ${hours.activeRangeEnd.roundToInt()} · ${if (bold) "kalın" else "ince"} · ${if (open) "açık" else "kapalı"}",
+                 "${stars.value.roundToInt()} · ${hours.endValue.roundToInt()} · ${if (bold) "kalın" else "ince"} · ${if (open) "açık" else "kapalı"}",
              fontWeight = if (bold) FontWeight.Bold else null)
     }
 }

@@ -39,7 +39,6 @@ tests!(
     navigation_suite_of_scope_items_by_layout_type,
     navigation_suite_items_take_their_colors,
     navigation_suite_colors_and_defaults,
-    navigation_suite_scaffold_overrides_make_the_scaffolds_below,
     navigation_suite_scaffold_state_animates_and_is_saved,
     navigation_suite_items_keep_their_state_as_the_type_changes,
     navigation_suite_items_follow_the_arguments_they_capture,
@@ -673,13 +672,17 @@ fn navigation_suite_scaffold_consumes_the_insets_of_its_navigation_component() {
         )
     };
     let none = (Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0));
+    // (1.6: a bar's own height with its insets, as the layout takes it off the content: 64 dp a short bar, 80 a bar)
+    let short_bar = (Dp(0.0), Dp(0.0), Dp(0.0), Dp(48.0 + 64.0));
+    // (the scaffold of scope items: the insets alone, as before)
     let bottom = (Dp(0.0), Dp(0.0), Dp(0.0), Dp(48.0));
+    let bar = (Dp(0.0), Dp(0.0), Dp(0.0), Dp(48.0 + 80.0));
     let start = (Dp(10.0), Dp(0.0), Dp(0.0), Dp(0.0));
     // A bar consumes the bottom of its insets, a rail or a drawer their start, nothing else.
     for (t, expected) in [
-        (NavigationSuiteType::ShortNavigationBarCompact, bottom),
-        (NavigationSuiteType::ShortNavigationBarMedium, bottom),
-        (NavigationSuiteType::NavigationBar, bottom),
+        (NavigationSuiteType::ShortNavigationBarCompact, short_bar),
+        (NavigationSuiteType::ShortNavigationBarMedium, short_bar),
+        (NavigationSuiteType::NavigationBar, bar),
         (NavigationSuiteType::WideNavigationRailCollapsed, start),
         (NavigationSuiteType::WideNavigationRailExpanded, start),
         (NavigationSuiteType::NavigationRail, start),
@@ -699,7 +702,7 @@ fn navigation_suite_scaffold_consumes_the_insets_of_its_navigation_component() {
     rule.advance_frame();
     rule.advance_frame();
     assert!(s.is_animating());
-    assert_eq!(sides(), bottom); // while it moves
+    assert_eq!(sides(), short_bar); // while it moves
     rule.wait_for_idle();
     assert_eq!(sides(), none);
     let st = s.clone();
@@ -813,6 +816,7 @@ fn navigation_suite_items_take_their_colors() {
             let t = t.get();
             let colors = if o.get() {
                 Some(named_args!(NavigationItemColors::new(
+                    picked,
                     picked,
                     picked,
                     Color::Transparent,
@@ -964,95 +968,6 @@ fn navigation_suite_colors_and_defaults() {
     assert_eq!(content_color.get(), scheme.on_background);
     let canvas = rule.draw();
     assert!(canvas.rect_colors.contains(&scheme.background));
-}
-
-/// An override of the scaffold with a primary action: its arguments logged, its content and items in a column.
-struct LoggingOverride(Rc<RefCell<Vec<String>>>);
-
-impl NavigationSuiteScaffoldWithPrimaryActionOverride for LoggingOverride {
-    fn NavigationSuiteScaffoldWithPrimaryAction(&self, scope: &NavigationSuiteScaffoldWithPrimaryActionOverrideScope) {
-        self.0.borrow_mut().push(format!(
-            "{} {:?} {}",
-            scope.navigation_suite_type(),
-            scope.state().current_value(),
-            scope.primary_action_content_horizontal_alignment() == Alignment::Start
-        ));
-        let (items, action, content) = (scope.navigation_items(), scope.primary_action_content(), scope.content());
-        kompozable_block!({
-            Column(move || {
-                items();
-                action();
-                content();
-            });
-        })
-    }
-}
-
-/// An override of the scaffold of scope items: its items collected into texts.
-struct ScopeOverride;
-
-impl NavigationSuiteScaffoldOverride for ScopeOverride {
-    fn NavigationSuiteScaffold(&self, scope: &NavigationSuiteScaffoldOverrideScope) {
-        let items = scope.navigation_suite_items();
-        let layout_type = scope.layout_type();
-        let content = scope.content();
-        kompozable_block!({
-            Column(move || {
-                Text(format!("tür {layout_type}"));
-                let items = items.clone();
-                NavigationSuiteWithLayoutType(
-                    layout_type = NavigationSuiteType::NavigationRail,
-                    content = move |s: &mut NavigationSuiteScope| items(s),
-                );
-                content();
-            });
-        })
-    }
-}
-
-fn navigation_suite_scaffold_overrides_make_the_scaffolds_below() {
-    let log: Rc<RefCell<Vec<String>>> = Rc::default();
-    let l = log.clone();
-    let rule = KompozTestRule::with_viewport(
-        kompozable_lambda!(move || {
-            let over: Rc<dyn NavigationSuiteScaffoldWithPrimaryActionOverride> = Rc::new(LoggingOverride(l.clone()));
-            let scope_over: Rc<dyn NavigationSuiteScaffoldOverride> = Rc::new(ScopeOverride);
-            KompozitionLocalProvider(
-                &[
-                    LocalNavigationSuiteScaffoldWithPrimaryActionOverride.provides(over),
-                    LocalNavigationSuiteScaffoldOverride.provides(scope_over),
-                ],
-                || {
-                    Column(|| {
-                        NavigationSuiteScaffold(
-                            navigation_items = || Text("öğe"),
-                            navigation_suite_type = NavigationSuiteType::NavigationDrawer,
-                            primary_action_content = || Text("eylem"),
-                            primary_action_content_horizontal_alignment = Alignment::Start,
-                            content = || Text("ekran"),
-                        );
-                        NavigationSuiteScaffoldWithLayoutType(
-                            navigation_suite_items = |nav: &mut NavigationSuiteScope| {
-                                nav.item(true, || {}, || {}, label = slot(|| Text("kapsam")));
-                            },
-                            layout_type = NavigationSuiteType::NavigationBar,
-                            content = || Text("ikinci"),
-                        );
-                    });
-                },
-            );
-        }),
-        IntSize::new(1000, 800),
-    );
-    assert_eq!(log.borrow().first().map(String::as_str), Some("NavigationDrawer Visible true"));
-    for text in ["öğe", "eylem", "ekran", "tür NavigationBar", "kapsam", "ikinci"] {
-        rule.on_node_with_text(text).assert_exists();
-    }
-    // Overrides are equal by identity (Kotlin's objects).
-    let a: Rc<dyn NavigationSuiteScaffoldOverride> = Rc::new(DefaultNavigationSuiteScaffoldOverride);
-    let b: Rc<dyn NavigationSuiteScaffoldOverride> = Rc::new(ScopeOverride);
-    let a2 = a.clone();
-    assert!(*a == *a2 && *a != *b);
 }
 
 fn navigation_suite_scaffold_state_animates_and_is_saved() {

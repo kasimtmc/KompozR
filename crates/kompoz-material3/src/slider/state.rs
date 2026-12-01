@@ -1,6 +1,6 @@
-//! The sliders' states, as Compose's Slider.kt has them: [`SliderState`] (a draggable state: the value, its range and
-//! steps, the callbacks, where the thumb was pressed and dragged to), [`RangeSliderState`] (the active range's two
-//! ends), their remembered forms, the deprecated [`SliderPositions`], and the arithmetic they share (the ticks of
+//! The sliders' states, as Compose's Slider.kt (material3 1.6) has them: [`SliderState`] (a draggable state: the
+//! value, its track range and steps, where the thumb was pressed and dragged to; 1.6 took the callbacks out of the
+//! state, into the sliders), [`RangeSliderState`] (the range's two ends), their remembered forms, the deprecated [`SliderPositions`], and the arithmetic they share (the ticks of
 //! the steps, snapping to the nearest, scaling between a value range and pixels).
 
 // (the deprecated SliderPositions and its track are defined here, as Compose's are)
@@ -15,7 +15,7 @@ use kompoz_runtime::{
     remember_saveable_with,
 };
 use kompoz_ui::util::{pack_floats, unpack_float1, unpack_float2};
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::fmt;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
@@ -23,12 +23,11 @@ use std::rc::Rc;
 // ---------------------------------------------------------------------------------------------------------------
 // SliderState
 
-/// The state of a [`Slider`](crate::StateSlider) (Compose's SliderState): its `value` in `value_range` — snapped to
+/// The state of a [`Slider`](crate::StateSlider) (Compose's SliderState): its `value` in `track_range` — snapped to
 /// the nearest of `steps` evenly spread values between the range's ends (none: any value) unless
-/// [`should_auto_snap`](SliderState::should_auto_snap) is off —, the callback told each new value
-/// ([`on_value_change`](SliderState::on_value_change): without one the state takes the value itself) and the one
-/// told when a change ends ([`on_value_change_finished`](SliderState::on_value_change_finished)). It is the
-/// slider's [`DraggableState`]: a drag of the thumb moves the value. A cheap handle: its clones are the same state.
+/// [`should_auto_snap`](SliderState::should_auto_snap) is off. It is the slider's [`DraggableState`]: a drag of it
+/// (dispatched on its own, without a slider's callback) sets the value. A cheap handle: its clones are the same
+/// state.
 ///
 /// Make one with [`SliderState()`](fn@SliderState) or remember one with [`remember_slider_state`].
 #[derive(Clone)]
@@ -38,15 +37,14 @@ pub struct SliderState {
 
 struct SliderStateInner {
     steps: i32,
-    on_value_change_finished: RefCell<Option<Rc<dyn Fn()>>>,
-    value_range: RangeInclusive<f32>,
+    track_range: RangeInclusive<f32>,
     value_state: MutableState<f32>,
-    on_value_change: RefCell<Option<Rc<dyn Fn(f32)>>>,
     should_auto_snap: Cell<bool>,
     tick_fractions: Vec<f32>,
     total_width: MutableState<i32>,
     total_height: MutableState<i32>,
     is_rtl: Cell<bool>,
+    is_focused: MutableState<bool>,
     thumb_width: MutableState<i32>,
     thumb_height: MutableState<i32>,
     orientation: Cell<Orientation>,
@@ -65,45 +63,37 @@ impl PartialEq for SliderState {
 
 impl fmt::Debug for SliderState {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "SliderState(value={}, steps={}, valueRange={:?})", self.value(), self.steps(), self.value_range())
+        write!(f, "SliderState(value={}, steps={}, trackRange={:?})", self.value(), self.steps(), self.track_range())
     }
 }
 
-/// A slider's state (Compose's `SliderState(value, steps, onValueChangeFinished, valueRange)`): `value` (taken as
-/// it is: it isn't snapped to the steps until it is set again), `steps` (at least 0) between `value_range`'s ends,
-/// `on_value_change_finished` told when a change ends.
+/// A slider's state (Compose's `SliderState(value, steps, trackRange)`): `value` (taken as it is: it isn't snapped
+/// to the steps until it is set again), `steps` (at least 0) between `track_range`'s ends.
 #[named(type)]
 pub fn SliderState(
     #[default(0.0)] value: f32,
     #[default(0)] steps: i32,
-    #[default(None)] on_value_change_finished: Option<Rc<dyn Fn()>>,
-    #[default(0.0..=1.0)] value_range: RangeInclusive<f32>,
+    #[default(0.0..=1.0)] track_range: RangeInclusive<f32>,
 ) -> SliderState {
-    SliderState::new(value, steps, on_value_change_finished, value_range)
+    SliderState::new(value, steps, track_range)
 }
 
 impl SliderState {
     /// [`SliderState()`](fn@SliderState) with all its parameters, for plain code.
-    pub fn new(
-        value: f32,
-        steps: i32,
-        on_value_change_finished: Option<Rc<dyn Fn()>>,
-        value_range: RangeInclusive<f32>,
-    ) -> SliderState {
+    pub fn new(value: f32, steps: i32, track_range: RangeInclusive<f32>) -> SliderState {
         let tick_fractions = steps_to_tick_fractions(steps);
-        let raw_offset = scale(*value_range.start(), *value_range.end(), value, 0.0, 0.0);
+        let raw_offset = scale(*track_range.start(), *track_range.end(), value, 0.0, 0.0);
         SliderState {
             inner: Rc::new(SliderStateInner {
                 steps,
-                on_value_change_finished: RefCell::new(on_value_change_finished),
-                value_range,
+                track_range,
                 value_state: mutable_state_of(value),
-                on_value_change: RefCell::new(None),
                 should_auto_snap: Cell::new(true),
                 tick_fractions,
                 total_width: mutable_state_of(0),
                 total_height: mutable_state_of(0),
                 is_rtl: Cell::new(false),
+                is_focused: mutable_state_of(false),
                 thumb_width: mutable_state_of(0),
                 thumb_height: mutable_state_of(0),
                 orientation: Cell::new(Orientation::Horizontal),
@@ -131,7 +121,7 @@ impl SliderState {
     }
 
     fn calculate_snapped_value(&self, new_val: f32) -> f32 {
-        let (start, end) = (*self.inner.value_range.start(), *self.inner.value_range.end());
+        let (start, end) = (*self.inner.track_range.start(), *self.inner.track_range.end());
         let coerced_value = coerce_in(new_val, start, end);
         snap_value_to_tick(coerced_value, &self.inner.tick_fractions, start, end)
     }
@@ -141,29 +131,9 @@ impl SliderState {
         self.inner.steps
     }
 
-    /// The range of the values (Compose's `valueRange`).
-    pub fn value_range(&self) -> RangeInclusive<f32> {
-        self.inner.value_range.clone()
-    }
-
-    /// What a change's end calls (Compose's `onValueChangeFinished`).
-    pub fn on_value_change_finished(&self) -> Option<Rc<dyn Fn()>> {
-        self.inner.on_value_change_finished.borrow().clone()
-    }
-
-    /// Sets what a change's end calls (Compose's `onValueChangeFinished =`).
-    pub fn set_on_value_change_finished(&self, on_value_change_finished: Option<Rc<dyn Fn()>>) {
-        *self.inner.on_value_change_finished.borrow_mut() = on_value_change_finished;
-    }
-
-    /// What a new value from the user is given to (Compose's `onValueChange`): none, the state takes it itself.
-    pub fn on_value_change(&self) -> Option<Rc<dyn Fn(f32)>> {
-        self.inner.on_value_change.borrow().clone()
-    }
-
-    /// Sets what a new value from the user is given to (Compose's `onValueChange =`).
-    pub fn set_on_value_change(&self, on_value_change: Option<Rc<dyn Fn(f32)>>) {
-        *self.inner.on_value_change.borrow_mut() = on_value_change;
+    /// The range of the values (Compose's `trackRange`, 1.5's `valueRange`).
+    pub fn track_range(&self) -> RangeInclusive<f32> {
+        self.inner.track_range.clone()
     }
 
     /// Whether a value set is snapped to the steps (Compose's `shouldAutoSnap`, true at first): off, a value set is
@@ -179,7 +149,7 @@ impl SliderState {
 
     /// The value as a fraction of the range, 0 to 1 (Compose's `coercedValueAsFraction`).
     pub fn coerced_value_as_fraction(&self) -> f32 {
-        let (start, end) = (*self.inner.value_range.start(), *self.inner.value_range.end());
+        let (start, end) = (*self.inner.track_range.start(), *self.inner.track_range.end());
         calc_fraction(start, end, coerce_in(self.value(), start, end))
     }
 
@@ -188,22 +158,11 @@ impl SliderState {
         self.inner.is_dragging.get()
     }
 
-    /// Its saver (Compose's `SliderState.Saver(onValueChangeFinished, valueRange)`): the value and the steps; what
-    /// isn't saved is given.
-    pub fn Saver(
-        on_value_change_finished: Option<Rc<dyn Fn()>>,
-        value_range: RangeInclusive<f32>,
-    ) -> Saver<SliderState> {
+    /// Its saver (Compose's `SliderState.Saver(steps, trackRange)`): the value; the steps and the range are given.
+    pub fn Saver(steps: i32, track_range: RangeInclusive<f32>) -> Saver<SliderState> {
         list_saver(
-            |it: &SliderState| vec![SavedValue::from(it.value()), SavedValue::from(it.steps() as i64)],
-            move |it| {
-                Some(SliderState::new(
-                    it.first()?.as_f64()? as f32,
-                    it.get(1)?.as_int()? as i32,
-                    on_value_change_finished.clone(),
-                    value_range.clone(),
-                ))
-            },
+            |it: &SliderState| vec![SavedValue::from(it.value())],
+            move |it| Some(SliderState::new(it.first()?.as_f64()? as f32, steps, track_range.clone())),
         )
     }
 
@@ -219,6 +178,15 @@ impl SliderState {
 
     pub(crate) fn set_is_rtl(&self, is_rtl: bool) {
         self.inner.is_rtl.set(is_rtl);
+    }
+
+    /// Whether the slider has the focus (Compose's internal `isFocused`: its inset focus ring pads the thumb).
+    pub(crate) fn is_focused(&self) -> bool {
+        self.inner.is_focused.get()
+    }
+
+    pub(crate) fn set_is_focused(&self, is_focused: bool) {
+        self.inner.is_focused.set(is_focused);
     }
 
     pub(crate) fn thumb_width(&self) -> i32 {
@@ -256,13 +224,29 @@ impl SliderState {
         self.inner.total_height.set(new_total_height);
     }
 
-    /// The end of a gesture (Compose's `gestureEndAction`): `on_value_change_finished`, unless a drag is still on
-    /// (a touch turned into a drag).
-    pub(crate) fn gesture_end_action(&self) {
-        if !self.inner.is_dragging.peek() {
-            // check isDragging in case the change is still in progress (touch -> drag case)
-            if let Some(f) = self.on_value_change_finished() {
-                f();
+    pub(crate) fn set_is_dragging(&self, is_dragging: bool) {
+        self.inner.is_dragging.set(is_dragging);
+    }
+
+    /// A delta of the thumb (Compose's internal `dispatchRawDeltaInternal`): the value under it, coerced into the
+    /// track and snapped to the steps, given to `on_value_change` (none: set) where it changed.
+    pub(crate) fn dispatch_raw_delta_internal(&self, delta: f32, on_value_change: Option<&dyn Fn(f32)>) {
+        let i = &self.inner;
+        let (max_px, min_px) = if i.orientation.get() == Orientation::Vertical {
+            let max_px = (i.total_height.peek() as f32 - i.thumb_height.peek() as f32 / 2.0).max(0.0);
+            (max_px, (i.thumb_height.peek() as f32 / 2.0).min(max_px))
+        } else {
+            let max_px = (i.total_width.peek() as f32 - i.thumb_width.peek() as f32 / 2.0).max(0.0);
+            (max_px, (i.thumb_width.peek() as f32 / 2.0).min(max_px))
+        };
+        i.raw_offset.set(i.raw_offset.peek() + delta + i.press_offset.peek());
+        i.press_offset.set(0.0);
+        let offset_in_track = coerce_in(i.raw_offset.peek(), min_px, max_px);
+        let scaled_user_value = self.calculate_snapped_value(self.scale_to_user_value(min_px, max_px, offset_in_track));
+        if scaled_user_value != i.value_state.peek() {
+            match on_value_change {
+                Some(on_value_change) => on_value_change(scaled_user_value),
+                None => self.set_value(scaled_user_value),
             }
         }
     }
@@ -281,7 +265,7 @@ impl SliderState {
     }
 
     fn scale_to_user_value(&self, min_px: f32, max_px: f32, offset: f32) -> f32 {
-        scale(min_px, max_px, offset, *self.inner.value_range.start(), *self.inner.value_range.end())
+        scale(min_px, max_px, offset, *self.inner.track_range.start(), *self.inner.track_range.end())
     }
 }
 
@@ -299,7 +283,7 @@ struct SliderDragScope(SliderState);
 
 impl DragScope for SliderDragScope {
     fn drag_by(&self, pixels: f32) {
-        self.0.dispatch_raw_delta(pixels);
+        self.0.dispatch_raw_delta_internal(pixels, None);
     }
 }
 
@@ -316,47 +300,30 @@ impl DraggableState for SliderState {
     }
 
     fn dispatch_raw_delta(&self, delta: f32) {
-        let i = &self.inner;
-        let (max_px, min_px) = if i.orientation.get() == Orientation::Vertical {
-            let max_px = (i.total_height.peek() as f32 - i.thumb_height.peek() as f32 / 2.0).max(0.0);
-            (max_px, (i.thumb_height.peek() as f32 / 2.0).min(max_px))
-        } else {
-            let max_px = (i.total_width.peek() as f32 - i.thumb_width.peek() as f32 / 2.0).max(0.0);
-            (max_px, (i.thumb_width.peek() as f32 / 2.0).min(max_px))
-        };
-        i.raw_offset.set(i.raw_offset.peek() + delta + i.press_offset.peek());
-        i.press_offset.set(0.0);
-        let offset_in_track = snap_value_to_tick(i.raw_offset.peek(), &i.tick_fractions, min_px, max_px);
-        let scaled_user_value = self.scale_to_user_value(min_px, max_px, offset_in_track);
-        if scaled_user_value != i.value_state.peek() {
-            match self.on_value_change() {
-                Some(on_value_change) => on_value_change(scaled_user_value),
-                None => self.set_value(scaled_user_value),
-            }
-        }
+        self.dispatch_raw_delta_internal(delta, None);
     }
 }
 
-/// A [`SliderState()`](fn@SliderState) remembered where it is called, and saved (its value and steps) as the UI's
-/// state is (Compose's `rememberSliderState(value, steps, onValueChangeFinished, valueRange)`).
+/// A [`SliderState()`](fn@SliderState) remembered where it is called, and saved (its value) as the UI's state is
+/// (Compose's `rememberSliderState(value, steps, trackRange)`).
 #[kompozable]
 pub fn remember_slider_state(
     #[default(0.0)] value: f32,
     #[default(0)] steps: i32,
-    #[default(None)] on_value_change_finished: Option<Rc<dyn Fn()>>,
-    #[default(0.0..=1.0)] value_range: RangeInclusive<f32>,
+    #[default(0.0..=1.0)] track_range: RangeInclusive<f32>,
 ) -> SliderState {
-    let saver = SliderState::Saver(on_value_change_finished.clone(), value_range.clone());
-    remember_saveable_with(&saver, move || SliderState::new(value, steps, on_value_change_finished, value_range))
+    let saver = SliderState::Saver(steps, track_range.clone());
+    remember_saveable_with(&saver, move || SliderState::new(value, steps, track_range))
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // RangeSliderState
 
-/// The state of a [`RangeSlider`](crate::StateRangeSlider) (Compose's RangeSliderState): its active range's ends,
-/// `active_range_start` ≤ `active_range_end`, in `value_range`, each snapped to the nearest of `steps` evenly spread
-/// values between the range's ends (none: any value); the callback told when a change ends. A cheap handle: its
-/// clones are the same state.
+/// The state of a [`RangeSlider`](crate::StateRangeSlider) (Compose's RangeSliderState): its range's ends,
+/// `start_value` ≤ `end_value`, in `track_range`, each snapped to the nearest of `steps` evenly spread values between
+/// the range's ends (none: any value). (1.6 renamed `activeRangeStart`/`activeRangeEnd` `startValue`/`endValue`,
+/// `valueRange` `trackRange`, and took the callbacks out into the slider.) A cheap handle: its clones are the same
+/// state.
 ///
 /// Make one with [`RangeSliderState()`](fn@RangeSliderState) or remember one with [`remember_range_slider_state`].
 #[derive(Clone)]
@@ -366,11 +333,9 @@ pub struct RangeSliderState {
 
 struct RangeSliderStateInner {
     steps: i32,
-    on_value_change_finished: RefCell<Option<Rc<dyn Fn()>>>,
-    value_range: RangeInclusive<f32>,
-    active_range_start_state: MutableState<f32>,
-    active_range_end_state: MutableState<f32>,
-    on_value_change: RefCell<Option<Rc<dyn Fn(SliderRange)>>>,
+    track_range: RangeInclusive<f32>,
+    start_value_state: MutableState<f32>,
+    end_value_state: MutableState<f32>,
     tick_fractions: Vec<f32>,
     start_thumb_width: MutableState<f32>,
     start_thumb_height: MutableState<f32>,
@@ -381,6 +346,8 @@ struct RangeSliderStateInner {
     raw_offset_end: MutableState<f32>,
     is_dragging: MutableState<bool>,
     is_rtl: MutableState<bool>,
+    is_start_focused: MutableState<bool>,
+    is_end_focused: MutableState<bool>,
     max_px: MutableState<f32>,
     min_px: MutableState<f32>,
 }
@@ -395,49 +362,39 @@ impl fmt::Debug for RangeSliderState {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(
             f,
-            "RangeSliderState(activeRangeStart={}, activeRangeEnd={}, steps={}, valueRange={:?})",
-            self.active_range_start(),
-            self.active_range_end(),
+            "RangeSliderState(startValue={}, endValue={}, steps={}, trackRange={:?})",
+            self.start_value(),
+            self.end_value(),
             self.steps(),
-            self.value_range()
+            self.track_range()
         )
     }
 }
 
-/// A range slider's state (Compose's `RangeSliderState(activeRangeStart, activeRangeEnd, steps,
-/// onValueChangeFinished, valueRange)`): the ends coerced into `value_range` and put in order (not snapped to the
-/// steps until they are set again).
+/// A range slider's state (Compose's `RangeSliderState(startValue, endValue, steps, trackRange)`): the ends coerced
+/// into `track_range` and put in order (not snapped to the steps until they are set again).
 #[named(type)]
 pub fn RangeSliderState(
-    #[default(0.0)] active_range_start: f32,
-    #[default(1.0)] active_range_end: f32,
+    #[default(0.0)] start_value: f32,
+    #[default(1.0)] end_value: f32,
     #[default(0)] steps: i32,
-    #[default(None)] on_value_change_finished: Option<Rc<dyn Fn()>>,
-    #[default(0.0..=1.0)] value_range: RangeInclusive<f32>,
+    #[default(0.0..=1.0)] track_range: RangeInclusive<f32>,
 ) -> RangeSliderState {
-    RangeSliderState::new(active_range_start, active_range_end, steps, on_value_change_finished, value_range)
+    RangeSliderState::new(start_value, end_value, steps, track_range)
 }
 
 impl RangeSliderState {
     /// [`RangeSliderState()`](fn@RangeSliderState) with all its parameters, for plain code.
-    pub fn new(
-        active_range_start: f32,
-        active_range_end: f32,
-        steps: i32,
-        on_value_change_finished: Option<Rc<dyn Fn()>>,
-        value_range: RangeInclusive<f32>,
-    ) -> RangeSliderState {
-        let (start, end) = (*value_range.start(), *value_range.end());
-        let coerced_start = coerce_in(active_range_start, start, end);
-        let coerced_end = coerce_in(active_range_end, start, end);
+    pub fn new(start_value: f32, end_value: f32, steps: i32, track_range: RangeInclusive<f32>) -> RangeSliderState {
+        let (start, end) = (*track_range.start(), *track_range.end());
+        let coerced_start = coerce_in_range(start_value, start, end);
+        let coerced_end = coerce_in_range(end_value, start, end);
         RangeSliderState {
             inner: Rc::new(RangeSliderStateInner {
                 steps,
-                on_value_change_finished: RefCell::new(on_value_change_finished),
-                value_range,
-                active_range_start_state: mutable_state_of(coerced_start.min(coerced_end)),
-                active_range_end_state: mutable_state_of(coerced_start.max(coerced_end)),
-                on_value_change: RefCell::new(None),
+                track_range,
+                start_value_state: mutable_state_of(coerced_start.min(coerced_end)),
+                end_value_state: mutable_state_of(coerced_start.max(coerced_end)),
                 tick_fractions: steps_to_tick_fractions(steps),
                 start_thumb_width: mutable_state_of(0.0),
                 start_thumb_height: mutable_state_of(0.0),
@@ -448,6 +405,8 @@ impl RangeSliderState {
                 raw_offset_end: mutable_state_of(0.0),
                 is_dragging: mutable_state_of(false),
                 is_rtl: mutable_state_of(false),
+                is_start_focused: mutable_state_of(false),
+                is_end_focused: mutable_state_of(false),
                 max_px: mutable_state_of(0.0),
                 min_px: mutable_state_of(0.0),
             }),
@@ -456,40 +415,40 @@ impl RangeSliderState {
 }
 
 impl RangeSliderState {
-    /// The active range's start (Compose's `activeRangeStart`): read, it is observed.
-    pub fn active_range_start(&self) -> f32 {
-        self.inner.active_range_start_state.get()
+    /// The range's start (Compose's `startValue`): read, it is observed.
+    pub fn start_value(&self) -> f32 {
+        self.inner.start_value_state.get()
     }
 
-    /// Sets the active range's start (Compose's `activeRangeStart =`): coerced between the range's start and the
-    /// active range's end, snapped to the nearest step.
-    pub fn set_active_range_start(&self, new_val: f32) {
-        let coerced_value = coerce_in(new_val, *self.inner.value_range.start(), self.active_range_end());
+    /// Sets the range's start (Compose's `startValue =`): coerced between the track's start and the range's end,
+    /// snapped to the nearest step.
+    pub fn set_start_value(&self, new_val: f32) {
+        let coerced_value = coerce_in(new_val, *self.inner.track_range.start(), self.end_value());
         let snapped_value = snap_value_to_tick(
             coerced_value,
             &self.inner.tick_fractions,
-            *self.inner.value_range.start(),
-            *self.inner.value_range.end(),
+            *self.inner.track_range.start(),
+            *self.inner.track_range.end(),
         );
-        self.inner.active_range_start_state.set(snapped_value);
+        self.inner.start_value_state.set(snapped_value);
     }
 
-    /// The active range's end (Compose's `activeRangeEnd`): read, it is observed.
-    pub fn active_range_end(&self) -> f32 {
-        self.inner.active_range_end_state.get()
+    /// The range's end (Compose's `endValue`): read, it is observed.
+    pub fn end_value(&self) -> f32 {
+        self.inner.end_value_state.get()
     }
 
-    /// Sets the active range's end (Compose's `activeRangeEnd =`): coerced between the active range's start and the
-    /// range's end, snapped to the nearest step.
-    pub fn set_active_range_end(&self, new_val: f32) {
-        let coerced_value = coerce_in(new_val, self.active_range_start(), *self.inner.value_range.end());
+    /// Sets the range's end (Compose's `endValue =`): coerced between the range's start and the track's end,
+    /// snapped to the nearest step.
+    pub fn set_end_value(&self, new_val: f32) {
+        let coerced_value = coerce_in(new_val, self.start_value(), *self.inner.track_range.end());
         let snapped_value = snap_value_to_tick(
             coerced_value,
             &self.inner.tick_fractions,
-            *self.inner.value_range.start(),
-            *self.inner.value_range.end(),
+            *self.inner.track_range.start(),
+            *self.inner.track_range.end(),
         );
-        self.inner.active_range_end_state.set(snapped_value);
+        self.inner.end_value_state.set(snapped_value);
     }
 
     /// The number of values between the range's ends the ends snap to (Compose's `steps`).
@@ -497,55 +456,27 @@ impl RangeSliderState {
         self.inner.steps
     }
 
-    /// The range of the values (Compose's `valueRange`).
-    pub fn value_range(&self) -> RangeInclusive<f32> {
-        self.inner.value_range.clone()
+    /// The range of the values (Compose's `trackRange`).
+    pub fn track_range(&self) -> RangeInclusive<f32> {
+        self.inner.track_range.clone()
     }
 
-    /// What a change's end calls (Compose's `onValueChangeFinished`).
-    pub fn on_value_change_finished(&self) -> Option<Rc<dyn Fn()>> {
-        self.inner.on_value_change_finished.borrow().clone()
-    }
-
-    /// Sets what a change's end calls (Compose's `onValueChangeFinished =`).
-    pub fn set_on_value_change_finished(&self, on_value_change_finished: Option<Rc<dyn Fn()>>) {
-        *self.inner.on_value_change_finished.borrow_mut() = on_value_change_finished;
-    }
-
-    /// Its saver (Compose's `RangeSliderState.Saver(onValueChangeFinished, valueRange)`): the ends and the steps.
-    pub fn Saver(
-        on_value_change_finished: Option<Rc<dyn Fn()>>,
-        value_range: RangeInclusive<f32>,
-    ) -> Saver<RangeSliderState> {
+    /// Its saver (Compose's `RangeSliderState.Saver(steps, trackRange)`): the ends; the steps and the range are given.
+    pub fn Saver(steps: i32, track_range: RangeInclusive<f32>) -> Saver<RangeSliderState> {
         list_saver(
-            |it: &RangeSliderState| {
-                vec![
-                    SavedValue::from(it.active_range_start()),
-                    SavedValue::from(it.active_range_end()),
-                    SavedValue::from(it.steps() as i64),
-                ]
-            },
+            |it: &RangeSliderState| vec![SavedValue::from(it.start_value()), SavedValue::from(it.end_value())],
             move |it| {
                 Some(RangeSliderState::new(
                     it.first()?.as_f64()? as f32,
                     it.get(1)?.as_f64()? as f32,
-                    it.get(2)?.as_int()? as i32,
-                    on_value_change_finished.clone(),
-                    value_range.clone(),
+                    steps,
+                    track_range.clone(),
                 ))
             },
         )
     }
 
     // ---- what the slider reads and sets (Compose's internal members) ----
-
-    pub(crate) fn on_value_change(&self) -> Option<Rc<dyn Fn(SliderRange)>> {
-        self.inner.on_value_change.borrow().clone()
-    }
-
-    pub(crate) fn set_on_value_change(&self, on_value_change: Option<Rc<dyn Fn(SliderRange)>>) {
-        *self.inner.on_value_change.borrow_mut() = on_value_change;
-    }
 
     pub(crate) fn tick_fractions(&self) -> &[f32] {
         &self.inner.tick_fractions
@@ -609,106 +540,125 @@ impl RangeSliderState {
         self.inner.is_rtl.set(is_rtl);
     }
 
-    /// The end of a gesture (Compose's `gestureEndAction`): `on_value_change_finished`.
-    pub(crate) fn gesture_end_action(&self, _dragging_start: bool) {
-        if let Some(f) = self.on_value_change_finished() {
-            f();
-        }
+    /// Whether the start thumb has the focus (Compose's internal `isStartFocused`).
+    pub(crate) fn is_start_focused(&self) -> bool {
+        self.inner.is_start_focused.get()
     }
 
-    /// A drag of the start or the end thumb by `offset` px (Compose's `onDrag`).
-    pub(crate) fn on_drag(&self, is_start: bool, offset: f32) {
+    pub(crate) fn set_is_start_focused(&self, focused: bool) {
+        self.inner.is_start_focused.set(focused);
+    }
+
+    /// Whether the end thumb has the focus (Compose's internal `isEndFocused`).
+    pub(crate) fn is_end_focused(&self) -> bool {
+        self.inner.is_end_focused.get()
+    }
+
+    pub(crate) fn set_is_end_focused(&self, focused: bool) {
+        self.inner.is_end_focused.set(focused);
+    }
+
+    /// A drag of the start or the end thumb by `offset` px (Compose's `onDrag`): the thumb's place as a value of the
+    /// track snapped to the steps (1.6 snaps the value, not the pixels), kept on its side of the other thumb; the
+    /// range given to `on_value_change` (none: set) where it changed.
+    pub(crate) fn on_drag(&self, is_start: bool, offset: f32, on_value_change: Option<&dyn Fn(SliderRange)>) {
         let i = &self.inner;
         let (min_px, max_px) = (i.min_px.peek(), i.max_px.peek());
-        let offset_range = if is_start {
+        let (track_start, track_end) = (*i.track_range.start(), *i.track_range.end());
+        let (start_value, end_value) = (i.start_value_state.peek(), i.end_value_state.peek());
+        let scaled_user_value = if is_start {
             i.raw_offset_start.set(i.raw_offset_start.peek() + offset);
-            i.raw_offset_end.set(self.scale_to_offset(min_px, max_px, i.active_range_end_state.peek()));
+            i.raw_offset_end.set(self.scale_to_offset(min_px, max_px, end_value));
             let offset_end = i.raw_offset_end.peek();
-            let mut offset_start = coerce_in(i.raw_offset_start.peek(), min_px, offset_end);
-            offset_start = snap_value_to_tick(offset_start, &i.tick_fractions, min_px, max_px);
-            SliderRange::new(offset_start.min(offset_end), offset_end)
+            let offset_start = coerce_in(i.raw_offset_start.peek(), min_px, offset_end);
+            let user_start = snap_value_to_tick(
+                self.scale_to_user_value(min_px, max_px, offset_start),
+                &i.tick_fractions,
+                track_start,
+                track_end,
+            );
+            SliderRange::new(user_start.min(end_value), end_value)
         } else {
             i.raw_offset_end.set(i.raw_offset_end.peek() + offset);
-            i.raw_offset_start.set(self.scale_to_offset(min_px, max_px, i.active_range_start_state.peek()));
+            i.raw_offset_start.set(self.scale_to_offset(min_px, max_px, start_value));
             let offset_start = i.raw_offset_start.peek();
-            let mut offset_end = coerce_in(i.raw_offset_end.peek(), offset_start, max_px);
-            offset_end = snap_value_to_tick(offset_end, &i.tick_fractions, min_px, max_px);
-            SliderRange::new(offset_start, offset_end.max(offset_start))
+            let offset_end = coerce_in(i.raw_offset_end.peek(), offset_start, max_px);
+            let user_end = snap_value_to_tick(
+                self.scale_to_user_value(min_px, max_px, offset_end),
+                &i.tick_fractions,
+                track_start,
+                track_end,
+            );
+            SliderRange::new(start_value, user_end.max(start_value))
         };
-        let scaled_user_value = self.scale_to_user_value(is_start, min_px, max_px, offset_range);
-        if scaled_user_value != SliderRange::new(i.active_range_start_state.peek(), i.active_range_end_state.peek()) {
-            match self.on_value_change() {
+        if scaled_user_value != SliderRange::new(start_value, end_value) {
+            match on_value_change {
                 Some(on_value_change) => on_value_change(scaled_user_value),
                 None => {
-                    self.set_active_range_start(scaled_user_value.start());
-                    self.set_active_range_end(scaled_user_value.end_inclusive());
+                    self.set_start_value(scaled_user_value.start());
+                    self.set_end_value(scaled_user_value.end_inclusive());
                 }
             }
         }
     }
 
-    /// The start as a fraction of the range (Compose's `coercedActiveRangeStartAsFraction`).
-    pub(crate) fn coerced_active_range_start_as_fraction(&self) -> f32 {
-        calc_fraction(*self.inner.value_range.start(), *self.inner.value_range.end(), self.active_range_start())
+    /// The start as a fraction of the track (Compose's `coercedStartValueAsFraction`).
+    pub(crate) fn coerced_start_value_as_fraction(&self) -> f32 {
+        calc_fraction(*self.inner.track_range.start(), *self.inner.track_range.end(), self.start_value())
     }
 
-    /// The end as a fraction of the range (Compose's `coercedActiveRangeEndAsFraction`).
-    pub(crate) fn coerced_active_range_end_as_fraction(&self) -> f32 {
-        calc_fraction(*self.inner.value_range.start(), *self.inner.value_range.end(), self.active_range_end())
+    /// The end as a fraction of the track (Compose's `coercedEndValueAsFraction`).
+    pub(crate) fn coerced_end_value_as_fraction(&self) -> f32 {
+        calc_fraction(*self.inner.track_range.start(), *self.inner.track_range.end(), self.end_value())
     }
 
     /// The steps before the end thumb (Compose's `startSteps`).
     pub(crate) fn start_steps(&self) -> i32 {
-        (self.inner.steps as f32 * self.coerced_active_range_end_as_fraction()).floor() as i32
+        (self.inner.steps as f32 * self.coerced_end_value_as_fraction()).floor() as i32
     }
 
     /// The steps after the start thumb (Compose's `endSteps`).
     pub(crate) fn end_steps(&self) -> i32 {
-        (self.inner.steps as f32 * (1.0 - self.coerced_active_range_start_as_fraction())).floor() as i32
+        (self.inner.steps as f32 * (1.0 - self.coerced_start_value_as_fraction())).floor() as i32
     }
 
-    // scales range offset from within minPx..maxPx to within valueRange.start..valueRange.end
-    fn scale_to_user_value(&self, is_start: bool, min_px: f32, max_px: f32, offset: SliderRange) -> SliderRange {
-        scale_range(is_start, min_px, max_px, offset, *self.inner.value_range.start(), *self.inner.value_range.end())
+    // scales range offset from within minPx..maxPx to within trackRange.start..trackRange.end
+    fn scale_to_user_value(&self, min_px: f32, max_px: f32, offset: f32) -> f32 {
+        scale(min_px, max_px, offset, *self.inner.track_range.start(), *self.inner.track_range.end())
     }
 
-    // scales float userValue within valueRange.start..valueRange.end to within minPx..maxPx
+    // scales float userValue within trackRange.start..trackRange.end to within minPx..maxPx
     fn scale_to_offset(&self, min_px: f32, max_px: f32, user_value: f32) -> f32 {
-        scale(*self.inner.value_range.start(), *self.inner.value_range.end(), user_value, min_px, max_px)
+        scale(*self.inner.track_range.start(), *self.inner.track_range.end(), user_value, min_px, max_px)
     }
 
     /// The thumbs' span in px, and their places, from the latest measure (Compose's `updateMinMaxPx`): kept while
-    /// dragged. Its reads are observed as Compose's are (the measure calling it runs again as a drag ends or a thumb
-    /// changes its size, so the places follow the value then).
+    /// dragged. Called by the measure and (1.6) as a press goes down; its reads are observed as Compose's are.
     pub(crate) fn update_min_max_px(&self) {
         let i = &self.inner;
         let new_max_px = (i.total_width.get() as f32 - i.end_thumb_width.get() / 2.0).max(0.0);
         let new_min_px = (i.start_thumb_width.get() / 2.0).min(new_max_px);
-        let (start, end) = (i.active_range_start_state.get(), i.active_range_end_state.get());
-        if !i.is_dragging.get() && (i.min_px.get() != new_min_px || i.max_px.get() != new_max_px || start != end) {
+        if !i.is_dragging.get() {
             i.min_px.set(new_min_px);
             i.max_px.set(new_max_px);
+            let (start, end) = (i.start_value_state.get(), i.end_value_state.get());
             i.raw_offset_start.set(self.scale_to_offset(new_min_px, new_max_px, start));
             i.raw_offset_end.set(self.scale_to_offset(new_min_px, new_max_px, end));
         }
     }
 }
 
-/// A [`RangeSliderState()`](fn@RangeSliderState) remembered where it is called, and saved (its ends and steps) as
-/// the UI's state is (Compose's `rememberRangeSliderState(activeRangeStart, activeRangeEnd, steps,
-/// onValueChangeFinished, valueRange)`).
+/// A [`RangeSliderState()`](fn@RangeSliderState) remembered where it is called, and saved (its ends) as the UI's
+/// state is (Compose's `rememberRangeSliderState(startValue, endValue, steps, trackRange)`).
 #[kompozable]
 pub fn remember_range_slider_state(
-    #[default(0.0)] active_range_start: f32,
-    #[default(1.0)] active_range_end: f32,
+    #[default(0.0)] start_value: f32,
+    #[default(1.0)] end_value: f32,
     #[default(0)] steps: i32,
-    #[default(None)] on_value_change_finished: Option<Rc<dyn Fn()>>,
-    #[default(0.0..=1.0)] value_range: RangeInclusive<f32>,
+    #[default(0.0..=1.0)] track_range: RangeInclusive<f32>,
 ) -> RangeSliderState {
-    let saver = RangeSliderState::Saver(on_value_change_finished.clone(), value_range.clone());
-    remember_saveable_with(&saver, move || {
-        RangeSliderState::new(active_range_start, active_range_end, steps, on_value_change_finished, value_range)
-    })
+    let saver = RangeSliderState::Saver(steps, track_range.clone());
+    remember_saveable_with(&saver, move || RangeSliderState::new(start_value, end_value, steps, track_range))
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -866,17 +816,24 @@ pub(crate) fn coerce_in_range(value: f32, lo: f32, hi: f32) -> f32 {
 }
 
 /// The tick nearest `current` between `min_px` and `max_px`, or `current` without ticks (Compose's
-/// `snapValueToTick`).
+/// `snapValueToTick`; 1.6 works each tick's place out in doubles from its index, so the ends and the steps are exact
+/// rather than lerped from a float fraction; the first of two as near).
 pub(crate) fn snap_value_to_tick(current: f32, tick_fractions: &[f32], min_px: f32, max_px: f32) -> f32 {
-    // target is a closest anchor to the `current`, if exists
-    let mut best: Option<(f32, f32)> = None;
-    for &tick in tick_fractions {
-        let distance = (lerp(min_px, max_px, tick) - current).abs();
-        if best.is_none_or(|(_, d)| distance < d) {
-            best = Some((tick, distance));
+    if tick_fractions.is_empty() {
+        return current;
+    }
+    let total_steps = (tick_fractions.len() - 1) as f64;
+    let mut closest_value = current;
+    let mut min_distance = f32::INFINITY;
+    for i in 0..tick_fractions.len() {
+        let tick_value = (min_px as f64 + (max_px as f64 - min_px as f64) * i as f64 / total_steps) as f32;
+        let distance = (tick_value - current).abs();
+        if distance < min_distance {
+            min_distance = distance;
+            closest_value = tick_value;
         }
     }
-    best.map_or(current, |(tick, _)| lerp(min_px, max_px, tick))
+    closest_value
 }
 
 /// The fractions of `steps` steps' ticks, the ends included; none without steps (Compose's
@@ -890,13 +847,6 @@ pub(crate) fn steps_to_tick_fractions(steps: i32) -> Vec<f32> {
 // Scale x1 from a1..b1 range to a2..b2 range
 pub(crate) fn scale(a1: f32, b1: f32, x1: f32, a2: f32, b2: f32) -> f32 {
     lerp(a2, b2, calc_fraction(a1, b1, x1))
-}
-
-// Scale x.start, x.endInclusive from a1..b1 range to a2..b2 range
-pub(crate) fn scale_range(is_start: bool, a1: f32, b1: f32, x: SliderRange, a2: f32, b2: f32) -> SliderRange {
-    let start = scale(a1, b1, x.start(), a2, b2);
-    let end = scale(a1, b1, x.end_inclusive(), a2, b2);
-    if is_start { SliderRange::new(start.min(end), end) } else { SliderRange::new(start, end.max(start)) }
 }
 
 // Calculate the 0..1 fraction that `pos` value represents between `a` and `b`

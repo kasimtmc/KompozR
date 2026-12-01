@@ -11,25 +11,13 @@ pub fn Sliders(bold: bool) {
         ))
     }));
     let stars =
-        remember_slider_state(value = 3_f32, steps = 3, value_range = ::core::ops::RangeInclusive::new(1_f32, 5_f32));
+        remember_slider_state(value = 3_f32, steps = 3, track_range = ::core::ops::RangeInclusive::new(1_f32, 5_f32));
     let hours = remember_range_slider_state(
-        active_range_start = 9_f32,
-        active_range_end = 17_f32,
-        value_range = ::core::ops::RangeInclusive::new(0_f32, 24_f32),
+        start_value = 9_f32,
+        end_value = 17_f32,
+        track_range = ::core::ops::RangeInclusive::new(0_f32, 24_f32),
     );
     stars.set_should_auto_snap(false);
-    stars.set_on_value_change(::core::option::Option::Some({
-        let __kz_f1: ::std::rc::Rc<dyn ::core::ops::Fn(f32)> = ::std::rc::Rc::new({
-            let picked = ::kompoz::runtime::__private::capture(&picked);
-            move |v: f32| {
-                ::kompoz::runtime::kt::KtMutableDelegate::set_value(
-                    &picked,
-                    ::core::option::Option::Some(::kompoz::runtime::kt::KtFloat::round_to_int(v)),
-                );
-            }
-        });
-        __kz_f1
-    }));
     Column(|| {
         RangeSlider(
             value = ::kompoz::runtime::kt::KtDelegate::get_value(&price),
@@ -41,27 +29,33 @@ pub fn Sliders(bold: bool) {
         );
         StateSlider(
             state = stars.clone(),
+            on_value_change = |v| {
+                ::kompoz::runtime::kt::KtMutableDelegate::set_value(
+                    &picked,
+                    ::core::option::Option::Some(::kompoz::runtime::kt::KtFloat::round_to_int(v)),
+                );
+            },
             track = ::core::option::Option::Some({
-                let __kz_f6: ::std::rc::Rc<dyn ::core::ops::Fn(SliderState)> = ::std::rc::Rc::new({
+                let __kz_f5: ::std::rc::Rc<dyn ::core::ops::Fn(SliderState)> = ::std::rc::Rc::new({
                     let bold = ::kompoz::runtime::__private::capture(&bold);
                     move |s: SliderState| {
                         SliderDefaults.Track(
                             s.clone(),
                             draw_stop_indicator = ::core::option::Option::Some(if bold {
                                 ::core::option::Option::Some({
-                                    let __kz_f5: ::std::rc::Rc<
+                                    let __kz_f4: ::std::rc::Rc<
                                         dyn ::core::ops::Fn(&mut ::kompoz::ui::draw::DrawScope, Offset),
                                     > = ::std::rc::Rc::new(
                                         move |this: &mut ::kompoz::ui::draw::DrawScope, it: Offset| {
                                             {
-                                                let __kz_a2 = Color::Red;
-                                                let __kz_a3 = this.to_px(3.dp());
-                                                let __kz_a4 = it;
-                                                this.draw_circle(__kz_a2, radius = __kz_a3, center = __kz_a4)
+                                                let __kz_a1 = Color::Red;
+                                                let __kz_a2 = this.to_px(3.dp());
+                                                let __kz_a3 = it;
+                                                this.draw_circle(__kz_a1, radius = __kz_a2, center = __kz_a3)
                                             };
                                         },
                                     );
-                                    __kz_f5
+                                    __kz_f4
                                 })
                             } else {
                                 ::core::option::Option::None
@@ -69,17 +63,21 @@ pub fn Sliders(bold: bool) {
                         );
                     }
                 });
-                __kz_f6
+                __kz_f5
             }),
         );
         StateRangeSlider(
             state = hours.clone(),
+            on_value_change = |it| {
+                hours.set_start_value(::kompoz::runtime::kt::KtClosedRange::start(&it));
+                hours.set_end_value(::kompoz::runtime::kt::KtClosedRange::end_inclusive(&it));
+            },
             track = ::core::option::Option::Some({
-                let __kz_f7: ::std::rc::Rc<dyn ::core::ops::Fn(RangeSliderState)> =
+                let __kz_f6: ::std::rc::Rc<dyn ::core::ops::Fn(RangeSliderState)> =
                     ::std::rc::Rc::new(move |it: RangeSliderState| {
                         SliderDefaults.RangeTrack(it.clone());
                     });
-                __kz_f7
+                __kz_f6
             }),
         );
         let inside = ::kompoz::runtime::kt::is_in(&500_f32, &::kompoz::runtime::kt::KtDelegate::get_value(&price))

@@ -2,8 +2,9 @@
 //! them (`material3-tokens`, `material3-strings`, `material-icons`): the jar found in Gradle's cache, its entries
 //! listed from the zip's central directory, stored or deflated ones read (miniz_oxide inflates).
 //!
-//! The jars are on the machine that generates (Gradle's cache, `~/.gradle/caches/modules-2/files-2.1`), not on CI:
-//! a generator's `--check` checks only where its jar is.
+//! The jars are on the machine that generates (Gradle's cache, `~/.gradle/caches/modules-2/files-2.1`, or the
+//! sources downloaded by hand into `~/.cache/compose-src/<anything>/`), not on CI: a generator's `--check` checks
+//! only where its jar is.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,20 +25,29 @@ struct Entry {
 }
 
 impl Jar {
-    /// The jar of `group:artifact:version` named `<artifact>-<version><suffix>` (`-sources.jar`), in Gradle's cache;
-    /// none where it isn't there.
+    /// The jar of `group:artifact:version` named `<artifact>-<version><suffix>` (`-sources.jar`), in Gradle's cache
+    /// or, where Gradle never fetched it (a version no Gradle build here depends on), in a directory (two levels at
+    /// most) of `~/.cache/compose-src/`, where such sources are downloaded by hand; none where it is in neither.
     pub fn find(group: &str, artifact: &str, version: &str, suffix: &str) -> Option<PathBuf> {
         let home = std::env::var_os("HOME")?;
-        let dir = Path::new(&home).join(".gradle/caches/modules-2/files-2.1").join(group).join(artifact).join(version);
         let file = format!("{artifact}-{version}{suffix}");
-        let mut found: Vec<PathBuf> = fs::read_dir(&dir)
-            .ok()?
-            .filter_map(|e| e.ok())
-            .filter_map(|hash| fs::read_dir(hash.path()).ok())
-            .flatten()
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.file_name().and_then(|n| n.to_str()) == Some(file.as_str()))
-            .collect();
+        let named = |p: &PathBuf| p.file_name().and_then(|n| n.to_str()) == Some(file.as_str());
+        let children = |dir: &Path| -> Vec<PathBuf> {
+            fs::read_dir(dir).map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).collect()).unwrap_or_default()
+        };
+        let gradle =
+            Path::new(&home).join(".gradle/caches/modules-2/files-2.1").join(group).join(artifact).join(version);
+        let mut found: Vec<PathBuf> =
+            children(&gradle).iter().flat_map(|hash| children(hash)).filter(|p| named(p)).collect();
+        if found.is_empty() {
+            let cache = Path::new(&home).join(".cache/compose-src");
+            for dir in children(&cache).into_iter().filter(|d| d.is_dir()) {
+                found.extend(children(&dir).iter().filter(|p| named(p)).cloned());
+                for sub in children(&dir).into_iter().filter(|d| d.is_dir()) {
+                    found.extend(children(&sub).into_iter().filter(|p| named(p)));
+                }
+            }
+        }
         found.sort();
         found.into_iter().next()
     }

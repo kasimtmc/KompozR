@@ -11,6 +11,7 @@
 #![allow(deprecated)]
 
 use crate::color_scheme::content_color_for;
+use crate::flags::ComposeMaterial3Flags;
 use crate::internal::back_handler::{PredictiveBack, PredictiveBackHandler};
 use crate::internal::draggable_anchors::DraggableAnchorsModifiers;
 use crate::internal::strings::{Strings, get_string};
@@ -21,7 +22,7 @@ use crate::tokens::{ScrimTokens, SheetBottomTokens};
 use crate::tooltip::{
     TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, TooltipScopeComposables, remember_tooltip_state,
 };
-use kompoz_animation::{AnimationSpec, FastOutSlowInEasing, FiniteAnimationSpec, TweenSpec, snap, tween};
+use kompoz_animation::{AnimationSpec, FastOutSlowInEasing, FiniteAnimationSpec, TweenSpec, animate, snap, tween};
 use kompoz_coroutines::{CoroutineScope, Flow, remember_coroutine_scope};
 use kompoz_foundation::gestures::{
     AnchoredDragScope, AnchoredDraggableDefaults, AnchoredDraggableState, DraggableAnchors, DraggableAnchorsConfig,
@@ -31,8 +32,8 @@ use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Density, Dp, Offset, Shape, lerp};
 use kompoz_runtime::kt::{KtSet, panic_kt, set_of};
 use kompoz_runtime::{
-    DerivedState, Memoized, Saveable, SavedValue, Saver, SideEffect, derived_state_of, kompozable, kompozable_block,
-    kompozable_lambda, named, named_args, remember, remember_keyed, remember_saveable_keyed_with,
+    Memoized, Saveable, SavedValue, Saver, SideEffect, kompozable, kompozable_block, kompozable_lambda, named,
+    named_args, remember, remember_keyed, remember_saveable_keyed_with,
 };
 use kompoz_ui::input::{FlingFuture, NestedScrollConnection, NestedScrollSource};
 use kompoz_ui::layout::{GraphicsLayerScope, TransformOrigin};
@@ -306,13 +307,14 @@ pub(crate) fn BottomSheetImpl(
         .draggable_anchors(state.anchored_draggable_state(), Orientation::Vertical, move |sheet_size, constraints| {
             let state = &anchors_state;
             let full_height = constraints.max_height as f32;
+            let sheet_height = sheet_size.height as f32;
             let new_anchors = DraggableAnchors(|a: &mut DraggableAnchorsConfig<SheetValue>| {
                 a.at(Hidden, full_height);
-                if sheet_size.height as f32 > (full_height / 2.0) && !state.skip_partially_expanded() {
-                    a.at(PartiallyExpanded, full_height / 2.0);
+                if is_partially_expanded_anchor_available(state, full_height, sheet_height) {
+                    a.at(PartiallyExpanded, calculate_partially_expanded_offset(state, full_height, sheet_height));
                 }
-                if sheet_size.height != 0 {
-                    a.at(Expanded, 0.0f32.max(full_height - sheet_size.height as f32));
+                if sheet_height != 0.0 {
+                    a.at(Expanded, 0.0f32.max(full_height - sheet_height));
                 }
             });
             let new_target = match state.target_value() {
@@ -505,7 +507,8 @@ impl FlingBehavior for ModalBottomSheetFlingBehavior {
                 let dampening_zone = self.density.to_px(BottomSheetDefaults::BoundaryDampeningZone);
                 if distance_to_floor < dampening_zone {
                     let factor = distance_to_floor / dampening_zone;
-                    safe_velocity *= factor;
+                    // (1.6: dampened by the square)
+                    safe_velocity *= factor * factor;
 
                     // Ensure previously valid velocities (above velocityThresholdPx) shrink at most to
                     // velocityThresholdPx to maintain a valid fling.
@@ -573,7 +576,9 @@ struct SheetStateInner {
     #[allow(dead_code)]
     velocity_threshold: Rc<dyn Fn() -> f32>,
     confirm_value_change: Rc<dyn Fn(SheetValue) -> bool>,
-    target_value: DerivedState<SheetValue>,
+    /// Whether its partially expanded anchor is at half its sheet's height (at most half its room's) whatever the
+    /// sheet's size (Compose's internal `isBottomSheetPartiallyExpandedDeterministicEnabled`, 1.6).
+    is_bottom_sheet_partially_expanded_deterministic_enabled: bool,
     anchored_draggable_motion_spec: RefCell<Arc<dyn AnimationSpec<f32>>>,
     anchored_draggable_state: AnchoredDraggableState<SheetValue>,
     show_motion_spec: RefCell<Arc<dyn FiniteAnimationSpec<f32>>>,
@@ -593,10 +598,12 @@ impl fmt::Debug for SheetState {
 }
 
 /// A sheet's state (Compose's `SheetState(enabledValues, positionalThreshold, velocityThreshold, initialValue =
-/// Hidden, confirmValueChange = { true })`, material3 1.5.0-alpha20): `enabled_values` the values it can settle at
-/// (each one it has an anchor for, when its sheet's size allows); `positional_threshold` (px) how far from the start
-/// of a move it must be dragged to settle on the next value, `velocity_threshold` (px/s) how fast a fling must be to
-/// go on to the next one anyway; `initial_value` where it starts; `confirm_value_change` may veto a change.
+/// Hidden, confirmValueChange = { true })`, material3 1.6): `enabled_values` the values it can settle at (each one
+/// it has an anchor for, when its sheet's size allows); `positional_threshold` (px) how far from the start of a move
+/// it must be dragged to settle on the next value, `velocity_threshold` (px/s) how fast a fling must be to go on to
+/// the next one anyway; `initial_value` where it starts; `confirm_value_change` may veto a change. Its partially
+/// expanded anchor follows [`ComposeMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled`] as
+/// it is made.
 ///
 /// Panics (Kotlin's IllegalArgumentException) when `enabled_values` lacks [`Expanded`](SheetValue::Expanded) or
 /// `initial_value`.
@@ -614,6 +621,7 @@ pub fn SheetState(
         Rc::new(velocity_threshold),
         initial_value,
         Rc::new(confirm_value_change),
+        ComposeMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled(),
     )
 }
 
@@ -640,6 +648,7 @@ pub fn SheetStateSkipping(
         Rc::new(velocity_threshold),
         initial_value,
         Rc::new(confirm_value_change),
+        false,
     )
 }
 
@@ -670,6 +679,7 @@ impl SheetState {
         velocity_threshold: Rc<dyn Fn() -> f32>,
         initial_value: SheetValue,
         confirm_value_change: Rc<dyn Fn(SheetValue) -> bool>,
+        is_bottom_sheet_partially_expanded_deterministic_enabled: bool,
     ) -> SheetState {
         if !enabled_values.contains(Expanded) {
             panic_kt("IllegalArgumentException", "Expanded must be one of the enabled values.");
@@ -681,27 +691,13 @@ impl SheetState {
         #[allow(deprecated)]
         let anchored_draggable_state =
             anchored_draggable_state_confirming(initial_value, move |value: &SheetValue| confirm(*value));
-        // TODO(b/477969920): Remove forked targetValue logic when foundation dependencies are updated.
-        let target_value = {
-            let anchored = anchored_draggable_state.clone();
-            derived_state_of(move || {
-                // AnchoredDraggableState does not expose the dragTarget, but isAnimationRunning returns whether
-                // AnchoredDraggableState.dragTarget is null. If it's not, we can use the targetValue; otherwise we
-                // apply the calculation fix.
-                if anchored.is_animation_running() {
-                    anchored.target_value()
-                } else {
-                    calculate_target_value_with_fix(&anchored, anchored.offset())
-                }
-            })
-        };
         SheetState {
             inner: Rc::new(SheetStateInner {
                 enabled_values,
                 positional_threshold,
                 velocity_threshold,
                 confirm_value_change,
-                target_value,
+                is_bottom_sheet_partially_expanded_deterministic_enabled,
                 anchored_draggable_motion_spec: RefCell::new(BottomSheetAnimationSpec()),
                 anchored_draggable_state,
                 show_motion_spec: RefCell::new(Arc::new(snap::<f32>())),
@@ -717,10 +713,10 @@ impl SheetState {
         self.inner.anchored_draggable_state.settled_value()
     }
 
-    /// The value it is going to (Compose's `targetValue`): the animation's target while one runs, else the anchor
-    /// closest to where it is (the current value's while it is there); its current value while not moving.
+    /// The value it is going to (Compose's `targetValue`, since 1.6 its anchored draggable's again): the animation's
+    /// target while one runs, else the anchor closest to where it is; its current value while not moving.
     pub fn target_value(&self) -> SheetValue {
-        self.inner.target_value.get()
+        self.inner.anchored_draggable_state.target_value()
     }
 
     /// Whether it is visible (Compose's `isVisible`): its anchored state isn't at hidden.
@@ -811,17 +807,50 @@ impl SheetState {
         }
     }
 
-    /// Animates it to `target_value` along `animation_spec` (Compose's internal `animateTo`).
+    /// Animates it to `target_value` along `animation_spec` (Compose's internal `animateTo`, 1.6): toward the latest
+    /// target as its anchors change while it runs; when that target isn't the one asked for (its anchor gone), it
+    /// snaps there in the end.
     pub(crate) fn animate_to(
         &self,
         target_value: SheetValue,
         animation_spec: Arc<dyn FiniteAnimationSpec<f32>>,
     ) -> impl Future<Output = ()> + 'static {
-        named_args!(
-            self.inner
-                .anchored_draggable_state
-                .animate_to(target_value, animation_spec = animation_spec as Arc<dyn AnimationSpec<f32>>)
-        )
+        let anchored = self.inner.anchored_draggable_state.clone();
+        let resolved_target = Rc::new(Cell::new(target_value));
+        let (state, resolved) = (anchored.clone(), resolved_target.clone());
+        let spec: Arc<dyn AnimationSpec<f32>> = animation_spec;
+        async move {
+            named_args!(anchored.anchored_drag_to_target(
+                target_value,
+                block = move |scope: Rc<dyn AnchoredDragScope>,
+                              anchors: Arc<dyn DraggableAnchors<SheetValue>>,
+                              latest_target: SheetValue| {
+                    resolved.set(latest_target);
+                    let (state, spec) = (state.clone(), spec.clone());
+                    async move {
+                        let target_offset = anchors.position_of(&latest_target);
+                        let offset = state.offset();
+                        let prev = if offset.is_nan() { 0.0 } else { offset };
+                        if !target_offset.is_nan() && prev != target_offset {
+                            let block = move |value: f32, velocity: f32| scope.drag_to(value, velocity);
+                            named_args!(animate(
+                                prev,
+                                target_offset,
+                                initial_velocity = state.last_velocity(),
+                                animation_spec = spec,
+                                block = block
+                            ))
+                            .await;
+                        }
+                    }
+                },
+            ))
+            .await;
+            let resolved_target = resolved_target.get();
+            if resolved_target != target_value && anchored.anchors().has_position_for(&resolved_target) {
+                anchored.snap_to(resolved_target).await;
+            }
+        }
     }
 
     /// Snaps it to `target_value` (Compose's internal `snapTo`; used by nothing in the library, as in Compose).
@@ -918,6 +947,12 @@ impl SheetState {
         !self.inner.enabled_values.contains(Hidden)
     }
 
+    /// Whether its partially expanded anchor is deterministic (Compose's internal
+    /// `isBottomSheetPartiallyExpandedDeterministicEnabled`).
+    pub(crate) fn is_bottom_sheet_partially_expanded_deterministic_enabled(&self) -> bool {
+        self.inner.is_bottom_sheet_partially_expanded_deterministic_enabled
+    }
+
     /// Its positional threshold, px (Compose's internal `positionalThreshold`).
     pub(crate) fn positional_threshold(&self) -> Rc<dyn Fn() -> f32> {
         self.inner.positional_threshold.clone()
@@ -929,8 +964,8 @@ impl SheetState {
     }
 
     /// The default saver of a sheet's state (Compose's `SheetState.Saver(enabledValues, positionalThreshold,
-    /// velocityThreshold, confirmValueChange)`, material3 1.5.0-alpha20): its current value saved, a state of it
-    /// restored.
+    /// velocityThreshold, confirmValueChange)`, material3 1.6): its current value saved, a state of it restored
+    /// (deterministic partial expansion as the flag says now).
     pub fn Saver(
         enabled_values: KtSet<SheetValue>,
         positional_threshold: impl Fn() -> f32 + 'static,
@@ -942,6 +977,7 @@ impl SheetState {
             Rc::new(positional_threshold),
             Rc::new(velocity_threshold),
             Rc::new(confirm_value_change),
+            ComposeMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled(),
         )
     }
 
@@ -959,11 +995,12 @@ impl SheetState {
         confirm_value_change: impl Fn(SheetValue) -> bool + 'static,
         skip_hidden_state: bool,
     ) -> Saver<SheetState> {
-        SheetState::Saver(
+        SheetState::saver_of(
             enabled_values_skipping(skip_partially_expanded, skip_hidden_state),
-            positional_threshold,
-            velocity_threshold,
-            confirm_value_change,
+            Rc::new(positional_threshold),
+            Rc::new(velocity_threshold),
+            Rc::new(confirm_value_change),
+            false,
         )
     }
 
@@ -973,6 +1010,7 @@ impl SheetState {
         positional_threshold: Rc<dyn Fn() -> f32>,
         velocity_threshold: Rc<dyn Fn() -> f32>,
         confirm_value_change: Rc<dyn Fn(SheetValue) -> bool>,
+        is_bottom_sheet_partially_expanded_deterministic_enabled: bool,
     ) -> Saver<SheetState> {
         Saver::new(
             |state: &SheetState| state.current_value().save(),
@@ -984,28 +1022,55 @@ impl SheetState {
                     velocity_threshold.clone(),
                     saved_value,
                     confirm_value_change.clone(),
+                    is_bottom_sheet_partially_expanded_deterministic_enabled,
                 ))
             },
         )
     }
 }
 
-/// Compose's private `calculateTargetValueWithFix`.
-fn calculate_target_value_with_fix(state: &AnchoredDraggableState<SheetValue>, current_offset: f32) -> SheetValue {
-    let current_value = state.settled_value();
-    if !current_offset.is_nan() {
-        // DraggableAnchors allows multiple anchors with the same offsets. If the offset is already equal to the
-        // currentValue's offset, this anchor gets priority.
-        let anchors = state.anchors();
-        let current_value_offset = anchors.position_of(&current_value);
-        if current_value_offset.is_nan() || current_offset == current_value_offset {
-            current_value
-        } else {
-            anchors.closest_anchor(current_offset).unwrap_or(current_value)
-        }
-    } else {
-        current_value
+/// Whether a sheet of `sheet_height` in `full_height` has a partially expanded anchor (Compose's internal
+/// `isPartiallyExpandedAnchorAvailable`, 1.6): not skipped, not empty, and (unless deterministic) taller than half
+/// its room.
+pub(crate) fn is_partially_expanded_anchor_available(state: &SheetState, full_height: f32, sheet_height: f32) -> bool {
+    !state.skip_partially_expanded()
+        && sheet_height != 0.0
+        && (state.is_bottom_sheet_partially_expanded_deterministic_enabled() || sheet_height > full_height / 2.0)
+}
+
+#[cfg(test)]
+mod partial_expansion_tests {
+    use super::*;
+
+    fn state(deterministic: bool) -> SheetState {
+        SheetState::new(all_sheet_values(), Rc::new(|| 0.0), Rc::new(|| 0.0), Hidden, Rc::new(|_| true), deterministic)
     }
+
+    #[test]
+    fn the_partially_expanded_anchor_as_material3_1_6() {
+        // Deterministic: half the sheet's height (at most half the room) shows, whatever its size.
+        let s = state(true);
+        assert!(is_partially_expanded_anchor_available(&s, 800.0, 200.0));
+        assert_eq!(calculate_partially_expanded_offset(&s, 800.0, 200.0), 700.0);
+        assert_eq!(calculate_partially_expanded_offset(&s, 800.0, 1000.0), 400.0);
+        assert!(!is_partially_expanded_anchor_available(&s, 800.0, 0.0));
+        // Not: half the room, only for a sheet taller than that.
+        let s = state(false);
+        assert!(!is_partially_expanded_anchor_available(&s, 800.0, 200.0));
+        assert!(is_partially_expanded_anchor_available(&s, 800.0, 500.0));
+        assert_eq!(calculate_partially_expanded_offset(&s, 800.0, 500.0), 400.0);
+    }
+}
+
+/// Where a sheet's partially expanded anchor is (Compose's internal `calculatePartiallyExpandedOffset`, 1.6): half
+/// its room up; deterministic, half its own height up at most.
+pub(crate) fn calculate_partially_expanded_offset(state: &SheetState, full_height: f32, sheet_height: f32) -> f32 {
+    let visible_height = if state.is_bottom_sheet_partially_expanded_deterministic_enabled() {
+        (full_height / 2.0).min(sheet_height / 2.0)
+    } else {
+        full_height / 2.0
+    };
+    full_height - visible_height
 }
 
 /// The scroll scope of [`SheetState::anchored_drag`]'s fling (Compose's `object : ScrollScope`): a scroll moves
@@ -1232,8 +1297,10 @@ impl NestedScrollConnection for ConsumeSwipeWithinBottomSheetBoundsNestedScrollC
     }
 
     fn on_post_scroll(&self, _consumed: Offset, available: Offset, source: NestedScrollSource) -> Offset {
-        if source == NestedScrollSource::UserInput {
-            self.float_to_offset(self.0.anchored_draggable_state().dispatch_raw_delta(self.offset_to_float(available)))
+        let delta = self.offset_to_float(available);
+        // (1.6: nothing dispatched for nothing left)
+        if source == NestedScrollSource::UserInput && delta != 0.0 {
+            self.float_to_offset(self.0.anchored_draggable_state().dispatch_raw_delta(delta))
         } else {
             Offset::Zero
         }
@@ -1268,9 +1335,9 @@ impl NestedScrollConnection for ConsumeSwipeWithinBottomSheetBoundsNestedScrollC
 
 /// A sheet's state for a [`BottomSheet`], a [`ModalBottomSheet`](crate::ModalBottomSheet) or a
 /// [`BottomSheetScaffold`](crate::BottomSheetScaffold), saved and restored (Compose's `rememberBottomSheetState`,
-/// material3 1.5.0-alpha20): at `initial_value` to start with; `enabled_values` the values it can settle at (each
-/// one it gets an anchor for); `confirm_value_change` may veto a change (a new closure, by what it captures, makes a
-/// new state, as a new key does in Compose).
+/// material3 1.6): at `initial_value` to start with; `enabled_values` the values it can settle at (each one it gets
+/// an anchor for); `confirm_value_change` may veto a change (a new closure, by what it captures, makes a new state,
+/// as a new key does in Compose); its partially expanded anchor deterministic as the flag says.
 #[kompozable]
 pub fn remember_bottom_sheet_state(
     initial_value: SheetValue,
@@ -1298,6 +1365,8 @@ pub(crate) fn remember_sheet_state(
     #[default(Hidden)] initial_value: SheetValue,
     #[default(BottomSheetDefaults::PositionalThreshold)] positional_threshold: Dp,
     #[default(BottomSheetDefaults::VelocityThreshold)] velocity_threshold: Dp,
+    #[default(ComposeMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled())]
+    is_bottom_sheet_partially_expanded_deterministic_enabled: bool,
 ) -> SheetState {
     let density = LocalDensity.current();
     let positional_threshold_to_px: Rc<dyn Fn() -> f32> = Rc::new(move || density.to_px(positional_threshold));
@@ -1309,16 +1378,22 @@ pub(crate) fn remember_sheet_state(
         positional_threshold_to_px.clone(),
         velocity_threshold_to_px.clone(),
         confirm_value_change.clone(),
+        is_bottom_sheet_partially_expanded_deterministic_enabled,
     );
-    remember_saveable_keyed_with((enabled_values.clone(), confirm_id), &saver, move || {
-        SheetState::new(
-            enabled_values,
-            positional_threshold_to_px,
-            velocity_threshold_to_px,
-            initial_value,
-            confirm_value_change,
-        )
-    })
+    remember_saveable_keyed_with(
+        (enabled_values.clone(), confirm_id, is_bottom_sheet_partially_expanded_deterministic_enabled),
+        &saver,
+        move || {
+            SheetState::new(
+                enabled_values,
+                positional_threshold_to_px,
+                velocity_threshold_to_px,
+                initial_value,
+                confirm_value_change,
+                is_bottom_sheet_partially_expanded_deterministic_enabled,
+            )
+        },
+    )
 }
 
 // ---------------------------------------------------------------------------------------------------------------

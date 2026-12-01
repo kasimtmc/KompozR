@@ -1154,7 +1154,8 @@ fn containers_take_compose_named_arguments() {
 // ---- C++ expressive_buttons_take_compose_named_arguments ---------------------------------------------------------
 // M15 differences: the menu state's `isExpanded` is hidden in M15 (its `isShowing`); M15 has no
 // `SplitButtonDefaults.TrailingButtonIcon` (its samples' turning arrow); M15's `SliderDefaults.Thumb(state)` is
-// `Thumb(interactionSource, sliderState)` (Rust `StateThumb`), the slot overload of Slider Rust's `SlotSlider`.
+// `Thumb(interactionSource)`; material3 1.6 has no value slider with slots: a state holds the value (Rust
+// `StateSlider`), as Compose's deprecated value overload does.
 
 kompoz! {
     @Composable
@@ -1193,12 +1194,14 @@ kompoz! {
                     }
                 },
             )
-            Slider(value = volume, onValueChange = { volume = it }, valueRange = 0f..100f, interactionSource = source,
-                   thumb = { s -> Label(label = { PlainTooltip { Text("x") } }, interactionSource = source) { SliderDefaults.Thumb(interactionSource = source, sliderState = s) } })
+            val volumeState = remember { SliderState(volume, trackRange = 0f..100f) }
+            volumeState.value = volume
+            Slider(state = volumeState, onValueChange = { volume = it }, interactionSource = source,
+                   thumb = { s -> Label(label = { PlainTooltip { Text("x") } }, interactionSource = source) { SliderDefaults.Thumb(interactionSource = source) } })
             RangeSlider(value = price, onValueChange = { price = it }, valueRange = 0f..1000f, steps = 19)
-            val stars = rememberSliderState(value = 3f, steps = 3, valueRange = 1f..5f)
-            val hours = rememberRangeSliderState(activeRangeStart = 9f, activeRangeEnd = 17f, steps = 23, valueRange = 0f..24f)
-            Text("son: ${last.value.ifEmpty { "yok" }} · ${stars.value.roundToInt()} · ${hours.activeRangeEnd.roundToInt()}")
+            val stars = rememberSliderState(value = 3f, steps = 3, trackRange = 1f..5f)
+            val hours = rememberRangeSliderState(startValue = 9f, endValue = 17f, steps = 23, trackRange = 0f..24f)
+            Text("son: ${last.value.ifEmpty { "yok" }} · ${stars.value.roundToInt()} · ${hours.endValue.roundToInt()}")
         }
     }
 }
@@ -1282,35 +1285,32 @@ fn RustExpressiveForms(last: MutableState<String>, bold: MutableState<bool>) {
             },
         );
         let (v5, s5) = (volume.clone(), source.clone());
-        SlotSlider(
-            value = volume.get(),
+        let volume_state = remember(|| SliderState(volume.get(), track_range = 0.0..=100.0));
+        volume_state.set_value(volume.get());
+        StateSlider(
+            state = volume_state,
             on_value_change = move |v| v5.set(v),
-            value_range = 0.0..=100.0,
             interaction_source = Some(source.clone()),
-            thumb = Some(Rc::new(move |s: SliderState| {
+            thumb = Some(Rc::new(move |_: SliderState| {
                 let s6 = s5.clone();
                 Label(
                     label = |scope: &dyn TooltipScope| scope.PlainTooltip(content = || Text("x")),
                     interaction_source = Some(s5.clone()),
-                    content = move || SliderDefaults.StateThumb(s6.clone(), s.clone()),
+                    content = move || SliderDefaults.Thumb(s6.clone()),
                 );
             }) as Rc<dyn Fn(SliderState)>),
         );
         let p7 = price.clone();
         RangeSlider(value = price.get(), on_value_change = move |v| p7.set(v), value_range = 0.0..=1000.0, steps = 19);
-        let stars = remember_slider_state(value = 3.0, steps = 3, value_range = 1.0..=5.0);
-        let hours = remember_range_slider_state(
-            active_range_start = 9.0,
-            active_range_end = 17.0,
-            steps = 23,
-            value_range = 0.0..=24.0,
-        );
+        let stars = remember_slider_state(value = 3.0, steps = 3, track_range = 1.0..=5.0);
+        let hours =
+            remember_range_slider_state(start_value = 9.0, end_value = 17.0, steps = 23, track_range = 0.0..=24.0);
         let last = last.get();
         Text(format!(
             "rust son: {} · {:.0} · {:.0}",
             if last.is_empty() { "yok".to_string() } else { last },
             stars.value(),
-            hours.active_range_end()
+            hours.end_value()
         ));
     });
 }

@@ -1,8 +1,8 @@
 //! Material's dialogs, as Compose's AlertDialog.kt with Compose for desktop's AlertDialog.skiko.kt: an alert dialog
 //! ([`AlertDialog`]: an icon, a title, a text and the buttons, laid out as Material says on a rounded surface) and
 //! the dialog any content makes ([`BasicAlertDialog`]: 280 to 560 dp wide, a pane titled "Dialog" to
-//! accessibility). How a basic alert dialog is made can be replaced below a [`LocalBasicAlertDialogOverride`]
-//! (Compose's experimental component override API).
+//! accessibility). (material3 1.6 removed the experimental override API that could replace how a basic alert
+//! dialog is made.)
 
 // (the deprecated AlertDialog(content) overload is defined here)
 #![allow(deprecated)]
@@ -18,7 +18,7 @@ use crate::surface::Surface;
 use crate::tokens::DialogTokens;
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Dp, LayoutDirection, Shape, UnitExt};
-use kompoz_runtime::{KompozitionLocal, KompozitionLocalProvider, kompozable, kompozable_block, named, named_args};
+use kompoz_runtime::{KompozitionLocalProvider, kompozable, kompozable_block, named, named_args};
 use kompoz_text::TextStyle;
 use kompoz_ui::platform::LocalLayoutDirection;
 use kompoz_ui::window::{Dialog, DialogProperties};
@@ -73,8 +73,7 @@ pub fn AlertDialog(
 
 /// A dialog of any content (Compose's experimental `BasicAlertDialog`): `content` in a [`Dialog`] (dismissed by
 /// `on_dismiss_request` on back or a press outside, as `properties` say), at least 280 dp and at most 560 dp wide,
-/// its least size passed on to `content`, a pane titled "Dialog" (in the platform's language) to accessibility. Made
-/// by [`LocalBasicAlertDialogOverride`]'s override ([`DefaultBasicAlertDialogOverride`] unless provided).
+/// its least size passed on to `content`, a pane titled "Dialog" (in the platform's language) to accessibility.
 ///
 /// Kotlin: `BasicAlertDialog(onDismissRequest: () -> Unit, modifier: Modifier = Modifier, properties: DialogProperties = DialogProperties(), content: @Composable () -> Unit)`
 #[kompozable]
@@ -84,8 +83,7 @@ pub fn BasicAlertDialog(
     #[default(DialogProperties::default())] properties: DialogProperties,
     content: impl Fn() + 'static,
 ) {
-    let override_ = LocalBasicAlertDialogOverride.current();
-    override_.BasicAlertDialog(&BasicAlertDialogOverrideScope {
+    BasicAlertDialogImpl.BasicAlertDialog(&BasicAlertDialogArgs {
         on_dismiss_request: Rc::new(on_dismiss_request),
         modifier,
         properties,
@@ -93,29 +91,15 @@ pub fn BasicAlertDialog(
     });
 }
 
-/// The basic alert dialog of an override (Compose's experimental `BasicAlertDialogOverride`): what makes every
-/// [`BasicAlertDialog`] below a [`LocalBasicAlertDialogOverride`] providing it, from the scope's arguments.
-pub trait BasicAlertDialogOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the dialog of `scope`'s arguments (Compose's `BasicAlertDialogOverrideScope.BasicAlertDialog()`).
-    fn BasicAlertDialog(&self, scope: &BasicAlertDialogOverrideScope);
-}
-
-impl PartialEq for dyn BasicAlertDialogOverride {
-    /// The same override (Kotlin's `==` of objects: their identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The default way a basic alert dialog is made (Compose's experimental `DefaultBasicAlertDialogOverride`): the
-/// content in a [`Dialog`], 280 to 560 dp wide, a pane titled "Dialog".
+/// The default way a basic alert dialog is made (until material3 1.6 Compose's experimental
+/// `DefaultBasicAlertDialogOverride`): the content in a [`Dialog`], 280 to 560 dp wide, a pane titled "Dialog".
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultBasicAlertDialogOverride;
+struct BasicAlertDialogImpl;
 
-impl BasicAlertDialogOverride for DefaultBasicAlertDialogOverride {
+impl BasicAlertDialogImpl {
     #[track_caller]
-    fn BasicAlertDialog(&self, scope: &BasicAlertDialogOverrideScope) {
-        let BasicAlertDialogOverrideScope { on_dismiss_request, modifier, properties, content } = scope.clone();
+    fn BasicAlertDialog(&self, scope: &BasicAlertDialogArgs) {
+        let BasicAlertDialogArgs { on_dismiss_request, modifier, properties, content } = scope.clone();
         kompozable_block!({
             Dialog(
                 on_dismiss_request = move || on_dismiss_request(),
@@ -137,42 +121,14 @@ impl BasicAlertDialogOverride for DefaultBasicAlertDialogOverride {
     }
 }
 
-/// The arguments of a [`BasicAlertDialog`], given to its override (Compose's experimental
-/// `BasicAlertDialogOverrideScope`). Made by [`BasicAlertDialog`].
+/// The arguments of a [`BasicAlertDialog`], as its body takes them.
 #[derive(Clone)]
-pub struct BasicAlertDialogOverrideScope {
+struct BasicAlertDialogArgs {
     on_dismiss_request: Rc<dyn Fn()>,
     modifier: Modifier,
     properties: DialogProperties,
     content: Rc<dyn Fn()>,
 }
-
-impl BasicAlertDialogOverrideScope {
-    /// What dismisses the dialog (Compose's `onDismissRequest`).
-    pub fn on_dismiss_request(&self) -> Rc<dyn Fn()> {
-        self.on_dismiss_request.clone()
-    }
-
-    /// The dialog's modifier (Compose's `modifier`).
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-
-    /// The dialog's properties (Compose's `properties`).
-    pub fn properties(&self) -> DialogProperties {
-        self.properties
-    }
-
-    /// The dialog's content (Compose's `content`).
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the basic alert dialogs below (Compose's experimental `LocalBasicAlertDialogOverride`):
-/// [`DefaultBasicAlertDialogOverride`] unless provided.
-pub static LocalBasicAlertDialogOverride: KompozitionLocal<Rc<dyn BasicAlertDialogOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultBasicAlertDialogOverride));
 
 /// A dialog of any content (Compose's deprecated experimental `AlertDialog(onDismissRequest, modifier, properties,
 /// content)`, replaced by [`BasicAlertDialog`]): a [`BasicAlertDialog`].
@@ -198,10 +154,9 @@ impl AlertDialogDefaults {
     /// An alert dialog's tonal elevation: none (Compose's `TonalElevation`).
     pub const TonalElevation: Dp = Dp(0.0);
 
-    /// An alert dialog's icon size: 24 dp (28 with the precision pointer sizing) (Compose's `IconSize`). (Compose
-    /// reads the sizing once, as its object is made; it is read as asked here: on the desktop it never changes.)
+    /// An alert dialog's icon size: 24 dp (Compose's `IconSize`; 1.6 dropped its precision pointer size).
     pub fn IconSize() -> Dp {
-        if precision_pointer() { Dp(28.0) } else { DialogTokens::IconSize }
+        DialogTokens::IconSize
     }
 }
 

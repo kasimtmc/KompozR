@@ -66,6 +66,8 @@ pub use kompoz_zoomable as zoomable;
 pub use kompoz_material_icons_extended as material_icons_extended;
 pub use kompoz_material_ripple as material_ripple;
 pub use kompoz_material3 as material3;
+// (stage 16 M3: material3 1.6's own ripple node, androidx.compose.material3.ripple)
+pub use kompoz_material3_ripple as material3_ripple;
 // (WP8: adaptive)
 pub use kompoz_material3_adaptive as material3_adaptive;
 pub use kompoz_material3_adaptive_navigation_suite as material3_adaptive_navigation_suite;

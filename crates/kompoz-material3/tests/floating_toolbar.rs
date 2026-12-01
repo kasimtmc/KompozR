@@ -35,7 +35,6 @@ tests!(
     vertical_nested_scroll_expands_and_collapses_by_its_thresholds,
     exit_always_moves_towards_its_direction_and_mirrors_right_to_left,
     an_offscreen_toolbar_takes_no_keyboard_focus,
-    floating_toolbar_overrides_make_the_toolbars_below,
     floating_toolbar_defaults_colors_and_values,
     // (M15's samples)
     expandable_horizontal_floating_toolbar_sample,
@@ -616,88 +615,6 @@ fn an_offscreen_toolbar_takes_no_keyboard_focus() {
     state.set_offset(0.0);
     rule.wait_for_idle();
     assert!(focus(&rule));
-}
-
-/// An override provided below makes the toolbars of its kind, given their arguments; the default override is what
-/// makes them otherwise (Compose's experimental component override API).
-fn floating_toolbar_overrides_make_the_toolbars_below() {
-    struct Plain(Rc<RefCell<Vec<String>>>);
-    impl HorizontalFloatingToolbarOverride for Plain {
-        #[track_caller]
-        fn HorizontalFloatingToolbar(&self, scope: &HorizontalFloatingToolbarOverrideScope) {
-            self.0.borrow_mut().push(format!(
-                "{} {:?} {}",
-                scope.is_expanded(),
-                scope.expanded_shadow_elevation(),
-                scope.leading_content().is_some()
-            ));
-            let content = scope.content();
-            kompozable_block!({
-                Row(modifier = scope.modifier(), content = move || content());
-            })
-        }
-    }
-    impl VerticalFloatingToolbarWithFabOverride for Plain {
-        #[track_caller]
-        fn VerticalFloatingToolbarWithFab(&self, scope: &VerticalFloatingToolbarWithFabOverrideScope) {
-            self.0.borrow_mut().push(format!(
-                "{} {}",
-                scope.floating_action_button_position(),
-                scope.colors() == scope.colors()
-            ));
-            let (fab, content) = (scope.floating_action_button(), scope.content());
-            kompozable_block!({
-                Column(
-                    modifier = scope.modifier(),
-                    content = move || {
-                        content();
-                        fab();
-                    },
-                );
-            })
-        }
-    }
-    let seen = Rc::new(RefCell::new(Vec::new()));
-    let rule = {
-        let seen = seen.clone();
-        KompozTestRule::new(kompozable_lambda!(move || {
-            let horizontal: Rc<dyn HorizontalFloatingToolbarOverride> = Rc::new(Plain(seen.clone()));
-            let vertical: Rc<dyn VerticalFloatingToolbarWithFabOverride> = Rc::new(Plain(seen.clone()));
-            KompozitionLocalProvider(
-                &[
-                    LocalHorizontalFloatingToolbarOverride.provides(horizontal),
-                    LocalVerticalToolbarWithFabOverride.provides(vertical),
-                ],
-                || {
-                    Column(
-                        content = || {
-                            HorizontalFloatingToolbar(
-                                false,
-                                modifier = Modifier.test_tag("yatay"),
-                                content = || Action("a"),
-                            );
-                            VerticalFloatingToolbarWithFab(
-                                true,
-                                || Action("fab"),
-                                modifier = Modifier.test_tag("dikey"),
-                                content = || Action("b"),
-                            );
-                            // Not overridden: the default.
-                            VerticalFloatingToolbar(
-                                true,
-                                modifier = Modifier.test_tag("öntanımlı"),
-                                content = || Action("c"),
-                            );
-                        },
-                    );
-                },
-            );
-        }))
-    };
-    assert_eq!(*seen.borrow(), ["false 0.dp false", "FloatingToolbarVerticalFabPosition.Bottom true"]);
-    assert!(same_rect(bounds(&rule, "yatay"), xywh(0.0, 0.0, 48.0, 48.0))); // the override's plain row
-    assert!(near(bounds(&rule, "fab").top, 48.0 + 48.0));
-    assert!(same_rect(bounds(&rule, "öntanımlı"), xywh(0.0, 144.0, 64.0, 64.0)));
 }
 
 /// FloatingToolbarDefaults' values from the tokens (M15), the colors (standard: surface container + primary container

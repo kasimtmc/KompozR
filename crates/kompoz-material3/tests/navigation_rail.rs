@@ -32,11 +32,10 @@ tests!(
     labels_shown_only_when_selected_come_in_with_the_indicator,
     navigation_rail_keeps_clear_of_its_insets_and_fills_the_height,
     navigation_rail_items_tell_accessibility_their_tab_role_and_selection,
-    navigation_rail_override_makes_the_rails_below,
     navigation_rail_item_colors_follow_the_tokens_and_copy,
     wide_navigation_rail_widens_and_puts_the_labels_after_the_icons,
     modal_wide_navigation_rail_opens_over_the_content_with_a_scrim,
-    wide_navigation_rail_defaults_colors_and_override,
+    wide_navigation_rail_defaults_and_colors,
     navigation_rail_samples,
     wide_navigation_rail_samples,
     modal_wide_navigation_rail_samples,
@@ -424,40 +423,6 @@ fn navigation_rail_items_tell_accessibility_their_tab_role_and_selection() {
     assert_eq!(rail.config().get(SemanticsProperties::IsTraversalGroup), Some(true));
 }
 
-/// An override drawing the rail as a plain column of its items under its header, tagged.
-struct TaggedRail;
-
-impl NavigationRailOverride for TaggedRail {
-    #[track_caller]
-    fn NavigationRail(&self, scope: &NavigationRailOverrideScope) {
-        let (header, content) = (scope.header(), scope.content());
-        let red = scope.container_color() == Color::Red;
-        kompozable_block!({
-            Column(
-                modifier = Modifier.test_tag("kendi"),
-                content = move || {
-                    Text(format!("{red}"));
-                    if let Some(header) = header.clone() {
-                        header();
-                    }
-                    content();
-                },
-            );
-        })
-    }
-}
-
-fn navigation_rail_override_makes_the_rails_below() {
-    let rule = KompozTestRule::new(kompozable_lambda!(|| {
-        KompozitionLocalProvider(&[LocalNavigationRailOverride.provides(Rc::new(TaggedRail))], || {
-            NavigationRail(container_color = Color::Red, header = slot(|| Text("baş")), content = || Text("öğeler"));
-        });
-    }));
-    rule.on_node_with_tag("kendi").assert_exists();
-    rule.on_node_with_text("true").assert_exists();
-    assert!(text_bounds(&rule, "öğeler").top > text_bounds(&rule, "baş").top);
-}
-
 fn navigation_rail_item_colors_follow_the_tokens_and_copy() {
     let colors = Rc::new(RefCell::new(Vec::new()));
     let scheme = Rc::new(Cell::new(light_color_scheme()));
@@ -721,41 +686,19 @@ fn modal_wide_navigation_rail_opens_over_the_content_with_a_scrim() {
     assert_eq!(state.current_value(), WideNavigationRailValue::Expanded);
 }
 
-/// An override drawing the wide rail as a plain column, tagged, telling whether its state is expanded.
-struct TaggedWideRail;
-
-impl WideNavigationRailOverride for TaggedWideRail {
-    #[track_caller]
-    fn WideNavigationRail(&self, scope: &WideNavigationRailOverrideScope) {
-        let (content, expanded) = (scope.content(), scope.state().target_value() == WideNavigationRailValue::Expanded);
-        kompozable_block!({
-            Column(
-                modifier = Modifier.test_tag("kendi"),
-                content = move || {
-                    Text(format!("açık: {expanded}"));
-                    content();
-                },
-            );
-        })
-    }
-}
-
-fn wide_navigation_rail_defaults_colors_and_override() {
+fn wide_navigation_rail_defaults_and_colors() {
+    // (material3 1.6 removed the override this test also checked)
     let colors = Rc::new(RefCell::new(Vec::new()));
     let item_colors = Rc::new(RefCell::new(Vec::new()));
     let paddings = Rc::new(RefCell::new(Vec::new()));
     let (c, ic, p) = (colors.clone(), item_colors.clone(), paddings.clone());
-    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+    let _rule = KompozTestRule::new(kompozable_lambda!(move || {
         c.borrow_mut().push(WideNavigationRailDefaults.colors());
         c.borrow_mut().push(WideNavigationRailDefaults.colors(container_color = Color::Black));
         ic.borrow_mut().push(WideNavigationRailItemDefaults.colors());
         ic.borrow_mut().push(WideNavigationRailItemDefaults.colors(unselected_text_color = Color::Red));
         p.borrow_mut().push(WideNavigationRailItemDefaults.indicator_padding(false));
         p.borrow_mut().push(WideNavigationRailItemDefaults.indicator_padding(true));
-        KompozitionLocalProvider(&[LocalWideNavigationRailOverride.provides(Rc::new(TaggedWideRail))], || {
-            let state = remember_wide_navigation_rail_state(WideNavigationRailValue::Expanded);
-            WideNavigationRail(state = Some(state), content = || Text("öğeler"));
-        });
     }));
     let cs = light_color_scheme();
     let colors = colors.borrow();
@@ -776,11 +719,6 @@ fn wide_navigation_rail_defaults_colors_and_override() {
     assert_eq!(colors[1].modal_container_color, cs.surface_container);
     // Compose's equals leaves the modal content color out.
     assert_eq!(colors[0], named_args!(colors[0].copy(modal_content_color = Color::Red)));
-    assert_eq!(
-        WideNavigationRailColors::without_modal_content_color(Color::Red, Color::Blue, Color::Green, Color::Black)
-            .modal_content_color,
-        Color::Blue
-    );
     let item_colors = item_colors.borrow();
     assert_eq!(item_colors[0].selected_indicator_color, cs.secondary_container);
     assert_eq!(item_colors[1].disabled_text_color, named_args!(Color::Red.copy(alpha = 0.38)));
@@ -792,10 +730,11 @@ fn wide_navigation_rail_defaults_colors_and_override() {
     assert_eq!(WideNavigationRailItemDefaults::icon_position_for(true), NavigationItemIconPosition::Start);
     assert_eq!(WideNavigationRailItemDefaults::icon_position_for(false), NavigationItemIconPosition::Top);
     assert_eq!(WideNavigationRailDefaults::ModalExpandedProperties, ModalWideNavigationRailProperties::default());
+    // (1.6: no padding at the bottom)
     assert_eq!(WideNavigationRailDefaults::ContentPadding().calculate_top_padding(), Dp(44.0));
-    // The override makes the rail.
-    rule.on_node_with_tag("kendi").assert_exists();
-    rule.on_node_with_text("açık: true").assert_exists();
+    assert_eq!(WideNavigationRailDefaults::ContentPadding().calculate_bottom_padding(), Dp(0.0));
+    // (1.6: a selected label beside its icon in the icon's color)
+    assert_eq!(item_colors[0].selected_text_color_start_icon_position, cs.on_secondary_container);
 }
 
 // ---- M15's NavigationRailSamples ------------------------------------------------------------------------------
@@ -1063,8 +1002,8 @@ fn wide_navigation_rail_samples() {
     assert!(near(centered, 200.0, 0.5), "{centered}");
     rule.on_node_with_text("Bottom").perform_click();
     rule.wait_for_idle();
-    // At the bottom of the room left (inside the 44 dp padding).
-    assert!(near(item_bounds(&rule, "Settings").bottom, 556.0, 0.5), "{:?}", item_bounds(&rule, "Settings"));
+    // At the bottom of the room left (1.6: no padding at the bottom).
+    assert!(near(item_bounds(&rule, "Settings").bottom, 600.0, 0.5), "{:?}", item_bounds(&rule, "Settings"));
     rule.on_node_with_text("Center").assert_exists();
 }
 

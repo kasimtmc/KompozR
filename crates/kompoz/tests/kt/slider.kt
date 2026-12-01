@@ -1,34 +1,34 @@
 // Material's sliders as Compose writes them: the slider half of the C++ Kompoz's Expressive source
-// (kompozable_tests.cpp expressive_buttons_and_sliders_as_compose_writes_them) as M15 accepts it, and material3 1.5's
+// (kompozable_tests.cpp expressive_buttons_and_sliders_as_compose_writes_them) as M15 accepts it (material3 1.6's API), and material3 1.6's
 // SliderSamples. (Waiting: VerticalSliderSample and VerticalCenteredSliderSample for a snapshot state of a Job, see
 // VerticalSliders.) SliderWithTrackIconsSample draws its icons with Painter's member extension `DrawScope.draw(size,
 // alpha, colorFilter)`, both receivers implicit: `with(painter) { draw(…) }` in a DrawScope lambda.
 
-// A slider's valueRange, its thumb slot with a Label, a track lambda; a RangeSlider's range value and steps;
-// rememberSliderState, rememberRangeSliderState; `price.start`, `.endInclusive`, `stars.value.roundToInt()`.
+// A slider's state with its trackRange, its thumb slot with a Label, a track lambda; a RangeSlider's range value and
+// steps; rememberSliderState, rememberRangeSliderState (1.6: the sliders take onValueChange, the states startValue,
+// endValue and trackRange); `price.start`, `.endInclusive`, `stars.value.roundToInt()`.
 @Composable
 fun ExpressiveSliders() {
     var bold by remember { mutableStateOf(false) }
-    var volume by remember { mutableStateOf(40f) }
+    val volume = rememberSliderState(value = 40f, trackRange = 0f..100f)
     var price by remember { mutableStateOf(200f..800f) }
     val source = remember { MutableInteractionSource() }
     var finished: Int? by remember { mutableStateOf(null) }
-    val stars = rememberSliderState(value = 3f, steps = 3, valueRange = 1f..5f)
-    val hours = rememberRangeSliderState(activeRangeStart = 9f, activeRangeEnd = 17f, steps = 23, valueRange = 0f..24f)
+    val stars = rememberSliderState(value = 3f, steps = 3, trackRange = 1f..5f)
+    val hours = rememberRangeSliderState(startValue = 9f, endValue = 17f, steps = 23, trackRange = 0f..24f)
     Column {
         Checkbox(checked = bold, onCheckedChange = { bold = it }, modifier = Modifier.testTag("kalın"))
         // (C++: `track = if (bold) { { s -> SliderDefaults.Track(s) } } else null`; M15's track isn't nullable, its
         // drawStopIndicator is: the lambda or null goes there.)
         Slider(
-            value = volume,
-            onValueChange = { volume = it },
+            state = volume,
+            onValueChange = { volume.value = it },
             modifier = Modifier.testTag("ses"),
             onValueChangeFinished = { finished = (finished ?: 0) + 1 },
-            valueRange = 0f..100f,
             interactionSource = source,
             thumb = { s ->
-                Label(label = { PlainTooltip { Text("%.0f".format(volume), modifier = Modifier.testTag("değer")) } }, interactionSource = source) {
-                    SliderDefaults.Thumb(interactionSource = source, sliderState = s)
+                Label(label = { PlainTooltip { Text("%.0f".format(s.value), modifier = Modifier.testTag("değer")) } }, interactionSource = source) {
+                    SliderDefaults.Thumb(interactionSource = source)
                 }
             },
             track = { s ->
@@ -39,42 +39,49 @@ fun ExpressiveSliders() {
             },
         )
         RangeSlider(value = price, onValueChange = { price = it }, modifier = Modifier.testTag("fiyat"), valueRange = 0f..1000f, steps = 19)
-        Slider(state = stars, modifier = Modifier.testTag("yıldız"))
+        Slider(state = stars, onValueChange = { stars.value = it }, modifier = Modifier.testTag("yıldız"))
         // (the track's overload by its first argument's type: a RangeSliderState's)
-        RangeSlider(state = hours, modifier = Modifier.testTag("saat"), track = { SliderDefaults.Track(it) })
+        RangeSlider(
+            state = hours,
+            onValueChange = { hours.startValue = it.start; hours.endValue = it.endInclusive },
+            modifier = Modifier.testTag("saat"),
+            track = { SliderDefaults.Track(it) },
+        )
         Text("bitti: ${finished ?: 0}")
         val inPrice = 500f in price
         Text(
             "${price.start.roundToInt()}–${price.endInclusive.roundToInt()} · ${stars.value.roundToInt()} · " +
-                "${hours.activeRangeEnd.roundToInt()} · ${volume.roundToInt()} · ${if (inPrice) "içinde" else "dışında"}"
+                "${hours.endValue.roundToInt()} · ${volume.value.roundToInt()} · ${if (inPrice) "içinde" else "dışında"}"
         )
     }
 }
 
 // material3's SliderSamples.
 
+@Sampled
 @Composable
 fun SliderSample() {
-    var sliderPosition by rememberSaveable { mutableStateOf(0f) }
+    val sliderState = rememberSliderState()
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-        Text(text = "%.2f".format(sliderPosition))
-        Slider(value = sliderPosition, onValueChange = { sliderPosition = it })
+        Text(text = "%.2f".format(sliderState.value))
+        Slider(state = sliderState, onValueChange = { sliderState.value = it })
     }
 }
 
+@Preview
 @Composable
 fun LegacySliderSample() {
-    var sliderPosition by rememberSaveable { mutableStateOf(0f) }
+    val sliderState = rememberSliderState()
     val interactionSource = remember { MutableInteractionSource() }
     val trackHeight = 4.dp
     val thumbSize = DpSize(20.dp, 20.dp)
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-        Text(text = "%.2f".format(sliderPosition))
+        Text(text = "%.2f".format(sliderState.value))
         Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             interactionSource = interactionSource,
             modifier = Modifier.requiredSizeIn(minWidth = thumbSize.width, minHeight = trackHeight),
-            value = sliderPosition,
-            onValueChange = { sliderPosition = it },
             thumb = {
                 val modifier =
                     Modifier.size(thumbSize)
@@ -99,6 +106,8 @@ fun LegacySliderSample() {
     }
 }
 
+@Preview
+@Sampled
 @Composable
 fun StepsSliderSample() {
     val sliderState =
@@ -106,28 +115,32 @@ fun StepsSliderSample() {
             // Only allow multiples of 10. Excluding the endpoints of `valueRange`,
             // there are 9 steps (10, 20, ..., 90).
             steps = 9,
-            valueRange = 0f..100f,
+            trackRange = 0f..100f,
+        )
+    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Text(text = "%.2f".format(sliderState.value))
+        Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             onValueChangeFinished = {
                 // launch some business logic update with the state you hold
                 // viewModel.updateSelectedSliderValue(sliderPosition)
             },
         )
-    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-        Text(text = "%.2f".format(sliderState.value))
-        Slider(state = sliderState)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Sampled
 @Composable
 fun SliderWithCustomThumbSample() {
-    var sliderPosition by rememberSaveable { mutableStateOf(0f) }
+    val sliderState = rememberSliderState(trackRange = 0f..100f)
     val interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         Slider(
-            value = sliderPosition,
-            onValueChange = { sliderPosition = it },
-            valueRange = 0f..100f,
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             interactionSource = interactionSource,
             onValueChangeFinished = {
                 // launch some business logic update with the state you hold
@@ -137,7 +150,7 @@ fun SliderWithCustomThumbSample() {
                 Label(
                     label = {
                         PlainTooltip(modifier = Modifier.sizeIn(45.dp, 25.dp).wrapContentWidth()) {
-                            Text("%.2f".format(sliderPosition))
+                            Text("%.2f".format(sliderState.value))
                         }
                     },
                     interactionSource = interactionSource,
@@ -154,23 +167,23 @@ fun SliderWithCustomThumbSample() {
     }
 }
 
+@Preview
+@Sampled
 @Composable
 fun SliderWithCustomTrackAndThumbSample() {
-    val sliderState =
-        rememberSliderState(
-            valueRange = 0f..100f,
-            onValueChangeFinished = {
-                // launch some business logic update with the state you hold
-                // viewModel.updateSelectedSliderValue(sliderPosition)
-            },
-        )
+    val sliderState = rememberSliderState(trackRange = 0f..100f)
     val interactionSource = remember { MutableInteractionSource() }
     val colors = SliderDefaults.colors(thumbColor = Color.Red, activeTrackColor = Color.Red)
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         Text(text = "%.2f".format(sliderState.value))
         Slider(
             state = sliderState,
+            onValueChange = { sliderState.value = it },
             interactionSource = interactionSource,
+            onValueChangeFinished = {
+                // launch some business logic update with the state you hold
+                // viewModel.updateSelectedSliderValue(sliderPosition)
+            },
             thumb = {
                 SliderDefaults.Thumb(interactionSource = interactionSource, colors = colors)
             },
@@ -179,17 +192,11 @@ fun SliderWithCustomTrackAndThumbSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Preview
+@Sampled
 @Composable
 fun SliderWithTrackIconsSample() {
-    val sliderState =
-        rememberSliderState(
-            valueRange = 0f..100f,
-            onValueChangeFinished = {
-                // launch some business logic update with the state you hold
-                // viewModel.updateSelectedSliderValue(sliderPosition)
-            },
-        )
+    val sliderState = rememberSliderState(trackRange = 0f..100f)
     val interactionSource = remember { MutableInteractionSource() }
     val startIcon = rememberVectorPainter(Icons.Filled.MusicNote)
     val endIcon = rememberVectorPainter(Icons.Filled.MusicOff)
@@ -197,7 +204,12 @@ fun SliderWithTrackIconsSample() {
         Text(text = "%.2f".format(sliderState.value))
         Slider(
             state = sliderState,
+            onValueChange = { sliderState.value = it },
             interactionSource = interactionSource,
+            onValueChangeFinished = {
+                // launch some business logic update with the state you hold
+                // viewModel.updateSelectedSliderValue(sliderPosition)
+            },
             track = {
                 val iconSize = DpSize(20.dp, 20.dp)
                 val iconPadding = 10.dp
@@ -260,29 +272,28 @@ fun SliderWithTrackIconsSample() {
     }
 }
 
+@Preview
+@Sampled
 @Composable
 fun CenteredSliderSample() {
-    val sliderState =
-        rememberSliderState(
-            valueRange = -50f..50f,
-            onValueChangeFinished = {
-                // launch some business logic update with the state you hold
-                // viewModel.updateSelectedSliderValue(sliderPosition)
-            },
-        )
+    val sliderState = rememberSliderState(trackRange = -50f..50f)
     val interactionSource = remember { MutableInteractionSource() }
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         Text(text = "%.2f".format(sliderState.value))
         Slider(
             state = sliderState,
+            onValueChange = { sliderState.value = it },
             interactionSource = interactionSource,
+            onValueChangeFinished = {
+                // launch some business logic update with the state you hold
+                // viewModel.updateSelectedSliderValue(sliderPosition)
+            },
             thumb = { SliderDefaults.Thumb(interactionSource = interactionSource) },
             track = { SliderDefaults.CenteredTrack(sliderState = sliderState) },
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Preview
 @Sampled
 @Composable
@@ -293,32 +304,12 @@ fun VerticalSliderSample() {
             // Only allow multiples of 10. Excluding the endpoints of `valueRange`,
             // there are 9 steps (10, 20, ..., 90).
             steps = 9,
-            valueRange = 0f..100f,
+            trackRange = 0f..100f,
         )
     val snapAnimationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     var currentValue by rememberSaveable { mutableFloatStateOf(sliderState.value) }
     var animateJob: Job? by remember { mutableStateOf(null) }
     sliderState.shouldAutoSnap = false
-    sliderState.onValueChange = { newValue ->
-        currentValue = newValue
-        // only update the sliderState instantly if dragging
-        if (sliderState.isDragging) {
-            animateJob?.cancel()
-            sliderState.value = newValue
-        }
-    }
-    sliderState.onValueChangeFinished = {
-        animateJob =
-            coroutineScope.launch {
-                animate(
-                    initialValue = sliderState.value,
-                    targetValue = currentValue,
-                    animationSpec = snapAnimationSpec,
-                ) { value, _ ->
-                    sliderState.value = value
-                }
-            }
-    }
     val interactionSource = remember { MutableInteractionSource() }
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         Text(
@@ -333,9 +324,28 @@ fun VerticalSliderSample() {
                     .align(Alignment.CenterHorizontally)
                     .progressSemantics(
                         currentValue,
-                        sliderState.valueRange.start..sliderState.valueRange.endInclusive,
+                        sliderState.trackRange.start..sliderState.trackRange.endInclusive,
                         sliderState.steps,
                     ),
+            onValueChange = { newValue ->
+                currentValue = newValue
+                // only update the sliderState instantly if dragging
+                if (sliderState.isDragging) {
+                    animateJob?.cancel()
+                    sliderState.value = newValue
+                }
+            },
+            onValueChangeFinished = {
+                animateJob = coroutineScope.launch {
+                    animate(
+                        initialValue = sliderState.value,
+                        targetValue = currentValue,
+                        animationSpec = snapAnimationSpec,
+                    ) { value, _ ->
+                        sliderState.value = value
+                    }
+                }
+            },
             interactionSource = interactionSource,
             track = {
                 SliderDefaults.Track(
@@ -344,12 +354,11 @@ fun VerticalSliderSample() {
                     trackCornerSize = 12.dp,
                 )
             },
-            reverseDirection = true,
+            topToBottom = false,
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Preview
 @Sampled
 @Composable
@@ -360,32 +369,12 @@ fun VerticalCenteredSliderSample() {
             // Only allow multiples of 10. Excluding the endpoints of `valueRange`,
             // there are 9 steps (10, 20, ..., 90).
             steps = 9,
-            valueRange = -50f..50f,
+            trackRange = -50f..50f,
         )
     val snapAnimationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     var currentValue by rememberSaveable { mutableFloatStateOf(sliderState.value) }
     var animateJob: Job? by remember { mutableStateOf(null) }
     sliderState.shouldAutoSnap = false
-    sliderState.onValueChange = { newValue ->
-        currentValue = newValue
-        // only update the sliderState instantly if dragging
-        if (sliderState.isDragging) {
-            animateJob?.cancel()
-            sliderState.value = newValue
-        }
-    }
-    sliderState.onValueChangeFinished = {
-        animateJob =
-            coroutineScope.launch {
-                animate(
-                    initialValue = sliderState.value,
-                    targetValue = currentValue,
-                    animationSpec = snapAnimationSpec,
-                ) { value, _ ->
-                    sliderState.value = value
-                }
-            }
-    }
     val interactionSource = remember { MutableInteractionSource() }
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         Text(
@@ -400,61 +389,82 @@ fun VerticalCenteredSliderSample() {
                     .align(Alignment.CenterHorizontally)
                     .progressSemantics(
                         currentValue,
-                        sliderState.valueRange.start..sliderState.valueRange.endInclusive,
+                        sliderState.trackRange.start..sliderState.trackRange.endInclusive,
                         sliderState.steps,
                     ),
+            onValueChange = { newValue ->
+                currentValue = newValue
+                // only update the sliderState instantly if dragging
+                if (sliderState.isDragging) {
+                    animateJob?.cancel()
+                    sliderState.value = newValue
+                }
+            },
+            onValueChangeFinished = {
+                animateJob = coroutineScope.launch {
+                    animate(
+                        initialValue = sliderState.value,
+                        targetValue = currentValue,
+                        animationSpec = snapAnimationSpec,
+                    ) { value, _ ->
+                        sliderState.value = value
+                    }
+                }
+            },
             interactionSource = interactionSource,
             track = { SliderDefaults.CenteredTrack(sliderState = sliderState) },
-            reverseDirection = true,
+            topToBottom = false,
         )
     }
 }
 
-
+@Preview
+@Sampled
 @Composable
 fun RangeSliderSample() {
-    val rangeSliderState =
-        rememberRangeSliderState(
-            0f,
-            100f,
-            valueRange = 0f..100f,
+    val rangeSliderState = rememberRangeSliderState(0f, 100f, trackRange = 0f..100f)
+    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        val rangeStart = "%.2f".format(rangeSliderState.startValue)
+        val rangeEnd = "%.2f".format(rangeSliderState.endValue)
+        Text(text = "$rangeStart .. $rangeEnd")
+        RangeSlider(
+            state = rangeSliderState,
+            onValueChange = {
+                rangeSliderState.startValue = it.start
+                rangeSliderState.endValue = it.endInclusive
+            },
             onValueChangeFinished = {
                 // launch some business logic update with the state you hold
                 // viewModel.updateSelectedSliderValue(sliderPosition)
             },
         )
-    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-        val rangeStart = "%.2f".format(rangeSliderState.activeRangeStart)
-        val rangeEnd = "%.2f".format(rangeSliderState.activeRangeEnd)
-        Text(text = "$rangeStart .. $rangeEnd")
-        RangeSlider(state = rangeSliderState)
     }
 }
 
+@Preview
 @Composable
 fun LegacyRangeSliderSample() {
-    val rangeSliderState =
-        rememberRangeSliderState(
-            0f,
-            100f,
-            valueRange = 0f..100f,
-            onValueChangeFinished = {
-                // launch some business logic update with the state you hold
-                // viewModel.updateSelectedSliderValue(sliderPosition)
-            },
-        )
+    val rangeSliderState = rememberRangeSliderState(0f, 100f, trackRange = 0f..100f)
     val startInteractionSource = remember { MutableInteractionSource() }
     val endInteractionSource = remember { MutableInteractionSource() }
     val trackHeight = 4.dp
     val thumbSize = DpSize(20.dp, 20.dp)
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-        val rangeStart = "%.2f".format(rangeSliderState.activeRangeStart)
-        val rangeEnd = "%.2f".format(rangeSliderState.activeRangeEnd)
+        val rangeStart = "%.2f".format(rangeSliderState.startValue)
+        val rangeEnd = "%.2f".format(rangeSliderState.endValue)
         Text(text = "$rangeStart .. $rangeEnd")
         RangeSlider(
             state = rangeSliderState,
-            startInteractionSource = startInteractionSource,
-            endInteractionSource = endInteractionSource,
+            onValueChange = {
+                rangeSliderState.startValue = it.start
+                rangeSliderState.endValue = it.endInclusive
+            },
+            startThumbInteractionSource = startInteractionSource,
+            endThumbInteractionSource = endInteractionSource,
+            onValueChangeFinished = {
+                // launch some business logic update with the state you hold
+                // viewModel.updateSelectedSliderValue(sliderPosition)
+            },
             modifier = Modifier.requiredSizeIn(minWidth = thumbSize.width, minHeight = trackHeight),
             startThumb = {
                 val modifier =
@@ -493,42 +503,43 @@ fun LegacyRangeSliderSample() {
     }
 }
 
+@Preview
+@Sampled
 @Composable
 fun StepRangeSliderSample() {
     val rangeSliderState =
         rememberRangeSliderState(
             0f,
             100f,
-            valueRange = 0f..100f,
-            onValueChangeFinished = {
-                // launch some business logic update with the state you hold
-                // viewModel.updateSelectedSliderValue(sliderPosition)
-            },
+            trackRange = 0f..100f,
             // Only allow multiples of 10. Excluding the endpoints of `valueRange`,
             // there are 9 steps (10, 20, ..., 90).
             steps = 9,
         )
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-        val rangeStart = rangeSliderState.activeRangeStart.roundToInt()
-        val rangeEnd = rangeSliderState.activeRangeEnd.roundToInt()
+        val rangeStart = rangeSliderState.startValue.roundToInt()
+        val rangeEnd = rangeSliderState.endValue.roundToInt()
         Text(text = "$rangeStart .. $rangeEnd")
-        RangeSlider(state = rangeSliderState)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun RangeSliderWithCustomComponents() {
-    val rangeSliderState =
-        rememberRangeSliderState(
-            0f,
-            100f,
-            valueRange = 0f..100f,
+        RangeSlider(
+            state = rangeSliderState,
+            onValueChange = {
+                rangeSliderState.startValue = it.start
+                rangeSliderState.endValue = it.endInclusive
+            },
             onValueChangeFinished = {
                 // launch some business logic update with the state you hold
                 // viewModel.updateSelectedSliderValue(sliderPosition)
             },
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Sampled
+@Composable
+fun RangeSliderWithCustomComponents() {
+    val rangeSliderState = rememberRangeSliderState(0f, 100f, trackRange = 0f..100f)
     val startInteractionSource = remember { MutableInteractionSource() }
     val endInteractionSource = remember { MutableInteractionSource() }
     val startThumbAndTrackColors =
@@ -537,13 +548,21 @@ fun RangeSliderWithCustomComponents() {
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         RangeSlider(
             state = rangeSliderState,
-            startInteractionSource = startInteractionSource,
-            endInteractionSource = endInteractionSource,
+            onValueChange = {
+                rangeSliderState.startValue = it.start
+                rangeSliderState.endValue = it.endInclusive
+            },
+            startThumbInteractionSource = startInteractionSource,
+            endThumbInteractionSource = endInteractionSource,
+            onValueChangeFinished = {
+                // launch some business logic update with the state you hold
+                // viewModel.updateSelectedSliderValue(sliderPosition)
+            },
             startThumb = {
                 Label(
                     label = {
                         PlainTooltip(modifier = Modifier.sizeIn(45.dp, 25.dp).wrapContentWidth()) {
-                            Text("%.2f".format(rangeSliderState.activeRangeStart))
+                            Text("%.2f".format(rangeSliderState.startValue))
                         }
                     },
                     interactionSource = startInteractionSource,
@@ -560,7 +579,7 @@ fun RangeSliderWithCustomComponents() {
                         PlainTooltip(
                             modifier = Modifier.requiredSize(45.dp, 25.dp).wrapContentWidth()
                         ) {
-                            Text("%.2f".format(rangeSliderState.activeRangeEnd))
+                            Text("%.2f".format(rangeSliderState.endValue))
                         }
                     },
                     interactionSource = endInteractionSource,

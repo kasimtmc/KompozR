@@ -25,7 +25,7 @@ const BoundedRippleExtraRadius: Dp = Dp(10.0);
 
 /// A ripple's animations (Compose's RippleAnimation): `origin` is where it was pressed (none: the middle, an
 /// unbounded one's), `radius` how far it spreads.
-pub(crate) struct RippleAnimation {
+pub struct RippleAnimation {
     origin: Cell<Option<Offset>>,
     radius: f32,
     bounded: bool,
@@ -40,7 +40,7 @@ pub(crate) struct RippleAnimation {
 }
 
 impl RippleAnimation {
-    pub(crate) fn new(origin: Option<Offset>, radius: f32, bounded: bool) -> RippleAnimation {
+    pub fn new(origin: Option<Offset>, radius: f32, bounded: bool) -> RippleAnimation {
         RippleAnimation {
             origin: Cell::new(origin),
             radius,
@@ -57,7 +57,7 @@ impl RippleAnimation {
     }
 
     /// Fades in and spreads, waits to be let go, fades out (Compose's `animate`).
-    pub(crate) async fn animate(self: Rc<Self>) {
+    pub async fn animate(self: Rc<Self>) {
         self.fade_in().await;
         self.finished_fading_in.set(true);
         SignalWait(self.finish_signal.clone()).await;
@@ -96,13 +96,13 @@ impl RippleAnimation {
     }
 
     /// Lets it go: it fades out once faded in (Compose's `finish`).
-    pub(crate) fn finish(&self) {
+    pub fn finish(&self) {
         self.finish_requested.set(true);
         self.finish_signal.complete();
     }
 
     /// Draws it in `color` (Compose's `DrawScope.draw`): clipped to the bounds when bounded.
-    pub(crate) fn draw(&self, scope: &mut DrawScope, color: Color) {
+    pub fn draw(&self, scope: &mut DrawScope, color: Color) {
         let size = scope.size();
         if self.start_radius.get().is_none() {
             self.start_radius.set(Some(get_ripple_start_radius(size)));
@@ -158,7 +158,7 @@ pub(crate) fn get_ripple_start_radius(size: Size) -> f32 {
 
 /// How far a ripple spreads: to the corners from the middle, and 10 dp further when bounded (Compose's
 /// `getRippleEndRadius`).
-pub(crate) fn get_ripple_end_radius(density: &Density, bounded: bool, size: Size) -> f32 {
+pub fn get_ripple_end_radius(density: &Density, bounded: bool, size: Size) -> f32 {
     let radius_covering_bounds = Offset::new(size.width, size.height).get_distance() / 2.0;
     if bounded { radius_covering_bounds + density.to_px(BoundedRippleExtraRadius) } else { radius_covering_bounds }
 }

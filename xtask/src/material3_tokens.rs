@@ -1,5 +1,5 @@
 //! `cargo xtask material3-tokens [--check]`: material3's design tokens (Compose's generated `tokens/*.kt`, every
-//! file of material3 1.5.0-alpha17's) converted to Rust, into `crates/kompoz-material3/src/tokens/` (committed): a
+//! file of material3 1.6.0-alpha01's) converted to Rust, into `crates/kompoz-material3/src/tokens/` (committed): a
 //! file a token object (`internal object ButtonSmallTokens { val ContainerHeight = 40.0.dp … }` → a unit struct
 //! with associated constants), the key enums (`ColorSchemeKeyTokens`, `ShapeKeyTokens`, `TypographyKeyTokens`,
 //! `MotionSchemeKeyTokens`) as Rust enums, `TypographyTokens` (a class of a font family) with its styles as methods,
@@ -23,7 +23,7 @@ use std::path::Path;
 const OUT: &str = "crates/kompoz-material3/src/tokens";
 const GROUP: &str = "androidx.compose.material3";
 const ARTIFACT: &str = "material3-android";
-pub const VERSION: &str = "1.5.0-alpha17";
+pub const VERSION: &str = "1.6.0-alpha01";
 const PREFIX: &str = "commonMain/androidx/compose/material3/tokens/";
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
@@ -242,6 +242,39 @@ fn parse_file(kotlin_name: &str, text: &str) -> Result<TokenFile, String> {
             kind: FileKind::Enum(entries),
         });
     }
+    // (since material3 1.6 the key tokens are an inline value class of an id and an object of its values,
+    // `val Background = ColorToken(0)`: an enum of the values in their ids' order, as the enum class they were)
+    if let Some(class) = code.find("internal value class ") {
+        let class_name: String = code[class + "internal value class ".len()..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        let at = code.find("internal object ").ok_or("a value class without its object")?;
+        let object: String = code[at + "internal object ".len()..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        let body = braces(&code[at..]).ok_or("an object without a body")?;
+        let mut entries = Vec::new();
+        for (name, expr) in vals(body)? {
+            let id = expr
+                .strip_prefix(&format!("{class_name}("))
+                .and_then(|e| e.strip_suffix(')'))
+                .and_then(|e| e.trim().parse::<usize>().ok())
+                .ok_or_else(|| format!("a key token `{name} = {expr}`"))?;
+            entries.push((id, name));
+        }
+        entries.sort();
+        if entries.iter().enumerate().any(|(i, (id, _))| *id != i) {
+            return Err(format!("{object}'s ids aren't 0..{}", entries.len()));
+        }
+        return Ok(TokenFile {
+            kotlin_name: object,
+            file_name: kotlin_name.to_string(),
+            version,
+            kind: FileKind::Enum(entries.into_iter().map(|(_, n)| n).collect()),
+        });
+    }
     if let Some(at) = code.find("internal object ") {
         let body = braces(&code[at..]).ok_or("an object without a body")?;
         let members = vals(body)?;
@@ -294,7 +327,9 @@ fn braces(s: &str) -> Option<&str> {
     None
 }
 
-/// The `val name = expr` (and `const val`) declarations of a body, in order, their expressions on one line.
+/// The `val name = expr` (and `const val`) declarations of a body, in order, their expressions on one line; since
+/// material3 1.6 also the getters the generator writes now (`inline val Name: Type get() = expr`,
+/// `val Name: Type inline get() = expr`), read as the vals they were.
 fn vals(body: &str) -> Result<Vec<(String, String)>, String> {
     let mut out = Vec::new();
     let mut rest = body;
@@ -303,15 +338,23 @@ fn vals(body: &str) -> Result<Vec<(String, String)>, String> {
         if rest.is_empty() {
             break;
         }
-        let decl = rest.strip_prefix("const ").unwrap_or(rest);
+        let decl = rest.strip_prefix("inline ").or_else(|| rest.strip_prefix("const ")).unwrap_or(rest);
         let Some(decl) = decl.strip_prefix("val ") else {
             return Err(format!("a declaration that isn't a val: `{}`", rest.lines().next().unwrap_or("")));
         };
         let eq = decl.find('=').ok_or("a val without a value")?;
-        let name = decl[..eq].trim();
-        if name.contains(':') {
-            return Err(format!("a typed val `{name}`"));
-        }
+        let head = decl[..eq].trim();
+        // (a getter: `Name: Type get()` or `Name: Type inline get()`, the type written by the generator)
+        let name = match head.split_once(':') {
+            Some((name, ty)) => {
+                let ty = ty.trim();
+                if ty.split_whitespace().last() != Some("get()") {
+                    return Err(format!("a typed val `{head}`"));
+                }
+                name.trim()
+            }
+            None => head,
+        };
         // (the value runs to the next declaration at depth 0)
         let value = &decl[eq + 1..];
         let mut depth = 0i32;
@@ -324,7 +367,11 @@ fn vals(body: &str) -> Result<Vec<(String, String)>, String> {
                 b')' => depth -= 1,
                 b'\n' if depth == 0 => {
                     let next = value[i..].trim_start();
-                    if next.starts_with("val ") || next.starts_with("const val ") || next.is_empty() {
+                    if next.starts_with("val ")
+                        || next.starts_with("const val ")
+                        || next.starts_with("inline val ")
+                        || next.is_empty()
+                    {
                         end = i;
                         break;
                     }

@@ -189,6 +189,7 @@ pub fn remember_standard_bottom_sheet_state(
         enabled_values = enabled_values,
         confirm_value_change = Memoized::new(confirm, id),
         initial_value = initial_value,
+        is_bottom_sheet_partially_expanded_deterministic_enabled = false,
     )
 }
 

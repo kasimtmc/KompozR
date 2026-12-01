@@ -7,7 +7,10 @@
 #![allow(deprecated)]
 
 use super::state::{RangeSliderState, SliderState};
-use super::{CornerSizeAlignmentLine, ThumbSize, ThumbTrackGapSize, TrackHeight, TrackInsideCornerSize};
+use super::{
+    CornerSizeAlignmentLine, InsetFocusRingPadding, ThumbSize, ThumbTrackGapSize, TrackHeight, TrackInsideCornerSize,
+    VerticalThumbSize, is_inset_focus_ring,
+};
 use crate::color_scheme::ColorScheme;
 use crate::material_theme::MaterialTheme;
 use crate::tokens::SliderTokens;
@@ -25,10 +28,10 @@ use kompoz_graphics::{
 use kompoz_runtime::{
     KotlinProperties, kompozable, kompozable_block, mutable_state_list_of, named, named_args, remember,
 };
-use kompoz_ui::Modifier;
 use kompoz_ui::draw::{DrawScope, PointMode};
 use kompoz_ui::layout::AlignmentLine;
 use kompoz_ui::platform::PointerIcon;
+use kompoz_ui::{Alignment, Modifier};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -95,29 +98,24 @@ impl SliderDefaults {
         })
     }
 
-    /// The thumb of a slider of `slider_state` (Compose's Expressive `SliderDefaults.Thumb(interactionSource,
-    /// sliderState, …)`): as [`Thumb`](Self::Thumb), lying across a vertical slider (half as tall while held).
+    /// The thumb of a slider standing up or not (Compose's `SliderDefaults.Thumb(interactionSource, isVertical, …)`,
+    /// 1.6's in place of the Expressive `Thumb(interactionSource, sliderState, …)`, now hidden): as
+    /// [`Thumb`](Self::Thumb), lying across a vertical slider (`is_vertical`: by default 44 by 4 dp, half as tall
+    /// while held).
     ///
-    /// Kotlin: `Thumb(interactionSource: MutableInteractionSource, sliderState: SliderState)`
+    /// Kotlin: `Thumb(interactionSource: MutableInteractionSource, isVertical: Boolean, modifier: Modifier = Modifier, colors: SliderColors = colors(), enabled: Boolean = true, thumbSize: DpSize = if (isVertical) VerticalThumbSize else ThumbSize)`
     #[track_caller]
-    pub fn StateThumb(
+    pub fn OrientedThumb(
         &self,
         interaction_source: MutableInteractionSource,
-        slider_state: SliderState,
+        is_vertical: bool,
         #[default(Modifier)] modifier: Modifier,
         #[default(SliderDefaults.colors())] colors: SliderColors,
         #[default(true)] enabled: bool,
-        #[default(ThumbSize)] thumb_size: DpSize,
+        #[default(if *is_vertical { VerticalThumbSize } else { ThumbSize })] thumb_size: DpSize,
     ) {
         kompozable_block!({
-            Thumb(
-                interaction_source,
-                modifier,
-                colors,
-                enabled,
-                thumb_size,
-                slider_state.orientation() == Orientation::Vertical,
-            );
+            Thumb(interaction_source, modifier, colors, enabled, thumb_size, is_vertical);
         })
     }
 
@@ -465,6 +463,9 @@ fn TrackImpl(
     let active_track_color = colors.track_color(enabled, true);
     let inactive_tick_color = colors.tick_color(enabled, false);
     let active_tick_color = colors.tick_color(enabled, true);
+    // (1.6: a focused thumb's inset focus ring widens its gaps)
+    let focus_padding =
+        if is_inset_focus_ring() && slider_state.is_focused() { InsetFocusRingPadding } else { Dp(0.0) };
     let vertical = slider_state.orientation() == Orientation::Vertical;
     let sized = if vertical {
         let m = modifier.width(TrackHeight).fill_max_height();
@@ -503,19 +504,27 @@ fn TrackImpl(
             } else {
                 d.to_px(track_corner_size)
             };
+            // A centered track's thumb has its gap on the side of the middle it is on (both at the middle).
+            let fraction = slider_state.coerced_value_as_fraction();
+            let (is_thumb_before_center, is_thumb_after_center) = (fraction < 0.5, fraction > 0.5);
+            let thumb_width = d.to_dp(slider_state.thumb_width() as f32);
+            let thumb_height = d.to_dp(slider_state.thumb_height() as f32);
+            let start_side = is_centered && !is_thumb_after_center;
+            let end_side = !is_centered || !is_thumb_before_center;
             let track = TrackDrawing {
                 tick_fractions: slider_state.tick_fractions(),
                 active_range_start: 0.0,
-                active_range_end: slider_state.coerced_value_as_fraction(),
+                active_range_end: fraction,
                 inactive_track_color,
                 active_track_color,
                 inactive_tick_color,
                 active_tick_color,
-                start_thumb_width: Dp(0.0),
-                start_thumb_height: Dp(0.0),
-                end_thumb_width: d.to_dp(slider_state.thumb_width() as f32),
-                end_thumb_height: d.to_dp(slider_state.thumb_height() as f32),
-                thumb_track_gap_size,
+                start_thumb_width: if start_side { thumb_width } else { Dp(0.0) },
+                start_thumb_height: if start_side { thumb_height } else { Dp(0.0) },
+                end_thumb_width: if end_side { thumb_width } else { Dp(0.0) },
+                end_thumb_height: if end_side { thumb_height } else { Dp(0.0) },
+                start_thumb_track_gap_size: if is_centered { thumb_track_gap_size + focus_padding } else { Dp(0.0) },
+                end_thumb_track_gap_size: thumb_track_gap_size + focus_padding,
                 track_inside_corner_size,
                 track_corner_size: d.to_dp(corner_size),
                 draw_stop_indicator: draw_stop_indicator.as_ref(),
@@ -548,6 +557,11 @@ fn RangeTrackImpl(
     let active_track_color = colors.track_color(enabled, true);
     let inactive_tick_color = colors.tick_color(enabled, false);
     let active_tick_color = colors.tick_color(enabled, true);
+    let is_inset_focus_ring = is_inset_focus_ring();
+    let start_focus_padding =
+        if is_inset_focus_ring && range_slider_state.is_start_focused() { InsetFocusRingPadding } else { Dp(0.0) };
+    let end_focus_padding =
+        if is_inset_focus_ring && range_slider_state.is_end_focused() { InsetFocusRingPadding } else { Dp(0.0) };
     Canvas(
         modifier.fill_max_width().height(TrackHeight).layout(move |scope, measurable, constraints| {
             let placeable = measurable.measure(constraints);
@@ -566,8 +580,8 @@ fn RangeTrackImpl(
             let state = &range_slider_state;
             let track = TrackDrawing {
                 tick_fractions: state.tick_fractions(),
-                active_range_start: state.coerced_active_range_start_as_fraction(),
-                active_range_end: state.coerced_active_range_end_as_fraction(),
+                active_range_start: state.coerced_start_value_as_fraction(),
+                active_range_end: state.coerced_end_value_as_fraction(),
                 inactive_track_color,
                 active_track_color,
                 inactive_tick_color,
@@ -576,7 +590,8 @@ fn RangeTrackImpl(
                 start_thumb_height: d.to_dp(state.start_thumb_height()),
                 end_thumb_width: d.to_dp(state.end_thumb_width()),
                 end_thumb_height: d.to_dp(state.end_thumb_height()),
-                thumb_track_gap_size,
+                start_thumb_track_gap_size: thumb_track_gap_size + start_focus_padding,
+                end_thumb_track_gap_size: thumb_track_gap_size + end_focus_padding,
                 track_inside_corner_size,
                 track_corner_size: d.to_dp(corner_size),
                 draw_stop_indicator: draw_stop_indicator.as_ref(),
@@ -604,7 +619,8 @@ struct TrackDrawing<'a> {
     start_thumb_height: Dp,
     end_thumb_width: Dp,
     end_thumb_height: Dp,
-    thumb_track_gap_size: Dp,
+    start_thumb_track_gap_size: Dp,
+    end_thumb_track_gap_size: Dp,
     track_inside_corner_size: Dp,
     track_corner_size: Dp,
     draw_stop_indicator: Option<&'a DrawStopIndicator>,
@@ -648,16 +664,16 @@ fn draw_track(d: &mut DrawScope, t: &TrackDrawing) {
     };
 
     let inside_corner_size = d.to_px(t.track_inside_corner_size);
+    // (1.6: each side's gap of its own; a gap of 0 none)
+    let (start_thumb_size, end_thumb_size) =
+        if is_vertical { (t.start_thumb_height, t.end_thumb_height) } else { (t.start_thumb_width, t.end_thumb_width) };
     let mut start_gap = 0.0f32;
     let mut end_gap = 0.0f32;
-    if t.thumb_track_gap_size > Dp(0.0) {
-        if is_vertical {
-            start_gap = d.to_px(t.start_thumb_height) / 2.0 + d.to_px(t.thumb_track_gap_size);
-            end_gap = d.to_px(t.end_thumb_height) / 2.0 + d.to_px(t.thumb_track_gap_size);
-        } else {
-            start_gap = d.to_px(t.start_thumb_width) / 2.0 + d.to_px(t.thumb_track_gap_size);
-            end_gap = d.to_px(t.end_thumb_width) / 2.0 + d.to_px(t.thumb_track_gap_size);
-        }
+    if t.start_thumb_track_gap_size > Dp(0.0) {
+        start_gap = d.to_px(start_thumb_size) / 2.0 + d.to_px(t.start_thumb_track_gap_size);
+    }
+    if t.end_thumb_track_gap_size > Dp(0.0) {
+        end_gap = d.to_px(end_thumb_size) / 2.0 + d.to_px(t.end_thumb_track_gap_size);
     }
     let center_axis = if is_vertical { center.y } else { center.x };
 
@@ -796,9 +812,20 @@ fn draw_track(d: &mut DrawScope, t: &TrackDrawing) {
     let start = slider_start + corner_size;
     let end = slider_end - corner_size;
     let active_track = (active_track_start, active_track_end);
-    let tick_center_gap = (center_axis - end_gap, center_axis + end_gap);
+    // (1.6: a centered track's gaps are the thumb's side's: the start gap before the middle, the end one past it)
+    let tick_center_gap = if t.is_centered {
+        let gap = if slider_value_end > center_axis { start_gap } else { end_gap };
+        (center_axis - gap, center_axis + gap)
+    } else {
+        (0.0, 0.0)
+    };
     let tick_start_gap = (slider_value_start - start_gap, slider_value_start + start_gap);
-    let tick_end_gap = (slider_value_end - end_gap, slider_value_end + end_gap);
+    let tick_end_gap = if t.is_centered {
+        let gap = if slider_value_end > center_axis { end_gap } else { start_gap };
+        (slider_value_end - gap, slider_value_end + gap)
+    } else {
+        (slider_value_end - end_gap, slider_value_end + end_gap)
+    };
     for (index, &tick) in tick_fractions.iter().enumerate() {
         // skip ticks that fall on the stop indicator
         if t.draw_stop_indicator.is_some() {
@@ -867,9 +894,9 @@ fn draw_track_path(
 // ---------------------------------------------------------------------------------------------------------------
 // The thumb
 
-/// The thumb (Compose's private `Thumb`): a bar of `thumb_size`, half as thick while its source says it is
-/// pressed, focused or dragged (Compose's list of those interactions, by their identities); hoverable, a hand over
-/// it.
+/// The thumb (Compose's private `ThumbContent`): a box of `thumb_size`, hoverable, a hand over it, holding in its
+/// middle the bar, of `thumb_size` too but half as thick while its source says it is pressed, focused or dragged
+/// (Compose's list of those interactions, by their identities).
 #[kompozable]
 fn Thumb(
     interaction_source: MutableInteractionSource,
@@ -920,12 +947,15 @@ fn Thumb(
     } else {
         thumb_size
     };
-    Spacer(
-        modifier
-            .size_dp(size)
-            .hoverable(interaction_source)
-            .pointer_hover_icon(PointerIcon::Hand)
-            .background(colors.thumb_color_of(enabled), SliderTokens::HandleShape.value()),
+    // (1.6: the hover and the hand take the whole thumb size, the held bar thinner in its middle)
+    Box(
+        modifier = modifier.size_dp(thumb_size).hoverable(interaction_source).pointer_hover_icon(PointerIcon::Hand),
+        content_alignment = Alignment::Center,
+        content = move || {
+            Spacer(
+                Modifier.size_dp(size).background(colors.thumb_color_of(enabled), SliderTokens::HandleShape.value()),
+            );
+        },
     );
 }
 

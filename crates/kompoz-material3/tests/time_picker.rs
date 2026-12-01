@@ -1,4 +1,4 @@
-//! Material's time pickers as Compose's material3 (1.5.0-alpha17) has them, with Compose for desktop's actuals: the
+//! Material's time pickers as Compose's material3 (1.6.0-alpha01) has them, with Compose for desktop's actuals: the
 //! C++ Kompoz's time picker tests by name (kompoz_tests.cpp), Compose's behaviour (the state and what is typed, 12-
 //! and 24-hour clocks, the input's validity and errors, the colors, the layouts for the window, the dial's keys,
 //! semantics and descriptions, the texts of the platform's language, the dialog and its defaults), and the M15
@@ -46,6 +46,11 @@ tests!(
     time_picker_sample,
     time_input_sample,
     time_picker_switchable_sample,
+    time_picker_states_save_the_selection_and_hold_twelve_hour_halves,
+    time_picker_vibrant_defaults_and_shapes,
+    time_scroll_follows_and_sets_the_time,
+    vibrant_time_picker_dialog_and_scroll_mode,
+    scroll_field_goes_round_its_options,
 );
 
 // ---- Helpers ---------------------------------------------------------------------------------------------------
@@ -269,11 +274,11 @@ fn time_picker_twelve_hour_clock() {
     assert_eq!(state.hour(), 12);
 }
 
-/// The C++'s time input, in M15's ways: what is typed is what the state holds as typed (`hourInput`, `minuteInput`):
-/// a number up to 99 is taken, an hour over 23 flagged an error (the C++ dropped it for its last digit), a third
-/// digit at the end is an error (a reject haptic; the C++ started the field over with it), a digit typed at the
-/// start of a full field starts it over (Compose's `text.length == 3 && selection.start == 1`), an emptied field
-/// sets 0 (the C++ kept the time), what isn't a number is dropped. The fields' "Saat"/"Dakika" are their supporting
+/// The C++'s time input in Compose 1.6's ways (its input transformation): what is typed is what the state holds
+/// as typed (`hourInput`, `minuteInput`): a number up to 99 is taken, an hour over 23 flagged an error (the C++
+/// dropped it for its last digit), a digit typed into a full field starts it over with that digit, more than two
+/// digits at once are an error (a reject haptic), an emptied field sets 0 (the C++ kept the time), what isn't a
+/// number is refused; two digits of an hour move on to the minute. The fields' "Saat"/"Dakika" are their supporting
 /// texts (no semantics, as Compose's: found among the drawn texts).
 fn time_input_types_hours_and_minutes() {
     let cell = state_cell();
@@ -297,48 +302,50 @@ fn time_input_types_hours_and_minutes() {
     assert!(texts.contains(&"Saat".to_string()) && texts.contains(&"Dakika".to_string()), "{texts:?}");
     let hour_field = || rule.on_node_with_content_description("saat");
     let minute_field = || rule.on_node_with_content_description("dakika");
-    let retype = |field: kompoz_test::SemanticsNodeInteraction, typed: &str| {
-        field.perform_click();
-        rule.wait_for_idle();
-        key(&rule, Key::MoveEnd);
-        key(&rule, Key::Backspace);
-        key(&rule, Key::Backspace);
-        type_text(&rule, typed);
-    };
-    retype(hour_field(), "14");
-    assert_eq!(state.hour(), 14);
-    type_text(&rule, "7"); // "147": a third digit is an error
-    assert_eq!(state.hour(), 14);
-    assert_eq!(haptics.feedbacks.borrow().as_slice(), &[HapticFeedbackType::Reject]);
-    key(&rule, Key::MoveHome);
-    type_text(&rule, "7"); // "714" typed at the start: the field starts over
+    // The hour field has the focus, its caret at its start (1.6's text field state): a digit typed into its two
+    // starts it over; two digits are a whole hour, on to the minute.
+    hour_field().assert_text_equals(&["09"]);
+    type_text(&rule, "1");
+    assert_eq!((state.hour(), state.selection()), (1, TimePickerSelectionMode::Hour));
+    hour_field().assert_text_equals(&["1"]);
+    type_text(&rule, "4");
+    settle(&rule);
+    assert_eq!((state.hour(), state.selection()), (14, TimePickerSelectionMode::Minute));
+    // Back to the hour by its box: a digit typed at the end of the two starts it over with that digit.
+    rule.on_node_with_content_description("Saat seçin").perform_click();
+    settle(&rule);
+    assert_eq!(state.selection(), TimePickerSelectionMode::Hour);
+    type_text(&rule, "7");
     assert_eq!(state.hour(), 7);
     hour_field().assert_text_equals(&["7"]);
-    type_text(&rule, "5"); // 75 isn't an hour: taken as typed, flagged
-    assert_eq!((state.hour(), state.hour_input()), (7, 75));
+    type_text(&rule, "5"); // 75 isn't an hour: taken as typed, flagged, staying on the hour
+    assert_eq!((state.hour(), state.hour_input(), state.selection()), (7, 75, TimePickerSelectionMode::Hour));
     assert!(!state.is_hour_input_valid());
     assert!(drawn(&rule).contains("Saat 0-23 arasında olmalıdır"), "{}", drawn(&rule));
     key(&rule, Key::Backspace);
     assert_eq!((state.hour(), state.hour_input()), (7, 7));
+    // More than two digits at once: refused as an error.
+    type_text(&rule, "123");
+    assert_eq!(state.hour(), 7);
+    hour_field().assert_text_equals(&["7"]);
+    assert_eq!(haptics.feedbacks.borrow().as_slice(), &[HapticFeedbackType::Reject]);
     // On to the minutes by their box: the hour's box shows it in full.
     rule.on_node_with_content_description("Dakikayı seçin").perform_click();
     settle(&rule);
     assert_eq!(state.selection(), TimePickerSelectionMode::Minute);
     assert!(exists_text(&rule, "07"));
-    retype(minute_field(), "45");
-    assert_eq!(state.minute(), 45);
-    type_text(&rule, "9"); // "459": an error
-    assert_eq!(state.minute(), 45);
+    minute_field().assert_text_equals(&["30"]);
+    key(&rule, Key::MoveEnd);
     key(&rule, Key::Backspace);
     key(&rule, Key::Backspace); // emptied: the minute is 0
     assert_eq!(state.minute(), 0);
     minute_field().assert_text_equals(&[""]);
-    type_text(&rule, "x"); // not a number: dropped
+    type_text(&rule, "x"); // not a number: refused
     assert_eq!(state.minute(), 0);
     minute_field().assert_text_equals(&[""]);
-    type_text(&rule, "7");
-    assert_eq!(state.minute(), 7);
-    minute_field().assert_text_equals(&["7"]);
+    type_text(&rule, "45");
+    assert_eq!(state.minute(), 45);
+    minute_field().assert_text_equals(&["45"]);
 }
 
 /// The C++'s dialog: a title, the buttons, a mode toggle of the app's own switching between the dial and the input
@@ -526,10 +533,9 @@ fn time_picker_states_take_the_locales_clock_and_are_saved() {
         s.set_minute(42);
         s.set_is24hour(false);
         rule.wait_for_idle();
-        rule.on_node_with_content_description("for hour").perform_click();
-        rule.wait_for_idle();
-        key(&rule, Key::MoveEnd);
-        key(&rule, Key::Backspace);
+        // (the hour field has the focus, its caret at its start: emptied, the afternoon's 12)
+        key(&rule, Key::Delete);
+        key(&rule, Key::Delete);
         rule.host().save_state()
     };
     let (shown, cell) = (mutable_state_of(false), state_cell());
@@ -539,8 +545,8 @@ fn time_picker_states_take_the_locales_clock_and_are_saved() {
     rule.wait_for_idle();
     let s = state_of(&cell);
     assert_eq!((s.hour(), s.minute(), s.is24hour()), (12, 42, false));
-    // (what the hour field held, "0": its value is saved apart from the state)
-    rule.on_node_with_content_description("for hour").assert_text_equals(&["0"]);
+    // (what the hour field held, nothing: its value is saved apart from the state)
+    rule.on_node_with_content_description("for hour").assert_text_equals(&[""]);
 }
 
 type ColorsCell = Rc<RefCell<Option<TimePickerColors>>>;
@@ -554,7 +560,7 @@ fn time_picker_colors_come_from_the_scheme_and_copy_what_is_given() {
         *c.borrow_mut() = Some(TimePickerDefaults.colors());
         let mine = TimePickerDefaults.colors(
             time_selector_selected_content_color = Color::hex(0x123456),
-            time_selector_unselected_content_color = Color::hex(0x654321),
+            time_selector_content_color = Color::hex(0x654321),
             period_selector_selected_content_color = Color::hex(0x00AA00),
             clock_dial_color = red,
         );
@@ -573,9 +579,10 @@ fn time_picker_colors_come_from_the_scheme_and_copy_what_is_given() {
         cs.outline,
         cs.on_primary,
         cs.on_surface,
-        cs.tertiary_container,
-        Color::Transparent,
-        cs.on_tertiary_container,
+        // (1.6's updated AM/PM toggle, on by default: the primary container, the lowest surface container)
+        cs.primary_container,
+        cs.surface_container_lowest,
+        cs.on_primary_container,
         cs.on_surface_variant,
         cs.primary_container,
         cs.surface_container_highest,
@@ -698,12 +705,14 @@ fn time_picker_parts_tell_accessibility_what_they_are() {
     state.set_selection(TimePickerSelectionMode::Hour);
     settle(&rule);
     assert!(exists_dial(&rule, "13 hours") && exists_dial(&rule, "0 hours"));
-    assert_eq!(index("13 hours"), Some(13.0));
+    // (1.6: the inner ring's after the outer ring's twelve, from 13)
+    assert_eq!(index("13 hours"), Some(14.0));
     assert!(exists_dial(&rule, "9 hours"));
 }
 
-/// Out of touch mode the dial's numbers take the focus: the arrows move it on (down, right) and back (up, left),
-/// Enter picks the number (at once: a snap).
+/// Out of touch mode the dial's numbers take the focus once a box was activated (1.6): the selected number takes
+/// it, the arrows move it on (down, right) and back (up, left), Enter picks the number (at once: a snap; from the
+/// keyboard it stays on the hours), Tab leaves the dial for the minute box.
 fn dial_numbers_take_keys_out_of_touch_mode() {
     let cell = state_cell();
     let c = cell.clone();
@@ -714,17 +723,26 @@ fn dial_numbers_take_keys_out_of_touch_mode() {
     }));
     let state = state_of(&cell);
     key(&rule, Key::Tab); // keyboard mode
+    // Not focusable until a box is activated.
     dial(&rule, "3 o'clock").request_focus();
     rule.wait_for_idle();
-    dial(&rule, "3 o'clock").assert_is_focused();
-    key(&rule, Key::DirectionDown);
-    dial(&rule, "4 o'clock").assert_is_focused();
-    key(&rule, Key::DirectionLeft);
-    dial(&rule, "3 o'clock").assert_is_focused();
+    dial(&rule, "3 o'clock").assert_is_not_focused();
+    rule.on_node_with_content_description("Select hour").request_focus();
+    rule.wait_for_idle();
     key(&rule, Key::Enter);
     settle(&rule);
-    assert_eq!(state.hour(), 3);
-    assert_eq!(state.selection(), TimePickerSelectionMode::Minute);
+    dial(&rule, "9 o'clock").assert_is_focused();
+    key(&rule, Key::DirectionDown);
+    dial(&rule, "10 o'clock").assert_is_focused();
+    key(&rule, Key::DirectionDown);
+    dial(&rule, "11 o'clock").assert_is_focused();
+    key(&rule, Key::DirectionLeft);
+    dial(&rule, "10 o'clock").assert_is_focused();
+    key(&rule, Key::Enter);
+    settle(&rule);
+    assert_eq!((state.hour(), state.selection()), (10, TimePickerSelectionMode::Hour));
+    key(&rule, Key::Tab);
+    rule.on_node_with_content_description("Select minutes").assert_is_focused();
 }
 
 /// A 12-hour clock's input: an hour over 1 moves on to the minute; the hour typed is in the half of the day the
@@ -738,17 +756,8 @@ fn time_input_on_a_twelve_hour_clock_moves_on_and_flags_errors() {
         TimeInput(s);
     }));
     let state = state_of(&cell);
-    let retype = |typed: &str| {
-        rule.on_node_with_content_description("for hour").perform_click();
-        rule.wait_for_idle();
-        key(&rule, Key::MoveEnd);
-        key(&rule, Key::Backspace);
-        key(&rule, Key::Backspace);
-        if !typed.is_empty() {
-            type_text(&rule, typed);
-        }
-    };
-    retype("3");
+    // The hour field has the focus, its caret at its start: a digit from 2 is a whole hour of a 12-hour clock.
+    type_text(&rule, "3");
     settle(&rule);
     assert_eq!((state.hour(), state.selection()), (3, TimePickerSelectionMode::Minute));
     rule.on_node_with_text("PM").perform_click();
@@ -757,10 +766,15 @@ fn time_input_on_a_twelve_hour_clock_moves_on_and_flags_errors() {
     assert!(exists_text(&rule, "03"));
     rule.on_node_with_content_description("Select hour").perform_click();
     settle(&rule);
-    retype("");
+    // (the field set again from the state, its caret at its start)
+    rule.on_node_with_content_description("for hour").assert_text_equals(&["03"]);
+    key(&rule, Key::Delete);
+    key(&rule, Key::Delete);
     assert_eq!(state.hour(), 12); // emptied, in the afternoon
-    type_text(&rule, "13");
-    assert_eq!((state.hour(), state.hour_input()), (12, 25));
+    type_text(&rule, "1");
+    assert_eq!((state.hour(), state.selection()), (13, TimePickerSelectionMode::Hour));
+    type_text(&rule, "3"); // "13" in the afternoon is 25: an error
+    assert_eq!((state.hour(), state.hour_input()), (13, 25));
     assert!(!state.is_input_valid());
     assert!(drawn_has(&rule, "Hour must be 1–12"), "{}", drawn(&rule));
 }
@@ -995,17 +1009,11 @@ fn time_input_sample() {
     rule.on_node_with_text("Set Time").perform_click();
     rule.wait_for_idle();
     assert!(exists_text(&rule, "Enter Time"));
-    rule.on_node_with_content_description("for hour").perform_click();
-    rule.wait_for_idle();
-    key(&rule, Key::MoveEnd);
-    key(&rule, Key::Backspace);
-    key(&rule, Key::Backspace);
+    // (the hour field has the focus, its caret at its start: "7" starts it over and is a whole hour)
     type_text(&rule, "7"); // on to the minute
     settle(&rule);
-    key(&rule, Key::MoveEnd);
-    key(&rule, Key::Backspace);
-    key(&rule, Key::Backspace);
-    type_text(&rule, "45");
+    type_text(&rule, "4");
+    type_text(&rule, "5");
     rule.on_node_with_text("Ok").perform_click();
     rule.wait_for_idle();
     assert!(exists_text(&rule, "Entered time: 07:45 AM"), "{}", drawn(&rule));
@@ -1082,4 +1090,253 @@ fn time_picker_switchable_sample() {
     rule.on_node_with_text("Ok").perform_click();
     rule.wait_for_idle();
     assert!(exists_text(&rule, "Entered time: 12:00 AM"), "{}", drawn(&rule));
+}
+
+// ---- material3 1.6 -----------------------------------------------------------------------------------------------
+
+/// 1.6's states: the selection is saved and restored, a 12-hour clock's hour typed is valid only in its half of the
+/// day, the factory takes the selection to start on; setting the time (not only typing it) turns the dial.
+fn time_picker_states_save_the_selection_and_hold_twelve_hour_halves() {
+    let s = TimePickerStateWithSelection(21, 5, false, TimePickerSelectionMode::Minute);
+    assert_eq!(s.selection(), TimePickerSelectionMode::Minute);
+    // In the afternoon the hours typed are 12..=23; 9 isn't one.
+    s.set_hour_input(9);
+    assert_eq!((s.hour(), s.hour_input()), (21, 9));
+    assert!(!s.is_hour_input_valid());
+    s.set_hour_input(13);
+    assert_eq!((s.hour(), s.hour_input()), (13, 13));
+    // A 24-hour clock takes any.
+    s.set_is24hour(true);
+    s.set_hour_input(9);
+    assert_eq!(s.hour(), 9);
+
+    let bytes = {
+        let (shown, cell) = (mutable_state_of(true), state_cell());
+        let rule = KompozTestRule::new(saved_time_input(&shown, &cell));
+        state_of(&cell).set_selection(TimePickerSelectionMode::Minute);
+        rule.wait_for_idle();
+        rule.host().save_state()
+    };
+    let (shown, cell) = (mutable_state_of(false), state_cell());
+    let rule = KompozTestRule::new(saved_time_input(&shown, &cell));
+    rule.host().restore_state(&bytes);
+    shown.set(true);
+    rule.wait_for_idle();
+    assert_eq!(state_of(&cell).selection(), TimePickerSelectionMode::Minute);
+
+    // The dial follows the time set from outside: the selector over the new hour.
+    let cell = state_cell();
+    let c = cell.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let s = remember_time_picker_state(initial_hour = 9, initial_minute = 30, is_24_hour = false);
+        *c.borrow_mut() = Some(s.clone());
+        TimePicker(s, layout_type = TimePickerLayoutType::Vertical);
+    }));
+    state_of(&cell).set_hour(4);
+    settle(&rule);
+    assert_eq!(selected(&rule, "4 o'clock"), Some(true));
+    assert_eq!(selected(&rule, "9 o'clock"), Some(false));
+}
+
+type VibrantCell = Rc<RefCell<Option<(TimePickerColors, TimeInputColors, TimeInputColors, TimePickerShapes)>>>;
+
+/// The vibrant defaults (Compose's `vibrantColors()`, `TimeInputDefaults`, `shapes()`), the input's text field colors,
+/// the flag's old toggle, and a vibrant picker's look: larger fields, the selected one outlined in the primary color.
+fn time_picker_vibrant_defaults_and_shapes() {
+    let cs = light_color_scheme();
+    let cell: VibrantCell = Rc::new(RefCell::new(None));
+    let c = cell.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            *c.borrow_mut() = Some((
+                TimePickerDefaults.vibrant_colors(),
+                TimeInputDefaults.colors(),
+                TimeInputDefaults.vibrant_colors(),
+                TimePickerDefaults.shapes(),
+            ));
+            ShapedTimePicker(
+                remember_time_picker_state(initial_hour = 9, initial_minute = 30, is_24_hour = false),
+                TimePickerDefaults.shapes(),
+                layout_type = TimePickerLayoutType::Vertical,
+            );
+        }),
+        IntSize::new(500, 900),
+    );
+    let (vibrant, input, vibrant_input, shapes) = cell.borrow().clone().unwrap();
+    assert_eq!(
+        (vibrant.clock_dial_color, vibrant.container_color, vibrant.time_selector_selected_content_color),
+        (cs.surface_container_lowest, cs.surface_container, cs.primary)
+    );
+    assert_eq!(
+        (vibrant.period_selector_container_color, vibrant.time_selector_content_color),
+        (cs.surface_container_lowest, cs.on_surface)
+    );
+    // The input's fields: outlined text fields of the time selector tokens' colors.
+    assert_eq!(input.time_text_field_colors.focused_container_color, cs.primary_container);
+    assert_eq!(input.time_text_field_colors.unfocused_container_color, cs.surface_container_highest);
+    assert_eq!(input.time_text_field_colors.focused_indicator_color, cs.outline);
+    assert_eq!(vibrant_input.time_text_field_colors.focused_indicator_color, cs.primary);
+    assert_eq!(vibrant_input.time_text_field_colors.unfocused_indicator_color, Color::Transparent);
+    assert_eq!(vibrant_input.container_color, cs.surface_container);
+    let copied = named_args!(vibrant_input.copy(container_color = Color::Unspecified, time_text_field_colors = None));
+    assert_eq!(copied, vibrant_input);
+    assert_eq!(shapes, named_args!(shapes.copy(time_field_shape = None)));
+    // The vibrant boxes: 100 by 120 dp, AM beside them; the selected one outlined in the primary color.
+    let hour = described(&rule, "Select hour");
+    assert!(near(hour.width(), 100.0, 0.5) && near(hour.height(), 120.0, 0.5), "{hour:?}");
+    let am = text_bounds(&rule, "AM");
+    assert!(am.left > hour.right, "{am:?}");
+    let canvas = rule.draw();
+    assert!(canvas.rect_colors.contains(&cs.primary));
+
+    // The flag off: the old toggle's colors (transparent, the tertiary container's).
+    ComposeMaterial3Flags::set_is_updated_timepicker_toggle_enabled(false);
+    let old: ColorsCell = Rc::new(RefCell::new(None));
+    let o = old.clone();
+    let _rule = KompozTestRule::new(kompozable_lambda!(move || {
+        *o.borrow_mut() = Some(TimePickerDefaults.colors());
+    }));
+    ComposeMaterial3Flags::set_is_updated_timepicker_toggle_enabled(true);
+    let old = old.borrow().unwrap();
+    assert_eq!(
+        (old.period_selector_container_color, old.period_selector_selected_container_color),
+        (Color::Transparent, cs.tertiary_container)
+    );
+}
+
+/// The scroll input: its wheels say the time; scrolled with the keys they set the state's time, and the time set
+/// elsewhere scrolls them; with a toggle, the side column holds AM, PM and it, the wheels 136 dp tall.
+fn time_scroll_follows_and_sets_the_time() {
+    let cell = state_cell();
+    let c = cell.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let s = remember_time_picker_state(initial_hour = 9, initial_minute = 30, is_24_hour = false);
+            *c.borrow_mut() = Some(s.clone());
+            Column(
+                content = move || {
+                    TimeScroll(s.clone(), TimePickerDefaults.shapes());
+                    ToggleTimeScroll(
+                        s.clone(),
+                        TimePickerDefaults.shapes(),
+                        toggle = || Text("toggle", modifier = Modifier.test_tag("toggle")),
+                    );
+                },
+            );
+        }),
+        IntSize::new(500, 900),
+    );
+    let state = state_of(&cell);
+    let wheel = |index: usize, of: &str| rule.on_all_nodes_with_content_description(of).get(index);
+    let description = |index: usize, of: &str| {
+        wheel(index, of).fetch_semantics_node().config().get(SemanticsProperties::StateDescription)
+    };
+    assert_eq!(description(0, "Select hour").as_deref(), Some("9 o'clock"));
+    assert_eq!(description(0, "Select minutes").as_deref(), Some("30 minutes"));
+    wheel(0, "Select minutes").request_focus();
+    rule.wait_for_idle();
+    key(&rule, Key::DirectionDown);
+    settle(&rule);
+    assert_eq!(state.minute(), 31);
+    assert_eq!(description(1, "Select minutes").as_deref(), Some("31 minutes"));
+    state.set_hour(16);
+    settle(&rule);
+    assert_eq!(description(0, "Select hour").as_deref(), Some("4 o'clock"));
+    // The side column: AM and PM over the toggle; a wheel 136 dp tall beside it.
+    let pm = rule.on_all_nodes_with_text("PM").get(1).get_unclipped_bounds_in_root();
+    let toggle = rule.on_node_with_tag("toggle").get_unclipped_bounds_in_root();
+    assert!(toggle.top > pm.bottom, "{pm:?} {toggle:?}");
+    let side = wheel(1, "Select hour").get_unclipped_bounds_in_root();
+    assert!(near(side.height(), 136.0, 0.5) && near(side.width(), 100.0, 0.5), "{side:?}");
+}
+
+/// The vibrant dialog: no title of its own, the content above the buttons; its defaults (the surface container, the
+/// extra large corners); the scroll mode's title and toggle.
+fn vibrant_time_picker_dialog_and_scroll_mode() {
+    let cs = light_color_scheme();
+    let defaults: DialogDefaults = Rc::new(RefCell::new(None));
+    let d = defaults.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            *d.borrow_mut() =
+                Some((TimePickerDialogDefaults.vibrant_shape(), TimePickerDialogDefaults.vibrant_container_color()));
+            let mode = remember(|| mutable_state_of(TimePickerDisplayMode::Scroll));
+            let m = mode.clone();
+            VibrantTimePickerDialog(
+                || {},
+                || TextButton(|| {}, content = || Text("OK")),
+                mode_toggle_button = Some(Rc::new(move || {
+                    let m2 = m.clone();
+                    TimePickerDialogDefaults.ScrollDisplayModeToggle(
+                        move || {
+                            m2.set(if m2.get() == TimePickerDisplayMode::Scroll {
+                                TimePickerDisplayMode::Input
+                            } else {
+                                TimePickerDisplayMode::Scroll
+                            })
+                        },
+                        m.get(),
+                    );
+                })),
+                content = move || {
+                    TimePickerDialogDefaults.Title(mode.get(), modifier = Modifier.test_tag("title"));
+                    Box(modifier = Modifier.size_wh(Dp(200.0), Dp(100.0)).test_tag("content"));
+                },
+            );
+        }),
+        IntSize::new(600, 800),
+    );
+    let (shape, color) = defaults.borrow().clone().unwrap();
+    assert_eq!(color, cs.surface_container);
+    assert!(shape == (std::sync::Arc::new(ShapeDefaults::ExtraLarge()) as std::sync::Arc<dyn Shape>));
+    rule.on_node_with_text("Select time").assert_exists();
+    let title = rule.on_node_with_tag("title").get_unclipped_bounds_in_root();
+    let ok = text_bounds(&rule, "OK");
+    let content = rule.on_node_with_tag("content").get_unclipped_bounds_in_root();
+    assert!(ok.top >= content.bottom + 12.0 && content.top >= title.bottom, "{title:?} {content:?} {ok:?}");
+    rule.on_node_with_content_description("Switch to text input mode").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Enter Time").assert_exists();
+    rule.on_node_with_content_description("Switch to scroll mode for the time input.").assert_exists();
+    assert_eq!(format!("{}", TimePickerDisplayMode::Scroll), "Scroll");
+}
+
+/// ScrollField itself: its state goes round its options from the index given; `selected_option =` and the target
+/// follow; its colors' defaults and copy.
+fn scroll_field_goes_round_its_options() {
+    let cs = light_color_scheme();
+    type FieldCell = Rc<RefCell<Option<(ScrollFieldState, ScrollFieldColors)>>>;
+    let cell: FieldCell = Rc::new(RefCell::new(None));
+    let c = cell.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let state = remember_scroll_field_state(5, index = 3);
+        *c.borrow_mut() = Some((state.clone(), ScrollFieldDefaults.colors()));
+        ScrollField(
+            state,
+            Some("Five".to_string()),
+            modifier = Modifier.size_wh(Dp(100.0), ScrollFieldDefaults::ScrollFieldHeight),
+        );
+    }));
+    let (state, colors) = cell.borrow().clone().unwrap();
+    assert_eq!((state.item_count(), state.selected_option(), state.target_option()), (5, 3, 3));
+    let wheel = || rule.on_node_with_content_description("Five");
+    assert_eq!(
+        wheel().fetch_semantics_node().config().get(SemanticsProperties::StateDescription).as_deref(),
+        Some("3")
+    );
+    wheel().request_focus();
+    rule.wait_for_idle();
+    key(&rule, Key::DirectionDown);
+    settle(&rule);
+    key(&rule, Key::DirectionDown);
+    settle(&rule);
+    assert_eq!(state.selected_option(), 0); // round past the last
+    state.set_selected_option(4);
+    rule.wait_for_idle();
+    assert_eq!(state.selected_option(), 4);
+    assert_eq!(
+        (colors.container_color, colors.content_color, colors.selected_content_color),
+        (cs.surface_container_lowest, cs.outline, cs.on_surface)
+    );
+    assert_eq!(named_args!(colors.copy(content_color = Color::Unspecified)), colors);
 }

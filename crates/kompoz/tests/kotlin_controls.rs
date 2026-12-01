@@ -186,7 +186,7 @@ fn expressive_sliders() {
 }
 
 fn slider_samples() {
-    // SliderSample, LegacySliderSample (a 20 dp thumb with its own ripple, a 4 dp track without gaps or stop
+    // SliderSample, LegacySliderSample (a 20 dp thumb box with its own ripple, its bar 4 dp, a 4 dp track without gaps or stop
     // indicators), StepsSliderSample, SliderWithCustomTrackAndThumbSample (red), CenteredSliderSample.
     let rule = KompozTestRule::new(SliderSample);
     rule.on_node_with_text("0.00").assert_exists();
@@ -198,7 +198,8 @@ fn slider_samples() {
 
     let rule = KompozTestRule::new(LegacySliderSample);
     let canvas = rule.draw();
-    assert!(canvas.rects.iter().any(|r| r.width() == 20.0 && r.height() == 20.0), "{:?}", canvas.rects);
+    // (1.6's thumb: its bar, 4 dp, in the middle of its box, which the sample's 20 dp size makes 20 by 20)
+    assert!(canvas.rects.iter().any(|r| r.width() == 4.0 && r.height() == 20.0), "{:?}", canvas.rects);
     assert!(canvas.paths.iter().any(|p| p.height() == 4.0 && p.width() > 100.0));
     set_progress(
         rule.on_node_with(kompoz::test::SemanticsMatcher::key_is_defined(SemanticsActions::SetProgress), false),
@@ -353,7 +354,7 @@ fn vertical_sliders() {
 }
 
 fn range_slider_samples() {
-    // RangeSliderSample, LegacyRangeSliderSample (20 dp thumbs, a 4 dp track), StepRangeSliderSample.
+    // RangeSliderSample, LegacyRangeSliderSample (20 dp thumb boxes, their bars 4 dp; a 4 dp track), StepRangeSliderSample.
     let rule = KompozTestRule::new(RangeSliderSample);
     rule.on_node_with_text("0.00 .. 100.00").assert_exists();
     set_progress(rule.on_node_with_content_description("Range start"), 25.0);
@@ -361,7 +362,7 @@ fn range_slider_samples() {
 
     let rule = KompozTestRule::new(LegacyRangeSliderSample);
     let canvas = rule.draw();
-    assert_eq!(canvas.rects.iter().filter(|r| r.width() == 20.0 && r.height() == 20.0).count(), 2);
+    assert_eq!(canvas.rects.iter().filter(|r| r.width() == 4.0 && r.height() == 20.0).count(), 2);
     set_progress(rule.on_node_with_content_description("Range end"), 60.0);
     rule.on_node_with_text("0.00 .. 60.00").assert_exists();
 

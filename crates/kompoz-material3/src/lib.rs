@@ -52,6 +52,8 @@ mod interactive_component_size;
 mod time_format;
 mod time_picker;
 mod time_picker_dialog;
+// (stage 16: material3 1.6's time picker scroll mode)
+mod scroll_field;
 mod top_app_bar_defaults;
 // (WP5: sheets)
 mod bottom_sheet_scaffold;
@@ -169,11 +171,18 @@ pub use floating_action_button::{
     TextIconMediumExtendedFloatingActionButton, TextIconSmallExtendedFloatingActionButton,
 };
 // (WP6: time pickers)
-pub use time_picker::{
-    TimeInput, TimePicker, TimePickerColors, TimePickerDefaults, TimePickerLayoutType, TimePickerSelectionMode,
-    TimePickerState, TimePickerStateExt, remember_time_picker_state,
+pub use scroll_field::{
+    ScrollField, ScrollFieldColors, ScrollFieldDefaults, ScrollFieldState, remember_scroll_field_state,
 };
-pub use time_picker_dialog::{TimePickerDialog, TimePickerDialogDefaults, TimePickerDisplayMode};
+pub use time_picker::{
+    ShapedTimeInput, ShapedTimePicker, TimeInput, TimeInputColors, TimeInputDefaults, TimePicker, TimePickerColors,
+    TimePickerDefaults, TimePickerLayoutType, TimePickerSelectionMode, TimePickerShapes, TimePickerState,
+    TimePickerStateExt, TimePickerStateWithSelection, TimeScroll, ToggleTimeInput, ToggleTimeScroll,
+    remember_time_picker_state,
+};
+pub use time_picker_dialog::{
+    TimePickerDialog, TimePickerDialogDefaults, TimePickerDisplayMode, VibrantTimePickerDialog,
+};
 // (WP1a: icon buttons — IconButton, IconButtonDefaults)
 pub use icon_button::{
     FilledIconButton, FilledIconButtonWithShapes, FilledIconToggleButton, FilledIconToggleButtonWithShapes,
@@ -188,10 +197,7 @@ pub use icon_button_defaults::{IconButtonDefaults, IconButtonWidthOption};
 // (WP5: dialogs)
 #[allow(deprecated)]
 pub use alert_dialog::AlertDialogWithContent;
-pub use alert_dialog::{
-    AlertDialog, AlertDialogDefaults, BasicAlertDialog, BasicAlertDialogOverride, BasicAlertDialogOverrideScope,
-    DefaultBasicAlertDialogOverride, LocalBasicAlertDialogOverride,
-};
+pub use alert_dialog::{AlertDialog, AlertDialogDefaults, BasicAlertDialog};
 // (WP1a: containers — Card, Chip, Badge)
 pub use badge::{Badge, BadgeDefaults, BadgedBox};
 pub use card::{
@@ -255,20 +261,16 @@ pub use motion_scheme::{AnyTypeAnimationSpec, AnyTypeSpec, MotionScheme, MotionS
 pub use outlined_text_field::{OutlinedTextField, StringOutlinedTextField, ValueOutlinedTextField};
 // (WP4b: bar — NavigationBar, NavigationItem, ShortNavigationBar)
 pub use navigation_bar::{
-    DefaultNavigationBarOverride, LocalNavigationBarOverride, NavigationBar, NavigationBarDefaults, NavigationBarItem,
-    NavigationBarItemColors, NavigationBarItemDefaults, NavigationBarOverride, NavigationBarOverrideScope,
+    NavigationBar, NavigationBarDefaults, NavigationBarItem, NavigationBarItemColors, NavigationBarItemDefaults,
 };
 pub use navigation_item::{NavigationItemColors, NavigationItemIconPosition};
 pub use short_navigation_bar::{
-    DefaultShortNavigationBarOverride, LocalShortNavigationBarOverride, ShortNavigationBar,
-    ShortNavigationBarArrangement, ShortNavigationBarDefaults, ShortNavigationBarItem, ShortNavigationBarItemDefaults,
-    ShortNavigationBarOverride, ShortNavigationBarOverrideScope,
+    ShortNavigationBar, ShortNavigationBarArrangement, ShortNavigationBarDefaults, ShortNavigationBarItem,
+    ShortNavigationBarItemDefaults,
 };
 // (WP4b: rail — NavigationRail)
 pub use navigation_rail::{
-    DefaultNavigationRailOverride, LocalNavigationRailOverride, NavigationRail, NavigationRailDefaults,
-    NavigationRailItem, NavigationRailItemColors, NavigationRailItemDefaults, NavigationRailOverride,
-    NavigationRailOverrideScope,
+    NavigationRail, NavigationRailDefaults, NavigationRailItem, NavigationRailItemColors, NavigationRailItemDefaults,
 };
 // (WP4b: rail — WideNavigationRailState)
 pub use wide_navigation_rail_state::{
@@ -276,13 +278,9 @@ pub use wide_navigation_rail_state::{
 };
 // (WP4b: rail — WideNavigationRail, ModalWideNavigationRail)
 #[allow(deprecated)]
-pub use wide_navigation_rail::ModalWideNavigationRailDefaults;
 pub use wide_navigation_rail::{
-    DefaultModalWideNavigationRailOverride, DefaultWideNavigationRailOverride, LocalModalWideNavigationRailOverride,
-    LocalWideNavigationRailOverride, ModalWideNavigationRail, ModalWideNavigationRailOverride,
-    ModalWideNavigationRailOverrideScope, ModalWideNavigationRailProperties, WideNavigationRail,
-    WideNavigationRailColors, WideNavigationRailDefaults, WideNavigationRailItem, WideNavigationRailItemDefaults,
-    WideNavigationRailOverride, WideNavigationRailOverrideScope,
+    ModalWideNavigationRail, ModalWideNavigationRailProperties, WideNavigationRail, WideNavigationRailColors,
+    WideNavigationRailDefaults, WideNavigationRailItem, WideNavigationRailItemDefaults,
 };
 // (WP4b: drawer — NavigationDrawer)
 pub use navigation_drawer::{
@@ -291,7 +289,6 @@ pub use navigation_drawer::{
     NavigationDrawerItem, NavigationDrawerItemColors, NavigationDrawerItemDefaults, PermanentDrawerSheet,
     PermanentNavigationDrawer, remember_drawer_state,
 };
-pub use precision_pointer::should_use_precision_pointer_component_sizing;
 pub use progress_indicator::{
     CircularProgressIndicator, DrawStopIndicatorLambda, IndeterminateCircularProgressIndicator,
     IndeterminateLinearProgressIndicator, LinearProgressIndicator, ProgressIndicatorDefaults,
@@ -299,7 +296,10 @@ pub use progress_indicator::{
 #[allow(deprecated)]
 pub use progress_indicator::{FloatCircularProgressIndicator, FloatLinearProgressIndicator};
 pub use radio_button::{RadioButton, RadioButtonColors, RadioButtonDefaults};
-pub use ripples::{LocalRippleConfiguration, RippleConfiguration, RippleDefaults, ripple, ripple_color_producer};
+pub use ripples::{
+    LocalRippleConfiguration, LocalRippleThemeConfiguration, RippleConfiguration, RippleConfigurationFocus,
+    RippleDefaults, RippleThemeConfiguration, RippleThemeConfigurationFocus, ripple, ripple_color_producer,
+};
 // (WP4a: scaffold)
 pub use scaffold::{FabPosition, Scaffold, ScaffoldDefaults};
 pub use scrim::{Scrim, ScrimDefaults};
@@ -327,10 +327,10 @@ pub use segmented_button::{
 pub use shapes::{ShapeDefaults, Shapes};
 #[allow(deprecated)]
 pub use slider::SliderPositions;
+#[allow(deprecated)]
 pub use slider::{
     DrawStopIndicator, DrawTick, RangeSlider, RangeSliderState, Slider, SliderColors, SliderDefaults, SliderState,
-    SlotRangeSlider, SlotSlider, StateRangeSlider, StateSlider, VerticalSlider, remember_range_slider_state,
-    remember_slider_state,
+    StateRangeSlider, StateSlider, VerticalSlider, remember_range_slider_state, remember_slider_state,
 };
 pub use surface::{ClickableSurface, LocalAbsoluteTonalElevation, SelectableSurface, Surface, ToggleableSurface};
 // (WP5: swipe to dismiss)
@@ -409,26 +409,17 @@ pub use bottom_app_bar::{
 
 // (WP4a: toolbar — FloatingToolbar.kt)
 pub use floating_toolbar::{
-    DefaultHorizontalFloatingToolbarOverride, DefaultHorizontalFloatingToolbarWithFabOverride,
-    DefaultVerticalFloatingToolbarOverride, DefaultVerticalFloatingToolbarWithFabOverride,
     ExitAlwaysFloatingToolbarScrollBehavior, FloatingToolbarColors, FloatingToolbarDefaults,
     FloatingToolbarDefaultsModifiers, FloatingToolbarExitDirection, FloatingToolbarHorizontalFabPosition,
     FloatingToolbarScrollBehavior, FloatingToolbarState, FloatingToolbarVerticalFabPosition, HorizontalFloatingToolbar,
-    HorizontalFloatingToolbarOverride, HorizontalFloatingToolbarOverrideScope, HorizontalFloatingToolbarWithFab,
-    HorizontalFloatingToolbarWithFabOverride, HorizontalFloatingToolbarWithFabOverrideScope,
-    LocalHorizontalFloatingToolbarOverride, LocalHorizontalFloatingToolbarWithFabOverride,
-    LocalVerticalToolbarOverride, LocalVerticalToolbarWithFabOverride, VerticalFloatingToolbar,
-    VerticalFloatingToolbarOverride, VerticalFloatingToolbarOverrideScope, VerticalFloatingToolbarWithFab,
-    VerticalFloatingToolbarWithFabOverride, VerticalFloatingToolbarWithFabOverrideScope,
+    HorizontalFloatingToolbarWithFab, VerticalFloatingToolbar, VerticalFloatingToolbarWithFab,
     remember_floating_toolbar_state,
 };
 
 // (WP4a: top app bars — TopAppBar & co, TopAppBarDefaults, TopAppBarState, the scroll behaviors, the overrides)
 pub use app_bar::{
-    CenterAlignedTopAppBar, DefaultSingleRowTopAppBarOverride, DefaultTwoRowsTopAppBarOverride, LargeFlexibleTopAppBar,
-    LargeTopAppBar, LocalSingleRowTopAppBarOverride, LocalTwoRowsTopAppBarOverride, MediumFlexibleTopAppBar,
-    MediumTopAppBar, SingleRowTopAppBarOverride, SingleRowTopAppBarOverrideScope, TopAppBar, TopAppBarWithSubtitle,
-    TwoRowsTopAppBar, TwoRowsTopAppBarOverride, TwoRowsTopAppBarOverrideScope,
+    CenterAlignedTopAppBar, LargeFlexibleTopAppBar, LargeTopAppBar, MediumFlexibleTopAppBar, MediumTopAppBar,
+    TopAppBar, TopAppBarWithSubtitle, TwoRowsTopAppBar,
 };
 pub use top_app_bar_defaults::{
     TopAppBarColors, TopAppBarDefaults, TopAppBarScrollBehavior, TopAppBarState, remember_top_app_bar_state,

@@ -140,7 +140,25 @@ fn top_of(rule: &KompozTestRule, tag: &str) -> f32 {
 
 // ---- ModalBottomSheet ----------------------------------------------------------------------------------------------
 
+/// material3 1.6's deterministic partial expansion (half the sheet, at most half the room) turned off while it lives:
+/// the tests written for the half-the-room anchor of a sheet taller than half its room.
+struct LegacyPartialExpansion;
+
+impl LegacyPartialExpansion {
+    fn new() -> LegacyPartialExpansion {
+        ComposeMaterial3Flags::set_is_bottom_sheet_partially_expanded_deterministic_enabled(false);
+        LegacyPartialExpansion
+    }
+}
+
+impl Drop for LegacyPartialExpansion {
+    fn drop(&mut self) {
+        ComposeMaterial3Flags::set_is_bottom_sheet_partially_expanded_deterministic_enabled(true);
+    }
+}
+
 fn bottom_sheet_slides_in_and_closes_by_scrim_drag_and_back() {
+    let _legacy = LegacyPartialExpansion::new();
     let open = mutable_state_of(false);
     let dismissed = Rc::new(Cell::new(0));
     let rule = {
@@ -554,6 +572,7 @@ fn half_open_sheet_expands_before_its_list_scrolls() {
 }
 
 fn bottom_sheet_moves_with_what_its_list_leaves() {
+    let _legacy = LegacyPartialExpansion::new();
     let open = mutable_state_of(true);
     let list = LazyListState::new(0, 0);
     let l = list.clone();

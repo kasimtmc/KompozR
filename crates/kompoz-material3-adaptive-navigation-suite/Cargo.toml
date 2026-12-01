@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-material3-adaptive-navigation-suite"
-description = "KompozR's Material 3 navigation suite (androidx.compose.material3:material3-adaptive-navigation-suite 1.5.0-alpha17): a scaffold whose navigation is a bar, a rail or a drawer to suit the window"
+description = "KompozR's Material 3 navigation suite (androidx.compose.material3:material3-adaptive-navigation-suite 1.6.0-alpha01): a scaffold whose navigation is a bar, a rail or a drawer to suit the window"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

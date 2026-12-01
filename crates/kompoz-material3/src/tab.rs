@@ -12,10 +12,14 @@ use crate::tokens::{MotionSchemeKeyTokens, PrimaryNavigationTabTokens};
 use kompoz_animation::{FiniteAnimationSpec, Segment, update_transition};
 use kompoz_foundation::interaction::MutableInteractionSource;
 use kompoz_foundation::prelude::*;
+use kompoz_graphics::Constraints;
 use kompoz_graphics::{Color, Density, Dp, TextUnit, TextUnitType};
 use kompoz_runtime::{KompozitionLocalProvider, kompozable, named_args};
 use kompoz_text::TextAlign;
-use kompoz_ui::layout::{FirstBaseline, LastBaseline, Layout, Placeable, PlacementScope, measure_policy};
+use kompoz_ui::layout::{
+    FirstBaseline, IntrinsicMeasurable, IntrinsicMeasureScope, LastBaseline, Layout, Measurable, MeasurePolicy,
+    MeasureResult, MeasureScope, Placeable, PlacementScope,
+};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::{Alignment, Modifier};
 use std::rc::Rc;
@@ -187,10 +191,11 @@ fn TabTransition(active_color: Color, inactive_color: Color, selected: bool, con
 
 /// A tab's text and icon laid out by the text's baselines (Compose's private `TabBaselineLayout`): each alone
 /// centered in a tab of 48 dp (or what it needs), both in one of 72 dp with the text's last baseline a set distance
-/// above the indicator and the icon 20 sp above its first baseline.
+/// above the indicator and the icon 20 sp above its first baseline. Its intrinsic sizes are its own (1.6's
+/// `TabBaselineLayoutMeasurePolicy`): the wider child's widths, the spec height or the children's heights and the
+/// icon's distance.
 #[kompozable]
 fn TabBaselineLayout(text: Option<Rc<dyn Fn()>>, icon: Option<Rc<dyn Fn()>>) {
-    let (has_text, has_icon) = (text.is_some(), icon.is_some());
     Layout(
         content = move || {
             if let Some(text) = text.clone() {
@@ -203,27 +208,49 @@ fn TabBaselineLayout(text: Option<Rc<dyn Fn()>>, icon: Option<Rc<dyn Fn()>>) {
                 Box(modifier = Modifier.layout_id("icon"), content = move || icon());
             }
         },
-        measure_policy = measure_policy(move |scope, measurables, constraints| {
-            let text_placeable = has_text.then(|| {
-                measurables
-                    .iter()
-                    .find(|m| m.layout_id().is_some_and(|id| id.is(&"text")))
-                    .expect("TabBaselineLayout: its text")
-                    .measure(
-                        // Measure with loose constraints for height as we don't want the text to
-                        // take up more
-                        // space than it needs
-                        named_args!(constraints.copy(min_height = 0)),
-                    )
-            });
+        measure_policy = TabBaselineLayoutMeasurePolicy,
+    );
+}
 
-            let icon_placeable = has_icon.then(|| {
-                measurables
-                    .iter()
-                    .find(|m| m.layout_id().is_some_and(|id| id.is(&"icon")))
-                    .expect("TabBaselineLayout: its icon")
-                    .measure(constraints)
-            });
+/// The child of `measurables` of the layout id `id` (Kotlin's `fastFirstOrNull { it.layoutId == id }`).
+fn child<'a, M: IntrinsicMeasurable + ?Sized>(measurables: &[&'a M], id: &'static str) -> Option<&'a M> {
+    measurables.iter().copied().find(|m| m.layout_id().is_some_and(|i| i.is(&id)))
+}
+
+/// A tab's text and icon by the text's baselines (Compose's private `TabBaselineLayoutMeasurePolicy`).
+struct TabBaselineLayoutMeasurePolicy;
+
+impl TabBaselineLayoutMeasurePolicy {
+    /// The tab's intrinsic height of its children's: the spec height or more (Compose's `min`/`maxIntrinsicHeight`).
+    fn intrinsic_height(
+        scope: &IntrinsicMeasureScope,
+        measurables: &[&dyn IntrinsicMeasurable],
+        height_of: impl Fn(&dyn IntrinsicMeasurable) -> i32,
+    ) -> i32 {
+        let text = child(measurables, "text");
+        let icon = child(measurables, "icon");
+        let text_height = text.map_or(0, &height_of);
+        let icon_height = icon.map_or(0, &height_of);
+        let spec_height =
+            scope.round_to_px(if text.is_some() && icon.is_some() { LargeTabHeight } else { SmallTabHeight });
+        spec_height.max(icon_height + text_height + round_sp_to_px(scope, IconDistanceFromBaseline))
+    }
+}
+
+impl MeasurePolicy for TabBaselineLayoutMeasurePolicy {
+    fn measure(
+        &self,
+        scope: &MeasureScope,
+        measurables: &[&dyn Measurable],
+        constraints: Constraints,
+    ) -> MeasureResult {
+        {
+            // Measure with loose constraints for height as we don't want the text to take up more space than it
+            // needs.
+            let text_placeable =
+                child(measurables, "text").map(|m| m.measure(named_args!(constraints.copy(min_height = 0))));
+
+            let icon_placeable = child(measurables, "icon").map(|m| m.measure(constraints));
 
             let tab_width =
                 text_placeable.as_ref().map_or(0, |p| p.width()).max(icon_placeable.as_ref().map_or(0, |p| p.width()));
@@ -259,8 +286,48 @@ fn TabBaselineLayout(text: Option<Rc<dyn Fn()>>, icon: Option<Rc<dyn Fn()>>) {
                 (None, Some(icon_placeable)) => place_text_or_icon(p, icon_placeable, tab_height),
                 (None, None) => {}
             })
-        }),
-    );
+        }
+    }
+
+    fn min_intrinsic_width(
+        &self,
+        _scope: &IntrinsicMeasureScope,
+        measurables: &[&dyn IntrinsicMeasurable],
+        height: i32,
+    ) -> i32 {
+        child(measurables, "text")
+            .map_or(0, |m| m.min_intrinsic_width(height))
+            .max(child(measurables, "icon").map_or(0, |m| m.min_intrinsic_width(height)))
+    }
+
+    fn max_intrinsic_width(
+        &self,
+        _scope: &IntrinsicMeasureScope,
+        measurables: &[&dyn IntrinsicMeasurable],
+        height: i32,
+    ) -> i32 {
+        child(measurables, "text")
+            .map_or(0, |m| m.max_intrinsic_width(height))
+            .max(child(measurables, "icon").map_or(0, |m| m.max_intrinsic_width(height)))
+    }
+
+    fn min_intrinsic_height(
+        &self,
+        scope: &IntrinsicMeasureScope,
+        measurables: &[&dyn IntrinsicMeasurable],
+        width: i32,
+    ) -> i32 {
+        TabBaselineLayoutMeasurePolicy::intrinsic_height(scope, measurables, |m| m.min_intrinsic_height(width))
+    }
+
+    fn max_intrinsic_height(
+        &self,
+        scope: &IntrinsicMeasureScope,
+        measurables: &[&dyn IntrinsicMeasurable],
+        width: i32,
+    ) -> i32 {
+        TabBaselineLayoutMeasurePolicy::intrinsic_height(scope, measurables, |m| m.max_intrinsic_height(width))
+    }
 }
 
 /// `sp` rounded to whole pixels (Compose's `TextUnit.roundToPx()`).

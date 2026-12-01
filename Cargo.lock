@@ -568,6 +568,7 @@ dependencies = [
  "kompoz-material3",
  "kompoz-material3-adaptive",
  "kompoz-material3-adaptive-navigation-suite",
+ "kompoz-material3-ripple",
  "kompoz-navigation",
  "kompoz-navigation3",
  "kompoz-navigationevent",
@@ -876,6 +877,7 @@ dependencies = [
  "icu_datetime",
  "icu_decimal",
  "icu_locale_core",
+ "icu_properties",
  "kompoz-animation",
  "kompoz-animation-graphics",
  "kompoz-coroutines",
@@ -887,6 +889,7 @@ dependencies = [
  "kompoz-material-ripple",
  "kompoz-material3-adaptive",
  "kompoz-material3-adaptive-navigation-suite",
+ "kompoz-material3-ripple",
  "kompoz-resources",
  "kompoz-runtime",
  "kompoz-test",
@@ -928,6 +931,20 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",
+ "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-material3-ripple"
+version = "0.1.0"
+dependencies = [
+ "kompoz-animation",
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material-ripple",
+ "kompoz-runtime",
+ "kompoz-test",
  "kompoz-ui",
 ]
 

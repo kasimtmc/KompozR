@@ -1,10 +1,9 @@
 //! Material's navigation bar, as Compose's NavigationBar.kt (material3 1.5.0-alpha17): a row of three to five
-//! destinations along the bottom of the screen ([`NavigationBar`], 80 dp tall, clear of the system bars at the
-//! bottom and the sides), each a [`NavigationBarItem`] taking an equal share of the width: an icon with an optional
-//! label under it (shown always or only while selected), a pill behind the icon growing in from its middle as the
-//! item is picked (the ripple in the pill, where it was pressed), the colors of [`NavigationBarItemColors`] eased
-//! between. How a bar is made can be replaced below a [`LocalNavigationBarOverride`] (Compose's experimental
-//! override API).
+//! destinations along the bottom of the screen ([`NavigationBar`], 80 dp tall, clear of the system bars at the bottom
+//! and the sides), each a [`NavigationBarItem`] taking an equal share of the width: an icon with an optional label
+//! under it (shown always or only while selected), a pill behind the icon growing in from its middle as the item is
+//! picked (the ripple in the pill, where it was pressed), the colors of [`NavigationBarItemColors`] eased between.
+//! (material3 1.6 removed the experimental override API that could replace how a bar is made.)
 
 use crate::badge::badge_bounds;
 use crate::color_scheme::{ColorScheme, DisabledAlpha};
@@ -23,8 +22,8 @@ use kompoz_foundation::layout::{WindowInsets, WindowInsetsSides};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Constraints, Dp, Offset};
 use kompoz_runtime::{
-    KompozitionLocal, KompozitionLocalProvider, KotlinProperties, State, kompozable, kompozable_block, named,
-    named_args, remember, remember_keyed,
+    KompozitionLocalProvider, KotlinProperties, State, kompozable, kompozable_block, named, named_args, remember,
+    remember_keyed,
 };
 use kompoz_ui::layout::{Layout, Measurable, MeasureResult, MeasureScope, Placeable, measure_policy};
 use kompoz_ui::platform::LocalDensity;
@@ -37,8 +36,7 @@ use std::rc::Rc;
 /// `window_insets` (the system bars at the bottom and the sides by default), its items centered across and 8 dp
 /// apart — `content`, typically 3 to 5 [`NavigationBarItem`]s (Kotlin's `RowScope`: the Kotlin syntax calls an
 /// item's `RowScope` form inside). The row is a selectable group. Content takes `content_color` (None is Kotlin's
-/// default, the scheme's `contentColorFor(container_color)`). Made by [`LocalNavigationBarOverride`]'s override
-/// ([`DefaultNavigationBarOverride`] unless provided).
+/// default, the scheme's `contentColorFor(container_color)`).
 ///
 /// Kotlin: `NavigationBar(modifier: Modifier = Modifier, containerColor: Color = NavigationBarDefaults.containerColor, contentColor: Color = MaterialTheme.colorScheme.contentColorFor(containerColor), tonalElevation: Dp = NavigationBarDefaults.Elevation, windowInsets: WindowInsets = NavigationBarDefaults.windowInsets, content: @Composable RowScope.() -> Unit)`
 #[kompozable]
@@ -52,8 +50,7 @@ pub fn NavigationBar(
 ) {
     let content_color =
         content_color.unwrap_or_else(|| MaterialTheme::color_scheme().content_color_for(container_color));
-    let override_ = LocalNavigationBarOverride.current();
-    override_.NavigationBar(&NavigationBarOverrideScope {
+    NavigationBarImpl.NavigationBar(&NavigationBarArgs {
         modifier,
         container_color,
         content_color,
@@ -63,36 +60,16 @@ pub fn NavigationBar(
     });
 }
 
-/// The navigation bar of an override (Compose's experimental `NavigationBarOverride`): what makes every
-/// [`NavigationBar`] below a [`LocalNavigationBarOverride`] providing it, from the scope's arguments.
-pub trait NavigationBarOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the bar of `scope`'s arguments (Compose's `NavigationBarOverrideScope.NavigationBar()`).
-    fn NavigationBar(&self, scope: &NavigationBarOverrideScope);
-}
-
-impl PartialEq for dyn NavigationBarOverride {
-    /// The same override (Kotlin's `==` of objects: their identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The default way a navigation bar is made (Compose's experimental `DefaultNavigationBarOverride`): a surface
-/// holding the items in a row, as [`NavigationBar`] says.
+/// The default way a navigation bar is made (until material3 1.6 Compose's experimental
+/// `DefaultNavigationBarOverride`): a surface holding the items in a row, as [`NavigationBar`] says.
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultNavigationBarOverride;
+struct NavigationBarImpl;
 
-impl NavigationBarOverride for DefaultNavigationBarOverride {
+impl NavigationBarImpl {
     #[track_caller]
-    fn NavigationBar(&self, scope: &NavigationBarOverrideScope) {
-        let NavigationBarOverrideScope {
-            modifier,
-            container_color,
-            content_color,
-            tonal_elevation,
-            window_insets,
-            content,
-        } = scope.clone();
+    fn NavigationBar(&self, scope: &NavigationBarArgs) {
+        let NavigationBarArgs { modifier, container_color, content_color, tonal_elevation, window_insets, content } =
+            scope.clone();
         kompozable_block!({
             Surface(
                 color = container_color,
@@ -119,10 +96,9 @@ impl NavigationBarOverride for DefaultNavigationBarOverride {
     }
 }
 
-/// The arguments of a [`NavigationBar`], given to its override (Compose's experimental
-/// `NavigationBarOverrideScope`). Made by [`NavigationBar`].
+/// The arguments of a [`NavigationBar`], as its body takes them.
 #[derive(Clone)]
-pub struct NavigationBarOverrideScope {
+struct NavigationBarArgs {
     modifier: Modifier,
     container_color: Color,
     content_color: Color,
@@ -130,43 +106,6 @@ pub struct NavigationBarOverrideScope {
     window_insets: WindowInsets,
     content: Rc<dyn Fn()>,
 }
-
-impl NavigationBarOverrideScope {
-    /// The bar's modifier (Compose's `modifier`).
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-
-    /// The bar's background (Compose's `containerColor`).
-    pub fn container_color(&self) -> Color {
-        self.container_color
-    }
-
-    /// The color of the bar's content (Compose's `contentColor`).
-    pub fn content_color(&self) -> Color {
-        self.content_color
-    }
-
-    /// The bar's tonal elevation (Compose's `tonalElevation`).
-    pub fn tonal_elevation(&self) -> Dp {
-        self.tonal_elevation
-    }
-
-    /// The insets the bar keeps clear of (Compose's `windowInsets`).
-    pub fn window_insets(&self) -> WindowInsets {
-        self.window_insets.clone()
-    }
-
-    /// The bar's items (Compose's `content`, a `RowScope` lambda).
-    pub fn content(&self) -> Rc<dyn Fn()> {
-        self.content.clone()
-    }
-}
-
-/// The override that makes the navigation bars below (Compose's experimental `LocalNavigationBarOverride`):
-/// [`DefaultNavigationBarOverride`] unless provided.
-pub static LocalNavigationBarOverride: KompozitionLocal<Rc<dyn NavigationBarOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultNavigationBarOverride));
 
 /// A navigation bar item (Compose's `RowScope.NavigationBarItem`; Kotlin's receiver scope: the Kotlin syntax calls
 /// it for `NavigationBarItem(…)` inside a [`NavigationBar`]): an equal share of the bar's width (its weight 1), at
@@ -283,11 +222,14 @@ pub fn NavigationBarItem(
 
             // The indicator has a width-expansion animation which interferes with the timing of the
             // ripple, which is why they are separate composables
+            // (1.6: a focus ring, where the theme draws one, follows the pill)
             let indicator_ripple: Rc<dyn Fn()> = Rc::new(move || {
-                Box(modifier = Modifier
-                    .layout_id(IndicatorRippleLayoutIdTag)
-                    .clip(ClipShape(NavigationBarTokens::ItemActiveIndicatorShape.value()))
-                    .indication(offset_interaction_source.source(), Some(named_args!(ripple()))));
+                let shape = NavigationBarTokens::ItemActiveIndicatorShape.value();
+                Box(modifier =
+                    Modifier.layout_id(IndicatorRippleLayoutIdTag).clip(ClipShape(shape.clone())).indication(
+                        offset_interaction_source.source(),
+                        Some(named_args!(ripple(focus_ring_shape = Some(shape)))),
+                    ));
             });
             let indicator: Rc<dyn Fn()> = {
                 let alpha_animation_progress = alpha_animation_progress.clone();

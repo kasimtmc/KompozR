@@ -3,9 +3,9 @@
 //! ones — medium and large ([`MediumTopAppBar`], [`LargeTopAppBar`]), their flexible Expressive forms
 //! ([`MediumFlexibleTopAppBar`], [`LargeFlexibleTopAppBar`]) and one of the app's own titles
 //! ([`TwoRowsTopAppBar`]) — that collapse to a small bar as the content scrolls under them. Each takes a
-//! [`TopAppBarScrollBehavior`] moving it with a scrolled content, and is made by a component override
-//! ([`LocalSingleRowTopAppBarOverride`], [`LocalTwoRowsTopAppBarOverride`]: Compose's experimental component override
-//! API). Their state, colors, defaults and behaviors are in top_app_bar_defaults.rs.
+//! [`TopAppBarScrollBehavior`] moving it with a scrolled content (material3 1.6 removed the experimental
+//! component override API that made them). Their state, colors, defaults and behaviors are in
+//! top_app_bar_defaults.rs.
 
 use crate::content_color::LocalContentColor;
 use crate::internal::provide_content_color_text_style::ProvideContentColorTextStyle;
@@ -23,8 +23,7 @@ use kompoz_foundation::prelude::*;
 use kompoz_graphics::LayoutDirection;
 use kompoz_graphics::{Color, Dp};
 use kompoz_runtime::{
-    KompozitionLocal, KompozitionLocalProvider, derived_state_of, kompozable, kompozable_block, named_args,
-    remember_keyed,
+    KompozitionLocalProvider, derived_state_of, kompozable, kompozable_block, named_args, remember_keyed,
 };
 use kompoz_text::TextStyle;
 use kompoz_ui::layout::{
@@ -43,7 +42,7 @@ use std::rc::Rc;
 /// scrolls under it (`scroll_behavior`'s state says) —, `expanded_height` tall (an unspecified or infinite one:
 /// [`TopAppBarDefaults::TopAppBarExpandedHeight`], 64 dp) inside `window_insets` and `content_padding`.
 /// `scroll_behavior` (none: it stays) collapses and expands it with a scrolled content; a bar that isn't pinned
-/// takes vertical drags too. Made by [`LocalSingleRowTopAppBarOverride`]'s override.
+/// takes vertical drags too.
 ///
 /// Kotlin: `TopAppBar(title: @Composable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}, expandedHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null, contentPadding: PaddingValues = TopAppBarDefaults.ContentPadding)`
 #[kompozable]
@@ -152,7 +151,7 @@ pub fn CenterAlignedTopAppBar(
 /// start 24 dp above the bottom (faded out as it collapses) — `expanded_height` tall in all (unspecified or infinite
 /// heights: [`TopAppBarDefaults::MediumAppBarCollapsedHeight`], 64 dp, and
 /// [`TopAppBarDefaults::MediumAppBarExpandedHeight`], 112 dp). `scroll_behavior` collapses it to the small bar; its
-/// container turns to the scrolled color as it collapses. Made by [`LocalTwoRowsTopAppBarOverride`]'s override.
+/// container turns to the scrolled color as it collapses.
 ///
 /// Kotlin: `MediumTopAppBar(title: @Composable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}, collapsedHeight: Dp = TopAppBarDefaults.MediumAppBarCollapsedHeight, expandedHeight: Dp = TopAppBarDefaults.MediumAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null)`
 #[kompozable]
@@ -407,10 +406,9 @@ fn or_default(height: Dp, default: Dp) -> Dp {
     if !height.is_specified() || height == Dp::Infinity { default } else { height }
 }
 
-// ---- the single-row bar and its override ---------------------------------------------------------------------------
+// ---- the single-row bar ---------------------------------------------------------------------------------------------
 
-/// A single-row bar of these arguments (Compose's private `SingleRowTopAppBar`): made by
-/// [`LocalSingleRowTopAppBarOverride`]'s override.
+/// A single-row bar of these arguments (Compose's private `SingleRowTopAppBar`).
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 fn SingleRowTopAppBar(
@@ -428,7 +426,7 @@ fn SingleRowTopAppBar(
     colors: TopAppBarColors,
     scroll_behavior: Option<Rc<dyn TopAppBarScrollBehavior>>,
 ) {
-    let scope = SingleRowTopAppBarOverrideScope {
+    let scope = SingleRowTopAppBarArgs {
         modifier,
         title,
         title_text_style,
@@ -443,35 +441,20 @@ fn SingleRowTopAppBar(
         colors,
         scroll_behavior,
     };
-    LocalSingleRowTopAppBarOverride.current().SingleRowTopAppBar(&scope);
+    SingleRowTopAppBarImpl.SingleRowTopAppBar(&scope);
 }
 
-/// The single-row top app bar of an override (Compose's experimental `SingleRowTopAppBarOverride`): what makes every
-/// [`TopAppBar`], [`TopAppBarWithSubtitle`] and [`CenterAlignedTopAppBar`] below a
-/// [`LocalSingleRowTopAppBarOverride`] providing it, from the scope's arguments.
-pub trait SingleRowTopAppBarOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the bar of `scope`'s arguments (Compose's `SingleRowTopAppBarOverrideScope.SingleRowTopAppBar()`).
-    fn SingleRowTopAppBar(&self, scope: &SingleRowTopAppBarOverrideScope);
-}
-
-impl PartialEq for dyn SingleRowTopAppBarOverride {
-    /// The same override (Kotlin's `==` of objects: their identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The default way a single-row top app bar is made (Compose's experimental `DefaultSingleRowTopAppBarOverride`):
-/// the container color animated to the scrolled one once content is under the bar (more than 1% of it), the bar
-/// taking vertical drags unless pinned, its layout clipped inside the insets, collapsing by the scroll behavior's
-/// height offset.
+/// The default way a single-row top app bar is made (until material3 1.6 Compose's experimental
+/// `DefaultSingleRowTopAppBarOverride`): the container color animated to the scrolled one once content is under the bar
+/// (more than 1% of it), the bar taking vertical drags unless pinned, its layout clipped inside the insets, collapsing
+/// by the scroll behavior's height offset.
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultSingleRowTopAppBarOverride;
+struct SingleRowTopAppBarImpl;
 
-impl SingleRowTopAppBarOverride for DefaultSingleRowTopAppBarOverride {
+impl SingleRowTopAppBarImpl {
     #[track_caller]
-    fn SingleRowTopAppBar(&self, scope: &SingleRowTopAppBarOverrideScope) {
-        let SingleRowTopAppBarOverrideScope {
+    fn SingleRowTopAppBar(&self, scope: &SingleRowTopAppBarArgs) {
+        let SingleRowTopAppBarArgs {
             modifier,
             title,
             title_text_style,
@@ -571,10 +554,9 @@ impl SingleRowTopAppBarOverride for DefaultSingleRowTopAppBarOverride {
     }
 }
 
-/// The arguments of a single-row top app bar, given to its override (Compose's experimental
-/// `SingleRowTopAppBarOverrideScope`). Made by the bars.
+/// The arguments of a single-row top app bar, as its body takes them.
 #[derive(Clone)]
-pub struct SingleRowTopAppBarOverrideScope {
+struct SingleRowTopAppBarArgs {
     modifier: Modifier,
     title: Rc<dyn Fn()>,
     title_text_style: TextStyle,
@@ -590,82 +572,10 @@ pub struct SingleRowTopAppBarOverrideScope {
     scroll_behavior: Option<Rc<dyn TopAppBarScrollBehavior>>,
 }
 
-impl SingleRowTopAppBarOverrideScope {
-    /// The bar's modifier (Compose's `modifier`).
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
+// ---- the two-rows bar -----------------------------------------------------------------------------------------------
 
-    /// The title (Compose's `title`).
-    pub fn title(&self) -> Rc<dyn Fn()> {
-        self.title.clone()
-    }
-
-    /// The title's style (Compose's `titleTextStyle`).
-    pub fn title_text_style(&self) -> TextStyle {
-        self.title_text_style.clone()
-    }
-
-    /// The subtitle, if any (Compose's `subtitle`).
-    pub fn subtitle(&self) -> Option<Rc<dyn Fn()>> {
-        self.subtitle.clone()
-    }
-
-    /// The subtitle's style (Compose's `subtitleTextStyle`).
-    pub fn subtitle_text_style(&self) -> TextStyle {
-        self.subtitle_text_style.clone()
-    }
-
-    /// How the title and subtitle line up (Compose's `titleHorizontalAlignment`).
-    pub fn title_horizontal_alignment(&self) -> HorizontalAlignment {
-        self.title_horizontal_alignment.clone()
-    }
-
-    /// The navigation icon (Compose's `navigationIcon`).
-    pub fn navigation_icon(&self) -> Rc<dyn Fn()> {
-        self.navigation_icon.clone()
-    }
-
-    /// The actions, a row's content (Compose's `actions`).
-    pub fn actions(&self) -> Rc<dyn Fn()> {
-        self.actions.clone()
-    }
-
-    /// The bar's height (Compose's `expandedHeight`).
-    pub fn expanded_height(&self) -> Dp {
-        self.expanded_height
-    }
-
-    /// The padding around the bar's content (Compose's `contentPadding`).
-    pub fn content_padding(&self) -> PaddingValues {
-        self.content_padding.clone()
-    }
-
-    /// The insets the bar keeps clear of (Compose's `windowInsets`).
-    pub fn window_insets(&self) -> WindowInsets {
-        self.window_insets.clone()
-    }
-
-    /// The bar's colors (Compose's `colors`).
-    pub fn colors(&self) -> TopAppBarColors {
-        self.colors
-    }
-
-    /// The bar's scroll behavior, if any (Compose's `scrollBehavior`).
-    pub fn scroll_behavior(&self) -> Option<Rc<dyn TopAppBarScrollBehavior>> {
-        self.scroll_behavior.clone()
-    }
-}
-
-/// The override that makes the single-row top app bars below (Compose's experimental
-/// `LocalSingleRowTopAppBarOverride`): [`DefaultSingleRowTopAppBarOverride`] unless provided.
-pub static LocalSingleRowTopAppBarOverride: KompozitionLocal<Rc<dyn SingleRowTopAppBarOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultSingleRowTopAppBarOverride));
-
-// ---- the two-rows bar and its override -----------------------------------------------------------------------------
-
-/// A two-rows bar of these arguments (Compose's private `TwoRowsTopAppBar`, an overload of the public one's name):
-/// made by [`LocalTwoRowsTopAppBarOverride`]'s override.
+/// A two-rows bar of these arguments (Compose's private `TwoRowsTopAppBar`, an overload of the public one's
+/// name).
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 fn TwoRowsTopAppBarImpl(
@@ -688,7 +598,7 @@ fn TwoRowsTopAppBarImpl(
     colors: TopAppBarColors,
     scroll_behavior: Option<Rc<dyn TopAppBarScrollBehavior>>,
 ) {
-    let scope = TwoRowsTopAppBarOverrideScope {
+    let scope = TwoRowsTopAppBarArgs {
         modifier,
         title,
         title_text_style,
@@ -708,35 +618,20 @@ fn TwoRowsTopAppBarImpl(
         colors,
         scroll_behavior,
     };
-    LocalTwoRowsTopAppBarOverride.current().TwoRowsTopAppBar(&scope);
+    TwoRowsTopAppBarBody.TwoRowsTopAppBar(&scope);
 }
 
-/// The two-rows top app bar of an override (Compose's experimental `TwoRowsTopAppBarOverride`): what makes every
-/// [`MediumTopAppBar`], [`MediumFlexibleTopAppBar`], [`LargeTopAppBar`], [`LargeFlexibleTopAppBar`] and
-/// [`TwoRowsTopAppBar`] below a [`LocalTwoRowsTopAppBarOverride`] providing it, from the scope's arguments.
-pub trait TwoRowsTopAppBarOverride: kompoz_runtime::kt::KtClassOf {
-    /// Composes the bar of `scope`'s arguments (Compose's `TwoRowsTopAppBarOverrideScope.TwoRowsTopAppBar()`).
-    fn TwoRowsTopAppBar(&self, scope: &TwoRowsTopAppBarOverrideScope);
-}
-
-impl PartialEq for dyn TwoRowsTopAppBarOverride {
-    /// The same override (Kotlin's `==` of objects: their identity).
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::addr_eq(self, other)
-    }
-}
-
-/// The default way a two-rows top app bar is made (Compose's experimental `DefaultTwoRowsTopAppBarOverride`): a
-/// column of the small bar (its title faded in as the bar collapses, hidden from accessibility below half way) and
-/// the large title's row (faded out, shrinking by the scroll behavior's height offset), the container color
-/// following how far collapsed it is, the bar taking vertical drags unless pinned.
+/// The default way a two-rows top app bar is made (until material3 1.6 Compose's experimental
+/// `DefaultTwoRowsTopAppBarOverride`): a column of the small bar (its title faded in as the bar collapses, hidden from
+/// accessibility below half way) and the large title's row (faded out, shrinking by the scroll behavior's height
+/// offset), the container color following how far collapsed it is, the bar taking vertical drags unless pinned.
 #[derive(Clone, Copy, Debug)]
-pub struct DefaultTwoRowsTopAppBarOverride;
+struct TwoRowsTopAppBarBody;
 
-impl TwoRowsTopAppBarOverride for DefaultTwoRowsTopAppBarOverride {
+impl TwoRowsTopAppBarBody {
     #[track_caller]
-    fn TwoRowsTopAppBar(&self, scope: &TwoRowsTopAppBarOverrideScope) {
-        let TwoRowsTopAppBarOverrideScope {
+    fn TwoRowsTopAppBar(&self, scope: &TwoRowsTopAppBarArgs) {
+        let TwoRowsTopAppBarArgs {
             modifier,
             title,
             title_text_style,
@@ -892,10 +787,9 @@ impl TwoRowsTopAppBarOverride for DefaultTwoRowsTopAppBarOverride {
     }
 }
 
-/// The arguments of a two-rows top app bar, given to its override (Compose's experimental
-/// `TwoRowsTopAppBarOverrideScope`). Made by the bars.
+/// The arguments of a two-rows top app bar, as its body takes them.
 #[derive(Clone)]
-pub struct TwoRowsTopAppBarOverrideScope {
+struct TwoRowsTopAppBarArgs {
     modifier: Modifier,
     title: Rc<dyn Fn()>,
     title_text_style: TextStyle,
@@ -916,107 +810,10 @@ pub struct TwoRowsTopAppBarOverrideScope {
     scroll_behavior: Option<Rc<dyn TopAppBarScrollBehavior>>,
 }
 
-impl TwoRowsTopAppBarOverrideScope {
-    /// The bar's modifier (Compose's `modifier`).
-    pub fn modifier(&self) -> Modifier {
-        self.modifier.clone()
-    }
-
-    /// The large row's title (Compose's `title`).
-    pub fn title(&self) -> Rc<dyn Fn()> {
-        self.title.clone()
-    }
-
-    /// The large title's style (Compose's `titleTextStyle`).
-    pub fn title_text_style(&self) -> TextStyle {
-        self.title_text_style.clone()
-    }
-
-    /// The space under the large title's baseline (Compose's `titleBottomPadding`).
-    pub fn title_bottom_padding(&self) -> Dp {
-        self.title_bottom_padding
-    }
-
-    /// The small bar's title (Compose's `smallTitle`).
-    pub fn small_title(&self) -> Rc<dyn Fn()> {
-        self.small_title.clone()
-    }
-
-    /// The small title's style (Compose's `smallTitleTextStyle`).
-    pub fn small_title_text_style(&self) -> TextStyle {
-        self.small_title_text_style.clone()
-    }
-
-    /// The large row's subtitle, if any (Compose's `subtitle`).
-    pub fn subtitle(&self) -> Option<Rc<dyn Fn()>> {
-        self.subtitle.clone()
-    }
-
-    /// The large subtitle's style (Compose's `subtitleTextStyle`).
-    pub fn subtitle_text_style(&self) -> TextStyle {
-        self.subtitle_text_style.clone()
-    }
-
-    /// The small bar's subtitle, if any (Compose's `smallSubtitle`).
-    pub fn small_subtitle(&self) -> Option<Rc<dyn Fn()>> {
-        self.small_subtitle.clone()
-    }
-
-    /// The small subtitle's style (Compose's `smallSubtitleTextStyle`).
-    pub fn small_subtitle_text_style(&self) -> TextStyle {
-        self.small_subtitle_text_style.clone()
-    }
-
-    /// How the titles and subtitles line up (Compose's `titleHorizontalAlignment`).
-    pub fn title_horizontal_alignment(&self) -> HorizontalAlignment {
-        self.title_horizontal_alignment.clone()
-    }
-
-    /// The navigation icon (Compose's `navigationIcon`).
-    pub fn navigation_icon(&self) -> Rc<dyn Fn()> {
-        self.navigation_icon.clone()
-    }
-
-    /// The actions, a row's content (Compose's `actions`).
-    pub fn actions(&self) -> Rc<dyn Fn()> {
-        self.actions.clone()
-    }
-
-    /// The bar's height collapsed (Compose's `collapsedHeight`).
-    pub fn collapsed_height(&self) -> Dp {
-        self.collapsed_height
-    }
-
-    /// The bar's height expanded (Compose's `expandedHeight`).
-    pub fn expanded_height(&self) -> Dp {
-        self.expanded_height
-    }
-
-    /// The insets the bar keeps clear of (Compose's `windowInsets`).
-    pub fn window_insets(&self) -> WindowInsets {
-        self.window_insets.clone()
-    }
-
-    /// The bar's colors (Compose's `colors`).
-    pub fn colors(&self) -> TopAppBarColors {
-        self.colors
-    }
-
-    /// The bar's scroll behavior, if any (Compose's `scrollBehavior`).
-    pub fn scroll_behavior(&self) -> Option<Rc<dyn TopAppBarScrollBehavior>> {
-        self.scroll_behavior.clone()
-    }
-}
-
-/// The override that makes the two-rows top app bars below (Compose's experimental `LocalTwoRowsTopAppBarOverride`):
-/// [`DefaultTwoRowsTopAppBarOverride`] unless provided.
-pub static LocalTwoRowsTopAppBarOverride: KompozitionLocal<Rc<dyn TwoRowsTopAppBarOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultTwoRowsTopAppBarOverride));
-
 // ---- what the bars share -------------------------------------------------------------------------------------------
 
 /// The bar's vertical drags, unless it is pinned (or has no behavior): each delta moves the height offset, and the
-/// bar settles as it is let go (Compose's `appBarDragModifier` of the default overrides).
+/// bar settles as it is let go (Compose's `appBarDragModifier`).
 #[track_caller]
 fn app_bar_drag_modifier(scroll_behavior: &Option<Rc<dyn TopAppBarScrollBehavior>>) -> Modifier {
     match scroll_behavior {

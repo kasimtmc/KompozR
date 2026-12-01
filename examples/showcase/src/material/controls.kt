@@ -290,14 +290,16 @@ fun SelectionControlsSection() {
                 RangeEnd(price.endInclusive, priceTo)
                 Text(" ₺", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
-            RangeSlider(value = price, onValueChange = { price = it }, modifier = Modifier.fillMaxWidth(), valueRange = 0f..1000f, steps = 19,
-                        startInteractionSource = priceFrom, endInteractionSource = priceTo)
+            // (material3 1.6: a range slider of its own state, told each change)
+            val priceState = rememberRangeSliderState(startValue = price.start, endValue = price.endInclusive, steps = 19, trackRange = 0f..1000f)
+            RangeSlider(state = priceState, onValueChange = { priceState.startValue = it.start; priceState.endValue = it.endInclusive; price = it },
+                        modifier = Modifier.fillMaxWidth(), startThumbInteractionSource = priceFrom, endThumbInteractionSource = priceTo)
             // M3 Expressive's vertical sliders: up for more (the second one in five steps).
             val loudness = rememberSliderState(value = 0.6f)
             val light = rememberSliderState(value = 0.5f, steps = 3)
             Row(modifier = Modifier.height(160.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                VerticalSlider(state = loudness, reverseDirection = true)
-                VerticalSlider(state = light, reverseDirection = true)
+                VerticalSlider(state = loudness, onValueChange = { loudness.value = it }, topToBottom = false)
+                VerticalSlider(state = light, onValueChange = { light.value = it }, topToBottom = false)
                 Text("Ses %${(loudness.value * 100).roundToInt()} · Işık %${(light.value * 100).roundToInt()}", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
             // The thumb and track to pick: the classic circle, Material 3's bar, shapes, an icon
@@ -321,8 +323,9 @@ fun SelectionControlsSection() {
                 FilterChip(selected = bubble, onClick = { bubble = !bubble }, label = { Text("Değer balonu") })
             }
             // With the bubble: the thumb picked, in a Label showing the value while it is held.
-            Slider(value = picked, onValueChange = { picked = it }, modifier = Modifier.fillMaxWidth(), valueRange = 0f..100f,
-                   steps = if (stepped) 9 else 0, interactionSource = pickedSource,
+            val pickedState = remember(stepped) { SliderState(value = picked, steps = if (stepped) 9 else 0, trackRange = 0f..100f) }
+            Slider(state = pickedState, onValueChange = { pickedState.value = it; picked = it }, modifier = Modifier.fillMaxWidth(),
+                   interactionSource = pickedSource,
                    thumb = { s ->
                        if (bubble) {
                            Label(label = { PlainTooltip { Text("%.0f".format(s.value)) } }, interactionSource = pickedSource) {
@@ -338,29 +341,35 @@ fun SelectionControlsSection() {
                    })
             // The same thumbs on a range (each its own), the track picked alike.
             var pickedRange by remember { mutableStateOf(20f..70f) }
-            RangeSlider(value = pickedRange, onValueChange = { pickedRange = it }, modifier = Modifier.fillMaxWidth(), valueRange = 0f..100f,
-                        steps = if (stepped) 9 else 0, startInteractionSource = rangeFrom, endInteractionSource = rangeTo,
-                        startThumb = { s -> PickedThumb(thumbKind, rangeFrom, s.activeRangeStart) },
-                        endThumb = { s -> PickedThumb(thumbKind, rangeTo, s.activeRangeEnd) },
+            val pickedRangeState = remember(stepped) {
+                RangeSliderState(startValue = pickedRange.start, endValue = pickedRange.endInclusive, steps = if (stepped) 9 else 0, trackRange = 0f..100f)
+            }
+            RangeSlider(state = pickedRangeState,
+                        onValueChange = { pickedRangeState.startValue = it.start; pickedRangeState.endValue = it.endInclusive; pickedRange = it },
+                        modifier = Modifier.fillMaxWidth(), startThumbInteractionSource = rangeFrom, endThumbInteractionSource = rangeTo,
+                        startThumb = { s -> PickedThumb(thumbKind, rangeFrom, s.startValue) },
+                        endThumb = { s -> PickedThumb(thumbKind, rangeTo, s.endValue) },
                         track = { s ->
                             if (thickTrack) SliderDefaults.Track(rangeSliderState = s)
-                            else ClassicTrack(s.activeRangeStart / 100f, s.activeRangeEnd / 100f, s.steps)
+                            else ClassicTrack(s.startValue / 100f, s.endValue / 100f, s.steps)
                         })
             // States of their own (rememberSliderState, rememberRangeSliderState): Material 3's look, values shown.
-            val hours = rememberRangeSliderState(activeRangeStart = 9f, activeRangeEnd = 17f, steps = 23, valueRange = 0f..24f)
+            val hours = rememberRangeSliderState(startValue = 9f, endValue = 17f, steps = 23, trackRange = 0f..24f)
             val hoursFrom = remember { MutableInteractionSource() }
             val hoursTo = remember { MutableInteractionSource() }
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Saat: %02.0f–%02.0f".format(hours.activeRangeStart, hours.activeRangeEnd), modifier = Modifier.width(120.dp), style = MaterialTheme.typography.bodyMedium)
-                RangeSlider(state = hours, modifier = Modifier.weight(1f), startInteractionSource = hoursFrom, endInteractionSource = hoursTo,
-                            startThumb = { ValueThumb(hoursFrom, it.activeRangeStart) }, endThumb = { ValueThumb(hoursTo, it.activeRangeEnd) },
+                Text("Saat: %02.0f–%02.0f".format(hours.startValue, hours.endValue), modifier = Modifier.width(120.dp), style = MaterialTheme.typography.bodyMedium)
+                RangeSlider(state = hours, onValueChange = { hours.startValue = it.start; hours.endValue = it.endInclusive }, modifier = Modifier.weight(1f),
+                            startThumbInteractionSource = hoursFrom, endThumbInteractionSource = hoursTo,
+                            startThumb = { ValueThumb(hoursFrom, it.startValue) }, endThumb = { ValueThumb(hoursTo, it.endValue) },
                             track = { SliderDefaults.Track(rangeSliderState = it) })
             }
-            val stars = rememberSliderState(value = 3f, steps = 3, valueRange = 1f..5f)
+            val stars = rememberSliderState(value = 3f, steps = 3, trackRange = 1f..5f)
             val starsSource = remember { MutableInteractionSource() }
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("SliderState: %.0f ★".format(stars.value), modifier = Modifier.width(120.dp), style = MaterialTheme.typography.bodyMedium)
-                Slider(state = stars, modifier = Modifier.weight(1f), interactionSource = starsSource, thumb = { ValueThumb(starsSource, it.value) },
+                Slider(state = stars, onValueChange = { stars.value = it }, modifier = Modifier.weight(1f), interactionSource = starsSource,
+                       thumb = { ValueThumb(starsSource, it.value) },
                        track = { SliderDefaults.Track(sliderState = it) })
             }
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {

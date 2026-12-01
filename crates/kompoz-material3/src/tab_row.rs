@@ -10,6 +10,8 @@
 #![allow(deprecated)]
 
 use crate::divider::HorizontalDivider;
+use crate::flags::ComposeMaterial3Flags;
+use crate::material_theme::LocalMaterialTheme;
 use crate::surface::Surface;
 use crate::tab::HorizontalTextPadding;
 use crate::tokens::{MotionSchemeKeyTokens, PrimaryNavigationTabTokens, SecondaryNavigationTabTokens};
@@ -656,6 +658,115 @@ impl LayoutModifierNode for TabIndicatorOffsetNode {
     }
 }
 
+/// The deprecated `tab_indicator_offset`'s element (Compose's private `TabIndicatorOffsetByPositionElement`, 1.6).
+#[derive(PartialEq)]
+struct TabIndicatorOffsetByPositionElement {
+    current_tab_position: TabPosition,
+}
+
+impl ModifierNodeElement for TabIndicatorOffsetByPositionElement {
+    type Node = TabIndicatorOffsetByPositionNode;
+    fn create(&self) -> TabIndicatorOffsetByPositionNode {
+        TabIndicatorOffsetByPositionNode {
+            current_tab_position: self.current_tab_position,
+            offset_animatable: None,
+            width_animatable: None,
+            initial_offset: None,
+            initial_width: None,
+            handle: None,
+        }
+    }
+    fn update(&self, node: &mut TabIndicatorOffsetByPositionNode) {
+        node.current_tab_position = self.current_tab_position;
+    }
+    fn name(&self) -> &'static str {
+        "tabIndicatorOffset"
+    }
+}
+
+/// The deprecated indicator's offset and width (Compose's private `TabIndicatorOffsetByPositionNode`, 1.6): the
+/// tab position's, animated on the theme's default spatial motion from the first ones it measured with.
+struct TabIndicatorOffsetByPositionNode {
+    current_tab_position: TabPosition,
+    offset_animatable: Option<Animatable<Dp, AnimationVector1D>>,
+    width_animatable: Option<Animatable<Dp, AnimationVector1D>>,
+    initial_offset: Option<Dp>,
+    initial_width: Option<Dp>,
+    handle: Option<NodeHandle>,
+}
+
+impl TabIndicatorOffsetByPositionNode {
+    /// Animates `animatable` to `target` along `spec` in the node's coroutine scope.
+    fn launch_animation(
+        &self,
+        animatable: &Animatable<Dp, AnimationVector1D>,
+        target: Dp,
+        spec: Arc<dyn FiniteAnimationSpec<Dp>>,
+    ) {
+        let Some(scope) = self.handle.as_ref().and_then(|h| h.coroutine_scope()) else { return };
+        let (animatable, spec) = (animatable.clone(), spec as Arc<dyn AnimationSpec<Dp>>);
+        scope.launch(async move {
+            named_args!(animatable.animate_to(target, animation_spec = spec)).await;
+        });
+    }
+}
+
+impl ModifierNode for TabIndicatorOffsetByPositionNode {
+    node_capabilities!(layout);
+
+    fn on_attach(&mut self, cx: &NodeCx) {
+        self.handle = Some(cx.handle());
+    }
+}
+
+impl LayoutModifierNode for TabIndicatorOffsetByPositionNode {
+    fn measure(
+        &mut self,
+        scope: &MeasureScope,
+        measurable: &dyn Measurable,
+        constraints: Constraints,
+    ) -> MeasureResult {
+        // TODO Load the motionScheme tokens from the component tokens file
+        let animation_spec: Arc<dyn FiniteAnimationSpec<Dp>> = match self.handle.as_ref().and_then(|h| h.cx()) {
+            Some(cx) => {
+                cx.current_value_of(&LocalMaterialTheme).motion_scheme.from_token(MotionSchemeKeyTokens::DefaultSpatial)
+            }
+            None => MotionSchemeKeyTokens::DefaultSpatial.value::<Dp>(),
+        };
+
+        let current_tab_width = self.current_tab_position.width;
+        if let Some(initial_width) = self.initial_width {
+            let width_anim =
+                self.width_animatable.get_or_insert_with(|| Animatable((initial_width, Dp::VectorConverter))).clone();
+            if current_tab_width != width_anim.target_value() {
+                self.launch_animation(&width_anim, current_tab_width, animation_spec.clone());
+            }
+        } else {
+            self.initial_width = Some(current_tab_width);
+        }
+
+        let indicator_offset = self.current_tab_position.left;
+        if let Some(initial_offset) = self.initial_offset {
+            let offset_anim =
+                self.offset_animatable.get_or_insert_with(|| Animatable((initial_offset, Dp::VectorConverter))).clone();
+            if indicator_offset != offset_anim.target_value() {
+                self.launch_animation(&offset_anim, indicator_offset, animation_spec);
+            }
+        } else {
+            self.initial_offset = Some(indicator_offset);
+        }
+
+        let offset = self.offset_animatable.as_ref().map_or(indicator_offset, |a| a.value());
+        let width = self.width_animatable.as_ref().map_or(current_tab_width, |a| a.value());
+
+        let placeable = measurable.measure(named_args!(
+            constraints.copy(min_width = scope.round_to_px(width), max_width = scope.round_to_px(width))
+        ));
+        let x = scope.round_to_px(offset);
+        scope.layout(placeable.width(), placeable.height(), move |p| p.place_relative(&placeable, x, 0))
+    }
+}
+
 // ---- The deprecated rows ---------------------------------------------------------------------------------------
 
 /// A fixed tab row whose indicator is given the tabs' positions (Compose's deprecated `TabRow`, replaced by
@@ -1102,6 +1213,13 @@ impl TabRowDefaults {
     )]
     #[track_caller]
     pub fn tab_indicator_offset(&self, modifier: Modifier, current_tab_position: TabPosition) -> Modifier {
+        // (1.6: a modifier node animating as it measures, unless the flag asks for the composed animations)
+        if ComposeMaterial3Flags::is_tab_indicator_offset_node_enabled() {
+            return modifier
+                .fill_max_width()
+                .wrap_content_size_with(Alignment::BottomStart, false)
+                .then_element(TabIndicatorOffsetByPositionElement { current_tab_position });
+        }
         kompoz_runtime::kompozable_block!({
             // TODO Load the motionScheme tokens from the component tokens file
             let current_tab_width = animate_dp_as_state(

@@ -8,6 +8,7 @@
 #![allow(deprecated)]
 
 use crate::color_scheme::content_color_for;
+use crate::flags::ComposeMaterial3Flags;
 use crate::internal::strings::{Strings, get_string};
 use crate::scrim::Scrim;
 use crate::sheet_defaults::{
@@ -150,7 +151,17 @@ pub fn ModalBottomSheet(
     );
     if sheet_state.has_expanded_state() {
         let s = sheet_state.clone();
-        LaunchedEffect(sheet_state, async move { s.show().await });
+        LaunchedEffect(sheet_state, async move {
+            // (1.6: a state restored going somewhere else than hidden isn't shown again)
+            let should_show = if ComposeMaterial3Flags::is_modal_bottom_sheet_state_restoration_fix_enabled() {
+                s.target_value() == SheetValue::Hidden
+            } else {
+                true
+            };
+            if should_show {
+                s.show().await;
+            }
+        });
     }
 }
 
@@ -215,6 +226,7 @@ pub fn remember_modal_bottom_sheet_state(
         enabled_values = enabled_values,
         confirm_value_change = Memoized::new(confirm, id),
         initial_value = Hidden,
+        is_bottom_sheet_partially_expanded_deterministic_enabled = false,
     )
 }
 

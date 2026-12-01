@@ -483,6 +483,17 @@ fn strings_and_right_to_left_languages() {
         (Strings::for_language("de").language.as_str(), Strings::for_language("de").locale.as_str()),
         ("en", "de")
     );
+    // (what Compose's ui translates is its translation where KompozR has none of its own: the region's, the
+    // language's, the language and region's without the script)
+    let de = Strings::for_language("de_DE.UTF-8");
+    assert_eq!(
+        (de.selected.as_str(), de.partially_checked.as_str(), de.copy.as_str()),
+        ("Ausgewählt", "Teilweise aktiviert", "Copy")
+    );
+    assert_eq!(Strings::for_language("zh_Hant_TW").selected, "已選取");
+    assert_eq!(Strings::for_language("pt-BR").selected, Strings::for_language("pt_BR").selected);
+    assert_eq!(Strings::for_language("en_GB").selected, "Selected");
+    assert_eq!(Strings::for_language("tr").selected, "Seçili");
     assert_eq!(Strings::for_language("C").locale, "en");
     assert_eq!(Strings::for_language("").locale, "en");
     for rtl in ["ar", "fa-IR", "he_IL.UTF-8", "ckb", "UR"] {
