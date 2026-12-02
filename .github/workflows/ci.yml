@@ -318,7 +318,6 @@ jobs:
       - run: cargo test -p kompoz-lsp
         env:
           KOMPOZ_GPU_REQUIRED: "1"
-        env:
           KOMPOZ_RUST_ANALYZER_REQUIRED: "1"
           KOMPOZ_KATE_REQUIRED: "1"
 
