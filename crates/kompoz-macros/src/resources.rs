@@ -815,7 +815,9 @@ mod tests {
     fn the_old_folder_named_as_dir_is_an_error() {
         crate_with("named", &["tests/composeResources/values"], |m| {
             let e = refuse_old_folder(m, &m.join("tests/composeResources"), false).unwrap_err();
-            assert!(e.contains(&m.join("tests/kompozResources").display().to_string()) && e.contains("`dir`"), "{e}");
+            // (the path as the platform writes it: its own separator before the folder, Windows' `\`)
+            let new = m.join("tests").join("kompozResources");
+            assert!(e.contains(&new.display().to_string()) && e.contains("`dir`"), "{e}");
         });
     }
 }
