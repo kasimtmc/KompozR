@@ -187,6 +187,11 @@ jobs:
           components: rust-src
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      # (Chrome's WebGPU on SwiftShader goes through ANGLE's Vulkan: the loader, as the web-gpu job installs it)
+      - name: Vulkan's loader for headless Chrome
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
       - name: cargo xtask package web --check
         run: cargo xtask package web --check --out dist
       - uses: actions/upload-artifact@v4

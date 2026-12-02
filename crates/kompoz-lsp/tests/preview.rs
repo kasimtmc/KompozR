@@ -187,6 +187,7 @@ fn kate_s_command_draws_them_too() {
             std::fs::set_permissions(&opener, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
     }
+    let _ = std::fs::remove_file(bin.join("opened"));
     let path = std::env::join_paths(
         std::iter::once(bin.clone()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())),
     )
@@ -202,11 +203,13 @@ fn kate_s_command_draws_them_too() {
     assert!(said.contains("SwatchPreview - Fixed: ") && said.contains("TurkishSwatch: "), "{said}");
     if cfg!(unix) && !cfg!(target_os = "macos") {
         // (the cursor on line 48, in TurkishSwatch: its PNG opened)
+        // (the opener's shell makes the file before it writes the line: waited for whole, its newline at the end)
         let until = Instant::now() + Duration::from_secs(10);
-        while !bin.join("opened").is_file() && Instant::now() < until {
+        let mut opened = String::new();
+        while !opened.ends_with('\n') && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(50));
+            opened = std::fs::read_to_string(bin.join("opened")).unwrap_or_default();
         }
-        let opened = std::fs::read_to_string(bin.join("opened")).unwrap();
         assert!(opened.trim().ends_with("kompoz_preview_fixture.more.TurkishSwatch.png"), "{opened}");
     }
 }

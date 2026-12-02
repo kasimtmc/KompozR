@@ -136,6 +136,13 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let o = parse_options(args)?;
     let app = app::load(root, &o.which, o.bin.as_deref())?;
     let out = o.out.clone().unwrap_or_else(|| app.target_dir.join("package"));
+    // (absolute: the steps after run tools in other directories — flatpak-builder in its own, a checked program in
+    // its run's — where a path relative to here would point elsewhere, as CI's `--out dist/…` did)
+    let out = if out.is_absolute() {
+        out
+    } else {
+        std::env::current_dir().map_err(|e| format!("the current directory: {e}"))?.join(out)
+    };
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     println!("package: {} {} ({}) for {}", app.name, app.version, app.id, o.platform);
     let made = match o.platform.as_str() {

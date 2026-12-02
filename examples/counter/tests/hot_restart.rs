@@ -1,7 +1,8 @@
 //! Hot restart's round trip (`cargo xtask dev`) on the headless platform: the Counter run as the tool runs it
 //! (KOMPOZ_DEV_CONTROL=stdin, a state file, a window file), clicked, asked to end on its input as the tool asks it
 //! before a rebuild's start, then started again: the count it had is there (`remember_saveable`), drawn as one run
-//! clicked once draws it; its window's size kept too.
+//! clicked once draws it; its window's size kept too. Without a GPU device it is skipped (the app can't draw), unless
+//! `KOMPOZ_GPU_REQUIRED=1`.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -23,6 +24,13 @@ fn dir() -> PathBuf {
 
 #[test]
 fn a_restarted_app_keeps_its_saved_state_and_its_window() {
+    use kompoz_gpu::device::{self, NATIVE_BACKEND, Surface};
+    let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
+    if let Err(why) = device::create(NATIVE_BACKEND, Surface::default()) {
+        assert!(!required, "no GPU device (KOMPOZ_GPU_REQUIRED=1): {why}");
+        println!("skipped: no GPU device to draw the Counter with ({why})");
+        return;
+    }
     let dir = dir();
     let (state, windows) = (dir.join("state"), dir.join("windows"));
     // The first build: clicked once (its script ends, the app goes on), then asked to end as the tool asks it.

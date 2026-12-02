@@ -306,7 +306,7 @@ jobs:
       - name: ksyntaxhighlighter6
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libkf6syntaxhighlighting-tools
+          sudo apt-get install -y --no-install-recommends libkf6syntaxhighlighting-tools libvulkan1 mesa-vulkan-drivers
       # (the shadow project's test checks a crate offline: the workspace's dependencies fetched first)
       - run: cargo fetch
       - run: cargo test -p kompoz-lsp
