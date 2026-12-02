@@ -1,0 +1,11 @@
+error[E0428]: the name `Ticker` is defined multiple times
+  --> tests/ui-1.100/named_dyn_needed.rs:16:1
+   |
+ 6 | trait Ticker {
+   | ------------ previous definition of the trait `Ticker` here
+...
+16 | #[named]
+   | ^^^^^^^^ `Ticker` redefined here
+   |
+   = note: `Ticker` must be defined only once in the type namespace of this module
+   = note: this error originates in the attribute macro `named` (in Nightly builds, run with -Z macro-backtrace for more info)

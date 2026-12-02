@@ -337,7 +337,8 @@ fn install() {
     assert_eq!(after["servers"]["kompoz"], kompoz, "the C++ Kompoz's server kept");
     assert_eq!(after["other"], Json::from(1), "the user's settings kept");
     let server = &after["servers"]["kompozr"];
-    let exe = std::fs::canonicalize(env!("CARGO_BIN_EXE_kompoz-lsp")).unwrap();
+    // (its plain path: Windows' verbatim `\\?\` prefix left off, as the server writes it for Kate)
+    let exe = kompoz_lsp::doc::plain_path(&std::fs::canonicalize(env!("CARGO_BIN_EXE_kompoz-lsp")).unwrap());
     assert_eq!(server["command"][0].str(), exe.to_str().unwrap(), "by its path");
     assert_eq!(server["command"][1].str(), "--lsp");
     assert_eq!(server["command"].array().len(), 2);
