@@ -1,0 +1,181 @@
+# 7. Material 3
+
+`kompoz-material3`, Compose'un Material 3'ü (Expressive bileşenleriyle material3 1.6) ve uyarlanabilir yerleşimleridir (adaptive 1.4): aynı bileşenler, ölçüler, renkler, hareket ve davranış. [Bileşenler listesi](../../components.tr.md) hepsini sayar.
+
+## Bir ekran
+
+`Scaffold` bir ekranın çubuklarını, yüzen eylem düğmesini ve bildirim şeritlerini yerleştirir; içeriğe onların bıraktığı yeri iç boşluk olarak verir.
+
+<!-- example: kt/material3/scaffold.kt -->
+```kotlin
+package guide.material
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotesScreen() {
+    val snackbars = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var notes by remember { mutableStateOf(listOf<String>()) }
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Notes") }) },
+        snackbarHost = { SnackbarHost(snackbars) },
+        floatingActionButton = {
+            FloatingActionButton(onClick = {
+                notes = notes + "Note ${notes.size + 1}"
+                scope.launch { snackbars.showSnackbar("Note added") }
+            }) {
+                Icon(Icons.Filled.Add, contentDescription = "Add a note")
+            }
+        },
+    ) { padding ->
+        // The content gets the space the bars leave as padding.
+        Column(modifier = Modifier.padding(padding).padding(16.dp)) {
+            if (notes.isEmpty()) Text("No notes yet")
+            notes.forEach { Text(it) }
+        }
+    }
+}
+```
+
+Rust'ta `Icon` bir boyayıcı (painter) alır; Kotlin'in `Icon(imageVector, …)` aşırı yüklemesi `VectorIcon`'dur. Bir tıklamadan başlatılan eşyordam, kullandıklarının kopyasını alır (`async move`), çünkü `launch` bir oluşturulabilir çağrısı değildir.
+
+<!-- example: rs/material3/scaffold.rs -->
+```rust
+use kompoz::Icons;
+use kompoz::prelude::*;
+
+#[kompozable]
+pub fn NotesScreen() {
+    let snackbars = remember(SnackbarHostState::new);
+    let scope = remember_coroutine_scope();
+    let notes = remember(|| mutable_state_of(Vec::<String>::new()));
+    Scaffold(
+        top_bar = || TopAppBar(title = || Text("Notes")),
+        snackbar_host = || SnackbarHost(snackbars.clone()),
+        floating_action_button = || {
+            FloatingActionButton(
+                on_click = || {
+                    let mut list = notes.get();
+                    list.push(format!("Note {}", list.len() + 1));
+                    notes.set(list);
+                    let snackbars = snackbars.clone();
+                    scope.launch(async move {
+                        snackbars.show_snackbar("Note added".to_string()).await;
+                    });
+                },
+                // (Kotlin's Icon(ImageVector) overload: VectorIcon)
+                content = || VectorIcon(Icons::Filled::Add(), Some("Add a note".to_string())),
+            );
+        },
+        content = |padding: PaddingValues| {
+            // The content gets the space the bars leave as padding.
+            Column(
+                modifier = Modifier.padding_values(padding).padding(16.dp()),
+                content = || {
+                    if notes.get().is_empty() {
+                        Text("No notes yet");
+                    }
+                    for note in notes.get() {
+                        Text(note);
+                    }
+                },
+            );
+        },
+    );
+}
+```
+
+## Bir tema
+
+`MaterialTheme` içeriğine bir renk şeması, bir tipografi ve şekiller verir; bileşenler renklerini ondan okur. Burada uygulamanın kendi renkleri sistemin açık ya da koyu temasını izler (her platformun kendi ayarı: XDG portalı, Windows'un ve macOS'un görünümü, Android'in gece kipi, tarayıcının `prefers-color-scheme`'i).
+
+<!-- example: kt/material3/theme.kt -->
+```kotlin
+package guide.material
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+
+private val Light = lightColorScheme(primary = Color(0xFF00629D), secondary = Color(0xFF50606F))
+private val Dark = darkColorScheme(primary = Color(0xFF9BCBFF), secondary = Color(0xFFB8C8DA))
+
+// The app's theme: its colors (light or dark as the system is), its type.
+@Composable
+fun AppTheme(content: @Composable () -> Unit) {
+    val base = Typography()
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) Dark else Light,
+        typography = base.copy(titleLarge = base.titleLarge.copy(fontFamily = FontFamily.Serif, fontSize = 24.sp)),
+        content = content,
+    )
+}
+
+@Composable
+fun ThemedButton() {
+    AppTheme {
+        // Components take their colors from the theme; read it with MaterialTheme.colorScheme.
+        Column {
+            Text("Welcome", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            Button(onClick = {}) { Text("Continue") }
+        }
+    }
+}
+```
+
+<!-- example: rs/material3/theme.rs -->
+```rust
+use kompoz::prelude::*;
+
+fn light() -> ColorScheme {
+    named_args!(light_color_scheme(primary = Color(0xFF00629D_i64), secondary = Color(0xFF50606F_i64)))
+}
+
+fn dark() -> ColorScheme {
+    named_args!(dark_color_scheme(primary = Color(0xFF9BCBFF_i64), secondary = Color(0xFFB8C8DA_i64)))
+}
+
+// The app's theme: its colors (light or dark as the system is), its type.
+#[kompozable]
+pub fn AppTheme(content: impl Fn() + 'static) {
+    let base = Typography::default();
+    let title = TextStyle { font_family: Some(FontFamily::Serif), font_size: 24.sp(), ..base.title_large.clone() };
+    MaterialTheme(
+        color_scheme = if is_system_in_dark_theme() { dark() } else { light() },
+        typography = Typography { title_large: title, ..base },
+        content = content,
+    );
+}
+
+#[kompozable]
+pub fn ThemedButton() {
+    AppTheme(|| {
+        // Components take their colors from the theme; read it with MaterialTheme::color_scheme().
+        Column(
+            content = || {
+                Text(
+                    "Welcome",
+                    style = MaterialTheme::typography().title_large,
+                    color = MaterialTheme::color_scheme().primary,
+                );
+                Button(on_click = || {}, content = || Text("Continue"));
+            },
+        );
+    });
+}
+```
+
+`dynamicLightColorScheme`/`dynamicDarkColorScheme`, platformun bir vurgu rengi varsa onu alır (Android 12'nin duvar kâğıdı renkleri, masaüstünün vurgu rengi); `expressiveLightColorScheme` ve `MaterialExpressiveTheme` Expressive görünümü verir. Material'ın simgelerinin hepsi vardır: `Icons.Filled.Add` (Rust: `Icons::Filled::Add()`), geniş takım da dahil.

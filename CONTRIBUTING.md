@@ -1,0 +1,81 @@
+# Contributing to KompozR
+
+Thank you for helping. This file says how the project is built and tested, what CI checks, and how code and commits are written here. Türkçesi: [CONTRIBUTING.tr.md](CONTRIBUTING.tr.md).
+
+## Building
+
+```bash
+scripts/install.sh --check     # what your system has and lacks for each platform (Windows: scripts\install.ps1 -Check)
+cargo build                    # the workspace, for this computer
+cargo test                     # its tests
+cargo run -p counter           # a small example; cargo run -p showcase --release for all the components
+```
+
+- Rust's stable toolchain builds everything but the web, which uses a nightly with `rust-src`: `cargo +nightly check-web --workspace` (an alias in `.cargo/config.toml`).
+- Cross-checks for other targets: `cargo clippy --target x86_64-pc-windows-gnu`, `aarch64-linux-android`, `aarch64-apple-darwin` (see the `cross` job in `.github/workflows/ci.yml` for the packages each covers).
+- The workspace is large. Use as many jobs as your machine affords; the project's own notes about limiting `cargo -j` are for its maintainers' shared machine, not for you.
+
+## Tests
+
+`cargo test --workspace` runs everything that needs no display or GPU: the runtime, layout, text, Material, the Kotlin syntax (compile-pass and compile-fail tests included), the guide's examples, the headless UI tests (`kompoz::test`). Tests that need more of the system say so, and are skipped without it unless their variable asks for them:
+
+| Variable | What the tests then require |
+| --- | --- |
+| `KOMPOZ_GPU_REQUIRED=1` | a Vulkan device (Mesa's lavapipe, a software driver, is enough); the renderer's tests against `crates/kompoz-gpu/tests/golden` |
+| `KOMPOZ_DISPLAY_TESTS=1` | a real display: Wayland (Weston), X11 (Xvfb), Windows' and macOS's windows |
+| `KOMPOZ_XKB_REQUIRED=1`, `KOMPOZ_DBUS_REQUIRED=1`, `KOMPOZ_CURL_REQUIRED=1` | libxkbcommon, a D-Bus daemon, libcurl on Linux |
+| `KOMPOZ_WPE_REQUIRED=1` | WPE WebKit (the Linux WebView) |
+| `KOMPOZ_RUST_ANALYZER_REQUIRED=1`, `KOMPOZ_KATE_REQUIRED=1` | rust-analyzer and Kate for the language server's tests |
+
+Per platform:
+
+- **Linux**: all of the above; the display tests on Weston and Xvfb as CI's `linux-display` job runs them.
+- **Windows**: `cargo test` on Windows (MSVC), the display tests with `KOMPOZ_DISPLAY_TESTS=1`; the Windows target is also checked from Linux with MinGW.
+- **macOS**: `cargo test` and the display tests on a Mac.
+- **Android**: `cargo xtask android build|install|shots|compare|a11y` with the SDK and NDK, on a device or an emulator; `cargo xtask android ci-emulator` runs CI's emulator checks.
+- **Web**: `cargo +nightly check-web --workspace`; `cargo xtask web test` (the Counter's and the showcase's shots in a headless browser) and `cargo xtask web-gpu-test` (the renderer on WebGPU).
+- **Unsafe code** in `kompoz-runtime` runs under Miri: `cargo +nightly miri test -p kompoz-runtime --lib --test runtime --test macros`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push and pull request: formatting, clippy with warnings as errors, the workspace's tests, the generated files' checks (below), the GPU tests on lavapipe, the display tests, Miri, the language server and the editor plugins, cross-checks, the Android build and emulator, Windows, macOS, the web, and the packages. A pull request is merged when CI is green. `.github/workflows/release.yml` makes the packages and, on a `v*` tag, the GitHub release, its notes taken from [CHANGELOG.md](CHANGELOG.md)'s entry for the version.
+
+## The xtask commands
+
+`cargo xtask <task>` (`xtask/src/main.rs` lists them all). Those that write committed files have a `--check` that CI runs; run the writing form when you change what they read:
+
+| Command | Writes | From |
+| --- | --- | --- |
+| `cargo xtask kotlin-index` | the API index (`crates/kompoz-macros/api-index.txt`, `crates/kompoz-kotlin/src/index/generated.rs`) | the public API's sources: run it after changing any public function, method or type |
+| `cargo xtask docs` | the guide's and the READMEs' quoted examples | `docs/guide/examples` |
+| `cargo xtask components-list` | `docs/components.md`, `docs/components.tr.md` | the API index |
+| `cargo xtask shaders` | the compiled shaders (SPIR-V, MSL, WGSL) | `crates/kompoz-gpu/shaders/*.slang` (needs Slang) |
+| `cargo xtask wayland` | the Wayland protocols' Rust | their XML |
+| `cargo xtask material3-tokens`, `material3-strings`, `adaptive-strings`, `compose-ui-strings`, `material-icons` | Material's tokens, texts and icons | the libraries' sources jars and aars |
+| `cargo xtask tzdata` | the web's time zone database | `/usr/share/zoneinfo` |
+
+Others: `showcase-shots`, `android …`, `web …`, `web-gpu-test`, `windows-dist`, `package …`, `new …`, `dev …`, `preview …`.
+
+## Code
+
+- **Compose's names and behaviour.** Composables, constants and types keep Compose's names (`Column`, `Arrangement.spacedBy`); Rust's methods and parameters are their snake case (`spaced_by`, `vertical_arrangement`). Compose and the original libraries are the reference for API and behaviour; where KompozR does something differently, the code says why.
+- **Every public API works from plain Rust** as well as from `#[kompozable]` bodies and Kotlin: `#[named]` gives Compose's named and default parameters, and a plain entry point (a `_with` form, a builder) takes every argument.
+- **Comments explain why**: what something is and does, and why it is done this way, in English, tersely, in the voice of the crate around them. Don't narrate what the next line obviously does.
+- **No stubs.** No `todo!()`, `unimplemented!()`, TODO comments or placeholder behaviour in what you submit: finish what you start, or leave it out and say what is missing in the pull request.
+- **Both syntaxes.** A new component gets tests in Rust and in Kotlin's syntax (`crates/kompoz/tests/kotlin_*.rs`); a new public API needs `cargo xtask kotlin-index`.
+- **Tests come with the change**: a bug fix with a test that failed before it.
+- `cargo fmt --all` (the repository's `rustfmt.toml`) and `cargo clippy --workspace --all-targets -- -D warnings` clean.
+
+## Commits
+
+- One logical change per commit, its message saying what changed and why, in English: a summary line, then as much as the reader needs.
+- No attribution trailers (`Co-Authored-By:`, "Generated with …") and no tool signatures in messages.
+- Stage files by name; don't commit build output, local settings or secrets.
+
+## Reference pictures
+
+Some tests compare what is drawn with approved pictures: the renderer's goldens (`crates/kompoz-gpu/tests/golden`), the showcase's (`examples/showcase/reference`, light and dark, 1× and 2×; `REVISION` says when and from what they were made), the Counter's and the platforms' shots. A picture is approved by a maintainer, never by the change that alters it:
+
+1. Make the change; run `cargo xtask showcase-shots compare` (or the test that compares). The differing pictures and their differences are written beside the run (CI uploads them as artifacts).
+2. If the new pictures are right, say so in the pull request with the differences attached; don't replace the references in it.
+3. A maintainer, having looked, writes them anew (`cargo xtask showcase-shots reference --note "<why>"`) and commits them on their own.

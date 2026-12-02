@@ -1,0 +1,92 @@
+# KompozR
+
+**Jetpack Compose'un API'si, Rust'ta.** Arayüzünüzü Compose'daki gibi yazın — oluşturulabilir işlevler, durum, akıllı yeniden oluşturma, değiştiriciler, Material 3 — Kotlin yazımıyla ya da Rust ile; tek kod tabanından Linux'ta, Windows'ta, macOS'ta, Android'de ve webde çalıştırın.
+
+English: [README.md](README.md).
+
+- **İki yazım, tek API.** Compose uygulamalarının yazdığı Kotlin, `.kt` dosyalarında (`kompoz_file!`) ya da `kompoz! { }` bloklarında; derleme sırasında Rust'a çevrilir — ne JVM ne Kotlin derleyicisi gerekir. Ya da Rust: Compose'un adlı bağımsız değişkenlerini alan `#[kompozable]` işlevler. İkisi aynı pakette birbirini çağırır.
+- **Compose'un davranışı.** Çalışma zamanı (anlık görüntüler, yuva tablosu, yeniden oluşturma kapsamları, etkiler, kaydedilen durum), düğüm temelli değiştiriciler, ölçme ve yerleştirme geçişleri, tembel yerleşimler, hareketler, animasyon, Material 3 (1.6, Expressive) ve uyarlanabilir yerleşimleri, Navigation ve Navigation 3, yaşam döngüsü ve ViewModel, Compose Multiplatform'un kaynakları, arayüz sınama API'si. [Bileşenler listesi](docs/components.tr.md) her bileşeni ve API ailesini sayar.
+- **Kendi platform katmanları.** Arada pencere ya da çizim kitaplığı yok: KompozR'ın kendi Wayland ve X11 (XDG portalları, AT-SPI), Win32 (UI Automation, TSF), AppKit (NSAccessibility), Android (etkinliği, giriş bağlantısı, erişilebilirliği) ve web (DOM girişi, ARIA) kodu; her biri giriş yöntemleri, panosu, sürükle-bırakı, dosya pencereleri, sistem tepsisi, bildirimleri ve WebView'ıyla.
+- **Kendi GPU çizicisi**: Vulkan, Metal ve WebGPU üzerinde, gölgelendiricileri Slang ile bir kez yazılmış; saf Rust metin (yazı tipi okuma, HarfRust ile şekillendirme, çift yönlü metnin tamamı, emoji).
+
+## Bir sayaç
+
+Kotlin yazımıyla:
+
+<!-- example: kt/state/counter.kt -->
+```kotlin
+package guide.state
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+
+@Composable
+fun Counter() {
+    // Remembered across recompositions; reading it in Text subscribes this scope to it.
+    var count by remember { mutableStateOf(0) }
+    Row {
+        Text("Count: $count")
+        Button(onClick = { count++ }) { Text("Add") }
+    }
+}
+```
+
+Rust ile:
+
+<!-- example: rs/state/counter.rs -->
+```rust
+use kompoz::prelude::*;
+
+#[kompozable]
+pub fn Counter() {
+    // A small handle to the state, remembered across recompositions; `get` subscribes this scope to it.
+    let count = remember(|| mutable_state_of(0));
+    Row(content = move || {
+        Text(format!("Count: {}", count.get()));
+        Button(on_click = move || count.set(count.get() + 1), content = || Text("Add"));
+    });
+}
+```
+
+İkisini de her platformda aynı program çalıştırır: `App::new("Counter").run(Counter)`.
+
+## Başlarken
+
+```bash
+scripts/install.sh --check        # Linux, macOS: neyin olup neyin eksik olduğu (Windows: scripts\install.ps1 -Check)
+scripts/install.sh my-app         # eksikleri (önce sorarak) kurar, sonra yeni bir uygulama yapar
+cargo xtask new my-app            # yeni uygulama: arayüzü Kotlin yazımıyla (--rust: Rust ile; --android, --web)
+cd my-app && cargo run
+```
+
+Sonra [rehberi](docs/guide/tr/README.md) okuyun: içindeki her örnek Kotlin yazımıyla ve Rust ile gösterilir; sürekli tümleştirme her birini derler ve çalıştırır.
+
+## Vitrin
+
+[`examples/showcase`](examples/showcase), KompozR'ın bileşenlerini her platformda, açık ve koyu temada gösterir. Sürekli tümleştirme ekranlarını ekransız çizer ve bu onaylanmış resimlerle karşılaştırır.
+
+| Açık | Koyu |
+| --- | --- |
+| ![Vitrinin ana ekranı, açık](examples/showcase/reference/light-1x/home.png) | ![Vitrinin ana ekranı, koyu](examples/showcase/reference/dark-1x/home.png) |
+
+```bash
+cargo run -p showcase --release
+cargo xtask web serve showcase          # tarayıcıda
+cargo xtask android install             # bir Android cihazında ya da öykünücüde
+```
+
+## Belgeler
+
+- [Rehber](docs/guide/tr/README.md) (Türkçe) · [The guide](docs/guide/en/README.md) (English)
+- [Bileşenler listesi](docs/components.tr.md) · [Bilinen sınırlar](docs/limits.tr.md) · [Değişiklik günlüğü](CHANGELOG.md) (İngilizce)
+- Araçlar: [sıcak yeniden başlatma](docs/reference/tr/hot-restart.md), [önizlemeler](docs/reference/tr/previews.md), paketleme (`cargo xtask package`), düzenleyiciler ([VS Code](editors/vscode-kompozr/README.md), [RustRover ve CLion](editors/jetbrains-kompozr/README.md), `kompoz-lsp --kate` ile Kate)
+- [Katkı rehberi](CONTRIBUTING.tr.md)
+
+## Durum
+
+**0.1.0**, ilk sürüm. KompozR sürekli tümleştirmede Linux'ta, Windows'ta, macOS'ta, Android'de ve webde derlenir ve sınanır; henüz yapılmamış ya da gerçek donanımda elle değil yalnızca sürekli tümleştirmede sınanmış olanlar [bilinen sınırlar](docs/limits.tr.md)'dadır. crates.io'da yayımlanmaz: depoya (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.1.0"`) ya da bir kopyaya bağlanın.
+
+## Lisans
+
+Apache Lisansı 2.0: bkz. [LICENSE](LICENSE). KompozR, Jetpack Compose'un ve bileşenler listesinde adı geçen kitaplıkların herkese açık API'sini ve davranışını izler; başka projelerden aldıkları [NOTICE](NOTICE)'ta yazılıdır.

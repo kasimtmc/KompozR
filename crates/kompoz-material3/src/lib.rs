@@ -1,4 +1,4 @@
-//! KompozR's Material 3, as Jetpack Compose's `androidx.compose.material3` (1.5.0-alpha17, Material Expressive's
+//! KompozR's Material 3, as Jetpack Compose's `androidx.compose.material3` (1.6.0-alpha01, Material Expressive's
 //! too; Compose for desktop's actuals where the platforms differ): the theme — [`MaterialTheme`] and
 //! [`MaterialExpressiveTheme`], color schemes ([`ColorScheme`]: Material's baseline, the system's dynamic colors,
 //! the wallpaper's), the type scale ([`Typography`]), shapes ([`Shapes`]), motion ([`MotionScheme`]) —, [`Text`],

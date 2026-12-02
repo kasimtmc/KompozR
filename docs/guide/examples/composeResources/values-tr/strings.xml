@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Posta Kutusu</string>
+    <string name="welcome">Hoş geldin, %1$s!</string>
+    <plurals name="messages">
+        <item quantity="one">%1$d yeni ileti</item>
+        <item quantity="other">%1$d yeni ileti</item>
+    </plurals>
+</resources>

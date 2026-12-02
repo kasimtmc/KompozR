@@ -1,0 +1,92 @@
+# 13. Tools
+
+## Hot restart
+
+`cargo xtask dev -p <package>` watches the app's sources and, at each save, rebuilds the app and starts it again in place of the old one, with its saved state (`rememberSaveable`, `SavedStateHandle`, the navigation back stack) and its window's place kept; on the web the page reloads, on Android the new library is pushed to the device. The whole reference: [hot restart](../../reference/en/hot-restart.md).
+
+## Previews
+
+A preview shows one composable on its own, with the size, theme, font scale and locale you give it: Compose's `@Preview`, `#[preview]` in Rust.
+
+<!-- example: kt/tools/preview.kt -->
+```kotlin
+package guide.tools
+
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.tooling.preview.Preview
+
+@Composable
+fun Badge(count: Int) {
+    Text(if (count > 99) "99+" else "$count")
+}
+
+// Previews: drawn by the editor's preview pane on save, or opened with `cargo xtask preview`.
+@Preview(name = "Few", showBackground = true)
+@Composable
+fun BadgePreview() {
+    MaterialTheme { Badge(count = 3) }
+}
+
+@Preview(name = "Many", widthDp = 120, locale = "tr")
+@Composable
+fun ManyBadgePreview() {
+    MaterialTheme { Badge(count = 120) }
+}
+```
+
+<!-- example: rs/tools/preview.rs -->
+```rust
+use kompoz::prelude::*;
+
+#[kompozable]
+pub fn Badge(count: i32) {
+    Text(if count > 99 { "99+".to_string() } else { format!("{count}") });
+}
+
+// Previews: drawn by the editor's preview pane on save, or opened with `cargo xtask preview`.
+#[preview(name = "Few", show_background = true)]
+#[kompozable]
+pub fn BadgePreview() {
+    MaterialTheme(content = || Badge(3));
+}
+
+#[preview(name = "Many", width_dp = 120, locale = "tr")]
+#[kompozable]
+pub fn ManyBadgePreview() {
+    MaterialTheme(content = || Badge(120));
+}
+```
+
+The editors draw a source's previews each time it is saved; `cargo xtask preview -p <package>` lists them and opens one in a window, and `KOMPOZ_PREVIEW=BadgePreview cargo run` shows one instead of the app. The whole reference: [previews](../../reference/en/previews.md).
+
+## The editors
+
+The Kotlin syntax has its language server, `kompoz-lsp`: errors on the Kotlin's own lines (the translation's and rustc's), hovers, completion, going to definitions, in `.kt` files and in `kompoz! { }` blocks. It stands in front of rust-analyzer, which answers for the Rust around the Kotlin.
+
+- **VS Code**: the extension in [`editors/vscode-kompozr`](../../../editors/vscode-kompozr/README.md): highlighting (the Kotlin inside `kompoz!` too), the language server, the previews beside the source.
+- **RustRover and CLion**: the plugin in [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md): the language server for the Kotlin, `.kt` highlighting, the KompozR Previews tool window.
+- **Kate**: `kompoz-lsp --kate` installs its language server settings and a command that opens a source's previews.
+
+Build the server with `cargo install --path crates/kompoz-lsp` in KompozR's checkout.
+
+## Packaging
+
+`cargo xtask package <platform>` makes what you ship, from the app's `[package.metadata.kompoz]` (its name, id, icons, menu categories), and `--check` runs each package as a user would get it:
+
+```bash
+cargo xtask package linux --package my-app     # .tar.gz, AppImage, Flatpak
+cargo xtask package windows --package my-app   # .zip (the program, its files, the Vulkan loader and lavapipe for computers without a GPU driver)
+cargo xtask package macos --package my-app     # .app, ad hoc signed, as .zip and .dmg
+cargo xtask package android --package my-app   # an APK signed with the debug key
+cargo xtask package web --package my-app       # the page and its files, as .zip
+```
+
+No package is signed with a developer's identity: sign them with yours before publishing them in a store.
+
+## Profiling and scripts
+
+- `KOMPOZ_PROFILE=1`: where frame time goes (each slow frame logged: input, composition, layout, drawing, the GPU).
+- `KOMPOZ_TRACE=1`: what each recomposition ran.
+- `KOMPOZ_HEADLESS=1`: the app without a display; `KOMPOZ_SCRIPT="wait 30; click 70 70; shot a.png; quit"` drives it, on the headless platform and on the real ones.
+- `KOMPOZ_STATE_FILE=<file>`: the app's saved state written there when it ends and read back when it starts.

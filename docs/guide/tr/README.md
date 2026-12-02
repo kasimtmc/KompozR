@@ -1,0 +1,26 @@
+# KompozR rehberi
+
+KompozR, Jetpack Compose'un arayüz programlama yüzünün (API) Rust'taki karşılığıdır. Arayüzü Compose'daki gibi, Kotlin yazımıyla ya da Rust ile yazarsınız; uygulama Linux'ta (Wayland ve X11), Windows'ta, macOS'ta, Android'de ve webde, KompozR'ın kendi platform katmanları ve kendi GPU çizicisiyle (Vulkan, Metal, WebGPU) çalışır.
+
+Bu rehberdeki her örnek iki kez gösterilir: önce Kotlin yazımıyla, sonra Rust ile. İkisi de gerçek koddur: [`docs/guide/examples`](../examples) içinde dururlar, sürekli tümleştirme her birini derler ve ekransız çalıştırır; bir sayfadaki kopya derlenen dosyadan farklıysa `cargo xtask docs --check` hata verir.
+
+English: [../en/README.md](../en/README.md).
+
+## Bölümler
+
+1. [Başlarken](01-getting-started.md): kurulum, yeni bir uygulama, iki yazım, çalıştırma.
+2. [Oluşturulabilirler ve durum](02-composables-and-state.md): `remember`, durumu yukarı taşımak, kaydedilen durum, etkiler, türetilmiş durum; Rust kapanışlarının neyi nasıl yakaladığı.
+3. [Yerleşim](03-layout.md): satırlar, sütunlar, kutular, ağırlıklar, tembel listeler, kendi yerleşiminiz.
+4. [Değiştiriciler](04-modifiers.md): sıraları, kendi değiştiricileriniz, içeriğin arkasına çizim.
+5. [Metin ve giriş](05-text-and-input.md): biçemli metin, metin alanları.
+6. [Grafik ve animasyon](06-graphics-and-animation.md): `Canvas`, canlandırılan değerler, `AnimatedVisibility`.
+7. [Material 3](07-material3.md): `Scaffold`, çubuklar, bildirim şeritleri, temalar.
+8. [Gezinme, yaşam döngüsü ve ViewModel](08-navigation-lifecycle-viewmodel.md): türlü rotalar, ViewModel'ler ve durum akışları.
+9. [Kaynaklar](09-resources.md): `composeResources/`, arayüzün dilinde dizgiler, çoğullar, resimler.
+10. [Platform hizmetleri](10-platform-services.md): pencereler, sistem tepsisi, bildirimler, pano, sürükle-bırak, dosya pencereleri, WebView, uygulamanın kimliği.
+11. [Erişilebilirlik](11-accessibility.md): anlam ağacı, her platformda ekran okuyucular.
+12. [Sınama](12-testing.md): `kompoz::test`, ekransız arayüz sınamaları.
+13. [Araçlar](13-tools.md): sıcak yeniden başlatma, önizlemeler, paketleme, düzenleyiciler.
+14. [Kotlin yazımı](14-kotlin-syntax.md): neyin desteklendiği, Rust'a nasıl karşılık geldiği, sınırları.
+
+Ayrıca: [bileşenler listesi](../../components.tr.md), [bilinen sınırlar](../../limits.tr.md), [katkı rehberi](../../../CONTRIBUTING.tr.md).

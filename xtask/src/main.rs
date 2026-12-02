@@ -49,6 +49,12 @@
 //!                                an app made into what is shipped: Linux's .tar.gz, AppImage and Flatpak, Windows'
 //!                                .zip, macOS's signed .app as .zip and .dmg, Android's APK, the web's page as .zip;
 //!                                --check runs each as a user would get it (package.rs)
+//! cargo xtask docs [--check]    the guide's pages and the READMEs: their quoted examples written from the files
+//!                                CI compiles (docs/guide/examples), each example's Kotlin and Rust twins and its
+//!                                pages in both languages checked (docs.rs)
+//! cargo xtask components-list [--check]
+//!                                docs/components.md (and .tr.md): every composable, modifier and state function,
+//!                                from the API index (components_list.rs)
 //! cargo xtask new <name> [--kotlin | --rust] [--path <dir>] [--git] [--android] [--web]
 //!                                a new app's crate: its manifest, its UI (a .kt file or Rust), its icons and Windows
 //!                                resources, its package metadata; its Android project and web page with the
@@ -63,9 +69,11 @@ mod adaptive_strings;
 mod android;
 #[path = "../../crates/kompoz-macros/src/api_index.rs"]
 mod api_index;
+mod components_list;
 mod compose_l10n;
 mod compose_ui_strings;
 mod dev;
+mod docs;
 mod jar;
 mod kotlin_index;
 mod material3_strings;
@@ -92,7 +100,7 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      [--check] | cargo xtask material3-tokens [--check] | cargo xtask material3-strings [--check] | \
                      cargo xtask adaptive-strings [--check] | cargo xtask compose-ui-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
                      showcase-shots compare [--showcase <binary>] [--out <dir>] | cargo xtask showcase-shots reference \
-                     [--note <text>] | cargo xtask web-gpu-test [--firefox] [--gpu] [--release] \
+                     [--note <text>] | cargo xtask docs [--check] | cargo xtask components-list [--check] | cargo xtask web-gpu-test [--firefox] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
                      android for its usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox] \
                      [--gpu] [--release] [apps…] | cargo xtask tzdata [--check] | cargo xtask windows-dist \
@@ -129,6 +137,10 @@ fn main() -> ExitCode {
         ["windows-dist", rest @ ..] => windows_dist::run(&workspace(), rest),
         ["package", rest @ ..] => package::run(&workspace(), rest),
         ["new", rest @ ..] => new::run(&workspace(), rest),
+        ["docs"] => docs::run(&workspace(), false),
+        ["docs", "--check"] => docs::run(&workspace(), true),
+        ["components-list"] => components_list::run(&workspace(), false),
+        ["components-list", "--check"] => components_list::run(&workspace(), true),
         ["dev", rest @ ..] => dev::run(&workspace(), rest),
         ["preview", rest @ ..] => preview::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {

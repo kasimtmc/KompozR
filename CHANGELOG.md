@@ -1,0 +1,339 @@
+# Changelog
+
+All notable changes to KompozR are recorded here, one entry per release, newest first. This project follows
+[semantic versioning](https://semver.org/); dates are written in ISO form (YYYY-MM-DD).
+
+## [0.1.0] - Unreleased
+
+The first release: Jetpack Compose's toolkit in Rust, written either in Kotlin's syntax (`kompoz! { }`,
+`kompoz_file!`) or in Rust (`#[kompozable]`), on KompozR's own platform layers (Wayland, X11, Win32, AppKit, Android,
+the web) and GPU backends (Vulkan, Metal, WebGPU). Everything below is new in this release.
+
+### Runtime
+
+- Compose's composition runtime (`kompoz-runtime`): a slot table of groups, recompose scopes that track what they
+  read, and smart recomposition (only the scopes whose states changed run again, unchanged calls are skipped).
+- MVCC snapshots: `MutableState`, `mutableStateOf` with the structural, referential and never-equal policies,
+  `Snapshot.withMutableSnapshot`, snapshot observers and apply observers; states may be written from other threads.
+- `remember` (with any number of keys), `key`, `rememberUpdatedState`, `derivedStateOf` (readers invalidated at once,
+  as Compose's conditional scopes), `mutableStateListOf`, `mutableStateMapOf`, and snapshot states holding any value.
+- Effects in Compose's order: `SideEffect`, `DisposableEffect`, `LaunchedEffect`, `RememberObserver`.
+- `CompositionLocal`s: `compositionLocalOf`, `staticCompositionLocalOf`, `CompositionLocalProvider`, computed locals
+  (`providesComputed`) and dynamic locals read live by layout nodes.
+- Saved state: `rememberSaveable` with `Saver`, `listSaver`, `mapSaver`, `stateSaver`, and `#[derive(Saveable)]`.
+- Movable content, child compositions, `ReusableContent`/`ReusableContentHost`, reusable and pausable compositions
+  (deactivate, reuse, paused precomposition).
+- Jumps out of composable lambdas (`return`, `break`, `continue`) end the groups they leave, as Compose's
+  `endToMarker` does.
+- The test clock, the effect context, `SnapshotStateObserver` and lookahead support for the layers above.
+- Coroutines (`kompoz-coroutines`): Rust futures on a frame-clock dispatcher with Kotlin's structured concurrency
+  (`Job`, scopes, `coroutineScope`, `supervisorScope`, `async`/`Deferred`, cancellation).
+- `delay`, `withFrameNanos`/`awaitFrame`, `withTimeout`, `withTimeoutOrNull`, work off the UI thread, and
+  `withContext(Dispatchers.IO)` running a suspending block on a worker.
+- Flows and channels: `Flow`, `StateFlow`, `SharedFlow` (with `WhileSubscribed`), `Channel` (`ChannelResult`,
+  `produce`, `consumeEach`), and their composition side: `collectAsState`, `produceState`, `snapshotFlow`,
+  `rememberCoroutineScope`.
+- Kotlin's standard library as `kt` shims (collections, ranges, strings, scope functions, `kotlin.time.Duration`,
+  `Regex`, exceptions) shared by both syntaxes.
+- `#[kompozable]`: call-site identity through `#[track_caller]`, restartable and skippable functions chosen at
+  compile time, inline and value-returning composables, closures memoized by their captures (strong skipping).
+- Named and default arguments in Rust: inside `#[kompozable]` bodies, `Column(modifier = m, vertical_arrangement =
+  a) { … }`, positional arguments past the required ones, and `#[named]` functions and builder methods outside them.
+
+### UI
+
+- Compose's UI core (`kompoz-ui`): layout nodes, `Constraints`, incremental measure and placement as separate passes,
+  real intrinsic sizes, alignment lines and rulers.
+- Node-based modifiers (`Modifier.Node`, chains diffed and nodes reused as Compose does), `DelegatingNode`, and
+  `Modifier.Node` usable as a Kotlin base class.
+- `Layout`, `SubcomposeLayout` with real subcomposition (slot reuse policy, precomposition, paused precomposition),
+  and the lookahead pass (`LookaheadScope`, `approachLayout`).
+- Drawing: `DrawScope`, `Canvas` and `Paint`, draw modifiers, `graphicsLayer` with shadows, blur and render effects,
+  painters and vector painting.
+- A display list that keeps what didn't change: damage tracking, moved and kept nodes, replayed recordings; only
+  what changed is drawn again.
+- Pointer input: hit testing, suspending `pointerInput` handlers, velocity tracking, gesture detectors, mouse, touch,
+  stylus (pressure, eraser, hover) and trackpad pans and pinches; indirect pointer input.
+- Nested scroll, including Compose's suspended `onPreFling`/`onPostFling`.
+- Focus (`FocusRequester`, focus traversal, one focus owner per window, popup and dialog), key input and the
+  keyboard's soft-keyboard/hardware flags.
+- The complete semantics tree, with Compose's matchers, assertions and actions in tests; accessibility trees for
+  every platform's screen readers.
+- Popups and dialogs, Android's popup behaviour behind `LocalWindowBehavior`, and back handling.
+- Window insets (system bars, IME, cutouts, gesture exclusion) read while measuring, and right-to-left layout through
+  `placeRelative`.
+- Text input service, the platform text input method requests, and the focused field's text layout reported to the
+  platform (real character boxes for input methods and screen readers).
+- Clipboard with rich entries (`ClipEntry`, `ClipMetadata`, HTML, images), external drag and drop in and out, and
+  content receiving (`Modifier.contentReceiver`).
+- `LocalConfiguration`, `LocalDensity`, `LocalLayoutDirection`, media queries, deep links, zoom and the platform's
+  palettes.
+- Compose UI's accessibility strings in 85 languages (`cargo xtask compose-ui-strings`).
+- `Modifier.on_occlusions_changed` (what covers a node), used by WebViews that sit over the window.
+- `Modifier.recompose_highlighter` and `WindowDraggableArea` (window moves on Wayland, X11, Windows and macOS).
+- Headless UI testing (`kompoz-test`): `KompozTestRule`, a virtual `MainClock`, finders that wait for idle as
+  Compose's do, touch, mouse and key injection, and golden image comparison.
+
+### Foundation
+
+- `Box`, `Row`, `Column`, `Spacer`, arrangements, and the padding, size, offset, aspect-ratio, intrinsic-size and
+  alignment-line modifiers.
+- `BoxWithConstraints`, `FlowRow`/`FlowColumn` with overflow, `ContextualFlowRow`/`ContextualFlowColumn`, `FlexBox`
+  and `Grid` (Compose 1.12's non-lazy layouts).
+- `clickable`, `combinedClickable`, `focusable`, `hoverable`, `selectable`, `toggleable`, `triStateToggleable`,
+  interaction sources, `Indication`, and `Modifier.magnifier`.
+- The scroll core: `ScrollableState`, `Modifier.scrollable`, `draggable`, `ScrollState` with
+  `verticalScroll`/`horizontalScroll`, `BringIntoViewSpec`, and the desktop's smooth mouse wheel.
+- Android's fling curve and its stretch overscroll (`OverscrollEffect`, `rememberOverscrollEffect`), drawn as hwui
+  draws it.
+- `LazyColumn`/`LazyRow` on Compose 1.12's `LazyLayout`: keys, `contentType` reuse pools, item animations, sticky
+  headers, and snapping (`SnapFlingBehavior`).
+- Lazy grids, lazy staggered grids, and `HorizontalPager`/`VerticalPager`.
+- `draggable2D`, `scrollable2D`, `anchoredDraggable` with `DraggableAnchors`, `transformable`, and in-app drag and
+  drop (`dragAndDropSource`, `dragAndDropTarget`).
+- `BasicText` with its layout caches, minimum lines, auto size, links and inline content.
+- Text selection: `SelectionContainer`, selection handles, the text toolbar and the magnifier.
+- The state-based `BasicTextField` (`TextFieldState`, input and output transformations) and
+  `BasicSecureTextField`.
+- The value-based `BasicTextField` (`String` and `TextFieldValue`), through its own engine.
+- `NumberField`/`OutlinedNumberField`, `OtpField`, and mask input/output transformations for formatted text input.
+- The desktop's extras: scrollbars, context menus, `onClick` with keyboard modifiers, tooltips (`BasicTooltipBox`)
+  and `basicMarquee`.
+- Foundation's Style API (`Modifier.styleable`, Compose 1.12.1's `foundation.style`).
+- Shared `Canvas` and `Image` composables, `background` and `border` modifiers.
+
+### Animation
+
+- Compose's animation core (`kompoz-animation`): `Animatable`, `AnimationState`, `animate`/`animateDecay`, specs
+  (`spring`, `tween`, `snap`, `keyframes`, `keyframesWithSpline`, `repeatable`, `infiniteRepeatable`), easings and
+  vector converters.
+- Decays, including Android's fling spline, and `MutatorMutex`.
+- `animate*AsState` for every value type.
+- `Transition`, `updateTransition`, `SeekableTransitionState`, `DeferredTransition` and `InfiniteTransition`.
+- `AnimatedVisibility` with enter and exit transitions, `AnimatedContent`, `Crossfade`; leaving content takes no
+  input.
+- `animateContentSize`, `animateBounds` with `BoundsTransform`, `SkipToLookaheadSize`, `DeferredTargetAnimation`
+  and lookahead visual debugging.
+- `SharedTransitionLayout`/`SharedTransitionScope`: shared elements and shared bounds (Compose 1.12).
+- Animated vector graphics (`kompoz-animation-graphics`): `AnimatedImageVector`, `rememberAnimatedVectorPainter`, and
+  Android's `<animated-vector>`, animator and interpolator XML.
+
+### Text
+
+- Pure-Rust text (`kompoz-text`): fonts read with skrifa, shaping with harfrust, system fonts and fallback through
+  fontique, emoji.
+- Text styles (`TextStyle`, `SpanStyle`, `ParagraphStyle`), `AnnotatedString` with styles, annotations, links and an
+  HTML reader.
+- The full Unicode bidirectional algorithm (UAX #9, embeddings and overrides), per-paragraph text direction.
+- Line breaking at Unicode's break opportunities, with greedy and optimal (balanced) line breakers, justification,
+  ellipsis and overflow; word boundaries.
+- `Paragraph`, `MultiParagraph`, `TextLayoutResult` geometry (lines, carets, hit testing, selection paths) and
+  `TextMeasurer`; `DrawScope.drawText`.
+- Letter spacing, font features and variable fonts (`FontVariation`).
+- `KOMPOZ_FONTS`: set text in one directory's fonts only (deterministic output across machines).
+- CLDR dates, times and locales through ICU4X, with Java's date classes (`Calendar`, `Date`, `SimpleDateFormat`,
+  `java.time`) on top for Kotlin code.
+
+### Graphics and GPU
+
+- Compose's graphics foundations (`kompoz-graphics`): `Dp`, `Sp`, `DpOffset`, `DpSize`, `Density`, geometry and
+  `Matrix`.
+- `Color` and color spaces, HCT, tonal palettes and dynamic color schemes (Material Color Utilities).
+- `Path` with its operations, measuring, hit testing, path effects and strokes; `PathParser` and `PathBuilder`.
+- `Brush`, shaders (linear, radial, sweep, image, composite), blend modes, color filters and render effects.
+- `Shape`s, including Material's shapes on `androidx.graphics.shapes` and morphs between them.
+- `ImageVector` with its builder, vector drawable XML, and `ImageBitmap` with PNG, JPEG, WebP and BMP decoding.
+- KompozR's own GPU renderer (`kompoz-gpu`): batching, clips, path coverage, gradients, blend plans, layers, images,
+  meshes and drawing into bitmaps.
+- Vulkan (on `ash`, with our own GPU memory allocator), Metal (`objc2-metal`) and WebGPU (on our own JavaScript glue)
+  devices.
+- Slang shaders compiled to SPIR-V, MSL and WGSL by `cargo xtask shaders`, checked in CI.
+- Glyphs rasterized as FreeType does, with our own automatic hinter, COLRv0/COLRv1 color glyphs, bitmap glyphs, text
+  shadows and a glyph atlas.
+- Gaussian and progressive blur, effect chains, backdrops, elevation shadows and Android's stretch effect.
+- Frames that redraw only damage, with moves, opaque cover and swapchain-age copies.
+- Software rendering through lavapipe where no GPU is present (`KOMPOZ_GPU_SOFTWARE=1`), and the GPU tests compared
+  against golden images.
+
+### Platforms
+
+- One app entry for every platform, with an app core that paces frames on the display's beat, `KOMPOZ_SCRIPT`
+  scripts, a saved-state file and a headless platform.
+- The app's identity: `App::id` and `kompoz::app_id!()` (Cargo.toml's `[package.metadata.kompoz] id`) give Wayland's
+  `app_id`, X11's `WM_CLASS`, Windows' AppUserModelID and the packages' desktop entries one id; `FLATPAK_ID` and
+  `KOMPOZ_APP_ID` come first.
+- Multiple windows, `singleWindowApplication`, transparent and undecorated windows, menu bars, tray icons with
+  popup panels (`WindowPopup`), and notifications, as Compose for Desktop has them.
+- KompozR's own title bar (`WindowFrame`) following the system's accent, dark mode and button layout.
+- Linux Wayland: xdg-shell, fractional scale, pointer, touch, pinch, keyboard with compose sequences, text-input-v3,
+  tablet-v2 styluses, erasers and pads, cursor shapes, clipboard, drag and drop both ways, client-side decorations,
+  layer-shell panels, KDE's global menu.
+- Linux X11: XInput 2, XRandR, Xft DPI, xkb keys with compose, XIM with on-the-spot preedit, cursors, `CLIPBOARD` with
+  INCR, XDND 5 both ways.
+- Linux desktop services: our own D-Bus client, the XDG portal's settings (accent, color scheme, button layout, text
+  scale), wallpaper colors, the AT-SPI accessibility bridge, StatusNotifierItem trays and notifications.
+- Windows (Win32): windows, input, clipboard and Vulkan; IMM32 and TSF input methods; pens and touch through
+  `WM_POINTER`; precision touchpads through DirectManipulation; OLE drag and drop.
+- Windows: UI Automation, desktop settings followed as they change (theme, accent, wallpaper colors, text scale, high
+  contrast), DWM captions with Mica and dark mode or KompozR's own Windows 11 caption with snap layouts, layered
+  transparent windows, native menu bars, tray icons and notifications.
+- macOS (AppKit): windows, input, input methods, clipboard, drags, menus, NSAccessibility, status items, notifications
+  through UserNotifications, and the character palette.
+- Android: our own JNI and NDK layer, a Kotlin activity, Vulkan, lifecycle and process-death restore, input with
+  `MotionEvent` history and styluses, `InputConnection` and handwriting, the text toolbar.
+- Android: accessibility, autofill, content capture, translation, scroll capture, insets with the IME animation,
+  edge-to-edge, predictive back, clipboard, drag and drop, haptics, deep links, frame-rate votes, ADPF, dynamic
+  colors.
+- Android's own Kotlin APIs on every platform: `LocalConfiguration`, `LocalContext`, `Build.VERSION`, `LocaleList`,
+  `ComponentActivity`/`LocalActivity`, `calculateWindowSizeClass`, `Parcelable`/`@Parcelize`, `R` ids.
+- Web (wasm32): the page's canvas, pointer and keyboard input, IME through a hidden text area, clipboard, drops,
+  fonts, images, time zones, and an ARIA mirror for screen readers; our own JavaScript glue (no wasm-bindgen).
+- HTTP(S) images loaded off the UI thread (libcurl on Linux), with a disk cache.
+- Frame profiling (`KOMPOZ_PROFILE`, `KOMPOZ_FRAME_TIMES`), recomposition tracing (`KOMPOZ_TRACE`), damage checks
+  (`KOMPOZ_DAMAGE_CHECK`, `KOMPOZ_DAMAGE_SHOW`, `KOMPOZ_KEEP_CHECK`).
+
+### Material 3 (incl. adaptive, icons, ripple)
+
+- Material 3 1.6.0-alpha01 (`kompoz-material3`), Material Expressive included: `MaterialTheme`,
+  `MaterialExpressiveTheme`, color schemes (baseline, dynamic and wallpaper colors), `Typography`, `Shapes`,
+  `MotionScheme`.
+- `Text`, `Surface`, `Icon`, and Material's tokens converted from Compose's sources.
+- Buttons, icon buttons, FABs, extended FABs, `FloatingActionButtonMenu`, toggle buttons, split buttons, button
+  groups and segmented buttons.
+- Cards, chips, badges, `ListItem`, dividers.
+- Checkboxes, radio buttons, switches, sliders and range sliders, linear and circular progress (wavy ones too),
+  `LoadingIndicator`.
+- Text fields (filled and outlined, label positions, secure fields), menus with `ExposedDropdownMenuBox`, and
+  `NumberField`'s Material forms.
+- `Scaffold`, top and bottom app bars, `AppBarRow`/`AppBarColumn`, floating toolbars.
+- Navigation bars, rails and drawers, with `NavigationTransitions`.
+- Tabs, dialogs, bottom sheets (`rememberBottomSheetState`), swipe to dismiss, pull to refresh.
+- Snackbars, plain and rich tooltips, search bars, carousels (with parallax), `Scrollbar`.
+- Date pickers, date range pickers and time pickers with CLDR dates in every locale.
+- `AnimatedShape` morphs between Material shapes.
+- Material's strings in every language Compose ships.
+- Adaptive layouts 1.4.0-alpha03 (`kompoz-material3-adaptive`): window size classes (window-core 1.5.0),
+  `currentWindowAdaptiveInfo` and postures.
+- The list-detail and supporting-pane scaffolds with their navigators, directives, motion, `AnimatedPane`, pane
+  expansion and drag handles, and back handling.
+- `NavigationSuiteScaffold` (`kompoz-material3-adaptive-navigation-suite` 1.6.0-alpha01).
+- Material icons: the core set and the extended set (material-icons 1.7.8), every theme, auto-mirrored icons.
+- Ripples: material-ripple 1.12 and material3-ripple 1.6.0-alpha01.
+
+### Navigation and lifecycle
+
+- Navigation 2.10.2 (`kompoz-navigation`): `NavHost`, `NavController`, typed routes with `#[derive(Route)]`, deep
+  links, nested graphs, dialogs, `saveState`/`restoreState`, predictive back, `SizeTransform` and shared elements.
+- Navigation 3 (`kompoz-navigation3`, navigation3 1.2.2): `NavDisplay`, `NavEntry`, `entryProvider`,
+  `NavBackStack`/`rememberNavBackStack`, scenes and scene strategies, overlay scenes, results, and
+  `lifecycle-viewmodel-navigation3`.
+- navigationevent 1.1 (`kompoz-navigationevent`): the dispatcher, handlers and predictive back gestures;
+  `BackHandler` and `PredictiveBackHandler` (activity-compose 1.13), each window with its own dispatcher.
+- Lifecycle 2.11 (`kompoz-lifecycle`): `Lifecycle`, observers, `LifecycleOwner`, `LocalLifecycleOwner`,
+  `collectAsStateWithLifecycle`, `LifecycleEventEffect`, `LifecycleResumeEffect`, `LifecycleStartEffect`.
+- ViewModels: `ViewModel`, `ViewModelStore`, providers, factories, `CreationExtras`, `viewModel()`,
+  `rememberViewModelStoreOwner`.
+- Saved state 1.4: `SavedState`, `SavedStateRegistry` and its owner, `SavedStateHandle`, kotlinx-style serialization
+  over `#[derive(Saveable)]`, and state kept across process death.
+- The app's host as its `LifecycleOwner`, `ViewModelStoreOwner` and saved-state registry owner.
+- Compose Multiplatform resources 1.11.1 (`kompoz-resources`): `Res` generated by `compose_resources!`, images,
+  vector drawables, SVGs, fonts, strings, plurals and string arrays, raw files, qualifiers.
+
+### Libraries
+
+- `kompoz-webview`: compose-webview-multiplatform's `WebView` with state, saver, navigator, JS bridge, console,
+  cookies and request interceptor.
+  - Engines: WPE WebKit on Linux and android.webkit.WebView on Android, drawn into the app's content; WebView2 on
+    Windows drawn into content through its composition controller; WKWebView on macOS and an `<iframe>` on the web
+    as overlays cut to their visible part.
+  - The page's cursor as the WebView's hover icon on every platform.
+- `kompoz-filekit`: FileKit's file pickers, savers and `PlatformFile` through the system's dialogs (XDG portal,
+  zenity or kdialog on Linux, `IFileDialog`, `NSOpenPanel`/`NSSavePanel`, Android's SAF, web pickers).
+- `kompoz-richtext`: Compose Rich Editor's `RichTextState`, `RichTextEditor`, `OutlinedRichTextEditor`,
+  `BasicRichTextEditor` and `RichText`, with HTML and Markdown in and out and undo history.
+- `kompoz-markdown`: multiplatform-markdown-renderer's `Markdown` over a CommonMark and GFM parser, with Material 3
+  colors, typography and components.
+- `kompoz-colorpicker`: colorpicker-compose's `HsvColorPicker`, `ImageColorPicker`, sliders and `AlphaTile`.
+- `kompoz-reorderable`: Reorderable's reorderable lazy lists, grids and staggered grids with drag handles.
+- `kompoz-splitpane`: Compose Multiplatform's `SplitPane` (horizontal and vertical).
+- `kompoz-datatable`: compose-data-table's `DataTable` with lazy rows, a sticky header, frozen columns, resizable
+  columns and sorting.
+- `kompoz-jewel`: JetBrains Jewel's `LazyTree`.
+- `kompoz-zoomable`: telephoto's `Modifier.zoomable` and `rememberZoomableState`.
+- `kompoz-ratingbar`: compose-ratingbar's `RatingBar`.
+- `kompoz-kotstep`: KotStep's steppers.
+- `kompoz-fluent`: compose-fluent-ui's `BreadcrumbBar`, in Material's look.
+- `kompoz-chiptextfield`: ChipTextField's chip text fields (`rememberChipTextFieldState`).
+- `kompoz-sonner`: compose-sonner's `Toaster`.
+- `kompoz-placeholder`: compose-placeholder's `Modifier.placeholder`.
+- `kompoz-shimmer`: compose-shimmer's `Modifier.shimmer`.
+- `kompoz-unstyled`: Compose Unstyled's `Disclosure`, `DisclosureButton` and `DisclosedContent`.
+- `kompoz-coil`: Coil 3.4's `AsyncImage`, `SubcomposeAsyncImage` and `rememberAsyncImagePainter` (paths, `file:` and
+  `http(s):` URIs, bytes).
+
+### Kotlin syntax
+
+- `kompoz! { … }` for Kotlin declarations inside a Rust file and `kompoz_file!("ui.kt")` for whole `.kt` files;
+  errors point at the Kotlin lines (`file:line:column` for `.kt` files).
+- Kotlin's full lexer and parser with Kotlin's newline rules and per-declaration error recovery.
+- `@Composable`/`@Kompozable` functions with defaults, `remember`, delegated state (`var x by remember { … }`),
+  string templates, `when`, ranges, null safety and smart casts.
+- Named arguments, trailing lambdas, receiver lambdas, suspend lambdas, extension functions and properties,
+  top-level `val`s and `var`s.
+- Classes: data, plain, enum (with state and entry bodies), sealed and inner classes; objects and companion objects;
+  interfaces and `fun interface`s; open and abstract classes with `super`; type aliases.
+- Generics with variance (`out`/`in`) for value types, interfaces and plain classes, `Any` and star projections.
+- Object expressions anywhere, class delegation, delegated properties, `lateinit`, accessors, `protected`, member
+  extensions, composable members of classes and interfaces.
+- Exceptions (`try`/`catch`/`finally`, `throw`, user exception hierarchies), overloads, operator and infix functions,
+  varargs and spreads, local and anonymous functions, callable references, `tailrec`.
+- Non-local `return`/`break`/`continue` out of inline lambdas, composable lambdas included; suspending twins of the
+  file's inline functions.
+- Kotlin's capture rules: local classes and lambdas share the `var`s they change.
+- Mutable collections as shared objects and read-only collections as live views of the caller's object.
+- `x::class`, `simpleName` and `qualifiedName` with Kotlin's names.
+- kotlinx.serialization's `@Serializable`, `KSerializer` and `SerializersModule`, `Parcelable`/`@Parcelize`.
+- `@Preview` translated to `#[preview]`.
+- Every Compose API both syntaxes reach through one API index (`cargo xtask kotlin-index`).
+- Documented differences from Kotlin where Rust needs them (data classes as values without identity, value classes,
+  the `Send` rule of `withContext(Dispatchers.IO)`).
+
+### Tools
+
+- `kompoz-lsp`: one language server for Rust and the Kotlin syntax; Kotlin's own answers (hover, completion,
+  definitions, semantic tokens) inside `kompoz!` blocks and `.kt` files, rust-analyzer for the rest.
+- `kompoz-lsp`'s shadow project: rustc's errors and type-accurate hover on Kotlin lines.
+- Editor plugins: VS Code, JetBrains IDEs (RustRover, CLion) and Kate (KompozR highlighting and an
+  external tool), each telling where `kompoz-lsp` wasn't found.
+- Previews: `#[preview]` in Rust and `@Preview` in Kotlin with every parameter (size, background, dark theme, font
+  scale, locale, device) and multipreviews, through our own linker-section registry (ELF, Mach-O, PE, wasm).
+- `KOMPOZ_PREVIEW=<name>` and `cargo xtask preview` open a preview in a window; headless PNGs for the editors.
+- The editors' preview panes: VS Code and JetBrains panels updated on save, a Kate tool that opens the pictures.
+- Hot restart: `cargo xtask dev desktop|web|android` rebuilds on save with our own file watchers, keeps the state
+  and the window, and keeps the old app running when a build fails.
+- `cargo xtask new <name>`: a new Kotlin or Rust app, with optional Android and web parts.
+- Install scripts (`scripts/install.sh`, `scripts/install.ps1`) in English and Turkish.
+- Profiling: `KOMPOZ_PROFILE` (slow frames and their GPU passes), `KOMPOZ_FRAME_TIMES` (each frame's phases),
+  `KOMPOZ_TRACE` (what each recomposition ran).
+- Scripted runs and shots: `KOMPOZ_SCRIPT` (clicks, drags, typing, keys, window events, `shot`), on a virtual clock
+  for deterministic pictures; `cargo xtask showcase-shots`.
+- `cargo xtask android` (install, emulator checks, latency and cold-start measurements) and `cargo xtask web`
+  (serve, test in headless browsers).
+- The showcase (`examples/showcase`): every component in KompozR's own screens, compared in CI against approved
+  reference pictures on every platform.
+- Examples: `counter`, `counter-kotlin`, `filekit`, `webview`.
+- The documentation: READMEs, the guide (`docs/guide`, English and Turkish, fourteen parts) whose examples, each in
+  Kotlin's syntax and in Rust, are compiled and run headless in CI (`docs/guide/examples`), the components list
+  (`docs/components.md`, written from the API index), the known limits (`docs/limits.md`), CONTRIBUTING;
+  `cargo xtask docs --check` and `cargo xtask components-list --check` keep them the same as the code.
+
+### Packaging
+
+- `cargo xtask package linux`: a tar.gz, an AppImage and a Flatpak (on the freedesktop 26.08 runtime).
+- `cargo xtask package windows`: a zip of the app's folder with lavapipe and the Vulkan loader shipped beside it.
+- `cargo xtask package macos`: an ad-hoc signed `.app`, as a zip and a dmg.
+- `cargo xtask package android`: a debug-signed APK.
+- `cargo xtask package web`: a web bundle.
+- `--check` runs each package headless and checks its picture.
+- App metadata from `[package.metadata.kompoz.app]` in the app's `Cargo.toml` (name, id, icons, categories).
+- The release workflow: a `v*` tag builds, checks and attaches every package with `SHA256SUMS` to a GitHub release.

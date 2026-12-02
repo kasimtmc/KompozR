@@ -35,6 +35,11 @@ jobs:
       - run: cargo fmt --all --check
       # The API index (the macros' api-index.txt, the Kotlin syntax's index/generated.rs) as the sources say.
       - run: cargo xtask kotlin-index --check
+      # The docs as the code says: the guide's and the READMEs' quoted examples the same as docs/guide/examples
+      # (which `cargo test --workspace` below compiles and runs, both syntaxes), each in both languages' pages; the
+      # components list (docs/components.md, .tr.md) the API index's.
+      - run: cargo xtask docs --check
+      - run: cargo xtask components-list --check
       # (the web's time zone database against the runner's zoneinfo: skipped where its version is another)
       - run: cargo xtask tzdata --check
       - run: cargo clippy --workspace --all-targets

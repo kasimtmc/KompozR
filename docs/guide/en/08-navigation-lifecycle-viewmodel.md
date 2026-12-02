@@ -1,0 +1,186 @@
+# 8. Navigation, lifecycle and ViewModel
+
+## Navigation
+
+`kompoz-navigation` is Navigation 2.10's Compose side: `NavHost`, `NavController`, typed routes, arguments, deep links, nested graphs, transitions with the predictive back gesture. A route is a class (Kotlin's `@Serializable`; in Rust, a type deriving `Route`), its arguments its properties.
+
+<!-- example: kt/navigation/routes.kt -->
+```kotlin
+package guide.navigation
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import kotlinx.serialization.Serializable
+
+// Typed routes: a destination is a class, its arguments its properties.
+@Serializable
+object Home
+
+@Serializable
+data class Profile(val id: Int)
+
+@Composable
+fun AppNavigation() {
+    val nav = rememberNavController()
+    NavHost(navController = nav, startDestination = Home) {
+        composable<Home> {
+            Button(onClick = { nav.navigate(Profile(id = 7)) }) { Text("Open profile 7") }
+        }
+        composable<Profile> { entry ->
+            val profile = entry.toRoute<Profile>()
+            Column {
+                Text("Profile ${profile.id}")
+                Button(onClick = { nav.popBackStack() }) { Text("Back") }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/navigation/routes.rs -->
+```rust
+use kompoz::prelude::*;
+
+// Typed routes: a destination is a type deriving Route, its arguments its fields.
+#[derive(Route, Clone, PartialEq, Debug)]
+pub struct Home;
+
+#[derive(Route, Clone, PartialEq, Debug)]
+pub struct Profile {
+    pub id: i32,
+}
+
+#[kompozable]
+pub fn AppNavigation() {
+    let nav = remember_nav_controller();
+    // (NavHost_of: the NavHost whose start destination is a typed route; NavHost takes a route's text)
+    NavHost_of(
+        nav.clone(),
+        Home,
+        builder = move |graph: &mut NavGraphBuilder| {
+            let to_profile = nav.clone();
+            graph.kompozable_of::<Home>(move |_, _| {
+                let nav = to_profile.clone();
+                Button(on_click = move || nav.navigate(Profile { id: 7 }), content = || Text("Open profile 7"));
+            });
+            let back = nav.clone();
+            graph.kompozable_of::<Profile>(move |_, entry: NavBackStackEntry| {
+                let profile = entry.to_route::<Profile>();
+                let nav = back.clone();
+                Column(
+                    content = move || {
+                        Text(format!("Profile {}", profile.id));
+                        let nav = nav.clone();
+                        Button(
+                            on_click = move || {
+                                nav.pop_back_stack();
+                            },
+                            content = || Text("Back"),
+                        );
+                    },
+                );
+            });
+        },
+    );
+}
+```
+
+In Rust a `NavHost` whose start is a typed route is `NavHost_of`, and Kotlin's `composable<T> { }` is `graph.kompozable_of::<T>(…)`. Routes made of text (`"profile/{id}"`) are there too, as in Compose.
+
+Navigation 3 (`kompoz-navigation3`) is there as well: a back stack you own (`rememberNavBackStack`), `NavDisplay`, `entryProvider`, scenes and their strategies (list-detail, dialogs, bottom sheets). Back and forward events, with the predictive back gesture, come from `kompoz-navigationevent` (`BackHandler`, `PredictiveBackHandler`, `NavigationBackHandler`).
+
+## ViewModel and lifecycle
+
+A `ViewModel` holds a screen's state outside the composition: it outlives recompositions and configuration changes, and its `SavedStateHandle` survives the process being ended. `viewModel()` gives the one of the current owner (a navigation entry, or the app), made the first time.
+
+<!-- example: kt/navigation/viewmodel.kt -->
+```kotlin
+package guide.navigation
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+// The screen's state lives in a ViewModel: it outlives recompositions and the screen's configuration changes.
+class CartViewModel : ViewModel() {
+    private val _items = MutableStateFlow(listOf<String>())
+    val items: StateFlow<List<String>> = _items.asStateFlow()
+
+    fun add(item: String) {
+        _items.value = _items.value + item
+    }
+}
+
+@Composable
+fun CartScreen(vm: CartViewModel = viewModel()) {
+    val items by vm.items.collectAsStateWithLifecycle()
+    Column {
+        Text("${items.size} in the cart")
+        Button(onClick = { vm.add("Apple") }) { Text("Add an apple") }
+    }
+}
+```
+
+A Rust ViewModel is a type implementing `ViewModel`: it holds a `ViewModelImpl` and says how the default factory makes it (`new_instance`; a constructor taking a `SavedStateHandle` gets one from `extras.create_saved_state_handle()`).
+
+<!-- example: rs/navigation/viewmodel.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// The screen's state lives in a ViewModel: it outlives recompositions and the screen's configuration changes.
+pub struct CartViewModel {
+    base: ViewModelImpl,
+    items: MutableStateFlow<Vec<String>>,
+}
+
+impl CartViewModel {
+    pub fn items(&self) -> StateFlow<Vec<String>> {
+        self.items.as_state_flow()
+    }
+
+    pub fn add(&self, item: &str) {
+        self.items.update(|items| {
+            let mut items = items.clone();
+            items.push(item.to_string());
+            items
+        });
+    }
+}
+
+impl ViewModel for CartViewModel {
+    fn view_model_impl(&self) -> &ViewModelImpl {
+        &self.base
+    }
+    // (how the default factory makes one: Kotlin's constructor taking nothing)
+    fn new_instance(_extras: &CreationExtras) -> Option<Self> {
+        Some(CartViewModel { base: ViewModelImpl::new(), items: MutableStateFlow::new(Vec::new()) })
+    }
+}
+
+#[kompozable]
+pub fn CartScreen() {
+    let vm: Rc<CartViewModel> = view_model();
+    let items = vm.items().collect_as_state_with_lifecycle();
+    Column(
+        content = move || {
+            Text(format!("{} in the cart", items.get().len()));
+            let vm = vm.clone();
+            Button(on_click = move || vm.add("Apple"), content = || Text("Add an apple"));
+        },
+    );
+}
+```
+
+The lifecycle is Compose's: `LocalLifecycleOwner`, `LifecycleEventEffect`, `LifecycleResumeEffect`, `LifecycleStartEffect`, `collectAsStateWithLifecycle`, `currentStateAsState`. Each platform moves it: a window minimized or hidden stops the app, Android's activity drives it, a page's visibility on the web.

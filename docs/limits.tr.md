@@ -1,0 +1,205 @@
+# KompozR 0.1.0'ın bilinen sınırları
+
+0.1.0'ın henüz yapmadıkları, bilerek sonraya bırakılanlar ve gerçek donanımda elle değil yalnızca sürekli
+tümleştirmede, wine altında ya da öykünücüde denenenler. Burada yazmayan her şeyin Compose'daki gibi çalışması
+beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
+
+## Dağıtım ve imzalama
+
+- crates.io'da yayımlanmadı: KompozR'ı git deposundan (ya da sürümün kaynak arşivinden) kullanın.
+- Hiçbir yerde kod imzalama kimliği kullanılmıyor: macOS uygulamaları geçici (ad hoc) imzalı (Gatekeeper onları
+  tanınmayan bir geliştiricinin sayar), Android APK'ları hata ayıklama anahtarıyla imzalı, Windows programları
+  imzasız.
+- Düzenleyici eklentileri henüz VS Code Marketplace'te ya da JetBrains Marketplace'te yok; `editors/` altından
+  derlenir.
+- Flatpak, uygulamanın programından yerelde oluşturulur; Flathub'a bir şey yayımlanmadı.
+
+## Linux (Wayland)
+
+- Bir `Window`'un konumu ve `alwaysOnTop` uygulanmaz: Wayland'de bir istemcinin bunları belirlemesine yarayan bir
+  protokol yok.
+- Bildirim alanı panelleri (`Window(popup = …)`), birleştiricide varsa wlr-layer-shell kullanır (KDE Plasma, Sway,
+  Hyprland); başka yerlerde (GNOME) süssüz sıradan pencerelerdir.
+- Bir `MenuBar` masaüstünün genel menüsüne yalnızca KDE Plasma'da (onun appmenu protokolüyle) gider, başka
+  masaüstlerinde gitmez.
+- Giriş yöntemleri zengin içerik (resim, dosya) gönderemez: text-input-v3 yalnızca metin taşır.
+- PRIMARY seçimi (orta tıkla yapıştırma) desteklenmez; Compose for Desktop'ta da yoktur.
+
+## Linux (X11)
+
+- X11'de çizim tabletleri kalem olarak okunmaz (basınç ya da silgi yok); Wayland'in tablet-v2'si okunur.
+- Pano, `MULTIPLE` ve `TIMESTAMP` hedeflerini yanıtlamaz.
+- X giriş yöntemi açılırken sürecin yerel ayarı bir anlığına değiştirilir (SDL'nin yaptığı gibi); o sırada başka
+  bir iş parçacığı yerel ayarı okursa bu güvenli değildir.
+
+## Windows
+
+Windows yalnızca GitHub'ın `windows-latest` çalıştırıcılarında ve wine altında çalıştı, gerçek bir makinede elle
+hiç denenmedi.
+
+- Kalemler (basınç eğrisi, silgi, yan düğme, havada tutma), dokunmatik ekranlar ve hassas dokunmatik yüzeyler
+  (kıstırma, kaydırma, savurma): sürekli tümleştirme yalnızca bir dokunuş ve bir kalem basışı gönderir.
+- Giriş yöntemleri: gerçek TSF metin hizmetleri (Japonca, Çince, Korece birleştirmeler, yeniden dönüştürme),
+  dokunmatik klavye, el yazısı paneli, sesle yazma ve IMM32 giriş yöntemleri denenmedi.
+- Explorer, Outlook, tarayıcılar ve Word ile sürükle-bırak ve sürükleme resimleri elle denenmedi.
+- UI Automation, Ekran Okuyucusu (Narrator), NVDA ya da Accessibility Insights ile denenmedi; sağdan sola yatay
+  listelerin kaydırma yüzdeleri aynalanmaz.
+- Ayarlar'dan tema, vurgu rengi ve duvar kâğıdı değiştirme, slayt gösterisi ve ekran başına duvar kâğıtları
+  denenmedi; yüksek karşıtlık yalnızca birim testleriyle sınandı.
+- Pencere çerçevesi (yerleşim düzenleri açılır penceresi, Mica, koyu başlık çubukları, katmanlı pencereler)
+  yalnızca sürekli tümleştirme testleriyle sınandı; `KOMPOZ_DECORATIONS=kompoz` ile Windows 10'un ince üst
+  kenarlığı çizilmez.
+- Saydam (katmanlı) pencereler, değişen her karede karenin tamamını geri okur; bu, büyük pencerelerde pahalıdır.
+- Gerçek bildirim alanındaki simgeler, bildirim balonları ve bildirim merkezi, Explorer'ın yeniden başlaması,
+  odak yardımı, ekran başına DPI değişimleri ve çok ekranlı çalışma alanları elle denenmedi.
+- Yanında gönderilen lavapipe'ın yetkili bir süreçte doğrudan yüklenmesi yalnızca sürekli tümleştirmede çalıştı.
+
+## macOS
+
+macOS yalnızca GitHub'ın sanal Mac'lerinde (Apple'ın sanallaştırılmış Metal aygıtı) çalıştı, gerçek bir Mac'te
+hiç çalışmadı.
+
+- VoiceOver ve Accessibility Inspector denenmedi; erişilebilirlik süreç içinde sınanır.
+- Giriş yöntemleri: basılı tutunca açılan aksan menüsü, imleçten uzakta Japonca yeniden dönüştürme ve dikte
+  düzeltmeleri denenmedi.
+- Durum öğeleri ve bildirimler elle (gerçek tıklamalar, koyu menü çubuğu, izin sorusu, bildirim balonları) ve
+  birden çok ekranda pencere konumları denenmedi.
+- Sürekli tümleştirmede bazı pencere durumu adımları (simge durumuna küçültme, tam ekran, etkinleştirme) sanal
+  Mac'te atlanabilir; o adımlar o zaman bir şey kanıtlamaz.
+- Kalemin eğimi okunur ama iletilmez (işaretçi olayları Compose'daki gibi yalnızca basıncı taşır).
+
+## Android
+
+Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirmede API 34 öykünücüsünde denendi.
+
+- Bir aygıtta denenmeyenler: gerçek bir otomatik doldurma hizmeti, canlı çeviri, içerik yakalama, uzun ekran
+  görüntüsü arayüzü, ADPF, kare hızı oylarının kategorileri, gerçek bir duvar kâğıdından dinamik renkler, başka
+  uygulamalardan ve başka uygulamalara sürüklemeler.
+- Kalemle el yazısı ve kalem hareketleri (API 34 ve sonrası) hiçbir aygıtta denenmedi: telefonda kalem yok,
+  öykünücü de kalem taklit edemiyor.
+- Vulkan'ı olmayan eski ya da düşük donanımlı aygıtlar (kabaca Android 7 öncesi) desteklenmez: OpenGL ES arka
+  ucu yok.
+- Bir açılır pencere ya da iletişim kutusu açıkken `WindowInfo.isWindowFocused` doğru kalır (masaüstündeki gibi
+  ana makine başına tek pencere durumu); Android'deki Compose her açılır pencereye kendi penceresini verir.
+- Görünenlerin erişilebilirlik ağacı, kardeşlerinin altında kalan düğümleri dışarıda bırakmaz.
+- Sıcak yeniden başlatma (`cargo xtask dev android`) henüz bir aygıtta ya da öykünücüde çalıştırılmadı.
+
+## Web
+
+- WebGPU'su olmayan tarayıcılar desteklenmez: WebGL 2 arka ucu yok.
+- Yalnızca başsız Chrome'da (SwiftShader'ın WebGPU'su) ve Firefox'ta sınandı; sürekli tümleştirmede gerçek GPU
+  yok. Gerçek bir NVIDIA GPU'lu başsız Chrome yerel denemelerde aygıtını yitirdi.
+- Giriş yöntemi (gizli metin alanı), pano, bırakmalar ve `sessionStorage`'daki kayıtlı durum yalnızca birim
+  testleriyle doğrulandı, bir tarayıcıda sürülerek denenmedi.
+- Uygulamanın bir sürüklemesi sayfadan yalnızca tarayıcının `dragstart`'ıyla başladıysa (basılı tutulup
+  kaydırılınca) çıkabilir; tuvalden sonradan çıkan bir sürükleme çıkamaz.
+- Dosya seçiciler gerçek bir tarayıcıda açılmadı (başsız tarayıcılar onları gösteremez).
+- Sıcak yeniden başlatma (`cargo xtask dev web`) henüz gerçek bir tarayıcıda çalıştırılmadı.
+- Kalemin eğimi iletilmez.
+
+## GPU ve çizim
+
+- Arka uçlar: yalnızca Vulkan, Metal ve WebGPU; OpenGL ES ya da WebGL 2 yok (Android ve Web'e bakın).
+- Metal yalnızca sürekli tümleştirmenin sanal Mac'lerinde çalıştı; Apple işlemcili ya da AMD/Intel GPU'lu bir
+  Mac'te hiç çalışmadı.
+- Windows, sürekli tümleştirmede lavapipe (yazılımla Vulkan) üzerinde ve wine altında çalıştı; gerçek bir Windows
+  GPU sürücüsü denenmedi.
+- Profil çıkarırken ilk kez çizilen içerikte (yeni glifler, yollar, boru hatları) seyrek olarak 40–58 ms'lik tek
+  kareler görüldü; araştırılmadı.
+
+## Metin ve metin girişi
+
+- Compose 1.12'nin yeni metin bağlam menüsü (`isNewContextMenuEnabled`, Compose'da Android'in varsayılanı)
+  aktarılmadı; her platform masaüstünün bağlam menüsünü ve metin araç çubuğunu kullanır.
+- Android'in akıllı seçimi (`PlatformSelectionBehaviors`) aktarılmadı.
+- Kalemin eğimi ve dönüşü ile dokunuşun temas boyutu hiçbir platformda iletilmez (Compose yalnızca basıncı taşır).
+
+## Kotlin yazımı
+
+- `kompoz! { }` içindeki metni önce Rust'ın sözcük çözümleyicisi okur; onun kabul etmediği şeyler orada
+  yazılamaz: ters tırnaklı adlar, `\$`, `\b` ve dört basamaklı `\u` kaçışları, ters eğik çizgili ham dizgiler,
+  tırnaktan hemen önceki bir ad. `kompoz_file!` ile bir `.kt` dosyası kullanın (orada bu sınırlar yok) ya da
+  `${'$'}`, `\u{8}`, `\u{41}` yazın.
+- Bir `.kt` dosyasında rustc'nin kendi hataları (tür uyuşmazlığı) Kotlin satırını değil `kompoz_file!` çağrısını
+  gösterir; kompoz-lsp onları Kotlin satırında gösterir.
+- Kotlin'in `import` ve `package` bildirimleri çevrilmez: adlar Rust modülünün `use`'larından (prelude'dan) gelir.
+- KompozR'da yeri olmadığı için bilerek hata verilenler: bağlam parametreleri (`context(…)`), kesin boş olmayan
+  türler (`T & Any`), tür bağımsız değişkenli bir türe çağrılabilir başvurular, ek açıklamalar dışında koleksiyon
+  değişmezleri.
+- Kotlin'in kendisinin reddettikleri (yerel uzantı özellikleri, değersiz ayrıştırma, yerel tür takma adları, döngü
+  dışında `break`, tek başına `super`, …) bunun Kotlin'in kuralı olduğunu söyleyen bir hata verir.
+- Rehber yazılırken bulunanlar; rehberde her biri başka biçimde yazıldı (sessiz farklar değil, derleme hataları):
+  - Bir sınıfın yönteminde `_items.update { it + item }`: lambda `item` parametresini taşır (rustc'nin E0507'si);
+    `_items.value = _items.value + item` çalışır.
+  - API'nin Rust'ın `impl Content`'ini aldığı yere verilen oluşturulabilir işlev başvurusu ya da lambda
+    (`rule.setContent { Likes() }`, `setContent(::Likes)`) oluşturulabilir yapılmaz: sınamalar Rust'ta kalır.
+  - Bir sealed interface'in iç içe `object Open`'ı üretilen bir adla çakışır ("FilterOpen defined multiple times").
+  - `fun List<Task>.visible(filter: Filter)` içinde `filter { … }`, `List.filter` değil parametre sanılır
+    (`this.filter { … }` yazın).
+  - Dalları bir sealed interface'in farklı nesneleri ya da data class'ları olan bir `when`, arayüzün türüne
+    dönüştürülmez; `val f: Filter = when …` ile de (yerine her daldan `return`).
+- Bilerek yapılan farklar:
+  - Veri sınıfı bir Rust değeridir: `==` Kotlin'deki gibi çalışır, iki veri sınıfı değerinin `===`'i hatadır.
+  - Değer sınıfı, tek özellikli bir veri sınıfıdır; `copy` ve `componentN` onda da vardır.
+  - Bildirim yerinde varyansta bir arayüzün ya da sıradan bir sınıfın nesnesi bir bağdaştırıcı üzerinden görülür:
+    Kotlin'de doğru olan `bağdaştırıcı === nesne` burada yanlıştır.
+  - Salt okunur bir eşlemin girdileri çiftlerdir (metinleri `k=v` değil `(k, v)`).
+  - `withContext(Dispatchers.IO) { … }` başka bir iş parçacığında çalışır: yakaladıkları `Send` olmalıdır
+    (kullanıcının sınıflarının nesneleri olamaz) ve içindeki bir `delay` kendi işçisini bekletir.
+  - Kural dışı durumlar ve yerel olmayan atlamalar yığını çözer: programın `panic = "unwind"` ile derlenmesi
+    gerekir (Rust'ın varsayılanı).
+  - Java'nın tarih sınıfları ICU4X üzerinde çalışır: saat dilimlerinin kısa adları CLDR'ninkidir, `Y` yıl olarak
+    okunur, `SimpleDateFormat()` yoktur.
+  - Android dışında Android'in arayüzleri: `Build.VERSION.SDK_INT` 36'dır, aygıtın adları `Build.UNKNOWN`'dur,
+    uygulama tek bir etkinliktir.
+  - Android kaynak kimlikleri bir `Res`'in kendi kimlikleridir; web'de bir kimlik ancak `Res`'i ilk kez
+    kullanıldıktan sonra çözülür.
+  - Bir üye özelliğin `saved { }` anahtarı, sınıfın yalın adı ile özelliğin adıdır.
+
+## WebView
+
+- macOS (WKWebView) ve web (`<iframe>`) sayfayı pencerenin üstüne konmuş yerel bir görünüm olarak gösterir:
+  görünen dikdörtgenlerine kırpılır (üstüne çizilen uygulama içeriği ondan oyulur), ama döndürülemez,
+  ölçeklenemez, soldurulamaz, yuvarlak ya da başka bir biçime kırpılamaz.
+- Linux (WPE WebKit), Android ve Windows (WebView2) sayfayı uygulamanın içeriğine çizer; bu yüzden kırpılabilir,
+  dönüştürülebilir ve üstüne çizilebilir.
+- Linux'ta WPE WebKit'in kurulu olması gerekir (çalışırken yüklenir); Windows'ta WebView2 çalışma zamanı gerekir.
+  Motor yoksa WebView sayfaların burada gösterilemeyeceğini söyler.
+- Web'de başka kökenden bir sayfa betik çalıştıramaz (`evaluateJavaScript`, JS köprüsü), konsolunu bildiremez,
+  çerezlerini paylaşamaz, gezinmeleri araya girilerek değiştirilemez, geçmişini ve başlığını bildiremez (tarayıcı
+  yasaklar).
+- Windows'ta sayfanın klavyesi ve giriş yöntemleri WebView2'nin kendisinindir.
+- Windows ve macOS WebView'ları yalnızca sürekli tümleştirmede çalıştı (wine'da WebView2 yok); Android'de imlecin
+  üstte gezinmesi ve imleç biçimi yalnızca öykünücüde denendi.
+
+## Dosya pencereleri
+
+- Windows (`IFileDialog`) ve macOS (`NSOpenPanel`/`NSSavePanel`) pencereleri yalnızca sürekli tümleştirmede
+  çalıştı.
+- Android'in Depolama Erişim Çerçevesi (SAF) seçicileri yalnızca öykünücüde çalıştı.
+- Web seçicileri gerçek bir tarayıcıda açılmadı.
+
+## Araçlar ve düzenleyiciler
+
+- JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç
+  çalıştırılmadı; bildirimleri ve önizleme paneli çalışan bir IDE'de görülmedi.
+- VS Code: eklenti birim testleriyle sınanır; bildirimleri çalışan bir düzenleyicide görülmedi.
+- Kate: `.kt` dosyalarının KompozR vurgulamasına yönlendirilmesi çalışan bir Kate'te doğrulanmadı.
+- kompoz-lsp: tamamlama 400 öğeyle sınırlıdır; arayüz imzaları Rust türleriyle gösterilir; Kotlin satırlarına
+  yalnızca rustc'nin hataları (uyarıları değil) eşlenir; birkaç paketli bir çalışma alanında ilk paketin hedef
+  dizini kullanılır.
+- Sıcak yeniden başlatma ve önizlemeler: Windows ve macOS'taki dosya izleyiciler derlenir ama o sistemlerde
+  çalıştırılmadı.
+
+## Paketleme ve yayın
+
+- Windows, macOS ve Android paketleri yalnızca sürekli tümleştirmede (yayın iş akışında) oluşturulup denetlenir;
+  Linux ve web paketleri yerelde de denetlendi.
+- `scripts/install.ps1` gözden geçirildi ama çalıştırılmadı (geliştirme makinesinde PowerShell yok).
+- İmzalama ve yayımlama için "Dağıtım ve imzalama" bölümüne bakın.
+
+## 0.1.0'dan sonrası için planlanan
+
+- Bir video oynatıcı, bir sonraki sürümün ilk paketi olarak: her platformda kendi motoru (Linux'ta GStreamer,
+  Android'de Media3, Windows'ta Media Foundation, macOS'ta AVFoundation, web'de `<video>`), SRT ve WebVTT
+  altyazılarıyla.

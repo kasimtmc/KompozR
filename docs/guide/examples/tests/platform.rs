@@ -1,0 +1,209 @@
+//! The platform-services part: windows, a tray icon and a notification; the clipboard; the file dialog; the WebView.
+//! Each in Kotlin's syntax and in Rust, composed headless: the windows and the tray as the platform sees them (the
+//! host's window registry), the clipboard the test host's, the file dialog and the page engine the test's own.
+
+#![allow(non_snake_case)]
+
+use kompoz::prelude::*;
+use kompoz::test::KompozTestRule;
+use kompoz::ui::file_dialog::{FileDialogDone, FileDialogRequest, FileDialogResult};
+use kompoz::ui::platform::PlatformCallbacks;
+use kompoz::webview::engine::{EngineContext, EngineEvents, PointerKind, WebEngine, set_web_engine_factory};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+// (the Kotlin file's `fun main` is the program's in an app; here a function the test doesn't call)
+#[allow(dead_code)]
+mod kotlin {
+    use kompoz::prelude::*;
+    kompoz_file!("kt/platform/windows.kt");
+    kompoz_file!("kt/platform/clipboard.kt");
+    kompoz_file!("kt/platform/files.kt");
+    kompoz_file!("kt/platform/webview.kt");
+}
+
+#[path = "../rs/platform/clipboard.rs"]
+mod clipboard;
+#[path = "../rs/platform/files.rs"]
+mod files;
+#[path = "../rs/platform/webview.rs"]
+mod webview;
+#[path = "../rs/platform/windows.rs"]
+mod windows;
+
+// ---- windows and the tray -------------------------------------------------------------------------------------------
+
+fn messenger(kotlin: bool) {
+    // (Kotlin's extension of ApplicationScope: a trait of the translation's)
+    use kotlin::ApplicationScopeMessengerExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.Messenger();
+            } else {
+                windows::Messenger(app.clone());
+            }
+        }),
+        IntSize::new(400, 400),
+    );
+    let registry = rule.host().window_registry().clone();
+    let window = registry.windows()[0].clone();
+    assert_eq!(window.title(), "Messenger");
+    assert_eq!(window.state().size(), DpSize(400.dp(), 300.dp()));
+    let tray = registry.trays()[0].clone();
+    assert_eq!(tray.tooltip().as_deref(), Some("Messenger"));
+    // Closed by the user, opened again from the tray's menu.
+    window.close_requested();
+    rule.wait_for_idle();
+    assert!(registry.windows().is_empty());
+    tray.menu()[0].click();
+    rule.wait_for_idle();
+    assert_eq!(registry.windows().len(), 1);
+    // The tray's Quit ends the app.
+    registry.trays()[0].menu()[1].click();
+    assert!(exited.get());
+    // (the programs' mains are compiled with the rest: the Kotlin file's and the Rust one)
+    let _: fn() -> std::process::ExitCode = windows::main;
+}
+
+fn windows_kotlin() {
+    messenger(true);
+}
+fn windows_rust() {
+    messenger(false);
+}
+
+// ---- the clipboard --------------------------------------------------------------------------------------------------
+
+/// The system's clipboard, as the test gives it: one entry.
+#[derive(Default)]
+struct Clipboard(RefCell<Option<ClipEntry>>);
+
+impl PlatformCallbacks for Clipboard {
+    fn get_clip_entry(&self) -> Option<ClipEntry> {
+        self.0.borrow().clone()
+    }
+    fn set_clip_entry(&self, entry: Option<ClipEntry>) {
+        *self.0.borrow_mut() = entry;
+    }
+}
+
+fn copies(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    let system = Rc::new(Clipboard::default());
+    rule.host().set_callbacks(system.clone());
+    rule.on_node_with_text("Copy 4711").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(system.0.borrow().as_ref().and_then(|e| e.read_plain_text()).as_deref(), Some("4711"));
+    rule.on_node_with_text("Paste").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Pasted: 4711").assert_exists();
+}
+
+fn clipboard_kotlin() {
+    copies(kompozable_lambda!(|| kotlin::ShareCode("4711".to_string())));
+}
+fn clipboard_rust() {
+    copies(kompozable_lambda!(|| clipboard::ShareCode("4711".to_string())));
+}
+
+// ---- the file dialog ------------------------------------------------------------------------------------------------
+
+/// The platform's file dialog, as the test gives it: what it was asked, the file it answers with.
+struct ChosenFile {
+    asked: RefCell<Vec<FileDialogRequest>>,
+    path: String,
+}
+
+impl PlatformCallbacks for ChosenFile {
+    fn file_dialog(&self, request: &FileDialogRequest, done: FileDialogDone) {
+        self.asked.borrow_mut().push(request.clone());
+        done(FileDialogResult::chosen(vec![self.path.clone()]));
+    }
+}
+
+fn opens(name: &str, content: impl Content + 'static) {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("guide-files-{name}"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("todo.md");
+    std::fs::write(&path, "- write the guide").unwrap();
+    let rule = KompozTestRule::new(content);
+    let dialog = Rc::new(ChosenFile { asked: RefCell::default(), path: path.to_string_lossy().into_owned() });
+    rule.host().set_callbacks(dialog.clone());
+    rule.on_node_with_text("Open a note").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("File: todo.md").assert_exists();
+    rule.on_node_with_text("- write the guide").assert_exists();
+    assert_eq!(dialog.asked.borrow()[0].r#type.extensions, ["txt", "md"]);
+}
+
+fn files_kotlin() {
+    opens("kotlin", kotlin::OpenNote);
+}
+fn files_rust() {
+    opens("rust", files::OpenNote);
+}
+
+// ---- the WebView ----------------------------------------------------------------------------------------------------
+
+/// A page engine of the test's: the URLs it is asked to load.
+struct Pages(Rc<RefCell<Vec<String>>>);
+
+impl WebEngine for Pages {
+    fn resize(&mut self, _: i32, _: i32, _: f32) {}
+    fn load(&mut self, content: &kompoz::webview::WebContent) {
+        if let kompoz::webview::WebContent::Url { url, .. } = content {
+            self.0.borrow_mut().push(url.clone());
+        }
+    }
+    fn go_back(&mut self) {}
+    fn go_forward(&mut self) {}
+    fn reload(&mut self) {}
+    fn stop_loading(&mut self) {}
+    fn evaluate_javascript(&mut self, _: &str, _: Option<u64>) {}
+    fn apply_settings(&mut self, _: &kompoz::webview::WebSettings) {}
+    fn pointer(&mut self, _: PointerKind, _: f32, _: f32, _: i32, _: kompoz::ui::input::KeyModifiers, _: i32) {}
+    fn scroll(&mut self, _: f32, _: f32, _: f32, _: f32, _: kompoz::ui::input::KeyModifiers) {}
+    fn key(&mut self, _: &kompoz::ui::input::KeyEvent) {}
+    fn focus(&mut self, _: bool) {}
+}
+
+fn browses(content: impl Content + 'static) {
+    let loaded = Rc::new(RefCell::new(Vec::new()));
+    let events: Rc<RefCell<Option<EngineEvents>>> = Rc::default();
+    let (l, e) = (loaded.clone(), events.clone());
+    set_web_engine_factory(Some(Rc::new(move |ev: EngineEvents, _: &EngineContext| {
+        *e.borrow_mut() = Some(ev);
+        Some(Box::new(Pages(l.clone())) as Box<dyn WebEngine>)
+    })));
+    let rule = KompozTestRule::new(content);
+    rule.on_node_with_text("Loading…").assert_exists();
+    assert_eq!(*loaded.borrow(), ["https://example.org"]);
+    events.borrow().as_ref().expect("the engine's events").title_changed("Example Domain");
+    rule.wait_for_idle();
+    rule.on_node_with_text("Example Domain").assert_exists();
+    set_web_engine_factory(None);
+}
+
+fn webview_kotlin() {
+    browses(kotlin::Browser);
+}
+fn webview_rust() {
+    browses(webview::Browser);
+}
+
+guide_examples::checks!(
+    windows_kotlin,
+    windows_rust,
+    clipboard_kotlin,
+    clipboard_rust,
+    files_kotlin,
+    files_rust,
+    webview_kotlin,
+    webview_rust,
+);

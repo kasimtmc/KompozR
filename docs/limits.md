@@ -1,0 +1,189 @@
+# Known limits of KompozR 0.1.0
+
+What 0.1.0 doesn't do yet, what is left for later on purpose, and what has only been checked on CI, under wine or
+in an emulator rather than by hand on real hardware. Everything not listed here is meant to work as Compose's
+does; a difference that isn't listed is a bug worth reporting.
+
+## Distribution and signing
+
+- Not published on crates.io: use KompozR from its git repository (or the release's source archive).
+- No code-signing identities are used anywhere: macOS apps are signed ad hoc (Gatekeeper treats them as from an
+  unidentified developer), Android APKs with the debug key, Windows programs are not signed.
+- The editor plugins are not on the VS Code Marketplace or JetBrains Marketplace yet; they are built from
+  `editors/`.
+- The Flatpak is built locally from the app's program; nothing is published to Flathub.
+
+## Linux (Wayland)
+
+- A `Window`'s position and `alwaysOnTop` aren't followed: Wayland has no protocol for a client to set them.
+- Tray panels (`Window(popup = …)`) use wlr-layer-shell where the compositor has it (KDE Plasma, Sway, Hyprland);
+  elsewhere (GNOME) they are plain undecorated windows.
+- A `MenuBar` goes to the desktop's global menu only on KDE Plasma (its appmenu protocol), not on other desktops.
+- Input methods can't commit rich content (images, files): text-input-v3 carries text only.
+- The PRIMARY selection (middle-click paste) is not supported, as in Compose for Desktop.
+
+## Linux (X11)
+
+- Graphics tablets are not read as styluses on X11 (no pressure or eraser); Wayland's tablet-v2 is.
+- The clipboard doesn't answer the `MULTIPLE` and `TIMESTAMP` targets.
+- Opening the X input method switches the process's locale for a moment (as SDL does), which is unsafe if
+  another thread reads the locale at that time.
+
+## Windows
+
+Windows has been run on GitHub's `windows-latest` runners and under wine only, never by hand on a real machine.
+
+- Pens (pressure curve, eraser, barrel button, hover), touch screens and precision touchpads (pinch, pan, fling):
+  CI only injects one touch tap and one pen press.
+- Input methods: real TSF text services (Japanese, Chinese, Korean compositions, reconversion), the touch keyboard,
+  the handwriting panel, voice typing and IMM32 input methods have not been tried.
+- Drag and drop with Explorer, Outlook, browsers and Word, and drag images, have not been tried by hand.
+- UI Automation with Narrator, NVDA or Accessibility Insights has not been tried; scroll percentages of
+  right-to-left horizontal lists are not mirrored.
+- Theme, accent and wallpaper changes from Settings, slideshow and per-monitor wallpapers; high contrast is
+  unit-tested only.
+- Window chrome (snap layouts flyout, Mica, dark captions, layered windows) is checked by CI tests only; with
+  `KOMPOZ_DECORATIONS=kompoz`, Windows 10's thin top border is not painted.
+- Transparent (layered) windows read the whole frame back every changed frame, which is costly for big windows.
+- Tray icons in the real notification area, toasts and the notification center, Explorer restarts, focus assist,
+  per-monitor DPI changes and multi-monitor work areas have not been tried by hand.
+- Loading the shipped lavapipe directly in an elevated process is only exercised on CI.
+
+## macOS
+
+macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), never on a real Mac.
+
+- VoiceOver and Accessibility Inspector have not been tried; accessibility is tested in process.
+- Input methods: the press-and-hold accent menu, Japanese reconversion away from the caret and dictation
+  corrections have not been tried.
+- Status items and notifications by hand (real clicks, the dark menu bar, the permission prompt, banners) and window
+  positions on several displays have not been tried.
+- On CI some window-state steps (minimize, full screen, activation) may be skipped by the virtual Mac; those steps
+  then prove nothing.
+- A pen's tilt is read but not passed on (pointer events carry pressure only, as Compose's).
+
+## Android
+
+Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 emulator in CI.
+
+- Not tried on a device: a real autofill service, live translation, content capture, the long-screenshot UI, ADPF,
+  frame-rate vote categories, dynamic colors from a real wallpaper, drags from and to other apps.
+- Stylus handwriting and stylus gestures (API 34+) are untested on any device: the phone has no stylus and the
+  emulator can't simulate one.
+- Older or low-end devices without Vulkan (roughly before Android 7) are not supported: there is no OpenGL ES
+  backend.
+- `WindowInfo.isWindowFocused` stays true while a popup or dialog is up (one window state per host, as on the
+  desktop); Compose on Android gives each popup a window of its own.
+- The accessibility tree of what shows doesn't leave out nodes covered by their siblings.
+- Hot restart (`cargo xtask dev android`) has not been run on a device or emulator yet.
+
+## Web
+
+- Browsers without WebGPU are not supported: there is no WebGL 2 backend.
+- Tested in headless Chrome (SwiftShader's WebGPU) and Firefox only; no real GPU in CI. Headless Chrome with a real
+  NVIDIA GPU lost its device in local runs.
+- The IME (hidden text area), clipboard, drops and the saved state in `sessionStorage` are verified by unit tests
+  only, not driven in a browser.
+- An app's drag can leave the page only when it began with the browser's `dragstart` (a press held and moved), not
+  when it leaves the canvas later.
+- The file pickers have not been opened in a real browser (headless browsers can't show them).
+- Hot restart (`cargo xtask dev web`) has not been run in a real browser yet.
+- A pen's tilt is not passed on.
+
+## GPU and rendering
+
+- Backends: Vulkan, Metal and WebGPU only; no OpenGL ES or WebGL 2 (see Android and Web).
+- Metal has run only on CI's virtual Macs, never on Apple silicon or an AMD/Intel Mac GPU.
+- Windows has run on lavapipe (software Vulkan) in CI and under wine; no real Windows GPU driver has been tried.
+- Rare single frames of 40–58 ms with first-time content (new glyphs, paths, pipelines) were seen while profiling
+  and have not been investigated.
+
+## Text and text input
+
+- Compose 1.12's new text context menu (`isNewContextMenuEnabled`, Android's default in Compose) is not ported; every
+  platform uses the desktop's context menu and text toolbar.
+- Android's smart selection (`PlatformSelectionBehaviors`) is not ported.
+- A pen's tilt, rotation and a touch's contact size are not passed on on any platform (Compose carries pressure
+  only).
+
+## Kotlin syntax
+
+- Inside `kompoz! { }` Rust's lexer reads the text first, so what it rejects can't be written there: backticked
+  names, the escapes `\$`, `\b` and four-digit `\u`, raw strings with backslashes, a name right before a quote.
+  Use a `.kt` file through `kompoz_file!` (no such limits), or write `${'$'}`, `\u{8}`, `\u{41}`.
+- rustc's own errors (a type mismatch) in a `.kt` file point at the `kompoz_file!` call, not at the Kotlin line;
+  kompoz-lsp shows them on the Kotlin line.
+- Kotlin's `import` and `package` are not translated: names come from the Rust module's `use`s (the prelude).
+- Errors on purpose, as KompozR has no place for them: context parameters (`context(…)`), definitely non-null types
+  (`T & Any`), callable references on a type with type arguments, collection literals outside annotations.
+- Errors because Kotlin itself refuses them (local extension properties, destructuring without a value, local type
+  aliases, `break` outside a loop, `super` alone, …) say they are Kotlin's rule.
+- Found while writing the guide, each written another way there (errors, not silent differences):
+  - `_items.update { it + item }` in a class's method: the lambda moves the parameter `item` (rustc's E0507);
+    `_items.value = _items.value + item` works.
+  - A composable function reference or lambda given where the API takes Rust's `impl Content`
+    (`rule.setContent { Likes() }`, `setContent(::Likes)`) isn't made a composable: tests stay in Rust.
+  - A sealed interface's nested `object Open` clashes with a generated name ("FilterOpen defined multiple times").
+  - In `fun List<Task>.visible(filter: Filter)`, `filter { … }` is taken as the parameter, not `List.filter`
+    (write `this.filter { … }`).
+  - A `when` whose branches are different objects or data classes of a sealed interface isn't converted to the
+    interface's type, even with `val f: Filter = when …` (return from each branch instead).
+- Differences on purpose:
+  - A data class is a Rust value: `==` works as in Kotlin, `===` of two data class values is an error.
+  - A value class is a data class of one property and also has `copy` and `componentN`.
+  - Under declaration-site variance, an interface's or plain class's object is seen through an adapter:
+    `adapter === object` is false where Kotlin's is true.
+  - A read-only map's entries are pairs (their text is `(k, v)`, not `k=v`).
+  - `withContext(Dispatchers.IO) { … }` runs on another thread: what it captures must be `Send` (not the user's
+    class objects), and a `delay` in it holds its worker.
+  - Exceptions and non-local jumps unwind: the program needs `panic = "unwind"` (Rust's default).
+  - Java's date classes run on ICU4X: CLDR's short zone names, `Y` reads as the year, no `SimpleDateFormat()`.
+  - Android's APIs off Android: `Build.VERSION.SDK_INT` is 36, the device's names are `Build.UNKNOWN`, the app is
+    one activity.
+  - Android resource ids are a `Res`'s own; on the web an id resolves only after its `Res` was first used.
+  - A member property's `saved { }` key is the class's simple name and the property's.
+
+## WebView
+
+- macOS (WKWebView) and the web (`<iframe>`) show the page as a native view laid over the window: it is cut to its
+  visible rectangles (the app's content drawn over it is cut out), but it can't be rotated, scaled, faded or
+  clipped to a rounded or other shape.
+- Linux (WPE WebKit), Android and Windows (WebView2) draw the page into the app's content, so it can be clipped,
+  transformed and drawn over.
+- Linux needs WPE WebKit installed (it is loaded at run time); Windows needs the WebView2 runtime. Without an
+  engine the WebView says pages can't be shown.
+- On the web, a page of another origin can't run scripts (`evaluateJavaScript`, the JS bridge), report its
+  console, share cookies, have its navigations intercepted, or report its history and title (the browser forbids
+  it).
+- On Windows, the page's keyboard and input methods are WebView2's own.
+- Windows and macOS WebViews have run on CI only (wine has no WebView2); Android hover and cursor only on the
+  emulator.
+
+## File dialogs
+
+- Windows (`IFileDialog`) and macOS (`NSOpenPanel`/`NSSavePanel`) dialogs have run on CI only.
+- Android's Storage Access Framework pickers have run on the emulator only.
+- The web pickers have not been opened in a real browser.
+
+## Tools and editors
+
+- JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;
+  its notifications and preview pane have not been seen in a running IDE.
+- VS Code: the extension is tested with its unit tests; its notifications have not been seen in a running editor.
+- Kate: the routing of `.kt` files to the KompozR highlighting has not been verified in a running Kate.
+- kompoz-lsp: completion is capped at 400 items; API signatures are shown in Rust types; only rustc's errors (not
+  warnings) are mapped to Kotlin lines; a workspace of several packages uses the first package's target
+  directory.
+- Hot restart and previews: file watchers on Windows and macOS are compiled but have not run on those systems.
+
+## Packaging and release
+
+- Windows, macOS and Android packages are built and checked on CI only (the release workflow); Linux and web
+  packages are also checked locally.
+- `scripts/install.ps1` has been reviewed but not run (no PowerShell on the development machine).
+- See Distribution and signing for signing and publishing.
+
+## Planned after 0.1.0
+
+- A video player, as the first package of the next release: an engine per platform (GStreamer on Linux, Media3 on
+  Android, Media Foundation on Windows, AVFoundation on macOS, `<video>` on the web), with SRT and WebVTT subtitles.

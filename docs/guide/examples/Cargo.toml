@@ -1,0 +1,79 @@
+[package]
+name = "guide-examples"
+description = "The guide's examples (docs/guide), each in Kotlin's syntax (kt/) and in Rust (rs/), compiled and run headless by its tests; `cargo xtask docs --check` keeps the pages' copies the same as these"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+# The app's id, as an app's Cargo.toml has it (the getting-started programs give it to their App:
+# `kompoz::app_id!()`).
+[package.metadata.kompoz]
+name = "Hello"
+id = "org.example.hello"
+
+[dependencies]
+kompoz = { path = "../../../crates/kompoz", features = ["test"] }
+
+# One test per part of the guide: each composes the part's examples, the Kotlin one and the Rust one, headless
+# (kompoz::test) and checks that both do what the page says. Composition is single-threaded: each file's `main` runs
+# its examples one after the other on one thread (`guide_examples::run`).
+[[test]]
+name = "getting_started"
+harness = false
+
+[[test]]
+name = "state"
+harness = false
+
+[[test]]
+name = "layout"
+harness = false
+
+[[test]]
+name = "modifiers"
+harness = false
+
+[[test]]
+name = "text_input"
+harness = false
+
+[[test]]
+name = "graphics_animation"
+harness = false
+
+[[test]]
+name = "material3"
+harness = false
+
+[[test]]
+name = "navigation"
+harness = false
+
+[[test]]
+name = "resources"
+harness = false
+
+[[test]]
+name = "platform"
+harness = false
+
+[[test]]
+name = "accessibility"
+harness = false
+
+[[test]]
+name = "testing"
+harness = false
+
+[[test]]
+name = "tools"
+harness = false
+
+[[test]]
+name = "kotlin_syntax"
+harness = false

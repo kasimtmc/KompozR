@@ -79,6 +79,8 @@ kompoz-material3/scaffold kompozable AnimatedFloatingActionButtonSample - crates
 * super AnnotatedString - Saveable
 * super AnyTransition - KtClassOf
 * super AnyTypeSpec - AnimationSpec
+guide-examples/getting_started kompozable App - docs/guide/examples/rs/getting_started/app.rs
+guide-examples/hello_rust kompozable App - docs/guide/examples/rs/getting_started/app.rs
 * kompozable AppBarColumn dddr crates/kompoz-material3/src/app_bar_column.rs
 * super AppBarColumnScope - AppBarScope
 * super AppBarItem - KtClassOf
@@ -87,6 +89,8 @@ kompoz-material3/scaffold kompozable AnimatedFloatingActionButtonSample - crates
 * super AppBarRowScope - AppBarScope
 * kompozable AppBarWithSearch rrdddddddddd crates/kompoz-material3/src/search_bar.rs
 * kompozable AppBarWithSearchImpl rrrrrrrrrrrrrrrrr crates/kompoz-material3/src/search_bar.rs
+guide-examples/navigation kompozable AppNavigation - docs/guide/examples/rs/navigation/routes.rs
+guide-examples/material3 kompozable AppTheme r docs/guide/examples/rs/material3/theme.rs
 * super ApproachLayoutElement - ModifierNodeElement
 * super ApproachLayoutModifierNode - LayoutModifierNode
 * super ApproachLayoutModifierNodeImpl - ApproachLayoutModifierNode
@@ -126,9 +130,11 @@ kompoz-material3-adaptive/samples kompozable BackButton rrd crates/kompoz-materi
 * super BackgroundNode - ObserverModifierNode
 * super BackgroundNode - SemanticsModifierNode
 * kompozable Badge dddd crates/kompoz-material3/src/badge.rs
+guide-examples/tools kompozable Badge r docs/guide/examples/rs/tools/preview.rs
 * super BadgeBoundsElement - ModifierNodeElement
 * super BadgeBoundsNode - LayoutModifierNode
 * super BadgeBoundsNode - ModifierNode
+guide-examples/tools kompozable BadgePreview - docs/guide/examples/rs/tools/preview.rs
 * kompozable BadgedBox rdr crates/kompoz-material3/src/badge.rs
 * kompozable Bar rrr crates/kompoz-platform/src/app/title_bar.rs
 * kompozable BasicAlertDialog rddr crates/kompoz-material3/src/alert_dialog.rs
@@ -212,6 +218,7 @@ kompoz-runtime/runtime kompozable BreaksItsRows rrr crates/kompoz-runtime/tests/
 * super BringIntoViewResponderNode - ModifierNode
 * super BringIntoViewSpec - BringIntoViewSpecEq
 * super BringIntoViewSpec - KtClassOf
+guide-examples/platform kompozable Browser - docs/guide/examples/rs/platform/webview.rs
 * super BrushPainter - Painter
 * super BufferEditingScope - TextEditingScope
 * super BuildScope - AlphaScope
@@ -286,6 +293,7 @@ kompoz-material3/containers kompozable CardSample - crates/kompoz-material3/test
 * super CarouselParallaxScrollEffectState - KtClassOf
 * super CarouselState - ScrollableState
 kompoz-material3/carousel kompozable CarouselWithShowAllButtonSample - crates/kompoz-material3/tests/carousel.rs
+guide-examples/navigation kompozable CartScreen - docs/guide/examples/rs/navigation/viewmodel.rs
 * kompozable CenterAlignedTopAppBar rdddddddd crates/kompoz-material3/src/app_bar.rs
 * super CenteredContentMeasurePolicy - MeasurePolicy
 kompoz-material3/floating_toolbar kompozable CenteredHorizontalFloatingToolbarWithFabSample - crates/kompoz-material3/tests/floating_toolbar.rs
@@ -405,6 +413,7 @@ kompoz-runtime/subcomposition kompozable Column rr crates/kompoz-runtime/tests/c
 * fn Constraints dddd crates/kompoz-graphics/src/constraints.rs
 * super ConsumeSwipeWithinBottomSheetBoundsNestedScrollConnection - NestedScrollConnection
 * super ConsumedInsetsElement - ModifierNodeElement
+guide-examples/layout kompozable ContactList rr docs/guide/examples/rs/layout/list.rs
 * kompozable ContainedLoadingIndicator rddddd crates/kompoz-material3/src/loading_indicator.rs
 * method Container rrrddddd crates/kompoz-material3/src/text_field_defaults.rs OutlinedTextFieldDefaults
 * method Container rrrddddd crates/kompoz-material3/src/text_field_defaults.rs TextFieldDefaults
@@ -447,6 +456,7 @@ counter/macos kompozable Counter - examples/counter/src/counter.rs
 counter/windows kompozable Counter - examples/counter/src/counter.rs
 counter-kotlin/headless kompozable Counter - examples/counter/src/counter.rs
 counter-kotlin/windows kompozable Counter - examples/counter/src/counter.rs
+guide-examples/state kompozable Counter - docs/guide/examples/rs/state/counter.rs
 kompoz-platform/app_core kompozable Counter r crates/kompoz-platform/tests/app_core.rs
 kompoz-platform/macos_display kompozable Counter - crates/kompoz-platform/tests/macos_display.rs
 kompoz-platform/wayland_display kompozable Counter - crates/kompoz-platform/tests/wayland_display.rs
@@ -767,6 +777,7 @@ kompoz-material3/floating_toolbar kompozable ExpandableVerticalFloatingToolbarSa
 * kompozable ExpandedFullScreenContainedSearchBar rrdddddddr crates/kompoz-material3/src/search_bar.rs
 * kompozable ExpandedFullScreenSearchBar rrdddddddr crates/kompoz-material3/src/search_bar.rs
 * kompozable ExpandedFullScreenSearchBarImpl rrr crates/kompoz-material3/src/search_bar.rs
+guide-examples/graphics_animation kompozable ExpandingCard - docs/guide/examples/rs/graphics_animation/expand.rs
 * kompozable ExpandingSearchBarImpl rrrrrrrrrrrr crates/kompoz-material3/src/search_bar.rs
 * super ExpansionDragScope - DragScope
 * super ExpansionDragScope - ScrollScope
@@ -925,6 +936,7 @@ kompoz-runtime/macros kompozable Forwarding rr crates/kompoz-runtime/tests/macro
 * kompozable FullScreenSearchBarLayout rrrrrrrrrrrr crates/kompoz-material3/src/search_bar.rs
 kompoz-material3/search_bar kompozable FullScreenSearchBarScaffoldSample - crates/kompoz-material3/tests/search_bar.rs
 kompoz-ui/tree kompozable GapLeaf - crates/kompoz-ui/tests/tree.rs
+guide-examples/graphics_animation kompozable Gauge r docs/guide/examples/rs/graphics_animation/gauge.rs
 * super GenericShape - Shape
 * super GestureExclusionElement - ModifierNodeElement
 * super GestureExclusionNode - GlobalPositionAwareModifierNode
@@ -961,6 +973,7 @@ kompoz-runtime/macros fn Handler dd crates/kompoz-runtime/tests/macros.rs
 * fn HardwareShortcutsSpec dd crates/kompoz-zoomable/src/spec.rs
 * super HarfrustBackend - FontBackend
 * super HasDefaultViewModelProviderFactory - KtClassOf
+guide-examples/text_input kompozable Headline rr docs/guide/examples/rs/text_input/styled.rs
 * super Hears - NavigationEventInputCallbacks
 * super HeightForSingleLineFieldElement - ModifierNodeElement
 * super HeightForSingleLineFieldNode - LayoutModifierNode
@@ -1041,6 +1054,7 @@ kompoz-runtime/macros kompozable Iconed rdd crates/kompoz-runtime/tests/macros.r
 * super ImeNestedScrollElement - ModifierNodeElement
 * super ImeNestedScrollNode - ModifierNode
 * super InWindow - PopupPositionProvider
+guide-examples/resources kompozable Inbox rr docs/guide/examples/rs/resources/greeting.rs
 * kompozable IndeterminateCircularProgressIndicator dddddd crates/kompoz-material3/src/progress_indicator.rs
 * kompozable IndeterminateCircularWavyProgressIndicator ddddddddd crates/kompoz-material3/src/wavy_progress_indicator.rs
 * kompozable IndeterminateContainedLoadingIndicator ddddd crates/kompoz-material3/src/loading_indicator.rs
@@ -1297,6 +1311,7 @@ kompoz-runtime/runtime kompozable LeavesItsBox rrr crates/kompoz-runtime/tests/r
 * super LifecycleStopOrDisposeEffectResult - KtClassOf
 kompoz-foundation/lazy kompozable LikeRow r crates/kompoz-foundation/tests/lazy.rs
 kompoz-material3/buttons_and_containers kompozable LikedRow r crates/kompoz-material3/tests/buttons_and_containers.rs
+guide-examples/testing kompozable Likes - docs/guide/examples/rs/testing/likes.rs
 * fn LineHeightStyle rrd crates/kompoz-text/src/style/line_height_style.rs
 kompoz-foundation/layout kompozable LineLeaf rrr crates/kompoz-foundation/tests/layout.rs
 * fn LineStyle ddddddddd crates/kompoz-kotstep/src/lib.rs
@@ -1358,6 +1373,7 @@ kompoz-material3/floating_toolbar kompozable LoremColumn r crates/kompoz-materia
 * super MagnifierNode - SemanticsModifierNode
 kompoz-material3-adaptive/samples kompozable MainPaneContent rddr crates/kompoz-material3-adaptive/tests/samples.rs
 kompoz-material3/sheets kompozable ManualModalBottomSheetSample - crates/kompoz-material3/tests/sheets.rs
+guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/preview.rs
 * super MapOffsets - KtClassOf
 * kompozable Markdown rddddd crates/kompoz-markdown/src/markdown.rs
 * super MarqueeModifierElement - ModifierNodeElement
@@ -1408,6 +1424,7 @@ kompoz-material3/split_buttons kompozable MenuSample r crates/kompoz-material3/t
 * kompozable MenuSeparator r crates/kompoz-foundation/src/context_menu.rs
 * kompozable MenuTitle rr crates/kompoz-platform/src/app/menu_bar.rs
 * kompozable MessageSlot r crates/kompoz-sonner/src/state.rs
+guide-examples/platform kompozable Messenger r docs/guide/examples/rs/platform/windows.rs
 kompoz-runtime/runtime kompozable Middle - crates/kompoz-runtime/tests/runtime.rs
 * super MinSizeScopeExt - MinSizeScope
 * super MinTouchTargetSizeElement - ModifierNodeElement
@@ -1476,6 +1493,7 @@ kompoz-material3/lists kompozable MultiSelectionSegmentedListItemSample - crates
 * fn MutableTransform ddd crates/kompoz-animation/src/deferred_enter_exit.rs
 * super MutableTransformScopeRef - MutableTransformScope
 * super MyActivity - ComponentActivity
+guide-examples/text_input kompozable NameField - docs/guide/examples/rs/text_input/field.rs
 * super Named - LazyLayoutInterval
 * super NavBackStack - BackStackList
 * super NavBackStack - Saveable
@@ -1576,6 +1594,8 @@ kompoz-material3/navigation_bar kompozable NavigationBarSample - crates/kompoz-m
 kompoz-material3/scrollbar kompozable NonInteractiveScrollbarWithLazyColumnSample - crates/kompoz-material3/tests/scrollbar.rs
 kompoz-material3/scrollbar kompozable NonInteractiveScrollbarWithVerticalScrollSample - crates/kompoz-material3/tests/scrollbar.rs
 * super NotTransformedDuringDeferredTransition - SharedContentConfig
+guide-examples/modifiers kompozable Note rr docs/guide/examples/rs/modifiers/custom.rs
+guide-examples/material3 kompozable NotesScreen - docs/guide/examples/rs/material3/scaffold.rs
 * super NothingNode - ModifierNode
 * fn Notification rrd crates/kompoz-ui/src/window/tray.rs
 * kompozable NumberField rrdddddddddddddddddd crates/kompoz-material3/src/number_field.rs
@@ -1632,8 +1652,10 @@ kompoz-material3/top_app_bars kompozable OneLine r crates/kompoz-material3/tests
 kompoz-material3/lists kompozable OneLineListItem - crates/kompoz-material3/tests/lists.rs
 * kompozable OneRowChildren rrrrrrr crates/kompoz-material3/src/snackbar.rs
 * kompozable OneRowSnackbar rrrrrr crates/kompoz-material3/src/snackbar.rs
+guide-examples/platform kompozable OpenNote - docs/guide/examples/rs/platform/files.rs
 * super Option - RouteValue
 * super Option - Saveable
+guide-examples/state kompozable Order - docs/guide/examples/rs/state/hoisting.rs
 * method OrientedThumb rrdddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
 * kompozable OtpField rrddddddddd crates/kompoz-material3/src/otp_field.rs
 * super OutlineShape - Shape
@@ -1811,6 +1833,7 @@ kompoz-preview/previews kompozable Probe - crates/kompoz-preview/tests/previews.
 kompoz-preview/previews kompozable ProbePreview - crates/kompoz-preview/tests/previews.rs
 * super ProduceStateScope - MutableState
 * super ProducerScope - CoroutineScope
+guide-examples/layout kompozable ProfileRow rr docs/guide/examples/rs/layout/profile.rs
 * kompozable ProgressLine rrrrrrrrr crates/kompoz-kotstep/src/lib.rs
 kompoz-runtime/macros kompozable Provide rr crates/kompoz-runtime/tests/macros.rs
 * kompozable ProvideContentColorTextStyle rrr crates/kompoz-material3/src/internal/provide_content_color_text_style.rs
@@ -2166,6 +2189,7 @@ kompoz-preview/previews kompozable Several - crates/kompoz-preview/tests/preview
 * kompozable ShapedTimeInput rrdd crates/kompoz-material3/src/time_picker.rs
 * kompozable ShapedTimePicker rrddd crates/kompoz-material3/src/time_picker.rs
 * fn Shapes dddddddd crates/kompoz-material3/src/shapes.rs
+guide-examples/platform kompozable ShareCode r docs/guide/examples/rs/platform/clipboard.rs
 * super SharedBoundsNode - ApproachLayoutModifierNode
 * super SharedBoundsNode - DrawModifierNode
 * super SharedBoundsNode - LayoutModifierNode
@@ -2294,6 +2318,7 @@ kompoz-ui/ui kompozable Stack dr crates/kompoz-ui/tests/ui.rs
 * super StaggeredGridScrollScope - LazyLayoutScrollScope
 * super StaggeredGridScrollScope - ScrollScope
 * super StaggeredScrollIndicatorState - ScrollIndicatorState
+guide-examples/layout kompozable Staircase rdr docs/guide/examples/rs/layout/staircase.rs
 * kompozable StandardBottomSheet rrrrrrrrrrr crates/kompoz-material3/src/bottom_sheet_scaffold.rs
 * method StandardFloatingActionButton rdddddr crates/kompoz-material3/src/floating_toolbar.rs FloatingToolbarDefaults
 * super StartDelayVectorizedAnimationSpec - VectorizedAnimationSpec
@@ -2321,7 +2346,9 @@ kompoz-material3/text_field_halves kompozable Steady rr crates/kompoz-material3/
 * kompozable StepIndicator rrrrrrr crates/kompoz-kotstep/src/lib.rs
 * kompozable StepItem rrrrrrr crates/kompoz-kotstep/src/lib.rs
 * fn StepStyle dddddd crates/kompoz-kotstep/src/lib.rs
+guide-examples/state kompozable Stepper rr docs/guide/examples/rs/state/hoisting.rs
 * super StickyHeaderBringIntoViewSpec - BringIntoViewSpec
+guide-examples/state kompozable Stopwatch - docs/guide/examples/rs/state/effects.rs
 * super StoreOwner - HasDefaultViewModelProviderFactory
 * super StoreOwner - ViewModelStoreOwner
 * super StretchOverscrollNode - DrawModifierNode
@@ -2421,6 +2448,7 @@ kompoz-material3/swipe_pull kompozable SwipeToDismissListItems - crates/kompoz-m
 * kompozable TabRowWithSubcomposeImpl rrrrrr crates/kompoz-material3/src/tab_row.rs
 * kompozable TabTransition rrrr crates/kompoz-material3/src/tab.rs
 * kompozable TableHeader rr crates/kompoz-datatable/src/lib.rs
+guide-examples/modifiers kompozable Tag rr docs/guide/examples/rs/modifiers/order.rs
 kompoz-foundation/tooltip kompozable Tagged rrrr crates/kompoz-foundation/tests/tooltip.rs
 kompoz-material3/label kompozable Tagged rrr crates/kompoz-material3/tests/label.rs
 kompoz-material3/slider kompozable Tagged rrr crates/kompoz-material3/tests/slider.rs
@@ -2430,6 +2458,7 @@ kompoz-ui/windows kompozable Tappable rrrr crates/kompoz-ui/tests/windows.rs
 kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * super TargetBasedAnimation - Animation
 * super TargetedFlingBehavior - FlingBehavior
+guide-examples/kotlin_syntax kompozable TaskList rr docs/guide/examples/rs/kotlin_syntax/tasks.rs
 * super TestTagElement - ModifierNodeElement
 * super TestTagNode - ModifierNode
 * super TestTagNode - SemanticsModifierNode
@@ -2540,6 +2569,7 @@ kompoz-material3/tabs kompozable TextAndIconTabs - crates/kompoz-material3/tests
 * super TextStyleStyleScope - TextStyleScope
 kompoz-material3/tabs kompozable TextTabs - crates/kompoz-material3/tests/tabs.rs
 * super TextToolbar - KtClassOf
+guide-examples/material3 kompozable ThemedButton - docs/guide/examples/rs/material3/theme.rs
 kompoz-material3/menus kompozable ThreeItemMenu rr crates/kompoz-material3/tests/menus.rs
 kompoz-material3/lists kompozable ThreeLineListItemWithExtendedSupporting - crates/kompoz-material3/tests/lists.rs
 kompoz-material3/lists kompozable ThreeLineListItemWithOverlineAndSupporting - crates/kompoz-material3/tests/lists.rs
@@ -2785,6 +2815,7 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * super WideNavigationRailState - KtClassOf
 * super WideNavigationRailStateImpl - WideNavigationRailState
 * super WideNavigationRailValue - Saveable
+guide-examples/accessibility kompozable WifiSettings - docs/guide/examples/rs/accessibility/settings.rs
 * kompozable Window rdddddddddddddr crates/kompoz-ui/src/window/application.rs
 * kompozable WindowBackHandler rrr crates/kompoz-ui/src/navigationevent.rs
 * kompozable WindowButtonView rrrr crates/kompoz-platform/src/app/title_bar.rs

@@ -1,0 +1,92 @@
+# KompozR
+
+**Jetpack Compose's API in Rust.** Write your UI as Compose does — composables, state, smart recomposition, modifiers, Material 3 — in Kotlin's syntax or in Rust, and run it on Linux, Windows, macOS, Android and the web from one code base.
+
+Türkçesi: [README.tr.md](README.tr.md).
+
+- **Both syntaxes, one API.** Kotlin as Compose apps write it, in `.kt` files (`kompoz_file!`) or `kompoz! { }` blocks, translated to Rust at compile time — no JVM, no Kotlin compiler. Or Rust, with `#[kompozable]` functions taking Compose's named arguments. Both call each other in one crate.
+- **Compose's behaviour.** The runtime (snapshots, slot table, recomposition scopes, effects, saved state), node-based modifiers, measure and place passes, lazy layouts, gestures, animation, Material 3 (1.6, Expressive) and its adaptive layouts, Navigation and Navigation 3, lifecycle and ViewModel, Compose Multiplatform's resources, the UI test API. The [components list](docs/components.md) has every component and API family.
+- **Its own platform layers.** No windowing or drawing library in between: KompozR's own Wayland and X11 (XDG portals, AT-SPI), Win32 (UI Automation, TSF), AppKit (NSAccessibility), Android (its activity, input connection, accessibility) and web (DOM input, ARIA) code, each with its input methods, clipboard, drag and drop, file dialogs, tray, notifications and WebView.
+- **Its own GPU renderer**, on Vulkan, Metal and WebGPU, its shaders written once in Slang; pure-Rust text (font reading, HarfRust shaping, full bidirectional text, emoji).
+
+## A counter
+
+In Kotlin's syntax:
+
+<!-- example: kt/state/counter.kt -->
+```kotlin
+package guide.state
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+
+@Composable
+fun Counter() {
+    // Remembered across recompositions; reading it in Text subscribes this scope to it.
+    var count by remember { mutableStateOf(0) }
+    Row {
+        Text("Count: $count")
+        Button(onClick = { count++ }) { Text("Add") }
+    }
+}
+```
+
+In Rust:
+
+<!-- example: rs/state/counter.rs -->
+```rust
+use kompoz::prelude::*;
+
+#[kompozable]
+pub fn Counter() {
+    // A small handle to the state, remembered across recompositions; `get` subscribes this scope to it.
+    let count = remember(|| mutable_state_of(0));
+    Row(content = move || {
+        Text(format!("Count: {}", count.get()));
+        Button(on_click = move || count.set(count.get() + 1), content = || Text("Add"));
+    });
+}
+```
+
+Both are run on every platform by the same program: `App::new("Counter").run(Counter)`.
+
+## Getting started
+
+```bash
+scripts/install.sh --check        # Linux, macOS: what is there and what is missing (Windows: scripts\install.ps1 -Check)
+scripts/install.sh my-app         # installs what is missing (asking first), then makes a new app
+cargo xtask new my-app            # a new app: its UI in Kotlin's syntax (--rust: in Rust; --android, --web)
+cd my-app && cargo run
+```
+
+Then read [the guide](docs/guide/en/README.md): every example in it is shown in Kotlin's syntax and in Rust, and CI compiles and runs each of them.
+
+## The showcase
+
+[`examples/showcase`](examples/showcase) shows KompozR's components on every platform, in light and dark themes. CI draws its screens headless and compares them with these approved pictures.
+
+| Light | Dark |
+| --- | --- |
+| ![The showcase's home screen, light](examples/showcase/reference/light-1x/home.png) | ![The showcase's home screen, dark](examples/showcase/reference/dark-1x/home.png) |
+
+```bash
+cargo run -p showcase --release
+cargo xtask web serve showcase          # in the browser
+cargo xtask android install             # on an Android device or emulator
+```
+
+## Documentation
+
+- [The guide](docs/guide/en/README.md) (English) · [Rehber](docs/guide/tr/README.md) (Türkçe)
+- [Components list](docs/components.md) · [Known limits](docs/limits.md) · [Changelog](CHANGELOG.md)
+- Tools: [hot restart](docs/reference/en/hot-restart.md), [previews](docs/reference/en/previews.md), packaging (`cargo xtask package`), the editors ([VS Code](editors/vscode-kompozr/README.md), [RustRover and CLion](editors/jetbrains-kompozr/README.md), Kate through `kompoz-lsp --kate`)
+- [Contributing](CONTRIBUTING.md)
+
+## Status
+
+**0.1.0**, the first release. KompozR builds and is tested on Linux, Windows, macOS, Android and the web in CI; what is not done yet, or tested only in CI and not by hand on real hardware, is in [the known limits](docs/limits.md). It isn't published on crates.io: depend on the repository (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.1.0"`) or on a checkout.
+
+## License
+
+Apache License 2.0: see [LICENSE](LICENSE). KompozR follows the public API and behaviour of Jetpack Compose and of the libraries named in the components list; [NOTICE](NOTICE) lists what it takes from other projects.

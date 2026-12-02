@@ -1,0 +1,26 @@
+# The KompozR guide
+
+KompozR is Jetpack Compose's API in Rust. You write a UI as Compose does, in Kotlin's syntax or in Rust, and it runs on Linux (Wayland and X11), Windows, macOS, Android and the web, with KompozR's own platform layers and its own GPU renderer (Vulkan, Metal, WebGPU).
+
+Every example in this guide is shown twice: in Kotlin's syntax first, then in Rust. Both are real code: they live in [`docs/guide/examples`](../examples), CI compiles and runs each of them headless, and `cargo xtask docs --check` fails if a page's copy differs from the compiled file.
+
+Türkçesi: [../tr/README.md](../tr/README.md).
+
+## Parts
+
+1. [Getting started](01-getting-started.md): installing, a new app, the two syntaxes, running.
+2. [Composables and state](02-composables-and-state.md): `remember`, state hoisting, saved state, effects, derived state; how Rust's closures capture.
+3. [Layout](03-layout.md): rows, columns, boxes, weights, lazy lists, a layout of your own.
+4. [Modifiers](04-modifiers.md): their order, modifiers of your own, drawing behind content.
+5. [Text and input](05-text-and-input.md): styled text, text fields.
+6. [Graphics and animation](06-graphics-and-animation.md): `Canvas`, animated values, `AnimatedVisibility`.
+7. [Material 3](07-material3.md): `Scaffold`, bars, snackbars, themes.
+8. [Navigation, lifecycle and ViewModel](08-navigation-lifecycle-viewmodel.md): typed routes, ViewModels and their state flows.
+9. [Resources](09-resources.md): `composeResources/`, strings in the UI's language, plurals, images.
+10. [Platform services](10-platform-services.md): windows, the tray, notifications, the clipboard, drag and drop, file dialogs, the WebView, the app's identity.
+11. [Accessibility](11-accessibility.md): semantics, screen readers on each platform.
+12. [Testing](12-testing.md): `kompoz::test`, headless UI tests.
+13. [Tools](13-tools.md): hot restart, previews, packaging, the editors.
+14. [The Kotlin syntax](14-kotlin-syntax.md): what is supported, how it maps to Rust, its limits.
+
+See also: [the components list](../../components.md), [the known limits](../../limits.md), [CONTRIBUTING](../../../CONTRIBUTING.md).

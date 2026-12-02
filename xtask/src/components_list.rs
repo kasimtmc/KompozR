@@ -1,0 +1,363 @@
+//! `cargo xtask components-list [--check]`: `docs/components.md` and `docs/components.tr.md`, the list of every
+//! composable, modifier and state function KompozR has, grouped as Compose groups them (runtime, ui, foundation,
+//! animation, material3, …, the libraries' crates), written from the Kotlin syntax's API index
+//! (`crates/kompoz-kotlin/src/index/generated.rs`, itself written from the sources by `cargo xtask kotlin-index` and
+//! checked in CI): the list can't name what isn't there or miss what is. `--check` (CI) fails when a committed file
+//! differs from what the index makes.
+//!
+//! What it lists, per crate and module: the composables (`#[kompozable]` functions with a capitalized Kotlin name,
+//! and those of objects: `MenuDefaults.DropdownMenuGroupLabel`), the modifiers (`Modifier`'s methods: Kotlin's
+//! extension functions), and the composable functions that remember or read state (`rememberScrollState`,
+//! `collectAsState`). Kotlin's names, as an app in either syntax finds them in Compose's documentation (the Rust
+//! name is that name in snake case).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::fs;
+use std::path::Path;
+
+const INDEX: &str = "crates/kompoz-kotlin/src/index/generated.rs";
+const OUT_EN: &str = "docs/components.md";
+const OUT_TR: &str = "docs/components.tr.md";
+
+/// The groups, in Compose's order: their crates (as the index names them, `kompoz_ui`) and the library each
+/// follows.
+const GROUPS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "runtime",
+        &[
+            ("kompoz_runtime", "androidx.compose.runtime (+ runtime-saveable)"),
+            ("kompoz_coroutines", "kotlinx.coroutines (Flow, Job, delay)"),
+        ],
+    ),
+    (
+        "ui",
+        &[
+            ("kompoz_ui", "androidx.compose.ui"),
+            ("kompoz_graphics", "androidx.compose.ui.graphics, ui.geometry, ui.unit"),
+            ("kompoz_text", "androidx.compose.ui.text"),
+            ("kompoz_platform", "Compose for Desktop's application, Window"),
+        ],
+    ),
+    ("foundation", &[("kompoz_foundation", "androidx.compose.foundation")]),
+    (
+        "animation",
+        &[
+            ("kompoz_animation", "androidx.compose.animation, animation-core"),
+            ("kompoz_animation_graphics", "androidx.compose.animation.graphics"),
+        ],
+    ),
+    (
+        "material3",
+        &[
+            ("kompoz_material3", "androidx.compose.material3"),
+            ("kompoz_material3_ripple", "androidx.compose.material3 (ripple)"),
+            ("kompoz_material_ripple", "androidx.compose.material.ripple"),
+            ("kompoz_material_icons_core", "androidx.compose.material.icons"),
+        ],
+    ),
+    (
+        "adaptive",
+        &[
+            ("kompoz_material3_adaptive", "androidx.compose.material3.adaptive"),
+            ("kompoz_material3_adaptive_navigation_suite", "androidx.compose.material3.adaptive.navigationsuite"),
+        ],
+    ),
+    (
+        "navigation",
+        &[
+            ("kompoz_navigation", "androidx.navigation (navigation-compose)"),
+            ("kompoz_navigation3", "androidx.navigation3"),
+            ("kompoz_navigationevent", "androidx.navigationevent, activity-compose's BackHandler"),
+        ],
+    ),
+    ("lifecycle", &[("kompoz_lifecycle", "androidx.lifecycle (+ viewmodel, savedstate)")]),
+    ("resources", &[("kompoz_resources", "Compose Multiplatform's resources")]),
+    ("testing", &[("kompoz_test", "androidx.compose.ui.test")]),
+    (
+        "libraries",
+        &[
+            ("kompoz_coil", "Coil 3 (coil-compose)"),
+            ("kompoz_webview", "compose-webview-multiplatform"),
+            ("kompoz_filekit", "FileKit"),
+            ("kompoz_richtext", "Compose Rich Editor"),
+            ("kompoz_markdown", "multiplatform-markdown-renderer"),
+            ("kompoz_colorpicker", "colorpicker-compose"),
+            ("kompoz_reorderable", "Reorderable"),
+            ("kompoz_splitpane", "Compose Multiplatform's SplitPane"),
+            ("kompoz_jewel", "Jewel's LazyTree"),
+            ("kompoz_datatable", "compose-data-table"),
+            ("kompoz_zoomable", "telephoto (zoomable)"),
+            ("kompoz_ratingbar", "compose-ratingbar"),
+            ("kompoz_kotstep", "KotStep"),
+            ("kompoz_fluent", "compose-fluent-ui's BreadcrumbBar"),
+            ("kompoz_chiptextfield", "ChipTextField"),
+            ("kompoz_sonner", "compose-sonner"),
+            ("kompoz_placeholder", "compose-placeholder"),
+            ("kompoz_shimmer", "compose-shimmer"),
+            ("kompoz_unstyled", "Compose Unstyled"),
+        ],
+    ),
+];
+
+/// An item of the index, the fields the list needs.
+#[derive(Debug, PartialEq)]
+struct Item {
+    kotlin: String,
+    kind: String,
+    krate: String,
+    module: String,
+    owner: String,
+    kompozable: bool,
+}
+
+/// The list's words in a language.
+struct Words {
+    title: &'static str,
+    intro: &'static str,
+    totals: &'static str,
+    composables: &'static str,
+    modifiers: &'static str,
+    state: &'static str,
+    follows: &'static str,
+    root: &'static str,
+    elsewhere: &'static str,
+}
+
+const EN: Words = Words {
+    title: "# KompozR's components",
+    intro: "Every composable, modifier and state function of KompozR, grouped as Compose groups them, by crate and \
+            module. Names are Kotlin's, as Compose's documentation has them; in Rust a function's name is the same \
+            and a parameter's, a method's or a modifier's is in snake case (`fillMaxSize` → `fill_max_size`). This \
+            file is written by `cargo xtask components-list` from the API index (CI checks it), so it is what the \
+            crates have. Türkçesi: [components.tr.md](components.tr.md).",
+    totals: "In all",
+    composables: "Composables",
+    modifiers: "Modifiers",
+    state: "State and effects",
+    follows: "follows",
+    root: "(root)",
+    elsewhere: "Besides these, in no index: `kompoz-gpu` (the renderer: Vulkan, Metal, WebGPU), `kompoz-platform`'s \
+                platforms (Wayland, X11, Win32, AppKit, Android, web, headless), `kompoz-preview` (`#[preview]`, \
+                `@Preview`), `kompoz-material-icons-extended` (the extended icons, `Icons.Filled.Tune`), the \
+                Kotlin syntax (`kompoz-kotlin`, `kompoz-kotlin-macro`) and the language server (`kompoz-lsp`).",
+};
+
+const TR: Words = Words {
+    title: "# KompozR'ın bileşenleri",
+    intro: "KompozR'ın bütün oluşturulabilir işlevleri, değiştiricileri ve durum işlevleri; Compose'daki gibi \
+            gruplanmış, paket ve modüle göre. Adlar Kotlin'deki gibi, Compose'un belgelerinde yazıldığı gibidir; \
+            Rust'ta işlev adı aynıdır, parametre, yöntem ve değiştirici adları ise alt çizgilidir (`fillMaxSize` → \
+            `fill_max_size`). Bu dosyayı `cargo xtask components-list` API dizininden yazar (sürekli tümleştirme \
+            denetler), yani paketlerde ne varsa odur. English: [components.md](components.md).",
+    totals: "Toplam",
+    composables: "Oluşturulabilirler",
+    modifiers: "Değiştiriciler",
+    state: "Durum ve etkiler",
+    follows: "karşılığı",
+    root: "(kök)",
+    elsewhere: "Bunların dışında, dizinde olmayanlar: `kompoz-gpu` (çizici: Vulkan, Metal, WebGPU), \
+                `kompoz-platform`'un platformları (Wayland, X11, Win32, AppKit, Android, web, başsız), \
+                `kompoz-preview` (`#[preview]`, `@Preview`), `kompoz-material-icons-extended` (geniş simge takımı, \
+                `Icons.Filled.Tune`), Kotlin yazımı (`kompoz-kotlin`, `kompoz-kotlin-macro`) ve dil sunucusu \
+                (`kompoz-lsp`).",
+};
+
+pub fn run(root: &Path, check: bool) -> Result<(), String> {
+    let index = fs::read_to_string(root.join(INDEX)).map_err(|e| format!("{INDEX}: {e}"))?;
+    let items = parse(&index)?;
+    let mut stale = Vec::new();
+    for (path, words) in [(OUT_EN, &EN), (OUT_TR, &TR)] {
+        let text = render(&items, words)?;
+        let file = root.join(path);
+        let old = fs::read_to_string(&file).unwrap_or_default();
+        if old != text {
+            if check {
+                stale.push(path);
+            } else {
+                fs::write(&file, &text).map_err(|e| format!("{path}: {e}"))?;
+                println!("components-list: {path} written");
+            }
+        }
+    }
+    if check && !stale.is_empty() {
+        return Err(format!(
+            "components-list: {} differ(s) from the API index (run `cargo xtask components-list`)",
+            stale.join(", ")
+        ));
+    }
+    if check {
+        println!("components-list: the lists are the API index's");
+    }
+    Ok(())
+}
+
+/// The index's items (its `Item { … }` lines; the parameters after `params:` aren't read).
+fn parse(index: &str) -> Result<Vec<Item>, String> {
+    let mut items = Vec::new();
+    for line in index.lines() {
+        let line = line.trim();
+        let Some(rest) = line.strip_prefix("Item { ") else { continue };
+        let head = rest.split(", params: ").next().unwrap_or_default();
+        let field = |name: &str| -> Option<String> {
+            let start = head.find(&format!("{name}: "))? + name.len() + 2;
+            let value = &head[start..];
+            if let Some(quoted) = value.strip_prefix('"') {
+                Some(quoted[..quoted.find('"')?].to_string())
+            } else {
+                Some(value.split(',').next()?.trim().to_string())
+            }
+        };
+        let flags = line.rsplit(", flags: ").next().unwrap_or_default();
+        let item = (|| {
+            Some(Item {
+                kotlin: field("kotlin")?,
+                kind: field("kind")?.trim_start_matches("Kind::").to_string(),
+                krate: field("krate")?,
+                module: field("module")?,
+                owner: field("owner")?,
+                kompozable: flags.contains("flags::KOMPOZABLE"),
+            })
+        })()
+        .ok_or_else(|| format!("{INDEX}: an item line not understood: {line}"))?;
+        items.push(item);
+    }
+    if items.is_empty() {
+        return Err(format!("{INDEX}: no items"));
+    }
+    Ok(items)
+}
+
+/// What a crate has, by module.
+#[derive(Default)]
+struct CrateList {
+    composables: BTreeMap<String, BTreeSet<String>>,
+    modifiers: BTreeMap<String, BTreeSet<String>>,
+    state: BTreeMap<String, BTreeSet<String>>,
+}
+
+fn capitalized(name: &str) -> bool {
+    name.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+}
+
+fn lists(items: &[Item]) -> BTreeMap<&str, CrateList> {
+    let mut crates: BTreeMap<&str, CrateList> = BTreeMap::new();
+    for item in items {
+        let list = crates.entry(item.krate.as_str()).or_default();
+        // (the module's first segment: a crate's file, as its documentation groups it)
+        let module = item.module.split("::").next().unwrap_or_default().to_string();
+        match (item.kind.as_str(), item.owner.as_str()) {
+            ("Function", "") if item.kompozable && capitalized(&item.kotlin) => {
+                list.composables.entry(module).or_default().insert(item.kotlin.clone());
+            }
+            ("Function", "") if item.kompozable => {
+                list.state.entry(module).or_default().insert(item.kotlin.clone());
+            }
+            ("Method" | "Function", owner) if item.kompozable && capitalized(&item.kotlin) && owner != "Modifier" => {
+                list.composables.entry(module).or_default().insert(format!("{owner}.{}", item.kotlin));
+            }
+            ("Method", "Modifier") => {
+                list.modifiers.entry(module).or_default().insert(item.kotlin.clone());
+            }
+            _ => {}
+        }
+    }
+    crates
+}
+
+fn render(items: &[Item], words: &Words) -> Result<String, String> {
+    let crates = lists(items);
+    let known: BTreeSet<&str> = GROUPS.iter().flat_map(|(_, cs)| cs.iter().map(|(c, _)| *c)).collect();
+    // (a crate with something to list must have its group: a new crate is placed by hand, once)
+    for (krate, list) in &crates {
+        let listed = !list.composables.is_empty() || !list.modifiers.is_empty() || !list.state.is_empty();
+        if listed && !known.contains(krate) {
+            return Err(format!(
+                "components-list: {krate} has no group: add it to GROUPS (xtask/src/components_list.rs)"
+            ));
+        }
+    }
+    let count = |f: fn(&CrateList) -> &BTreeMap<String, BTreeSet<String>>| -> usize {
+        crates.values().map(|l| f(l).values().map(BTreeSet::len).sum::<usize>()).sum()
+    };
+    let mut out = String::new();
+    let w = &mut out;
+    let _ = writeln!(w, "{}\n", words.title);
+    let _ = writeln!(w, "<!-- Written by `cargo xtask components-list` from the API index: don't edit by hand. -->\n");
+    let _ = writeln!(w, "{}\n", words.intro);
+    let _ = writeln!(
+        w,
+        "{}: {} {}, {} {}, {} {}.\n",
+        words.totals,
+        count(|l| &l.composables),
+        words.composables.to_lowercase(),
+        count(|l| &l.modifiers),
+        words.modifiers.to_lowercase(),
+        count(|l| &l.state),
+        words.state.to_lowercase()
+    );
+    for (group, group_crates) in GROUPS {
+        // (a group's heading once one of its crates has something to list)
+        let mut heading = Some(group);
+        for (krate, follows) in *group_crates {
+            let Some(list) = crates.get(krate) else { continue };
+            if list.composables.is_empty() && list.modifiers.is_empty() && list.state.is_empty() {
+                continue;
+            }
+            if let Some(group) = heading.take() {
+                let _ = writeln!(w, "## {group}\n");
+            }
+            let _ = writeln!(w, "### {} — {} {}\n", krate.replace('_', "-"), words.follows, follows);
+            for (title, by_module) in
+                [(words.composables, &list.composables), (words.modifiers, &list.modifiers), (words.state, &list.state)]
+            {
+                if by_module.is_empty() {
+                    continue;
+                }
+                let _ = writeln!(w, "**{title}**\n");
+                for (module, names) in by_module {
+                    let module = if module.is_empty() { words.root } else { module.as_str() };
+                    let names: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
+                    let _ = writeln!(w, "- *{module}*: {}", names.join(", "));
+                }
+                let _ = writeln!(w);
+            }
+        }
+    }
+    let _ = writeln!(w, "---\n\n{}", words.elsewhere);
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LINES: &str = r#"
+    Item { kotlin: "Button", rust: "Button", kind: Kind::Function, krate: "kompoz_material3", module: "button", owner: "", via: "", receiver: Receiver::None, params: &[Param { rust: "on_click", kotlin: "onClick", ty: "impl Fn() + 'static", default: Default::None, vararg: false, lambda: None }], ret: "()", flags: flags::KOMPOZABLE | flags::NAMED },
+    Item { kotlin: "padding", rust: "padding", kind: Kind::Method, krate: "kompoz_foundation", module: "layout::padding", owner: "Modifier", via: "PaddingModifiers", receiver: Receiver::Value, params: &[], ret: "Modifier", flags: 0 },
+    Item { kotlin: "rememberScrollState", rust: "remember_scroll_state", kind: Kind::Function, krate: "kompoz_foundation", module: "scroll", owner: "", via: "", receiver: Receiver::None, params: &[], ret: "ScrollState", flags: flags::KOMPOZABLE | flags::NAMED | flags::REACHABLE },
+    Item { kotlin: "Red", rust: "Red", kind: Kind::Constant, krate: "kompoz_graphics", module: "color", owner: "Color", via: "", receiver: Receiver::None, params: &[], ret: "Color", flags: 0 },
+"#;
+
+    #[test]
+    fn the_index_lines_are_read() {
+        let items = parse(LINES).unwrap();
+        assert_eq!(items.len(), 4);
+        assert_eq!(items[0].kotlin, "Button");
+        assert!(items[0].kompozable);
+        assert_eq!(items[1].owner, "Modifier");
+        assert_eq!(items[1].module, "layout::padding");
+        assert!(!items[3].kompozable);
+    }
+
+    #[test]
+    fn each_kind_goes_to_its_list() {
+        let text = render(&parse(LINES).unwrap(), &EN).unwrap();
+        assert!(text.contains("### kompoz-material3 — follows androidx.compose.material3\n"));
+        assert!(text.contains("- *button*: `Button`\n"));
+        assert!(text.contains("- *layout*: `padding`\n"));
+        assert!(text.contains("- *scroll*: `rememberScrollState`\n"));
+        assert!(!text.contains("`Red`"));
+        assert!(text.contains("In all: 1 composables, 1 modifiers, 1 state and effects."));
+    }
+}

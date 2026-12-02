@@ -1,0 +1,92 @@
+# 13. Araçlar
+
+## Sıcak yeniden başlatma
+
+`cargo xtask dev -p <paket>` uygulamanın kaynaklarını izler; her kaydedişte uygulamayı yeniden derler ve eskisinin yerine yeniden başlatır, kaydedilen durumu (`rememberSaveable`, `SavedStateHandle`, gezinmenin geri yığını) ve penceresinin yeri korunur. Webde sayfa yeniden yüklenir, Android'de yeni kitaplık cihaza gönderilir. Bütün başvuru: [sıcak yeniden başlatma](../../reference/tr/hot-restart.md).
+
+## Önizlemeler
+
+Önizleme bir oluşturulabiliri tek başına, verdiğiniz boyut, tema, yazı ölçeği ve dille gösterir: Compose'un `@Preview`'i, Rust'ta `#[preview]`.
+
+<!-- example: kt/tools/preview.kt -->
+```kotlin
+package guide.tools
+
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.tooling.preview.Preview
+
+@Composable
+fun Badge(count: Int) {
+    Text(if (count > 99) "99+" else "$count")
+}
+
+// Previews: drawn by the editor's preview pane on save, or opened with `cargo xtask preview`.
+@Preview(name = "Few", showBackground = true)
+@Composable
+fun BadgePreview() {
+    MaterialTheme { Badge(count = 3) }
+}
+
+@Preview(name = "Many", widthDp = 120, locale = "tr")
+@Composable
+fun ManyBadgePreview() {
+    MaterialTheme { Badge(count = 120) }
+}
+```
+
+<!-- example: rs/tools/preview.rs -->
+```rust
+use kompoz::prelude::*;
+
+#[kompozable]
+pub fn Badge(count: i32) {
+    Text(if count > 99 { "99+".to_string() } else { format!("{count}") });
+}
+
+// Previews: drawn by the editor's preview pane on save, or opened with `cargo xtask preview`.
+#[preview(name = "Few", show_background = true)]
+#[kompozable]
+pub fn BadgePreview() {
+    MaterialTheme(content = || Badge(3));
+}
+
+#[preview(name = "Many", width_dp = 120, locale = "tr")]
+#[kompozable]
+pub fn ManyBadgePreview() {
+    MaterialTheme(content = || Badge(120));
+}
+```
+
+Düzenleyiciler bir kaynağın önizlemelerini her kaydedişte çizer; `cargo xtask preview -p <paket>` onları sayar ve birini pencerede açar, `KOMPOZ_PREVIEW=BadgePreview cargo run` uygulamanın yerine birini gösterir. Bütün başvuru: [önizlemeler](../../reference/tr/previews.md).
+
+## Düzenleyiciler
+
+Kotlin yazımının dil sunucusu `kompoz-lsp`'dir: Kotlin'in kendi satırlarında hatalar (çevirininkiler ve rustc'ninkiler), üzerine gelince bilgi, tamamlama, tanıma gitme; `.kt` dosyalarında ve `kompoz! { }` bloklarında. Kotlin'in çevresindeki Rust'a yanıt veren rust-analyzer'ın önünde durur.
+
+- **VS Code**: [`editors/vscode-kompozr`](../../../editors/vscode-kompozr/README.md) eklentisi: renklendirme (`kompoz!` içindeki Kotlin de), dil sunucusu, kaynağın yanında önizlemeler.
+- **RustRover ve CLion**: [`editors/jetbrains-kompozr`](../../../editors/jetbrains-kompozr/README.md) eklentisi: Kotlin için dil sunucusu, `.kt` renklendirmesi, KompozR Previews araç penceresi.
+- **Kate**: `kompoz-lsp --kate` dil sunucusu ayarlarını ve bir kaynağın önizlemelerini açan bir komutu kurar.
+
+Sunucuyu KompozR'ın kopyasında `cargo install --path crates/kompoz-lsp` ile derleyin.
+
+## Paketleme
+
+`cargo xtask package <platform>`, uygulamanın `[package.metadata.kompoz]` bilgisinden (adı, kimliği, simgeleri, menü kategorileri) dağıtacağınız paketleri yapar; `--check` her paketi bir kullanıcının alacağı biçimde çalıştırır:
+
+```bash
+cargo xtask package linux --package my-app     # .tar.gz, AppImage, Flatpak
+cargo xtask package windows --package my-app   # .zip (program, dosyaları, GPU sürücüsü olmayan bilgisayarlar için Vulkan yükleyicisi ve lavapipe)
+cargo xtask package macos --package my-app     # .app, geçici (ad hoc) imzalı; .zip ve .dmg olarak
+cargo xtask package android --package my-app   # hata ayıklama anahtarıyla imzalı bir APK
+cargo xtask package web --package my-app       # sayfa ve dosyaları, .zip olarak
+```
+
+Hiçbir paket bir geliştiricinin kimliğiyle imzalanmaz: bir mağazada yayımlamadan önce kendi kimliğinizle imzalayın.
+
+## Ölçüm ve betikler
+
+- `KOMPOZ_PROFILE=1`: kare süresinin nereye gittiği (her yavaş kare yazılır: giriş, oluşturma, yerleşim, çizim, GPU).
+- `KOMPOZ_TRACE=1`: her yeniden oluşturmada neyin çalıştığı.
+- `KOMPOZ_HEADLESS=1`: ekransız uygulama; `KOMPOZ_SCRIPT="wait 30; click 70 70; shot a.png; quit"` onu yönetir, ekransız platformda da gerçek platformlarda da.
+- `KOMPOZ_STATE_FILE=<dosya>`: uygulamanın kaydedilen durumu kapanırken oraya yazılır, açılırken geri okunur.
