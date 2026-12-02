@@ -49,11 +49,11 @@ use kompoz_graphics::IntRect;
 use kompoz_ui::input::{KeyEvent, KeyModifiers};
 use kompoz_ui::platform::{NativeWindow, PointerIcon};
 use kompoz_webview::engine::{
-    EngineContext, EngineEvents, PointerKind, WebCookieStore, WebEngine, pointer_icon_of_css, set_web_cookie_store,
-    set_web_engine_factory,
+    EngineContext, EngineEvents, PointerKind, WebCookieStore, WebEngine, log, pointer_icon_of_css,
+    set_web_cookie_store, set_web_engine_factory,
 };
 use kompoz_webview::{
-    Cookie, HTTPCookieSameSitePolicy, LoadingState, WebContent, WebRequest, WebSettings, WebViewError,
+    Cookie, HTTPCookieSameSitePolicy, KLogSeverity, LoadingState, WebContent, WebRequest, WebSettings, WebViewError,
 };
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, ProtocolObject};
@@ -217,7 +217,11 @@ define_class!(
                     inner.events.console(level, content, source_id, line_number)
                 }
                 Some(PageMessage::Scroll(x, y)) => inner.scroll.set((x, y)),
-                Some(PageMessage::Cursor(name)) => inner.cursor_changed(pointer_icon_of_css(&name)),
+                Some(PageMessage::Cursor(name)) => {
+                    let icon = pointer_icon_of_css(&name);
+                    log(KLogSeverity::Debug, || format!("page cursor: {name}: {icon:?}"));
+                    inner.cursor_changed(icon);
+                }
                 None => {}
             }
         }

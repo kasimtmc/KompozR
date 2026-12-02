@@ -5,7 +5,7 @@
 //! reports.
 
 use crate::bridge::{ConsoleBridge, WebViewJsBridge, js_message_of, utc_now};
-use crate::engine::{EngineContext, EngineEvent, EngineEvents, PointerKind, make_web_engine};
+use crate::engine::{EngineContext, EngineEvent, EngineEvents, MIN_SEVERITY, PointerKind, log, make_web_engine};
 use crate::navigator::{JsCallback, Waiting, WebViewNavigator, remember_web_view_navigator};
 use crate::state::{EngineCell, WebViewState};
 use crate::types::{KLogSeverity, WebContent, WebRequestInterceptResult, WebSettings, WebViewBundle};
@@ -24,18 +24,6 @@ use kompoz_ui::{Alignment, Modifier};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
-
-thread_local! {
-    /// What the WebViews tell of their work from this level up (`WebSettings.logSeverity`, KLogger's).
-    static MIN_SEVERITY: Cell<KLogSeverity> = const { Cell::new(KLogSeverity::Info) };
-}
-
-/// Tells of a WebView's work (to stderr, "kompoz: webview: …") at `severity`, when its settings say to.
-pub(crate) fn log(severity: KLogSeverity, what: impl FnOnce() -> String) {
-    if severity >= MIN_SEVERITY.with(Cell::get) {
-        eprintln!("kompoz: webview: {}", what());
-    }
-}
 
 /// A WebView's engine and what it shows: its latest frame (a new bitmap when the size changes), redrawn as frames
 /// come; what it was told, so that it is told again only what changed.
@@ -325,7 +313,10 @@ impl Holder {
                     bring(r);
                 }
             }
-            EngineEvent::Cursor(icon) => self.cursor.set(icon),
+            EngineEvent::Cursor(icon) => {
+                log(KLogSeverity::Debug, || format!("hover icon {icon:?}"));
+                self.cursor.set(icon);
+            }
         }
     }
 }

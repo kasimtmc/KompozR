@@ -142,7 +142,10 @@ pub(crate) fn scroll_script(post: &str) -> String {
 /// to every frame: a frame's document sees the mouse only while it is over it, so each reports its own cursor, a
 /// frame forgets the one it reported as the mouse leaves it, and a parent its own as the mouse enters a child frame
 /// (it reports again as the mouse comes back). The computed `cursor` (its last keyword, after an image's `url(..)`
-/// fallbacks); `auto` as the browser shows it: text over an editable field or over text, the default elsewhere.
+/// fallbacks); `auto` as the browser shows it (WebKit's `EventHandler::selectCursor`): a hand over a link (or an
+/// image's submit button) that isn't editable — WebKit's style sheet gives links `cursor: auto`, the hand being its
+/// event handler's own choice, so the computed style alone never says it —, text over an editable field or over
+/// text, the default elsewhere.
 pub(crate) fn cursor_script(post: &str) -> String {
     format!(
         r#"(function () {{
@@ -171,13 +174,18 @@ pub(crate) fn cursor_script(post: &str) -> String {
         }}
         return false;
     }}
+    function link(t) {{
+        if (t.isContentEditable) return false;
+        if (t.nodeName === 'INPUT') return (t.type || '').toLowerCase() === 'image';
+        try {{ return !!t.closest(':any-link'); }} catch (x) {{ return !!t.closest('a[href], area[href]'); }}
+    }}
     function report(e) {{
         var t = e.target;
         if (t && t.nodeType !== 1) t = t.parentElement;
         if (!t) return;
         if (t.nodeName === 'IFRAME' || t.nodeName === 'FRAME') {{ last = null; return; }}
         var c = (getComputedStyle(t).cursor || 'auto').split(',').pop().trim();
-        if (c === 'auto') c = editable(t) || overText(e, t) ? 'text' : 'default';
+        if (c === 'auto') c = link(t) ? 'pointer' : editable(t) || overText(e, t) ? 'text' : 'default';
         if (c === last) return;
         last = c;
         try {{ {post}('k' + c); }} catch (x) {{}}
@@ -469,6 +477,8 @@ mod tests {
         assert_eq!(scroll_to_script(0, 250), "window.scrollTo(0, 250)");
         let k = cursor_script("P");
         assert!(k.contains("P('k' + c)"), "{k}");
+        // (a link's hand its own: WebKit computes `auto` for one)
+        assert!(k.contains("closest(':any-link')") && k.contains("link(t) ? 'pointer'"), "{k}");
         // (one script: the format's braces all doubled, so balanced in what it makes)
         assert_eq!(k.matches('{').count(), k.matches('}').count());
         assert!(k.starts_with("(function () {") && k.ends_with("})();"));

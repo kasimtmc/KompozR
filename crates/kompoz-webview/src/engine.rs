@@ -14,7 +14,7 @@
 //! platform) and its cookie store ([`set_web_cookie_store`]); a test sets its own. Without a maker, a WebView says
 //! pages can't be shown here (`Strings::web_view_unavailable`).
 
-use crate::types::{Cookie, LoadingState, WebContent, WebRequest, WebSettings, WebViewError};
+use crate::types::{Cookie, KLogSeverity, LoadingState, WebContent, WebRequest, WebSettings, WebViewError};
 use kompoz_graphics::{IntRect, Rect};
 use kompoz_ui::input::{KeyEvent, KeyModifiers};
 use kompoz_ui::platform::{NativeWindow, PointerIcon};
@@ -25,6 +25,20 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::Waker;
+
+thread_local! {
+    /// What the WebViews tell of their work from this level up (`WebSettings.logSeverity`, KLogger's).
+    pub(crate) static MIN_SEVERITY: Cell<KLogSeverity> = const { Cell::new(KLogSeverity::Info) };
+}
+
+/// Tells of a WebView's work (to stderr, "kompoz: webview: …") at `severity`, when its settings say to (the last
+/// settings a WebView took: `WebSettings.log_severity`). An engine tells of its own through it too (on the UI
+/// thread), at the same level: what the platform's engine reports, before it becomes the WebView's.
+pub fn log(severity: KLogSeverity, what: impl FnOnce() -> String) {
+    if severity >= MIN_SEVERITY.with(Cell::get) {
+        eprintln!("kompoz: webview: {}", what());
+    }
+}
 
 /// A frame of the page: premultiplied RGBA rows of `width * 4` bytes, top row first.
 #[derive(Clone, Debug, PartialEq, Eq)]

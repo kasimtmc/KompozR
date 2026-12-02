@@ -417,8 +417,11 @@ fn web_view_hover_cursor_and_what_covers_an_overlay() {
     rule.host().pointer_move(Offset::new(50.0, 50.0), -1, 0);
     rule.wait_for_idle();
     assert_eq!(cursors.borrow().last(), Some(&PointerIcon::Hand));
+    // (a change while the mouse is over it shown at once, the mouse still: Compose's icon set on a hovered node —
+    // a page's cursor comes after the move that made it)
     events.cursor(PointerIcon::Text);
     rule.wait_for_idle();
+    assert_eq!(cursors.borrow().last(), Some(&PointerIcon::Text));
     rule.host().pointer_move(Offset::new(51.0, 50.0), -1, 0);
     rule.wait_for_idle();
     assert_eq!(cursors.borrow().last(), Some(&PointerIcon::Text));

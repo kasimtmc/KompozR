@@ -6,7 +6,8 @@
 //! (`SendMouseInput`: hover, presses, the wheel, where the WebView is told them); the keyboard and the input
 //! methods are WebView2's own input window's (a child of the app's, given the focus as the page is pressed or
 //! focused: Chromium's text input and IME then work as in Edge), the app's window taking the focus back as the
-//! WebView loses it; the page's cursor (`CursorChanged`) the WebView's hover icon.
+//! WebView loses it; the page's cursor (`CursorChanged`: its handle one of the system's, else its id) the
+//! WebView's hover icon.
 //!
 //! The WebView2 runtime is the system's (Windows 11 and updated Windows 10 have it; an app may ship the SDK's
 //! `WebView2Loader.dll` beside it instead: `loader`); without either, WebViews say pages can't be shown here. One
@@ -68,9 +69,9 @@ use kompoz_graphics::IntRect;
 use kompoz_ui::input::{KeyEvent, KeyModifiers};
 use kompoz_ui::platform::{NativeWindow, PointerIcon};
 use kompoz_webview::engine::{
-    EngineContext, EngineEvents, PointerKind, WebEngine, set_web_cookie_store, set_web_engine_factory,
+    EngineContext, EngineEvents, PointerKind, WebEngine, log, set_web_cookie_store, set_web_engine_factory,
 };
-use kompoz_webview::{LoadingState, WebContent, WebRequest, WebSettings, WebViewError};
+use kompoz_webview::{KLogSeverity, LoadingState, WebContent, WebRequest, WebSettings, WebViewError};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::ffi::c_void;
@@ -712,20 +713,41 @@ fn create_controller(inner: &Rc<Inner>, env: &ICoreWebView2Environment) {
     let _ = unsafe { env3.CreateCoreWebView2CompositionController(inner.parent, handler.as_raw()) };
 }
 
-/// The pointer icon of a system cursor WebView2 asks for (`SystemCursorId`: the `IDC_` resource ids; 0, a cursor of
-/// the page's own image: the default).
-fn pointer_icon_of_cursor(id: u32) -> PointerIcon {
-    match id {
-        32649 => PointerIcon::Hand,             // IDC_HAND
-        32513 => PointerIcon::Text,             // IDC_IBEAM
-        32515 => PointerIcon::Crosshair,        // IDC_CROSS
-        32646 => PointerIcon::Move,             // IDC_SIZEALL
-        32644 => PointerIcon::ResizeHorizontal, // IDC_SIZEWE
-        32645 => PointerIcon::ResizeVertical,   // IDC_SIZENS
-        32648 => PointerIcon::NotAllowed,       // IDC_NO
-        32514 | 32650 => PointerIcon::Wait,     // IDC_WAIT, IDC_APPSTARTING
-        _ => PointerIcon::Default,
+/// The system's cursors a page's may be (their `IDC_` resource ids), as pointer icons, and their names (for the log).
+const SYSTEM_CURSORS: [(u16, PointerIcon, &str); 10] = [
+    (32512, PointerIcon::Default, "arrow"),
+    (32649, PointerIcon::Hand, "hand"),
+    (32513, PointerIcon::Text, "I-beam"),
+    (32515, PointerIcon::Crosshair, "cross"),
+    (32646, PointerIcon::Move, "size all"),
+    (32644, PointerIcon::ResizeHorizontal, "size WE"),
+    (32645, PointerIcon::ResizeVertical, "size NS"),
+    (32648, PointerIcon::NotAllowed, "no"),
+    (32514, PointerIcon::Wait, "wait"),
+    (32650, PointerIcon::Wait, "app starting"),
+];
+
+/// The system cursor whose shared handle `cursor` is (what `LoadCursorW(NULL, IDC_…)` gives every process of the
+/// session: the cursors Chromium shows for the CSS keywords that have one of the system's).
+fn system_cursor_of_handle(cursor: *mut c_void) -> Option<(u16, PointerIcon, &'static str)> {
+    if cursor.is_null() {
+        return None;
     }
+    SYSTEM_CURSORS.into_iter().find(|&(id, _, _)| {
+        // SAFETY: a system cursor loaded by its resource id (shared: never freed).
+        unsafe { wm::LoadCursorW(None, PCWSTR(usize::from(id) as *const u16)) }.is_ok_and(|c| c.0 == cursor)
+    })
+}
+
+/// The pointer icon of the cursor WebView2 asks for: its handle (`Cursor`) one of the system's, else its
+/// `SystemCursorId` (an `IDC_` id; 0 for a cursor of the page's own image: the default then). The handle first: it
+/// is the cursor WebView2 would show itself, where the id is what the renderer reported of it, which WebView2 may
+/// leave 0 for a system cursor too.
+fn pointer_icon_of_cursor(cursor: *mut c_void, id: u32) -> PointerIcon {
+    if let Some((_, icon, _)) = system_cursor_of_handle(cursor) {
+        return icon;
+    }
+    SYSTEM_CURSORS.into_iter().find(|&(i, _, _)| u32::from(i) == id).map_or(PointerIcon::Default, |(_, icon, _)| icon)
 }
 
 /// The `KEYS_*` flags of the keyboard's modifiers.
@@ -910,15 +932,24 @@ fn wire(inner: &Rc<Inner>, web: &Web) {
         if let Some(inner) = w.upgrade()
             && let Some(web) = inner.web.borrow().clone()
         {
-            let mut id = 0;
-            // SAFETY: a property of the controller's.
-            let _ = unsafe { web.composition.get_SystemCursorId(&mut id) };
-            inner.handling(|| inner.events.cursor(pointer_icon_of_cursor(id)));
+            let (mut cursor, mut id) = (std::ptr::null_mut(), 0);
+            // SAFETY: properties of the controller's (the cursor's handle only compared, never kept).
+            let (by_handle, by_id) =
+                unsafe { (web.composition.get_Cursor(&mut cursor), web.composition.get_SystemCursorId(&mut id)) };
+            let icon = pointer_icon_of_cursor(cursor, id);
+            log(KLogSeverity::Debug, || {
+                let named = system_cursor_of_handle(cursor).map_or("none of the system's", |(_, _, name)| name);
+                format!("WebView2 cursor: handle {cursor:?} ({named}, {by_handle:?}), id {id} ({by_id:?}): {icon:?}")
+            });
+            inner.handling(|| inner.events.cursor(icon));
         }
         HRESULT(0)
     });
     // SAFETY: a handler added, the token written; WebView2 keeps (AddRefs) it until the controller closes.
-    let _ = unsafe { web.composition.add_CursorChanged(h.as_raw(), &mut token) };
+    let added = unsafe { web.composition.add_CursorChanged(h.as_raw(), &mut token) };
+    if added.is_err() {
+        log(KLogSeverity::Warn, || format!("WebView2's CursorChanged not added: {added:?}"));
+    }
 }
 
 /// A navigation starting: asked of the app while intercepting (decided now, or later: cancelled, loaded again if
