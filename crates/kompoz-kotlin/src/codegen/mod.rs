@@ -149,6 +149,18 @@
 //! case the API has as an enum's variant (`DragData.Text`) match the variant, the value keeping the enum's type;
 //! `T : Comparable<T>` is Rust's `PartialOrd`.
 //!
+//! (Stage 17 K7) The stage 16 leftovers: a final class's or an object's property declared without a value (`val x:
+//! Int`, then `init { x = … }` or a secondary constructor's `x = …`) an empty cell its initializers set — a `val`'s
+//! through a hidden setter initializing it once, assigning it elsewhere Kotlin's error; a generic class's object and
+//! a lifted local class of a generic function name their Kotlin class (`kt_class_named::<Self>`); the type
+//! parameters a generic class's object expressions show in an accessor bounded as their uses need (`generics`
+//! walks object expressions' members); Kotlin's numeric promotion in compound assignments (`Long += Int`, `Float -=
+//! Int`); a number's operator functions called by name operators (`n?.plus(1)`, `x.times(2f)`); a set's or map's
+//! maker with its type arguments typing a property (`val counts = mapOf<Int, Int>()`); `Int.MAX_VALUE` an `Int`
+//! where a value is peeked (an `if` of it given to a `usize` parameter); a lambda value's result type (`val make =
+//! { k: Int -> object : Mapper { … } }`, `make(5).map { … }`); a member property's value, and `this.x = v`, made the
+//! property's type (a class's object its interface's, a mutable list a `List`'s).
+//!
 //! Where the Rust differs from Kotlin, on purpose:
 //!
 //! - A data class is a Rust value (`#[derive(Clone, PartialEq)]`, its copies Rust's): `==` compares it as Kotlin's

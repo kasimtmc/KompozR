@@ -980,6 +980,15 @@ impl Gen<'_, '_> {
                 args.iter().map(|a| self.with_label(&name.name, |me| me.loose_arg(a))).collect();
             return Out::plain(quote_spanned!(span=> #qi::#m(#(#vals),*)), Ty::Unknown);
         }
+        // ((stage 17 K7) `n.plus(1)`, `x.times(2f)`, `n.unaryMinus()` of a number: Kotlin's operator functions of
+        // its type, the operators — promoted as theirs are)
+        if !safe
+            && self.peek_ty(receiver).is_number()
+            && self.file.extension(&name.name, None).is_none()
+            && let Some(op) = number_operator_of(receiver, name, args)
+        {
+            return self.expr(&op);
+        }
         let recv = self.expr(receiver);
         let recv = int_receiver(receiver, recv, span);
         // (WP8) A receiver whose expression gives no type, typed as inference reads it (`listOf(4, 5).forEachIndexed
@@ -1011,6 +1020,19 @@ impl Gen<'_, '_> {
                 let ts = self.expr(&eq).ts;
                 self.pop_scope();
                 return Out::plain(quote_spanned!(span=> #kt::safe!(#value, |#it| #ts)), Ty::Bool.nullable());
+            }
+            // ((stage 17 K7) `n?.plus(1)` of a number: `n?.let { it + 1 }`, the operator Kotlin's function is)
+            if inner_ty.is_number()
+                && self.file.extension(&name.name, None).is_none()
+                && let Some(op) =
+                    number_operator(&Ident { name: it.to_string(), backticked: false, loc: receiver.loc }, name, args)
+            {
+                self.push_scope();
+                self.declare(&it.to_string(), it.to_string(), LocalKind::Val, inner_ty.clone());
+                let o = self.expr(&op);
+                self.pop_scope();
+                let (ts, ty) = (o.ts, o.ty.nullable());
+                return Out::plain(quote_spanned!(span=> #kt::safe!(#value, |#it| #ts)), ty);
             }
             let inner_recv = Out { ts: quote!(#it), ty: inner_ty, kind: OutKind::Plain };
             let awaits = self.awaits;
@@ -3880,6 +3902,43 @@ fn other_text(t: &Ty) -> bool {
 fn is_content_param(ty: &str) -> bool {
     let t: String = ty.split_whitespace().collect();
     t == "implContent" || t.starts_with("implContent+")
+}
+
+/// (stage 17 K7) The operator a number's operator function called by name is (`n.plus(1)` → `n + 1`,
+/// `n.unaryMinus()` → `-n`), on the local `it` (a safe call's value).
+fn number_operator(it: &Ident, name: &Ident, args: &[ArgRef]) -> Option<Expr> {
+    let receiver = Expr { kind: ExprKind::Name(it.clone()), loc: it.loc };
+    number_operator_of(&receiver, name, args)
+}
+
+/// [`number_operator`] of the receiver `receiver`.
+fn number_operator_of(receiver: &Expr, name: &Ident, args: &[ArgRef]) -> Option<Expr> {
+    let loc = Loc { start: receiver.loc.start, end: name.loc.end };
+    let op = match name.name.as_str() {
+        "plus" => BinaryOp::Add,
+        "minus" => BinaryOp::Sub,
+        "times" => BinaryOp::Mul,
+        "div" => BinaryOp::Div,
+        "rem" => BinaryOp::Rem,
+        "unaryMinus" | "unaryPlus" if args.is_empty() => {
+            let op = if name.name == "unaryMinus" { PrefixOp::Minus } else { PrefixOp::Plus };
+            let operand = Box::new(Expr { kind: ExprKind::Paren(Box::new(receiver.clone())), loc: receiver.loc });
+            return Some(Expr { kind: ExprKind::Prefix { op, operand }, loc });
+        }
+        _ => return None,
+    };
+    let [ArgRef { name: None, spread: false, value: ArgValue::Expr(value), .. }] = args else { return None };
+    Some(Expr {
+        kind: ExprKind::Paren(Box::new(Expr {
+            kind: ExprKind::Binary {
+                op,
+                lhs: Box::new(Expr { kind: ExprKind::Paren(Box::new(receiver.clone())), loc: receiver.loc }),
+                rhs: Box::new((*value).clone()),
+            },
+            loc,
+        })),
+        loc,
+    })
 }
 
 #[cfg(test)]

@@ -1300,7 +1300,9 @@ impl Gen<'_, '_> {
                     let rust = snake(&n.name);
                     let getter_only =
                         p.getter.as_ref().is_some_and(|g| g.body.is_some()) && matches!(p.init, PropertyInit::None);
-                    let abstract_ = matches!(p.init, PropertyInit::None) && p.getter.is_none();
+                    // ((stage 17 K7) not one its initializers give its value)
+                    let deferred = self.classes.deferred.contains(&(owner.clone(), n.name.clone()));
+                    let abstract_ = !deferred && matches!(p.init, PropertyInit::None) && p.getter.is_none();
                     let ty = p.ty.as_ref().map(|t| substitute(t, &binds));
                     let tt = match &ty {
                         Some(t) => self.quiet(|me| me.rust_type(t, TypePos::Value)),
@@ -2515,7 +2517,10 @@ impl Gen<'_, '_> {
         for m in &members {
             match m {
                 Member::Init(b) => {
+                    // ((stage 17 K7) where the properties declared without a value are given it)
+                    self.control.initializing = true;
                     let s = self.braced(b, super::stmt::Tail::Unit);
+                    self.control.initializing = false;
                     init.push(quote_spanned!(span=> #s));
                 }
                 Member::Decl(Decl::Property(p)) => {
@@ -2523,14 +2528,20 @@ impl Gen<'_, '_> {
                         self.destructuring_member(p.loc);
                         continue;
                     };
-                    let abstract_ = matches!(p.init, PropertyInit::None) && p.getter.is_none();
+                    // ((stage 17 K7) one declared without a value that isn't `abstract`: the initializers give it
+                    // one, Kotlin's rule — a cell of the state, as a stored one)
+                    let deferred = self.classes.deferred.contains(&(cx.owner.clone(), n.name.clone()));
+                    let abstract_ = !deferred && matches!(p.init, PropertyInit::None) && p.getter.is_none();
                     let getter_only =
                         p.getter.as_ref().is_some_and(|g| g.body.is_some()) && matches!(p.init, PropertyInit::None);
                     if abstract_ || getter_only {
                         fns.push(m.clone());
                         continue;
                     }
-                    if let Some((f, e, _g, i)) = self.cell_property(p, &cx, state.clone()) {
+                    self.control.initializing = true;
+                    let made = self.cell_property(p, &cx, state.clone());
+                    self.control.initializing = false;
+                    if let Some((f, e, _g, i)) = made {
                         fields.push(f);
                         empties.push(e);
                         init.extend(i);
@@ -2551,6 +2562,13 @@ impl Gen<'_, '_> {
                         if p.is_var() {
                             let s = format_ident!("set_{}", rust.trim_start_matches("r#"), span = pspan);
                             items.push(quote_spanned!(pspan=> fn #s(&self, value: #t) #wc { #state.#iv.set(value) }));
+                        } else if deferred {
+                            // (a `val`'s: initializing it, once — what its class's initializers call)
+                            let s = format_ident!("set_{}", rust.trim_start_matches("r#"), span = pspan);
+                            items.push(quote_spanned!(pspan=>
+                                #[doc(hidden)]
+                                fn #s(&self, value: #t) #wc { #state.#iv.init(value) }
+                            ));
                         }
                     }
                 }

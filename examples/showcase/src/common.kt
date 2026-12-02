@@ -29,10 +29,10 @@ fun traced(m: Modifier = Modifier): Modifier = if (LocalShowRekompozitions.curre
 // The likes of the list's items. It belongs to the "list" navigation graph, so the list and the
 // item screens share it, and it lives as long as the graph: through trips to other tabs too.
 class LikesViewModel : ViewModel() {
-    val likes: MutableStateFlow<Map<Int, Int>> = MutableStateFlow(emptyMap())  // item -> likes
+    val likes = MutableStateFlow(mapOf<Int, Int>())  // item -> likes
 
     fun like(item: Int) {
-        likes.update { all -> all + (item to (all[item] ?: 0) + 1) }
+        likes.update { all -> all + (item to (all[item]?.plus(1) ?: 1)) }
     }
 }
 

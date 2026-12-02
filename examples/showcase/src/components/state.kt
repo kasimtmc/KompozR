@@ -118,7 +118,7 @@ data class CityResults(val searching: Boolean, val cities: List<String>)
 class CitySearchViewModel(private val state: SavedStateHandle) : ViewModel() {
     val query: StateFlow<String> = state.getStateFlow("query", "")
     // One-off events for the screen (a SharedFlow: nothing is kept for when nobody listens).
-    val events: MutableSharedFlow<String> = MutableSharedFlow()
+    val events = MutableSharedFlow<String>()
     // Searched only while the screen collects the results, and five seconds after it stopped.
     val results: StateFlow<CityResults> = query.debounce(300).flatMapLatest { search(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CityResults(false, emptyList()))
@@ -431,9 +431,9 @@ suspend fun countPrimesInBackground(limit: Int): PrimeCount {
             if (composite[i]) continue
             n++
             var j = i.toLong() * i
-            while (j <= limit.toLong()) {
+            while (j <= limit) {
                 composite[j.toInt()] = true
-                j += i.toLong()
+                j += i
             }
         }
         n

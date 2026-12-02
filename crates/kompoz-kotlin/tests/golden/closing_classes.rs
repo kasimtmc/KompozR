@@ -2185,6 +2185,10 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
     pub fn __kz_new(value: T, all: ::std::vec::Vec<T>) -> LookupFound<T> {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Found"),
+            ::core::option::Option::Some("Lookup.Found"),
+        );
         ::kompoz::runtime::named_args!(types(LookupFound(rr)), {
             let __kz_v = LookupFound {
                 value: ::core::clone::Clone::clone(&value),
@@ -2349,6 +2353,10 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
     pub fn __kz_new(p: ::core::option::Option<(T, i32)>) -> LookupPairs<T> {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Pairs"),
+            ::core::option::Option::Some("Lookup.Pairs"),
+        );
         ::kompoz::runtime::named_args!(types(LookupPairs(r)), {
             let __kz_v = LookupPairs {
                 p: ::core::clone::Clone::clone(&p),
@@ -2601,6 +2609,10 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
     pub fn __kz_new(item: T, more: ::core::option::Option<::std::vec::Vec<T>>) -> Satchel<T> {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Satchel"),
+            ::core::option::Option::Some("Satchel"),
+        );
         ::kompoz::runtime::named_args!(types(Satchel(rr)), { Satchel { item, more } })
     }
     pub fn item(&self) -> T {
@@ -3059,6 +3071,10 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
     pub fn __kz_new(value: T) -> KeepingValue<T> {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Value"),
+            ::core::option::Option::Some("Keeping.Value"),
+        );
         ::kompoz::runtime::named_args!(types(KeepingValue(r)), {
             let __kz_v = KeepingValue {
                 value: ::core::clone::Clone::clone(&value),
@@ -3196,6 +3212,10 @@ pub fn KeepingBoth<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::Kt
 impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::core::cmp::PartialEq> KeepingBoth<T> {
     #[doc(hidden)]
     pub fn __kz_new(a: T, b: T) -> KeepingBoth<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Both"),
+            ::core::option::Option::Some("Keeping.Both"),
+        );
         let __kz_this = KeepingBoth {
             __kz_this: ::std::rc::Rc::new(__KzKeepingBoth {
                 __kz_super: KeepingBase::__kz_empty(),

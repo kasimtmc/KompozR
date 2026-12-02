@@ -868,6 +868,10 @@ pub fn Holder<T: ::core::clone::Clone + 'static, U: ::core::clone::Clone + 'stat
 impl<T: ::core::clone::Clone + 'static, U: ::core::clone::Clone + 'static> Holder<T, U> {
     #[doc(hidden)]
     pub fn __kz_new(first: T) -> Holder<T, U> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Holder"),
+            ::core::option::Option::Some("Holder"),
+        );
         let __kz_this = Holder {
             __kz_this: ::std::rc::Rc::new(__KzHolder {
                 first: ::kompoz::runtime::kt::KtVal::new(),
@@ -2370,6 +2374,10 @@ pub fn Pen<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString
 impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString> Pen<T> {
     #[doc(hidden)]
     pub fn __kz_new(first: T, feed: ::std::rc::Rc<dyn Feed<T>>) -> Pen<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Pen"),
+            ::core::option::Option::Some("Pen"),
+        );
         let __kz_this = Pen {
             __kz_this: ::std::rc::Rc::new(__KzPen {
                 __kz_super: BaseBase::__kz_empty(),
@@ -2818,6 +2826,10 @@ pub fn Held<T: ::core::clone::Clone + 'static>(held: T) -> Held<T> {
 impl<T: ::core::clone::Clone + 'static> Held<T> {
     #[doc(hidden)]
     pub fn __kz_new(held: T) -> Held<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Held"),
+            ::core::option::Option::Some("Held"),
+        );
         let __kz_this = Held { __kz_this: ::std::rc::Rc::new(__KzHeld { __kz_super: HeldBase::__kz_empty() }) };
         __kz_this.__kz_init(held);
         __kz_this
@@ -2945,6 +2957,10 @@ pub fn Crate<T: ::core::clone::Clone + 'static>(x: T) -> Crate<T> {
 impl<T: ::core::clone::Clone + 'static> Crate<T> {
     #[doc(hidden)]
     pub fn __kz_new(x: T) -> Crate<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Crate"),
+            ::core::option::Option::Some("Crate"),
+        );
         let __kz_this = Crate {
             __kz_this: ::std::rc::Rc::new(__KzCrate {
                 __kz_super: HeldBase::__kz_empty(),
@@ -3179,6 +3195,10 @@ pub fn Framed<T: ::core::clone::Clone + 'static>(item: T) -> Framed<T> {
 impl<T: ::core::clone::Clone + 'static> Framed<T> {
     #[doc(hidden)]
     pub fn __kz_new(item: T) -> Framed<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Framed"),
+            ::core::option::Option::Some("Framed"),
+        );
         let __kz_this = Framed {
             __kz_this: ::kompoz::runtime::kt::KtThreadBound::new(::std::rc::Rc::new(__KzFramed {
                 __kz_id: ::core::cell::Cell::new(::core::ptr::null()),
@@ -3491,6 +3511,10 @@ pub fn Keeper<T: ::core::clone::Clone + 'static>(item: T) -> Keeper<T> {
 impl<T: ::core::clone::Clone + 'static> Keeper<T> {
     #[doc(hidden)]
     pub fn __kz_new(item: T) -> Keeper<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Keeper"),
+            ::core::option::Option::Some("Keeper"),
+        );
         let __kz_this = Keeper {
             __kz_this: ::std::rc::Rc::new(__KzKeeper {
                 __kz_super: ::kompoz::runtime::kt::KtVal::new(),
@@ -3787,6 +3811,10 @@ pub struct OuterInner<T> {
 impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString> OuterInner<T> {
     #[doc(hidden)]
     pub fn __kz_new(__kz_outer: Outer, item: T) -> OuterInner<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Inner"),
+            ::core::option::Option::Some("Outer.Inner"),
+        );
         let __kz_this = OuterInner {
             __kz_this: ::std::rc::Rc::new(__KzOuterInner {
                 __kz_outer,
@@ -3977,6 +4005,10 @@ pub(crate) fn LocalsLocal<T: ::core::clone::Clone + 'static>(item: T) -> LocalsL
 impl<T: ::core::clone::Clone + 'static> LocalsLocal<T> {
     #[doc(hidden)]
     pub(crate) fn __kz_new(item: T) -> LocalsLocal<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Local"),
+            ::core::option::Option::None,
+        );
         let __kz_this = LocalsLocal {
             __kz_this: ::std::rc::Rc::new(__KzLocalsLocal {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvLocalsLocal>(),

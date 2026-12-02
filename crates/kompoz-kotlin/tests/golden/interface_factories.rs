@@ -202,6 +202,10 @@ pub fn Times<T: ::core::clone::Clone + 'static>(value: T, times: i32) -> Times<T
 impl<T: ::core::clone::Clone + 'static> Times<T> {
     #[doc(hidden)]
     pub fn __kz_new(value: T, times: i32) -> Times<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Times"),
+            ::core::option::Option::Some("Times"),
+        );
         let __kz_this = Times {
             __kz_this: ::std::rc::Rc::new(__KzTimes {
                 value: ::kompoz::runtime::kt::KtVal::new(),

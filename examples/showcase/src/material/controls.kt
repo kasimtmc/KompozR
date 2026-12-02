@@ -279,7 +279,7 @@ fun SelectionControlsSection() {
             // from the edge moves the first, but is the system's back on the second.
             var edgeA by remember { mutableStateOf(0.05f) }
             var edgeB by remember { mutableStateOf(0.05f) }
-            val window: Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+            val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
             Text("Kenardan kenara (üstteki systemGestureExclusion ile korunur):", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             Slider(value = edgeA, onValueChange = { edgeA = it }, modifier = Modifier.requiredWidth(window).systemGestureExclusion())
             Slider(value = edgeB, onValueChange = { edgeB = it }, modifier = Modifier.requiredWidth(window))

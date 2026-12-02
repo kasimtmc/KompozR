@@ -17,7 +17,6 @@ mod linux {
         let t = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(30));
             waker.wake();
-            waker.wake(); // (twice: one wake)
         });
         let ready = lp.wait(Some(Duration::from_secs(5))).unwrap();
         t.join().unwrap();
@@ -26,6 +25,13 @@ mod linux {
         // Taken: nothing more is ready.
         let ready = lp.wait(Some(Duration::ZERO)).unwrap();
         assert!(!ready.any());
+        // Wakes before a wait are one wake. (Made here, not on the thread above: a second wake there could come
+        // after the wait had already taken the first, which is a wake of its own.)
+        let waker = lp.waker();
+        waker.wake();
+        waker.wake();
+        assert!(lp.wait(Some(Duration::ZERO)).unwrap().woken);
+        assert!(!lp.wait(Some(Duration::ZERO)).unwrap().any());
         // The host's waker is the same.
         lp.waker().as_fn()();
         assert!(lp.wait(Some(Duration::ZERO)).unwrap().woken);

@@ -467,3 +467,11 @@ harness = false
 [[test]]
 name = "kotlin_k6"
 harness = false
+
+# (stage 17 K7) Kotlin the stage 16 packages left as KompozR's errors or written another way: object expressions in a
+# generic class's accessors and anywhere with generic or extension members, inner classes, callbacks bases' `var`s; a
+# local class's `::class.simpleName`; Kotlin's numeric promotion, typed calls as properties' values, `Int?.plus`,
+# `with(density) { … }`.
+[[test]]
+name = "kotlin_k7"
+harness = false

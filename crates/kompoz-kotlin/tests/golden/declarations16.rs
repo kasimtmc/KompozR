@@ -1069,6 +1069,10 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
     pub fn __kz_new(items: ::std::vec::Vec<T>) -> OutcomeMany<T> {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Many"),
+            ::core::option::Option::Some("Outcome.Many"),
+        );
         ::kompoz::runtime::named_args!(types(OutcomeMany(r)), {
             let __kz_v = OutcomeMany {
                 items: ::core::clone::Clone::clone(&items),

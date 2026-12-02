@@ -310,3 +310,27 @@ fun Animated(seekable: SeekableTransitionState<Int>, deferred: DeferredTransitio
 ";
     assert_eq!(diagnose(text), Vec::<String>::new());
 }
+
+#[test]
+fn a_val_declared_without_a_value_is_given_it_by_the_initializers_only() {
+    // ((stage 17 K7) Kotlin's VAL_REASSIGNMENT outside the class's `init` blocks and constructors)
+    let text = "\
+class Deferred(val k: Int) {
+    val doubled: Int
+    init {
+        doubled = k * 2
+    }
+    fun change() {
+        doubled = 3
+        this.doubled = 4
+    }
+}
+";
+    assert_eq!(
+        diagnose(text),
+        [
+            "7:9: `doubled` is a `val`: it is given its value in its class's initializers only (Kotlin's rule)",
+            "8:9: `doubled` is a `val`: it is given its value in its class's initializers only (Kotlin's rule)",
+        ]
+    );
+}

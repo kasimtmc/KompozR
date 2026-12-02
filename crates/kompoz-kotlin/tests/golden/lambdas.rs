@@ -136,6 +136,6 @@ pub fn lambda_values() -> i32 {
         let annotated = add(1, 2);
         return add(::kompoz::runtime::kt::KtList::size(&names), ::kompoz::runtime::kt::KtList::size(&firsts))
             + ::kompoz::runtime::kt::KtList::size(&ignored)
-            + annotated.clone();
+            + annotated;
     })
 }

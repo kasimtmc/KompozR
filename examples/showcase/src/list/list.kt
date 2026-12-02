@@ -34,7 +34,7 @@ fun WindowClassLine() {
         c.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND) -> "Medium"
         else -> "Compact"
     }
-    Text("Pencere: %s × %s (%.0f × %.0f dp)".format(width, height, window.width.toFloat() / density.density, window.height.toFloat() / density.density),
+    Text("Pencere: %s × %s (%.0f × %.0f dp)".format(width, height, window.width / density.density, window.height / density.density),
          color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }
 

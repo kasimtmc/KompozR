@@ -430,10 +430,16 @@ impl Gen<'_, '_> {
                 // @Composable { tag: String -> … }`): a call of the local holding it gives its `String` a `String`.
                 let typed: Option<Vec<Ty>> =
                     l.params.as_ref().and_then(|ps| ps.iter().map(|p| p.ty.as_ref().map(|t| self.ty_of(t))).collect());
+                // ((stage 17 K7) what it gives as far as its body tells: `make(5).map { … }` of `val make = { k: Int
+                // -> object : Mapper { … } }` a `Mapper`'s method)
+                let ret = match self.peek_lambda(l, None, None) {
+                    Ty::Unit => Ty::Unknown,
+                    t => t,
+                };
                 let ty = match typed {
                     Some(params) if !params.is_empty() => Ty::Fun(Box::new(super::resolve::FunTy {
                         params,
-                        ret: Ty::Unknown,
+                        ret,
                         receiver: None,
                         suspend: false,
                         shared: false,
@@ -2431,6 +2437,10 @@ impl Gen<'_, '_> {
                     if name.name == "Companion" {
                         return Ty::named(&q);
                     }
+                    // ((stage 17 K7) `Int.MAX_VALUE`: an `Int`, as its value is)
+                    if let Some((_, ty)) = number_constant(&q, &name.name, proc_macro2::Span::call_site()) {
+                        return ty;
+                    }
                     if is_value_object(&q) {
                         if let Some(i) = members_of(&q, &name.name).next() {
                             return Ty::from_rust(i.ret);
@@ -2804,8 +2814,13 @@ impl Gen<'_, '_> {
 
     /// The type of a member `name` of a value of type `recv` (`call`: a method called).
     pub(crate) fn member_ty(&self, recv: &Ty, name: &str, call: bool) -> Ty {
+        // ((stage 17 K7) a property read: the type's property of the name before a method of it — `density.density`
+        // a `Float`, not `DensityArgs::density(self) -> Density` of the type)
+        let property = (!call)
+            .then(|| recv.owner().and_then(|o| members_of(o, name).find(|i| i.kind == Kind::Property)))
+            .flatten();
         if let Some(o) = recv.owner()
-            && let Some(i) = members_of(o, name).find(|i| call || i.params.is_empty())
+            && let Some(i) = property.or_else(|| members_of(o, name).find(|i| call || i.params.is_empty()))
         {
             // (a property of another of Rust's integer types is read as Kotlin's `Int`: see `property_read`)
             let t = owner_arg_ret(recv, i.ret);
@@ -2932,6 +2947,27 @@ impl Gen<'_, '_> {
                     }
                     _ => {}
                 }
+                // ((stage 17 K7) a set's or a map's maker with its type arguments written: `mapOf<Int, Int>()` a
+                // property's value, typed as `typed_call` types the call)
+                let written: Vec<Ty> = type_args
+                    .iter()
+                    .map(|a| match a {
+                        TypeArg::Type { ty, .. } => self.ty_of(ty),
+                        TypeArg::Star(_) => Ty::Unknown,
+                    })
+                    .collect();
+                match (n.name.as_str(), written.as_slice()) {
+                    ("setOf" | "emptySet", [e]) => return Ty::Set(Box::new(e.clone())),
+                    ("mutableSetOf" | "hashSetOf" | "linkedSetOf", [e]) => {
+                        return Ty::Named("MutableSet".into(), vec![e.clone()]);
+                    }
+                    ("mapOf" | "emptyMap", [k, v]) => return Ty::Map(Box::new(k.clone()), Box::new(v.clone())),
+                    ("mutableMapOf" | "hashMapOf" | "linkedMapOf", [k, v]) => {
+                        return Ty::Named("MutableMap".into(), vec![k.clone(), v.clone()]);
+                    }
+                    ("emptyList" | "listOfNotNull", [e]) => return Ty::List(Box::new(e.clone())),
+                    _ => {}
+                }
                 let n_args = args.len() + usize::from(trailing.is_some());
                 let named = |i: &&crate::index::Item| {
                     args.iter().filter_map(|a| a.name.as_ref()).all(|a| i.params.iter().any(|p| p.answers_to(&a.name)))
@@ -2946,8 +2982,19 @@ impl Gen<'_, '_> {
                             .find(|i| i.params.len() > n_args && i.required() <= n_args && named(i))
                     })
                 };
+                // ((stage 17 K7) given a trailing lambda, one whose last parameter takes it first: Kotlin's `run { … }`,
+                // not a Rust `run(tests)` of the crate's that the module table has)
+                let takes_trailing = |i: &&crate::index::Item| {
+                    trailing.is_some()
+                        && i.params.len() == n_args
+                        && i.params.last().is_some_and(|p| p.lambda.is_some())
+                        && named(i)
+                };
                 free_functions(&n.name)
-                    .find(|i| i.params.len() >= n_args && i.required() <= n_args && named(i))
+                    .find(takes_trailing)
+                    .or_else(|| {
+                        free_functions(&n.name).find(|i| i.params.len() >= n_args && i.required() <= n_args && named(i))
+                    })
                     .or_else(constructor)
                     .or_else(|| free_functions(&n.name).find(|i| i.params.len() >= n_args && named(i)))
                     .or_else(|| free_functions(&n.name).find(named))
@@ -3300,7 +3347,7 @@ fn fill_unknown(t: Ty, with: &Ty) -> Ty {
 }
 
 /// The wider of two known number types, when they differ (Kotlin's arithmetic gives it).
-fn wider_number(a: &Ty, b: &Ty) -> Option<Ty> {
+pub(crate) fn wider_number(a: &Ty, b: &Ty) -> Option<Ty> {
     let rank = |t: &Ty| match t {
         Ty::Int => Some(1),
         Ty::Long => Some(2),

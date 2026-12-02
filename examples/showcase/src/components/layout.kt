@@ -288,7 +288,6 @@ fun TextMeasureSection() {
     val measurer = rememberTextMeasurer()
     var expanded by remember { mutableStateOf(false) }
     var cut by remember { mutableStateOf(false) }
-    val lines: Int = if (expanded) Int.MAX_VALUE else 2
     Section("rememberTextMeasurer · drawText · onTextLayout") {
         Canvas(modifier = Modifier.fillMaxWidth().height(170.dp)) {
             val months = listOf("Oca" to 42, "Şub" to 58, "Mar" to 35, "Nis" to 71, "May" to 64, "Haz" to 88)
@@ -313,7 +312,7 @@ fun TextMeasureSection() {
                  "kompoze edilir, düzen ölçüp yerleştirir, çizim de yalnızca değişen bölgeyi yeniler. Aynı kod masaüstünde, " +
                  "Android'de, tarayıcıda ve Windows'ta çalışır; bileşenler Material 3'ü izler.",
              modifier = Modifier.padding(0.dp, 12.dp, 0.dp, 0.dp),
-             maxLines = lines, overflow = TextOverflow.Ellipsis, style = typography.bodyMedium,
+             maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis, style = typography.bodyMedium,
              onTextLayout = { if (!expanded) cut = it.hasVisualOverflow })
         if (cut)
             TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Daha az" else "Devamını oku") }
@@ -326,7 +325,7 @@ fun PositionLines(where: State<LayoutCoordinates?>, placed: State<IntOffset>, co
     val c = where.value
     val density = LocalDensity.current
     val height = c?.size?.height ?: 0
-    val shown = if (c != null && height > 0) c.boundsInRoot().height / height.toFloat() else 0f
+    val shown = if (c != null && height > 0) c.boundsInRoot().height / height else 0f
     val at = c?.positionInRoot() ?: Offset.Zero
     val dp = { px: Float -> (px / density.density).roundToInt() }
     Text("Ekranda: x ${dp(at.x)}, y ${dp(at.y)} dp · ${dp((c?.size?.width ?: 0).toFloat())} × ${dp(height.toFloat())}",
@@ -374,7 +373,7 @@ fun SnapRowSection() {
                 horizontalArrangement = Arrangement.spacedBy(12.dp), flingBehavior = rememberSnapFlingBehavior(lazyListState = row)) {
             items(20) { i ->
                 val where = if (i == 0) Modifier.onLayoutRectChanged { b ->
-                    firstCard = "x = ${(b.positionInWindow().x.toFloat() / density.density).roundToInt()} dp · %${(b.fractionVisibleInWindow() * 100).roundToInt()} görünür"
+                    firstCard = "x = ${(b.positionInWindow().x / density.density).roundToInt()} dp · %${(b.fractionVisibleInWindow() * 100).roundToInt()} görünür"
                 } else Modifier
                 Box(modifier = Modifier
                         .size(200.dp, 120.dp)

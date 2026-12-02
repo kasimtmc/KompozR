@@ -1674,6 +1674,10 @@ pub fn Crate<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToStri
 impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString> Crate<T> {
     #[doc(hidden)]
     pub fn __kz_new(value: T) -> Crate<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Crate"),
+            ::core::option::Option::Some("Crate"),
+        );
         let __kz_this =
             Crate { __kz_this: ::std::rc::Rc::new(__KzCrate { value: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(value);
@@ -1782,6 +1786,10 @@ impl<
     pub fn __kz_new(first: A, second: B) -> Duo<A, B> {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Duo"),
+            ::core::option::Option::Some("Duo"),
+        );
         ::kompoz::runtime::named_args!(types(Duo(rr)), { Duo { first, second } })
     }
     pub fn first(&self) -> A {
@@ -3107,6 +3115,10 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
     pub fn __kz_new(value: T) -> OutcomeDone<T> {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Done"),
+            ::core::option::Option::Some("Outcome.Done"),
+        );
         ::kompoz::runtime::named_args!(types(OutcomeDone(r)), {
             let __kz_v = OutcomeDone {
                 value: ::core::clone::Clone::clone(&value),

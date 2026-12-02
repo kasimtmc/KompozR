@@ -186,8 +186,9 @@ impl Uses {
                     if let PropertyInit::Value(e) | PropertyInit::Delegate(e) = &p.init {
                         walk_expr(e, &mut look);
                     }
-                    if let Some(g) = &p.getter {
-                        walk_body(g.body.as_ref(), &mut look);
+                    // ((stage 17 K7) its setter too)
+                    for a in [&p.getter, &p.setter].into_iter().flatten() {
+                        walk_body(a.body.as_ref(), &mut look);
                     }
                 }
                 Member::Init(b) => walk_block(b, &mut look),
@@ -408,6 +409,31 @@ pub(crate) fn walk_block(b: &Block, f: &mut impl FnMut(&Expr)) {
     }
 }
 
+/// (stage 17 K7) Every expression of members (an object expression's, a class's): their functions' bodies, their
+/// properties' values and accessors, their `init` blocks, their constructors'.
+pub(crate) fn walk_members(members: &[Member], f: &mut impl FnMut(&Expr)) {
+    for m in members {
+        match m {
+            Member::Decl(Decl::Function(g)) => walk_body(g.body.as_ref(), f),
+            Member::Decl(Decl::Property(p)) => {
+                if let PropertyInit::Value(e) | PropertyInit::Delegate(e) = &p.init {
+                    walk_expr(e, f);
+                }
+                for a in [&p.getter, &p.setter].into_iter().flatten() {
+                    walk_body(a.body.as_ref(), f);
+                }
+            }
+            Member::Init(b) => walk_block(b, f),
+            Member::Constructor(c) => {
+                if let Some(b) = &c.body {
+                    walk_block(b, f);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// (stage 16) The locals of a block (and the blocks in it) whose type is written: their names and types' names.
 fn typed_locals(b: &Block, out: &mut Vec<(String, Option<String>)>) {
     for s in &b.stmts {
@@ -459,6 +485,10 @@ pub(crate) fn walk_expr(e: &Expr, f: &mut impl FnMut(&Expr)) {
             }
         }
         ExprKind::Lambda(l) => walk_block(&l.body, f),
+        // ((stage 17 K7) an object expression's members: what they do with the type parameters around them is done
+        // where it is — `"held $value"` in an accessor's `object : Source<String> { … }`)
+        ExprKind::AnonymousFunction(g) => walk_body(g.body.as_ref(), f),
+        ExprKind::Object { body, .. } => walk_members(&body.members, f),
         ExprKind::Prefix { operand, .. } | ExprKind::Postfix { operand, .. } => walk_expr(operand, f),
         ExprKind::Binary { lhs, rhs, .. } | ExprKind::Infix { lhs, rhs, .. } => {
             walk_expr(lhs, f);

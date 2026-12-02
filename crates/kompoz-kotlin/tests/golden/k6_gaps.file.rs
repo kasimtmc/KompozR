@@ -1241,6 +1241,10 @@ pub(crate) fn LocalHolderHolder<T: ::core::clone::Clone + 'static>() -> LocalHol
 impl<T: ::core::clone::Clone + 'static> LocalHolderHolder<T> {
     #[doc(hidden)]
     pub(crate) fn __kz_new() -> LocalHolderHolder<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Holder"),
+            ::core::option::Option::None,
+        );
         let __kz_this = LocalHolderHolder {
             __kz_this: ::std::rc::Rc::new(__KzLocalHolderHolder {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvLocalHolderHolder<T>>(),
@@ -1403,6 +1407,10 @@ pub(crate) fn LargerPick<T: ::core::clone::Clone + 'static + ::core::cmp::Partia
 impl<T: ::core::clone::Clone + 'static + ::core::cmp::PartialOrd> LargerPick<T> {
     #[doc(hidden)]
     pub(crate) fn __kz_new(x: T, y: T) -> LargerPick<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Pick"),
+            ::core::option::Option::None,
+        );
         let __kz_this = LargerPick {
             __kz_this: ::std::rc::Rc::new(__KzLargerPick {
                 x: ::kompoz::runtime::kt::KtVal::new(),
@@ -1550,6 +1558,10 @@ pub fn Shelf<T: ::core::clone::Clone + 'static>(item: T) -> Shelf<T> {
 impl<T: ::core::clone::Clone + 'static> Shelf<T> {
     #[doc(hidden)]
     pub fn __kz_new(item: T) -> Shelf<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Shelf"),
+            ::core::option::Option::Some("Shelf"),
+        );
         let __kz_this =
             Shelf { __kz_this: ::std::rc::Rc::new(__KzShelf { item: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(item);

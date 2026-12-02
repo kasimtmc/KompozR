@@ -154,6 +154,11 @@ pub(crate) struct ClassDecl {
 pub(crate) struct ClassTable {
     /// By Rust name.
     pub classes: HashMap<String, UserClass>,
+    /// (stage 17 K7) The properties declared without a value that the class's initializers give one (`val x: Int`,
+    /// then `init { x = … }`): their classes' Rust names and their Kotlin names.
+    pub deferred: std::collections::HashSet<(String, String)>,
+    /// (stage 17 K7) Those of [`deferred`](Self::deferred) that are `val`s: assigned by the initializers only.
+    pub deferred_vals: std::collections::HashSet<(String, String)>,
     /// Kotlin's names (qualified, and a nested one's own name) → Rust names.
     pub names: HashMap<String, String>,
     /// The type aliases (the translation's and the module table's Kotlin ones) by name.
@@ -545,16 +550,22 @@ impl Gen<'_, '_> {
     }
 
     /// `kt::kt_class_named::<T>(…)`: what an object of the user's class `d` says as it is made (see
-    /// `kompoz_runtime::kt::kt_class_named`); nothing for a generic class (its type arguments may not be `'static`:
-    /// its names are Rust's).
+    /// `kompoz_runtime::kt::kt_class_named`), in its `impl`. ((stage 17 K7) A generic class's too — a local class of a
+    /// generic function is one, its function's type parameters lifted onto it —: `Self`, each of its types said as it
+    /// is first made; its type parameters are `'static`, as every class's are.)
     pub(crate) fn class_named(&self, d: &ClassDecl, span: Span) -> TokenStream {
-        if !d.info.type_params.is_empty()
-            || d.info.inner.as_ref().is_some_and(|o| self.user_class_rust(o).is_some_and(|o| !o.type_params.is_empty()))
-        {
-            return TokenStream::new();
-        }
+        let generic = !d.info.type_params.is_empty()
+            || d.info
+                .inner
+                .as_ref()
+                .is_some_and(|o| self.user_class_rust(o).is_some_and(|o| !o.type_params.is_empty()));
         let kt = self.kt(span);
-        let ty = ident(&d.info.rust, span);
+        let ty = if generic {
+            quote_spanned!(span=> Self)
+        } else {
+            let i = ident(&d.info.rust, span);
+            quote!(#i)
+        };
         let (s, q) = self.kotlin_class_names(&d.info.rust, &d.info.kotlin);
         let opt = |v: Option<String>| match v {
             Some(v) => quote_spanned!(span=> ::core::option::Option::Some(#v)),
@@ -1276,6 +1287,21 @@ impl Gen<'_, '_> {
         start
     }
 
+    /// (stage 17 K7) Whether a body property of a final class or an object is declared without a value its
+    /// initializers give it (`val x: Int` then `init { x = 2 }`, Kotlin's definite assignment): typed, no accessors,
+    /// not `lateinit`, `abstract`, delegated or an extension.
+    pub(crate) fn deferred_property(p: &Property) -> bool {
+        matches!(p.init, PropertyInit::None)
+            && p.ty.is_some()
+            && p.getter.is_none()
+            && p.setter.is_none()
+            && p.receiver.is_none()
+            && matches!(p.binding, Binding::Name(_))
+            && !p.modifiers.has(ModifierKind::Lateinit)
+            && !p.modifiers.has(ModifierKind::Abstract)
+            && !p.modifiers.has(ModifierKind::Expect)
+    }
+
     /// The local class an object expression at `loc` was made (its Rust name).
     pub(crate) fn local_object(&self, loc: Loc) -> Option<String> {
         self.classes.local_objects.get(&loc.start.offset).cloned()
@@ -1521,7 +1547,16 @@ impl Gen<'_, '_> {
                         Some(t) => self.value_type_text(t),
                         None => text,
                     };
-                    let mut it = self.property_item(&n.name, &mowner, &text, p.is_var());
+                    // ((stage 17 K7) one declared without a value: set by the initializers (`x = …`), a `val` too)
+                    let deferred = Self::deferred_property(p)
+                        && matches!(c.shape, Shape::Plain | Shape::Object | Shape::Companion);
+                    if deferred {
+                        self.classes.deferred.insert((mowner.clone(), n.name.clone()));
+                        if !p.is_var() {
+                            self.classes.deferred_vals.insert((mowner.clone(), n.name.clone()));
+                        }
+                    }
+                    let mut it = self.property_item(&n.name, &mowner, &text, p.is_var() || deferred);
                     if c.shape == Shape::Enum {
                         it.receiver = Receiver::Value;
                     }
@@ -2508,6 +2543,46 @@ impl Gen<'_, '_> {
                     let pspan = self.span(p.loc);
                     let i = self.name_ident(&snake(&n.name), n.loc);
                     let fvis = self.member_vis(&p.modifiers, p.loc);
+                    // ((stage 17 K7) one declared without a value, which the `init` blocks give it: a local of the
+                    // constructor they assign (rustc checks it is given before it is read, as Kotlin does), then the
+                    // value's field — a `var`'s a cell, as any `var`'s)
+                    if !after_super
+                        && Self::deferred_property(p)
+                        && let Some(pt) = &p.ty
+                    {
+                        let ty = self.ty_of(pt);
+                        let t = self.rust_type(pt, TypePos::Value);
+                        if p.is_var() {
+                            made.push(quote_spanned!(pspan=> let mut #i: #t;));
+                            self.declare_at(n, snake(&n.name), LocalKind::Var, ty.clone());
+                            field_values.push(quote_spanned!(pspan=> #i: {
+                                let c = #kt::KtVar::new();
+                                c.set(::core::clone::Clone::clone(&#i));
+                                ::std::rc::Rc::new(c)
+                            }));
+                            fields.push(quote_spanned!(pspan=> #[doc(hidden)] pub #i: ::std::rc::Rc<#kt::KtVar<#t>>));
+                            own_fields = true;
+                            let saved = (std::mem::take(&mut self.scopes), std::mem::take(&mut self.receivers));
+                            getters.push(self.accessors_with_field(p, &i, &t, &ty, &fvis, &cx, Some(&quote!(self))));
+                            (self.scopes, self.receivers) = saved;
+                        } else {
+                            made.push(quote_spanned!(pspan=> let #i: #t;));
+                            self.declare_at(n, snake(&n.name), LocalKind::Val, ty.clone());
+                            if let Some(l) = self.scopes.last_mut().and_then(|s| s.get_mut(&n.name)) {
+                                l.deferred = true;
+                            }
+                            fields.push(quote_spanned!(pspan=> #fvis #i: #t));
+                            field_values.push(quote_spanned!(pspan=> #i));
+                            own_fields = true;
+                            let read = if self.copied(&ty) {
+                                quote_spanned!(pspan=> self.#i)
+                            } else {
+                                quote_spanned!(pspan=> ::core::clone::Clone::clone(&self.#i))
+                            };
+                            getters.push(quote_spanned!(pspan=> #fvis fn #i(&self) -> #t { #read }));
+                        }
+                        continue;
+                    }
                     if celled && !p.is_delegated() {
                         // (a `var`, one with accessors, or one made after the base's initializer: a cell of the value,
                         // shared by its copies, `copy()` making it anew)
@@ -3502,6 +3577,20 @@ impl Gen<'_, '_> {
     /// A secondary constructor: `C::__kz_ctorN(…)`, the primary constructor (`: this(…)`) then its body run on the
     /// object.
     fn secondary_ctor(&mut self, s: &SecondaryConstructor, cx: &MemberCx, class: &str, d: &ClassDecl) -> TokenStream {
+        // ((stage 17 K7) its body gives the properties declared without a value theirs, as `init` blocks do)
+        let outer = std::mem::replace(&mut self.control.initializing, true);
+        let out = self.secondary_ctor_body(s, cx, class, d);
+        self.control.initializing = outer;
+        out
+    }
+
+    fn secondary_ctor_body(
+        &mut self,
+        s: &SecondaryConstructor,
+        cx: &MemberCx,
+        class: &str,
+        d: &ClassDecl,
+    ) -> TokenStream {
         let span = self.span(s.loc);
         let n = match self.classes.decls.iter().find(|d| d.info.rust == cx.owner).map(|d| &d.ast) {
             Some(ClassAst::Class(k)) => {
@@ -3802,13 +3891,17 @@ impl Gen<'_, '_> {
                 Member::Init(b) => {
                     // ((stage 14 WPB) the object being made: a kept lambda holds it weakly, `capture`)
                     self.control.in_init = true;
+                    self.control.initializing = true;
                     let s = self.braced(b, super::stmt::Tail::Unit);
+                    self.control.initializing = false;
                     self.control.in_init = false;
                     body_init.push(quote_spanned!(span=> #s));
                 }
                 Member::Decl(Decl::Property(p)) => {
                     self.control.in_init = true;
+                    self.control.initializing = true;
                     let made = self.cell_property(p, &cx, quote_spanned!(span=> self.__kz_this));
+                    self.control.initializing = false;
                     self.control.in_init = false;
                     if let Some((f, e, g, i)) = made {
                         fields.push(f);
@@ -4095,6 +4188,27 @@ impl Gen<'_, '_> {
         if p.is_delegated() || p.getter.is_some() || p.setter.is_some() || p.modifiers.has(ModifierKind::Lateinit) {
             return self.member_special_property(p, cx, place);
         }
+        // ((stage 17 K7) one its class's initializers give its value: an empty cell they set — a `val`'s through a
+        // hidden setter that initializes it, once)
+        if let PropertyInit::None = &p.init
+            && self.classes.deferred.contains(&(cx.owner.clone(), n.name.clone()))
+            && let Some(ty) = &p.ty
+        {
+            let t = self.rust_type(ty, TypePos::Value);
+            let i = self.name_ident(&snake(&n.name), n.loc);
+            let fvis = self.member_vis(&p.modifiers, p.loc);
+            let field = self.cell_field(&i, &t, p.is_var(), pspan);
+            let empty = self.cell_empty(&i, p.is_var(), pspan);
+            let mut acc = self.cell_accessors(&i, &t, p.is_var(), &fvis, place.clone(), pspan);
+            if !p.is_var() {
+                let setter = format_ident!("set_{}", i.to_string().trim_start_matches("r#"), span = pspan);
+                acc.extend(quote_spanned!(pspan=>
+                    #[doc(hidden)]
+                    fn #setter(&self, value: #t) { #place.#i.init(value) }
+                ));
+            }
+            return Some((field, empty, acc, None));
+        }
         let PropertyInit::Value(init) = &p.init else {
             self.error(n.loc, format!("`{}` needs a value", n.name));
             return None;
@@ -4121,9 +4235,15 @@ impl Gen<'_, '_> {
             self.expecting(init, &ty, |g| g.value(init))
         };
         // ((stage 14 LISTS) a mutable collection held by a read-only type's property, a list by a view's)
+        // ((stage 17 K7) and a class's value by its interface's — `val m: Mapper = run { object : Mapper { … } }`, the
+        // object a local class —, as an assignment's)
         let from = self.peek_ty(init);
-        let v = match self.collection_coerce(v, &from, &ty, pspan) {
-            Ok(v) | Err(v) => v,
+        let v = if p.ty.is_some() && !ty.is_nullable() {
+            self.coerce(v, &from, &ty, pspan)
+        } else {
+            match self.collection_coerce(v, &from, &ty, pspan) {
+                Ok(v) | Err(v) => v,
+            }
         };
         let fvis = self.member_vis(&p.modifiers, p.loc);
         let field = self.cell_field(&i, &t, var, pspan);
@@ -4206,11 +4326,16 @@ impl Gen<'_, '_> {
         for m in &o.body.members {
             match m {
                 Member::Init(b) => {
+                    self.control.initializing = true;
                     let s = self.braced(b, super::stmt::Tail::Unit);
+                    self.control.initializing = false;
                     init.push(quote_spanned!(span=> #s));
                 }
                 Member::Decl(Decl::Property(p)) => {
-                    if let Some((f, e, g, i)) = self.cell_property(p, &cx, place.clone()) {
+                    self.control.initializing = true;
+                    let made = self.cell_property(p, &cx, place.clone());
+                    self.control.initializing = false;
+                    if let Some((f, e, g, i)) = made {
                         fields.push(f);
                         empty.push(e);
                         getters.push(g);

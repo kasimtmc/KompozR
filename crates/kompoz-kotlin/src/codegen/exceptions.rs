@@ -63,6 +63,10 @@ pub(crate) struct Control {
     pub local_exts: Vec<(String, String)>,
     /// A plain class's object being initialized (`__kz_init`): a kept lambda using it holds it weakly (`capture`).
     pub in_init: bool,
+    /// (stage 17 K7) A class's or object's initializers (its `init` blocks, its properties' values, its secondary
+    /// constructors' bodies) being written: where a property declared without a value is given it (`x = …` of a
+    /// `val x: Int`, Kotlin's rule: there only).
+    pub initializing: bool,
     /// The function type a callable reference is given to (its parameters: which overload `::f` names).
     pub expected_fn: Option<Vec<super::resolve::Ty>>,
     /// The calls being written that take a lambda, innermost last: where a jump out of an inline function's lambda

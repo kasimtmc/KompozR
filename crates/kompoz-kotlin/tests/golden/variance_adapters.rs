@@ -949,6 +949,10 @@ pub fn Crate<T: ::core::clone::Clone + 'static>(
 impl<T: ::core::clone::Clone + 'static> Crate<T> {
     #[doc(hidden)]
     pub fn __kz_new(item: T, note: ::std::string::String) -> Crate<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Crate"),
+            ::core::option::Option::Some("Crate"),
+        );
         let __kz_this = Crate {
             __kz_this: ::std::rc::Rc::new(__KzCrate {
                 __kz_id: ::core::cell::Cell::new(::core::ptr::null()),
@@ -1110,6 +1114,10 @@ pub fn Judge<T: ::core::clone::Clone + 'static>(limit: i32) -> Judge<T> {
 impl<T: ::core::clone::Clone + 'static> Judge<T> {
     #[doc(hidden)]
     pub fn __kz_new(limit: i32) -> Judge<T> {
+        ::kompoz::runtime::kt::kt_class_named::<Self>(
+            ::core::option::Option::Some("Judge"),
+            ::core::option::Option::Some("Judge"),
+        );
         let __kz_this = Judge {
             __kz_this: ::std::rc::Rc::new(__KzJudge {
                 __kz_id: ::core::cell::Cell::new(::core::ptr::null()),

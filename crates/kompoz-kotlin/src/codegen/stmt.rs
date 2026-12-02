@@ -828,6 +828,26 @@ impl Gen<'_, '_> {
 
     // ---- Assignments -------------------------------------------------------------------------------------------
 
+    /// (stage 17 K7) The value of a compound assignment (`x += v`) to a place of the number type `place`: an integer
+    /// literal to a float place a float literal, a number of a narrower type made the place's (Kotlin's `Long += Int`,
+    /// `Float -= Int`, the operator's result the place's type).
+    fn compound_value(&mut self, value: &Expr, place: &Ty) -> TokenStream {
+        if place.is_float()
+            && let Some(n) = int_lit(value)
+        {
+            return self.number(n, value.loc, true).ts;
+        }
+        let v = self.value(value);
+        let from = self.peek_ty(value);
+        if int_lit(value).is_none() && super::expr::wider_number(place, &from).as_ref() == Some(place) {
+            let span = self.span(value.loc);
+            let t = self.rust_of_ty(place, span);
+            let v = super::cast_operand(v);
+            return quote_spanned!(span=> (#v as #t));
+        }
+        v
+    }
+
     pub(crate) fn assign(&mut self, target: &Expr, op: AssignOp, value: &Expr, loc: Loc) -> TokenStream {
         // ((stage 16) `(x) = v`: Kotlin's parenthesized assignable expression is the place inside)
         if let ExprKind::Paren(inner) = &target.kind {
@@ -850,15 +870,18 @@ impl Gen<'_, '_> {
         let kt = self.kt(span);
         // `target op value` as the new value (`x + v`), its read written by `read`.
         let combined = |me: &mut Self, read: TokenStream, read_ty: &Ty| -> TokenStream {
-            let v = if read_ty.is_float()
+            let v = if op == AssignOp::Assign
+                && read_ty.is_float()
                 && let Some(n) = int_lit(value)
             {
                 me.number(n, value.loc, true).ts
             } else if op == AssignOp::Assign && read_ty.is_nullable() {
                 // (a value to a nullable place: in `Some` unless it is nullable itself)
                 me.value_want(value, Want { some: true, ..Want::default() })
-            } else {
+            } else if op == AssignOp::Assign {
                 me.value(value)
+            } else {
+                me.compound_value(value, read_ty)
             };
             match op {
                 // (a case of a sealed class, a class's value of an interface: the place's type's, stage 14 WPA)
@@ -901,13 +924,7 @@ impl Gen<'_, '_> {
                         let v = combined(self, quote!(#i), &l.ty);
                         return quote_spanned!(span=> #i = #v;);
                     }
-                    let v = if l.ty.is_float()
-                        && let Some(n) = int_lit(value)
-                    {
-                        self.number(n, value.loc, true).ts
-                    } else {
-                        self.value(value)
-                    };
+                    let v = self.compound_value(value, &l.ty);
                     return match op {
                         AssignOp::Add => quote_spanned!(span=> #i += #v;),
                         AssignOp::Sub => quote_spanned!(span=> #i -= #v;),
@@ -915,6 +932,22 @@ impl Gen<'_, '_> {
                         AssignOp::Div => quote_spanned!(span=> #i /= #v;),
                         _ => quote_spanned!(span=> #i %= #v;),
                     };
+                }
+                // ((stage 17 K7) a `val` declared without a value: given it by its class's initializers only)
+                if !self.control.initializing
+                    && self
+                        .receivers
+                        .iter()
+                        .any(|r| self.classes.deferred_vals.contains(&(r.ty.clone(), n.name.clone())))
+                {
+                    self.error(
+                        target.loc,
+                        format!(
+                            "`{}` is a `val`: it is given its value in its class's initializers only (Kotlin's rule)",
+                            n.name
+                        ),
+                    );
+                    return quote!();
                 }
                 if let Some((r, setter)) = self.receiver_setter(&n.name) {
                     let ri = crate::codegen::names::ident(&r.rust, span);
@@ -936,6 +969,20 @@ impl Gen<'_, '_> {
                 quote!()
             }
             ExprKind::Member { receiver, name, .. } => {
+                // ((stage 17 K7) `this.x = …` of a `val` declared without a value: in its class's initializers only)
+                if let Some(owner) = self.peek_ty(receiver).owner()
+                    && self.classes.deferred_vals.contains(&(owner.to_string(), name.name.clone()))
+                    && (!self.control.initializing || !matches!(receiver.kind, ExprKind::This { .. }))
+                {
+                    self.error(
+                        target.loc,
+                        format!(
+                            "`{}` is a `val`: it is given its value in its class's initializers only (Kotlin's rule)",
+                            name.name
+                        ),
+                    );
+                    return quote!();
+                }
                 let setter = ident(&format!("set_{}", snake(&name.name)), self.span(name.loc));
                 let read_ty = self.peek_ty(target);
                 // (a property of an API type taking a function — `state.onValueChange = { … }`, a nullable callback
@@ -978,7 +1025,9 @@ impl Gen<'_, '_> {
                     {
                         quote_spanned!(span=> ::core::option::Option::Some(#v))
                     } else {
-                        v
+                        // ((stage 17 K7) and a value of another type it is — a mutable list to a `List` property, a
+                        // class's object to its interface's —, as `x = v` makes it)
+                        self.coerce(v, &value_ty, &read_ty, span)
                     };
                     return quote_spanned!(span=> #r.#setter(#v););
                 }
