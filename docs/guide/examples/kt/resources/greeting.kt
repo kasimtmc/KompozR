@@ -7,7 +7,7 @@ import plyg.kompozr.resources.pluralStringResource
 import plyg.kompozr.resources.stringResource
 import plyg.kompozr.runtime.*
 
-// Res is made from composeResources/ by compose_resources! in the crate's root.
+// Res is made from kompozResources/ by kompoz_resources! in the crate's root.
 @Kompozable
 fun Inbox(name: String, unread: Int) {
     Column {

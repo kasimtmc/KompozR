@@ -1,7 +1,7 @@
 // Material's carousels as Compose's samples write them (material3 1.6's CarouselSamples, as written; their
 // @Sampled/@Preview annotations left out). Their Android resources — `R.drawable.carousel_image_N`,
 // `R.string.carousel_image_N_description` (`@DrawableRes`/`@StringRes Int`s: Android's ids, stage 15 closing),
-// `painterResource(id = …)`, `stringResource(…)` — are tests/composeResources' `Res`'s (its images 3:2 ones of a color
+// `painterResource(id = …)`, `stringResource(…)` — are tests/kompozResources' `Res`'s (its images 3:2 ones of a color
 // of their own, its descriptions "Carousel image N", what the samples' own aren't here).
 
 // ---- CarouselSamples.kt ----

@@ -1,16 +1,16 @@
 # 9. Resources
 
-`kompoz-resources` is Compose Multiplatform's resources: a `composeResources/` folder beside your `Cargo.toml`, with `values/` (strings, plurals, string arrays), `drawable/` (PNG, JPEG, WebP, Android's vector drawables), `font/` and `files/`, and qualifiers for languages, regions, the dark theme and densities (`values-tr`, `drawable-dark`, `drawable-xxhdpi`). One line in the crate's root (its `lib.rs` or `main.rs`) makes `Res` of them, as Compose Multiplatform's Gradle plugin does:
+`kompoz-resources` is Compose Multiplatform's resources: a `kompozResources/` folder beside your `Cargo.toml` (Compose Multiplatform's `composeResources/` under KompozR's name: a `composeResources/` folder without it is a build error that names the new one; inside it, Compose Multiplatform's layout as it is), with `values/` (strings, plurals, string arrays), `drawable/` (PNG, JPEG, WebP, Android's vector drawables), `font/` and `files/`, and qualifiers for languages, regions, the dark theme and densities (`values-tr`, `drawable-dark`, `drawable-xxhdpi`). One line in the crate's root (its `lib.rs` or `main.rs`) makes `Res` of them, as Compose Multiplatform's Gradle plugin does:
 
 ```rust
-compose_resources!();
+kompoz_resources!();
 ```
 
-`Res.string.welcome`, `Res.plurals.messages`, `Res.drawable.logo` (Rust: `Res::string::welcome()`) are then known to the compiler: a resource that doesn't exist is a compile error. The files are embedded in the program, so every platform has them; a changed file rebuilds it (for an added or removed one to do so too, a build script with `println!("cargo:rerun-if-changed=composeResources");`).
+`Res.string.welcome`, `Res.plurals.messages`, `Res.drawable.logo` (Rust: `Res::string::welcome()`) are then known to the compiler: a resource that doesn't exist is a compile error. The files are embedded in the program, so every platform has them; a changed file rebuilds it (for an added or removed one to do so too, a build script with `println!("cargo:rerun-if-changed=kompozResources");`).
 
 The strings of the example:
 
-<!-- example: composeResources/values/strings.xml -->
+<!-- example: kompozResources/values/strings.xml -->
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
@@ -23,7 +23,7 @@ The strings of the example:
 </resources>
 ```
 
-<!-- example: composeResources/values-tr/strings.xml -->
+<!-- example: kompozResources/values-tr/strings.xml -->
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
@@ -47,7 +47,7 @@ import plyg.kompozr.resources.pluralStringResource
 import plyg.kompozr.resources.stringResource
 import plyg.kompozr.runtime.*
 
-// Res is made from composeResources/ by compose_resources! in the crate's root.
+// Res is made from kompozResources/ by kompoz_resources! in the crate's root.
 @Kompozable
 fun Inbox(name: String, unread: Int) {
     Column {
@@ -64,7 +64,7 @@ fun Inbox(name: String, unread: Int) {
 use crate::Res;
 use kompoz::prelude::*;
 
-// Res is made from composeResources/ by compose_resources! in the crate's root.
+// Res is made from kompozResources/ by kompoz_resources! in the crate's root.
 #[kompozable]
 pub fn Inbox(name: String, unread: i32) {
     Column(

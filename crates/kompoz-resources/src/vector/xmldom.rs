@@ -5,7 +5,7 @@
 //! DOM's `textContent`). Entities (`&lt;` … `&#x41;`), CDATA sections, comments, processing instructions and a
 //! DOCTYPE are read as a DOM parser reads them (the DOCTYPE's internal subset skipped, not applied).
 //!
-//! What the build reads too: the `compose_resources!` macro shares this file (its `values*/*.xml`).
+//! What the build reads too: the `kompoz_resources!` macro shares this file (its `values*/*.xml`).
 
 use std::fmt;
 

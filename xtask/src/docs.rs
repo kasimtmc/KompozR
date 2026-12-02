@@ -149,7 +149,7 @@ fn language_of(file: &str) -> Result<&'static str, String> {
     match Path::new(file).extension().and_then(|x| x.to_str()) {
         Some("kt") => Ok("kotlin"),
         Some("rs") => Ok("rust"),
-        // (a resource an example reads: composeResources/…)
+        // (a resource an example reads: kompozResources/…)
         Some("xml") => Ok("xml"),
         _ => Err(format!("{file}: an example is a .kt, .rs or .xml file")),
     }

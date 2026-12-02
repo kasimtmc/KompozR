@@ -1193,8 +1193,8 @@ mod carousel_kt {
     use kompoz::ui::back::BackHandler;
 
     // The samples' Android resources (`R.drawable.carousel_image_N`, `R.string.carousel_image_N_description`) as
-    // KompozR's (Compose Multiplatform's): tests/composeResources' `Res`, which the Kotlin syntax maps `R.*` to.
-    compose_resources!(dir = "tests/composeResources");
+    // KompozR's (Compose Multiplatform's): tests/kompozResources' `Res`, which the Kotlin syntax maps `R.*` to.
+    kompoz_resources!(dir = "tests/kompozResources");
 
     kompoz_file!("tests/kt/carousel.kt");
 }

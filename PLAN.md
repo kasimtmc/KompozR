@@ -58,7 +58,7 @@ kompoz-navigation       Navigation 2.10: NavHost, NavController, türlü rotalar
 kompoz-navigation3      Navigation 3: NavDisplay, NavEntry, entryProvider, NavBackStack, sahneler, sonuçlar
 kompoz-navigationevent  geri ve ileri olayları (navigationevent): dağıtıcı, işleyiciler, öngörülü geri hareketi
 kompoz-lifecycle        Lifecycle, ViewModel, SavedStateHandle, kayıtlı durum (savedstate)
-kompoz-resources        Compose Multiplatform kaynakları: Res, resimler, yazı tipleri, dizgiler (compose_resources!)
+kompoz-resources        Compose Multiplatform kaynakları: Res, resimler, yazı tipleri, dizgiler (kompoz_resources!)
 kompoz-coil             AsyncImage (Coil 3'ün Compose katmanı)
 kompoz-gpu              çizici çekirdeği + aygıt katmanı: Vulkan (ash), Metal (objc2-metal), WebGPU (web-sys);
                         Slang gölgelendiricilerinden üretilmiş SPIR-V / MSL / WGSL

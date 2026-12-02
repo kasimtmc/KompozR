@@ -34,7 +34,7 @@ icu_properties = "2.4.0"
 writeable = "0.6.4"
 
 [dev-dependencies]
-# (its carousel samples' images and descriptions: tests/composeResources)
+# (its carousel samples' images and descriptions: tests/kompozResources)
 kompoz-resources = { path = "../kompoz-resources" }
 # (closing: the overlays test's animated vector)
 kompoz-animation-graphics = { path = "../kompoz-animation-graphics" }

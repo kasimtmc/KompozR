@@ -1,5 +1,5 @@
 //! `AnimatedImageVector.animatedVectorResource` on KompozR's resources: an `<animated-vector>` drawable of
-//! tests/composeResources read through its `Res`, its `android:drawable="@drawable/spin_vector"` that `Res`'s
+//! tests/kompozResources read through its `Res`, its `android:drawable="@drawable/spin_vector"` that `Res`'s
 //! (picked for the same environment: the dark theme's in a dark one), played by rememberAnimatedVectorPainter; a
 //! reference to nothing is Android's NotFoundException.
 
@@ -13,7 +13,7 @@ use kompoz_foundation::prelude::*;
 use kompoz_graphics::*;
 use kompoz_resources::{
     DensityQualifier, DrawableResource, KompozEnvironment, LanguageQualifier, LocalKompozEnvironment, RegionQualifier,
-    ResourceEnvironment, ResourceItem, ThemeQualifier, compose_resources, default_resource_reader,
+    ResourceEnvironment, ResourceItem, ThemeQualifier, default_resource_reader, kompoz_resources,
 };
 use kompoz_runtime::*;
 use kompoz_test::*;
@@ -21,7 +21,7 @@ use kompoz_ui::Modifier;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-compose_resources!(dir = "tests/composeResources");
+kompoz_resources!(dir = "tests/kompozResources");
 
 fn rotation(v: &ImageVector) -> f32 {
     v.root().iter().filter_map(VectorNode::group).find(|g| g.name == "spin").expect("the group").rotation

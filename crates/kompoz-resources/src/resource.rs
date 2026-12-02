@@ -8,7 +8,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 /// One file (or one record of a values file) of a resource (CMP's ResourceItem): its qualifiers, its path in the
-/// resources (`composeResources/<package>/drawable-dark/logo.png`), and, for a record of a converted values file,
+/// resources (`kompozResources/<package>/drawable-dark/logo.png`), and, for a record of a converted values file,
 /// where it is in it (`offset` and `size` in bytes; -1 for the whole file).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ResourceItem {

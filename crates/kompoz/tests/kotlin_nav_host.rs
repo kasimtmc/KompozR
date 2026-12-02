@@ -15,7 +15,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 // The samples' string resources (NavigationSamples' `R.string.*`): tests/navResources.
-compose_resources!(dir = "tests/navResources");
+kompoz_resources!(dir = "tests/navResources");
 
 kompoz_file!("tests/kt/nav_host.kt");
 

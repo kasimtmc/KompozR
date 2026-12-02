@@ -15,8 +15,8 @@ use kompoz::foundation::interaction::{
 };
 pub mod shots;
 
-// The showcase's images and vectors (composeResources/), as Compose Multiplatform's `Res`.
-kompoz::prelude::compose_resources!();
+// The showcase's images and vectors (kompozResources/), as Compose Multiplatform's `Res`.
+kompoz::prelude::kompoz_resources!();
 
 use kompoz::graphics::Color;
 use kompoz::graphics::vector::ImageVector;

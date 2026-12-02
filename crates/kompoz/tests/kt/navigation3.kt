@@ -5,7 +5,7 @@
 // checked by kotlin_navigation3.rs. The runtime samples of their own package are kt/navigation3_runtime.kt.
 //
 // What KompozR has otherwise: NavigationSamples.kt's `R.string.*` and BasicSamples.kt's `R.drawable.cat_N` are
-// tests/navResources' (`compose_resources!`; Android's ids, `Int`s, stage 15 closing), its Material 2 `Divider`
+// tests/navResources' (`kompoz_resources!`; Android's ids, `Int`s, stage 15 closing), its Material 2 `Divider`
 // Material 3's `HorizontalDivider` (as kt/nav_host.kt's).
 //
 // (CustomSceneSamples.kt's scenes and strategies are generic classes of the crate implementing the API's generic

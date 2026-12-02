@@ -1054,7 +1054,7 @@ impl Gen<'_, '_> {
 
     /// A generated resource accessor `e` is: `Res.drawable.logo` (Compose Multiplatform's, the resource class it
     /// gives: `Res::drawable::logo()`) or Android's `R.drawable.logo` (its id, an `Int`: `Res::id::drawable::logo()`)
-    /// — the crate's `Res` (`compose_resources!`) either way —; `Res.allDrawableResources` …
+    /// — the crate's `Res` (`kompoz_resources!`) either way —; `Res.allDrawableResources` …
     /// (`Res::all_drawable_resources()`, a map by name).
     pub(crate) fn resource_accessor(&mut self, e: &Expr) -> Option<Out> {
         let ExprKind::Member { receiver, safe: false, name } = &e.kind else { return None };

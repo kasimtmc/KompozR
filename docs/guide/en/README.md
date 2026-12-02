@@ -16,7 +16,7 @@ Türkçesi: [../tr/README.md](../tr/README.md).
 6. [Graphics and animation](06-graphics-and-animation.md): `Canvas`, animated values, `AnimatedVisibility`.
 7. [Material 3](07-material3.md): `Scaffold`, bars, snackbars, themes.
 8. [Navigation, lifecycle and ViewModel](08-navigation-lifecycle-viewmodel.md): typed routes, ViewModels and their state flows.
-9. [Resources](09-resources.md): `composeResources/`, strings in the UI's language, plurals, images.
+9. [Resources](09-resources.md): `kompozResources/`, strings in the UI's language, plurals, images.
 10. [Platform services](10-platform-services.md): windows, the tray, notifications, the clipboard, drag and drop, file dialogs, the WebView, the app's identity.
 11. [Accessibility](11-accessibility.md): semantics, screen readers on each platform.
 12. [Testing](12-testing.md): `kompoz::test`, headless UI tests.

@@ -16,7 +16,7 @@ use kompoz_coroutines::{CoroutineScope, remember_coroutine_scope};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::*;
 use kompoz_material3::prelude::*;
-use kompoz_resources::{DrawableResource, StringResource, compose_resources, painter_resource, string_resource};
+use kompoz_resources::{DrawableResource, StringResource, kompoz_resources, painter_resource, string_resource};
 use kompoz_runtime::*;
 use kompoz_test::{KompozTestRule, RecordingCanvas};
 use kompoz_ui::back::BackHandler;
@@ -822,11 +822,11 @@ fn carousel_items_in_front_the_nearer_the_current_one() {
 
 // ---- 1.6's CarouselSamples.kt ---------------------------------------------------------------------------------------
 // Their images are Android resources (`painterResource(R.drawable.carousel_image_N)`, `stringResource(…)`): KompozR's
-// (Compose Multiplatform's) here, tests/composeResources' `Res` (its images 3:2 ones of a color of their own, as the
+// (Compose Multiplatform's) here, tests/kompozResources' `Res` (its images 3:2 ones of a color of their own, as the
 // samples' photos are images the items crop; its descriptions "Carousel image N"). Their local `data class
 // CarouselItem` is a struct here.
 
-compose_resources!(dir = "tests/composeResources");
+kompoz_resources!(dir = "tests/kompozResources");
 
 /// The samples' `R.drawable.carousel_image_1` … `_5`, `R.string.carousel_image_1_description` … `_5`.
 fn carousel_images() -> [(DrawableResource, StringResource); 5] {

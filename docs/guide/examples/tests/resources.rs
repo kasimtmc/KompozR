@@ -1,4 +1,4 @@
-//! The resources part: composeResources/' strings (in the UI's language, formatted, plurals) and a vector drawable,
+//! The resources part: kompozResources/' strings (in the UI's language, formatted, plurals) and a vector drawable,
 //! read through `Res` in Kotlin's syntax and in Rust, composed headless in English and in Turkish.
 
 #![allow(non_snake_case)]
@@ -8,7 +8,7 @@ use kompoz::test::KompozTestRule;
 use kompoz::ui::strings::{LocalStrings, Strings};
 
 // (what an app's lib.rs or main.rs says: its resources' directory)
-compose_resources!();
+kompoz_resources!();
 
 mod kotlin {
     use super::Res;

@@ -47,7 +47,7 @@ impl std::error::Error for MissingResourceException {}
 pub type ResourceFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, MissingResourceException>> + 'a>>;
 
 /// What reads resource files (CMP's `ResourceReader`, `@ExperimentalResourceApi`): by their path in the resources
-/// (`composeResources/<package>/drawable/logo.png`).
+/// (`kompozResources/<package>/drawable/logo.png`).
 pub trait ResourceReader: kompoz_runtime::kt::KtClassOf {
     /// The whole file.
     fn read<'a>(&'a self, path: &'a str) -> ResourceFuture<'a, Vec<u8>>;
@@ -122,7 +122,7 @@ fn packages() -> &'static RwLock<Vec<(&'static str, DrawablesOf)>> {
 }
 
 /// A generated `Res`'s drawables, known by name for the resources of its directory (`module_dir`:
-/// `composeResources/<package>/`) to refer to (`@drawable/name`).
+/// `kompozResources/<package>/`) to refer to (`@drawable/name`).
 #[doc(hidden)]
 pub fn register_drawables(module_dir: &'static str, drawables: DrawablesOf) {
     let mut p = packages().write().unwrap_or_else(|e| e.into_inner());

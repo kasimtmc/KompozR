@@ -2,7 +2,7 @@
 // `Res.array.x`, `Res.font.x`; stringResource with format arguments, pluralStringResource, stringArrayResource,
 // painterResource of a bitmap and of a vector drawable, imageResource, vectorResource, Font of a font resource), and
 // as Android's write them (`R.string.x`, `painterResource(id = R.drawable.x)`, `pluralStringResource(id, count)`:
-// Android's ids, `Int`s): both tests/composeResources' `Res`.
+// Android's ids, `Int`s): both tests/kompozResources' `Res`.
 
 @Kompozable
 fun ResourcesScreen(count: Int, name: String) {

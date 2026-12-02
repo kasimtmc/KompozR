@@ -20,7 +20,7 @@ use kompoz::ui::window::{Dialog, DialogProperties};
 use std::rc::Rc;
 
 // The samples' string resources (NavigationSamples.kt's `R.string.*`): tests/navResources.
-compose_resources!(dir = "tests/navResources");
+kompoz_resources!(dir = "tests/navResources");
 
 kompoz_file!("tests/kt/navigation3.kt");
 

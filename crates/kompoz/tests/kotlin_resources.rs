@@ -1,4 +1,4 @@
-//! Resources in Kotlin's syntax: tests/composeResources' `Res` (`compose_resources!`) read by a `.kt` file
+//! Resources in Kotlin's syntax: tests/kompozResources' `Res` (`kompoz_resources!`) read by a `.kt` file
 //! (kompoz_file!, kt/resources.kt) as Compose Multiplatform's users write it and as Android's do (`R.*`, `id =`,
 //! `count =`), and by `kompoz! { … }`: strings in the UI's language (switched by LocalStrings), formatted, quantity
 //! strings, arrays, a bitmap's and a vector's painters, their bitmap and vector, a font of a font resource, the dark
@@ -12,7 +12,7 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 use kompoz::ui::strings::{LocalStrings, Strings};
 
-compose_resources!(dir = "tests/composeResources");
+kompoz_resources!(dir = "tests/kompozResources");
 
 kompoz_file!("tests/kt/resources.kt");
 

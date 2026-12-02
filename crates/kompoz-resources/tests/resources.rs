@@ -1,4 +1,4 @@
-//! Resources as CMP's components-resources reads them, of tests/composeResources through its generated `Res`: the
+//! Resources as CMP's components-resources reads them, of tests/kompozResources through its generated `Res`: the
 //! C++ Kompoz's image resource tests (image_resource_loads_once, image_assets_are_decoded_once_wherever_they_are_used,
 //! the latter on CMP's caches), the generated accessors and records, picking items by locale, theme and density
 //! (CMP's ResourceEnvironment tests' cases), strings (formatted, quantity strings, arrays, special characters) and
@@ -17,9 +17,9 @@ use kompoz_ui::strings::{LocalStrings, Strings};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-compose_resources!(dir = "tests/composeResources", package = "kompoz.tests.generated.resources");
+kompoz_resources!(dir = "tests/kompozResources", package = "kompoz.tests.generated.resources");
 
-const MD: &str = "composeResources/kompoz.tests.generated.resources/";
+const MD: &str = "kompozResources/kompoz.tests.generated.resources/";
 
 // ---- Helpers --------------------------------------------------------------------------------------------------------
 
@@ -200,7 +200,7 @@ fn the_generated_res_has_cmps_accessors() {
     let missing = run_blocking(Res::try_read_bytes("files/none")).unwrap_err();
     assert_eq!(missing.to_string(), format!("Missing resource with path: {MD}files/none"));
     let uri = Res::get_uri("files/data.bin");
-    assert!(uri.starts_with("file://") && uri.ends_with("/tests/composeResources/files/data.bin"), "{uri}");
+    assert!(uri.starts_with("file://") && uri.ends_with("/tests/kompozResources/files/data.bin"), "{uri}");
 }
 
 /// The values files as the build converts them: `version:0`, then the records sorted, each `type|key|base64`.

@@ -369,7 +369,7 @@ harness = false
 name = "kotlin_navigation_core"
 harness = false
 
-# Compose Multiplatform's resources (Res.*, Android's R.*) in Kotlin's syntax: tests/composeResources.
+# Compose Multiplatform's resources (Res.*, Android's R.*) in Kotlin's syntax: tests/kompozResources.
 [[test]]
 name = "kotlin_resources"
 harness = false

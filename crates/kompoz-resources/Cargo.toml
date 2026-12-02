@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-resources"
-description = "KompozR's resources (Compose Multiplatform's components-resources): a composeResources/ directory's drawables (bitmaps, vector drawables, SVGs), fonts, strings, quantity strings and string arrays, picked by language, region, theme and density, read through the Res the compose_resources! macro generates"
+description = "KompozR's resources (Compose Multiplatform's components-resources): a kompozResources/ directory's drawables (bitmaps, vector drawables, SVGs), fonts, strings, quantity strings and string arrays, picked by language, region, theme and density, read through the Res the kompoz_resources! macro generates"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

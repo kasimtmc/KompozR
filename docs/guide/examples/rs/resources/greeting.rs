@@ -1,7 +1,7 @@
 use crate::Res;
 use kompoz::prelude::*;
 
-// Res is made from composeResources/ by compose_resources! in the crate's root.
+// Res is made from kompozResources/ by kompoz_resources! in the crate's root.
 #[kompozable]
 pub fn Inbox(name: String, unread: i32) {
     Column(

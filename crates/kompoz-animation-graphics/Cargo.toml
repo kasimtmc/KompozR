@@ -31,7 +31,7 @@ harness = false
 name = "painter"
 harness = false
 
-# animatedVectorResource: an animated vector drawable of tests/composeResources through its Res, its drawable by
+# animatedVectorResource: an animated vector drawable of tests/kompozResources through its Res, its drawable by
 # reference.
 [[test]]
 name = "animated_vector_resource"

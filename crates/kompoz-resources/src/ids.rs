@@ -1,6 +1,6 @@
 //! (stage 15 closing) Android's resource ids: `R.drawable.cat_1` is an `Int` (`@DrawableRes`), what Compose for
 //! Android's `painterResource(id)`, `stringResource(id)`, `pluralStringResource(id, count)` and
-//! `stringArrayResource(id)` take. A generated `Res` (`compose_resources!`) gives each of its resources one
+//! `stringArrayResource(id)` take. A generated `Res` (`kompoz_resources!`) gives each of its resources one
 //! (`Res::id::drawable::cat_1()`, what the Kotlin syntax makes of `R.drawable.cat_1`; `Res.drawable.cat_1` stays Compose
 //! Multiplatform's resource object): `0xPPTTEEEE` as aapt lays Android's out — its package's byte (Android's apps
 //! have 0x7f; a `Res` has one of its package's name, so two in one program differ), its type's (1 drawable, 2 string,

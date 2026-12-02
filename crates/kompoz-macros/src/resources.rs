@@ -1,9 +1,9 @@
-//! `compose_resources!`: a crate's `composeResources/` directory as its `Res` (what CMP's Gradle plugin does at
+//! `kompoz_resources!`: a crate's `kompozResources/` directory as its `Res` (what CMP's Gradle plugin does at
 //! build time: GenerateResourceAccessorsTask, XmlValuesConverterTask, GeneratedResClassSpec). The directory's
 //! first-level directories are resource types with their qualifiers (`drawable-dark-xxhdpi`); `values*/*.xml` are
 //! converted into CMP's records (`values*/<name>.commonMain.cvr`: `version:0`, then `type|key|base64` lines,
 //! sorted); every file (and every converted file) is embedded in the program at its path in the resources
-//! (`composeResources/<package>/…`), and `Res` has an accessor for each resource — `Res::drawable::logo()`,
+//! (`kompozResources/<package>/…`), and `Res` has an accessor for each resource — `Res::drawable::logo()`,
 //! `Res::string::app_name()`, `Res::array::…`, `Res::plurals::…`, `Res::font::…` (CMP's `Res.drawable.logo`) — with
 //! an item for each set of qualifiers, `Res::read_bytes(path)`/`Res::get_uri(path)` for `files/`, and
 //! `Res::all_drawable_resources()` … (CMP's `Res.allDrawableResources`). What CMP's build refuses (a file at the top,
@@ -23,7 +23,7 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{Ident, LitBool, LitStr, Token};
 
-/// `compose_resources!(…)`'s options.
+/// `kompoz_resources!(…)`'s options.
 pub(crate) struct Options {
     dir: Option<String>,
     package: Option<String>,
@@ -430,9 +430,35 @@ fn resources_path() -> Ts {
     }
 }
 
+/// The resources' folder beside a crate's `Cargo.toml`: Compose Multiplatform's `composeResources/` under KompozR's
+/// own name (user decision, 2026-12-02: KompozR's names, as the Kotlin syntax's `@Kompozable`).
+const FOLDER: &str = "kompozResources";
+/// Compose Multiplatform's name of the folder, no longer read.
+const OLD_FOLDER: &str = "composeResources";
+
+/// Only the new name: a `composeResources/` folder where the resources are looked for — the default one when there
+/// is no `kompozResources/`, or one named as `dir` — is an error naming the new folder. Reading it silently would
+/// keep the old name working; ignoring it silently would give an empty `Res` whose every use fails far from the cause.
+fn refuse_old_folder(manifest: &Path, root: &Path, default: bool) -> Result<(), String> {
+    let named_old = root.file_name().is_some_and(|n| n == OLD_FOLDER);
+    let old_beside = default && !root.exists() && manifest.join(OLD_FOLDER).is_dir();
+    if named_old || old_beside {
+        let old = if named_old { root.to_path_buf() } else { manifest.join(OLD_FOLDER) };
+        let new = old.with_file_name(FOLDER);
+        return Err(format!(
+            "`{OLD_FOLDER}/` is Compose Multiplatform's name: KompozR's resources are in `{FOLDER}/` (rename {} to {}{})",
+            old.display(),
+            new.display(),
+            if named_old { ", and `dir` with it" } else { "" }
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn expand(options: Options) -> Result<Ts, String> {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").map_err(|_| "kompoz: no CARGO_MANIFEST_DIR")?);
-    let root = manifest.join(options.dir.as_deref().unwrap_or("composeResources"));
+    let root = manifest.join(options.dir.as_deref().unwrap_or(FOLDER));
+    refuse_old_folder(&manifest, &root, options.dir.is_none())?;
     let package = match options.package {
         Some(p) => p,
         None => {
@@ -440,7 +466,7 @@ pub(crate) fn expand(options: Options) -> Result<Ts, String> {
             format!("{}.generated.resources", underscored(&name))
         }
     };
-    let module_dir = format!("composeResources/{package}/");
+    let module_dir = format!("{FOLDER}/{package}/");
     let res_name = options.name.unwrap_or_else(|| format_ident!("Res"));
     let r = resources_path();
 
@@ -749,4 +775,47 @@ fn walk(dir: &Path) -> Result<Vec<PathBuf>, String> {
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A crate's folder with these directories in it, removed afterwards.
+    fn crate_with(name: &str, dirs: &[&str], check: impl FnOnce(&Path)) {
+        let manifest = std::env::temp_dir().join(format!("kompoz-resources-{name}-{}", std::process::id()));
+        for d in dirs {
+            fs::create_dir_all(manifest.join(d)).unwrap();
+        }
+        check(&manifest);
+        let _ = fs::remove_dir_all(&manifest);
+    }
+
+    #[test]
+    fn the_old_folder_alone_is_an_error_naming_the_new_one() {
+        crate_with("old", &["composeResources/values"], |m| {
+            let e = refuse_old_folder(m, &m.join(FOLDER), true).unwrap_err();
+            assert!(e.contains("`kompozResources/`") && e.contains(&m.join(FOLDER).display().to_string()), "{e}");
+        });
+    }
+
+    #[test]
+    fn the_new_folder_or_none_is_no_error() {
+        crate_with("both", &["composeResources/values", "kompozResources/values"], |m| {
+            assert_eq!(refuse_old_folder(m, &m.join(FOLDER), true), Ok(()));
+        });
+        crate_with("none", &["src"], |m| assert_eq!(refuse_old_folder(m, &m.join(FOLDER), true), Ok(())));
+        // (another folder named as `dir`: what is beside the manifest doesn't matter)
+        crate_with("dir", &["composeResources/values", "tests/navResources"], |m| {
+            assert_eq!(refuse_old_folder(m, &m.join("tests/navResources"), false), Ok(()));
+        });
+    }
+
+    #[test]
+    fn the_old_folder_named_as_dir_is_an_error() {
+        crate_with("named", &["tests/composeResources/values"], |m| {
+            let e = refuse_old_folder(m, &m.join("tests/composeResources"), false).unwrap_err();
+            assert!(e.contains(&m.join("tests/kompozResources").display().to_string()) && e.contains("`dir`"), "{e}");
+        });
+    }
 }

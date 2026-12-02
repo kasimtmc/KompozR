@@ -679,7 +679,7 @@ mod tests {
     fn what_is_watched() {
         let roots = [PathBuf::from("/app")];
         assert!(relevant(Path::new("/app/src/lib.rs"), &roots));
-        assert!(relevant(Path::new("/app/composeResources/values/strings.xml"), &roots));
+        assert!(relevant(Path::new("/app/kompozResources/values/strings.xml"), &roots));
         assert!(!relevant(Path::new("/app/target/debug/app"), &roots));
         assert!(!relevant(Path::new("/app/.git/index"), &roots));
         assert!(!relevant(Path::new("/app/src/.main.rs.swp"), &roots));

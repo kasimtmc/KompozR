@@ -1,16 +1,16 @@
 # 9. Kaynaklar
 
-`kompoz-resources`, Compose Multiplatform'un kaynaklarıdır: `Cargo.toml`'unuzun yanında bir `composeResources/` klasörü; içinde `values/` (dizgiler, çoğullar, dizgi dizileri), `drawable/` (PNG, JPEG, WebP, Android'in vektör çizimleri), `font/` ve `files/`; diller, bölgeler, koyu tema ve yoğunluklar için niteleyiciler (`values-tr`, `drawable-dark`, `drawable-xxhdpi`). Paketin kökündeki (`lib.rs` ya da `main.rs`) tek bir satır, Compose Multiplatform'un Gradle eklentisinin yaptığı gibi, onlardan `Res`'i yapar:
+`kompoz-resources`, Compose Multiplatform'un kaynaklarıdır: `Cargo.toml`'unuzun yanında bir `kompozResources/` klasörü (Compose Multiplatform'un `composeResources/`'u, KompozR'ın adıyla: onsuz bir `composeResources/` klasörü, yeni adı söyleyen bir derleme hatasıdır; içi Compose Multiplatform'unkiyle aynıdır); içinde `values/` (dizgiler, çoğullar, dizgi dizileri), `drawable/` (PNG, JPEG, WebP, Android'in vektör çizimleri), `font/` ve `files/`; diller, bölgeler, koyu tema ve yoğunluklar için niteleyiciler (`values-tr`, `drawable-dark`, `drawable-xxhdpi`). Paketin kökündeki (`lib.rs` ya da `main.rs`) tek bir satır, Compose Multiplatform'un Gradle eklentisinin yaptığı gibi, onlardan `Res`'i yapar:
 
 ```rust
-compose_resources!();
+kompoz_resources!();
 ```
 
-Böylece `Res.string.welcome`, `Res.plurals.messages`, `Res.drawable.logo` (Rust: `Res::string::welcome()`) derleyicinin bildiği adlar olur: olmayan bir kaynak derleme hatasıdır. Dosyalar programın içine gömülür, yani her platformda vardır; değişen bir dosya programı yeniden derletir (eklenen ya da silinen bir dosyanın da derletmesi için `println!("cargo:rerun-if-changed=composeResources");` yazan bir derleme betiği).
+Böylece `Res.string.welcome`, `Res.plurals.messages`, `Res.drawable.logo` (Rust: `Res::string::welcome()`) derleyicinin bildiği adlar olur: olmayan bir kaynak derleme hatasıdır. Dosyalar programın içine gömülür, yani her platformda vardır; değişen bir dosya programı yeniden derletir (eklenen ya da silinen bir dosyanın da derletmesi için `println!("cargo:rerun-if-changed=kompozResources");` yazan bir derleme betiği).
 
 Örneğin dizgileri:
 
-<!-- example: composeResources/values/strings.xml -->
+<!-- example: kompozResources/values/strings.xml -->
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
@@ -23,7 +23,7 @@ Böylece `Res.string.welcome`, `Res.plurals.messages`, `Res.drawable.logo` (Rust
 </resources>
 ```
 
-<!-- example: composeResources/values-tr/strings.xml -->
+<!-- example: kompozResources/values-tr/strings.xml -->
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
@@ -47,7 +47,7 @@ import plyg.kompozr.resources.pluralStringResource
 import plyg.kompozr.resources.stringResource
 import plyg.kompozr.runtime.*
 
-// Res is made from composeResources/ by compose_resources! in the crate's root.
+// Res is made from kompozResources/ by kompoz_resources! in the crate's root.
 @Kompozable
 fun Inbox(name: String, unread: Int) {
     Column {
@@ -64,7 +64,7 @@ fun Inbox(name: String, unread: Int) {
 use crate::Res;
 use kompoz::prelude::*;
 
-// Res is made from composeResources/ by compose_resources! in the crate's root.
+// Res is made from kompozResources/ by kompoz_resources! in the crate's root.
 #[kompozable]
 pub fn Inbox(name: String, unread: i32) {
     Column(

@@ -1,11 +1,11 @@
 //! KompozR's resources, as Compose Multiplatform's `org.jetbrains.compose.resources` (components-resources
-//! 1.11.1): a crate's `composeResources/` directory — `drawable*/` images, vector drawables and SVGs, `font*/`
+//! 1.11.1): a crate's `kompozResources/` directory — `drawable*/` images, vector drawables and SVGs, `font*/`
 //! fonts, `values*/*.xml` strings, quantity strings and string arrays, `files/` raw files — read through the `Res`
-//! the [`compose_resources!`] macro generates (CMP's build generates its `Res` class the same way, at build time),
+//! the [`kompoz_resources!`] macro generates (CMP's build generates its `Res` class the same way, at build time),
 //! each resource picked for the environment: the UI language (and region), the theme, the screen density.
 //!
 //! ```ignore
-//! kompoz_resources::compose_resources!(); // `Res`, of this crate's composeResources/
+//! kompoz_resources::kompoz_resources!(); // `Res`, of this crate's kompozResources/
 //!
 //! #[kompozable]
 //! fn Header() {
@@ -73,9 +73,9 @@ pub use svg::{SvgPainter, SvgParseError};
 pub use vector::xmldom::MalformedXMLException;
 pub use vector::{VectorParseError, decode_to_image_vector};
 
-/// `Res`: the generated accessors of a `composeResources/` directory (CMP's generated `Res` class), at build time
-/// (see [the macro's own docs](kompoz_macros::compose_resources)).
-pub use kompoz_macros::compose_resources;
+/// `Res`: the generated accessors of a `kompozResources/` directory (CMP's generated `Res` class), at build time
+/// (see [the macro's own docs](kompoz_macros::kompoz_resources)).
+pub use kompoz_macros::kompoz_resources;
 
 /// What an app writes with: the resource types, the composables and suspending readers, the macro (its modules
 /// left out, which share names with other crates').
@@ -85,12 +85,12 @@ pub mod prelude {
         DensityQualifier, DrawableResource, FontResource, KompozEnvironment, LanguageQualifier, LocalKompozEnvironment,
         LocalResourceReader, MissingResourceException, PluralStringResource, RegionQualifier, ResourceCaches,
         ResourceEnvironment, ResourceReader, ResourceReaderRef, StringArrayResource, StringResource, ThemeQualifier,
-        compose_resources, decode_to_image_vector, decode_to_svg_painter, font_resource, get_drawable_resource_bytes,
+        decode_to_image_vector, decode_to_svg_painter, font_resource, get_drawable_resource_bytes,
         get_font_resource_bytes, get_plural_string, get_plural_string_formatted, get_plural_string_formatted_in,
         get_plural_string_in, get_string, get_string_array, get_string_array_in, get_string_formatted,
-        get_string_formatted_in, get_string_in, get_system_resource_environment, image_resource, painter_resource,
-        plural_string_resource, plural_string_resource_formatted, remember_resource_environment, string_array_resource,
-        string_resource, string_resource_formatted, vector_resource,
+        get_string_formatted_in, get_string_in, get_system_resource_environment, image_resource, kompoz_resources,
+        painter_resource, plural_string_resource, plural_string_resource_formatted, remember_resource_environment,
+        string_array_resource, string_resource, string_resource_formatted, vector_resource,
     };
     // (Compose for Android's resource ids: `painterResource(id)`, `stringResource(id)`, …)
     pub use crate::{
