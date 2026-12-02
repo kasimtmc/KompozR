@@ -485,6 +485,9 @@ pub struct WindowState {
     focused: Cell<bool>,
     /// The mouse's buttons held (the mouse captured while any is).
     buttons: Cell<u32>,
+    /// Whether another window took the mouse from a press of this one's (called off: `Event::MouseCancel`), whose
+    /// releases still to come are then not the app's.
+    press_cancelled: Cell<bool>,
     characters: RefCell<Characters>,
     cursor: Cell<PointerIcon>,
     title: RefCell<String>,
@@ -549,6 +552,7 @@ impl WindowState {
             focus_child: Cell::new(Hwnd::NONE),
             focused: Cell::new(false),
             buttons: Cell::new(0),
+            press_cancelled: Cell::new(false),
             characters: RefCell::new(Characters::default()),
             cursor: Cell::new(PointerIcon::Default),
             title: RefCell::new("KompozR".into()),
@@ -786,6 +790,23 @@ impl WindowState {
         }
     }
 
+    /// The mouse's capture went to `taker` (WM_CAPTURECHANGED's lParam; none: released). Taken from a press under
+    /// way by another window (a system menu, another app's window, a window's modal loop) the press is called off
+    /// (`Event::MouseCancel`: what it began ends, nothing clicked), Win32's controls' way and Compose's
+    /// `cancelPointerInput`, rather than left held with no release ever coming; the release Windows may still send
+    /// is left out. Not while the app's own drag runs through OLE (its modal loop holds the mouse; `run_drag` tells
+    /// the release as it ends, AWT's drag gesture's end), nor as the window releases it or takes it again itself.
+    fn capture_changed(&self, shared: &Shared, hwnd: Hwnd, taker: isize) {
+        if taker == hwnd.value() {
+            return;
+        }
+        let held = self.buttons.replace(0);
+        if held > 0 && shared.outgoing.borrow().is_none() && shared.drag_request.borrow().is_none() {
+            self.press_cancelled.set(true);
+            self.push(Event::MouseCancel);
+        }
+    }
+
     fn modifiers_event_at(&self, x: i32, y: i32) -> (f32, f32, kompoz_ui::input::KeyModifiers, i64) {
         (x as f32, y as f32, keyboard::modifiers(), now())
     }
@@ -819,6 +840,12 @@ impl WindowState {
             _ if (w >> 16) & 0xffff == 1 => MouseButton::Back,
             _ => MouseButton::Forward,
         };
+        if down {
+            self.press_cancelled.set(false);
+        } else if self.buttons.get() == 0 && self.press_cancelled.get() {
+            // (The release of a press another window took: called off already, nothing of the app's to end.)
+            return if matches!(message, wm::WM_XBUTTONUP) { 1 } else { 0 };
+        }
         let held = if down { self.buttons.get() + 1 } else { self.buttons.get().saturating_sub(1) };
         self.buttons.set(held);
         if down && held == 1 {
@@ -1236,8 +1263,7 @@ impl WindowHandler for WindowState {
                 Some(0)
             }
             wm::WM_CAPTURECHANGED => {
-                // (Another window took the mouse: no button is held for this one any more.)
-                self.buttons.set(0);
+                self.capture_changed(&shared, hwnd, l);
                 None
             }
             wm::WM_MOUSEWHEEL | wm::WM_MOUSEHWHEEL => {
@@ -2362,6 +2388,33 @@ mod tests {
         assert!(matches!(mouse[2], Event::MouseUp { x: -5.0, y: 30.0, .. })); // (outside: captured)
         assert!(matches!(mouse[3], Event::Wheel { x: 7.0, y: 8.0, dx: 0.0, dy: 0.5, .. }), "{:?}", mouse[3]);
         assert!(matches!(mouse[4], Event::Wheel { dx: -1.0, dy: 0.0, .. }));
+        // Another window takes the mouse from a press (Windows' WM_CAPTURECHANGED, the platform's hidden window
+        // capturing it here): the press is called off; the release Windows then sends is left out. The window taking
+        // it again itself, or letting it go after its release, calls nothing off.
+        let pressed = |e: &Event| matches!(e, Event::MouseDown { .. } | Event::MouseUp { .. } | Event::MouseCancel);
+        let presses = |shared: &Rc<Shared>| -> Vec<Event> {
+            events(shared, WindowId::MAIN).into_iter().filter(|e| pressed(e)).collect()
+        };
+        hwnd.send(wm::WM_LBUTTONDOWN, 1, at(10, 20));
+        hwnd.send(wm::WM_CAPTURECHANGED, 0, hwnd.value());
+        shared.helper.get().capture();
+        hwnd.send(wm::WM_LBUTTONUP, 0, at(12, 20));
+        sys::release_capture();
+        let got = presses(&shared);
+        assert!(matches!(got[..], [Event::MouseDown { button: MouseButton::Left, .. }, Event::MouseCancel]), "{got:?}");
+        hwnd.send(wm::WM_RBUTTONDOWN, 2, at(10, 20));
+        hwnd.send(wm::WM_RBUTTONUP, 0, at(10, 20));
+        let got = presses(&shared);
+        assert!(
+            matches!(
+                got[..],
+                [
+                    Event::MouseDown { button: MouseButton::Right, .. },
+                    Event::MouseUp { button: MouseButton::Right, .. }
+                ]
+            ),
+            "{got:?}"
+        );
         // Minimized and restored, maximized: as Windows says, the placement with it.
         hwnd.show(wm::SW_MINIMIZE);
         assert!(events(&shared, WindowId::MAIN).contains(&Event::Minimized));

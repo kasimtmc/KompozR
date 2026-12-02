@@ -570,6 +570,11 @@ pub fn headless_windows(
 
 /// The app on the headless platform, until it quits: what the program returns.
 pub fn run_headless(config: &AppConfig, content: AppContent) -> ExitCode {
+    // (No media engine here: the same pictures on every machine, whatever it has installed. A test that plays sets
+    // its own engine, kompoz_media_engine::test_engine's, which this leaves alone.)
+    if !kompoz_media_engine::engine::has_playback_engine_factory() {
+        crate::media_pending::install();
+    }
     let platform = HeadlessPlatform::new();
     let queue = platform.queue();
     let mut windows = headless_windows(platform, config, &content);

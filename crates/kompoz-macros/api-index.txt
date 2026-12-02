@@ -111,8 +111,10 @@ kompoz-material3/containers kompozable AssistChipSample - crates/kompoz-material
 * kompozable AsyncImage rrddddddddddddd crates/kompoz-coil/src/compose.rs
 * super AsyncImagePainter - Painter
 * kompozable AsyncImageWith rrrddddddddd crates/kompoz-coil/src/compose.rs
+* fn AudioMode dd crates/kompoz-media-engine/src/types.rs
 * super AutoCloseable - KtClassOf
 * super AutoSizeStepBased - TextAutoSize
+* kompozable AutoUpdatingSubtitleDisplay rrrddd crates/kompoz-media-player/src/subtitle.rs
 * super AwaitFirstLayoutElement - ModifierNodeElement
 * super AwaitFirstLayoutNode - LayoutAwareModifierNode
 * super AwaitFirstLayoutNode - ModifierNode
@@ -278,6 +280,7 @@ kompoz-material3/button_groups kompozable ButtonGroupWithCustomItemSample - crat
 * super ByInstance - Key
 * super ByValue - Key
 kompoz-material3-adaptive-navigation-suite/navigation_suite kompozable ByValueItems rr crates/kompoz-material3-adaptive-navigation-suite/tests/navigation_suite.rs
+* fn CacheConfig dd crates/kompoz-media-engine/src/types.rs
 * super CacheDrawModifierNode - DrawModifierNode
 * super CacheDrawModifierNode - ModifierNode
 * super CacheDrawModifierNode - ObserverModifierNode
@@ -405,6 +408,7 @@ kompoz-runtime/subcomposition kompozable Column rr crates/kompoz-runtime/tests/c
 * super ComponentRectPositionProvider - PopupPositionProvider
 * super ComposeLifecycleOwner - LifecycleOwner
 * super ComposeNavigationEventDispatcherOwner - NavigationEventDispatcherOwner
+* kompozable ComposeSubtitleLayer rrrrrddd crates/kompoz-media-player/src/subtitle.rs
 * super CompositionLocalConsumerModifierNode - KtClassOf
 * super ComputeScaleFactor - KtClassOf
 * fn Constraints dddd crates/kompoz-graphics/src/constraints.rs
@@ -460,6 +464,7 @@ kompoz-platform/wayland_display kompozable Counter - crates/kompoz-platform/test
 kompoz-runtime/macros kompozable Counter - crates/kompoz-runtime/tests/macros.rs
 kompoz-navigation/nav_host kompozable CounterView r crates/kompoz-navigation/tests/nav_host.rs
 kompoz-runtime/runtime kompozable CounterView r crates/kompoz-runtime/tests/runtime.rs
+guide-examples/tools kompozable CountsPreview r docs/guide/examples/rs/tools/preview.rs
 * super CovariantBackStack - BackStackList
 * kompozable Crossfade rdddr crates/kompoz-animation/src/crossfade.rs
 * method Crossfade dddr crates/kompoz-animation/src/crossfade.rs Transition
@@ -559,6 +564,7 @@ kompoz-material3/date_picker kompozable DateRangePickerSample - crates/kompoz-ma
 * super DefaultTooltipCaretShape - Shape
 * super DefaultTransformScope - TransformScope
 * super DefaultTransformableState - TransformableState
+* super DefaultVideoPlayerState - VideoPlayerState
 * super DefaultViewModelProviderFactory - ViewModelProviderFactory
 * method DeferredAnimatedContent dddddr crates/kompoz-animation/src/animated_content.rs DeferredTransition
 * method DeferredAnimatedVisibility rddddr crates/kompoz-animation/src/animated_visibility.rs DeferredTransition
@@ -751,6 +757,7 @@ kompoz-material3/top_app_bars kompozable EnterAlwaysTopAppBarWithReverseScrollin
 * super EnumNullableNavType - NavTypeImpl
 kompoz-runtime/macros kompozable Equal rr crates/kompoz-runtime/tests/macros.rs
 * super EqualWeightContentMeasurePolicy - MeasurePolicy
+* fn EqualizerBand rr crates/kompoz-media-engine/src/types.rs
 kompoz-material3/bottom_app_bars kompozable ExitAlwaysBottomAppBar - crates/kompoz-material3/tests/bottom_app_bars.rs
 kompoz-material3/bottom_app_bars kompozable ExitAlwaysBottomAppBarFixed - crates/kompoz-material3/tests/bottom_app_bars.rs
 kompoz-material3/bottom_app_bars kompozable ExitAlwaysBottomAppBarFixedVibrant - crates/kompoz-material3/tests/bottom_app_bars.rs
@@ -802,6 +809,7 @@ kompoz-material3/buttons kompozable FabTip r crates/kompoz-material3/tests/butto
 * kompozable FadeInFadeOutWithScale rdr crates/kompoz-material3/src/snackbar_host.rs
 kompoz-material3/navigation_transitions kompozable FadeThroughTransitionSample - crates/kompoz-material3/tests/navigation_transitions.rs
 kompoz-material3/carousel kompozable FadingHorizontalMultiBrowseCarouselSample - crates/kompoz-material3/tests/carousel.rs
+* super FailedSession - PlaybackSession
 * super FakeBackend - FontBackend
 * super FakeFontFamilyResolver - FontFamilyResolver
 kompoz-material3/tabs kompozable FancyAnimatedIndicatorWithModifier rrd crates/kompoz-material3/tests/tabs.rs
@@ -850,6 +858,7 @@ kompoz-material3/containers kompozable FilterChipWithTrailingIconSample - crates
 * kompozable FilterChipWithoutArrangement rrrddddddddd crates/kompoz-material3/src/chip.rs
 * super FilterText - KtClassOf
 * super FiniteAnimationSpec - AnimationSpec
+kompoz-preview/previews kompozable FirstSteps r crates/kompoz-preview/tests/previews.rs
 kompoz-ui/draw kompozable Fixed - crates/kompoz-ui/tests/draw.rs
 * super FixedCountSubcomposeSlotReusePolicy - SubcomposeSlotReusePolicy
 * super FixedSize - PlaceTarget
@@ -933,6 +942,7 @@ kompoz-runtime/macros kompozable Forwarding rr crates/kompoz-runtime/tests/macro
 * kompozable FrozenBackdrop rr crates/kompoz-datatable/src/lib.rs
 guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform/dragdrop.rs
 * super FullScreenAnimatedShape - Shape
+* kompozable FullScreenLayout rrr crates/kompoz-media-player/src/surface.rs
 * kompozable FullScreenSearchBarLayout rrrrrrrrrrrr crates/kompoz-material3/src/search_bar.rs
 kompoz-material3/search_bar kompozable FullScreenSearchBarScaffoldSample - crates/kompoz-material3/tests/search_bar.rs
 kompoz-ui/tree kompozable GapLeaf - crates/kompoz-ui/tests/tree.rs
@@ -1370,6 +1380,7 @@ kompoz-material3/controls kompozable LogPresses rr crates/kompoz-material3/tests
 * super LookaheadScopeImpl - LookaheadScope
 kompoz-material3/floating_toolbar kompozable LoremColumn r crates/kompoz-material3/tests/floating_toolbar.rs
 * super LoremIpsum - PreviewParameterProvider
+kompoz-preview/previews kompozable LoremPreview r crates/kompoz-preview/tests/previews.rs
 * super MagnifierElement - ModifierNodeElement
 * super MagnifierNode - DrawModifierNode
 * super MagnifierNode - GlobalPositionAwareModifierNode
@@ -1406,6 +1417,8 @@ guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/
 * super Measurable - IntrinsicMeasurable
 * super MeasurePolicy - KtClassOf
 * super MeasureScope - Density
+* fn MediaItem rdddd crates/kompoz-media-engine/src/types.rs
+* fn MediaTrack rrdddddd crates/kompoz-media-engine/src/types.rs
 * kompozable MediumExtendedFloatingActionButton rddddddr crates/kompoz-material3/src/floating_action_button.rs
 * kompozable MediumFlexibleTopAppBar rdddddddddd crates/kompoz-material3/src/app_bar.rs
 kompoz-material3/top_app_bars kompozable MediumFlexibleTopAppBarWithSubtitleAndCenterAligned - crates/kompoz-material3/tests/top_app_bars.rs
@@ -1796,11 +1809,13 @@ kompoz-material3/top_app_bars kompozable PlainMenuButton - crates/kompoz-materia
 * super PlainTooltipPositionProvider - PopupPositionProvider
 kompoz-material3/snackbars_tooltips kompozable PlainTooltipSampleOf rr crates/kompoz-material3/tests/snackbars_tooltips.rs
 kompoz-material3/snackbars_tooltips kompozable PlainTooltipWithManualInvocationSample - crates/kompoz-material3/tests/snackbars_tooltips.rs
+* super PlatformFile - PlatformFileUri
 * super PlatformFile - WriteSource
 * super PlatformTextInputInterceptor - KtClassOf
 * super PlatformTextInputModifierNode - ModifierNode
 * super PlatformTextInputService - KtClassOf
 * super PlatformTextToolbar - TextToolbar
+* fn PlaybackStats ddd crates/kompoz-media-engine/src/types.rs
 kompoz-platform/dbus kompozable Plus r crates/kompoz-platform/tests/dbus.rs
 * super PointTransformer - KtClassOf
 * super PointerEvent - PointerEventTransforms
@@ -1827,8 +1842,11 @@ kompoz-material3-adaptive/samples kompozable PreferredSizeModifierInProportionSa
 * super PreferredWidthNode - ModifierNode
 * super PreferredWidthNode - ParentDataModifierNode
 kompoz-material3/slider kompozable PressedAndDragged r crates/kompoz-material3/tests/slider.rs
+* super Preview - PreviewEntry
 * kompozable PreviewContent rr crates/kompoz-preview/src/content.rs
 * super PreviewParameterProvider - KtClassOf
+* fn PreviewableVideoPlayerState dddddddddddddddddddddddddd crates/kompoz-media-player/src/state.rs
+* super PreviewableVideoPlayerState - VideoPlayerState
 kompoz-material3/tabs kompozable PrimaryIconTabs - crates/kompoz-material3/tests/tabs.rs
 * method PrimaryIndicator ddddd crates/kompoz-material3/src/tab_row.rs TabRowDefaults
 * kompozable PrimaryScrollableTabRow rddddddddr crates/kompoz-material3/src/tab_row.rs
@@ -2353,6 +2371,7 @@ kompoz-material3/text_field_halves kompozable Steady rr crates/kompoz-material3/
 * kompozable StepButton rrrr crates/kompoz-material3/src/number_field.rs
 * kompozable StepIndicator rrrrrrr crates/kompoz-kotstep/src/lib.rs
 * kompozable StepItem rrrrrrr crates/kompoz-kotstep/src/lib.rs
+kompoz-preview/previews kompozable StepPreview rd crates/kompoz-preview/tests/previews.rs
 * fn StepStyle dddddd crates/kompoz-kotstep/src/lib.rs
 guide-examples/state kompozable Stepper rr docs/guide/examples/rs/state/hoisting.rs
 * super StickyHeaderBringIntoViewSpec - BringIntoViewSpec
@@ -2412,6 +2431,10 @@ kompoz-foundation/text_field_value kompozable StringField rr crates/kompoz-found
 * super SubcomposeMeasurePolicy - MeasurePolicy
 * super SubcomposeMeasureScope - MeasureScope
 * super SubcomposeSlotReusePolicy - KtClassOf
+* fn SubtitleCue rrr crates/kompoz-media-player/src/subtitle.rs
+* fn SubtitleCueList d crates/kompoz-media-player/src/subtitle.rs
+* kompozable SubtitleDisplay rrddd crates/kompoz-media-player/src/subtitle.rs
+* fn SubtitleTrack rrr crates/kompoz-media-player/src/subtitle.rs
 * super SuggestedTargetPage - PagerSnapDistanceCalculator
 * kompozable SuggestionChip rrdddddddddd crates/kompoz-material3/src/chip.rs
 kompoz-material3/containers kompozable SuggestionChipSample - crates/kompoz-material3/tests/containers.rs
@@ -2467,6 +2490,8 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * super TargetBasedAnimation - Animation
 * super TargetedFlingBehavior - FlingBehavior
 guide-examples/kotlin_syntax kompozable TaskList rr docs/guide/examples/rs/kotlin_syntax/tasks.rs
+* super TestEngine - PlaybackEngine
+* super TestSession - PlaybackSession
 * super TestTagElement - ModifierNodeElement
 * super TestTagNode - ModifierNode
 * super TestTagNode - SemanticsModifierNode
@@ -2625,6 +2650,7 @@ kompoz-runtime/macros fn Ticker dd crates/kompoz-runtime/tests/macros.rs dyn Tic
 * kompozable TimeScroll rrdd crates/kompoz-material3/src/time_picker.rs
 * kompozable TimeScrollImpl rrrrr crates/kompoz-material3/src/time_picker.rs
 * kompozable TimeSelector rrrrrrrr crates/kompoz-material3/src/time_picker.rs
+* fn TimedMetadata rrrrrr crates/kompoz-media-engine/src/types.rs
 * kompozable TintProducerIcon rrrd crates/kompoz-material3/src/icon.rs
 kompoz-runtime/runtime kompozable TintReader - crates/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable TintedContent - crates/kompoz-runtime/tests/runtime.rs
@@ -2726,6 +2752,7 @@ kompoz-platform/x11_windows kompozable TwoWindows - crates/kompoz-platform/tests
 * fn Typography dddddddddddddddddddddddddddddd crates/kompoz-material3/src/typography.rs
 * super UUID - RouteValue
 * super UUID - Saveable
+* super UnavailableEngine - PlaybackEngine
 kompoz-foundation/text_input kompozable UndoStatus r crates/kompoz-foundation/tests/text_input.rs
 * super Unequal - Key
 * super UnionInsetsConsumingElement - ModifierNodeElement
@@ -2804,6 +2831,12 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * kompozable VibrantTimePickerCustomLayout rr crates/kompoz-material3/src/time_picker_dialog.rs
 * kompozable VibrantTimePickerDialog rrddddddr crates/kompoz-material3/src/time_picker_dialog.rs
 * kompozable VibrantTimePickerDialogLayout rrrrrrr crates/kompoz-material3/src/time_picker_dialog.rs
+* kompozable VideoFrames rr crates/kompoz-media-player/src/surface.rs
+* fn VideoMetadata ddddddddd crates/kompoz-media-engine/src/metadata.rs
+* super VideoPlayerState - KtClassOf
+* kompozable VideoPlayerSurface rddd crates/kompoz-media-player/src/surface.rs
+* kompozable VideoPlayerSurfacePreview rrr crates/kompoz-media-player/src/surface.rs
+* kompozable VideoSurfaceLayout rrrrr crates/kompoz-media-player/src/surface.rs
 * super ViewModel - KtClassOf
 * super ViewModelExtensions - ViewModel
 * super ViewModelProviderFactory - KtClassOf
@@ -3108,6 +3141,7 @@ kompoz-runtime/macros method cell rd crates/kompoz-runtime/tests/macros.rs Grid
 * method copy dddddddd crates/kompoz-material3/src/chip.rs ChipColors
 * method copy dddddddd crates/kompoz-material3/src/navigation_item.rs NavigationItemColors
 * method copy dddddddd crates/kompoz-material3/src/shapes.rs Shapes
+* method copy ddddddddd crates/kompoz-media-engine/src/metadata.rs VideoMetadata
 * method copy ddddddddd crates/kompoz-text/src/paragraph_style.rs ParagraphStyle
 * method copy dddddddddd crates/kompoz-material3/src/slider/defaults.rs SliderColors
 * method copy dddddddddddd crates/kompoz-material3/src/menu.rs MenuItemColors
@@ -3131,6 +3165,8 @@ kompoz-runtime/macros method copy dddd crates/kompoz-runtime/tests/macros.rs Col
 * method copy_with_headline_color ddddddddd crates/kompoz-material3/src/list_item_defaults.rs ListItemColors
 * method create_child_transition dr crates/kompoz-animation/src/transition.rs Transition
 * method create_deferred_animation rd crates/kompoz-animation/src/transition.rs Transition
+* fn create_media_playback_state ddd crates/kompoz-media-engine/src/state.rs
+* fn create_video_player_state dd crates/kompoz-media-player/src/state.rs
 * kompozable current_window_adaptive_info d crates/kompoz-material3-adaptive/src/window_adaptive_info.rs
 * kompozable current_window_adaptive_info_v2 - crates/kompoz-material3-adaptive/src/window_adaptive_info.rs
 * kompozable current_window_dp_size - crates/kompoz-material3-adaptive/src/window_adaptive_info.rs
@@ -3354,6 +3390,7 @@ kompoz-material3-adaptive/samples kompozable levitate_as_dialog_sample - crates/
 * method load_html rdddd crates/kompoz-webview/src/navigator.rs WebViewNavigator
 * method load_html_file rd crates/kompoz-webview/src/navigator.rs WebViewNavigator
 * method load_url rd crates/kompoz-webview/src/navigator.rs WebViewNavigator
+* fn load_video_thumbnail rrdd crates/kompoz-media-player/src/thumbnail.rs
 * method local_lookahead_position_of rdd crates/kompoz-ui/src/layout/coordinates.rs LayoutCoordinates
 * method long_click dd crates/kompoz-test/src/input.rs MouseInjectionScope
 * method long_click dd crates/kompoz-test/src/input.rs TouchInjectionScope
@@ -3404,6 +3441,14 @@ kompoz-runtime/macros method of_static R crates/kompoz-runtime/tests/macros.rs I
 * method on_node_with_text rddd crates/kompoz-test/src/lib.rs KompozTestRule
 * method on_pointer_event rdr crates/kompoz-ui/src/input/on_pointer_event.rs Modifier
 * method on_visibility_changed dddr crates/kompoz-ui/src/layout/visibility.rs Modifier
+* method open_asset rd crates/kompoz-media-engine/src/state.rs MediaPlaybackState
+* method open_asset rd crates/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls
+* method open_file rd crates/kompoz-media-engine/src/state.rs MediaPlaybackState
+* method open_file rd crates/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls
+* method open_uri rd crates/kompoz-media-engine/src/state.rs MediaPlaybackState
+* method open_uri rd crates/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls
+* method open_uri_with_headers rrd crates/kompoz-media-engine/src/state.rs MediaPlaybackState
+* method open_uri_with_headers rrd crates/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls
 * method outlined_button_border d crates/kompoz-material3/src/button.rs ButtonDefaults
 * method outlined_button_colors dddd crates/kompoz-material3/src/button.rs ButtonDefaults
 * method outlined_card_border d crates/kompoz-material3/src/card.rs CardDefaults
@@ -3626,6 +3671,7 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_updated_style_state rd crates/kompoz-foundation/src/style/state.rs
 * kompozable remember_vector_painter r crates/kompoz-ui/src/draw/painter.rs
 * kompozable remember_vector_painter_content rrddddddr crates/kompoz-ui/src/draw/vector.rs
+* kompozable remember_video_player_state dd crates/kompoz-media-player/src/state.rs
 * kompozable remember_view_model_store_nav_entry_decorator d crates/kompoz-navigation3/src/viewmodel.rs
 * kompozable remember_view_model_store_nav_entry_decorator_of r crates/kompoz-navigation3/src/viewmodel.rs
 * kompozable remember_view_model_store_nav_entry_decorator_removing dd crates/kompoz-navigation3/src/viewmodel.rs
@@ -3705,6 +3751,8 @@ kompoz-runtime/macros fn scaled rdd crates/kompoz-runtime/tests/macros.rs
 * method set_alpha rrd crates/kompoz-colorpicker/src/controller.rs ColorPickerController
 * method set_brightness rrd crates/kompoz-colorpicker/src/controller.rs ColorPickerController
 * method set_hue rrd crates/kompoz-colorpicker/src/controller.rs ColorPickerController
+* method set_playlist rdd crates/kompoz-media-engine/src/state.rs MediaPlaybackState
+* method set_playlist rdd crates/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls
 * method set_progress dr crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method set_saturation rrd crates/kompoz-colorpicker/src/controller.rs ColorPickerController
 * method set_selection dr crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration

@@ -57,6 +57,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     }
     // (The WebView's engine: an iframe over the canvas.)
     super::webview::install();
+    // (The media player's engine: a <video> element's comes with stage 17's V4; until then opening says so.)
+    crate::media_pending::install();
     // (FileKit's picked files and downloads: the page's.)
     super::filekit::install();
     let canvas = kompoz_web::page_object("kompoz.canvas");

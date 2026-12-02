@@ -14,6 +14,8 @@ package guide.tools
 
 import plyg.kompozr.material3.*
 import plyg.kompozr.preview.Preview
+import plyg.kompozr.preview.PreviewParameter
+import plyg.kompozr.preview.PreviewParameterProvider
 import plyg.kompozr.runtime.*
 
 @Kompozable
@@ -32,6 +34,17 @@ fun BadgePreview() {
 @Kompozable
 fun ManyBadgePreview() {
     MaterialTheme { Badge(count = 120) }
+}
+
+// One preview for each value a provider gives: "CountsPreview (count 0)", "CountsPreview (count 1)", …
+class CountProvider : PreviewParameterProvider<Int> {
+    override val values = listOf(0, 7, 120)
+}
+
+@Preview
+@Kompozable
+fun CountsPreview(@PreviewParameter(CountProvider::class) count: Int) {
+    MaterialTheme { Badge(count = count) }
 }
 ```
 
@@ -56,9 +69,25 @@ pub fn BadgePreview() {
 pub fn ManyBadgePreview() {
     MaterialTheme(content = || Badge(120));
 }
+
+// One preview for each value a provider gives: "CountsPreview (count 0)", "CountsPreview (count 1)", …
+#[derive(Default)]
+pub struct CountProvider;
+
+impl PreviewParameterProvider<i32> for CountProvider {
+    fn values(&self) -> Vec<i32> {
+        vec![0, 7, 120]
+    }
+}
+
+#[preview]
+#[kompozable]
+pub fn CountsPreview(#[preview_parameter(CountProvider)] count: i32) {
+    MaterialTheme(content = move || Badge(count));
+}
 ```
 
-Düzenleyiciler bir kaynağın önizlemelerini her kaydedişte çizer; `cargo xtask preview -p <paket>` onları sayar ve birini pencerede açar, `KOMPOZ_PREVIEW=BadgePreview cargo run` uygulamanın yerine birini gösterir. Bütün başvuru: [önizlemeler](../../reference/tr/previews.md).
+`@PreviewParameter` (`#[preview_parameter]`) ile işaretli bir parametre değerlerini bir sağlayıcıdan alır ve her değer, Android Studio'nun adlandırdığı gibi adlandırılan ayrı bir önizlemedir. Düzenleyiciler bir kaynağın önizlemelerini her kaydedişte çizer; `cargo xtask preview -p <paket>` onları sayar ve birini pencerede açar, `KOMPOZ_PREVIEW=BadgePreview cargo run` uygulamanın yerine birini gösterir. Bütün başvuru: [önizlemeler](../../reference/tr/previews.md).
 
 ## Düzenleyiciler
 

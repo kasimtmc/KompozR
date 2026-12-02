@@ -31,6 +31,22 @@ class KompozRPreviewsTest {
     }
 
     @Test
+    fun `a provider's values (@PreviewParameter) are each a preview, on its function's line`() {
+        val model = KompozRPreviewModel()
+        val uri = "file:///w/src/users.rs"
+        fun value(name: String, index: Int) = PreviewItem(
+            "app::UserPreview[$index]", name, 20, "/w/target/kompoz-previews/app/users/app.UserPreview.0.$index.png",
+            315, 210, null,
+        )
+        model.update(uri, "done", listOf(value("UserPreview (First)", 0), value("UserPreview (user 1)", 1)), null)
+        val shown = model.get(uri)!!.previews
+        assertEquals(listOf("UserPreview (First)", "UserPreview (user 1)"), shown.map { it.name })
+        assertEquals(listOf("app::UserPreview[0]", "app::UserPreview[1]"), shown.map { it.id })
+        assertEquals(listOf(20, 20), shown.map { it.line })
+        assertNull(KompozRPreviewModel.status(model.get(uri)))
+    }
+
+    @Test
     fun `what went wrong, and no previews, are said`() {
         val model = KompozRPreviewModel()
         model.update("a", "done", emptyList(), "error[E0308]: mismatched types")

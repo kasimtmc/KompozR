@@ -126,7 +126,8 @@ pub fn kompozable(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// Compose's `@Preview`: the function shown on its own with this configuration (kompoz-preview's docs say what it
-/// takes and does). Repeatable.
+/// takes and does). Repeatable. A parameter marked `#[preview_parameter(Provider, limit = n)]` (Compose's
+/// `@PreviewParameter`) takes a provider's values, a preview each.
 #[proc_macro_attribute]
 pub fn preview(attr: TokenStream, item: TokenStream) -> TokenStream {
     preview::expand("preview", attr.into(), item.into()).unwrap_or_else(|e| e.to_compile_error()).into()

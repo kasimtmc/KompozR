@@ -143,8 +143,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
     okunur, `SimpleDateFormat()` yoktur.
   - Android dışında Android'in arayüzleri: `Build.VERSION.SDK_INT` 36'dır, aygıtın adları `Build.UNKNOWN`'dur,
     uygulama tek bir etkinliktir.
-  - Android kaynak kimlikleri bir `Res`'in kendi kimlikleridir; web'de bir kimlik ancak `Res`'i ilk kez
-    kullanıldıktan sonra çözülür.
+  - Android kaynak kimlikleri bir `Res`'in kendi kimlikleridir.
   - Bir üye özelliğin `saved { }` anahtarı, sınıfın yalın adı ile özelliğin adıdır.
 
 ## WebView
@@ -162,6 +161,25 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Windows'ta sayfanın klavyesi ve giriş yöntemleri WebView2'nin kendisinindir.
 - Windows ve macOS WebView'ları yalnızca sürekli tümleştirmede çalıştı (wine'da WebView2 yok); Android'de imlecin
   üstte gezinmesi ve imleç biçimi yalnızca öykünücüde denendi.
+
+## Video oynatıcı
+
+- Linux'un motoru GStreamer'dır (`playbin3` ile 1.22 ya da sonrası; yaygın biçimler için gst-plugins-base ve -good,
+  H.264 ve ötekiler için gst-libav ya da -bad), çalışırken yüklenir: yoksa bir ortam açmak bunu söyleyen bir hatayla
+  biter. Android (Media3), Windows (Media Foundation), macOS (AVFoundation) ve web (`<video>`) motorları henüz yok:
+  onlarda bir ortam açmak, gelecek olanı adıyla anan bir hatayla biter.
+- Linux'ta kareler çizilmeden önce RGBA'ya çevrilir ve işlemcide bir kez kopyalanır (çözücünün DMA-BUF'ları henüz
+  doğrudan GPU'ya alınmıyor): 4K bir video gerektiğinden pahalıdır.
+- Ses efektleri (`loudnessGainDb`, `equalizer`), uyarlanabilir akışların türleri (HLS ve DASH video izleri), zamanlı
+  üst veri (ID3, DASH olayları), çevrimdışı indirmeler (`MediaDownloads`), sistemin ortam denetimleri ve
+  resim içinde resim henüz yok: ayarlar saklanır ve görmezden gelinir, izlerde tek bir video izi listelenir.
+- Linux'ta duraklatılmışken seçilen bir ses ya da altyazı izi oynatma sürünce değişir (GStreamer'ın `playbin3`'ü
+  duraklatılmış bir akışı değiştiremez).
+- Tam ekran uygulamanın penceresini kaplar (üstünde bir iletişim kutusu), ekranı değil.
+- Ortam oynatan bir Kotlin dosyası oynatıcının `RepeatMode`'unu Rust modülünde adıyla alır (`use
+  kompoz::media_engine::RepeatMode;`): ön yüklemedeki `RepeatMode` animasyonlarınkidir. `VideoPlayerState`'in
+  eşlik nesnesinin sabitleri paketin `MIN_PLAYBACK_SPEED` ve `MAX_PLAYBACK_SPEED`'idir (Rust'ın bir arayüzünde
+  nesne olarak kullanıldığında sabit olmaz).
 
 ## Dosya pencereleri
 
@@ -191,6 +209,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## 0.1.0'dan sonrası için planlanan
 
-- Bir video oynatıcı, bir sonraki sürümün ilk paketi olarak: her platformda kendi motoru (Linux'ta GStreamer,
-  Android'de Media3, Windows'ta Media Foundation, macOS'ta AVFoundation, web'de `<video>`), SRT ve WebVTT
-  altyazılarıyla.
+- Video oynatıcının öteki motorları (Android'de Media3, Windows'ta Media Foundation, macOS'ta AVFoundation, web'de
+  `<video>`), ses efektleri ve Nucleus'un öteki ortam modülleri (HLS, DASH, Smooth Streaming, indirmeler, ortam
+  oturumları, ses oynatıcı).

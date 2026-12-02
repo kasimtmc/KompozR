@@ -19,11 +19,26 @@ fn registered(module: &str, few: impl Content + 'static, many: impl Content + 's
     // (by name: a .kt file's previews all have the line of its kompoz_file!)
     entries.sort_by_key(|p| p.function);
     let names: Vec<_> = entries.iter().map(|p| (p.function, p.name)).collect();
-    assert_eq!(names, [("BadgePreview", "Few"), ("ManyBadgePreview", "Many")], "{module}");
+    assert_eq!(
+        names,
+        [
+            ("BadgePreview", "Few"),
+            ("CountsPreview", ""),
+            ("CountsPreview", ""),
+            ("CountsPreview", ""),
+            ("ManyBadgePreview", "Many")
+        ],
+        "{module}"
+    );
     assert!(entries[0].show_background);
-    assert_eq!((entries[1].width_dp, entries[1].locale), (120, "tr"));
+    assert_eq!((entries[4].width_dp, entries[4].locale), (120, "tr"));
     KompozTestRule::new(few).on_node_with_text("3").assert_exists();
     KompozTestRule::new(many).on_node_with_text("99+").assert_exists();
+    // A provider's values: a preview each, composed with its value.
+    let counts: Vec<String> = entries[1..4].iter().map(|p| p.display_name()).collect();
+    assert_eq!(counts, ["CountsPreview (count 0)", "CountsPreview (count 1)", "CountsPreview (count 2)"]);
+    let third = entries[3];
+    KompozTestRule::new(kompozable_lambda!(move || third.compose())).on_node_with_text("99+").assert_exists();
 }
 
 fn tools_kotlin() {

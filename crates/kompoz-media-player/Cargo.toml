@@ -1,0 +1,31 @@
+[package]
+name = "kompoz-media-player"
+description = "KompozR's video player (Nucleus's media-player, ComposeMediaPlayer's successor: VideoPlayerState, VideoPlayerSurface, playlists, tracks, SRT and WebVTT subtitles drawn over the picture, fullscreen, thumbnails) over kompoz-media-engine's playback"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../kompoz-coroutines" }
+kompoz-filekit = { path = "../kompoz-filekit" }
+kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-media-engine = { path = "../kompoz-media-engine" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-text = { path = "../kompoz-text" }
+kompoz-ui = { path = "../kompoz-ui" }
+
+[dev-dependencies]
+kompoz-test = { path = "../kompoz-test" }
+
+# Nucleus's media-player tests (VideoPlayerStateTest, VideoPlayerSurfaceTest, SrtParserTest, WebVttParserTest,
+# SubtitleTrackTest, VideoPlayerErrorTest, VideoMetadataTest) and KompozR's own of the surface: its frames drawn
+# with each content scale, the subtitles and cues over them, the overlay, fullscreen, thumbnails — over the
+# scripted test engine.
+[[test]]
+name = "media_player"
+harness = false

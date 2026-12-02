@@ -1428,7 +1428,11 @@ class WebPlatform {
     // bridge, the console, links intercepted), its title, its URL as it navigates. A page of the app's own origin
     // (a srcdoc's, a same-origin URL's) has them: the scripts the engine sets are run in it as it loads, posting to
     // functions of this window's (`kompozFrame<id>`, `kompozFrameGo<id>`). The history is the frame's own list
-    // (its loads as this side saw them: back and forward load its entries again).
+    // (its loads as this side saw them: back and forward load its entries again). Each load of the engine's — a URL,
+    // HTML, a form posted, an entry loaded again by back or forward — goes into a fresh iframe (`frameFresh`), whose
+    // first navigation replaces its initial blank page: none of them adds an entry to the tab's session history, so
+    // the browser's back button stays the app's (an iframe's `src` or `srcdoc` set again pushes one each time, and
+    // the engine's own back and forward would even add more).
 
     frame(id) {
         return this.webFrames && this.webFrames.get(id);
@@ -1444,12 +1448,39 @@ class WebPlatform {
         iframe.setAttribute("allowfullscreen", "");
         box.appendChild(iframe);
         document.body.appendChild(box);
-        const f = { box, iframe, entries: [], index: -1, going: null, scripts: {}, intercept: false };
+        const f = { id, box, iframe, entries: [], index: -1, going: null, scripts: {}, intercept: false };
         this.webFrames.set(id, f);
         window[`kompozFrame${id}`] = (text) => this.record("webview", id, "message", encoded(String(text)));
         window[`kompozFrameGo${id}`] = (url) => this.record("webview", id, "navigate", encoded(String(url)));
-        iframe.addEventListener("load", () => this.frameLoaded(id));
+        this.frameWatch(f, iframe);
         return 1;
+    }
+
+    // An iframe's loads, and the user putting the keyboard into its page — a press there, which the browser gives
+    // the iframe, not the canvas (the iframe element focused as its page takes the focus, whatever its origin) —
+    // told; the engine's own focusing of it (`frameGo` 4) not.
+    frameWatch(f, iframe) {
+        iframe.addEventListener("load", () => this.frameLoaded(f.id, iframe));
+        iframe.addEventListener("focus", () => {
+            if (!f.focusing && iframe === f.iframe) this.record("webview", f.id, "pressed");
+        });
+    }
+
+    // A fresh iframe in place of the frame's, as it was set up (its name, style, sandbox, …), for a load of the
+    // engine's: `load(iframe)` gives it what to show before it is in the page (a form's target is put in first, its
+    // blank page's load not told). Its first navigation replaces its blank page in the tab's session history.
+    frameFresh(f, load) {
+        const had = document.activeElement === f.iframe;
+        const iframe = f.iframe.cloneNode(false);
+        iframe.removeAttribute("src");
+        iframe.removeAttribute("srcdoc");
+        delete iframe.dataset.posted;
+        if (load) load(iframe);
+        f.iframe.replaceWith(iframe);
+        f.iframe = iframe;
+        this.frameWatch(f, iframe);
+        if (had) this.frameFocus(f);
+        return iframe;
     }
 
     frameDrop(id) {
@@ -1472,16 +1503,22 @@ class WebPlatform {
         }
     }
 
-    frameLoaded(id) {
+    frameLoaded(id, iframe) {
         const f = this.frame(id);
-        if (!f) return;
+        // (a frame replaced since: its loads aren't the page's)
+        if (!f || iframe !== f.iframe) return;
         const w = this.frameWindow(f);
-        let url = f.iframe.getAttribute("src") || "about:srcdoc";
+        // (where a page of another origin is: what it was given — a URL, HTML, the address a form was posted to)
+        const posted = f.iframe.dataset.posted;
+        const given = f.iframe.hasAttribute("srcdoc") ? "about:srcdoc" : f.iframe.getAttribute("src") || posted;
+        let url = given || "about:blank";
         if (w) {
             try {
                 url = w.location.href;
             } catch {}
         }
+        // (a fresh iframe's own blank page, before what it was given — a form's answer — comes)
+        if (url === "about:blank" && posted) return;
         // (an entry: its URL, and a page given as HTML its document, shown again by back and forward)
         const doc = url === "about:srcdoc" ? f.iframe.srcdoc : null;
         const here = f.entries[f.index];
@@ -1569,16 +1606,21 @@ class WebPlatform {
         if (!f) return;
         this.record("webview", id, "loading");
         if (kind === 0) {
-            f.iframe.removeAttribute("srcdoc");
-            f.iframe.src = a;
+            this.frameFresh(f, (iframe) => {
+                iframe.src = a;
+            });
         } else if (kind === 1) {
-            f.iframe.removeAttribute("src");
-            f.iframe.srcdoc = b ? `<base href="${b.replace(/"/g, "&quot;")}">${a}` : a;
+            this.frameFresh(f, (iframe) => {
+                iframe.srcdoc = b ? `<base href="${b.replace(/"/g, "&quot;")}">${a}` : a;
+            });
         } else {
+            const iframe = this.frameFresh(f, (fresh) => {
+                fresh.dataset.posted = a;
+            });
             const form = document.createElement("form");
             form.method = "post";
             form.action = a;
-            form.target = f.iframe.name;
+            form.target = iframe.name;
             form.style.display = "none";
             for (const field of b.split("&").filter((x) => x)) {
                 const eq = field.indexOf("=");
@@ -1606,13 +1648,10 @@ class WebPlatform {
             f.going = to;
             this.record("webview", id, "loading");
             const entry = f.entries[to];
-            if (entry.doc !== null) {
-                f.iframe.removeAttribute("src");
-                f.iframe.srcdoc = entry.doc;
-            } else {
-                f.iframe.removeAttribute("srcdoc");
-                f.iframe.src = entry.url;
-            }
+            this.frameFresh(f, (iframe) => {
+                if (entry.doc !== null) iframe.srcdoc = entry.doc;
+                else iframe.src = entry.url;
+            });
         } else if (what === 2) {
             this.record("webview", id, "loading");
             if (w) w.location.reload();
@@ -1620,9 +1659,19 @@ class WebPlatform {
         } else if (what === 3) {
             if (w) w.stop();
         } else if (what === 4) {
-            f.iframe.focus();
+            this.frameFocus(f);
         } else if (what === 5) {
             f.iframe.blur();
+        }
+    }
+
+    // The keyboard given to the page by the engine (not a press of the user's: not told back).
+    frameFocus(f) {
+        f.focusing = true;
+        try {
+            f.iframe.focus();
+        } finally {
+            f.focusing = false;
         }
     }
 

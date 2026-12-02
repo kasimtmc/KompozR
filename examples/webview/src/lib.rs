@@ -111,6 +111,13 @@ async fn steps(
     .await?;
     until("the bridge's answer", title("cb:Kompoz: merhaba")).await?;
     say("the JS bridge both ways");
+    // (on the web: the tab's session history as the engine's loads, back and forward begin — they add nothing to it,
+    // the browser's back button staying the app's)
+    let tab_history = if cfg!(target_family = "wasm") {
+        Some(evaluate(&navigator, "window.parent.history.length").await?)
+    } else {
+        None
+    };
     // (a second page: on the web an HTML document of the iframe's own, which its history keeps; elsewhere a `data:`
     // URL, a navigation the engine's history keeps — WebKit keeps none of a page given as HTML)
     if cfg!(target_family = "wasm") {
@@ -127,6 +134,12 @@ async fn steps(
     until("history forward", || navigator.can_go_forward()).await?;
     navigator.navigate_forward();
     until("the second page again", title("Iki")).await?;
+    if let Some(before) = tab_history {
+        let after = evaluate(&navigator, "window.parent.history.length").await?;
+        if after != before {
+            return Err(format!("the engine's loads added to the tab's history: {before} entries, then {after}"));
+        }
+    }
     say("back and forward");
     let cookies = state.cookie_manager();
     cookies.set_cookie("https://kompoz.test", Cookie::new("tema", "koyu")).await;

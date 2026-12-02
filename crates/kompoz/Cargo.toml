@@ -74,6 +74,9 @@ kompoz-ui = { path = "../kompoz-ui" }
 kompoz-webview = { path = "../kompoz-webview" }
 # (stage 16: vinceglb's FileKit: file dialogs, PlatformFile)
 kompoz-filekit = { path = "../kompoz-filekit" }
+# (stage 17: Nucleus's media-engine and media-player: playback, the video player)
+kompoz-media-engine = { path = "../kompoz-media-engine" }
+kompoz-media-player = { path = "../kompoz-media-player" }
 
 [dev-dependencies]
 # (its own tests use `kompoz::test`)
@@ -455,6 +458,13 @@ harness = false
 # coroutine API, a file's text and bytes), over a file dialog of the test's.
 [[test]]
 name = "kotlin_filekit"
+harness = false
+
+# (stage 17) The video player in Kotlin's syntax, as Nucleus's media-player is written (rememberVideoPlayerState,
+# VideoPlayerSurface with an overlay of controls, a playlist with previous / next, repeat and shuffle, tracks,
+# subtitles, errors), over the media engine's test engine.
+[[test]]
+name = "kotlin_media"
 harness = false
 
 [[test]]

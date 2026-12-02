@@ -49,8 +49,8 @@ rebuild of `kompoz-lsp`, say).
 ## Previews
 
 **KompozR: Show Previews** (the button in the editor's title bar of a Rust or Kotlin file) opens the preview pane
-beside the editor. It shows the source's previews, each under its name: the PNGs `kompoz-lsp` draws each time the
-source is saved (with `kompozr.previews.onSave`), building the source's package's program (`cargo build -p
+beside the editor. It shows the source's previews (a `@PreviewParameter`'s values each one), each under its name:
+the PNGs `kompoz-lsp` draws each time the source is saved (with `kompozr.previews.onSave`), building the source's package's program (`cargo build -p
 <package> --bins`, in the project's own target directory: a package needs a binary to draw its previews with) and
 running it headless with `KOMPOZ_PREVIEW_RENDER` (into `target/kompoz-previews/`). While they are drawn the last
 ones stay; a build's errors, or why a preview wasn't drawn, are shown in their place. A preview's name goes to its

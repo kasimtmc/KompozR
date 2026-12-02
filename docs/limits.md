@@ -131,7 +131,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   - Java's date classes run on ICU4X: CLDR's short zone names, `Y` reads as the year, no `SimpleDateFormat()`.
   - Android's APIs off Android: `Build.VERSION.SDK_INT` is 36, the device's names are `Build.UNKNOWN`, the app is
     one activity.
-  - Android resource ids are a `Res`'s own; on the web an id resolves only after its `Res` was first used.
+  - Android resource ids are a `Res`'s own.
   - A member property's `saved { }` key is the class's simple name and the property's.
 
 ## WebView
@@ -149,6 +149,25 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - On Windows, the page's keyboard and input methods are WebView2's own.
 - Windows and macOS WebViews have run on CI only (wine has no WebView2); Android hover and cursor only on the
   emulator.
+
+## Video player
+
+- The engine of Linux is GStreamer (1.22 or later, with `playbin3`; gst-plugins-base and -good for the common
+  formats, gst-libav or -bad for H.264 and the rest), loaded at run time: without it, opening a media fails with an
+  error saying so. Android (Media3), Windows (Media Foundation), macOS (AVFoundation) and the web (`<video>`) engines
+  aren't there yet: on them, opening a media fails with an error naming what is coming.
+- Linux's frames are converted to RGBA and copied once on the CPU before they are drawn (no GPU import of the
+  decoder's DMA-BUFs yet): a 4K video costs more than it should.
+- The audio effects (`loudnessGainDb`, `equalizer`), the variants of adaptive streams (HLS and DASH video tracks),
+  timed metadata (ID3, DASH events), offline downloads (`MediaDownloads`), the system's media controls and
+  picture-in-picture aren't there yet: the settings are kept and ignored, the tracks list one video track.
+- On Linux, an audio or subtitle track chosen while paused switches when playback resumes (GStreamer's `playbin3`
+  can't switch a paused stream).
+- Fullscreen fills the app's window (a dialog over it), not the screen.
+- A Kotlin file playing media names the player's `RepeatMode` in its Rust module (`use
+  kompoz::media_engine::RepeatMode;`): the prelude's `RepeatMode` is the animations'. `VideoPlayerState`'s
+  companion constants are the package's `MIN_PLAYBACK_SPEED` and `MAX_PLAYBACK_SPEED` (an interface of Rust's has
+  no constants as an object).
 
 ## File dialogs
 
@@ -176,5 +195,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Planned after 0.1.0
 
-- A video player, as the first package of the next release: an engine per platform (GStreamer on Linux, Media3 on
-  Android, Media Foundation on Windows, AVFoundation on macOS, `<video>` on the web), with SRT and WebVTT subtitles.
+- The video player's other engines (Media3 on Android, Media Foundation on Windows, AVFoundation on macOS,
+  `<video>` on the web), its audio effects, and Nucleus's other media modules (HLS, DASH, Smooth Streaming, downloads,
+  media sessions, the audio player).

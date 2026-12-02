@@ -649,6 +649,16 @@ pub(crate) fn expand(options: Options) -> Result<Ts, String> {
         .collect();
     let tracked: Vec<String> = tracked.iter().map(|p| p.to_string_lossy().into_owned()).collect();
     let vis = if options.public { quote!(pub) } else { quote!(pub(crate)) };
+    // (the web's export: unique in the program — the crate's name (a binary's too: a package's library and binary
+    // share it), its directory's, and the macro's count in the crate for a directory written twice)
+    static WEB_EXPORTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let web_export = format!(
+        "kompoz_res${}${}${:08x}${}",
+        std::env::var("CARGO_CRATE_NAME").unwrap_or_default(),
+        std::env::var("CARGO_BIN_NAME").unwrap_or_default(),
+        fnv1a(root.to_string_lossy().as_bytes()),
+        WEB_EXPORTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
     let res_doc = format!(
         "The resources of `{}` (CMP's generated `Res` of package `{package}`): accessors by type, raw files by path.",
         root.display()
@@ -679,7 +689,7 @@ pub(crate) fn expand(options: Options) -> Result<Ts, String> {
             /// (stage 16 K3) Registered as the program starts (the platform's static constructors: ELF's
             /// `.init_array`, Mach-O's `__mod_init_func`, PE's `.CRT$XCU`), before any of its resources is used: an
             /// Android id of it (`R.drawable.x`) read back from saved state (a restored back stack) is found though
-            /// nothing named it yet. (wasm has no static constructors: there it is registered at its first use.)
+            /// nothing named it yet. (wasm has no static constructors: see `__KZ_REGISTER_ON_THE_WEB`.)
             #[cfg(any(
                 target_os = "linux",
                 target_os = "android",
@@ -697,6 +707,19 @@ pub(crate) fn expand(options: Options) -> Result<Ts, String> {
                     register();
                 }
                 at_start
+            };
+
+            /// The web's way to the same (wasm has no static constructors, nor sections a module can read): its
+            /// registration exported by a name of the `kompoz_res$` prefix (a wasm global holding this static's
+            /// address), which kompoz-resources lists through the page's glue and calls the first time an id is
+            /// looked up — as kompoz-preview's registry gathers previews on the web.
+            #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+            #[unsafe(export_name = #web_export)]
+            static __KZ_REGISTER_ON_THE_WEB: extern "C" fn() = {
+                extern "C" fn on_the_web() {
+                    register();
+                }
+                on_the_web
             };
 
             /// The resource of an Android id of this directory's (`R.drawable.x`'s), if it is one.

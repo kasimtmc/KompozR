@@ -66,6 +66,9 @@ pub mod windows;
 #[cfg(feature = "platform")]
 #[allow(dead_code)] // (each platform uses its part)
 mod webview_overlay;
+// (stage 17) The media engine of the platforms whose own isn't there yet (V2–V4 of stage 17 bring them).
+#[cfg(feature = "platform")]
+mod media_pending;
 
 // The Windows platform's transfer formats (the clipboard's and drag and drop's), its input methods' translations
 // (what they see of a field, what they do to it), UI Automation's view of the semantics tree, its pens' and fingers'

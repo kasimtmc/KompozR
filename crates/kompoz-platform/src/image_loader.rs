@@ -281,6 +281,13 @@ pub fn set_http_client(get: Option<HttpGet>) {
     *HTTP.write().unwrap_or_else(|e| e.into_inner()) = get;
 }
 
+/// An http(s) URL's body through the platform's HTTP client (none: it failed, or there is no client): what other
+/// modules fetch side files with (the media player's subtitles).
+pub fn http_get(url: &str) -> Option<Vec<u8>> {
+    let get = *HTTP.read().unwrap_or_else(|e| e.into_inner());
+    get.and_then(|get| get(url))
+}
+
 /// Whether the app is quitting (what a long download checks to stop early).
 pub fn stopping() -> bool {
     STOPPING.load(Ordering::Relaxed)

@@ -2,7 +2,6 @@
 
 // One task row that can be swiped away (left: delete, right: done). (The caller gives it LazyItemScope's
 // Modifier.animateItem(), so the others glide into place.)
-@Suppress("DEPRECATION") // (material3 1.6 deprecates this ListItem for ListItem(…) { headline }: kept, same look)
 @Kompozable
 fun SwipeableTask(id: Int, tasks: SnapshotStateList<Int>, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
@@ -22,13 +21,15 @@ fun SwipeableTask(id: Int, tasks: SnapshotStateList<Int>, modifier: Modifier = M
             }
         },
     ) {
-        ListItem(headlineContent = { Text("Görev $id") }, supportingContent = { Text("Sola kaydır: sil · sağa: tamamla") },
+        ListItem(supportingContent = { Text("Sola kaydır: sil · sağa: tamamla") },
                  leadingContent = {
                      Box(modifier = Modifier.size(36.dp).background(hueColor(id * 5), CircleShape), contentAlignment = Alignment.Center) {
                          Text("$id", fontWeight = FontWeight.Bold, color = Color.White)
                      }
                  },
-                 colors = ListItemDefaults.colors(containerColor = cs.surface), modifier = Modifier.clip(RoundedCornerShape(12.dp)))
+                 colors = ListItemDefaults.colors(containerColor = cs.surface), modifier = Modifier.clip(RoundedCornerShape(12.dp))) {
+            Text("Görev $id")
+        }
     }
 }
 
@@ -63,7 +64,6 @@ private val cities = listOf("Adana", "Ankara", "Antalya", "Aydın", "Balıkesir"
 
 // The same search, full screen (ExpandedFullScreenSearchBar) or opening in place
 // (ExpandedDockedSearchBar), each a SearchBarState with its query in a TextFieldState.
-@Suppress("DEPRECATION") // (material3 1.6 deprecates this ListItem for ListItem(…) { headline }: kept, same look)
 @Kompozable
 private fun CitySearchBar(docked: Boolean, state: SearchBarState, query: TextFieldState, chosen: MutableState<String>) {
     val scope = rememberCoroutineScope()
@@ -93,13 +93,15 @@ private fun CitySearchBar(docked: Boolean, state: SearchBarState, query: TextFie
             val typed = query.text.toString()
             for (city in cities) {
                 if (!startsWithIgnoringCase(city, typed)) continue
-                ListItem(headlineContent = { Text(city) }, leadingContent = { Icon(Icons.Filled.Place, contentDescription = "Şehir") },
+                ListItem(leadingContent = { Icon(Icons.Filled.Place, contentDescription = "Şehir") },
                          colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                          modifier = Modifier.clickable {
                              query.setTextAndPlaceCursorAtEnd(city)
                              chosen.value = city
                              close()
-                         })
+                         }) {
+                    Text(city)
+                }
             }
         }
     }
@@ -513,7 +515,6 @@ private class NoIndicationNode : Modifier.Node(), DrawModifierNode {
 
 // Semantics: what accessibility services (TalkBack) read — a row as one, five star icons as
 // one sentence, a decoration not at all.
-@Suppress("DEPRECATION") // (material3 1.6 deprecates this ListItem for ListItem(…) { headline }: kept, same look)
 @Kompozable
 fun SemanticsSection() {
     val cs = MaterialTheme.colorScheme
@@ -534,7 +535,7 @@ fun SemanticsSection() {
         }
         Text("• • •", modifier = Modifier.semantics { hideFromAccessibility() }, color = cs.outlineVariant)
         // customActions: the row's own actions, in TalkBack's actions menu (no buttons for them).
-        ListItem(headlineContent = { Text("Ayşe: Toplantı yarın 10'da") }, supportingContent = { Text("Son eylem: $lastAction") },
+        ListItem(supportingContent = { Text("Son eylem: $lastAction") },
                  leadingContent = { Icon(Icons.Filled.Email, contentDescription = null) },
                  modifier = Modifier.semantics(mergeDescendants = true) {
                      customActions = listOf(
@@ -545,7 +546,9 @@ fun SemanticsSection() {
                              true
                          },
                      )
-                 })
+                 }) {
+            Text("Ayşe: Toplantı yarın 10'da")
+        }
         // liveRegion: a change to the count is read out without moving the focus there.
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("$unread okunmamış ileti", modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge)

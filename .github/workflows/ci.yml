@@ -26,12 +26,14 @@ jobs:
       # The platform's keyboards: libxkbcommon, xkeyboard-config's keymaps, libX11's compose tables (its tests need
       # them: KOMPOZ_XKB_REQUIRED); dbus-daemon, the private bus our D-Bus client, the portal and the AT-SPI bridge
       # are tested on (KOMPOZ_DBUS_REQUIRED); libcurl (curl's), the images' HTTP client, tested against a server on
-      # 127.0.0.1 (KOMPOZ_CURL_REQUIRED).
-      - name: xkbcommon and its data, dbus-daemon, libcurl
+      # 127.0.0.1 (KOMPOZ_CURL_REQUIRED); GStreamer, the media player's engine, with gst-launch-1.0 (its test makes
+      # its fixtures with it: VP8, Vorbis, subtitles in Matroska) and the fake audio sink it plays into
+      # (KOMPOZ_GSTREAMER_REQUIRED).
+      - name: xkbcommon and its data, dbus-daemon, libcurl, GStreamer
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon0 libxkbcommon-x11-0 xkb-data libx11-data dbus \
-            curl
+            curl gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
       - run: cargo fmt --all --check
       # The API index (the macros' api-index.txt, the Kotlin syntax's index/generated.rs) as the sources say.
       - run: cargo xtask kotlin-index --check
@@ -48,6 +50,7 @@ jobs:
           KOMPOZ_XKB_REQUIRED: "1"
           KOMPOZ_DBUS_REQUIRED: "1"
           KOMPOZ_CURL_REQUIRED: "1"
+          KOMPOZ_GSTREAMER_REQUIRED: "1"
 
   # The WebView's engine on Linux, WPE WebKit with its WPE Platform API, for real (kompoz-platform's wpe_webview test:
   # pages from a server of the test's own, their frames, title, scripts, the JS bridge and the console, history,

@@ -6,12 +6,10 @@ xtask = "run -p xtask --"
 # exception-handling instructions. Locally the installed nightly, which needs rust-src (naming a dated nightly that
 # isn't installed makes rustup download it, without rust-src):
 #   cargo +nightly check-web --workspace
-check-web = [
-    "check",
-    "--target", "wasm32-unknown-unknown",
-    "-Zbuild-std=std,panic_unwind",
-    "--config", "target.wasm32-unknown-unknown.rustflags = ['-Cpanic=unwind', '-Cllvm-args=-wasm-use-legacy-eh=false']",
-]
+# (A string, not an array: cargo joins the arrays of every config file on the way up, so in a checkout inside
+# another — a git worktree under the repository's .claude/worktrees — an array alias came out twice, "check … check …",
+# and failed with "unexpected argument 'check'"; a string of the deeper file replaces the other's.)
+check-web = "check --target wasm32-unknown-unknown -Zbuild-std=std,panic_unwind --config target.wasm32-unknown-unknown.rustflags=['-Cpanic=unwind','-Cllvm-args=-wasm-use-legacy-eh=false']"
 
 # Windows gives a program's main thread 1 MiB of stack, Linux 8 MiB: the tests (and the examples) on the main thread
 # as on Linux. (Apps get the same from kompoz_platform::build::windows_resources.)

@@ -2,6 +2,8 @@ package guide.tools
 
 import plyg.kompozr.material3.*
 import plyg.kompozr.preview.Preview
+import plyg.kompozr.preview.PreviewParameter
+import plyg.kompozr.preview.PreviewParameterProvider
 import plyg.kompozr.runtime.*
 
 @Kompozable
@@ -20,4 +22,15 @@ fun BadgePreview() {
 @Kompozable
 fun ManyBadgePreview() {
     MaterialTheme { Badge(count = 120) }
+}
+
+// One preview for each value a provider gives: "CountsPreview (count 0)", "CountsPreview (count 1)", …
+class CountProvider : PreviewParameterProvider<Int> {
+    override val values = listOf(0, 7, 120)
+}
+
+@Preview
+@Kompozable
+fun CountsPreview(@PreviewParameter(CountProvider::class) count: Int) {
+    MaterialTheme { Badge(count = count) }
 }

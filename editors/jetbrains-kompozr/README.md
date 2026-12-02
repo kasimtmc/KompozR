@@ -19,8 +19,8 @@ blocks of Rust sources, and in whole `.kt` files read by `kompoz_file!("screen.k
   `@Kompozable` function and a `@Preview`. Compose's names (`@Composable`, `import androidx.…`) are errors whose
   quick fixes (Alt+Enter) write KompozR's, one by one or the whole file at once.
 - **Previews**: the KompozR Previews tool window (on the right; Tools, Show KompozR Previews) shows the selected
-  source's previews (`#[preview]` on a `#[kompozable]` function, Kotlin's `@Preview` on a `@Kompozable` one), each
-  under its name (which goes to its line), as `kompoz-lsp` draws them each time the source is saved: it builds the
+  source's previews (`#[preview]` on a `#[kompozable]` function, Kotlin's `@Preview` on a `@Kompozable` one; a
+  `@PreviewParameter`'s values each one), each under its name (which goes to its line), as `kompoz-lsp` draws them each time the source is saved: it builds the
   source's package's program (`cargo build -p <package> --bins`, in the project's target directory: a package needs a binary to draw its
   previews with) and runs it headless (`KOMPOZ_PREVIEW_RENDER`) into `target/kompoz-previews/`. A build's errors,
   or why a preview wasn't drawn, are shown in its place; Refresh draws them again; the window follows the editor.

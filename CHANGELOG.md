@@ -3,6 +3,27 @@
 All notable changes to KompozR are recorded here, one entry per release, newest first. This project follows
 [semantic versioning](https://semver.org/); dates are written in ISO form (YYYY-MM-DD).
 
+## [Unreleased]
+
+### Video player
+
+- `kompoz-media-engine` and `kompoz-media-player`, Nucleus's media-engine and media-player (ComposeMediaPlayer's
+  successor) with their API: `rememberVideoPlayerState`, `VideoPlayerSurface` (an overlay of the app's, content
+  scales, fullscreen), `createMediaPlaybackState(audioOnly)`, `MediaPlaybackState` with Nucleus's contract (the state
+  a call sets shows at once, a storm of calls costs a few engine calls, a seek's position is the one asked for, a
+  paused position is the frame on screen, errors in four kinds, a replaced source's events dropped).
+- Playlists: `MediaItem` (with HTTP headers), `setPlaylist`, `next`/`previous`/`skipTo`, `repeatMode`, `shuffle`,
+  `onItemChanged`, `currentIndex`, `hasNext`, the next item opened ahead of the end and swapped in.
+- `openUri(uri, headers)`, `openFile` (FileKit's files), `openAsset`; tracks (`MediaTrack`, `selectTrack`,
+  `clearTrackSelection`), the media's own subtitles (`cues`) and SRT / WebVTT files (`SubtitleTrack`, `SrtParser`,
+  `WebVttParser`, `ComposeSubtitleLayer`) drawn over the picture; `seekMode`, `seekToMillis`, live windows
+  (`isLive`, `seekableStartMs`/`EndMs`), `stats`, `preservesPitch`, `onError`, `metadata`, `loadVideoThumbnail`,
+  `PreviewableVideoPlayerState`.
+- Linux's engine: GStreamer's `playbin3` through our own FFI, loaded at run time; frames drawn as ordinary content,
+  audio and subtitle tracks, native loops, HTTP headers, thumbnails. The other platforms say their engine is coming.
+- Kotlin's syntax: `plyg.kompozr.media.engine`, `plyg.kompozr.media.player`; Nucleus's `dev.nucleusframework`
+  imports name them. The showcase has a video section.
+
 ## [0.1.0] - 2026-12-02
 
 The first release: Jetpack Compose's toolkit in Rust, written either in Kotlin's syntax (`kompoz! { }`,

@@ -17,3 +17,19 @@ pub fn BadgePreview() {
 pub fn ManyBadgePreview() {
     MaterialTheme(content = || Badge(120));
 }
+
+// One preview for each value a provider gives: "CountsPreview (count 0)", "CountsPreview (count 1)", …
+#[derive(Default)]
+pub struct CountProvider;
+
+impl PreviewParameterProvider<i32> for CountProvider {
+    fn values(&self) -> Vec<i32> {
+        vec![0, 7, 120]
+    }
+}
+
+#[preview]
+#[kompozable]
+pub fn CountsPreview(#[preview_parameter(CountProvider)] count: i32) {
+    MaterialTheme(content = move || Badge(count));
+}

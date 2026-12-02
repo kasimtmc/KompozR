@@ -76,6 +76,8 @@ struct Holder {
     occlusions: RefCell<Vec<IntRect>>,
     /// What the app draws over it, px from its top left, as an overlay engine was last told.
     covered: RefCell<Option<Vec<IntRect>>>,
+    /// What focuses it (the composition's): on a press of the page in an overlay engine's own view.
+    requester: RefCell<Option<FocusRequester>>,
 }
 
 impl Holder {
@@ -115,6 +117,7 @@ impl Holder {
             cursor: mutable_confined_state_of(PointerIcon::Default),
             occlusions: RefCell::new(Vec::new()),
             covered: RefCell::new(None),
+            requester: RefCell::new(None),
         }
     }
 
@@ -339,6 +342,13 @@ impl Holder {
             EngineEvent::Cursor(icon) => {
                 log(KLogSeverity::Debug, || format!("hover icon {icon:?}"));
                 self.cursor.set(icon);
+            }
+            // (every press focuses the WebView: those an overlay's own view had too)
+            EngineEvent::Pressed => {
+                let requester = self.requester.borrow().clone();
+                if let Some(r) = requester {
+                    r.request_focus();
+                }
             }
         }
     }
@@ -610,6 +620,7 @@ pub fn WebView(
 
     // A press focuses it (its keys, then, are the page's).
     let requester: FocusRequester = remember(FocusRequester::new);
+    *holder.requester.borrow_mut() = Some(requester.clone());
     let (sized, placed, drawn, pointed, scrolled, focused, keyed) = (
         holder.clone(),
         holder.clone(),

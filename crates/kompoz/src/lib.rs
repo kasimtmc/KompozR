@@ -94,6 +94,9 @@ pub use kompoz_ui as ui;
 pub use kompoz_webview as webview;
 // (stage 16: vinceglb's FileKit: the system's file dialogs, PlatformFile)
 pub use kompoz_filekit as filekit;
+// (stage 17: Nucleus's media-engine — playback without UI, the engine contract — and media-player — the video player)
+pub use kompoz_media_engine as media_engine;
+pub use kompoz_media_player as media_player;
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
 /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
@@ -247,6 +250,11 @@ pub mod prelude {
     pub use kompoz_webview::prelude::*;
     // (stage 16: io.github.vinceglb.filekit's dialogs and files: rememberFilePickerLauncher…, FileKit, PlatformFile)
     pub use kompoz_filekit::prelude::*;
+    // (stage 17: dev.nucleusframework.mediaplayer — rememberVideoPlayerState, VideoPlayerSurface, MediaItem,
+    // MediaTrack, SubtitleTrack, createMediaPlaybackState…; its `RepeatMode` is `media_engine::RepeatMode`, the
+    // prelude's the animations' as before)
+    pub use kompoz_animation::RepeatMode;
+    pub use kompoz_media_player::prelude::*;
 
     // (Material's icons, Compose's `Icons`, and building one's own; Material's names win over the lower crates' where
     // both have one, as in a Compose app's imports)

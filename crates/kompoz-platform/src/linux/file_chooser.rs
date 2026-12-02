@@ -46,12 +46,7 @@ impl ChooserOptions {
 /// The dialog's title where the request has none: the library's text for what it does, in the language the app's
 /// texts are in (as the app core picks it: `KOMPOZ_LANGUAGE`, else the system's).
 pub fn default_title(request: &FileDialogRequest) -> String {
-    let language = std::env::var("KOMPOZ_LANGUAGE")
-        .ok()
-        .filter(|l| !l.is_empty())
-        .or_else(crate::system::preferred_language)
-        .unwrap_or_default();
-    request.title_or(&kompoz_ui::strings::Strings::for_language(&language))
+    request.title_or(&crate::system::app_strings())
 }
 
 /// `request` shown on a thread of its own, over `parent_window` (the portal's `x11:1c00007` or

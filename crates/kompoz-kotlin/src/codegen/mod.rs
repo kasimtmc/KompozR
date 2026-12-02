@@ -1069,9 +1069,12 @@ impl<'a, 'd> Gen<'a, 'd> {
         if receiver_rust == "this" {
             converts.push(quote_spanned!(span=> #[allow(unused_variables)] let this = self;));
         }
+        // ((stage 17) a preview's `@PreviewParameter`: kompoz-preview's attribute on it, `preview`)
+        let previewable = preview::previewable(f, kompozable, unit);
         for p in &f.params {
             let (tokens, convert) = self.param(p, restartable, inline);
-            params.push(tokens);
+            let provided = self.preview_parameter_attr(f, p, previewable);
+            params.push(quote!(#provided #tokens));
             converts.extend(convert);
         }
         let ret = match &f.result {
@@ -1248,10 +1251,9 @@ impl<'a, 'd> Gen<'a, 'd> {
             quote!()
         };
         // ((stage 16 T1) `@Preview`s: kompoz-preview's attributes)
-        // (a preview is a composable of no type parameters returning nothing whose parameters all have defaults:
-        // `@Preview` elsewhere is taken as Kotlin's compiler takes it, unused)
-        let previewable =
-            kompozable && unit && f.type_params.is_empty() && f.params.iter().all(|p| p.default.is_some());
+        // (a preview is a composable of no type parameters returning nothing whose parameters all have defaults but
+        // a `@PreviewParameter`'s, `preview::previewable`: `@Preview` elsewhere is taken as Kotlin's compiler takes
+        // it, unused)
         let previews = if previewable { self.preview_attrs(&f.annotations, span) } else { quote!() };
         // ((stage 14 WPB) an `inline fun` taking lambdas: its suspending twin beside it, `jumps`)
         let twin = if self.has_inline_twin(f) { self.inline_twin(f) } else { quote!() };

@@ -1,11 +1,11 @@
 //! kompoz-preview's tests' fixture: previews of a crate of their own, in two of its modules, and the composable they
-//! show (a swatch: a colored box and a label, its colors the theme's).
+//! show (a swatch: a colored box and a label, its colors the theme's); and the previews of a provider's values.
 
 #![allow(non_snake_case)]
 
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::*;
-use kompoz_preview::preview;
+use kompoz_preview::{PreviewParameterProvider, preview};
 use kompoz_runtime::*;
 use kompoz_text::TextStyle;
 use kompoz_ui::Modifier;
@@ -47,4 +47,25 @@ pub mod more {
     pub fn TurkishSwatch() {
         Swatch(label = "örnek".to_string());
     }
+}
+
+/// The swatch's labels, given by a provider (Compose's `PreviewParameterProvider`) that names the second.
+#[derive(Default)]
+pub struct LabelProvider;
+
+impl PreviewParameterProvider<String> for LabelProvider {
+    fn values(&self) -> Vec<String> {
+        vec!["one".to_string(), "two".to_string(), "three".to_string()]
+    }
+
+    fn get_display_name(&self, index: i32) -> Option<String> {
+        (index == 1).then(|| "Second".to_string())
+    }
+}
+
+/// A preview of each of the provider's values but the last (`limit`).
+#[preview(name = "Labels")]
+#[kompozable]
+pub fn LabelledSwatch(#[preview_parameter(LabelProvider, limit = 2)] label: String) {
+    Swatch(label = label);
 }

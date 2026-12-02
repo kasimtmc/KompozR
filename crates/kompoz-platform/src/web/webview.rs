@@ -5,7 +5,9 @@
 //!
 //! Its input is the browser's: the mouse's moves, hover and cursor over the iframe are the page's own (the browser
 //! shows the cursor the page's CSS asks for over it, which the canvas's doesn't change), so nothing is forwarded
-//! and no cursor is told.
+//! and no cursor is told. A press on the page (the iframe taking the keyboard) is told the WebView, which takes the
+//! focus as on any press (`EngineEvents::pressed`). The engine's loads go into a fresh iframe each, adding nothing
+//! to the tab's session history (web.js's `frameFresh`).
 //!
 //! The browser keeps a page of another origin to itself: no script runs in it (`evaluate_java_script`'s result is
 //! empty, the JS bridge and the console aren't there), its title and its URL as it navigates within itself aren't
@@ -71,6 +73,8 @@ pub(super) fn record(id: u32, what: &str, fields: &[String]) {
         }
         // (a same-origin page's title as it changes it)
         "title" => events.title_changed(field(0)),
+        // (its page pressed — the iframe took the keyboard —: the WebView takes the focus, as on a press of its own)
+        "pressed" => events.pressed(),
         "message" => match page_message(field(0)) {
             Some(PageMessage::Bridge(json)) => events.js_message(json),
             Some(PageMessage::Console { level, content, source_id, line_number }) => {

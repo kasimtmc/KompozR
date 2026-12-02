@@ -80,6 +80,8 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_coil", "Coil 3 (coil-compose)"),
             ("kompoz_webview", "compose-webview-multiplatform"),
             ("kompoz_filekit", "FileKit"),
+            ("kompoz_media_player", "Nucleus's media-player"),
+            ("kompoz_media_engine", "Nucleus's media-engine"),
             ("kompoz_richtext", "Compose Rich Editor"),
             ("kompoz_markdown", "multiplatform-markdown-renderer"),
             ("kompoz_colorpicker", "colorpicker-compose"),

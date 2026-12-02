@@ -25,6 +25,7 @@ platform = [
     "dep:kompoz-ui",
     "dep:kompoz-web",
     "dep:kompoz-webview",
+    "dep:kompoz-media-engine",
     "dep:kompoz-filekit",
     "dep:libc",
     "dep:windows",
@@ -56,6 +57,8 @@ kompoz-ui = { path = "../kompoz-ui", optional = true }
 # (stage 16) The WebView's engines, each platform's own (WPE WebKit, android.webkit.WebView, WebView2, WKWebView, an
 # <iframe>), set as the platform starts.
 kompoz-webview = { path = "../kompoz-webview", optional = true }
+# (stage 17) The media player's engines (GStreamer on Linux; the others' come next), set as the platform starts.
+kompoz-media-engine = { path = "../kompoz-media-engine", optional = true }
 # (stage 16) FileKit's files that aren't paths (Android's content:// URIs, the web's picked files) and the web's
 # downloads, set as the platform starts.
 kompoz-filekit = { path = "../kompoz-filekit", optional = true }
@@ -382,5 +385,13 @@ required-features = ["platform"]
 # (skipped without WPE WebKit unless KOMPOZ_WPE_REQUIRED=1).
 [[test]]
 name = "wpe_webview"
+harness = false
+required-features = ["platform"]
+
+# (stage 17) The media player on Linux's engine, GStreamer, for real (fixtures made with gst-launch-1.0, the sound
+# into a fake sink): playback, seeks, tracks, subtitles, the end, loops, speed, a playlist, errors, HTTP headers, a
+# thumbnail, release (skipped without GStreamer unless KOMPOZ_GSTREAMER_REQUIRED=1).
+[[test]]
+name = "gstreamer_player"
 harness = false
 required-features = ["platform"]

@@ -361,11 +361,16 @@ impl Owner {
     }
 }
 
-/// Whether a press at `position` (the host's window) is outside the popups on top (C++'s pointerDown overlay
-/// check): the non-focusable popups (and focusable ones that aren't touch modal) above the first touch-modal one
-/// it is outside of are dismissed (if they say so) and the press goes on; the first touch-modal one (a dialog
-/// too) it is outside of is dismissed if it says so, and the press goes nowhere else (true). A press inside a
-/// focusable popup goes to it.
+/// Whether a press at `position` (the host's window) is outside the popups on top, Compose's way (Compose for
+/// desktop's `CanvasLayersComposeScene.processPress`; Android's input dispatcher, which sends ACTION_OUTSIDE to the
+/// FLAG_WATCH_OUTSIDE_TOUCH windows above the one touched): going down from the top, each popup the press is
+/// outside of is told (dismissed if it says so); the first popup it is inside of, focusable or not, takes it and
+/// the ones below are told nothing; the first touch-modal popup it is outside of (a focusable one: Compose for
+/// desktop's focused layer, Android's window without FLAG_NOT_TOUCH_MODAL; a dialog too) is dismissed if it says so
+/// and the press goes nowhere else (true). A non-focusable popup, or a focusable one that isn't touch modal, lets
+/// the press through as it is dismissed. Nothing keeps a popup open for a press on its anchor (C++'s
+/// `OverlaySpec.keepsOpenAt`): Compose has no such rule; a focusable menu's anchor pressed closes the menu and the
+/// press goes no further.
 pub(crate) fn press_outside_popup(host: &KompozHost, position: Offset) -> bool {
     let roots = host.overlays.roots();
     for root in roots.into_iter().rev() {
@@ -373,8 +378,9 @@ pub(crate) fn press_outside_popup(host: &KompozHost, position: Offset) -> bool {
         if !root.is_placed() {
             continue;
         }
-        let inside = dismiss_bounds(&root, &spec).contains(position);
-        if spec.focusable() && inside {
+        if dismiss_bounds(&root, &spec).contains(position) {
+            // Compose's `layer.contains(position)`: the press is this popup's (hit first); the ones below don't hear
+            // of it, a focusable one below included.
             return false;
         }
         if spec.blocks_input_outside() {
@@ -384,7 +390,7 @@ pub(crate) fn press_outside_popup(host: &KompozHost, position: Offset) -> bool {
             }
             return true;
         }
-        if !inside && spec.dismiss_on_click_outside() {
+        if spec.dismiss_on_click_outside() {
             let dismiss = spec.on_dismiss_request.clone();
             dismiss();
         }

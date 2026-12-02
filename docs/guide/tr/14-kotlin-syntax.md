@@ -36,7 +36,7 @@ fn main() -> ExitCode {
 
 ## Neler çevrilir
 
-Oluşturulabilirler ve Compose'un API'sinin aldığı her şey (adlı ve varsayılan bağımsız değişkenler, sondaki lambdalar, `RowScope.() -> Unit` gibi alıcılar, `Modifier` zincirleri, duruma `by` ile devretme) ve Kotlin'in kendisi: sınıflar (data, enum, sealed, open, abstract, inner, soysal, bildirim yerinde değişkenlikle), arayüzler, nesneler ve eşlik eden nesneler, uzantı işlevleri ve özellikleri, işleçler, aşırı yüklemeler, `when`, `try`/`catch`/`finally` ve `throw`, lambdalardan `return@label`, `suspend` işlevler ve eşyordamlar, `Flow`, kapsam işlevleri, standart kitaplığın koleksiyonları ve dizgileri, `kotlin.time.Duration`, `@Preview`.
+Oluşturulabilirler ve Compose'un API'sinin aldığı her şey (adlı ve varsayılan bağımsız değişkenler, sondaki lambdalar, `RowScope.() -> Unit` gibi alıcılar, `Modifier` zincirleri, duruma `by` ile devretme) ve Kotlin'in kendisi: sınıflar (data, enum, sealed, open, abstract, inner, soysal, bildirim yerinde değişkenlikle), arayüzler, nesneler ve eşlik eden nesneler, uzantı işlevleri ve özellikleri, işleçler, aşırı yüklemeler, `when`, `try`/`catch`/`finally` ve `throw`, lambdalardan `return@label`, `suspend` işlevler ve eşyordamlar, `Flow`, kapsam işlevleri, standart kitaplığın koleksiyonları ve dizgileri, `kotlin.time.Duration`, `@Preview` ve `@PreviewParameter`.
 
 Bir Kotlin programının parçalarının Rust'taki karşılıkları:
 
@@ -164,6 +164,7 @@ Kotlin yazımı Compose'un değil, KompozR'ın kendi adlarını kullanır.
   | kompoz-coroutines | `plyg.kompozr.coroutines` | `import plyg.kompozr.coroutines.LaunchedEffect` |
   | kompoz-lifecycle, kompoz-navigation, kompoz-navigation3, kompoz-resources, … | `plyg.kompozr.lifecycle`, `plyg.kompozr.navigation`, … | |
   | kompoz-webview, kompoz-filekit, kompoz-richtext, kompoz-markdown, … | `plyg.kompozr.webview`, `plyg.kompozr.filekit`, … | |
+  | kompoz-media-player, kompoz-media-engine | `plyg.kompozr.media.player`, `plyg.kompozr.media.engine` | `import plyg.kompozr.media.player.VideoPlayerSurface` |
   | kompoz-test | `plyg.kompozr.test` | `import plyg.kompozr.test.createKompozRule` |
 
   Joker (`import plyg.kompozr.material3.*`) bütün bir paketi alır. Kotlin'in kendi paketleri olduğu gibi kalır: `kotlin.*`, `kotlinx.*` (`import kotlinx.coroutines.launch`) ve KompozR'ın sağladığı JVM ve Android sınıfları (`java.util.Locale`, `android.os.Build`); sizin paketleriniz de öyle.

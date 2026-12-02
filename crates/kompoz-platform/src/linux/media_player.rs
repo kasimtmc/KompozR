@@ -1,0 +1,2381 @@
+//! The media player's engine on Linux (kompoz-media-engine's `PlaybackEngine`): GStreamer's `playbin3`, loaded at run
+//! time (`dlopen` of libgstreamer-1.0.so.0 and its app library: a binary that runs where GStreamer isn't installed,
+//! its players then failing to open a media with an error saying so), one pipeline per session — Nucleus's Linux
+//! engine (`nucleus_mediaplayer_linux.c`) in Rust, through FFI of our own.
+//!
+//! Each session has a bus thread of its own, which handles every pipeline message (readiness, seeks landing, the
+//! end, errors, tracks) and the periodic work (the subtitle cues showing). Frames are converted to RGBA by
+//! `videoconvert` (turned first as the stream's orientation tag says, by `videoflip`) and taken on GStreamer's video
+//! streaming thread at their presentation time (the app sink syncs on the clock): each is copied once out of its
+//! buffer and handed to the session's [`VideoOutput`] under its lock, so the UI thread that takes it sees all of
+//! what the streaming thread wrote (the lock's release and acquire: what C++ Kompoz's TSan run found missing when a
+//! frame was handed over without them). Subtitles carried by the media are read as their buffers reach a fake sink
+//! (an app sink there stalls playbin3's preroll) and kept with their times; those containing the position are
+//! reported. HTTP headers go to the source element as it is made (souphttpsrc's `extra-headers`, `user-agent`).
+//!
+//! Every report goes through the session's listener while its callback lock is held and the session isn't
+//! released; `release` sets that under the lock, stops the pipeline (every streaming thread stops) and joins the bus
+//! thread, so nothing is reported once it returns, and nothing of the session is touched by GStreamer after.
+//!
+//! What Nucleus's Linux engine does that this one doesn't yet: frames drawn by the GPU into DMA-BUFs (here they are
+//! copied on the CPU, as the WPE WebView's are), its own audio effects (loudness, equalizer, output level: stage 17's
+//! V5), adaptive streams' variants and timed metadata read from their manifests (V6's HLS and DASH modules).
+//!
+//! The only `unsafe` code of the engine is here, each block saying why it holds.
+
+#![allow(unsafe_code)]
+
+use crate::linux::sys::Library;
+use kompoz_media_engine::engine::{
+    EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
+    UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
+};
+use kompoz_media_engine::{MediaTrack, PlaybackStats, SeekMode, TrackType};
+use std::collections::{BTreeMap, HashMap};
+use std::ffi::{CStr, CString, c_char, c_double, c_int, c_uint, c_ulong, c_void};
+use std::ops::RangeInclusive;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant};
+
+type Ptr = *mut c_void;
+type GType = usize;
+type Gboolean = c_int;
+type ClockTime = u64;
+
+const CLOCK_TIME_NONE: ClockTime = u64::MAX;
+const MSECOND: u64 = 1_000_000;
+const SECOND: u64 = 1_000_000_000;
+
+/// `GError`.
+#[repr(C)]
+struct GError {
+    domain: u32,
+    code: c_int,
+    message: *const c_char,
+}
+
+/// `GList`.
+#[repr(C)]
+struct GList {
+    data: Ptr,
+    next: *mut GList,
+    prev: *mut GList,
+}
+
+/// `GstMiniObject` (gstreamer's ABI: stable within 1.x).
+#[repr(C)]
+struct MiniObject {
+    r#type: GType,
+    refcount: c_int,
+    lockstate: c_int,
+    flags: c_uint,
+    copy: Ptr,
+    dispose: Ptr,
+    free: Ptr,
+    priv_uint: c_uint,
+    priv_pointer: Ptr,
+}
+
+/// `GstBuffer`.
+#[repr(C)]
+struct Buffer {
+    mini: MiniObject,
+    pool: Ptr,
+    pts: ClockTime,
+    dts: ClockTime,
+    duration: ClockTime,
+    offset: u64,
+    offset_end: u64,
+}
+
+/// The start of `GstMessage`: what is read of it.
+#[repr(C)]
+struct Message {
+    mini: MiniObject,
+    r#type: c_uint,
+    timestamp: u64,
+    src: Ptr,
+    seqnum: u32,
+}
+
+/// The start of `GstEvent`.
+#[repr(C)]
+struct Event {
+    mini: MiniObject,
+    r#type: c_uint,
+}
+
+/// `GstMapInfo`.
+#[repr(C)]
+struct MapInfo {
+    memory: Ptr,
+    flags: c_uint,
+    data: *mut u8,
+    size: usize,
+    maxsize: usize,
+    user_data: [Ptr; 4],
+    reserved: [Ptr; 4],
+}
+
+/// The start of `GstPadProbeInfo`.
+#[repr(C)]
+struct ProbeInfo {
+    r#type: c_uint,
+    id: c_ulong,
+    data: Ptr,
+    offset: u64,
+    size: c_uint,
+}
+
+type SinkCallback = unsafe extern "C" fn(Ptr, Ptr) -> c_int;
+
+/// `GstAppSinkCallbacks`.
+#[repr(C)]
+struct AppSinkCallbacks {
+    eos: Option<unsafe extern "C" fn(Ptr, Ptr)>,
+    new_preroll: Option<SinkCallback>,
+    new_sample: Option<SinkCallback>,
+    new_event: Ptr,
+    propose_allocation: Ptr,
+    reserved: [Ptr; 2],
+}
+
+type ProbeCallback = unsafe extern "C" fn(Ptr, *mut ProbeInfo, Ptr) -> c_uint;
+
+// The enums' values (the headers').
+const MESSAGE_EOS: c_uint = 1;
+const MESSAGE_ERROR: c_uint = 2;
+const MESSAGE_BUFFERING: c_uint = 32;
+const MESSAGE_APPLICATION: c_uint = 16384;
+const MESSAGE_ELEMENT: c_uint = 32768;
+const MESSAGE_ASYNC_DONE: c_uint = 2097152;
+const MESSAGE_QOS: c_uint = 16777216;
+const MESSAGE_STREAM_COLLECTION: c_uint = 2147483652;
+const MESSAGE_STREAMS_SELECTED: c_uint = 2147483653;
+const EVENT_FLUSH_STOP: c_uint = 5127;
+const EVENT_SEEK: c_uint = 51201;
+const EVENT_SEGMENT: c_uint = 17934;
+const PROBE_BUFFER: c_uint = 16;
+const PROBE_EVENT_DOWNSTREAM: c_uint = 64;
+const PROBE_EVENT_FLUSH: c_uint = 256;
+const PROBE_IDLE: c_uint = 1;
+const PROBE_OK: c_uint = 1;
+const PROBE_REMOVE: c_uint = 2;
+const SEEK_FLUSH: c_uint = 1;
+const SEEK_ACCURATE: c_uint = 2;
+const SEEK_KEY_UNIT: c_uint = 4;
+const SEEK_SNAP_NEAREST: c_uint = 96;
+const SEEK_TYPE_SET: c_uint = 1;
+const SEEK_TYPE_NONE: c_uint = 0;
+const FORMAT_TIME: c_uint = 3;
+const FORMAT_BUFFERS: c_uint = 4;
+const STATE_NULL: c_uint = 1;
+const STATE_READY: c_uint = 2;
+const STATE_PAUSED: c_uint = 3;
+const STATE_PLAYING: c_uint = 4;
+const STATE_CHANGE_FAILURE: c_uint = 0;
+const STATE_CHANGE_SUCCESS: c_uint = 1;
+const STREAM_TYPE_AUDIO: c_uint = 2;
+const STREAM_TYPE_VIDEO: c_uint = 4;
+const STREAM_TYPE_TEXT: c_uint = 16;
+const STREAM_FLAG_SELECT: c_uint = 2;
+const FLOW_OK: c_int = 0;
+const FLOW_FLUSHING: c_int = -2;
+const MAP_READ: c_uint = 1;
+const CORE_ERROR_MISSING_PLUGIN: c_int = 12;
+const STREAM_ERROR_FAILED: c_int = 1;
+const STREAM_ERROR_CODEC_NOT_FOUND: c_int = 6;
+const STREAM_ERROR_DECODE: c_int = 7;
+const G_TYPE_STRING: GType = 64;
+// GstPlayFlags (playbin3).
+const PLAY_VIDEO: c_uint = 1;
+const PLAY_AUDIO: c_uint = 1 << 1;
+const PLAY_TEXT: c_uint = 1 << 2;
+const PLAY_SOFT_VOLUME: c_uint = 1 << 4;
+const PLAY_NATIVE_VIDEO: c_uint = 1 << 6;
+const PLAY_BUFFERING: c_uint = 1 << 8;
+
+macro_rules! functions {
+    ($($field:ident: fn($($arg:ty),* $(; $dots:tt)?) $(-> $ret:ty)? = $sym:literal;)*) => {
+        /// The functions used, looked up once.
+        struct Functions {
+            $($field: unsafe extern "C" fn($($arg),* $(, $dots)?) $(-> $ret)?,)*
+        }
+        impl Functions {
+            /// Looks each up in one of `libs`.
+            fn load(libs: &[&Library]) -> Result<Functions, String> {
+                Ok(Functions {
+                    $($field: {
+                        let p = libs
+                            .iter()
+                            .find_map(|l| l.symbol($sym))
+                            .ok_or_else(|| format!("GStreamer has no {}", $sym.to_string_lossy()))?;
+                        // SAFETY: the field's type is the symbol's C signature as the headers declare it (GLib's,
+                        // GObject's, GStreamer's and its app and pbutils libraries'), a function pointer as big as
+                        // `p`.
+                        unsafe { std::mem::transmute_copy::<*mut c_void, unsafe extern "C" fn($($arg),* $(, $dots)?) $(-> $ret)?>(&p) }
+                    },)*
+                })
+            }
+        }
+    };
+}
+
+functions! {
+    // GLib
+    g_free: fn(Ptr) = c"g_free";
+    g_error_free: fn(*mut GError) = c"g_error_free";
+    g_filename_to_uri: fn(*const c_char, *const c_char, *mut *mut GError) -> *mut c_char = c"g_filename_to_uri";
+    g_list_append: fn(*mut GList, Ptr) -> *mut GList = c"g_list_append";
+    g_list_free: fn(*mut GList) = c"g_list_free";
+    // GObject
+    g_object_set: fn(Ptr, *const c_char; ...) = c"g_object_set";
+    g_object_class_find_property: fn(Ptr, *const c_char) -> Ptr = c"g_object_class_find_property";
+    g_signal_connect_data: fn(Ptr, *const c_char, *const c_void, Ptr, Ptr, c_uint) -> c_ulong = c"g_signal_connect_data";
+    // GStreamer
+    gst_init_check: fn(*mut c_int, *mut *mut *mut c_char, *mut *mut GError) -> Gboolean = c"gst_init_check";
+    gst_core_error_quark: fn() -> u32 = c"gst_core_error_quark";
+    gst_stream_error_quark: fn() -> u32 = c"gst_stream_error_quark";
+    gst_resource_error_quark: fn() -> u32 = c"gst_resource_error_quark";
+    gst_element_factory_make: fn(*const c_char, *const c_char) -> Ptr = c"gst_element_factory_make";
+    gst_element_factory_find: fn(*const c_char) -> Ptr = c"gst_element_factory_find";
+    gst_element_get_factory: fn(Ptr) -> Ptr = c"gst_element_get_factory";
+    gst_element_get_type: fn() -> GType = c"gst_element_get_type";
+    g_type_check_instance_is_a: fn(Ptr, GType) -> Gboolean = c"g_type_check_instance_is_a";
+    gst_object_get_name: fn(Ptr) -> *mut c_char = c"gst_object_get_name";
+    gst_object_ref_sink: fn(Ptr) -> Ptr = c"gst_object_ref_sink";
+    gst_object_unref: fn(Ptr) = c"gst_object_unref";
+    gst_mini_object_unref: fn(Ptr) = c"gst_mini_object_unref";
+    gst_parse_bin_from_description: fn(*const c_char, Gboolean, *mut *mut GError) -> Ptr = c"gst_parse_bin_from_description";
+    gst_bin_new: fn(*const c_char) -> Ptr = c"gst_bin_new";
+    gst_bin_add: fn(Ptr, Ptr) -> Gboolean = c"gst_bin_add";
+    gst_bin_remove: fn(Ptr, Ptr) -> Gboolean = c"gst_bin_remove";
+    gst_bin_get_by_name: fn(Ptr, *const c_char) -> Ptr = c"gst_bin_get_by_name";
+    gst_element_link: fn(Ptr, Ptr) -> Gboolean = c"gst_element_link";
+    gst_element_unlink: fn(Ptr, Ptr) = c"gst_element_unlink";
+    gst_element_sync_state_with_parent: fn(Ptr) -> Gboolean = c"gst_element_sync_state_with_parent";
+    gst_element_get_static_pad: fn(Ptr, *const c_char) -> Ptr = c"gst_element_get_static_pad";
+    gst_element_add_pad: fn(Ptr, Ptr) -> Gboolean = c"gst_element_add_pad";
+    gst_ghost_pad_new: fn(*const c_char, Ptr) -> Ptr = c"gst_ghost_pad_new";
+    gst_pad_add_probe: fn(Ptr, c_uint, ProbeCallback, Ptr, Ptr) -> c_ulong = c"gst_pad_add_probe";
+    gst_pad_get_current_caps: fn(Ptr) -> Ptr = c"gst_pad_get_current_caps";
+    gst_pad_get_sticky_event: fn(Ptr, c_uint, c_uint) -> Ptr = c"gst_pad_get_sticky_event";
+    gst_element_set_state: fn(Ptr, c_uint) -> c_uint = c"gst_element_set_state";
+    gst_element_get_state: fn(Ptr, *mut c_uint, *mut c_uint, ClockTime) -> c_uint = c"gst_element_get_state";
+    gst_element_get_bus: fn(Ptr) -> Ptr = c"gst_element_get_bus";
+    gst_element_query_position: fn(Ptr, c_uint, *mut i64) -> Gboolean = c"gst_element_query_position";
+    gst_element_query_duration: fn(Ptr, c_uint, *mut i64) -> Gboolean = c"gst_element_query_duration";
+    gst_element_query: fn(Ptr, Ptr) -> Gboolean = c"gst_element_query";
+    gst_element_send_event: fn(Ptr, Ptr) -> Gboolean = c"gst_element_send_event";
+    gst_element_seek_simple: fn(Ptr, c_uint, c_uint, i64) -> Gboolean = c"gst_element_seek_simple";
+    gst_bus_timed_pop: fn(Ptr, ClockTime) -> Ptr = c"gst_bus_timed_pop";
+    gst_bus_post: fn(Ptr, Ptr) -> Gboolean = c"gst_bus_post";
+    gst_message_new_application: fn(Ptr, Ptr) -> Ptr = c"gst_message_new_application";
+    gst_message_get_structure: fn(Ptr) -> Ptr = c"gst_message_get_structure";
+    gst_message_parse_error: fn(Ptr, *mut *mut GError, *mut *mut c_char) = c"gst_message_parse_error";
+    gst_message_parse_buffering: fn(Ptr, *mut c_int) = c"gst_message_parse_buffering";
+    gst_message_parse_qos_stats: fn(Ptr, *mut c_uint, *mut u64, *mut u64) = c"gst_message_parse_qos_stats";
+    gst_message_parse_stream_collection: fn(Ptr, *mut Ptr) = c"gst_message_parse_stream_collection";
+    gst_message_streams_selected_get_size: fn(Ptr) -> c_uint = c"gst_message_streams_selected_get_size";
+    gst_message_streams_selected_get_stream: fn(Ptr, c_uint) -> Ptr = c"gst_message_streams_selected_get_stream";
+    gst_structure_new_empty: fn(*const c_char) -> Ptr = c"gst_structure_new_empty";
+    gst_structure_has_name: fn(Ptr, *const c_char) -> Gboolean = c"gst_structure_has_name";
+    gst_structure_set: fn(Ptr, *const c_char; ...) = c"gst_structure_set";
+    gst_structure_free: fn(Ptr) = c"gst_structure_free";
+    gst_structure_get_int: fn(Ptr, *const c_char, *mut c_int) -> Gboolean = c"gst_structure_get_int";
+    gst_structure_get_fraction: fn(Ptr, *const c_char, *mut c_int, *mut c_int) -> Gboolean = c"gst_structure_get_fraction";
+    gst_caps_get_size: fn(Ptr) -> c_uint = c"gst_caps_get_size";
+    gst_caps_get_structure: fn(Ptr, c_uint) -> Ptr = c"gst_caps_get_structure";
+    gst_query_new_seeking: fn(c_uint) -> Ptr = c"gst_query_new_seeking";
+    gst_query_parse_seeking: fn(Ptr, *mut c_uint, *mut Gboolean, *mut i64, *mut i64) = c"gst_query_parse_seeking";
+    gst_query_new_buffering: fn(c_uint) -> Ptr = c"gst_query_new_buffering";
+    gst_query_get_n_buffering_ranges: fn(Ptr) -> c_uint = c"gst_query_get_n_buffering_ranges";
+    gst_query_parse_nth_buffering_range: fn(Ptr, c_uint, *mut i64, *mut i64) -> Gboolean = c"gst_query_parse_nth_buffering_range";
+    gst_query_parse_buffering_range: fn(Ptr, *mut c_uint, *mut i64, *mut i64, *mut i64) = c"gst_query_parse_buffering_range";
+    gst_event_new_seek: fn(c_double, c_uint, c_uint, c_uint, i64, c_uint, i64) -> Ptr = c"gst_event_new_seek";
+    gst_event_new_select_streams: fn(*mut GList) -> Ptr = c"gst_event_new_select_streams";
+    gst_event_get_seqnum: fn(Ptr) -> u32 = c"gst_event_get_seqnum";
+    gst_event_parse_segment: fn(Ptr, *mut Ptr) = c"gst_event_parse_segment";
+    gst_message_get_seqnum: fn(Ptr) -> u32 = c"gst_message_get_seqnum";
+    gst_segment_to_stream_time_full: fn(Ptr, c_uint, u64, *mut u64) -> c_int = c"gst_segment_to_stream_time_full";
+    gst_tag_list_get_string: fn(Ptr, *const c_char, *mut *mut c_char) -> Gboolean = c"gst_tag_list_get_string";
+    gst_tag_list_get_uint: fn(Ptr, *const c_char, *mut c_uint) -> Gboolean = c"gst_tag_list_get_uint";
+    gst_stream_collection_get_size: fn(Ptr) -> c_uint = c"gst_stream_collection_get_size";
+    gst_stream_collection_get_stream: fn(Ptr, c_uint) -> Ptr = c"gst_stream_collection_get_stream";
+    gst_stream_get_stream_type: fn(Ptr) -> c_uint = c"gst_stream_get_stream_type";
+    gst_stream_get_stream_flags: fn(Ptr) -> c_uint = c"gst_stream_get_stream_flags";
+    gst_stream_get_stream_id: fn(Ptr) -> *const c_char = c"gst_stream_get_stream_id";
+    gst_stream_get_tags: fn(Ptr) -> Ptr = c"gst_stream_get_tags";
+    gst_stream_get_caps: fn(Ptr) -> Ptr = c"gst_stream_get_caps";
+    gst_sample_get_buffer: fn(Ptr) -> *mut Buffer = c"gst_sample_get_buffer";
+    gst_sample_get_caps: fn(Ptr) -> Ptr = c"gst_sample_get_caps";
+    gst_sample_get_segment: fn(Ptr) -> Ptr = c"gst_sample_get_segment";
+    gst_buffer_map: fn(*mut Buffer, *mut MapInfo, c_uint) -> Gboolean = c"gst_buffer_map";
+    gst_buffer_unmap: fn(*mut Buffer, *mut MapInfo) = c"gst_buffer_unmap";
+    // The app library
+    gst_app_sink_set_callbacks: fn(Ptr, *mut AppSinkCallbacks, Ptr, Ptr) = c"gst_app_sink_set_callbacks";
+    gst_app_sink_pull_sample: fn(Ptr) -> Ptr = c"gst_app_sink_pull_sample";
+    gst_app_sink_pull_preroll: fn(Ptr) -> Ptr = c"gst_app_sink_pull_preroll";
+    gst_app_sink_try_pull_preroll: fn(Ptr, ClockTime) -> Ptr = c"gst_app_sink_try_pull_preroll";
+    // pbutils
+    gst_is_missing_plugin_message: fn(Ptr) -> Gboolean = c"gst_is_missing_plugin_message";
+}
+
+/// The libraries and their functions.
+struct Lib {
+    f: Functions,
+    _libraries: Vec<Library>,
+}
+
+// SAFETY: the function pointers are plain values usable from any thread (GStreamer's API is thread-safe); the
+// libraries are only kept open.
+unsafe impl Send for Lib {}
+// SAFETY: as above: nothing in it changes after it is made.
+unsafe impl Sync for Lib {}
+
+impl Lib {
+    fn load() -> Result<Lib, String> {
+        let gst = Library::open(&["libgstreamer-1.0.so.0", "libgstreamer-1.0.so"])?;
+        let app = Library::open(&["libgstapp-1.0.so.0", "libgstapp-1.0.so"])?;
+        let pbutils = Library::open(&["libgstpbutils-1.0.so.0", "libgstpbutils-1.0.so"])?;
+        let glib = Library::open(&["libglib-2.0.so.0"])?;
+        let gobject = Library::open(&["libgobject-2.0.so.0"])?;
+        let f = Functions::load(&[&gst, &app, &pbutils, &glib, &gobject])?;
+        let mut error: *mut GError = std::ptr::null_mut();
+        // SAFETY: GStreamer's initialization, without arguments; idempotent if the process initialized it already.
+        let ok = unsafe { (f.gst_init_check)(std::ptr::null_mut(), std::ptr::null_mut(), &mut error) };
+        if ok == 0 {
+            // SAFETY: on failure `error` is a GError GStreamer made (or null), read and freed here.
+            let why = unsafe { take_error(&f, error) };
+            return Err(format!("GStreamer didn't start: {why}"));
+        }
+        // SAFETY: a registry lookup by name; the factory found is unreferenced at once.
+        let playbin = unsafe { (f.gst_element_factory_find)(c"playbin3".as_ptr()) };
+        if playbin.is_null() {
+            return Err("GStreamer has no playbin3 (gst-plugins-base 1.22 or later)".into());
+        }
+        // SAFETY: the reference the lookup gave.
+        unsafe { (f.gst_object_unref)(playbin) };
+        Ok(Lib { f, _libraries: vec![gst, app, pbutils, glib, gobject] })
+    }
+}
+
+/// GStreamer, loaded once (none: why, logged once).
+fn lib() -> Result<&'static Lib, &'static str> {
+    static LIB: OnceLock<Result<Lib, String>> = OnceLock::new();
+    match LIB.get_or_init(Lib::load) {
+        Ok(lib) => Ok(lib),
+        Err(why) => {
+            static TOLD: AtomicBool = AtomicBool::new(false);
+            if !TOLD.swap(true, Ordering::Relaxed) {
+                crate::system::log(&format!("kompoz: media: no GStreamer ({why}): players can't play"));
+            }
+            Err(why)
+        }
+    }
+}
+
+/// A GError's message, the error freed.
+///
+/// # Safety
+/// `error` is null or a GError owned by the caller.
+unsafe fn take_error(f: &Functions, error: *mut GError) -> String {
+    if error.is_null() {
+        return "unknown error".into();
+    }
+    // SAFETY: a valid GError (the caller's), its message a C string.
+    let message = unsafe { c_string((*error).message) };
+    // SAFETY: freed once, owned by the caller.
+    unsafe { (f.g_error_free)(error) };
+    message
+}
+
+/// A C string as text (empty for null).
+///
+/// # Safety
+/// `s` is null or a valid C string.
+unsafe fn c_string(s: *const c_char) -> String {
+    if s.is_null() {
+        return String::new();
+    }
+    // SAFETY: the caller's.
+    unsafe { CStr::from_ptr(s) }.to_string_lossy().into_owned()
+}
+
+/// A string GLib allocated, as text, freed.
+///
+/// # Safety
+/// `s` is null or a string GLib allocated, owned by the caller.
+unsafe fn take_string(f: &Functions, s: *mut c_char) -> Option<String> {
+    if s.is_null() {
+        return None;
+    }
+    // SAFETY: the caller's string, read then freed once.
+    let text = unsafe { c_string(s) };
+    // SAFETY: as above.
+    unsafe { (f.g_free)(s.cast()) };
+    Some(text)
+}
+
+fn ms_down(t: ClockTime) -> i64 {
+    if t == CLOCK_TIME_NONE { 0 } else { (t / MSECOND) as i64 }
+}
+
+/// Rounded up, so the frame containing that millisecond is the frame starting there.
+fn ms_up(t: ClockTime) -> i64 {
+    if t == CLOCK_TIME_NONE { -1 } else { t.div_ceil(MSECOND) as i64 }
+}
+
+/// Whether `object` has a property `name`.
+///
+/// # Safety
+/// `object` is null or a live GObject.
+unsafe fn has_property(f: &Functions, object: Ptr, name: &CStr) -> bool {
+    if object.is_null() {
+        return false;
+    }
+    // SAFETY: a GObject's first field is its class (GTypeInstance's `g_class`), a GObjectClass.
+    let class = unsafe { *(object as *const Ptr) };
+    // SAFETY: a class and a C string.
+    !unsafe { (f.g_object_class_find_property)(class, name.as_ptr()) }.is_null()
+}
+
+/// The name of an element's factory (`souphttpsrc`), if it is an element and has one.
+///
+/// # Safety
+/// `element` is a live GstObject.
+unsafe fn factory_name(f: &Functions, element: Ptr) -> String {
+    // SAFETY: a type check of a live instance.
+    if unsafe { (f.g_type_check_instance_is_a)(element, (f.gst_element_get_type)()) } == 0 {
+        return String::new();
+    }
+    // SAFETY: the element's factory, not referenced (it lives as long as the registry).
+    let factory = unsafe { (f.gst_element_get_factory)(element) };
+    if factory.is_null() {
+        return String::new();
+    }
+    // SAFETY: a feature's name, a new string (ours, freed).
+    unsafe { take_string(f, (f.gst_object_get_name)(factory)) }.unwrap_or_default()
+}
+
+/// A cue of the media's subtitles: its times and its text.
+#[derive(Clone, Debug, PartialEq)]
+struct Cue {
+    start_ms: i64,
+    end_ms: i64,
+    text: String,
+}
+
+/// What the session's threads share under its lock.
+struct State {
+    ready: bool,
+    errored: bool,
+    missing_codec: bool,
+    live: bool,
+    ended: bool,
+    want_playing: bool,
+    buffering_paused: bool,
+    buffering: bool,
+    looping: bool,
+    closest_sync: bool,
+    preserves_pitch: bool,
+    rate: f64,
+    duration_ms: i64,
+    /// Events for the pipeline, sent once the lock is released (`GstEvent*`, owned).
+    outbox: Vec<usize>,
+    seeking: bool,
+    report_seek: bool,
+    /// The seek in flight, matched against the ASYNC_DONE's when it carries it.
+    seek_seqnum: u32,
+    seek_target: i64,
+    pending_seek: i64,
+    seek_started: Option<Instant>,
+    /// The streams of the media (`GstStreamCollection*`, owned), or null.
+    collection: usize,
+    /// Index among the audio streams, -1 for the default.
+    audio_choice: i32,
+    /// Index among the text streams, -1 for none.
+    text_choice: i32,
+    /// The ids GStreamer last said are selected.
+    selected_ids: Option<Vec<String>>,
+    /// Stream id → language and title first seen (decoders replace the tags with their own).
+    stream_labels: HashMap<String, (Option<String>, Option<String>)>,
+    reported_tracks: Option<Vec<MediaTrack>>,
+    cues: Vec<Cue>,
+    reported_cues: Vec<String>,
+    reported_width: i32,
+    reported_height: i32,
+    /// A selection waits for playback (see `send_selection_locked`).
+    selection_deferred: bool,
+}
+
+/// One session's pipeline and what its threads share.
+struct Shared {
+    lib: &'static Lib,
+    pipeline: Ptr,
+    /// The app sink frames reach (owned), or null for an audio player.
+    video_sink: Ptr,
+    /// The audio filter bin (owned): `audioconvert ! [scaletempo] ! audioconvert`.
+    audio_bin: Ptr,
+    /// The bin's converters around the time stretcher, and the stretcher when it is in (owned elements of the bin).
+    tempo: Mutex<(usize, usize, usize)>,
+    listener: SessionListener,
+    output: Option<VideoOutput>,
+    uri: String,
+    is_file: bool,
+    audio_only: bool,
+    headers: BTreeMap<String, String>,
+    state: Mutex<State>,
+    /// Held while reporting; true once released (nothing is reported then).
+    released: Mutex<bool>,
+    /// Start of the frame on screen, rounded up; -1 before the first.
+    presented_ms: AtomicI64,
+    rendered: AtomicI64,
+    dropped: AtomicI64,
+    /// The seek's flush reached a sink: the next ASYNC_DONE is its own.
+    seek_flushed: AtomicBool,
+    last_position_ms: AtomicI64,
+    display_width: AtomicI32,
+    display_height: AtomicI32,
+    bus_quit: AtomicU32,
+}
+
+// SAFETY: the pointers are GStreamer objects, reference-counted and made for use from any thread (their API locks
+// what it changes); what changes in `Shared` itself is behind its mutexes and atomics.
+unsafe impl Send for Shared {}
+// SAFETY: as above.
+unsafe impl Sync for Shared {}
+
+fn lock(m: &Mutex<State>) -> MutexGuard<'_, State> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Shared {
+    fn f(&self) -> &'static Functions {
+        &self.lib.f
+    }
+
+    /// Reports through the listener unless released (the callback lock held meanwhile).
+    fn report(&self, what: impl FnOnce(&SessionListener)) {
+        let released = self.released.lock().unwrap_or_else(|e| e.into_inner());
+        if !*released {
+            what(&self.listener);
+        }
+    }
+
+    fn is_released(&self) -> bool {
+        *self.released.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn post_application(&self, name: &CStr) {
+        let f = self.f();
+        // SAFETY: a new structure handed to a new message (which takes it), posted on the pipeline's bus (which
+        // takes the message); the bus is the pipeline's, unreferenced after.
+        unsafe {
+            let bus = (f.gst_element_get_bus)(self.pipeline);
+            let message =
+                (f.gst_message_new_application)(std::ptr::null_mut(), (f.gst_structure_new_empty)(name.as_ptr()));
+            (f.gst_bus_post)(bus, message);
+            (f.gst_object_unref)(bus);
+        }
+    }
+
+    fn set_state(&self, state: c_uint) {
+        // SAFETY: the pipeline lives as long as the session.
+        unsafe { (self.f().gst_element_set_state)(self.pipeline, state) };
+    }
+
+    fn current_state(&self) -> c_uint {
+        let mut state = STATE_NULL;
+        // SAFETY: as above, the state written into `state` (no wait).
+        unsafe { (self.f().gst_element_get_state)(self.pipeline, &mut state, std::ptr::null_mut(), 0) };
+        state
+    }
+
+    fn query_position(&self) -> i64 {
+        let mut position: i64 = 0;
+        // SAFETY: as above.
+        let ok = unsafe { (self.f().gst_element_query_position)(self.pipeline, FORMAT_TIME, &mut position) };
+        if ok != 0 && position >= 0 {
+            self.last_position_ms.store(ms_down(position as u64), Ordering::Relaxed);
+        }
+        self.last_position_ms.load(Ordering::Relaxed)
+    }
+
+    // ---- Seeks (lock held) ----
+
+    fn issue_seek_locked(&self, s: &mut State, ms: i64) {
+        let flags = SEEK_FLUSH | if s.closest_sync { SEEK_KEY_UNIT | SEEK_SNAP_NEAREST } else { SEEK_ACCURATE };
+        s.seeking = true;
+        s.seek_target = ms;
+        s.seek_started = Some(Instant::now());
+        s.ended = false;
+        let f = self.f();
+        // SAFETY: a new seek event (owned by the outbox until sent).
+        let seek = unsafe {
+            (f.gst_event_new_seek)(
+                s.rate,
+                FORMAT_TIME,
+                flags,
+                SEEK_TYPE_SET,
+                ms.max(0) * MSECOND as i64,
+                SEEK_TYPE_NONE,
+                -1,
+            )
+        };
+        // SAFETY: the event just made.
+        s.seek_seqnum = unsafe { (f.gst_event_get_seqnum)(seek) };
+        self.seek_flushed.store(false, Ordering::Release);
+        s.outbox.push(seek as usize);
+    }
+
+    /// Sends the events queued under the lock — never under it (a flushing seek waits for the streaming threads,
+    /// which take the lock: a frame drawn, a cue) and never from a streaming thread (a seek from there deadlocks).
+    fn flush_outbox(&self) {
+        let f = self.f();
+        loop {
+            let event = {
+                let mut s = lock(&self.state);
+                if s.outbox.is_empty() {
+                    return;
+                }
+                s.outbox.remove(0) as Ptr
+            };
+            // SAFETY: an event of ours, its type read before it is handed to the pipeline (which takes it).
+            let (is_seek, seqnum) =
+                unsafe { ((*(event as *const Event)).r#type == EVENT_SEEK, (f.gst_event_get_seqnum)(event)) };
+            // SAFETY: as above.
+            if unsafe { (f.gst_element_send_event)(self.pipeline, event) } != 0 || !is_seek {
+                continue;
+            }
+            // A seek refused: nothing will land. Treated as landed where it was asked.
+            let report = {
+                let mut s = lock(&self.state);
+                if s.seeking && s.seek_seqnum == seqnum && s.pending_seek < 0 {
+                    s.seeking = false;
+                    s.seek_started = None;
+                    std::mem::take(&mut s.report_seek).then_some(s.seek_target)
+                } else {
+                    None
+                }
+            };
+            if let Some(target) = report {
+                self.report(|l| l.on_seek_completed(target));
+            }
+        }
+    }
+
+    // ---- Tracks ----
+
+    /// The streams of `type` of the collection (not referenced), in order.
+    fn streams_of(&self, s: &State, r#type: c_uint) -> Vec<Ptr> {
+        let collection = s.collection as Ptr;
+        if collection.is_null() {
+            return Vec::new();
+        }
+        let f = self.f();
+        // SAFETY: the collection we hold a reference to; its streams live as long as it does.
+        let n = unsafe { (f.gst_stream_collection_get_size)(collection) };
+        (0..n)
+            // SAFETY: as above.
+            .map(|i| unsafe { (f.gst_stream_collection_get_stream)(collection, i) })
+            // SAFETY: a stream of it.
+            .filter(|&st| unsafe { (f.gst_stream_get_stream_type)(st) } & r#type != 0)
+            .collect()
+    }
+
+    fn stream_id(&self, stream: Ptr) -> String {
+        // SAFETY: a live stream; its id a C string it owns.
+        unsafe { c_string((self.f().gst_stream_get_stream_id)(stream)) }
+    }
+
+    /// The default audio stream: the one the stream flags to select, else the first.
+    fn default_audio(&self, s: &State) -> usize {
+        let f = self.f();
+        self.streams_of(s, STREAM_TYPE_AUDIO)
+            .iter()
+            // SAFETY: a live stream.
+            .position(|&st| unsafe { (f.gst_stream_get_stream_flags)(st) } & STREAM_FLAG_SELECT != 0)
+            .unwrap_or(0)
+    }
+
+    /// Sends the selection: the video (unless audio only), the audio chosen or the default one, the subtitles
+    /// chosen if any — only when it differs from what GStreamer plays (its default may show subtitles).
+    fn send_selection_locked(&self, s: &mut State) {
+        if s.collection == 0 {
+            return;
+        }
+        let mut ids: Vec<String> = Vec::new();
+        if !self.audio_only
+            && let Some(&video) = self.streams_of(s, STREAM_TYPE_VIDEO).first()
+        {
+            ids.push(self.stream_id(video));
+        }
+        let audio_index = if s.audio_choice >= 0 { s.audio_choice as usize } else { self.default_audio(s) };
+        if let Some(&audio) = self.streams_of(s, STREAM_TYPE_AUDIO).get(audio_index) {
+            ids.push(self.stream_id(audio));
+        }
+        if s.text_choice >= 0
+            && let Some(&text) = self.streams_of(s, STREAM_TYPE_TEXT).get(s.text_choice as usize)
+        {
+            ids.push(self.stream_id(text));
+        }
+        let same =
+            s.selected_ids.as_ref().is_some_and(|sel| sel.len() == ids.len() && ids.iter().all(|i| sel.contains(i)));
+        if ids.is_empty() || same {
+            s.selection_deferred = false;
+            return;
+        }
+        // Paused once ready, the switch waits for playback: decodebin3 drains the stream it leaves before it removes
+        // its decoder, and a paused pipeline, its sinks prerolled, never drains it — the switch, and the next seek
+        // behind it, would wait forever. Playing, it goes at once.
+        if s.ready && !s.want_playing {
+            s.selection_deferred = true;
+            return;
+        }
+        let f = self.f();
+        let c_ids: Vec<CString> = ids.iter().filter_map(|i| CString::new(i.as_str()).ok()).collect();
+        let mut list: *mut GList = std::ptr::null_mut();
+        for id in &c_ids {
+            // SAFETY: a GList of borrowed strings, valid while the event is made (it copies them).
+            list = unsafe { (f.g_list_append)(list, id.as_ptr() as Ptr) };
+        }
+        // SAFETY: as above; the list freed after (not its strings, ours).
+        let event = unsafe { (f.gst_event_new_select_streams)(list) };
+        // SAFETY: as above.
+        unsafe { (f.g_list_free)(list) };
+        media_log(|| format!("select {ids:?}"));
+        s.selection_deferred = false;
+        s.outbox.push(event as usize);
+    }
+
+    /// A stream's language, title and bitrate (its tags, or those first seen for it) and size (its caps).
+    fn describe(&self, s: &mut State, stream: Ptr) -> (Option<String>, Option<String>, i32, i32, i32) {
+        let f = self.f();
+        let (mut language, mut title, mut bitrate, mut width, mut height) = (None, None, 0u32, 0, 0);
+        // SAFETY: a live stream; its tags a new reference, read and released.
+        unsafe {
+            let tags = (f.gst_stream_get_tags)(stream);
+            if !tags.is_null() {
+                let mut v: *mut c_char = std::ptr::null_mut();
+                if (f.gst_tag_list_get_string)(tags, c"language-code".as_ptr(), &mut v) != 0 {
+                    language = take_string(f, v);
+                }
+                let mut v: *mut c_char = std::ptr::null_mut();
+                if (f.gst_tag_list_get_string)(tags, c"title".as_ptr(), &mut v) != 0 {
+                    title = take_string(f, v);
+                }
+                if (f.gst_tag_list_get_uint)(tags, c"bitrate".as_ptr(), &mut bitrate) == 0 {
+                    (f.gst_tag_list_get_uint)(tags, c"nominal-bitrate".as_ptr(), &mut bitrate);
+                }
+                (f.gst_mini_object_unref)(tags);
+            }
+            let caps = (f.gst_stream_get_caps)(stream);
+            if !caps.is_null() {
+                if (f.gst_caps_get_size)(caps) > 0 {
+                    let st = (f.gst_caps_get_structure)(caps, 0);
+                    (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut width);
+                    (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut height);
+                }
+                (f.gst_mini_object_unref)(caps);
+            }
+        }
+        // A decoder replaces a stream's tags with its own: the language and title the demuxer gave stay.
+        let id = self.stream_id(stream);
+        match s.stream_labels.get(&id) {
+            Some((l, t)) => {
+                language = language.or_else(|| l.clone());
+                title = title.or_else(|| t.clone());
+            }
+            None if language.is_some() || title.is_some() => {
+                s.stream_labels.insert(id, (language.clone(), title.clone()));
+            }
+            None => {}
+        }
+        (language, title, bitrate.min(i32::MAX as u32) as i32, width, height)
+    }
+
+    /// Reports the tracks when they changed. Bus thread.
+    fn report_tracks(&self) {
+        let tracks = {
+            let mut s = lock(&self.state);
+            if !s.ready || s.errored {
+                drop(s);
+                self.flush_outbox();
+                return;
+            }
+            let mut tracks = Vec::new();
+            let (w, h) = (self.display_width.load(Ordering::Relaxed), self.display_height.load(Ordering::Relaxed));
+            if !self.audio_only && w > 0 {
+                tracks.push(MediaTrack {
+                    width: w,
+                    height: h,
+                    selected: true,
+                    ..MediaTrack::new("v:0", TrackType::VIDEO)
+                });
+            }
+            let selected = s.selected_ids.clone().unwrap_or_default();
+            for (i, stream) in self.streams_of(&s, STREAM_TYPE_AUDIO).into_iter().enumerate() {
+                let (language, label, bitrate, _, _) = self.describe(&mut s, stream);
+                // A rendition chosen is the one reported (an adaptive demuxer switches to it once what it buffered
+                // at the other one has played).
+                let is_selected = if s.audio_choice >= 0 {
+                    i as i32 == s.audio_choice
+                } else {
+                    selected.contains(&self.stream_id(stream))
+                };
+                tracks.push(MediaTrack {
+                    label,
+                    language,
+                    bitrate,
+                    selected: is_selected,
+                    ..MediaTrack::new(format!("a:{i}"), TrackType::AUDIO)
+                });
+            }
+            for (i, stream) in self.streams_of(&s, STREAM_TYPE_TEXT).into_iter().enumerate() {
+                let (language, label, _, _, _) = self.describe(&mut s, stream);
+                let is_selected = s.text_choice == i as i32 && selected.contains(&self.stream_id(stream));
+                tracks.push(MediaTrack {
+                    label,
+                    language,
+                    selected: is_selected,
+                    ..MediaTrack::new(format!("t:{i}"), TrackType::TEXT)
+                });
+            }
+            let changed = s.reported_tracks.as_ref() != Some(&tracks);
+            if changed {
+                s.reported_tracks = Some(tracks.clone());
+            }
+            changed.then_some(tracks)
+        };
+        self.flush_outbox();
+        if let Some(tracks) = tracks {
+            self.report(|l| l.on_tracks(tracks));
+        }
+    }
+
+    /// Reports the cues showing at the position when they changed. Bus thread.
+    fn report_cues(&self) {
+        let at = {
+            let s = lock(&self.state);
+            if !s.ready || s.errored {
+                return;
+            }
+            s.seeking.then_some(s.seek_target)
+        };
+        let position = at.unwrap_or_else(|| {
+            let presented = self.presented_ms.load(Ordering::Acquire);
+            if self.current_state() == STATE_PLAYING || presented < 0 { self.query_position() } else { presented }
+        });
+        let cues = {
+            let mut s = lock(&self.state);
+            let showing: Vec<String> = if s.text_choice >= 0 {
+                s.cues
+                    .iter()
+                    .filter(|c| position >= c.start_ms && position < c.end_ms)
+                    .map(|c| c.text.clone())
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            if showing == s.reported_cues {
+                return;
+            }
+            s.reported_cues = showing.clone();
+            showing
+        };
+        self.report(|l| l.on_cues(cues));
+    }
+
+    // ---- Readiness ----
+
+    fn report_ready(&self) {
+        let f = self.f();
+        let mut duration: i64 = -1;
+        // SAFETY: the pipeline.
+        let mut has_duration =
+            unsafe { (f.gst_element_query_duration)(self.pipeline, FORMAT_TIME, &mut duration) } != 0 && duration > 0;
+        // Some parsers (MP3, ADTS) know the duration only once they read a few frames past the preroll: a source
+        // isn't live for lacking it at once (1 s waited).
+        for _ in 0..50 {
+            if has_duration {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+            // SAFETY: as above.
+            has_duration = unsafe { (f.gst_element_query_duration)(self.pipeline, FORMAT_TIME, &mut duration) } != 0
+                && duration > 0;
+        }
+        let (mut width, mut height, mut fps) = (0, 0, None);
+        let (mut has_video, mut has_audio, mut channels, mut rate) = (false, false, None, None);
+        if !self.video_sink.is_null() {
+            // SAFETY: the app sink's pad and its caps (new references, released).
+            unsafe {
+                let pad = (f.gst_element_get_static_pad)(self.video_sink, c"sink".as_ptr());
+                let caps = (f.gst_pad_get_current_caps)(pad);
+                if !caps.is_null() {
+                    if (f.gst_caps_get_size)(caps) > 0 {
+                        let st = (f.gst_caps_get_structure)(caps, 0);
+                        has_video = (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut width) != 0
+                            && (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut height) != 0;
+                        let (mut n, mut d) = (0, 0);
+                        if (f.gst_structure_get_fraction)(st, c"framerate".as_ptr(), &mut n, &mut d) != 0
+                            && n > 0
+                            && d > 0
+                        {
+                            fps = Some(n as f32 / d as f32);
+                        }
+                    }
+                    (f.gst_mini_object_unref)(caps);
+                }
+                (f.gst_object_unref)(pad);
+            }
+        }
+        if !self.audio_bin.is_null() {
+            // SAFETY: as above, the audio bin's.
+            unsafe {
+                let pad = (f.gst_element_get_static_pad)(self.audio_bin, c"sink".as_ptr());
+                let caps = (f.gst_pad_get_current_caps)(pad);
+                if !caps.is_null() {
+                    if (f.gst_caps_get_size)(caps) > 0 {
+                        let st = (f.gst_caps_get_structure)(caps, 0);
+                        let (mut c, mut r) = (0, 0);
+                        has_audio = (f.gst_structure_get_int)(st, c"channels".as_ptr(), &mut c) != 0;
+                        (f.gst_structure_get_int)(st, c"rate".as_ptr(), &mut r);
+                        channels = (c > 0).then_some(c);
+                        rate = (r > 0).then_some(r);
+                    }
+                    (f.gst_mini_object_unref)(caps);
+                }
+                (f.gst_object_unref)(pad);
+            }
+        }
+        let bitrate = {
+            let mut s = lock(&self.state);
+            let selected = s.selected_ids.clone().unwrap_or_default();
+            let mut total = 0i64;
+            for t in [STREAM_TYPE_AUDIO, STREAM_TYPE_VIDEO] {
+                for stream in self.streams_of(&s, t) {
+                    if selected.contains(&self.stream_id(stream)) {
+                        total += self.describe(&mut s, stream).2 as i64;
+                    }
+                }
+            }
+            s.ready = true;
+            s.duration_ms = if has_duration { ms_down(duration as u64) } else { 0 };
+            s.live = !has_duration;
+            s.reported_width = width;
+            s.reported_height = height;
+            total
+        };
+        self.display_width.store(width, Ordering::Relaxed);
+        self.display_height.store(height, Ordering::Relaxed);
+        let duration_ms = lock(&self.state).duration_ms;
+        let info = MediaInfo {
+            duration_ms,
+            width,
+            height,
+            has_video,
+            has_audio,
+            title: None,
+            mime_type: mime_for(&self.uri).map(str::to_string),
+            bitrate: (bitrate > 0).then_some(bitrate),
+            frame_rate: fps,
+            audio_channels: channels,
+            audio_sample_rate: rate,
+        };
+        self.report(|l| l.on_ready(info));
+        self.report_tracks();
+    }
+
+    // ---- Errors ----
+
+    fn classify(&self, error: *mut GError, debug: &str, from_http: bool) -> SessionErrorKind {
+        let f = self.f();
+        if lock(&self.state).missing_codec {
+            return SessionErrorKind::Codec;
+        }
+        if error.is_null() {
+            return SessionErrorKind::Unknown;
+        }
+        // SAFETY: the error the message gave, alive until freed by the caller; the quarks are GStreamer's.
+        let (domain, code, message) = unsafe { ((*error).domain, (*error).code, c_string((*error).message)) };
+        // SAFETY: plain getters.
+        let (core, stream, resource) =
+            unsafe { ((f.gst_core_error_quark)(), (f.gst_stream_error_quark)(), (f.gst_resource_error_quark)()) };
+        // souphttpsrc reports a transport failure (refused, unreachable, reset) as a bare flow error; an HTTP status
+        // is a resource error with the status.
+        if from_http && domain == stream && code == STREAM_ERROR_FAILED {
+            return SessionErrorKind::Network;
+        }
+        if domain == core && code == CORE_ERROR_MISSING_PLUGIN {
+            return SessionErrorKind::Codec;
+        }
+        if domain == stream {
+            return if code == STREAM_ERROR_CODEC_NOT_FOUND || code == STREAM_ERROR_DECODE {
+                SessionErrorKind::Codec
+            } else {
+                SessionErrorKind::Source
+            };
+        }
+        if domain == resource {
+            if mentions_http_status(&message) || mentions_http_status(debug) {
+                return SessionErrorKind::Source;
+            }
+            let network = ["connect", "refused", "resolve", "timed out", "network", "Socket I/O"];
+            if network.iter().any(|w| mentions(&message, w) || mentions(debug, w)) {
+                return SessionErrorKind::Network;
+            }
+            return SessionErrorKind::Source;
+        }
+        SessionErrorKind::Unknown
+    }
+
+    // ---- The bus thread ----
+
+    /// `seqnum`: the ASYNC_DONE's, or 0 to end the seek in flight whatever it is (the watchdog).
+    fn handle_async_done(&self, seqnum: u32) {
+        let first = !lock(&self.state).ready;
+        if first {
+            self.report_ready();
+            return;
+        }
+        let (report, target, key_frame, play) = {
+            let mut s = lock(&self.state);
+            // A state change (pause) completing while a seek is in flight isn't the seek landing: that is the first
+            // ASYNC_DONE after the seek's flush reached the sinks (not every element keeps the seek's number on the
+            // flush it makes, so the number alone isn't enough).
+            if !s.seeking || (seqnum != 0 && seqnum != s.seek_seqnum && !self.seek_flushed.load(Ordering::Acquire)) {
+                return;
+            }
+            if s.pending_seek >= 0 {
+                let next = std::mem::replace(&mut s.pending_seek, -1);
+                self.issue_seek_locked(&mut s, next);
+                drop(s);
+                self.flush_outbox();
+                return;
+            }
+            s.seeking = false;
+            s.seek_started = None;
+            (std::mem::take(&mut s.report_seek), s.seek_target, s.closest_sync, s.want_playing && !s.buffering_paused)
+        };
+        if play {
+            self.set_state(STATE_PLAYING);
+        }
+        if report {
+            let landed = if key_frame {
+                let presented = self.presented_ms.load(Ordering::Acquire);
+                if presented >= 0 { presented } else { self.query_position() }
+            } else {
+                target
+            };
+            self.report(|l| l.on_seek_completed(landed));
+        }
+    }
+
+    fn handle_eos(&self) {
+        let looped = {
+            let mut s = lock(&self.state);
+            if s.looping && !s.live {
+                // A native loop: back to the start without leaving PLAYING; the wrap is reported now.
+                self.issue_seek_locked(&mut s, 0);
+                true
+            } else {
+                s.ended = true;
+                false
+            }
+        };
+        self.flush_outbox();
+        if looped {
+            self.report(SessionListener::on_looped);
+        } else {
+            self.report(SessionListener::on_ended);
+        }
+    }
+
+    fn handle_buffering(&self, percent: c_int) {
+        let mut s = lock(&self.state);
+        if !s.ready || s.live || s.errored {
+            return;
+        }
+        if percent < 100 && !s.buffering {
+            s.buffering = true;
+            let pause = s.want_playing;
+            s.buffering_paused = pause;
+            drop(s);
+            if pause {
+                self.set_state(STATE_PAUSED);
+            }
+            self.report(|l| l.on_buffering(true));
+        } else if percent >= 100 && s.buffering {
+            s.buffering = false;
+            let resume = s.buffering_paused && s.want_playing && !s.seeking;
+            s.buffering_paused = false;
+            drop(s);
+            if resume {
+                self.set_state(STATE_PLAYING);
+            }
+            self.report(|l| l.on_buffering(false));
+        }
+    }
+
+    fn fail(&self, kind: SessionErrorKind, message: String) {
+        let first = {
+            let mut s = lock(&self.state);
+            !std::mem::replace(&mut s.errored, true)
+        };
+        if first {
+            self.set_state(STATE_READY);
+            self.report(|l| l.on_error(kind, message));
+        }
+    }
+
+    fn handle_message(&self, message: Ptr) {
+        let f = self.f();
+        // SAFETY: a message popped from the bus (ours until unreferenced by the caller): its type and source read.
+        let (r#type, src) = unsafe { ((*(message as *const Message)).r#type, (*(message as *const Message)).src) };
+        match r#type {
+            MESSAGE_ERROR => {
+                let (mut error, mut debug): (*mut GError, *mut c_char) = (std::ptr::null_mut(), std::ptr::null_mut());
+                // SAFETY: an error message, parsed into a new GError and debug string (ours, freed below).
+                unsafe { (f.gst_message_parse_error)(message, &mut error, &mut debug) };
+                // SAFETY: as above.
+                let debug = unsafe { take_string(f, debug) }.unwrap_or_default();
+                // SAFETY: the message's source, an element or another object (a factory only if an element).
+                let source = if src.is_null() { String::new() } else { unsafe { factory_name(f, src) } };
+                let kind = self.classify(error, &debug, source.contains("http"));
+                // SAFETY: the GError parsed above, ours.
+                let text = unsafe { take_error(f, error) };
+                media_log(|| format!("error from {source}: {text} | {debug}"));
+                self.fail(kind, text);
+            }
+            MESSAGE_ELEMENT => {
+                // SAFETY: a message, asked whether it is a missing plugin's.
+                if unsafe { (f.gst_is_missing_plugin_message)(message) } != 0 {
+                    lock(&self.state).missing_codec = true;
+                }
+            }
+            MESSAGE_ASYNC_DONE if src == self.pipeline => {
+                // SAFETY: the message.
+                let seqnum = unsafe { (f.gst_message_get_seqnum)(message) };
+                self.handle_async_done(seqnum);
+            }
+            MESSAGE_EOS => self.handle_eos(),
+            MESSAGE_BUFFERING => {
+                let mut percent: c_int = 100;
+                // SAFETY: a buffering message, its percentage read.
+                unsafe { (f.gst_message_parse_buffering)(message, &mut percent) };
+                self.handle_buffering(percent);
+            }
+            MESSAGE_QOS if src == self.video_sink => {
+                let (mut format, mut processed, mut dropped) = (0, 0u64, 0u64);
+                // SAFETY: a QoS message, its statistics read.
+                unsafe { (f.gst_message_parse_qos_stats)(message, &mut format, &mut processed, &mut dropped) };
+                if format == FORMAT_BUFFERS {
+                    self.dropped.store(dropped as i64, Ordering::Relaxed);
+                }
+            }
+            MESSAGE_STREAM_COLLECTION => {
+                let mut collection: Ptr = std::ptr::null_mut();
+                // SAFETY: the collection, a new reference (ours: kept in the state, released when replaced or at
+                // the end).
+                unsafe { (f.gst_message_parse_stream_collection)(message, &mut collection) };
+                let mut s = lock(&self.state);
+                if s.collection != 0 {
+                    // SAFETY: the collection held before.
+                    unsafe { (f.gst_object_unref)(s.collection as Ptr) };
+                }
+                s.collection = collection as usize;
+                for stream in self.streams_of(&s, STREAM_TYPE_AUDIO | STREAM_TYPE_VIDEO | STREAM_TYPE_TEXT) {
+                    let _ = self.describe(&mut s, stream);
+                }
+                // Nothing selected yet: playbin3 makes its default selection (one sent while the streams are being
+                // set up stalls the preroll); STREAMS_SELECTED corrects it.
+                drop(s);
+                self.report_tracks();
+            }
+            MESSAGE_STREAMS_SELECTED => {
+                // SAFETY: a streams-selected message, its streams read (each a new reference, released).
+                let ids: Vec<String> = unsafe {
+                    let n = (f.gst_message_streams_selected_get_size)(message);
+                    (0..n)
+                        .map(|i| {
+                            let stream = (f.gst_message_streams_selected_get_stream)(message, i);
+                            let id = self.stream_id(stream);
+                            (f.gst_object_unref)(stream);
+                            id
+                        })
+                        .collect()
+                };
+                {
+                    let mut s = lock(&self.state);
+                    s.selected_ids = Some(ids);
+                    self.send_selection_locked(&mut s);
+                }
+                self.flush_outbox();
+                self.report_tracks();
+            }
+            MESSAGE_APPLICATION => {
+                // SAFETY: an application message's structure (ours or the session's own), its name compared.
+                let st = unsafe { (f.gst_message_get_structure)(message) };
+                // SAFETY: as above.
+                let named =
+                    |name: &CStr| !st.is_null() && unsafe { (f.gst_structure_has_name)(st, name.as_ptr()) } != 0;
+                if named(c"kompoz-tracks") {
+                    self.report_tracks();
+                }
+                if named(c"kompoz-missing") {
+                    self.fail(SessionErrorKind::Source, "No such file".into());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn bus_loop(self: Arc<Self>) {
+        let f = self.f();
+        // SAFETY: the pipeline's bus (a new reference, released at the end).
+        let bus = unsafe { (f.gst_element_get_bus)(self.pipeline) };
+        let mut next_tick = Instant::now();
+        while self.bus_quit.load(Ordering::Acquire) == 0 {
+            // SAFETY: the bus; a message popped is ours, unreferenced after it is handled.
+            let message = unsafe { (f.gst_bus_timed_pop)(bus, 40 * MSECOND) };
+            if !message.is_null() {
+                self.handle_message(message);
+                // SAFETY: as above.
+                unsafe { (f.gst_mini_object_unref)(message) };
+            }
+            if self.is_released() {
+                break;
+            }
+            let now = Instant::now();
+            if now >= next_tick {
+                next_tick = now + Duration::from_millis(40);
+                self.report_cues();
+                // A seek GStreamer never answered (a source that can't seek) is over after 5 s.
+                let stuck = {
+                    let s = lock(&self.state);
+                    s.seeking && s.seek_started.is_some_and(|t| now.duration_since(t) > Duration::from_secs(5))
+                };
+                if stuck {
+                    media_log(|| "a seek never landed".into());
+                    self.handle_async_done(0);
+                }
+            }
+        }
+        // SAFETY: as above.
+        unsafe { (f.gst_object_unref)(bus) };
+    }
+
+    // ---- Frames (streaming thread) ----
+
+    fn present(&self, sample: Ptr) {
+        let f = self.f();
+        // SAFETY: a sample the app sink gave (ours until the caller unreferences it): its buffer, caps and segment
+        // belong to it.
+        let (buffer, caps, segment) = unsafe {
+            ((f.gst_sample_get_buffer)(sample), (f.gst_sample_get_caps)(sample), (f.gst_sample_get_segment)(sample))
+        };
+        if buffer.is_null() || caps.is_null() {
+            return;
+        }
+        let (mut w, mut h) = (0, 0);
+        // SAFETY: the caps' first structure, its size read.
+        unsafe {
+            let st = (f.gst_caps_get_structure)(caps, 0);
+            (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut w);
+            (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut h);
+        }
+        if w <= 0 || h <= 0 {
+            return;
+        }
+        let mut map = MapInfo {
+            memory: std::ptr::null_mut(),
+            flags: 0,
+            data: std::ptr::null_mut(),
+            size: 0,
+            maxsize: 0,
+            user_data: [std::ptr::null_mut(); 4],
+            reserved: [std::ptr::null_mut(); 4],
+        };
+        // SAFETY: the buffer mapped for reading (unmapped below); its data `size` bytes long.
+        if unsafe { (f.gst_buffer_map)(buffer, &mut map, MAP_READ) } == 0 {
+            return;
+        }
+        let row = w as usize * 4;
+        let n = row * h as usize;
+        // (RGBA from videoconvert: rows of `width * 4` bytes, no padding — a buffer of another layout is skipped)
+        let frame = (map.size >= n).then(|| {
+            // SAFETY: as above: `n` bytes of the mapped data.
+            unsafe { std::slice::from_raw_parts(map.data, n) }.to_vec()
+        });
+        // SAFETY: mapped above.
+        unsafe { (f.gst_buffer_unmap)(buffer, &mut map) };
+        let Some(rgba) = frame else { return };
+        if let Some(output) = &self.output {
+            output.publish(VideoFrame { width: w, height: h, rgba });
+        }
+        // The start of this frame in the stream's timeline (a seek's segment starts at its target: the frame
+        // containing it starts before).
+        // SAFETY: the buffer's presentation time, a plain field of its struct.
+        let pts = unsafe { (*buffer).pts };
+        if !segment.is_null() && pts != CLOCK_TIME_NONE {
+            let mut stream: u64 = 0;
+            // SAFETY: the sample's segment (a time segment: the app sink's caps are video), converted.
+            let ok = unsafe { (f.gst_segment_to_stream_time_full)(segment, FORMAT_TIME, pts, &mut stream) };
+            self.presented_ms.store(if ok > 0 { ms_up(stream) } else { 0 }, Ordering::Release);
+        }
+        self.rendered.fetch_add(1, Ordering::Relaxed);
+        self.display_width.store(w, Ordering::Relaxed);
+        self.display_height.store(h, Ordering::Relaxed);
+        // A new size once the media is ready (an adaptive stream switched variant).
+        let resized = {
+            let mut s = lock(&self.state);
+            let resized = s.ready && (w != s.reported_width || h != s.reported_height);
+            if resized {
+                s.reported_width = w;
+                s.reported_height = h;
+            }
+            resized
+        };
+        if resized {
+            self.report(|l| l.on_video_size(w, h));
+            self.post_application(c"kompoz-tracks");
+        }
+    }
+
+    fn store_cue(&self, pad: Ptr, buffer: *mut Buffer) {
+        let f = self.f();
+        if buffer.is_null() {
+            return;
+        }
+        // SAFETY: the buffer the probe gave, its fields read.
+        let (mut start, duration) = unsafe { ((*buffer).pts, (*buffer).duration) };
+        if start == CLOCK_TIME_NONE {
+            return;
+        }
+        // SAFETY: the pad's sticky segment event (a new reference, released), its segment converted.
+        unsafe {
+            let event = (f.gst_pad_get_sticky_event)(pad, EVENT_SEGMENT, 0);
+            if !event.is_null() {
+                let mut segment: Ptr = std::ptr::null_mut();
+                (f.gst_event_parse_segment)(event, &mut segment);
+                let mut stream: u64 = 0;
+                if !segment.is_null()
+                    && (f.gst_segment_to_stream_time_full)(segment, FORMAT_TIME, start, &mut stream) > 0
+                {
+                    start = stream;
+                }
+                (f.gst_mini_object_unref)(event);
+            }
+        }
+        let duration = if duration == CLOCK_TIME_NONE { 2 * SECOND } else { duration };
+        let mut map = MapInfo {
+            memory: std::ptr::null_mut(),
+            flags: 0,
+            data: std::ptr::null_mut(),
+            size: 0,
+            maxsize: 0,
+            user_data: [std::ptr::null_mut(); 4],
+            reserved: [std::ptr::null_mut(); 4],
+        };
+        // SAFETY: the buffer mapped for reading, copied, unmapped.
+        let text = unsafe {
+            if (f.gst_buffer_map)(buffer, &mut map, MAP_READ) == 0 {
+                return;
+            }
+            let bytes = std::slice::from_raw_parts(map.data, map.size).to_vec();
+            (f.gst_buffer_unmap)(buffer, &mut map);
+            plain_text(&String::from_utf8_lossy(&bytes))
+        };
+        if text.is_empty() {
+            return;
+        }
+        let cue = Cue { start_ms: ms_down(start), end_ms: ms_down(start + duration), text };
+        let mut s = lock(&self.state);
+        let known = s.cues.iter().any(|c| c.start_ms == cue.start_ms && c.text == cue.text);
+        if !known && s.text_choice >= 0 {
+            media_log(|| format!("cue {}..{} {:?}", cue.start_ms, cue.end_ms, cue.text));
+            s.cues.push(cue);
+        }
+    }
+}
+
+/// Pango markup to plain text: tags dropped, the five entities decoded, trailing line breaks left out.
+fn plain_text(markup: &str) -> String {
+    let mut out = String::with_capacity(markup.len());
+    let mut rest = markup;
+    while let Some(c) = rest.chars().next() {
+        if c == '<' {
+            rest = rest.find('>').map_or("", |i| &rest[i + 1..]);
+            continue;
+        }
+        if c == '&'
+            && let Some((entity, ch)) =
+                [("&amp;", '&'), ("&lt;", '<'), ("&gt;", '>'), ("&quot;", '"'), ("&apos;", '\'')]
+                    .into_iter()
+                    .find(|(e, _)| rest.starts_with(e))
+        {
+            out.push(ch);
+            rest = &rest[entity.len()..];
+            continue;
+        }
+        out.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    out.trim_end_matches(['\n', '\r']).to_string()
+}
+
+fn mentions(haystack: &str, needle: &str) -> bool {
+    haystack.to_ascii_lowercase().contains(&needle.to_ascii_lowercase())
+}
+
+/// Whether a message names an HTTP status of failure (`(404)`, "Not Found", …).
+fn mentions_http_status(text: &str) -> bool {
+    let b = text.as_bytes();
+    let status = b.windows(5).any(|w| {
+        w[0] == b'(' && (w[1] == b'4' || w[1] == b'5') && w[2].is_ascii_digit() && w[3].is_ascii_digit() && w[4] == b')'
+    });
+    status || ["Not Found", "Forbidden", "Unauthorized", "status code", "HTTP error"].iter().any(|w| mentions(text, w))
+}
+
+/// The MIME type a URI's extension says.
+fn mime_for(uri: &str) -> Option<&'static str> {
+    let path = uri.split(['?', '#']).next().unwrap_or(uri).to_ascii_lowercase();
+    [
+        (".mp4", "video/mp4"),
+        (".m4v", "video/mp4"),
+        (".m4a", "audio/mp4"),
+        (".mov", "video/quicktime"),
+        (".mp3", "audio/mpeg"),
+        (".flac", "audio/flac"),
+        (".wav", "audio/wav"),
+        (".ogg", "audio/ogg"),
+        (".opus", "audio/ogg"),
+        (".webm", "video/webm"),
+        (".mkv", "video/x-matroska"),
+        (".wmv", "video/x-ms-wmv"),
+        (".m3u8", "application/vnd.apple.mpegurl"),
+        (".mpd", "application/dash+xml"),
+    ]
+    .into_iter()
+    .find(|(ext, _)| path.ends_with(ext) && path.len() > ext.len())
+    .map(|(_, mime)| mime)
+}
+
+fn media_log(what: impl FnOnce() -> String) {
+    static TRACE: OnceLock<bool> = OnceLock::new();
+    if *TRACE.get_or_init(|| std::env::var("KOMPOZ_MEDIA_TRACE").is_ok_and(|v| v == "1")) {
+        crate::system::log(&format!("kompoz: media: {}", what()));
+    }
+}
+
+// ---- GStreamer's callbacks (their user data a `Shared`, alive while the pipeline runs: `release` stops it first) ----
+
+/// # Safety
+/// `data` is a live `Shared`.
+unsafe fn shared<'a>(data: Ptr) -> &'a Shared {
+    // SAFETY: the caller's.
+    unsafe { &*(data as *const Shared) }
+}
+
+unsafe extern "C" fn on_video_preroll(sink: Ptr, data: Ptr) -> c_int {
+    // SAFETY: the session's (see above); the sample pulled is ours, unreferenced after.
+    unsafe {
+        let s = shared(data);
+        let sample = (s.f().gst_app_sink_pull_preroll)(sink);
+        if !sample.is_null() {
+            s.present(sample);
+            (s.f().gst_mini_object_unref)(sample);
+        }
+    }
+    FLOW_OK
+}
+
+unsafe extern "C" fn on_video_sample(sink: Ptr, data: Ptr) -> c_int {
+    // SAFETY: as above.
+    unsafe {
+        let s = shared(data);
+        let sample = (s.f().gst_app_sink_pull_sample)(sink);
+        if sample.is_null() {
+            return FLOW_FLUSHING;
+        }
+        s.present(sample);
+        (s.f().gst_mini_object_unref)(sample);
+    }
+    FLOW_OK
+}
+
+unsafe extern "C" fn on_video_event(_: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
+    // SAFETY: an event probe's info: its data an event, its type read.
+    unsafe {
+        let event = (*info).data;
+        if !event.is_null() && (*(event as *const Event)).r#type == EVENT_FLUSH_STOP {
+            shared(data).seek_flushed.store(true, Ordering::Release);
+        }
+    }
+    PROBE_OK
+}
+
+unsafe extern "C" fn on_text(pad: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
+    // SAFETY: a buffer probe's info: its data a buffer.
+    unsafe { shared(data).store_cue(pad, (*info).data as *mut Buffer) };
+    PROBE_OK
+}
+
+/// Puts the time stretcher in (pitch kept at rates other than 1) or takes it out (the sink resamples), from an idle
+/// probe so no buffer is in flight.
+unsafe extern "C" fn relink_pitch(_: Ptr, _: *mut ProbeInfo, data: Ptr) -> c_uint {
+    // SAFETY: the session's; the elements are its audio bin's, linked and unlinked while idle.
+    unsafe {
+        let s = shared(data);
+        let f = s.f();
+        let want = lock(&s.state).preserves_pitch;
+        let mut parts = s.tempo.lock().unwrap_or_else(|e| e.into_inner());
+        let (input, tempo, output) = (parts.0 as Ptr, parts.1 as Ptr, parts.2 as Ptr);
+        if want && tempo.is_null() {
+            let t = (f.gst_element_factory_make)(c"scaletempo".as_ptr(), std::ptr::null());
+            if !t.is_null() {
+                (f.gst_bin_add)(s.audio_bin, t);
+                (f.gst_element_unlink)(input, output);
+                (f.gst_element_link)(input, t);
+                (f.gst_element_link)(t, output);
+                (f.gst_element_sync_state_with_parent)(t);
+                parts.1 = t as usize;
+            }
+        } else if !want && !tempo.is_null() {
+            (f.gst_element_unlink)(input, tempo);
+            (f.gst_element_unlink)(tempo, output);
+            (f.gst_element_link)(input, output);
+            (f.gst_element_set_state)(tempo, STATE_NULL);
+            (f.gst_bin_remove)(s.audio_bin, tempo);
+            parts.1 = 0;
+        }
+    }
+    PROBE_REMOVE
+}
+
+/// Each element made in the pipeline: an HTTP 4xx is final (no retries of a missing segment).
+unsafe extern "C" fn on_element_added(_: Ptr, _: Ptr, element: Ptr, data: Ptr) {
+    // SAFETY: the session's; the element is alive while the signal runs.
+    unsafe {
+        let f = shared(data).f();
+        if has_property(f, element, c"max-retries") {
+            (f.g_object_set)(element, c"max-retries".as_ptr(), 0 as c_int, std::ptr::null::<c_char>());
+        }
+    }
+}
+
+/// The source element as playbin3 makes it: the item's headers on its HTTP requests.
+unsafe extern "C" fn on_source_setup(_: Ptr, source: Ptr, data: Ptr) {
+    // SAFETY: the session's; the source is alive while the signal runs; the structure made is freed after the
+    // property (which copies it) is set.
+    unsafe {
+        let s = shared(data);
+        let f = s.f();
+        if s.headers.is_empty() {
+            return;
+        }
+        let user_agent = s.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("user-agent")).map(|(_, v)| v);
+        if let Some(agent) = user_agent.and_then(|a| CString::new(a.as_str()).ok())
+            && has_property(f, source, c"user-agent")
+        {
+            (f.g_object_set)(source, c"user-agent".as_ptr(), agent.as_ptr(), std::ptr::null::<c_char>());
+        }
+        if has_property(f, source, c"extra-headers") {
+            let structure = (f.gst_structure_new_empty)(c"extra-headers".as_ptr());
+            for (k, v) in s.headers.iter().filter(|(k, _)| !k.eq_ignore_ascii_case("user-agent")) {
+                let (Ok(k), Ok(v)) = (CString::new(k.as_str()), CString::new(v.as_str())) else { continue };
+                (f.gst_structure_set)(structure, k.as_ptr(), G_TYPE_STRING, v.as_ptr(), std::ptr::null::<c_char>());
+            }
+            (f.g_object_set)(source, c"extra-headers".as_ptr(), structure, std::ptr::null::<c_char>());
+            (f.gst_structure_free)(structure);
+        }
+    }
+}
+
+// ---- The session ----
+
+/// One opened source: its pipeline and its bus thread.
+struct GstSession {
+    shared: Arc<Shared>,
+    bus_thread: Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+impl GstSession {
+    fn with_state(&self, change: impl FnOnce(&Shared, &mut State)) {
+        {
+            let mut s = lock(&self.shared.state);
+            change(&self.shared, &mut s);
+        }
+        self.shared.flush_outbox();
+    }
+}
+
+impl PlaybackSession for GstSession {
+    fn play(&self) {
+        let go = {
+            let mut s = lock(&self.shared.state);
+            s.want_playing = true;
+            s.ready && !s.errored && !s.buffering_paused
+        };
+        if go {
+            self.shared.set_state(STATE_PLAYING);
+        }
+        // A selection made while paused goes now.
+        self.with_state(|sh, s| {
+            if s.selection_deferred {
+                sh.send_selection_locked(s);
+            }
+        });
+    }
+
+    fn pause(&self) {
+        let go = {
+            let mut s = lock(&self.shared.state);
+            s.want_playing = false;
+            s.buffering_paused = false;
+            s.ready && !s.errored
+        };
+        if go {
+            self.shared.set_state(STATE_PAUSED);
+        }
+    }
+
+    fn seek_to(&self, position_ms: i64) {
+        self.with_state(|sh, s| {
+            if !s.ready || s.errored {
+                return;
+            }
+            s.report_seek = true;
+            if s.seeking {
+                // GStreamer would take it, but answers a burst with one ASYNC_DONE for whichever it finished: only
+                // the latest waits, issued once the current one landed.
+                s.pending_seek = position_ms;
+                s.seek_target = position_ms;
+            } else {
+                sh.issue_seek_locked(s, position_ms);
+            }
+        });
+    }
+
+    fn set_seek_mode(&self, mode: SeekMode) {
+        lock(&self.shared.state).closest_sync = mode == SeekMode::CLOSEST_SYNC;
+    }
+
+    fn seeks_to_key_frames(&self) -> bool {
+        true
+    }
+
+    fn set_volume(&self, volume: f32) {
+        let sh = &self.shared;
+        // SAFETY: the pipeline; `volume` a gdouble property.
+        unsafe {
+            (sh.f().g_object_set)(sh.pipeline, c"volume".as_ptr(), volume as c_double, std::ptr::null::<c_char>())
+        };
+    }
+
+    fn set_rate(&self, rate: f32) {
+        let rate = rate as f64;
+        let sh = &self.shared;
+        let at = {
+            let mut s = lock(&sh.state);
+            if rate <= 0.0 || rate == s.rate {
+                return;
+            }
+            s.rate = rate;
+            // A rate is a segment's: a seek to where playback is carries it (the next seek of a burst does already).
+            if !s.ready || s.errored || s.live {
+                return;
+            }
+            if s.seeking {
+                if s.pending_seek < 0 {
+                    s.pending_seek = s.seek_target;
+                }
+                return;
+            }
+            if s.ended { Some(s.duration_ms) } else { None }
+        };
+        let at = at.unwrap_or_else(|| sh.query_position());
+        self.with_state(|sh, s| {
+            if !s.seeking {
+                sh.issue_seek_locked(s, at);
+            }
+        });
+    }
+
+    fn set_preserves_pitch(&self, preserves: bool) {
+        let sh = &self.shared;
+        let changed = {
+            let mut s = lock(&sh.state);
+            std::mem::replace(&mut s.preserves_pitch, preserves) != preserves
+        };
+        let input = sh.tempo.lock().unwrap_or_else(|e| e.into_inner()).0 as Ptr;
+        if changed && !input.is_null() {
+            let f = sh.f();
+            // SAFETY: the converter's src pad (a new reference, released); the probe's data the session's, alive
+            // while the pipeline runs.
+            unsafe {
+                let pad = (f.gst_element_get_static_pad)(input, c"src".as_ptr());
+                (f.gst_pad_add_probe)(pad, PROBE_IDLE, relink_pitch, Arc::as_ptr(sh) as Ptr, std::ptr::null_mut());
+                (f.gst_object_unref)(pad);
+            }
+        }
+    }
+
+    fn loops_natively(&self) -> bool {
+        true
+    }
+
+    fn set_looping(&self, looping: bool) {
+        lock(&self.shared.state).looping = looping;
+    }
+
+    fn select_track(&self, id: &str) {
+        let Some((kind, index)) = id.split_once(':') else { return };
+        let Ok(index) = index.parse::<i32>() else { return };
+        self.with_state(|sh, s| match kind {
+            "a" => {
+                s.audio_choice = index;
+                sh.send_selection_locked(s);
+            }
+            "t" => {
+                if s.text_choice != index {
+                    s.cues.clear();
+                }
+                s.text_choice = index;
+                sh.send_selection_locked(s);
+            }
+            // (one video stream: its only variant; adaptive variants are V6's)
+            _ => {}
+        });
+        self.shared.post_application(c"kompoz-tracks");
+    }
+
+    fn clear_track_selection(&self, r#type: TrackType) {
+        self.with_state(|sh, s| match r#type {
+            TrackType::AUDIO => {
+                s.audio_choice = -1;
+                sh.send_selection_locked(s);
+            }
+            TrackType::TEXT => {
+                s.text_choice = -1;
+                s.cues.clear();
+                s.reported_cues.clear();
+                sh.send_selection_locked(s);
+            }
+            TrackType::VIDEO => {}
+        });
+        self.shared.post_application(c"kompoz-tracks");
+    }
+
+    fn position_ms(&self) -> i64 {
+        let (seeking, target) = {
+            let s = lock(&self.shared.state);
+            (s.seeking, s.seek_target)
+        };
+        if seeking { target } else { self.shared.query_position() }
+    }
+
+    fn seekable_ms(&self) -> Option<RangeInclusive<i64>> {
+        let sh = &self.shared;
+        let f = sh.f();
+        // SAFETY: a new seeking query (released), asked of the pipeline.
+        unsafe {
+            let query = (f.gst_query_new_seeking)(FORMAT_TIME);
+            let mut window = None;
+            if (f.gst_element_query)(sh.pipeline, query) != 0 {
+                let (mut format, mut seekable, mut start, mut end) = (0, 0, -1i64, -1i64);
+                (f.gst_query_parse_seeking)(query, &mut format, &mut seekable, &mut start, &mut end);
+                if seekable != 0 && start >= 0 && end > start {
+                    window = Some(ms_down(start as u64)..=ms_down(end as u64));
+                }
+            }
+            (f.gst_mini_object_unref)(query);
+            window
+        }
+    }
+
+    fn displayed_frame_ms(&self) -> Option<i64> {
+        let shown = self.shared.presented_ms.load(Ordering::Acquire);
+        (shown >= 0).then_some(shown)
+    }
+
+    fn stats(&self) -> PlaybackStats {
+        let sh = &self.shared;
+        let f = sh.f();
+        let position = sh.query_position();
+        let mut ahead = 0i64;
+        // SAFETY: a new buffering query (released), asked of the pipeline.
+        unsafe {
+            let query = (f.gst_query_new_buffering)(FORMAT_TIME);
+            if (f.gst_element_query)(sh.pipeline, query) != 0 {
+                let at = position * MSECOND as i64;
+                for i in 0..(f.gst_query_get_n_buffering_ranges)(query) {
+                    let (mut start, mut stop) = (0i64, 0i64);
+                    (f.gst_query_parse_nth_buffering_range)(query, i, &mut start, &mut stop);
+                    if start <= at && stop >= at {
+                        ahead = ms_down(stop as u64) - position;
+                    }
+                }
+                if ahead <= 0 {
+                    let mut left = 0i64;
+                    (f.gst_query_parse_buffering_range)(
+                        query,
+                        std::ptr::null_mut(),
+                        std::ptr::null_mut(),
+                        std::ptr::null_mut(),
+                        &mut left,
+                    );
+                    if left > 0 {
+                        ahead = left;
+                    }
+                }
+            }
+            (f.gst_mini_object_unref)(query);
+        }
+        let duration = lock(&sh.state).duration_ms;
+        // A local file is all there: what remains of it is ahead.
+        if ahead <= 0 && sh.is_file && duration > position {
+            ahead = duration - position;
+        }
+        PlaybackStats {
+            rendered_frames: sh.rendered.load(Ordering::Relaxed),
+            dropped_frames: sh.dropped.load(Ordering::Relaxed),
+            buffered_ahead_ms: ahead,
+        }
+    }
+
+    fn video_output(&self) -> Option<VideoOutput> {
+        self.shared.output.clone()
+    }
+
+    fn release(&self) {
+        let sh = &self.shared;
+        {
+            let mut released = sh.released.lock().unwrap_or_else(|e| e.into_inner());
+            if *released {
+                return;
+            }
+            // From here on nothing is reported: a report in flight finishes first (the lock), the next see this.
+            *released = true;
+        }
+        // Stops every streaming thread (a stalled HTTP read is cancelled, not waited for).
+        sh.set_state(STATE_NULL);
+        sh.bus_quit.store(1, Ordering::Release);
+        let thread = self.bus_thread.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(t) = thread {
+            let _ = t.join();
+        }
+        if let Some(output) = &sh.output {
+            output.clear();
+        }
+        media_log(|| format!("released {}", sh.uri));
+    }
+}
+
+impl Drop for GstSession {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+impl Drop for Shared {
+    fn drop(&mut self) {
+        let f = self.f();
+        let s = self.state.get_mut().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: the references the session holds, released once, after the pipeline stopped (release) and the bus
+        // thread ended; the events never sent are ours too.
+        unsafe {
+            for event in s.outbox.drain(..) {
+                (f.gst_mini_object_unref)(event as Ptr);
+            }
+            if s.collection != 0 {
+                (f.gst_object_unref)(s.collection as Ptr);
+            }
+            (f.gst_element_set_state)(self.pipeline, STATE_NULL);
+            if !self.video_sink.is_null() {
+                (f.gst_object_unref)(self.video_sink);
+            }
+            if !self.audio_bin.is_null() {
+                (f.gst_object_unref)(self.audio_bin);
+            }
+            (f.gst_object_unref)(self.pipeline);
+        }
+    }
+}
+
+/// `description` as a bin with ghost pads (none: it couldn't be made).
+///
+/// # Safety
+/// GStreamer is initialized (`lib()` gave `f`).
+unsafe fn parse_bin(f: &Functions, description: &CStr) -> Ptr {
+    let mut error: *mut GError = std::ptr::null_mut();
+    // SAFETY: a description parsed into a new floating bin; an error freed.
+    unsafe {
+        let bin = (f.gst_parse_bin_from_description)(description.as_ptr(), 1, &mut error);
+        if !error.is_null() {
+            (f.g_error_free)(error);
+        }
+        bin
+    }
+}
+
+/// The URI GStreamer opens for `uri`: a path as a `file://` URI; anything with a scheme as it is.
+fn engine_uri(f: &Functions, uri: &str) -> (String, bool, bool) {
+    if uri.starts_with('/') {
+        let missing = !std::path::Path::new(uri).is_file();
+        let c = CString::new(uri).unwrap_or_default();
+        let mut error: *mut GError = std::ptr::null_mut();
+        // SAFETY: a path made a URI (a new string, ours), an error freed.
+        let converted = unsafe {
+            let s = (f.g_filename_to_uri)(c.as_ptr(), std::ptr::null(), &mut error);
+            if !error.is_null() {
+                (f.g_error_free)(error);
+            }
+            take_string(f, s)
+        };
+        (converted.unwrap_or_else(|| format!("file://{uri}")), true, missing)
+    } else {
+        let is_file = uri.starts_with("file:");
+        let missing = is_file
+            && uri.strip_prefix("file://").is_some_and(|p| !p.contains('%') && !std::path::Path::new(p).is_file());
+        (uri.to_string(), is_file, missing)
+    }
+}
+
+/// Opens `uri` in a new pipeline: its session, the outcome reported to `listener`.
+fn open_session(
+    lib: &'static Lib,
+    uri: &str,
+    listener: SessionListener,
+    headers: &BTreeMap<String, String>,
+    audio_only: bool,
+    audio_sink: Option<&str>,
+) -> Result<GstSession, (SessionListener, String)> {
+    let f = &lib.f;
+    let (gst_uri, is_file, missing) = engine_uri(f, uri);
+    // SAFETY: GStreamer's elements made and set up before the pipeline runs; every reference kept is released by
+    // `Shared`'s drop; the callbacks' data is the `Shared` made below, alive until the pipeline stops (release).
+    unsafe {
+        let pipeline = (f.gst_element_factory_make)(c"playbin3".as_ptr(), std::ptr::null());
+        if pipeline.is_null() {
+            return Err((listener, "GStreamer couldn't make a playbin3".into()));
+        }
+        (f.gst_object_ref_sink)(pipeline);
+        let mut flags = PLAY_AUDIO | PLAY_SOFT_VOLUME | PLAY_BUFFERING;
+        let mut video_sink: Ptr = std::ptr::null_mut();
+        let mut video_bin: Ptr = std::ptr::null_mut();
+        let mut text_sink: Ptr = std::ptr::null_mut();
+        if !audio_only {
+            flags |= PLAY_VIDEO | PLAY_TEXT | PLAY_NATIVE_VIDEO;
+            video_bin = parse_bin(
+                f,
+                c"videoflip video-direction=auto ! videoconvert ! video/x-raw,format=RGBA ! appsink name=frames",
+            );
+            if !video_bin.is_null() {
+                video_sink = (f.gst_bin_get_by_name)(video_bin, c"frames".as_ptr());
+                (f.g_object_set)(
+                    video_sink,
+                    c"sync".as_ptr(),
+                    1 as c_int,
+                    c"max-buffers".as_ptr(),
+                    2 as c_uint,
+                    c"drop".as_ptr(),
+                    0 as c_int,
+                    c"enable-last-sample".as_ptr(),
+                    0 as c_int,
+                    c"qos".as_ptr(),
+                    1 as c_int,
+                    std::ptr::null::<c_char>(),
+                );
+            }
+            text_sink = (f.gst_element_factory_make)(c"fakesink".as_ptr(), std::ptr::null());
+            if !text_sink.is_null() {
+                (f.g_object_set)(
+                    text_sink,
+                    c"sync".as_ptr(),
+                    0 as c_int,
+                    c"async".as_ptr(),
+                    0 as c_int,
+                    c"enable-last-sample".as_ptr(),
+                    0 as c_int,
+                    std::ptr::null::<c_char>(),
+                );
+            }
+        }
+        (f.g_object_set)(pipeline, c"flags".as_ptr(), flags, std::ptr::null::<c_char>());
+        // The audio filter: `audioconvert ! scaletempo ! audioconvert` (the stretcher taken out when the pitch
+        // follows the rate).
+        let audio_bin = (f.gst_bin_new)(std::ptr::null());
+        let input = (f.gst_element_factory_make)(c"audioconvert".as_ptr(), std::ptr::null());
+        let output = (f.gst_element_factory_make)(c"audioconvert".as_ptr(), std::ptr::null());
+        let tempo = (f.gst_element_factory_make)(c"scaletempo".as_ptr(), std::ptr::null());
+        let mut tempo_parts = (0usize, 0usize, 0usize);
+        if !audio_bin.is_null() && !input.is_null() && !output.is_null() {
+            (f.gst_object_ref_sink)(audio_bin);
+            (f.gst_bin_add)(audio_bin, input);
+            (f.gst_bin_add)(audio_bin, output);
+            if tempo.is_null() {
+                (f.gst_element_link)(input, output);
+            } else {
+                (f.gst_bin_add)(audio_bin, tempo);
+                (f.gst_element_link)(input, tempo);
+                (f.gst_element_link)(tempo, output);
+            }
+            let (sink, src) = (
+                (f.gst_element_get_static_pad)(input, c"sink".as_ptr()),
+                (f.gst_element_get_static_pad)(output, c"src".as_ptr()),
+            );
+            (f.gst_element_add_pad)(audio_bin, (f.gst_ghost_pad_new)(c"sink".as_ptr(), sink));
+            (f.gst_element_add_pad)(audio_bin, (f.gst_ghost_pad_new)(c"src".as_ptr(), src));
+            (f.gst_object_unref)(sink);
+            (f.gst_object_unref)(src);
+            (f.g_object_set)(pipeline, c"audio-filter".as_ptr(), audio_bin, std::ptr::null::<c_char>());
+            tempo_parts = (input as usize, tempo as usize, output as usize);
+        }
+        if let Some(sink) = audio_sink.and_then(|s| CString::new(s).ok()) {
+            let sink = (f.gst_element_factory_make)(sink.as_ptr(), std::ptr::null());
+            if !sink.is_null() {
+                if has_property(f, sink, c"sync") {
+                    (f.g_object_set)(sink, c"sync".as_ptr(), 1 as c_int, std::ptr::null::<c_char>());
+                }
+                (f.g_object_set)(pipeline, c"audio-sink".as_ptr(), sink, std::ptr::null::<c_char>());
+            }
+        }
+        let c_uri = CString::new(gst_uri.as_str()).unwrap_or_default();
+        (f.g_object_set)(pipeline, c"uri".as_ptr(), c_uri.as_ptr(), std::ptr::null::<c_char>());
+        let shared = Arc::new(Shared {
+            lib,
+            pipeline,
+            video_sink,
+            audio_bin: if audio_bin.is_null() || input.is_null() { std::ptr::null_mut() } else { audio_bin },
+            tempo: Mutex::new(tempo_parts),
+            listener,
+            output: (!audio_only).then(VideoOutput::new),
+            uri: gst_uri,
+            is_file,
+            audio_only,
+            headers: headers.clone(),
+            state: Mutex::new(State {
+                ready: false,
+                errored: false,
+                missing_codec: false,
+                live: false,
+                ended: false,
+                want_playing: false,
+                buffering_paused: false,
+                buffering: false,
+                looping: false,
+                closest_sync: false,
+                preserves_pitch: true,
+                rate: 1.0,
+                duration_ms: 0,
+                outbox: Vec::new(),
+                seeking: false,
+                report_seek: false,
+                seek_seqnum: 0,
+                seek_target: 0,
+                pending_seek: -1,
+                seek_started: None,
+                collection: 0,
+                audio_choice: -1,
+                text_choice: -1,
+                selected_ids: None,
+                stream_labels: HashMap::new(),
+                reported_tracks: None,
+                cues: Vec::new(),
+                reported_cues: Vec::new(),
+                reported_width: 0,
+                reported_height: 0,
+                selection_deferred: false,
+            }),
+            released: Mutex::new(false),
+            presented_ms: AtomicI64::new(-1),
+            rendered: AtomicI64::new(0),
+            dropped: AtomicI64::new(0),
+            seek_flushed: AtomicBool::new(false),
+            last_position_ms: AtomicI64::new(0),
+            display_width: AtomicI32::new(0),
+            display_height: AtomicI32::new(0),
+            bus_quit: AtomicU32::new(0),
+        });
+        let data = Arc::as_ptr(&shared) as Ptr;
+        if !video_sink.is_null() {
+            let mut callbacks = AppSinkCallbacks {
+                eos: None,
+                new_preroll: Some(on_video_preroll),
+                new_sample: Some(on_video_sample),
+                new_event: std::ptr::null_mut(),
+                propose_allocation: std::ptr::null_mut(),
+                reserved: [std::ptr::null_mut(); 2],
+            };
+            // (no reference to the session: the pipeline stops before it can go)
+            (f.gst_app_sink_set_callbacks)(video_sink, &mut callbacks, data, std::ptr::null_mut());
+            let pad = (f.gst_element_get_static_pad)(video_bin, c"sink".as_ptr());
+            (f.gst_pad_add_probe)(
+                pad,
+                PROBE_EVENT_DOWNSTREAM | PROBE_EVENT_FLUSH,
+                on_video_event,
+                data,
+                std::ptr::null_mut(),
+            );
+            (f.gst_object_unref)(pad);
+            (f.g_object_set)(pipeline, c"video-sink".as_ptr(), video_bin, std::ptr::null::<c_char>());
+        }
+        if !text_sink.is_null() {
+            let pad = (f.gst_element_get_static_pad)(text_sink, c"sink".as_ptr());
+            (f.gst_pad_add_probe)(pad, PROBE_BUFFER, on_text, data, std::ptr::null_mut());
+            (f.gst_object_unref)(pad);
+            (f.g_object_set)(pipeline, c"text-sink".as_ptr(), text_sink, std::ptr::null::<c_char>());
+        }
+        let added: unsafe extern "C" fn(Ptr, Ptr, Ptr, Ptr) = on_element_added;
+        (f.g_signal_connect_data)(
+            pipeline,
+            c"deep-element-added".as_ptr(),
+            added as *const c_void,
+            data,
+            std::ptr::null_mut(),
+            0,
+        );
+        let setup: unsafe extern "C" fn(Ptr, Ptr, Ptr) = on_source_setup;
+        (f.g_signal_connect_data)(
+            pipeline,
+            c"source-setup".as_ptr(),
+            setup as *const c_void,
+            data,
+            std::ptr::null_mut(),
+            0,
+        );
+        let bus_shared = shared.clone();
+        let thread = std::thread::Builder::new().name("kompoz-media-bus".into()).spawn(move || bus_shared.bus_loop());
+        let session = GstSession { shared, bus_thread: Mutex::new(thread.ok()) };
+        if missing {
+            // Checked first: GStreamer's message for a missing file says no more than that.
+            session.shared.post_application(c"kompoz-missing");
+        } else if (f.gst_element_set_state)(pipeline, STATE_PAUSED) == STATE_CHANGE_FAILURE {
+            media_log(|| format!("{uri}: the pipeline didn't start"));
+        }
+        media_log(|| format!("open {uri} audio_only={audio_only}"));
+        Ok(session)
+    }
+}
+
+/// Linux's engine: GStreamer's playbin3 for each session (an audio player's without a picture).
+pub struct GstEngine {
+    audio_only: bool,
+    audio_sink: Option<String>,
+}
+
+impl GstEngine {
+    /// An engine whose sessions play the sound through `audio_sink` (a GStreamer element's name; none: the
+    /// desktop's, `autoaudiosink`'s choice) — what a test without a sound device plays through (`fakeaudiosink`) —,
+    /// without their picture when `audio_only`.
+    pub fn new(audio_only: bool, audio_sink: Option<&str>) -> GstEngine {
+        GstEngine { audio_only, audio_sink: audio_sink.map(str::to_string) }
+    }
+}
+
+impl PlaybackEngine for GstEngine {
+    fn open(
+        &self,
+        uri: &str,
+        listener: SessionListener,
+        headers: &BTreeMap<String, String>,
+    ) -> Rc<dyn PlaybackSession> {
+        let lib = match lib() {
+            Ok(lib) => lib,
+            Err(why) => {
+                listener.on_error(SessionErrorKind::Unknown, format!("GStreamer isn't available: {why}"));
+                return Rc::new(kompoz_media_engine::engine::FailedSession);
+            }
+        };
+        match open_session(lib, uri, listener, headers, self.audio_only, self.audio_sink.as_deref()) {
+            Ok(session) => Rc::new(session),
+            Err((listener, why)) => {
+                listener.on_error(SessionErrorKind::Unknown, why);
+                Rc::new(kompoz_media_engine::engine::FailedSession)
+            }
+        }
+    }
+
+    fn frame_decoder(&self) -> Option<FrameDecoder> {
+        lib().ok()?;
+        Some(Arc::new(decode_frame))
+    }
+}
+
+/// The frame of `uri` containing `position_ms`, turned as displayed (a pipeline of its own, paused there).
+fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+    let lib = lib().ok()?;
+    let f = &lib.f;
+    let (gst_uri, _, missing) = engine_uri(f, uri);
+    if missing {
+        return None;
+    }
+    // SAFETY: a pipeline of its own, made, run to its preroll, read and stopped here; its references released.
+    unsafe {
+        let bin = parse_bin(
+            f,
+            c"videoflip video-direction=auto ! videoconvert ! video/x-raw,format=RGBA ! appsink name=frame sync=false",
+        );
+        let pipeline = (f.gst_element_factory_make)(c"playbin3".as_ptr(), std::ptr::null());
+        if bin.is_null() || pipeline.is_null() {
+            return None;
+        }
+        (f.gst_object_ref_sink)(pipeline);
+        let sink = (f.gst_bin_get_by_name)(bin, c"frame".as_ptr());
+        let c_uri = CString::new(gst_uri).ok()?;
+        // (without buffering an HTTP source never prerolls a pipeline with no audio branch)
+        (f.g_object_set)(
+            pipeline,
+            c"uri".as_ptr(),
+            c_uri.as_ptr(),
+            c"video-sink".as_ptr(),
+            bin,
+            c"flags".as_ptr(),
+            PLAY_VIDEO | PLAY_NATIVE_VIDEO | PLAY_BUFFERING,
+            std::ptr::null::<c_char>(),
+        );
+        // The headers, as a player's source gets them (the callback's data a `Shared` would be: here, none needed
+        // but the headers — so a source set up by hand).
+        let headers_holder = HeadersOnly { lib, headers: headers.clone() };
+        let setup: unsafe extern "C" fn(Ptr, Ptr, Ptr) = on_thumbnail_source_setup;
+        (f.g_signal_connect_data)(
+            pipeline,
+            c"source-setup".as_ptr(),
+            setup as *const c_void,
+            &headers_holder as *const HeadersOnly as Ptr,
+            std::ptr::null_mut(),
+            0,
+        );
+        let mut sample: Ptr = std::ptr::null_mut();
+        if (f.gst_element_set_state)(pipeline, STATE_PAUSED) != STATE_CHANGE_FAILURE
+            && (f.gst_element_get_state)(pipeline, std::ptr::null_mut(), std::ptr::null_mut(), 10 * SECOND)
+                == STATE_CHANGE_SUCCESS
+        {
+            if position_ms > 0 {
+                (f.gst_element_seek_simple)(
+                    pipeline,
+                    FORMAT_TIME,
+                    SEEK_FLUSH | SEEK_ACCURATE,
+                    position_ms * MSECOND as i64,
+                );
+                (f.gst_element_get_state)(pipeline, std::ptr::null_mut(), std::ptr::null_mut(), 10 * SECOND);
+            }
+            sample = (f.gst_app_sink_try_pull_preroll)(sink, 5 * SECOND);
+        }
+        let mut frame = None;
+        if !sample.is_null() {
+            let (buffer, caps) = ((f.gst_sample_get_buffer)(sample), (f.gst_sample_get_caps)(sample));
+            let (mut w, mut h) = (0, 0);
+            if !caps.is_null() {
+                let st = (f.gst_caps_get_structure)(caps, 0);
+                (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut w);
+                (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut h);
+            }
+            let mut map = MapInfo {
+                memory: std::ptr::null_mut(),
+                flags: 0,
+                data: std::ptr::null_mut(),
+                size: 0,
+                maxsize: 0,
+                user_data: [std::ptr::null_mut(); 4],
+                reserved: [std::ptr::null_mut(); 4],
+            };
+            let n = (w.max(0) * h.max(0) * 4) as usize;
+            if !buffer.is_null() && n > 0 && (f.gst_buffer_map)(buffer, &mut map, MAP_READ) != 0 {
+                if map.size >= n {
+                    frame = Some(VideoFrame {
+                        width: w,
+                        height: h,
+                        rgba: std::slice::from_raw_parts(map.data, n).to_vec(),
+                    });
+                }
+                (f.gst_buffer_unmap)(buffer, &mut map);
+            }
+            (f.gst_mini_object_unref)(sample);
+        }
+        (f.gst_element_set_state)(pipeline, STATE_NULL);
+        (f.gst_object_unref)(sink);
+        (f.gst_object_unref)(pipeline);
+        drop(headers_holder);
+        frame
+    }
+}
+
+/// What a thumbnail's source is set up with.
+struct HeadersOnly {
+    lib: &'static Lib,
+    headers: BTreeMap<String, String>,
+}
+
+unsafe extern "C" fn on_thumbnail_source_setup(_: Ptr, source: Ptr, data: Ptr) {
+    // SAFETY: `data` is the decoder's `HeadersOnly`, alive until its pipeline stopped; the source alive while the
+    // signal runs; the structure freed after the property (which copies it) is set.
+    unsafe {
+        let h = &*(data as *const HeadersOnly);
+        let f = &h.lib.f;
+        if h.headers.is_empty() || !has_property(f, source, c"extra-headers") {
+            return;
+        }
+        let structure = (f.gst_structure_new_empty)(c"extra-headers".as_ptr());
+        for (k, v) in &h.headers {
+            let (Ok(k), Ok(v)) = (CString::new(k.as_str()), CString::new(v.as_str())) else { continue };
+            (f.gst_structure_set)(structure, k.as_ptr(), G_TYPE_STRING, v.as_ptr(), std::ptr::null::<c_char>());
+        }
+        (f.g_object_set)(source, c"extra-headers".as_ptr(), structure, std::ptr::null::<c_char>());
+        (f.gst_structure_free)(structure);
+    }
+}
+
+/// Whether GStreamer (with playbin3) can be used here.
+pub fn gstreamer_available() -> bool {
+    lib().is_ok()
+}
+
+/// Linux's media engine, set as the platform starts (on the UI thread): GStreamer where it is installed (loaded when
+/// the first media opens), else every open failing with an error saying it isn't; `KOMPOZ_MEDIA_AUDIO_SINK` names
+/// the sink the sound goes to instead of the desktop's (`fakeaudiosink` where there is no sound device). The media
+/// modules fetch their side files (subtitles) with the images' HTTP client.
+pub fn install_media_engine() {
+    set_media_http_client(Some(crate::image_loader::http_get));
+    let sink = std::env::var("KOMPOZ_MEDIA_AUDIO_SINK").ok().filter(|s| !s.is_empty());
+    set_playback_engine_factory(Some(Rc::new(move |config: &EngineConfig| {
+        if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
+            return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
+                as Rc<dyn PlaybackEngine>;
+        }
+        Rc::new(GstEngine::new(config.audio_only, sink.as_deref())) as Rc<dyn PlaybackEngine>
+    })));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pango_markup_becomes_plain_text() {
+        assert_eq!(plain_text("<i>Merhaba</i> &amp; <b>dünya</b>\n"), "Merhaba & dünya");
+        assert_eq!(plain_text("a &lt;b&gt; &quot;c&quot; &apos;d&apos; &x"), "a <b> \"c\" 'd' &x");
+    }
+
+    #[test]
+    fn http_statuses_and_mime_types() {
+        assert!(mentions_http_status("Not Found (404)"));
+        assert!(mentions_http_status("server said (503)"));
+        assert!(!mentions_http_status("could not resolve host"));
+        assert_eq!(mime_for("https://e.org/a.MKV?x=1"), Some("video/x-matroska"));
+        assert_eq!(mime_for("/a/b.webm"), Some("video/webm"));
+        assert_eq!(mime_for("/a/b"), None);
+    }
+
+    #[test]
+    fn times_round_as_frames_are_named() {
+        assert_eq!(ms_up(33_333_334), 34);
+        assert_eq!(ms_down(33_999_999), 33);
+        assert_eq!(ms_up(CLOCK_TIME_NONE), -1);
+    }
+}

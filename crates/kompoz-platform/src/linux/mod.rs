@@ -3,7 +3,8 @@
 //! links, dropped files and services ([`desktop`]: [`DesktopServices`](desktop::DesktopServices), what a platform
 //! runs them with), and what those are made of: our own D-Bus client ([`dbus`]), the settings portal ([`portal`]),
 //! the screen readers' AT-SPI bridge ([`atspi`]), the wallpaper's colors ([`wallpaper`]), a microphone and a camera
-//! ([`media`]); and the images' HTTP client, libcurl ([`curl`]).
+//! ([`media`]); the images' HTTP client, libcurl ([`curl`]); and the media player's engine, GStreamer
+//! ([`media_player`]).
 
 pub mod atspi;
 pub mod curl;
@@ -12,6 +13,7 @@ pub mod desktop;
 pub mod event_loop;
 pub mod file_chooser;
 pub mod media;
+pub mod media_player;
 pub mod portal;
 pub mod status_notifier;
 pub mod sys;

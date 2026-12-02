@@ -1,6 +1,6 @@
 //! What a preview shows: its function's content under the configuration its `#[preview]` gives.
 
-use crate::{PreviewEntry, Wallpapers};
+use crate::{Preview, Wallpapers};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_graphics::{Color, Density, Dp, IntSize, LayoutDirection};
@@ -13,16 +13,6 @@ use kompoz_ui::platform::{
 use kompoz_ui::strings::{LocalStrings, Strings, is_rtl_language};
 use kompoz_ui::{Alignment, Modifier};
 use std::rc::Rc;
-
-/// A preview as a composable's argument: its entry, compared by which one it is.
-#[derive(Clone, Copy, Debug)]
-pub struct PreviewSize(pub &'static PreviewEntry);
-
-impl PartialEq for PreviewSize {
-    fn eq(&self, other: &PreviewSize) -> bool {
-        std::ptr::eq(self.0, other.0)
-    }
-}
 
 /// A locale as `@Preview` takes it — a BCP 47 tag (`"tr-TR"`, `"sr-Latn"`), or Android's resource qualifier
 /// (`"fr-rCA"`, `"b+sr+Latn"`) — as a BCP 47 tag.
@@ -53,8 +43,8 @@ fn wallpaper_seed(wallpaper: i32) -> Option<Color> {
 /// Shows `preview` as an IDE does (its configuration applied over the window's: the module's docs), at the top left;
 /// `on_size` is told the size it takes (px), which a PNG of it is cut to.
 #[kompozable]
-pub fn PreviewContent(preview: PreviewSize, on_size: Option<Rc<dyn Fn(IntSize)>>) {
-    let entry = preview.0;
+pub fn PreviewContent(preview: Preview, on_size: Option<Rc<dyn Fn(IntSize)>>) {
+    let entry = preview.entry;
     let configuration = LocalConfiguration.current();
     let mut values = configuration.values();
     let density = LocalDensity.current();
@@ -108,13 +98,12 @@ pub fn PreviewContent(preview: PreviewSize, on_size: Option<Rc<dyn Fn(IntSize)>>
     if let Some(on_size) = on_size {
         modifier = modifier.on_size_changed(move |size| on_size(size));
     }
-    let content = entry.content;
     KompozitionLocalProvider(&provided, move || {
         Box(
             modifier = Modifier.fill_max_size(),
             content_alignment = Alignment::TopStart,
             content = move || {
-                Box(modifier = modifier, content = move || content());
+                Box(modifier = modifier, content = move || preview.compose());
             },
         );
     });

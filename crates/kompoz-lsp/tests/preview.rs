@@ -2,7 +2,8 @@
 //! this workspace with previews and a program) opened and saved in the server as an editor asking for previews
 //! does; the server builds the package's program and draws the saved file's previews; what it tells
 //! (`kompoz/previews`) names PNGs, each drawn as the same program shows the preview headless
-//! (`KOMPOZ_PREVIEW=<id>`, a script's shot), pixel for pixel. A source without previews: none, nothing built. And
+//! (`KOMPOZ_PREVIEW=<id>`, a script's shot), pixel for pixel; a provider's values (`#[preview_parameter]`) each a
+//! preview of its own, drawn with its value. A source without previews: none, nothing built. And
 //! Kate's command, `kompoz-lsp --preview`, drawing them the same way. Without a GPU device both are skipped (nothing
 //! can draw a preview), unless `KOMPOZ_GPU_REQUIRED=1`.
 
@@ -69,7 +70,7 @@ fn pixels(png: &Path) -> (i32, i32, Vec<u8>) {
 
 /// The fixture's program's headless window showing `id`, shot, at `scale`.
 fn headless_shot(program: &Path, id: &str, scale: f32, out: &Path) -> PathBuf {
-    let shot = out.join(format!("{}.headless.png", id.replace(['#', ':'], "_")));
+    let shot = out.join(format!("{}.headless.png", id.replace(['#', ':', '[', ']'], "_")));
     let status = Command::new(program)
         .env("KOMPOZ_HEADLESS", "1")
         .env("KOMPOZ_PREVIEW", id)
@@ -133,13 +134,34 @@ fn saved_sources_previews_drawn_as_the_program_shows_them() {
     assert!(done["error"].is_null(), "{}", done["error"].str());
     let list = done["previews"].array();
     let names: Vec<&str> = list.iter().map(|p| p["name"].str()).collect();
-    assert_eq!(names, ["SwatchPreview - Fixed", "SwatchPreview - Dark", "TurkishSwatch"]);
+    // (a provider's values each a preview of its own, named as Android Studio names them: `limit = 2` of three)
+    assert_eq!(
+        names,
+        [
+            "SwatchPreview - Fixed",
+            "SwatchPreview - Dark",
+            "TurkishSwatch",
+            "LabelledSwatch - Labels (label 0)",
+            "LabelledSwatch - Labels (Second)"
+        ]
+    );
     for p in list {
         assert!(p["error"].is_null(), "{}: {}", p["id"].str(), p["error"].str());
         assert!(Path::new(p["png"].str()).is_file());
         assert!(p["pngUri"].str().starts_with("file://"));
     }
-    assert_eq!((list[0]["line"].int(), list[2]["line"].int()), (37, 47));
+    assert_eq!((list[0]["line"].int(), list[2]["line"].int(), list[3]["line"].int()), (37, 47, 69));
+    assert_eq!(
+        (list[3]["id"].str(), list[4]["id"].str()),
+        ("kompoz_preview_fixture::LabelledSwatch[0]", "kompoz_preview_fixture::LabelledSwatch[1]")
+    );
+    assert!(
+        list[4]["png"].str().ends_with("kompoz_preview_fixture.LabelledSwatch.0.1.png"),
+        "{}",
+        list[4]["png"].str()
+    );
+    // (each drawn with its own value: its label)
+    assert_ne!(pixels(Path::new(list[3]["png"].str())), pixels(Path::new(list[4]["png"].str())));
 
     // Each as the program shows it headless (the device's density: a phone's 420 dpi).
     let fixed = &list[0];
@@ -150,19 +172,20 @@ fn saved_sources_previews_drawn_as_the_program_shows_them() {
     let out = png.parent().unwrap().to_path_buf();
     let shot = headless_shot(&program, fixed["id"].str(), 2.625, &out);
     assert_eq!(pixels(&png), pixels(&shot), "the PNG isn't what the program shows");
-    // One of its content's size: the window's top left, cut to it.
-    let turkish = &list[2];
-    let (w, h, drawn) = pixels(Path::new(turkish["png"].str()));
-    let shot = headless_shot(&program, turkish["id"].str(), 2.625, &out);
-    let (sw, _, shown) = pixels(&shot);
-    assert!(w < sw && h > 0);
-    for y in 0..h as usize {
-        let row = &drawn[y * w as usize * 4..(y + 1) * w as usize * 4];
-        let shown_row = &shown[y * sw as usize * 4..y * sw as usize * 4 + w as usize * 4];
-        // (drawn on nothing in the PNG, on the window's background in the shot: where the PNG is opaque)
-        for (a, b) in row.chunks(4).zip(shown_row.chunks(4)) {
-            if a[3] == 255 {
-                assert_eq!(a, b, "row {y}");
+    // Of their content's size: the window's top left, cut to it (a value's preview shown by its id, `…[1]`).
+    for cut in [&list[2], &list[4]] {
+        let (w, h, drawn) = pixels(Path::new(cut["png"].str()));
+        let shot = headless_shot(&program, cut["id"].str(), 2.625, &out);
+        let (sw, _, shown) = pixels(&shot);
+        assert!(w < sw && h > 0);
+        for y in 0..h as usize {
+            let row = &drawn[y * w as usize * 4..(y + 1) * w as usize * 4];
+            let shown_row = &shown[y * sw as usize * 4..y * sw as usize * 4 + w as usize * 4];
+            // (drawn on nothing in the PNG, on the window's background in the shot: where the PNG is opaque)
+            for (a, b) in row.chunks(4).zip(shown_row.chunks(4)) {
+                if a[3] == 255 {
+                    assert_eq!(a, b, "{}: row {y}", cut["id"].str());
+                }
             }
         }
     }
@@ -223,7 +246,12 @@ fn kate_s_command_draws_them_too() {
     let said = String::from_utf8_lossy(&out.stdout);
     // (all it said, on a failure: its build's messages may be on either stream)
     assert!(out.status.success(), "{}: {}\n{said}", out.status, String::from_utf8_lossy(&out.stderr));
-    assert!(said.contains("SwatchPreview - Fixed: ") && said.contains("TurkishSwatch: "), "{said}");
+    assert!(
+        said.contains("SwatchPreview - Fixed: ")
+            && said.contains("TurkishSwatch: ")
+            && said.contains("LabelledSwatch - Labels (Second): "),
+        "{said}"
+    );
     if cfg!(unix) && !cfg!(target_os = "macos") {
         // (the cursor on line 48, in TurkishSwatch: its PNG opened)
         // (the opener's shell makes the file before it writes the line: waited for whole, its newline at the end)

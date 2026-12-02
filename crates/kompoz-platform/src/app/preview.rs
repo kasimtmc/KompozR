@@ -1,14 +1,14 @@
 //! (stage 16 T1) A program's previews (kompoz-preview's `#[preview]`s) run by the app's entry instead of the app:
 //!
 //! - `KOMPOZ_PREVIEW=<name>`: the preview `name` names (its id, its function's path or name, its display name,
-//!   its `name`: kompoz-preview's `PreviewEntry::matches`; the first of several) shown instead of the app, in a
+//!   its `name`: kompoz-preview's `Preview::matches`; the first of several) shown instead of the app, in a
 //!   window of its size (its `width_dp`/`height_dp`, else its device's screen) titled by it — on the display, or
 //!   headless with `KOMPOZ_HEADLESS=1` (a script's shots of it), as the app would be.
 //! - `KOMPOZ_PREVIEW_LIST=1`: the previews listed on the standard output, a line each (kompoz-preview's
 //!   `listing`: id, display name, group, file, line, width, height, tab-separated), and the program ends.
 //! - `KOMPOZ_PREVIEW_RENDER=<dir>`: previews drawn headless into PNGs in `dir` — those of the source file
 //!   `KOMPOZ_PREVIEW_FILE` (as an editor names it), else the one `KOMPOZ_PREVIEW` names, else all —, each
-//!   `<id as a file name>.png` (kompoz-preview's `PreviewEntry::file_stem`), its content's size (or the one it
+//!   `<id as a file name>.png` (kompoz-preview's `Preview::file_stem`), its content's size (or the one it
 //!   asks), at its device's density (`KOMPOZ_PREVIEW_SCALE` instead), its pixels transparent where it draws nothing
 //!   without `show_background`; `dir/previews.tsv` says which were drawn (id, display name, file, line, PNG's name,
 //!   its width and height in px, `ok` or why not). What kompoz-lsp shows in the editor; the program ends.
@@ -20,7 +20,7 @@ use super::{AppConfig, AppContent, AppCore, Event};
 use crate::headless::{HeadlessPlatform, headless_requested};
 use crate::system::log;
 use kompoz_graphics::{Dp, IntSize, encode_png};
-use kompoz_preview::{PreviewContent, PreviewEntry, PreviewSize};
+use kompoz_preview::{Preview, PreviewContent, PreviewEntry};
 use kompoz_runtime::kompozable_lambda;
 use std::cell::Cell;
 use std::process::ExitCode;
@@ -61,7 +61,7 @@ pub(crate) fn intercept(config: &AppConfig) -> Option<Result<(AppConfig, AppCont
     }
     let mut config = config.clone();
     config.title = format!("Preview: {}", entry.display_name());
-    let (w, h) = window_size(entry);
+    let (w, h) = window_size(&entry);
     // (headless, a window's size is its pixels: the density applied here)
     let k = if headless_requested() {
         kompoz_runtime::environment::var("KOMPOZ_SCALE").and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(1.0)
@@ -69,7 +69,7 @@ pub(crate) fn intercept(config: &AppConfig) -> Option<Result<(AppConfig, AppCont
         1.0
     };
     (config.width, config.height) = (Dp((w * k).round()), Dp((h * k).round()));
-    let content = kompozable_lambda!(move || PreviewContent(PreviewSize(entry), None));
+    let content = kompozable_lambda!(move || PreviewContent(entry, None));
     Some(Ok((config, AppContent::Window(Rc::new(content)))))
 }
 
@@ -82,7 +82,7 @@ fn window_size(entry: &PreviewEntry) -> (f32, f32) {
 }
 
 /// `entries` drawn into `dir`, with its index: the program's end.
-fn render_all(entries: &[&'static PreviewEntry], dir: &std::path::Path, scale: Option<f32>) -> ExitCode {
+fn render_all(entries: &[Preview], dir: &std::path::Path, scale: Option<f32>) -> ExitCode {
     if let Err(why) = std::fs::create_dir_all(dir) {
         log(&format!("kompoz: previews: can't make {}: {why}", dir.display()));
         return ExitCode::FAILURE;
@@ -91,7 +91,7 @@ fn render_all(entries: &[&'static PreviewEntry], dir: &std::path::Path, scale: O
     let mut failed = false;
     for entry in entries {
         let png = format!("{}.png", entry.file_stem());
-        let line = match render(entry, scale) {
+        let line = match render(*entry, scale) {
             Ok((w, h, bytes)) => match std::fs::write(dir.join(&png), bytes) {
                 Ok(()) => format!("{w}\t{h}\tok"),
                 Err(why) => {
@@ -121,9 +121,9 @@ fn render_all(entries: &[&'static PreviewEntry], dir: &std::path::Path, scale: O
 }
 
 /// `entry` drawn headless: the PNG's size (px) and bytes.
-pub fn render(entry: &'static PreviewEntry, scale: Option<f32>) -> Result<(i32, i32, Vec<u8>), String> {
+pub fn render(entry: Preview, scale: Option<f32>) -> Result<(i32, i32, Vec<u8>), String> {
     let density = scale.unwrap_or_else(|| entry.device().density());
-    let (w, h) = window_size(entry);
+    let (w, h) = window_size(&entry);
     let (pw, ph) = ((w * density).round() as i32, (h * density).round() as i32);
     let mut platform = HeadlessPlatform::new();
     platform.set_option("KOMPOZ_SCALE", &density.to_string());
@@ -136,7 +136,7 @@ pub fn render(entry: &'static PreviewEntry, scale: Option<f32>) -> Result<(i32, 
     let size = Rc::new(Cell::new(None::<IntSize>));
     let told = size.clone();
     let on_size: Rc<dyn Fn(IntSize)> = Rc::new(move |s| told.set(Some(s)));
-    let content = kompozable_lambda!(move || PreviewContent(PreviewSize(entry), Some(on_size.clone())));
+    let content = kompozable_lambda!(move || PreviewContent(entry, Some(on_size.clone())));
     let mut config = AppConfig::new(format!("Preview: {}", entry.display_name()));
     (config.width, config.height) = (Dp(pw as f32), Dp(ph as f32));
     config.args = Vec::new();

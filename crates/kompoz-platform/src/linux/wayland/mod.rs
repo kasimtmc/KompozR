@@ -108,6 +108,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     wayland.borrow_mut().app_id = app_id;
     // (The WebView's engine: WPE WebKit, where it is installed.)
     crate::linux::webview::install_web_engine();
+    // (The media player's engine: GStreamer, where it is installed.)
+    crate::linux::media_player::install_media_engine();
     let root = content.core(WaylandWindow::new(&wayland, app_id), config);
     let make = {
         let wayland = wayland.clone();

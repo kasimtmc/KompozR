@@ -62,7 +62,7 @@ use kompoz_webview::{
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
-use objc2_app_kit::{NSColor, NSView};
+use objc2_app_kit::{NSApplication, NSColor, NSEventType, NSView};
 use objc2_core_graphics::CGMutablePath;
 use objc2_foundation::{
     NSArray, NSData, NSDate, NSError, NSHTTPCookie, NSHTTPCookieDiscard, NSHTTPCookieDomain, NSHTTPCookieExpires,
@@ -244,9 +244,11 @@ impl WebDelegate {
     }
 }
 
-/// The clip's state: the parts of it that show the page (its points), none while all of it does.
+/// The clip's state: the parts of it that show the page (its points), none while all of it does; the WebView's
+/// events, told as a press reaches the page.
 pub struct ClipIvars {
     parts: RefCell<Option<Vec<NSRect>>>,
+    events: RefCell<Option<EngineEvents>>,
 }
 
 define_class!(
@@ -267,7 +269,9 @@ define_class!(
         }
 
         /// The view under a point of its superview's: none where the app draws over the page (masked out: the
-        /// search goes on to the views under it, the app's), the page's (super's answer) elsewhere.
+        /// search goes on to the views under it, the app's), the page's (super's answer) elsewhere. A mouse press
+        /// found the page this way (AppKit's window asks as it sends the press down) is told the WebView, which
+        /// takes the focus as on any press (the press itself is WebKit's: the app's view never sees it).
         #[unsafe(method_id(hitTest:))]
         fn hit_test(&self, point: NSPoint) -> Option<Retained<NSView>> {
             // (no early return: the macro's method body is an expression of its own)
@@ -287,7 +291,17 @@ define_class!(
                 None
             } else {
                 // SAFETY: NSView's `hitTest:` with the point it was given.
-                unsafe { msg_send![super(self), hitTest: point] }
+                let found: Option<Retained<NSView>> = unsafe { msg_send![super(self), hitTest: point] };
+                let pressing = NSApplication::sharedApplication(self.mtm()).currentEvent().is_some_and(|e| {
+                    matches!(
+                        e.r#type(),
+                        NSEventType::LeftMouseDown | NSEventType::RightMouseDown | NSEventType::OtherMouseDown
+                    )
+                });
+                if found.is_some() && pressing && let Some(events) = self.ivars().events.borrow().as_ref() {
+                    events.pressed();
+                }
+                found
             }
         }
     }
@@ -298,7 +312,7 @@ define_class!(
 
 impl WebClip {
     fn new(mtm: MainThreadMarker) -> Retained<WebClip> {
-        let this = WebClip::alloc(mtm).set_ivars(ClipIvars { parts: RefCell::new(None) });
+        let this = WebClip::alloc(mtm).set_ivars(ClipIvars { parts: RefCell::new(None), events: RefCell::new(None) });
         let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
         // SAFETY: NSView's designated initializer on a freshly allocated view.
         let clip: Retained<WebClip> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -692,6 +706,7 @@ impl WkEngine {
             (web, delegate, controller)
         };
         let clip = WebClip::new(mtm);
+        *clip.ivars().events.borrow_mut() = Some(events.clone());
         clip.addSubview(&web);
         parent.addSubview(&clip);
         let inner = Rc::new(Inner {

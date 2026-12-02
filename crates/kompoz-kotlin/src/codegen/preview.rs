@@ -5,9 +5,16 @@
 //! attributes of the same meaning. An argument that isn't such a constant is an error at it. On a function that
 //! can't be a preview (generic, returning a value, a parameter without a default) the annotations are taken as
 //! Kotlin's compiler takes them: an IDE couldn't show it either.
+//!
+//! (stage 17) A parameter annotated `@PreviewParameter(Provider::class, limit = n)` (Compose's: its values a
+//! provider's, a preview for each) is the one parameter a preview may take without a default: kompoz-preview's
+//! `#[preview_parameter(Provider, limit = n, constructor = …)]` on it, the constructor what Kotlin's `Provider()`
+//! is (a user's class: its constructor function; an object: the object; the API's providers: `Default`).
 
 use super::Gen;
-use crate::ast::{Annotation, Expr, ExprKind, NumberKind, StringPart};
+use super::class::Shape;
+use super::names::ident;
+use crate::ast::{Annotation, Expr, ExprKind, Function, NumberKind, Param, StringPart};
 use proc_macro2::{Span, TokenStream};
 use quote::{quote, quote_spanned};
 
@@ -162,7 +169,88 @@ const PARAMETERS: &[(&str, &str)] = &[
     ("wallpaper", "wallpaper"),
 ];
 
+/// The preview annotations ([`Gen::preview_attrs`]' names).
+const PREVIEWS: &[&str] =
+    &["Preview", "PreviewLightDark", "PreviewFontScale", "PreviewScreenSizes", "PreviewDynamicColors"];
+
+/// Whether `a` is Compose's `@PreviewParameter`.
+fn is_preview_parameter(a: &Annotation) -> bool {
+    a.name.last().name == "PreviewParameter"
+}
+
+/// Whether a composable `f` (returning nothing: `unit`) can be a preview: no type parameters, and its parameters all
+/// have defaults but one `@PreviewParameter`'s at most (Compose's: Android Studio shows no other).
+pub(crate) fn previewable(f: &Function, kompozable: bool, unit: bool) -> bool {
+    kompozable
+        && unit
+        && f.type_params.is_empty()
+        && f.params.iter().all(|p| p.default.is_some() || p.annotations.iter().any(is_preview_parameter))
+        && f.params.iter().filter(|p| p.annotations.iter().any(is_preview_parameter)).count() <= 1
+}
+
 impl Gen<'_, '_> {
+    /// (stage 17) kompoz-preview's `#[preview_parameter(…)]` of a previewable function's parameter `p` annotated
+    /// `@PreviewParameter` (none: it isn't, or the function is no preview — Kotlin's compiler takes the annotation
+    /// then, unused).
+    pub(crate) fn preview_parameter_attr(&mut self, f: &Function, p: &Param, previewable: bool) -> TokenStream {
+        let Some(a) = p.annotations.iter().find(|a| is_preview_parameter(a)) else { return quote!() };
+        if !previewable || !f.annotations.iter().any(|a| PREVIEWS.contains(&a.name.last().name.as_str())) {
+            return quote!();
+        }
+        let span = self.span(a.loc);
+        let mut provider = None;
+        let mut limit = None;
+        for (i, arg) in a.args.iter().flatten().enumerate() {
+            // (by position: Compose's order)
+            let kotlin = match &arg.name {
+                Some(n) => n.name.as_str(),
+                None => ["provider", "limit"].get(i).copied().unwrap_or_default(),
+            };
+            match kotlin {
+                "provider" => provider = Some(&arg.value),
+                "limit" => limit = Some(&arg.value),
+                other => self
+                    .error(arg.loc, format!("`{other}` isn't one of @PreviewParameter's parameters (provider, limit)")),
+            }
+        }
+        // (`Provider::class`: the provider's class, made as Kotlin's `Provider()` makes one)
+        let class = provider.and_then(|e| match &e.kind {
+            ExprKind::CallableRef { receiver: Some(r), name } if name.name == "class" => match &r.kind {
+                ExprKind::Name(n) => Some(n.clone()),
+                _ => None,
+            },
+            _ => None,
+        });
+        let Some(class) = class else {
+            self.error(a.loc, "@PreviewParameter's provider: a class, `Provider::class`");
+            return quote!();
+        };
+        let (ty, constructor) = match self.user_class(&class.name).map(|c| (c.rust.clone(), c.shape)) {
+            Some((rust, Shape::Object)) => {
+                let made = self.user_name_value(&class.name, span).map(|(v, _)| v);
+                (ident(&rust, span), made)
+            }
+            Some((rust, _)) => {
+                let i = ident(&rust, span);
+                (i.clone(), Some(quote_spanned!(span=> #i())))
+            }
+            None => (ident(&class.name, span), None),
+        };
+        let constructor = constructor.map(|c| quote_spanned!(span=> , constructor = #c));
+        let limit = match limit.map(|e| (e, value(e))) {
+            None => quote!(),
+            Some((_, Some(Value::Int(n)))) => {
+                let l = proc_macro2::Literal::i32_unsuffixed(n.clamp(0, i32::MAX as i64) as i32);
+                quote_spanned!(span=> , limit = #l)
+            }
+            Some((e, _)) => {
+                self.error(e.loc, "@PreviewParameter's `limit`: a constant (an integer literal)");
+                quote!()
+            }
+        };
+        quote_spanned!(span=> #[preview_parameter(#ty #limit #constructor)])
+    }
+
     /// The `#[preview…]` attributes of a function's preview annotations (none: it has none).
     pub(crate) fn preview_attrs(&mut self, annotations: &[Annotation], span: Span) -> TokenStream {
         let p = self.cx.paths.preview.clone();

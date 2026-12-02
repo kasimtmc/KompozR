@@ -6,6 +6,11 @@
 //! numbered in their order (`index`: what tells two previews of a function apart). The entry's content composes the
 //! previewed function as content (`Content::compose`: a `#[kompozable]` taking nothing it must be given is content,
 //! as a plain `fn()` is), so the attribute may be written before or after `#[kompozable]`.
+//!
+//! A parameter marked `#[preview_parameter(Provider, limit = n)]` (Compose's `@PreviewParameter`; the attribute taken
+//! off it here) is given a provider's values: the entry says how to count and name them, and its content composes
+//! the function with the value at the index it is given (a plain call, `Name(value)`: the function's other
+//! parameters have defaults, as Compose's must).
 
 use proc_macro2::{Span, TokenStream as Ts};
 use quote::{format_ident, quote, quote_spanned};
@@ -169,8 +174,104 @@ fn kind_of(attr: &Attribute) -> Option<&'static str> {
 /// Unique export names on the web, within the crate (the macro's process compiles one crate).
 static EXPORTS: AtomicUsize = AtomicUsize::new(0);
 
+/// A parameter's `#[preview_parameter(Provider, limit = n)]` (Compose's `@PreviewParameter(provider, limit)`).
+struct ParameterAttr {
+    /// The provider's type (Compose's `KClass`).
+    provider: Type,
+    /// What makes one: `Default` (Compose's constructor of no arguments), or `constructor = expr` (the Kotlin
+    /// syntax's: its class's constructor called, whatever Rust it is).
+    constructor: Option<Expr>,
+    limit: Option<Expr>,
+}
+
+impl syn::parse::Parse for ParameterAttr {
+    fn parse(input: syn::parse::ParseStream) -> Result<Self> {
+        let mut provider = None;
+        let mut constructor = None;
+        let mut limit = None;
+        let mut first = true;
+        while !input.is_empty() {
+            // (Compose's order: the provider first, by position or `provider = …`)
+            if input.peek(Ident) && input.peek2(Token![=]) && !input.peek2(Token![==]) {
+                let key: Ident = input.parse()?;
+                input.parse::<Token![=]>()?;
+                match key.to_string().as_str() {
+                    "provider" => provider = Some(input.parse::<Type>()?),
+                    "limit" => limit = Some(input.parse::<Expr>()?),
+                    "constructor" => constructor = Some(input.parse::<Expr>()?),
+                    _ => {
+                        return Err(Error::new(
+                            key.span(),
+                            "kompoz: not a preview parameter's argument (Compose's @PreviewParameter's: provider, limit; and constructor = expr)",
+                        ));
+                    }
+                }
+            } else if first {
+                provider = Some(input.parse::<Type>()?);
+            } else {
+                return Err(Error::new(input.span(), "kompoz: #[preview_parameter(Provider, limit = n)]"));
+            }
+            first = false;
+            if !input.is_empty() {
+                input.parse::<Token![,]>()?;
+            }
+        }
+        let provider = provider.ok_or_else(|| {
+            Error::new(
+                input.span(),
+                "kompoz: #[preview_parameter(Provider)]: the provider's type (Compose's `provider`)",
+            )
+        })?;
+        Ok(ParameterAttr { provider, constructor, limit })
+    }
+}
+
+/// A preview's parameter of a provider's values: its name, type and attribute.
+struct ProvidedParameter {
+    name: Ident,
+    ty: Type,
+    attr: ParameterAttr,
+    span: Span,
+}
+
+/// Takes the `#[preview_parameter]` attributes off the parameters: the one parameter they mark (Compose takes one: a
+/// preview is a value of one provider's; Android Studio refuses a function of two).
+fn take_parameter(f: &mut ItemFn) -> Result<Option<ProvidedParameter>> {
+    let mut found: Option<ProvidedParameter> = None;
+    for arg in f.sig.inputs.iter_mut() {
+        let FnArg::Typed(pt) = arg else { continue };
+        let mut kept = Vec::new();
+        for a in std::mem::take(&mut pt.attrs) {
+            if a.path().segments.last().is_none_or(|s| s.ident != "preview_parameter") {
+                kept.push(a);
+                continue;
+            }
+            let attr: ParameterAttr = a.parse_args()?;
+            let Pat::Ident(pi) = &*pt.pat else {
+                return Err(Error::new(pt.pat.span(), "kompoz: a preview's parameter is a plain name (no pattern)"));
+            };
+            if found.is_some() {
+                return Err(Error::new(
+                    a.span(),
+                    "kompoz: a preview takes one #[preview_parameter] (Compose's @PreviewParameter: one per function)",
+                ));
+            }
+            // (the values' type: the parameter's; for an `impl Trait` one — the Kotlin syntax's `String` is an
+            // `impl Into<String>` — the provider's, inferred from its one `PreviewParameterProvider<T>`)
+            let ty = match &*pt.ty {
+                Type::ImplTrait(_) => parse_quote!(_),
+                t => t.clone(),
+            };
+            found = Some(ProvidedParameter { name: pi.ident.clone(), ty, attr, span: a.span() });
+        }
+        pt.attrs = kept;
+    }
+    Ok(found)
+}
+
 pub fn expand(kind: &str, args: Ts, item: Ts) -> Result<Ts> {
     let mut f: ItemFn = parse2(item)?;
+    let parameter = take_parameter(&mut f)?;
     let mut all = previews_of(kind, args)?;
     let mut kept = Vec::new();
     for attr in std::mem::take(&mut f.attrs) {
@@ -201,6 +302,69 @@ pub fn expand(kind: &str, args: Ts, item: Ts) -> Result<Ts> {
     let span = ident.span();
     let function = ident.to_string();
     let crate_name = std::env::var("CARGO_CRATE_NAME").unwrap_or_default();
+    // (The provider's values are code, known when the program runs: the entry says how to count and name them, and
+    // its content takes the index of the one it composes the function with. The provider is made anew for each:
+    // Compose's tooling makes one from its class wherever it needs one, and a value lives in the composition that
+    // shows it.)
+    let (parameter_field, content) = match &parameter {
+        None => (
+            quote_spanned!(span=> ::core::option::Option::None),
+            quote_spanned! {span=>
+                {
+                    fn __kz_preview(_: i32) {
+                        #p::__private::Content::compose(&#ident)
+                    }
+                    __kz_preview
+                }
+            },
+        ),
+        Some(ProvidedParameter { name, ty, attr, span: attr_span }) => {
+            let provider = &attr.provider;
+            let make = match &attr.constructor {
+                Some(e) => quote_spanned!(*attr_span=> #e),
+                None => quote_spanned!(*attr_span=> <#provider as ::core::default::Default>::default()),
+            };
+            let limit = attr.limit.as_ref().map(|e| quote!(#e)).unwrap_or(quote!(i32::MAX));
+            let parameter_name = name.to_string();
+            let provider_name = quote!(#provider).to_string().replace(' ', "");
+            let trait_ = quote_spanned!(*attr_span=> #p::__private::PreviewParameterProvider::<#ty>);
+            (
+                quote_spanned! {span=>
+                    ::core::option::Option::Some(&#p::PreviewParameter {
+                        name: #parameter_name,
+                        provider: #provider_name,
+                        limit: #limit,
+                        count: {
+                            fn __kz_count() -> i32 {
+                                let __kz_provider: #provider = #make;
+                                #trait_::count(&__kz_provider)
+                            }
+                            __kz_count
+                        },
+                        display_name: {
+                            fn __kz_display_name(__kz_index: i32) -> ::core::option::Option<::std::string::String> {
+                                let __kz_provider: #provider = #make;
+                                #trait_::get_display_name(&__kz_provider, __kz_index)
+                            }
+                            __kz_display_name
+                        },
+                    })
+                },
+                quote_spanned! {span=>
+                    {
+                        fn __kz_preview(__kz_index: i32) {
+                            let __kz_provider: #provider = #make;
+                            let __kz_value: #ty = #p::__private::value::<#ty>(&__kz_provider, __kz_index, #function);
+                            // (a composable's call from plain code: through its builder, as in a composable's
+                            // body; a plain function's as written)
+                            #p::__private::kompozable_block!({ #ident(__kz_value) })
+                        }
+                        __kz_preview
+                    }
+                },
+            )
+        }
+    };
     let entries = all.iter().enumerate().map(|(index, params)| {
         let index = index as u32;
         let field = |name: &str, default: Ts| params.get(name).map(|e| quote!(#e)).unwrap_or(default);
@@ -239,12 +403,8 @@ pub fn expand(kind: &str, args: Ts, item: Ts) -> Result<Ts> {
                     ui_mode: #ui_mode,
                     device: #device,
                     wallpaper: #wallpaper,
-                    content: {
-                        fn __kz_preview() {
-                            #p::__private::Content::compose(&#ident)
-                        }
-                        __kz_preview
-                    },
+                    parameter: #parameter_field,
+                    content: #content,
                 },
                 #export
             );

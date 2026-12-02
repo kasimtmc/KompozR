@@ -1152,7 +1152,63 @@ fn a_focusable_popup_not_touch_modal_lets_the_press_outside_through() {
     assert_eq!(taken(&log), ["kapan", "alttaki"]);
 }
 
+/// A press inside a non-focusable popup above a focusable one is the upper popup's: the focusable one below, though
+/// the press is outside it, hears nothing (Compose for desktop's `processPress` stops at the first layer that
+/// contains the press; Android sends ACTION_OUTSIDE only to the windows above the one touched). A press outside
+/// both tells both, from the top: the non-focusable one is dismissed and lets it on, the focusable one is
+/// dismissed and eats it.
+fn a_press_in_a_popup_above_a_focusable_one_is_the_upper_ones() {
+    let log = new_log();
+    let open = mutable_state_of(true);
+    let (l, o) = (log.clone(), open.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (l, o) = (l.clone(), o.clone());
+        Tappable(l.clone(), "alttaki", Modifier.fill_max_size(), move || {
+            if o.get() {
+                let (o2, l2, l3) = (o.clone(), l.clone(), l.clone());
+                Popup(
+                    offset = IntOffset::new(0, 200),
+                    on_dismiss_request = move || {
+                        push(&l2, "menü kapan");
+                        o2.set(false);
+                    },
+                    properties = PopupProperties { focusable: true, ..PopupProperties::default() },
+                    content = move || {
+                        let l3 = l3.clone();
+                        Box(
+                            Modifier.size(50.dp()).test_tag("menü"),
+                            content = move || {
+                                let (l4, l5) = (l3.clone(), l3.clone());
+                                Popup(
+                                    offset = IntOffset::new(200, 0),
+                                    on_dismiss_request = move || push(&l4, "ipucu kapan"),
+                                    content = move || {
+                                        Tappable(l5.clone(), "ipucu", Modifier.size(40.dp()).test_tag("ipucu"), || {})
+                                    },
+                                );
+                            },
+                        );
+                    },
+                );
+            }
+        });
+    }));
+    rule.wait_for_idle();
+    let upper = bounds(&rule, "ipucu");
+    assert!(!bounds(&rule, "menü").contains(upper.center()), "{upper:?}");
+    tap(&rule, upper.center());
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["ipucu"]);
+    rule.on_node_with_tag("menü").assert_exists();
+    let below = Offset::new(upper.right + 100.0, upper.bottom + 100.0);
+    tap(&rule, below);
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["ipucu kapan", "menü kapan"]);
+    assert!(!open.get());
+}
+
 tests!(
+    a_press_in_a_popup_above_a_focusable_one_is_the_upper_ones,
     dialog_draws_on_top_takes_input_and_dismisses,
     dropdown_menu_opens_below_its_anchor_and_closes_outside,
     back_handlers_most_recent_enabled_wins,

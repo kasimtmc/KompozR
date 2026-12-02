@@ -1,0 +1,533 @@
+//! The platform's side of the media player (Nucleus's `PlaybackEngine` / `PlaybackSession` / `SessionListener`):
+//! one session per opened source.
+//!
+//! Every behaviour of the player lives in [`MediaPlaybackState`](crate::MediaPlaybackState), once for all platforms
+//! (Nucleus's "Contract"): a platform only turns its commands into its engine's calls and reports what the engine did
+//! through the session's [`SessionListener`] — no state of its own beyond what the engine needs, no clamping, no
+//! end-of-media policy.
+//!
+//! Threading: the state calls a session on the UI thread, from its serialized queue, one call at a time, never after
+//! [`PlaybackSession::release`]. A session may report from any thread (the engine's streaming and bus threads), at
+//! any time until `release` returns: what it reports is queued for the state, which handles it on the UI thread in
+//! the order it was reported (events of a session released or replaced meanwhile are dropped there). Frames go to the
+//! surface the same way: a session hands each one to its [`VideoOutput`] from the thread that decoded it, under the
+//! output's lock (what the UI thread reads after the lock is what the decoding thread wrote before it: no torn or
+//! early frame), and wakes the surface.
+//!
+//! The platform sets its engine maker as it starts ([`set_playback_engine_factory`]: kompoz-platform's, one per
+//! platform: GStreamer on Linux; the others say their engine isn't there yet with an [`UnavailableEngine`]); a test
+//! sets its own ([`crate::test_engine`]). Without a maker, opening a media fails with an error saying so.
+
+use crate::types::{
+    AudioMode, CacheConfig, EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType,
+};
+use parking_lot::Mutex;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, VecDeque};
+use std::ops::RangeInclusive;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, RwLock};
+use std::task::{Poll, Waker};
+
+/// What the media turned out to be, reported once by [`SessionListener::on_ready`] (Nucleus's `MediaInfo`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct MediaInfo {
+    /// Duration in milliseconds; 0 when unknown or unbounded (live streams).
+    pub duration_ms: i64,
+    pub width: i32,
+    pub height: i32,
+    pub has_video: bool,
+    pub has_audio: bool,
+    pub title: Option<String>,
+    pub mime_type: Option<String>,
+    pub bitrate: Option<i64>,
+    pub frame_rate: Option<f32>,
+    pub audio_channels: Option<i32>,
+    pub audio_sample_rate: Option<i32>,
+}
+
+impl MediaInfo {
+    /// A media of `duration_ms` and a picture of `width` × `height` (none: 0 × 0), with sound, nothing else known.
+    pub fn new(duration_ms: i64, width: i32, height: i32) -> MediaInfo {
+        MediaInfo {
+            duration_ms,
+            width,
+            height,
+            has_video: width > 0 && height > 0,
+            has_audio: true,
+            title: None,
+            mime_type: None,
+            bitrate: None,
+            frame_rate: None,
+            audio_channels: None,
+            audio_sample_rate: None,
+        }
+    }
+}
+
+/// The categories every engine maps its failures to (Nucleus's `SessionErrorKind`): those of
+/// [`VideoPlayerError`](crate::VideoPlayerError).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SessionErrorKind {
+    Source,
+    Network,
+    Codec,
+    Unknown,
+}
+
+/// What a session reports (each of [`SessionListener`]'s calls).
+#[derive(Clone, Debug, PartialEq)]
+pub enum SessionEvent {
+    Ready(MediaInfo),
+    Buffering(bool),
+    SeekCompleted(i64),
+    Ended,
+    ItemTransition(MediaInfo),
+    Tracks(Vec<MediaTrack>),
+    Cues(Vec<String>),
+    TimedMetadata(TimedMetadata),
+    Looped,
+    PausedByEngine,
+    VideoSize(i32, i32),
+    Error(SessionErrorKind, String),
+}
+
+/// What waits for the state's serialized queue: a call of its own, or a session's event.
+pub(crate) enum Job {
+    Post(u64),
+    Event { listener: u64, generation: u64, event: SessionEvent },
+}
+
+/// The state's serialized queue (Nucleus's serial dispatcher): its own calls and its sessions' events, in the order
+/// they came, run by one coroutine on the UI thread (woken from any thread).
+#[derive(Default)]
+pub(crate) struct SerialQueue {
+    inner: Mutex<SerialInner>,
+}
+
+#[derive(Default)]
+struct SerialInner {
+    jobs: VecDeque<Job>,
+    waker: Option<Waker>,
+    closed: bool,
+}
+
+impl SerialQueue {
+    pub(crate) fn push(&self, job: Job) {
+        let waker = {
+            let mut q = self.inner.lock();
+            if q.closed {
+                return;
+            }
+            q.jobs.push_back(job);
+            q.waker.take()
+        };
+        if let Some(w) = waker {
+            w.wake();
+        }
+    }
+
+    /// The next job, or pending (woken when one comes).
+    pub(crate) fn poll_next(&self, waker: &Waker) -> Poll<Job> {
+        let mut q = self.inner.lock();
+        match q.jobs.pop_front() {
+            Some(job) => Poll::Ready(job),
+            None => {
+                q.waker = Some(waker.clone());
+                Poll::Pending
+            }
+        }
+    }
+
+    /// Nothing is queued any more (the state was disposed of).
+    pub(crate) fn close(&self) {
+        let mut q = self.inner.lock();
+        q.closed = true;
+        q.jobs.clear();
+        q.waker = None;
+    }
+}
+
+/// Where a session reports what its engine did (Nucleus's `SessionListener`): callable from any thread, cheap to
+/// clone. Its events reach the state on the UI thread, in the order they were reported.
+#[derive(Clone)]
+pub struct SessionListener {
+    id: u64,
+    generation: u64,
+    queue: Arc<SerialQueue>,
+}
+
+static NEXT_LISTENER: AtomicU64 = AtomicU64::new(1);
+
+impl SessionListener {
+    pub(crate) fn new(generation: u64, queue: Arc<SerialQueue>) -> SessionListener {
+        SessionListener { id: NEXT_LISTENER.fetch_add(1, Ordering::Relaxed), generation, queue }
+    }
+
+    pub(crate) fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// Reports `event`.
+    pub fn send(&self, event: SessionEvent) {
+        self.queue.push(Job::Event { listener: self.id, generation: self.generation, event });
+    }
+
+    /// The source is open and playable; reported once, before any other event but an error.
+    pub fn on_ready(&self, info: MediaInfo) {
+        self.send(SessionEvent::Ready(info));
+    }
+    /// The engine stalls for data (`true`) or resumed (`false`).
+    pub fn on_buffering(&self, buffering: bool) {
+        self.send(SessionEvent::Buffering(buffering));
+    }
+    /// A [`PlaybackSession::seek_to`] finished, landing at `position_ms`. A burst of seeks may be answered by one
+    /// completion for the last one: one completion ends them all.
+    pub fn on_seek_completed(&self, position_ms: i64) {
+        self.send(SessionEvent::SeekCompleted(position_ms));
+    }
+    /// Playback reached the end of the media (never while a native loop is on).
+    pub fn on_ended(&self) {
+        self.send(SessionEvent::Ended);
+    }
+    /// The source [`PlaybackSession::queue_next`] queued started, described by `info`.
+    pub fn on_item_transition(&self, info: MediaInfo) {
+        self.send(SessionEvent::ItemTransition(info));
+    }
+    /// The media's tracks, or which of them play, changed.
+    pub fn on_tracks(&self, tracks: Vec<MediaTrack>) {
+        self.send(SessionEvent::Tracks(tracks));
+    }
+    /// The text of the selected subtitle track showing now; empty between cues.
+    pub fn on_cues(&self, cues: Vec<String>) {
+        self.send(SessionEvent::Cues(cues));
+    }
+    /// Playback reached a timed metadata event of the stream.
+    pub fn on_timed_metadata(&self, metadata: TimedMetadata) {
+        self.send(SessionEvent::TimedMetadata(metadata));
+    }
+    /// A native loop wrapped back to the start (see [`PlaybackSession::loops_natively`]).
+    pub fn on_looped(&self) {
+        self.send(SessionEvent::Looped);
+    }
+    /// The engine paused on its own (audio focus lost, headphones unplugged), not for a pause asked of it nor at the
+    /// end of the media.
+    pub fn on_paused_by_engine(&self) {
+        self.send(SessionEvent::PausedByEngine);
+    }
+    /// The video's size changed after it was ready (adaptive streams, rotation).
+    pub fn on_video_size(&self, width: i32, height: i32) {
+        self.send(SessionEvent::VideoSize(width, height));
+    }
+    /// A failure, before or after it was ready: the session is unusable afterwards.
+    pub fn on_error(&self, kind: SessionErrorKind, message: impl Into<String>) {
+        self.send(SessionEvent::Error(kind, message.into()));
+    }
+}
+
+/// A decoded picture: straight RGBA, 8 bits a channel, rows of `width * 4` bytes, the top row first, as it is
+/// displayed (turned as the stream says).
+#[derive(Clone, PartialEq, Eq)]
+pub struct VideoFrame {
+    pub width: i32,
+    pub height: i32,
+    pub rgba: Vec<u8>,
+}
+
+impl std::fmt::Debug for VideoFrame {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "VideoFrame({}x{})", self.width, self.height)
+    }
+}
+
+#[derive(Default)]
+struct OutputSlot {
+    frame: Option<VideoFrame>,
+    /// Bumped with each frame (and when the picture goes): what a surface compares with what it showed.
+    generation: u64,
+    waker: Option<Waker>,
+}
+
+/// Where a session's frames go, for [`VideoPlayerSurface`] to draw (what Nucleus's `videoOutput` is on the desktop):
+/// the latest frame, handed over from the decoding thread and taken on the UI thread. Clones are the same output.
+#[derive(Clone, Default)]
+pub struct VideoOutput(Arc<Mutex<OutputSlot>>);
+
+impl PartialEq for VideoOutput {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for VideoOutput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "VideoOutput({})", self.generation())
+    }
+}
+
+impl VideoOutput {
+    pub fn new() -> VideoOutput {
+        VideoOutput::default()
+    }
+
+    /// Shows `frame` next (any thread): a frame not taken yet is replaced, only the latest counts.
+    pub fn publish(&self, frame: VideoFrame) {
+        let waker = {
+            let mut s = self.0.lock();
+            s.frame = Some(frame);
+            s.generation += 1;
+            s.waker.take()
+        };
+        if let Some(w) = waker {
+            w.wake();
+        }
+    }
+
+    /// No picture any more (a session released).
+    pub fn clear(&self) {
+        let waker = {
+            let mut s = self.0.lock();
+            s.frame = None;
+            s.generation += 1;
+            s.waker.take()
+        };
+        if let Some(w) = waker {
+            w.wake();
+        }
+    }
+
+    /// How many frames (and clears) it has had.
+    pub fn generation(&self) -> u64 {
+        self.0.lock().generation
+    }
+
+    /// Ready with the generation once it is past `seen`; pending (`waker` woken then) until it is.
+    pub fn poll_change(&self, seen: u64, waker: &Waker) -> Poll<u64> {
+        let mut s = self.0.lock();
+        if s.generation != seen {
+            Poll::Ready(s.generation)
+        } else {
+            s.waker = Some(waker.clone());
+            Poll::Pending
+        }
+    }
+
+    /// The frame published last that wasn't taken yet.
+    pub fn take_frame(&self) -> Option<VideoFrame> {
+        self.0.lock().frame.take()
+    }
+}
+
+/// What decodes the frame of a media at a time, apart from any player (Nucleus's thumbnails): `(uri, position_ms,
+/// headers)` to the frame containing the position, as displayed; none when the media can't be read. Run off the
+/// UI thread (it blocks while it decodes).
+pub type FrameDecoder = Arc<dyn Fn(&str, i64, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>;
+
+/// One opened source (Nucleus's `PlaybackSession`): the engine's calls, made by the state on the UI thread.
+pub trait PlaybackSession {
+    /// Starts or resumes playback; nothing is reported back, [`position_ms`](Self::position_ms) moves.
+    fn play(&self);
+    /// Pauses playback.
+    fn pause(&self);
+    /// Seeks to `position_ms` (clamped to the duration already) and shows the frame whose presentation interval
+    /// contains it, not the next one; answered by [`SessionListener::on_seek_completed`].
+    fn seek_to(&self, position_ms: i64);
+    /// How the next seeks land. An engine without key-frame seeks keeps seeking exactly, and says so with
+    /// [`seeks_to_key_frames`](Self::seeks_to_key_frames) false.
+    fn set_seek_mode(&self, mode: SeekMode) {
+        let _ = mode;
+    }
+    /// Whether [`SeekMode::CLOSEST_SYNC`] lands seeks on key frames.
+    fn seeks_to_key_frames(&self) -> bool {
+        false
+    }
+    /// Output gain, `0..1`, clamped already.
+    fn set_volume(&self, volume: f32);
+    /// Playback rate, clamped to the supported range already.
+    fn set_rate(&self, rate: f32);
+    /// Whether a rate other than 1 keeps the pitch (time-stretched) or shifts it with the speed.
+    fn set_preserves_pitch(&self, preserves: bool) {
+        let _ = preserves;
+    }
+    /// Whether silent passages are skipped; an engine that can't ignores it ([`skips_silence`](Self::skips_silence)
+    /// false).
+    fn set_skip_silence(&self, skip: bool) {
+        let _ = skip;
+    }
+    fn skips_silence(&self) -> bool {
+        false
+    }
+    /// Audio processing after decoding: a gain of `loudness_gain_db` (0: none) and peaking filters for `bands`
+    /// (empty: flat), clamped already.
+    fn set_audio_effects(&self, loudness_gain_db: f32, bands: &[EqualizerBand]) {
+        let _ = (loudness_gain_db, bands);
+    }
+    /// The RMS level of the audio output after the effects, in dBFS; none where the engine can't measure it.
+    fn output_level_db(&self) -> Option<f32> {
+        None
+    }
+    /// Whether the engine loops by itself, gaplessly, when told to ([`set_looping`](Self::set_looping)): it then
+    /// reports each wrap with [`SessionListener::on_looped`], never the end while looping. Otherwise the player
+    /// loops by seeking back to 0 at the end.
+    fn loops_natively(&self) -> bool {
+        false
+    }
+    /// Loops at the end of the media (only called when it [loops natively](Self::loops_natively)).
+    fn set_looping(&self, looping: bool) {
+        let _ = looping;
+    }
+    /// Whether the engine can go on into a next source inside this session, gaplessly
+    /// ([`queue_next`](Self::queue_next)), reporting [`SessionListener::on_item_transition`] instead of the end.
+    /// Otherwise the player prepares the next source in a session of its own and swaps it in at the end.
+    fn queues_next(&self) -> bool {
+        false
+    }
+    /// Plays `uri` after the current source, in this session (only called when it [queues](Self::queues_next)).
+    fn queue_next(&self, uri: &str) {
+        let _ = uri;
+    }
+    /// Forgets the source [`queue_next`](Self::queue_next) queued, if it hasn't started.
+    fn clear_next(&self) {}
+    /// Plays the track `id` of [`SessionListener::on_tracks`]: that audio language, that video variant (no longer
+    /// adaptive), those subtitles (their cues reported through [`SessionListener::on_cues`]).
+    fn select_track(&self, id: &str) {
+        let _ = id;
+    }
+    /// Back to the engine's own choice: adaptive video, the default audio, no subtitles.
+    fn clear_track_selection(&self, r#type: TrackType) {
+        let _ = r#type;
+    }
+    /// The position in milliseconds. Cheap, read at any rate.
+    fn position_ms(&self) -> i64;
+    /// The positions a live stream can seek to (its DVR window), in the position's timeline; none when the media
+    /// isn't live or keeps no window. Cheap.
+    fn seekable_ms(&self) -> Option<RangeInclusive<i64>> {
+        None
+    }
+    /// The start of the frame on screen, rounded up to the millisecond, or none when the engine can't tell: a
+    /// paused player's position (the position and the picture then name the same frame).
+    fn displayed_frame_ms(&self) -> Option<i64> {
+        None
+    }
+    /// Frames shown and dropped, and media buffered ahead, since the session opened. Cheap.
+    fn stats(&self) -> PlaybackStats {
+        PlaybackStats::default()
+    }
+    /// Where its frames go, for the surface (none: an audio player's, or an engine drawing elsewhere). Read once
+    /// the engine's `open` returned.
+    fn video_output(&self) -> Option<VideoOutput> {
+        None
+    }
+    /// Frees every engine resource. Idempotent; nothing is reported once it returns.
+    fn release(&self);
+}
+
+/// Opens sessions; one per platform (Nucleus's `PlaybackEngine`).
+pub trait PlaybackEngine {
+    /// Starts opening `uri` (a URL, a file path, or a `file:` URI) and gives its session at once, `headers` sent
+    /// with every HTTP request it makes for it. The outcome reaches `listener`: ready, or an error. Never panics: a
+    /// source that can't even be tried is reported to the listener.
+    fn open(&self, uri: &str, listener: SessionListener, headers: &BTreeMap<String, String>)
+    -> Rc<dyn PlaybackSession>;
+    /// The URI [`open_asset`](crate::MediaPlaybackState::open_asset) opens for a bundled `file_name`, or none where
+    /// the platform has no bundled assets.
+    fn asset_uri(&self, file_name: &str) -> Option<String> {
+        let _ = file_name;
+        None
+    }
+    /// Empties the platform's media cache, where it has one.
+    fn clear_cache(&self) {}
+    /// What decodes single frames for thumbnails, where the engine can.
+    fn frame_decoder(&self) -> Option<FrameDecoder> {
+        None
+    }
+}
+
+/// What an engine is made for (Nucleus's `createMediaPlaybackState`'s parameters).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EngineConfig {
+    /// How the audio mixes with other apps' (mobile).
+    pub audio_mode: AudioMode,
+    /// On-disk caching of streamed media (Android and iOS).
+    pub cache_config: CacheConfig,
+    /// The sound of any media without decoding its picture (an audio player).
+    pub audio_only: bool,
+}
+
+/// The platform's engine maker.
+pub type PlaybackEngineFactory = Rc<dyn Fn(&EngineConfig) -> Rc<dyn PlaybackEngine>>;
+
+thread_local! {
+    static FACTORY: RefCell<Option<PlaybackEngineFactory>> = const { RefCell::new(None) };
+}
+
+/// Sets the platform's engine maker (the platform as it starts; a test's own), on the UI thread; none: opening a
+/// media fails, saying there is no engine.
+pub fn set_playback_engine_factory(factory: Option<PlaybackEngineFactory>) {
+    FACTORY.with(|f| *f.borrow_mut() = factory);
+}
+
+/// Whether an engine maker is set.
+pub fn has_playback_engine_factory() -> bool {
+    FACTORY.with(|f| f.borrow().is_some())
+}
+
+/// An engine of the platform's maker for `config`, or one saying there is none.
+pub fn make_playback_engine(config: &EngineConfig) -> Rc<dyn PlaybackEngine> {
+    let factory = FACTORY.with(|f| f.borrow().clone());
+    match factory {
+        Some(make) => make(config),
+        None => Rc::new(UnavailableEngine::new("no media engine was set for this platform")),
+    }
+}
+
+/// An engine that plays nothing and says why (a platform whose engine isn't there yet): every open fails with an
+/// [`UnknownError`](crate::VideoPlayerError::UnknownError) of its reason.
+pub struct UnavailableEngine {
+    reason: String,
+}
+
+impl UnavailableEngine {
+    pub fn new(reason: impl Into<String>) -> UnavailableEngine {
+        UnavailableEngine { reason: reason.into() }
+    }
+}
+
+impl PlaybackEngine for UnavailableEngine {
+    fn open(&self, _: &str, listener: SessionListener, _: &BTreeMap<String, String>) -> Rc<dyn PlaybackSession> {
+        listener.on_error(SessionErrorKind::Unknown, self.reason.clone());
+        Rc::new(FailedSession)
+    }
+}
+
+/// A session that never opened (Nucleus's `FailedSession`): its error is reported, every call does nothing.
+pub struct FailedSession;
+
+impl PlaybackSession for FailedSession {
+    fn play(&self) {}
+    fn pause(&self) {}
+    fn seek_to(&self, _: i64) {}
+    fn set_volume(&self, _: f32) {}
+    fn set_rate(&self, _: f32) {}
+    fn position_ms(&self) -> i64 {
+        0
+    }
+    fn release(&self) {}
+}
+
+/// What fetches an http(s) URL's body (none if it failed): the platform's HTTP client.
+pub type HttpGet = fn(&str) -> Option<Vec<u8>>;
+
+static HTTP: RwLock<Option<HttpGet>> = RwLock::new(None);
+
+/// Sets the HTTP client the media modules fetch side files with (a subtitle track's, a playlist's): the platform's,
+/// as it starts.
+pub fn set_media_http_client(get: Option<HttpGet>) {
+    *HTTP.write().unwrap_or_else(|e| e.into_inner()) = get;
+}
+
+/// The HTTP client the platform set, if any.
+pub fn media_http_client() -> Option<HttpGet> {
+    *HTTP.read().unwrap_or_else(|e| e.into_inner())
+}

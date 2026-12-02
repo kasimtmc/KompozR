@@ -111,6 +111,13 @@ mod libraries {
     use kompoz::ui::focus::FocusRequester;
     kompoz::kompoz_file!("src/components/libraries.kt");
 }
+mod media {
+    use super::*;
+    // (the player's RepeatMode: the prelude's is the animations')
+    use kompoz::media_engine::RepeatMode;
+    use kompoz::prelude::*;
+    kompoz::kompoz_file!("src/components/media.kt");
+}
 mod state {
     use super::*;
     use kompoz::prelude::*;
@@ -188,6 +195,7 @@ pub use libraries::*;
 pub use list::*;
 pub use main::*;
 pub use material::*;
+pub use media::*;
 pub use navigation::*;
 pub use places::*;
 pub use scroll::*;

@@ -20,7 +20,50 @@ fn CounterPreview() {
 }
 ```
 
-A preview is a composable that takes nothing (or only parameters with defaults) and isn't generic. In Kotlin, `@Preview` on another function is left alone, as Kotlin's compiler leaves it; in Rust it is an error.
+A preview is a composable that takes nothing (or only parameters with defaults, but one whose values a provider gives: below) and isn't generic. In Kotlin, `@Preview` on another function is left alone, as Kotlin's compiler leaves it; in Rust it is an error.
+
+## A provider's values
+
+Compose's `@PreviewParameter`: one parameter of a preview gets its values from a `PreviewParameterProvider`, and each value is a preview of its own.
+
+```kotlin
+class UserProvider : PreviewParameterProvider<User> {
+    override val values = listOf(User("Ada"), User("Linus"), User("Grace"))
+    override fun getDisplayName(index: Int): String? = if (index == 0) "First" else null
+}
+
+@Preview
+@Kompozable
+fun UserPreview(@PreviewParameter(UserProvider::class, limit = 2) user: User) {
+    UserCard(user)
+}
+```
+
+```rust
+#[derive(Default)]
+struct UserProvider;
+
+impl PreviewParameterProvider<User> for UserProvider {
+    fn values(&self) -> Vec<User> {
+        vec![User::new("Ada"), User::new("Linus"), User::new("Grace")]
+    }
+
+    fn get_display_name(&self, index: i32) -> Option<String> {
+        (index == 0).then(|| "First".to_string())
+    }
+}
+
+#[preview]
+#[kompozable]
+fn UserPreview(#[preview_parameter(UserProvider, limit = 2)] user: User) {
+    UserCard(user);
+}
+```
+
+- The provider is made as Compose makes it, with no arguments: in Rust with `Default` (or `constructor = expr` for one made otherwise), in Kotlin with its constructor (an `object` as it is). `values` is a `List` in KompozR (Kotlin's is a `Sequence`).
+- `limit` shows the first values only. A provider with no values gives no previews.
+- Each value's preview is named as Android Studio names it: the preview's name and the provider's `getDisplayName(index)` in parentheses (`UserPreview (First)`), else the parameter's name and the index (`UserPreview (user 1)`, its digits as many as the last index's). Its id is the preview's with the index: `module::UserPreview[1]`, `module::UserPreview#1[0]` for a function's second preview; its PNG `module.UserPreview.0.1.png`.
+- Only one parameter may have it; the function's other parameters need defaults. Each of a function's previews (`@Preview` repeated, a multipreview) is shown for each value.
 
 ## Parameters
 
@@ -45,7 +88,7 @@ Rust: `#[preview]` comes from `kompoz::preview` (also in `kompoz::prelude`), or 
 
 ## Seeing them
 
-**In a window.** Any KompozR program shows a preview instead of the app when `KOMPOZ_PREVIEW` names it, by its function's name, its `name`, "Function - name" or its id (`module::Function`, `module::Function#1` for a function's second preview):
+**In a window.** Any KompozR program shows a preview instead of the app when `KOMPOZ_PREVIEW` names it, by its function's name, its `name`, "Function - name" or its id (`module::Function`, `module::Function#1` for a function's second preview, `module::Function[2]` for a provider's third value; a name of several previews shows the first):
 
 ```bash
 KOMPOZ_PREVIEW=CounterPreview cargo run -p counter

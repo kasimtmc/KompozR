@@ -17,6 +17,9 @@ kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-text = { path = "../kompoz-text" }
 kompoz-ui = { path = "../kompoz-ui" }
 
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+kompoz-web = { path = "../kompoz-web" }
+
 [dev-dependencies]
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-test = { path = "../kompoz-test" }

@@ -155,6 +155,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     };
     // (The WebView's engine: WebView2, over this thread's windows.)
     webview::install();
+    // (The media player's engine: Media Foundation's comes with stage 17's V3; until then opening says so.)
+    crate::media_pending::install();
     let root = content.core(Win32Window::new(&shared, app_id), config);
     let make = {
         let shared = shared.clone();

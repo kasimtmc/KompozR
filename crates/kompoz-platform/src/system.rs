@@ -144,6 +144,18 @@ pub fn set_cache_directory(directory: Option<PathBuf>) {
     *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = Some(directory);
 }
 
+/// The library's texts in the language the app's are in, as the app core picks it (`KOMPOZ_LANGUAGE`, else
+/// [`preferred_language`]): for what the platform says outside composition (a file dialog's title, a media engine's
+/// error).
+#[cfg(feature = "platform")]
+pub fn app_strings() -> kompoz_ui::strings::Strings {
+    let language = kompoz_runtime::environment::var("KOMPOZ_LANGUAGE")
+        .filter(|l| !l.is_empty())
+        .or_else(preferred_language)
+        .unwrap_or_default();
+    kompoz_ui::strings::Strings::for_language(&language)
+}
+
 /// The language the environment asks for (C++'s `preferredLanguage`: `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`;
 /// "tr_TR.UTF-8" is "tr"), else the one the system says the user prefers first
 /// ([`system_languages`](kompoz_runtime::environment::system_languages): Windows' `GetUserDefaultLocaleName`, what

@@ -593,6 +593,8 @@ dependencies = [
  "kompoz-material3-adaptive",
  "kompoz-material3-adaptive-navigation-suite",
  "kompoz-material3-ripple",
+ "kompoz-media-engine",
+ "kompoz-media-player",
  "kompoz-navigation",
  "kompoz-navigation3",
  "kompoz-navigationevent",
@@ -977,6 +979,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-media-engine"
+version = "0.1.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-filekit",
+ "kompoz-runtime",
+ "parking_lot",
+]
+
+[[package]]
+name = "kompoz-media-player"
+version = "0.1.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-filekit",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-media-engine",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-text",
+ "kompoz-ui",
+]
+
+[[package]]
 name = "kompoz-navigation"
 version = "0.1.0"
 dependencies = [
@@ -1046,6 +1073,7 @@ dependencies = [
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-lifecycle",
+ "kompoz-media-engine",
  "kompoz-preview",
  "kompoz-runtime",
  "kompoz-test",
@@ -1131,6 +1159,7 @@ dependencies = [
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-web",
 ]
 
 [[package]]

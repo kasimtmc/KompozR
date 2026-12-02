@@ -8,8 +8,9 @@
 //! every run of the program (what a saved navigation key holding one reads back).
 //!
 //! An id is found by the `Res` that made it: every `Res` registers its ids (with its files) as the program starts
-//! (stage 16: a static constructor of the platform's — ELF, Mach-O, PE —; on wasm, which has none, once any of its
-//! resources is read or named); one no `Res` known has is Android's `Resources.NotFoundException`.
+//! (stage 16: a static constructor of the platform's — ELF, Mach-O, PE —; on the web, which has none, every `Res`
+//! of the program, found by its export, the first time an id is looked up); one no `Res` known has is Android's
+//! `Resources.NotFoundException`.
 
 use std::rc::Rc;
 use std::sync::RwLock;
@@ -46,8 +47,30 @@ pub fn register_resource_ids(table: IdTable) {
 
 /// The resource of `id`, if a `Res` known has it.
 pub fn resource_of_id(id: i32) -> Option<ResourceOfId> {
+    #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+    register_the_webs();
     let tables = TABLES.read().unwrap_or_else(|e| e.into_inner()).clone();
     tables.iter().find_map(|t| t(id))
+}
+
+/// The web's `Res`s registered (once): each exports its registration by a name of the `kompoz_res$` prefix (a wasm
+/// global holding the address of a static that holds the function), listed through the page's glue
+/// ([`kompoz_web::exported_addresses`], as kompoz-preview's registry gathers previews), since wasm has neither the
+/// static constructors the other platforms register them with nor sections a module can read.
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+fn register_the_webs() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        for address in kompoz_web::exported_addresses("kompoz_res$") {
+            if address == 0 {
+                continue;
+            }
+            // SAFETY: each export of that prefix is a generated `Res`'s `extern "C" fn()` static (its global holds
+            // the static's address in the memory), alive for the whole program.
+            let register = unsafe { *(address as usize as *const extern "C" fn()) };
+            register();
+        }
+    });
 }
 
 /// Android's `Resources.NotFoundException` of an id.

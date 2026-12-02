@@ -5,7 +5,6 @@ val placeNames = listOf("Kadıköy İskelesi", "Moda Sahili", "Yeldeğirmeni", "
 
 // BottomSheetScaffold: a pretend map, and a sheet of nearby places peeking over it. Dragged up
 // the sheet opens, and then its list scrolls; its buttons move it from code.
-@Suppress("DEPRECATION") // (material3 1.6 deprecates this ListItem for ListItem(…) { headline }: kept, same look)
 @Kompozable
 fun PlacesScreen(modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
@@ -25,10 +24,11 @@ fun PlacesScreen(modifier: Modifier) {
             }
             LazyColumn(modifier = Modifier.fillMaxWidth().height(420.dp), contentPadding = PaddingValues(8.dp, 0.dp, 8.dp, 8.dp)) {
                 items(30) { i ->
-                    ListItem(headlineContent = { Text(placeNames[i % 10]) },
-                             supportingContent = { Text("%.1f km · %d dk yürüme".format(0.3 + 0.27 * i, 4 + 3 * i)) },
+                    ListItem(supportingContent = { Text("%.1f km · %d dk yürüme".format(0.3 + 0.27 * i, 4 + 3 * i)) },
                              leadingContent = { Icon(Icons.Filled.Place, contentDescription = "Yer") },
-                             colors = ListItemDefaults.colors(containerColor = Color.Transparent))
+                             colors = ListItemDefaults.colors(containerColor = Color.Transparent)) {
+                        Text(placeNames[i % 10])
+                    }
                 }
             }
         },

@@ -20,7 +20,50 @@ fn CounterPreview() {
 }
 ```
 
-Önizleme, hiçbir şey almayan (ya da yalnızca varsayılanı olan parametreler alan) ve genel olmayan bir kompozable'dır. Kotlin'de başka bir işlevin üstündeki `@Preview`, Kotlin derleyicisinin yaptığı gibi yok sayılır; Rust'ta bir hatadır.
+Önizleme, hiçbir şey almayan (ya da yalnızca varsayılanı olan parametreler alan, değerlerini bir sağlayıcının verdiği bir parametre dışında: aşağıda) ve genel olmayan bir kompozable'dır. Kotlin'de başka bir işlevin üstündeki `@Preview`, Kotlin derleyicisinin yaptığı gibi yok sayılır; Rust'ta bir hatadır.
+
+## Bir sağlayıcının değerleri
+
+Compose'un `@PreviewParameter`'ı: bir önizlemenin bir parametresi değerlerini bir `PreviewParameterProvider`'dan alır ve her değer ayrı bir önizlemedir.
+
+```kotlin
+class UserProvider : PreviewParameterProvider<User> {
+    override val values = listOf(User("Ada"), User("Linus"), User("Grace"))
+    override fun getDisplayName(index: Int): String? = if (index == 0) "First" else null
+}
+
+@Preview
+@Kompozable
+fun UserPreview(@PreviewParameter(UserProvider::class, limit = 2) user: User) {
+    UserCard(user)
+}
+```
+
+```rust
+#[derive(Default)]
+struct UserProvider;
+
+impl PreviewParameterProvider<User> for UserProvider {
+    fn values(&self) -> Vec<User> {
+        vec![User::new("Ada"), User::new("Linus"), User::new("Grace")]
+    }
+
+    fn get_display_name(&self, index: i32) -> Option<String> {
+        (index == 0).then(|| "First".to_string())
+    }
+}
+
+#[preview]
+#[kompozable]
+fn UserPreview(#[preview_parameter(UserProvider, limit = 2)] user: User) {
+    UserCard(user);
+}
+```
+
+- Sağlayıcı, Compose'un yaptığı gibi bağımsız değişkensiz yapılır: Rust'ta `Default` ile (başka türlü yapılan biri için `constructor = ifade`), Kotlin'de kurucusuyla (bir `object` olduğu gibi). `values` KompozR'de bir `List`'tir (Kotlin'inki bir `Sequence`).
+- `limit` yalnızca ilk değerleri gösterir. Hiç değeri olmayan bir sağlayıcı hiç önizleme vermez.
+- Her değerin önizlemesi Android Studio'nun adlandırdığı gibi adlandırılır: önizlemenin adı ve parantez içinde sağlayıcının `getDisplayName(index)`'i (`UserPreview (First)`), o yoksa parametrenin adı ve sıra numarası (`UserPreview (user 1)`, basamakları son sıra numarasınınki kadar). Kimliği, önizlemeninki ve sıra numarasıdır: `modül::UserPreview[1]`, bir işlevin ikinci önizlemesi için `modül::UserPreview#1[0]`; PNG'si `modül.UserPreview.0.1.png`.
+- Yalnızca bir parametrede olabilir; işlevin öteki parametrelerinin varsayılanı olmalıdır. Bir işlevin her önizlemesi (tekrarlanan `@Preview`, bir çoklu önizleme) her değer için gösterilir.
 
 ## Parametreler
 
@@ -45,7 +88,7 @@ Rust: `#[preview]` `kompoz::preview`'dan (ayrıca `kompoz::prelude`'de) ya da `k
 
 ## Görmek
 
-**Bir pencerede.** Her KompozR programı, `KOMPOZ_PREVIEW` bir önizlemeyi adlandırdığında uygulamanın yerine onu gösterir: işlevinin adıyla, `name`'iyle, "İşlev - ad" ile ya da kimliğiyle (`modül::İşlev`, bir işlevin ikinci önizlemesi için `modül::İşlev#1`):
+**Bir pencerede.** Her KompozR programı, `KOMPOZ_PREVIEW` bir önizlemeyi adlandırdığında uygulamanın yerine onu gösterir: işlevinin adıyla, `name`'iyle, "İşlev - ad" ile ya da kimliğiyle (`modül::İşlev`, bir işlevin ikinci önizlemesi için `modül::İşlev#1`, bir sağlayıcının üçüncü değeri için `modül::İşlev[2]`; birkaç önizlemeyi adlandıran bir ad ilkini gösterir):
 
 ```bash
 KOMPOZ_PREVIEW=CounterPreview cargo run -p counter

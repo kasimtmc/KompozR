@@ -92,6 +92,10 @@ pub enum EngineEvent {
     /// The mouse pointer's look the page asks for where the pointer is (its CSS `cursor`): the WebView's
     /// `pointer_hover_icon`.
     Cursor(PointerIcon),
+    /// The user pressed the page in a view of the engine's own over the window (an overlay engine's: the web's
+    /// iframe, macOS's WKWebView), which the press reached without the app: the WebView takes the focus, as it does
+    /// on every press it is told itself — so that the field the app had focused lets the keyboard go.
+    Pressed,
 }
 
 impl std::fmt::Debug for EngineEvent {
@@ -112,6 +116,7 @@ impl std::fmt::Debug for EngineEvent {
             EngineEvent::InputMethod { active, area } => write!(f, "InputMethod({active}, {area:?})"),
             EngineEvent::BringIntoView(r) => write!(f, "BringIntoView({r:?})"),
             EngineEvent::Cursor(icon) => write!(f, "Cursor({icon:?})"),
+            EngineEvent::Pressed => write!(f, "Pressed"),
         }
     }
 }
@@ -219,6 +224,10 @@ impl EngineEvents {
     }
     pub fn bring_into_view(&self, px: Rect) {
         self.send(EngineEvent::BringIntoView(px));
+    }
+    /// The page pressed in the engine's own view (see [`EngineEvent::Pressed`]).
+    pub fn pressed(&self) {
+        self.send(EngineEvent::Pressed);
     }
     pub fn cursor(&self, icon: PointerIcon) {
         self.send(EngineEvent::Cursor(icon));

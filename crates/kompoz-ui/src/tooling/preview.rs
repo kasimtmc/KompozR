@@ -1,11 +1,13 @@
 //! Compose's ui-tooling-preview (1.12.1) data sources: [`PreviewParameterProvider`] (what gives a preview its
 //! parameter's values) and the providers of `androidx.compose.ui.tooling.preview.datasource` — [`LoremIpsum`] (a
 //! text of placeholder words, which Compose's samples show in scrolling content) and
-//! [`CollectionPreviewParameterProvider`]. KompozR has no previews in an IDE (its `@Preview` annotations are taken and
-//! ignored in Kotlin's syntax); these are for the code that uses them, as Compose's samples do.
+//! [`CollectionPreviewParameterProvider`]. kompoz-preview's previews take a parameter's values from a provider
+//! (`#[preview_parameter(Provider)]`, Kotlin's `@PreviewParameter(Provider::class)`), each value a preview of its own;
+//! and code uses them as Compose's samples do.
 //!
 //! Kotlin's `values` is a lazy `Sequence`; KompozR has no sequences, so `values()` is the list of the values (the
-//! same values in order; `LoremIpsum().values.first()` is the same text).
+//! same values in order; `LoremIpsum().values.first()` is the same text). A preview's provider is made by `Default`
+//! (Compose's: a provider class's constructor of no arguments).
 
 /// Compose's package `androidx.compose.ui.tooling.preview.datasource`.
 pub mod datasource {

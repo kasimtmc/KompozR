@@ -1,0 +1,365 @@
+//! Nucleus's media-player tests over the scripted test engine — VideoPlayerStateTest (a state's defaults, volume,
+//! loop, fullscreen, an error and its clearing), VideoPlayerSurfaceTest, SrtParserTest, WebVttParserTest,
+//! SubtitleTrackTest — and KompozR's own of the surface (Nucleus's checks it on a desktop's screen): its frames drawn
+//! as content with each content scale, the media's cues and an external subtitle track over them, the overlay, the
+//! fullscreen dialog, the preview's placeholder, the state disposed of with its composition, and a thumbnail.
+
+#![allow(non_snake_case)]
+
+use kompoz_coroutines::LaunchedEffect;
+use kompoz_foundation::prelude::*;
+use kompoz_graphics::*;
+use kompoz_media_engine::test_engine::{TestEngine, solid_frame_decoder};
+use kompoz_media_engine::{MediaTrack, TrackType, VideoPlayerError, set_playback_engine_factory};
+use kompoz_media_player::*;
+use kompoz_runtime::*;
+use kompoz_test::*;
+use kompoz_ui::platform::LocalInspectionMode;
+use kompoz_ui::*;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+type Slot = Rc<RefCell<Option<Rc<dyn VideoPlayerState>>>>;
+
+fn state_of(slot: &Slot) -> Rc<dyn VideoPlayerState> {
+    slot.borrow().clone().expect("the state was made")
+}
+
+/// Waits (the rule idle between real sleeps) until `done`: what background work (a subtitle file read) needs.
+fn wait_until(rule: &KompozTestRule, done: impl Fn() -> bool) -> bool {
+    let end = Instant::now() + Duration::from_secs(5);
+    loop {
+        rule.wait_for_idle();
+        if done() {
+            return true;
+        }
+        if Instant::now() > end {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// A player of the test engine's in a 200 × 100 dp surface, its overlay a tagged box.
+fn player_rule(engine: &Rc<TestEngine>, scale: ContentScale) -> (KompozTestRule, Slot) {
+    engine.install();
+    let slot: Slot = Rc::default();
+    let s = slot.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let state = remember_video_player_state();
+        *s.borrow_mut() = Some(state.clone());
+        VideoPlayerSurface(
+            state.clone(),
+            modifier = Modifier.size_wh(200.dp(), 100.dp()).test_tag("yüzey"),
+            content_scale = scale.clone(),
+            overlay = || {
+                Box(modifier = Modifier.size(10.dp()).test_tag("katman"));
+            },
+        );
+    }));
+    (rule, slot)
+}
+
+fn open(state: &Rc<dyn VideoPlayerState>, uri: &str) {
+    state.open_uri(uri);
+}
+
+// ---- VideoPlayerStateTest ----
+
+fn a_new_state_says_nothing_is_open() {
+    let (rule, slot) = player_rule(&TestEngine::new(), ContentScale::Fit);
+    let p = state_of(&slot);
+    assert!(!p.has_media());
+    assert!(!p.is_playing());
+    assert_eq!(p.slider_pos(), 0.0);
+    assert_eq!(p.volume(), 1.0);
+    assert!(!p.r#loop());
+    assert_eq!(p.position_text(), "00:00");
+    assert_eq!(p.duration_text(), "00:00");
+    assert!(!p.is_fullscreen());
+    assert_eq!(p.aspect_ratio(), 16.0 / 9.0);
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+fn volume_loop_and_fullscreen() {
+    let (rule, slot) = player_rule(&TestEngine::new(), ContentScale::Fit);
+    let p = state_of(&slot);
+    p.set_volume(0.5);
+    assert_eq!(p.volume(), 0.5);
+    p.set_volume(-0.1);
+    assert_eq!(p.volume(), 0.0, "clamped to 0");
+    p.set_volume(1.5);
+    assert_eq!(p.volume(), 1.0, "clamped to 1");
+    p.set_loop(true);
+    assert!(p.r#loop());
+    assert_eq!(p.repeat_mode(), RepeatMode::ONE);
+    p.set_loop(false);
+    assert!(!p.r#loop());
+    p.toggle_fullscreen();
+    assert!(p.is_fullscreen());
+    p.toggle_fullscreen();
+    assert!(!p.is_fullscreen());
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+fn an_error_is_kept_until_cleared() {
+    let engine = TestEngine::new();
+    let (rule, slot) = player_rule(&engine, ContentScale::Fit);
+    let p = state_of(&slot);
+    assert_eq!(p.error(), None);
+    open(&p, "non_existent_file.mp4");
+    rule.wait_for_idle();
+    engine.last().listener().on_error(kompoz_media_engine::SessionErrorKind::Source, "No such file");
+    assert!(wait_until(&rule, || p.error().is_some()));
+    assert_eq!(p.error(), Some(VideoPlayerError::SourceError { message: "No such file".into() }));
+    p.clear_error();
+    assert_eq!(p.error(), None);
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+// ---- The surface ----
+
+fn the_surface_draws_its_frames_scaled_with_the_overlay_over_them() {
+    for (scale, destination) in [
+        // (a 4 × 2 frame in 200 × 100: Fit and FillBounds fill it; Crop too; Inside leaves it as it is, centred)
+        (ContentScale::Fit, Rect::new(0.0, 0.0, 200.0, 100.0)),
+        (ContentScale::Inside, Rect::new(98.0, 49.0, 102.0, 51.0)),
+        (ContentScale::FillBounds, Rect::new(0.0, 0.0, 200.0, 100.0)),
+    ] {
+        let engine = TestEngine::with_video();
+        let (rule, slot) = player_rule(&engine, scale.clone());
+        let p = state_of(&slot);
+        rule.on_node_with_tag("katman").assert_exists();
+        open(&p, "a.mp4");
+        rule.wait_for_idle();
+        let session = engine.last();
+        session.ready(10_000, 4, 2);
+        assert!(wait_until(&rule, || p.has_media()));
+        assert_eq!(p.aspect_ratio(), 2.0);
+        session.publish_frame(4, 2, [255, 0, 0, 255]);
+        assert!(wait_until(&rule, || !rule.draw().drawn_images.is_empty()), "the frame is drawn ({scale:?})");
+        let canvas = rule.draw();
+        let image = &canvas.drawn_images[0];
+        assert_eq!((image.width(), image.height()), (4, 2));
+        assert_eq!(image.pixels()[..4], [255, 0, 0, 255], "the frame's pixels");
+        assert_eq!(canvas.image_destinations[0], destination, "{scale:?}");
+        // The next frame replaces it, in the same bitmap.
+        session.publish_frame(4, 2, [0, 0, 255, 255]);
+        assert!(wait_until(&rule, || rule.draw().drawn_images.first().is_some_and(|i| i.pixels()[2] == 255)));
+        drop(rule);
+        set_playback_engine_factory(None);
+    }
+}
+
+fn the_medias_cues_and_an_external_track_are_drawn_over_the_picture() {
+    let engine = TestEngine::with_video();
+    let (rule, slot) = player_rule(&engine, ContentScale::Fit);
+    let p = state_of(&slot);
+    open(&p, "a.mp4");
+    rule.wait_for_idle();
+    let session = engine.last();
+    session.ready(10_000, 4, 2);
+    session.listener().on_tracks(vec![MediaTrack::new("t:0", TrackType::TEXT)]);
+    session.listener().on_cues(vec!["Merhaba".into(), "dünya".into()]);
+    assert!(wait_until(&rule, || p.cues().len() == 2));
+    rule.on_node_with_text("Merhaba\ndünya").assert_exists();
+    p.clear_track_selection(TrackType::TEXT);
+    rule.on_node_with_text("Merhaba\ndünya").assert_does_not_exist();
+
+    // An SRT file of the app's, its cue at the position shown.
+    let dir = std::env::temp_dir().join(format!("kompoz-media-player-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let srt = dir.join("tr.srt");
+    std::fs::write(&srt, "1\n00:00:00,000 --> 00:00:05,000\nAltyazı\n").unwrap();
+    let track = SubtitleTrack("Türkçe", "tr", srt.display().to_string());
+    p.available_subtitle_tracks().add(track.clone());
+    p.select_subtitle_track(Some(track.clone()));
+    assert!(p.subtitles_enabled());
+    assert!(wait_until(&rule, || !rule.on_all_nodes_with_text("Altyazı").fetch_semantics_nodes().is_empty()));
+    p.disable_subtitles();
+    assert!(p.current_subtitle_track().is_none());
+    rule.on_node_with_text("Altyazı").assert_does_not_exist();
+    let _ = std::fs::remove_dir_all(&dir);
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+fn fullscreen_moves_the_video_into_a_dialog() {
+    let engine = TestEngine::with_video();
+    let (rule, slot) = player_rule(&engine, ContentScale::Fit);
+    let p = state_of(&slot);
+    open(&p, "a.mp4");
+    rule.wait_for_idle();
+    engine.last().ready(10_000, 4, 2);
+    assert!(wait_until(&rule, || p.has_media()));
+    rule.on_all_nodes_with_tag("katman").assert_count_equals(1);
+    p.toggle_fullscreen();
+    // (the overlay in the dialog too, the video only there)
+    assert!(wait_until(&rule, || rule.on_all_nodes_with_tag("katman").fetch_semantics_nodes().len() == 2));
+    p.set_is_fullscreen(false);
+    rule.on_all_nodes_with_tag("katman").assert_count_equals(1);
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+fn the_state_goes_with_its_composition() {
+    let engine = TestEngine::new();
+    engine.install();
+    let shown = mutable_state_of(true);
+    let s = shown.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if s.get() {
+            let state = remember_video_player_state();
+            let state2 = state.clone();
+            LaunchedEffect((), async move { state2.open_uri("a.mp4") });
+            VideoPlayerSurface(state, modifier = Modifier.size(50.dp()).test_tag("v"));
+        }
+    }));
+    assert!(wait_until(&rule, || !engine.sessions().is_empty()));
+    let session = engine.last();
+    assert!(!session.released());
+    shown.set(false);
+    assert!(wait_until(&rule, || session.released()), "disposed of with its composition");
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+fn a_preview_shows_a_placeholder() {
+    let rule = KompozTestRule::new(kompozable_lambda!(|| {
+        KompozitionLocalProvider(&[LocalInspectionMode.provides(true)], || {
+            let state: Rc<dyn VideoPlayerState> = remember(|| Rc::new(PreviewableVideoPlayerState::default()));
+            VideoPlayerSurface(state, modifier = Modifier.size(100.dp()));
+        });
+    }));
+    rule.on_node_with_text("VideoPlayerSurface (preview)").assert_exists();
+    let preview = named_args!(PreviewableVideoPlayerState(is_playing = false, duration_text = "01:00".to_string()));
+    assert!(preview.has_media() && !preview.is_playing());
+    assert_eq!(preview.duration_text(), "01:00");
+    assert_eq!(preview.slider_pos(), 500.0);
+    preview.set_volume(0.3);
+    assert_eq!(preview.volume(), 0.3);
+}
+
+fn a_thumbnail_is_a_frame_fitted() {
+    let engine = TestEngine::new();
+    engine.set_frame_decoder(Some(solid_frame_decoder(640, 360)));
+    engine.install();
+    let got: Rc<RefCell<Option<Option<ImageBitmap>>>> = Rc::default();
+    let g = got.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let g = g.clone();
+        LaunchedEffect((), async move {
+            let bitmap = load_video_thumbnail("a.mp4", 1_500, max_size = 320).await;
+            *g.borrow_mut() = Some(bitmap);
+        });
+    }));
+    assert!(wait_until(&rule, || got.borrow().is_some()));
+    let bitmap = got.borrow().clone().flatten().expect("a thumbnail");
+    assert_eq!((bitmap.width(), bitmap.height()), (320, 180));
+    assert_eq!(bitmap.pixels()[..4], [15, 0, 0, 255], "the frame at 1.5 s");
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+// ---- SrtParserTest, WebVttParserTest, SubtitleTrackTest ----
+
+fn srt_files_are_read() {
+    let srt = "1\n00:00:01,000 --> 00:00:04,000\nThis is the first subtitle\n\n2\n00:00:05,500 --> 00:00:07,500\n\
+               This is the second subtitle\n\n3\n00:01:00,000 --> 00:01:30,000\nThis is the third subtitle\n\
+               with multiple lines";
+    let list = SrtParser.parse(srt);
+    assert_eq!(list.cues.len(), 3);
+    assert_eq!((list.cues[0].start_time, list.cues[0].end_time), (1000, 4000));
+    assert_eq!(list.cues[0].text, "This is the first subtitle");
+    assert_eq!((list.cues[1].start_time, list.cues[1].end_time), (5500, 7500));
+    assert_eq!((list.cues[2].start_time, list.cues[2].end_time), (60000, 90000));
+    assert_eq!(list.cues[2].text, "This is the third subtitle\nwith multiple lines");
+
+    let invalid = "Invalid line\n\n1\n00:00:01,000 --> 00:00:04,000\nValid subtitle\n\nNot a sequence number\n\
+                   00:00:05,500 --> 00:00:07,500\nThis should be skipped\n\n2\nInvalid timing line\n\
+                   This should be skipped\n\n3\n00:01:00,000 --> 00:01:30,000\nValid subtitle again";
+    let list = SrtParser.parse(invalid);
+    assert_eq!(
+        list.cues.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(),
+        ["Valid subtitle", "Valid subtitle again"]
+    );
+
+    let list = SrtParser
+        .parse("1\n00:00:01,000 --> 00:00:04,000\nFirst subtitle\n\n2\n00:00:05,000 --> 00:00:08,000\nSecond subtitle");
+    assert!(list.get_active_cues(500).is_empty());
+    assert_eq!(list.get_active_cues(2000)[0].text, "First subtitle");
+    assert!(list.get_active_cues(4500).is_empty());
+    assert_eq!(list.get_active_cues(6000)[0].text, "Second subtitle");
+}
+
+fn webvtt_files_are_read_with_their_cue_settings() {
+    let vtt = "WEBVTT\n\nSTYLE\n::cue(.combine) { text-combine-upright: all; }\n\n00:00:01.000 --> 00:00:03.000 line:0\n\
+               Top\n\n00:00:04.000 --> 00:00:06.000 vertical:rl line:5%\nVertical";
+    let list = WebVttParser.parse(vtt);
+    assert_eq!(list.cues.len(), 2);
+    assert_eq!((list.cues[0].start_time, list.cues[0].end_time, list.cues[0].text.as_str()), (1000, 3000, "Top"));
+    assert_eq!((list.cues[1].start_time, list.cues[1].end_time, list.cues[1].text.as_str()), (4000, 6000, "Vertical"));
+    let short = WebVttParser.parse("WEBVTT\n\n01:02.500 --> 01:03.000\nKısa");
+    assert_eq!((short.cues[0].start_time, short.cues[0].end_time), (62_500, 63_000));
+    assert!(WebVttParser.parse("1\n00:00:01,000 --> 00:00:02,000\nnot vtt").cues.is_empty());
+}
+
+fn subtitle_tracks_are_values() {
+    let track = SubtitleTrack("English", "en", "subtitles/en.vtt");
+    assert_eq!(
+        (track.label.as_str(), track.language.as_str(), track.src.as_str()),
+        ("English", "en", "subtitles/en.vtt")
+    );
+    assert_eq!(track, SubtitleTrack("English", "en", "subtitles/en.vtt"));
+    assert_ne!(track, SubtitleTrack("French", "fr", "subtitles/fr.vtt"));
+    let copy = SubtitleTrack { label: "English (US)".into(), ..track.clone() };
+    assert_eq!((copy.label.as_str(), copy.language.as_str()), ("English (US)", "en"));
+    assert_eq!(track.label, "English");
+    let text = format!("{track:?}");
+    assert!(text.contains("English") && text.contains("en") && text.contains("subtitles/en.vtt"));
+}
+
+fn main() {
+    set_ui_thread();
+    let tests: &[(&str, fn())] = &[
+        ("a_new_state_says_nothing_is_open", a_new_state_says_nothing_is_open),
+        ("volume_loop_and_fullscreen", volume_loop_and_fullscreen),
+        ("an_error_is_kept_until_cleared", an_error_is_kept_until_cleared),
+        (
+            "the_surface_draws_its_frames_scaled_with_the_overlay_over_them",
+            the_surface_draws_its_frames_scaled_with_the_overlay_over_them,
+        ),
+        (
+            "the_medias_cues_and_an_external_track_are_drawn_over_the_picture",
+            the_medias_cues_and_an_external_track_are_drawn_over_the_picture,
+        ),
+        ("fullscreen_moves_the_video_into_a_dialog", fullscreen_moves_the_video_into_a_dialog),
+        ("the_state_goes_with_its_composition", the_state_goes_with_its_composition),
+        ("a_preview_shows_a_placeholder", a_preview_shows_a_placeholder),
+        ("a_thumbnail_is_a_frame_fitted", a_thumbnail_is_a_frame_fitted),
+        ("srt_files_are_read", srt_files_are_read),
+        ("webvtt_files_are_read_with_their_cue_settings", webvtt_files_are_read_with_their_cue_settings),
+        ("subtitle_tracks_are_values", subtitle_tracks_are_values),
+    ];
+    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
+    let mut failed = Vec::new();
+    for (name, test) in tests {
+        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
+            continue;
+        }
+        if std::panic::catch_unwind(test).is_err() {
+            failed.push(*name);
+            println!("FAILED {name}");
+        } else {
+            println!("ok     {name}");
+        }
+    }
+    println!("\n{} failed", failed.len());
+    if !failed.is_empty() {
+        std::process::exit(1);
+    }
+}

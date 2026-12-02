@@ -509,6 +509,67 @@ fn web_view_hover_cursor_and_what_covers_an_overlay() {
     set_web_engine_factory(None);
 }
 
+/// An overlay engine's page pressed in its own view (the web's iframe, macOS's WKWebView: the press never reaches
+/// the app): the WebView takes the focus as on any press of its own — the field the app had focused lets it go, the
+/// engine told its page has the keyboard.
+fn web_view_overlay_pressed_in_its_own_view_takes_the_focus() {
+    struct FocusLog(OverlayEngine);
+    impl WebEngine for FocusLog {
+        fn resize(&mut self, w: i32, h: i32, s: f32) {
+            self.0.resize(w, h, s)
+        }
+        fn load(&mut self, _: &WebContent) {}
+        fn go_back(&mut self) {}
+        fn go_forward(&mut self) {}
+        fn reload(&mut self) {}
+        fn stop_loading(&mut self) {}
+        fn evaluate_javascript(&mut self, _: &str, _: Option<u64>) {}
+        fn apply_settings(&mut self, _: &WebSettings) {}
+        fn pointer(&mut self, _: PointerKind, _: f32, _: f32, _: i32, _: KeyModifiers, _: i32) {}
+        fn scroll(&mut self, _: f32, _: f32, _: f32, _: f32, _: KeyModifiers) {}
+        fn key(&mut self, _: &KeyEvent) {}
+        fn focus(&mut self, focused: bool) {
+            self.0.log.borrow_mut().push(format!("focus {focused}"));
+        }
+        fn is_overlay(&self) -> bool {
+            true
+        }
+    }
+    let log: Log = Rc::default();
+    let slot: Rc<RefCell<Option<EngineEvents>>> = Rc::default();
+    let (l, s) = (log.clone(), slot.clone());
+    set_web_engine_factory(Some(Rc::new(move |events: EngineEvents, _: &EngineContext| {
+        *s.borrow_mut() = Some(events);
+        Some(Box::new(FocusLog(OverlayEngine { log: l.clone() })) as Box<dyn WebEngine>)
+    })));
+    let rule = KompozTestRule::new(kompozable_lambda!(|| {
+        Column(
+            content = || {
+                Box(Modifier.size(40.dp()).focusable().test_tag("alan"));
+                WebView(
+                    remember_web_view_state_with_html_data("<p>hi</p>"),
+                    modifier = Modifier.size_wh(200.dp(), 100.dp()).test_tag("sayfa"),
+                );
+            },
+        );
+    }));
+    let events = slot.borrow().clone().expect("an engine made");
+    rule.on_node_with_tag("alan").request_focus();
+    rule.wait_for_idle();
+    rule.on_node_with_tag("alan").assert_is_focused();
+    log.borrow_mut().clear();
+    events.pressed();
+    rule.wait_for_idle();
+    rule.on_node_with_tag("sayfa").assert_is_focused();
+    rule.on_node_with_tag("alan").assert_is_not_focused();
+    assert_eq!(log_of(&log), ["focus true"]);
+    // (pressed again while it has the focus: nothing more)
+    events.pressed();
+    rule.wait_for_idle();
+    assert_eq!(log_of(&log), ["focus true"]);
+    set_web_engine_factory(None);
+}
+
 /// An overlay engine's covered part follows a scroll: the WebView moved under a box laid over its scroll container
 /// (macOS's test scene) — what covers it in the window the same rects, so no new occlusions — is told the box's new
 /// place on the page.
@@ -991,6 +1052,10 @@ fn main() {
         ("web_view_press_beside_it_goes_to_what_is_under_it", web_view_press_beside_it_goes_to_what_is_under_it),
         ("web_view_hover_cursor_and_what_covers_an_overlay", web_view_hover_cursor_and_what_covers_an_overlay),
         ("web_view_overlay_covered_part_moves_as_it_scrolls", web_view_overlay_covered_part_moves_as_it_scrolls),
+        (
+            "web_view_overlay_pressed_in_its_own_view_takes_the_focus",
+            web_view_overlay_pressed_in_its_own_view_takes_the_focus,
+        ),
         (
             "web_view_brings_what_its_page_asks_into_view_and_keeps_it_above_the_keyboard",
             web_view_brings_what_its_page_asks_into_view_and_keeps_it_above_the_keyboard,

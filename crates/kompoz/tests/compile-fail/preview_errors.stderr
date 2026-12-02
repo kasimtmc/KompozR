@@ -28,6 +28,30 @@ error: kompoz: @Preview's `widthDp`: a constant (a literal, Configuration.UI_MOD
 36 |     @Preview(widthDp = size)
    |                        ^^^^
 
+error: kompoz: a preview takes one #[preview_parameter] (Compose's @PreviewParameter: one per function)
+  --> tests/compile-fail/preview_errors.rs:55:53
+   |
+55 | fn TwoProviders(#[preview_parameter(Steps)] a: i32, #[preview_parameter(Steps)] b: i32) {
+   |                                                     ^
+
+error: kompoz: not a preview parameter's argument (Compose's @PreviewParameter's: provider, limit; and constructor = expr)
+  --> tests/compile-fail/preview_errors.rs:60:40
+   |
+60 | fn Misnamed(#[preview_parameter(Steps, limt = 2)] a: i32) {
+   |                                        ^^^^
+
+error: kompoz: #[preview_parameter(Provider)]: the provider's type (Compose's `provider`)
+  --> tests/compile-fail/preview_errors.rs:65:35
+   |
+65 | fn NoProvider(#[preview_parameter()] a: i32) {
+   |                                   ^
+
+error: kompoz: @PreviewParameter's `limit`: a constant (an integer literal)
+  --> tests/compile-fail/preview_errors.rs:74:66
+   |
+74 |     fun NotConstantLimit(@PreviewParameter(Steps::class, limit = most) step: Int) {}
+   |                                                                  ^^^^
+
 error[E0277]: the trait bound `__kz_Required_Marker: kompoz::prelude::Content` is not satisfied
   --> tests/compile-fail/preview_errors.rs:29:4
    |

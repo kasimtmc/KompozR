@@ -75,6 +75,10 @@ pub enum Event {
         modifiers: KeyModifiers,
         time: i64,
     },
+    /// Another window took the mouse while its buttons were held (Windows' WM_CAPTURECHANGED: a system menu, another
+    /// app's window, a modal loop): the press under way is called off, nothing clicked (Compose's
+    /// `ComposeScene.cancelPointerInput`); the release that may still come is not the app's.
+    MouseCancel,
     /// The wheel turned by `dx`, `dy` notches (as the user turns them: up and right positive, flipped back if the
     /// system flips; parts of notches from a touchpad or a free-spinning wheel).
     Wheel {

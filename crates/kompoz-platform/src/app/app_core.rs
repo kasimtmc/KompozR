@@ -1195,7 +1195,7 @@ impl<P: Platform> AppCore<P> {
                 let moves: Vec<(i64, Offset)> = moves.iter().map(|&(p, x, y)| (p, self.to_px(x, y))).collect();
                 host.pointer_moves(&moves, self.event_time(*time));
             }
-            Event::TouchCancel => host.pointer_cancel(),
+            Event::TouchCancel | Event::MouseCancel => host.pointer_cancel(),
             Event::History { pointer, samples } => {
                 let samples: Vec<(Offset, i64)> =
                     samples.iter().map(|&(x, y, time)| (self.to_px(x, y), self.event_time(time))).collect();
@@ -2231,6 +2231,7 @@ fn is_input(e: &Event) -> bool {
                 | Event::TouchMove { .. }
                 | Event::TouchMoves { .. }
                 | Event::TouchCancel
+                | Event::MouseCancel
                 | Event::History { .. }
                 | Event::TouchUp { .. }
                 | Event::Stylus { .. }

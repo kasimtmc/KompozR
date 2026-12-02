@@ -36,7 +36,7 @@ fn main() -> ExitCode {
 
 ## What is translated
 
-Composables and everything Compose's API takes (named and default arguments, trailing lambdas, receivers such as `RowScope.() -> Unit`, `Modifier` chains, `by` delegates to state), and Kotlin itself: classes (data, enum, sealed, open, abstract, inner, generic, with declaration-site variance), interfaces, objects and companions, extension functions and properties, operators, overloads, `when`, `try`/`catch`/`finally` and `throw`, `return@label` out of lambdas, `suspend` functions and coroutines, `Flow`, scope functions, the standard library's collections and strings, `kotlin.time.Duration`, `@Preview`.
+Composables and everything Compose's API takes (named and default arguments, trailing lambdas, receivers such as `RowScope.() -> Unit`, `Modifier` chains, `by` delegates to state), and Kotlin itself: classes (data, enum, sealed, open, abstract, inner, generic, with declaration-site variance), interfaces, objects and companions, extension functions and properties, operators, overloads, `when`, `try`/`catch`/`finally` and `throw`, `return@label` out of lambdas, `suspend` functions and coroutines, `Flow`, scope functions, the standard library's collections and strings, `kotlin.time.Duration`, `@Preview` and `@PreviewParameter`.
 
 This is how the parts of a Kotlin program map to Rust:
 
@@ -164,6 +164,7 @@ The Kotlin syntax uses KompozR's own names, not Compose's.
   | kompoz-coroutines | `plyg.kompozr.coroutines` | `import plyg.kompozr.coroutines.LaunchedEffect` |
   | kompoz-lifecycle, kompoz-navigation, kompoz-navigation3, kompoz-resources, … | `plyg.kompozr.lifecycle`, `plyg.kompozr.navigation`, … | |
   | kompoz-webview, kompoz-filekit, kompoz-richtext, kompoz-markdown, … | `plyg.kompozr.webview`, `plyg.kompozr.filekit`, … | |
+  | kompoz-media-player, kompoz-media-engine | `plyg.kompozr.media.player`, `plyg.kompozr.media.engine` | `import plyg.kompozr.media.player.VideoPlayerSurface` |
   | kompoz-test | `plyg.kompozr.test` | `import plyg.kompozr.test.createKompozRule` |
 
   A wildcard imports a whole package (`import plyg.kompozr.material3.*`). Kotlin's own packages stay as they are: `kotlin.*`, `kotlinx.*` (`import kotlinx.coroutines.launch`), and the JVM's and Android's classes KompozR provides (`java.util.Locale`, `android.os.Build`); so do your own packages.

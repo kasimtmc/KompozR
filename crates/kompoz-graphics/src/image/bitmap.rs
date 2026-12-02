@@ -248,6 +248,25 @@ impl ImageBitmap {
         self.keep(|i, c| premultiplied[i * 4 + c], drawn);
     }
 
+    /// For frame sources (a video's decoded frames, stage 17): its pixels replaced by `rgba` — straight RGBA, 8 bits
+    /// a channel, its width × height, the top row first, kept as they are — as a new version (a renderer uploads it
+    /// again), without the per-pixel conversion [`store`](ImageBitmap::store) makes: a frame a second's tens of
+    /// these must cost no more than their copy. Only an Argb8888 bitmap takes them, and only as many as it has
+    /// (false otherwise, nothing changed).
+    #[doc(hidden)]
+    pub fn replace_pixels(&self, rgba: Vec<u8>) -> bool {
+        if self.config() != ImageBitmapConfig::Argb8888
+            || rgba.len() != self.width() as usize * self.height() as usize * 4
+        {
+            return false;
+        }
+        let mut p = self.lock();
+        p.rgba = Arc::new(rgba);
+        p.version += 1;
+        p.cpu_version = p.version;
+        true
+    }
+
     /// For renderers: drawn into where only the renderer has its pixels (a new version, the CPU copy behind it).
     pub fn drawn_on_renderer(&self) {
         self.lock().version += 1;

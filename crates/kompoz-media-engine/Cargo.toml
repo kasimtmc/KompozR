@@ -1,0 +1,23 @@
+[package]
+name = "kompoz-media-engine"
+description = "KompozR's media playback without UI (Nucleus's media-engine: MediaPlaybackState, playlists, tracks, seeks, live windows, errors, metadata) over each platform's own engine (kompoz-platform's: GStreamer on Linux), and the engine contract a platform implements"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../kompoz-coroutines" }
+kompoz-filekit = { path = "../kompoz-filekit" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+parking_lot = { workspace = true }
+
+# Nucleus's media-engine tests (PlayerContractTest, PlaylistContractTest, VideoPlayerErrorTest, VideoMetadataTest,
+# TimeUtilsTest) on the scripted test engine, driven on a dispatcher's virtual clock as kotlinx-coroutines-test's
+# runTest drives Nucleus's.
+[[test]]
+name = "media_engine"
+harness = false

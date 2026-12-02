@@ -86,6 +86,9 @@ pub struct Strings {
     pub decimal_separator: String,
     /// What a WebView shows where its platform has no engine to show pages with (C++'s `webViewUnavailable`).
     pub web_view_unavailable: String,
+    /// Why a video player plays nothing where its platform has no playback engine (the error its media opens with,
+    /// a phrase the app may put after its own words: "Couldn't play: …").
+    pub video_player_unavailable: String,
     /// (stage 16 C2) A stepper's step (KotStep), said for its indicator, and its state.
     pub step: String,
     pub step_not_completed: String,
@@ -148,6 +151,7 @@ impl Strings {
             error: s("Error"),
             decimal_separator: s("."),
             web_view_unavailable: s("Web pages can't be shown here"),
+            video_player_unavailable: s("this platform has no playback engine"),
             step: s("Step"),
             step_not_completed: s("Not completed"),
             step_current: s("Current step"),
@@ -206,6 +210,7 @@ impl Strings {
             error: s("Hata"),
             decimal_separator: s(","),
             web_view_unavailable: s("Web sayfaları burada gösterilemiyor"),
+            video_player_unavailable: s("bu platformda oynatma motoru yok"),
             step: s("Adım"),
             step_not_completed: s("Tamamlanmadı"),
             step_current: s("Şimdiki adım"),

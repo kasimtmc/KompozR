@@ -16,7 +16,7 @@ val componentGroups: List<ComponentGroup> = listOf(
     ComponentGroup("Girdi", if (onAndroid) listOf("PointerPassSection", "CustomIndicationSection", "SelectableTextSection", "TextToolbarSection", "MultiTouchSection", "KeyboardSection", "DragAndDropSection", "ContentReceiverSection")
         else listOf("PointerPassSection", "CustomIndicationSection", "ContextMenuSection", "PointerSection", "SelectableTextSection", "TextToolbarSection", "MultiTouchSection", "KeyboardSection", "DragAndDropSection", "ContentReceiverSection")),
     ComponentGroup("Metin", listOf("TextSection", "TextMeasureSection", "RichTextSection", "MarkdownSection", "ChipTextFieldSection")),
-    ComponentGroup("Platform", listOf("PlatformServicesSection", "FileDialogsSection", "WindowsSection", "WebViewSection")),
+    ComponentGroup("Platform", listOf("PlatformServicesSection", "FileDialogsSection", "WindowsSection", "WebViewSection", "VideoPlayerSection")),
     ComponentGroup("Kütüphaneler", listOf("DisclosureSection", "PlaceholderSection", "ToastSection", "ZoomableSection", "RatingSection", "StepperSection", "BreadcrumbSection", "ColorPickerSection")),
 )
 
@@ -89,6 +89,7 @@ fun ComponentSection(name: String) {
         "FileDialogsSection" -> FileDialogsSection()
         "WindowsSection" -> WindowsSection()
         "WebViewSection" -> WebViewSection()
+        "VideoPlayerSection" -> VideoPlayerSection()
         "DisclosureSection" -> DisclosureSection()
         "PlaceholderSection" -> PlaceholderSection()
         "ToastSection" -> ToastSection()

@@ -92,6 +92,9 @@ const API_CRATES: &[&str] = &[
     "kompoz-colorpicker",
     // (stage 16: vinceglb's FileKit: file dialogs, PlatformFile)
     "kompoz-filekit",
+    // (stage 17: Nucleus's media-engine and media-player: playback, the video player)
+    "kompoz-media-engine",
+    "kompoz-media-player",
     "kompoz-test",
 ];
 

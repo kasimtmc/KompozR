@@ -14,6 +14,8 @@ package guide.tools
 
 import plyg.kompozr.material3.*
 import plyg.kompozr.preview.Preview
+import plyg.kompozr.preview.PreviewParameter
+import plyg.kompozr.preview.PreviewParameterProvider
 import plyg.kompozr.runtime.*
 
 @Kompozable
@@ -32,6 +34,17 @@ fun BadgePreview() {
 @Kompozable
 fun ManyBadgePreview() {
     MaterialTheme { Badge(count = 120) }
+}
+
+// One preview for each value a provider gives: "CountsPreview (count 0)", "CountsPreview (count 1)", …
+class CountProvider : PreviewParameterProvider<Int> {
+    override val values = listOf(0, 7, 120)
+}
+
+@Preview
+@Kompozable
+fun CountsPreview(@PreviewParameter(CountProvider::class) count: Int) {
+    MaterialTheme { Badge(count = count) }
 }
 ```
 
@@ -56,9 +69,25 @@ pub fn BadgePreview() {
 pub fn ManyBadgePreview() {
     MaterialTheme(content = || Badge(120));
 }
+
+// One preview for each value a provider gives: "CountsPreview (count 0)", "CountsPreview (count 1)", …
+#[derive(Default)]
+pub struct CountProvider;
+
+impl PreviewParameterProvider<i32> for CountProvider {
+    fn values(&self) -> Vec<i32> {
+        vec![0, 7, 120]
+    }
+}
+
+#[preview]
+#[kompozable]
+pub fn CountsPreview(#[preview_parameter(CountProvider)] count: i32) {
+    MaterialTheme(content = move || Badge(count));
+}
 ```
 
-The editors draw a source's previews each time it is saved; `cargo xtask preview -p <package>` lists them and opens one in a window, and `KOMPOZ_PREVIEW=BadgePreview cargo run` shows one instead of the app. The whole reference: [previews](../../reference/en/previews.md).
+A parameter marked `@PreviewParameter` (`#[preview_parameter]`) takes its values from a provider, and each value is a preview of its own, named as Android Studio names it. The editors draw a source's previews each time it is saved; `cargo xtask preview -p <package>` lists them and opens one in a window, and `KOMPOZ_PREVIEW=BadgePreview cargo run` shows one instead of the app. The whole reference: [previews](../../reference/en/previews.md).
 
 ## The editors
 

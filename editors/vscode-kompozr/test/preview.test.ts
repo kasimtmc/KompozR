@@ -47,6 +47,20 @@ test("a source's previews: drawing, drawn, drawn again after a save (the images'
     assert.deepEqual(model.directories(), ["/w/target/kompoz-previews/app/lib"]);
 });
 
+test("a provider's values (@PreviewParameter): each its own preview, on its function's line", () => {
+    const model = new PreviewModel();
+    const uri = "file:///w/src/users.rs";
+    const value = (name: string, index: number) => item(name, 20, {
+        id: `app::UserPreview[${index}]`,
+        png: `/w/target/kompoz-previews/app/users/app.UserPreview.0.${index}.png`,
+    });
+    model.update({ uri, state: "done", previews: [value("UserPreview (First)", 0), value("UserPreview (user 1)", 1)] });
+    const html = page(model, uri);
+    assert.match(html, /data-line="20">UserPreview \(First\)<\/a>/);
+    assert.match(html, /data-line="20">UserPreview \(user 1\)<\/a>/);
+    assert.match(html, /app\.UserPreview\.0\.1\.png\?v=1" alt="UserPreview \(user 1\)"[^>]*data-id="app::UserPreview\[1\]"/);
+});
+
 test("what went wrong is shown, escaped; no previews said so", () => {
     const model = new PreviewModel();
     model.update({ uri: "a", state: "done", previews: [], error: "error[E0308]: mismatched types <&>" });

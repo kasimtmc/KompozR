@@ -4,7 +4,7 @@
 
 KompozR'ın bütün oluşturulabilir işlevleri, değiştiricileri ve durum işlevleri; Compose'daki gibi gruplanmış, paket ve modüle göre. Adlar Kotlin'deki gibi, Compose'un belgelerinde yazıldığı gibidir; Rust'ta işlev adı aynıdır, parametre, yöntem ve değiştirici adları ise alt çizgilidir (`fillMaxSize` → `fill_max_size`). Bu dosyayı `cargo xtask components-list` API dizininden yazar (sürekli tümleştirme denetler), yani paketlerde ne varsa odur. English: [components.md](components.md).
 
-Toplam: 305 oluşturulabilirler, 244 değiştiriciler, 147 durum ve etkiler.
+Toplam: 309 oluşturulabilirler, 244 değiştiriciler, 148 durum ve etkiler.
 
 ## runtime
 
@@ -373,6 +373,17 @@ Toplam: 305 oluşturulabilirler, 244 değiştiriciler, 147 durum ve etkiler.
 **Durum ve etkiler**
 
 - *launcher*: `filePickerLauncher`, `rememberDirectoryPickerLauncher`, `rememberFilePickerLauncher`, `rememberFileSaverLauncher`
+
+### kompoz-media-player — karşılığı Nucleus's media-player
+
+**Oluşturulabilirler**
+
+- *subtitle*: `AutoUpdatingSubtitleDisplay`, `ComposeSubtitleLayer`, `SubtitleDisplay`
+- *surface*: `VideoPlayerSurface`
+
+**Durum ve etkiler**
+
+- *state*: `rememberVideoPlayerState`
 
 ### kompoz-richtext — karşılığı Compose Rich Editor
 
