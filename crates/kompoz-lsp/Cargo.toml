@@ -25,3 +25,5 @@ quote.workspace = true
 [dev-dependencies]
 # (stage 16 T1: the previews' PNGs read back)
 kompoz-graphics = { path = "../kompoz-graphics" }
+# (whether a GPU device is here to draw the previews with)
+kompoz-gpu = { path = "../kompoz-gpu" }

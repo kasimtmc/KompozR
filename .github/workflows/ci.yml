@@ -314,7 +314,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends libkf6syntaxhighlighting-tools libvulkan1 mesa-vulkan-drivers
       # (the shadow project's test checks a crate offline: the workspace's dependencies fetched first)
       - run: cargo fetch
+      # (lavapipe installed: the previews' tests must draw here, not be skipped)
       - run: cargo test -p kompoz-lsp
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
         env:
           KOMPOZ_RUST_ANALYZER_REQUIRED: "1"
           KOMPOZ_KATE_REQUIRED: "1"
@@ -1008,7 +1011,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers fonts-dejavu-core \
-            libfontconfig1 flatpak flatpak-builder desktop-file-utils appstream
+            libfontconfig1 flatpak flatpak-builder elfutils desktop-file-utils appstream
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       # (org.freedesktop.Platform and its SDK, installed for the user by flatpak-builder: a gigabyte, kept)
       - uses: actions/cache@v4

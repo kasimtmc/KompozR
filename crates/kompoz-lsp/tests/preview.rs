@@ -3,7 +3,8 @@
 //! does; the server builds the package's program and draws the saved file's previews; what it tells
 //! (`kompoz/previews`) names PNGs, each drawn as the same program shows the preview headless
 //! (`KOMPOZ_PREVIEW=<id>`, a script's shot), pixel for pixel. A source without previews: none, nothing built. And
-//! Kate's command, `kompoz-lsp --preview`, drawing them the same way.
+//! Kate's command, `kompoz-lsp --preview`, drawing them the same way. Without a GPU device both are skipped (nothing
+//! can draw a preview), unless `KOMPOZ_GPU_REQUIRED=1`.
 
 use kompoz_lsp::json::Json;
 use std::io::{BufReader, Write};
@@ -14,6 +15,22 @@ use std::time::{Duration, Instant};
 
 /// The two tests draw into the same directory: one at a time.
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Whether a GPU device is here to draw with (else the test is skipped, unless `KOMPOZ_GPU_REQUIRED=1`).
+fn gpu_here(test: &str) -> bool {
+    use kompoz_gpu::device::{self, NATIVE_BACKEND, Surface};
+    match device::create(NATIVE_BACKEND, Surface::default()) {
+        Ok(_) => true,
+        Err(why) => {
+            assert!(
+                std::env::var_os("KOMPOZ_GPU_REQUIRED").is_none_or(|v| v != "1"),
+                "no GPU device (KOMPOZ_GPU_REQUIRED=1): {why}"
+            );
+            println!("skipped {test}: no GPU device to draw previews with ({why})");
+            false
+        }
+    }
+}
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
@@ -67,6 +84,9 @@ fn headless_shot(program: &Path, id: &str, scale: f32, out: &Path) -> PathBuf {
 
 #[test]
 fn saved_sources_previews_drawn_as_the_program_shows_them() {
+    if !gpu_here("saved_sources_previews_drawn_as_the_program_shows_them") {
+        return;
+    }
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let mut child = Command::new(env!("CARGO_BIN_EXE_kompoz-lsp"))
         .args(["--no-rust-analyzer", "--no-shadow"])
@@ -168,6 +188,9 @@ fn saved_sources_previews_drawn_as_the_program_shows_them() {
 
 #[test]
 fn kate_s_command_draws_them_too() {
+    if !gpu_here("kate_s_command_draws_them_too") {
+        return;
+    }
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     // (no image viewer opened: the command's opener is the environment's `xdg-open`, made one that does nothing)
     let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join("preview-opener");
