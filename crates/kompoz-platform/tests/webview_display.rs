@@ -665,24 +665,32 @@ mod on_platform {
                 );
             }
 
-            // Scrolled 150 dp: the WebView from -50 to 250 of the window, its top 50 cut by the container.
+            // Scrolled 150 dp: the WebView from -50 to 250 of the window, its top 50 cut by the container; the box
+            // (which stays: 120..160 of the window, the same rects drawn over it there) now at the page's 170..210,
+            // 120..160 of the clip — masked there, shown where the page's 20..60 under it was before (its part in
+            // the shown rows 50..300 would be 0..10 of the clip, had the engine not been told the box moved on the
+            // page).
             h.scroll.scroll_to(150).await;
             let scrolled = until(20, || {
                 near(frame_in_content(&clip), (0.0, 0.0, 300.0, 250.0))
                     && near(frame_in_content(&web), (0.0, -50.0, 300.0, 300.0))
                     && mask_shows(&clip, 230.0, 140.0) == Some(false)
+                    && mask_shows(&clip, 230.0, 5.0) == Some(true)
             })
             .await;
             check!(
                 "macos scrolled clip",
                 scrolled,
                 format!(
-                    "clip {:?}, page {:?}, under the box {:?}",
+                    "clip {:?}, page {:?}, under the box {:?}, at the page's 20..60 under it before {:?}",
                     frame_in_content(&clip),
                     frame_in_content(&web),
-                    mask_shows(&clip, 230.0, 140.0)
+                    mask_shows(&clip, 230.0, 140.0),
+                    mask_shows(&clip, 230.0, 5.0)
                 )
             );
+            let (under, above) = (hits_page(&clip, &web, 230.0, 140.0), hits_page(&clip, &web, 230.0, 5.0));
+            check!("macos scrolled hit test", !under && above, format!("under the box {under}, above it {above}"));
             h.scroll.scroll_to(0).await;
 
             // The interaction state: two pages, the WebView gone (its state saved) and back — the same page, its

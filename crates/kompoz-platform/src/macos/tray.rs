@@ -172,7 +172,10 @@ impl Trays {
 /// its button has no window, or its window isn't wholly on a screen (an item the menu bar has no room for — a
 /// crowded or notched one, a virtual Mac's — AppKit keeps at the bottom left of the screens, only its top few
 /// points over the first one — (0, -26) for a 30-point bar —, until it lays the menu bar out: nowhere to open a
-/// panel at).
+/// panel at). Read at the click, as AppKit has it then: an item whose window AppKit is placing again just then (as
+/// the menu bar is laid out again: macOS 26's, around a pressed item, CI saw (0, -26) at the press and the menu bar's
+/// place before and after) gives none too — a stale place could be one the item has left; the panel then opens
+/// where windows open (`WindowPopup`'s "none: where the platform puts it").
 fn status_item_anchor(shared: &Shared, item: &NSStatusItem) -> Option<IntOffset> {
     let button = item.button(shared.mtm)?;
     let frame = button.window()?.frame();

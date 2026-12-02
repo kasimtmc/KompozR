@@ -509,6 +509,49 @@ fn web_view_hover_cursor_and_what_covers_an_overlay() {
     set_web_engine_factory(None);
 }
 
+/// An overlay engine's covered part follows a scroll: the WebView moved under a box laid over its scroll container
+/// (macOS's test scene) — what covers it in the window the same rects, so no new occlusions — is told the box's new
+/// place on the page.
+fn web_view_overlay_covered_part_moves_as_it_scrolls() {
+    let log: Log = Rc::default();
+    let (l, scroll) = (log.clone(), Rc::new(RefCell::new(None::<ScrollState>)));
+    set_web_engine_factory(Some(Rc::new(move |_: EngineEvents, _: &EngineContext| {
+        Some(Box::new(OverlayEngine { log: l.clone() }) as Box<dyn WebEngine>)
+    })));
+    let sc = scroll.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let s = remember_scroll_state();
+        *sc.borrow_mut() = Some(s.clone());
+        Box(Modifier.size(400.dp()), move || {
+            let s = s.clone();
+            Column(
+                modifier = Modifier.width(300.dp()).height(250.dp()).vertical_scroll(&s),
+                content = || {
+                    Spacer(Modifier.height(100.dp()));
+                    WebView(remember_web_view_state_with_html_data("<p>hi</p>"), modifier = Modifier.size(300.dp()));
+                    Spacer(Modifier.height(400.dp()));
+                },
+            );
+            Box(Modifier.offset(200.dp(), 120.dp()).size_wh(60.dp(), 40.dp()));
+        });
+    }));
+    let scroll = scroll.borrow().clone().expect("the scroll state");
+    let scrolled_to = |to: i32| {
+        let s = scroll.clone();
+        CoroutineScope::new(rule.host().dispatcher()).launch(async move {
+            s.scroll_to(to).await;
+        });
+        rule.wait_for_idle();
+    };
+    // (the box at 200..260, 120..160 of the window: the page's 20..60 from its top at 100; scrolled 150, its top at
+    // -50, the page's 170..210; back, 20..60 again)
+    scrolled_to(150);
+    scrolled_to(0);
+    let covered: Vec<String> = log_of(&log).into_iter().filter(|l| l.starts_with("covered")).collect();
+    assert_eq!(covered, ["covered [200,20,260,60]", "covered [200,170,260,210]", "covered [200,20,260,60]"]);
+    set_web_engine_factory(None);
+}
+
 fn web_view_takes_the_input_methods_text_where_the_page_edits() {
     let log: Log = Rc::default();
     let slot = install(&log);
@@ -947,6 +990,7 @@ fn main() {
         ("web_view_draws_its_frames_and_takes_input", web_view_draws_its_frames_and_takes_input),
         ("web_view_press_beside_it_goes_to_what_is_under_it", web_view_press_beside_it_goes_to_what_is_under_it),
         ("web_view_hover_cursor_and_what_covers_an_overlay", web_view_hover_cursor_and_what_covers_an_overlay),
+        ("web_view_overlay_covered_part_moves_as_it_scrolls", web_view_overlay_covered_part_moves_as_it_scrolls),
         (
             "web_view_brings_what_its_page_asks_into_view_and_keeps_it_above_the_keyboard",
             web_view_brings_what_its_page_asks_into_view_and_keeps_it_above_the_keyboard,

@@ -71,6 +71,9 @@ struct Holder {
     bringing: RefCell<Option<kompoz_coroutines::Job>>,
     /// The pointer's look the page asks for over it (its hover icon).
     cursor: MutableState<PointerIcon>,
+    /// What the app draws over it, px in the window, as `on_occlusions_changed` last told it — kept, as a scroll
+    /// moves the WebView under what stays (a box laid over the scroll container) without that changing.
+    occlusions: RefCell<Vec<IntRect>>,
     /// What the app draws over it, px from its top left, as an overlay engine was last told.
     covered: RefCell<Option<Vec<IntRect>>>,
 }
@@ -110,7 +113,27 @@ impl Holder {
             bring: RefCell::new(None),
             bringing: RefCell::new(None),
             cursor: mutable_confined_state_of(PointerIcon::Default),
+            occlusions: RefCell::new(Vec::new()),
             covered: RefCell::new(None),
+        }
+    }
+
+    /// An overlay engine told what the app draws over the page, px from its top left — what is drawn over it in the
+    /// window (`occlusions`) where the WebView is now (`placed`) —, if that changed. Asked as either changes: a
+    /// scroll moves the WebView, not what covers it in the window (the same rects, no new occlusions), so the page's
+    /// covered part moves by the scroll; and the frame's occlusions and its placing come in either order.
+    fn tell_covered(&self) {
+        let (x, y) = self.placed.get().unwrap_or((0.0, 0.0));
+        let (x, y) = (x.round() as i32, y.round() as i32);
+        let rects: Vec<IntRect> = self
+            .occlusions
+            .borrow()
+            .iter()
+            .map(|r| IntRect::new(r.left - x, r.top - y, r.right - x, r.bottom - y))
+            .collect();
+        if self.covered.borrow().as_ref() != Some(&rects) {
+            self.with_engine(|e| e.set_covered(&rects));
+            *self.covered.borrow_mut() = Some(rects);
         }
     }
 
@@ -616,6 +639,10 @@ pub fn WebView(
             if h.placed.get() != Some((at.x, at.y)) {
                 h.placed.set(Some((at.x, at.y)));
                 h.with_engine(|e| e.place(at.x, at.y));
+                // (an overlay's covered part, px of the page, moved with it — once it has been told one)
+                if h.covered.borrow().is_some() {
+                    h.tell_covered();
+                }
             }
             // (the part that shows, from its top left: an overlay's view cut to it)
             let bounds = c.bounds_in_window();
@@ -678,15 +705,8 @@ pub fn WebView(
     let m = if overlay {
         let covered = holder.clone();
         m.on_occlusions_changed(move |occlusions: &[IntRect]| {
-            let h = &covered;
-            let (x, y) = h.placed.get().unwrap_or((0.0, 0.0));
-            let (x, y) = (x.round() as i32, y.round() as i32);
-            let rects: Vec<IntRect> =
-                occlusions.iter().map(|r| IntRect::new(r.left - x, r.top - y, r.right - x, r.bottom - y)).collect();
-            if h.covered.borrow().as_ref() != Some(&rects) {
-                h.with_engine(|e| e.set_covered(&rects));
-                *h.covered.borrow_mut() = Some(rects);
-            }
+            *covered.occlusions.borrow_mut() = occlusions.to_vec();
+            covered.tell_covered();
         })
     } else {
         m

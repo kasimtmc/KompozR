@@ -1323,9 +1323,46 @@ mod on_macos {
         }
     }
 
-    /// In the app's process, on a thread of its own: the status item's button pressed opens the panel below it — a
-    /// borderless window at the pop-up menus' level, at the top of the screen's visible part (below the menu bar),
-    /// along it at the item —; the pointer coming over it (its view's mouseEntered:) makes it the key window, the
+    /// What AppKit has of the status bar now, for the log: the app's status bar windows (class, frame, shown,
+    /// number, level, occlusion state, whether the panel's item is in it), the screens (frame, visible part), whether
+    /// the menu bar shows, the app's activity and presentation options.
+    fn status_bar_now(mtm: objc2::MainThreadMarker) -> String {
+        use objc2_app_kit::{NSApplication, NSMenu, NSScreen};
+        let app = NSApplication::sharedApplication(mtm);
+        let item =
+            status::buttons(mtm).into_iter().find(|b| status::tooltip_is(b, "Panel tepsisi")).and_then(|b| b.window());
+        let mut out = Vec::new();
+        for w in app.windows().iter() {
+            let class = w.class().name().to_str().unwrap_or("?").to_string();
+            if !class.contains("StatusBar") {
+                continue;
+            }
+            let holds = item.as_ref().is_some_and(|i| std::ptr::eq(&**i, &*w));
+            out.push(format!(
+                "{class} #{} {:?} shown {} level {} occlusion {:#x} the panel's item's {holds}",
+                w.windowNumber(),
+                w.frame(),
+                w.isVisible(),
+                w.level(),
+                w.occlusionState().0
+            ));
+        }
+        for s in NSScreen::screens(mtm).iter() {
+            out.push(format!("a screen {:?} visible {:?}", s.frame(), s.visibleFrame()));
+        }
+        out.push(format!(
+            "menu bar shown {}, app active {}, presentation options {:#x}",
+            NSMenu::menuBarVisible(mtm),
+            app.isActive(),
+            app.presentationOptions().0
+        ));
+        out.join("; ")
+    }
+
+    /// In the app's process, on a thread of its own: the status item's button pressed opens the panel — a borderless
+    /// window at the pop-up menus' level; where the item's window was on a screen at the press, at the top of the
+    /// screen's visible part (below the menu bar) along it at the item, else (no anchor) where windows open, the
+    /// case logged ("panel: case: …") with where AppKit had the item before, at and after the press —; the pointer coming over it (its view's mouseEntered:) makes it the key window, the
     /// main window key before; the main window made key again after its first moments leaves it (it stays); the
     /// verdict logged ("panel: passed"), then the app asked to quit. (Where the machine can't make the main window
     /// key — CI's virtual Macs' activation —, the hover's step is skipped with the reason logged.)
@@ -1346,7 +1383,7 @@ mod on_macos {
                     .map(|w| w.frame())
             };
             // (wholly: before AppKit lays the menu bar out, an item's window is at (0, -26), its top 4 points over
-            // the first screen)
+            // the first screen — the product's rule, tray.rs's status_item_on)
             let on_a_screen = |mtm, r: objc2_foundation::NSRect| {
                 NSScreen::screens(mtm).iter().any(|s| {
                     let f = s.frame();
@@ -1356,48 +1393,125 @@ mod on_macos {
                         && r.origin.y + r.size.height <= f.origin.y + f.size.height + 1.0
                 })
             };
-            let shown = within(Duration::from_secs(10), |mtm| item_frame(mtm).is_some_and(|r| on_a_screen(mtm, r)));
-            println!(
-                "panel: the status item's window at the press {:?} (on the menu bar: {shown})",
-                ax::on_main(item_frame)
-            );
-            ax::on_main(|mtm| {
+            // The item on the menu bar a second in a row before the press, where AppKit gets there within 15 s (it
+            // lays the menu bar out again as the app's windows open and the app activates: CI's run 46842037790
+            // saw the item's window on the menu bar before the press, at (0, -26) at it, back after the panel);
+            // each place it was in logged, with when.
+            let started = Instant::now();
+            let mut places: Vec<(u128, Option<objc2_foundation::NSRect>)> = Vec::new();
+            let mut on_since: Option<Instant> = None;
+            let settled = loop {
+                let (frame, on) = ax::on_main(|mtm| {
+                    let f = item_frame(mtm);
+                    (f, f.is_some_and(|r| on_a_screen(mtm, r)))
+                });
+                if places.last().is_none_or(|(_, last)| *last != frame) {
+                    places.push((started.elapsed().as_millis(), frame));
+                }
+                on_since = if on { on_since.or(Some(Instant::now())) } else { None };
+                if on_since.is_some_and(|t| t.elapsed() >= Duration::from_secs(1)) {
+                    break true;
+                }
+                if started.elapsed() >= Duration::from_secs(15) {
+                    break false;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            };
+            eprintln!("panel: the status item's window before the press (ms: frame): {places:?}");
+            eprintln!("panel: on the menu bar a second in a row before the press: {settled}");
+            // Pressed, its window's frame read in the same turn of the main thread just before and just after:
+            // AppKit's action (statusItemClicked:, where the product reads it) runs inside performClick:, and
+            // nothing else of the main thread's runs between, so the frame the product saw is one of the two (both,
+            // unless the press itself moves it).
+            let (before, after, before_on, after_on) = ax::on_main(|mtm| {
+                eprintln!("panel: before the press: {}", status_bar_now(mtm));
                 let b = status::buttons(mtm).into_iter().find(|b| status::tooltip_is(b, "Panel tepsisi"));
-                status::press(&b.expect("the panel's status item"));
+                let b = b.expect("the panel's status item");
+                let before = b.window().map(|w| w.frame());
+                status::press(&b);
+                let after = b.window().map(|w| w.frame());
+                eprintln!("panel: after the press: {}", status_bar_now(mtm));
+                let on = |r: Option<objc2_foundation::NSRect>| r.is_some_and(|r| on_a_screen(mtm, r));
+                (before, after, on(before), on(after))
             });
+            eprintln!(
+                "panel: the item's window at the press: before {before:?} (on a screen {before_on}), after {after:?} \
+                 (on a screen {after_on})"
+            );
+            // (where it goes after: every change for 1.5 s)
+            let traced = Instant::now();
+            let mut after_press: Vec<(u128, Option<objc2_foundation::NSRect>)> = Vec::new();
+            while traced.elapsed() < Duration::from_millis(1500) {
+                let frame = ax::on_main(item_frame);
+                if after_press.last().is_none_or(|(_, last)| *last != frame) {
+                    after_press.push((traced.elapsed().as_millis(), frame));
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            eprintln!("panel: the status item's window after the press (ms: frame): {after_press:?}");
             until("the panel", |mtm| win::window(mtm, "Panel").map(|_| ()));
+            eprintln!("panel: with the panel open: {}", ax::on_main(status_bar_now));
             let at = *PANEL_AT.lock().unwrap();
-            let (level, style, frame, visible, top, item) = ax::on_main(|mtm| {
+            let (level, style, frame, visible, screen_frame, top) = ax::on_main(|mtm| {
                 let w = win::window(mtm, "Panel").expect("the panel");
                 let screen = w.screen().or_else(|| NSScreen::mainScreen(mtm)).expect("its screen");
                 let top = NSScreen::screens(mtm).firstObject().map_or(0.0, |s| s.frame().size.height);
-                // (where AppKit put the status item's own window: the anchor is its bottom's middle)
-                let item = status::buttons(mtm)
-                    .into_iter()
-                    .find(|b| status::tooltip_is(b, "Panel tepsisi"))
-                    .and_then(|b| b.window())
-                    .map(|w| w.frame());
-                (w.level(), w.styleMask().0, w.frame(), screen.visibleFrame(), top, item)
+                (w.level(), w.styleMask().0, w.frame(), screen.visibleFrame(), screen.frame(), top)
             });
             assert_eq!(level, 101, "at the pop-up menus' level (NSPopUpMenuWindowLevel)");
             assert_eq!(style, 0, "borderless");
             assert!((frame.size.width - 180.0).abs() < 1.0 && (frame.size.height - 120.0).abs() < 1.0, "{frame:?}");
             let panel_top = top - (frame.origin.y + frame.size.height);
             let visible_top = top - (visible.origin.y + visible.size.height);
+            // (the anchor of an item's window: its bottom's middle, points down from the first screen's top)
+            let anchor_of = |r: objc2_foundation::NSRect| {
+                ((r.origin.x + r.size.width / 2.0).round() as i32, (top - r.origin.y).round() as i32)
+            };
+            let near = |a: (i32, i32), b: (i32, i32)| (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1;
             match at {
-                // An item the menu bar has no room for (CI's virtual Macs': its window below the screen): no anchor,
-                // the panel where windows open.
+                // The item's window not wholly on a screen at the press (an item the menu bar has no room for, or
+                // one AppKit is placing again): no anchor, the documented fallback — the panel where windows open,
+                // AppKit's center: across the middle of its screen, in its visible part.
                 None => {
-                    assert!(!shown, "an item on the menu bar gives where it is: {item:?}");
-                    println!("panel: the status item is off the menu bar here ({item:?}): placed without an anchor");
+                    eprintln!(
+                        "panel: case: the fallback (the item's window off the screens at the press: before \
+                         {before:?}, after {after:?})"
+                    );
+                    assert!(
+                        !(before_on && after_on),
+                        "no anchor from an item whose window was on a screen at the press: before {before:?}, after \
+                         {after:?}"
+                    );
+                    let middle = frame.origin.x + frame.size.width / 2.0;
+                    let centered =
+                        |f: objc2_foundation::NSRect| (middle - (f.origin.x + f.size.width / 2.0)).abs() <= 1.0;
+                    assert!(
+                        centered(visible) || centered(screen_frame),
+                        "where windows open, across the middle: {frame:?} on {screen_frame:?} (visible {visible:?})"
+                    );
+                    assert!(
+                        frame.origin.y >= visible.origin.y - 1.0 && panel_top >= visible_top - 1.0,
+                        "in the screen's visible part: {frame:?} in {visible:?}"
+                    );
                 }
+                // On a screen at the press: the anchor is its bottom's middle, and the panel below the menu bar
+                // along it there.
                 Some(at) => {
-                    assert!(shown, "an anchor from an item off the menu bar: {at:?}, its window {item:?}");
+                    eprintln!("panel: case: at the status item (anchor {at:?}, its window before {before:?})");
+                    let seen: Vec<(i32, i32)> = [(before, before_on), (after, after_on)]
+                        .into_iter()
+                        .filter_map(|(r, on)| r.filter(|_| on).map(anchor_of))
+                        .collect();
+                    assert!(
+                        seen.iter().any(|a| near(*a, at)),
+                        "the anchor is the bottom's middle of the item's window on a screen at the press: {at:?}, \
+                         its window before {before:?} (on a screen {before_on}), after {after:?} (on {after_on})"
+                    );
                     // (the anchor first: a panel is placed at the screen's edge nearer it)
                     assert!(
                         (at.1 as f64 - visible_top).abs() <= 30.0,
-                        "the item's bottom near the menu bar's: anchor {at:?}, the status item's window {item:?}, \
-                         the visible frame {visible:?}, the first screen {top} high"
+                        "the item's bottom near the menu bar's: anchor {at:?}, the visible frame {visible:?}, the \
+                         first screen {top} high"
                     );
                     assert!((panel_top - visible_top).abs() <= 1.0, "below the menu bar: {frame:?} in {visible:?}");
                     assert!(
