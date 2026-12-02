@@ -327,6 +327,75 @@ fn web_view_draws_its_frames_and_takes_input() {
     set_web_engine_factory(None);
 }
 
+/// A press beside a focused WebView, over another WebView under the first's surface (the platform test's scene, a
+/// WebView over a window-sized one): where that surface takes no pointer input, the press goes through to the
+/// WebView under it (Compose's hit testing), whose page takes the focus — its engine focused and pressed, the first's
+/// blurred; where the surface takes the pointer (as an app's screen does), only the first's focus ends (its engine
+/// blurred: the keyboard back to the app's window), the one under it untouched.
+fn web_view_press_beside_it_goes_to_what_is_under_it() {
+    let logs: Rc<RefCell<Vec<Log>>> = Rc::default();
+    let l = logs.clone();
+    set_web_engine_factory(Some(Rc::new(move |events: EngineEvents, _: &EngineContext| {
+        let log: Log = Rc::default();
+        l.borrow_mut().push(log.clone());
+        let made = Made { events, session: Rc::new(RefCell::new(None)), scrolled: Rc::new(Cell::new((0, 0))) };
+        Some(Box::new(FakeEngine { log, made }) as Box<dyn WebEngine>)
+    })));
+    let surface = mutable_state_of(false);
+    let shown = surface.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let surface = shown.clone();
+        Box(
+            modifier = Modifier.size(200.dp()),
+            content = move || {
+                WebView(remember_web_view_state_with_html_data("<p>alt</p>"), modifier = Modifier.fill_max_size());
+                let m = Modifier.fill_max_size().background(Color::White);
+                let m = if surface.get() {
+                    m.pointer_input((), |_: kompoz_ui::input::PointerInputScope| async {})
+                } else {
+                    m
+                };
+                Box(
+                    modifier = m,
+                    content = || {
+                        WebView(
+                            remember_web_view_state_with_html_data("<p>üst</p>"),
+                            modifier = Modifier.size(50.dp()),
+                        );
+                    },
+                );
+            },
+        );
+    }));
+    let (under, over) = {
+        let logs = logs.borrow();
+        assert_eq!(logs.len(), 2);
+        (logs[0].clone(), logs[1].clone())
+    };
+    let click = |at: Offset| {
+        let host = rule.host();
+        host.mouse_button(at, now(&rule), PointerButton::Primary, true);
+        host.mouse_button(at, now(&rule) + 1_000_000, PointerButton::Primary, false);
+        rule.wait_for_idle();
+    };
+    for taken in [false, true] {
+        surface.set(taken);
+        rule.wait_for_idle();
+        click(Offset::new(20.0, 20.0));
+        under.borrow_mut().clear();
+        over.borrow_mut().clear();
+        click(Offset::new(150.0, 150.0));
+        if taken {
+            assert_eq!(log_of(&over), ["blur"]);
+            assert!(log_of(&under).is_empty(), "{:?}", log_of(&under));
+        } else {
+            assert_eq!(log_of(&over), ["blur"]);
+            assert_eq!(log_of(&under), ["focus", "press 150,150 x1", "release 150,150 x1"]);
+        }
+    }
+    set_web_engine_factory(None);
+}
+
 /// An overlay engine of the test's: its hover and what covers it, logged.
 struct OverlayEngine {
     log: Log,
@@ -876,6 +945,7 @@ fn main() {
             web_view_loads_what_its_state_says_and_its_navigator_moves_it,
         ),
         ("web_view_draws_its_frames_and_takes_input", web_view_draws_its_frames_and_takes_input),
+        ("web_view_press_beside_it_goes_to_what_is_under_it", web_view_press_beside_it_goes_to_what_is_under_it),
         ("web_view_hover_cursor_and_what_covers_an_overlay", web_view_hover_cursor_and_what_covers_an_overlay),
         (
             "web_view_brings_what_its_page_asks_into_view_and_keeps_it_above_the_keyboard",

@@ -14,7 +14,10 @@
 //!   check of the view under the mouse before it sets the cursor);
 //! - the cursor: WebKit sets AppKit's cursor itself, and the app's view sets it too from the WebView's hover icon
 //!   as the mouse moves over the window, so the page tells its cursor (`webview_overlay::cursor_script`, every
-//!   frame) and the WebView's hover icon is it — the two say the same;
+//!   frame) and the WebView's hover icon is it — the two say the same. The page tells it as it hears the mouse
+//!   (WebKit's own tracking, the key window's only) and as the app's view's moves reach the WebView (the page asked
+//!   for the cursor at the point: one question at a time, the latest point asked next), so the hover icon follows
+//!   the app's mouse whether or not WebKit gives the page its moves;
 //! - loading: the navigation delegate's provisional start, commit, finish and failures (a navigation cancelled —
 //!   NSURLErrorCancelled, a policy's interruption — is no error), the progress, the title, the URL and the history
 //!   followed by key-value observing (a script's `document.title`, `history.pushState` too);
@@ -42,7 +45,8 @@
 
 use crate::webview_overlay::{
     OnThread, POST_CONTENT_TYPE, PageMessage, Session, bridge_script, console_script, cookie_expiry, cookie_matches,
-    cursor_script, file_path, host_of, now_seconds, page_message, scroll_script, scroll_to_script, shown_parts,
+    cursor_at_script, cursor_script, file_path, host_of, now_seconds, page_message, scroll_script, scroll_to_script,
+    shown_parts,
 };
 use block2::RcBlock;
 use kompoz_graphics::IntRect;
@@ -385,6 +389,10 @@ struct Inner {
     covered: RefCell<Vec<IntRect>>,
     /// The cursor the page last told (its WebView's hover icon).
     cursor: Cell<PointerIcon>,
+    /// Whether the page is being asked for its cursor at a point (its answer not in yet), and the point to ask next
+    /// (px from the page's top left): one question at a time, the mouse's latest point after it.
+    cursor_asked: Cell<bool>,
+    cursor_next: Cell<Option<(f32, f32)>>,
     intercepting: Cell<bool>,
     skip_next: Cell<bool>,
     popups_here: Cell<bool>,
@@ -446,6 +454,35 @@ impl Inner {
         if self.cursor.replace(icon) != icon {
             self.events.cursor(icon);
         }
+    }
+
+    /// The page asked for its cursor at (`x`, `y`) px of it (the mouse there over the app's view): its answer the
+    /// cursor's message, as for its own moves. One question at a time: a point asked meanwhile waits, only the
+    /// latest, for the answer (a page busy with its scripts isn't flooded with the mouse's every move).
+    fn ask_cursor_at(self: &Rc<Self>, x: f32, y: f32) {
+        if self.cursor_asked.replace(true) {
+            self.cursor_next.set(Some((x, y)));
+            return;
+        }
+        // (the view's points, the page's CSS px at its zoom: `pageZoom`, macOS 11; a pinch's magnification is
+        // the visual viewport's scale, which the script divides by)
+        let s = f64::from(self.scale.get().max(0.01));
+        // SAFETY: the WebView's property, where it has it.
+        let zoom = if self.web.respondsToSelector(sel!(pageZoom)) { unsafe { self.web.pageZoom() } } else { 1.0 };
+        let zoom = if zoom > 0.0 { zoom } else { 1.0 };
+        let script = cursor_at_script(f64::from(x) / s / zoom, f64::from(y) / s / zoom);
+        let weak = Rc::downgrade(self);
+        // (WebKit calls it once, the page there or not: the next point asked then)
+        let done = RcBlock::new(move |_: *mut AnyObject, _: *mut NSError| {
+            if let Some(inner) = weak.upgrade() {
+                inner.cursor_asked.set(false);
+                if let Some((x, y)) = inner.cursor_next.take() {
+                    inner.ask_cursor_at(x, y);
+                }
+            }
+        });
+        // SAFETY: the WebView's method, the handler copied by WebKit.
+        unsafe { self.web.evaluateJavaScript_completionHandler(&NSString::from_str(&script), Some(&done)) };
     }
 
     /// The user scripts again: the scroll's and the cursor's always, the bridge's and the console's while on.
@@ -670,6 +707,8 @@ impl WkEngine {
             visible: Cell::new(None),
             covered: RefCell::new(Vec::new()),
             cursor: Cell::new(PointerIcon::Default),
+            cursor_asked: Cell::new(false),
+            cursor_next: Cell::new(None),
             intercepting: Cell::new(false),
             skip_next: Cell::new(false),
             popups_here: Cell::new(false),
@@ -802,11 +841,17 @@ impl WebEngine for WkEngine {
         }
     }
 
-    // (The page's view takes AppKit's input itself: what the WebView is given of it is a drawing engine's. The
-    // mouse's hover too — the WKWebView's own tracking area gives the page its moves, entering and leaving, so CSS
-    // `:hover` and the cursor follow it with nothing forwarded; where the app draws over the page, the clip's hit
-    // testing lets the app's view have the clicks.)
-    fn pointer(&mut self, _: PointerKind, _: f32, _: f32, _: i32, _: KeyModifiers, _: i32) {}
+    /// The page's view takes AppKit's input itself: what the WebView is given of it is a drawing engine's. The
+    /// mouse's hover too — the WKWebView's own tracking area gives the page its moves, entering and leaving, so CSS
+    /// `:hover` follows it with nothing forwarded; where the app draws over the page, the clip's hit testing lets the
+    /// app's view have the clicks. What the hover is given here (the app's view's moves over the WebView, px from
+    /// its top left): the page's cursor at the point asked, the WebView's hover icon as the app's mouse moves —
+    /// whether or not WebKit gives the page the move (it doesn't outside the active app's key window).
+    fn pointer(&mut self, kind: PointerKind, x: f32, y: f32, _: i32, _: KeyModifiers, _: i32) {
+        if matches!(kind, PointerKind::Enter | PointerKind::Move) {
+            self.inner.ask_cursor_at(x, y);
+        }
+    }
 
     fn scroll(&mut self, _: f32, _: f32, _: f32, _: f32, _: KeyModifiers) {}
 

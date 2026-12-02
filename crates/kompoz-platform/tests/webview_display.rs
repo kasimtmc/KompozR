@@ -36,6 +36,12 @@ mod on_platform {
     pub const CHILD: &str = "KOMPOZ_WEBVIEW_DISPLAY_CHILD";
     const DIR: &str = "KOMPOZ_WEBVIEW_DISPLAY_DIR";
 
+    thread_local! {
+        /// Whether the first WebView (`Pages`' own, under the platform's scene) has the focus (for the log: a press
+        /// that reaches it gives its page the keyboard).
+        static FIRST_FOCUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
     /// The interceptor: the page's own navigation to blocked.html stopped, a load of old.html turned into c.html's;
     /// what it was asked, kept.
     #[derive(Default)]
@@ -248,8 +254,12 @@ mod on_platform {
         use kompoz_ui::Modifier;
         use kompoz_webview::*;
         use objc2::rc::Retained;
-        use objc2::{MainThreadMarker, msg_send};
-        use objc2_app_kit::{NSApplication, NSCursor, NSEvent, NSEventModifierFlags, NSEventType, NSView, NSWindow};
+        use objc2::runtime::AnyObject;
+        use objc2::{MainThreadMarker, msg_send, sel};
+        use objc2_app_kit::{
+            NSApplication, NSCursor, NSEvent, NSEventModifierFlags, NSEventType, NSTrackingAreaOptions, NSView,
+            NSWindow,
+        };
         use objc2_core_graphics::CGPath;
         use objc2_foundation::NSPoint;
         use objc2_quartz_core::CAShapeLayer;
@@ -397,11 +407,40 @@ mod on_platform {
             clip.hitTest(p).is_some_and(|v| v.isDescendantOf(web))
         }
 
+        /// The owners of the tracking areas of `view` and of the views in it that ask for the mouse's moves and
+        /// hold the window's point `at` (an area "in the visible rect" holds the view's visible part), with their
+        /// classes: those AppKit tells a move there.
+        fn move_owners(view: &NSView, at: NSPoint, out: &mut Vec<(Retained<AnyObject>, String)>) {
+            let p = view.convertPoint_fromView(at, None);
+            for area in view.trackingAreas().iter() {
+                let options = area.options();
+                if !options.contains(NSTrackingAreaOptions::MouseMoved) {
+                    continue;
+                }
+                let r = if options.contains(NSTrackingAreaOptions::InVisibleRect) {
+                    view.visibleRect()
+                } else {
+                    area.rect()
+                };
+                let inside = p.x >= r.origin.x
+                    && p.x < r.origin.x + r.size.width
+                    && p.y >= r.origin.y
+                    && p.y < r.origin.y + r.size.height;
+                if let Some(owner) = area.owner().filter(|_| inside) {
+                    let class = owner.class().name().to_string_lossy().into_owned();
+                    out.push((owner, format!("{class} (options {:#x})", options.0)));
+                }
+            }
+            for sub in view.subviews().iter() {
+                move_owners(&sub, at, out);
+            }
+        }
+
         /// The mouse moved to (`x`, `y`) of the page (CSS px, its points): told to the app's view (as entered,
-        /// then moved: its hover) and to the WKWebView (WebKit's own handler: the page's mouse events), as AppKit's
-        /// tracking areas tell them.
-        fn move_mouse(web: &NSView, x: f64, y: f64) {
-            let Some((window, content)) = window() else { return };
+        /// then moved: its hover) and to the owners of the WKWebView's tracking areas there (WebKit's own handler:
+        /// the page's mouse events), as AppKit's tracking of the mouse tells them. Those told, named.
+        fn move_mouse(web: &NSView, x: f64, y: f64) -> String {
+            let Some((window, content)) = window() else { return "no window".into() };
             let at = web.convertPoint_toView(NSPoint::new(x, y), None);
             let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
                 NSEventType::MouseMoved,
@@ -414,13 +453,26 @@ mod on_platform {
                 0,
                 0.0,
             );
-            let Some(event) = event else { return };
+            let Some(event) = event else { return "no event".into() };
             // SAFETY: NSResponder's mouse methods, with a mouse event, on the main thread.
             unsafe {
                 let _: () = msg_send![&*content, mouseEntered: &*event];
                 let _: () = msg_send![&*content, mouseMoved: &*event];
-                let _: () = msg_send![web, mouseMoved: &*event];
             }
+            let mut owners = Vec::new();
+            move_owners(web, at, &mut owners);
+            let mut told = Vec::new();
+            for (owner, name) in owners {
+                // SAFETY: NSObject's `respondsToSelector:` (an owner is an NSObject).
+                let answers: bool = unsafe { msg_send![&*owner, respondsToSelector: sel!(mouseMoved:)] };
+                if answers {
+                    // SAFETY: a tracking area owner's mouse method (it answers it), with a mouse event, on the main
+                    // thread.
+                    let _: () = unsafe { msg_send![&*owner, mouseMoved: &*event] };
+                    told.push(name);
+                }
+            }
+            if told.is_empty() { "no tracking area of WebKit's there".into() } else { told.join(", ") }
         }
 
         /// The app's cursor now, named where it is one of those the app shows (for the log).
@@ -580,6 +632,7 @@ mod on_platform {
                     NSCursor::currentCursor() == cursor
                 })
                 .await;
+                say(&format!("macos cursor at ({x}, {y}): moves told to {}", move_mouse(&web, x, y)));
                 // (what the page heard of the mouse: with the engine's log of the page's cursor and the WebView's
                 // hover icon, where it stopped if it did)
                 let moves = evaluated(&h.navigator, "window.moves.slice(-3).join(' ')").await;
@@ -670,14 +723,15 @@ mod on_platform {
         use kompoz_graphics::{Color, UnitExt};
         use kompoz_runtime::*;
         use kompoz_ui::Modifier;
+        use kompoz_ui::input::PointerInputScope;
         use kompoz_webview::*;
         use std::cell::RefCell;
         use std::rc::Rc;
         use windows::Win32::Foundation::{HWND, POINT};
         use windows::Win32::Graphics::Gdi::{ClientToScreen, GetDC, GetPixel, ReleaseDC};
         use windows::Win32::UI::Input::KeyboardAndMouse::{
-            GetFocus, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
-            MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT, SendInput,
+            GetCapture, GetFocus, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP,
+            KEYEVENTF_UNICODE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT, SendInput,
         };
         use windows::Win32::UI::WindowsAndMessaging::{
             CURSOR_SUPPRESSED, CURSORINFO, FindWindowW, GetClassNameW, GetCursor, GetCursorInfo, HCURSOR,
@@ -715,8 +769,14 @@ mod on_platform {
             SCENE.with(|s| *s.borrow_mut() = Some(handles.clone()));
             if handles.shown.get() {
                 let h = handles.clone();
+                // (the scene's surface takes the mouse, as an app's screen does: a press beside its WebView is the
+                // app's — without it the press would go through to the first WebView under the scene, Compose's hit
+                // testing passing it by a node with no pointer input, and that page would take the keyboard)
                 Box(
-                    modifier = Modifier.fill_max_size().background(Color::White),
+                    modifier = Modifier
+                        .fill_max_size()
+                        .background(Color::White)
+                        .pointer_input((), |_: PointerInputScope| async {}),
                     content = move || {
                         WebView(
                             h.state.clone(),
@@ -888,6 +948,17 @@ mod on_platform {
             }
         }
 
+        /// A window's class and handle (for the log; none: "none").
+        fn class_of(window: HWND) -> String {
+            if window.is_invalid() {
+                return "none".into();
+            }
+            let mut name = [0u16; 128];
+            // SAFETY: a query of a window's class, written into the buffer.
+            let n = unsafe { GetClassNameW(window, &mut name) };
+            format!("{} {:?}", String::from_utf16_lossy(&name[..n.max(0) as usize]), window.0)
+        }
+
         /// A script's result in the scene's page (its JSON), within 20 s.
         async fn evaluated(navigator: &WebViewNavigator, script: &str) -> Option<String> {
             let result: Rc<RefCell<Option<String>>> = Rc::default();
@@ -995,6 +1066,17 @@ mod on_platform {
             move_mouse(400, 300);
             click();
             let back = until(20, || focus() == "the app").await;
+            // (where the keyboard went: the window that has it, the mouse's capture, whether the first WebView —
+            // under the scene — took the focus)
+            // SAFETY: queries of the thread's focus and capture.
+            let (focused, captured) = unsafe { (GetFocus(), GetCapture()) };
+            say(&format!(
+                "windows focus after the press beside: {}, focus window {}, capture {}, first WebView focused {}",
+                focus(),
+                class_of(focused),
+                class_of(captured),
+                super::FIRST_FOCUSED.get()
+            ));
             check!("windows focus back", back, format!("the keyboard: {}", focus()));
             h.shown.set(false);
             true
@@ -1021,7 +1103,7 @@ mod on_platform {
         let heard = console.clone();
         WebView(
             state.clone(),
-            modifier = Modifier.fill_max_size(),
+            modifier = Modifier.fill_max_size().on_focus_changed(|f| FIRST_FOCUSED.set(f.is_focused())),
             navigator = navigator.clone(),
             web_view_js_bridge = Some(bridge.clone()),
             console_bridge = Some(ConsoleBridge::new(move |line| heard.borrow_mut().push(line))),

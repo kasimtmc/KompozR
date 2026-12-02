@@ -145,7 +145,10 @@ pub(crate) fn scroll_script(post: &str) -> String {
 /// fallbacks); `auto` as the browser shows it (WebKit's `EventHandler::selectCursor`): a hand over a link (or an
 /// image's submit button) that isn't editable — WebKit's style sheet gives links `cursor: auto`, the hand being its
 /// event handler's own choice, so the computed style alone never says it —, text over an editable field or over
-/// text, the default elsewhere.
+/// text, the default elsewhere. Also asked by the engine at a point (`cursor_at_script`, the main frame's
+/// `__kompozCursorAt`: the element there, as the mouse's moves over the app's view reach the WebView), so that the
+/// WebView's hover icon follows the app's own mouse whether or not the page hears it (WebKit gives a page its moves
+/// only in the key window of the active app, and only from AppKit's own tracking of the mouse).
 pub(crate) fn cursor_script(post: &str) -> String {
     format!(
         r#"(function () {{
@@ -190,11 +193,22 @@ pub(crate) fn cursor_script(post: &str) -> String {
         last = c;
         try {{ {post}('k' + c); }} catch (x) {{}}
     }}
+    window.__kompozCursorAt = function (x, y) {{
+        // (the view's point, CSS px of the page unzoomed by a pinch: the layout viewport's client point)
+        var v = window.visualViewport;
+        var cx = v ? v.offsetLeft + x / v.scale : x, cy = v ? v.offsetTop + y / v.scale : y;
+        report({{ target: document.elementFromPoint(cx, cy), clientX: cx, clientY: cy }});
+    }};
     document.addEventListener('mousemove', report, {{ capture: true, passive: true }});
     document.addEventListener('mouseover', report, {{ capture: true, passive: true }});
     document.addEventListener('mouseout', function (e) {{ if (!e.relatedTarget) last = null; }}, {{ capture: true, passive: true }});
 }})();"#
     )
+}
+
+/// The page's cursor at (`x`, `y`) of its view, CSS px (`cursor_script`'s report, if it differs from the last one).
+pub(crate) fn cursor_at_script(x: f64, y: f64) -> String {
+    format!("window.__kompozCursorAt && window.__kompozCursorAt({x}, {y}); 0")
 }
 
 /// What an overlay engine's view shows of the page's `visible` part with `covered` drawn over it by the app (px
@@ -479,6 +493,10 @@ mod tests {
         assert!(k.contains("P('k' + c)"), "{k}");
         // (a link's hand its own: WebKit computes `auto` for one)
         assert!(k.contains("closest(':any-link')") && k.contains("link(t) ? 'pointer'"), "{k}");
+        // (asked at a point too: the element there, reported as a move over it is)
+        assert!(k.contains("window.__kompozCursorAt = function (x, y) {"), "{k}");
+        assert!(k.contains("report({ target: document.elementFromPoint(cx, cy), clientX: cx, clientY: cy })"), "{k}");
+        assert_eq!(cursor_at_script(60.0, 30.5), "window.__kompozCursorAt && window.__kompozCursorAt(60, 30.5); 0");
         // (one script: the format's braces all doubled, so balanced in what it makes)
         assert_eq!(k.matches('{').count(), k.matches('}').count());
         assert!(k.starts_with("(function () {") && k.ends_with("})();"));
