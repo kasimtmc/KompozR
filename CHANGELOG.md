@@ -3,7 +3,7 @@
 All notable changes to KompozR are recorded here, one entry per release, newest first. This project follows
 [semantic versioning](https://semver.org/); dates are written in ISO form (YYYY-MM-DD).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-02
 
 The first release: Jetpack Compose's toolkit in Rust, written either in Kotlin's syntax (`kompoz! { }`,
 `kompoz_file!`) or in Rust (`#[kompozable]`), on KompozR's own platform layers (Wayland, X11, Win32, AppKit, Android,
