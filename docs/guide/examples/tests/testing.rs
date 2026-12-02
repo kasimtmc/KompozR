@@ -1,10 +1,12 @@
-//! The testing part: one Rust test (rs/testing/likes.rs) of the same UI written in Kotlin's syntax and in Rust, run
-//! here as a crate's test runs it.
+//! The testing part: the same UI and its test written in Kotlin's syntax (kt/testing/likes.kt) and in Rust
+//! (rs/testing/likes.rs), each test run here as a crate's test runs it.
 
 #![allow(non_snake_case)]
 
 mod kotlin {
     use kompoz::prelude::*;
+    // (Kotlin's imports aren't translated: the module brings in what the file calls of `kompoz::test`)
+    use kompoz::test::create_compose_rule;
     kompoz_file!("kt/testing/likes.kt");
 }
 
@@ -12,10 +14,10 @@ mod kotlin {
 mod likes;
 
 fn testing_kotlin() {
-    likes::likes_are_counted(kotlin::Likes);
+    kotlin::likes_are_counted();
 }
 fn testing_rust() {
-    likes::likes_are_counted(likes::Likes);
+    likes::likes_are_counted();
 }
 
 guide_examples::checks!(testing_kotlin, testing_rust);

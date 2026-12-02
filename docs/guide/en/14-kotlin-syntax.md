@@ -68,14 +68,14 @@ data class Task(val title: String, val done: Boolean = false)
 
 sealed interface Filter {
     object All : Filter
-    object Pending : Filter
+    object Open : Filter
     data class Search(val text: String) : Filter
 }
 
 fun List<Task>.visible(filter: Filter): List<Task> = when (filter) {
     Filter.All -> this
-    Filter.Pending -> this.filter { !it.done }
-    is Filter.Search -> this.filter { it.title.contains(filter.text, ignoreCase = true) }
+    Filter.Open -> filter { !it.done }
+    is Filter.Search -> filter { it.title.contains(filter.text, ignoreCase = true) }
 }
 
 @Composable
@@ -109,7 +109,7 @@ impl Task {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Filter {
     All,
-    Pending,
+    Open,
     Search(String),
 }
 
@@ -122,7 +122,7 @@ impl Visible for [Task] {
     fn visible(&self, filter: &Filter) -> Vec<Task> {
         match filter {
             Filter::All => self.to_vec(),
-            Filter::Pending => self.iter().filter(|t| !t.done).cloned().collect(),
+            Filter::Open => self.iter().filter(|t| !t.done).cloned().collect(),
             Filter::Search(text) => {
                 self.iter().filter(|t| t.title.to_lowercase().contains(&text.to_lowercase())).cloned().collect()
             }

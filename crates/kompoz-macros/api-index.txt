@@ -936,6 +936,7 @@ kompoz-runtime/macros kompozable Forwarding rr crates/kompoz-runtime/tests/macro
 * super FrameRateElement - ModifierNodeElement
 * super FrameRateNode - ModifierNode
 * kompozable FrozenBackdrop rr crates/kompoz-datatable/src/lib.rs
+guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform/dragdrop.rs
 * super FullScreenAnimatedShape - Shape
 * kompozable FullScreenSearchBarLayout rrrrrrrrrrrr crates/kompoz-material3/src/search_bar.rs
 kompoz-material3/search_bar kompozable FullScreenSearchBarScaffoldSample - crates/kompoz-material3/tests/search_bar.rs

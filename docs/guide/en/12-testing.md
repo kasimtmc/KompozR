@@ -9,7 +9,7 @@ kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.1.0", features
 
 (The same source as the app's `[dependencies]` one: KompozR's repository at its tag, or a path to a checkout.)
 
-The UI under test can be written in either syntax; the test itself is Rust, and calls a Kotlin composable as it calls a Rust one:
+The UI and its test can be written in either syntax. In Kotlin's, the test is Compose's — `createComposeRule()`, `setContent { … }`, `onNodeWithText(…)` —; the Rust module reading the file brings `kompoz::test::create_compose_rule` into scope, as Kotlin's imports aren't translated (part 14):
 
 <!-- example: kt/testing/likes.kt -->
 ```kotlin
@@ -17,12 +17,22 @@ package guide.testing
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
 
-// The UI under test, in Kotlin's syntax; its test is written in Rust (kompoz::test), calling it as a Rust function.
 @Composable
 fun Likes() {
     var likes by remember { mutableStateOf(0) }
     Button(onClick = { likes++ }) { Text("Likes: $likes") }
+}
+
+// A headless test, as Compose writes one: compose, find nodes by what they show, act on them, check what changed.
+fun likesAreCounted() {
+    val rule = createComposeRule()
+    rule.setContent { Likes() }
+    rule.onNodeWithText("Likes: 0").assertExists()
+    rule.onNodeWithText("Likes: 0").performClick()
+    rule.onNodeWithText("Likes: 1").assertExists()
 }
 ```
 
@@ -37,10 +47,9 @@ pub fn Likes() {
     Button(on_click = || likes.set(likes.get() + 1), content = || Text(format!("Likes: {}", likes.get())));
 }
 
-// A headless test: compose, find nodes by what they show, act on them, check what changed. `content` is the
-// composable under test: this file's Likes, or the Kotlin one.
-pub fn likes_are_counted(content: impl Content + 'static) {
-    let rule = KompozTestRule::new(content);
+// A headless test: compose, find nodes by what they show, act on them, check what changed.
+pub fn likes_are_counted() {
+    let rule = KompozTestRule::new(Likes);
     rule.on_node_with_text("Likes: 0").assert_exists();
     rule.on_node_with_text("Likes: 0").perform_click();
     rule.on_node_with_text("Likes: 1").assert_exists();

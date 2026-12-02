@@ -128,16 +128,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   değişmezleri.
 - Kotlin'in kendisinin reddettikleri (yerel uzantı özellikleri, değersiz ayrıştırma, yerel tür takma adları, döngü
   dışında `break`, tek başına `super`, …) bunun Kotlin'in kuralı olduğunu söyleyen bir hata verir.
-- Rehber yazılırken bulunanlar; rehberde her biri başka biçimde yazıldı (sessiz farklar değil, derleme hataları):
-  - Bir sınıfın yönteminde `_items.update { it + item }`: lambda `item` parametresini taşır (rustc'nin E0507'si);
-    `_items.value = _items.value + item` çalışır.
-  - API'nin Rust'ın `impl Content`'ini aldığı yere verilen oluşturulabilir işlev başvurusu ya da lambda
-    (`rule.setContent { Likes() }`, `setContent(::Likes)`) oluşturulabilir yapılmaz: sınamalar Rust'ta kalır.
-  - Bir sealed interface'in iç içe `object Open`'ı üretilen bir adla çakışır ("FilterOpen defined multiple times").
-  - `fun List<Task>.visible(filter: Filter)` içinde `filter { … }`, `List.filter` değil parametre sanılır
-    (`this.filter { … }` yazın).
-  - Dalları bir sealed interface'in farklı nesneleri ya da data class'ları olan bir `when`, arayüzün türüne
-    dönüştürülmez; `val f: Filter = when …` ile de (yerine her daldan `return`).
 - Bilerek yapılan farklar:
   - Veri sınıfı bir Rust değeridir: `==` Kotlin'deki gibi çalışır, iki veri sınıfı değerinin `===`'i hatadır.
   - Değer sınıfı, tek özellikli bir veri sınıfıdır; `copy` ve `componentN` onda da vardır.

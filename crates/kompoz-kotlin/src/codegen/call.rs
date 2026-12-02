@@ -355,8 +355,18 @@ impl Gen<'_, '_> {
         let kt = self.kt(span);
         // A local holding a function. (A local of another type, an implicit receiver having a method of that name, is
         // Kotlin's member call: `shape(shape)` in a style, the parameter `shape` given to the scope's `shape`.)
-        let member_named =
-            |me: &Self| me.receivers.iter().any(|r| members_of(&r.ty, &n.name).any(|i| i.kind == Kind::Method));
+        // ((stage 16 K6) a member, an extension of the file's or a kt shim's (`filter { … }` in an extension of
+        // `List<Task>` taking a `filter: Filter`): what Kotlin calls when the local can't be)
+        let member_named = |me: &Self| {
+            me.receivers.iter().any(|r| {
+                members_of(&r.ty, &n.name).any(|i| i.kind == Kind::Method)
+                    || me.file.extension(&n.name, Some(&r.ty)).is_some()
+                    || {
+                        let ty = receiver_kotlin_ty(r);
+                        ty != Ty::Unknown && !kt_members(&n.name, ty.kt_traits()).is_empty()
+                    }
+            })
+        };
         let not_invocable = |me: &Self| {
             me.scopes
                 .iter()
@@ -477,9 +487,10 @@ impl Gen<'_, '_> {
                         let v = self.value(e);
                         quote_spanned!(span=> ::core::convert::Into::<::std::string::String>::into(#v))
                     }
-                    (ArgValue::Expr(e), Some(Ty::String)) if !a.value.is_lambda() => {
-                        self.value_want(e, Want { str_ok: false, any: None, some: false, shared: None, result: false })
-                    }
+                    (ArgValue::Expr(e), Some(Ty::String)) if !a.value.is_lambda() => self.value_want(
+                        e,
+                        Want { str_ok: false, any: None, some: false, shared: None, result: false, to: None },
+                    ),
                     (ArgValue::Expr(e), Some(to)) if to.is_number() && !a.value.is_lambda() => {
                         let from = self.peek_ty(e);
                         let v = self.value(e);
@@ -725,9 +736,10 @@ impl Gen<'_, '_> {
         let mut vals = Vec::new();
         for a in args {
             let v = match a.value {
-                ArgValue::Expr(e) if pascal && !a.value.is_lambda() => {
-                    self.value_want(e, Want { str_ok: false, any: None, some: false, shared: None, result: false })
-                }
+                ArgValue::Expr(e) if pascal && !a.value.is_lambda() => self.value_want(
+                    e,
+                    Want { str_ok: false, any: None, some: false, shared: None, result: false, to: None },
+                ),
                 _ => self.with_label(&n.name, |me| me.loose_arg(a)),
             };
             vals.push(match a.name {
@@ -1204,14 +1216,13 @@ impl Gen<'_, '_> {
                 // which Rust's method call wouldn't (`KtScope::run` of every value, by value, comes first))
                 let ufcs = (kind == Receiver::Ref
                     && !recv.ty.is_nullable()
-                    && (self.user_class_rust(o).is_some()
-                        || o.strip_suffix("Open").is_some_and(|c| self.user_class_rust(c).is_some()))
+                    && (self.user_class_rust(o).is_some() || self.user_class_of_open(o).is_some())
                     && SCOPE_FUNCTIONS.contains(&snake(&name.name).as_str()))
                 .then(|| {
                     let span = self.span(loc);
                     // (a value of an interface's or open class's trait: its shared object, the trait object lent)
                     let dyn_trait = self.user_class_rust(o).is_some_and(|u| u.is_dyn() && u.value_rust() == *o)
-                        || o.strip_suffix("Open").and_then(|c| self.user_class_rust(c)).is_some_and(|u| u.is_dyn());
+                        || self.user_class_of_open(o).is_some_and(|u| u.is_dyn());
                     (ident(o, span), dyn_trait || recv.ty != *recv.ty.through_shared())
                 });
                 let r = self.finish_recv(recv, kind, loc);
@@ -2610,6 +2621,19 @@ impl Gen<'_, '_> {
         }
         let span = self.span(a.loc);
         let Some(p) = p else { return self.loose_arg(a) };
+        // ((stage 16 K6) a lambda or a function reference given where the API takes what a composition composes,
+        // Rust's `impl Content` — `rule.setContent { Likes() }`, `setContent(::Likes)` —: Kotlin's `@Composable () ->
+        // Unit`, its body written as a composable's (`kompozable_lambda!`), wherever the call is)
+        if is_content_param(&p.ty)
+            && (a.value.lambda().is_some()
+                || matches!(a.value, ArgValue::Expr(Expr { kind: ExprKind::CallableRef { .. }, .. })))
+        {
+            let p = PInfo { ty: "impl Fn() + 'static".into(), ..p.clone() };
+            let v = self.arg_value(a, Some(&p), false);
+            let rt = super::respan(self.rt().clone(), span);
+            let kz_types = self.types_arg(span);
+            return quote_spanned!(span=> #rt::kompozable_lambda!(#kz_types #v));
+        }
         // ((stage 14 M3NODE) a parameter of the receiver's type parameter, a shared trait object there —
         // `LocalIndication provides NoIndication`, `T` an `Rc<dyn Indication>` —, given a value of a class of the
         // user's: its shared object)
@@ -2865,7 +2889,10 @@ impl Gen<'_, '_> {
         // (Kotlin's `Any` — a key, a content type —: the value made the Rust type holding it, in `Some` for an optional
         // one; each branch of an `if`/`when`)
         if let Some(w) = AnyWrap::of_rust(&p.ty) {
-            return self.value_want(e, Want { str_ok: false, any: Some(w), some: false, shared: None, result: false });
+            return self.value_want(
+                e,
+                Want { str_ok: false, any: Some(w), some: false, shared: None, result: false, to: None },
+            );
         }
         // (a Kotlin `IntRange` — a progression here — to a parameter Rust holds as a `RangeInclusive`, a date
         // picker's `yearRange = 2000..2030`: its ends)
@@ -2880,8 +2907,10 @@ impl Gen<'_, '_> {
             && matches!(&e.kind, ExprKind::If { otherwise: Some(_), .. } | ExprKind::When(_))
             && self.peek_ty(e).is_nullable()
         {
-            return self
-                .value_want(e, Want { str_ok: p.takes_str(), any: None, some: true, shared: None, result: false });
+            return self.value_want(
+                e,
+                Want { str_ok: p.takes_str(), any: None, some: true, shared: None, result: false, to: None },
+            );
         }
         // (a list of an interface's values given `listOf(…)`: its elements held as the trait objects)
         if list_of_call(e).is_some() {
@@ -2913,8 +2942,11 @@ impl Gen<'_, '_> {
         let o_kind = o.kind;
         let place = (o.kind == OutKind::Local).then(|| o.ts.clone());
         let arg_ty = o.ty.clone();
-        let v =
-            self.finish(o, Want { str_ok: p.takes_str(), any: None, some: false, shared: None, result: false }, e.loc);
+        let v = self.finish(
+            o,
+            Want { str_ok: p.takes_str(), any: None, some: false, shared: None, result: false, to: None },
+            e.loc,
+        );
         let v = self.kotlin_number(v, &arg_ty, &pty, span);
         // ((stage 14 LISTS) a mutable collection where its read-only kind is taken, a state list where a `MutableList`
         // is, a list where a `List` that may be mutable is: `collections`)
@@ -3212,12 +3244,14 @@ impl Gen<'_, '_> {
                 let label = self.call_labels.last().cloned();
                 self.lambda_for(l, None, label.as_deref(), false)
             }
-            ArgValue::Sam { expr, .. } => {
-                self.value_want(expr, Want { str_ok: true, any: None, some: false, shared: None, result: false })
-            }
+            ArgValue::Sam { expr, .. } => self
+                .value_want(expr, Want { str_ok: true, any: None, some: false, shared: None, result: false, to: None }),
             ArgValue::Expr(e) => match &e.kind {
                 ExprKind::Lambda(l) => self.lambda_for(l, None, None, false),
-                _ => self.value_want(e, Want { str_ok: true, any: None, some: false, shared: None, result: false }),
+                _ => self.value_want(
+                    e,
+                    Want { str_ok: true, any: None, some: false, shared: None, result: false, to: None },
+                ),
             },
         }
     }
@@ -3840,6 +3874,12 @@ fn named_method(rust: &str) -> bool {
 /// another type (an AnnotatedString), or of a type not told: given as `Into<String>` makes it.
 fn other_text(t: &Ty) -> bool {
     matches!(t, Ty::Unknown) || matches!(t, Ty::Named(n, _) if n == "AnnotatedString")
+}
+
+/// (stage 16 K6) Whether a parameter's Rust type is what a composition composes, `impl Content` (`+ 'static`).
+fn is_content_param(ty: &str) -> bool {
+    let t: String = ty.split_whitespace().collect();
+    t == "implContent" || t.starts_with("implContent+")
 }
 
 #[cfg(test)]

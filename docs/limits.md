@@ -118,16 +118,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   (`T & Any`), callable references on a type with type arguments, collection literals outside annotations.
 - Errors because Kotlin itself refuses them (local extension properties, destructuring without a value, local type
   aliases, `break` outside a loop, `super` alone, …) say they are Kotlin's rule.
-- Found while writing the guide, each written another way there (errors, not silent differences):
-  - `_items.update { it + item }` in a class's method: the lambda moves the parameter `item` (rustc's E0507);
-    `_items.value = _items.value + item` works.
-  - A composable function reference or lambda given where the API takes Rust's `impl Content`
-    (`rule.setContent { Likes() }`, `setContent(::Likes)`) isn't made a composable: tests stay in Rust.
-  - A sealed interface's nested `object Open` clashes with a generated name ("FilterOpen defined multiple times").
-  - In `fun List<Task>.visible(filter: Filter)`, `filter { … }` is taken as the parameter, not `List.filter`
-    (write `this.filter { … }`).
-  - A `when` whose branches are different objects or data classes of a sealed interface isn't converted to the
-    interface's type, even with `val f: Filter = when …` (return from each branch instead).
 - Differences on purpose:
   - A data class is a Rust value: `==` works as in Kotlin, `===` of two data class values is an error.
   - A value class is a data class of one property and also has `copy` and `componentN`.

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 // The screen's state lives in a ViewModel: it outlives recompositions and the screen's configuration changes.
 class CartViewModel : ViewModel() {
@@ -16,7 +17,7 @@ class CartViewModel : ViewModel() {
     val items: StateFlow<List<String>> = _items.asStateFlow()
 
     fun add(item: String) {
-        _items.value = _items.value + item
+        _items.update { it + item }
     }
 }
 

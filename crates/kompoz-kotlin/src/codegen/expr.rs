@@ -59,6 +59,10 @@ pub(crate) struct Want {
     /// (stage 14 WPA) It is the function's result (see `FnState::result`): a value of a sealed class's case, or of a
     /// class where an interface, an open class or `Any` is the result, made one.
     pub result: bool,
+    /// (stage 16 K6) The branches of an `if`/`when` whose values are of different types of the user's go to the type
+    /// they all are (its Rust name: Kotlin's least upper bound, `Filter` of `Filter.All` and `Filter.Search`): each
+    /// value made one, as [`result`](Self::result)'s are.
+    pub to: Option<&'static str>,
 }
 
 /// The pointer a shared trait object is held in.
@@ -153,8 +157,12 @@ impl Gen<'_, '_> {
         }
         // ((stage 14 WPA) the function's result of a sealed class, an interface, an open class or `Any`: a value of
         // a type of its own made one, each branch's — `fun load(): Outcome<Int> = if (…) Success(1) else Failure("")`)
-        if want.result
-            && let Some(to) = self.fun.result.clone()
+        let target = match want.to {
+            Some(t) => Some(Ty::named(t)),
+            None if want.result => self.fun.result.clone(),
+            None => None,
+        };
+        if let Some(to) = target
             && self.takes_coerced(&to)
         {
             match &e.kind {
@@ -560,6 +568,18 @@ impl Gen<'_, '_> {
         }
         let span = self.span(loc);
         let kt = self.kt(span);
+        // ((stage 16 K6) a case of a sealed type the API has as an enum's variant, `is DragData.Text`: the variant)
+        if let Some(pattern) = self.api_variant_pattern(ty, span) {
+            let o = self.expr(inner);
+            let v = o.ts;
+            let pattern = if o.ty.is_nullable() {
+                quote_spanned!(span=> ::core::option::Option::Some(#pattern))
+            } else {
+                pattern
+            };
+            let ts = quote_spanned!(span=> ::core::matches!(&#v, #pattern));
+            return Out::plain(if negated { quote_spanned!(span=> !#ts) } else { ts }, Ty::Bool);
+        }
         // ((stage 14 WPA) `this is T` in an interface's or open class's member: the object's class)
         if let ExprKind::This { label } = &inner.kind
             && let Some(r) = self.receivers.iter().rev().find(|r| match label {
@@ -592,6 +612,33 @@ impl Gen<'_, '_> {
         Out::plain(if negated { quote_spanned!(span=> !#ts) } else { ts }, Ty::Bool)
     }
 
+    /// (stage 16 K6) The pattern of an API enum's variant a Kotlin type names — a case of a sealed type the API has as
+    /// an enum (`DragData.Text`: `DragData::Text { .. }`, whatever the variant holds) —; none for another type.
+    pub(crate) fn api_variant_pattern(&self, ty: &Type, span: proc_macro2::Span) -> Option<TokenStream> {
+        let TypeKind::Named(segs) = &ty.kind else { return None };
+        let [outer @ .., last] = segs.as_slice() else { return None };
+        if outer.is_empty() {
+            return None;
+        }
+        let kotlin: Vec<&str> = outer.iter().map(|s| s.name.name.as_str()).collect();
+        let kotlin = kotlin.join(".");
+        // (a case the API has a type of its own for, which its variant holds — `FileKitPickerState.Completed`, a
+        // `FileKitPickerStateCompleted` —: that type's cast)
+        let case = format!("{kotlin}.{}", last.name.name);
+        if self.user_class(&kotlin).is_some()
+            || self.user_class(&case).is_some()
+            || crate::index::rust_type(&case).is_some()
+        {
+            return None;
+        }
+        let owner = crate::index::rust_type(&kotlin)
+            .map(str::to_string)
+            .unwrap_or_else(|| super::last_segment(&kotlin).to_string());
+        let item = lookup(&last.name.name).iter().find(|i| i.kind == Kind::Variant && i.owner == owner)?;
+        let (e, v) = (ident(&owner, span), ident(item.rust, span));
+        Some(quote_spanned!(span=> #e::#v { .. }))
+    }
+
     /// `x as T` / `x as? T`: through kt's `KtAs` (a value of `T` itself, or a shared trait object's crate saying which
     /// concrete types its objects can be — an `Arc<dyn Shape>` as a `RoundedCornerShape`); `as T` a ClassCastException
     /// when it isn't one, `as? T` null then. A nullable target (`as T?`) is the safe cast's.
@@ -605,6 +652,28 @@ impl Gen<'_, '_> {
         }
         let span = self.span(loc);
         let kt = self.kt(span);
+        // ((stage 16 K6) to a case of a sealed type the API has as an enum's variant, `as? DragData.Text`: the value
+        // itself when it is that variant (its members are the enum's), as Kotlin's smart cast keeps the object)
+        if let Some(pattern) = self.api_variant_pattern(ty, span) {
+            let o = self.expr(inner);
+            let base = o.ty.non_null();
+            let v = self.fresh("v", span);
+            let ts = o.ts;
+            let held = if o.ty.is_nullable() {
+                quote_spanned!(span=> ::core::option::Option::Some(#v @ #pattern))
+            } else {
+                quote_spanned!(span=> #v @ #pattern)
+            };
+            let found = quote_spanned!(span=> match ::core::clone::Clone::clone(&#ts) {
+                #held => ::core::option::Option::Some(#v),
+                _ => ::core::option::Option::None,
+            });
+            return if safe || ty.nullable {
+                Out::plain(found, base.nullable())
+            } else {
+                Out::plain(quote_spanned!(span=> #kt::not_null(#found)), base)
+            };
+        }
         // ((stage 14 WPA) `this as T` in an interface's or open class's member: the object's class)
         if let ExprKind::This { label } = &inner.kind
             && let Some(r) = self.receivers.iter().rev().find(|r| match label {
@@ -1515,6 +1584,23 @@ impl Gen<'_, '_> {
     /// (`Holder<Int, String>(4)`: `Holder<Int, String>`).
     pub(crate) fn written_constructor_ty(&self, callee: &Expr, type_args: &[TypeArg]) -> Option<Ty> {
         let c = self.user_type_expr(callee)?;
+        // ((stage 16 K6) a local class of a generic function: an object of the function's type parameters, which no
+        // argument may tell — the class's own those written)
+        if !c.lifted.is_empty()
+            && !c.is_dyn()
+            && matches!(c.shape, super::class::Shape::Data | super::class::Shape::Plain)
+            && (type_args.is_empty() || type_args.len() + c.lifted.len() == c.type_params.len())
+        {
+            let mut args: Vec<Ty> = c.lifted.iter().map(|n| Ty::named(n)).collect();
+            for a in type_args {
+                let TypeArg::Type { ty, .. } = a else { return None };
+                args.push(self.ty_of(ty));
+            }
+            if args.len() < c.type_params.len() {
+                args.resize(c.type_params.len(), Ty::Unknown);
+            }
+            return Some(Ty::Named(c.rust.clone(), args));
+        }
         if c.is_dyn()
             || !matches!(c.shape, super::class::Shape::Data | super::class::Shape::Plain)
             || type_args.is_empty()
@@ -1875,7 +1961,9 @@ impl Gen<'_, '_> {
                     let a = self.expr(lhs).ts;
                     let rhs_ty = self.peek_ty(rhs);
                     let many = matches!(rhs_ty.read_only().unwrap_or(rhs_ty), Ty::List(_) | Ty::Set(_) | Ty::Range(_));
-                    let b = self.expr(rhs).ts;
+                    // ((stage 16 K6) an element by value: a local's clone — the lambda using it may be called again,
+                    // `_items.update { it + item }` —, a string literal a `String`)
+                    let b = if many { self.expr(rhs).ts } else { self.value(rhs) };
                     let ts = match (op, many) {
                         (BinaryOp::Add, true) => quote_spanned!(span=> #kt::KtList::plus(&#a, &#b)),
                         (BinaryOp::Add, false) => quote_spanned!(span=> #kt::KtList::plus_element(&#a, #b)),
@@ -1972,7 +2060,11 @@ impl Gen<'_, '_> {
         let ts = match kind {
             OutKind::StrLit | OutKind::IntLit => return o,
             OutKind::Local if !value => o.ts,
-            _ => self.finish(o, Want { str_ok: true, any: None, some: false, shared: None, result: false }, e.loc),
+            _ => self.finish(
+                o,
+                Want { str_ok: true, any: None, some: false, shared: None, result: false, to: None },
+                e.loc,
+            ),
         };
         match wider {
             Some(w) if w != ty && ty.is_number() => {

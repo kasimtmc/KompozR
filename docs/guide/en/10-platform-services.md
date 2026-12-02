@@ -171,6 +171,108 @@ pub fn ShareCode(code: String) {
 
 `Modifier.dragAndDropSource` and `Modifier.dragAndDropTarget` are Compose's, between apps too: text, files and images dragged in from the system's file manager or browser, and out of the app, on Wayland, X11 (XDND), Windows (OLE), macOS and the web. `contentReceiver` takes what is dropped or pasted into a text field.
 
+A source gives what its drag carries as the drag starts; a target says, as each drag starts, whether it wants it (here: one that may carry text), and takes what is dropped on it. `event.dragData()` reads it as Compose for desktop does: the basket below takes the fruits and text dropped from another app alike.
+
+<!-- example: kt/platform/dragdrop.kt -->
+```kotlin
+package guide.platform
+
+import androidx.compose.foundation.draganddrop.dragAndDropSource
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.*
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.unit.dp
+
+// Fruits dragged into a basket: each fruit a source carrying its name as text, the basket a target taking text —
+// from the fruits, or dropped from another app.
+@Composable
+fun FruitBasket() {
+    var basket by remember { mutableStateOf(listOf<String>()) }
+    val target = remember {
+        object : DragAndDropTarget {
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                val data = event.dragData()
+                if (data !is DragData.Text) return false
+                basket = basket + data.readText()
+                return true
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (fruit in listOf("Apple", "Pear")) {
+                Text(fruit, Modifier.dragAndDropSource { _ ->
+                    DragAndDropTransferData(clipEntry = ClipEntry.withPlainText(fruit))
+                }.padding(8.dp))
+            }
+        }
+        Box(
+            Modifier.fillMaxWidth().height(120.dp)
+                .dragAndDropTarget(shouldStartDragAndDrop = { it.hasMimeType("text/plain") }, target = target),
+        ) {
+            Text("Basket: ${basket.joinToString()}")
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/dragdrop.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// The basket's target: it takes text — from the fruits, or dropped from another app.
+struct Basket(MutableState<Vec<String>>);
+
+impl DragAndDropTarget for Basket {
+    fn on_drop(&self, event: &DragAndDropEvent) -> bool {
+        let data = event.drag_data();
+        if !matches!(data, DragData::Text { .. }) {
+            return false;
+        }
+        self.0.update(|basket| basket.push(data.read_text()));
+        true
+    }
+}
+
+// Fruits dragged into a basket: each fruit a source carrying its name as text.
+#[kompozable]
+pub fn FruitBasket() {
+    let basket = remember(|| mutable_state_of(Vec::<String>::new()));
+    let target: Rc<dyn DragAndDropTarget> = remember(|| Rc::new(Basket(basket.clone())));
+    Column(
+        vertical_arrangement = Arrangement::spaced_by(16.dp()),
+        content = || {
+            Row(
+                horizontal_arrangement = Arrangement::spaced_by(8.dp()),
+                content = || {
+                    for fruit in ["Apple", "Pear"] {
+                        let carried = move |_| {
+                            Some(DragAndDropTransferData {
+                                clip_entry: ClipEntry::with_plain_text(fruit),
+                                ..Default::default()
+                            })
+                        };
+                        Text(fruit, modifier = Modifier.drag_and_drop_source(carried).padding(8.dp()));
+                    }
+                },
+            );
+            Box(
+                modifier = Modifier
+                    .fill_max_width()
+                    .height(120.dp())
+                    .drag_and_drop_target(|event| event.has_mime_type("text/plain"), target.clone()),
+                content = || Text(format!("Basket: {}", basket.get().join(", "))),
+            );
+        },
+    );
+}
+```
+
 ## File dialogs
 
 FileKit's API (`kompoz-filekit`) opens the system's own dialogs: the XDG portal's file chooser on Linux, `IFileOpenDialog` on Windows, `NSOpenPanel`/`NSSavePanel` on macOS, the Storage Access Framework on Android, the browser's pickers on the web. A `PlatformFile` reads and writes what was chosen.

@@ -420,6 +420,28 @@ impl Gen<'_, '_> {
         with_outer: bool,
         span: Span,
     ) -> (TokenStream, TokenStream, TokenStream) {
+        let list = self.class_type_params(d, with_outer, span);
+        if list.is_empty() {
+            return (quote!(), quote!(), quote!());
+        }
+        let names: Vec<proc_macro2::Ident> = list.iter().map(|(n, _)| ident(n, span)).collect();
+        let decl: Vec<&TokenStream> = list.iter().map(|(_, b)| b).collect();
+        // (a struct's own: none, its impls' bounds the uses', as the `#[named(type)]` builder's names it)
+        (
+            quote_spanned!(span=> <#(#decl),*>),
+            quote_spanned!(span=> <#(#names),*>),
+            quote_spanned!(span=> <#(#names),*>),
+        )
+    }
+
+    /// A class's type parameters (an inner one's outer class's first, `with_outer`), each named and with the bounds
+    /// its uses need (`T`, `T: Clone + 'static`).
+    pub(crate) fn class_type_params(
+        &mut self,
+        d: &ClassDecl,
+        with_outer: bool,
+        span: Span,
+    ) -> Vec<(String, TokenStream)> {
         let (params, data) = match &d.ast {
             ClassAst::Class(c) => (c.type_params.clone(), d.info.shape == Shape::Data),
             ClassAst::Object(_) => (Vec::new(), false),
@@ -435,7 +457,7 @@ impl Gen<'_, '_> {
         }
         all.extend(params);
         if all.is_empty() {
-            return (quote!(), quote!(), quote!());
+            return Vec::new();
         }
         let members = members_of_ast(&d.ast).to_vec();
         let ctor: Vec<ConstructorParam> = match &d.ast {
@@ -459,10 +481,8 @@ impl Gen<'_, '_> {
         for s in written_supers(&d.ast) {
             self.uses_through(&s.ty, &pnames, &mut uses);
         }
-        let decl = self.type_param_list(&all, &uses, false, span);
-        let names: Vec<proc_macro2::Ident> = all.iter().map(|p| ident(&p.name.name, span)).collect();
-        // (a struct's own: none, its impls' bounds the uses', as the `#[named(type)]` builder's names it)
-        (decl, quote_spanned!(span=> <#(#names),*>), quote_spanned!(span=> <#(#names),*>))
+        let bounded = self.type_param_bounds(&all, &uses, false, span);
+        all.iter().map(|p| p.name.name.clone()).zip(bounded).collect()
     }
 
     // ---- Interfaces ----------------------------------------------------------------------------------------------
@@ -3373,6 +3393,18 @@ impl Gen<'_, '_> {
     /// type arguments (`is Success` of an `Outcome<Int>`: `OutcomeSuccess<i32>`), a generic class's arguments Rust's
     /// inference where they aren't written; else as written.
     pub(crate) fn cast_target(&mut self, ty: &Type, of: &Ty, span: Span) -> (Ty, TokenStream) {
+        // ((stage 16 K6) a case the API has as an enum's variant, `DragData.Text`: the enum, whose members it has)
+        if self.api_variant_pattern(ty, span).is_some()
+            && let TypeKind::Named(segs) = &ty.kind
+        {
+            let kotlin: Vec<&str> = segs[..segs.len() - 1].iter().map(|s| s.name.name.as_str()).collect();
+            let kotlin = kotlin.join(".");
+            let owner = index::rust_type(&kotlin)
+                .map(str::to_string)
+                .unwrap_or_else(|| super::last_segment(&kotlin).to_string());
+            let i = ident(&owner, span);
+            return (Ty::named(&owner), quote_spanned!(span=> #i));
+        }
         let t = Type { nullable: false, ..ty.clone() };
         let base = self.ty_of(&t);
         if let Some(s) = self.sealed_value_of(of) {
@@ -4308,6 +4340,8 @@ impl Gen<'_, '_> {
                 type_params: Vec::new(),
                 inner: None,
                 fun_interface: false,
+                open: "__KzObjectOpen".into(),
+                lifted: Vec::new(),
             },
             ast: ClassAst::Object(Box::new(Object {
                 annotations: Vec::new(),

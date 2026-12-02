@@ -119,8 +119,9 @@ pub mod prelude {
         LazyStaggeredGridState, LazyVerticalStaggeredGrid, StaggeredGridCells, StaggeredGridItemSpan,
         remember_lazy_staggered_grid_state,
     };
+    // (`DragData`: what a drop carries as the desktop reads it, Compose desktop's `event.dragData()`)
     pub use kompoz_ui::draganddrop::{
-        DragAndDropEvent, DragAndDropTarget, DragAndDropTransferAction, DragAndDropTransferData,
+        DragAndDropEvent, DragAndDropTarget, DragAndDropTransferAction, DragAndDropTransferData, DragData,
         drag_and_drop_transfer_data,
     };
     // (a lazy item's content type: Kotlin's `Any`, a subcomposition's slot id)

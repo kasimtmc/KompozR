@@ -1,12 +1,14 @@
-//! The platform-services part: windows, a tray icon and a notification; the clipboard; the file dialog; the WebView.
-//! Each in Kotlin's syntax and in Rust, composed headless: the windows and the tray as the platform sees them (the
-//! host's window registry), the clipboard the test host's, the file dialog and the page engine the test's own.
+//! The platform-services part: windows, a tray icon and a notification; the clipboard; drag and drop; the file
+//! dialog; the WebView. Each in Kotlin's syntax and in Rust, composed headless: the windows and the tray as the
+//! platform sees them (the host's window registry), the clipboard the test host's, a drag the mouse's and one from
+//! another app the host's, the file dialog and the page engine the test's own.
 
 #![allow(non_snake_case)]
 
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 use kompoz::ui::file_dialog::{FileDialogDone, FileDialogRequest, FileDialogResult};
+use kompoz::ui::input::PointerType;
 use kompoz::ui::platform::PlatformCallbacks;
 use kompoz::webview::engine::{EngineContext, EngineEvents, PointerKind, WebEngine, set_web_engine_factory};
 use std::cell::{Cell, RefCell};
@@ -18,12 +20,15 @@ mod kotlin {
     use kompoz::prelude::*;
     kompoz_file!("kt/platform/windows.kt");
     kompoz_file!("kt/platform/clipboard.kt");
+    kompoz_file!("kt/platform/dragdrop.kt");
     kompoz_file!("kt/platform/files.kt");
     kompoz_file!("kt/platform/webview.kt");
 }
 
 #[path = "../rs/platform/clipboard.rs"]
 mod clipboard;
+#[path = "../rs/platform/dragdrop.rs"]
+mod dragdrop;
 #[path = "../rs/platform/files.rs"]
 mod files;
 #[path = "../rs/platform/webview.rs"]
@@ -110,6 +115,39 @@ fn clipboard_kotlin() {
 }
 fn clipboard_rust() {
     copies(kompozable_lambda!(|| clipboard::ShareCode("4711".to_string())));
+}
+
+// ---- drag and drop --------------------------------------------------------------------------------------------------
+
+fn drops(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    let h = rule.host();
+    let apple = rule.on_node_with_text("Apple").fetch_semantics_node().bounds_in_root().center();
+    let basket = rule.on_node_with_text("Basket: ").fetch_semantics_node().bounds_in_root().center();
+    // The mouse drags the apple into the basket (it comes over the apple first, then presses and moves).
+    h.pointer_move(apple, -1, 0);
+    rule.main_clock().run_current();
+    h.pointer_down(apple, -1, 0, PointerType::Mouse);
+    for i in 1..=8 {
+        rule.advance_frame();
+        h.pointer_move(apple + (basket - apple) * (i as f32 / 8.0), -1, 0);
+    }
+    h.pointer_up(basket, -1, 0);
+    rule.wait_for_idle();
+    rule.on_node_with_text("Basket: Apple").assert_exists();
+    // Text dropped from another app: the platform tells the host what it may carry, then drops it.
+    assert!(h.external_drag_entered(vec!["text/plain".into()]));
+    let plum = DragAndDropTransferData { clip_entry: ClipEntry::with_plain_text("Plum"), ..Default::default() };
+    assert!(h.external_drop(plum, basket));
+    rule.wait_for_idle();
+    rule.on_node_with_text("Basket: Apple, Plum").assert_exists();
+}
+
+fn dragdrop_kotlin() {
+    drops(kotlin::FruitBasket);
+}
+fn dragdrop_rust() {
+    drops(dragdrop::FruitBasket);
 }
 
 // ---- the file dialog ------------------------------------------------------------------------------------------------
@@ -202,6 +240,8 @@ guide_examples::checks!(
     windows_rust,
     clipboard_kotlin,
     clipboard_rust,
+    dragdrop_kotlin,
+    dragdrop_rust,
     files_kotlin,
     files_rust,
     webview_kotlin,

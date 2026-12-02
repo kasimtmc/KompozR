@@ -432,21 +432,46 @@ impl Gen<'_, '_> {
         }
     }
 
+    /// ((stage 16 K6) The type parameters a local class lifted from its function (`UserClass::lifted`), which its
+    /// captures' types may name: its captures' struct's too.
+    fn env_lifted(&self, rust: &str, span: Span) -> Vec<proc_macro2::Ident> {
+        self.user_class_rust(rust)
+            .map(|c| c.lifted.iter().map(|n| proc_macro2::Ident::new(n, span)).collect())
+            .unwrap_or_default()
+    }
+
+    /// The type of a local class's captures' struct (`__KzEnv<Class>`, `<T>` of what it lifted).
+    fn env_type(&self, rust: &str, span: Span) -> TokenStream {
+        let name = format_ident!("__KzEnv{}", rust, span = span);
+        let lifted = self.env_lifted(rust, span);
+        if lifted.is_empty() { quote_spanned!(span=> #name) } else { quote_spanned!(span=> #name<#(#lifted),*>) }
+    }
+
     /// The struct of a local class's captures (`__KzEnv<Class>`), written beside it.
     pub(crate) fn env_struct(&self, rust: &str, span: Span) -> TokenStream {
         let Some(caps) = self.classes.captures.get(rust) else { return TokenStream::new() };
         let name = format_ident!("__KzEnv{}", rust, span = span);
-        let fields = caps.iter().map(|c| {
-            let f = format_ident!("{}", c.field, span = span);
-            let t = self.capture_field_ty(c, span);
-            quote_spanned!(span=> pub #f: #t)
-        });
+        let mut fields: Vec<TokenStream> = caps
+            .iter()
+            .map(|c| {
+                let f = format_ident!("{}", c.field, span = span);
+                let t = self.capture_field_ty(c, span);
+                quote_spanned!(span=> pub #f: #t)
+            })
+            .collect();
+        let lifted = self.env_lifted(rust, span);
+        let generics = if lifted.is_empty() {
+            TokenStream::new()
+        } else {
+            fields.push(quote_spanned!(span=> pub __kz_types: ::core::marker::PhantomData<fn() -> (#(#lifted,)*)>));
+            quote_spanned!(span=> <#(#lifted),*>)
+        };
         let allow = super::class_allow(span);
         quote_spanned! {span=>
             #allow
             #[doc(hidden)]
             #[derive(::core::clone::Clone)]
-            pub struct #name { #(#fields),* }
+            pub struct #name #generics { #(#fields),* }
         }
     }
 
@@ -455,7 +480,7 @@ impl Gen<'_, '_> {
     pub(crate) fn env_field(&self, rust: &str, data: bool, span: Span) -> Option<(TokenStream, TokenStream)> {
         self.classes.captures.get(rust)?;
         let kt = self.kt(span);
-        let name = format_ident!("__KzEnv{}", rust, span = span);
+        let name = self.env_type(rust, span);
         Some(if data {
             // (read once by the constructor, `data_env_lets`: its initializers use them before the value is made)
             (
@@ -475,7 +500,7 @@ impl Gen<'_, '_> {
     pub(crate) fn data_env_lets(&self, rust: &str, span: Span) -> TokenStream {
         let Some(caps) = self.classes.captures.get(rust) else { return TokenStream::new() };
         let kt = self.kt(span);
-        let name = format_ident!("__KzEnv{}", rust, span = span);
+        let name = self.env_type(rust, span);
         let each = caps.iter().map(|c| {
             let v = format_ident!("__kz_{}", c.field, span = span);
             let f = format_ident!("{}", c.field, span = span);
@@ -538,6 +563,14 @@ impl Gen<'_, '_> {
                 };
                 fields.push(quote_spanned!(span=> #f: #value));
             }
+            // ((stage 16 K6) of a class lifting its function's type parameters: those, named alike here)
+            let lifted = self.env_lifted(class, span);
+            let name = if lifted.is_empty() {
+                quote_spanned!(span=> #name)
+            } else {
+                fields.push(quote_spanned!(span=> __kz_types: ::core::marker::PhantomData));
+                quote_spanned!(span=> #name::<#(#lifted),*>)
+            };
             let g = format_ident!("__kz_capturing{}", k, span = span);
             out.extend(quote_spanned!(span=> let #g = #kt::capturing(#name { #(#fields),* });));
         }

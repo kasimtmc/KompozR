@@ -134,6 +134,20 @@
 //! scope function (`run`, `apply`) called as Kotlin's member before the extension; `withContext(Dispatchers.IO)`
 //! running its suspending block on a worker (kompoz-coroutines' `with_context_background`).
 //!
+//! (Stage 16 K6) What the guide and the macro packages found: an object expression's struct takes the type
+//! parameters of the function and class around it (`outer_generics`; Rust's items can't use their function's), and
+//! a local class (or an object expression made one) lifts them as its own (`UserClass::lifted`: its uses name them,
+//! its constructions are of them, its captures' struct too); an object expression's closures using the object of
+//! the member they are made in hold it (`__kz_self`, as a kept lambda does); the trait of a sealed interface's or
+//! open class's members takes another name where a nested type has its `…Open` one (`UserClass::open`); an `if`/
+//! `when` of values of different user types is of the type they all are, each branch's value made one
+//! (`Want::to`, `Gen::common_supertype`: Kotlin's least upper bound); a call whose name is a local of a type that
+//! can't be called is the receiver's member, extension or kt shim of that name (`filter { }` beside a parameter
+//! `filter`); a list plus an element takes a clone of a local (the lambda may run again); a lambda or a function
+//! reference given where the API takes `impl Content` is a composable (`kompozable_lambda!`); `is`/`as?`/`when` of a
+//! case the API has as an enum's variant (`DragData.Text`) match the variant, the value keeping the enum's type;
+//! `T : Comparable<T>` is Rust's `PartialOrd`.
+//!
 //! Where the Rust differs from Kotlin, on purpose:
 //!
 //! - A data class is a Rust value (`#[derive(Clone, PartialEq)]`, its copies Rust's): `==` compares it as Kotlin's
@@ -429,6 +443,10 @@ pub(crate) struct Gen<'a, 'd> {
     /// (stage 14 WPB) What functions and control flow need: jumps out of closures, the composable calls written,
     /// the locals shared by the lambdas capturing them (see [`exceptions::Control`]).
     pub control: exceptions::Control,
+    /// (stage 16 K6) The type parameters of the function (and class) being written, each with its bounds (`T`,
+    /// `T: Clone + 'static`): an object expression's struct in its body takes them as its own (Rust's items can't use
+    /// their function's, E0401).
+    pub outer_generics: Vec<(String, TokenStream)>,
 }
 
 impl<'a, 'd> Gen<'a, 'd> {
@@ -474,6 +492,7 @@ impl<'a, 'd> Gen<'a, 'd> {
             decl_range: None,
             callee_loc: None,
             control: Default::default(),
+            outer_generics: Vec::new(),
         }
     }
 
@@ -1061,6 +1080,12 @@ impl<'a, 'd> Gen<'a, 'd> {
             },
         };
 
+        // ((stage 16 K6) its type parameters, which an object expression in its body takes)
+        let saved_generics = std::mem::take(&mut self.outer_generics);
+        if !f.type_params.is_empty() {
+            let bounded = self.quiet(|g| g.fn_type_params(f, span));
+            self.outer_generics = f.type_params.iter().map(|p| p.name.name.clone()).zip(bounded).collect();
+        }
         let body = match &f.body {
             Some(FunctionBody::Block(b)) => self.fn_block(b, unit),
             Some(FunctionBody::Expr(e)) => {
@@ -1079,6 +1104,7 @@ impl<'a, 'd> Gen<'a, 'd> {
             }
             None => quote!(),
         };
+        self.outer_generics = saved_generics;
         let kt = self.kt(span);
         let rt = respan(self.rt().clone(), span);
         let kz_types = self.types_arg(span);

@@ -1431,7 +1431,47 @@ impl Gen<'_, '_> {
             want.shared = Some(ptr);
             return (held, Tail::Value(want), Some((ptr, name)));
         }
+        // ((stage 16 K6) values of different types of the user's — `Filter.All`, `Filter.Search(…)` —: the type they
+        // all are, each branch's value made one)
+        if !want.result
+            && want.to.is_none()
+            && let Some(common) = self.common_supertype(tys)
+        {
+            want.to = Some(crate::index::overlay::intern(&common));
+            return (Ty::named(&common), Tail::Value(want), None);
+        }
         (first, Tail::Value(want), None)
+    }
+
+    /// (stage 16 K6) The nearest type of the user's that every one of `tys` (known ones; at least two different
+    /// types of the user's) is — a sealed class or interface, an interface, an open or abstract class —, as Kotlin
+    /// types an `if`/`when` of them (none where they are one type, or some isn't the user's).
+    pub(crate) fn common_supertype(&self, tys: &[Ty]) -> Option<String> {
+        let names: Vec<&str> = tys
+            .iter()
+            .filter(|t| **t != Ty::Unknown)
+            .map(|t| match t {
+                Ty::Named(n, _) if self.user_class_rust(n).is_some() => Some(n.as_str()),
+                _ => None,
+            })
+            .collect::<Option<Vec<&str>>>()?;
+        let first = *names.first()?;
+        if names.iter().all(|n| *n == first) {
+            return None;
+        }
+        let supers_of = |n: &str| -> Vec<String> {
+            let Some(d) = self.decl_of(n) else { return Vec::new() };
+            let mut out = vec![n.to_string()];
+            for a in self.ancestors(&d) {
+                // (an open class's values are its trait's)
+                if let super::hierarchy::SuperKind::Interface(r) | super::hierarchy::SuperKind::Class(r) = &a.kind {
+                    out.push(self.user_class_rust(r).map_or_else(|| r.clone(), |c| c.value_rust()));
+                }
+            }
+            out
+        };
+        let all: Vec<Vec<String>> = names.iter().map(|n| supers_of(n)).collect();
+        all[0].iter().find(|c| all.iter().all(|s| s.contains(c)) && self.takes_coerced(&Ty::named(c))).cloned()
     }
 
     /// `ts` held as the shared trait object `shared` names (a typed binding: the branches' `Arc::new(…)` coerce to it).
@@ -1613,10 +1653,17 @@ impl Gen<'_, '_> {
                 self.pop_scope();
                 let kw = if k == 0 { quote_spanned!(span=> if) } else { quote_spanned!(span=> else if) };
                 // ((stage 14 WPD) a branch not reading the subject: `_`)
-                let c = unused_narrowings(
-                    quote_spanned!(span=> let ::core::option::Option::Some(#i) = #kt::KtAs::<#target>::kt_as_safe(&#s)),
-                    &body,
-                );
+                // ((stage 16 K6) a case the API has as an enum's variant: the subject itself when it is that one)
+                let matched = match self.api_variant_pattern(&ty, span) {
+                    Some(p) if body.to_string().split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| i == w) => {
+                        quote_spanned!(span=> let #i @ #p = ::core::clone::Clone::clone(&#s))
+                    }
+                    Some(p) => quote_spanned!(span=> let #p = &#s),
+                    None => {
+                        quote_spanned!(span=> let ::core::option::Option::Some(#i) = #kt::KtAs::<#target>::kt_as_safe(&#s))
+                    }
+                };
+                let c = unused_narrowings(matched, &body);
                 chain.extend(quote_spanned! {span=>
                     #kw #c #body
                 });
@@ -1671,7 +1718,7 @@ impl Gen<'_, '_> {
                         } else {
                             self.value_want(
                                 e,
-                                Want { str_ok: true, any: None, some: false, shared: None, result: false },
+                                Want { str_ok: true, any: None, some: false, shared: None, result: false, to: None },
                             )
                         };
                         // (an object's value, `O {}`, in parentheses: an `if`'s condition can't end in a struct's)

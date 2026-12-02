@@ -506,6 +506,7 @@ impl Gen<'_, '_> {
     /// A user's type as Rust's, its arguments given: an interface's or an open class's values its trait's shared
     /// objects (`Rc<dyn Titled>`, `Rc<dyn PlateOpen>`), the others their type (`Crate<i32>`).
     fn user_type_tokens(&self, c: &super::class::UserClass, args: Vec<TokenStream>, span: Span) -> TokenStream {
+        let args = lifted_args(c, args, span);
         let i = proc_macro2::Ident::new(&c.value_rust(), span);
         let g = if args.is_empty() { quote!() } else { quote_spanned!(span=> <#(#args),*>) };
         if c.is_dyn() { quote_spanned!(span=> ::std::rc::Rc<dyn #i #g>) } else { quote_spanned!(span=> #i #g) }
@@ -588,6 +589,13 @@ impl Gen<'_, '_> {
             }
             // (stage 14 WPB) Kotlin's exceptions: kt's Throwable
             Ty::Named(n, args) if n == "Throwable" && args.is_empty() => quote_spanned!(span=> #kt::Throwable),
+            // ((stage 16 K6) a local class's type parameters of its function: those named here, `LocalHolder<T>`)
+            Ty::Named(n, args) if self.user_class_rust(n).is_some_and(|c| !c.lifted.is_empty() && !c.is_dyn()) => {
+                let c = self.user_class_rust(n).cloned().expect("a user's class");
+                let i = proc_macro2::Ident::new(n, span);
+                let a = lifted_args(&c, args.iter().map(|t| self.rust_of_ty(t, span)).collect(), span);
+                quote_spanned!(span=> #i<#(#a),*>)
+            }
             Ty::Named(n, args) => {
                 let i = proc_macro2::Ident::new(n, span);
                 let t = if args.is_empty() || args.contains(&Ty::Unknown) {
@@ -639,6 +647,29 @@ impl Gen<'_, '_> {
             crossinline: None,
         }
     }
+}
+
+/// (stage 16 K6) A user's type's arguments as Rust's, a local class's lifted type parameters (`UserClass::lifted`) first
+/// where they aren't given — the function's own, of the same names —, its own ones Rust's inference where none are.
+pub(crate) fn lifted_args(c: &super::class::UserClass, args: Vec<TokenStream>, span: Span) -> Vec<TokenStream> {
+    if c.lifted.is_empty() || args.len() >= c.type_params.len() {
+        return args;
+    }
+    let mut out: Vec<TokenStream> = c
+        .lifted
+        .iter()
+        .map(|n| {
+            let i = proc_macro2::Ident::new(n, span);
+            quote_spanned!(span=> #i)
+        })
+        .collect();
+    let own = c.type_params.len() - c.lifted.len();
+    if args.len() == own {
+        out.extend(args);
+    } else {
+        out.extend((0..own).map(|_| quote_spanned!(span=> _)));
+    }
+    out
 }
 
 /// A function type's receiver as the Rust side passes it: its name, none for a scope Rust doesn't pass.

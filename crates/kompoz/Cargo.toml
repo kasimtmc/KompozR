@@ -460,3 +460,10 @@ harness = false
 [[test]]
 name = "kotlin_variance_k5"
 harness = false
+
+# (stage 16 K6) Kotlin the guide and the macro packages found the generator refusing: lambdas using a method's
+# parameter, a sealed interface's nested `object Open`, members beside parameters of their name, `when` of different
+# cases, `setContent { … }`, objects and local classes of a generic function, `ViewModelStore()`, API enum variants.
+[[test]]
+name = "kotlin_k6"
+harness = false

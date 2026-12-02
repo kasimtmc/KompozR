@@ -17,7 +17,7 @@ impl Task {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Filter {
     All,
-    Pending,
+    Open,
     Search(String),
 }
 
@@ -30,7 +30,7 @@ impl Visible for [Task] {
     fn visible(&self, filter: &Filter) -> Vec<Task> {
         match filter {
             Filter::All => self.to_vec(),
-            Filter::Pending => self.iter().filter(|t| !t.done).cloned().collect(),
+            Filter::Open => self.iter().filter(|t| !t.done).cloned().collect(),
             Filter::Search(text) => {
                 self.iter().filter(|t| t.title.to_lowercase().contains(&text.to_lowercase())).cloned().collect()
             }

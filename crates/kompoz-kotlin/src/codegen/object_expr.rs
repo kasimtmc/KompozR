@@ -423,9 +423,17 @@ impl Gen<'_, '_> {
             let class = proc_macro2::Ident::new(&rust, span);
             // ((stage 16 K3) what it uses of the locals around it, given where it is made: `class::captures`)
             self.record_object_captures(&rust, supers, body, loc);
-            return match self.capturing_lets(&rust, loc) {
-                Some(lets) => quote_spanned!(span=> { #lets #class() }),
+            // ((stage 16 K6) of the type parameters it lifted from its function: an object of those)
+            let made = match self.user_class_rust(&rust).filter(|c| !c.lifted.is_empty()).cloned() {
+                Some(c) => {
+                    let args = super::types::lifted_args(&c, Vec::new(), span);
+                    quote_spanned!(span=> { let __kz_made: #class<#(#args),*> = #class(); __kz_made })
+                }
                 None => quote_spanned!(span=> #class()),
+            };
+            return match self.capturing_lets(&rust, loc) {
+                Some(lets) => quote_spanned!(span=> { #lets #made }),
+                None => made,
             };
         }
         let Some((iface, user)) = self.object_interface(supers) else {
@@ -634,6 +642,18 @@ impl Gen<'_, '_> {
             values.push(quote_spanned!(fspan=> #field: #closure));
         }
         self.classes.object_args = saved_args;
+        // ((stage 16 K6) in a generic function: its type parameters the struct's too, which its types and closures
+        // name (an item can't use its function's, E0401), held by a marker)
+        if !self.outer_generics.is_empty() {
+            let names: Vec<proc_macro2::Ident> =
+                self.outer_generics.iter().map(|(n, _)| proc_macro2::Ident::new(n, span)).collect();
+            let outer: Vec<TokenStream> = self.outer_generics.iter().map(|(_, b)| b.clone()).collect();
+            fields.push(quote_spanned!(span=> __kz_types: ::core::marker::PhantomData<fn() -> (#(#names,)*)>));
+            // (named: an object using none of them still is of the function's)
+            values.push(quote_spanned!(span=> __kz_types: ::core::marker::PhantomData::<fn() -> (#(#names,)*)>));
+            generics.splice(0..0, names.iter().map(|n| quote!(#n)));
+            bounds.splice(0..0, outer);
+        }
         let ti = proc_macro2::Ident::new(&iface, span);
         let t = if targs.is_empty() { quote_spanned!(span=> #ti) } else { quote_spanned!(span=> #ti<#(#targs),*>) };
         let ptr = if arc { quote_spanned!(span=> ::std::sync::Arc) } else { quote_spanned!(span=> ::std::rc::Rc) };
@@ -868,6 +888,27 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> let #i = ::core::clone::Clone::clone(&#i);)
             })
             .collect();
+        // ((stage 16 K6) one using the object of the member it is made in — `object : Box<T> { override fun get() =
+        // item }` in a class's method —: it holds it, as a kept lambda does (Kotlin's object holds `this@Shelf`))
+        // (`outer_clones` before the closure, `clones` again in each call of a suspending one's)
+        let mut outer_clones = clones.clone();
+        let mut clones = clones;
+        let body = if frame.used.iter().any(|u| u == "self") && self.receivers.iter().any(|r| r.rust == "self") {
+            let (outer, prelude) = self.self_capture(span);
+            outer_clones.insert(0, outer);
+            clones.insert(
+                0,
+                if prelude.is_empty() {
+                    quote_spanned!(span=> let __kz_self = ::core::clone::Clone::clone(&__kz_self);)
+                } else {
+                    quote_spanned!(span=> let __kz_weak_self = ::core::clone::Clone::clone(&__kz_weak_self);)
+                },
+            );
+            let body = super::capture::renamed_self(body);
+            quote_spanned!(span=> #prelude #body)
+        } else {
+            body
+        };
         let ps = &sig.params;
         let ret = sig.ret.as_ref().map(|r| quote_spanned!(span=> -> #r));
         let kt = self.kt(span);
@@ -883,7 +924,7 @@ impl Gen<'_, '_> {
             };
             return quote_spanned! {span=>
                 {
-                    #(#clones)*
+                    #(#outer_clones)*
                     move |#this #(#names: #ps),*| #ret {
                         #(#clones)*
                         ::std::boxed::Box::pin(async move {
@@ -900,7 +941,7 @@ impl Gen<'_, '_> {
         if f.is_kompozable() {
             return quote_spanned! {span=>
                 {
-                    #(#clones)*
+                    #(#outer_clones)*
                     move |#this #(#names: #ps),*| #ret {
                         #[allow(unused_imports)]
                         use #kt::ext::*;
@@ -912,7 +953,7 @@ impl Gen<'_, '_> {
         }
         quote_spanned! {span=>
             {
-                #(#clones)*
+                #(#outer_clones)*
                 move |#this #(#names: #ps),*| #ret {
                     #[allow(unused_imports)]
                     use #kt::ext::*;

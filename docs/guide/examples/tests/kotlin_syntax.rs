@@ -12,12 +12,11 @@ mod kotlin {
     kompoz_file!("kt/kotlin_syntax/tasks.kt");
 
     // (the test's side, in Kotlin too: three tasks, a filter by number)
-    // (a `when` whose branches are different objects of the interface doesn't translate yet: returns instead)
     kompoz! {
-        fun filterOf(which: Int): Filter {
-            if (which == 0) return Filter.All
-            if (which == 1) return Filter.Pending
-            return Filter.Search("GUIDE")
+        fun filterOf(which: Int): Filter = when (which) {
+            0 -> Filter.All
+            1 -> Filter.Open
+            else -> Filter.Search("GUIDE")
         }
 
         @Composable
@@ -31,7 +30,7 @@ mod kotlin {
 #[path = "../rs/kotlin_syntax/tasks.rs"]
 mod tasks;
 
-/// The list under each filter: All, Pending, a search.
+/// The list under each filter: All, Open, a search.
 fn filters(list: impl Fn(i32) -> KompozTestRule) {
     let all = list(0);
     all.on_node_with_text("3 of 3").assert_exists();
@@ -55,7 +54,7 @@ fn tasks_rust() {
         ];
         let filter = match which {
             0 => tasks::Filter::All,
-            1 => tasks::Filter::Pending,
+            1 => tasks::Filter::Open,
             _ => tasks::Filter::Search("GUIDE".to_string()),
         };
         KompozTestRule::new(kompozable_lambda!(move || tasks::TaskList(tasks.clone(), filter.clone())))

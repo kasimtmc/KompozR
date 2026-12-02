@@ -141,6 +141,12 @@ impl<'a> MainClock<'a> {
     }
 }
 
+/// Compose's `createComposeRule()`: a rule with nothing composed yet ([`KompozTestRule::empty`]), its content given by
+/// [`set_content`](KompozTestRule::set_content) — what a test written in Kotlin's syntax starts with.
+pub fn create_compose_rule() -> KompozTestRule {
+    KompozTestRule::empty()
+}
+
 /// Composes content in a headless host and drives it (Compose's ComposeContentTestRule, C++'s KompozTestRule): its
 /// viewport (C++'s default 400 by 800 px), a virtual clock of 16 ms frames, finders over the semantics tree. The
 /// layout check (every settled layout measured again from scratch, which must come out the same) and the keep check

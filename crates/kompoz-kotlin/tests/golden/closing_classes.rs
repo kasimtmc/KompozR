@@ -5041,25 +5041,27 @@ impl ::core::convert::From<BackLog> for NavigationEventHandler<NavigationEventIn
 impl NavigationEventHandlerCallbacks<NavigationEventInfoNone> for BackLog {
     fn on_back_started(&self, handler: &NavigationEventHandler<NavigationEventInfoNone>, event: NavigationEvent) {
         ({
+            let __kz_self = self.clone();
             move |__kz_this: &NavigationEventHandler<NavigationEventInfoNone>, event: NavigationEvent| {
                 #[allow(unused_imports)]
                 use ::kompoz::runtime::kt::ext::*;
                 let _ = (&event,);
                 ::kompoz::runtime::named_args!({
-                    self.set_log(::kompoz::runtime::kt::template!(self.log(), "başla "));
+                    __kz_self.set_log(::kompoz::runtime::kt::template!(__kz_self.log(), "başla "));
                 })
             }
         })(handler, event)
     }
     fn on_back_completed(&self, handler: &NavigationEventHandler<NavigationEventInfoNone>) {
         ({
+            let __kz_self = self.clone();
             move |__kz_this: &NavigationEventHandler<NavigationEventInfoNone>| {
                 #[allow(unused_imports)]
                 use ::kompoz::runtime::kt::ext::*;
                 let _ = ();
                 ::kompoz::runtime::named_args!({
-                    self.set_log(::kompoz::runtime::kt::template!(
-                        self.log(),
+                    __kz_self.set_log(::kompoz::runtime::kt::template!(
+                        __kz_self.log(),
                         ::kompoz::runtime::kt::template!(
                             "bitti ",
                             __kz_this.is_back_enabled(),

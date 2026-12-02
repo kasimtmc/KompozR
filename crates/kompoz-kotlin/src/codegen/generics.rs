@@ -288,10 +288,18 @@ impl Uses {
                     self.shown.push(t);
                 }
             }
-            ExprKind::Call { callee, .. } => {
+            ExprKind::Call { callee, args, .. } => {
                 if let ExprKind::Member { receiver, name, .. } = &callee.kind
                     && name.name == "toString"
                     && let Some(t) = param_of(receiver)
+                {
+                    self.shown.push(t);
+                }
+                // ((stage 16 K6) `println(value)`, `print(value)`: written as text)
+                if let ExprKind::Name(n) = &callee.kind
+                    && matches!(n.name.as_str(), "println" | "print")
+                    && let [a] = args.as_slice()
+                    && let Some(t) = param_of(&a.value)
                 {
                     self.shown.push(t);
                 }
@@ -543,7 +551,12 @@ impl Gen<'_, '_> {
                 let t = ident(tr, span);
                 bounds.push(quote_spanned!(span=> #t));
             }
-            if let Some(b) = &p.bound {
+            // ((stage 16 K6) `T : Comparable<T>`: Rust's ordering of values, which `<`, `>` and `compareTo` use)
+            if let Some(b) = &p.bound
+                && b.simple_name().is_some_and(|n| n == "Comparable")
+            {
+                bounds.push(quote_spanned!(span=> ::core::cmp::PartialOrd));
+            } else if let Some(b) = &p.bound {
                 let bt = self.rust_type(b, TypePos::Value);
                 // (a bound of a Kotlin type the Rust side has as a trait object, `T : Shape`: its trait)
                 let text = bt.to_string().replace(' ', "");
@@ -614,6 +627,16 @@ impl Gen<'_, '_> {
 
     /// A function's type parameters as Rust's (`fn first_or<T: Clone + 'static>`), bounded by their uses.
     pub(crate) fn fn_generics(&mut self, f: &Function, span: Span) -> TokenStream {
+        let mut out = self.fn_type_params(f, span);
+        // (its parameters' star projections: type parameters of its own)
+        for (_, s) in self.classes.stars.take().unwrap_or_default() {
+            out.push(quote_spanned!(span=> #s: ::core::clone::Clone + 'static));
+        }
+        if out.is_empty() { quote!() } else { quote_spanned!(span=> <#(#out),*>) }
+    }
+
+    /// A function's own type parameters, each with its bounds (`T: Clone + 'static`; not its star projections').
+    pub(crate) fn fn_type_params(&mut self, f: &Function, span: Span) -> Vec<TokenStream> {
         let mut params = f.type_params.clone();
         // (`where T : A`: the bound added to the parameter)
         for c in &f.constraints {
@@ -628,12 +651,7 @@ impl Gen<'_, '_> {
         for t in f.params.iter().filter_map(|p| p.ty.as_ref()).chain(f.result.as_ref()).chain(f.receiver.as_ref()) {
             self.uses_through(t, &names, &mut uses);
         }
-        let mut out = self.type_param_bounds(&params, &uses, f.is_kompozable(), span);
-        // (its parameters' star projections: type parameters of its own)
-        for (_, s) in self.classes.stars.take().unwrap_or_default() {
-            out.push(quote_spanned!(span=> #s: ::core::clone::Clone + 'static));
-        }
-        if out.is_empty() { quote!() } else { quote_spanned!(span=> <#(#out),*>) }
+        self.type_param_bounds(&params, &uses, f.is_kompozable(), span)
     }
 
     /// Starts collecting the star projections of a function's parameters ([`star_projection`](Self::star_projection)).

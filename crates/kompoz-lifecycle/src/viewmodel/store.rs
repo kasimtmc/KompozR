@@ -79,6 +79,8 @@ impl PartialEq for ViewModelStore {
 
 impl ViewModelStore {
     /// An empty store (Compose's `ViewModelStore()`).
+    ///
+    /// Kotlin: `ViewModelStore()`
     pub fn new() -> ViewModelStore {
         ViewModelStore::default()
     }

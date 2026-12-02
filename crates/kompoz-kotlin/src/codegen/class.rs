@@ -90,6 +90,13 @@ pub(crate) struct UserClass {
     pub inner: Option<String>,
     /// A `fun interface`.
     pub fun_interface: bool,
+    /// (stage 16 K6) The name of the trait of its members an open, abstract or sealed class (or a sealed interface)
+    /// has: `{rust}Open`, unless another of the user's types is named so — a sealed interface's nested `object
+    /// Open` (`FilterOpen`) — then `{rust}OpenMembers` (`collect_classes` chooses).
+    pub open: String,
+    /// (stage 16 K6) A local class's type parameters of the functions and classes around it (`T` of `fun <T> f() {
+    /// class Holder : Box<T> }`), its own first: Rust's hoisted item can't see them, so it has them as its own.
+    pub lifted: Vec<String>,
 }
 
 impl UserClass {
@@ -99,9 +106,9 @@ impl UserClass {
         use super::hierarchy::Inherit;
         match (self.shape, self.inherit) {
             // (a sealed interface's values are its enum's: its members' trait another)
-            (Shape::Interface, Inherit::Sealed) => Some(format!("{}Open", self.rust)),
+            (Shape::Interface, Inherit::Sealed) => Some(self.open.clone()),
             (Shape::Interface, _) => Some(self.rust.clone()),
-            (_, Inherit::Open | Inherit::Abstract | Inherit::Sealed) => Some(format!("{}Open", self.rust)),
+            (_, Inherit::Open | Inherit::Abstract | Inherit::Sealed) => Some(self.open.clone()),
             _ => None,
         }
     }
@@ -111,7 +118,7 @@ impl UserClass {
     pub fn value_rust(&self) -> String {
         use super::hierarchy::Inherit;
         match (self.shape, self.inherit) {
-            (Shape::Data | Shape::Plain, Inherit::Open | Inherit::Abstract) => format!("{}Open", self.rust),
+            (Shape::Data | Shape::Plain, Inherit::Open | Inherit::Abstract) => self.open.clone(),
             _ => self.rust.clone(),
         }
     }
@@ -180,6 +187,9 @@ pub(crate) struct ClassTable {
     /// (stage 16) The superclass constructor's arguments a secondary constructor gives (`constructor(x: Int) :
     /// super(x)`), read by the next `super_init` in place of the class header's.
     pub super_args: Option<Vec<Arg>>,
+    /// (stage 16 K6) The type parameters (and `where` bounds) of the functions and classes around each place that
+    /// may declare local classes, by the place's key (`local_hosts`'): what a local class there lifts.
+    pub generic_scopes: HashMap<usize, (Vec<TypeParam>, Vec<TypeConstraint>)>,
 }
 
 /// The Rust name of a companion of the class `outer_rust`, named `name` (none: `Companion`).
@@ -255,6 +265,8 @@ fn find_in(d: &Decl, outer: Option<(&str, &str)>, own: bool, out: &mut Vec<Class
                     type_params: c.type_params.iter().map(|t| t.name.name.clone()).collect(),
                     inner: if c.is_inner() { outer.map(|(_, r)| r.to_string()) } else { None },
                     fun_interface: c.kind == ClassKind::FunInterface,
+                    open: format!("{rust}Open"),
+                    lifted: Vec::new(),
                 },
                 ast: ClassAst::Class(c.clone()),
                 outer: outer.map(|(_, r)| r.to_string()),
@@ -286,6 +298,8 @@ fn find_in(d: &Decl, outer: Option<(&str, &str)>, own: bool, out: &mut Vec<Class
                     type_params: Vec::new(),
                     inner: None,
                     fun_interface: false,
+                    open: format!("{rust}Open"),
+                    lifted: Vec::new(),
                 },
                 ast: ClassAst::Object({
                     // ((stage 16) its member extension properties: `ext_property`)
@@ -616,6 +630,11 @@ impl Gen<'_, '_> {
         self.classes.classes.get(rust)
     }
 
+    /// The user's class whose open trait (`UserClass::open`, `PlateOpen`) has this Rust name.
+    pub(crate) fn user_class_of_open(&self, rust: &str) -> Option<&UserClass> {
+        self.classes.classes.values().find(|c| c.open == rust && c.members_trait().is_some())
+    }
+
     /// The user's type an expression names, if it is a type's name (`Tally`, `Catalog.Defaults`).
     pub(crate) fn user_type_expr(&self, e: &Expr) -> Option<UserClass> {
         match &e.kind {
@@ -941,6 +960,17 @@ impl Gen<'_, '_> {
         let mut theirs = Vec::new();
         find_classes(module, false, &mut theirs);
         decls.extend(theirs.into_iter().filter(|d| !own_names.contains(&d.info.rust)));
+        // ((stage 16 K6) a members trait named as another type — `sealed interface Filter { object Open : Filter }`'s
+        // `FilterOpen` — takes another name: the type keeps Kotlin's)
+        let taken: std::collections::HashSet<String> = decls.iter().map(|d| d.info.rust.clone()).collect();
+        for d in &mut decls {
+            let mut n = 1;
+            while taken.contains(&d.info.open) {
+                d.info.open =
+                    format!("{}OpenMembers{}", d.info.rust, if n == 1 { String::new() } else { n.to_string() });
+                n += 1;
+            }
+        }
         for d in own.iter().chain(module) {
             if let Decl::TypeAlias(a) = d {
                 self.classes.aliases.entry(a.name.name.clone()).or_insert_with(|| (**a).clone());
@@ -1055,6 +1085,10 @@ impl Gen<'_, '_> {
     /// anonymous one) is one too, when it uses none of the function's locals (else it stays an object expression,
     /// its value its supertype's).
     fn find_locals(&mut self, own: &[&Decl], out: &mut Vec<ClassDecl>) {
+        // ((stage 16 K6) the type parameters each place that may declare local classes sees, by its key)
+        for d in own {
+            generic_scopes(d, &[], &mut self.classes.generic_scopes);
+        }
         // (what declares local classes: its name (theirs' prefix), its place (their key), the local declarations)
         let mut hosts: Vec<(String, usize, Vec<Decl>)> = Vec::new();
         for d in own {
@@ -1208,6 +1242,20 @@ impl Gen<'_, '_> {
             prefix = format!("{prefix}{n}");
         }
         let rename = |r: &mut String| *r = format!("{prefix}{r}");
+        // ((stage 16 K6) the type parameters around it, its own (an inner class of it gets them through it))
+        if let Some((params, constraints)) = self.classes.generic_scopes.get(&key).cloned()
+            && let ClassAst::Class(c) = &mut out[start].ast
+        {
+            let lifted: Vec<TypeParam> =
+                params.into_iter().filter(|p| !c.type_params.iter().any(|q| q.name.name == p.name.name)).collect();
+            if !lifted.is_empty() {
+                let names: Vec<String> = lifted.iter().map(|p| p.name.name.clone()).collect();
+                c.constraints.extend(constraints.into_iter().filter(|k| names.contains(&k.name.name)));
+                c.type_params.splice(0..0, lifted);
+                out[start].info.type_params.splice(0..0, names.iter().cloned());
+                out[start].info.lifted = names;
+            }
+        }
         for c in &mut out[start..] {
             rename(&mut c.info.rust);
             // ((stage 16 K3) what a local class holds is as private as it: its function's)
@@ -3339,6 +3387,18 @@ impl Gen<'_, '_> {
                 _ => quote!(),
             },
         };
+        // ((stage 16 K6) its class's type parameters and its own, which an object expression in its body takes)
+        let saved_generics = std::mem::take(&mut self.outer_generics);
+        let owner = self.decl_of(&cx.owner).or_else(|| {
+            self.classes.decls.iter().find(|d| d.info.members_trait().as_deref() == Some(cx.owner.as_str())).cloned()
+        });
+        if let Some(d) = owner {
+            self.outer_generics = self.quiet(|g| g.class_type_params(&d, true, span));
+        }
+        if !f.type_params.is_empty() {
+            let bounded = self.quiet(|g| g.fn_type_params(f, span));
+            self.outer_generics.extend(f.type_params.iter().map(|p| p.name.name.clone()).zip(bounded));
+        }
         let body = match (&f.body, given) {
             (_, Some(g)) => g,
             (Some(FunctionBody::Block(b)), None) => self.fn_block(b, unit),
@@ -3356,6 +3416,7 @@ impl Gen<'_, '_> {
                 quote!()
             }
         };
+        self.outer_generics = saved_generics;
         let kt = self.kt(span);
         let rt = respan(self.rt().clone(), span);
         let kz_types = self.types_arg(span);
@@ -5070,6 +5131,87 @@ fn entry_own_name(entry: &str, name: &str) -> String {
 /// (stage 16) What `d` has that may declare local classes — a function, an accessor, a class's (an object's) members,
 /// init blocks and constructors —, each with its name, its place and the declarations of its blocks (`stmt`'s
 /// `local_decls`).
+/// (stage 16 K6) The type parameters (and `where` bounds) each place of `d` that may declare local classes sees — a
+/// function's, its class's, the functions' and classes' it is local to —, by the key `local_hosts` gives the place.
+fn generic_scopes(d: &Decl, outer: &[TypeParam], out: &mut HashMap<usize, (Vec<TypeParam>, Vec<TypeConstraint>)>) {
+    fn with(outer: &[TypeParam], own: &[TypeParam]) -> Vec<TypeParam> {
+        let mut all: Vec<TypeParam> =
+            outer.iter().filter(|p| !own.iter().any(|q| q.name.name == p.name.name)).cloned().collect();
+        all.extend(own.iter().cloned());
+        all
+    }
+    fn insert(
+        out: &mut HashMap<usize, (Vec<TypeParam>, Vec<TypeConstraint>)>,
+        key: usize,
+        params: &[TypeParam],
+        constraints: &[TypeConstraint],
+    ) {
+        if !params.is_empty() {
+            out.insert(key, (params.to_vec(), constraints.to_vec()));
+        }
+    }
+    match d {
+        Decl::Function(f) => {
+            let params = with(outer, &f.type_params);
+            insert(out, f.loc.start.offset, &params, &f.constraints);
+            for l in super::stmt::body_local_decls(f.body.as_ref()) {
+                generic_scopes(&l, &params, out);
+            }
+        }
+        Decl::Property(p) => {
+            let params = with(outer, &p.type_params);
+            insert(out, p.loc.start.offset, &params, &p.constraints);
+            let mut decls = Vec::new();
+            for a in [&p.getter, &p.setter].into_iter().flatten() {
+                decls.extend(super::stmt::body_local_decls(a.body.as_ref()));
+            }
+            if let PropertyInit::Value(e) | PropertyInit::Delegate(e) = &p.init {
+                super::stmt::expr_local_decls(e, &mut decls);
+            }
+            for l in decls {
+                generic_scopes(&l, &params, out);
+            }
+        }
+        Decl::Class(_) | Decl::Object(_) => {
+            let (own, body, inner) = match d {
+                Decl::Class(c) => (c.type_params.as_slice(), &c.body, c.is_inner()),
+                Decl::Object(o) => (&[][..], &o.body, false),
+                _ => return,
+            };
+            let params = with(outer, own);
+            for m in &body.members {
+                match m {
+                    // (a nested class sees no type parameter of its outer class; an inner one does)
+                    Member::Decl(d @ (Decl::Class(_) | Decl::Object(_))) => {
+                        let nested_inner = matches!(d, Decl::Class(c) if c.is_inner()) || inner;
+                        generic_scopes(d, if nested_inner { &params } else { &[] }, out);
+                    }
+                    Member::Decl(d) => generic_scopes(d, &params, out),
+                    Member::Init(b) => {
+                        insert(out, b.loc.start.offset, &params, &[]);
+                        let mut decls = Vec::new();
+                        super::stmt::local_decls(b, &mut decls);
+                        for l in decls {
+                            generic_scopes(&l, &params, out);
+                        }
+                    }
+                    Member::Constructor(c) => {
+                        insert(out, c.loc.start.offset, &params, &[]);
+                        let mut decls = Vec::new();
+                        if let Some(b) = &c.body {
+                            super::stmt::local_decls(b, &mut decls);
+                        }
+                        for l in decls {
+                            generic_scopes(&l, &params, out);
+                        }
+                    }
+                }
+            }
+        }
+        Decl::TypeAlias(_) | Decl::Failed { .. } => {}
+    }
+}
+
 fn local_hosts(d: &Decl, hosts: &mut Vec<(String, usize, Vec<Decl>)>) {
     let mut push = |name: String, key: usize, decls: Vec<Decl>| {
         if !decls.is_empty() {
