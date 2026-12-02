@@ -1235,6 +1235,10 @@ fn tooltip_states_show_for_a_while_or_until_dismissed() {
     // rememberTooltipState: not persistent by default — 1.5 s shown from code; persistent: until dismissed or a
     // press outside. TooltipState(): persistent by default. One shown at a time through the global mutex; a mutex
     // of their own shows both.
+    let made = TooltipState();
+    assert!(!made.is_visible() && made.is_persistent());
+    let shown = named_args!(TooltipState(initial_is_visible = true, is_persistent = false));
+    assert!(shown.is_visible() && !shown.is_persistent());
     let states: Rc<RefCell<Vec<Rc<dyn TooltipState>>>> = Rc::default();
     let own = MutatorMutex::new();
     let st = states.clone();
@@ -1247,7 +1251,7 @@ fn tooltip_states_show_for_a_while_or_until_dismissed() {
                     let made = vec![
                         remember_tooltip_state(),
                         remember_tooltip_state(is_persistent = true),
-                        remember(|| TooltipState(false, true, MutatorMutex::new())),
+                        remember(|| TooltipState(mutator_mutex = MutatorMutex::new())),
                         remember_tooltip_state(mutator_mutex = own.clone()),
                     ];
                     *st.borrow_mut() = made.clone();

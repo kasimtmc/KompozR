@@ -505,11 +505,11 @@ impl dyn BottomAppBarState {
                 vec![it.height_offset_limit().save(), it.height_offset().save(), it.content_offset().save()]
             },
             |saved: &[SavedValue]| {
-                Some(BottomAppBarState(
+                Some(named_args!(BottomAppBarState(
                     f32::restore(saved.first()?)?,
                     f32::restore(saved.get(1)?)?,
                     f32::restore(saved.get(2)?)?,
-                ))
+                )))
             },
         )
     }
@@ -527,16 +527,16 @@ impl fmt::Debug for dyn BottomAppBarState {
     }
 }
 
-/// A bottom app bar state of the given limit and offsets (Compose's function `BottomAppBarState(…)`): in
-/// composition, rather [`remember_bottom_app_bar_state`]. (1.6 gave its parameters that function's defaults —
-/// `-Float.MAX_VALUE`, 0, 0 —; a function named as a trait can't take defaults here: `#[named]` needs the type
-/// namespace the trait holds, so they are written.)
+/// A bottom app bar state of the given limit and offsets (Compose's function `BottomAppBarState(…)`, 1.6's defaults:
+/// no limit, nothing gone or scrolled): in composition, rather [`remember_bottom_app_bar_state`]. Named as the trait,
+/// its builder is the trait object's (`#[named(dyn)]`).
 ///
 /// Kotlin: `BottomAppBarState(initialHeightOffsetLimit: Float = -Float.MAX_VALUE, initialHeightOffset: Float = 0f, initialContentOffset: Float = 0f): BottomAppBarState`
+#[named(dyn)]
 pub fn BottomAppBarState(
-    initial_height_offset_limit: f32,
-    initial_height_offset: f32,
-    initial_content_offset: f32,
+    #[default(-f32::MAX)] initial_height_offset_limit: f32,
+    #[default(0.0)] initial_height_offset: f32,
+    #[default(0.0)] initial_content_offset: f32,
 ) -> Rc<dyn BottomAppBarState> {
     Rc::new(BottomAppBarStateImpl::new(initial_height_offset_limit, initial_height_offset, initial_content_offset))
 }

@@ -69,6 +69,9 @@ pub(crate) struct Known {
     methods: HashMap<String, Vec<Shape>>,
     /// The API's supertypes of each type (the index's `super` lines).
     supers: HashMap<String, Vec<String>>,
+    /// The `#[named(dyn)]` functions: named as the trait they make objects of, their builders the trait object's
+    /// (`<dyn BottomAppBarState>::__kz_builder()`), and how many type arguments the trait takes.
+    of_trait_objects: HashMap<String, usize>,
 }
 
 impl Known {
@@ -84,6 +87,9 @@ impl Known {
             }
             let owner = (e.kind == Kind::Method).then(|| owner_of(&e.owner));
             known.add(e.kind, &e.name, e.defaults.clone(), e.has_memoized(), owner);
+            if let Some(args) = e.trait_object_args() {
+                known.of_trait_objects.insert(e.name.clone(), args);
+            }
         }
         Ok(known)
     }
@@ -101,10 +107,16 @@ impl Known {
     }
 
     /// The `#[named(type)]` functions a caller names (`types(Note(rrd), …)`: the Kotlin syntax's classes of another
-    /// block or file of the crate, which the API index doesn't list): their builders reached through their types.
+    /// block or file of the crate, which the API index doesn't list): their builders reached through their types;
+    /// `dyn Name(d)` (`dyn Name<_>(d)` for a generic interface) a `#[named(dyn)]` one's (a Kotlin function named as
+    /// an interface), through the trait's object.
     pub(crate) fn add_types(&mut self, types: &[TypeFn]) {
         for t in types {
-            self.add(Kind::Fn, &t.name.to_string(), t.defaults.clone(), false, None);
+            let name = t.name.to_string();
+            self.add(Kind::Fn, &name, t.defaults.clone(), false, None);
+            if let Some(args) = t.trait_object_args {
+                self.of_trait_objects.insert(name, args);
+            }
         }
     }
 
@@ -161,6 +173,12 @@ impl Known {
             .get(name)
             .is_some_and(|s| s.iter().any(|s| s.kind == Kind::Fn) && !s.iter().any(|s| s.kind == Kind::Kompozable))
     }
+
+    /// Whether the plain function `name`'s builder is reached through the object of the trait of its name
+    /// (`#[named(dyn)]`: `<dyn Name>::__kz_builder()`), and then how many type arguments the trait takes.
+    pub(crate) fn trait_object_args(&self, name: &str) -> Option<usize> {
+        self.of_trait_objects.get(name).copied()
+    }
 }
 
 /// What `add_items_in_*` walks with.
@@ -176,7 +194,11 @@ impl<'ast> Visit<'ast> for Items<'_> {
             None
         };
         if let Some(kind) = kind {
-            self.0.add(kind, &f.sig.ident.to_string(), defaults(&f.sig), has_memoized(&f.sig), None);
+            let name = f.sig.ident.to_string();
+            self.0.add(kind, &name, defaults(&f.sig), has_memoized(&f.sig), None);
+            if kind == Kind::Fn && named_dyn(&f.attrs) {
+                self.0.of_trait_objects.insert(name, crate::trait_object_args(&f.sig));
+            }
         }
         visit::visit_item_fn(self, f);
     }
@@ -239,6 +261,14 @@ fn named_trait_name(attrs: &[Attribute]) -> Option<String> {
     rest.split_whitespace().next().map(|s| s.trim_matches(|c: char| !c.is_alphanumeric() && c != '_').to_string())
 }
 
+/// Whether `attrs` hold `#[named(dyn)]`.
+fn named_dyn(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|a| {
+        a.path().segments.last().is_some_and(|s| s.ident == "named")
+            && a.meta.require_list().is_ok_and(|l| l.tokens.to_string().trim() == "dyn")
+    })
+}
+
 /// Whether `attrs` hold `#[name]` or `#[name(…)]` (by the path's last segment: `#[kompoz_runtime::named]` too).
 fn has_attr(attrs: &[Attribute], name: &str) -> bool {
     attrs.iter().any(|a| a.path().segments.last().is_some_and(|s| s.ident == name))
@@ -264,15 +294,32 @@ fn has_memoized(sig: &Signature) -> bool {
 }
 
 /// A `#[named(type)]` function a caller names, and which of its parameters have a default: `Note(rrd)` (`r` one
-/// without, `d` one with, as the index's letters; `Note()` none).
+/// without, `d` one with, as the index's letters; `Note()` none), or a `#[named(dyn)]` one (`dyn Greeter(d)`, of a
+/// generic trait `dyn Source<_>(rd)`).
 pub(crate) struct TypeFn {
     pub name: Ident,
     pub defaults: Vec<bool>,
+    /// A `#[named(dyn)]` one's: how many type arguments its trait takes.
+    pub trait_object_args: Option<usize>,
 }
 
 impl syn::parse::Parse for TypeFn {
     fn parse(input: syn::parse::ParseStream) -> Result<Self> {
+        let of_trait_object = input.parse::<Option<Token![dyn]>>()?.is_some();
         let name: Ident = input.parse()?;
+        let mut args = 0;
+        if of_trait_object && input.peek(Token![<]) {
+            input.parse::<Token![<]>()?;
+            loop {
+                input.parse::<Token![_]>()?;
+                args += 1;
+                if input.parse::<Option<Token![,]>>()?.is_none() {
+                    break;
+                }
+            }
+            input.parse::<Token![>]>()?;
+        }
+        let trait_object_args = of_trait_object.then_some(args);
         let inner;
         parenthesized!(inner in input);
         let defaults = if inner.is_empty() {
@@ -285,7 +332,7 @@ impl syn::parse::Parse for TypeFn {
             }
             text.chars().map(|c| c == 'd').collect()
         };
-        Ok(TypeFn { name, defaults })
+        Ok(TypeFn { name, defaults, trait_object_args })
     }
 }
 

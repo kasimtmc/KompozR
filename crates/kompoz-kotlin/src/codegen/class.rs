@@ -749,7 +749,54 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> #name(#l))
             });
         }
+        // ((stage 16 MD) the file's PascalCase functions with defaults that aren't composables — Kotlin's factory
+        // functions, `fun Greeter(name: String = "Bo"): Greeter` —: their builders reached through their types too,
+        // a function named as an interface through the trait's object, `dyn Greeter(d)`)
+        let mut fns: Vec<(&String, &super::resolve::FileFn)> = self
+            .file
+            .functions
+            .iter()
+            .flat_map(|(k, fs)| fs.iter().map(move |f| (k, f)))
+            .filter(|(_, f)| f.receiver.is_none() && f.builder && !f.kompozable && is_pascal(&f.rust))
+            .filter(|(_, f)| {
+                !self.classes.decls.iter().any(|d| d.info.rust == f.rust && !matches!(d.info.shape, Shape::Interface))
+            })
+            .collect();
+        fns.sort_by(|a, b| a.1.rust.cmp(&b.1.rust));
+        for (_, f) in fns {
+            let letters: String =
+                f.params.iter().map(|p| if p.default == super::resolve::PDefault::None { 'r' } else { 'd' }).collect();
+            let name = proc_macro2::Ident::new(&f.rust, span);
+            let open = match self.interface_named(&f.rust) {
+                Some(0) => quote_spanned!(span=> dyn),
+                Some(n) => {
+                    let holes = (0..n).map(|_| quote_spanned!(span=> _));
+                    out.push(if letters.is_empty() {
+                        quote_spanned!(span=> dyn #name<#(#holes),*>())
+                    } else {
+                        let l = proc_macro2::Ident::new(&letters, span);
+                        quote_spanned!(span=> dyn #name<#(#holes),*>(#l))
+                    });
+                    continue;
+                }
+                None => quote!(),
+            };
+            out.push(if letters.is_empty() {
+                quote_spanned!(span=> #open #name())
+            } else {
+                let l = proc_macro2::Ident::new(&letters, span);
+                quote_spanned!(span=> #open #name(#l))
+            });
+        }
         if out.is_empty() { None } else { Some(quote_spanned!(span=> types(#(#out),*))) }
+    }
+
+    /// The user's interface (a trait, not a sealed one's enum) a function of Rust name `rust` is named as — Kotlin's
+    /// factory function of it, `fun Greeter(…): Greeter` —, and how many type parameters it has.
+    pub(crate) fn interface_named(&self, rust: &str) -> Option<usize> {
+        use super::hierarchy::Inherit;
+        let c = self.classes.classes.get(rust)?;
+        (c.shape == Shape::Interface && c.inherit != Inherit::Sealed).then_some(c.type_params.len())
     }
 
     /// `types(…),` opening a `named_args!`, `kompozable_block!` (none without the user's classes).
@@ -4877,21 +4924,33 @@ pub(crate) fn trim_types(ts: TokenStream) -> TokenStream {
             }
         }
     }
-    /// `types(A(r), B(rd))` kept to the entries `used` names.
+    /// `types(A(r), B(rd), dyn C<_, _>(d))` kept to the entries `used` names.
     fn filtered(list: &Group, used: &HashSet<String>) -> Option<TokenTree> {
         let mut kept = Vec::new();
         let mut entry: Vec<TokenTree> = Vec::new();
         let flush = |entry: &mut Vec<TokenTree>, kept: &mut Vec<TokenStream>| {
-            if let Some(TokenTree::Ident(i)) = entry.first()
+            // (an entry's name: after the `dyn` of a function named as its interface)
+            let name = entry.iter().find(|t| !matches!(t, TokenTree::Ident(i) if i == "dyn"));
+            if let Some(TokenTree::Ident(i)) = name
                 && used.contains(&i.to_string())
             {
                 kept.push(entry.iter().cloned().collect());
             }
             entry.clear();
         };
+        // (the commas between a generic interface's `<_, _>` aren't the list's)
+        let mut angles = 0usize;
         for t in list.stream() {
             match &t {
-                TokenTree::Punct(p) if p.as_char() == ',' => flush(&mut entry, &mut kept),
+                TokenTree::Punct(p) if p.as_char() == ',' && angles == 0 => flush(&mut entry, &mut kept),
+                TokenTree::Punct(p) if p.as_char() == '<' => {
+                    angles += 1;
+                    entry.push(t);
+                }
+                TokenTree::Punct(p) if p.as_char() == '>' => {
+                    angles = angles.saturating_sub(1);
+                    entry.push(t);
+                }
                 _ => entry.push(t),
             }
         }

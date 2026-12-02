@@ -462,7 +462,7 @@ fn date_range_picker_picks_a_range() {
 fn date_picker_states_keep_to_their_years_and_save() {
     set_today_for_tests(Some(|| (2026, 8, 4)));
     let en = CalendarLocale::for_language_tag("en-US");
-    let st = named_args!(date_picker_state(en.clone(), initial_selected_date_millis = Some(millis(1850, 1, 1))));
+    let st = named_args!(DatePickerState(en.clone(), initial_selected_date_millis = Some(millis(1850, 1, 1))));
     assert_eq!(st.selected_date_millis(), None);
     assert_eq!(st.displayed_month_millis(), millis(2026, 8, 1)); // out of the years: today's month
     st.set_selected_date_millis(Some(millis(2030, 2, 3) + 5 * 3_600_000)); // the day's midnight
@@ -504,7 +504,7 @@ fn date_picker_states_keep_to_their_years_and_save() {
     assert_eq!(restored.selected_date_millis(), Some(millis(2026, 8, 17)));
     assert_eq!((restored.year_range(), restored.display_mode()), (2000..=2050, DisplayMode::Input));
     // The range state's saver too.
-    let range = named_args!(date_range_picker_state(
+    let range = named_args!(DateRangePickerState(
         en,
         initial_selected_start_date_millis = Some(millis(2026, 8, 20)),
         initial_selected_end_date_millis = Some(millis(2026, 8, 10)),

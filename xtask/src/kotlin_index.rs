@@ -397,6 +397,41 @@ fn named_trait(attrs: &[Attribute]) -> Option<Option<String>> {
     Some(tokens.next().map(|t| t.to_string()))
 }
 
+/// How many type arguments the trait `name` takes where a type names its object (`Rc<dyn Source<T>>`: one), as
+/// kompoz-macros reads a `#[named(dyn)]` function's output.
+fn trait_object_args(t: &Type, name: &syn::Ident) -> Option<usize> {
+    let count = |s: &syn::PathSegment| match &s.arguments {
+        syn::PathArguments::AngleBracketed(a) => {
+            a.args.iter().filter(|g| matches!(g, syn::GenericArgument::Type(_))).count()
+        }
+        _ => 0,
+    };
+    match t {
+        Type::Path(p) => p.path.segments.iter().find_map(|s| match &s.arguments {
+            syn::PathArguments::AngleBracketed(a) => a.args.iter().find_map(|g| match g {
+                syn::GenericArgument::Type(t) => trait_object_args(t, name),
+                _ => None,
+            }),
+            _ => None,
+        }),
+        Type::TraitObject(o) => o.bounds.iter().find_map(|b| match b {
+            syn::TypeParamBound::Trait(t) => t.path.segments.last().filter(|s| s.ident == *name).map(count),
+            _ => None,
+        }),
+        Type::Reference(r) => trait_object_args(&r.elem, name),
+        Type::Paren(p) => trait_object_args(&p.elem, name),
+        Type::Group(g) => trait_object_args(&g.elem, name),
+        _ => None,
+    }
+}
+
+/// Whether `attrs` hold `#[named(dyn)]`.
+fn named_dyn(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|a| {
+        attr_name(a) == "named" && matches!(&a.meta, syn::Meta::List(l) if l.tokens.to_string().trim() == "dyn")
+    })
+}
+
 /// Whether a parameter has a `#[default(…)]`, and its expression as text.
 fn param_default(attrs: &[Attribute]) -> Option<String> {
     let a = attrs.iter().find(|a| a.path().is_ident("default"))?;
@@ -615,13 +650,26 @@ impl ApiVisitor<'_> {
         } else {
             return;
         };
+        let name = unraw(&sig.ident);
+        // (a `#[named(dyn)]` function, named as the trait it makes objects of: its builder the trait object's)
+        let owner = if kind == EntryKind::Fn && named_dyn(attrs) {
+            // (a generic trait's arguments: `dyn Source<_>`, what its callers write)
+            let args = match &sig.output {
+                syn::ReturnType::Type(_, t) => trait_object_args(t, &sig.ident).unwrap_or(0),
+                syn::ReturnType::Default => 0,
+            };
+            let holes = if args == 0 { String::new() } else { format!("<{}>", vec!["_"; args].join(",")) };
+            format!("{} dyn {name}{holes}", self.file)
+        } else {
+            self.file.clone()
+        };
         self.out.push(Entry {
             scope: self.scope.clone(),
             kind,
-            name: unraw(&sig.ident),
+            name,
             defaults: defaults_of(sig),
             memoized: memoized_of(sig),
-            owner: self.file.clone(),
+            owner,
         });
     }
 }
@@ -2577,6 +2625,37 @@ mod tests {
         assert_eq!(overloads[1].params[3].default, Some((true, "1f".to_string())));
         let pad = find("padStart");
         assert_eq!((pad.via.as_str(), pad.params[1].default.clone()), ("KtStr", Some((true, "' '".to_string()))));
+    }
+
+    #[test]
+    fn a_function_named_as_its_trait_is_indexed_with_the_trait_object() {
+        let file: syn::File = syn::parse_str(
+            r#"
+            pub trait TooltipState {}
+            #[named(dyn)]
+            pub fn TooltipState(#[default(false)] initial_is_visible: bool) -> Rc<dyn TooltipState> { todo() }
+            #[named(type)]
+            pub fn TextStyle(#[default(None)] color: Option<Color>) -> TextStyle { todo() }
+            pub trait Source<T> {}
+            #[named(dyn)]
+            pub fn Source<T: Clone>(value: T, #[default(1)] times: i32) -> Box<dyn Source<T>> { todo() }
+            "#,
+        )
+        .unwrap();
+        let mut entries = Vec::new();
+        let mut v = ApiVisitor { scope: &Scope::All, file: "crates/m3/src/tooltip.rs".into(), out: &mut entries };
+        syn::visit::Visit::visit_file(&mut v, &file);
+        let owners: Vec<(&str, &str, bool)> =
+            entries.iter().map(|e| (e.name.as_str(), e.owner.as_str(), e.of_trait_object())).collect();
+        assert_eq!(
+            owners,
+            [
+                ("TooltipState", "crates/m3/src/tooltip.rs dyn TooltipState", true),
+                ("TextStyle", "crates/m3/src/tooltip.rs", false),
+                ("Source", "crates/m3/src/tooltip.rs dyn Source<_>", true)
+            ]
+        );
+        assert_eq!(entries[2].trait_object_args(), Some(1));
     }
 
     #[test]

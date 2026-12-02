@@ -1010,26 +1010,19 @@ fn is_valid_hour<S: TimePickerState + ?Sized>(state: &S, hour: i32) -> bool {
     }
 }
 
-/// A time picker state, `initial_hour`:`initial_minute` on a 24-hour clock or not, picking the hour at first, not
-/// remembered (Compose's experimental factory `TimePickerState(initialHour, initialMinute, is24Hour)`, which 1.6
-/// keeps hidden for binary compatibility: its `initialSelection` overload's default). Panics (Compose's `require`)
-/// unless the hour is 0..=23 and the minute 0..=59.
+/// A time picker state, `initial_hour`:`initial_minute` on a 24-hour clock or not, picking `initial_selection` (the
+/// hour unless told) at first, not remembered (Compose's experimental factory `TimePickerState(initialHour,
+/// initialMinute, is24Hour, initialSelection = TimePickerSelectionMode.Hour)`, 1.6's; the overload without
+/// `initialSelection` it hides for binary compatibility is this one's default). Panics (Compose's `require`) unless
+/// the hour is 0..=23 and the minute 0..=59. Named as the trait, its builder is the trait object's (`#[named(dyn)]`).
 ///
-/// Kotlin: `TimePickerState(initialHour: Int, initialMinute: Int, is24Hour: Boolean): TimePickerState`
-pub fn TimePickerState(initial_hour: i32, initial_minute: i32, is_24_hour: bool) -> Rc<dyn TimePickerState> {
-    TimePickerStateWithSelection(initial_hour, initial_minute, is_24_hour, TimePickerSelectionMode::Hour)
-}
-
-/// A time picker state, `initial_hour`:`initial_minute` on a 24-hour clock or not, picking `initial_selection`
-/// at first, not remembered (Compose's experimental factory `TimePickerState(initialHour, initialMinute, is24Hour,
-/// initialSelection)`, new in 1.6). Panics (Compose's `require`) unless the hour is 0..=23 and the minute 0..=59.
-///
-/// Kotlin: `TimePickerState(initialHour: Int, initialMinute: Int, is24Hour: Boolean, initialSelection: TimePickerSelectionMode): TimePickerState`
-pub fn TimePickerStateWithSelection(
+/// Kotlin: `TimePickerState(initialHour: Int, initialMinute: Int, is24Hour: Boolean, initialSelection: TimePickerSelectionMode = TimePickerSelectionMode.Hour): TimePickerState`
+#[named(dyn)]
+pub fn TimePickerState(
     initial_hour: i32,
     initial_minute: i32,
     is_24_hour: bool,
-    initial_selection: TimePickerSelectionMode,
+    #[default(TimePickerSelectionMode::Hour)] initial_selection: TimePickerSelectionMode,
 ) -> Rc<dyn TimePickerState> {
     Rc::new(TimePickerStateImpl::new(initial_hour, initial_minute, is_24_hour, initial_selection))
 }

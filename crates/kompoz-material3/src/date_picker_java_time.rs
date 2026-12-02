@@ -10,9 +10,9 @@ use kompoz_runtime::{kompozable, named, named_args};
 
 use crate::calendar_locale::CalendarLocale;
 use crate::date_picker::{
-    DatePickerDefaults, DatePickerState, DisplayMode, SelectableDates, date_picker_state, remember_date_picker_state,
+    DatePickerDefaults, DatePickerState, DisplayMode, SelectableDates, remember_date_picker_state,
 };
-use crate::date_range_picker::{DateRangePickerState, date_range_picker_state, remember_date_range_picker_state};
+use crate::date_range_picker::{DateRangePickerState, remember_date_range_picker_state};
 use crate::internal::calendar_model::MillisecondsIn24Hours;
 
 /// A [`DatePickerState`] of a [`LocalDate`] remembered and saved (Compose's JVM `rememberDatePickerState(
@@ -55,7 +55,7 @@ pub fn date_picker_state_of_date(
 ) -> Rc<dyn DatePickerState> {
     let initial_displayed_month =
         initial_displayed_month.unwrap_or_else(|| initial_selected_date.map(|date| date.year_month()));
-    named_args!(date_picker_state(
+    named_args!(DatePickerState(
         locale,
         initial_selected_date_millis = initial_selected_date.map(get_local_date_millis_utc),
         initial_displayed_month_millis = Some(initial_displayed_month.map(get_year_month_millis_utc)),
@@ -108,7 +108,7 @@ pub fn date_range_picker_state_of_dates(
 ) -> Rc<dyn DateRangePickerState> {
     let initial_displayed_month =
         initial_displayed_month.unwrap_or_else(|| initial_selected_start_date.map(|date| date.year_month()));
-    named_args!(date_range_picker_state(
+    named_args!(DateRangePickerState(
         locale,
         initial_selected_start_date_millis = initial_selected_start_date.map(get_local_date_millis_utc),
         initial_selected_end_date_millis = initial_selected_end_date.map(get_local_date_millis_utc),

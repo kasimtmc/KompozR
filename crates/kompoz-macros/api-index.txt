@@ -152,6 +152,7 @@ kompoz-material3-adaptive/samples kompozable BasicScreen rrrdr crates/kompoz-mat
 * kompozable BasicTextFieldValue rrddddddddddddddd crates/kompoz-foundation/src/text/basic_text_field.rs
 * kompozable BasicTooltipBox rrrdddddr crates/kompoz-material3/src/internal/basic_tooltip.rs
 * kompozable BasicTooltipBox rrrddddr crates/kompoz-foundation/src/basic_tooltip.rs
+* fn BasicTooltipState ddd crates/kompoz-foundation/src/basic_tooltip.rs dyn BasicTooltipState
 * super BasicTooltipState - KtClassOf
 * super BasicTooltipStateImpl - BasicTooltipState
 * super BasicTooltipStateImpl - TooltipState
@@ -176,6 +177,7 @@ kompoz-material3-adaptive/samples kompozable BasicScreen rrrdr crates/kompoz-mat
 * kompozable BottomAppBar rdddddddd crates/kompoz-material3/src/bottom_app_bar.rs
 * kompozable BottomAppBarLayout rrrrrrrrrr crates/kompoz-material3/src/bottom_app_bar.rs
 * super BottomAppBarScrollBehavior - KtClassOf
+* fn BottomAppBarState ddd crates/kompoz-material3/src/bottom_app_bar.rs dyn BottomAppBarState
 * super BottomAppBarState - KtClassOf
 * super BottomAppBarStateImpl - BottomAppBarState
 * kompozable BottomAppBarWithContent dddddddr crates/kompoz-material3/src/bottom_app_bar.rs
@@ -499,6 +501,7 @@ kompoz-material3/date_picker kompozable DatePickerDialogSample - crates/kompoz-m
 * kompozable DatePickerHeader rrrrrr crates/kompoz-material3/src/date_picker.rs
 * method DatePickerHeadline rrrdd crates/kompoz-material3/src/date_picker.rs DatePickerDefaults
 kompoz-material3/date_picker kompozable DatePickerSample - crates/kompoz-material3/tests/date_picker.rs
+* fn DatePickerState rddddd crates/kompoz-material3/src/date_picker.rs dyn DatePickerState
 * super DatePickerState - KtClassOf
 * super DatePickerStateImpl - DatePickerState
 * method DatePickerTitle rdd crates/kompoz-material3/src/date_picker.rs DatePickerDefaults
@@ -510,6 +513,7 @@ kompoz-material3/date_picker kompozable DateRangePickerApi26Sample - crates/komp
 * method DateRangePickerHeadline rrrrdd crates/kompoz-material3/src/date_range_picker.rs DateRangePickerDefaults
 * kompozable DateRangePickerHeadlineImpl rrrrrrrrrrrr crates/kompoz-material3/src/date_range_picker.rs
 kompoz-material3/date_picker kompozable DateRangePickerSample - crates/kompoz-material3/tests/date_picker.rs
+* fn DateRangePickerState rdddddd crates/kompoz-material3/src/date_range_picker.rs dyn DateRangePickerState
 * super DateRangePickerState - KtClassOf
 * super DateRangePickerStateImpl - DateRangePickerState
 * method DateRangePickerTitle rdd crates/kompoz-material3/src/date_range_picker.rs DateRangePickerDefaults
@@ -1984,6 +1988,7 @@ kompoz/named_forms kompozable RustSegmentedForms rr crates/kompoz/tests/named_fo
 kompoz/named_forms kompozable RustSharedForms r crates/kompoz/tests/named_forms.rs
 kompoz/named_forms kompozable RustShellSnackbars rr crates/kompoz/tests/named_forms.rs
 kompoz/named_forms kompozable RustSliding r crates/kompoz/tests/named_forms.rs
+kompoz/named_forms kompozable RustStateFactories - crates/kompoz/tests/named_forms.rs
 kompoz/named_forms kompozable RustTabsAndFabMenu r crates/kompoz/tests/named_forms.rs
 kompoz/named_forms kompozable RustTextStyles - crates/kompoz/tests/named_forms.rs
 kompoz-material3/bottom_app_bars kompozable SampleButtons - crates/kompoz-material3/tests/bottom_app_bars.rs
@@ -2265,6 +2270,7 @@ kompoz/kotlin_ported fn Size2 dd crates/kompoz/tests/kotlin_ported.rs
 * super SizeNode - LayoutModifierNode
 * super SizeNode - ModifierNode
 * super SizeScopeExt - SizeScope
+* fn SizeTransform dd crates/kompoz-animation/src/animated_content.rs dyn SizeTransform
 * super SizeTransform - KtClassOf
 * super SizeTransformImpl - SizeTransform
 * kompozable SizedExtendedFloatingActionButton rrrrrrrrrrrrrrrr crates/kompoz-material3/src/floating_action_button.rs
@@ -2303,6 +2309,7 @@ kompoz-runtime/macros kompozable Slotted rdd crates/kompoz-runtime/tests/macros.
 * super SnapshotStateMap - Saveable
 * super SoftKeyboardInterceptionElement - ModifierNodeElement
 * super SoftKeyboardInterceptionModifierNode - KtClassOf
+kompoz-runtime/macros fn Source rd crates/kompoz-runtime/tests/macros.rs dyn Source<_>
 * kompozable Spacer r crates/kompoz-foundation/src/layout/spacer.rs
 * super SpacerMeasurePolicy - MeasurePolicy
 * fn SpanStyle dddddddddddddddddd crates/kompoz-text/src/span_style.rs
@@ -2598,6 +2605,7 @@ kompoz-material3/lists kompozable ThreeLineListItemWithOverlineAndSupporting - c
 * super ThumbElement - ModifierNodeElement
 * super ThumbNode - LayoutModifierNode
 * super ThumbNode - ModifierNode
+kompoz-runtime/macros fn Ticker dd crates/kompoz-runtime/tests/macros.rs dyn Ticker
 * kompozable TimeInput rdd crates/kompoz-material3/src/time_picker.rs
 * kompozable TimeInputImpl rrrrr crates/kompoz-material3/src/time_picker.rs
 * super TimeInputTransformation - TransformInput
@@ -2608,6 +2616,7 @@ kompoz-material3/lists kompozable ThreeLineListItemWithOverlineAndSupporting - c
 * kompozable TimePickerDialogTitle rr crates/kompoz-material3/src/time_picker_dialog.rs
 * kompozable TimePickerDisplayModeToggle rrrr crates/kompoz-material3/src/time_picker_dialog.rs
 * kompozable TimePickerImpl rrrrr crates/kompoz-material3/src/time_picker.rs
+* fn TimePickerState rrrd crates/kompoz-material3/src/time_picker.rs dyn TimePickerState
 * super TimePickerState - KtClassOf
 * super TimePickerStateExt - TimePickerState
 * super TimePickerStateImpl - TimePickerState
@@ -2651,6 +2660,7 @@ kompoz-material3/top_app_bars kompozable TooltipIconButton rrr crates/kompoz-mat
 * super TooltipPositionProviderImpl - PopupPositionProvider
 * super TooltipScope - DynTooltipScope
 * super TooltipScopeImpl - TooltipScope
+* fn TooltipState ddd crates/kompoz-material3/src/tooltip.rs dyn TooltipState
 * super TooltipState - KtClassOf
 * super TooltipStateImpl - TooltipState
 kompoz-material3/floating_toolbar kompozable Tooltipped r crates/kompoz-material3/tests/floating_toolbar.rs
@@ -2796,7 +2806,10 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * super ViewModel - KtClassOf
 * super ViewModelExtensions - ViewModel
 * super ViewModelProviderFactory - KtClassOf
+* fn ViewModelStoreOwner rddd crates/kompoz-lifecycle/src/viewmodel/store_provider.rs dyn ViewModelStoreOwner
 * super ViewModelStoreOwner - KtClassOf
+* fn ViewModelStoreOwner_of rrddd crates/kompoz-lifecycle/src/viewmodel/store_provider.rs
+* fn ViewModelStoreOwner_with rrrddd crates/kompoz-lifecycle/src/viewmodel/store_provider.rs
 * super VirtualLayoutNode - Node
 * super VisibleModifier - LayoutModifierNode
 * super VisibleModifier - ModifierNode
@@ -3130,9 +3143,7 @@ kompoz-runtime/macros method copy dddd crates/kompoz-runtime/tests/macros.rs Col
 * kompozable data_table_cell dr crates/kompoz-datatable/src/lib.rs
 * kompozable data_table_row ddr crates/kompoz-datatable/src/lib.rs
 * method date_formatter ddd crates/kompoz-material3/src/date_picker.rs DatePickerDefaults
-* fn date_picker_state rddddd crates/kompoz-material3/src/date_picker.rs
 * fn date_picker_state_of_date rrdddd crates/kompoz-material3/src/date_picker_java_time.rs
-* fn date_range_picker_state rdddddd crates/kompoz-material3/src/date_range_picker.rs
 * fn date_range_picker_state_of_dates rrrdddd crates/kompoz-material3/src/date_picker_java_time.rs
 * kompozable day_content_description rrrrr crates/kompoz-material3/src/date_picker.rs
 * method decorator rrrrrdddddddddddd crates/kompoz-material3/src/text_field_defaults.rs OutlinedTextFieldDefaults

@@ -17,7 +17,9 @@
 //! them to a type of another (Compose's extension functions: foundation's `Modifier.padding`). A function keeps its
 //! name for a plain call with the parameters it has without a default, callable anywhere (`TextStyle()`,
 //! `RoundedCornerShape(8.dp())`); its builder is reached through a type of its name: a hidden `struct Name {}`, or
-//! with `#[named(type)]` the type of that name it makes (`TextStyle`: an associated function of it). A
+//! with `#[named(type)]` the type of that name it makes (`TextStyle`: an associated function of it), with
+//! `#[named(dyn)]` the object of the trait of that name, for a function named as the trait it makes objects of
+//! (Compose's `BottomAppBarState(…)` making a `BottomAppBarState`: `<dyn BottomAppBarState>::__kz_builder()`). A
 //! `#[memoized]` parameter (of a function or a `#[named]` impl's method) is given to the body as a `Memoized`: the
 //! value and its identity as a memoized closure (what `Layout` keeps its measure policy by, a composition local's
 //! `provides_computed` its computation); a call of it goes through its builder, which gives that identity, whenever
@@ -120,7 +122,7 @@ impl syn::parse::Parse for Options {
 pub fn kompozable(attr: TokenStream, item: TokenStream) -> TokenStream {
     let options = parse_macro_input!(attr as Options);
     let f = parse_macro_input!(item as ItemFn);
-    expand_fn(f, Some(options), false).unwrap_or_else(|e| e.to_compile_error()).into()
+    expand_fn(f, Some(options), Host::Struct).unwrap_or_else(|e| e.to_compile_error()).into()
 }
 
 /// Compose's `@Preview`: the function shown on its own with this configuration (kompoz-preview's docs say what it
@@ -158,8 +160,9 @@ pub fn preview_dynamic_colors(attr: TokenStream, item: TokenStream) -> TokenStre
 pub fn named(attr: TokenStream, item: TokenStream) -> TokenStream {
     let option = if attr.is_empty() { None } else { Some(parse_macro_input!(attr as NamedOption)) };
     let out = match (parse_macro_input!(item as Item), option) {
-        (Item::Fn(f), None) => expand_fn(f, None, false),
-        (Item::Fn(f), Some(NamedOption::Type)) => expand_fn(f, None, true),
+        (Item::Fn(f), None) => expand_fn(f, None, Host::Struct),
+        (Item::Fn(f), Some(NamedOption::Type)) => expand_fn(f, None, Host::OwnType),
+        (Item::Fn(f), Some(NamedOption::Dyn)) => expand_fn(f, None, Host::TraitObject),
         (Item::Fn(f), Some(NamedOption::Trait(_))) => {
             Err(Error::new(f.sig.span(), "kompoz: #[named(trait …)] goes on an impl block"))
         }
@@ -167,6 +170,9 @@ pub fn named(attr: TokenStream, item: TokenStream) -> TokenStream {
         (Item::Impl(i), Some(NamedOption::Trait(t))) => expand_impl(i, Some(t)),
         (Item::Impl(i), Some(NamedOption::Type)) => {
             Err(Error::new(i.self_ty.span(), "kompoz: #[named(type)] goes on a function"))
+        }
+        (Item::Impl(i), Some(NamedOption::Dyn)) => {
+            Err(Error::new(i.self_ty.span(), "kompoz: #[named(dyn)] goes on a function"))
         }
         (other, _) => Err(Error::new(other.span(), "kompoz: #[named] goes on a function or an impl block")),
     };
@@ -177,6 +183,10 @@ pub fn named(attr: TokenStream, item: TokenStream) -> TokenStream {
 enum NamedOption {
     /// `#[named(type)]` on a function: its builder is an associated function of the type of its name.
     Type,
+    /// `#[named(dyn)]` on a function named as a trait (Compose's factory functions named as the interface they make:
+    /// `BottomAppBarState(…)`, `TooltipState(…)`): its builder is an associated function of the trait's object,
+    /// `<dyn Name>::__kz_builder()`, the type namespace being the trait's.
+    Dyn,
     /// `#[named(trait Name)]` on an impl.
     Trait(ExtensionTrait),
 }
@@ -189,6 +199,13 @@ impl syn::parse::Parse for NamedOption {
                 return Err(input.error("kompoz: #[named(type)] takes nothing else"));
             }
             return Ok(NamedOption::Type);
+        }
+        if input.peek(Token![dyn]) {
+            input.parse::<Token![dyn]>()?;
+            if !input.is_empty() {
+                return Err(input.error("kompoz: #[named(dyn)] takes nothing else"));
+            }
+            return Ok(NamedOption::Dyn);
         }
         Ok(NamedOption::Trait(input.parse()?))
     }
@@ -451,9 +468,21 @@ fn restartable_body(rt: &Ts, params: &[Param], body: &Block) -> Result<Ts> {
     })
 }
 
-/// `#[kompozable]` (`composable` holds its options) or `#[named]` (`None`; `own_type`: `#[named(type)]`) on a
+/// What hands out a plain function's builder: what its name is in the type namespace.
+#[derive(Clone, Copy, PartialEq)]
+enum Host {
+    /// A hidden `struct Name {}` of its own (`#[named]`, and a `#[kompozable]` function that isn't a PascalCase
+    /// composable).
+    Struct,
+    /// The type of that name it makes (`#[named(type)]`: `TextStyle`).
+    OwnType,
+    /// The object of the trait of that name (`#[named(dyn)]`: `dyn BottomAppBarState`).
+    TraitObject,
+}
+
+/// `#[kompozable]` (`composable` holds its options) or `#[named]` (`None`; `host`: what its name is as a type) on a
 /// function.
-fn expand_fn(mut f: ItemFn, composable: Option<Options>, own_type: bool) -> Result<Ts> {
+fn expand_fn(mut f: ItemFn, composable: Option<Options>, host: Host) -> Result<Ts> {
     let rt = runtime();
     let mut params = take_params(&mut f.sig)?;
     let output = f.sig.output.clone();
@@ -623,24 +652,25 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, own_type: bool) -> Resu
         let no_ids = pass_ids.then(|| quote!([::core::option::Option::None; #n]));
         let (gi, _, wc) = f.sig.generics.split_for_impl();
         let attrs = &docs;
-        let ty = if own_type {
-            // (a generic type — `NavEntry<T>` made by `fn NavEntry<T>(…) -> NavEntry<T>` — hands it out from one of
-            // its instances, `NavEntry<()>`: `NavEntry::__kz_builder()` finds it, the builder's generics its own)
-            let type_args = match &f.sig.output {
-                ReturnType::Type(_, t) => match &**t {
-                    Type::Path(p) => p.path.segments.last().filter(|s| s.ident == name).map(|s| match &s.arguments {
-                        PathArguments::AngleBracketed(a) => {
-                            a.args.iter().filter(|g| matches!(g, GenericArgument::Type(_))).count()
-                        }
-                        _ => 0,
-                    }),
-                    _ => None,
-                },
-                _ => None,
-            }
-            .unwrap_or(0);
+        // (a generic type — `NavEntry<T>` made by `fn NavEntry<T>(…) -> NavEntry<T>` — or trait hands it out from one
+        // of its instances, `NavEntry<()>`: `NavEntry::__kz_builder()` finds it, the builder's generics its own)
+        let instance = |of_dyn: bool| {
+            let type_args = type_args_in_output(&f.sig, of_dyn);
             let units = (0..type_args).map(|_| quote!(()));
-            let instance = if type_args == 0 { quote!(#name) } else { quote!(#name<#(#units),*>) };
+            if type_args == 0 { quote!(#name) } else { quote!(#name<#(#units),*>) }
+        };
+        let ty = if host == Host::TraitObject {
+            // (an inherent impl of the trait's object, which the trait's crate may write: `<dyn Name>::__kz_builder()`
+            // reaches it where `Name::…` would be the trait's own items; its name stays the trait's)
+            let instance = instance(true);
+            quote! {
+                impl dyn #instance {
+                    #[doc(hidden)]
+                    #vis fn __kz_builder #new_generics () -> #new_type { #new_fn() }
+                }
+            }
+        } else if host == Host::OwnType {
+            let instance = instance(false);
             quote! {
                 impl #instance {
                     #[doc(hidden)]
@@ -682,6 +712,47 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, own_type: bool) -> Resu
 
         #items
     })
+}
+
+/// How many type arguments a `#[named(dyn)]` function's trait takes, as its output names it (`Rc<dyn Source<T>>`:
+/// one): what its callers write `<dyn Source<_>>::__kz_builder()` with.
+pub(crate) fn trait_object_args(sig: &Signature) -> usize {
+    type_args_in_output(sig, true)
+}
+
+/// How many type arguments the type of a function's name (with `of_dyn` its trait's object) has in its output.
+fn type_args_in_output(sig: &Signature, of_dyn: bool) -> usize {
+    match &sig.output {
+        ReturnType::Type(_, t) => named_in(t, &sig.ident, of_dyn).map(|s| match &s.arguments {
+            PathArguments::AngleBracketed(a) => a.args.iter().filter(|g| matches!(g, GenericArgument::Type(_))).count(),
+            _ => 0,
+        }),
+        ReturnType::Default => None,
+    }
+    .unwrap_or(0)
+}
+
+/// The path segment naming `name` in a function's output: the type itself (`NavEntry<T>`), or with `of_dyn` the
+/// trait of a trait object in it (`Rc<dyn SceneStrategy<T>>`, `Box<dyn Name>`, `&dyn Name`).
+fn named_in<'t>(t: &'t Type, name: &Ident, of_dyn: bool) -> Option<&'t PathSegment> {
+    match t {
+        Type::Path(p) if !of_dyn => p.path.segments.last().filter(|s| s.ident == *name),
+        Type::Path(p) => p.path.segments.iter().find_map(|s| match &s.arguments {
+            PathArguments::AngleBracketed(a) => a.args.iter().find_map(|g| match g {
+                GenericArgument::Type(t) => named_in(t, name, true),
+                _ => None,
+            }),
+            _ => None,
+        }),
+        Type::TraitObject(o) if of_dyn => o.bounds.iter().find_map(|b| match b {
+            TypeParamBound::Trait(t) => t.path.segments.last().filter(|s| s.ident == *name),
+            _ => None,
+        }),
+        Type::Reference(r) => named_in(&r.elem, name, of_dyn),
+        Type::Paren(p) => named_in(&p.elem, name, of_dyn),
+        Type::Group(g) => named_in(&g.elem, name, of_dyn),
+        _ => None,
+    }
 }
 
 fn fn_sugar_of(it: &TypeImplTrait) -> bool {

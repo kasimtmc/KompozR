@@ -2685,7 +2685,92 @@ fn drawing_forms_take_compose_named_arguments() {
     }
 }
 
+// ---- State factories named as their interfaces ---------------------------------------------------------------------
+// Compose's factory functions named as the interface they make (`BottomAppBarState(…)` making a `BottomAppBarState`),
+// with their defaults: `#[named(dyn)]`, their builders the trait objects' (stage 16 MD). Kotlin's in
+// kt/state_factories.kt, with a user's interface and its factory (and a generic one); the Rust form beside it.
+
+kompoz_file!("tests/kt/state_factories.kt");
+
+/// The Rust form of kt/state_factories.kt's `factoryStates()`: the parameters without a default plain, the others by
+/// name through `named_args!`.
+fn rust_factory_states() -> Vec<String> {
+    let bar = BottomAppBarState();
+    let moved = named_args!(BottomAppBarState(initial_height_offset = -3.0, initial_content_offset = 2.0));
+    let tooltip = TooltipState();
+    let transient = named_args!(TooltipState(is_persistent = false));
+    let basic = named_args!(BasicTooltipState(initial_is_visible = true));
+    let time = TimePickerState(21, 5, false);
+    let minutes = named_args!(TimePickerState(8, 30, true, initial_selection = TimePickerSelectionMode::Minute));
+    let (size, unclipped) = (SizeTransform(), named_args!(SizeTransform(clip = false)));
+    let owner = ViewModelStoreOwner(ViewModelStore::new());
+    vec![
+        format!(
+            "bar {} {} {}",
+            bar.height_offset_limit() == -f32::MAX,
+            bar.height_offset() == 0.0,
+            bar.content_offset() == 0.0
+        ),
+        format!("moved {} {}", moved.height_offset() == -3.0, moved.content_offset() == 2.0),
+        format!("tooltip {} {}", tooltip.is_visible(), tooltip.is_persistent()),
+        format!("transient {}", transient.is_persistent()),
+        format!("basic {} {}", basic.is_visible(), basic.is_persistent()),
+        format!("time {} {} {}", time.hour(), time.minute(), time.selection() == TimePickerSelectionMode::Hour),
+        format!("minutes {}", minutes.selection() == TimePickerSelectionMode::Minute),
+        format!("size {} {}", size.clip(), unclipped.clip()),
+        format!("owner {}", owner.view_model_store().keys().len()),
+    ]
+}
+
+#[kompozable]
+fn RustStateFactories() {
+    let bar = remember(|| BottomAppBarState(initial_height_offset_limit = -80.0));
+    let tooltip = remember(|| TooltipState(is_persistent = false));
+    let dates =
+        remember(|| DatePickerState(CalendarLocale::for_language_tag("en"), initial_selected_date_millis = Some(0)));
+    Text(format!(
+        "rust composed {} {} {}",
+        bar.height_offset_limit() == -80.0,
+        tooltip.is_persistent(),
+        dates.selected_date_millis() == Some(0)
+    ));
+}
+
+fn state_factories_take_compose_defaults() {
+    let expected = [
+        "bar true true true",
+        "moved true true",
+        "tooltip false true",
+        "transient false",
+        "basic true true",
+        "time 21 5 true",
+        "minutes true",
+        "size true false",
+    ];
+    let rust = rust_factory_states();
+    assert_eq!(rust[..expected.len()], expected);
+    // (lifecycle's `ViewModelStoreOwner(store)`: Rust's form only — Kotlin's `ViewModelStore()` isn't translated)
+    assert_eq!(rust[expected.len()..], ["owner 0"]);
+    let kotlin = factory_states();
+    assert_eq!(kotlin[..expected.len()], expected);
+    // The user's own `interface Greeter` and `fun Greeter(name = "Bo", punct = "!")`, and a generic one.
+    assert_eq!(kotlin[expected.len()..], ["Hi Bo!", "Hi Bo?", "Hi Ada!", "xxx", "7", "#a@b"]);
+    // (from Rust: the API index doesn't list what `kompoz_file!` makes; `named_args!` told of it as the generator
+    // tells it, or the builder called)
+    assert_eq!(named_args!(types(dyn Greeter(dd)), Greeter(punct = "…".to_string())).greet(), "Hi Bo…");
+    assert_eq!(named_args!(types(dyn Repeated<_>(rd)), Repeated(1, times = 2)).all(), [1, 1]);
+    assert_eq!(<dyn Greeter>::__kz_builder().name("Rust".to_string()).__call().greet(), "Hi Rust!");
+    // In composition, both forms.
+    let rule = KompozTestRule::new(kompozable_lambda!(|| Column(|| {
+        StateFactories();
+        RustStateFactories();
+    })));
+    rule.on_node_with_text("composed true false Hi Kompoz! true").assert_exists();
+    rule.on_node_with_text("rust composed true false true").assert_exists();
+}
+
 tests![
+    state_factories_take_compose_defaults,
     shared_forms_take_compose_named_arguments,
     animated_forms_take_compose_named_arguments,
     animations_take_compose_named_arguments,

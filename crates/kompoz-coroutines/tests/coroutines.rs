@@ -9,8 +9,7 @@ mod common;
 use common::*;
 use kompoz_coroutines::*;
 use kompoz_lifecycle::{
-    CreationExtras, LocalViewModelStoreOwner, SavedState, ViewModel, ViewModelImpl, ViewModelStore,
-    ViewModelStoreOwner, view_model,
+    CreationExtras, LocalViewModelStoreOwner, ViewModel, ViewModelImpl, ViewModelStore, ViewModelStoreOwner, view_model,
 };
 use kompoz_runtime::*;
 use std::cell::{Cell, RefCell};
@@ -46,7 +45,7 @@ impl CoRule {
         dispatcher.make_main();
         let d = dispatcher.clone();
         let view_models = ViewModelStore::new();
-        let owner = ViewModelStoreOwner(view_models.clone(), SavedState::new(), None, None);
+        let owner = ViewModelStoreOwner(view_models.clone());
         let content = Rc::new(content);
         composition.set_content(kompozable_lambda!(move || KompozitionLocalProvider(
             &[LocalDispatcher.provides(Some(d.clone())), LocalViewModelStoreOwner.provides(owner.clone())],

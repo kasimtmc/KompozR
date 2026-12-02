@@ -1,0 +1,11 @@
+error: kompoz: #[named(dyn)] goes on a function
+ --> tests/ui/named_dyn_misplaced.rs:7:6
+  |
+7 | impl Counter {
+  |      ^^^^^^^
+
+error: kompoz: #[named(dyn)] takes nothing else
+  --> tests/ui/named_dyn_misplaced.rs:15:13
+   |
+15 | #[named(dyn Ticker)]
+   |             ^^^^^^

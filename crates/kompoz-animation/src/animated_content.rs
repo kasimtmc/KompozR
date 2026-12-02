@@ -80,13 +80,18 @@ pub fn default_size_animation_spec(_: IntSize, _: IntSize) -> Arc<dyn FiniteAnim
 }
 
 /// A [`SizeTransform`] (Compose's `SizeTransform(clip, sizeAnimationSpec)`): clipped unless not `clip`, each change
-/// along what `size_animation_spec` gives for its sizes (Kotlin's defaults: clipped, a spring —
-/// [`default_size_animation_spec`]; a trait and a function of one name take no Rust defaults).
+/// along what `size_animation_spec` gives for its sizes (Compose's defaults: clipped, a spring —
+/// [`default_size_animation_spec`]). Named as the trait, its builder is the trait object's (`#[named(dyn)]`).
 ///
 /// Kotlin: `SizeTransform(clip: Boolean = true, sizeAnimationSpec: (initialSize: IntSize, targetSize: IntSize) -> FiniteAnimationSpec<IntSize> = { _, _ -> spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold) })`
+#[named(dyn)]
 pub fn SizeTransform(
-    clip: bool,
-    size_animation_spec: impl Fn(IntSize, IntSize) -> Arc<dyn FiniteAnimationSpec<IntSize>> + 'static,
+    #[default(true)] clip: bool,
+    #[default(default_size_animation_spec)] size_animation_spec: impl Fn(
+        IntSize,
+        IntSize,
+    ) -> Arc<dyn FiniteAnimationSpec<IntSize>>
+    + 'static,
 ) -> Rc<dyn SizeTransform> {
     Rc::new(SizeTransformImpl { clip, size_animation_spec: Rc::new(size_animation_spec) })
 }

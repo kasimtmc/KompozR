@@ -1097,7 +1097,7 @@ fn time_picker_switchable_sample() {
 /// 1.6's states: the selection is saved and restored, a 12-hour clock's hour typed is valid only in its half of the
 /// day, the factory takes the selection to start on; setting the time (not only typing it) turns the dial.
 fn time_picker_states_save_the_selection_and_hold_twelve_hour_halves() {
-    let s = TimePickerStateWithSelection(21, 5, false, TimePickerSelectionMode::Minute);
+    let s = named_args!(TimePickerState(21, 5, false, initial_selection = TimePickerSelectionMode::Minute));
     assert_eq!(s.selection(), TimePickerSelectionMode::Minute);
     // In the afternoon the hours typed are 12..=23; 9 isn't one.
     s.set_hour_input(9);

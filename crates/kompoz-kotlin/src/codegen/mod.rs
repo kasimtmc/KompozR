@@ -1188,6 +1188,10 @@ impl<'a, 'd> Gen<'a, 'd> {
         }
         let attr = if kompozable {
             if inline || !unit { self.kompozable_attr(true, span) } else { self.kompozable_attr(false, span) }
+        } else if has_defaults && self.interface_named(&self.fn_rust_name(f)).is_some() {
+            // ((stage 16 MD) a factory function named as the interface it makes, `fun Greeter(name: String = "Bo"):
+            // Greeter`: its builder the trait object's, the type namespace being the trait's)
+            quote_spanned!(span=> #[#rt::named(dyn)])
         } else if has_defaults {
             quote_spanned!(span=> #[#rt::named])
         } else {

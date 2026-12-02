@@ -25,16 +25,7 @@ pub fn Visibilities(open: bool, count: i32) {
                         (slide_in_vertically(initial_offset_y = |it| -it)
                             .together_with(slide_out_vertically(target_offset_y = |it| it))),
                         ::core::option::Option::Some({
-                            let __kz_f1: ::std::rc::Rc<dyn SizeTransform> = SizeTransform(
-                                false,
-                                move |_: IntSize, _: IntSize| -> ::std::sync::Arc<dyn FiniteAnimationSpec<IntSize>> {
-                                    ::std::sync::Arc::new(spring(
-                                        stiffness = Spring::StiffnessMediumLow,
-                                        visibility_threshold =
-                                            ::core::option::Option::Some(IntSize::VisibilityThreshold),
-                                    ))
-                                },
-                            );
+                            let __kz_f1: ::std::rc::Rc<dyn SizeTransform> = SizeTransform(clip = false);
                             __kz_f1
                         }),
                     )

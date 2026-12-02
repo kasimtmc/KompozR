@@ -9,7 +9,7 @@ use crate::layout::Box;
 use kompoz_animation::{MutatePriority, MutatorMutex};
 use kompoz_coroutines::{CoroutineScope, cancel_current, coroutine_scope, remember_coroutine_scope, with_timeout};
 use kompoz_runtime::{
-    DisposableEffect, MutableState, kompozable, mutable_state_of, named_args, on_dispose, remember_keyed,
+    DisposableEffect, MutableState, kompozable, mutable_state_of, named, named_args, on_dispose, remember_keyed,
 };
 use kompoz_ui::Modifier;
 use kompoz_ui::input::{PointerEventPass, PointerEventType, PointerInputScope, PointerType};
@@ -62,13 +62,15 @@ pub trait BasicTooltipState: kompoz_runtime::kt::KtClassOf {
 }
 
 /// A tooltip's state, hidden unless `initial_is_visible` (Compose's `BasicTooltipState(…)`): persistent (shown until
-/// dismissed) unless `is_persistent` is false, one tooltip at a time through `mutator_mutex`.
+/// dismissed) unless `is_persistent` is false, one tooltip at a time through `mutator_mutex`. Named as the trait, its
+/// builder is the trait object's (`#[named(dyn)]`).
 ///
 /// Kotlin: `BasicTooltipState(initialIsVisible: Boolean = false, isPersistent: Boolean = true, mutatorMutex: MutatorMutex = BasicTooltipDefaults.GlobalMutatorMutex)`
+#[named(dyn)]
 pub fn BasicTooltipState(
-    initial_is_visible: bool,
-    is_persistent: bool,
-    mutator_mutex: MutatorMutex,
+    #[default(false)] initial_is_visible: bool,
+    #[default(true)] is_persistent: bool,
+    #[default(BasicTooltipDefaults::GlobalMutatorMutex())] mutator_mutex: MutatorMutex,
 ) -> Rc<dyn BasicTooltipState> {
     Rc::new(BasicTooltipStateImpl::new(initial_is_visible, is_persistent, mutator_mutex))
 }

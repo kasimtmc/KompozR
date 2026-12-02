@@ -998,13 +998,14 @@ pub fn remember_tooltip_state(
 }
 
 /// A tooltip's state (Compose's constructor function `TooltipState(…)`), as [`remember_tooltip_state`]'s but not
-/// remembered, and persistent by default.
+/// remembered, and persistent by default. Named as the trait, its builder is the trait object's (`#[named(dyn)]`).
 ///
 /// Kotlin: `TooltipState(initialIsVisible: Boolean = false, isPersistent: Boolean = true, mutatorMutex: MutatorMutex = BasicTooltipDefaults.GlobalMutatorMutex): TooltipState`
+#[named(dyn)]
 pub fn TooltipState(
-    initial_is_visible: bool,
-    is_persistent: bool,
-    mutator_mutex: MutatorMutex,
+    #[default(false)] initial_is_visible: bool,
+    #[default(true)] is_persistent: bool,
+    #[default(BasicTooltipDefaults::GlobalMutatorMutex())] mutator_mutex: MutatorMutex,
 ) -> Rc<dyn TooltipState> {
     Rc::new(TooltipStateImpl::new(initial_is_visible, is_persistent, mutator_mutex))
 }

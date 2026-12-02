@@ -11,7 +11,7 @@ use super::{ViewModel, ViewModelImpl};
 use crate::lifecycle::{Lifecycle, LifecycleOwner};
 use crate::saved_state::{SavedState, SavedStateRegistry, SavedStateRegistryOwner, saved_state};
 use kompoz_runtime::kt::AutoCloseable;
-use kompoz_runtime::named;
+use kompoz_runtime::{named, named_args};
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -73,19 +73,18 @@ impl HasDefaultViewModelProviderFactory for StoreOwner {
 
 /// An owner of `view_model_store` (Compose's `ViewModelStoreOwner(viewModelStore, defaultArgs, defaultCreationExtras,
 /// defaultFactory)`): its ViewModels made by `default_factory`, given `default_creation_extras` with
-/// `default_args` and the owner.
+/// `default_args` and the owner (by default: no arguments, no extras, a [`SavedStateViewModelFactory`]). Named as
+/// the trait, its builder is the trait object's (`#[named(dyn)]`).
 ///
-/// Kotlin: `ViewModelStoreOwner(viewModelStore: ViewModelStore, defaultArgs: SavedState = savedState(), defaultCreationExtras: CreationExtras? = null, defaultFactory: ViewModelProvider.Factory? = null)`
+/// Kotlin: `ViewModelStoreOwner(viewModelStore: ViewModelStore, defaultArgs: SavedState = savedState(), defaultCreationExtras: CreationExtras = CreationExtras.Empty, defaultFactory: ViewModelProvider.Factory = SavedStateViewModelFactory())`
 #[allow(non_snake_case)]
+#[named(dyn)]
 pub fn ViewModelStoreOwner(
     view_model_store: ViewModelStore,
-    default_args: SavedState,
-    default_creation_extras: Option<CreationExtras>,
-    default_factory: Option<Rc<dyn ViewModelProviderFactory>>,
+    #[default(SavedState::new())] default_args: SavedState,
+    #[default(CreationExtras::Empty)] default_creation_extras: CreationExtras,
+    #[default(saved_state_view_model_factory())] default_factory: Rc<dyn ViewModelProviderFactory>,
 ) -> Rc<dyn ViewModelStoreOwner> {
-    let default_creation_extras = default_creation_extras.unwrap_or(CreationExtras::Empty);
-    let default_factory: Rc<dyn ViewModelProviderFactory> =
-        default_factory.unwrap_or_else(|| Rc::new(SavedStateViewModelFactory));
     Rc::new_cyclic(|me: &Weak<StoreOwner>| StoreOwner {
         me: me.clone(),
         view_model_store,
@@ -140,42 +139,41 @@ impl HasDefaultViewModelProviderFactory for SavedStateStoreOwner {
 /// An owner of `view_model_store` saving its ViewModels' handles with `saved_state_registry_owner`'s state (Compose's
 /// `ViewModelStoreOwner(viewModelStore, savedStateRegistryOwner, …)`).
 ///
-/// Kotlin: `ViewModelStoreOwner(viewModelStore: ViewModelStore, savedStateRegistryOwner: SavedStateRegistryOwner, defaultArgs: SavedState = savedState(), defaultCreationExtras: CreationExtras? = null, defaultFactory: ViewModelProvider.Factory? = null)`
+/// Kotlin: `ViewModelStoreOwner(viewModelStore: ViewModelStore, savedStateRegistryOwner: SavedStateRegistryOwner, defaultArgs: SavedState = savedState(), defaultCreationExtras: CreationExtras = CreationExtras.Empty, defaultFactory: ViewModelProvider.Factory = SavedStateViewModelFactory())`
 #[allow(non_snake_case)]
+#[named]
 pub fn ViewModelStoreOwner_of(
     view_model_store: ViewModelStore,
     saved_state_registry_owner: &dyn SavedStateRegistryOwner,
-    default_args: SavedState,
-    default_creation_extras: Option<CreationExtras>,
-    default_factory: Option<Rc<dyn ViewModelProviderFactory>>,
+    #[default(SavedState::new())] default_args: SavedState,
+    #[default(CreationExtras::Empty)] default_creation_extras: CreationExtras,
+    #[default(saved_state_view_model_factory())] default_factory: Rc<dyn ViewModelProviderFactory>,
 ) -> Rc<dyn ViewModelStoreOwner> {
-    ViewModelStoreOwner_with(
+    named_args!(ViewModelStoreOwner_with(
         view_model_store,
         saved_state_registry_owner.saved_state_registry(),
         saved_state_registry_owner.lifecycle(),
         default_args,
         default_creation_extras,
         default_factory,
-    )
+    ))
 }
 
 /// An owner of `view_model_store` saving its ViewModels' handles in `saved_state_registry`, `lifecycle` its owner's
 /// (Compose's `ViewModelStoreOwner(viewModelStore, savedStateRegistry, lifecycle, …)`): handles enabled in the
 /// registry if they aren't yet.
 ///
-/// Kotlin: `ViewModelStoreOwner(viewModelStore: ViewModelStore, savedStateRegistry: SavedStateRegistry, lifecycle: Lifecycle, defaultArgs: SavedState = savedState(), defaultCreationExtras: CreationExtras? = null, defaultFactory: ViewModelProvider.Factory? = null)`
+/// Kotlin: `ViewModelStoreOwner(viewModelStore: ViewModelStore, savedStateRegistry: SavedStateRegistry, lifecycle: Lifecycle, defaultArgs: SavedState = savedState(), defaultCreationExtras: CreationExtras = CreationExtras.Empty, defaultFactory: ViewModelProvider.Factory = SavedStateViewModelFactory())`
 #[allow(non_snake_case)]
+#[named]
 pub fn ViewModelStoreOwner_with(
     view_model_store: ViewModelStore,
     saved_state_registry: SavedStateRegistry,
     lifecycle: Lifecycle,
-    default_args: SavedState,
-    default_creation_extras: Option<CreationExtras>,
-    default_factory: Option<Rc<dyn ViewModelProviderFactory>>,
+    #[default(SavedState::new())] default_args: SavedState,
+    #[default(CreationExtras::Empty)] default_creation_extras: CreationExtras,
+    #[default(saved_state_view_model_factory())] default_factory: Rc<dyn ViewModelProviderFactory>,
 ) -> Rc<dyn ViewModelStoreOwner> {
-    let default_creation_extras = default_creation_extras.unwrap_or(CreationExtras::Empty);
-    let default_factory: Rc<dyn ViewModelProviderFactory> =
-        default_factory.unwrap_or_else(|| Rc::new(SavedStateViewModelFactory));
     let owner = Rc::new_cyclic(|me: &Weak<SavedStateStoreOwner>| SavedStateStoreOwner {
         me: me.clone(),
         view_model_store,
@@ -189,6 +187,11 @@ pub fn ViewModelStoreOwner_with(
         owner.enable_saved_state_handles();
     }
     owner
+}
+
+/// The factory an owner makes its ViewModels with unless told (Compose's default `SavedStateViewModelFactory()`).
+fn saved_state_view_model_factory() -> Rc<dyn ViewModelProviderFactory> {
+    Rc::new(SavedStateViewModelFactory)
 }
 
 // ---- ViewModelStoreProvider ----
@@ -373,20 +376,20 @@ impl ViewModelStoreProvider {
         let default_creation_extras = default_creation_extras.unwrap_or_else(|| self.0.default_creation_extras.clone());
         let default_factory = default_factory.unwrap_or_else(|| self.0.default_factory.clone());
         match saved_state_registry_owner {
-            None => ViewModelStoreOwner(
+            None => named_args!(ViewModelStoreOwner(
                 view_model_store,
                 default_args,
-                Some(default_creation_extras),
-                Some(default_factory),
-            ),
-            Some(owner) => ViewModelStoreOwner_with(
+                default_creation_extras,
+                default_factory,
+            )),
+            Some(owner) => named_args!(ViewModelStoreOwner_with(
                 view_model_store,
                 owner.saved_state_registry(),
                 owner.lifecycle(),
                 default_args,
-                Some(default_creation_extras),
-                Some(default_factory),
-            ),
+                default_creation_extras,
+                default_factory,
+            )),
         }
     }
 }

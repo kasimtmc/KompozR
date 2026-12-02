@@ -875,6 +875,80 @@ fn pascal_case_functions_are_functions_everywhere() {
     assert_eq!(rule.names(), ["Insets { left: 3, top: 0 } Insets { left: 4, top: 0 } Rounded(5)"]);
 }
 
+// ---- A function named as its trait -----------------------------------------------------------------------------
+
+/// Compose's interface `Ticker` and its factory function `Ticker(start = 0, step = 1)` (`BottomAppBarState(…)`'s
+/// kind): one name, a trait's and a function's.
+trait Ticker {
+    fn tick(&self) -> i32;
+}
+
+struct Counting {
+    next: Cell<i32>,
+    step: i32,
+}
+
+impl Ticker for Counting {
+    fn tick(&self) -> i32 {
+        let n = self.next.get();
+        self.next.set(n + self.step);
+        n
+    }
+}
+
+/// Its builder is the trait object's: `<dyn Ticker>::__kz_builder()`.
+#[named(dyn)]
+fn Ticker(#[default(0)] start: i32, #[default(1)] step: i32) -> Rc<dyn Ticker> {
+    Rc::new(Counting { next: Cell::new(start), step })
+}
+
+// (the trait object's own inherent items beside the builder's: Compose's companion, `Ticker.Zero`)
+impl dyn Ticker {
+    fn Zero() -> Rc<dyn Ticker> {
+        Ticker()
+    }
+}
+
+/// A generic trait's: `Source<T>` and `Source(value, times = 1)`, its builder `dyn Source<()>`'s.
+trait Source<T> {
+    fn all(&self) -> Vec<T>;
+}
+
+#[named(dyn)]
+fn Source<T: Clone + 'static>(value: T, #[default(1)] times: usize) -> Box<dyn Source<T>> {
+    struct Repeated<T>(T, usize);
+    impl<T: Clone> Source<T> for Repeated<T> {
+        fn all(&self) -> Vec<T> {
+            vec![self.0.clone(); self.1]
+        }
+    }
+    Box::new(Repeated(value, times))
+}
+
+fn a_function_named_as_its_trait_takes_named_arguments() {
+    // Plain code: the parameters without a default (here none), or named arguments through `named_args!`.
+    let ticks = |t: Rc<dyn Ticker>| [t.tick(), t.tick(), t.tick()];
+    assert_eq!(ticks(Ticker()), [0, 1, 2]);
+    assert_eq!(ticks(named_args!(Ticker(step = 5))), [0, 5, 10]);
+    assert_eq!(ticks(named_args!(Ticker(10, 2))), [10, 12, 14]);
+    assert_eq!(ticks(named_args!(Ticker(start = -1))), [-1, 0, 1]);
+    assert_eq!(ticks(<dyn Ticker>::Zero()), [0, 1, 2]);
+    assert_eq!(Source('a').all(), ['a']);
+    assert_eq!(named_args!(Source("b", times = 3)).all(), ["b"; 3]);
+    // A type of that name in a parameter: the trait's.
+    fn first(t: &dyn Ticker) -> i32 {
+        t.tick()
+    }
+    assert_eq!(first(&*named_args!(Ticker(start = 7))), 7);
+    // In composition.
+    let rule = Rule::new(kompozable_lambda!(|| {
+        let t = remember(|| Ticker(start = 3, step = 3));
+        let s = Source(1, times = 2);
+        Label(format!("{} {} {:?}", t.tick(), t.tick(), s.all()));
+    }));
+    assert_eq!(rule.names(), ["3 6 [1, 1]"]);
+}
+
 // ---- Option parameters ---------------------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1237,6 +1311,7 @@ tests!(
     positional_arguments_past_the_required_ones_go_through_the_builder,
     a_call_can_be_kept_as_written,
     pascal_case_functions_are_functions_everywhere,
+    a_function_named_as_its_trait_takes_named_arguments,
     an_option_parameter_takes_what_it_holds,
     what_a_some_holds_coerces_to_the_parameters_type,
     a_keyword_parameter_is_captured_and_passed_on_raw,

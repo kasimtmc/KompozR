@@ -144,7 +144,7 @@ pub fn DateRangePicker(
 
 /// The state of a [`DateRangePicker`] (Compose's interface `DateRangePickerState`): the range's start and end and
 /// the month shown as UTC milliseconds since the epoch, the display mode, the years, which dates may be picked and
-/// the locale. [`remember_date_range_picker_state`] or [`date_range_picker_state`] make one.
+/// the locale. [`remember_date_range_picker_state`] or [`DateRangePickerState()`](fn@DateRangePickerState) make one.
 pub trait DateRangePickerState: kompoz_runtime::kt::KtClassOf {
     /// The start date's UTC milliseconds, if one is picked (Compose's `selectedStartDateMillis`).
     fn selected_start_date_millis(&self) -> Option<i64>;
@@ -232,11 +232,12 @@ pub fn remember_date_range_picker_state(
 }
 
 /// A [`DateRangePickerState`] in `locale` (Compose's `DateRangePickerState(locale, …)`), made outside composition:
-/// as [`remember_date_range_picker_state`] says.
+/// as [`remember_date_range_picker_state`] says. Named as the trait, its builder is the trait object's
+/// (`#[named(dyn)]`).
 ///
 /// Kotlin: `DateRangePickerState(locale: CalendarLocale, initialSelectedStartDateMillis: Long? = null, initialSelectedEndDateMillis: Long? = null, initialDisplayedMonthMillis: Long? = initialSelectedStartDateMillis, yearRange: IntRange = DatePickerDefaults.YearRange, initialDisplayMode: DisplayMode = DisplayMode.Picker, selectableDates: SelectableDates = DatePickerDefaults.AllDates)`
-#[named]
-pub fn date_range_picker_state(
+#[named(dyn)]
+pub fn DateRangePickerState(
     locale: CalendarLocale,
     #[default(None)] initial_selected_start_date_millis: Option<i64>,
     #[default(None)] initial_selected_end_date_millis: Option<i64>,

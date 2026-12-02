@@ -747,8 +747,11 @@ fn transitions_combine_with_plus() {
     let t3 = fade_in().with(fade_out());
     assert_eq!(t3.target_content_enter(), fade_in());
     assert_eq!(format!("{:?}", SlideDirection::Start), "Start");
-    let st = SizeTransform(false, default_size_animation_spec);
+    let st = named_args!(SizeTransform(false, default_size_animation_spec));
     assert!(!st.clip());
+    // (Compose's defaults: clipped, along `default_size_animation_spec`'s spring)
+    let (by_default, unclipped) = (SizeTransform(), named_args!(SizeTransform(clip = false)));
+    assert!(by_default.clip() && !unclipped.clip());
 }
 
 fn row_and_column_forms_go_across_and_down() {

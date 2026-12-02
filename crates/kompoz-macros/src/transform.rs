@@ -14,9 +14,10 @@
 //!   called with the parameters it has without a default) — but the prelude's `Some(…)`, `Ok(…)` and `Err(…)`, kept
 //!   as written so that their argument coerces to the type wanted where they go (an argument written `Some(…)` goes
 //!   to the setter's twin `__kz_some_x`, which takes the parameter's type itself); a PascalCase `#[named]` function
-//!   that isn't a composable is reached through its type (`TextStyle::__kz_builder()`) when called with named
-//!   arguments or more positional ones than its parameters without a default, as the API index or the body's own
-//!   items tell;
+//!   that isn't a composable is reached through its type (`TextStyle::__kz_builder()`; a `#[named(dyn)]` one, named
+//!   as the trait it makes objects of, through the trait's object: `<dyn BottomAppBarState>::__kz_builder()`) when
+//!   called with named arguments or more positional ones than its parameters without a default, as the API index or
+//!   the body's own items tell;
 //! - a lowercase path call or a method call is rewritten when an argument is named (`name = value`), or when it
 //!   gives more positional arguments than the callee's parameters without a default (and no more than all), or
 //!   when the callee has a `#[memoized]` parameter and the arguments fill its parameters (its closure gets its
@@ -1073,6 +1074,7 @@ impl VisitMut for Transformer {
                 let span = c.span();
                 let links = Self::chain(&c.args, &keys);
                 let path = &p.path;
+                let dyn_args = path.segments.last().and_then(|s| self.known.trait_object_args(&s.ident.to_string()));
                 *e = match route {
                     Route::Probe { named } => {
                         // (the probe and `named` at the call, so what rustc says of them is said there)
@@ -1088,6 +1090,19 @@ impl VisitMut for Transformer {
                             use #rt::__private::{ViaBuilder as _, ViaFn as _};
                             #builder
                         } #(#links)* .__call())
+                    }
+                    // (a function named as the trait it makes objects of, `#[named(dyn)]`: its builder the trait
+                    // object's, `Name::…` being the trait's own items)
+                    _ if dyn_args.is_some() => {
+                        let args = dyn_args.unwrap_or(0);
+                        // (a generic trait's arguments inferred: its builder is one instance's, `dyn Source<()>`)
+                        let mut path = path.clone();
+                        let last = path.segments.last_mut().expect("a segment");
+                        if args > 0 && last.arguments.is_none() {
+                            let holes = (0..args).map(|_| quote_spanned!(span=> _));
+                            last.arguments = PathArguments::AngleBracketed(parse_quote_spanned!(span=> <#(#holes),*>));
+                        }
+                        parse_quote_spanned!(span=> <dyn #path>::__kz_builder() #(#links)* .__call())
                     }
                     _ => parse_quote_spanned!(span=> #path::__kz_builder() #(#links)* .__call()),
                 };

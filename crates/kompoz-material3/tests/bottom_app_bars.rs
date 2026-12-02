@@ -394,10 +394,14 @@ fn bottom_app_bars_spread_out_and_leave_as_the_content_scrolls_on() {
 // ---- Compose's behaviour -------------------------------------------------------------------------------------------
 
 /// The state keeps its height offset between its limit and 0, its collapsed fraction the offset over the limit (0
-/// with a limit of 0); its saver writes the limit and the offsets and reads them back; remembered, it starts at
-/// Compose's defaults.
+/// with a limit of 0); its saver writes the limit and the offsets and reads them back; made or remembered, it starts
+/// at Compose's defaults (1.6's `BottomAppBarState()`: no limit, nothing gone or scrolled).
 fn bottom_app_bar_state_keeps_its_offset_in_its_limit_and_is_saved() {
-    let state = BottomAppBarState(-100.0, -20.0, 5.0);
+    let made = BottomAppBarState();
+    assert_eq!((made.height_offset_limit(), made.height_offset(), made.content_offset()), (-f32::MAX, 0.0, 0.0));
+    let scrolled = named_args!(BottomAppBarState(initial_content_offset = 7.0));
+    assert_eq!((scrolled.height_offset_limit(), scrolled.content_offset()), (-f32::MAX, 7.0));
+    let state = named_args!(BottomAppBarState(-100.0, -20.0, 5.0));
     assert_eq!((state.height_offset_limit(), state.height_offset(), state.content_offset()), (-100.0, -20.0, 5.0));
     assert!(near(state.collapsed_fraction(), 0.2));
     state.set_height_offset(-150.0);

@@ -171,7 +171,7 @@ pub fn DatePicker(
 /// The state of a [`DatePicker`] (Compose's interface `DatePickerState`): the picked date and the month shown, as
 /// UTC milliseconds since the epoch at their days' (months' first days') midnight, the display mode, the years it
 /// is limited to, which dates may be picked and the locale dates are formatted in.
-/// [`remember_date_picker_state`] or [`date_picker_state`] make one.
+/// [`remember_date_picker_state`] or [`DatePickerState()`](fn@DatePickerState) make one.
 pub trait DatePickerState: kompoz_runtime::kt::KtClassOf {
     /// The picked date's UTC milliseconds, if one is picked (Compose's `selectedDateMillis`).
     fn selected_date_millis(&self) -> Option<i64>;
@@ -346,12 +346,13 @@ pub fn remember_date_picker_state(
     state
 }
 
-/// A [`DatePickerState`] in `locale` (Compose's factory function `DatePickerState(locale, …)`), made outside composition: as
-/// [`remember_date_picker_state`] says.
+/// A [`DatePickerState`] in `locale` (Compose's factory function `DatePickerState(locale, …)`), made outside
+/// composition: as [`remember_date_picker_state`] says. Named as the trait, its builder is the trait object's
+/// (`#[named(dyn)]`).
 ///
 /// Kotlin: `DatePickerState(locale: CalendarLocale, initialSelectedDateMillis: Long? = null, initialDisplayedMonthMillis: Long? = initialSelectedDateMillis, yearRange: IntRange = DatePickerDefaults.YearRange, initialDisplayMode: DisplayMode = DisplayMode.Picker, selectableDates: SelectableDates = DatePickerDefaults.AllDates)`
-#[named]
-pub fn date_picker_state(
+#[named(dyn)]
+pub fn DatePickerState(
     locale: CalendarLocale,
     #[default(None)] initial_selected_date_millis: Option<i64>,
     #[default(None)] initial_displayed_month_millis: Option<Option<i64>>,

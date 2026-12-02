@@ -145,7 +145,7 @@ mod wavy_progress_indicator;
 pub use calendar_locale::CalendarLocale;
 pub use date_picker::{
     CalendarModelHandle, DatePicker, DatePickerColors, DatePickerDefaults, DatePickerFormatter, DatePickerState,
-    DisplayMode, SelectableDates, date_picker_state, remember_date_picker_state,
+    DisplayMode, SelectableDates, remember_date_picker_state,
 };
 pub use date_picker_dialog::DatePickerDialog;
 pub use date_picker_java_time::{
@@ -153,8 +153,7 @@ pub use date_picker_java_time::{
     remember_date_picker_state_of_date, remember_date_range_picker_state_of_dates,
 };
 pub use date_range_picker::{
-    DateRangePicker, DateRangePickerDefaults, DateRangePickerState, date_range_picker_state,
-    remember_date_range_picker_state,
+    DateRangePicker, DateRangePickerDefaults, DateRangePickerState, remember_date_range_picker_state,
 };
 pub use window_size_class::{
     Material3WindowHeightSizeClass, Material3WindowSizeClass, Material3WindowWidthSizeClass,
@@ -180,8 +179,7 @@ pub use scroll_field::{
 pub use time_picker::{
     ShapedTimeInput, ShapedTimePicker, TimeInput, TimeInputColors, TimeInputDefaults, TimePicker, TimePickerColors,
     TimePickerDefaults, TimePickerLayoutType, TimePickerSelectionMode, TimePickerShapes, TimePickerState,
-    TimePickerStateExt, TimePickerStateWithSelection, TimeScroll, ToggleTimeInput, ToggleTimeScroll,
-    remember_time_picker_state,
+    TimePickerStateExt, TimeScroll, ToggleTimeInput, ToggleTimeScroll, remember_time_picker_state,
 };
 pub use time_picker_dialog::{
     TimePickerDialog, TimePickerDialogDefaults, TimePickerDisplayMode, VibrantTimePickerDialog,
