@@ -1,18 +1,21 @@
-//! What pane scaffolds share, as Compose's adaptive-layout PaneScaffold.kt (1.2.0): the scopes their panes are
-//! composed in ([`PaneScaffoldScope`]: a pane's preferred width and height, the drag handle's modifier, the
-//! saveable state holder; [`PaneScaffoldTransitionScope`]: the transition of the scaffold's values and its
+//! What pane scaffolds share, as Compose's adaptive-layout PaneScaffold.kt (1.4.0-alpha03): the scopes their panes are
+//! composed in ([`PaneScaffoldScope`]: a pane's preferred width and height and margins, the drag handle's modifier,
+//! the saveable state holder; [`PaneScaffoldTransitionScope`]: the transition of the scaffold's values and its
 //! progress; [`PaneScaffoldPaneScope`]: the pane's role, motion and whether it takes interaction), and the parent
 //! data a scaffold measures its panes by ([`PaneScaffoldParentData`]).
 
 use super::pane_expansion_state::PaneExpansionState;
+use super::pane_margins::PaneMargins;
 use super::pane_motion::PaneMotion;
 use super::pane_motion::PaneScaffoldMotionDataProvider;
 use super::three_pane_scaffold_value::PaneScaffoldValue;
 use kompoz_animation::Transition;
 use kompoz_foundation::interaction::MutableInteractionSource;
+use kompoz_foundation::layout::PaddingValues;
 use kompoz_graphics::{Density, Dp};
 use kompoz_runtime::{SaveableStateHolder, named};
-use kompoz_ui::layout::{Measurable, ParentDataModifierNode};
+use kompoz_ui::layout::{Measurable, ParentDataModifierNode, RectRulers};
+use kompoz_ui::platform::{LocalDensity, LocalLayoutDirection};
 use kompoz_ui::semantics::SemanticsConfiguration;
 use kompoz_ui::{Modifier, ModifierNode, ModifierNodeElement, node_capabilities};
 use std::any::Any;
@@ -21,8 +24,8 @@ use std::rc::Rc;
 /// A semantics block a drag handle's semantics are given by (Compose's `SemanticsPropertyReceiver.() -> Unit`).
 pub type SemanticsProperties = Rc<dyn Fn(&mut SemanticsConfiguration)>;
 
-/// The scope of a pane scaffold's panes (Compose's sealed interface `PaneScaffoldScope`): a pane's preferred size,
-/// the pane expansion drag handle's modifier, the holder of the panes' saveable state.
+/// The scope of a pane scaffold's panes (Compose's sealed interface `PaneScaffoldScope`): a pane's preferred size and
+/// margins, the pane expansion drag handle's modifier, the holder of the panes' saveable state.
 pub trait PaneScaffoldScope {
     /// `modifier` with the pane's preferred width (Compose's `Modifier.preferredWidth(width)`): `Dp::Unspecified`
     /// for the scaffold's default; otherwise above 0 (Kotlin's `require`: panics).
@@ -70,6 +73,32 @@ pub trait PaneScaffoldScope {
         interaction_source: MutableInteractionSource,
         semantics_properties: Option<SemanticsProperties>,
     ) -> Modifier;
+
+    /// `modifier` keeping the pane's edges inside `insets` (Compose's composable `Modifier.paneMargins(vararg
+    /// insets)`, new in 1.4): [`pane_margins_with_fixed_margins`](Self::pane_margins_with_fixed_margins) of no fixed
+    /// margins.
+    ///
+    /// Kotlin: `paneMargins(vararg insets: RectRulers): Modifier`
+    #[track_caller]
+    fn pane_margins(&self, modifier: Modifier, insets: &[RectRulers]) -> Modifier {
+        pane_margins_modifier(modifier, PaddingValues::all(Dp(0.0)), insets)
+    }
+
+    /// `modifier` keeping the pane's edges inside `fixed_margins` and `insets` — each edge at least that far from the
+    /// scaffold's and inside the rulers' rectangles, as the scaffold places the pane (Compose's composable
+    /// `Modifier.paneMargins(fixedMargins, vararg insets)`, new in 1.4): the margins in the density and layout
+    /// direction where it is composed, as the pane's parent data.
+    ///
+    /// Kotlin: `paneMargins(fixedMargins: PaddingValues, vararg insets: RectRulers): Modifier`
+    #[track_caller]
+    fn pane_margins_with_fixed_margins(
+        &self,
+        modifier: Modifier,
+        fixed_margins: PaddingValues,
+        insets: &[RectRulers],
+    ) -> Modifier {
+        pane_margins_modifier(modifier, fixed_margins, insets)
+    }
 
     /// The holder of the panes' saveable state (Compose's `saveableStateHolder`): each pane's kept while it is
     /// hidden.
@@ -170,6 +199,9 @@ pub trait PaneScaffoldParentData: kompoz_runtime::kt::KtClassOf {
     fn is_animated_pane(&self) -> bool;
     /// The least size to touch a drag handle by (`Dp::Unspecified`: none).
     fn min_touch_target_size(&self) -> Dp;
+    /// Where the pane's edges may go (Compose's `paneMargins`, public in 1.4): [`PaneMargins::Unspecified`] unless
+    /// [`PaneScaffoldScope::pane_margins`] set them.
+    fn pane_margins(&self) -> PaneMargins;
 }
 
 /// The parent data the scaffold's modifiers set (Compose's internal data class `PaneScaffoldParentDataImpl`).
@@ -179,8 +211,8 @@ pub(crate) struct PaneScaffoldParentDataImpl {
     pub(crate) preferred_height_internal: PreferredSize,
     pub(crate) is_animated_pane: bool,
     pub(crate) min_touch_target_size: Dp,
-    /// (WP8 helper) Where the pane's edges may go (Compose's `paneMargins`).
-    pub(crate) pane_margins: Rc<dyn super::pane_margins::PaneMargins>,
+    /// Where the pane's edges may go (Compose's `paneMargins`).
+    pub(crate) pane_margins: PaneMargins,
 }
 
 impl Default for PaneScaffoldParentDataImpl {
@@ -190,7 +222,7 @@ impl Default for PaneScaffoldParentDataImpl {
             preferred_height_internal: PreferredSize::Unspecified,
             is_animated_pane: false,
             min_touch_target_size: Dp::Unspecified,
-            pane_margins: super::pane_margins::unspecified_pane_margins(),
+            pane_margins: PaneMargins::Unspecified,
         }
     }
 }
@@ -213,6 +245,9 @@ impl PaneScaffoldParentData for PaneScaffoldParentDataImpl {
     }
     fn min_touch_target_size(&self) -> Dp {
         self.min_touch_target_size
+    }
+    fn pane_margins(&self) -> PaneMargins {
+        self.pane_margins.clone()
     }
 }
 
@@ -306,6 +341,82 @@ impl ParentDataModifierNode for PreferredHeightNode {
     }
 }
 
+// ---- Pane margins (moved here from PaneMargins.kt in 1.4, with the modifiers on the scope) ----
+
+/// The modifier [`PaneScaffoldScope::pane_margins`] gives (Compose's private composable `Modifier.paneMargins(
+/// fixedMargins, insets: List<RectRulers>)`).
+#[track_caller]
+pub(crate) fn pane_margins_modifier(
+    modifier: Modifier,
+    fixed_margins: PaddingValues,
+    insets: &[RectRulers],
+) -> Modifier {
+    let (density, layout_direction) =
+        kompoz_runtime::kompozable_block!((LocalDensity.current(), LocalLayoutDirection.current()));
+    let pane_margins = PaneMargins::of(fixed_margins, insets.to_vec(), &density, layout_direction);
+    modifier.then_element(PaneMarginsElement { pane_margins })
+}
+
+/// Compose's private data class `PaneMarginsElement` (equal by its margins: by identity, as Kotlin's
+/// `PaneMarginsImpl` has no `equals`).
+#[derive(PartialEq)]
+struct PaneMarginsElement {
+    pane_margins: PaneMargins,
+}
+
+impl ModifierNodeElement for PaneMarginsElement {
+    type Node = PaneMarginsNode;
+
+    fn create(&self) -> PaneMarginsNode {
+        PaneMarginsNode { pane_margins: self.pane_margins.clone() }
+    }
+
+    fn update(&self, node: &mut PaneMarginsNode) {
+        node.pane_margins = self.pane_margins.clone();
+    }
+
+    fn name(&self) -> &'static str {
+        "paneMargins"
+    }
+}
+
+/// Compose's private `PaneMarginsNode`: the margins as the pane's parent data.
+struct PaneMarginsNode {
+    pane_margins: PaneMargins,
+}
+
+impl ModifierNode for PaneMarginsNode {
+    node_capabilities!(parent_data);
+}
+
+impl ParentDataModifierNode for PaneMarginsNode {
+    fn modify_parent_data(&mut self, _: &Density, parent_data: Option<Box<dyn Any>>) -> Option<Box<dyn Any>> {
+        let pane_margins = self.pane_margins.clone();
+        modify_pane_scaffold_parent_data(parent_data, |d| d.pane_margins = pane_margins)
+    }
+}
+
+/// A pane's modifier split in two (Compose's internal `Modifier.splitPaneAndContentModifiers`, new in 1.4): what the
+/// scaffold reads from the pane's parent data (preferred sizes, margins) and graphics layers of properties — applied
+/// on the pane itself, the layers last so they also take effect on the levitated pane's shadow — and the rest,
+/// applied on the pane's content.
+pub(crate) fn split_pane_and_content_modifiers(modifier: &Modifier) -> (Modifier, Modifier) {
+    let (mut pane_modifier, mut content_modifier) = (Modifier, Modifier);
+    for element in modifier.elements() {
+        let e: &dyn kompoz_ui::modifier::AnyElement = &**element;
+        if e.is::<PreferredWidthElement>()
+            || e.is::<PreferredHeightElement>()
+            || e.is::<PaneMarginsElement>()
+            || kompoz_ui::draw::modifiers::is_graphics_layer_element(e)
+        {
+            pane_modifier = pane_modifier.then(Modifier::of_element(element.clone()));
+        } else {
+            content_modifier = content_modifier.then(Modifier::of_element(element.clone()));
+        }
+    }
+    (pane_modifier, content_modifier)
+}
+
 /// `modifier` marking its layout an animated pane (Compose's internal `Modifier.animatedPane`).
 pub(crate) fn animated_pane(modifier: Modifier) -> Modifier {
     modifier.then_element(AnimatedPaneElement)
@@ -334,5 +445,34 @@ impl ModifierNode for AnimatedPaneNode {
 impl ParentDataModifierNode for AnimatedPaneNode {
     fn modify_parent_data(&mut self, _: &Density, parent_data: Option<Box<dyn Any>>) -> Option<Box<dyn Any>> {
         modify_pane_scaffold_parent_data(parent_data, |d| d.is_animated_pane = true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kompoz_foundation::prelude::*;
+
+    /// 1.4's split of an animated pane's modifier: the preferred sizes, margins and graphics layers of properties
+    /// (a clip is one) on the pane, in order; the rest — a block's layer too — on the content.
+    #[test]
+    fn a_panes_modifier_is_split_between_the_pane_and_its_content() {
+        let modifier = Modifier
+            .then_element(PreferredWidthElement { width: PreferredSize::of_dp(Dp(200.0)) })
+            .padding(Dp(4.0))
+            .clip(kompoz_graphics::RectangleShape)
+            .then_element(PreferredHeightElement { height: PreferredSize::of_proportion(0.5) })
+            .graphics_layer_block(|_| {})
+            .then_element(PaneMarginsElement { pane_margins: PaneMargins::Unspecified })
+            .clip_to_bounds();
+        let (pane, content) = split_pane_and_content_modifiers(&modifier);
+        let names = |m: &Modifier| m.elements().iter().map(|e| e.name()).collect::<Vec<_>>();
+        assert_eq!(
+            names(&pane),
+            ["preferredWidth", "graphicsLayer", "preferredHeight", "paneMargins", "graphicsLayer"]
+        );
+        assert_eq!(content.elements().len(), 2);
+        assert!(content.elements()[1].name() == "graphicsLayer");
+        assert!(!kompoz_ui::draw::modifiers::is_graphics_layer_element(&*content.elements()[1]));
     }
 }

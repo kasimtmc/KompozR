@@ -1,4 +1,4 @@
-//! The default scrim of a levitated pane, as Compose's adaptive-layout LevitatedPaneScrim.kt (1.2.0):
+//! The default scrim of a levitated pane, as Compose's adaptive-layout LevitatedPaneScrim.kt (1.4.0-alpha03):
 //! [`LevitatedPaneScrim`] and [`LevitatedPaneScrimDefaults`].
 
 use kompoz_foundation::prelude::*;

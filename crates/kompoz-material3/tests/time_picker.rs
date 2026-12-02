@@ -1289,7 +1289,7 @@ fn vibrant_time_picker_dialog_and_scroll_mode() {
     let (shape, color) = defaults.borrow().clone().unwrap();
     assert_eq!(color, cs.surface_container);
     assert!(shape == (std::sync::Arc::new(ShapeDefaults::ExtraLarge()) as std::sync::Arc<dyn Shape>));
-    rule.on_node_with_text("Select time").assert_exists();
+    rule.on_node_with_text("Select Time").assert_exists();
     let title = rule.on_node_with_tag("title").get_unclipped_bounds_in_root();
     let ok = text_bounds(&rule, "OK");
     let content = rule.on_node_with_tag("content").get_unclipped_bounds_in_root();
@@ -1297,7 +1297,7 @@ fn vibrant_time_picker_dialog_and_scroll_mode() {
     rule.on_node_with_content_description("Switch to text input mode").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text("Enter Time").assert_exists();
-    rule.on_node_with_content_description("Switch to scroll mode for the time input.").assert_exists();
+    rule.on_node_with_content_description("Switch to scroll mode").assert_exists();
     assert_eq!(format!("{}", TimePickerDisplayMode::Scroll), "Scroll");
 }
 

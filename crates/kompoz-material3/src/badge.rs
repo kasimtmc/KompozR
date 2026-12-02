@@ -9,9 +9,10 @@ use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Dp};
 use kompoz_runtime::{kompozable, named_args};
 use kompoz_ui::layout::{
-    AlignmentLine, FirstBaseline, HorizontalRuler, LastBaseline, Layout, VerticalRuler, measure_policy,
+    AlignmentLine, FirstBaseline, HorizontalRuler, IntrinsicMeasurable, IntrinsicMeasureScope, LastBaseline, Layout,
+    LayoutModifierNode, Measurable, MeasureResult, MeasureScope, Ruler, VerticalRuler, measure_policy,
 };
-use kompoz_ui::{Alignment, Modifier};
+use kompoz_ui::{Alignment, Constraints, Modifier, ModifierNode, ModifierNodeElement, NodeCx, node_capabilities};
 use std::rc::Rc;
 
 /// A badge on the top end corner of `content` (Compose's `BadgedBox`): `content` in a Box centering it (the
@@ -162,21 +163,104 @@ pub(crate) fn BadgeEndRuler() -> VerticalRuler {
 
 /// `modifier` giving the badges of what it wraps its bounds (Compose's internal `Modifier.badgeBounds`): its right
 /// edge ([`BadgeEndRuler`]; provided as is, not mirrored, since [`BadgedBox`] places the badge relative) and its top
-/// ([`BadgeTopRuler`]).
-#[allow(dead_code)] // (navigation items': WP4b)
+/// ([`BadgeTopRuler`]). A node since 1.6 ([`BadgeBoundsNode`]), its intrinsic sizes what it wraps' as they are.
 pub(crate) fn badge_bounds(modifier: Modifier) -> Modifier {
-    modifier.layout(|scope, measurable, constraints| {
+    modifier.then_element(BadgeBoundsElement)
+}
+
+/// Compose's private `BadgeBoundsElement`: one element, equal only to itself.
+#[derive(PartialEq)]
+struct BadgeBoundsElement;
+
+impl ModifierNodeElement for BadgeBoundsElement {
+    type Node = BadgeBoundsNode;
+    fn create(&self) -> BadgeBoundsNode {
+        BadgeBoundsNode { last_width: -1 }
+    }
+    fn update(&self, _: &mut BadgeBoundsNode) {}
+    fn name(&self) -> &'static str {
+        "badgeBounds"
+    }
+}
+
+/// Whether a ruler is one [`BadgeBoundsNode`] provides (Compose's private `IsBadgeRulerProvided`).
+fn is_badge_ruler_provided(ruler: &Ruler) -> bool {
+    *ruler == Ruler::from(BadgeEndRuler()) || *ruler == Ruler::from(BadgeTopRuler())
+}
+
+/// Compose's private `BadgeBoundsNode`: provides the badge rulers as they are read (its width at the end, 0 at the
+/// top: its own coordinates, since the badge's are relative to it), keeping the last width measured.
+struct BadgeBoundsNode {
+    last_width: i32,
+}
+
+impl ModifierNode for BadgeBoundsNode {
+    node_capabilities!(layout);
+
+    fn on_detach(&mut self, _: &NodeCx) {
+        self.last_width = -1;
+    }
+}
+
+impl LayoutModifierNode for BadgeBoundsNode {
+    fn measure(
+        &mut self,
+        scope: &MeasureScope,
+        measurable: &dyn Measurable,
+        constraints: Constraints,
+    ) -> MeasureResult {
         let placeable = measurable.measure(constraints);
+        // (Compose keeps one provider lambda per width; a closure of the width is made per measurement here,
+        // what it provides the same)
+        self.last_width = placeable.width();
+        let width = self.last_width as f32;
         let (end_ruler, top_ruler) = (BadgeEndRuler(), BadgeTopRuler());
-        scope.layout_with_rulers(
+        named_args!(scope.layout_with_ruler_provider(
             placeable.width(),
             placeable.height(),
-            move |rulers| {
+            is_badge_ruler_provided,
+            move |rulers, _| {
                 // use provides instead of provideRelative cause we will place relative in the badge code
-                rulers.provides(&end_ruler, rulers.coordinates().size().width as f32);
+                rulers.provides(&end_ruler, width);
                 rulers.provides(&top_ruler, 0.0);
             },
-            move |p| named_args!(p.place(&placeable, 0, 0)),
-        )
-    })
+            placement_block = move |p| named_args!(p.place(&placeable, 0, 0)),
+        ))
+    }
+
+    fn min_intrinsic_width(
+        &mut self,
+        _: &IntrinsicMeasureScope,
+        measurable: &dyn IntrinsicMeasurable,
+        height: i32,
+    ) -> i32 {
+        measurable.min_intrinsic_width(height)
+    }
+
+    fn min_intrinsic_height(
+        &mut self,
+        _: &IntrinsicMeasureScope,
+        measurable: &dyn IntrinsicMeasurable,
+        width: i32,
+    ) -> i32 {
+        measurable.min_intrinsic_height(width)
+    }
+
+    fn max_intrinsic_width(
+        &mut self,
+        _: &IntrinsicMeasureScope,
+        measurable: &dyn IntrinsicMeasurable,
+        height: i32,
+    ) -> i32 {
+        measurable.max_intrinsic_width(height)
+    }
+
+    fn max_intrinsic_height(
+        &mut self,
+        _: &IntrinsicMeasureScope,
+        measurable: &dyn IntrinsicMeasurable,
+        width: i32,
+    ) -> i32 {
+        measurable.max_intrinsic_height(width)
+    }
 }

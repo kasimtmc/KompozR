@@ -356,11 +356,11 @@ fn ChipField(
             true
         });
     let has_chips = !o.chips.is_empty();
-    // (the label up and the placeholder gone over the chips)
-    let label_position = if has_chips {
-        TextFieldLabelPosition::attached(true, Alignment::Start, Alignment::Start)
+    // (the label up and the placeholder gone over the chips: each frame's own position, always minimized)
+    let label_position = if kind == Kind::Outlined {
+        TextFieldLabelPosition::cutout(has_chips, Alignment::Start, Alignment::Start)
     } else {
-        TextFieldLabelPosition::default()
+        TextFieldLabelPosition::inside(has_chips, Alignment::Start, Alignment::Start)
     };
     let placeholder = if has_chips { None } else { o.placeholder.clone() };
     let keyboard_options = KeyboardOptions { ime_action: ImeAction::Done, ..o.keyboard_options.clone() };
@@ -419,7 +419,7 @@ fn ChipField(
             line_limits = TextFieldLineLimits::SingleLine,
             shape = o.shape.clone().unwrap_or_else(OutlinedTextFieldDefaults::shape),
             colors = o.colors.unwrap_or_else(|| OutlinedTextFieldDefaults.colors()),
-            content_padding = given.unwrap_or_else(|| OutlinedTextFieldDefaults.content_padding()),
+            content_padding = given,
             interaction_source = o.interaction_source.clone(),
             inner_decorator = Some(inner),
         );

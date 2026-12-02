@@ -80,6 +80,7 @@ pub fn levitate_as_dialog_sample<T: ::core::clone::Clone + 'static + ::core::cmp
                             });
                             __kz_f3
                         }),
+                        ::core::option::Option::None,
                     )
                     .only_if_single_pane(&scaffold_directive.clone()),
                 ),

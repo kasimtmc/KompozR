@@ -1,14 +1,17 @@
-//! The three-pane scaffold, as Compose's adaptive-layout ThreePaneScaffold.kt (1.2.0): the internal composable the
-//! list-detail and supporting pane scaffolds are made of — three panes by role in an order, adapted by the
-//! scaffold's value (expanded side by side within the directive's partitions, reflowed under another, levitated
-//! over the others, hidden), moving along the scaffold state's transition, with the pane expansion state and its
-//! drag handle between two expanded panes — its measure policy, its override API
-//! ([`ThreePaneScaffoldOverride`], [`LocalThreePaneScaffoldOverride`]) and its internal defaults.
+//! The three-pane scaffold, as Compose's adaptive-layout ThreePaneScaffold.kt (1.4.0-alpha03): the internal composable
+//! the list-detail and supporting pane scaffolds are made of — three panes by role in an order, adapted by the
+//! scaffold's value (expanded side by side within the directive's partitions, reflowed under another, levitated over
+//! the others, hidden), moving along the scaffold state's transition, with the pane expansion state and its drag handle
+//! between two expanded panes — its measure policy and its internal defaults. (1.4 removed the override API,
+//! `ThreePaneScaffoldOverride` and `LocalThreePaneScaffoldOverride`, with the others of material3 1.6: the layout is
+//! the former default override's, inline.)
 
+use super::drag_to_resize_state::DragToResizeState;
 use super::pane_adapted_value::PaneAdaptedValue;
 use super::pane_expansion_state::{
     PaneExpansionState, PaneExpansionStateKeyProvider, remember_default_pane_expansion_state,
 };
+use super::pane_margins::PaneMargins;
 use super::pane_motion::PaneScaffoldMotionDataProvider;
 use super::pane_scaffold::{min_touch_target_size, pane_scaffold_parent_data};
 use super::pane_scaffold_directive::PaneScaffoldDirective;
@@ -26,8 +29,8 @@ use super::three_pane_scaffold_value::{
 use kompoz_coroutines::LaunchedEffect;
 use kompoz_graphics::{Density, Dp, IntOffset, IntRect, IntSize, LayoutDirection, Offset};
 use kompoz_runtime::{
-    KompozitionLocal, MutableState, kompozable, kompozable_block, mutable_state_of, named_args, remember,
-    remember_keyed, remember_saveable_state_holder,
+    MutableState, kompozable, kompozable_block, mutable_state_of, named_args, remember, remember_keyed,
+    remember_saveable_state_holder,
 };
 use kompoz_ui::layout::{
     LookaheadScope, Measurable, MeasureResult, MeasureScope, MultiContentLayout, MultiContentMeasurePolicy,
@@ -80,9 +83,8 @@ pub(crate) fn ThreePaneScaffoldOfValue(
 }
 
 /// The scaffold of a state (Compose's internal `ThreePaneScaffold(…, scaffoldState, …)`): the panes composed in a
-/// lookahead scope, each in its pane scope, laid out by the override (by default
-/// [`ThreePaneScaffoldOverride`]'s default, the measure policy here); the current destination's pane asks for the
-/// focus.
+/// lookahead scope, each in its pane scope, laid out by the measure policy here, scaled during a predictive back
+/// gesture; the current destination's pane asks for the focus when the directive says so.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn ThreePaneScaffold(
@@ -157,31 +159,67 @@ pub(crate) fn ThreePaneScaffold(
                     })
                 })
             };
-            let handle: Option<Rc<dyn Fn(PaneExpansionState)>> = drag_handle.clone().map(|handle| {
-                let scope = scaffold_scope.clone();
-                Rc::new(move |state: PaneExpansionState| handle(&scope, state)) as Rc<dyn Fn(PaneExpansionState)>
-            });
-            let override_ = LocalThreePaneScaffoldOverride.current();
-            override_.ThreePaneScaffold(&ThreePaneScaffoldOverrideScope {
-                modifier: modifier.clone(),
-                scaffold_directive: scaffold_directive.clone(),
-                scaffold_state: scaffold_state.clone(),
-                pane_order,
-                primary_pane: pane(ThreePaneScaffoldRole::Primary, primary_pane.clone()),
-                secondary_pane: pane(ThreePaneScaffoldRole::Secondary, secondary_pane.clone()),
-                tertiary_pane: tertiary_pane.clone().map(|t| pane(ThreePaneScaffoldRole::Tertiary, t)),
-                pane_expansion_state: expansion_state.clone(),
-                pane_expansion_drag_handle: handle,
-                motion_data_provider: motion_data_provider.clone(),
-            });
+            // (1.4: the former DefaultThreePaneScaffoldOverride, inline) The five contents: the three panes, the drag
+            // handle, a scrim of a levitated pane not in an animated pane.
+            let layout_direction = LocalLayoutDirection.current();
+            let ltr_pane_order =
+                remember_keyed((pane_order, layout_direction), move || pane_order.to_ltr_order(layout_direction));
+            let handle_scope = scaffold_scope.clone();
+            let (handle, handle_state) = (drag_handle.clone(), expansion_state.clone());
+            let scrim_value = scaffold_value.clone();
+            let contents: Vec<Rc<dyn Fn()>> = vec![
+                pane(ThreePaneScaffoldRole::Primary, primary_pane.clone()),
+                pane(ThreePaneScaffoldRole::Secondary, secondary_pane.clone()),
+                match tertiary_pane.clone() {
+                    Some(tertiary) => pane(ThreePaneScaffoldRole::Tertiary, tertiary),
+                    None => Rc::new(|| {}),
+                },
+                Rc::new(move || {
+                    if let Some(handle) = &handle {
+                        handle(&handle_scope, handle_state.clone());
+                    }
+                }),
+                Rc::new(move || {
+                    // A default scrim when no AnimatedPane is being used. (Compose's `return@listOf` leaves the
+                    // lambda after the first pane, levitated or not: only the primary pane's scrim is ever shown
+                    // here.)
+                    if let Some(scrim) = scrim_value.primary.levitated_scrim() {
+                        scrim();
+                    }
+                }),
+            ];
 
-            let focus_scope = scaffold_scope.clone();
-            let destination = scaffold_value.current_destination;
-            LaunchedEffect(destination, async move {
-                if let Some(role) = destination {
-                    focus_scope.focus_requester(role).request_focus_with(kompoz_ui::focus::FocusDirection::Enter);
-                }
+            let (directive, value, provider) =
+                (scaffold_directive.clone(), scaffold_value.clone(), motion_data_provider.clone());
+            let expansion = expansion_state.clone();
+            let measure_policy = remember_keyed(ExpansionKey(expansion_state.clone()), move || {
+                Rc::new(ThreePaneContentMeasurePolicy::new(directive, value, expansion, ltr_pane_order, provider))
             });
+            measure_policy.scaffold_directive.set(scaffold_directive.clone());
+            measure_policy.scaffold_value.set(scaffold_value.clone());
+            measure_policy.pane_order.set(ltr_pane_order);
+
+            CollectPredictiveBackScale(
+                scaffold_state.clone(),
+                motion_data_provider.predictive_back_scale_state.clone(),
+            );
+
+            MultiContentLayout(
+                contents,
+                predictive_back_scale(modifier.clone(), motion_data_provider.predictive_back_scale_state.clone()),
+                measure_policy as Rc<dyn MultiContentMeasurePolicy>,
+            );
+
+            // (1.4: only when the directive asks for it, as by default)
+            if scaffold_directive.should_auto_focus_current_destination {
+                let focus_scope = scaffold_scope.clone();
+                let destination = scaffold_value.current_destination;
+                LaunchedEffect(destination, async move {
+                    if let Some(role) = destination {
+                        focus_scope.focus_requester(role).request_focus_with(kompoz_ui::focus::FocusDirection::Enter);
+                    }
+                });
+            }
         });
     });
 }
@@ -202,100 +240,6 @@ impl PartialEq for LookaheadKey {
     fn eq(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.0, &other.0)
     }
-}
-
-// ---- The override API ----
-
-/// How a three-pane scaffold is laid out (Compose's experimental `ThreePaneScaffoldOverride`): provided by
-/// [`LocalThreePaneScaffoldOverride`] to the scaffolds below.
-pub trait ThreePaneScaffoldOverride: kompoz_runtime::kt::KtClassOf {
-    /// Lays out the scaffold of `scope`'s arguments (Compose's `ThreePaneScaffoldOverrideScope.ThreePaneScaffold()`).
-    fn ThreePaneScaffold(&self, scope: &ThreePaneScaffoldOverrideScope);
-}
-
-/// What an override lays a scaffold out of (Compose's experimental `ThreePaneScaffoldOverrideScope`): the scaffold's
-/// arguments, its panes composed in their scopes.
-#[derive(Clone)]
-pub struct ThreePaneScaffoldOverrideScope {
-    pub modifier: Modifier,
-    pub scaffold_directive: PaneScaffoldDirective,
-    pub scaffold_state: Rc<dyn ThreePaneScaffoldState>,
-    pub pane_order: ThreePaneScaffoldHorizontalOrder,
-    pub primary_pane: Rc<dyn Fn()>,
-    pub secondary_pane: Rc<dyn Fn()>,
-    pub tertiary_pane: Option<Rc<dyn Fn()>>,
-    pub pane_expansion_state: PaneExpansionState,
-    pub pane_expansion_drag_handle: Option<Rc<dyn Fn(PaneExpansionState)>>,
-    pub(crate) motion_data_provider: Rc<ThreePaneScaffoldMotionDataProvider>,
-}
-
-/// The override the scaffolds below lay out by (Compose's experimental `LocalThreePaneScaffoldOverride`): by default
-/// Compose's private `DefaultThreePaneScaffoldOverride`.
-pub static LocalThreePaneScaffoldOverride: KompozitionLocal<Rc<dyn ThreePaneScaffoldOverride>> =
-    KompozitionLocal::new(|| Rc::new(DefaultThreePaneScaffoldOverride));
-
-/// The default layout (Compose's private `DefaultThreePaneScaffoldOverride`): the five contents (the three panes,
-/// the drag handle, a scrim of a levitated pane not in an animated pane) measured by `ThreePaneContentMeasurePolicy`,
-/// scaled during a predictive back gesture.
-struct DefaultThreePaneScaffoldOverride;
-
-impl ThreePaneScaffoldOverride for DefaultThreePaneScaffoldOverride {
-    #[track_caller]
-    fn ThreePaneScaffold(&self, scope: &ThreePaneScaffoldOverrideScope) {
-        let scope = scope.clone();
-        kompozable_block!({
-            DefaultThreePaneScaffold(scope);
-        })
-    }
-}
-
-#[kompozable]
-fn DefaultThreePaneScaffold(scope: ThreePaneScaffoldOverrideScope) {
-    let layout_direction = LocalLayoutDirection.current();
-    let pane_order = scope.pane_order;
-    let ltr_pane_order =
-        remember_keyed((pane_order, layout_direction), move || pane_order.to_ltr_order(layout_direction));
-    let scaffold_value = scope.scaffold_state.target_state();
-    let (handle, expansion_state) = (scope.pane_expansion_drag_handle.clone(), scope.pane_expansion_state.clone());
-    let scrim_value = scaffold_value.clone();
-    let contents: Vec<Rc<dyn Fn()>> = vec![
-        scope.primary_pane.clone(),
-        scope.secondary_pane.clone(),
-        scope.tertiary_pane.clone().unwrap_or_else(|| Rc::new(|| {})),
-        Rc::new(move || {
-            if let Some(handle) = &handle {
-                handle(expansion_state.clone());
-            }
-        }),
-        Rc::new(move || {
-            // A default scrim when no AnimatedPane is being used. (Compose's `return@listOf` leaves the lambda after
-            // the first pane, levitated or not: only the primary pane's scrim is ever shown here.)
-            if let Some(scrim) = scrim_value.primary.levitated_scrim() {
-                scrim();
-            }
-        }),
-    ];
-
-    let (directive, value, provider) =
-        (scope.scaffold_directive.clone(), scaffold_value.clone(), scope.motion_data_provider.clone());
-    let expansion = scope.pane_expansion_state.clone();
-    let measure_policy = remember_keyed(ExpansionKey(scope.pane_expansion_state.clone()), move || {
-        Rc::new(ThreePaneContentMeasurePolicy::new(directive, value, expansion, ltr_pane_order, provider))
-    });
-    measure_policy.scaffold_directive.set(scope.scaffold_directive.clone());
-    measure_policy.scaffold_value.set(scaffold_value);
-    measure_policy.pane_order.set(ltr_pane_order);
-
-    CollectPredictiveBackScale(
-        scope.scaffold_state.clone(),
-        scope.motion_data_provider.predictive_back_scale_state.clone(),
-    );
-
-    MultiContentLayout(
-        contents,
-        predictive_back_scale(scope.modifier.clone(), scope.motion_data_provider.predictive_back_scale_state.clone()),
-        measure_policy as Rc<dyn MultiContentMeasurePolicy>,
-    );
 }
 
 /// A pane expansion state as a key: the same state.
@@ -392,7 +336,7 @@ impl MultiContentMeasurePolicy for ThreePaneContentMeasurePolicy {
             let vertical_spacer_size = density.round_to_px(directive.horizontal_partition_spacer_size);
             let horizontal_spacer_size = density.round_to_px(directive.vertical_partition_spacer_size);
             if !is_looking_ahead {
-                expansion.on_measured(outer_bounds.width(), &density);
+                expansion.on_measured(outer_bounds.width(), &density, layout_direction);
             }
 
             if !expansion.is_unspecified() && expanded_panes.len() == 2 {
@@ -602,17 +546,17 @@ impl MultiContentMeasurePolicy for ThreePaneContentMeasurePolicy {
                 expansion.on_expansion_offset_measured(PaneExpansionState::Unspecified);
             }
 
-            place.place_levitated_panes(&levitated_panes, outer_bounds, layout_direction);
+            place.place_levitated_panes(&levitated_panes, outer_bounds, layout_direction, density);
 
             // Place the hidden panes to ensure a proper motion at the AnimatedVisibility, otherwise the pane will be
             // gone immediately when it's hidden.
             place.place_hidden_panes(&hidden_panes);
 
             for pane in &expanded_panes {
-                pane.do_measure_and_place(p);
+                pane.do_measure_and_place(p, outer_bounds);
             }
             for pane in &reflowed_panes {
-                pane.do_measure_and_place(p);
+                pane.do_measure_and_place(p, outer_bounds);
             }
             if let Some(handle) = &drag_handle {
                 handle.do_measure_and_place(p);
@@ -622,10 +566,10 @@ impl MultiContentMeasurePolicy for ThreePaneContentMeasurePolicy {
                 p.place_at(&placeable, IntOffset::Zero, 0.0);
             }
             for pane in &levitated_panes {
-                pane.do_measure_and_place(p);
+                pane.do_measure_and_place(p, outer_bounds);
             }
             for pane in &hidden_panes {
-                pane.do_measure_and_place(p);
+                pane.do_measure_and_place(p, outer_bounds);
             }
         })
     }
@@ -771,12 +715,28 @@ impl PlaceContext<'_> {
         measurables: &[PaneMeasurable],
         scaffold_bounds: IntRect,
         layout_direction: LayoutDirection,
+        density: Density,
     ) {
         for it in measurables {
             let measuring_width = it.measuring_width.get().min(scaffold_bounds.width());
             let measuring_height = it.measuring_height.get().min(scaffold_bounds.height());
-            // (Compose's dragToResizeState is always null: "uncomment this when publish the feature")
-            let pane_size = IntSize::new(measuring_width, measuring_height);
+            // (1.4: a levitated pane's drag-to-resize state sizes it along its axis)
+            let pane_size = IntSize::new(
+                it.drag_to_resize_state().map_or(measuring_width, |state| {
+                    state.get_dragged_width(
+                        measuring_width,
+                        density.round_to_px(ThreePaneScaffoldDefaults::MinPaneWidth),
+                        scaffold_bounds.width(),
+                    )
+                }),
+                it.drag_to_resize_state().map_or(measuring_height, |state| {
+                    state.get_dragged_height(
+                        measuring_height,
+                        density.round_to_px(ThreePaneScaffoldDefaults::MinPaneHeight),
+                        scaffold_bounds.height(),
+                    )
+                }),
+            );
             let alignment = it.value.levitated_alignment().unwrap_or(Alignment::Center);
             let offset = alignment.align(pane_size, scaffold_bounds.size(), layout_direction);
             self.measure_and_place_pane(
@@ -887,6 +847,8 @@ struct PaneMeasurable {
     measuring_width: Cell<i32>,
     measuring_height: Cell<i32>,
     is_animated_pane: bool,
+    /// Where the pane's edges may go (Compose's `margins`, new in 1.4).
+    margins: PaneMargins,
     z_index: Cell<f32>,
     measured_bounds: Cell<Option<IntRect>>,
 }
@@ -927,17 +889,24 @@ impl PaneMeasurable {
             measuring_width: Cell::new(measuring_width),
             measuring_height: Cell::new(measuring_height),
             is_animated_pane: data.is_animated_pane,
+            margins: data.pane_margins.clone(),
             z_index: Cell::new(z_index),
             measured_bounds: Cell::new(None),
         }
     }
 
+    // (1.4: never below 0 — margins can leave a pane less room than none)
     fn measured_width(&self) -> i32 {
-        self.measured_bounds.get().map_or(0, |b| b.width())
+        self.measured_bounds.get().map_or(0, |b| b.width()).max(0)
     }
 
     fn measured_height(&self) -> i32 {
-        self.measured_bounds.get().map_or(0, |b| b.height())
+        self.measured_bounds.get().map_or(0, |b| b.height()).max(0)
+    }
+
+    /// The drag-to-resize state of a levitated pane (Compose's `dragToResizeState`, read from the value since 1.4).
+    fn drag_to_resize_state(&self) -> Option<&DragToResizeState> {
+        self.value.levitated_drag_to_resize_state()
     }
 
     fn placed_position_x(&self) -> i32 {
@@ -952,7 +921,19 @@ impl PaneMeasurable {
         self.measured_bounds.get().is_some()
     }
 
-    fn do_measure_and_place(&self, p: &PlacementScope) {
+    /// Measures and places the pane at its bounds, kept inside its margins first (1.4: Compose's
+    /// `doMeasureAndPlace(scaffoldBounds)`, the margins of the pane's parent data applied while placing, when the
+    /// rulers' values are known).
+    fn do_measure_and_place(&self, p: &PlacementScope, scaffold_bounds: IntRect) {
+        if let Some(bounds) = self.measured_bounds.get() {
+            let margins = &self.margins;
+            self.measured_bounds.set(Some(IntRect {
+                left: margins.get_pane_left(p, bounds.left),
+                top: margins.get_pane_top(p, bounds.top),
+                right: margins.get_pane_right(p, bounds.right, scaffold_bounds.width()),
+                bottom: margins.get_pane_bottom(p, bounds.bottom, scaffold_bounds.height()),
+            }));
+        }
         let placeable = self.measurable.measure(Constraints::fixed(self.measured_width(), self.measured_height()));
         p.place_at(&placeable, IntOffset::new(self.placed_position_x(), self.placed_position_y()), self.z_index.get());
     }

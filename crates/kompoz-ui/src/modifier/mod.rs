@@ -48,6 +48,12 @@ impl Modifier {
         Modifier { elements: vec![Rc::new(element)] }
     }
 
+    /// A modifier of an element another modifier holds (Compose's `Modifier.Element` being a `Modifier` itself: what
+    /// splits a chain's elements into several modifiers, `elements()` of one then `of_element` each).
+    pub fn of_element(element: Rc<dyn AnyElement>) -> Modifier {
+        Modifier { elements: vec![element] }
+    }
+
     /// This, then one element.
     pub fn then_element(mut self, element: impl ModifierNodeElement) -> Modifier {
         self.elements.push(Rc::new(element));

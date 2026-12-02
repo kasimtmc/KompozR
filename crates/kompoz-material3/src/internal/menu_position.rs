@@ -1,11 +1,19 @@
 //! Where a menu goes, as Compose's internal MenuPosition.kt: its horizontal and vertical positions worked out on
 //! their own ([`MenuPosition`]), against its anchor ([`AnchorAlignmentOffsetPosition`]) or the window
 //! ([`WindowAlignmentMarginPosition`]), and the dropdown menu's position provider
-//! ([`DropdownMenuPositionProvider`]), which tries them in turn until one fits.
+//! ([`DropdownMenuPositionProvider`]), which tries the candidates of a [`MenuAnchorPosition`] in turn until one
+//! fits, the last one kept within the window's margins.
+//!
+//! In 1.6 the positions carry neither the menu's offset nor the window's margins any more: the provider adds the
+//! offset to every candidate and keeps the last one within the margins itself, so that a
+//! [`MenuAnchorPosition::Custom`]'s candidates are treated as the built-in ones.
 
-use crate::menu::{MenuHorizontalMargin, MenuVerticalMargin};
+use crate::menu::{DropdownMenuPopupPositionProvider, MenuPositionScope};
+use crate::menu::{MenuAnchorPosition, MenuHorizontalMargin, MenuVerticalMargin, calculate_transform_origin};
 use kompoz_graphics::{Density, DpOffset, IntOffset, IntRect, IntSize, LayoutDirection};
+use kompoz_runtime::{MutableState, mutable_state_of};
 use kompoz_ui::alignment::{AbsoluteAlignment, Alignment};
+use kompoz_ui::layout::TransformOrigin;
 use kompoz_ui::window::PopupPositionProvider;
 use std::rc::Rc;
 
@@ -31,74 +39,94 @@ pub(crate) trait MenuPositionHorizontal {
     ) -> i32;
 }
 
-/// A closure is a vertical position (Kotlin's `fun interface`'s lambdas).
-impl<F: Fn(IntRect, IntSize, i32) -> i32> MenuPositionVertical for F {
-    fn position(&self, anchor_bounds: IntRect, window_size: IntSize, menu_height: i32) -> i32 {
-        self(anchor_bounds, window_size, menu_height)
+impl MenuPosition {
+    /// The menu's start at its anchor's start (Compose's `startToAnchorStart`).
+    pub(crate) fn start_to_anchor_start() -> Rc<dyn MenuPositionHorizontal> {
+        Rc::new(AnchorAlignmentOffsetPosition::Horizontal::new(Alignment::Start, Alignment::Start))
     }
-}
 
-/// A closure is a horizontal position (Kotlin's `fun interface`'s lambdas).
-impl<F: Fn(IntRect, IntSize, i32, LayoutDirection) -> i32> MenuPositionHorizontal for F {
-    fn position(
-        &self,
+    /// The menu's start at its anchor's end: beside it, after it (Compose's `startToAnchorEnd`).
+    pub(crate) fn start_to_anchor_end() -> Rc<dyn MenuPositionHorizontal> {
+        Rc::new(AnchorAlignmentOffsetPosition::Horizontal::new(Alignment::Start, Alignment::End))
+    }
+
+    /// The menu's end at its anchor's end (Compose's `endToAnchorEnd`).
+    pub(crate) fn end_to_anchor_end() -> Rc<dyn MenuPositionHorizontal> {
+        Rc::new(AnchorAlignmentOffsetPosition::Horizontal::new(Alignment::End, Alignment::End))
+    }
+
+    /// The menu's end at its anchor's start: beside it, before it (Compose's `endToAnchorStart`).
+    pub(crate) fn end_to_anchor_start() -> Rc<dyn MenuPositionHorizontal> {
+        Rc::new(AnchorAlignmentOffsetPosition::Horizontal::new(Alignment::End, Alignment::Start))
+    }
+
+    /// The menu's left at the window's left (Compose's `leftToWindowLeft`).
+    pub(crate) fn left_to_window_left() -> Rc<dyn MenuPositionHorizontal> {
+        Rc::new(WindowAlignmentMarginPosition::Horizontal::new(AbsoluteAlignment::Left))
+    }
+
+    /// The menu's right at the window's right (Compose's `rightToWindowRight`).
+    pub(crate) fn right_to_window_right() -> Rc<dyn MenuPositionHorizontal> {
+        Rc::new(WindowAlignmentMarginPosition::Horizontal::new(AbsoluteAlignment::Right))
+    }
+
+    /// The menu's top at its anchor's bottom (Compose's `topToAnchorBottom`).
+    pub(crate) fn top_to_anchor_bottom() -> Rc<dyn MenuPositionVertical> {
+        Rc::new(AnchorAlignmentOffsetPosition::Vertical::new(Alignment::Top, Alignment::Bottom))
+    }
+
+    /// The menu's top at its anchor's top (Compose's `topToAnchorTop`).
+    pub(crate) fn top_to_anchor_top() -> Rc<dyn MenuPositionVertical> {
+        Rc::new(AnchorAlignmentOffsetPosition::Vertical::new(Alignment::Top, Alignment::Top))
+    }
+
+    /// The menu's bottom at its anchor's top (Compose's `bottomToAnchorTop`).
+    pub(crate) fn bottom_to_anchor_top() -> Rc<dyn MenuPositionVertical> {
+        Rc::new(AnchorAlignmentOffsetPosition::Vertical::new(Alignment::Bottom, Alignment::Top))
+    }
+
+    /// The menu's bottom at its anchor's bottom (Compose's `bottomToAnchorBottom`).
+    pub(crate) fn bottom_to_anchor_bottom() -> Rc<dyn MenuPositionVertical> {
+        Rc::new(AnchorAlignmentOffsetPosition::Vertical::new(Alignment::Bottom, Alignment::Bottom))
+    }
+
+    /// The menu's middle at its anchor's top (Compose's `centerToAnchorTop`).
+    pub(crate) fn center_to_anchor_top() -> Rc<dyn MenuPositionVertical> {
+        Rc::new(AnchorAlignmentOffsetPosition::Vertical::new(Alignment::CenterVertically, Alignment::Top))
+    }
+
+    /// The menu's top at the window's top (Compose's `topToWindowTop`).
+    pub(crate) fn top_to_window_top() -> Rc<dyn MenuPositionVertical> {
+        Rc::new(WindowAlignmentMarginPosition::Vertical::new(Alignment::Top))
+    }
+
+    /// The menu's bottom at the window's bottom (Compose's `bottomToWindowBottom`).
+    pub(crate) fn bottom_to_window_bottom() -> Rc<dyn MenuPositionVertical> {
+        Rc::new(WindowAlignmentMarginPosition::Vertical::new(Alignment::Bottom))
+    }
+
+    /// Each candidate's x, in turn (Compose's internal `xValuesFromCandidates`).
+    pub(crate) fn x_values_from_candidates(
+        x_candidates: &[Rc<dyn MenuPositionHorizontal>],
         anchor_bounds: IntRect,
         window_size: IntSize,
         menu_width: i32,
         layout_direction: LayoutDirection,
-    ) -> i32 {
-        self(anchor_bounds, window_size, menu_width, layout_direction)
-    }
-}
-
-impl MenuPosition {
-    /// The menu's start at its anchor's start, `offset` towards the end (Compose's `startToAnchorStart`).
-    pub(crate) fn start_to_anchor_start(offset: i32) -> Rc<dyn MenuPositionHorizontal> {
-        Rc::new(AnchorAlignmentOffsetPosition::Horizontal::new(Alignment::Start, Alignment::Start, offset))
+    ) -> Vec<i32> {
+        x_candidates
+            .iter()
+            .map(|candidate| candidate.position(anchor_bounds, window_size, menu_width, layout_direction))
+            .collect()
     }
 
-    /// The menu's end at its anchor's end, `offset` towards the end (Compose's `endToAnchorEnd`).
-    pub(crate) fn end_to_anchor_end(offset: i32) -> Rc<dyn MenuPositionHorizontal> {
-        Rc::new(AnchorAlignmentOffsetPosition::Horizontal::new(Alignment::End, Alignment::End, offset))
-    }
-
-    /// The menu's left at the window's left, kept `margin` inside the window's sides (Compose's
-    /// `leftToWindowLeft`).
-    pub(crate) fn left_to_window_left(margin: i32) -> Rc<dyn MenuPositionHorizontal> {
-        Rc::new(WindowAlignmentMarginPosition::Horizontal::new(AbsoluteAlignment::Left, margin))
-    }
-
-    /// The menu's right at the window's right, kept `margin` inside the window's sides (Compose's
-    /// `rightToWindowRight`).
-    pub(crate) fn right_to_window_right(margin: i32) -> Rc<dyn MenuPositionHorizontal> {
-        Rc::new(WindowAlignmentMarginPosition::Horizontal::new(AbsoluteAlignment::Right, margin))
-    }
-
-    /// The menu's top at its anchor's bottom, `offset` down (Compose's `topToAnchorBottom`).
-    pub(crate) fn top_to_anchor_bottom(offset: i32) -> Rc<dyn MenuPositionVertical> {
-        Rc::new(AnchorAlignmentOffsetPosition::Vertical::new(Alignment::Top, Alignment::Bottom, offset))
-    }
-
-    /// The menu's bottom at its anchor's top, `offset` down (Compose's `bottomToAnchorTop`).
-    pub(crate) fn bottom_to_anchor_top(offset: i32) -> Rc<dyn MenuPositionVertical> {
-        Rc::new(AnchorAlignmentOffsetPosition::Vertical::new(Alignment::Bottom, Alignment::Top, offset))
-    }
-
-    /// The menu's middle at its anchor's top, `offset` down (Compose's `centerToAnchorTop`).
-    pub(crate) fn center_to_anchor_top(offset: i32) -> Rc<dyn MenuPositionVertical> {
-        Rc::new(AnchorAlignmentOffsetPosition::Vertical::new(Alignment::CenterVertically, Alignment::Top, offset))
-    }
-
-    /// The menu's top at the window's top, kept `margin` inside the window's top and bottom (Compose's
-    /// `topToWindowTop`).
-    pub(crate) fn top_to_window_top(margin: i32) -> Rc<dyn MenuPositionVertical> {
-        Rc::new(WindowAlignmentMarginPosition::Vertical::new(Alignment::Top, margin))
-    }
-
-    /// The menu's bottom at the window's bottom, kept `margin` inside the window's top and bottom (Compose's
-    /// `bottomToWindowBottom`).
-    pub(crate) fn bottom_to_window_bottom(margin: i32) -> Rc<dyn MenuPositionVertical> {
-        Rc::new(WindowAlignmentMarginPosition::Vertical::new(Alignment::Bottom, margin))
+    /// Each candidate's y, in turn (Compose's internal `yValuesFromCandidates`).
+    pub(crate) fn y_values_from_candidates(
+        y_candidates: &[Rc<dyn MenuPositionVertical>],
+        anchor_bounds: IntRect,
+        window_size: IntSize,
+        menu_height: i32,
+    ) -> Vec<i32> {
+        y_candidates.iter().map(|candidate| candidate.position(anchor_bounds, window_size, menu_height)).collect()
     }
 }
 
@@ -108,22 +136,17 @@ pub(crate) mod AnchorAlignmentOffsetPosition {
     use kompoz_graphics::{IntRect, IntSize, LayoutDirection};
     use kompoz_ui::alignment::{HorizontalAlignment, VerticalAlignment};
 
-    /// The menu's `menu_alignment` across lined up with its anchor's `anchor_alignment`, `offset` towards the end
-    /// (subtracted right to left) (Compose's data class `Horizontal`).
+    /// The menu's `menu_alignment` across lined up with its anchor's `anchor_alignment` (Compose's data class
+    /// `Horizontal`).
     #[derive(Clone, PartialEq, Debug)]
     pub(crate) struct Horizontal {
         menu_alignment: HorizontalAlignment,
         anchor_alignment: HorizontalAlignment,
-        offset: i32,
     }
 
     impl Horizontal {
-        pub(crate) fn new(
-            menu_alignment: HorizontalAlignment,
-            anchor_alignment: HorizontalAlignment,
-            offset: i32,
-        ) -> Horizontal {
-            Horizontal { menu_alignment, anchor_alignment, offset }
+        pub(crate) fn new(menu_alignment: HorizontalAlignment, anchor_alignment: HorizontalAlignment) -> Horizontal {
+            Horizontal { menu_alignment, anchor_alignment }
         }
     }
 
@@ -137,27 +160,21 @@ pub(crate) mod AnchorAlignmentOffsetPosition {
         ) -> i32 {
             let anchor_alignment_offset = self.anchor_alignment.align(0, anchor_bounds.width(), layout_direction);
             let menu_alignment_offset = -self.menu_alignment.align(0, menu_width, layout_direction);
-            let resolved_offset = if layout_direction == LayoutDirection::Ltr { self.offset } else { -self.offset };
-            anchor_bounds.left + anchor_alignment_offset + menu_alignment_offset + resolved_offset
+            anchor_bounds.left + anchor_alignment_offset + menu_alignment_offset
         }
     }
 
-    /// The menu's `menu_alignment` down lined up with its anchor's `anchor_alignment`, `offset` down (Compose's
-    /// data class `Vertical`).
+    /// The menu's `menu_alignment` down lined up with its anchor's `anchor_alignment` (Compose's data class
+    /// `Vertical`).
     #[derive(Clone, PartialEq, Debug)]
     pub(crate) struct Vertical {
         menu_alignment: VerticalAlignment,
         anchor_alignment: VerticalAlignment,
-        offset: i32,
     }
 
     impl Vertical {
-        pub(crate) fn new(
-            menu_alignment: VerticalAlignment,
-            anchor_alignment: VerticalAlignment,
-            offset: i32,
-        ) -> Vertical {
-            Vertical { menu_alignment, anchor_alignment, offset }
+        pub(crate) fn new(menu_alignment: VerticalAlignment, anchor_alignment: VerticalAlignment) -> Vertical {
+            Vertical { menu_alignment, anchor_alignment }
         }
     }
 
@@ -165,28 +182,27 @@ pub(crate) mod AnchorAlignmentOffsetPosition {
         fn position(&self, anchor_bounds: IntRect, _window_size: IntSize, menu_height: i32) -> i32 {
             let anchor_alignment_offset = self.anchor_alignment.align(0, anchor_bounds.height());
             let menu_alignment_offset = -self.menu_alignment.align(0, menu_height);
-            anchor_bounds.top + anchor_alignment_offset + menu_alignment_offset + self.offset
+            anchor_bounds.top + anchor_alignment_offset + menu_alignment_offset
         }
     }
 }
 
-/// Positions of a menu in the window (Compose's internal `object WindowAlignmentMarginPosition`).
+/// Positions of a menu in the window (Compose's internal `object WindowAlignmentMarginPosition`; 1.6 left the
+/// margins, its name's, to the position provider).
 pub(crate) mod WindowAlignmentMarginPosition {
     use super::{MenuPositionHorizontal, MenuPositionVertical};
     use kompoz_graphics::{IntRect, IntSize, LayoutDirection};
-    use kompoz_ui::alignment::{Alignment, HorizontalAlignment, VerticalAlignment};
+    use kompoz_ui::alignment::{HorizontalAlignment, VerticalAlignment};
 
-    /// The menu aligned across the window by `alignment`, kept `margin` inside its sides; a menu too wide for that
-    /// in the middle (Compose's data class `Horizontal`).
+    /// The menu aligned across the window by `alignment` (Compose's data class `Horizontal`).
     #[derive(Clone, PartialEq, Debug)]
     pub(crate) struct Horizontal {
         alignment: HorizontalAlignment,
-        margin: i32,
     }
 
     impl Horizontal {
-        pub(crate) fn new(alignment: HorizontalAlignment, margin: i32) -> Horizontal {
-            Horizontal { alignment, margin }
+        pub(crate) fn new(alignment: HorizontalAlignment) -> Horizontal {
+            Horizontal { alignment }
         }
     }
 
@@ -198,80 +214,62 @@ pub(crate) mod WindowAlignmentMarginPosition {
             menu_width: i32,
             layout_direction: LayoutDirection,
         ) -> i32 {
-            if menu_width >= window_size.width - 2 * self.margin {
-                return Alignment::CenterHorizontally.align(menu_width, window_size.width, layout_direction);
-            }
-            let x = self.alignment.align(menu_width, window_size.width, layout_direction);
-            coerce_in(x, self.margin, window_size.width - self.margin - menu_width)
+            self.alignment.align(menu_width, window_size.width, layout_direction)
         }
     }
 
-    /// The menu aligned down the window by `alignment`, kept `margin` inside its top and bottom; a menu too tall
-    /// for that in the middle (Compose's data class `Vertical`).
+    /// The menu aligned down the window by `alignment` (Compose's data class `Vertical`).
     #[derive(Clone, PartialEq, Debug)]
     pub(crate) struct Vertical {
         alignment: VerticalAlignment,
-        margin: i32,
     }
 
     impl Vertical {
-        pub(crate) fn new(alignment: VerticalAlignment, margin: i32) -> Vertical {
-            Vertical { alignment, margin }
+        pub(crate) fn new(alignment: VerticalAlignment) -> Vertical {
+            Vertical { alignment }
         }
     }
 
     impl MenuPositionVertical for Vertical {
         fn position(&self, _anchor_bounds: IntRect, window_size: IntSize, menu_height: i32) -> i32 {
-            if menu_height >= window_size.height - 2 * self.margin {
-                return Alignment::CenterVertically.align(menu_height, window_size.height);
-            }
-            let y = self.alignment.align(menu_height, window_size.height);
-            coerce_in(y, self.margin, window_size.height - self.margin - menu_height)
+            self.alignment.align(menu_height, window_size.height)
         }
     }
+}
 
-    /// Kotlin's `Int.coerceIn`: an empty range throws (here the menu fits, so it isn't).
-    fn coerce_in(value: i32, minimum_value: i32, maximum_value: i32) -> i32 {
-        if minimum_value > maximum_value {
-            kompoz_runtime::kt::panic_kt(
-                "IllegalArgumentException",
-                &format!(
-                    "Cannot coerce value to an empty range: maximum {maximum_value} is less than minimum \
-                     {minimum_value}."
-                ),
-            );
-        }
-        value.clamp(minimum_value, maximum_value)
+/// Kotlin's `Int.coerceIn`: an empty range throws.
+pub(crate) fn coerce_in(value: i32, minimum_value: i32, maximum_value: i32) -> i32 {
+    if minimum_value > maximum_value {
+        kompoz_runtime::kt::panic_kt(
+            "IllegalArgumentException",
+            &format!(
+                "Cannot coerce value to an empty range: maximum {maximum_value} is less than minimum \
+                 {minimum_value}."
+            ),
+        );
     }
+    value.clamp(minimum_value, maximum_value)
 }
 
 /// What a dropdown menu's position provider tells of the position it worked out: the anchor's bounds and the
 /// menu's (Compose's `onPositionCalculated`).
 pub(crate) type OnPositionCalculated = Rc<dyn Fn(IntRect, IntRect)>;
 
-/// Where a Material dropdown menu goes (Compose's internal data class `DropdownMenuPositionProvider`): across, its
-/// start at its anchor's start, else its end at the anchor's end, else against the window's side nearer the
-/// anchor; down, below its anchor, else above it, else its middle at the anchor's top, else against the window's
-/// top or bottom nearer the anchor — the first that keeps it within the margins (`content_offset` moving it from
-/// the anchor). `on_position_calculated` is told the bounds it worked out.
+/// Where a Material dropdown menu goes (Compose's internal data class `DropdownMenuPositionProvider`): the first of
+/// `dropdown_menu_anchor_position`'s candidates across and down (each moved by `content_offset`, mirrored right to
+/// left across) that keeps it within the margins, else the last one kept within them — centered where the menu
+/// is too big for them. It keeps where the menu scales from as a state
+/// ([`transform_origin`](DropdownMenuPopupPositionProvider::transform_origin)) and tells `on_position_calculated`
+/// the bounds it worked out.
 #[derive(Clone)]
 pub(crate) struct DropdownMenuPositionProvider {
     pub(crate) content_offset: DpOffset,
     pub(crate) density: Density,
+    pub(crate) dropdown_menu_anchor_position: MenuAnchorPosition,
     pub(crate) vertical_margin: i32,
     pub(crate) horizontal_margin: i32,
     pub(crate) on_position_calculated: OnPositionCalculated,
-    // Horizontal position
-    start_to_anchor_start: Rc<dyn MenuPositionHorizontal>,
-    end_to_anchor_end: Rc<dyn MenuPositionHorizontal>,
-    left_to_window_left: Rc<dyn MenuPositionHorizontal>,
-    right_to_window_right: Rc<dyn MenuPositionHorizontal>,
-    // Vertical position
-    top_to_anchor_bottom: Rc<dyn MenuPositionVertical>,
-    bottom_to_anchor_top: Rc<dyn MenuPositionVertical>,
-    center_to_anchor_top: Rc<dyn MenuPositionVertical>,
-    top_to_window_top: Rc<dyn MenuPositionVertical>,
-    bottom_to_window_bottom: Rc<dyn MenuPositionVertical>,
+    transform_origin: MutableState<TransformOrigin>,
 }
 
 impl DropdownMenuPositionProvider {
@@ -279,52 +277,116 @@ impl DropdownMenuPositionProvider {
     pub(crate) fn new(
         content_offset: DpOffset,
         density: Density,
+        dropdown_menu_anchor_position: MenuAnchorPosition,
         vertical_margin: i32,
         horizontal_margin: i32,
         on_position_calculated: OnPositionCalculated,
     ) -> DropdownMenuPositionProvider {
-        // Horizontal position
-        let content_offset_x = density.round_to_px(content_offset.x);
-        // Vertical position
-        let content_offset_y = density.round_to_px(content_offset.y);
         DropdownMenuPositionProvider {
             content_offset,
             density,
+            dropdown_menu_anchor_position,
             vertical_margin,
             horizontal_margin,
             on_position_calculated,
-            start_to_anchor_start: MenuPosition::start_to_anchor_start(content_offset_x),
-            end_to_anchor_end: MenuPosition::end_to_anchor_end(content_offset_x),
-            left_to_window_left: MenuPosition::left_to_window_left(horizontal_margin),
-            right_to_window_right: MenuPosition::right_to_window_right(horizontal_margin),
-            top_to_anchor_bottom: MenuPosition::top_to_anchor_bottom(content_offset_y),
-            bottom_to_anchor_top: MenuPosition::bottom_to_anchor_top(content_offset_y),
-            center_to_anchor_top: MenuPosition::center_to_anchor_top(content_offset_y),
-            top_to_window_top: MenuPosition::top_to_window_top(vertical_margin),
-            bottom_to_window_bottom: MenuPosition::bottom_to_window_bottom(vertical_margin),
+            transform_origin: mutable_state_of(TransformOrigin::Center),
         }
     }
 
     /// Compose's defaults: the margins [`MenuVerticalMargin`] and [`MenuHorizontalMargin`] in `density`, nothing told
     /// of the position.
-    pub(crate) fn of(content_offset: DpOffset, density: Density) -> DropdownMenuPositionProvider {
+    pub(crate) fn of(
+        content_offset: DpOffset,
+        density: Density,
+        dropdown_menu_anchor_position: MenuAnchorPosition,
+    ) -> DropdownMenuPositionProvider {
         let vertical_margin = density.round_to_px(MenuVerticalMargin);
         let horizontal_margin = density.round_to_px(MenuHorizontalMargin);
         DropdownMenuPositionProvider::new(
             content_offset,
             density,
+            dropdown_menu_anchor_position,
             vertical_margin,
             horizontal_margin,
             Rc::new(|_, _| {}),
         )
     }
+
+    /// Compose's private `positioningLogic`.
+    fn positioning_logic(
+        &self,
+        x_candidates: &[i32],
+        y_candidates: &[i32],
+        anchor_bounds: IntRect,
+        window_size: IntSize,
+        popup_content_size: IntSize,
+        layout_direction: LayoutDirection,
+    ) -> IntOffset {
+        let content_offset_x = self.density.round_to_px(self.content_offset.x)
+            * if layout_direction == LayoutDirection::Ltr { 1 } else { -1 };
+        let content_offset_y = self.density.round_to_px(self.content_offset.y);
+
+        let mut x = 0;
+        for (index, candidate) in x_candidates.iter().enumerate() {
+            let x_candidate = candidate + content_offset_x;
+            if x_candidate >= self.horizontal_margin
+                && x_candidate + popup_content_size.width <= window_size.width - self.horizontal_margin
+            {
+                x = x_candidate;
+                break;
+            }
+            if index == x_candidates.len() - 1 {
+                x = if popup_content_size.width >= window_size.width - 2 * self.horizontal_margin {
+                    Alignment::CenterHorizontally.align(popup_content_size.width, window_size.width, layout_direction)
+                } else {
+                    coerce_in(
+                        x_candidate,
+                        self.horizontal_margin,
+                        window_size.width - self.horizontal_margin - popup_content_size.width,
+                    )
+                };
+                break;
+            }
+        }
+
+        let mut y = 0;
+        for (index, candidate) in y_candidates.iter().enumerate() {
+            let y_candidate = candidate + content_offset_y;
+            if y_candidate >= self.vertical_margin
+                && y_candidate + popup_content_size.height <= window_size.height - self.vertical_margin
+            {
+                y = y_candidate;
+                break;
+            }
+            if index == y_candidates.len() - 1 {
+                y = if popup_content_size.height >= window_size.height - 2 * self.vertical_margin {
+                    Alignment::CenterVertically.align(popup_content_size.height, window_size.height)
+                } else {
+                    coerce_in(
+                        y_candidate,
+                        self.vertical_margin,
+                        window_size.height - self.vertical_margin - popup_content_size.height,
+                    )
+                };
+                break;
+            }
+        }
+
+        let menu_offset = IntOffset::new(x, y);
+        let menu_bounds = IntRect::from_offset_size(menu_offset, popup_content_size);
+        self.transform_origin.set(calculate_transform_origin(anchor_bounds, menu_bounds));
+        (self.on_position_calculated)(anchor_bounds, menu_bounds);
+        menu_offset
+    }
 }
 
-/// Compose's data class equality: of its constructor's properties (the callback by its instance).
+/// Compose's data class equality: of its constructor's properties (the callback by its instance; the transform
+/// origin, a body property, not).
 impl PartialEq for DropdownMenuPositionProvider {
     fn eq(&self, other: &Self) -> bool {
         self.content_offset == other.content_offset
             && self.density == other.density
+            && self.dropdown_menu_anchor_position == other.dropdown_menu_anchor_position
             && self.vertical_margin == other.vertical_margin
             && self.horizontal_margin == other.horizontal_margin
             && Rc::ptr_eq(&self.on_position_calculated, &other.on_position_calculated)
@@ -339,52 +401,89 @@ impl PopupPositionProvider for DropdownMenuPositionProvider {
         layout_direction: LayoutDirection,
         popup_content_size: IntSize,
     ) -> IntOffset {
-        let x_candidates = [
-            &self.start_to_anchor_start,
-            &self.end_to_anchor_end,
-            if anchor_bounds.center().x < window_size.width / 2 {
-                &self.left_to_window_left
-            } else {
-                &self.right_to_window_right
-            },
-        ];
-        let mut x = 0;
-        for (index, candidate) in x_candidates.iter().enumerate() {
-            let x_candidate =
-                candidate.position(anchor_bounds, window_size, popup_content_size.width, layout_direction);
-            if index == x_candidates.len() - 1
-                || (x_candidate >= self.horizontal_margin
-                    && x_candidate + popup_content_size.width <= window_size.width - self.horizontal_margin)
-            {
-                x = x_candidate;
-                break;
-            }
-        }
+        let scope = MenuPositionScope { anchor_bounds, window_size, menu_size: popup_content_size, layout_direction };
+        let x_candidates = self.dropdown_menu_anchor_position.x_candidates(&scope);
+        let y_candidates = self.dropdown_menu_anchor_position.y_candidates(&scope);
+        self.positioning_logic(
+            &x_candidates,
+            &y_candidates,
+            anchor_bounds,
+            window_size,
+            popup_content_size,
+            layout_direction,
+        )
+    }
+}
 
-        let y_candidates = [
-            &self.top_to_anchor_bottom,
-            &self.bottom_to_anchor_top,
-            &self.center_to_anchor_top,
-            if anchor_bounds.center().y < window_size.height / 2 {
-                &self.top_to_window_top
-            } else {
-                &self.bottom_to_window_bottom
-            },
-        ];
-        let mut y = 0;
-        for (index, candidate) in y_candidates.iter().enumerate() {
-            let y_candidate = candidate.position(anchor_bounds, window_size, popup_content_size.height);
-            if index == y_candidates.len() - 1
-                || (y_candidate >= self.vertical_margin
-                    && y_candidate + popup_content_size.height <= window_size.height - self.vertical_margin)
-            {
-                y = y_candidate;
-                break;
-            }
-        }
+impl DropdownMenuPopupPositionProvider for DropdownMenuPositionProvider {
+    fn transform_origin(&self) -> TransformOrigin {
+        self.transform_origin.get()
+    }
+}
 
-        let menu_offset = IntOffset::new(x, y);
-        (self.on_position_calculated)(anchor_bounds, IntRect::from_offset_size(menu_offset, popup_content_size));
-        menu_offset
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kompoz_graphics::Dp;
+
+    fn provider(position: MenuAnchorPosition, offset: DpOffset) -> DropdownMenuPositionProvider {
+        DropdownMenuPositionProvider::new(
+            offset,
+            Density { density: 1.0, font_scale: 1.0 },
+            position,
+            48,
+            8,
+            Rc::new(|_, _| {}),
+        )
+    }
+
+    const LTR: LayoutDirection = LayoutDirection::Ltr;
+    const WINDOW: IntSize = IntSize { width: 400, height: 800 };
+
+    #[test]
+    fn below_tries_under_the_anchor_then_above_then_its_middle_then_the_window() {
+        let p = provider(MenuAnchorPosition::Below, DpOffset::new(Dp(0.0), Dp(0.0)));
+        let anchor = IntRect::new(100, 100, 200, 140);
+        assert_eq!(p.calculate_position(anchor, WINDOW, LTR, IntSize::new(112, 200)), IntOffset::new(100, 140));
+        // Scaling from its top, across from the middle of where it overlaps the anchor (100 to 200 of 100 to 212).
+        let origin = p.transform_origin();
+        assert!((origin.pivot_fraction_x - 50.0 / 112.0).abs() < 1e-6 && origin.pivot_fraction_y == 0.0, "{origin:?}");
+        // Too wide for the start: its end at the anchor's end; too wide for both: against the nearer side.
+        assert_eq!(p.calculate_position(anchor, WINDOW, LTR, IntSize::new(300, 200)).x, 8);
+        let right = IntRect::new(300, 100, 390, 140);
+        assert_eq!(p.calculate_position(right, WINDOW, LTR, IntSize::new(150, 200)).x, 240);
+        // No room under: above.
+        let low = IntRect::new(100, 600, 200, 640);
+        assert_eq!(p.calculate_position(low, WINDOW, LTR, IntSize::new(112, 300)).y, 300);
+        // Too tall for the margins: centered.
+        assert_eq!(p.calculate_position(low, WINDOW, LTR, IntSize::new(112, 720)).y, 40);
+    }
+
+    #[test]
+    fn the_offset_moves_every_candidate_and_is_mirrored_right_to_left() {
+        let p = provider(MenuAnchorPosition::Below, DpOffset::new(Dp(10.0), Dp(5.0)));
+        let anchor = IntRect::new(100, 100, 200, 140);
+        assert_eq!(p.calculate_position(anchor, WINDOW, LTR, IntSize::new(112, 200)), IntOffset::new(110, 145));
+        // Right to left: its start (right) at the anchor's right, moved 10 to the left.
+        let rtl = p.calculate_position(anchor, WINDOW, LayoutDirection::Rtl, IntSize::new(112, 200));
+        assert_eq!(rtl, IntOffset::new(200 - 112 - 10, 145));
+    }
+
+    #[test]
+    fn above_end_and_custom_positions() {
+        let anchor = IntRect::new(100, 300, 200, 340);
+        let above = provider(MenuAnchorPosition::Above, DpOffset::Zero);
+        assert_eq!(above.calculate_position(anchor, WINDOW, LTR, IntSize::new(112, 200)), IntOffset::new(100, 100));
+        assert_eq!(above.transform_origin().pivot_fraction_y, 1.0);
+        let end = provider(MenuAnchorPosition::End, DpOffset::Zero);
+        assert_eq!(end.calculate_position(anchor, WINDOW, LTR, IntSize::new(112, 200)), IntOffset::new(200, 300));
+        let start = provider(MenuAnchorPosition::Start, DpOffset::Zero);
+        // (no room before the anchor: after it)
+        assert_eq!(start.calculate_position(anchor, WINDOW, LTR, IntSize::new(112, 200)).x, 200);
+        let custom = provider(
+            MenuAnchorPosition::Custom(|s: &MenuPositionScope| vec![s.anchor_bounds.left + 1], |_| vec![60]),
+            DpOffset::Zero,
+        );
+        assert_eq!(custom.calculate_position(anchor, WINDOW, LTR, IntSize::new(112, 200)), IntOffset::new(101, 60));
     }
 }

@@ -45,6 +45,10 @@ pub(crate) struct KeylineList {
     pub(crate) last_focal_index: i32,
     /// The number of focal keylines.
     pub(crate) focal_count: i32,
+    /// The smallest keyline's size (1.6's `minSize`; `f32::MAX` for no keylines, as Compose's).
+    pub(crate) min_size: f32,
+    /// The largest keyline's size (1.6's `maxSize`; 0 for no keylines).
+    pub(crate) max_size: f32,
 }
 
 impl Deref for KeylineList {
@@ -70,6 +74,16 @@ impl KeylineList {
         let last_non_anchor_index = index_of_last(&keylines, |k| !k.is_anchor);
         let first_focal_index = index_of_first(&keylines, |k| k.is_focal);
         let last_focal_index = index_of_last(&keylines, |k| k.is_focal);
+        // (1.6: the least and most sizes, worked out once for the strategy's and the items' draw info)
+        let (mut min_size, mut max_size) = (f32::MAX, 0.0f32);
+        for k in &keylines {
+            if k.size < min_size {
+                min_size = k.size;
+            }
+            if k.size > max_size {
+                max_size = k.size;
+            }
+        }
         KeylineList {
             keylines,
             pivot_index,
@@ -78,6 +92,8 @@ impl KeylineList {
             first_focal_index,
             last_focal_index,
             focal_count: last_focal_index - first_focal_index + 1,
+            min_size,
+            max_size,
         }
     }
 
@@ -242,8 +258,8 @@ impl KeylineListScope for KeylineListScopeImpl {
     fn add(&mut self, size: f32, is_anchor: bool) {
         self.tmp_keylines.push(TmpKeyline { size, is_anchor });
         // The first focal item is the first of the largest added; the last focal one is found at creation by walking
-        // up from it while the size stays the focal size.
-        if size > self.focal_item_size {
+        // up from it while the size stays the focal size. (1.6: an anchor is never focal, however large)
+        if !is_anchor && size > self.focal_item_size {
             self.first_focal_index = self.tmp_keylines.len() as i32 - 1;
             self.focal_item_size = size;
         }
@@ -315,6 +331,10 @@ impl KeylineListScopeImpl {
     }
 
     fn find_last_focal_index(&self) -> i32 {
+        // (1.6: none without a focal keyline)
+        if self.first_focal_index < 0 {
+            return -1;
+        }
         // The contiguous range of keylines of the focal size from the first focal one.
         let mut last_focal_index = self.first_focal_index;
         while last_focal_index < self.tmp_keylines.len() as i32 - 1
@@ -340,6 +360,10 @@ fn create_keylines_with_pivot(
     item_spacing: f32,
     tmp_keylines: &[TmpKeyline],
 ) -> Vec<Keyline> {
+    // (1.6: no keylines for no temporary ones or a pivot not among them — an anchor-only list has no focal one)
+    if tmp_keylines.is_empty() || pivot_index < 0 || pivot_index as usize >= tmp_keylines.len() {
+        return Vec::new();
+    }
     let pivot = tmp_keylines[pivot_index as usize];
     let focal_range = first_focal_index..=last_focal_index;
     let mut keylines: Vec<Keyline> = Vec::with_capacity(tmp_keylines.len());

@@ -1,6 +1,7 @@
-//! (stage 15 closing) material3-window-size-class 1.3.2 (`androidx.compose.material3.windowsizeclass`): a window's
-//! size class — its width's bucket (compact < 600 dp, medium < 840 dp, expanded) and its height's (compact < 480 dp,
-//! medium < 900 dp, expanded) — worked out from its size ([`Material3WindowSizeClass::calculate_from_size`]), from an
+//! material3-window-size-class 1.6.0-alpha01 (`androidx.compose.material3.windowsizeclass`; nothing but its
+//! explicit API changed since 1.3.2): a window's size class — its width's bucket (compact < 600 dp, medium
+//! < 840 dp, expanded) and its height's (compact < 480 dp, medium < 900 dp, expanded) — worked out from its size
+//! ([`Material3WindowSizeClass::calculate_from_size`]), from an
 //! activity's window ([`calculate_window_size_class`], the Android form, which ListDetailNavDisplaySample calls with
 //! `LocalActivity.current!!`) or from the composition's window ([`calculate_window_size_class_of_window`], Compose
 //! for desktop's `calculateWindowSizeClass()`).

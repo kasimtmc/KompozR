@@ -3,7 +3,7 @@
 //! password's keyboard, copying and cutting refused.
 
 use crate::internal::strings::{Strings, get_string};
-use crate::internal::text_field_impl::{TextFieldImplModifiers, minimized_label_half_height};
+use crate::internal::text_field_impl::TextFieldImplModifiers;
 use crate::text::LocalTextStyle;
 use crate::text_field::merged_text_style;
 use crate::text_field_defaults::{
@@ -12,10 +12,10 @@ use crate::text_field_defaults::{
 };
 use kompoz_foundation::prelude::*;
 use kompoz_foundation::text::input::internal::OnTextFieldLayout;
-use kompoz_graphics::{Dp, Shape, SolidColor};
-use kompoz_runtime::{KompozitionLocalProvider, kompozable, named_args, remember};
+use kompoz_graphics::{Shape, SolidColor};
+use kompoz_runtime::{KompozitionLocalProvider, kompozable, remember};
 use kompoz_text::TextStyle;
-use kompoz_ui::Modifier;
+use kompoz_ui::{Alignment, Modifier};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -28,9 +28,11 @@ const SecureTextFieldKeyboardOptions: KeyboardOptions = KeyboardOptions::SecureT
 const DefaultObfuscationCharacter: char = '\u{2022}';
 
 /// A filled password field editing `state` (Compose's `SecureTextField`, on foundation's `BasicSecureTextField`):
-/// `state`'s text shown as `text_obfuscation_character`s (`text_obfuscation_mode`: the character just typed shown a
-/// moment by default), one line; decorated as [`TextField`](crate::TextField) is. The other parameters as
-/// [`TextField`](crate::TextField)'s and `BasicSecureTextField`'s.
+/// `state`'s text shown as `text_obfuscation_character`s (`text_obfuscation_mode`: as the platform does by default —
+/// the character just typed shown a moment where the platform shows it), one line; decorated as
+/// [`TextField`](crate::TextField) is (its label inside by default). `content_padding` `None`: without a label or
+/// with one above, [`TextFieldDefaults`]' padding without a label, else its padding with one. The other parameters
+/// as [`TextField`](crate::TextField)'s and `BasicSecureTextField`'s.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn SecureTextField(
@@ -38,7 +40,8 @@ pub fn SecureTextField(
     #[default(Modifier)] modifier: Modifier,
     #[default(true)] enabled: bool,
     #[default(LocalTextStyle.current())] text_style: TextStyle,
-    #[default(TextFieldLabelPosition::default())] label_position: TextFieldLabelPosition,
+    #[default(TextFieldLabelPosition::inside(false, Alignment::Start, Alignment::Start))]
+    label_position: TextFieldLabelPosition,
     #[default(None)] label: Option<TextFieldLabel>,
     #[default(None)] placeholder: Option<TextFieldSlot>,
     #[default(None)] leading_icon: Option<TextFieldSlot>,
@@ -48,7 +51,7 @@ pub fn SecureTextField(
     #[default(None)] supporting_text: Option<TextFieldSlot>,
     #[default(false)] is_error: bool,
     #[default(None)] input_transformation: Option<InputTransformation>,
-    #[default(TextObfuscationMode::RevealLastTyped)] text_obfuscation_mode: TextObfuscationMode,
+    #[default(TextObfuscationMode::System)] text_obfuscation_mode: TextObfuscationMode,
     #[default(DefaultObfuscationCharacter)] text_obfuscation_character: char,
     #[default(SecureTextFieldKeyboardOptions)] keyboard_options: KeyboardOptions,
     #[default(None)] on_keyboard_action: Option<Rc<dyn KeyboardActionHandler>>,
@@ -61,6 +64,16 @@ pub fn SecureTextField(
     let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
     let merged_text_style = merged_text_style(&text_style, &interaction_source, &colors, enabled, is_error);
     let error_message = get_string(Strings::DefaultErrorMessage);
+    // (Compose's default here is still by the label's being above, not by its being inside)
+    let content_padding = content_padding.unwrap_or_else(|| {
+        if label.is_none() || label_position.is_above() {
+            TextFieldDefaults.content_padding_without_label()
+        } else {
+            TextFieldDefaults.content_padding_with_label()
+        }
+    });
+    let label_position = TextFieldDefaults.normalize(label_position);
+    let label_room = Modifier.top_padding_for_label_cutout(label.is_some(), &label_position);
     KompozitionLocalProvider(&[LocalTextSelectionColors.provides(colors.text_selection_colors)], move || {
         let source = interaction_source.as_interaction_source();
         let container_source = source.clone();
@@ -89,13 +102,14 @@ pub fn SecureTextField(
             supporting_text = supporting_text.clone(),
             is_error = is_error,
             colors = colors,
-            content_padding = content_padding.clone(),
+            content_padding = Some(content_padding.clone()),
             container = Some(container),
         );
         BasicSecureTextField(
             state.clone(),
             modifier = modifier
                 .clone()
+                .then(label_room.clone())
                 .default_error_semantics(is_error, error_message.clone())
                 .default_min_size(min_width = TextFieldDefaults::MinWidth, min_height = TextFieldDefaults::MinHeight),
             enabled = enabled,
@@ -114,8 +128,9 @@ pub fn SecureTextField(
 }
 
 /// An outlined password field editing `state` (Compose's `OutlinedSecureTextField`): as [`SecureTextField`],
-/// decorated as [`OutlinedTextField`](crate::OutlinedTextField) is (half the minimized label's height above it
-/// with a label attached, its semantics merged).
+/// decorated as [`OutlinedTextField`](crate::OutlinedTextField) is (its label cut into the outline by default: half
+/// the minimized label's height above it with such a label, its semantics merged); `content_padding` `None`: by the
+/// label, as the outlined field's.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn OutlinedSecureTextField(
@@ -123,7 +138,8 @@ pub fn OutlinedSecureTextField(
     #[default(Modifier)] modifier: Modifier,
     #[default(true)] enabled: bool,
     #[default(LocalTextStyle.current())] text_style: TextStyle,
-    #[default(TextFieldLabelPosition::default())] label_position: TextFieldLabelPosition,
+    #[default(TextFieldLabelPosition::cutout(false, Alignment::Start, Alignment::Start))]
+    label_position: TextFieldLabelPosition,
     #[default(None)] label: Option<TextFieldLabel>,
     #[default(None)] placeholder: Option<TextFieldSlot>,
     #[default(None)] leading_icon: Option<TextFieldSlot>,
@@ -133,29 +149,23 @@ pub fn OutlinedSecureTextField(
     #[default(None)] supporting_text: Option<TextFieldSlot>,
     #[default(false)] is_error: bool,
     #[default(None)] input_transformation: Option<InputTransformation>,
-    #[default(TextObfuscationMode::RevealLastTyped)] text_obfuscation_mode: TextObfuscationMode,
+    #[default(TextObfuscationMode::System)] text_obfuscation_mode: TextObfuscationMode,
     #[default(DefaultObfuscationCharacter)] text_obfuscation_character: char,
     #[default(SecureTextFieldKeyboardOptions)] keyboard_options: KeyboardOptions,
     #[default(None)] on_keyboard_action: Option<Rc<dyn KeyboardActionHandler>>,
     #[default(None)] on_text_layout: Option<OnTextFieldLayout>,
     #[default(OutlinedTextFieldDefaults::shape())] shape: Arc<dyn Shape>,
     #[default(OutlinedTextFieldDefaults.colors())] colors: TextFieldColors,
-    #[default(OutlinedTextFieldDefaults.content_padding())] content_padding: PaddingValues,
+    #[default(None)] content_padding: Option<PaddingValues>,
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
 ) {
     let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
     let merged_text_style = merged_text_style(&text_style, &interaction_source, &colors, enabled, is_error);
     let error_message = get_string(Strings::DefaultErrorMessage);
-    let label_room = if label.is_some() && !label_position.is_above() {
-        named_args!(Modifier.semantics(merge_descendants = true, properties = |_| {})).padding_sides_with(
-            Dp(0.0),
-            minimized_label_half_height(),
-            Dp(0.0),
-            Dp(0.0),
-        )
-    } else {
-        Modifier
-    };
+    let content_padding = content_padding
+        .unwrap_or_else(|| OutlinedTextFieldDefaults.default_content_padding(label.is_some(), &label_position));
+    let label_position = OutlinedTextFieldDefaults.normalize(label_position);
+    let label_room = Modifier.top_padding_for_label_cutout(label.is_some(), &label_position);
     KompozitionLocalProvider(&[LocalTextSelectionColors.provides(colors.text_selection_colors)], move || {
         let source = interaction_source.as_interaction_source();
         let container_source = source.clone();
@@ -184,7 +194,7 @@ pub fn OutlinedSecureTextField(
             supporting_text = supporting_text.clone(),
             is_error = is_error,
             colors = colors,
-            content_padding = content_padding.clone(),
+            content_padding = Some(content_padding.clone()),
             container = Some(container),
         );
         BasicSecureTextField(

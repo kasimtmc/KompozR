@@ -25,8 +25,13 @@ pub struct Spec {
     pub file_source: &'static str,
 }
 
-/// Converts `spec`'s texts from `jar`: the files of its `l10n/` directory (a file per Kotlin file, and `mod.rs`).
-pub fn convert(jar: &Jar, spec: &Spec) -> Result<BTreeMap<String, String>, String> {
+/// Texts the l10n doesn't have yet, taken from elsewhere (an aar's resources): their `Strings` names, after the
+/// l10n's own ids, and each one's texts by the l10n's locale tags (`""`, `"tr"`, `"pt_BR"`).
+pub type Extra = Vec<(String, BTreeMap<String, String>)>;
+
+/// Converts `spec`'s texts from `jar`: the files of its `l10n/` directory (a file per Kotlin file, and `mod.rs`),
+/// with `extra`'s texts after its own (a translation takes a text by the first of its locale tags that has one).
+pub fn convert(jar: &Jar, spec: &Spec, extra: &Extra) -> Result<BTreeMap<String, String>, String> {
     // The ids: `actual val NavigationMenu = Strings(0)`.
     let mut ids: Vec<(String, usize)> = Vec::new();
     for line in jar.text(spec.strings)?.lines() {
@@ -41,6 +46,13 @@ pub fn convert(jar: &Jar, spec: &Spec) -> Result<BTreeMap<String, String>, Strin
     ids.sort_by_key(|(_, id)| *id);
     if ids.iter().enumerate().any(|(k, (_, id))| k != *id) {
         return Err("Strings' ids aren't 0, 1, 2, …".into());
+    }
+    let own = ids.len();
+    for (name, _) in extra {
+        if ids.iter().any(|(n, _)| n == name) {
+            return Err(format!("{name} is already the l10n's"));
+        }
+        ids.push((name.clone(), ids.len()));
     }
     let count = ids.len();
     // The tags: `"en_AU" -> Translations.enAU()`.
@@ -70,7 +82,12 @@ pub fn convert(jar: &Jar, spec: &Spec) -> Result<BTreeMap<String, String>, Strin
         );
         let mut current: Option<(String, Vec<Option<String>>)> = None;
         let mut finish = |s: &mut String, current: Option<(String, Vec<Option<String>>)>| {
-            if let Some((function, texts)) = current {
+            if let Some((function, mut texts)) = current {
+                // (the extra texts, by the function's locale tags in Translations.kt's order)
+                for (k, (_, by_tag)) in extra.iter().enumerate() {
+                    texts[own + k] =
+                        tags.iter().filter(|(_, f)| *f == function).find_map(|(tag, _)| by_tag.get(tag).cloned());
+                }
                 let constant = snake(&function).to_ascii_uppercase();
                 let _ = writeln!(s, "\n/// Compose's `Translations.{function}()`.");
                 let _ = writeln!(s, "pub(super) const {constant}: Translation = [");

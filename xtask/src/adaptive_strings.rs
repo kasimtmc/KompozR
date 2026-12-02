@@ -35,6 +35,6 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
         return Err(format!("no ~/{JAR}"));
     };
     let jar = Jar::open(&jar)?;
-    let files = convert(&jar, &SPEC)?;
+    let files = convert(&jar, &SPEC, &Vec::new())?;
     crate::write_generated(root, OUT, &files, check, "adaptive-strings")
 }

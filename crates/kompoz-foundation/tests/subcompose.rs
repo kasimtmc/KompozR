@@ -83,6 +83,51 @@ fn box_with_constraints_and_on_size_changed() {
     assert_eq!(reported.get().width, 600);
 }
 
+/// A popup composed in a slot is measured in its own window: the slot's measurables are its other layouts (Compose's
+/// Popup leaves a 0 × 0 layout in place; a layout measuring all of a slot's measurables — material3 1.6's Scaffold —
+/// must not measure the popup's window-sized root).
+fn a_slots_popup_is_not_one_of_its_measurables() {
+    let counts = Rc::new(RefCell::new(Vec::new()));
+    let open = mutable_state_of(false);
+    let (c, o) = (counts.clone(), open.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let (c, o) = (c.clone(), o.clone());
+            SubcomposeLayout(
+                modifier = Modifier.test_tag("alt"),
+                measure_policy = move |s, cs: Constraints| {
+                    let o = o.clone();
+                    let parts = s.subcompose("parça", move || {
+                        Box(modifier = Modifier.size_wh(30.dp(), 20.dp()));
+                        if o.get() {
+                            kompoz_ui::window::Popup(
+                                content = || {
+                                    Box(modifier = Modifier.size(50.dp()).test_tag("açılır"));
+                                },
+                            );
+                        }
+                    });
+                    c.borrow_mut().push(parts.len());
+                    let placed: Vec<Placeable> = parts.iter().map(|m| m.measure(cs.copy_max_dimensions())).collect();
+                    let height = placed.iter().map(|p| p.height()).max().unwrap_or(0);
+                    s.layout(cs.max_width, height, move |p| {
+                        for it in &placed {
+                            p.place(it, 0, 0);
+                        }
+                    })
+                },
+            );
+        }),
+        IntSize::new(400, 800),
+    );
+    assert_eq!(counts.borrow().last(), Some(&1));
+    open.set(true);
+    rule.wait_for_idle();
+    rule.on_node_with_tag("açılır").assert_exists();
+    assert_eq!(counts.borrow().last(), Some(&1));
+    assert!(near(tag(&rule, "alt")[3], 20.0), "{:?}", tag(&rule, "alt"));
+}
+
 // ---- C++ 12047: subkompoz_layout_composes_a_slot_as_it_measures --------------------------------------------------
 
 /// A slot asked for the first time is composed there and then: its measurables come back on the first pass; one
@@ -752,6 +797,7 @@ fn a_slot_asked_for_twice_panics() {
 
 tests!(
     box_with_constraints_and_on_size_changed,
+    a_slots_popup_is_not_one_of_its_measurables,
     subcompose_layout_composes_a_slot_as_it_measures,
     box_with_constraints_composes_with_its_constraints_the_first_time,
     custom_layouts_take_compose_forms,

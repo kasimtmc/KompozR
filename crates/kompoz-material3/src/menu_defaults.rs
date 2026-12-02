@@ -5,18 +5,20 @@
 //! Compose's composable properties (`MenuDefaults.shape`, …) are associated functions; its non-composable
 //! properties made of values the precision pointer flag picks between (`TrailingIconSize`, the paddings) are
 //! too, read as asked (Kotlin reads them once, as the object is made: on the desktop the flag has no effect).
-//! Its overloads with and without parameters (`itemColors()`, `itemShapes()`, `groupShapes()`) are one method
-//! each, what isn't given unspecified (`None`) — the theme's.
-
-// (`LabelWithSupportingText`'s own generated items name it)
-#![allow(deprecated)]
+//! Its overloads with and without parameters (`itemColors()`, `itemVibrantColors()`, `itemShapes()`,
+//! `groupShapes()`) are one method each, what isn't given unspecified (`None`) — the theme's. The overloads 1.6
+//! keeps hidden for binary compatibility (`selectableItemColorsLegacy`, `selectableItemVibrantColorsLegacy`, of
+//! `MenuItemColors`) can't be called from Kotlin and aren't ported; the deprecated `LabelWithSupportingText` is
+//! gone as in 1.6 (the items' `supporting_text`), and `Label` is 1.6's `DropdownMenuGroupLabel`.
 
 use crate::color_scheme::ColorScheme;
+use crate::internal::menu_position::DropdownMenuPositionProvider;
 use crate::material_theme::MaterialTheme;
 use crate::menu::{
     DropdownMenuGroupDefaultMinHeight, DropdownMenuGroupVerticalPadding, DropdownMenuItemDefaultMaxWidth,
-    DropdownMenuItemDefaultMinWidth, DropdownMenuItemHorizontalPadding, MenuGroupShapes, MenuItemColors,
-    MenuItemShapes,
+    DropdownMenuItemDefaultMinWidth, DropdownMenuItemHorizontalPadding, DropdownMenuPopupPositionProvider,
+    MenuAnchorPosition, MenuGroupShapes, MenuItemColors, MenuItemShapes, SelectableMenuItemColors,
+    cached_menu_arrangement,
 };
 use crate::precision_pointer::should_use_precision_pointer_component_sizing_state;
 use crate::shapes::Shapes;
@@ -24,9 +26,12 @@ use crate::text::ProvideTextStyle;
 use crate::tokens::{
     ElevationTokens, ListTokens, MenuTokens, SegmentedMenuTokens, ShapeTokens, StandardMenuTokens, VibrantMenuTokens,
 };
+use kompoz_foundation::layout::HorizontalArrangement;
 use kompoz_foundation::prelude::*;
-use kompoz_graphics::{Color, Dp, RoundedCornerShape, Shape};
-use kompoz_runtime::{kompozable_block, named, named_args};
+use kompoz_graphics::{Color, Dp, DpOffset, RoundedCornerShape, Shape};
+use kompoz_runtime::{kompozable_block, named, named_args, remember_keyed};
+use kompoz_ui::platform::LocalDensity;
+use kompoz_ui::window::PopupProperties;
 use kompoz_ui::{Alignment, Modifier};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -36,6 +41,17 @@ pub struct MenuDefaults;
 
 #[named]
 impl MenuDefaults {
+    /// The default properties of the menus' popups (Compose's `DefaultMenuProperties`, public since 1.6):
+    /// focusable, dismissed by back and by a press outside, kept in the window, touch modal.
+    pub const DefaultMenuProperties: PopupProperties = PopupProperties {
+        focusable: true,
+        dismiss_on_back_press: true,
+        dismiss_on_click_outside: true,
+        clipping_enabled: true,
+        use_platform_default_width: false,
+        touch_modal: true,
+    };
+
     /// The default tonal elevation for a menu (Compose's `TonalElevation`): none.
     pub const TonalElevation: Dp = ElevationTokens::Level0;
 
@@ -248,13 +264,14 @@ impl MenuDefaults {
     }
 
     /// The label of a [`DropdownMenuGroup`](crate::DropdownMenuGroup) or a part of it (Compose's composable
-    /// `Label`): `content` in the label large style, aligned by `content_alignment` in `padding`, at least 112 dp
-    /// wide (at most 280) and 32 dp tall.
+    /// `DropdownMenuGroupLabel`, 1.6's name of `Label`): `content` in the label large style, aligned by
+    /// `content_alignment` in `padding`, at least 112 dp wide (at most 280) and 32 dp tall, with `modifier`.
     ///
-    /// Kotlin: `Label(contentAlignment: Alignment = Alignment.CenterStart, padding: PaddingValues = DropdownMenuGroupLabelHorizontalPadding, content: @Composable () -> Unit)`
+    /// Kotlin: `DropdownMenuGroupLabel(modifier: Modifier = Modifier, contentAlignment: Alignment = Alignment.CenterStart, padding: PaddingValues = DropdownMenuGroupLabelHorizontalPadding, content: @Composable () -> Unit)`
     #[track_caller]
-    pub fn Label(
+    pub fn DropdownMenuGroupLabel(
         &self,
+        #[default(Modifier)] modifier: Modifier,
         #[default(Alignment::CenterStart)] content_alignment: Alignment,
         #[default(MenuDefaults::DropdownMenuGroupLabelHorizontalPadding())] padding: PaddingValues,
         content: impl Fn() + 'static,
@@ -264,7 +281,8 @@ impl MenuDefaults {
             ProvideTextStyle(MaterialTheme::typography().label_large, move || {
                 let content = content.clone();
                 Box(
-                    modifier = Modifier
+                    modifier = modifier
+                        .clone()
                         .size_in(
                             min_width = DropdownMenuItemDefaultMinWidth,
                             max_width = DropdownMenuItemDefaultMaxWidth,
@@ -288,13 +306,14 @@ impl MenuDefaults {
         }
     }
 
-    /// A trailing label for an item's trailing icon slot (Compose's composable `DropdownMenuItemTrailingLabel`):
-    /// `content` in the label large style, in `padding`.
+    /// A trailing label for an item's trailing content (Compose's composable `DropdownMenuItemTrailingLabel`):
+    /// `content` in the label large style, in `padding`, with `modifier`.
     ///
-    /// Kotlin: `DropdownMenuItemTrailingLabel(padding: PaddingValues = DropdownMenuItemTrailingLabelHorizontalPadding, content: @Composable () -> Unit)`
+    /// Kotlin: `DropdownMenuItemTrailingLabel(modifier: Modifier = Modifier, padding: PaddingValues = DropdownMenuItemTrailingLabelHorizontalPadding, content: @Composable () -> Unit)`
     #[track_caller]
     pub fn DropdownMenuItemTrailingLabel(
         &self,
+        #[default(Modifier)] modifier: Modifier,
         #[default(MenuDefaults::DropdownMenuItemTrailingLabelHorizontalPadding())] padding: PaddingValues,
         content: impl Fn() + 'static,
     ) {
@@ -302,95 +321,142 @@ impl MenuDefaults {
             let content = Rc::new(content);
             ProvideTextStyle(MaterialTheme::typography().label_large, move || {
                 let content = content.clone();
-                Box(modifier = Modifier.padding_values(padding.clone()), content = move || content());
+                Box(modifier = modifier.clone().padding_values(padding.clone()), content = move || content());
             });
         });
     }
 
-    /// A label over its supporting text, for an item's text (Compose's deprecated composable
-    /// `LabelWithSupportingText`, replaced by the items' `supporting_text`): `content` in the label large style,
-    /// `supporting_text` under it in the body medium one.
+    /// The text and icon colors of a standard item of the vibrant variant (Compose's composable
+    /// `itemVibrantColors()` and `itemVibrantColors(…)`, new in 1.6): tertiary based, its container too, what is
+    /// given replacing the scheme's.
     ///
-    /// Kotlin: `LabelWithSupportingText(supportingText: @Composable () -> Unit, content: @Composable () -> Unit)`
-    #[deprecated(note = "Removed in favor of the DropdownMenuItem APIs that have supportingText as a parameter.")]
-    #[track_caller]
-    pub fn LabelWithSupportingText(&self, supporting_text: impl Fn() + 'static, content: impl Fn() + 'static) {
-        kompozable_block!({
-            let typography = MaterialTheme::typography();
-            Column(
-                content = move || {
-                    ProvideTextStyle(typography.label_large.clone(), content);
-                    ProvideTextStyle(typography.body_medium.clone(), supporting_text);
-                },
-            );
-        });
+    /// Kotlin: `itemVibrantColors(textColor: Color = Color.Unspecified, leadingIconColor: Color = Color.Unspecified, trailingIconColor: Color = Color.Unspecified, disabledTextColor: Color = Color.Unspecified, disabledLeadingIconColor: Color = Color.Unspecified, disabledTrailingIconColor: Color = Color.Unspecified): MenuItemColors`
+    pub fn item_vibrant_colors(
+        &self,
+        #[default(Color::Unspecified)] text_color: Color,
+        #[default(Color::Unspecified)] leading_icon_color: Color,
+        #[default(Color::Unspecified)] trailing_icon_color: Color,
+        #[default(Color::Unspecified)] disabled_text_color: Color,
+        #[default(Color::Unspecified)] disabled_leading_icon_color: Color,
+        #[default(Color::Unspecified)] disabled_trailing_icon_color: Color,
+    ) -> MenuItemColors {
+        named_args!(default_menu_item_vibrant_colors(&MaterialTheme::color_scheme()).copy(
+            text_color = text_color,
+            leading_icon_color = leading_icon_color,
+            trailing_icon_color = trailing_icon_color,
+            disabled_text_color = disabled_text_color,
+            disabled_leading_icon_color = disabled_leading_icon_color,
+            disabled_trailing_icon_color = disabled_trailing_icon_color,
+        ))
     }
 
-    /// The text, icon and container colors of a checkable or selectable item of the standard variant (Compose's
-    /// composable `selectableItemColors(…)`): surface based, what is given replacing the scheme's.
+    /// The text, icon, trailing content and container colors of a checkable or selectable item of the standard
+    /// variant (Compose's composable `selectableItemColors(…)`, of [`SelectableMenuItemColors`] since 1.6): surface
+    /// based, what is given replacing the scheme's.
     ///
-    /// Kotlin: `selectableItemColors(textColor: Color = Color.Unspecified, containerColor: Color = Color.Unspecified, leadingIconColor: Color = Color.Unspecified, trailingIconColor: Color = Color.Unspecified, disabledTextColor: Color = Color.Unspecified, disabledLeadingIconColor: Color = Color.Unspecified, disabledTrailingIconColor: Color = Color.Unspecified, selectedContainerColor: Color = Color.Unspecified, selectedTextColor: Color = Color.Unspecified, selectedLeadingIconColor: Color = Color.Unspecified, selectedTrailingIconColor: Color = Color.Unspecified): MenuItemColors`
+    /// Kotlin: `selectableItemColors(textColor: Color = Color.Unspecified, containerColor: Color = Color.Unspecified, leadingIconColor: Color = Color.Unspecified, trailingContentColor: Color = Color.Unspecified, disabledTextColor: Color = Color.Unspecified, disabledContainerColor: Color = Color.Unspecified, disabledLeadingIconColor: Color = Color.Unspecified, disabledTrailingContentColor: Color = Color.Unspecified, selectedTextColor: Color = Color.Unspecified, selectedContainerColor: Color = Color.Unspecified, selectedLeadingIconColor: Color = Color.Unspecified, selectedTrailingContentColor: Color = Color.Unspecified): SelectableMenuItemColors`
     #[allow(clippy::too_many_arguments)]
     pub fn selectable_item_colors(
         &self,
         #[default(Color::Unspecified)] text_color: Color,
         #[default(Color::Unspecified)] container_color: Color,
         #[default(Color::Unspecified)] leading_icon_color: Color,
-        #[default(Color::Unspecified)] trailing_icon_color: Color,
+        #[default(Color::Unspecified)] trailing_content_color: Color,
         #[default(Color::Unspecified)] disabled_text_color: Color,
+        #[default(Color::Unspecified)] disabled_container_color: Color,
         #[default(Color::Unspecified)] disabled_leading_icon_color: Color,
-        #[default(Color::Unspecified)] disabled_trailing_icon_color: Color,
-        #[default(Color::Unspecified)] selected_container_color: Color,
+        #[default(Color::Unspecified)] disabled_trailing_content_color: Color,
         #[default(Color::Unspecified)] selected_text_color: Color,
+        #[default(Color::Unspecified)] selected_container_color: Color,
         #[default(Color::Unspecified)] selected_leading_icon_color: Color,
-        #[default(Color::Unspecified)] selected_trailing_icon_color: Color,
-    ) -> MenuItemColors {
+        #[default(Color::Unspecified)] selected_trailing_content_color: Color,
+    ) -> SelectableMenuItemColors {
         named_args!(default_menu_selectable_item_colors(&MaterialTheme::color_scheme()).copy(
             text_color = text_color,
             container_color = container_color,
             leading_icon_color = leading_icon_color,
-            trailing_icon_color = trailing_icon_color,
+            trailing_content_color = trailing_content_color,
             disabled_text_color = disabled_text_color,
+            disabled_container_color = disabled_container_color,
             disabled_leading_icon_color = disabled_leading_icon_color,
-            disabled_trailing_icon_color = disabled_trailing_icon_color,
-            selected_container_color = selected_container_color,
+            disabled_trailing_content_color = disabled_trailing_content_color,
             selected_text_color = selected_text_color,
+            selected_container_color = selected_container_color,
             selected_leading_icon_color = selected_leading_icon_color,
-            selected_trailing_icon_color = selected_trailing_icon_color,
+            selected_trailing_content_color = selected_trailing_content_color,
         ))
     }
 
     /// The same of the vibrant variant (Compose's composable `selectableItemVibrantColors(…)`): tertiary based.
     ///
-    /// Kotlin: `selectableItemVibrantColors(textColor: Color = Color.Unspecified, containerColor: Color = Color.Unspecified, leadingIconColor: Color = Color.Unspecified, trailingIconColor: Color = Color.Unspecified, disabledTextColor: Color = Color.Unspecified, disabledLeadingIconColor: Color = Color.Unspecified, disabledTrailingIconColor: Color = Color.Unspecified, selectedContainerColor: Color = Color.Unspecified, selectedTextColor: Color = Color.Unspecified, selectedLeadingIconColor: Color = Color.Unspecified, selectedTrailingIconColor: Color = Color.Unspecified): MenuItemColors`
+    /// Kotlin: `selectableItemVibrantColors(textColor: Color = Color.Unspecified, containerColor: Color = Color.Unspecified, leadingIconColor: Color = Color.Unspecified, trailingContentColor: Color = Color.Unspecified, disabledTextColor: Color = Color.Unspecified, disabledContainerColor: Color = Color.Unspecified, disabledLeadingIconColor: Color = Color.Unspecified, disabledTrailingContentColor: Color = Color.Unspecified, selectedTextColor: Color = Color.Unspecified, selectedContainerColor: Color = Color.Unspecified, selectedLeadingIconColor: Color = Color.Unspecified, selectedTrailingContentColor: Color = Color.Unspecified): SelectableMenuItemColors`
     #[allow(clippy::too_many_arguments)]
     pub fn selectable_item_vibrant_colors(
         &self,
         #[default(Color::Unspecified)] text_color: Color,
         #[default(Color::Unspecified)] container_color: Color,
         #[default(Color::Unspecified)] leading_icon_color: Color,
-        #[default(Color::Unspecified)] trailing_icon_color: Color,
+        #[default(Color::Unspecified)] trailing_content_color: Color,
         #[default(Color::Unspecified)] disabled_text_color: Color,
+        #[default(Color::Unspecified)] disabled_container_color: Color,
         #[default(Color::Unspecified)] disabled_leading_icon_color: Color,
-        #[default(Color::Unspecified)] disabled_trailing_icon_color: Color,
-        #[default(Color::Unspecified)] selected_container_color: Color,
+        #[default(Color::Unspecified)] disabled_trailing_content_color: Color,
         #[default(Color::Unspecified)] selected_text_color: Color,
+        #[default(Color::Unspecified)] selected_container_color: Color,
         #[default(Color::Unspecified)] selected_leading_icon_color: Color,
-        #[default(Color::Unspecified)] selected_trailing_icon_color: Color,
-    ) -> MenuItemColors {
+        #[default(Color::Unspecified)] selected_trailing_content_color: Color,
+    ) -> SelectableMenuItemColors {
         named_args!(default_menu_selectable_item_vibrant_colors(&MaterialTheme::color_scheme()).copy(
             text_color = text_color,
             container_color = container_color,
             leading_icon_color = leading_icon_color,
-            trailing_icon_color = trailing_icon_color,
+            trailing_content_color = trailing_content_color,
             disabled_text_color = disabled_text_color,
+            disabled_container_color = disabled_container_color,
             disabled_leading_icon_color = disabled_leading_icon_color,
-            disabled_trailing_icon_color = disabled_trailing_icon_color,
-            selected_container_color = selected_container_color,
+            disabled_trailing_content_color = disabled_trailing_content_color,
             selected_text_color = selected_text_color,
+            selected_container_color = selected_container_color,
             selected_leading_icon_color = selected_leading_icon_color,
-            selected_trailing_icon_color = selected_trailing_icon_color,
+            selected_trailing_content_color = selected_trailing_content_color,
         ))
+    }
+
+    /// A position provider of a [`DropdownMenuPopup`](crate::DropdownMenuPopup) (Compose's composable
+    /// `rememberDropdownMenuPopupPositionProvider`, new in 1.6): the menu placed by `dropdown_menu_anchor_position`'s
+    /// candidates, moved by `offset` (mirrored right to left), 8 dp from the window's sides and 48 from its top and
+    /// bottom; remembered while the position, the offset and the density stay the same.
+    ///
+    /// Kotlin: `rememberDropdownMenuPopupPositionProvider(dropdownMenuAnchorPosition: MenuAnchorPosition, offset: DpOffset = DpOffset(0.dp, 0.dp)): DropdownMenuPopupPositionProvider`
+    #[track_caller]
+    pub fn remember_dropdown_menu_popup_position_provider(
+        &self,
+        dropdown_menu_anchor_position: MenuAnchorPosition,
+        #[default(DpOffset::new(Dp(0.0), Dp(0.0)))] offset: DpOffset,
+    ) -> Rc<dyn DropdownMenuPopupPositionProvider> {
+        kompozable_block!({
+            let density = LocalDensity.current();
+            remember_keyed((dropdown_menu_anchor_position.clone(), offset, density), move || {
+                Rc::new(DropdownMenuPositionProvider::of(offset, density, dropdown_menu_anchor_position))
+                    as Rc<dyn DropdownMenuPopupPositionProvider>
+            })
+        })
+    }
+
+    /// The default arrangement of an item's leading icon, text and trailing content (Compose's
+    /// `DropdownMenuItemHorizontalArrangement`, new in 1.6): the icon at the start, the text 8 dp after it (12 for
+    /// a precision pointer), the trailing content at the end — made again by the item for the parts it has.
+    pub fn DropdownMenuItemHorizontalArrangement() -> HorizontalArrangement {
+        MenuDefaults::item_horizontal_arrangement(true, true)
+    }
+
+    /// A menu arrangement for an item with or without a leading icon and a trailing one (Compose's internal
+    /// `itemHorizontalArrangement`).
+    pub(crate) fn item_horizontal_arrangement(
+        has_leading_icon: bool,
+        has_trailing_icon: bool,
+    ) -> HorizontalArrangement {
+        cached_menu_arrangement(dropdown_menu_icon_text_padding(), has_leading_icon, has_trailing_icon)
     }
 
     /// The default padding of a standard item (Compose's `DropdownMenuItemContentPadding`): 12 dp across.
@@ -418,6 +484,12 @@ impl MenuDefaults {
 
 const SelectableItemVerticalPadding: Dp = Dp(12.0);
 
+/// The gap between a leading icon (or the text) and what follows (Compose's internal `dropdownMenuIconTextPadding`:
+/// 12 dp for a precision pointer, else 8).
+pub(crate) fn dropdown_menu_icon_text_padding() -> Dp {
+    if should_use_precision_pointer_component_sizing_state().value() { Dp(12.0) } else { Dp(8.0) }
+}
+
 /// The color with `alpha` (Kotlin's `copy(alpha = …)`).
 fn with_alpha(color: Color, alpha: f32) -> Color {
     named_args!(color.copy(alpha = alpha))
@@ -442,46 +514,14 @@ pub(crate) fn default_menu_item_colors(scheme: &ColorScheme) -> MenuItemColors {
             scheme.from_token(ListTokens::ItemDisabledTrailingIconColor),
             ListTokens::ItemDisabledTrailingIconOpacity,
         ),
-        container_color: Color::Unspecified,
-        disabled_container_color: Color::Unspecified,
-        selected_text_color: Color::Unspecified,
-        selected_leading_icon_color: Color::Unspecified,
-        selected_trailing_icon_color: Color::Unspecified,
-        selected_container_color: Color::Unspecified,
+        container_color: Color::Transparent,
+        disabled_container_color: Color::Transparent,
     }
 }
 
-/// A selectable item's colors of the standard variant in `scheme` (Compose's internal
-/// `ColorScheme.defaultMenuSelectableItemColors`).
-pub(crate) fn default_menu_selectable_item_colors(scheme: &ColorScheme) -> MenuItemColors {
-    MenuItemColors {
-        text_color: scheme.from_token(StandardMenuTokens::ItemLabelTextColor),
-        container_color: scheme.from_token(StandardMenuTokens::ContainerColor),
-        leading_icon_color: scheme.from_token(StandardMenuTokens::ItemLeadingIconColor),
-        trailing_icon_color: scheme.from_token(StandardMenuTokens::ItemTrailingIconColor),
-        disabled_text_color: with_alpha(
-            scheme.from_token(StandardMenuTokens::ItemDisabledLabelTextColor),
-            StandardMenuTokens::ItemDisabledLabelTextOpacity,
-        ),
-        disabled_leading_icon_color: with_alpha(
-            scheme.from_token(StandardMenuTokens::ItemDisabledLeadingIconColor),
-            StandardMenuTokens::ItemDisabledLeadingIconOpacity,
-        ),
-        disabled_trailing_icon_color: with_alpha(
-            scheme.from_token(StandardMenuTokens::ItemDisabledTrailingIconColor),
-            StandardMenuTokens::ItemDisabledTrailingIconOpacity,
-        ),
-        disabled_container_color: scheme.from_token(StandardMenuTokens::ContainerColor),
-        selected_text_color: scheme.from_token(StandardMenuTokens::ItemSelectedLabelTextColor),
-        selected_container_color: scheme.from_token(StandardMenuTokens::ItemSelectedContainerColor),
-        selected_leading_icon_color: scheme.from_token(StandardMenuTokens::ItemSelectedLeadingIconColor),
-        selected_trailing_icon_color: scheme.from_token(StandardMenuTokens::ItemSelectedTrailingIconColor),
-    }
-}
-
-/// A selectable item's colors of the vibrant variant in `scheme` (Compose's internal
-/// `ColorScheme.defaultMenuSelectableItemVibrantColors`).
-pub(crate) fn default_menu_selectable_item_vibrant_colors(scheme: &ColorScheme) -> MenuItemColors {
+/// A standard item's colors of the vibrant variant in `scheme` (Compose's internal
+/// `ColorScheme.defaultMenuItemVibrantColors`).
+pub(crate) fn default_menu_item_vibrant_colors(scheme: &ColorScheme) -> MenuItemColors {
     MenuItemColors {
         text_color: scheme.from_token(VibrantMenuTokens::ItemLabelTextColor),
         container_color: scheme.from_token(VibrantMenuTokens::ContainerColor),
@@ -500,10 +540,62 @@ pub(crate) fn default_menu_selectable_item_vibrant_colors(scheme: &ColorScheme) 
             VibrantMenuTokens::ItemDisabledTrailingIconOpacity,
         ),
         disabled_container_color: scheme.from_token(VibrantMenuTokens::ContainerColor),
+    }
+}
+
+/// A selectable item's colors of the standard variant in `scheme` (Compose's internal
+/// `ColorScheme.defaultMenuSelectableItemColors`).
+pub(crate) fn default_menu_selectable_item_colors(scheme: &ColorScheme) -> SelectableMenuItemColors {
+    SelectableMenuItemColors {
+        text_color: scheme.from_token(StandardMenuTokens::ItemLabelTextColor),
+        container_color: scheme.from_token(StandardMenuTokens::ContainerColor),
+        leading_icon_color: scheme.from_token(StandardMenuTokens::ItemLeadingIconColor),
+        trailing_content_color: scheme.from_token(StandardMenuTokens::ItemTrailingIconColor),
+        disabled_text_color: with_alpha(
+            scheme.from_token(StandardMenuTokens::ItemDisabledLabelTextColor),
+            StandardMenuTokens::ItemDisabledLabelTextOpacity,
+        ),
+        disabled_leading_icon_color: with_alpha(
+            scheme.from_token(StandardMenuTokens::ItemDisabledLeadingIconColor),
+            StandardMenuTokens::ItemDisabledLeadingIconOpacity,
+        ),
+        disabled_trailing_content_color: with_alpha(
+            scheme.from_token(StandardMenuTokens::ItemDisabledTrailingIconColor),
+            StandardMenuTokens::ItemDisabledTrailingIconOpacity,
+        ),
+        disabled_container_color: scheme.from_token(StandardMenuTokens::ContainerColor),
+        selected_text_color: scheme.from_token(StandardMenuTokens::ItemSelectedLabelTextColor),
+        selected_container_color: scheme.from_token(StandardMenuTokens::ItemSelectedContainerColor),
+        selected_leading_icon_color: scheme.from_token(StandardMenuTokens::ItemSelectedLeadingIconColor),
+        selected_trailing_content_color: scheme.from_token(StandardMenuTokens::ItemSelectedTrailingIconColor),
+    }
+}
+
+/// A selectable item's colors of the vibrant variant in `scheme` (Compose's internal
+/// `ColorScheme.defaultMenuSelectableItemVibrantColors`).
+pub(crate) fn default_menu_selectable_item_vibrant_colors(scheme: &ColorScheme) -> SelectableMenuItemColors {
+    SelectableMenuItemColors {
+        text_color: scheme.from_token(VibrantMenuTokens::ItemLabelTextColor),
+        container_color: scheme.from_token(VibrantMenuTokens::ContainerColor),
+        leading_icon_color: scheme.from_token(VibrantMenuTokens::ItemLeadingIconColor),
+        trailing_content_color: scheme.from_token(VibrantMenuTokens::ItemTrailingIconColor),
+        disabled_text_color: with_alpha(
+            scheme.from_token(VibrantMenuTokens::ItemDisabledLabelTextColor),
+            VibrantMenuTokens::ItemDisabledLabelTextOpacity,
+        ),
+        disabled_leading_icon_color: with_alpha(
+            scheme.from_token(VibrantMenuTokens::ItemDisabledLeadingIconColor),
+            VibrantMenuTokens::ItemDisabledLeadingIconOpacity,
+        ),
+        disabled_trailing_content_color: with_alpha(
+            scheme.from_token(VibrantMenuTokens::ItemDisabledTrailingIconColor),
+            VibrantMenuTokens::ItemDisabledTrailingIconOpacity,
+        ),
+        disabled_container_color: scheme.from_token(VibrantMenuTokens::ContainerColor),
         selected_text_color: scheme.from_token(VibrantMenuTokens::ItemSelectedLabelTextColor),
         selected_container_color: scheme.from_token(VibrantMenuTokens::ItemSelectedContainerColor),
         selected_leading_icon_color: scheme.from_token(VibrantMenuTokens::ItemSelectedLeadingIconColor),
-        selected_trailing_icon_color: scheme.from_token(VibrantMenuTokens::ItemSelectedTrailingIconColor),
+        selected_trailing_content_color: scheme.from_token(VibrantMenuTokens::ItemSelectedTrailingIconColor),
     }
 }
 

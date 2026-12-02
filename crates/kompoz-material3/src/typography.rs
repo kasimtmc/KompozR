@@ -165,7 +165,8 @@ fn named_default() -> Typography {
 }
 
 /// The type scale in `font_family`, each style Material's in it unless given (Compose's
-/// `Typography(fontFamily, displayLarge = null, …)`).
+/// `Typography(fontFamily, displayLarge = null, …)`); a style given without a font family of its own takes
+/// `font_family` (1.6: alpha17 kept it as given, so it fell back to the platform's default family).
 ///
 /// Kotlin: `Typography(fontFamily: FontFamily)`
 #[named]
@@ -205,36 +206,59 @@ pub fn typography_with_font_family(
 ) -> Typography {
     let tokens = TypographyTokens::new(Some(font_family));
     Typography {
-        display_large: display_large.unwrap_or_else(|| tokens.DisplayLarge()),
-        display_medium: display_medium.unwrap_or_else(|| tokens.DisplayMedium()),
-        display_small: display_small.unwrap_or_else(|| tokens.DisplaySmall()),
-        headline_large: headline_large.unwrap_or_else(|| tokens.HeadlineLarge()),
-        headline_medium: headline_medium.unwrap_or_else(|| tokens.HeadlineMedium()),
-        headline_small: headline_small.unwrap_or_else(|| tokens.HeadlineSmall()),
-        title_large: title_large.unwrap_or_else(|| tokens.TitleLarge()),
-        title_medium: title_medium.unwrap_or_else(|| tokens.TitleMedium()),
-        title_small: title_small.unwrap_or_else(|| tokens.TitleSmall()),
-        body_large: body_large.unwrap_or_else(|| tokens.BodyLarge()),
-        body_medium: body_medium.unwrap_or_else(|| tokens.BodyMedium()),
-        body_small: body_small.unwrap_or_else(|| tokens.BodySmall()),
-        label_large: label_large.unwrap_or_else(|| tokens.LabelLarge()),
-        label_medium: label_medium.unwrap_or_else(|| tokens.LabelMedium()),
-        label_small: label_small.unwrap_or_else(|| tokens.LabelSmall()),
-        display_large_emphasized: display_large_emphasized.unwrap_or_else(|| tokens.DisplayLargeEmphasized()),
-        display_medium_emphasized: display_medium_emphasized.unwrap_or_else(|| tokens.DisplayMediumEmphasized()),
-        display_small_emphasized: display_small_emphasized.unwrap_or_else(|| tokens.DisplaySmallEmphasized()),
-        headline_large_emphasized: headline_large_emphasized.unwrap_or_else(|| tokens.HeadlineLargeEmphasized()),
-        headline_medium_emphasized: headline_medium_emphasized.unwrap_or_else(|| tokens.HeadlineMediumEmphasized()),
-        headline_small_emphasized: headline_small_emphasized.unwrap_or_else(|| tokens.HeadlineSmallEmphasized()),
-        title_large_emphasized: title_large_emphasized.unwrap_or_else(|| tokens.TitleLargeEmphasized()),
-        title_medium_emphasized: title_medium_emphasized.unwrap_or_else(|| tokens.TitleMediumEmphasized()),
-        title_small_emphasized: title_small_emphasized.unwrap_or_else(|| tokens.TitleSmallEmphasized()),
-        body_large_emphasized: body_large_emphasized.unwrap_or_else(|| tokens.BodyLargeEmphasized()),
-        body_medium_emphasized: body_medium_emphasized.unwrap_or_else(|| tokens.BodyMediumEmphasized()),
-        body_small_emphasized: body_small_emphasized.unwrap_or_else(|| tokens.BodySmallEmphasized()),
-        label_large_emphasized: label_large_emphasized.unwrap_or_else(|| tokens.LabelLargeEmphasized()),
-        label_medium_emphasized: label_medium_emphasized.unwrap_or_else(|| tokens.LabelMediumEmphasized()),
-        label_small_emphasized: label_small_emphasized.unwrap_or_else(|| tokens.LabelSmallEmphasized()),
+        display_large: with_default_font_family(display_large, &tokens.font_family)
+            .unwrap_or_else(|| tokens.DisplayLarge()),
+        display_medium: with_default_font_family(display_medium, &tokens.font_family)
+            .unwrap_or_else(|| tokens.DisplayMedium()),
+        display_small: with_default_font_family(display_small, &tokens.font_family)
+            .unwrap_or_else(|| tokens.DisplaySmall()),
+        headline_large: with_default_font_family(headline_large, &tokens.font_family)
+            .unwrap_or_else(|| tokens.HeadlineLarge()),
+        headline_medium: with_default_font_family(headline_medium, &tokens.font_family)
+            .unwrap_or_else(|| tokens.HeadlineMedium()),
+        headline_small: with_default_font_family(headline_small, &tokens.font_family)
+            .unwrap_or_else(|| tokens.HeadlineSmall()),
+        title_large: with_default_font_family(title_large, &tokens.font_family).unwrap_or_else(|| tokens.TitleLarge()),
+        title_medium: with_default_font_family(title_medium, &tokens.font_family)
+            .unwrap_or_else(|| tokens.TitleMedium()),
+        title_small: with_default_font_family(title_small, &tokens.font_family).unwrap_or_else(|| tokens.TitleSmall()),
+        body_large: with_default_font_family(body_large, &tokens.font_family).unwrap_or_else(|| tokens.BodyLarge()),
+        body_medium: with_default_font_family(body_medium, &tokens.font_family).unwrap_or_else(|| tokens.BodyMedium()),
+        body_small: with_default_font_family(body_small, &tokens.font_family).unwrap_or_else(|| tokens.BodySmall()),
+        label_large: with_default_font_family(label_large, &tokens.font_family).unwrap_or_else(|| tokens.LabelLarge()),
+        label_medium: with_default_font_family(label_medium, &tokens.font_family)
+            .unwrap_or_else(|| tokens.LabelMedium()),
+        label_small: with_default_font_family(label_small, &tokens.font_family).unwrap_or_else(|| tokens.LabelSmall()),
+        display_large_emphasized: with_default_font_family(display_large_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.DisplayLargeEmphasized()),
+        display_medium_emphasized: with_default_font_family(display_medium_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.DisplayMediumEmphasized()),
+        display_small_emphasized: with_default_font_family(display_small_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.DisplaySmallEmphasized()),
+        headline_large_emphasized: with_default_font_family(headline_large_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.HeadlineLargeEmphasized()),
+        headline_medium_emphasized: with_default_font_family(headline_medium_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.HeadlineMediumEmphasized()),
+        headline_small_emphasized: with_default_font_family(headline_small_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.HeadlineSmallEmphasized()),
+        title_large_emphasized: with_default_font_family(title_large_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.TitleLargeEmphasized()),
+        title_medium_emphasized: with_default_font_family(title_medium_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.TitleMediumEmphasized()),
+        title_small_emphasized: with_default_font_family(title_small_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.TitleSmallEmphasized()),
+        body_large_emphasized: with_default_font_family(body_large_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.BodyLargeEmphasized()),
+        body_medium_emphasized: with_default_font_family(body_medium_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.BodyMediumEmphasized()),
+        body_small_emphasized: with_default_font_family(body_small_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.BodySmallEmphasized()),
+        label_large_emphasized: with_default_font_family(label_large_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.LabelLargeEmphasized()),
+        label_medium_emphasized: with_default_font_family(label_medium_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.LabelMediumEmphasized()),
+        label_small_emphasized: with_default_font_family(label_small_emphasized, &tokens.font_family)
+            .unwrap_or_else(|| tokens.LabelSmallEmphasized()),
     }
 }
 
@@ -400,5 +424,14 @@ impl fmt::Display for Typography {
 impl fmt::Debug for Typography {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         fmt::Display::fmt(self, f)
+    }
+}
+
+/// `style` in `default` if it has no font family of its own (Compose's private
+/// `TextStyle?.withDefaultFontFamily(default)`); none stays none.
+fn with_default_font_family(style: Option<TextStyle>, default: &Option<FontFamily>) -> Option<TextStyle> {
+    match style {
+        Some(style) if style.font_family.is_none() => Some(TextStyle { font_family: default.clone(), ..style }),
+        other => other,
     }
 }

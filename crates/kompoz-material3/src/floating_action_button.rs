@@ -973,30 +973,34 @@ impl FabVisibleNode {
             // Use a larger layer size to make sure the elevation shadow doesn't get clipped
             // and offset via layer.topLeft and DrawScope.inset to preserve the visual
             // position of the FAB.
-            let layer_inset_size = scope.to_px(Dp(16.0));
+            // (1.6 truncates the inset to whole pixels first, so the layer's offset, its pivot and the content's
+            // inset are the same whole number of pixels and the FAB stays where it is laid out)
+            let layer_inset_int = scope.to_px(Dp(16.0)) as i32;
+            let layer_inset_float = layer_inset_int as f32;
             let size = scope.size();
             let layer_size = IntSize::new(
-                (size.width + layer_inset_size * 2.0) as i32,
-                (size.height + layer_inset_size * 2.0) as i32,
+                (size.width + layer_inset_int as f32 * 2.0) as i32,
+                (size.height + layer_inset_int as f32 * 2.0) as i32,
             );
             let node_size = IntSize::new(size.width as i32, size.height as i32);
 
-            let inset = round_to_int(layer_inset_size);
-            layer.set_top_left(IntOffset::new(-inset, -inset));
+            layer.set_top_left(IntOffset::new(-layer_inset_int, -layer_inset_int));
             layer.set_alpha(alpha.value());
 
             // Scale towards the direction of the provided alignment
             let align_offset = config.alignment.borrow().align(IntSize::new(1, 1), node_size, scope.layout_direction());
             layer.set_pivot_offset(Offset::new(
-                align_offset.x as f32 + layer_inset_size,
-                align_offset.y as f32 + layer_inset_size,
+                align_offset.x as f32 + layer_inset_float,
+                align_offset.y as f32 + layer_inset_float,
             ));
             let s = lerp(config.target_scale.get(), 1.0, scale.value());
             layer.set_scale_x(s);
             layer.set_scale_y(s);
 
             scope.record_sized(&layer, layer_size, |c: &mut ContentDrawScope<'_>| {
-                c.inset(layer_inset_size, layer_inset_size, layer_inset_size, layer_inset_size, |c| c.draw_content());
+                c.inset(layer_inset_float, layer_inset_float, layer_inset_float, layer_inset_float, |c| {
+                    c.draw_content()
+                });
             });
 
             scope.on_draw_with_content(move |c| c.draw_layer(&layer))

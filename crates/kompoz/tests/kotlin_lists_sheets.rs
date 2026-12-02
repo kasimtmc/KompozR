@@ -87,6 +87,39 @@ fn list_item_samples() {
         .assert_count_equals(4);
 }
 
+/// material3 1.6's StandardListItems and SegmentedListItems (scrolling columns of their own: in a theme only): the
+/// Expressive items without a click, each one node
+/// (its texts merged, no click to accessibility), as tall as its lines want (56, 72, 88, 88 dp: 1.6's
+/// `isExpressiveListItemHeightBasedOnTextLinesFixEnabled`, its 10 dp padding inside); the segmented ones 2 dp apart,
+/// the first's top and the last's bottom rounded as the list's container (large corners).
+fn standard_and_segmented_list_item_samples() {
+    let heights = |rule: &KompozTestRule| -> Vec<f32> {
+        rule.on_all_nodes(kompoz::test::has_text("list item", true, false))
+            .fetch_semantics_nodes()
+            .iter()
+            .map(|n| n.unclipped_bounds_in_root().height())
+            .collect()
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(|| MaterialTheme(content = || StandardListItems())),
+        IntSize::new(800, 900),
+    );
+    assert_eq!(heights(&rule), [56.0, 72.0, 88.0, 88.0]);
+    rule.on_node_with_text("One line list item").assert(!kompoz::test::has_click_action());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(|| MaterialTheme(content = || SegmentedListItems())),
+        IntSize::new(800, 900),
+    );
+    assert_eq!(heights(&rule), [56.0, 72.0, 88.0, 88.0]);
+    let tops: Vec<f32> = rule
+        .on_all_nodes(kompoz::test::has_text("list item", true, false))
+        .fetch_semantics_nodes()
+        .iter()
+        .map(|n| n.unclipped_bounds_in_root().top)
+        .collect();
+    assert_eq!(tops, [0.0, 58.0, 132.0, 222.0]);
+}
+
 fn clickable_list_item_samples() {
     let rule = themed_tall(kompozable_lambda!(|| {
         ClickableListItemSample();
@@ -1065,6 +1098,7 @@ fn main() {
         // (lists)
         ("list_items_by_name", list_items_by_name),
         ("list_item_samples", list_item_samples),
+        ("standard_and_segmented_list_item_samples", standard_and_segmented_list_item_samples),
         ("clickable_list_item_samples", clickable_list_item_samples),
         // (WP4b: icons)
         ("segmented_list_item_with_expansion_sample", segmented_list_item_with_expansion_sample),

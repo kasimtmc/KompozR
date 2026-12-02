@@ -84,7 +84,7 @@ fun ButtonsSection() {
         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ToggleButton(checked = styles[0], onCheckedChange = { styles[0] = it }) { Text("Kalın") }
             ElevatedToggleButton(checked = styles[1], onCheckedChange = { styles[1] = it }) { Text("İtalik") }
-            TonalToggleButton(checked = styles[2], onCheckedChange = { styles[2] = it }) { Text("Altı çizili") }
+            FilledTonalToggleButton(checked = styles[2], onCheckedChange = { styles[2] = it }) { Text("Altı çizili") }
             OutlinedToggleButton(checked = styles[3], onCheckedChange = { styles[3] = it }) { Text("Üstü çizili") }
         }
     }
@@ -391,12 +391,12 @@ fun SelectionControlsSection() {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                 val views = listOf("Liste", "Izgara", "Harita")
                 for (i in 0 until 3) {
-                    TonalToggleButton(checked = view == i, onCheckedChange = { view = i }, modifier = Modifier.weight(1f),
-                                      shapes = when (i) {
-                                          0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                          2 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                          else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                      }) { Text(views[i]) }
+                    FilledTonalToggleButton(checked = view == i, onCheckedChange = { view = i }, modifier = Modifier.weight(1f),
+                                            shapes = when (i) {
+                                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                                2 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                            }) { Text(views[i]) }
                 }
             }
         }

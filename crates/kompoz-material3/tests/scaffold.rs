@@ -1,4 +1,4 @@
-//! Material's scaffold as Compose's material3 (1.5.0-alpha17) has it: the C++ Kompoz's tests by name
+//! Material's scaffold as Compose's material3 (1.6.0-alpha01) has it: the C++ Kompoz's tests by name
 //! (kompoz_tests.cpp; M15's behaviour where the C++ differed, said at each), Compose's behaviour (the slots' places,
 //! the floating action button's positions, the snackbar above it and the bottom bar, the content's padding from
 //! the bars and the window insets, the insets consumed around, the colors, the defaults), M15's ScaffoldSamples
@@ -41,6 +41,7 @@ tests!(
     scaffold_draws_its_container_and_gives_its_content_color,
     scaffold_slots_compose_again_only_when_one_changes,
     fab_positions_and_scaffold_defaults,
+    scaffold_slots_are_measured_as_they_emit_as_material3_1_6,
     // (M15's samples)
     simple_scaffold_with_top_bar_sample,
     animated_floating_action_button_sample,
@@ -406,6 +407,70 @@ fn scaffold_places_the_fab_where_its_position_says() {
     with_bar.set(false);
     assert_eq!(at(FabPosition::End), (400.0 - 16.0 - 56.0, 800.0 - 16.0 - 56.0));
     assert_eq!(at(FabPosition::Center).1, 800.0 - 16.0 - 56.0);
+}
+
+/// Compose 1.6's ScaffoldLayout measures each slot's layouts as they are (no `Box` around a slot): a FAB slot whose
+/// layouts are all empty is no FAB (the snackbar sits on the bottom bar); a bottom bar emitting an empty layout is
+/// a bar 0 px tall (no insets taken at the bottom, the FAB 16 dp above the bottom), one emitting nothing is none
+/// (the insets taken); a slot's several layouts are placed together, the slot as tall as the tallest; and the
+/// slots are drawn top bar over body, snackbar, bottom bar, FAB over all (their z indices).
+fn scaffold_slots_are_measured_as_they_emit_as_material3_1_6() {
+    let bar = mutable_state_of(0);
+    let empty_fab = mutable_state_of(true);
+    let seen: Seen = Rc::new(RefCell::new(None));
+    let rule = {
+        let (bar, empty_fab, seen) = (bar.clone(), empty_fab.clone(), seen.clone());
+        KompozTestRule::new(kompozable_lambda!(move || {
+            let (bar, empty_fab, seen) = (bar.clone(), empty_fab.clone(), seen.clone());
+            Scaffold(
+                modifier = Modifier.fill_max_size(),
+                top_bar = || {
+                    // (two layouts: placed together at the top, the padding the taller's)
+                    Box(modifier = Modifier.fill_max_width().height(40.dp()).test_tag("top1"));
+                    Box(modifier = Modifier.fill_max_width().height(64.dp()).test_tag("top2"));
+                },
+                bottom_bar = move || match bar.get() {
+                    // 0: a bar emitting an empty layout; 1: a bar of 80 dp; else none
+                    0 => Box(modifier = Modifier.fill_max_width().height(0.dp())),
+                    1 => Box(modifier = Modifier.fill_max_width().height(80.dp())),
+                    _ => {}
+                },
+                snackbar_host = || Box(modifier = Modifier.size_wh(300.dp(), 48.dp()).test_tag("snackbar")),
+                floating_action_button = move || {
+                    if empty_fab.get() {
+                        Box(modifier = Modifier.size(0.dp()));
+                    } else {
+                        Fab();
+                    }
+                },
+                content_window_insets = WindowInsets::new(0, 0, 0, 24),
+                content = move |padding: PaddingValues| {
+                    *seen.borrow_mut() = Some(padding);
+                },
+            );
+        }))
+    };
+    let snackbar = || bounds(&rule, "snackbar");
+    assert_eq!((bounds(&rule, "top1").top, bounds(&rule, "top2").top), (0.0, 0.0));
+    assert_eq!(seen_padding(&seen).calculate_top_padding(), 64.dp());
+    // An empty FAB is none; an empty bottom bar is a bar 0 px tall: the snackbar right at the bottom, no insets.
+    assert_eq!(snackbar().bottom, 800.0);
+    assert_eq!(seen_padding(&seen).calculate_bottom_padding(), 0.dp());
+    // No bottom bar at all: the insets.
+    bar.set(2);
+    rule.wait_for_idle();
+    assert_eq!(snackbar().bottom, 800.0 - 24.0);
+    assert_eq!(seen_padding(&seen).calculate_bottom_padding(), 24.dp());
+    // A bar of 80 dp and a FAB: the FAB above the bar, the snackbar above the FAB.
+    bar.set(1);
+    empty_fab.set(false);
+    rule.wait_for_idle();
+    assert_eq!(bounds(&rule, "fab").bottom, 800.0 - 80.0 - 16.0);
+    assert_eq!(snackbar().bottom, 800.0 - 80.0 - 16.0 - 56.0);
+    // The empty bar again: the FAB 16 dp above the bar's 0 px (not above the insets, as without a bar).
+    bar.set(0);
+    rule.wait_for_idle();
+    assert_eq!(bounds(&rule, "fab").bottom, 800.0 - 16.0);
 }
 
 fn scaffold_places_the_fab_and_the_snackbar_clear_of_the_insets_at_the_bottom_and_sides() {

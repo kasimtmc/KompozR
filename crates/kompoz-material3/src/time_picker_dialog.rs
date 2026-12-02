@@ -16,7 +16,7 @@ use crate::time_picker::ClockDialMinContainerSize;
 use crate::tokens::DialogTokens;
 use crate::tokens::ShapeKeyTokens;
 use crate::tooltip::{
-    TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, TooltipScopeComposables, remember_tooltip_state,
+    PlainTooltipInternal, TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, remember_tooltip_state,
 };
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::ImageVector;
@@ -24,7 +24,6 @@ use kompoz_graphics::{Color, Dp, Shape};
 use kompoz_runtime::{kompozable, kompozable_block, named, named_args};
 use kompoz_ui::Modifier;
 use kompoz_ui::layout::{Layout, Measurable, measure_policy};
-use kompoz_ui::semantics::LiveRegionMode;
 use kompoz_ui::window::{Dialog, DialogProperties};
 use std::fmt;
 use std::rc::Rc;
@@ -499,14 +498,8 @@ fn TimePickerDisplayModeToggle(
     TooltipBox(
         position_provider = TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
         tooltip = move |s: &dyn TooltipScope| {
-            let (text, pane_title) = (tooltip_text.clone(), tooltip_text.clone());
-            s.PlainTooltip(
-                modifier = Modifier.semantics(move |s| {
-                    s.set_live_region(LiveRegionMode::Assertive);
-                    s.set_pane_title(pane_title.clone());
-                }),
-                content = move || Text(text.clone()),
-            );
+            let text = tooltip_text.clone();
+            PlainTooltipInternal(s, tooltip_text.clone(), Modifier, move || Text(text.clone()));
         },
         state = remember_tooltip_state(),
         content = move || {

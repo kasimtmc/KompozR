@@ -553,8 +553,8 @@ fn button_defaults_follow_the_tokens() {
     assert_eq!(
         [
             ButtonDefaults::ExtraSmallContainerHeight,
-            ButtonDefaults::MediumContainerHeight(),
-            ButtonDefaults::LargeContainerHeight(),
+            ButtonDefaults::MediumContainerHeight,
+            ButtonDefaults::LargeContainerHeight,
             ButtonDefaults::ExtraLargeContainerHeight
         ],
         [Dp(32.0), Dp(56.0), Dp(96.0), Dp(136.0)]
@@ -565,7 +565,7 @@ fn button_defaults_follow_the_tokens() {
             ButtonDefaults::ExtraSmallIconSize,
             ButtonDefaults::SmallIconSize,
             ButtonDefaults::MediumIconSize,
-            ButtonDefaults::LargeIconSize(),
+            ButtonDefaults::LargeIconSize,
             ButtonDefaults::ExtraLargeIconSize
         ],
         [Dp(20.0), Dp(20.0), Dp(24.0), Dp(32.0), Dp(40.0)]
@@ -575,7 +575,7 @@ fn button_defaults_follow_the_tokens() {
             ButtonDefaults::ExtraSmallIconSpacing,
             ButtonDefaults::IconSpacing,
             ButtonDefaults::MediumIconSpacing,
-            ButtonDefaults::LargeIconSpacing(),
+            ButtonDefaults::LargeIconSpacing,
             ButtonDefaults::ExtraLargeIconSpacing
         ],
         [Dp(4.0), Dp(8.0), Dp(8.0), Dp(12.0), Dp(16.0)]
@@ -597,14 +597,6 @@ fn button_defaults_follow_the_tokens() {
     assert_eq!(sides(ButtonDefaults::MediumContentPadding()), [Dp(24.0), Dp(16.0), Dp(24.0), Dp(16.0)]);
     assert_eq!(sides(ButtonDefaults::LargeContentPadding()), [Dp(48.0), Dp(32.0), Dp(48.0), Dp(32.0)]);
     assert_eq!(sides(ButtonDefaults::ExtraLargeContentPadding()), [Dp(64.0), Dp(48.0), Dp(64.0), Dp(48.0)]);
-    #[allow(deprecated)]
-    {
-        assert_eq!(sides(ButtonDefaults::SmallButtonContentPadding()), [Dp(16.0), Dp(8.0), Dp(16.0), Dp(8.0)]);
-        assert_eq!(
-            sides(ButtonDefaults.content_padding_for_height(Dp(56.0))),
-            sides(ButtonDefaults::MediumContentPadding())
-        );
-    }
     // By the height: the size it is at least.
     let d = ButtonDefaults;
     assert_eq!(sides(d.content_padding_for(Dp(30.0))), sides(ButtonDefaults::ExtraSmallContentPadding()));
@@ -692,8 +684,8 @@ fn expressive_button_sizes_pick_their_paddings_icons_and_styles() {
                 Column(|| {
                     for (i, size) in [
                         ButtonDefaults::ExtraSmallContainerHeight,
-                        ButtonDefaults::MediumContainerHeight(),
-                        ButtonDefaults::LargeContainerHeight(),
+                        ButtonDefaults::MediumContainerHeight,
+                        ButtonDefaults::LargeContainerHeight,
                         ButtonDefaults::ExtraLargeContainerHeight,
                     ]
                     .into_iter()

@@ -36,6 +36,7 @@ tests!(
     tab_from_the_fab_menus_button_goes_to_its_first_item,
     fab_menu_items_keep_no_48_dp_room_and_come_before_the_button,
     floating_action_button_menu_sample,
+    fab_menus_of_material3_1_6,
 );
 
 /// Waits for idle with the clock advancing on its own (Compose's `mainClock.autoAdvance = true; waitForIdle()`):
@@ -652,4 +653,130 @@ fn floating_action_button_menu_sample() {
     rule.wait_for_idle();
     rule.on_node_with_text("List item - 0").assert_does_not_exist();
     assert!(rule.draw().vectors.len() < before, "the FAB's icon hidden");
+}
+
+/// material3 1.6's FAB menu: its items aren't composed before it first expands (then kept while it closes again);
+/// items composed as a menu starts expanded show at once, unanimated (`isInitiallyVisible`); the keypad's Down from
+/// the button goes to the first item too; the column's alignment follows the menu's as it changes.
+fn fab_menus_of_material3_1_6() {
+    let open = mutable_state_of(false);
+    let composed = Rc::new(Cell::new(0));
+    let end = mutable_state_of(true);
+    let (o, c, e) = (open.clone(), composed.clone(), end.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (o, c, e) = (o.clone(), c.clone(), e.clone());
+        Box(
+            modifier = Modifier.size_wh(400.dp(), 600.dp()),
+            content_alignment = Alignment::BottomEnd,
+            content = move || {
+                let (o, c) = (o.clone(), c.clone());
+                let button_open = o.clone();
+                FloatingActionButtonMenu(
+                    o.get(),
+                    move || {
+                        let set = button_open.clone();
+                        ToggleFloatingActionButton(
+                            button_open.get(),
+                            move |on| set.set(on),
+                            modifier = Modifier.test_tag("fab"),
+                            content = |_: &ToggleFloatingActionButtonScope| {},
+                        );
+                    },
+                    horizontal_alignment = if e.get() { Alignment::End } else { Alignment::Start },
+                    content = move |menu: &FloatingActionButtonMenuScope| {
+                        c.set(c.get() + 1);
+                        menu.FloatingActionButtonMenuItem(
+                            || {},
+                            || Text("Kısa"),
+                            || {},
+                            modifier = Modifier.test_tag("kısa"),
+                        );
+                        menu.FloatingActionButtonMenuItem(
+                            || {},
+                            || Text("Çok daha uzun bir öğe"),
+                            || {},
+                            modifier = Modifier.test_tag("uzun"),
+                        );
+                    },
+                );
+            },
+        );
+    }));
+    rule.wait_for_idle();
+    assert_eq!(composed.get(), 0, "no item before the menu first expands");
+    open.set(true);
+    finish_animations(&rule);
+    assert!(composed.get() > 0);
+    let (short, long) = (bounds(&rule, "kısa"), bounds(&rule, "uzun"));
+    assert!(near(short.right, long.right, 0.5) && short.width() < long.width(), "{short:?} {long:?}");
+    // A new alignment: the items follow.
+    end.set(false);
+    finish_animations(&rule);
+    let (short, long) = (bounds(&rule, "kısa"), bounds(&rule, "uzun"));
+    assert!(near(short.left, long.left, 0.5), "{short:?} {long:?}");
+    open.set(false);
+    finish_animations(&rule);
+    let before = composed.get();
+    assert!(!shows(&rule, "Kısa"));
+    assert!(composed.get() >= before); // (still composed, hidden)
+
+    // Composed expanded from the start: shown at once, the clock not moving.
+    let rule = KompozTestRule::new(kompozable_lambda!(|| {
+        FloatingActionButtonMenu(
+            true,
+            || ToggleFloatingActionButton(true, |_| {}, content = |_: &ToggleFloatingActionButtonScope| {}),
+            content = |menu: &FloatingActionButtonMenuScope| {
+                menu.FloatingActionButtonMenuItem(
+                    || {},
+                    || Text("Hemen"),
+                    || {},
+                    modifier = Modifier.test_tag("hemen"),
+                );
+            },
+        );
+    }));
+    rule.main_clock().set_auto_advance(false);
+    rule.wait_for_idle();
+    assert!(bounds(&rule, "hemen").width() >= 56.0);
+
+    // The keypad's Down from the button.
+    let focused = Rc::new(Cell::new(false));
+    let f = focused.clone();
+    let requester = FocusRequester::new();
+    let r = requester.clone();
+    let modes: Rc<RefCell<Option<kompoz_ui::platform::InputModeManager>>> = Rc::new(RefCell::new(None));
+    let md = modes.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        *md.borrow_mut() = Some(kompoz_ui::platform::LocalInputModeManager.current());
+        let (f, r) = (f.clone(), r.clone());
+        FloatingActionButtonMenu(
+            true,
+            move || {
+                ToggleFloatingActionButton(
+                    true,
+                    |_| {},
+                    modifier = Modifier.focus_requester(&r),
+                    content = |_: &ToggleFloatingActionButtonScope| {},
+                )
+            },
+            content = move |menu: &FloatingActionButtonMenuScope| {
+                let f = f.clone();
+                menu.FloatingActionButtonMenuItem(
+                    || {},
+                    || Text("ilk"),
+                    || {},
+                    modifier = Modifier.on_focus_changed(move |state| f.set(state.is_focused())),
+                );
+            },
+        );
+    }));
+    let modes = modes.borrow().clone().expect("composed");
+    rule.run_on_idle(|| modes.request_input_mode(kompoz_ui::platform::InputMode::Keyboard));
+    rule.wait_for_idle();
+    requester.request_focus();
+    rule.wait_for_idle();
+    assert!(!focused.get());
+    rule.host().key_down(Key::NumPadDirectionDown, KeyModifiers::None);
+    rule.wait_for_idle();
+    assert!(focused.get(), "the keypad's Down went to the first item");
 }

@@ -1,7 +1,7 @@
 // Material's progress indicators as Compose writes them: the progress lines of the C++ Kompoz's GraphicsForms
 // (kompozable_tests.cpp graphics_forms_as_compose_writes_them, checked in detail; its Material lines whole in
-// kotlin_material_sources.rs), material3 1.5's ProgressIndicatorSamples (the wavy ones too); the
-// loading indicators of the C++'s Containers and GraphicsForms and material3 1.5's LoadingIndicatorSamples.
+// kotlin_material_sources.rs), material3 1.6's ProgressIndicatorSamples (the wavy ones too); the
+// loading indicators of the C++'s Containers and GraphicsForms and material3 1.6's LoadingIndicatorSamples.
 
 // GraphicsForms' wavy indicators: a lambda amplitude, a stop size; an endless one with its track's color.
 @Composable
@@ -25,10 +25,10 @@ fun GraphicsFormsShapes() {
 
 @Composable
 fun LinearProgressIndicatorSample() {
-    var progress by remember { mutableFloatStateOf(0.1f) }
+    val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
         animateFloatAsState(
-            targetValue = progress,
+            targetValue = sliderState.value,
             animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         )
 
@@ -37,20 +37,19 @@ fun LinearProgressIndicatorSample() {
         Spacer(Modifier.requiredHeight(30.dp))
         Text("Set progress:")
         Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             modifier = Modifier.width(300.dp),
-            value = progress,
-            valueRange = 0f..1f,
-            onValueChange = { progress = it },
         )
     }
 }
 
 @Composable
 fun LinearWavyProgressIndicatorSample() {
-    var progress by remember { mutableFloatStateOf(0.1f) }
+    val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
         animateFloatAsState(
-            targetValue = progress,
+            targetValue = sliderState.value,
             animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         )
 
@@ -59,20 +58,19 @@ fun LinearWavyProgressIndicatorSample() {
         Spacer(Modifier.requiredHeight(30.dp))
         Text("Set progress:")
         Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             modifier = Modifier.width(300.dp),
-            value = progress,
-            valueRange = 0f..1f,
-            onValueChange = { progress = it },
         )
     }
 }
 
 @Composable
 fun LinearThickWavyProgressIndicatorSample() {
-    var progress by remember { mutableFloatStateOf(0.1f) }
+    val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
         animateFloatAsState(
-            targetValue = progress,
+            targetValue = sliderState.value,
             animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         )
 
@@ -92,10 +90,9 @@ fun LinearThickWavyProgressIndicatorSample() {
         Spacer(Modifier.requiredHeight(30.dp))
         Text("Set progress:")
         Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             modifier = Modifier.width(300.dp),
-            value = progress,
-            valueRange = 0f..1f,
-            onValueChange = { progress = it },
         )
     }
 }
@@ -111,11 +108,43 @@ fun IndeterminateLinearWavyProgressIndicatorSample() {
 }
 
 @Composable
-fun CircularProgressIndicatorSample() {
-    var progress by remember { mutableFloatStateOf(0.1f) }
+fun IndeterminateToDeterminateWavyProgressIndicatorSample() {
+    var progress by remember { mutableFloatStateOf(Float.NaN) }
     val animatedProgress by
         animateFloatAsState(
-            targetValue = progress,
+            targetValue = if (progress.isNaN()) 0f else progress,
+            animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
+        )
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            progress = Float.NaN
+            delay(3000)
+            progress = 0f
+            while (progress < 1f) {
+                delay(200)
+                progress = (progress + 0.03f).coerceAtMost(1f)
+            }
+            delay(1500)
+        }
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        val indicatorProgress = { if (progress.isNaN()) Float.NaN else animatedProgress }
+        LinearWavyProgressIndicator(progress = indicatorProgress)
+        CircularWavyProgressIndicator(progress = indicatorProgress)
+    }
+}
+
+@Composable
+fun CircularProgressIndicatorSample() {
+    val sliderState = rememberSliderState(0.1f)
+    val animatedProgress by
+        animateFloatAsState(
+            targetValue = sliderState.value,
             animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         )
 
@@ -124,20 +153,19 @@ fun CircularProgressIndicatorSample() {
         Spacer(Modifier.requiredHeight(30.dp))
         Text("Set progress:")
         Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             modifier = Modifier.width(300.dp),
-            value = progress,
-            valueRange = 0f..1f,
-            onValueChange = { progress = it },
         )
     }
 }
 
 @Composable
 fun CircularWavyProgressIndicatorSample() {
-    var progress by remember { mutableFloatStateOf(0.1f) }
+    val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
         animateFloatAsState(
-            targetValue = progress,
+            targetValue = sliderState.value,
             animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         )
 
@@ -146,20 +174,19 @@ fun CircularWavyProgressIndicatorSample() {
         Spacer(Modifier.requiredHeight(30.dp))
         Text("Set progress:")
         Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             modifier = Modifier.width(300.dp),
-            value = progress,
-            valueRange = 0f..1f,
-            onValueChange = { progress = it },
         )
     }
 }
 
 @Composable
 fun CircularThickWavyProgressIndicatorSample() {
-    var progress by remember { mutableFloatStateOf(0.1f) }
+    val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
         animateFloatAsState(
-            targetValue = progress,
+            targetValue = sliderState.value,
             animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         )
     val thickStrokeWidth = with(LocalDensity.current) { 8.dp.toPx() }
@@ -177,10 +204,9 @@ fun CircularThickWavyProgressIndicatorSample() {
         Spacer(Modifier.requiredHeight(30.dp))
         Text("Set progress:")
         Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             modifier = Modifier.width(300.dp),
-            value = progress,
-            valueRange = 0f..1f,
-            onValueChange = { progress = it },
         )
     }
 }
@@ -197,10 +223,10 @@ fun IndeterminateCircularWavyProgressIndicatorSample() {
 
 @Composable
 fun LegacyLinearProgressIndicatorSample() {
-    var progress by remember { mutableFloatStateOf(0.1f) }
+    val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
         animateFloatAsState(
-            targetValue = progress,
+            targetValue = sliderState.value,
             animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         )
 
@@ -215,10 +241,9 @@ fun LegacyLinearProgressIndicatorSample() {
         Spacer(Modifier.requiredHeight(30.dp))
         Text("Set progress:")
         Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             modifier = Modifier.width(300.dp),
-            value = progress,
-            valueRange = 0f..1f,
-            onValueChange = { progress = it },
         )
     }
 }
@@ -236,10 +261,10 @@ fun LegacyIndeterminateLinearProgressIndicatorSample() {
 
 @Composable
 fun LegacyCircularProgressIndicatorSample() {
-    var progress by remember { mutableFloatStateOf(0.1f) }
+    val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
         animateFloatAsState(
-            targetValue = progress,
+            targetValue = sliderState.value,
             animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         )
 
@@ -253,10 +278,9 @@ fun LegacyCircularProgressIndicatorSample() {
         Spacer(Modifier.requiredHeight(30.dp))
         Text("Set progress:")
         Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             modifier = Modifier.width(300.dp),
-            value = progress,
-            valueRange = 0f..1f,
-            onValueChange = { progress = it },
         )
     }
 }
@@ -341,10 +365,10 @@ fun ContainedLoadingIndicatorSample() {
 
 @Composable
 fun DeterminateLoadingIndicatorSample() {
-    var progress by remember { mutableFloatStateOf(0f) }
+    val sliderState = rememberSliderState()
     val animatedProgress by
         animateFloatAsState(
-            targetValue = progress,
+            targetValue = sliderState.value,
             animationSpec =
                 spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
@@ -358,20 +382,19 @@ fun DeterminateLoadingIndicatorSample() {
         Spacer(Modifier.requiredHeight(30.dp))
         Text("Set loading progress:")
         Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             modifier = Modifier.width(300.dp),
-            value = progress,
-            valueRange = 0f..1f,
-            onValueChange = { progress = it },
         )
     }
 }
 
 @Composable
 fun DeterminateContainedLoadingIndicatorSample() {
-    var progress by remember { mutableFloatStateOf(0f) }
+    val sliderState = rememberSliderState()
     val animatedProgress by
         animateFloatAsState(
-            targetValue = progress,
+            targetValue = sliderState.value,
             animationSpec =
                 spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
@@ -385,10 +408,9 @@ fun DeterminateContainedLoadingIndicatorSample() {
         Spacer(Modifier.requiredHeight(30.dp))
         Text("Set loading progress:")
         Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             modifier = Modifier.width(300.dp),
-            value = progress,
-            valueRange = 0f..1f,
-            onValueChange = { progress = it },
         )
     }
 }

@@ -2,10 +2,12 @@
 //! deprecated [`TopSearchBar`]) which, through its [`SearchBarState`], expands into a view of results over the
 //! whole window ([`ExpandedFullScreenSearchBar`], [`ExpandedFullScreenContainedSearchBar`]) or a drop-down at its
 //! place ([`ExpandedDockedSearchBar`], [`ExpandedDockedSearchBarWithGap`]); the older bars that expand themselves
-//! ([`SearchBarWithContent`], [`DockedSearchBar`], deprecated [`StringSearchBar`], [`StringDockedSearchBar`]); the
+//! (deprecated: [`SearchBarWithContent`], [`DockedSearchBar`], [`StringSearchBar`], [`StringDockedSearchBar`]); the
 //! states ([`SearchBarState`], [`remember_search_bar_state`], [`remember_contained_search_bar_state`],
-//! [`remember_with_gap_search_bar_state`]) and the scroll behavior that slides a bar away with the content
-//! ([`SearchBarScrollBehavior`]). The defaults, colors and input fields are in search_bar_defaults.rs.
+//! [`remember_search_bar_with_gap_state`]) and the scroll behavior that slides a bar away with the content
+//! ([`SearchBarScrollBehavior`] of a [`SearchBarScrollState`]). The defaults, colors and input fields are in
+//! search_bar_defaults.rs. The bars that expand themselves are deprecated, as Compose's 1.6 deprecated them for the
+//! bars of a state.
 //!
 //! Compose's overloads are composables of their own here, named by what tells them apart: [`SearchBar`] (Kotlin's
 //! `SearchBar(state, inputField, …)`), [`SearchBarWithContent`] (`SearchBar(inputField, expanded,
@@ -31,21 +33,21 @@ use crate::surface::{ColorProducerSurface, Surface};
 use crate::tokens::{MotionSchemeKeyTokens, MotionTokens};
 use kompoz_animation::{
     Animatable, AnimatedVisibility, AnimatedVisibilityScope, AnimationSpec, AnimationState, AnimationVector1D,
-    CubicBezierEasing, DecayAnimationSpec, EnterTransition, ExitTransition, FiniteAnimationSpec, MutatorMutex,
-    SnapSpec, SpringSpec, TweenSpec, animate_color_as_state, expand_vertically, fade_in, fade_out,
-    float_animation_state, shrink_vertically, slide_in, slide_out, snap,
+    CubicBezierEasing, DecayAnimationSpec, Easing, EnterTransition, ExitTransition, FastOutLinearInEasing,
+    FiniteAnimationSpec, MutatorMutex, SnapSpec, SpringSpec, TweenSpec, animate_color_as_state, expand_vertically,
+    fade_in, fade_out, float_animation_state, shrink_vertically, slide_in, slide_out, snap,
 };
 use kompoz_coroutines::{CoroutineScope, Flow, LaunchedEffect, coroutine_scope, remember_coroutine_scope};
 use kompoz_foundation::gestures::{DraggableState, LocalFuture, Orientation};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{
     CircleShape, Color, ColorProducer, CornerRadius, Density, Dp, IntOffset, IntRect, IntSize, LayoutDirection, Offset,
-    Outline, Path, PathDirection, RectangleShape, RoundRect, Shape, Size,
+    Outline, Path, PathDirection, RectangleShape, RoundRect, Shape, Size, lerp_color,
 };
 use kompoz_runtime::{
     DerivedState, KompozitionLocalProvider, MutableState, SavedValue, Saver, SharedState, derived_state_of, kompozable,
     mutable_confined_state_of, mutable_state_of, named, named_args, remember, remember_keyed,
-    remember_saveable_keyed_with,
+    remember_saveable_keyed_with, remember_saveable_with,
 };
 use kompoz_ui::focus::{FocusDirection, FocusRequester};
 use kompoz_ui::input::{FlingFuture, NestedScrollConnection, NestedScrollSource};
@@ -73,10 +75,9 @@ pub type SearchBarSlot = Rc<dyn Fn()>;
 
 /// A search bar, collapsed, of `state` (Compose's `SearchBar(state, inputField, …)`): `input_field` (typically a
 /// [`SearchBarDefaults`]`.InputField(…)` of the same state) on a [`Surface`] of `shape`, `colors`' container color,
-/// `tonal_elevation` and `shadow_elevation`; where it is is the state's [`collapsed_coords`]
-/// (SearchBarState::collapsed_coords), which its expanded forms ([`ExpandedFullScreenSearchBar`],
-/// [`ExpandedDockedSearchBar`], …) grow from. A text field in it doesn't show the software keyboard (the
-/// expanded view's field takes the typing).
+/// `tonal_elevation` and `shadow_elevation`; where it is is the state's collapsed coordinates, which its expanded
+/// forms ([`ExpandedFullScreenSearchBar`], [`ExpandedDockedSearchBar`], …) grow from. A text field in it doesn't
+/// show the software keyboard (the expanded view's field takes the typing).
 ///
 /// Kotlin: `SearchBar(state: SearchBarState, inputField: @Composable () -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation)`
 #[kompozable]
@@ -90,7 +91,31 @@ pub fn SearchBar(
     #[default(SearchBarDefaults::TonalElevation)] tonal_elevation: Dp,
     #[default(SearchBarDefaults::ShadowElevation)] shadow_elevation: Dp,
 ) {
-    let input_field: SearchBarSlot = Rc::new(input_field);
+    SearchBarImpl(
+        state,
+        Rc::new(input_field),
+        modifier,
+        shape,
+        colors.container_color,
+        tonal_elevation,
+        shadow_elevation,
+    );
+}
+
+/// The collapsed bar of [`SearchBar`] and [`AppBarWithSearch`] (Compose's private `SearchBarImpl(state, …)`, 1.6's,
+/// taking the container color alone): `input_field` on a surface of `container_color` that tells the state where it
+/// is, the software keyboard kept hidden.
+#[kompozable]
+#[allow(clippy::too_many_arguments)]
+fn SearchBarImpl(
+    state: SearchBarState,
+    input_field: SearchBarSlot,
+    modifier: Modifier,
+    shape: Arc<dyn Shape>,
+    container_color: Color,
+    tonal_elevation: Dp,
+    shadow_elevation: Dp,
+) {
     DisableSoftKeyboard(move || {
         let state = state.clone();
         let input_field = input_field.clone();
@@ -99,8 +124,8 @@ pub fn SearchBar(
                 state.set_collapsed_coords(Some(it.clone()));
             }),
             shape = shape.clone(),
-            color = colors.container_color,
-            content_color = Some(content_color_for(colors.container_color)),
+            color = container_color,
+            content_color = Some(content_color_for(container_color)),
             tonal_elevation = tonal_elevation,
             shadow_elevation = shadow_elevation,
             content = move || input_field(),
@@ -170,51 +195,114 @@ pub fn AppBarWithSearch(
     #[default(SearchBarDefaults::window_insets())] window_insets: WindowInsets,
     #[default(None)] scroll_behavior: Option<Rc<dyn SearchBarScrollBehavior>>,
 ) {
+    AppBarWithSearchImpl(
+        state,
+        Rc::new(input_field),
+        modifier,
+        navigation_icon,
+        actions,
+        shape,
+        colors.search_bar_colors.container_color,
+        colors.scrolled_search_bar_container_color,
+        colors.app_bar_container_color,
+        colors.scrolled_app_bar_container_color,
+        colors.app_bar_navigation_icon_color,
+        colors.app_bar_action_icon_color,
+        tonal_elevation,
+        shadow_elevation,
+        content_padding,
+        window_insets,
+        scroll_behavior,
+    );
+}
+
+/// The body of [`AppBarWithSearch`] (Compose's private `AppBarWithSearchImpl`, 1.6's, taking the colors one by one).
+#[kompozable]
+#[allow(clippy::too_many_arguments)]
+fn AppBarWithSearchImpl(
+    state: SearchBarState,
+    input_field: SearchBarSlot,
+    modifier: Modifier,
+    navigation_icon: Option<Rc<dyn Fn()>>,
+    actions: Option<Rc<dyn Fn()>>,
+    shape: Arc<dyn Shape>,
+    search_bar_container_color: Color,
+    scrolled_search_bar_container_color: Color,
+    app_bar_container_color: Color,
+    scrolled_app_bar_container_color: Color,
+    app_bar_navigation_icon_color: Color,
+    app_bar_action_icon_color: Color,
+    tonal_elevation: Dp,
+    shadow_elevation: Dp,
+    content_padding: PaddingValues,
+    window_insets: WindowInsets,
+    scroll_behavior: Option<Rc<dyn SearchBarScrollBehavior>>,
+) {
     // TODO Load the motionScheme tokens from the component tokens file
     let animation_spec = MotionSchemeKeyTokens::DefaultEffects;
 
-    let is_container_transparent = remember_keyed(colors, || colors.app_bar_container_color == Color::Transparent);
+    let is_container_transparent =
+        remember_keyed(app_bar_container_color, || app_bar_container_color == Color::Transparent);
 
     let behavior_key = scroll_behavior.as_ref().map(|b| Rc::as_ptr(b) as *const () as usize);
     let target_colors: DerivedState<(Color, Color)> = {
         let scroll_behavior = scroll_behavior.clone();
-        remember_keyed((colors, behavior_key), move || {
-            derived_state_of(move || {
-                let overlapping_fraction = scroll_behavior.as_ref().map_or(0.0, |b| overlapped_fraction(&**b));
-                let color_transition_fraction = if overlapping_fraction > 0.01 { 1.0 } else { 0.0 };
-                (
-                    colors.app_bar_container_color_at(color_transition_fraction),
-                    colors.search_bar_container_color_at(color_transition_fraction),
-                )
-            })
-        })
+        remember_keyed(
+            (
+                app_bar_container_color,
+                scrolled_app_bar_container_color,
+                search_bar_container_color,
+                scrolled_search_bar_container_color,
+                behavior_key,
+            ),
+            move || {
+                derived_state_of(move || {
+                    let overlapping_fraction = scroll_behavior.as_ref().map_or(0.0, |b| overlapped_fraction(&**b));
+                    let color_transition_fraction = if overlapping_fraction > 0.01 { 1.0 } else { 0.0 };
+                    (
+                        get_app_bar_container_color(
+                            color_transition_fraction,
+                            app_bar_container_color,
+                            scrolled_app_bar_container_color,
+                        ),
+                        get_search_bar_container_color(
+                            color_transition_fraction,
+                            search_bar_container_color,
+                            scrolled_search_bar_container_color,
+                        ),
+                    )
+                })
+            },
+        )
     };
     let (target_app_bar_container_color, target_search_bar_container_color) = target_colors.get();
 
     let app_bar_container_color =
         animate_color_as_state(target_app_bar_container_color, animation_spec = animation_spec.value::<Color>());
 
-    let search_bar_colors = remember_keyed(target_search_bar_container_color, || {
-        named_args!(colors.search_bar_colors.copy(container_color = target_search_bar_container_color))
-    });
+    let search_bar_container_color =
+        remember_keyed(target_search_bar_container_color, || mutable_state_of(target_search_bar_container_color));
 
-    let bar_modifier = match &scroll_behavior {
-        Some(behavior) => modifier.then(behavior.search_bar_scroll_behavior(Modifier)),
-        None => modifier.then(Modifier),
-    }
-    .fill_max_width()
-    .window_insets_padding(window_insets)
-    .semantics(|c| c.set_is_traversal_group(true));
+    let bar_modifier = modifier
+        .then(scroll_behavior.as_ref().map_or(Modifier, |behavior| behavior.search_bar_scroll_behavior_modifier()))
+        .fill_max_width()
+        .window_insets_padding(window_insets)
+        .semantics(|c| c.set_is_traversal_group(true));
 
-    let input_field: SearchBarSlot = Rc::new(input_field);
     ColorProducerSurface(
         ColorProducer::new(move || app_bar_container_color.get()),
         bar_modifier,
         tonal_elevation = if !is_container_transparent { tonal_elevation } else { Dp(0.0) },
         shadow_elevation = if !is_container_transparent { shadow_elevation } else { Dp(0.0) },
         content = move || {
-            let (navigation_icon, actions, input_field, state, shape) =
-                (navigation_icon.clone(), actions.clone(), input_field.clone(), state.clone(), shape.clone());
+            let (navigation_icon, actions, input_field, state, shape, search_bar_container_color) = (
+                navigation_icon.clone(),
+                actions.clone(),
+                input_field.clone(),
+                state.clone(),
+                shape.clone(),
+                search_bar_container_color.clone(),
+            );
             Row(
                 modifier = Modifier.padding_values(content_padding.clone()),
                 vertical_alignment = Alignment::CenterVertically,
@@ -224,7 +312,7 @@ pub fn AppBarWithSearch(
                             modifier = Modifier.padding_sides(start = AppBarWithSearchHorizontalPadding),
                             content = move || {
                                 KompozitionLocalProvider(
-                                    &[LocalContentColor.provides(colors.app_bar_navigation_icon_color)],
+                                    &[LocalContentColor.provides(app_bar_navigation_icon_color)],
                                     &*it,
                                 );
                             },
@@ -233,24 +321,25 @@ pub fn AppBarWithSearch(
                     let is_visible = !state.expands_to_full_screen()
                         || !state.is_expanded()
                         || state.target_value() == SearchBarValue::Expanded; // prevent flickering
-                    let (state, input_field, shape) = (state.clone(), input_field.clone(), shape.clone());
+                    let (state, input_field, shape, search_bar_container_color) =
+                        (state.clone(), input_field.clone(), shape.clone(), search_bar_container_color.clone());
                     Box(
                         modifier = Modifier.weight(1.0).alpha(if is_visible { 1.0 } else { 0.0 }),
                         content = move || {
-                            SearchBar(
-                                state,
-                                move || input_field(),
-                                modifier = Modifier
+                            SearchBarImpl(
+                                state.clone(),
+                                input_field.clone(),
+                                Modifier
                                     .padding_hv(
                                         horizontal = SearchBarAsTopBarPadding,
                                         vertical = AppBarWithSearchVerticalPadding,
                                     )
                                     .width_in(min = SearchBarMinWidth, max = SearchBarMaxWidth)
                                     .align(Alignment::Center),
-                                shape = shape,
-                                colors = search_bar_colors,
-                                tonal_elevation = if is_container_transparent { tonal_elevation } else { Dp(0.0) },
-                                shadow_elevation = if is_container_transparent { shadow_elevation } else { Dp(0.0) },
+                                shape.clone(),
+                                search_bar_container_color.get(),
+                                if is_container_transparent { tonal_elevation } else { Dp(0.0) },
+                                if is_container_transparent { shadow_elevation } else { Dp(0.0) },
                             );
                         },
                     );
@@ -268,7 +357,7 @@ pub fn AppBarWithSearch(
                             modifier = Modifier.padding_sides(end = AppBarWithSearchHorizontalPadding),
                             content = move || {
                                 KompozitionLocalProvider(
-                                    &[LocalContentColor.provides(colors.app_bar_action_icon_color)],
+                                    &[LocalContentColor.provides(app_bar_action_icon_color)],
                                     actions_row,
                                 );
                             },
@@ -278,6 +367,40 @@ pub fn AppBarWithSearch(
             );
         },
     );
+}
+
+/// The search bar's container color `color_transition_fraction` of the way scrolled (Compose's private
+/// `getSearchBarContainerColor`): through the fast-out-linear-in easing, the unscrolled one without a scrolled one.
+fn get_search_bar_container_color(
+    color_transition_fraction: f32,
+    search_bar_container_color: Color,
+    scrolled_search_bar_container_color: Color,
+) -> Color {
+    if scrolled_search_bar_container_color == Color::Unspecified {
+        return search_bar_container_color;
+    }
+    lerp_color(
+        search_bar_container_color,
+        scrolled_search_bar_container_color,
+        FastOutLinearInEasing.transform(color_transition_fraction),
+    )
+}
+
+/// The app bar's container color `color_transition_fraction` of the way scrolled (Compose's private
+/// `getAppBarContainerColor`).
+fn get_app_bar_container_color(
+    color_transition_fraction: f32,
+    app_bar_container_color: Color,
+    scrolled_app_bar_container_color: Color,
+) -> Color {
+    if scrolled_app_bar_container_color == Color::Unspecified {
+        return app_bar_container_color;
+    }
+    lerp_color(
+        app_bar_container_color,
+        scrolled_app_bar_container_color,
+        FastOutLinearInEasing.transform(color_transition_fraction),
+    )
 }
 
 /// The expanded form of a contained search bar of `state` over the whole window (Compose's Expressive
@@ -328,7 +451,7 @@ pub fn ExpandedFullScreenContainedSearchBar(
                 PaddingValues::hv(FullScreenExpandedHorizontalPadding, Dp(0.0)),
                 modifier.clone(),
                 collapsed_shape.clone(),
-                colors,
+                colors.container_color,
                 tonal_elevation,
                 shadow_elevation,
                 window_insets(),
@@ -386,7 +509,7 @@ pub fn ExpandedFullScreenSearchBar(
                 PaddingValues::all(Dp(0.0)),
                 modifier.clone(),
                 collapsed_shape.clone(),
-                colors,
+                colors.container_color,
                 tonal_elevation,
                 shadow_elevation,
                 window_insets(),
@@ -491,7 +614,8 @@ pub fn ExpandedDockedSearchBarWithGap(
                 shape.clone(),
                 Some(dropdown_shape.clone()),
                 Some(dropdown_gap_size),
-                colors,
+                colors.container_color,
+                colors.divider_color,
                 tonal_elevation,
                 shadow_elevation,
                 content.clone(),
@@ -544,7 +668,8 @@ pub fn ExpandedDockedSearchBar(
                 shape.clone(),
                 None,
                 None,
-                colors,
+                colors.container_color,
+                colors.divider_color,
                 tonal_elevation,
                 shadow_elevation,
                 content.clone(),
@@ -587,13 +712,14 @@ fn ExpandedDockedSearchBarImpl(
             let focus_requester = remember(FocusRequester::new);
 
             if has_scrim {
-                let scrim_alpha = scrim_color.alpha() * state.progress();
-                let (on_dismiss, offset_state, content, focus_requester) =
-                    (on_dismiss.clone(), state.clone(), content.clone(), focus_requester.clone());
+                let (on_dismiss, offset_state, content, focus_requester, progress_state) =
+                    (on_dismiss.clone(), state.clone(), content.clone(), focus_requester.clone(), state.clone());
                 Box(
                     modifier = Modifier
                         .fill_max_size()
-                        .background(scrim_color.copy(alpha = scrim_alpha))
+                        .draw_behind(move |d| {
+                            named_args!(d.draw_rect(scrim_color, alpha = progress_state.progress()));
+                        })
                         .clickable(on_click = move || on_dismiss())
                         .offset_px(move |_: &Density| offset_state.collapsed_bounds().top_left()),
                     content = move || content(focus_requester.clone()),
@@ -657,6 +783,9 @@ fn launch_animate_to_collapsed(scope: &CoroutineScope, state: &SearchBarState) {
 /// back gesture shrinks it as it goes. `window_insets` pad it (animated) and are consumed.
 ///
 /// Kotlin: `SearchBar(inputField: @Composable () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, windowInsets: WindowInsets = SearchBarDefaults.windowInsets, content: @Composable ColumnScope.() -> Unit)`
+#[deprecated(
+    note = "Use SearchBar with SearchBarState, and ExpandedFullScreenSearchBar or ExpandedDockedSearchBar to display results."
+)]
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn SearchBarWithContent(
@@ -763,7 +892,7 @@ pub fn SearchBarWithContent(
         );
     }
 
-    SearchBarImpl(
+    ExpandingSearchBarImpl(
         animation_progress,
         final_back_progress,
         first_back_event,
@@ -821,6 +950,7 @@ impl Drop for RestoreIfCancelled {
 /// tall, fading and expanding in. Back gives `on_expanded_change` false.
 ///
 /// Kotlin: `DockedSearchBar(inputField: @Composable () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.dockedShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, content: @Composable ColumnScope.() -> Unit)`
+#[deprecated(note = "Use SearchBar with SearchBarState, and ExpandedDockedSearchBar to display results.")]
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn DockedSearchBar(
@@ -1145,12 +1275,12 @@ impl SearchBarState {
 
     /// Where the collapsed bar is (Compose's `collapsedCoords`, a state): what the bar of this state sets as it is
     /// placed, what its expanded forms grow from; none until then.
-    pub fn collapsed_coords(&self) -> Option<LayoutCoordinates> {
+    pub(crate) fn collapsed_coords(&self) -> Option<LayoutCoordinates> {
         self.inner.collapsed_coords.get()
     }
 
     /// Sets [`collapsed_coords`](SearchBarState::collapsed_coords): its readers are told (if they changed).
-    pub fn set_collapsed_coords(&self, coords: Option<LayoutCoordinates>) {
+    pub(crate) fn set_collapsed_coords(&self, coords: Option<LayoutCoordinates>) {
         self.inner.collapsed_coords.set(coords);
     }
 
@@ -1357,12 +1487,14 @@ pub fn remember_contained_search_bar_state(
     )
 }
 
-/// A docked search bar's state whose results drop down apart from it (Compose's Expressive
-/// `rememberWithGapSearchBarState`): as [`remember_search_bar_state`]'s, expanding along the theme's default
-/// spatial motion and collapsing along its fast spatial one, its content fading in and out by a short tween by
-/// default.
+/// A docked search bar's state whose results drop down apart from it (Compose's `rememberSearchBarWithGapState`,
+/// 1.6's name of the Expressive `rememberWithGapSearchBarState`): as [`remember_search_bar_state`]'s, expanding along
+/// the theme's default spatial motion and collapsing along its fast spatial one, its content fading in and out by a
+/// short tween by default.
+///
+/// Kotlin: `rememberSearchBarWithGapState(initialValue: SearchBarValue = SearchBarValue.Collapsed, animationSpecForExpand: AnimationSpec<Float> = MotionSchemeKeyTokens.DefaultSpatial.value(), animationSpecForCollapse: AnimationSpec<Float> = MotionSchemeKeyTokens.FastSpatial.value(), animationSpecForContentFadeIn: AnimationSpec<Float> = AnimationForContentFadeInSpec, animationSpecForContentFadeOut: AnimationSpec<Float> = AnimationForContentFadeOutSpec): SearchBarState`
 #[kompozable]
-pub fn remember_with_gap_search_bar_state(
+pub fn remember_search_bar_with_gap_state(
     #[default(SearchBarValue::Collapsed)] initial_value: SearchBarValue,
     #[default(MotionSchemeKeyTokens::DefaultSpatial.value::<f32>())] animation_spec_for_expand: Arc<
         dyn AnimationSpec<f32>,
@@ -1419,198 +1551,213 @@ fn remember_fading_search_bar_state(
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// SearchBarScrollBehavior
+// SearchBarScrollState and SearchBarScrollBehavior
 
-/// How an [`AppBarWithSearch`] moves as content scrolls under it (Compose's interface `SearchBarScrollBehavior`):
-/// its offset (0 down to its limit, minus its height: gone), how far the content has scrolled, the nested scroll
-/// connection to give the scrolling content's parent (`Modifier.nested_scroll(behavior.nested_scroll_connection())`)
-/// and the modifier that moves the bar by it. [`SearchBarDefaults`]`.enter_always_search_bar_scroll_behavior()`
-/// makes one.
-pub trait SearchBarScrollBehavior: kompoz_runtime::kt::KtClassOf {
-    /// How far up the bar has slid, px, between [`scroll_offset_limit`](Self::scroll_offset_limit) and 0 (Compose's
-    /// `scrollOffset`).
-    fn scroll_offset(&self) -> f32;
-    /// Sets it, kept between the limit and 0.
-    fn set_scroll_offset(&self, offset: f32);
-    /// The furthest the bar slides up, px (Compose's `scrollOffsetLimit`): minus its height.
-    fn scroll_offset_limit(&self) -> f32;
-    fn set_scroll_offset_limit(&self, limit: f32);
-    /// How far the content under the bar has scrolled, px (Compose's `contentOffset`).
-    fn content_offset(&self) -> f32;
-    fn set_content_offset(&self, offset: f32);
-    /// What the scrolling content's parent takes (Compose's `nestedScrollConnection`).
-    fn nested_scroll_connection(&self) -> Rc<dyn NestedScrollConnection>;
-    /// `modifier` moving the bar it modifies by this behavior (Compose's member extension
-    /// `Modifier.searchBarScrollBehavior()`).
-    fn search_bar_scroll_behavior(&self, modifier: Modifier) -> Modifier;
-}
-
-/// How much of the bar content overlaps (Compose's internal `SearchBarScrollBehavior.overlappedFraction`).
-pub(crate) fn overlapped_fraction(behavior: &dyn SearchBarScrollBehavior) -> f32 {
-    let limit = behavior.scroll_offset_limit();
-    if limit != 0.0 { 1.0 - ((limit - behavior.content_offset()).clamp(limit, 0.0) / limit) } else { 0.0 }
-}
-
-/// The scroll behavior that slides the bar away as content scrolls up and back as soon as it scrolls down
-/// (Compose's private `EnterAlwaysSearchBarScrollBehavior`).
+/// How far an [`AppBarWithSearch`] has slid away and the content under it has scrolled (Compose's
+/// `SearchBarScrollState`, 1.6's state of a scroll behavior, apart from it so that it can be saved and shared): the
+/// bar's offset (0 down to its limit, minus its height: gone), that limit, the content's offset. A cheap handle:
+/// clones are the same state (equal when they are). [`remember_search_bar_scroll_state`] remembers and saves one.
 #[derive(Clone)]
-pub(crate) struct EnterAlwaysSearchBarScrollBehavior(Rc<EnterAlwaysInner>);
+pub struct SearchBarScrollState {
+    inner: Rc<SearchBarScrollStateInner>,
+}
 
-struct EnterAlwaysInner {
+struct SearchBarScrollStateInner {
     scroll_offset: MutableState<f32>,
     scroll_offset_limit: MutableState<f32>,
     content_offset: MutableState<f32>,
-    can_scroll: Rc<dyn Fn() -> bool>,
-    reverse_layout: bool,
-    snap_animation_spec: Arc<dyn AnimationSpec<f32>>,
-    fling_animation_spec: Arc<dyn DecayAnimationSpec<f32>>,
 }
 
-impl EnterAlwaysSearchBarScrollBehavior {
-    pub(crate) fn new(
-        initial_offset: f32,
-        initial_offset_limit: f32,
-        initial_content_offset: f32,
-        can_scroll: Rc<dyn Fn() -> bool>,
-        reverse_layout: bool,
-        snap_animation_spec: Arc<dyn AnimationSpec<f32>>,
-        fling_animation_spec: Arc<dyn DecayAnimationSpec<f32>>,
-    ) -> EnterAlwaysSearchBarScrollBehavior {
-        EnterAlwaysSearchBarScrollBehavior(Rc::new(EnterAlwaysInner {
-            scroll_offset: mutable_state_of(initial_offset),
-            scroll_offset_limit: mutable_state_of(initial_offset_limit),
+impl PartialEq for SearchBarScrollState {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.inner, &other.inner)
+    }
+}
+
+impl fmt::Debug for SearchBarScrollState {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(
+            f,
+            "SearchBarScrollState(scrollOffsetLimit={}, scrollOffset={}, contentOffset={})",
+            self.scroll_offset_limit(),
+            self.scroll_offset(),
+            self.content_offset()
+        )
+    }
+}
+
+/// A search bar's scroll state (Compose's `SearchBarScrollState(initialScrollOffsetLimit, initialScrollOffset,
+/// initialContentOffset)` constructor).
+///
+/// Kotlin: `SearchBarScrollState(initialScrollOffsetLimit: Float, initialScrollOffset: Float, initialContentOffset: Float)`
+#[named(type)]
+pub fn SearchBarScrollState(
+    initial_scroll_offset_limit: f32,
+    initial_scroll_offset: f32,
+    initial_content_offset: f32,
+) -> SearchBarScrollState {
+    SearchBarScrollState {
+        inner: Rc::new(SearchBarScrollStateInner {
+            scroll_offset: mutable_state_of(initial_scroll_offset),
+            scroll_offset_limit: mutable_state_of(initial_scroll_offset_limit),
             content_offset: mutable_state_of(initial_content_offset),
-            can_scroll,
-            reverse_layout,
-            snap_animation_spec,
-            fling_animation_spec,
-        }))
+        }),
+    }
+}
+
+impl SearchBarScrollState {
+    /// How far up the bar has slid, px, between [`scroll_offset_limit`](Self::scroll_offset_limit) and 0 (Compose's
+    /// `scrollOffset`).
+    pub fn scroll_offset(&self) -> f32 {
+        self.inner.scroll_offset.get()
     }
 
-    fn can_scroll(&self) -> bool {
-        (self.0.can_scroll)()
+    /// Sets [`scroll_offset`](Self::scroll_offset), kept between the limit and 0.
+    pub fn set_scroll_offset(&self, offset: f32) {
+        self.inner.scroll_offset.set(offset.clamp_kt(self.scroll_offset_limit(), 0.0));
     }
 
-    /// Compose's `settleSearchBar`: past a sliver and not gone, a fling's velocity carries the bar on (decaying)
-    /// and the bar snaps to shown or gone, whichever is nearer; what velocity is left.
-    fn settle_search_bar(&self, velocity: f32) -> impl Future<Output = Velocity> + 'static {
-        let this = self.clone();
-        async move {
-            // Check if the search bar scroll is at a scroll limit. If so, no need to settle the search bar, and just
-            // return Velocity.Zero. Note that we don't check for 0f due to float precision with the scrollFraction
-            // calculation.
-            let limit = this.scroll_offset_limit();
-            let scroll_fraction = if limit != 0.0 { this.scroll_offset() / limit } else { 0.0 };
-            if scroll_fraction < 0.01 || scroll_fraction == 1.0 {
-                return Velocity::Zero;
-            }
-            let remaining_velocity = Rc::new(Cell::new(velocity));
-            // In case there is an initial velocity that was left after a previous user fling, animate to continue the
-            // motion to scroll the search bar.
-            if velocity.abs() > 1.0 {
-                let last_value = Rc::new(Cell::new(0.0f32));
-                let (behavior, remaining) = (this.clone(), remaining_velocity.clone());
-                let block: Box<dyn for<'a> FnMut(&'a kompoz_animation::AnimationScope<f32, AnimationVector1D>)> =
-                    Box::new(move |s| {
-                        let delta = s.value() - last_value.get();
-                        let initial_scroll_offset = behavior.scroll_offset();
-                        behavior.set_scroll_offset(initial_scroll_offset + delta);
-                        let consumed = (initial_scroll_offset - behavior.scroll_offset()).abs();
-                        last_value.set(s.value());
-                        remaining.set(s.velocity());
-                        // avoid rounding errors and stop if anything is unconsumed
-                        if (delta - consumed).abs() > 0.5 {
-                            s.cancel_animation();
-                        }
-                    });
-                let state: AnimationState<f32, AnimationVector1D> =
-                    named_args!(float_animation_state(0.0, initial_velocity = velocity));
-                named_args!(state.animate_decay(this.0.fling_animation_spec.clone(), block = block)).await;
-            }
-            let (offset, limit) = (this.scroll_offset(), this.scroll_offset_limit());
-            if limit < offset && offset < 0.0 {
-                let behavior = this.clone();
-                let block: Box<dyn for<'a> FnMut(&'a kompoz_animation::AnimationScope<f32, AnimationVector1D>)> =
-                    Box::new(move |s| behavior.set_scroll_offset(s.value()));
-                let state: AnimationState<f32, AnimationVector1D> = float_animation_state(offset);
-                named_args!(state.animate_to(
-                    if scroll_fraction < 0.5 { 0.0 } else { limit },
-                    animation_spec = this.0.snap_animation_spec.clone(),
-                    block = block,
-                ))
-                .await;
-            }
-
-            Velocity::new(0.0, remaining_velocity.get())
-        }
+    /// The furthest the bar slides up, px (Compose's `scrollOffsetLimit`): minus its height once measured.
+    pub fn scroll_offset_limit(&self) -> f32 {
+        self.inner.scroll_offset_limit.get()
     }
 
-    /// Compose's companion `Saver(canScroll, snapAnimationSpec, flingAnimationSpec)`: the offsets and whether the
-    /// layout is reversed saved, a behavior of them restored.
-    pub(crate) fn saver(
-        can_scroll: Rc<dyn Fn() -> bool>,
-        snap_animation_spec: Arc<dyn AnimationSpec<f32>>,
-        fling_animation_spec: Arc<dyn DecayAnimationSpec<f32>>,
-    ) -> Saver<EnterAlwaysSearchBarScrollBehavior> {
+    /// Sets [`scroll_offset_limit`](Self::scroll_offset_limit).
+    pub fn set_scroll_offset_limit(&self, limit: f32) {
+        self.inner.scroll_offset_limit.set(limit);
+    }
+
+    /// How far the content under the bar has scrolled, px (Compose's `contentOffset`).
+    pub fn content_offset(&self) -> f32 {
+        self.inner.content_offset.get()
+    }
+
+    /// Sets [`content_offset`](Self::content_offset).
+    pub fn set_content_offset(&self, offset: f32) {
+        self.inner.content_offset.set(offset);
+    }
+
+    /// Its saver (Compose's companion `SearchBarScrollState.Saver`): the limit, the offset and the content's offset
+    /// saved, a state of them restored.
+    ///
+    /// Kotlin: `SearchBarScrollState.Saver: Saver<SearchBarScrollState, *>`
+    pub fn Saver() -> Saver<SearchBarScrollState> {
         Saver::new(
-            |it: &EnterAlwaysSearchBarScrollBehavior| {
+            |it: &SearchBarScrollState| {
                 SavedValue::list([
-                    SavedValue::Double(it.scroll_offset() as f64),
                     SavedValue::Double(it.scroll_offset_limit() as f64),
+                    SavedValue::Double(it.scroll_offset() as f64),
                     SavedValue::Double(it.content_offset() as f64),
-                    SavedValue::Bool(it.0.reverse_layout),
                 ])
             },
-            move |saved| {
+            |saved| {
                 let list = saved.as_list()?;
-                Some(EnterAlwaysSearchBarScrollBehavior::new(
+                Some(SearchBarScrollState(
                     list.first()?.as_f64()? as f32,
                     list.get(1)?.as_f64()? as f32,
                     list.get(2)?.as_f64()? as f32,
-                    can_scroll.clone(),
-                    list.get(3)?.as_bool()?,
-                    snap_animation_spec.clone(),
-                    fling_animation_spec.clone(),
                 ))
             },
         )
     }
 }
 
-impl SearchBarScrollBehavior for EnterAlwaysSearchBarScrollBehavior {
-    fn scroll_offset(&self) -> f32 {
-        self.0.scroll_offset.get()
+/// A search bar's scroll state, remembered and saved (Compose's `rememberSearchBarScrollState`): its limit unknown
+/// (the bar not measured yet), nothing scrolled, by default.
+///
+/// Kotlin: `rememberSearchBarScrollState(initialScrollOffsetLimit: Float = -Float.MAX_VALUE, initialScrollOffset: Float = 0f, initialContentOffset: Float = 0f): SearchBarScrollState`
+#[kompozable]
+pub fn remember_search_bar_scroll_state(
+    #[default(-f32::MAX)] initial_scroll_offset_limit: f32,
+    #[default(0.0)] initial_scroll_offset: f32,
+    #[default(0.0)] initial_content_offset: f32,
+) -> SearchBarScrollState {
+    remember_saveable_with(&SearchBarScrollState::Saver(), move || {
+        SearchBarScrollState(initial_scroll_offset_limit, initial_scroll_offset, initial_content_offset)
+    })
+}
+
+/// How an [`AppBarWithSearch`] moves as content scrolls under it (Compose's interface `SearchBarScrollBehavior`):
+/// its [scroll state](SearchBarScrollState), the nested scroll connection to give the scrolling content's parent
+/// (`Modifier.nested_scroll(behavior.nested_scroll_connection())`) and the modifier that moves the bar by it.
+/// [`SearchBarDefaults`]`.enter_always_search_bar_scroll_behavior()` makes one.
+pub trait SearchBarScrollBehavior: kompoz_runtime::kt::KtClassOf {
+    /// The bar's and the content's offsets (Compose's `scrollState`).
+    fn scroll_state(&self) -> SearchBarScrollState;
+    /// What the scrolling content's parent takes (Compose's `nestedScrollConnection`).
+    fn nested_scroll_connection(&self) -> Rc<dyn NestedScrollConnection>;
+    /// The modifier moving the bar it modifies by this behavior (Compose's `searchBarScrollBehaviorModifier`, 1.6's
+    /// in place of the member extension `Modifier.searchBarScrollBehavior()`).
+    fn search_bar_scroll_behavior_modifier(&self) -> Modifier;
+}
+
+/// How much of the bar content overlaps (Compose's internal `SearchBarScrollBehavior.overlappedFraction`).
+pub(crate) fn overlapped_fraction(behavior: &dyn SearchBarScrollBehavior) -> f32 {
+    let scroll_state = behavior.scroll_state();
+    let limit = scroll_state.scroll_offset_limit();
+    if limit != 0.0 { 1.0 - ((limit - scroll_state.content_offset()).clamp(limit, 0.0) / limit) } else { 0.0 }
+}
+
+/// The scroll behavior that slides the bar away as content scrolls up and back as soon as it scrolls down
+/// (Compose's private `EnterAlwaysSearchBarScrollBehavior`), its offsets in its [`SearchBarScrollState`].
+#[derive(Clone)]
+pub(crate) struct EnterAlwaysSearchBarScrollBehavior(Rc<EnterAlwaysInner>);
+
+struct EnterAlwaysInner {
+    scroll_state: SearchBarScrollState,
+    can_scroll: Rc<dyn Fn() -> bool>,
+    reverse_layout: bool,
+    snap_animation_spec: Arc<dyn AnimationSpec<f32>>,
+    fling_animation_spec: Arc<dyn DecayAnimationSpec<f32>>,
+    /// Compose's `searchBarScrollBehaviorModifier`, made once with the behavior (its `enabled` read then).
+    search_bar_scroll_behavior_modifier: std::cell::OnceCell<Modifier>,
+}
+
+impl EnterAlwaysSearchBarScrollBehavior {
+    pub(crate) fn new(
+        scroll_state: SearchBarScrollState,
+        can_scroll: Rc<dyn Fn() -> bool>,
+        reverse_layout: bool,
+        snap_animation_spec: Arc<dyn AnimationSpec<f32>>,
+        fling_animation_spec: Arc<dyn DecayAnimationSpec<f32>>,
+    ) -> EnterAlwaysSearchBarScrollBehavior {
+        let behavior = EnterAlwaysSearchBarScrollBehavior(Rc::new(EnterAlwaysInner {
+            scroll_state,
+            can_scroll,
+            reverse_layout,
+            snap_animation_spec,
+            fling_animation_spec,
+            search_bar_scroll_behavior_modifier: std::cell::OnceCell::new(),
+        }));
+        // (weak in the modifier's lambdas: the behavior keeps the modifier)
+        let weak = Rc::downgrade(&behavior.0);
+        let _ = behavior.0.search_bar_scroll_behavior_modifier.set(behavior.make_modifier(weak));
+        behavior
     }
 
-    fn set_scroll_offset(&self, offset: f32) {
-        self.0.scroll_offset.set(offset.clamp_kt(self.scroll_offset_limit(), 0.0));
+    fn can_scroll(&self) -> bool {
+        (self.0.can_scroll)()
     }
 
-    fn scroll_offset_limit(&self) -> f32 {
-        self.0.scroll_offset_limit.get()
+    fn state(&self) -> &SearchBarScrollState {
+        &self.0.scroll_state
     }
 
-    fn set_scroll_offset_limit(&self, limit: f32) {
-        self.0.scroll_offset_limit.set(limit);
-    }
-
-    fn content_offset(&self) -> f32 {
-        self.0.content_offset.get()
-    }
-
-    fn set_content_offset(&self, offset: f32) {
-        self.0.content_offset.set(offset);
-    }
-
-    fn search_bar_scroll_behavior(&self, modifier: Modifier) -> Modifier {
-        let (on_delta, on_stopped, measured, sized) = (self.clone(), self.clone(), self.clone(), self.clone());
+    /// The bar's modifier (the initializer of Compose's `searchBarScrollBehaviorModifier`): dragged, it slides; let
+    /// go, it settles; clipped and laid out moved up by the offset, its height less it; measured, its height is the
+    /// limit.
+    fn make_modifier(&self, weak: std::rc::Weak<EnterAlwaysInner>) -> Modifier {
+        let state = self.state().clone();
+        let (on_delta, measured, sized) = (state.clone(), state.clone(), state);
         let on_drag_stopped: OnDragStopped = Rc::new(move |_: CoroutineScope, velocity: f32| {
-            let settle = on_stopped.settle_search_bar(velocity);
+            let behavior = weak.upgrade().map(EnterAlwaysSearchBarScrollBehavior);
             Box::pin(async move {
-                settle.await;
+                if let Some(behavior) = behavior {
+                    behavior.settle_search_bar(velocity).await;
+                }
             }) as LocalFuture<'static, ()>
         });
-        named_args!(modifier.draggable(
+        named_args!(Modifier.draggable(
             state = DraggableState(move |delta: f32| on_delta.set_scroll_offset(on_delta.scroll_offset() + delta)),
             orientation = Orientation::Vertical,
             on_drag_stopped = Some(on_drag_stopped),
@@ -1628,6 +1775,71 @@ impl SearchBarScrollBehavior for EnterAlwaysSearchBarScrollBehavior {
         .on_size_changed(move |size: IntSize| sized.set_scroll_offset_limit(-(size.height as f32)))
     }
 
+    /// Compose's `settleSearchBar`: past a sliver and not gone, a fling's velocity carries the bar on (decaying)
+    /// and the bar snaps to shown or gone, whichever is nearer; what velocity is left.
+    fn settle_search_bar(&self, velocity: f32) -> impl Future<Output = Velocity> + 'static {
+        let this = self.clone();
+        async move {
+            let scroll_state = this.state().clone();
+            // Check if the search bar scroll is at a scroll limit. If so, no need to settle the search bar, and just
+            // return Velocity.Zero. Note that we don't check for 0f due to float precision with the scrollFraction
+            // calculation.
+            let limit = scroll_state.scroll_offset_limit();
+            let scroll_fraction = if limit != 0.0 { scroll_state.scroll_offset() / limit } else { 0.0 };
+            if scroll_fraction < 0.01 || scroll_fraction == 1.0 {
+                return Velocity::Zero;
+            }
+            let remaining_velocity = Rc::new(Cell::new(velocity));
+            // In case there is an initial velocity that was left after a previous user fling, animate to continue the
+            // motion to scroll the search bar.
+            if velocity.abs() > 1.0 {
+                let last_value = Rc::new(Cell::new(0.0f32));
+                let (state, remaining) = (scroll_state.clone(), remaining_velocity.clone());
+                let block: Box<dyn for<'a> FnMut(&'a kompoz_animation::AnimationScope<f32, AnimationVector1D>)> =
+                    Box::new(move |s| {
+                        let delta = s.value() - last_value.get();
+                        let initial_scroll_offset = state.scroll_offset();
+                        state.set_scroll_offset(initial_scroll_offset + delta);
+                        let consumed = (initial_scroll_offset - state.scroll_offset()).abs();
+                        last_value.set(s.value());
+                        remaining.set(s.velocity());
+                        // avoid rounding errors and stop if anything is unconsumed
+                        if (delta - consumed).abs() > 0.5 {
+                            s.cancel_animation();
+                        }
+                    });
+                let animation: AnimationState<f32, AnimationVector1D> =
+                    named_args!(float_animation_state(0.0, initial_velocity = velocity));
+                named_args!(animation.animate_decay(this.0.fling_animation_spec.clone(), block = block)).await;
+            }
+            let (offset, limit) = (scroll_state.scroll_offset(), scroll_state.scroll_offset_limit());
+            if limit < offset && offset < 0.0 {
+                let state = scroll_state.clone();
+                let block: Box<dyn for<'a> FnMut(&'a kompoz_animation::AnimationScope<f32, AnimationVector1D>)> =
+                    Box::new(move |s| state.set_scroll_offset(s.value()));
+                let animation: AnimationState<f32, AnimationVector1D> = float_animation_state(offset);
+                named_args!(animation.animate_to(
+                    if scroll_fraction < 0.5 { 0.0 } else { limit },
+                    animation_spec = this.0.snap_animation_spec.clone(),
+                    block = block,
+                ))
+                .await;
+            }
+
+            Velocity::new(0.0, remaining_velocity.get())
+        }
+    }
+}
+
+impl SearchBarScrollBehavior for EnterAlwaysSearchBarScrollBehavior {
+    fn scroll_state(&self) -> SearchBarScrollState {
+        self.state().clone()
+    }
+
+    fn search_bar_scroll_behavior_modifier(&self) -> Modifier {
+        self.0.search_bar_scroll_behavior_modifier.get().cloned().unwrap_or(Modifier)
+    }
+
     fn nested_scroll_connection(&self) -> Rc<dyn NestedScrollConnection> {
         Rc::new(EnterAlwaysConnection(self.clone()))
     }
@@ -1642,12 +1854,13 @@ impl NestedScrollConnection for EnterAlwaysConnection {
         if !b.can_scroll() {
             return Offset::Zero;
         }
-        let prev_scroll_offset = b.scroll_offset();
-        b.set_scroll_offset(b.scroll_offset() + available.y);
+        let s = b.state();
+        let prev_scroll_offset = s.scroll_offset();
+        s.set_scroll_offset(s.scroll_offset() + available.y);
         // The scrollOffset is coerced between scrollOffsetLimit and 0, so we check if its value was actually
         // changed after available.y is added. If so, the search bar is currently  in between scroll states.
         // Note: when the content is set with reversed layout, we always return Offset.Zero.
-        if !b.0.reverse_layout && prev_scroll_offset != b.scroll_offset() {
+        if !b.0.reverse_layout && prev_scroll_offset != s.scroll_offset() {
             Offset::new(0.0, available.y)
         } else {
             Offset::Zero
@@ -1659,16 +1872,17 @@ impl NestedScrollConnection for EnterAlwaysConnection {
         if !b.can_scroll() {
             return Offset::Zero;
         }
+        let s = b.state();
         if b.0.reverse_layout && available.y > 0.0 {
             // In a reversed layout, consume scroll if it's a pull down to reveal the search bar but not if it's a
             // pull up to hide.
-            b.set_scroll_offset(b.scroll_offset() + available.y);
-            b.set_content_offset(b.content_offset() + available.y);
+            s.set_scroll_offset(s.scroll_offset() + available.y);
+            s.set_content_offset(s.content_offset() + available.y);
             return Offset::new(0.0, available.y);
         }
         if !b.0.reverse_layout {
-            b.set_scroll_offset(b.scroll_offset() + consumed.y);
-            b.set_content_offset(b.content_offset() + consumed.y);
+            s.set_scroll_offset(s.scroll_offset() + consumed.y);
+            s.set_content_offset(s.content_offset() + consumed.y);
         }
         Offset::Zero
     }
@@ -1704,12 +1918,13 @@ impl ClampKt for f32 {
 // ---------------------------------------------------------------------------------------------------------------
 // The implementation
 
-/// The bar of [`SearchBarWithContent`] (Compose's internal `SearchBarImpl`): the surface (its shape animated from
-/// the input field's to the full screen one while it is the default) behind the input field, the content (with a
-/// divider) fading in under it while expanded, laid out by [`SearchBarLayout`].
+/// The bar of [`SearchBarWithContent`] (Compose's internal overload `SearchBarImpl(animationProgress, …)`, named
+/// apart here from 1.6's `SearchBarImpl(state, …)`): the surface (its shape animated from the input field's to the
+/// full screen one while it is the default) behind the input field, the content (with a divider) fading in under it
+/// while expanded, laid out by [`SearchBarLayout`].
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn SearchBarImpl(
+pub(crate) fn ExpandingSearchBarImpl(
     animation_progress: Animatable<f32, AnimationVector1D>,
     final_back_progress: MutableState<f32>,
     first_back_event: MutableState<Option<BackEventCompat>>,
@@ -2031,7 +2246,8 @@ fn DockedSearchBarLayout(
     search_bar_shape: Arc<dyn Shape>,
     dropdown_shape: Option<Arc<dyn Shape>>,
     dropdown_gap_size: Option<Dp>,
-    colors: SearchBarColors,
+    container_color: Color,
+    divider_color: Color,
     tonal_elevation: Dp,
     shadow_elevation: Dp,
     content: Rc<dyn Fn()>,
@@ -2047,7 +2263,7 @@ fn DockedSearchBarLayout(
                 let input_field = input_field.clone();
                 Box(
                     modifier = Modifier
-                        .background(colors.container_color, shape = field_shape.clone())
+                        .background(container_color, shape = field_shape.clone())
                         .clip(ClipShape(field_shape.clone())),
                     content = move || input_field(),
                 );
@@ -2056,7 +2272,7 @@ fn DockedSearchBarLayout(
             }
         }),
         modifier,
-        if has_dropdown { named_args!(colors.copy(container_color = Color::Transparent)) } else { colors },
+        if has_dropdown { Color::Transparent } else { container_color },
         tonal_elevation,
         shadow_elevation,
         dropdown_gap_size.is_some(),
@@ -2066,13 +2282,16 @@ fn DockedSearchBarLayout(
                 let slide_in_spec = cast_to_int_offset_spec(&*state.animation_spec_for_expand());
                 let slide_out_spec = cast_to_int_offset_spec(&*state.animation_spec_for_collapse());
                 let content = content.clone();
+                let progress_state = state.clone();
+                let has_sufficient_progress =
+                    remember(move || derived_state_of(move || progress_state.progress() > 0.1));
                 AnimatedVisibility(
                     modifier = Modifier
                         .padding_sides(top = dropdown_gap_size.unwrap_or(Dp(0.0)))
-                        .background(colors.container_color, shape = dropdown_shape.clone())
+                        .background(container_color, shape = dropdown_shape.clone())
                         .clip(ClipShape(dropdown_shape))
                         .alpha(state.content_progress()),
-                    visible = state.progress() > 0.1 && state.target_value() == SearchBarValue::Expanded,
+                    visible = has_sufficient_progress.get() && state.target_value() == SearchBarValue::Expanded,
                     enter = slide_in(slide_in_spec, |it: IntSize| {
                         IntOffset::new(0, (-it.height as f32 / 2.0).round() as i32)
                     }),
@@ -2088,7 +2307,7 @@ fn DockedSearchBarLayout(
                 let content = content.clone();
                 Column(
                     content = move || {
-                        HorizontalDivider(color = colors.divider_color);
+                        HorizontalDivider(color = divider_color);
                         content();
                     },
                 );
@@ -2129,7 +2348,7 @@ fn DockedSearchBarLayoutImpl(
     state: SearchBarState,
     input_field: SearchBarSlot,
     modifier: Modifier,
-    colors: SearchBarColors,
+    container_color: Color,
     tonal_elevation: Dp,
     shadow_elevation: Dp,
     has_gap: bool,
@@ -2143,8 +2362,8 @@ fn DockedSearchBarLayoutImpl(
 
     Surface(
         shape = shape,
-        color = colors.container_color,
-        content_color = Some(content_color_for(colors.container_color)),
+        color = container_color,
+        content_color = Some(content_color_for(container_color)),
         tonal_elevation = tonal_elevation,
         shadow_elevation = shadow_elevation,
         modifier = modifier.ime_padding(),
@@ -2236,7 +2455,7 @@ fn FullScreenSearchBarLayout(
     input_field_padding: PaddingValues,
     modifier: Modifier,
     collapsed_shape: Arc<dyn Shape>,
-    colors: SearchBarColors,
+    container_color: Color,
     tonal_elevation: Dp,
     shadow_elevation: Dp,
     window_insets: WindowInsets,
@@ -2315,8 +2534,8 @@ fn FullScreenSearchBarLayout(
             Surface(
                 modifier = Modifier.layout_id(LayoutIdSurface),
                 shape = animated_shape.clone(),
-                color = colors.container_color,
-                content_color = Some(content_color_for(colors.container_color)),
+                color = container_color,
+                content_color = Some(content_color_for(container_color)),
                 tonal_elevation = tonal_elevation,
                 shadow_elevation = shadow_elevation,
                 content = || {},
@@ -2826,7 +3045,7 @@ mod tests {
                                 PaddingValues::all(Dp(0.0)),
                                 Modifier,
                                 SearchBarDefaults::input_field_shape(),
-                                colors,
+                                colors.container_color,
                                 Dp(0.0),
                                 Dp(0.0),
                                 WindowInsets::Zero,

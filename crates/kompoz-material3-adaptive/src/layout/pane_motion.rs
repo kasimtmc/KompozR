@@ -1,5 +1,5 @@
-//! How panes move, as Compose's adaptive-layout PaneMotion.kt (1.2.0): [`PaneMotion`] (a pane's motion between two
-//! scaffold values: entering, exiting, keeping shown, modal), [`PaneMotionData`] and the provider of all panes'
+//! How panes move, as Compose's adaptive-layout PaneMotion.kt (1.4.0-alpha03): [`PaneMotion`] (a pane's motion between
+//! two scaffold values: entering, exiting, keeping shown, modal), [`PaneMotionData`] and the provider of all panes'
 //! ([`PaneScaffoldMotionDataProvider`]), the default enter/exit transitions it gives
 //! ([`calculate_default_enter_transition`](PaneScaffoldMotionDataProviderExt::calculate_default_enter_transition)),
 //! [`PaneMotionDefaults`]' specs, and how the motions are decided (`calculate_pane_motion`).

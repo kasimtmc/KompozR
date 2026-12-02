@@ -55,6 +55,7 @@ tests!(
     text_field_defaults_and_colors,
     decorators_decoration_boxes_and_containers_on_basic_fields,
     the_label_position_is_compared_and_printed_as_compose_s,
+    text_fields_of_material3_1_6,
 );
 
 // ---- Helpers --------------------------------------------------------------------------------------------------
@@ -444,7 +445,7 @@ fn text_field_labels_go_above_or_stay_up() {
                                 label = label_slot("Tutar"),
                                 prefix = text_slot("₺"),
                                 label_position =
-                                    TextFieldLabelPosition::attached(true, Alignment::Start, Alignment::Start),
+                                    TextFieldLabelPosition::inside(true, Alignment::Start, Alignment::Start),
                             );
                             TextField(
                                 remember(|| TextFieldState::new("")),
@@ -928,8 +929,9 @@ fn fields_of_both_engines_edit_their_text() {
     assert_eq!(value.peek().text(), "bcde");
 }
 
-/// Secure fields: their text obfuscated (the character just typed shown a moment, then hidden), one line, the
-/// character given; filled and outlined.
+/// Secure fields: their text obfuscated (the character just typed shown a moment, then hidden, where the mode asks
+/// for it: 1.6's default is the platform's, which the test host doesn't reveal), one line, the character given;
+/// filled and outlined.
 fn secure_fields_obfuscate_their_text_on_one_line() {
     let password = TextFieldState::new("gizli");
     let other = TextFieldState::new("abc");
@@ -945,6 +947,7 @@ fn secure_fields_obfuscate_their_text_on_one_line() {
                             p.clone(),
                             modifier = Modifier.test_tag("parola"),
                             label = label_slot("Parola"),
+                            text_obfuscation_mode = TextObfuscationMode::RevealLastTyped,
                         );
                         OutlinedSecureTextField(
                             o.clone(),
@@ -993,7 +996,7 @@ fn attached_labels_move_between_their_alignments_and_tell_their_progress() {
                     modifier = Modifier.test_tag("alan"),
                     label = Some(label),
                     label_position =
-                        TextFieldLabelPosition::attached(false, Alignment::End, Alignment::CenterHorizontally),
+                        TextFieldLabelPosition::inside(false, Alignment::End, Alignment::CenterHorizontally),
                 );
             },
         );
@@ -1588,12 +1591,18 @@ fn decorators_decoration_boxes_and_containers_on_basic_fields() {
     assert!(near(drawn(&rule.draw(), "Dolu")[0].1, 12.0, 0.01));
 }
 
-/// TextFieldLabelPosition: Compose's equality and toString, the default attached at the start.
+/// TextFieldLabelPosition: Compose's equality and toString — Inside, Cutout and the deprecated Attached apart even
+/// with the same values.
 fn the_label_position_is_compared_and_printed_as_compose_s() {
-    let attached = TextFieldLabelPosition::default();
-    assert!(attached == TextFieldLabelPosition::attached(false, Alignment::Start, Alignment::Start));
-    assert!(attached != TextFieldLabelPosition::attached(true, Alignment::Start, Alignment::Start));
-    assert!(!attached.is_above() && TextFieldLabelPosition::above(Alignment::End).is_above());
+    let inside = TextFieldLabelPosition::inside(false, Alignment::Start, Alignment::Start);
+    assert!(inside == TextFieldLabelPosition::inside(false, Alignment::Start, Alignment::Start));
+    assert!(inside != TextFieldLabelPosition::inside(true, Alignment::Start, Alignment::Start));
+    let cutout = TextFieldLabelPosition::cutout(false, Alignment::Start, Alignment::Start);
+    assert!(inside != cutout && inside.is_inside() && cutout.is_cutout() && !cutout.is_inside());
+    #[allow(deprecated)]
+    let attached = TextFieldLabelPosition::attached(false, Alignment::Start, Alignment::Start);
+    assert!(attached != inside && attached != cutout && !attached.is_inside() && !attached.is_cutout());
+    assert!(!inside.is_above() && TextFieldLabelPosition::above(Alignment::End).is_above());
     assert!(
         TextFieldLabelPosition::above(Alignment::End) == TextFieldLabelPosition::Above { alignment: Alignment::End }
     );
@@ -1602,7 +1611,143 @@ fn the_label_position_is_compared_and_printed_as_compose_s() {
         "Attached(alwaysMinimize=false, minimizedAlignment=Horizontal(bias=-1), expandedAlignment=Horizontal(bias=-1))"
     );
     assert_eq!(
+        format!("{inside:?}"),
+        "Inside(isAlwaysMinimized=false, minimizedAlignment=Horizontal(bias=-1), expandedAlignment=Horizontal(bias=-1))"
+    );
+    assert_eq!(
+        format!("{:?}", TextFieldLabelPosition::cutout(true, Alignment::End, Alignment::CenterHorizontally)),
+        "Cutout(isAlwaysMinimized=true, minimizedAlignment=Horizontal(bias=1), expandedAlignment=Horizontal(bias=0))"
+    );
+    assert_eq!(
         format!("{:?}", TextFieldLabelPosition::above(Alignment::CenterHorizontally)),
         "Above(alignment=Horizontal(bias=0))"
     );
+}
+
+/// material3 1.6's label positions and defaults: a filled field with a cutout label is half the minimized label's
+/// height taller, its container cut where the label sits (the cutout layout, whichever kind of field), its content
+/// padded as without a label; an outlined field with its label inside lays it out inside (no room above, no cut),
+/// its content padded 8 dp above and below; the deprecated attached position is each kind's default (inside for the
+/// filled field, a cutout for the outlined one). With a prefix the text's node is told the visual text; the tonal
+/// colors and the rounded shapes are the theme's; a secure field hides what is typed by default (the platform's
+/// mode: the test host reveals nothing).
+fn text_fields_of_material3_1_6() {
+    let filled_cutout = TextFieldState::new("ali");
+    let outlined_inside = TextFieldState::new("veli");
+    let password = TextFieldState::new("");
+    let (f, o, p) = (filled_cutout.clone(), outlined_inside.clone(), password.clone());
+    let tonal: Rc<RefCell<Option<(TextFieldColors, TextFieldColors, Arc<dyn Shape>, Arc<dyn Shape>)>>> =
+        Rc::new(RefCell::new(None));
+    let t = tonal.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let (f, o, p, t) = (f.clone(), o.clone(), p.clone(), t.clone());
+            MaterialTheme(
+                content = move || {
+                    *t.borrow_mut() = Some((
+                        TextFieldDefaults.tonal_colors(),
+                        OutlinedTextFieldDefaults.tonal_colors(),
+                        TextFieldDefaults::rounded_shape(),
+                        OutlinedTextFieldDefaults::rounded_shape(),
+                    ));
+                    let (f, o, p) = (f.clone(), o.clone(), p.clone());
+                    Column(
+                        content = move || {
+                            TextField(
+                                f.clone(),
+                                modifier = Modifier.test_tag("kesik"),
+                                label = label_slot("Ad"),
+                                label_position =
+                                    TextFieldLabelPosition::cutout(false, Alignment::Start, Alignment::Start),
+                            );
+                            OutlinedTextField(
+                                o.clone(),
+                                modifier = Modifier.test_tag("içeride"),
+                                label = label_slot("Soyad"),
+                                label_position =
+                                    TextFieldLabelPosition::inside(false, Alignment::Start, Alignment::Start),
+                            );
+                            #[allow(deprecated)]
+                            let attached = TextFieldLabelPosition::attached(false, Alignment::Start, Alignment::Start);
+                            TextField(
+                                remember(|| TextFieldState::new("can")),
+                                modifier = Modifier.test_tag("bağlı"),
+                                label = label_slot("Bağlı"),
+                                label_position = attached.clone(),
+                            );
+                            OutlinedTextField(
+                                remember(|| TextFieldState::new("cem")),
+                                modifier = Modifier.test_tag("bağlı2"),
+                                label = label_slot("Bağlı2"),
+                                label_position = attached,
+                            );
+                            TextField(
+                                remember(|| TextFieldState::new("12")),
+                                modifier = Modifier.test_tag("önekli"),
+                                prefix = text_slot("₺"),
+                            );
+                            SecureTextField(p.clone(), modifier = Modifier.test_tag("parola"));
+                        },
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 1000),
+    );
+    rule.wait_for_idle();
+    let c = rule.draw();
+    // The filled cutout: 8 dp taller, its label across the top edge, the container cut there; the text 16 dp
+    // below the container's top as without a label.
+    let cutout = bounds(&rule, "kesik");
+    assert!(near(cutout.height(), 64.0, 0.5), "{cutout:?}");
+    let label = named_args!(rule.on_all_nodes_with_text("Ad", use_unmerged_tree = true)).fetch_semantics_nodes()[0]
+        .bounds_in_root();
+    assert!(near(label.center().y, cutout.top + 8.0, 0.5), "{label:?} {cutout:?}");
+    let cuts: Vec<Rect> = c.clip_shapes.iter().filter(|s| s.op == ClipOp::Difference).map(|s| s.bounds).collect();
+    assert!(
+        cuts.iter().any(|cut| near(cut.left, 12.0, 0.5) && near(cut.center().y, cutout.top + 8.0, 0.5)),
+        "{cuts:?}"
+    );
+    // (its text as a field's without a label: 16 dp down in the container)
+    let plain = bounds(&rule, "önekli");
+    assert!(near(drawn(&c, "ali")[0].0.y - (cutout.top + 8.0), drawn(&c, "12")[0].0.y - plain.top, 0.5));
+    // The outlined inside: 56 dp, its label 8 dp from its top, no cut of its own.
+    let inside = bounds(&rule, "içeride");
+    assert!(near(inside.height(), 56.0, 0.5), "{inside:?}");
+    assert!(near(text_bounds(&rule, "Soyad").top, inside.top + 8.0, 0.5));
+    assert_eq!(cuts.len(), 2, "{cuts:?}");
+    // Attached: the filled one inside (56 dp), the outlined one cut out (64 dp).
+    assert!(near(bounds(&rule, "bağlı").height(), 56.0, 0.5) && near(bounds(&rule, "bağlı2").height(), 64.0, 0.5));
+    // The prefixed field's text node is told its visual text.
+    let nodes = named_args!(rule.on_all_nodes_with_text("12", use_unmerged_tree = true)).fetch_semantics_nodes();
+    let told = nodes.into_iter().any(|node| {
+        node.config().get(SemanticsProperties::Text).is_some_and(|texts| texts.iter().any(|t| t.text() == "12"))
+    });
+    assert!(told);
+    // The tonal colors: a surface container (the error container in error), no indicator; the outlined ones' border
+    // the outline variant; both rounded shapes the theme's medium one.
+    let cs = scheme();
+    let (filled, outlined, rounded, outlined_rounded) = tonal.borrow().clone().unwrap();
+    assert_eq!(filled.unfocused_container_color, cs.surface_container);
+    assert_eq!(filled.error_container_color, cs.error_container);
+    assert_eq!(filled.focused_indicator_color, Color::Transparent);
+    assert_eq!(outlined.unfocused_indicator_color, cs.outline_variant);
+    assert_eq!(outlined.error_indicator_color, cs.error);
+    assert_eq!(outlined.focused_container_color, Color::Transparent);
+    let corner = |shape: &Arc<dyn Shape>| match shape.create_outline(
+        Size::new(100.0, 56.0),
+        LayoutDirection::Ltr,
+        &Density::new(1.0, 1.0),
+    ) {
+        Outline::Rounded(rr) => (rr.top_left_corner_radius.x, rr.bottom_right_corner_radius.x),
+        other => panic!("{other:?}"),
+    };
+    assert!(corner(&rounded) == (12.0, 12.0) && corner(&outlined_rounded) == (12.0, 12.0));
+    // The secure field's default mode shows nothing typed on the test host.
+    tap(&rule, bounds(&rule, "parola").center());
+    rule.host().text_input("x");
+    rule.advance_frame();
+    assert_eq!(password.text(), "x");
+    assert!(!rule.draw().texts.iter().any(|t| t.contains('x')), "{:?}", rule.draw().texts);
+    let _ = (filled_cutout, outlined_inside);
 }

@@ -1,4 +1,4 @@
-// Material's navigation drawers as Compose's samples write them (material3 1.5's DrawerSamples.kt).
+// Material's navigation drawers as Compose's samples write them (material3 1.6's DrawerSamples.kt).
 
 @Preview
 @Sampled
@@ -29,21 +29,21 @@ fun ModalNavigationDrawerSample() {
             Icons.Default.QrCode,
             Icons.Default.Radio,
         )
-    val selectedItem = remember { mutableStateOf(items[0]) }
+    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(drawerState) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Spacer(Modifier.height(12.dp))
-                    items.forEach { item ->
+                    items.forEachIndexed { index, item ->
                         NavigationDrawerItem(
                             icon = { Icon(item, contentDescription = null) },
                             label = { Text(item.name.substringAfterLast(".")) },
-                            selected = item == selectedItem.value,
+                            selected = index == selectedIndex,
                             onClick = {
                                 scope.launch { drawerState.close() }
-                                selectedItem.value = item
+                                selectedIndex = index
                             },
                             modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         )
@@ -102,18 +102,18 @@ fun PermanentNavigationDrawerSample() {
             Icons.Default.QrCode,
             Icons.Default.Radio,
         )
-    val selectedItem = remember { mutableStateOf(items[0]) }
+    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     PermanentNavigationDrawer(
         drawerContent = {
             PermanentDrawerSheet(Modifier.width(240.dp)) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Spacer(Modifier.height(12.dp))
-                    items.forEach { item ->
+                    items.forEachIndexed { index, item ->
                         NavigationDrawerItem(
                             icon = { Icon(item, contentDescription = null) },
                             label = { Text(item.name.substringAfterLast(".")) },
-                            selected = item == selectedItem.value,
-                            onClick = { selectedItem.value = item },
+                            selected = index == selectedIndex,
+                            onClick = { selectedIndex = index },
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
                     }
@@ -160,7 +160,7 @@ fun DismissibleNavigationDrawerSample() {
             Icons.Default.QrCode,
             Icons.Default.Radio,
         )
-    val selectedItem = remember { mutableStateOf(items[0]) }
+    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
 
     DismissibleNavigationDrawer(
         drawerState = drawerState,
@@ -168,14 +168,14 @@ fun DismissibleNavigationDrawerSample() {
             DismissibleDrawerSheet(drawerState) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Spacer(Modifier.height(12.dp))
-                    items.forEach { item ->
+                    items.forEachIndexed { index, item ->
                         NavigationDrawerItem(
                             icon = { Icon(item, contentDescription = null) },
                             label = { Text(item.name.substringAfterLast(".")) },
-                            selected = item == selectedItem.value,
+                            selected = index == selectedIndex,
                             onClick = {
                                 scope.launch { drawerState.close() }
-                                selectedItem.value = item
+                                selectedIndex = index
                             },
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )

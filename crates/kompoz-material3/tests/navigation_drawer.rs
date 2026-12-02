@@ -39,6 +39,7 @@ tests!(
     rtl_drawer_and_swipe_to_dismiss_follow_the_mirror,
     // (Compose's behaviour)
     drawer_states_move_from_code_and_save_their_value,
+    a_drawer_opening_is_closed_by_back_as_material3_1_6,
     drawers_take_the_keyboard_focus_and_close_by_escape,
     drawers_are_dismissed_by_accessibility,
     a_bouncy_opening_stretches_the_sheet_and_keeps_its_content,
@@ -649,6 +650,44 @@ fn rtl_drawer_and_swipe_to_dismiss_follow_the_mirror() {
 }
 
 // ---- Compose's behaviour -----------------------------------------------------------------------------------------
+
+/// 1.6's drawer takes back while it is opening (its target open), not only once it has settled open: a back
+/// during the opening animation closes it.
+fn a_drawer_opening_is_closed_by_back_as_material3_1_6() {
+    let (drawer, scope) = (slot::<DrawerState>(), slot::<CoroutineScope>());
+    let rule = {
+        let (drawer, scope) = (drawer.clone(), scope.clone());
+        KompozTestRule::with_viewport(
+            kompozable_lambda!(move || {
+                let state = remember_drawer_state(DrawerValue::Closed);
+                *drawer.borrow_mut() = Some(state.clone());
+                *scope.borrow_mut() = Some(remember_coroutine_scope());
+                let sheet_state = state.clone();
+                // (the drawer state's sheet takes back, as in the back gesture test)
+                ModalNavigationDrawer(
+                    move || {
+                        ModalDrawerSheetWithDrawerState(
+                            sheet_state.clone(),
+                            content = || Text("Menü", modifier = Modifier.fill_max_width()),
+                        )
+                    },
+                    drawer_state = Some(state),
+                    content = || {},
+                );
+            }),
+            IntSize::new(400, 800),
+        )
+    };
+    let s = get(&drawer);
+    // Closed: back isn't the drawer's.
+    assert!(!rule.host().back_invoked());
+    launch(&scope, s.open());
+    rule.advance_time_by(32);
+    assert!(s.target_value() == DrawerValue::Open && s.current_value() == DrawerValue::Closed);
+    assert!(rule.host().back_invoked(), "the opening drawer takes back");
+    rule.wait_for_idle();
+    assert!(s.is_closed() && near(s.current_offset(), -360.0), "{}", s.current_offset());
+}
 
 fn drawer_states_move_from_code_and_save_their_value() {
     let confirm = Rc::new(Cell::new(true));

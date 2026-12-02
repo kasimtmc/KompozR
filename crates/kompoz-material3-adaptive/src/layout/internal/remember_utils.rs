@@ -1,4 +1,4 @@
-//! Remembering helpers, as Compose's internal RememberUtils.kt (adaptive-layout 1.2.0): a value remembered (and
+//! Remembering helpers, as Compose's internal RememberUtils.kt (adaptive-layout 1.4.0-alpha03): a value remembered (and
 //! saved) per key ([`remember_persistently_with_key`], its map and entry savers) and a remembered mutable reference
 //! ([`remember_ref`], [`remember_updated_ref`], [`RefHolder`]).
 

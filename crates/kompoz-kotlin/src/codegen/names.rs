@@ -33,11 +33,14 @@ pub(crate) fn is_pascal(name: &str) -> bool {
 
 /// A Kotlin camelCase name in Rust's snake_case (`fillMaxSize` → `fill_max_size`, `toPx` → `to_px`, `isHTML` →
 /// `is_html`, `x2y` → `x2y`, `draggable2D` → `draggable2d`, `rememberDraggable2DState` →
-/// `remember_draggable2d_state`); a PascalCase name is kept (`Column`), as is one with an underscore already.
+/// `remember_draggable2d_state`, `isNaN` → `is_nan`); a PascalCase name is kept (`Column`), as is one with an
+/// underscore already.
 pub(crate) fn snake(name: &str) -> String {
     if is_pascal(name) || name.contains('_') {
         return name.to_string();
     }
+    // (`NaN` is one word, as Rust's floats name it: Kotlin's `isNaN()` is their `is_nan()`)
+    let name = name.replace("NaN", "Nan");
     let chars: Vec<char> = name.chars().collect();
     let mut out = String::with_capacity(name.len() + 4);
     for (i, &c) in chars.iter().enumerate() {
@@ -100,6 +103,7 @@ mod tests {
         assert_eq!(snake("Column"), "Column");
         assert_eq!(snake("MAX_VALUE"), "MAX_VALUE");
         assert_eq!(snake("onClick"), "on_click");
+        assert_eq!(snake("isNaN"), "is_nan");
         assert_eq!(pascal("framed"), "Framed");
         assert_eq!(pascal("fill_max"), "FillMax");
         assert!(valid("ğüş") && !valid("a b") && !valid("_") && !valid("self"));

@@ -27,6 +27,7 @@ use kompoz_ui::*;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 tests!(
     chips_radio_buttons_and_segments_select,
@@ -50,6 +51,7 @@ tests!(
     badged_box_keeps_the_anchors_size_and_baseline,
     card_samples,
     chip_samples,
+    chips_of_material3_1_6,
 );
 
 fn near(a: f32, b: f32, tolerance: f32) -> bool {
@@ -1955,4 +1957,95 @@ fn chips_radio_buttons_and_segments_select() {
     rule.on_node_with_text("Filtre").assert(is_selected());
     let icon = rule.on_node_with(has_content_description("işaret", false, false), true).get_unclipped_bounds_in_root();
     assert!(near(icon.width(), 18.0, 0.5), "{icon:?}");
+}
+
+/// material3 1.6's chips of `ChipShapes`: the filter chip in the theme's shapes for its state — the medium corner
+/// (12 dp) unselected, fully round selected, the small corner (8 dp) pressed —, morphing between them; its tonal
+/// colors (the unselected leading icon in the surface variant's text color); 4 dp beside an icon
+/// (`horizontal_arrangement_for`); the compact arrangements made once, the second part after an empty first one
+/// spaced by the other spacing; the input chip of shapes; `ChipShapes` equal as their shapes are.
+fn chips_of_material3_1_6() {
+    let rounded_all = |d: f32| -> Arc<dyn Shape> { Arc::new(RoundedCornerShape::new(Dp(d), Dp(d), Dp(d), Dp(d))) };
+    let picked = mutable_state_of(false);
+    let seen: Seen = Rc::default();
+    let shapes_seen: Rc<RefCell<Option<ChipShapes>>> = Rc::default();
+    let (p, s, ss) = (picked.clone(), seen.clone(), shapes_seen.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (p, s, ss) = (p.clone(), s.clone(), ss.clone());
+        MaterialTheme(
+            content = move || {
+                let (p, s, ss) = (p.clone(), s.clone(), ss.clone());
+                *ss.borrow_mut() = Some(FilterChipDefaults.shapes());
+                Column(
+                    content = move || {
+                        let p2 = p.clone();
+                        FilterChipWithShapes(
+                            p.get(),
+                            move || p2.set(!p2.get()),
+                            || Box(modifier = Modifier.size_wh(40.dp(), 18.dp()).test_tag("etiket")),
+                            FilterChipDefaults.shapes(),
+                            leading_icon = Some(part(&s, "baş", 18.0)),
+                            modifier = Modifier.test_tag("çip"),
+                        );
+                        InputChipWithShapes(
+                            false,
+                            || {},
+                            || Box(modifier = Modifier.size_wh(40.dp(), 18.dp()).test_tag("giriş-etiket")),
+                            InputChipDefaults.shapes(),
+                            trailing_icon = Some(part(&s, "giriş-son", 18.0)),
+                            modifier = Modifier.test_tag("giriş"),
+                        );
+                    },
+                );
+            },
+        );
+    }));
+    let cs = light_color_scheme();
+    let shapes = shapes_seen.borrow().clone().unwrap();
+    assert!(*shapes.shape == *rounded_all(12.0) && *shapes.pressed_shape == *rounded_all(8.0));
+    assert_eq!(shapes.copy(), shapes);
+    assert_eq!(ChipShapes(shapes.shape.clone(), shapes.selected_shape.clone()).pressed_shape, shapes.selected_shape);
+    // 4 dp between the leading icon and the label; the unselected icon in the surface variant's text color.
+    let (lead, label) = (part_bounds(&rule, "baş"), part_bounds(&rule, "etiket"));
+    assert!(near(label.left - lead.right, 4.0, 0.01), "{lead:?} {label:?}");
+    assert_eq!(seen.borrow()["baş"], cs.on_surface_variant);
+    let canvas = rule.draw();
+    let unselected = fill_of(&canvas, chip_container(bounds(&rule, "çip")));
+    assert!(unselected.is_none_or(|(_, r)| near(r, 12.0, 0.01)), "{unselected:?}");
+    // The input chip without a leading part: its label 4 dp after the empty one (the trailing spacing, compact
+    // before its trailing icon), 4 dp padding before it; the trailing icon at the end, 8 dp padding after it.
+    let (input_label, trail, input) =
+        (part_bounds(&rule, "giriş-etiket"), part_bounds(&rule, "giriş-son"), bounds(&rule, "giriş"));
+    assert!(near(input_label.left - input.left, 8.0, 0.01), "{input_label:?} {input:?}");
+    assert!(near(input.right - trail.right, 8.0, 0.01), "{trail:?} {input:?}");
+    // Selected: fully round once it has morphed, on the secondary container.
+    rule.on_node_with_tag("çip").perform_click();
+    rule.wait_for_idle();
+    let canvas = rule.draw();
+    let selected = fill_of(&canvas, chip_container(bounds(&rule, "çip")));
+    assert!(selected.is_some_and(|(c, r)| c == cs.secondary_container && near(r, 16.0, 0.01)), "{selected:?}");
+    // The compact arrangements: made once; after an empty leading part, the other spacing.
+    let both = FilterChipDefaults::horizontal_arrangement_for(true, true);
+    assert!(both == FilterChipDefaults::horizontal_arrangement_for(true, true) && both.spacing() == Dp(4.0));
+    assert!(
+        FilterChipDefaults::horizontal_arrangement_for(false, false) == FilterChipDefaults::horizontal_arrangement()
+    );
+    assert!(
+        InputChipDefaults::horizontal_arrangement_for(true, false, false)
+            == FilterChipDefaults::horizontal_arrangement_for(true, false)
+    );
+    let trailing_only = FilterChipDefaults::horizontal_arrangement_for(false, true);
+    assert_eq!(trailing_only.spacing(), Dp(6.0));
+    let density = Density::new(1.0, 1.0);
+    let mut out = [0; 3];
+    trailing_only.arrange(&density, 100, &[0, 40, 18], LayoutDirection::Ltr, &mut out);
+    assert_eq!(out, [0, 4, 82]);
+    FilterChipDefaults::horizontal_arrangement_for(true, false).arrange(
+        &density,
+        100,
+        &[18, 40, 0],
+        LayoutDirection::Ltr,
+        &mut out,
+    );
+    assert_eq!(out, [0, 22, 100]);
 }

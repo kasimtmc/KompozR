@@ -109,13 +109,13 @@ fun GroupedMenuSample() {
                     shapes = MenuDefaults.groupShape(groupIndex, groupCount),
                     interactionSource = groupInteractionSource,
                 ) {
-                    MenuDefaults.Label { Text(label) }
+                    MenuDefaults.DropdownMenuGroupLabel { Text(label) }
                     HorizontalDivider(
                         modifier = Modifier.padding(MenuDefaults.HorizontalDividerPadding)
                     )
                     val groupItemCount = groupItemLabels[groupIndex].size
                     groupItemLabels[groupIndex].fastForEachIndexed { itemIndex, itemLabel ->
-                        DropdownMenuItem(
+                        CheckableDropdownMenuItem(
                             text = { Text(itemLabel) },
                             supportingText =
                                 groupItemSupportingText[groupIndex][itemIndex]?.let { supportingText
@@ -140,7 +140,7 @@ fun GroupedMenuSample() {
                                     contentDescription = null,
                                 )
                             },
-                            trailingIcon =
+                            trailingContent =
                                 if (checked[groupIndex][itemIndex]) {
                                     groupItemCheckedTrailingIcons[groupIndex][itemIndex]?.let {
                                         iconData ->
@@ -328,7 +328,7 @@ fun ExposedDropdownMenuSample() {
         ) {
             val optionCount = options.size
             options.forEachIndexed { index, option ->
-                DropdownMenuItem(
+                SelectableDropdownMenuItem(
                     shapes = MenuDefaults.itemShape(index, optionCount),
                     text = { Text(option, style = MaterialTheme.typography.bodyLarge) },
                     selected = index == checkedIndex,
@@ -576,9 +576,8 @@ fun ExposedDropdownMenuOfStrings(options: List<String>) {
     }
 }
 
-// An anchor of the deprecated `MenuAnchorType` (Compose 1.4's name of ExposedDropdownMenuAnchorType), a menu in
-// MenuDefaults' shape and item colors, a shaped item and a checkable one.
-@Suppress("DEPRECATION")
+// A primary anchor that isn't edited (1.6 removed the deprecated `MenuAnchorType` this anchor was of), a menu in
+// MenuDefaults' shape and item colors, a shaped item and a checkable one (1.6's CheckableDropdownMenuItem).
 @Composable
 fun OldAnchorMenu() {
     var expanded by remember { mutableStateOf(false) }
@@ -587,7 +586,7 @@ fun OldAnchorMenu() {
         TextField(
             state = rememberTextFieldState("eski"),
             readOnly = true,
-            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shape = MenuDefaults.shape) {
             DropdownMenuItem(
@@ -596,7 +595,7 @@ fun OldAnchorMenu() {
                 shape = MenuDefaults.standaloneItemShape,
                 colors = MenuDefaults.itemColors(textColor = Color.Red),
             )
-            DropdownMenuItem(
+            CheckableDropdownMenuItem(
                 checked = checked,
                 onCheckedChange = { checked = it },
                 text = { Text("İşaretli") },

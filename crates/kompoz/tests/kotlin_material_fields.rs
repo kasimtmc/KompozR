@@ -135,8 +135,8 @@ fn transformation_and_icon_samples() {
 
 /// TextFieldWithPlaceholder and TextFieldWithPrefixAndSuffix: empty and unfocused, the label expanded and the
 /// placeholder, prefix and suffix hidden; the sample's Checkbox ticked, always minimized
-/// (`TextFieldLabelPosition.Attached(alwaysMinimize = …)`), all shown. PasswordTextField: what is typed hidden (the
-/// last character shown for a moment), shown by the trailing IconButton.
+/// (`TextFieldLabelPosition.Inside(isAlwaysMinimized = …)`, 1.6's name of the deprecated `Attached`), all shown.
+/// PasswordTextField: what is typed hidden (the last character shown for a moment), shown by the trailing IconButton.
 fn placeholder_prefix_suffix_and_password_samples() {
     let rule = in_theme(kompozable_lambda!(|| TextFieldWithPlaceholder()));
     assert!(!drawn(&rule, "example@gmail.com") && drawn(&rule, "Email"));
@@ -332,6 +332,22 @@ fn indicator_line_on_a_field_of_ones_own() {
     assert!((line.left - (field.left - 8.0)).abs() < 0.5 && (line.right - (field.right + 8.0)).abs() < 0.5);
 }
 
+/// material3 1.6's label positions and tonal fields (LabelPositionsAndTonalFields): a filled field with a cutout
+/// label 8 dp taller, its label across its top edge; an outlined field with its label inside 56 dp, the label 8 dp
+/// from its top; the tonal fields as tall as the others.
+fn label_positions_and_tonal_fields() {
+    let rule = in_theme(kompozable_lambda!(|| LabelPositionsAndTonalFields()));
+    let cutout = bounds(&rule, "cutout");
+    assert!((cutout.height() - 64.0).abs() < 0.5, "{cutout:?}");
+    let label = named_args!(rule.on_node_with_text("Ad", use_unmerged_tree = true)).get_unclipped_bounds_in_root();
+    assert!((label.center().y - (cutout.top + 8.0)).abs() < 0.5, "{label:?} {cutout:?}");
+    let inside = bounds(&rule, "inside");
+    let label = named_args!(rule.on_node_with_text("Soyad", use_unmerged_tree = true)).get_unclipped_bounds_in_root();
+    assert!((inside.height() - 56.0).abs() < 0.5 && (label.top - (inside.top + 8.0)).abs() < 0.5, "{label:?}");
+    let tonal = bounds(&rule, "tonal");
+    assert!((tonal.height() - 56.0).abs() < 0.5 && (bounds(&rule, "tonal2").height() - 56.0).abs() < 0.5);
+}
+
 fn main() {
     common::run(&[
         ("text_field_samples", text_field_samples),
@@ -345,5 +361,6 @@ fn main() {
         ("text_field_transformations_as_compose_writes_them", text_field_transformations_as_compose_writes_them),
         ("labels_shapes_and_secure_fields", labels_shapes_and_secure_fields),
         ("indicator_line_on_a_field_of_ones_own", indicator_line_on_a_field_of_ones_own),
+        ("label_positions_and_tonal_fields", label_positions_and_tonal_fields),
     ]);
 }

@@ -1,6 +1,6 @@
 //! A three-pane scaffold's navigation, as Compose's adaptive-navigation ThreePaneScaffoldNavigator.kt and
-//! BackNavigationBehavior.kt (1.2.0): the navigator a scaffold is driven by ([`ThreePaneScaffoldNavigator`]: its
-//! directive, state and value, the destination history it navigates and goes back in, seeking back for a predictive
+//! BackNavigationBehavior.kt (1.4.0-alpha03): the navigator a scaffold is driven by ([`ThreePaneScaffoldNavigator`]:
+//! its directive, state and value, the destination history it navigates and goes back in, seeking back for a predictive
 //! back gesture), the remembered navigators of the list-detail and supporting pane scaffolds, and how far back goes
 //! ([`BackNavigationBehavior`]).
 
@@ -11,7 +11,8 @@ use crate::layout::{
     calculate_pane_scaffold_directive, calculate_three_pane_scaffold_value,
     calculate_three_pane_scaffold_value_of_destination,
 };
-use crate::window_adaptive_info::current_window_adaptive_info;
+use crate::window_adaptive_info::current_window_adaptive_info_v2;
+use kompoz_coroutines::LaunchedEffect;
 use kompoz_foundation::gestures::LocalFuture;
 use kompoz_runtime::kt::KtToString;
 use kompoz_runtime::{
@@ -173,13 +174,14 @@ impl<T: NavigatorContentKey> DynThreePaneScaffoldNavigator<T> {
 
 /// The list-detail scaffold's navigator, saved and restored with the UI's state (Compose's
 /// `rememberListDetailPaneScaffoldNavigator<T>`): of `scaffold_directive` (by default the window's,
-/// [`calculate_pane_scaffold_directive`]) and `adapt_strategies`, its history `initial_destination_history` at first
+/// [`calculate_pane_scaffold_directive`] of [`current_window_adaptive_info_v2`](crate::current_window_adaptive_info_v2)
+/// since 1.4: three panes on large widths) and `adapt_strategies`, its history `initial_destination_history` at first
 /// (the list pane).
 ///
-/// Kotlin: `rememberListDetailPaneScaffoldNavigator(scaffoldDirective: PaneScaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo()), adaptStrategies: ThreePaneScaffoldAdaptStrategies = ListDetailPaneScaffoldDefaults.adaptStrategies(), isDestinationHistoryAware: Boolean = true, initialDestinationHistory: List<ThreePaneScaffoldDestinationItem<T>> = DefaultListDetailPaneHistory): ThreePaneScaffoldNavigator<T>`
+/// Kotlin: `rememberListDetailPaneScaffoldNavigator(scaffoldDirective: PaneScaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2()), adaptStrategies: ThreePaneScaffoldAdaptStrategies = ListDetailPaneScaffoldDefaults.adaptStrategies(), isDestinationHistoryAware: Boolean = true, initialDestinationHistory: List<ThreePaneScaffoldDestinationItem<T>> = DefaultListDetailPaneHistory): ThreePaneScaffoldNavigator<T>`
 #[kompozable]
 pub fn remember_list_detail_pane_scaffold_navigator<T: NavigatorContentKey>(
-    #[default(calculate_pane_scaffold_directive(&current_window_adaptive_info()))]
+    #[default(calculate_pane_scaffold_directive(&current_window_adaptive_info_v2()))]
     scaffold_directive: PaneScaffoldDirective,
     #[default(named_args!(ListDetailPaneScaffoldDefaults.adapt_strategies()))]
     adapt_strategies: ThreePaneScaffoldAdaptStrategies,
@@ -202,7 +204,7 @@ pub fn remember_list_detail_pane_scaffold_navigator<T: NavigatorContentKey>(
 /// with, as Rust infers it; this one is Rust's name for the `Any` overload.)
 #[kompozable]
 pub fn remember_list_detail_pane_scaffold_navigator_of_any(
-    #[default(calculate_pane_scaffold_directive(&current_window_adaptive_info()))]
+    #[default(calculate_pane_scaffold_directive(&current_window_adaptive_info_v2()))]
     scaffold_directive: PaneScaffoldDirective,
     #[default(named_args!(ListDetailPaneScaffoldDefaults.adapt_strategies()))]
     adapt_strategies: ThreePaneScaffoldAdaptStrategies,
@@ -219,10 +221,10 @@ pub fn remember_list_detail_pane_scaffold_navigator_of_any(
 /// The supporting pane scaffold's navigator, saved and restored with the UI's state (Compose's
 /// `rememberSupportingPaneScaffoldNavigator<T>`): its history the main pane at first.
 ///
-/// Kotlin: `rememberSupportingPaneScaffoldNavigator(scaffoldDirective: PaneScaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo()), adaptStrategies: ThreePaneScaffoldAdaptStrategies = SupportingPaneScaffoldDefaults.adaptStrategies(), isDestinationHistoryAware: Boolean = true, initialDestinationHistory: List<ThreePaneScaffoldDestinationItem<T>> = DefaultSupportingPaneHistory): ThreePaneScaffoldNavigator<T>`
+/// Kotlin: `rememberSupportingPaneScaffoldNavigator(scaffoldDirective: PaneScaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2()), adaptStrategies: ThreePaneScaffoldAdaptStrategies = SupportingPaneScaffoldDefaults.adaptStrategies(), isDestinationHistoryAware: Boolean = true, initialDestinationHistory: List<ThreePaneScaffoldDestinationItem<T>> = DefaultSupportingPaneHistory): ThreePaneScaffoldNavigator<T>`
 #[kompozable]
 pub fn remember_supporting_pane_scaffold_navigator<T: NavigatorContentKey>(
-    #[default(calculate_pane_scaffold_directive(&current_window_adaptive_info()))]
+    #[default(calculate_pane_scaffold_directive(&current_window_adaptive_info_v2()))]
     scaffold_directive: PaneScaffoldDirective,
     #[default(named_args!(SupportingPaneScaffoldDefaults.adapt_strategies()))]
     adapt_strategies: ThreePaneScaffoldAdaptStrategies,
@@ -243,7 +245,7 @@ pub fn remember_supporting_pane_scaffold_navigator<T: NavigatorContentKey>(
 /// Kotlin syntax).
 #[kompozable]
 pub fn remember_supporting_pane_scaffold_navigator_of_any(
-    #[default(calculate_pane_scaffold_directive(&current_window_adaptive_info()))]
+    #[default(calculate_pane_scaffold_directive(&current_window_adaptive_info_v2()))]
     scaffold_directive: PaneScaffoldDirective,
     #[default(named_args!(SupportingPaneScaffoldDefaults.adapt_strategies()))]
     adapt_strategies: ThreePaneScaffoldAdaptStrategies,
@@ -272,6 +274,7 @@ fn remember_three_pane_scaffold_navigator<T: NavigatorContentKey>(
         is_destination_history_aware,
     );
     let (directive, strategies) = (scaffold_directive.clone(), adapt_strategies.clone());
+    let (scaffold_directive_key, adapt_strategies_key) = (scaffold_directive.clone(), adapt_strategies.clone());
     let navigator = remember_saveable_with(&saver, move || {
         DefaultThreePaneScaffoldNavigator::new(
             initial_destination_history,
@@ -283,6 +286,15 @@ fn remember_three_pane_scaffold_navigator<T: NavigatorContentKey>(
     navigator.inner.scaffold_directive.set(scaffold_directive);
     navigator.inner.adapt_strategies.set(adapt_strategies);
     navigator.inner.is_destination_history_aware.set(is_destination_history_aware);
+    // (1.4) A new directive, new strategies or history awareness change the value: the state snaps to it, without
+    // the motion of a navigation.
+    let snapped = navigator.clone();
+    LaunchedEffect((scaffold_directive_key, adapt_strategies_key, is_destination_history_aware), async move {
+        let target_value = snapped.scaffold_value();
+        if snapped.inner.scaffold_state.target_state() != target_value {
+            snapped.inner.scaffold_state.snap_to(target_value).await;
+        }
+    });
     // (one shared navigator while it is the same one: what keys it, and Kotlin's identity, see the same)
     let handle = navigator.clone();
     kompoz_runtime::remember_keyed(SameNavigator(navigator), move || {

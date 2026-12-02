@@ -1,4 +1,4 @@
-//! The scopes of a three-pane scaffold, as Compose's adaptive-layout ThreePaneScaffoldScope.kt (1.2.0):
+//! The scopes of a three-pane scaffold, as Compose's adaptive-layout ThreePaneScaffoldScope.kt (1.4.0-alpha03):
 //! [`ThreePaneScaffoldScope`] (what the drag handle and the panes are given: the pane scaffold's scope, the
 //! transition of its values, its lookahead scope, the panes' focus requesters) and [`ThreePaneScaffoldPaneScope`]
 //! (a pane's: that and the pane's role, motion and interactability).

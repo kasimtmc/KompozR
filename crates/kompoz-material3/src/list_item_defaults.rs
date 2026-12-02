@@ -12,10 +12,10 @@ use crate::button::rounded_corner_shape_of;
 use crate::color_scheme::ColorScheme;
 use crate::internal::animated_shape::remember_animated_shape;
 use crate::list_item::{
-    InteractiveListBottomPadding, InteractiveListEndPadding, InteractiveListStartPadding, InteractiveListTopPadding,
-    InteractiveListVerticalAlignmentBreakpoint,
+    InteractiveListEndPadding, InteractiveListStartPadding, InteractiveListVerticalAlignmentBreakpoint,
 };
 use crate::material_theme::MaterialTheme;
+use crate::precision_pointer::should_use_precision_pointer_component_sizing_state;
 use crate::shapes::Shapes;
 use crate::tokens::{ListTokens, ReorderListTokens};
 use kompoz_animation::FiniteAnimationSpec;
@@ -43,23 +43,40 @@ pub struct ListItemDefaults;
 
 impl ListItemDefaults {
     /// The tonal and shadow elevation of a list item: none (Compose's `ListItemDefaults.Elevation`).
+    #[deprecated(note = "Use `ListItemDefaults.elevation` instead")]
     pub const Elevation: Dp = ListTokens::ItemContainerElevation;
 
     /// The gap between the items of a segmented list, 2 dp (Compose's Expressive `ListItemDefaults.SegmentedGap`).
     pub const SegmentedGap: Dp = ListTokens::SegmentedGap;
 
-    /// The padding of an interactive list item's content: 16 dp at its sides, 10 dp above and below (Compose's
-    /// `ListItemDefaults.ContentPadding`).
+    /// The padding of an interactive list item's content: 16 dp at its sides, 10 dp above and below (12 for a
+    /// precision pointer, 1.6) (Compose's `ListItemDefaults.ContentPadding`).
     pub fn ContentPadding() -> PaddingValues {
         PaddingValues::new(
             InteractiveListStartPadding,
-            InteractiveListTopPadding,
+            ListItemDefaults::InteractiveListTopPadding(),
             InteractiveListEndPadding,
-            InteractiveListBottomPadding,
+            ListItemDefaults::InteractiveListBottomPadding(),
         )
     }
 
+    /// The padding above an interactive item's content (Compose's internal `InteractiveListTopPadding`, of
+    /// ListItemDefaults since 1.6): 10 dp, 12 for a precision pointer.
+    pub(crate) fn InteractiveListTopPadding() -> Dp {
+        if should_use_precision_pointer_component_sizing_state().value() { Dp(12.0) } else { ListTokens::ItemTopSpace }
+    }
+
+    /// The padding below it (Compose's internal `InteractiveListBottomPadding`): 10 dp, 12 for a precision pointer.
+    pub(crate) fn InteractiveListBottomPadding() -> Dp {
+        if should_use_precision_pointer_component_sizing_state().value() {
+            Dp(12.0)
+        } else {
+            ListTokens::ItemBottomSpace
+        }
+    }
+
     /// A list item's shape: square corners (Compose's `ListItemDefaults.shape`).
+    #[deprecated(note = "Use `ListItemDefaults.shapes` instead")]
     pub fn shape() -> Arc<dyn Shape> {
         ListTokens::ItemContainerShape.value()
     }
@@ -354,8 +371,8 @@ impl ListItemDefaults {
 
     /// The shapes of the item at `index` of `count` in a segmented list (Compose's Expressive
     /// `ListItemDefaults.segmentedShapes`): `default_shapes` (the theme's by default), the first item's top corners
-    /// and the last item's bottom corners those of a list's container (large) where both are corner based shapes;
-    /// a lone item's as they are. Remembered for these.
+    /// and the last item's bottom corners those of a list's container (large) where both are corner based shapes,
+    /// a lone item's all four (1.6). Remembered for these.
     ///
     /// Kotlin: `segmentedShapes(index: Int, count: Int, defaultShapes: ListItemShapes = shapes()): ListItemShapes`
     #[track_caller]
@@ -370,7 +387,19 @@ impl ListItemDefaults {
             remember_keyed((index, count, default_shapes.clone(), ShapeKey(override_shape.clone())), move || {
                 let base = || (corner_based_shape_of(&*default_shapes.shape), corner_based_shape_of(&*override_shape));
                 if count == 1 {
-                    default_shapes
+                    // (1.6: a lone item rounded as a whole list is)
+                    match base() {
+                        (Some(default_base_shape), Some(override_shape)) => {
+                            let shape = named_args!(default_base_shape.copy(
+                                top_start = override_shape.top_start().clone(),
+                                top_end = override_shape.top_end().clone(),
+                                bottom_start = override_shape.bottom_start().clone(),
+                                bottom_end = override_shape.bottom_end().clone(),
+                            ));
+                            named_args!(default_shapes.copy(shape = Some(Arc::new(shape) as Arc<dyn Shape>)))
+                        }
+                        _ => default_shapes,
+                    }
                 } else if index == 0 {
                     match base() {
                         (Some(default_base_shape), Some(override_shape)) => {
@@ -423,7 +452,7 @@ impl ListItemDefaults {
         kompozable_block!({
             remember_keyed(density, move || {
                 VerticalAlignment::custom(move |size, space| {
-                    let breakpoint = density.round_to_px(InteractiveListVerticalAlignmentBreakpoint);
+                    let breakpoint = density.round_to_px(InteractiveListVerticalAlignmentBreakpoint());
                     let base_alignment = if space < breakpoint { Alignment::CenterVertically } else { Alignment::Top };
                     base_alignment.align(size, space)
                 })
@@ -540,6 +569,7 @@ impl ListItemColors {
     /// selected and dragged ones unspecified.
     ///
     /// Kotlin: `ListItemColors(containerColor: Color, headlineColor: Color, leadingIconColor: Color, overlineColor: Color, supportingTextColor: Color, trailingIconColor: Color, disabledHeadlineColor: Color, disabledLeadingIconColor: Color, disabledTrailingIconColor: Color)`
+    #[deprecated(note = "Use overload with parameters for selected and dragged colors")]
     #[allow(clippy::too_many_arguments)]
     pub fn new_with_headline_color(
         container_color: Color,
@@ -1055,5 +1085,25 @@ impl ListItemElevation {
     /// Kotlin: `ListItemElevation(elevation: Dp, draggedElevation: Dp)`
     pub fn new(elevation: Dp, dragged_elevation: Dp) -> ListItemElevation {
         ListItemElevation { elevation, dragged_elevation }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_precision_pointer_pads_interactive_items_12_dp_above_and_below() {
+        // (1.6's InteractiveListTopPadding / BottomPadding, read as asked)
+        let state = should_use_precision_pointer_component_sizing_state();
+        let was = state.value();
+        state.set(true);
+        let padding = ListItemDefaults::ContentPadding();
+        state.set(false);
+        let plain = ListItemDefaults::ContentPadding();
+        state.set(was);
+        assert_eq!((padding.calculate_top_padding(), padding.calculate_bottom_padding()), (Dp(12.0), Dp(12.0)));
+        assert_eq!((plain.calculate_top_padding(), plain.calculate_bottom_padding()), (Dp(10.0), Dp(10.0)));
+        assert_eq!(padding.calculate_left_padding(kompoz_graphics::LayoutDirection::Ltr), Dp(16.0));
     }
 }

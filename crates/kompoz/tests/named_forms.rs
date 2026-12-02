@@ -1155,7 +1155,8 @@ fn containers_take_compose_named_arguments() {
 // M15 differences: the menu state's `isExpanded` is hidden in M15 (its `isShowing`); M15 has no
 // `SplitButtonDefaults.TrailingButtonIcon` (its samples' turning arrow); M15's `SliderDefaults.Thumb(state)` is
 // `Thumb(interactionSource)`; material3 1.6 has no value slider with slots: a state holds the value (Rust
-// `StateSlider`), as Compose's deprecated value overload does.
+// `StateSlider`), as Compose's deprecated value overload does. 1.6 removed the button group composing its content as
+// written (the C++'s `ButtonGroup { Button(…) }`): the button is a custom item.
 
 kompoz! {
     @Composable
@@ -1165,8 +1166,13 @@ kompoz! {
         var price by remember { mutableStateOf(200f..800f) }
         val source = remember { MutableInteractionSource() }
         Column {
-            ButtonGroup(modifier = Modifier.testTag("grup")) {
-                Button(onClick = { last.value = "oynat" }, modifier = Modifier.animateWidth(source).testTag("oynat"), interactionSource = source) { Text("Oynat") }
+            ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }, modifier = Modifier.testTag("grup")) {
+                customItem(
+                    buttonGroupContent = {
+                        Button(onClick = { last.value = "oynat" }, modifier = Modifier.animateWidth(source).testTag("oynat"), interactionSource = source) { Text("Oynat") }
+                    },
+                    menuContent = { DropdownMenuItem(text = { Text("Oynat") }, onClick = { last.value = "oynat" }) },
+                )
             }
             ButtonGroup(
                 overflowIndicator = { menuState ->
@@ -1214,15 +1220,26 @@ fn RustExpressiveForms(last: MutableState<String>, bold: MutableState<bool>) {
     let source = remember(MutableInteractionSource::new);
     Column(move || {
         let (l1, s1) = (last.clone(), source.clone());
-        ButtonGroupWithoutOverflowIndicator(
+        ButtonGroup(
+            overflow_indicator = |menu_state: &ButtonGroupMenuState| ButtonGroupDefaults.OverflowIndicator(menu_state),
             modifier = Modifier.test_tag("rust grup"),
             content = move |group: &ButtonGroupScope| {
-                let l = l1.clone();
-                Button(
-                    on_click = move || l.set("oynat".into()),
-                    modifier = group.animate_width(Modifier, &s1).test_tag("rust oynat"),
-                    interaction_source = Some(s1.clone()),
-                    content = || Text("rust Oynat"),
+                let (scope, l, s1) = (group.clone(), l1.clone(), s1.clone());
+                let m = l1.clone();
+                group.custom_item(
+                    move || {
+                        let l = l.clone();
+                        Button(
+                            on_click = move || l.set("oynat".into()),
+                            modifier = scope.animate_width(Modifier, &s1).test_tag("rust oynat"),
+                            interaction_source = Some(s1.clone()),
+                            content = || Text("rust Oynat"),
+                        );
+                    },
+                    move |_: &ButtonGroupMenuState| {
+                        let m = m.clone();
+                        DropdownMenuItem(text = || Text("rust Oynat"), on_click = move || m.set("oynat".into()));
+                    },
                 );
             },
         );

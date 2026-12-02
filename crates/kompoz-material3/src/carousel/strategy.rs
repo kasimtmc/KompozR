@@ -2,7 +2,8 @@
 
 use super::keyline_list::{Keyline, KeylineList, keyline_list_of_pivot, lerp_keyline_list};
 use kompoz_graphics::lerp as lerp_float;
-use std::sync::OnceLock;
+use std::fmt;
+use std::sync::{Mutex, OnceLock};
 
 /// An immutable supplier of the [`KeylineList`] a carousel uses at a scroll offset (Compose's internal `Strategy`).
 /// From the default keylines (left to right / top to bottom) it derives the steps that move the focal range to the
@@ -31,6 +32,32 @@ pub(crate) struct Strategy {
     /// The last start step and the last end step, kept for carousels skipping the default keylines (Compose's
     /// `lastStartAndEndKeylineListSteps`, made once when first needed).
     last_start_and_end_keyline_list_steps: OnceLock<Vec<KeylineList>>,
+    /// The smallest keyline's size of the default keylines and every step (1.6's `minItemSize`: an item's least
+    /// size along the scroll).
+    pub(crate) min_item_size: f32,
+    /// The largest keyline's size of the default keylines and every step (1.6's `maxItemSize`).
+    pub(crate) max_item_size: f32,
+    /// The keylines last asked for and what they were asked for (1.6's single-entry cache: every item of a carousel
+    /// asks for those of the same scroll offset as it is placed).
+    cache: KeylineCache,
+}
+
+/// The last keyline list a strategy worked out, for the scroll offset, max scroll offset and rounding it was of
+/// (Compose's `cachedScrollOffset`, `cachedMaxScrollOffset`, `cachedRoundToNearestStep`, `cachedKeylineList`). A
+/// clone of a strategy starts without one.
+#[derive(Default)]
+struct KeylineCache(Mutex<Option<(f32, f32, bool, KeylineList)>>);
+
+impl Clone for KeylineCache {
+    fn clone(&self) -> KeylineCache {
+        KeylineCache::default()
+    }
+}
+
+impl fmt::Debug for KeylineCache {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("KeylineCache")
+    }
 }
 
 impl Strategy {
@@ -49,6 +76,15 @@ impl Strategy {
         let end_shift_points = get_step_interpolation_points(end_shift_distance, &end_keyline_steps, false);
         let is_valid =
             !default_keylines.is_empty() && available_space != 0.0 && default_keylines.first_focal().size != 0.0;
+        let (mut min_item_size, mut max_item_size) = (default_keylines.min_size, default_keylines.max_size);
+        for step in start_keyline_steps.iter().chain(&end_keyline_steps) {
+            if step.min_size < min_item_size {
+                min_item_size = step.min_size;
+            }
+            if step.max_size > max_item_size {
+                max_item_size = step.max_size;
+            }
+        }
         Strategy {
             default_keylines,
             start_keyline_steps,
@@ -63,6 +99,9 @@ impl Strategy {
             end_shift_points,
             is_valid,
             last_start_and_end_keyline_list_steps: OnceLock::new(),
+            min_item_size,
+            max_item_size,
+            cache: KeylineCache::default(),
         }
     }
 
@@ -104,6 +143,26 @@ impl Strategy {
     /// The [`KeylineList`] for `scroll_offset` of `max_scroll_offset`: the default keylines between the shift
     /// ranges, else the steps interpolated (`round_to_nearest_step`, Kotlin's default false: the nearest whole step).
     pub(crate) fn get_keyline_list_for_scroll_offset(
+        &self,
+        scroll_offset: f32,
+        max_scroll_offset: f32,
+        round_to_nearest_step: bool,
+    ) -> KeylineList {
+        let mut cache = self.cache.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((offset, max, round, list)) = &*cache
+            && *offset == scroll_offset
+            && *max == max_scroll_offset
+            && *round == round_to_nearest_step
+        {
+            return list.clone();
+        }
+        let result =
+            self.get_keyline_list_for_scroll_offset_internal(scroll_offset, max_scroll_offset, round_to_nearest_step);
+        *cache = Some((scroll_offset, max_scroll_offset, round_to_nearest_step, result.clone()));
+        result
+    }
+
+    fn get_keyline_list_for_scroll_offset_internal(
         &self,
         scroll_offset: f32,
         max_scroll_offset: f32,

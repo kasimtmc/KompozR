@@ -1,8 +1,9 @@
 //! How a pane is adapted, as Compose's adaptive-layout PaneAdaptedValue.kt, AdaptStrategy.kt and
-//! ThreePaneScaffoldAdaptStrategies.kt (1.2.0): [`PaneAdaptedValue`] (expanded, hidden, reflowed under another pane,
-//! levitated), [`AdaptStrategy`] (what a pane becomes when not all panes fit) and
+//! ThreePaneScaffoldAdaptStrategies.kt (1.4.0-alpha03): [`PaneAdaptedValue`] (expanded, hidden, reflowed under another
+//! pane, levitated), [`AdaptStrategy`] (what a pane becomes when not all panes fit) and
 //! [`ThreePaneScaffoldAdaptStrategies`].
 
+use super::drag_to_resize_state::DragToResizeState;
 use super::pane_scaffold_directive::PaneScaffoldDirective;
 use super::pane_scaffold_role::{DynPaneScaffoldRole, PaneScaffoldRole, ThreePaneScaffoldRole};
 use kompoz_runtime::kt::KtToString;
@@ -22,6 +23,12 @@ fn scrim_eq(a: &PaneScrim, b: &PaneScrim) -> bool {
     }
 }
 
+/// Two drag-to-resize states compared by identity (Kotlin's `dragToResizeState !== other.dragToResizeState`; the
+/// state's own `==` is identity too).
+fn drag_to_resize_eq(a: &Option<DragToResizeState>, b: &Option<DragToResizeState>) -> bool {
+    a == b
+}
+
 /// Kotlin's `toString` of a nullable lambda: `null`, or a lambda's (its class here: `Function0<kotlin.Unit>`).
 fn scrim_text(scrim: &PaneScrim) -> &'static str {
     if scrim.is_some() { "Function0<kotlin.Unit>" } else { "null" }
@@ -39,8 +46,9 @@ pub enum PaneAdaptedValue {
     /// [`PaneAdaptedValue::reflowed`]).
     Reflowed { reflow_under: DynPaneScaffoldRole },
     /// Levitated over the other panes with `alignment` in the scaffold, `scrim` (if any) blocking the panes under
-    /// it (Compose's class `PaneAdaptedValue.Levitated`; make it with [`PaneAdaptedValue::levitated`]).
-    Levitated { alignment: Alignment, scrim: PaneScrim },
+    /// it, resizable by dragging or clicking its handle when it has a `drag_to_resize_state` (Compose's class
+    /// `PaneAdaptedValue.Levitated`; make it with [`PaneAdaptedValue::levitated`]).
+    Levitated { alignment: Alignment, scrim: PaneScrim, drag_to_resize_state: Option<DragToResizeState> },
 }
 
 impl PaneAdaptedValue {
@@ -52,12 +60,18 @@ impl PaneAdaptedValue {
     }
 
     /// A pane levitated with `alignment` in the scaffold, with `scrim` blocking the panes under it (`None`: no
-    /// scrim; [`LevitatedPaneScrim`](crate::layout::LevitatedPaneScrim) is the default one) (Compose's
-    /// `PaneAdaptedValue.Levitated(…)`).
+    /// scrim; [`LevitatedPaneScrim`](crate::layout::LevitatedPaneScrim) is the default one), resizable by
+    /// `drag_to_resize_state` (`None`: not resizable; see
+    /// [`remember_drag_to_resize_state`](crate::layout::remember_drag_to_resize_state)) (Compose's
+    /// `PaneAdaptedValue.Levitated(…)`; 1.4 added the state, its old two-argument constructor is hidden there).
     ///
-    /// Kotlin: `PaneAdaptedValue.Levitated(alignment: Alignment, scrim: (@Composable () -> Unit)? = null)`
-    pub fn levitated(alignment: Alignment, scrim: PaneScrim) -> PaneAdaptedValue {
-        PaneAdaptedValue::Levitated { alignment, scrim }
+    /// Kotlin: `PaneAdaptedValue.Levitated(alignment: Alignment, scrim: (@Composable () -> Unit)? = null, dragToResizeState: DragToResizeState? = null)`
+    pub fn levitated(
+        alignment: Alignment,
+        scrim: PaneScrim,
+        drag_to_resize_state: Option<DragToResizeState>,
+    ) -> PaneAdaptedValue {
+        PaneAdaptedValue::Levitated { alignment, scrim, drag_to_resize_state }
     }
 
     /// The pane it is reflowed under, if reflowed (Compose's internal `Reflowed.reflowUnder`).
@@ -86,6 +100,14 @@ impl PaneAdaptedValue {
         }
     }
 
+    /// The drag-to-resize state of a levitated pane (Compose's internal `Levitated.dragToResizeState`).
+    pub(crate) fn levitated_drag_to_resize_state(&self) -> Option<&DragToResizeState> {
+        match self {
+            PaneAdaptedValue::Levitated { drag_to_resize_state, .. } => drag_to_resize_state.as_ref(),
+            _ => None,
+        }
+    }
+
     /// The alignment of a levitated pane (Compose's internal `Levitated.alignment`).
     pub(crate) fn levitated_alignment(&self) -> Option<Alignment> {
         match self {
@@ -96,7 +118,7 @@ impl PaneAdaptedValue {
 }
 
 /// Kotlin's `equals`: the simple values by identity, reflowed ones by their target, levitated ones by their
-/// alignment and scrim (the scrim by identity).
+/// alignment, scrim and drag-to-resize state (the scrim and the state by identity).
 impl PartialEq for PaneAdaptedValue {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -104,9 +126,9 @@ impl PartialEq for PaneAdaptedValue {
             (PaneAdaptedValue::Hidden, PaneAdaptedValue::Hidden) => true,
             (PaneAdaptedValue::Reflowed { reflow_under: a }, PaneAdaptedValue::Reflowed { reflow_under: b }) => a == b,
             (
-                PaneAdaptedValue::Levitated { alignment: a, scrim: s },
-                PaneAdaptedValue::Levitated { alignment: b, scrim: t },
-            ) => a == b && scrim_eq(s, t),
+                PaneAdaptedValue::Levitated { alignment: a, scrim: s, drag_to_resize_state: d },
+                PaneAdaptedValue::Levitated { alignment: b, scrim: t, drag_to_resize_state: e },
+            ) => a == b && scrim_eq(s, t) && drag_to_resize_eq(d, e),
             _ => false,
         }
     }
@@ -119,7 +141,8 @@ impl fmt::Display for PaneAdaptedValue {
             PaneAdaptedValue::Expanded => f.write_str("PaneAdaptedValue[Expanded]"),
             PaneAdaptedValue::Hidden => f.write_str("PaneAdaptedValue[Hidden]"),
             PaneAdaptedValue::Reflowed { reflow_under } => write!(f, "PaneAdaptedValue[Reflowed to {reflow_under}]"),
-            PaneAdaptedValue::Levitated { alignment, scrim } => {
+            // (Compose's toString leaves the drag-to-resize state out)
+            PaneAdaptedValue::Levitated { alignment, scrim, .. } => {
                 write!(f, "PaneAdaptedValue[Levitated with {alignment:?} and scrim={}]", scrim_text(scrim))
             }
         }
@@ -148,9 +171,9 @@ pub enum AdaptStrategy {
     /// [`AdaptStrategy::reflow`]).
     Reflow { reflow_under: DynPaneScaffoldRole },
     /// Levitated with `alignment` (over the other panes, like a pop-up or a sheet) when it is the current
-    /// destination, hidden otherwise; `scrim` blocks the panes under it (Compose's class `AdaptStrategy.Levitate`;
-    /// make it with [`AdaptStrategy::levitate`]).
-    Levitate { alignment: Alignment, scrim: PaneScrim },
+    /// destination, hidden otherwise; `scrim` blocks the panes under it; `drag_to_resize_state` makes it resizable
+    /// (Compose's class `AdaptStrategy.Levitate`; make it with [`AdaptStrategy::levitate`]).
+    Levitate { alignment: Alignment, scrim: PaneScrim, drag_to_resize_state: Option<DragToResizeState> },
 }
 
 impl AdaptStrategy {
@@ -159,9 +182,18 @@ impl AdaptStrategy {
         AdaptStrategy::Reflow { reflow_under: reflow_under.into() }
     }
 
-    /// Kotlin: `AdaptStrategy.Levitate(alignment: Alignment = Alignment.Center, scrim: (@Composable () -> Unit)? = null)`
-    pub fn levitate(alignment: Alignment, scrim: PaneScrim) -> AdaptStrategy {
-        AdaptStrategy::Levitate { alignment, scrim }
+    /// Levitating with `alignment`, `scrim` blocking the panes under it (`None`: none), resizable by
+    /// `drag_to_resize_state` (`None`: not resizable; the pane's [`AnimatedPane`](crate::layout::ThreePaneScaffoldPaneScope::AnimatedPane)
+    /// shows its `drag_to_resize_handle` then) (Compose's `AdaptStrategy.Levitate(…)`; 1.4 added the state, its old
+    /// two-argument constructor is hidden there).
+    ///
+    /// Kotlin: `AdaptStrategy.Levitate(alignment: Alignment = Alignment.Center, scrim: (@Composable () -> Unit)? = null, dragToResizeState: DragToResizeState? = null)`
+    pub fn levitate(
+        alignment: Alignment,
+        scrim: PaneScrim,
+        drag_to_resize_state: Option<DragToResizeState>,
+    ) -> AdaptStrategy {
+        AdaptStrategy::Levitate { alignment, scrim, drag_to_resize_state }
     }
 
     /// The adapted value (Compose's deprecated `adapt()`: always hidden).
@@ -195,16 +227,17 @@ impl AdaptStrategy {
     }
 }
 
-/// Kotlin's `equals`: Hide by identity, Reflow by its target, Levitate by its alignment and scrim (by identity).
+/// Kotlin's `equals`: Hide by identity, Reflow by its target, Levitate by its alignment, scrim and drag-to-resize
+/// state (those two by identity).
 impl PartialEq for AdaptStrategy {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (AdaptStrategy::Hide, AdaptStrategy::Hide) => true,
             (AdaptStrategy::Reflow { reflow_under: a }, AdaptStrategy::Reflow { reflow_under: b }) => a == b,
             (
-                AdaptStrategy::Levitate { alignment: a, scrim: s },
-                AdaptStrategy::Levitate { alignment: b, scrim: t },
-            ) => a == b && scrim_eq(s, t),
+                AdaptStrategy::Levitate { alignment: a, scrim: s, drag_to_resize_state: d },
+                AdaptStrategy::Levitate { alignment: b, scrim: t, drag_to_resize_state: e },
+            ) => a == b && scrim_eq(s, t) && drag_to_resize_eq(d, e),
             _ => false,
         }
     }
@@ -216,7 +249,8 @@ impl fmt::Display for AdaptStrategy {
         match self {
             AdaptStrategy::Hide => f.write_str("AdaptStrategy[Hide]"),
             AdaptStrategy::Reflow { reflow_under } => write!(f, "AdaptStrategy[Reflow to {reflow_under}]"),
-            AdaptStrategy::Levitate { alignment, scrim } => {
+            // (Compose's toString leaves the drag-to-resize state out)
+            AdaptStrategy::Levitate { alignment, scrim, .. } => {
                 write!(f, "AdaptStrategy[Levitate, alignment={alignment:?}, scrim={}]", scrim_text(scrim))
             }
         }

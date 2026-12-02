@@ -25,8 +25,8 @@ use kompoz_runtime::{
     mutable_confined_state_of, mutable_state_of, named, named_args, remember, remember_keyed,
 };
 use kompoz_ui::Modifier;
-use kompoz_ui::layout::{GraphicsLayerScope, LayoutCoordinates, MeasureScope};
-use kompoz_ui::platform::{LocalDensity, LocalWindowInfo};
+use kompoz_ui::layout::{GraphicsLayerScope, LayoutCoordinates};
+use kompoz_ui::platform::{LocalDensity, LocalLayoutDirection, LocalWindowInfo};
 use kompoz_ui::window::PopupPositionProvider;
 use std::cell::RefCell;
 use std::fmt;
@@ -75,12 +75,13 @@ mod sealed {
     }
 }
 
-/// The scope a tooltip's content is in (Compose's sealed interface `TooltipScope`): what its caret is drawn by, the
-/// anchor's coordinates and the position provider. (Compose's `Modifier.drawCaret` is hidden, kept for binary
-/// compatibility only.)
+/// The scope a tooltip's content is in (Compose's sealed interface `TooltipScope`): the anchor's coordinates and
+/// the position provider. (Compose's `Modifier.drawCaret` and, since 1.6, `MeasureScope.obtainAnchorBounds` are
+/// hidden, kept for binary compatibility only.)
 pub trait TooltipScope: sealed::Sealed {
-    /// The anchor's coordinates, to point a caret at it (Compose's `MeasureScope.obtainAnchorBounds`).
-    fn obtain_anchor_bounds(&self, scope: &MeasureScope) -> Option<LayoutCoordinates>;
+    /// The anchor's coordinates, to point a caret at it (Compose's `obtainAnchorBounds`, no longer a
+    /// `MeasureScope`'s in 1.6: read where the tooltip is laid out, a value that changes often).
+    fn obtain_anchor_bounds(&self) -> Option<LayoutCoordinates>;
 
     /// The position provider the tooltip is placed by, to point a caret at the anchor (Compose's
     /// `obtainPositionProvider`).
@@ -109,7 +110,7 @@ impl sealed::Sealed for TooltipScopeImpl {
 }
 
 impl TooltipScope for TooltipScopeImpl {
-    fn obtain_anchor_bounds(&self, _scope: &MeasureScope) -> Option<LayoutCoordinates> {
+    fn obtain_anchor_bounds(&self) -> Option<LayoutCoordinates> {
         (self.get_anchor_bounds)()
     }
 
@@ -513,18 +514,16 @@ impl TooltipPositionProviderImpl {
 
         // Tooltip prefers to be to the left of the anchor
         let mut x = anchor_bounds.left - (popup_content_size.width + self.tooltip_anchor_spacing);
-
         if x < 0 {
             // Flip the tooltip to be on the right if it collides with the left side of the screen
-            let x_correction = (anchor_bounds.right + self.tooltip_anchor_spacing + popup_content_size.width
-                - window_size.width)
-                .max(0);
-            x = anchor_bounds.right + self.tooltip_anchor_spacing - x_correction;
+            x = anchor_bounds.right + self.tooltip_anchor_spacing;
         }
+        // (1.6: kept in the window both ways, where it went off the screen's other side)
+        let x = keep_in(x, popup_content_size.width, window_size.width);
 
         // We vertically center the tooltip with the anchor
         let y = (anchor_bounds.top + anchor_bounds.bottom - popup_content_size.height) / 2;
-        IntOffset::new(x, y)
+        IntOffset::new(x, keep_in(y, popup_content_size.height, window_size.height))
     }
 
     fn right_positioning(
@@ -538,38 +537,15 @@ impl TooltipPositionProviderImpl {
 
         // Tooltip prefers to be to the right of the anchor
         let mut x = anchor_bounds.right + self.tooltip_anchor_spacing;
-
         if x + popup_content_size.width > window_size.width {
             // Flip the tooltip to be on the left if it collides with the right side of the screen
-            x = (anchor_bounds.left - (popup_content_size.width + self.tooltip_anchor_spacing)).max(0);
+            x = anchor_bounds.left - (popup_content_size.width + self.tooltip_anchor_spacing);
         }
+        let x = keep_in(x, popup_content_size.width, window_size.width);
 
         // We vertically center the tooltip with the anchor
         let y = (anchor_bounds.top + anchor_bounds.bottom - popup_content_size.height) / 2;
-        IntOffset::new(x, y)
-    }
-
-    /// Centered across, else start or end aligned at the window's sides.
-    fn horizontally_centered_x(
-        &self,
-        anchor_bounds: IntRect,
-        popup_content_size: IntSize,
-        window_size: IntSize,
-    ) -> i32 {
-        // Horizontal alignment preference: middle -> start -> end
-
-        // Tooltip prefers to be center aligned horizontally.
-        let mut x = anchor_bounds.left + (anchor_bounds.width() - popup_content_size.width) / 2;
-
-        if x < 0 {
-            // Make tooltip start aligned if colliding with the left side of the screen
-            let x_correction = (anchor_bounds.left + popup_content_size.width - window_size.width).max(0);
-            x = anchor_bounds.left - x_correction;
-        } else if x + popup_content_size.width > window_size.width {
-            // Make tooltip end aligned if colliding with the right side of the screen
-            x = (anchor_bounds.right - popup_content_size.width).max(0);
-        }
-        x
+        IntOffset::new(x, keep_in(y, popup_content_size.height, window_size.height))
     }
 
     fn above_positioning(
@@ -578,7 +554,9 @@ impl TooltipPositionProviderImpl {
         popup_content_size: IntSize,
         window_size: IntSize,
     ) -> IntOffset {
-        let x = self.horizontally_centered_x(anchor_bounds, popup_content_size, window_size);
+        // Tooltip prefers to be center aligned horizontally, kept in the window.
+        let x = anchor_bounds.left + (anchor_bounds.width() - popup_content_size.width) / 2;
+        let x = keep_in(x, popup_content_size.width, window_size.width);
 
         // Vertical preference: above -> below. Tooltip prefers to be above the anchor, but if this causes the
         // tooltip to overlap with the anchor then we place it below the anchor
@@ -586,7 +564,7 @@ impl TooltipPositionProviderImpl {
         if y < 0 {
             y = anchor_bounds.bottom + self.tooltip_anchor_spacing;
         }
-        IntOffset::new(x, y)
+        IntOffset::new(x, keep_in(y, popup_content_size.height, window_size.height))
     }
 
     fn below_positioning(
@@ -595,7 +573,8 @@ impl TooltipPositionProviderImpl {
         popup_content_size: IntSize,
         window_size: IntSize,
     ) -> IntOffset {
-        let x = self.horizontally_centered_x(anchor_bounds, popup_content_size, window_size);
+        let x = anchor_bounds.left + (anchor_bounds.width() - popup_content_size.width) / 2;
+        let x = keep_in(x, popup_content_size.width, window_size.width);
 
         // Vertical preference: below -> above. Tooltip prefers to be below the anchor, but if this causes the
         // tooltip to overlap with the anchor then we place it above the anchor
@@ -603,7 +582,7 @@ impl TooltipPositionProviderImpl {
         if y + popup_content_size.height > window_size.height {
             y = anchor_bounds.top - popup_content_size.height - self.tooltip_anchor_spacing;
         }
-        IntOffset::new(x, y)
+        IntOffset::new(x, keep_in(y, popup_content_size.height, window_size.height))
     }
 
     fn start_positioning(
@@ -633,6 +612,12 @@ impl TooltipPositionProviderImpl {
             self.left_positioning(anchor_bounds, popup_content_size, window_size)
         }
     }
+}
+
+/// Kotlin's `value.coerceIn(0, maxOf(0, space - size))`: a tooltip of `size` kept in `space` (at its start where it
+/// is bigger).
+fn keep_in(value: i32, size: i32, space: i32) -> i32 {
+    value.clamp(0, (space - size).max(0))
 }
 
 impl PopupPositionProvider for TooltipPositionProviderImpl {
@@ -774,6 +759,25 @@ pub fn TooltipBox(
     );
 }
 
+/// A plain tooltip that says `tooltip_text` as it shows (Compose's internal `TooltipScope.PlainTooltipInternal`,
+/// new in 1.6, of the icon buttons' tooltips of the pickers, the snackbar, the button group's overflow, the app
+/// bars and the sheet's drag handle): a [`PlainTooltip`](TooltipScopeComposables::PlainTooltip) whose pane is titled
+/// `tooltip_text` and is an assertive live region, `modifier` after that; its other parameters are
+/// [`PlainTooltip`](TooltipScopeComposables::PlainTooltip)'s defaults, which none of Compose's callers changes.
+#[track_caller]
+pub(crate) fn PlainTooltipInternal(
+    scope: &DynTooltipScope,
+    tooltip_text: String,
+    modifier: Modifier,
+    content: impl Fn() + 'static,
+) {
+    let semantics = Modifier.semantics(move |s| {
+        s.set_live_region(kompoz_ui::semantics::LiveRegionMode::Assertive);
+        s.set_pane_title(tooltip_text.clone());
+    });
+    named_args!(scope.PlainTooltip(modifier = semantics.then(modifier), content = content));
+}
+
 /// A tooltip's scope as the trait object its content is given (what [`TooltipScopeComposables`] is implemented
 /// for).
 pub type DynTooltipScope<'a> = dyn TooltipScope + 'a;
@@ -809,15 +813,15 @@ impl<'a> DynTooltipScope<'a> {
             let (tooltip_shape, tooltip_modifier): (Arc<dyn Shape>, Modifier) = match caret_shape {
                 Some(caret_shape) => {
                     let transformation_matrix = remember(|| mutable_state_of(Matrix::new()));
-                    let density = LocalDensity.current();
+                    let layout_direction = LocalLayoutDirection.current();
                     let window_container_size = LocalWindowInfo.current().container_size();
                     let tooltip_modifier = layout_caret(
                         Modifier,
                         transformation_matrix.clone(),
-                        density,
                         window_container_size,
                         self.anchor_bounds_getter(),
                         self.obtain_position_provider(),
+                        layout_direction,
                     )
                     .then(modifier);
                     let tooltip_shape =
@@ -886,15 +890,15 @@ impl<'a> DynTooltipScope<'a> {
             let (tooltip_shape, tooltip_modifier): (Arc<dyn Shape>, Modifier) = match caret_shape {
                 Some(caret_shape) => {
                     let transformation_matrix = remember(|| mutable_state_of(Matrix::new()));
-                    let density = LocalDensity.current();
+                    let layout_direction = LocalLayoutDirection.current();
                     let window_container_size = LocalWindowInfo.current().container_size();
                     let tooltip_modifier = layout_caret(
                         Modifier,
                         transformation_matrix.clone(),
-                        density,
                         window_container_size,
                         self.anchor_bounds_getter(),
                         self.obtain_position_provider(),
+                        layout_direction,
                     )
                     .then(modifier);
                     let tooltip_shape =
@@ -1151,120 +1155,78 @@ pub(crate) fn caret_x(tooltip_width: f32, screen_width_px: i32, anchor_bounds: R
     }
 }
 
-/// The caret's place and turn, as the tooltip is measured (Compose's private `Modifier.layoutCaret`): from the
-/// anchor's bounds in the window and where the position provider (its type when it is the tooltip's own) puts the
-/// tooltip, the matrix taking the caret's shape (pointing down from its top middle) to the tooltip's side facing
-/// the anchor.
+/// The caret's place and turn (Compose's private `Modifier.layoutCaret`, on `onLayoutRectChanged(throttleMillis = 0,
+/// debounceMillis = 0)` since 1.6 — told at once each time the tooltip is placed —: here on `on_globally_positioned`,
+/// which is told then too, its coordinates' `position_on_screen` in the same space as the anchor's (a popup's
+/// `RelativeLayoutBounds` are of the popup's own window): from where the tooltip is on the screen against its
+/// anchor — below it or not, to its right or not — and the position provider's type when it is the tooltip's own,
+/// the matrix taking the caret's shape (pointing down from its top middle) to the tooltip's side facing the anchor.
+/// Nothing while the anchor isn't attached.
 fn layout_caret(
     modifier: Modifier,
     transformation_matrix: MutableState<Matrix>,
-    density: Density,
     window_container_size: IntSize,
     get_anchor_layout_coordinates: Rc<dyn Fn() -> Option<LayoutCoordinates>>,
     position_provider: Rc<dyn PopupPositionProvider>,
+    layout_direction: LayoutDirection,
 ) -> Modifier {
-    modifier.layout(move |scope, measurable, constraints| {
-        let placeable = measurable.measure(constraints);
-        let width = placeable.width();
-        let height = placeable.height();
-        let window_container_width_in_px = window_container_size.width;
-        let window_container_height_in_px = window_container_size.height;
-        let tooltip_width = width as f32;
-        let tooltip_height = height as f32;
-        let anchor_layout_coordinates = get_anchor_layout_coordinates();
+    // (Compose spells the side cases out for each of the four and each layout direction: the same either way)
+    let _ = layout_direction;
+    modifier.on_globally_positioned(move |bounds: &LayoutCoordinates| {
+        let Some(anchor_coordinates) = get_anchor_layout_coordinates() else { return };
+        if !anchor_coordinates.is_attached() {
+            return;
+        }
+        let tooltip_screen_pos = bounds.position_on_screen();
+        let anchor_screen_pos = anchor_coordinates.position_on_screen();
+        let tooltip_width = bounds.size().width as f32;
+        let tooltip_height = bounds.size().height as f32;
+        let anchor_size = anchor_coordinates.size();
+        let anchor_bounds =
+            Rect::from_offset_size(anchor_screen_pos, Size::new(anchor_size.width as f32, anchor_size.height as f32));
+        let screen_width_px = window_container_size.width;
+        let is_below = tooltip_screen_pos.y > anchor_screen_pos.y;
+        let is_to_the_right = tooltip_screen_pos.x > anchor_screen_pos.x;
 
-        if let Some(anchor_layout_coordinates) = anchor_layout_coordinates {
-            let screen_width_px = window_container_width_in_px;
-            let tooltip_anchor_spacing = density.round_to_px(SpacingBetweenTooltipAndAnchor) as f32;
-            let anchor_bounds = anchor_layout_coordinates.bounds_in_window();
-            let anchor_top = anchor_bounds.top;
-            let anchor_bottom = anchor_bounds.bottom;
-            let anchor_right = anchor_bounds.right;
-            let anchor_left = anchor_bounds.left;
-            let window_width = window_container_width_in_px as f32;
-            let window_height = window_container_height_in_px as f32;
-            // (Kotlin's `positionProvider is TooltipPositionProviderImpl`: its type, else None)
-            let provider: &dyn std::any::Any = &*position_provider;
-            let r#type = provider.downcast_ref::<TooltipPositionProviderImpl>().map(|p| p.r#type);
-            let above_or_below_y = || {
-                if anchor_top - tooltip_height - tooltip_anchor_spacing < 0.0 { 0.0 } else { tooltip_height }
-            };
-            let caret_y = match r#type {
-                Some(
-                    TooltipAnchorPosition::Left
+        // (Kotlin's `positionProvider is TooltipPositionProviderImpl`: its type, else None)
+        let provider: &dyn std::any::Any = &*position_provider;
+        let r#type = provider.downcast_ref::<TooltipPositionProviderImpl>().map(|p| p.r#type);
+        let beside = matches!(
+            r#type,
+            Some(
+                TooltipAnchorPosition::Left
                     | TooltipAnchorPosition::Right
                     | TooltipAnchorPosition::Start
-                    | TooltipAnchorPosition::End,
-                ) => tooltip_height / 2.0,
-                Some(TooltipAnchorPosition::Above) => above_or_below_y(),
-                Some(TooltipAnchorPosition::Below) => {
-                    if anchor_bottom + tooltip_height + tooltip_anchor_spacing > window_height {
-                        tooltip_height
-                    } else {
-                        0.0
-                    }
-                }
-                // (another positioning, or a custom position provider: treated as the above one)
-                _ => above_or_below_y(),
-            };
+                    | TooltipAnchorPosition::End
+            )
+        );
+        let caret_y = if beside {
+            tooltip_height / 2.0
+        } else if is_below {
+            0.0
+        } else {
+            tooltip_height
+        };
+        // A tooltip beside the anchor: its caret at the side facing the anchor — where the tooltip is, not where it
+        // was meant to be, as it may have flipped.
+        let position = if beside {
+            Offset::new(if is_to_the_right { 0.0 } else { tooltip_width }, caret_y)
+        } else {
+            Offset::new(caret_x(tooltip_width, screen_width_px, anchor_bounds), caret_y)
+        };
 
-            // Whether a tooltip to the left of the anchor flips to its right, one to its right to its left.
-            let left_flips = anchor_left - tooltip_anchor_spacing - tooltip_width < 0.0;
-            let right_flips = anchor_right + tooltip_anchor_spacing + tooltip_width > window_width;
-            let ltr = scope.layout_direction() == LayoutDirection::Ltr;
-            // The caret's x for a tooltip at the left (true) or right of the anchor.
-            let side_caret_x = |left: bool| {
-                if left {
-                    // We are placing the tooltip to the right of the anchor
-                    if left_flips { 0.0 } else { tooltip_width }
-                } else if right_flips {
-                    // We are placing the tooltip to the left of the anchor
-                    tooltip_width
-                } else {
-                    0.0
-                }
-            };
-            let position = match r#type {
-                Some(TooltipAnchorPosition::Left) => Offset::new(side_caret_x(true), caret_y),
-                Some(TooltipAnchorPosition::Right) => Offset::new(side_caret_x(false), caret_y),
-                Some(TooltipAnchorPosition::Start) => Offset::new(side_caret_x(ltr), caret_y),
-                Some(TooltipAnchorPosition::End) => Offset::new(side_caret_x(!ltr), caret_y),
-                _ => Offset::new(caret_x(tooltip_width, screen_width_px, anchor_bounds), caret_y),
-            };
+        // Translate matrix to position
+        let mut matrix = Matrix::new();
+        matrix.translate(position.x, position.y, 0.0);
 
-            // Translate matrix to position
-            let mut matrix = Matrix::new();
-            matrix.translate(position.x, position.y, 0.0);
-
-            // We rotate matrix depending on positioning of the tooltip. Need to rotate it about the z axis by 90
-            // degrees: one at the left of the anchor (or flipped to its right) points right (left).
-            let side_rotation = |left: bool| {
-                if left {
-                    // Tooltip is being placed to the right of the anchor
-                    if left_flips { 90.0 } else { -90.0 }
-                } else if right_flips {
-                    // Tooltip is being placed to the left of the anchor
-                    -90.0
-                } else {
-                    90.0
-                }
-            };
-            match r#type {
-                Some(TooltipAnchorPosition::Left) => matrix.rotate_z(side_rotation(true)),
-                Some(TooltipAnchorPosition::Right) => matrix.rotate_z(side_rotation(false)),
-                Some(TooltipAnchorPosition::Start) => matrix.rotate_z(side_rotation(ltr)),
-                Some(TooltipAnchorPosition::End) => matrix.rotate_z(side_rotation(!ltr)),
-                _ => {
-                    if caret_y == 0.0 {
-                        // caret needs to be placed above tooltip
-                        // Need to rotate it about the x axis by 180 degrees
-                        matrix.rotate_x(180.0);
-                    }
-                }
-            }
-            transformation_matrix.set(matrix);
+        // We rotate the caret depending on where the tooltip is: a tooltip to the right of the anchor points left
+        // (90 degrees about z), one to its left points right (-90); one below it points up (180 about x).
+        if beside {
+            matrix.rotate_z(if is_to_the_right { 90.0 } else { -90.0 });
+        } else if is_below {
+            matrix.rotate_x(180.0);
         }
-        scope.layout(width, height, move |p| p.place(&placeable, 0, 0))
+        transformation_matrix.set(matrix);
     })
 }
 

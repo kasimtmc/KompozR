@@ -20,7 +20,7 @@ use crate::surface::Surface;
 use crate::text::Text;
 use crate::tokens::{ScrimTokens, SheetBottomTokens};
 use crate::tooltip::{
-    TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, TooltipScopeComposables, remember_tooltip_state,
+    PlainTooltipInternal, TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, remember_tooltip_state,
 };
 use kompoz_animation::{AnimationSpec, FastOutSlowInEasing, FiniteAnimationSpec, TweenSpec, animate, snap, tween};
 use kompoz_coroutines::{CoroutineScope, Flow, remember_coroutine_scope};
@@ -1231,7 +1231,7 @@ fn DragHandleImpl(modifier: Modifier, width: Dp, height: Dp, shape: Option<Arc<d
 
 /// The drag handle in its tooltip, centered in the sheet's width (Compose's internal `DragHandleWithTooltip`):
 /// `content` in a [`TooltipBox`](crate::TooltipBox) of `modifier` above it, its plain tooltip the drag handle's
-/// description.
+/// description (said as it shows: 1.6's `PlainTooltipInternal`).
 #[kompozable]
 pub(crate) fn DragHandleWithTooltip(modifier: Modifier, content: impl Fn() + 'static) {
     let drag_handle_description = get_string(Strings::BottomSheetDragHandleDescription);
@@ -1246,8 +1246,9 @@ pub(crate) fn DragHandleWithTooltip(modifier: Modifier, content: impl Fn() + 'st
                 modifier = modifier.clone(),
                 position_provider = TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
                 tooltip = move |s: &dyn TooltipScope| {
+                    // (1.6's PlainTooltipInternal: the description said as the tooltip shows)
                     let text = description.clone();
-                    s.PlainTooltip(content = move || Text(text.clone()));
+                    PlainTooltipInternal(s, description.clone(), Modifier, move || Text(text.clone()));
                 },
                 state = remember_tooltip_state(),
                 content = move || content(),

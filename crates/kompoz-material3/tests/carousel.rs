@@ -1,7 +1,8 @@
 //! Material's carousels as Compose's material3 has them (package `androidx.compose.material3.carousel`): the C++
 //! Kompoz's carousel tests by name (kompoz_tests.cpp; M15's values where the C++ differed, said where), Compose's
 //! behaviour (the state and its saver, animated and immediate scrolls, the flings, the item scope's masks and draw
-//! info, multi-aspect carousels of lazy rows and grids) and all M15 CarouselSamples. The keyline math (arrangements,
+//! info, 1.6's parallax scroll effect of lazy rows and grids, 1.6's defaults and z order) and all 1.6
+//! CarouselSamples. The keyline math (arrangements,
 //! keyline lists, strategies, snap offsets) is checked by the crate's unit tests (src/carousel/tests.rs), as
 //! Compose's own KeylineListTest and StrategyTest check its internals.
 
@@ -44,15 +45,16 @@ tests!(
     carousels_tell_accessibility_they_are_carousels,
     remember_mask_shape_follows_the_items_mask,
     carousels_mirror_right_to_left,
-    multi_aspect_carousels_mask_and_move_lazy_row_items,
-    multi_aspect_carousels_mask_lazy_grid_items,
-    // M15's CarouselSamples
+    parallax_scroll_effect_masks_and_moves_lazy_row_items,
+    parallax_scroll_effect_masks_lazy_grid_items,
+    carousel_items_in_front_the_nearer_the_current_one,
+    // 1.6's CarouselSamples
     horizontal_multi_browse_carousel_sample,
     horizontal_uncontained_carousel_sample,
     horizontal_centered_hero_carousel_sample,
     fading_horizontal_multi_browse_carousel_sample,
     carousel_with_show_all_button_sample,
-    multi_aspect_carousel_lazy_row_sample,
+    multi_aspect_carousel_row_sample,
 );
 
 const TouchSlop: f32 = 8.0;
@@ -239,7 +241,7 @@ fn centered_hero_carousel_keeps_a_large_item_between_two_small_ones() {
             HorizontalCenteredHeroCarousel(
                 state,
                 modifier = Modifier.fill_max_width().height(200.dp()),
-                max_item_width = cp.get(),
+                preferred_item_width = cp.get(),
                 item_spacing = 8.dp(),
                 content = seen_item("h", k.clone()),
             );
@@ -657,125 +659,168 @@ fn carousels_mirror_right_to_left() {
     assert!(near(first.right, 400.0), "{first:?}");
 }
 
-/// A multi-aspect carousel of a lazy row: items keep their sizes; one leaving the start is masked from its start and
-/// its content moved towards the end (up to its size × its mask intensity: ⅓ to ½ for aspect ratios from 1 to 16:9,
-/// ¼ to ⅓ from 9:16 to 1), one entering at the end masked from its end and moved towards the start; the draw infos
-/// say so, and the clip, the parallax and the border follow.
-fn multi_aspect_carousels_mask_and_move_lazy_row_items() {
-    let (list, infos): (Slot<LazyListState>, Rc<RefCell<Vec<MultiAspectCarouselItemDrawInfo>>>) =
-        (slot(), Default::default());
+/// 1.6's parallax scroll effect on a lazy row (in place of the multi-aspect carousel scope it removed): items keep
+/// their sizes; one leaving the start is masked from its start and its content moved towards the end (up to its
+/// size × its mask intensity: ⅓ to ½ for aspect ratios from 1 to 16:9, ¼ to ⅓ from 9:16 to 1, over a distance of
+/// its size), one entering at the end masked from its end and moved towards the start; the state's item infos say
+/// so, and the clip, the parallax and the border (drawn as the item draws, along the masked shape) follow.
+fn parallax_scroll_effect_masks_and_moves_lazy_row_items() {
+    let (list, effect): (Slot<LazyListState>, Slot<Rc<dyn CarouselParallaxScrollEffectState>>) = (slot(), slot());
     let scope: Slot<CoroutineScope> = slot();
-    let (l, inf, s) = (list.clone(), infos.clone(), scope.clone());
+    let composed = Rc::new(std::cell::Cell::new(0));
+    let (l, e, s, c) = (list.clone(), effect.clone(), scope.clone(), composed.clone());
     let widths = [300.0f32, 200.0, 100.0, 300.0];
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
-            let (l, inf, s) = (l.clone(), inf.clone(), s.clone());
-            MultiAspectCarouselScope(move |carousel: &MultiAspectCarouselScope| {
-                let state = remember_lazy_list_state();
-                *l.borrow_mut() = Some(state.clone());
-                *s.borrow_mut() = Some(remember_coroutine_scope());
-                let (carousel, inf) = (carousel.clone(), inf.clone());
-                LazyRow(
-                    state = state.clone(),
-                    horizontal_arrangement = Arrangement::spaced_by(8.dp()),
-                    modifier = Modifier.fill_max_width().height(200.dp()),
-                    content = move |this: &mut LazyListScope| {
-                        let (carousel, state, inf) = (carousel.clone(), state.clone(), inf.clone());
-                        this.items(
-                            4,
-                            item_content = move |i| {
-                                let draw_info = remember(|| MultiAspectCarouselItemDrawInfo(i, state.clone()));
-                                if i < 2 {
-                                    let mut v = inf.borrow_mut();
-                                    if v.len() <= i as usize {
-                                        v.push(draw_info.clone());
-                                    }
-                                }
-                                let shape: Arc<dyn Shape> = Arc::new(RoundedCornerShape(16.dp()));
-                                let m = carousel.mask_border(
-                                    Modifier.width(widths[i as usize].dp()).height(200.dp()),
-                                    BorderStroke(2.dp(), Color::Red),
-                                    shape.clone(),
-                                    draw_info.clone(),
-                                );
-                                let m = carousel.mask_clip(m, shape, draw_info);
-                                Box(modifier = m.background(Color::Blue).test_tag(format!("ma{i}")));
-                            },
-                        );
-                    },
-                );
-            });
+            let state = remember_lazy_list_state();
+            let s2 = state.clone();
+            let effect_state = remember_keyed(state.clone(), move || CarouselParallaxScrollEffectState(s2.clone()));
+            *l.borrow_mut() = Some(state.clone());
+            *e.borrow_mut() = Some(effect_state.clone());
+            *s.borrow_mut() = Some(remember_coroutine_scope());
+            let c = c.clone();
+            LazyRow(
+                state = state.clone(),
+                horizontal_arrangement = Arrangement::spaced_by(8.dp()),
+                modifier = Modifier.fill_max_width().height(200.dp()),
+                content = move |this: &mut LazyListScope| {
+                    let (effect_state, c) = (effect_state.clone(), c.clone());
+                    this.items(
+                        4,
+                        item_content = move |i| {
+                            c.set(c.get() + 1);
+                            let shape: Arc<dyn Shape> = Arc::new(RoundedCornerShape(16.dp()));
+                            let m = named_args!(
+                                Modifier
+                                    .width(widths[i as usize].dp())
+                                    .height(200.dp())
+                                    .carousel_parallax_scroll_effect(
+                                        i,
+                                        effect_state.clone(),
+                                        shape,
+                                        border = Some(BorderStroke(2.dp(), Color::Red)),
+                                    )
+                            );
+                            Box(modifier = m.background(Color::Blue).test_tag(format!("ma{i}")));
+                        },
+                    );
+                },
+            );
         }),
         IntSize::new(400, 800),
     );
     rule.wait_for_idle();
-    let (first, second) = (infos.borrow()[0].clone(), infos.borrow()[1].clone());
-    // At rest: the first in full; the second entering at the end (308 + 200 past 400: 108 out).
-    assert!(first.index() == 0 && first.is_horizontal() && near(first.size(), 300.0) && near(first.parallax(), 0.0));
-    let intensity = 1.0 / 3.0 + (1.5 - 1.0) / (16.0 / 9.0 - 1.0) * (1.0 / 2.0 - 1.0 / 3.0);
-    assert!(near(first.min_size(), 300.0 * (1.0 - intensity)) && near(first.max_size(), 300.0), "{first:?}");
-    assert!(near(second.mask_start(), 0.0) && near(second.mask_end(), 200.0 - 150.0 * 108.0 / 200.0), "{second:?}");
-    assert!(near(second.parallax(), -50.0 * 108.0 / 200.0), "{second:?}");
-    // Scrolled 150 along: the first half out at the start.
+    let effect = get(&effect);
+    assert_eq!(effect.orientation(), Orientation::Horizontal);
+    // At rest: the first in full; the second (200 × 200: ¼ intensity) entering at the end (308 + 200 past 400: 108
+    // out, 0.54 of its size).
+    assert_eq!(effect.calculate_item_info(0), CarouselParallaxScrollEffectItemInfo::new(0.0, 300.0, 0.0, 0.0));
+    let second = effect.calculate_item_info(1);
+    assert!(near(second.mask_start, 0.0) && near(second.mask_end, 200.0 - 150.0 * 0.54), "{second:?}");
+    assert!(near(second.parallax, -50.0 * 0.54) && near(second.mask_progress, 0.54), "{second:?}");
+    // Out of view: nothing.
+    assert_eq!(effect.calculate_item_info(3), CarouselParallaxScrollEffectItemInfo::new(0.0, 0.0, 0.0, 0.0));
+    // Scrolled 150 along: the first half out at the start; drawn again, not composed again.
+    let before = composed.get();
     launch(&scope, named_args!(get(&list).scroll_to_item(0, scroll_offset = 150)));
     rule.wait_for_idle();
+    let intensity = 1.0 / 3.0 + (1.5 - 1.0) / (16.0 / 9.0 - 1.0) * (1.0 / 2.0 - 1.0 / 3.0);
+    let first = effect.calculate_item_info(0);
     let mask_start = 300.0 * (1.0 - intensity) * 0.5;
-    assert!(near(first.mask_start(), mask_start) && near(first.mask_end(), 300.0), "{first:?}");
-    assert!(near(first.size(), 300.0 - mask_start) && near(first.parallax(), 300.0 * intensity * 0.5), "{first:?}");
+    assert!(near(first.mask_start, mask_start) && near(first.mask_end, 300.0), "{first:?}");
+    assert!(near(first.size(), 300.0 - mask_start) && near(first.parallax, 300.0 * intensity * 0.5), "{first:?}");
+    assert_eq!(first.mask_progress, 0.5);
     let canvas = rule.draw();
     let clipped = canvas.clip_shapes.iter().any(|k| near(k.bounds.width(), 300.0 - mask_start));
     let moved = canvas.translations.iter().any(|t| near(t.x, 300.0 * intensity * 0.5));
-    let bordered = canvas.image_destinations.iter().any(|d| near_by(d.width(), 300.0 - mask_start, 2.0));
+    // (the border, foundation's border drawing of a generic outline: a red ring along the masked shape, not moved)
+    let bordered = canvas.paths.iter().zip(&canvas.path_colors).any(|(b, c)| {
+        *c == Color::Red && near_by(b.width(), 300.0 - mask_start, 1.0) && near_by(b.left, -150.0 + mask_start, 1.0)
+    });
     assert!(clipped && moved && bordered, "{clipped} {moved} {bordered}");
-    // Equal by what they say now; their Debug as Compose's toString.
-    assert_eq!(first, first.clone());
+    // (only the third, scrolled into view, composed: the others' masks and parallax change without composing)
+    assert_eq!(composed.get(), before + 1, "the items aren't composed again by a scroll");
+    // Equal by their four values; their Debug as Compose's toString.
+    assert_eq!(first, CarouselParallaxScrollEffectItemInfo::new(first.mask_start, 300.0, first.parallax, 0.5));
     assert_ne!(first, second);
-    assert!(format!("{first:?}").starts_with("MultiAspectCarouselItemDrawInfoImpl(size="));
+    assert!(format!("{first:?}").starts_with("CarouselParallaxScrollEffectItemInfo(maskStart="));
 }
 
-/// A multi-aspect carousel of a lazy grid: its main axis the grid's (vertical here), an item leaving the top masked
-/// from its top; an item out of view says nothing (0).
-fn multi_aspect_carousels_mask_lazy_grid_items() {
-    let (grid, info, far): (
-        Slot<LazyGridState>,
-        Slot<MultiAspectCarouselItemDrawInfo>,
-        Slot<MultiAspectCarouselItemDrawInfo>,
-    ) = (slot(), slot(), slot());
+/// The parallax scroll effect's state of a lazy grid: its main axis the grid's (vertical here), an item's cross size
+/// its own, an item leaving the top masked from its top; an item out of view says nothing (0).
+fn parallax_scroll_effect_masks_lazy_grid_items() {
+    let (grid, effect): (Slot<LazyGridState>, Slot<Rc<dyn CarouselParallaxScrollEffectState>>) = (slot(), slot());
     let scope: Slot<CoroutineScope> = slot();
-    let (g, inf, fr, s) = (grid.clone(), info.clone(), far.clone(), scope.clone());
+    let (g, e, s) = (grid.clone(), effect.clone(), scope.clone());
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
-            let (g, inf, fr, s) = (g.clone(), inf.clone(), fr.clone(), s.clone());
-            MultiAspectCarouselScope(move |_: &MultiAspectCarouselScope| {
-                let state = remember_lazy_grid_state();
-                *g.borrow_mut() = Some(state.clone());
-                *s.borrow_mut() = Some(remember_coroutine_scope());
-                *inf.borrow_mut() = Some(GridMultiAspectCarouselItemDrawInfo(0, state.clone()));
-                *fr.borrow_mut() = Some(GridMultiAspectCarouselItemDrawInfo(40, state.clone()));
-                LazyVerticalGrid(
-                    GridCells::Fixed(2),
-                    state = state,
-                    modifier = Modifier.size_wh(400.dp(), 400.dp()),
-                    content = |this: &mut LazyGridScope| {
-                        this.items(50, item_content = |_| Box(modifier = Modifier.height(100.dp())));
-                    },
-                );
-            });
+            let state = remember_lazy_grid_state();
+            *g.borrow_mut() = Some(state.clone());
+            *s.borrow_mut() = Some(remember_coroutine_scope());
+            let s2 = state.clone();
+            *e.borrow_mut() =
+                Some(remember_keyed(state.clone(), move || GridCarouselParallaxScrollEffectState(s2.clone())));
+            LazyVerticalGrid(
+                GridCells::Fixed(2),
+                state = state,
+                modifier = Modifier.size_wh(400.dp(), 400.dp()),
+                content = |this: &mut LazyGridScope| {
+                    this.items(50, item_content = |_| Box(modifier = Modifier.height(100.dp())));
+                },
+            );
         }),
         IntSize::new(400, 800),
     );
     rule.wait_for_idle();
-    let (first, far) = (get(&info), get(&far));
-    assert!(!first.is_horizontal() && near(first.max_size(), 100.0) && near(first.mask_end(), 100.0));
-    assert!(near(far.size(), 0.0) && near(far.min_size(), 0.0) && near(far.parallax(), 0.0));
+    let effect = get(&effect);
+    assert_eq!(effect.orientation(), Orientation::Vertical);
+    assert_eq!(effect.calculate_item_info(0), CarouselParallaxScrollEffectItemInfo::new(0.0, 100.0, 0.0, 0.0));
+    assert_eq!(effect.calculate_item_info(40).size(), 0.0);
     launch(&scope, named_args!(get(&grid).scroll_to_item(0, scroll_offset = 50)));
     rule.wait_for_idle();
     // (100 along, 200 across: under 9:16, a quarter intensity: masked up to 75, moved up to 25, when out by its
     // height; half out here)
-    assert!(near(first.mask_start(), 37.5) && near(first.parallax(), 12.5), "{first:?}");
+    let first = effect.calculate_item_info(0);
+    assert!(near(first.mask_start, 37.5) && near(first.parallax, 12.5), "{first:?}");
 }
 
-// ---- M15's CarouselSamples.kt ---------------------------------------------------------------------------------------
+/// 1.6's z order of carousel items: the nearer the current item, the more in front (the current at 1, its
+/// neighbours at ½, then ⅓: M15 put the first item behind all and the others by their index), drawn after those
+/// behind them; the defaults' spacing and padding none.
+fn carousel_items_in_front_the_nearer_the_current_one() {
+    assert_eq!(CarouselDefaults::ItemSpacing, Dp(0.0));
+    assert_eq!(CarouselDefaults::ContentPadding(), PaddingValues::all(Dp(0.0)));
+    let carousel: Slot<CarouselState> = slot();
+    let scope: Slot<CoroutineScope> = slot();
+    let (c, s) = (carousel.clone(), scope.clone());
+    let colors = [Color::Red, Color::Green, Color::Blue, Color::Yellow, Color::Cyan];
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let state = remember_carousel_state(item_count = || 5);
+            *c.borrow_mut() = Some(state.clone());
+            *s.borrow_mut() = Some(remember_coroutine_scope());
+            HorizontalCenteredHeroCarousel(
+                state,
+                modifier = Modifier.fill_max_width().height(200.dp()),
+                content = move |_: &CarouselItemScope, i: i32| {
+                    Box(modifier = Modifier.fill_max_size().background(colors[i as usize]));
+                },
+            );
+        }),
+        IntSize::new(400, 800),
+    );
+    rule.wait_for_idle();
+    launch(&scope, get(&carousel).scroll_to_item(2));
+    rule.wait_for_idle();
+    // Drawn back to front: the farthest from item 2 first, item 2 last.
+    let canvas = rule.draw();
+    let order: Vec<usize> = canvas.rect_colors.iter().filter_map(|c| colors.iter().position(|k| k == c)).collect();
+    let last = |i: usize| order.iter().rposition(|&k| k == i);
+    assert_eq!(order.last(), Some(&2), "{order:?}");
+    assert!(last(1) > last(0) && last(3) > last(4) && last(1).is_some() && last(3).is_some(), "{order:?}");
+}
+
+// ---- 1.6's CarouselSamples.kt ---------------------------------------------------------------------------------------
 // Their images are Android resources (`painterResource(R.drawable.carousel_image_N)`, `stringResource(…)`): KompozR's
 // (Compose Multiplatform's) here, tests/composeResources' `Res` (its images 3:2 ones of a color of their own, as the
 // samples' photos are images the items crop; its descriptions "Carousel image N"). Their local `data class
@@ -1011,7 +1056,7 @@ fn FadingHorizontalMultiBrowseCarouselSample() {
 #[kompozable]
 fn CarouselWithShowAllButtonSample() {
     let items = sample_items();
-    let show_all_items = remember(|| mutable_state_of(false));
+    let show_all_items = remember_saveable(|| mutable_state_of(false));
     let s = show_all_items.clone();
     BackHandler(enabled = show_all_items.get(), on_back = move || s.set(false));
     if show_all_items.get() {
@@ -1084,39 +1129,36 @@ fn CarouselWithShowAllButtonSample() {
 }
 
 #[kompozable]
-fn MultiAspectCarouselLazyRowSample() {
+fn MultiAspectCarouselRowSample() {
     let sizes = [305.dp(), 205.dp(), 275.dp(), 350.dp(), 100.dp()];
     let items: Vec<(CarouselItem, Dp)> = sample_items().into_iter().zip(sizes).collect();
-    MultiAspectCarouselScope(move |carousel: &MultiAspectCarouselScope| {
-        let state = remember_lazy_list_state();
-        let (items, carousel) = (items.clone(), carousel.clone());
-        LazyRow(
-            state = state.clone(),
-            content_padding = PaddingValues::all(16.dp()),
-            horizontal_arrangement = Arrangement::spaced_by(8.dp()),
-            modifier = Modifier.fill_max_width().height(221.dp()),
-            content = move |this: &mut LazyListScope| {
-                let (items, carousel, state) = (items.clone(), carousel.clone(), state.clone());
-                this.items_indexed(
-                    items,
-                    item_content = move |i: i32, (item, main_axis_size): &(CarouselItem, Dp)| {
-                        let state = state.clone();
-                        let draw_info = remember(move || MultiAspectCarouselItemDrawInfo(i, state));
-                        Image(
-                            painter = painter_resource(item.image_res_id.clone()),
-                            content_description = Some(string_resource(item.content_description_res_id.clone())),
-                            modifier = carousel.mask_clip(
-                                Modifier.width(*main_axis_size).height(205.dp()),
-                                extra_large(),
-                                draw_info,
-                            ),
-                            content_scale = ContentScale::Crop,
-                        );
-                    },
-                );
-            },
-        );
-    });
+    let state = remember_lazy_list_state();
+    let s = state.clone();
+    let effect_state = remember_keyed(state.clone(), move || CarouselParallaxScrollEffectState(s.clone()));
+    LazyRow(
+        state = state.clone(),
+        content_padding = PaddingValues::all(16.dp()),
+        horizontal_arrangement = Arrangement::spaced_by(8.dp()),
+        modifier = Modifier.fill_max_width().height(221.dp()),
+        content = move |this: &mut LazyListScope| {
+            let (items, effect_state) = (items.clone(), effect_state.clone());
+            this.items_indexed(
+                items,
+                item_content = move |i: i32, (item, main_axis_size): &(CarouselItem, Dp)| {
+                    Image(
+                        painter = painter_resource(item.image_res_id.clone()),
+                        content_description = Some(string_resource(item.content_description_res_id.clone())),
+                        modifier = Modifier.width(*main_axis_size).height(205.dp()).carousel_parallax_scroll_effect(
+                            i,
+                            effect_state.clone(),
+                            extra_large(),
+                        ),
+                        content_scale = ContentScale::Crop,
+                    );
+                },
+            );
+        },
+    );
 }
 
 /// HorizontalMultiBrowseCarouselSample: its images masked from 16 dp in, tapping one glides it into focus.
@@ -1200,12 +1242,11 @@ fn carousel_with_show_all_button_sample() {
     rule.on_node_with_text("Show all").assert_exists();
 }
 
-/// MultiAspectCarouselLazyRowSample: images of their own widths; the one entering at the end masked.
-fn multi_aspect_carousel_lazy_row_sample() {
-    let rule = KompozTestRule::with_viewport(
-        kompozable_lambda!(|| MultiAspectCarouselLazyRowSample()),
-        IntSize::new(412, 800),
-    );
+/// MultiAspectCarouselRowSample (1.6's, of the parallax scroll effect): images of their own widths; the one entering
+/// at the end masked.
+fn multi_aspect_carousel_row_sample() {
+    let rule =
+        KompozTestRule::with_viewport(kompozable_lambda!(|| MultiAspectCarouselRowSample()), IntSize::new(412, 800));
     rule.wait_for_idle();
     let (first, second) = (description_bounds(&rule, 1), description_bounds(&rule, 2));
     assert!(near(first.width(), 305.0) && near(second.width(), 205.0) && near(second.left, 16.0 + 305.0 + 8.0));

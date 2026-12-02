@@ -1,4 +1,4 @@
-//! Material's app bars in Kotlin's syntax: material3 1.5's AppBarSamples from `.kt` files (kompoz_file!) — the top app
+//! Material's app bars in Kotlin's syntax: material3 1.6's AppBarSamples from `.kt` files (kompoz_file!) — the top app
 //! bars and their scroll behaviors, the bottom app bars, AppBarRow and AppBarColumn — and the C++ Kompoz's app bar tests
 //! written as a Compose user writes them, each composed and used as a user does. Density 1: dp are px.
 
@@ -13,13 +13,14 @@ use kompoz::test::KompozTestRule;
 // (top app bars: the drags' pointers, the samples' imports of what the generated code names — TooltipBox's position
 // provider, nestedScroll's connection —, a counter of compositions)
 use kompoz::ui::input::PointerType;
+use kompoz::ui::semantics::LiveRegionMode;
 use std::cell::Cell;
 use std::rc::Rc;
 
 // ==== top app bars ===============================================================================================
 // The C++ Kompoz's top app bar tests (kompoz_tests.cpp; kompozable_tests.cpp has no source for them) written as a
-// Compose user writes them, checked as crates/kompoz-material3/tests/top_app_bars.rs checks them (M15's values; the
-// differences from the C++'s said there), and M15's top-bar AppBarSamples (kt/top_app_bars.kt).
+// Compose user writes them, checked as crates/kompoz-material3/tests/top_app_bars.rs checks them (Compose's values; the
+// differences from the C++'s said there), and material3 1.6's top-bar AppBarSamples (kt/top_app_bars.kt).
 
 fn top_near(a: f32, b: f32) -> bool {
     (a - b).abs() <= 0.5
@@ -521,8 +522,8 @@ fn simple_center_aligned_top_app_bar() {
     top_small_sample(&rule, "Centered TopAppBar", true, &["Add to favorites"]);
 }
 
-fn simple_center_aligned_top_app_bar_with_subtitle() {
-    let rule = KompozTestRule::new(SimpleCenterAlignedTopAppBarWithSubtitle);
+fn simple_top_app_bar_with_subtitle_and_center_aligned() {
+    let rule = KompozTestRule::new(SimpleTopAppBarWithSubtitleAndCenterAligned);
     top_small_sample(&rule, "Simple TopAppBar", true, &["Add to favorites"]);
     assert!((top_text(&rule, "Subtitle").center().x - 200.0).abs() <= 1.0);
     top_scroll_up(&rule, 300.0);
@@ -583,20 +584,40 @@ fn exit_until_collapsed_medium_top_app_bar() {
     top_two_rows_sample(&KompozTestRule::new(ExitUntilCollapsedMediumTopAppBar), "Medium TopAppBar", 112.0, false);
 }
 
-fn exit_until_collapsed_center_aligned_medium_flexible_top_app_bar() {
-    let rule = KompozTestRule::new(ExitUntilCollapsedCenterAlignedMediumFlexibleTopAppBar);
-    assert!((top_text(&rule, "Subtitle").center().x - 200.0).abs() <= 1.0);
-    top_two_rows_sample(&rule, "Medium TopAppBar", 136.0, true);
+fn exit_until_collapsed_medium_flexible_top_app_bar() {
+    let rule = KompozTestRule::new(ExitUntilCollapsedMediumFlexibleTopAppBar);
+    assert!(top_near(top_text(&rule, "Subtitle").left, 16.0));
+    top_two_rows_sample(&rule, "Medium TopAppBar", 136.0, false);
+}
+
+/// A centered flexible sample (1.6's, no scroll behavior): `expanded` tall, title and subtitle centered, staying as
+/// the list scrolls.
+fn top_centered_flexible_sample(rule: &KompozTestRule, title: &str, expanded: f32) {
+    assert!(top_near(top_bar(rule).0.height(), expanded), "{:?}", top_bar(rule));
+    let (t, subtitle) = (top_text(rule, title), top_text(rule, "Subtitle"));
+    assert!((t.center().x - 200.0).abs() <= 1.0 && (subtitle.center().x - 200.0).abs() <= 1.0, "{t:?}");
+    top_scroll_up(rule, 300.0);
+    assert!(top_near(top_bar(rule).0.height(), expanded), "{:?}", top_bar(rule));
+}
+
+fn medium_flexible_top_app_bar_with_subtitle_and_center_aligned() {
+    let rule = KompozTestRule::new(MediumFlexibleTopAppBarWithSubtitleAndCenterAligned);
+    top_centered_flexible_sample(&rule, "Medium TopAppBar", 136.0);
 }
 
 fn exit_until_collapsed_large_top_app_bar() {
     top_two_rows_sample(&KompozTestRule::new(ExitUntilCollapsedLargeTopAppBar), "Large TopAppBar", 152.0, false);
 }
 
-fn exit_until_collapsed_center_aligned_large_flexible_top_app_bar() {
-    let rule = KompozTestRule::new(ExitUntilCollapsedCenterAlignedLargeFlexibleTopAppBar);
-    assert!((top_text(&rule, "Subtitle").center().x - 200.0).abs() <= 1.0);
-    top_two_rows_sample(&rule, "Large TopAppBar", 152.0, true);
+fn exit_until_collapsed_large_flexible_top_app_bar() {
+    let rule = KompozTestRule::new(ExitUntilCollapsedLargeFlexibleTopAppBar);
+    assert!(top_near(top_text(&rule, "Subtitle").left, 16.0));
+    top_two_rows_sample(&rule, "Large TopAppBar", 152.0, false);
+}
+
+fn large_flexible_top_app_bar_with_subtitle_and_center_aligned() {
+    let rule = KompozTestRule::new(LargeFlexibleTopAppBarWithSubtitleAndCenterAligned);
+    top_centered_flexible_sample(&rule, "Large TopAppBar", 152.0);
 }
 
 fn custom_two_rows_top_app_bar() {
@@ -614,7 +635,7 @@ fn custom_two_rows_top_app_bar() {
 // ==== bottom app bars, AppBarRow, AppBarColumn ===================================================================
 // The C++ Kompoz's bottom app bar, AppBarRow and AppBarColumn tests (kompoz_tests.cpp; kompozable_tests.cpp has no
 // source for them) written as a Compose user writes them, checked as crates/kompoz-material3/tests/bottom_app_bars.rs
-// checks them (M15's values; the differences from the C++'s said there), and M15's bottom-bar AppBarSamples
+// checks them (Compose's values; the differences from the C++'s said there), and 1.6's bottom-bar AppBarSamples
 // (kt/bottom_app_bars.kt).
 
 fn bottom_near(a: f32, b: f32) -> bool {
@@ -1026,26 +1047,28 @@ fn main() {
         ("center_aligned_top_app_bar_mirrors_right_to_left", center_aligned_top_app_bar_mirrors_right_to_left),
         // (the generator's)
         ("top_app_bar_actions_are_in_a_row_scope", top_app_bar_actions_are_in_a_row_scope),
-        // (M15's samples)
+        // (1.6's samples)
         ("simple_top_app_bar", simple_top_app_bar),
         ("simple_top_app_bar_with_adaptive_actions", simple_top_app_bar_with_adaptive_actions),
         ("simple_top_app_bar_with_subtitle", simple_top_app_bar_with_subtitle),
         ("simple_center_aligned_top_app_bar", simple_center_aligned_top_app_bar),
-        ("simple_center_aligned_top_app_bar_with_subtitle", simple_center_aligned_top_app_bar_with_subtitle),
+        ("simple_top_app_bar_with_subtitle_and_center_aligned", simple_top_app_bar_with_subtitle_and_center_aligned),
         ("pinned_top_app_bar", pinned_top_app_bar),
         ("pinned_top_app_bar_with_pre_scrolled_lazy_column", pinned_top_app_bar_with_pre_scrolled_lazy_column),
         ("pinned_top_app_bar_with_reversed_lazy_grid", pinned_top_app_bar_with_reversed_lazy_grid),
         ("enter_always_top_app_bar", enter_always_top_app_bar),
         ("enter_always_top_app_bar_with_reverse_scrolling", enter_always_top_app_bar_with_reverse_scrolling),
         ("exit_until_collapsed_medium_top_app_bar", exit_until_collapsed_medium_top_app_bar),
+        ("exit_until_collapsed_medium_flexible_top_app_bar", exit_until_collapsed_medium_flexible_top_app_bar),
         (
-            "exit_until_collapsed_center_aligned_medium_flexible_top_app_bar",
-            exit_until_collapsed_center_aligned_medium_flexible_top_app_bar,
+            "medium_flexible_top_app_bar_with_subtitle_and_center_aligned",
+            medium_flexible_top_app_bar_with_subtitle_and_center_aligned,
         ),
         ("exit_until_collapsed_large_top_app_bar", exit_until_collapsed_large_top_app_bar),
+        ("exit_until_collapsed_large_flexible_top_app_bar", exit_until_collapsed_large_flexible_top_app_bar),
         (
-            "exit_until_collapsed_center_aligned_large_flexible_top_app_bar",
-            exit_until_collapsed_center_aligned_large_flexible_top_app_bar,
+            "large_flexible_top_app_bar_with_subtitle_and_center_aligned",
+            large_flexible_top_app_bar_with_subtitle_and_center_aligned,
         ),
         ("custom_two_rows_top_app_bar", custom_two_rows_top_app_bar),
         // ==== bottom app bars ====
@@ -1060,7 +1083,7 @@ fn main() {
             "bottom_app_bars_spread_out_and_leave_as_the_content_scrolls_on",
             bottom_app_bars_spread_out_and_leave_as_the_content_scrolls_on,
         ),
-        // (M15's samples)
+        // (1.6's samples)
         ("simple_bottom_app_bar", simple_bottom_app_bar),
         ("bottom_app_bar_with_fab", bottom_app_bar_with_fab),
         ("exit_always_bottom_app_bar", exit_always_bottom_app_bar),

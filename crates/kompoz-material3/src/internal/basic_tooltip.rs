@@ -8,6 +8,7 @@
 
 use super::accessibility_service_state_provider::remember_accessibility_service_state;
 use super::child_parent_semantics::ChildParentSemanticsModifiers;
+use crate::internal::keyboard_util::is_tab;
 use crate::tooltip::TooltipState;
 use kompoz_animation::{MutableTransitionState, MutatePriority, MutatorMutex};
 use kompoz_coroutines::{
@@ -312,8 +313,8 @@ fn anchor_semantics(
 }
 
 /// The keyboard: the anchor focused shows the tooltip (with the highest priority), unfocused dismisses it; Escape
-/// dismisses a tooltip shown; Tab from the anchor of a tooltip with an action moves into it (Compose's private
-/// `Modifier.keyboardBehavior`).
+/// dismisses a tooltip shown; Tab (without Shift: 1.6 takes KeyboardUtil's test) from the anchor of a tooltip with
+/// an action moves into it (Compose's private `Modifier.keyboardBehavior`).
 #[allow(clippy::too_many_arguments)]
 fn keyboard_behavior(
     modifier: Modifier,
@@ -556,11 +557,6 @@ fn remember_touch_exploration_or_switch_access_service_state() -> State<bool> {
         listen_to_switch_access_state = true,
         listen_to_voice_access_state = false,
     )
-}
-
-/// Compose's private `KeyEvent.isTab`.
-fn is_tab(event: &KeyEvent) -> bool {
-    event.r#type == KeyEventType::KeyDown && event.key == Key::Tab
 }
 
 /// Compose's private `KeyEvent.isEscape`.

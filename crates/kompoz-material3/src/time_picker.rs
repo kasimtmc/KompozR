@@ -2653,7 +2653,7 @@ fn period_toggle_button_shapes() -> ToggleButtonShapes {
 /// accessibility as `checked`, in the middle of a 48 dp box (the minimum interactive size 48 dp inside).
 #[kompozable]
 fn SideControlItem(checked: bool, on_click: Rc<dyn Fn()>, colors: TimeInputColors, content: impl Fn() + 'static) {
-    let toggle_button_colors = named_args!(ToggleButtonDefaults.toggle_button_colors(
+    let toggle_button_colors = named_args!(ToggleButtonDefaults.colors(
         container_color = colors.period_selector_container_color,
         content_color = colors.period_selector_content_color,
         checked_container_color = colors.period_selector_selected_container_color,
@@ -2698,7 +2698,7 @@ fn ToggleItem(
     content: impl Fn() + 'static,
 ) {
     if use_updated_toggle(&shapes) {
-        let toggle_button_colors = named_args!(ToggleButtonDefaults.toggle_button_colors(
+        let toggle_button_colors = named_args!(ToggleButtonDefaults.colors(
             container_color = colors.period_selector_container_color,
             content_color = colors.period_selector_content_color,
             checked_container_color = colors.period_selector_selected_container_color,
@@ -3609,7 +3609,7 @@ impl TransformInput for TimeInputTransformation {
 }
 
 /// Whether `c` is a decimal digit of any script (Kotlin's `Char.isDigit()`: Unicode's `Nd`).
-fn is_kotlin_digit(c: char) -> bool {
+pub(crate) fn is_kotlin_digit(c: char) -> bool {
     kotlin_digit_value(c).is_some()
 }
 
@@ -3639,17 +3639,17 @@ fn kotlin_to_int_or_null(text: &str) -> Option<i32> {
 }
 
 /// `text`'s length in UTF-16 units (Kotlin's `String.length`).
-fn utf16_len(text: &str) -> usize {
+pub(crate) fn utf16_len(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
 /// A byte offset into `text` as an index in UTF-16 units (Kotlin's string indices).
-fn utf16_index(text: &str, byte_offset: usize) -> usize {
+pub(crate) fn utf16_index(text: &str, byte_offset: usize) -> usize {
     text.get(..byte_offset.min(text.len())).map_or(0, utf16_len)
 }
 
 /// The byte offset of a UTF-16 index into `text` (its end past it).
-fn byte_offset(text: &str, utf16_index: usize) -> usize {
+pub(crate) fn byte_offset(text: &str, utf16_index: usize) -> usize {
     let mut units = 0;
     for (offset, c) in text.char_indices() {
         if units >= utf16_index {

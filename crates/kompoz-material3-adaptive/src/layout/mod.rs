@@ -1,5 +1,5 @@
-//! Compose's `androidx.compose.material3.adaptive.layout` (adaptive-layout 1.2.0, Compose for desktop's actuals):
-//! the three-pane scaffolds and what they lay out by.
+//! Compose's `androidx.compose.material3.adaptive.layout` (adaptive-layout 1.4.0-alpha03, Compose for desktop's
+//! actuals): the three-pane scaffolds and what they lay out by.
 
 // (WP8 helper: the layout's internals — texts, delegable semantics, remember helpers)
 mod animate_bounds_modifier;
@@ -28,18 +28,20 @@ mod three_pane_scaffold_scope;
 mod three_pane_scaffold_state;
 mod three_pane_scaffold_value;
 
+pub use drag_to_resize_state::{DockedEdge, DragToResizeState, remember_drag_to_resize_state};
 pub use levitated_pane_scrim::{LevitatedPaneScrim, LevitatedPaneScrimDefaults};
 pub use list_detail_pane_scaffold::{
     ListDetailPaneScaffold, ListDetailPaneScaffoldDefaults, ListDetailPaneScaffoldRole, StateListDetailPaneScaffold,
     StateSupportingPaneScaffold, SupportingPaneScaffold, SupportingPaneScaffoldDefaults, SupportingPaneScaffoldRole,
 };
-pub use pane::{AnimatedPaneOverride, AnimatedPaneOverrideScope, AnimatedPaneScope, LocalAnimatedPaneOverride};
+pub use pane::AnimatedPaneScope;
 pub use pane_adapted_value::{AdaptStrategy, PaneAdaptedValue, PaneScrim, ThreePaneScaffoldAdaptStrategies};
 pub use pane_expansion_state::{
     PaneExpansionAnchor, PaneExpansionAnchorOffset, PaneExpansionAnchorOffsetDirection, PaneExpansionState,
     PaneExpansionStateKey, PaneExpansionStateKeyProvider, remember_pane_expansion_state,
     remember_pane_expansion_state_of_key_provider,
 };
+pub use pane_margins::PaneMargins;
 pub use pane_motion::{
     PaneMotion, PaneMotionData, PaneMotionDefaults, PaneMotionType, PaneScaffoldMotionDataProvider,
     PaneScaffoldMotionDataProviderExt,
@@ -54,10 +56,7 @@ pub use pane_scaffold_directive::{
 };
 pub use pane_scaffold_role::{DynPaneScaffoldRole, PaneScaffoldRole, ThreePaneScaffoldRole};
 pub use three_pane_motion::ThreePaneMotion;
-pub use three_pane_scaffold::{
-    LocalThreePaneScaffoldOverride, ThreePaneDragHandle, ThreePanePane, ThreePaneScaffoldOverride,
-    ThreePaneScaffoldOverrideScope,
-};
+pub use three_pane_scaffold::{ThreePaneDragHandle, ThreePanePane};
 pub use three_pane_scaffold_scope::{ThreePaneScaffoldPaneScope, ThreePaneScaffoldScope};
 pub use three_pane_scaffold_state::{MutableThreePaneScaffoldState, ThreePaneScaffoldState};
 pub use three_pane_scaffold_value::{

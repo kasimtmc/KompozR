@@ -1,7 +1,7 @@
 //! A three-pane scaffold's value and orders, as Compose's adaptive-layout ThreePaneScaffoldValue.kt,
 //! PaneScaffoldValue.kt, PaneScaffoldHorizontalOrder.kt, ThreePaneScaffoldHorizontalOrder.kt and
-//! ThreePaneScaffoldDestinationItem.kt (1.2.0): [`ThreePaneScaffoldValue`] (each pane's adapted value) and how it is
-//! calculated from the directive, the strategies and the destinations ([`calculate_three_pane_scaffold_value`]),
+//! ThreePaneScaffoldDestinationItem.kt (1.4.0-alpha03): [`ThreePaneScaffoldValue`] (each pane's adapted value) and how
+//! it is calculated from the directive, the strategies and the destinations ([`calculate_three_pane_scaffold_value`]),
 //! [`ThreePaneScaffoldHorizontalOrder`], [`ThreePaneScaffoldDestinationItem`].
 
 use super::pane_adapted_value::{AdaptStrategy, PaneAdaptedValue, ThreePaneScaffoldAdaptStrategies};
@@ -376,9 +376,13 @@ pub(crate) fn calculate_three_pane_scaffold_value_of_panes(
 
     // Only levitate a pane when it is the current destination
     if let Some(pane) = current_destination
-        && let AdaptStrategy::Levitate { alignment, scrim } = adapt_strategies.get(pane)
+        && let AdaptStrategy::Levitate { alignment, scrim, drag_to_resize_state } = adapt_strategies.get(pane)
     {
-        values[index(pane)] = Some(PaneAdaptedValue::Levitated { alignment: alignment.clone(), scrim: scrim.clone() });
+        values[index(pane)] = Some(PaneAdaptedValue::Levitated {
+            alignment: alignment.clone(),
+            scrim: scrim.clone(),
+            drag_to_resize_state: drag_to_resize_state.clone(),
+        });
     }
 
     // (forEachPaneByPriority: the history from the most recent, then the panes by priority)

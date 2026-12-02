@@ -1,8 +1,8 @@
-//! Material's top app bars as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's tests by name
-//! (kompoz_tests.cpp; M15's values and API where the C++ differed, said at each), Compose's behaviour (the state, its
-//! fractions and saver; the scroll behaviors' connections, their remembering, the lazy-list and scroll-state forms,
-//! the deprecated reversed one; the bar's drags and settling; the colors and their copy; the overrides; the
-//! defaults), and the top-bar samples of M15's AppBarSamples.kt, each checked as used. Density 1: dp are px; the viewport is 400 × 800 unless said.
+//! Material's top app bars as Compose's material3 (1.6.0-alpha01) has them: the C++ Kompoz's tests by name
+//! (kompoz_tests.cpp; Compose's values and API where the C++ differed, said at each), Compose's behaviour (the state,
+//! its fractions and saver; the scroll behaviors' connections, their remembering, 1.6's scrollable-state forms, the
+//! deprecated reversed and closure ones; the bar's drags and settling; the colors and their copy; the defaults), and
+//! the top-bar samples of 1.6's AppBarSamples.kt, each checked as used. Density 1: dp are px; the viewport is 400 × 800 unless said.
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
 
@@ -24,6 +24,7 @@ use kompoz_test::{KompozTestRule, RecordingCanvas, has_text};
 use kompoz_text::{FontWeight, TextOverflow, TextStyle};
 use kompoz_ui::input::{NestedScrollSource, PointerType};
 use kompoz_ui::platform::LocalLayoutDirection;
+use kompoz_ui::semantics::LiveRegionMode;
 use kompoz_ui::tooling::preview::LoremIpsum;
 use kompoz_ui::unit::Velocity;
 use kompoz_ui::*;
@@ -45,27 +46,30 @@ tests!(
     // (Compose's behaviour)
     top_app_bar_state_keeps_its_offsets_in_their_limits_and_is_saved,
     the_scroll_behaviors_move_their_state_by_what_the_content_scrolls,
-    behaviors_of_a_list_or_a_scroll_know_whether_it_is_at_its_start,
+    behaviors_of_a_scrollable_state_know_whether_it_is_at_its_start,
     the_deprecated_reversed_enter_always_leaves_a_reversed_content_its_scrolls,
     dragging_a_top_app_bar_moves_it_and_it_settles,
     a_two_rows_top_app_bar_takes_its_scrolled_color_and_title_as_it_collapses,
     top_app_bar_colors_copy_and_their_deprecated_forms,
     top_app_bar_defaults_as_compose,
-    // (M15's AppBarSamples)
+    a_top_app_bar_s_title_is_a_traversal_group,
+    // (1.6's AppBarSamples)
     simple_top_app_bar,
     simple_top_app_bar_with_adaptive_actions,
     simple_top_app_bar_with_subtitle,
     simple_center_aligned_top_app_bar,
-    simple_center_aligned_top_app_bar_with_subtitle,
+    simple_top_app_bar_with_subtitle_and_center_aligned,
     pinned_top_app_bar,
     pinned_top_app_bar_with_pre_scrolled_lazy_column,
     pinned_top_app_bar_with_reversed_lazy_grid,
     enter_always_top_app_bar,
     enter_always_top_app_bar_with_reverse_scrolling,
     exit_until_collapsed_medium_top_app_bar,
-    exit_until_collapsed_center_aligned_medium_flexible_top_app_bar,
+    exit_until_collapsed_medium_flexible_top_app_bar,
+    medium_flexible_top_app_bar_with_subtitle_and_center_aligned,
     exit_until_collapsed_large_top_app_bar,
-    exit_until_collapsed_center_aligned_large_flexible_top_app_bar,
+    exit_until_collapsed_large_flexible_top_app_bar,
+    large_flexible_top_app_bar_with_subtitle_and_center_aligned,
     custom_two_rows_top_app_bar,
 );
 
@@ -831,10 +835,15 @@ fn the_scroll_behaviors_move_their_state_by_what_the_content_scrolls() {
             let own = remember(|| TopAppBarState::new(-64.0, 0.0, 0.0));
             let other = remember(|| TopAppBarState::new(-64.0, 0.0, 0.0));
             let state = if other_state.get() { other } else { own };
-            let (c1, c2, c3, s) = (can.clone(), can.clone(), can.clone(), at_start.clone());
-            let pinned = named_args!(TopAppBarDefaults.pinned_scroll_behavior(
+            let (c1, c2, c3, c4, s) = (can.clone(), can.clone(), can.clone(), can.clone(), at_start.clone());
+            let pinned = named_args!(
+                TopAppBarDefaults.pinned_scroll_behavior(state = state.clone(), can_scroll = move || c1.get())
+            );
+            // (1.6: what tells a state whether the content is at its start is the deprecated closure overload or a
+            // scrollable state's; a behavior made without one leaves what another told the state)
+            let told = named_args!(TopAppBarDefaults.enter_always_scroll_behavior_with_content_at_start(
                 state = state,
-                can_scroll = move || c1.get(),
+                can_scroll = move || c4.get(),
                 is_scrolling_content_at_start = move || s.get(),
             ));
             let enter = named_args!(TopAppBarDefaults.enter_always_scroll_behavior(
@@ -845,10 +854,11 @@ fn the_scroll_behaviors_move_their_state_by_what_the_content_scrolls() {
                 state = remember(|| TopAppBarState::new(-64.0, 0.0, 0.0)),
                 can_scroll = move || c3.get(),
             ));
-            *behaviors.borrow_mut() = Some(vec![pinned, enter, exit]);
+            *behaviors.borrow_mut() = Some(vec![pinned, enter, exit, told]);
         }))
     };
     let first = get(&behaviors);
+    assert!(first[3].state() == first[0].state() && !first[3].is_pinned());
     let [pinned, enter, exit] = [first[0].clone(), first[1].clone(), first[2].clone()];
     let source = NestedScrollSource::UserInput;
     let y = |v: f32| at(0.0, v);
@@ -866,7 +876,8 @@ fn the_scroll_behaviors_move_their_state_by_what_the_content_scrolls() {
     drop(p.on_post_fling(Velocity::Zero, Velocity::new(0.0, 100.0))); // a fling down that ended: back at the top
     assert_eq!(pinned.state().content_offset(), 0.0);
     assert_eq!(pinned.state().overlapped_fraction(), 0.0);
-    at_start.set(false); // told the content isn't at its start (a list pre-scrolled): under the bar
+    // told (by the other behavior of its state) the content isn't at its start (a list pre-scrolled): under the bar
+    at_start.set(false);
     assert_eq!(pinned.state().overlapped_fraction(), 1.0);
     at_start.set(true);
     // Entering always: the bar first, either way.
@@ -905,40 +916,53 @@ fn the_scroll_behaviors_move_their_state_by_what_the_content_scrolls() {
     assert!(format!("{:?}", &*second[0]).contains("isPinned=true"));
 }
 
-/// The behaviors made of a lazy list's or a scroll's state tell their state whether the content is at its start: a
-/// list scrolled down (or a reversed scroll at its bottom) is under the bar though no scroll was noted, until it is
-/// back at its start.
-fn behaviors_of_a_list_or_a_scroll_know_whether_it_is_at_its_start() {
+/// The behaviors made of a scrollable state (1.6's `pinnedScrollBehavior(scrollableState)` and
+/// `enterAlwaysScrollBehavior(scrollableState)`, in place of the lazy list and scroll state ones) tell their state
+/// whether the content is at its start by its scroll indicator state's offset: a list scrolled down, a reversed
+/// scroll at its start (its bottom: the indicator's offset from its top) or a reversed grid at its start are under the
+/// bar though no scroll was noted, until their offset is 0; a scrollable state without an indicator state is taken
+/// as at its start.
+fn behaviors_of_a_scrollable_state_know_whether_it_is_at_its_start() {
     let list = LazyListState::new(30, 0);
     let scroll = ScrollState::new(0);
+    let grid = LazyGridState::new(0, 0);
+    let plain = ScrollableState(|delta| delta);
     let behaviors: Slot<Vec<Rc<dyn TopAppBarScrollBehavior>>> = slot();
     let rule = {
-        let (list, scroll, behaviors) = (list.clone(), scroll.clone(), behaviors.clone());
+        let (list, scroll, grid, plain, behaviors) =
+            (list.clone(), scroll.clone(), grid.clone(), plain.clone(), behaviors.clone());
         KompozTestRule::with_viewport(
             kompozable_lambda!(move || {
-                let pinned = TopAppBarDefaults.pinned_scroll_behavior_lazy_list(list.clone());
-                let enter = TopAppBarDefaults.enter_always_scroll_behavior_lazy_list(list.clone());
-                let reversed = named_args!(
-                    TopAppBarDefaults.pinned_scroll_behavior_scroll_state(scroll.clone(), reverse_scrolling = true)
-                );
-                let entering_reversed = named_args!(
-                    TopAppBarDefaults
-                        .enter_always_scroll_behavior_scroll_state(scroll.clone(), reverse_scrolling = true,)
-                );
-                *behaviors.borrow_mut() = Some(vec![pinned, enter, reversed, entering_reversed]);
-                let (list, scroll) = (list.clone(), scroll.clone());
+                let pinned = TopAppBarDefaults.pinned_scroll_behavior_scrollable_state(list.clone());
+                let enter = TopAppBarDefaults.enter_always_scroll_behavior_scrollable_state(list.clone());
+                let reversed = TopAppBarDefaults.pinned_scroll_behavior_scrollable_state(scroll.clone());
+                let entering_reversed = TopAppBarDefaults.enter_always_scroll_behavior_scrollable_state(scroll.clone());
+                let reversed_grid = TopAppBarDefaults.pinned_scroll_behavior_scrollable_state(grid.clone());
+                let without = TopAppBarDefaults.pinned_scroll_behavior_scrollable_state(plain.clone());
+                *behaviors.borrow_mut() =
+                    Some(vec![pinned, enter, reversed, entering_reversed, reversed_grid, without]);
+                let (list, scroll, grid) = (list.clone(), scroll.clone(), grid.clone());
                 Column(
                     content = move || {
                         let list = list.clone();
                         Box(
-                            modifier = Modifier.height(300.dp()),
+                            modifier = Modifier.height(200.dp()),
                             content = move || Rows(list.clone(), PaddingValues::all(Dp(0.0))),
                         );
                         Column(
                             modifier = named_args!(
-                                Modifier.height(300.dp()).vertical_scroll(&scroll, reverse_scrolling = true)
+                                Modifier.height(200.dp()).vertical_scroll(&scroll, reverse_scrolling = true)
                             ),
                             content = || Box(modifier = Modifier.height(2000.dp())),
+                        );
+                        LazyVerticalGrid(
+                            columns = GridCells::Fixed(2),
+                            modifier = Modifier.height(200.dp()),
+                            state = Some(grid.clone()),
+                            reverse_layout = true,
+                            content = |scope: &mut LazyGridScope| {
+                                scope.items(80, |_| kompozable_block!({ Box(modifier = Modifier.height(50.dp())) }));
+                            },
                         );
                     },
                 );
@@ -947,12 +971,13 @@ fn behaviors_of_a_list_or_a_scroll_know_whether_it_is_at_its_start() {
         )
     };
     let overlapped = || get(&behaviors).iter().map(|b| b.state().overlapped_fraction()).collect::<Vec<_>>();
-    // The list scrolled down to its row 30; the reversed scroll at its start, its bottom: both under the bar.
-    assert_eq!(overlapped(), vec![1.0, 1.0, 1.0, 1.0]);
+    // The list scrolled down to its row 30; the reversed scroll and grid at their start, their bottom: under the bar.
+    assert_eq!(overlapped(), vec![1.0, 1.0, 1.0, 1.0, 1.0, 0.0]);
     list.request_scroll_to_item(0);
     scroll.dispatch_raw_delta(scroll.max_value() as f32);
+    grid.request_scroll_to_item(79);
     rule.wait_for_idle();
-    assert_eq!(overlapped(), vec![0.0, 0.0, 0.0, 0.0]);
+    assert_eq!(overlapped(), vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
 }
 
 /// The deprecated entering-always behavior over a reversed content takes nothing of the scrolls before the content
@@ -1188,20 +1213,60 @@ fn top_app_bar_defaults_as_compose() {
     assert!(near(title.left, 10.0 + 16.0) && title.top > 24.0, "{title:?}");
 }
 
-// ---- M15's samples ---------------------------------------------------------------------------------------------
+/// 1.6: a shown title (with its subtitle) is a traversal group of its own, read together; a two-rows bar's hidden
+/// row is still cleared from accessibility.
+fn a_top_app_bar_s_title_is_a_traversal_group() {
+    let rule = KompozTestRule::new(kompozable_lambda!(|| {
+        Column(|| {
+            TopAppBarWithSubtitle(
+                title = || Text("Başlık", modifier = Modifier.test_tag("başlık")),
+                subtitle = || Text("Alt başlık"),
+            );
+            MediumTopAppBar(title = || Text("Orta"));
+        });
+    }));
+    let group_of = |node: &kompoz_ui::semantics::SemanticsNode| {
+        let mut parent = node.parent();
+        while let Some(p) = parent {
+            if p.config().get(kompoz_ui::semantics::SemanticsProperties::IsTraversalGroup) == Some(true) {
+                return Some(p);
+            }
+            parent = p.parent();
+        }
+        None
+    };
+    let title = rule.on_node_with_tag_unmerged("başlık").fetch_semantics_node();
+    let group = group_of(&title).expect("the title's traversal group");
+    let subtitle = named_args!(rule.on_node_with_text("Alt başlık", use_unmerged_tree = true)).fetch_semantics_node();
+    assert_eq!(group_of(&subtitle).map(|g| g.id()), Some(group.id()));
+    // (the medium bar's two rows: the shown one's title found once, the hidden one's cleared)
+    rule.on_all_nodes_with_text("Orta").assert_count_equals(1);
+}
+
+// ---- 1.6's samples ---------------------------------------------------------------------------------------------
 // (as written, in Rust; Kotlin's twins in crates/kompoz/tests/kt/top_app_bars.kt. SimpleTopAppBarWithAdaptiveActions
 // reads material3-adaptive's currentWindowAdaptiveInfo: kompoz-material3-adaptive, a dev-dependency here.)
 
 /// The samples' icon buttons, each in a plain tooltip above it (their `TooltipBox(positionProvider =
-/// TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), tooltip = { PlainTooltip {
-/// Text(tooltip) } }, state = rememberTooltipState()) { IconButton(onClick = { /* doSomething() */ }) { Icon(…) } }`).
+/// TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), tooltip = { PlainTooltip(modifier =
+/// Modifier.semantics { liveRegion = LiveRegionMode.Assertive; paneTitle = tooltip }) { Text(tooltip) } }, state =
+/// rememberTooltipState()) { IconButton(onClick = { /* doSomething() */ }) { Icon(…) } }`: 1.6's samples say the
+/// tooltip as it shows).
 #[kompozable]
 fn TooltipIconButton(tooltip: String, image_vector: ImageVector, content_description: String) {
     TooltipBox(
         position_provider = TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
         tooltip = move |scope: &dyn TooltipScope| {
-            let tooltip = tooltip.clone();
-            scope.PlainTooltip(content = move || Text(tooltip.clone()));
+            let (title, tooltip) = (tooltip.clone(), tooltip.clone());
+            scope.PlainTooltip(
+                modifier = Modifier.semantics(move |s| {
+                    // TODO(b/496338253): Remove this modifier once bug where tooltip text is not announced by a11y
+                    //  screen readers is resolved.
+                    s.set_live_region(LiveRegionMode::Assertive);
+                    s.set_pane_title(title.clone());
+                }),
+                content = move || Text(tooltip.clone()),
+            );
         },
         state = remember_tooltip_state(),
         content = move || {
@@ -1231,19 +1296,41 @@ fn FavoriteButton() {
     TooltipIconButton("Add to favorites".into(), Icons::Filled::Favorite(), "Add to favorites".into());
 }
 
+/// The centered flexible samples' navigation icon, without a tooltip (`IconButton(onClick = { /* doSomething() */ })
+/// { Icon(imageVector = Icons.Filled.Menu, contentDescription = "Menu") }`).
+#[kompozable]
+fn PlainMenuButton() {
+    IconButton(
+        on_click = || { /* doSomething() */ },
+        content = || VectorIcon(image_vector = Icons::Filled::Menu(), content_description = Some("Menu".into())),
+    );
+}
+
+/// The centered flexible samples' action, without a tooltip.
+#[kompozable]
+fn PlainFavoriteButton() {
+    IconButton(
+        on_click = || { /* doSomething() */ },
+        content = || {
+            VectorIcon(image_vector = Icons::Filled::Favorite(), content_description = Some("Add to favorites".into()))
+        },
+    );
+}
+
 /// The samples' `Text(…, maxLines = 1, overflow = TextOverflow.Ellipsis)` titles.
 #[kompozable]
 fn OneLine(text: &'static str) {
     Text(text, max_lines = 1, overflow = TextOverflow::Ellipsis);
 }
 
-/// The samples' content: `LazyColumn(contentPadding = innerPadding, verticalArrangement = Arrangement.spacedBy(8.dp))`
-/// of the 76 numbered rows (`state` the one given).
+/// The samples' content: `LazyColumn(modifier = Modifier.padding(innerPadding), verticalArrangement =
+/// Arrangement.spacedBy(8.dp))` of the 76 numbered rows (`state` the one given; 1.6's samples pad the list where
+/// M15's gave the padding to its content).
 #[kompozable]
 fn SampleList(inner_padding: PaddingValues, state: Option<LazyListState>) {
     LazyColumn(
         state = state,
-        content_padding = inner_padding,
+        modifier = Modifier.padding_values(inner_padding),
         vertical_arrangement = Arrangement::spaced_by(8.dp()),
         content = |scope: &mut LazyListScope| {
             let list: Rc<Vec<String>> = Rc::new((0..=75).map(|it| it.to_string()).collect());
@@ -1380,7 +1467,7 @@ fn SimpleCenterAlignedTopAppBar() {
 }
 
 #[kompozable]
-fn SimpleCenterAlignedTopAppBarWithSubtitle() {
+fn SimpleTopAppBarWithSubtitleAndCenterAligned() {
     let scroll_behavior = TopAppBarDefaults.pinned_scroll_behavior();
     let bar = scroll_behavior.clone();
     Scaffold(
@@ -1426,7 +1513,7 @@ fn PinnedTopAppBarWithPreScrolledLazyColumn() {
     let lazy_list_state = remember_lazy_list_state(30);
     // Pass the state to ensure the top app bar color updates correctly when content is reversed or
     // pre-scrolled.
-    let scroll_behavior = TopAppBarDefaults.pinned_scroll_behavior_lazy_list(lazy_list_state.clone());
+    let scroll_behavior = TopAppBarDefaults.pinned_scroll_behavior_scrollable_state(lazy_list_state.clone());
     let bar = scroll_behavior.clone();
     Scaffold(
         modifier = Modifier.nested_scroll(scroll_behavior.nested_scroll_connection()),
@@ -1444,24 +1531,7 @@ fn PinnedTopAppBarWithPreScrolledLazyColumn() {
 #[kompozable]
 fn PinnedTopAppBarWithReversedLazyGrid() {
     let lazy_grid_state = remember_lazy_grid_state();
-    // In a reversed grid, we need to provide a custom `isScrollingContentAtStart` to the scroll
-    // behavior to ensure the top app bar's color updates correctly.
-    let is_scrolling_content_at_start = {
-        let state = lazy_grid_state.clone();
-        remember_keyed(lazy_grid_state.clone(), move || {
-            derived_state_of(move || {
-                if state.layout_info().reverse_layout() {
-                    !state.can_scroll_forward()
-                } else {
-                    !state.can_scroll_backward()
-                }
-            })
-        })
-    };
-    let scroll_behavior = named_args!(
-        TopAppBarDefaults
-            .pinned_scroll_behavior(is_scrolling_content_at_start = move || is_scrolling_content_at_start.value())
-    );
+    let scroll_behavior = TopAppBarDefaults.pinned_scroll_behavior_scrollable_state(lazy_grid_state.clone());
     let bar = scroll_behavior.clone();
     Scaffold(
         modifier = Modifier.nested_scroll(scroll_behavior.nested_scroll_connection()),
@@ -1476,7 +1546,7 @@ fn PinnedTopAppBarWithReversedLazyGrid() {
             LazyVerticalGrid(
                 columns = GridCells::Adaptive(100.dp()),
                 reverse_layout = true,
-                content_padding = inner_padding,
+                modifier = Modifier.padding_values(inner_padding),
                 state = Some(lazy_grid_state.clone()),
                 content = |scope: &mut LazyGridScope| {
                     let list: Rc<Vec<String>> = Rc::new((0..=75).map(|it| it.to_string()).collect());
@@ -1525,12 +1595,9 @@ fn EnterAlwaysTopAppBar() {
 fn EnterAlwaysTopAppBarWithReverseScrolling() {
     let scroll_state = remember_scroll_state();
     let scroll_behavior =
-        // Pass these parameters to ensure the top app bar color updates correctly when content has
+        // Pass this state to ensure the top app bar color updates correctly when content has
         // reverse scrolling.
-        named_args!(TopAppBarDefaults.enter_always_scroll_behavior_scroll_state(
-            scroll_state = scroll_state.clone(),
-            reverse_scrolling = true,
-        ));
+        named_args!(TopAppBarDefaults.enter_always_scroll_behavior_scrollable_state(scrollable_state = scroll_state.clone()));
     let bar = scroll_behavior.clone();
     Scaffold(
         modifier = Modifier.nested_scroll(scroll_behavior.nested_scroll_connection()),
@@ -1583,7 +1650,7 @@ fn ExitUntilCollapsedMediumTopAppBar() {
 }
 
 #[kompozable]
-fn ExitUntilCollapsedCenterAlignedMediumFlexibleTopAppBar() {
+fn ExitUntilCollapsedMediumFlexibleTopAppBar() {
     let scroll_behavior = TopAppBarDefaults.exit_until_collapsed_scroll_behavior();
     let bar = scroll_behavior.clone();
     Scaffold(
@@ -1592,10 +1659,25 @@ fn ExitUntilCollapsedCenterAlignedMediumFlexibleTopAppBar() {
             MediumFlexibleTopAppBar(
                 title = || OneLine("Medium TopAppBar"),
                 subtitle = Some(Rc::new(|| OneLine("Subtitle")) as Rc<dyn Fn()>),
-                title_horizontal_alignment = Alignment::CenterHorizontally,
                 navigation_icon = || MenuButton(),
                 actions = || FavoriteButton(),
                 scroll_behavior = bar.clone(),
+            );
+        },
+        content = |inner_padding: PaddingValues| SampleList(inner_padding, None),
+    );
+}
+
+#[kompozable]
+fn MediumFlexibleTopAppBarWithSubtitleAndCenterAligned() {
+    Scaffold(
+        top_bar = || {
+            MediumFlexibleTopAppBar(
+                title = || OneLine("Medium TopAppBar"),
+                subtitle = Some(Rc::new(|| OneLine("Subtitle")) as Rc<dyn Fn()>),
+                title_horizontal_alignment = Alignment::CenterHorizontally,
+                navigation_icon = || PlainMenuButton(),
+                actions = || PlainFavoriteButton(),
             );
         },
         content = |inner_padding: PaddingValues| SampleList(inner_padding, None),
@@ -1621,7 +1703,7 @@ fn ExitUntilCollapsedLargeTopAppBar() {
 }
 
 #[kompozable]
-fn ExitUntilCollapsedCenterAlignedLargeFlexibleTopAppBar() {
+fn ExitUntilCollapsedLargeFlexibleTopAppBar() {
     let scroll_behavior = TopAppBarDefaults.exit_until_collapsed_scroll_behavior();
     let bar = scroll_behavior.clone();
     Scaffold(
@@ -1630,10 +1712,25 @@ fn ExitUntilCollapsedCenterAlignedLargeFlexibleTopAppBar() {
             LargeFlexibleTopAppBar(
                 title = || OneLine("Large TopAppBar"),
                 subtitle = Some(Rc::new(|| OneLine("Subtitle")) as Rc<dyn Fn()>),
-                title_horizontal_alignment = Alignment::CenterHorizontally,
                 navigation_icon = || MenuButton(),
                 actions = || FavoriteButton(),
                 scroll_behavior = bar.clone(),
+            );
+        },
+        content = |inner_padding: PaddingValues| SampleList(inner_padding, None),
+    );
+}
+
+#[kompozable]
+fn LargeFlexibleTopAppBarWithSubtitleAndCenterAligned() {
+    Scaffold(
+        top_bar = || {
+            LargeFlexibleTopAppBar(
+                title = || OneLine("Large TopAppBar"),
+                subtitle = Some(Rc::new(|| OneLine("Subtitle")) as Rc<dyn Fn()>),
+                title_horizontal_alignment = Alignment::CenterHorizontally,
+                navigation_icon = || PlainMenuButton(),
+                actions = || PlainFavoriteButton(),
             );
         },
         content = |inner_padding: PaddingValues| SampleList(inner_padding, None),
@@ -1789,8 +1886,8 @@ fn simple_center_aligned_top_app_bar() {
     assert_eq!(bar(&rule).1, light_color_scheme().surface);
 }
 
-fn simple_center_aligned_top_app_bar_with_subtitle() {
-    let rule = KompozTestRule::new(SimpleCenterAlignedTopAppBarWithSubtitle);
+fn simple_top_app_bar_with_subtitle_and_center_aligned() {
+    let rule = KompozTestRule::new(SimpleTopAppBarWithSubtitleAndCenterAligned);
     assert_small_bar(&rule, "Simple TopAppBar", true, &["Add to favorites"]);
     let subtitle = shown(&rule, "Subtitle");
     assert!(
@@ -1887,11 +1984,31 @@ fn exit_until_collapsed_medium_top_app_bar() {
     assert_two_rows(&rule, "Medium TopAppBar", 112.0, false);
 }
 
-fn exit_until_collapsed_center_aligned_medium_flexible_top_app_bar() {
-    let rule = KompozTestRule::new(ExitUntilCollapsedCenterAlignedMediumFlexibleTopAppBar);
+fn exit_until_collapsed_medium_flexible_top_app_bar() {
+    let rule = KompozTestRule::new(ExitUntilCollapsedMediumFlexibleTopAppBar);
     let subtitle = shown(&rule, "Subtitle");
-    assert!(near_within(subtitle.center().x, 200.0, 1.0) && subtitle.top > shown(&rule, "Medium TopAppBar").top);
-    assert_two_rows(&rule, "Medium TopAppBar", 136.0, true);
+    assert!(near(subtitle.left, 16.0) && subtitle.top > shown(&rule, "Medium TopAppBar").top, "{subtitle:?}");
+    assert_two_rows(&rule, "Medium TopAppBar", 136.0, false);
+}
+
+/// The centered flexible samples (no scroll behavior): expanded, title and subtitle centered, the subtitle under the
+/// title; scrolling the list leaves the bar as it is.
+fn assert_centered_flexible(rule: &KompozTestRule, title: &str, expanded: f32) {
+    let (rect, color) = bar(rule);
+    assert!(near(rect.height(), expanded) && color == light_color_scheme().surface, "{rect:?}");
+    let (t, subtitle) = (shown(rule, title), shown(rule, "Subtitle"));
+    assert!(near_within(t.center().x, 200.0, 1.0) && near_within(subtitle.center().x, 200.0, 1.0), "{t:?}");
+    assert!(subtitle.top >= t.bottom - 0.5 && t.top >= 64.0 - 0.5, "{t:?} {subtitle:?}");
+    assert!(button(rule, "Menu").center().x < 52.0);
+    // (no tooltips: plain icon buttons)
+    rule.on_node_with_content_description("Add to favorites").assert_exists();
+    scroll_up(rule, 300.0);
+    assert!(near(bar(rule).0.height(), expanded), "{:?}", bar(rule));
+}
+
+fn medium_flexible_top_app_bar_with_subtitle_and_center_aligned() {
+    let rule = KompozTestRule::new(MediumFlexibleTopAppBarWithSubtitleAndCenterAligned);
+    assert_centered_flexible(&rule, "Medium TopAppBar", 136.0);
 }
 
 fn exit_until_collapsed_large_top_app_bar() {
@@ -1899,10 +2016,15 @@ fn exit_until_collapsed_large_top_app_bar() {
     assert_two_rows(&rule, "Large TopAppBar", 152.0, false);
 }
 
-fn exit_until_collapsed_center_aligned_large_flexible_top_app_bar() {
-    let rule = KompozTestRule::new(ExitUntilCollapsedCenterAlignedLargeFlexibleTopAppBar);
-    assert!(near_within(shown(&rule, "Subtitle").center().x, 200.0, 1.0));
-    assert_two_rows(&rule, "Large TopAppBar", 152.0, true);
+fn exit_until_collapsed_large_flexible_top_app_bar() {
+    let rule = KompozTestRule::new(ExitUntilCollapsedLargeFlexibleTopAppBar);
+    assert!(near(shown(&rule, "Subtitle").left, 16.0), "{:?}", shown(&rule, "Subtitle"));
+    assert_two_rows(&rule, "Large TopAppBar", 152.0, false);
+}
+
+fn large_flexible_top_app_bar_with_subtitle_and_center_aligned() {
+    let rule = KompozTestRule::new(LargeFlexibleTopAppBarWithSubtitleAndCenterAligned);
+    assert_centered_flexible(&rule, "Large TopAppBar", 152.0);
 }
 
 fn custom_two_rows_top_app_bar() {

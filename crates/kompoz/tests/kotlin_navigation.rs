@@ -78,8 +78,8 @@ kompoz! {
         }
     }
 
-    // (WP1b: group) the C++'s ButtonGroup half too: a held button squeezing its neighbour (M15's deprecated content
-    // overload, as the C++ composed it)
+    // (WP1b: group) the C++'s ButtonGroup half too: a held button squeezing its neighbour (the C++ composed the
+    // group's content as written; 1.6 removed that overload: custom items)
     @Composable
     fun MeasuredTwice() {
         var squeezed by remember { mutableStateOf(0) }
@@ -88,9 +88,15 @@ kompoz! {
         val first = remember { MutableInteractionSource() }
         val second = remember { MutableInteractionSource() }
         Column {
-            ButtonGroup {
-                Button({}, Modifier.animateWidth(first).testTag("a"), interactionSource = first) { Text("Önceki") }
-                Button({}, Modifier.animateWidth(second).onSizeChanged { squeezed = it.width }, interactionSource = second) { Text("Oynat") }
+            ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) {
+                customItem(
+                    { Button({}, Modifier.animateWidth(first).testTag("a"), interactionSource = first) { Text("Önceki") } },
+                    { DropdownMenuItem(text = { Text("Önceki") }, onClick = {}) },
+                )
+                customItem(
+                    { Button({}, Modifier.animateWidth(second).onSizeChanged { squeezed = it.width }, interactionSource = second) { Text("Oynat") } },
+                    { DropdownMenuItem(text = { Text("Oynat") }, onClick = {}) },
+                )
             }
             ShortNavigationBar(arrangement = ShortNavigationBarArrangement.Centered, windowInsets = WindowInsets()) {
                 ShortNavigationBarItem(true, {}, {}, { Text("Ana") }, Modifier.onSizeChanged { item = it.width })
@@ -537,7 +543,9 @@ fn modal_wide_rail_opens_over_the_content() {
     assert!(items(&rule) == 0 && content_left(&rule).abs() < 0.5);
 }
 
-// (the rail samples' TooltipBox types its position provider with the window's trait)
+// (the rail samples' TooltipBox types its position provider with the window's trait; 1.6's tooltip sets a live
+// region)
+use kompoz::ui::semantics::LiveRegionMode;
 use kompoz::ui::window::PopupPositionProvider;
 
 fn three_navigations_animate_composing_nothing_around_them() {

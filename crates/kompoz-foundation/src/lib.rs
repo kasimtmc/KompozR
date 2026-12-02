@@ -65,6 +65,7 @@ pub mod window;
 
 pub use background::BackgroundModifiers;
 pub use border::{BorderModifierNode, BorderModifiers};
+pub use border_logic::BorderRenderer;
 pub use canvas::Canvas;
 pub use flags::ComposeFoundationFlags;
 pub use image::{BitmapImage, Image, VectorImage};

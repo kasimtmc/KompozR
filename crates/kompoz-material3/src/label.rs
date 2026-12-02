@@ -5,7 +5,7 @@
 use crate::internal::basic_tooltip::{BasicTooltipBox, remember_basic_tooltip_state};
 use crate::tooltip::{TooltipAnchorPosition, TooltipDefaults, TooltipScope, TooltipScopeImpl, TooltipState};
 use kompoz_animation::{MutableTransitionState, MutatePriority, MutatorMutex};
-use kompoz_coroutines::LaunchedEffect;
+use kompoz_coroutines::{LaunchedEffect, coroutine_scope};
 use kompoz_foundation::gestures::LocalFuture;
 use kompoz_foundation::interaction::{
     DragInteraction, HoverInteraction, Interaction, MutableInteractionSource, PressInteraction,
@@ -13,6 +13,7 @@ use kompoz_foundation::interaction::{
 use kompoz_foundation::layout::Box;
 use kompoz_runtime::{kompozable, remember};
 use kompoz_ui::Modifier;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -62,30 +63,78 @@ pub fn Label(
     HandleInteractions(!is_persistent, state, interaction_source);
 }
 
-/// Shows the label while `interaction_source` says the component is pressed, dragged or hovered; its release,
-/// stop or exit dismisses it (Compose's private `HandleInteractions`), each interaction taking over from the one
-/// before.
+/// One of the interactions that show the label, until the one that ends it (Kotlin's `activeInteractions` items).
+#[derive(Clone, Copy, PartialEq)]
+enum ActiveInteraction {
+    Press(PressInteraction::Press),
+    Drag(DragInteraction::Start),
+    Hover(HoverInteraction::Enter),
+}
+
+impl ActiveInteraction {
+    /// What `interaction` does to the active ones: `Ok` one starting, `Err` one ending, `None` neither.
+    fn of(interaction: &dyn Interaction) -> Option<Result<ActiveInteraction, ActiveInteraction>> {
+        use ActiveInteraction::*;
+        if let Some(i) = interaction.downcast_ref::<PressInteraction::Press>() {
+            Some(Ok(Press(*i)))
+        } else if let Some(i) = interaction.downcast_ref::<DragInteraction::Start>() {
+            Some(Ok(Drag(*i)))
+        } else if let Some(i) = interaction.downcast_ref::<HoverInteraction::Enter>() {
+            Some(Ok(Hover(*i)))
+        } else if let Some(i) = interaction.downcast_ref::<PressInteraction::Release>() {
+            Some(Err(Press(i.press)))
+        } else if let Some(i) = interaction.downcast_ref::<PressInteraction::Cancel>() {
+            Some(Err(Press(i.press)))
+        } else if let Some(i) = interaction.downcast_ref::<DragInteraction::Stop>() {
+            Some(Err(Drag(i.start)))
+        } else if let Some(i) = interaction.downcast_ref::<DragInteraction::Cancel>() {
+            Some(Err(Drag(i.start)))
+        } else {
+            interaction.downcast_ref::<HoverInteraction::Exit>().map(|i| Err(Hover(i.enter)))
+        }
+    }
+}
+
+/// Shows the label while `interaction_source` says the component is pressed, dragged or hovered, and dismisses it
+/// once none of those is on (Compose's private `HandleInteractions`, 1.6): each start kept until its own end (a
+/// release, cancel, stop or exit), the label shown — in a coroutine of its own, so the collection goes on — or
+/// dismissed only as that changes. (alpha17 took each interaction over the one before: a hover's exit dismissed
+/// the label of a press still held.)
 #[kompozable]
 fn HandleInteractions(enabled: bool, state: Rc<dyn TooltipState>, interaction_source: MutableInteractionSource) {
     if enabled {
         let interactions = interaction_source.interactions();
         LaunchedEffect(
             interaction_source,
-            interactions.collect_latest(move |interaction: Arc<dyn Interaction>| {
-                let state = state.clone();
-                async move {
-                    if interaction.is::<PressInteraction::Press>()
-                        || interaction.is::<DragInteraction::Start>()
-                        || interaction.is::<HoverInteraction::Enter>()
-                    {
-                        state.show(MutatePriority::UserInput).await;
-                    } else if interaction.is::<PressInteraction::Release>()
-                        || interaction.is::<DragInteraction::Stop>()
-                        || interaction.is::<HoverInteraction::Exit>()
-                    {
-                        state.dismiss();
-                    }
-                }
+            coroutine_scope(move |scope| async move {
+                // (cells: the collector is a closure called for each interaction)
+                let active_interactions: RefCell<Vec<ActiveInteraction>> = RefCell::new(Vec::new());
+                let was_visible = Cell::new(false);
+                interactions
+                    .collect(move |interaction: Arc<dyn Interaction>| {
+                        let mut active_interactions = active_interactions.borrow_mut();
+                        match ActiveInteraction::of(&*interaction) {
+                            Some(Ok(started)) => active_interactions.push(started),
+                            Some(Err(ended)) => {
+                                // (Kotlin's `remove`: the first equal one, if any)
+                                if let Some(i) = active_interactions.iter().position(|a| *a == ended) {
+                                    active_interactions.remove(i);
+                                }
+                            }
+                            None => {}
+                        }
+                        let is_visible = !active_interactions.is_empty();
+                        if is_visible != was_visible.get() {
+                            was_visible.set(is_visible);
+                            if is_visible {
+                                let state = state.clone();
+                                scope.launch(async move { state.show(MutatePriority::UserInput).await });
+                            } else {
+                                state.dismiss();
+                            }
+                        }
+                    })
+                    .await;
             }),
         );
     }

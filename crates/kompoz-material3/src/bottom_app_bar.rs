@@ -364,13 +364,27 @@ impl BottomAppBarDefaults {
         Arrangement::spaced_by_aligned(DockedToolbarTokens::ContainerMaxSpacing, Alignment::CenterHorizontally)
     }
 
+    /// How a bottom app bar snaps to shown or gone when a fling or a drag left it between: the theme's fast spatial
+    /// spec (Compose 1.6's `snapAnimationSpec`, the scroll behavior's default).
+    #[track_caller]
+    pub fn snap_animation_spec(&self) -> Arc<dyn AnimationSpec<f32>> {
+        MotionSchemeKeyTokens::FastSpatial.value::<f32>()
+    }
+
+    /// How a bottom app bar goes on after a fling of the content: a remembered spline based decay (Compose 1.6's
+    /// `flingAnimationSpec`, the scroll behavior's default).
+    #[track_caller]
+    pub fn fling_animation_spec(&self) -> Arc<dyn DecayAnimationSpec<f32>> {
+        kompozable_block!(Arc::new(remember_spline_based_decay::<f32>()) as Arc<dyn DecayAnimationSpec<f32>>)
+    }
+
     /// A bottom app bar's behavior exiting always (Compose's `exitAlwaysScrollBehavior`): the bar goes away as the
     /// content scrolls on and comes back as it scrolls back, while `can_scroll` says so; after a fling it goes on
     /// along `fling_animation_spec`, then snaps by `snap_animation_spec` to shown or gone. Remembered while `state`,
     /// `can_scroll` and the specs stay. (As Compose's TODO says, it may leave the bar out of an assistive
     /// technology's reach: the bars leave a behavior out while a touch exploration service is on.)
     ///
-    /// Kotlin: `exitAlwaysScrollBehavior(state: BottomAppBarState = rememberBottomAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = MotionSchemeKeyTokens.FastSpatial.value(), flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay()): BottomAppBarScrollBehavior`
+    /// Kotlin: `exitAlwaysScrollBehavior(state: BottomAppBarState = rememberBottomAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = BottomAppBarDefaults.snapAnimationSpec, flingAnimationSpec: DecayAnimationSpec<Float>? = BottomAppBarDefaults.flingAnimationSpec): BottomAppBarScrollBehavior`
     #[track_caller]
     pub fn exit_always_scroll_behavior(
         &self,
@@ -378,10 +392,12 @@ impl BottomAppBarDefaults {
         #[default(|| true)]
         #[memoized]
         can_scroll: impl Fn() -> bool + 'static,
-        #[default(Some(MotionSchemeKeyTokens::FastSpatial.value::<f32>() as Arc<dyn AnimationSpec<f32>>))]
-        snap_animation_spec: Option<Arc<dyn AnimationSpec<f32>>>,
-        #[default(Some(Arc::new(remember_spline_based_decay::<f32>()) as Arc<dyn DecayAnimationSpec<f32>>))]
-        fling_animation_spec: Option<Arc<dyn DecayAnimationSpec<f32>>>,
+        #[default(Some(BottomAppBarDefaults.snap_animation_spec()))] snap_animation_spec: Option<
+            Arc<dyn AnimationSpec<f32>>,
+        >,
+        #[default(Some(BottomAppBarDefaults.fling_animation_spec()))] fling_animation_spec: Option<
+            Arc<dyn DecayAnimationSpec<f32>>,
+        >,
     ) -> Rc<dyn BottomAppBarScrollBehavior> {
         let can_scroll_id = can_scroll.id();
         let can_scroll: Rc<dyn Fn() -> bool> = Rc::new(can_scroll.into_value());
@@ -512,9 +528,11 @@ impl fmt::Debug for dyn BottomAppBarState {
 }
 
 /// A bottom app bar state of the given limit and offsets (Compose's function `BottomAppBarState(…)`): in
-/// composition, rather [`remember_bottom_app_bar_state`].
+/// composition, rather [`remember_bottom_app_bar_state`]. (1.6 gave its parameters that function's defaults —
+/// `-Float.MAX_VALUE`, 0, 0 —; a function named as a trait can't take defaults here: `#[named]` needs the type
+/// namespace the trait holds, so they are written.)
 ///
-/// Kotlin: `BottomAppBarState(initialHeightOffsetLimit: Float, initialHeightOffset: Float, initialContentOffset: Float): BottomAppBarState`
+/// Kotlin: `BottomAppBarState(initialHeightOffsetLimit: Float = -Float.MAX_VALUE, initialHeightOffset: Float = 0f, initialContentOffset: Float = 0f): BottomAppBarState`
 pub fn BottomAppBarState(
     initial_height_offset_limit: f32,
     initial_height_offset: f32,

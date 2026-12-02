@@ -1,4 +1,4 @@
-// Material's carousels as Compose's samples write them (material3 1.5's CarouselSamples, as written; their
+// Material's carousels as Compose's samples write them (material3 1.6's CarouselSamples, as written; their
 // @Sampled/@Preview annotations left out). Their Android resources — `R.drawable.carousel_image_N`,
 // `R.string.carousel_image_N_description` (`@DrawableRes`/`@StringRes Int`s: Android's ids, stage 15 closing),
 // `painterResource(id = …)`, `stringResource(…)` — are tests/composeResources' `Res`'s (its images 3:2 ones of a color
@@ -83,7 +83,6 @@ fun HorizontalUncontainedCarouselSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HorizontalCenteredHeroCarouselSample() {
 
@@ -122,6 +121,76 @@ fun HorizontalCenteredHeroCarouselSample() {
             contentDescription = stringResource(item.contentDescriptionResId),
             contentScale = ContentScale.Crop,
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MultiAspectCarouselRowSample() {
+    data class CarouselItem(
+        val id: Int,
+        @DrawableRes val imageResId: Int,
+        @StringRes val contentDescriptionResId: Int,
+        val mainAxisSize: Dp,
+    )
+
+    val items =
+        listOf(
+            CarouselItem(
+                0,
+                R.drawable.carousel_image_1,
+                R.string.carousel_image_1_description,
+                305.dp,
+            ),
+            CarouselItem(
+                1,
+                R.drawable.carousel_image_2,
+                R.string.carousel_image_2_description,
+                205.dp,
+            ),
+            CarouselItem(
+                2,
+                R.drawable.carousel_image_3,
+                R.string.carousel_image_3_description,
+                275.dp,
+            ),
+            CarouselItem(
+                3,
+                R.drawable.carousel_image_4,
+                R.string.carousel_image_4_description,
+                350.dp,
+            ),
+            CarouselItem(
+                4,
+                R.drawable.carousel_image_5,
+                R.string.carousel_image_5_description,
+                100.dp,
+            ),
+        )
+
+    val state = rememberLazyListState()
+    val effectState = remember(state) { CarouselParallaxScrollEffectState(state) }
+    LazyRow(
+        state = state,
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().height(221.dp),
+    ) {
+        itemsIndexed(items) { i, item ->
+            Image(
+                painter = painterResource(id = item.imageResId),
+                contentDescription = stringResource(item.contentDescriptionResId),
+                modifier =
+                    Modifier.width(item.mainAxisSize)
+                        .height(205.dp)
+                        .carouselParallaxScrollEffect(
+                            i,
+                            effectState,
+                            MaterialTheme.shapes.extraLarge,
+                        ),
+                contentScale = ContentScale.Crop,
+            )
+        }
     }
 }
 
@@ -259,7 +328,7 @@ fun CarouselWithShowAllButtonSample() {
             CarouselItem(3, R.drawable.carousel_image_4, R.string.carousel_image_4_description),
             CarouselItem(4, R.drawable.carousel_image_5, R.string.carousel_image_5_description),
         )
-    var showAllItems by remember { mutableStateOf(false) }
+    var showAllItems by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = showAllItems) { showAllItems = false }
     if (showAllItems) {
         // Shows the grid page directly. For better user experience and navigation patterns,
@@ -323,75 +392,6 @@ fun CarouselWithShowAllButtonSample() {
                                 RoundedCornerShape(16.dp),
                             )
                 ) {}
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MultiAspectCarouselLazyRowSample() {
-
-    data class CarouselItem(
-        val id: Int,
-        @DrawableRes val imageResId: Int,
-        @StringRes val contentDescriptionResId: Int,
-        val mainAxisSize: Dp,
-    )
-
-    val items =
-        listOf(
-            CarouselItem(
-                0,
-                R.drawable.carousel_image_1,
-                R.string.carousel_image_1_description,
-                305.dp,
-            ),
-            CarouselItem(
-                1,
-                R.drawable.carousel_image_2,
-                R.string.carousel_image_2_description,
-                205.dp,
-            ),
-            CarouselItem(
-                2,
-                R.drawable.carousel_image_3,
-                R.string.carousel_image_3_description,
-                275.dp,
-            ),
-            CarouselItem(
-                3,
-                R.drawable.carousel_image_4,
-                R.string.carousel_image_4_description,
-                350.dp,
-            ),
-            CarouselItem(
-                4,
-                R.drawable.carousel_image_5,
-                R.string.carousel_image_5_description,
-                100.dp,
-            ),
-        )
-
-    MultiAspectCarouselScope {
-        val state = rememberLazyListState()
-        LazyRow(
-            state = state,
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().height(221.dp),
-        ) {
-            itemsIndexed(items) { i, item ->
-                val drawInfo = remember { MultiAspectCarouselItemDrawInfo(i, state) }
-                Image(
-                    painter = painterResource(id = item.imageResId),
-                    contentDescription = stringResource(item.contentDescriptionResId),
-                    modifier =
-                        Modifier.width(item.mainAxisSize)
-                            .height(205.dp)
-                            .maskClip(MaterialTheme.shapes.extraLarge, drawInfo),
-                    contentScale = ContentScale.Crop,
-                )
             }
         }
     }

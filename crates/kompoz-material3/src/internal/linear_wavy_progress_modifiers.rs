@@ -1,64 +1,59 @@
-//! The drawing of the linear wavy progress indicators, as Compose's internal LinearWavyProgressModifiers.kt: the
-//! modifiers ([`LinearWavyProgressModifiers`]) whose nodes draw the track, the progress lines (a wave of the
-//! amplitude asked, moving along at its speed) and the stop indicator; the amplitude animated as it changes; the
-//! paths cached (a full wave measured once, the parts to draw cut from it with a [`PathMeasure`]).
+//! The drawing of the linear wavy progress indicators, as Compose's internal LinearWavyProgressModifiers.kt
+//! (material3 1.6): the modifier ([`LinearWavyProgressModifiers`]) whose node draws the track, the progress lines (a
+//! wave of the amplitude asked, moving along at its speed) and the stop indicator; the amplitude animated as it
+//! changes; while the progress is not finite, the two indeterminate lines run by the node's own clock (handing off
+//! to the progress once it is known); the paths cached (a full wave measured once, the parts to draw cut from it
+//! with a [`PathMeasure`]).
 
-use crate::progress_indicator::fast_coerce_in;
-use crate::wavy_progress_indicator::{DecreasingAmplitudeAnimationSpec, IncreasingAmplitudeAnimationSpec};
+use crate::progress_indicator::{
+    FirstLineTailDelay, FirstLineTailDuration, LinearAnimationDuration, SecondLineHeadDelay, fast_coerce_in,
+    linear_indeterminate_first_line_head_animation_spec, linear_indeterminate_first_line_tail_animation_spec,
+    linear_indeterminate_second_line_head_animation_spec, linear_indeterminate_second_line_tail_animation_spec,
+};
+use crate::wavy_progress_indicator::{
+    DecreasingAmplitudeAnimationSpec, IncreasingAmplitudeAnimationSpec, WavyProgressIndicatorDefaults,
+    animate_indeterminate_cycle,
+};
 use kompoz_animation::{
-    Animatable, AnimationSpec, AnimationVector1D, InfiniteRepeatableSpec, LinearEasing, RepeatMode, StartOffset,
-    TweenSpec, tween,
+    Animatable, AnimationScope, AnimationSpec, AnimationVector1D, InfiniteRepeatableSpec, LinearEasing, RepeatMode,
+    StartOffset, TweenSpec, VectorConverter, VectorizedAnimationSpec, float_animation_state, tween,
 };
 use kompoz_coroutines::Job;
 use kompoz_graphics::{
     Color, Dp, DrawStyle, LayoutDirection, Matrix, Offset, Path, PathMeasure, Size, Stroke, StrokeCap,
 };
 use kompoz_runtime::{MutableState, mutable_float_state_of, named_args};
-use kompoz_ui::draw::{CacheDrawModifierNode, CacheDrawScope, ContentDrawScope, DrawScope};
+use kompoz_ui::draw::{CacheDrawModifierNode, CacheDrawScope, DrawScope};
 use kompoz_ui::modifier::DelegatedNode;
 use kompoz_ui::{Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle, node_capabilities};
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
-/// The linear wavy progress modifiers (Compose's internal `Modifier.linearWavyProgressIndicator` overloads).
+/// The linear wavy progress modifier (Compose's internal `Modifier.linearWavyProgressIndicator`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) trait LinearWavyProgressModifiers {
-    /// Draws a determinate linear wavy progress indicator (Compose's `linearWavyProgressIndicator(progress,
-    /// amplitude, …)`): `progress()` of the way in `color` (`stroke`), a wave of `amplitude(progress)` (0..1 of
-    /// the most the height allows) `wavelength` long moving `wave_speed` a second, its `track_color` track
-    /// (`track_stroke`) `gap_size` away, a stop indicator of at most `stop_size` at its end.
+    /// Draws a linear wavy progress indicator (Compose's `linearWavyProgressIndicator`): `progress()` of the way
+    /// (kept in 0..1) in `color` (`stroke`), a wave of `amplitude(progress)` (0..1 of the most the height allows)
+    /// `wavelength` long moving `wave_speed` a second, its `track_color` track (`track_stroke`) `gap_size` away, a
+    /// stop indicator of at most `stop_size` at its end. While `progress()` is not finite, two indeterminate lines
+    /// with waves `indeterminate_wavelength` long moving `indeterminate_wave_speed` a second (Kotlin's defaults:
+    /// [`WavyProgressIndicatorDefaults::LinearIndeterminateWavelength`], a wavelength a second), `amplitude` given
+    /// NaN.
     fn linear_wavy_progress_indicator(
         self,
         progress: Rc<dyn Fn() -> f32>,
-        amplitude: Rc<dyn Fn(f32) -> f32>,
         color: Color,
         track_color: Color,
         stroke: Stroke,
         track_stroke: Stroke,
         gap_size: Dp,
         stop_size: Dp,
+        amplitude: Rc<dyn Fn(f32) -> f32>,
         wavelength: Dp,
         wave_speed: Dp,
-    ) -> Modifier;
-
-    /// Draws an indeterminate linear wavy progress indicator (Compose's `linearWavyProgressIndicator(
-    /// firstLineHeadProgress, …)`): two lines between the given heads and tails in `color`, the track in the gaps,
-    /// waves of `amplitude` (0..1).
-    fn indeterminate_linear_wavy_progress_indicator(
-        self,
-        first_line_head_progress: Rc<dyn Fn() -> f32>,
-        first_line_tail_progress: Rc<dyn Fn() -> f32>,
-        second_line_head_progress: Rc<dyn Fn() -> f32>,
-        second_line_tail_progress: Rc<dyn Fn() -> f32>,
-        color: Color,
-        track_color: Color,
-        stroke: Stroke,
-        track_stroke: Stroke,
-        gap_size: Dp,
-        amplitude: f32,
-        wavelength: Dp,
-        wave_speed: Dp,
+        indeterminate_wavelength: Dp,
+        indeterminate_wave_speed: Dp,
     ) -> Modifier;
 }
 
@@ -66,134 +61,183 @@ impl LinearWavyProgressModifiers for Modifier {
     fn linear_wavy_progress_indicator(
         self,
         progress: Rc<dyn Fn() -> f32>,
-        amplitude: Rc<dyn Fn(f32) -> f32>,
         color: Color,
         track_color: Color,
         stroke: Stroke,
         track_stroke: Stroke,
         gap_size: Dp,
         stop_size: Dp,
+        amplitude: Rc<dyn Fn(f32) -> f32>,
         wavelength: Dp,
         wave_speed: Dp,
+        indeterminate_wavelength: Dp,
+        indeterminate_wave_speed: Dp,
     ) -> Modifier {
-        self.then(Modifier::element(DeterminateLinearWavyProgressElement {
+        self.then(Modifier::element(LinearWavyProgressElement {
             progress,
             amplitude,
+            color,
+            track_color,
+            stroke,
+            track_stroke,
+            gap_size,
             stop_size,
-            base: BaseLinearWavyProgressElement {
-                color,
-                track_color,
-                stroke,
-                track_stroke,
-                gap_size,
-                wavelength,
-                wave_speed,
-            },
-        }))
-    }
-
-    fn indeterminate_linear_wavy_progress_indicator(
-        self,
-        first_line_head_progress: Rc<dyn Fn() -> f32>,
-        first_line_tail_progress: Rc<dyn Fn() -> f32>,
-        second_line_head_progress: Rc<dyn Fn() -> f32>,
-        second_line_tail_progress: Rc<dyn Fn() -> f32>,
-        color: Color,
-        track_color: Color,
-        stroke: Stroke,
-        track_stroke: Stroke,
-        gap_size: Dp,
-        amplitude: f32,
-        wavelength: Dp,
-        wave_speed: Dp,
-    ) -> Modifier {
-        self.then(Modifier::element(IndeterminateLinearWavyProgressElement {
-            first_line_head_progress,
-            first_line_tail_progress,
-            second_line_head_progress,
-            second_line_tail_progress,
-            amplitude,
-            base: BaseLinearWavyProgressElement {
-                color,
-                track_color,
-                stroke,
-                track_stroke,
-                gap_size,
-                wavelength,
-                wave_speed,
-            },
+            wavelength,
+            wave_speed,
+            indeterminate_wavelength,
+            indeterminate_wave_speed,
         }))
     }
 }
 
-// ---- The base element and node -----------------------------------------------------------------------------------
+// ---- The element ------------------------------------------------------------------------------------------------
 
-/// What both elements hold (Compose's abstract `BaseLinearWavyProgressElement`): equal by these.
-#[derive(Clone, PartialEq)]
-struct BaseLinearWavyProgressElement {
+/// Compose's private `LinearWavyProgressElement`: equal by its parameters, the lambdas by identity.
+struct LinearWavyProgressElement {
+    progress: Rc<dyn Fn() -> f32>,
+    amplitude: Rc<dyn Fn(f32) -> f32>,
     color: Color,
     track_color: Color,
     stroke: Stroke,
     track_stroke: Stroke,
     gap_size: Dp,
+    stop_size: Dp,
     wavelength: Dp,
     wave_speed: Dp,
+    indeterminate_wavelength: Dp,
+    indeterminate_wave_speed: Dp,
 }
 
-impl BaseLinearWavyProgressElement {
-    fn update(&self, node: &Rc<BaseLinearWavyProgressNode>) {
-        node.set_color(self.color);
-        node.set_track_color(self.track_color);
-        node.set_stroke(self.stroke.clone());
-        node.set_track_stroke(self.track_stroke.clone());
-        node.set_gap_size(self.gap_size);
-        node.set_wavelength(self.wavelength);
-        node.set_wave_speed(self.wave_speed);
+impl PartialEq for LinearWavyProgressElement {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.progress, &other.progress)
+            && Rc::ptr_eq(&self.amplitude, &other.amplitude)
+            && self.color == other.color
+            && self.track_color == other.track_color
+            && self.stroke == other.stroke
+            && self.track_stroke == other.track_stroke
+            && self.gap_size == other.gap_size
+            && self.stop_size == other.stop_size
+            && self.wavelength == other.wavelength
+            && self.wave_speed == other.wave_speed
+            && self.indeterminate_wavelength == other.indeterminate_wavelength
+            && self.indeterminate_wave_speed == other.indeterminate_wave_speed
     }
+}
 
-    fn create_base(&self) -> Rc<BaseLinearWavyProgressNode> {
-        Rc::new(BaseLinearWavyProgressNode {
+impl ModifierNodeElement for LinearWavyProgressElement {
+    type Node = LinearWavyProgressNode;
+
+    fn create(&self) -> LinearWavyProgressNode {
+        let vectorize = |spec: InfiniteRepeatableSpec<f32>| spec.vectorize(&f32::VectorConverter);
+        LinearWavyProgressNode(Rc::new(LinearWavyProgress {
+            progress: RefCell::new(self.progress.clone()),
+            amplitude: RefCell::new(self.amplitude.clone()),
             color: Cell::new(self.color),
             track_color: Cell::new(self.track_color),
             stroke: RefCell::new(self.stroke.clone()),
             track_stroke: RefCell::new(self.track_stroke.clone()),
             gap_size: Cell::new(self.gap_size),
+            stop_size: Cell::new(self.stop_size),
             wavelength: Cell::new(self.wavelength),
             wave_speed: Cell::new(self.wave_speed),
+            indeterminate_wavelength: Cell::new(self.indeterminate_wavelength),
+            indeterminate_wave_speed: Cell::new(self.indeterminate_wave_speed),
+            indeterminate: Cell::new(false),
+            indeterminate_job: RefCell::new(None),
+            cycle_play_time_millis: Cell::new(0.0),
+            draw_second_line: Cell::new(true),
+            handoff_fraction: Cell::new(1.0),
             wave_offset: mutable_float_state_of(0.0),
             offset_animation_job: RefCell::new(None),
             amplitude_animatable: RefCell::new(None),
             amplitude_animation_job: RefCell::new(None),
+            current_target_amplitude: Cell::new(-1.0),
             progress_drawing_cache: RefCell::new(LinearProgressDrawingCache::new()),
+            first_line_head: vectorize(linear_indeterminate_first_line_head_animation_spec()),
+            first_line_tail: vectorize(linear_indeterminate_first_line_tail_animation_spec()),
+            second_line_head: vectorize(linear_indeterminate_second_line_head_animation_spec()),
+            second_line_tail: vectorize(linear_indeterminate_second_line_tail_animation_spec()),
             handle: RefCell::new(None),
             cache_draw_node: RefCell::new(None),
-        })
+        }))
+    }
+
+    fn update(&self, node: &mut LinearWavyProgressNode) {
+        let node = &node.0;
+        node.set_color(self.color);
+        node.set_track_color(self.track_color);
+        node.set_stroke(self.stroke.clone());
+        node.set_track_stroke(self.track_stroke.clone());
+        node.set_gap_size(self.gap_size);
+        node.set_stop_size(self.stop_size);
+        node.set_wavelength(self.wavelength);
+        node.set_wave_speed(self.wave_speed);
+        node.set_indeterminate_wavelength(self.indeterminate_wavelength);
+        node.set_indeterminate_wave_speed(self.indeterminate_wave_speed);
+        let changed = !Rc::ptr_eq(&node.progress.borrow(), &self.progress)
+            || !Rc::ptr_eq(&node.amplitude.borrow(), &self.amplitude);
+        if changed {
+            *node.progress.borrow_mut() = self.progress.clone();
+            *node.amplitude.borrow_mut() = self.amplitude.clone();
+            node.invalidate_draw_cache();
+        }
+    }
+
+    fn name(&self) -> &'static str {
+        "linearWavyProgressIndicator"
     }
 }
 
-/// What both nodes share with their draw caches (Compose's abstract `BaseLinearWavyProgressNode`, a
-/// DelegatingNode): its parameters (a change of color drawn again, of a size the cache built again, of the wave
-/// the offset animation started again), the wave offset animation, the amplitude animation, the drawing cache. Its
-/// draw cache node is delegated to as it is first attached (a node has its context then); `invalidateDraw` and
-/// `invalidateDrawCache` are that node's.
-struct BaseLinearWavyProgressNode {
+// ---- The node ---------------------------------------------------------------------------------------------------
+
+/// Compose's private `LinearWavyProgressNode` (a DelegatingNode): what it holds is shared with its draw cache node
+/// and its coroutines, so it lives behind an `Rc`; the draw cache is delegated to as the node is first attached (a
+/// node has its context then) and holds it weakly (the node holds the delegate).
+struct LinearWavyProgressNode(Rc<LinearWavyProgress>);
+
+/// The node's parameters and state: a change of color drawn again, of a size the cache built again, of the active
+/// wave the offset animation started again; the indeterminate cycle's play time and the handoff to the progress; the
+/// wave offset and amplitude animations; the drawing cache; the indeterminate lines' specs on vectors (read at the
+/// cycle's play time).
+struct LinearWavyProgress {
+    progress: RefCell<Rc<dyn Fn() -> f32>>,
+    amplitude: RefCell<Rc<dyn Fn(f32) -> f32>>,
     color: Cell<Color>,
     track_color: Cell<Color>,
     stroke: RefCell<Stroke>,
     track_stroke: RefCell<Stroke>,
     gap_size: Cell<Dp>,
+    stop_size: Cell<Dp>,
     wavelength: Cell<Dp>,
     wave_speed: Cell<Dp>,
+    indeterminate_wavelength: Cell<Dp>,
+    indeterminate_wave_speed: Cell<Dp>,
+
+    indeterminate: Cell<bool>,
+    indeterminate_job: RefCell<Option<Job>>,
+    cycle_play_time_millis: Cell<f32>,
+    draw_second_line: Cell<bool>,
+    handoff_fraction: Cell<f32>,
+
     wave_offset: MutableState<f32>,
     offset_animation_job: RefCell<Option<Job>>,
+
     amplitude_animatable: RefCell<Option<Animatable<f32, AnimationVector1D>>>,
     amplitude_animation_job: RefCell<Option<Job>>,
+    current_target_amplitude: Cell<f32>,
+
     progress_drawing_cache: RefCell<LinearProgressDrawingCache>,
+    first_line_head: Box<dyn VectorizedAnimationSpec<AnimationVector1D>>,
+    first_line_tail: Box<dyn VectorizedAnimationSpec<AnimationVector1D>>,
+    second_line_head: Box<dyn VectorizedAnimationSpec<AnimationVector1D>>,
+    second_line_tail: Box<dyn VectorizedAnimationSpec<AnimationVector1D>>,
+
     handle: RefCell<Option<NodeHandle>>,
     cache_draw_node: RefCell<Option<DelegatedNode<CacheDrawModifierNode>>>,
 }
 
-impl BaseLinearWavyProgressNode {
+impl LinearWavyProgress {
     fn set_color(&self, value: Color) {
         if self.color.get() != value {
             self.color.set(value);
@@ -229,10 +273,19 @@ impl BaseLinearWavyProgressNode {
         }
     }
 
+    fn set_stop_size(&self, value: Dp) {
+        if self.stop_size.get() != value {
+            self.stop_size.set(value);
+            self.invalidate_draw();
+        }
+    }
+
     fn set_wavelength(self: &Rc<Self>, value: Dp) {
         if self.wavelength.get() != value {
             self.wavelength.set(value);
-            self.update_offset_animation(); // Restart animation
+            if !self.indeterminate.get() {
+                self.update_offset_animation(); // Restart animation
+            }
             self.invalidate_draw_cache();
         }
     }
@@ -240,29 +293,98 @@ impl BaseLinearWavyProgressNode {
     fn set_wave_speed(self: &Rc<Self>, value: Dp) {
         if self.wave_speed.get() != value {
             self.wave_speed.set(value);
-            self.update_offset_animation(); // Restart animation
+            if !self.indeterminate.get() {
+                self.update_offset_animation(); // Restart animation
+            }
             self.invalidate_draw_cache();
         }
+    }
+
+    fn set_indeterminate_wavelength(self: &Rc<Self>, value: Dp) {
+        if self.indeterminate_wavelength.get() != value {
+            self.indeterminate_wavelength.set(value);
+            if self.indeterminate.get() {
+                self.update_offset_animation(); // Restart animation
+            }
+            self.invalidate_draw_cache();
+        }
+    }
+
+    fn set_indeterminate_wave_speed(self: &Rc<Self>, value: Dp) {
+        if self.indeterminate_wave_speed.get() != value {
+            self.indeterminate_wave_speed.set(value);
+            if self.indeterminate.get() {
+                self.update_offset_animation(); // Restart animation
+            }
+            self.invalidate_draw_cache();
+        }
+    }
+
+    /// The wavelength now (Compose's `activeWavelength`): the indeterminate one while indeterminate.
+    fn active_wavelength(&self) -> Dp {
+        if self.indeterminate.get() { self.indeterminate_wavelength.get() } else { self.wavelength.get() }
+    }
+
+    /// The wave speed now (Compose's `activeWaveSpeed`).
+    fn active_wave_speed(&self) -> Dp {
+        if self.indeterminate.get() { self.indeterminate_wave_speed.get() } else { self.wave_speed.get() }
+    }
+
+    fn progress(&self) -> f32 {
+        let progress = self.progress.borrow().clone();
+        progress()
     }
 
     fn is_attached(&self) -> bool {
         self.handle.borrow().as_ref().is_some_and(NodeHandle::is_attached)
     }
 
-    /// Compose's `onAttach`: potentially start the wave offset animation.
-    fn on_attach(self: &Rc<Self>) {
-        self.update_offset_animation();
+    fn coroutine_scope(&self) -> Option<kompoz_coroutines::CoroutineScope> {
+        self.handle.borrow().as_ref().and_then(NodeHandle::coroutine_scope)
     }
 
-    /// Compose's `onDetach`.
+    /// Compose's `onAttach`: the indeterminate animation started for a progress that is not finite, else
+    /// potentially the wave offset animation; the draw cache built again (it outlives a detach, so it restarts what
+    /// `on_detach` reset).
+    fn on_attach(self: &Rc<Self>) {
+        if !self.progress().is_finite() {
+            self.start_indeterminate_animation();
+        } else {
+            // Potentially start the wave offset animation.
+            self.update_offset_animation();
+        }
+        // The draw cache outlives a detach, so rebuild it to restart what onDetach() reset.
+        self.invalidate_draw_cache();
+    }
+
+    /// Compose's `onDetach` (the coroutines end with the node's scope).
     fn on_detach(&self) {
         *self.amplitude_animatable.borrow_mut() = None;
+        self.current_target_amplitude.set(-1.0);
+        *self.indeterminate_job.borrow_mut() = None;
+        self.indeterminate.set(false);
+        self.handoff_fraction.set(1.0);
     }
 
-    /// Starts the wave offset animation (Compose's `updateOffsetAnimation`): a wave length every `wavelength /
-    /// wave_speed` seconds (at least 50 ms) from where it is, forever; none (the offset 0) without a speed or a
-    /// wavelength.
-    fn update_offset_animation(self: &Rc<Self>) {
+    /// Draws again (Compose's `cacheDrawNode.invalidateDraw()`).
+    fn invalidate_draw(&self) {
+        if let Some(h) = self.handle.borrow().as_ref() {
+            h.invalidate_draw();
+        }
+    }
+
+    /// Builds the cache again as it is next drawn (Compose's `invalidateDrawCache`: the cache node's).
+    fn invalidate_draw_cache(&self) {
+        let cache = self.cache_draw_node.borrow().clone();
+        if let Some(cache) = cache {
+            cache.borrow_mut().invalidate_draw_cache();
+        }
+    }
+
+    /// Updates the wave offset animation, potentially starting it if it is not already running (Compose's
+    /// `updateOffsetAnimation`): a wave length every `wavelength / wave_speed` seconds of the active wave (at least
+    /// 50 ms) from where it is, forever; none (the offset 0) without a speed or a wavelength.
+    fn update_offset_animation(&self) {
         if let Some(job) = self.offset_animation_job.borrow_mut().take() {
             job.cancel();
         }
@@ -271,10 +393,11 @@ impl BaseLinearWavyProgressNode {
             return;
         }
 
-        let (wave_speed, wavelength) = (self.wave_speed.get(), self.wavelength.get());
-        if wave_speed > Dp(0.0) && wavelength > Dp(0.0) {
-            let duration_millis = fast_round_to_int((wavelength.0 / wave_speed.0) * 1000.0).max(MinAnimationDuration);
-            let Some(scope) = self.handle.borrow().as_ref().and_then(NodeHandle::coroutine_scope) else { return };
+        let (current_wavelength, current_wave_speed) = (self.active_wavelength(), self.active_wave_speed());
+        if current_wave_speed > Dp(0.0) && current_wavelength > Dp(0.0) {
+            let duration_millis =
+                fast_round_to_int((current_wavelength.0 / current_wave_speed.0) * 1000.0).max(MinAnimationDuration);
+            let Some(scope) = self.coroutine_scope() else { return };
             let wave_offset = self.wave_offset.clone();
             let job = named_args!(scope.launch(async move {
                 // Start from current offset
@@ -290,7 +413,7 @@ impl BaseLinearWavyProgressNode {
                 named_args!(offset_animatable.animate_to(
                     end_value,
                     animation_spec = spec,
-                    block = on_frame(move |a: &Animatable<f32, AnimationVector1D>| { offset.set(a.value() % 1.0) })
+                    block = on_frame_of(move |a: &Animatable<f32, AnimationVector1D>| { offset.set(a.value() % 1.0) })
                 ))
                 .await;
             }));
@@ -301,345 +424,307 @@ impl BaseLinearWavyProgressNode {
         }
     }
 
-    /// Animates the amplitude to `target_amplitude_px` (Compose's `updateAmplitudeAnimation`): made at it the
-    /// first time; a new target taken only once an animation running to another is done, rising on the standard
-    /// curve, falling on the emphasized accelerating one.
-    fn update_amplitude_animation(&self, target_amplitude_px: f32) {
-        let current_amplitude_animatable =
-            self.amplitude_animatable.borrow_mut().get_or_insert_with(|| Animatable(target_amplitude_px)).clone();
+    /// Updates an amplitude change animation (Compose's `updateAmplitudeAnimation`): made at the target the first
+    /// time; a new target animated to at once (the running animation cancelled), rising on the standard curve,
+    /// falling on the emphasized accelerating one.
+    fn update_amplitude_animation(&self, target_amplitude: f32) {
+        let current_amplitude_animatable = self
+            .amplitude_animatable
+            .borrow_mut()
+            .get_or_insert_with(|| {
+                self.current_target_amplitude.set(target_amplitude);
+                Animatable(target_amplitude)
+            })
+            .clone();
 
-        // Check if the amplitude target has changed AND animation is not already running
-        // towards it. If so, launch the amplitude animation within the node's scope
-        let job_done = self.amplitude_animation_job.borrow().as_ref().is_none_or(Job::is_completed);
-        if self.is_attached() && current_amplitude_animatable.target_value() != target_amplitude_px && job_done {
-            let Some(scope) = self.handle.borrow().as_ref().and_then(NodeHandle::coroutine_scope) else { return };
+        if self.is_attached() && self.current_target_amplitude.get() != target_amplitude {
+            self.current_target_amplitude.set(target_amplitude);
+            if let Some(job) = self.amplitude_animation_job.borrow_mut().take() {
+                job.cancel();
+            }
+            let Some(scope) = self.coroutine_scope() else { return };
             let job = named_args!(scope.launch(async move {
-                let spec: Arc<dyn AnimationSpec<f32>> = if current_amplitude_animatable.peek() < target_amplitude_px {
+                let spec: Arc<dyn AnimationSpec<f32>> = if current_amplitude_animatable.peek() < target_amplitude {
                     Arc::new(IncreasingAmplitudeAnimationSpec())
                 } else {
                     Arc::new(DecreasingAmplitudeAnimationSpec())
                 };
-                named_args!(current_amplitude_animatable.animate_to(target_amplitude_px, animation_spec = spec)).await;
+                named_args!(current_amplitude_animatable.animate_to(target_amplitude, animation_spec = spec)).await;
             }));
             *self.amplitude_animation_job.borrow_mut() = Some(job);
         }
     }
 
-    /// Draws again (Compose's `invalidateDraw`: the cache node's).
-    fn invalidate_draw(&self) {
-        if let Some(h) = self.handle.borrow().as_ref() {
-            h.invalidate_draw();
-        }
+    /// Compose's `determinateProgress`: the progress kept in 0..1, 0 while it is not finite.
+    fn determinate_progress(&self) -> f32 {
+        let current_progress = self.progress();
+        if !current_progress.is_finite() { 0.0 } else { fast_coerce_in(current_progress, 0.0, 1.0) }
     }
 
-    /// Builds the cache again as it is next drawn (Compose's `invalidateDrawCache`: the cache node's).
-    fn invalidate_draw_cache(&self) {
-        let cache = self.cache_draw_node.borrow().clone();
-        if let Some(cache) = cache {
-            cache.borrow_mut().invalidate_draw_cache();
-        }
+    /// Compose's `targetAmplitude`: the amplitude of the progress (of NaN while indeterminate) kept in 0..1, the
+    /// most for NaN.
+    fn target_amplitude(&self) -> f32 {
+        let amplitude = self.amplitude.borrow().clone();
+        let value = amplitude(if self.indeterminate.get() { f32::NAN } else { self.determinate_progress() });
+        if value.is_nan() { 1.0 } else { fast_coerce_in(value, 0.0, 1.0) }
     }
 
-    /// Attaches the node: its handle kept, its draw cache delegated to the first time.
-    fn attach(self: &Rc<Self>, cx: &NodeCx, cache: impl FnOnce() -> CacheDrawModifierNode) {
-        *self.handle.borrow_mut() = Some(cx.handle());
-        if self.cache_draw_node.borrow().is_none() {
-            let delegated = cx.delegate(cache());
-            *self.cache_draw_node.borrow_mut() = Some(delegated);
+    /// Starts the indeterminate animation (Compose's `startIndeterminateAnimation`): the indeterminate wave's
+    /// offset animation and a clock running the lines' cycle while the progress is not finite. Once it is, the lines
+    /// finish leaving the track — the second one only if it had entered —, playing faster up to 2.5 times; if the
+    /// progress turned indeterminate again meanwhile, the cycle goes on. Then the determinate wave (its amplitude
+    /// snapped to the progress's), and the progress and the stop indicator grown from nothing to theirs.
+    fn start_indeterminate_animation(self: &Rc<Self>) {
+        self.indeterminate.set(true);
+        self.cycle_play_time_millis.set(0.0);
+        self.draw_second_line.set(true);
+        self.handoff_fraction.set(1.0);
+        self.update_offset_animation();
+        if let Some(job) = self.indeterminate_job.borrow_mut().take() {
+            job.cancel();
         }
-        self.on_attach();
-    }
-
-    /// The track, the progress paths and (`stop`) the stop indicator, drawn as they are now (the body of both
-    /// nodes' `onDrawWithContent`): the cache's paths brought up to date first.
-    fn draw(&self, c: &mut ContentDrawScope, progress_fractions: &[f32], stop: Option<(f32, Dp)>) {
-        // Read from the states here and update the LinearProgressDrawingCache inside
-        // the onDrawWithContent to avoid voiding the cache at this
-        // CacheDrawModifierNode.
-        let current_amplitude = self.amplitude_animatable.borrow().as_ref().map_or(0.0, |a| a.value());
-        let (stroke, track_stroke) = (self.stroke.borrow().clone(), self.track_stroke.borrow().clone());
-        let size = c.size();
-        let wavelength_px = c.to_px(self.wavelength.get());
-        let gap_size_px = c.to_px(self.gap_size.get());
-        let mut cache = self.progress_drawing_cache.borrow_mut();
-        cache.update_paths(
-            size,
-            wavelength_px,
-            progress_fractions,
-            current_amplitude,
-            if current_amplitude > 0.0 { self.wave_offset.value() } else { 0.0 },
-            gap_size_px,
-            &stroke,
-            &track_stroke,
-        );
-
-        // Draw
-        let (color, track_color) = (self.color.get(), self.track_color.get());
-        let degrees = if c.layout_direction() == LayoutDirection::Ltr { 0.0 } else { 180.0 };
-        let pivot = c.center();
-        c.rotate_with(degrees, pivot, |c| {
-            // Draw track
-            named_args!(c.draw_path(
-                &cache.track_path_to_draw,
-                track_color,
-                style = DrawStyle::Stroke(track_stroke.clone())
-            ));
-
-            // Draw the progress
-            if let Some(progress_paths) = &cache.progress_paths_to_draw {
-                for path in progress_paths {
-                    named_args!(c.draw_path(path, color, style = DrawStyle::Stroke(stroke.clone())));
+        let Some(scope) = self.coroutine_scope() else { return };
+        let this = self.clone();
+        let job = named_args!(scope.launch(async move {
+            let clock = named_args!(float_animation_state(0.0));
+            let node = this.clone();
+            let on_frame: Rc<dyn Fn(&AnimationScope<f32, AnimationVector1D>)> = Rc::new(move |scope| {
+                let play_time_millis = scope.value() % LinearAnimationDuration as f32;
+                if play_time_millis < node.cycle_play_time_millis.get() {
+                    node.draw_second_line.set(true);
+                }
+                node.cycle_play_time_millis.set(play_time_millis);
+                node.invalidate_draw();
+            });
+            let node = this.clone();
+            let is_indeterminate: Rc<dyn Fn() -> bool> = Rc::new(move || !node.progress().is_finite());
+            loop {
+                animate_indeterminate_cycle(
+                    &clock,
+                    LinearAnimationDuration,
+                    is_indeterminate.clone(),
+                    on_frame.clone(),
+                )
+                .await;
+                let cycle_play_time_millis = this.cycle_play_time_millis.get();
+                this.draw_second_line
+                    .set(this.draw_second_line.get() && cycle_play_time_millis > SecondLineHeadDelay as f32);
+                let exit_distance_millis =
+                    (if this.draw_second_line.get() { LinearAnimationDuration } else { FirstLineExitMillis }) as f32
+                        - cycle_play_time_millis;
+                if exit_distance_millis > 0.0 {
+                    let (frame, indeterminate) = (on_frame.clone(), is_indeterminate.clone());
+                    named_args!(clock.animate_to(
+                        clock.peek() + exit_distance_millis,
+                        animation_spec = handoff_exit_animation_spec(exit_distance_millis),
+                        sequential_animation = true,
+                        block = Box::new(move |scope: &AnimationScope<f32, AnimationVector1D>| {
+                            frame(scope);
+                            if indeterminate() {
+                                scope.cancel_animation();
+                            }
+                        })
+                    ))
+                    .await;
+                }
+                if !is_indeterminate() {
+                    break;
                 }
             }
 
-            // Draw a stop indicator
-            if let Some((progress_end, stop_size)) = stop {
-                draw_stop_indicator(
-                    c,
-                    progress_end,
-                    size,
-                    stop_size,
-                    cache.current_stroke_cap_width,
-                    &track_stroke,
-                    color,
-                );
+            this.indeterminate.set(false);
+            this.cycle_play_time_millis.set(0.0);
+            this.handoff_fraction.set(0.0);
+            let determinate_amplitude = this.target_amplitude();
+            this.current_target_amplitude.set(determinate_amplitude);
+            if let Some(job) = this.amplitude_animation_job.borrow_mut().take() {
+                job.cancel();
             }
-        });
+            let amplitude_animatable = this.amplitude_animatable.borrow().clone();
+            if let Some(animatable) = amplitude_animatable {
+                animatable.snap_to(determinate_amplitude).await;
+            }
+            this.update_offset_animation();
+            this.invalidate_draw_cache();
+            let node = this.clone();
+            named_args!(Animatable(0.0f32).animate_to(
+                1.0,
+                animation_spec = Arc::new(WavyProgressIndicatorDefaults::ProgressAnimationSpec()),
+                block = on_frame_of(move |a: &Animatable<f32, AnimationVector1D>| {
+                    node.handoff_fraction.set(a.value());
+                    node.invalidate_draw();
+                })
+            ))
+            .await;
+        }));
+        *self.indeterminate_job.borrow_mut() = Some(job);
     }
-}
 
-// ---- The determinate element and node ----------------------------------------------------------------------------
-
-/// Compose's private `DeterminateLinearWavyProgressElement`: equal by its parameters, the lambdas by identity.
-struct DeterminateLinearWavyProgressElement {
-    progress: Rc<dyn Fn() -> f32>,
-    amplitude: Rc<dyn Fn(f32) -> f32>,
-    stop_size: Dp,
-    base: BaseLinearWavyProgressElement,
-}
-
-impl PartialEq for DeterminateLinearWavyProgressElement {
-    fn eq(&self, other: &Self) -> bool {
-        self.base == other.base
-            && self.stop_size == other.stop_size
-            && Rc::ptr_eq(&self.progress, &other.progress)
-            && Rc::ptr_eq(&self.amplitude, &other.amplitude)
-    }
-}
-
-impl ModifierNodeElement for DeterminateLinearWavyProgressElement {
-    type Node = DeterminateLinearWavyProgressNode;
-
-    fn create(&self) -> DeterminateLinearWavyProgressNode {
-        DeterminateLinearWavyProgressNode {
-            base: self.base.create_base(),
-            own: Rc::new(DeterminateOwn {
-                progress: RefCell::new(self.progress.clone()),
-                amplitude: RefCell::new(self.amplitude.clone()),
-                stop_size: Cell::new(self.stop_size),
-            }),
+    /// The fractions to draw (Compose's `progressFractions`): each indeterminate line's tail and head at the
+    /// cycle's play time (the second line none once it was left out of the handoff), else from 0 to the progress
+    /// times the handoff. (Kotlin's two arrays reused: here one array on the stack and how much of it counts.)
+    fn progress_fractions(&self) -> ([f32; 4], usize) {
+        if self.indeterminate.get() {
+            let t = self.cycle_play_time_millis.get();
+            let second = self.draw_second_line.get();
+            let fractions = [
+                value_at(&*self.first_line_tail, t),
+                value_at(&*self.first_line_head, t),
+                if second { value_at(&*self.second_line_tail, t) } else { 0.0 },
+                if second { value_at(&*self.second_line_head, t) } else { 0.0 },
+            ];
+            (fractions, 4)
+        } else {
+            // Start is always 0f for determinate
+            ([0.0, self.determinate_progress() * self.handoff_fraction.get(), 0.0, 0.0], 2)
         }
     }
 
-    fn update(&self, node: &mut DeterminateLinearWavyProgressNode) {
-        self.base.update(&node.base);
-        node.set_stop_size(self.stop_size);
-        let changed = !Rc::ptr_eq(&node.own.progress.borrow(), &self.progress)
-            || !Rc::ptr_eq(&node.own.amplitude.borrow(), &self.amplitude);
-        if changed {
-            *node.own.progress.borrow_mut() = self.progress.clone();
-            *node.own.amplitude.borrow_mut() = self.amplitude.clone();
-            node.base.invalidate_draw_cache();
+    /// Compose's `cacheDrawNode`'s block: a progress turned indeterminate starts the indeterminate animation; the
+    /// amplitude's target animated to; then each frame the paths brought up to date and drawn.
+    fn build_draw_cache(self: &Rc<Self>, scope: &mut CacheDrawScope) -> kompoz_ui::draw::DrawResult {
+        let current_progress = self.progress();
+        if !current_progress.is_finite() && !self.indeterminate.get() {
+            self.start_indeterminate_animation();
         }
-    }
 
-    fn name(&self) -> &'static str {
-        "determinateLinearWavyProgressIndicator"
-    }
-}
+        // In case the amplitude was updated, update the animation that will transition it
+        // smoothly.
+        self.update_amplitude_animation(self.target_amplitude());
 
-/// The determinate node's own parameters, shared with its draw cache.
-struct DeterminateOwn {
-    progress: RefCell<Rc<dyn Fn() -> f32>>,
-    amplitude: RefCell<Rc<dyn Fn(f32) -> f32>>,
-    stop_size: Cell<Dp>,
-}
+        let this = self.clone();
+        scope.on_draw_with_content(move |c| {
+            // Read from the states here and update the LinearProgressDrawingCache inside
+            // the onDrawWithContent to avoid voiding the cache at this
+            // CacheDrawModifierNode.
+            let current_amplitude = this.amplitude_animatable.borrow().as_ref().map_or(0.0, |a| a.value());
+            let (fractions, count) = this.progress_fractions();
+            let fractions = &fractions[..count];
+            let (stroke, track_stroke) = (this.stroke.borrow().clone(), this.track_stroke.borrow().clone());
+            let size = c.size();
+            let wavelength_px = c.to_px(this.active_wavelength());
+            let gap_size_px = c.to_px(this.gap_size.get());
+            let mut cache = this.progress_drawing_cache.borrow_mut();
+            cache.update_paths(
+                size,
+                wavelength_px,
+                fractions,
+                current_amplitude,
+                if current_amplitude > 0.0 { this.wave_offset.value() } else { 0.0 },
+                gap_size_px,
+                &stroke,
+                &track_stroke,
+            );
 
-impl DeterminateOwn {
-    /// Compose's `getProgressFractions`: from 0 to the progress (kept in 0..1).
-    fn get_progress_fractions(&self) -> [f32; 2] {
-        let progress = self.progress.borrow().clone();
-        [0.0, fast_coerce_in(progress(), 0.0, 1.0)] // Start is always 0f for determinate
-    }
-}
+            // Draw
+            let (color, track_color) = (this.color.get(), this.track_color.get());
+            let indeterminate = this.indeterminate.get();
+            let stop_size = this.stop_size.get() * this.handoff_fraction.get();
+            let degrees = if c.layout_direction() == LayoutDirection::Ltr { 0.0 } else { 180.0 };
+            let pivot = c.center();
+            c.rotate_with(degrees, pivot, |c| {
+                // Draw track
+                named_args!(c.draw_path(
+                    &cache.track_path_to_draw,
+                    track_color,
+                    style = DrawStyle::Stroke(track_stroke.clone())
+                ));
 
-/// Compose's private `DeterminateLinearWavyProgressNode`.
-struct DeterminateLinearWavyProgressNode {
-    base: Rc<BaseLinearWavyProgressNode>,
-    own: Rc<DeterminateOwn>,
-}
+                // Draw the progress
+                if let Some(progress_paths) = &cache.progress_paths_to_draw {
+                    for path in progress_paths {
+                        named_args!(c.draw_path(path, color, style = DrawStyle::Stroke(stroke.clone())));
+                    }
+                }
 
-impl DeterminateLinearWavyProgressNode {
-    fn set_stop_size(&self, value: Dp) {
-        if self.own.stop_size.get() != value {
-            self.own.stop_size.set(value);
-            self.base.invalidate_draw();
-        }
-    }
-
-    /// Compose's `cacheDrawNodeDelegate`: the amplitude's target (of the progress) animated to, then each frame
-    /// the paths and the stop indicator drawn.
-    fn cache_draw_node(&self) -> CacheDrawModifierNode {
-        let (base, own) = (self.base.clone(), self.own.clone());
-        CacheDrawModifierNode(move |_scope: &mut CacheDrawScope| {
-            let progress = own.progress.borrow().clone();
-            let amplitude = own.amplitude.borrow().clone();
-            let coerced_progress = fast_coerce_in(progress(), 0.0, 1.0);
-            let target_amplitude_px = fast_coerce_in(amplitude(coerced_progress), 0.0, 1.0);
-
-            // In case the amplitude was updated, update the animation that will transition it
-            // smoothly.
-            base.update_amplitude_animation(target_amplitude_px);
-
-            let (base, own) = (base.clone(), own.clone());
-            _scope.on_draw_with_content(move |c| {
-                let fractions = own.get_progress_fractions();
-                let progress_end = own.get_progress_fractions()[1];
-                base.draw(c, &fractions, Some((progress_end, own.stop_size.get())));
-            })
+                // Draw a stop indicator
+                if !indeterminate {
+                    draw_stop_indicator(
+                        c,
+                        fractions[1],
+                        size,
+                        stop_size,
+                        cache.current_stroke_cap_width,
+                        &track_stroke,
+                        color,
+                    );
+                }
+            });
         })
     }
 }
 
-impl ModifierNode for DeterminateLinearWavyProgressNode {
+impl ModifierNode for LinearWavyProgressNode {
     node_capabilities!();
 
     fn on_attach(&mut self, cx: &NodeCx) {
-        let cache = || self.cache_draw_node();
-        self.base.attach(cx, cache);
+        let node = &self.0;
+        *node.handle.borrow_mut() = Some(cx.handle());
+        if node.cache_draw_node.borrow().is_none() {
+            // (weakly: the node holds its delegate)
+            let weak: Weak<LinearWavyProgress> = Rc::downgrade(node);
+            let delegated =
+                cx.delegate(CacheDrawModifierNode(move |scope: &mut CacheDrawScope| match weak.upgrade() {
+                    Some(node) => node.build_draw_cache(scope),
+                    None => scope.on_draw_with_content(|_| {}),
+                }));
+            *node.cache_draw_node.borrow_mut() = Some(delegated);
+        }
+        node.on_attach();
     }
 
     fn on_detach(&mut self, _: &NodeCx) {
-        self.base.on_detach();
+        self.0.on_detach();
     }
 }
 
-// ---- The indeterminate element and node --------------------------------------------------------------------------
+// ---- The indeterminate handoff -----------------------------------------------------------------------------------
 
-/// Compose's private `IndeterminateLinearWavyProgressElement`: equal by its parameters, the lambdas left out.
-struct IndeterminateLinearWavyProgressElement {
-    first_line_head_progress: Rc<dyn Fn() -> f32>,
-    first_line_tail_progress: Rc<dyn Fn() -> f32>,
-    second_line_head_progress: Rc<dyn Fn() -> f32>,
-    second_line_tail_progress: Rc<dyn Fn() -> f32>,
-    amplitude: f32,
-    base: BaseLinearWavyProgressElement,
+/// Where the first line has left the track (Compose's `FirstLineExitMillis`).
+const FirstLineExitMillis: i32 = FirstLineTailDelay + FirstLineTailDuration;
+/// The fastest the lines play leaving the track (Compose's `HandoffMaxPlaybackSpeed`).
+const HandoffMaxPlaybackSpeed: f32 = 2.5;
+/// How long the playback takes to reach that speed (Compose's `HandoffPlaybackRampMillis`).
+const HandoffPlaybackRampMillis: f32 = 150.0;
+/// Compose's `HandoffPlaybackAcceleration`.
+const HandoffPlaybackAcceleration: f32 = (HandoffMaxPlaybackSpeed - 1.0) / HandoffPlaybackRampMillis;
+/// The play time the ramp covers (Compose's `HandoffPlaybackRampDistanceMillis`).
+const HandoffPlaybackRampDistanceMillis: f32 = (1.0 + HandoffMaxPlaybackSpeed) / 2.0 * HandoffPlaybackRampMillis;
+
+/// A line's fraction at `play_time_millis` of its spec (Compose's private `valueAt`). Keyframes truncate the play
+/// time to whole milliseconds, so the float error is rounded away first.
+fn value_at(spec: &dyn VectorizedAnimationSpec<AnimationVector1D>, play_time_millis: f32) -> f32 {
+    spec.get_value_from_nanos(
+        fast_round_to_int(play_time_millis) as i64 * 1_000_000,
+        AnimationVector1D(0.0),
+        AnimationVector1D(1.0),
+        AnimationVector1D(0.0),
+    )
+    .value
 }
 
-impl PartialEq for IndeterminateLinearWavyProgressElement {
-    fn eq(&self, other: &Self) -> bool {
-        // Exclude the lambdas for head and tail progress
-        self.base == other.base && self.amplitude == other.amplitude
-    }
+/// How the lines play out `distance_millis` of their cycle as they leave the track (Compose's private
+/// `handoffExitAnimationSpec`): from their speed accelerating to 2.5 times it in 150 ms, then at that.
+fn handoff_exit_animation_spec(distance_millis: f32) -> Arc<dyn AnimationSpec<f32>> {
+    let duration_millis = if distance_millis <= HandoffPlaybackRampDistanceMillis {
+        ((1.0 + 2.0 * HandoffPlaybackAcceleration * distance_millis).sqrt() - 1.0) / HandoffPlaybackAcceleration
+    } else {
+        HandoffPlaybackRampMillis + (distance_millis - HandoffPlaybackRampDistanceMillis) / HandoffMaxPlaybackSpeed
+    };
+    let spec: TweenSpec<f32> = named_args!(tween(
+        duration_millis = fast_round_to_int(duration_millis).max(1),
+        easing =
+            Arc::new(move |fraction: f32| handoff_exit_distance_millis(fraction * duration_millis) / distance_millis)
+    ));
+    Arc::new(spec)
 }
 
-impl ModifierNodeElement for IndeterminateLinearWavyProgressElement {
-    type Node = IndeterminateLinearWavyProgressNode;
-
-    fn create(&self) -> IndeterminateLinearWavyProgressNode {
-        IndeterminateLinearWavyProgressNode {
-            base: self.base.create_base(),
-            own: Rc::new(IndeterminateOwn {
-                first_line_head_progress: RefCell::new(self.first_line_head_progress.clone()),
-                first_line_tail_progress: RefCell::new(self.first_line_tail_progress.clone()),
-                second_line_head_progress: RefCell::new(self.second_line_head_progress.clone()),
-                second_line_tail_progress: RefCell::new(self.second_line_tail_progress.clone()),
-                amplitude: Cell::new(fast_coerce_in(self.amplitude, 0.0, 1.0)),
-            }),
-        }
-    }
-
-    fn update(&self, node: &mut IndeterminateLinearWavyProgressNode) {
-        self.base.update(&node.base);
-        *node.own.first_line_head_progress.borrow_mut() = self.first_line_head_progress.clone();
-        *node.own.first_line_tail_progress.borrow_mut() = self.first_line_tail_progress.clone();
-        *node.own.second_line_head_progress.borrow_mut() = self.second_line_head_progress.clone();
-        *node.own.second_line_tail_progress.borrow_mut() = self.second_line_tail_progress.clone();
-        node.set_amplitude(self.amplitude);
-    }
-
-    fn name(&self) -> &'static str {
-        "indeterminateLinearWavyProgressIndicator"
-    }
-}
-
-/// The indeterminate node's own parameters, shared with its draw cache.
-struct IndeterminateOwn {
-    first_line_head_progress: RefCell<Rc<dyn Fn() -> f32>>,
-    first_line_tail_progress: RefCell<Rc<dyn Fn() -> f32>>,
-    second_line_head_progress: RefCell<Rc<dyn Fn() -> f32>>,
-    second_line_tail_progress: RefCell<Rc<dyn Fn() -> f32>>,
-    amplitude: Cell<f32>,
-}
-
-impl IndeterminateOwn {
-    /// Compose's `getProgressFractions`: each line's tail and head.
-    fn get_progress_fractions(&self) -> [f32; 4] {
-        let read = |f: &RefCell<Rc<dyn Fn() -> f32>>| {
-            let f = f.borrow().clone();
-            f()
-        };
-        [
-            read(&self.first_line_tail_progress),
-            read(&self.first_line_head_progress),
-            read(&self.second_line_tail_progress),
-            read(&self.second_line_head_progress),
-        ]
-    }
-}
-
-/// Compose's private `IndeterminateLinearWavyProgressNode`.
-struct IndeterminateLinearWavyProgressNode {
-    base: Rc<BaseLinearWavyProgressNode>,
-    own: Rc<IndeterminateOwn>,
-}
-
-impl IndeterminateLinearWavyProgressNode {
-    fn set_amplitude(&self, value: f32) {
-        let coerced = fast_coerce_in(value, 0.0, 1.0);
-        if self.own.amplitude.get() != coerced {
-            self.own.amplitude.set(coerced);
-            self.base.invalidate_draw_cache();
-        }
-    }
-
-    /// Compose's `cacheDrawNodeDelegate`: the amplitude animated to, then each frame the paths drawn.
-    fn cache_draw_node(&self) -> CacheDrawModifierNode {
-        let (base, own) = (self.base.clone(), self.own.clone());
-        CacheDrawModifierNode(move |scope: &mut CacheDrawScope| {
-            // In case the amplitude was updated, update the animation that will transition it
-            // smoothly.
-            base.update_amplitude_animation(own.amplitude.get());
-
-            let (base, own) = (base.clone(), own.clone());
-            scope.on_draw_with_content(move |c| {
-                let fractions = own.get_progress_fractions();
-                base.draw(c, &fractions, None);
-            })
-        })
-    }
-}
-
-impl ModifierNode for IndeterminateLinearWavyProgressNode {
-    node_capabilities!();
-
-    fn on_attach(&mut self, cx: &NodeCx) {
-        let cache = || self.cache_draw_node();
-        self.base.attach(cx, cache);
-    }
-
-    fn on_detach(&mut self, _: &NodeCx) {
-        self.base.on_detach();
+/// The play time covered `time_millis` into the handoff (Compose's private `handoffExitDistanceMillis`).
+fn handoff_exit_distance_millis(time_millis: f32) -> f32 {
+    if time_millis <= HandoffPlaybackRampMillis {
+        time_millis + HandoffPlaybackAcceleration / 2.0 * time_millis * time_millis
+    } else {
+        HandoffPlaybackRampDistanceMillis + HandoffMaxPlaybackSpeed * (time_millis - HandoffPlaybackRampMillis)
     }
 }
 
@@ -753,14 +838,17 @@ impl LinearProgressDrawingCache {
         stroke: &Stroke,
         track_stroke: &Stroke,
     ) {
-        if self.current_progress_fractions.is_none() {
+        // (the indeterminate lines are two pairs, the determinate progress one: a node switching between them
+        // makes the arrays again)
+        let size_changed = self.current_progress_fractions.as_ref().map(Vec::len) != Some(progress_fractions.len());
+        if size_changed {
             // Just create FloatArray to match the size of the given progressFractions array.
             // We will later call copyInto to copy the incoming values into this cache.
             self.current_progress_fractions = Some(vec![0.0; progress_fractions.len()]);
             self.progress_paths_to_draw = Some((0..progress_fractions.len() / 2).map(|_| Path::new()).collect());
         }
         let paths_updates = self.update_full_paths(size, wavelength, amplitude, gap_size, stroke, track_stroke);
-        self.update_draw_paths(paths_updates, progress_fractions, amplitude, wave_offset);
+        self.update_draw_paths(paths_updates || size_changed, progress_fractions, amplitude, wave_offset);
     }
 
     /// Compose's private `updateFullPaths`: whether the full path was made again.
@@ -980,7 +1068,7 @@ impl LinearProgressDrawingCache {
 pub(crate) type OnFrame = Box<dyn for<'a> FnMut(&'a Animatable<f32, AnimationVector1D>)>;
 
 /// `block` as an `animateTo` block.
-pub(crate) fn on_frame(block: impl FnMut(&Animatable<f32, AnimationVector1D>) + 'static) -> Option<OnFrame> {
+pub(crate) fn on_frame_of(block: impl FnMut(&Animatable<f32, AnimationVector1D>) + 'static) -> Option<OnFrame> {
     Some(Box::new(block))
 }
 

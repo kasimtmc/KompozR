@@ -14,14 +14,14 @@
 
 use crate::color_scheme::ColorScheme;
 use crate::internal::text_field_impl::{
-    CommonDecorationBox, SupportingTopPadding, TextFieldPadding, TextFieldType, ValueDecorationBox,
+    CommonDecorationBox, SupportingTopPadding, TextFieldContainerModifiers, TextFieldPadding, ValueDecorationBox,
 };
 use crate::material_theme::MaterialTheme;
 use crate::text_field::{IndicatorLineModifiers, TextFieldWithLabelVerticalPadding};
-use crate::tokens::{FilledTextFieldTokens, MotionSchemeKeyTokens, OutlinedTextFieldTokens};
+use crate::tokens::{ColorSchemeKeyTokens, FilledTextFieldTokens, OutlinedTextFieldTokens, ShapeKeyTokens};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Dp, Shape};
-use kompoz_runtime::{KotlinProperties, kompozable, kompozable_block, named, named_args, remember_keyed};
+use kompoz_runtime::{KotlinProperties, kompozable, kompozable_block, named, named_args};
 use kompoz_text::input::VisualTransformation;
 use kompoz_ui::Alignment;
 use kompoz_ui::{HorizontalAlignment, Modifier};
@@ -99,6 +99,12 @@ impl TextFieldDefaults {
         FilledTextFieldTokens::ContainerShape.value()
     }
 
+    /// A filled field's shape rounded all round (Compose's composable `TextFieldDefaults.roundedShape`): the
+    /// theme's medium one, as tonal fields have.
+    pub fn rounded_shape() -> Arc<dyn Shape> {
+        ShapeKeyTokens::CornerMedium.value()
+    }
+
     /// Compose's deprecated `outlinedShape`, renamed [`OutlinedTextFieldDefaults::shape`].
     #[deprecated(note = "Renamed to `OutlinedTextFieldDefaults.shape`")]
     pub fn outlined_shape() -> Arc<dyn Shape> {
@@ -113,9 +119,10 @@ impl TextFieldDefaults {
 
     /// The decorator of a state-based filled field (Compose's composable `TextFieldDefaults.decorator`): the field
     /// (`state`'s text, through `output_transformation` when given, is what tells empty) with its label (where
-    /// `label_position` says), placeholder, icons, prefix and suffix, supporting text, laid out in `content_padding`
-    /// (`None`: [`content_padding_without_label`](Self::content_padding_without_label) without a label or with one
-    /// above, else [`content_padding_with_label`](Self::content_padding_with_label)) on `container` (`None`: the
+    /// `label_position` says: inside by default, a deprecated attached one inside), placeholder, icons, prefix and
+    /// suffix, supporting text, laid out in `content_padding` (`None`:
+    /// [`content_padding_with_label`](Self::content_padding_with_label) with a label inside, else
+    /// [`content_padding_without_label`](Self::content_padding_without_label)) on `container` (`None`: the
     /// [`Container`](Self::Container) of `enabled`, `is_error`, `interaction_source`, `colors` and the
     /// [`shape`](Self::shape)), in `colors`.
     #[track_caller]
@@ -127,7 +134,8 @@ impl TextFieldDefaults {
         line_limits: TextFieldLineLimits,
         output_transformation: Option<Rc<dyn OutputTransformation>>,
         interaction_source: InteractionSource,
-        #[default(TextFieldLabelPosition::default())] label_position: TextFieldLabelPosition,
+        #[default(TextFieldLabelPosition::inside(false, Alignment::Start, Alignment::Start))]
+        label_position: TextFieldLabelPosition,
         #[default(None)] label: Option<TextFieldLabel>,
         #[default(None)] placeholder: Option<TextFieldSlot>,
         #[default(None)] leading_icon: Option<TextFieldSlot>,
@@ -141,13 +149,8 @@ impl TextFieldDefaults {
         #[default(None)] container: Option<TextFieldSlot>,
     ) -> Rc<dyn TextFieldDecorator> {
         kompozable_block!({
-            let content_padding = content_padding.unwrap_or_else(|| {
-                if label.is_none() || label_position.is_above() {
-                    TextFieldDefaults.content_padding_without_label()
-                } else {
-                    TextFieldDefaults.content_padding_with_label()
-                }
-            });
+            let content_padding = content_padding
+                .unwrap_or_else(|| TextFieldDefaults.default_content_padding(label.is_some(), &label_position));
             let source = interaction_source.clone();
             let container = container.unwrap_or_else(|| {
                 Rc::new(move || {
@@ -164,13 +167,12 @@ impl TextFieldDefaults {
                 })
             });
             state_decorator(
-                TextFieldType::Filled,
                 state,
                 enabled,
                 line_limits,
                 output_transformation,
                 interaction_source,
-                label_position,
+                TextFieldDefaults.normalize(label_position),
                 label,
                 [placeholder, leading_icon, trailing_icon, prefix, suffix, supporting_text],
                 is_error,
@@ -183,7 +185,9 @@ impl TextFieldDefaults {
 
     /// The filled field's container (Compose's composable `TextFieldDefaults.Container`): `colors`' container color
     /// in `shape` (the focused one animated in as `interaction_source` says it is focused, by the theme's fast
-    /// effects motion), with the [indicator line](IndicatorLineModifiers::indicator_line) along its bottom.
+    /// effects motion), with the [indicator line](IndicatorLineModifiers::indicator_line) along its bottom; drawn by
+    /// a node following the focus itself (Compose's internal `Modifier.textFieldContainer`), with no composition as
+    /// the focus changes.
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn Container(
@@ -213,8 +217,11 @@ impl TextFieldDefaults {
 
     /// The decoration box of a value-based filled field (Compose's composable `TextFieldDefaults.DecorationBox`):
     /// what [`decorator`](Self::decorator) makes, around `inner_text_field` (what a BasicTextField's decoration box
-    /// is given), `value` through `visual_transformation` telling empty, the label attached; `shape` the default
-    /// container's.
+    /// is given), `value` through `visual_transformation` telling empty, the label inside; `shape` the default
+    /// container's. Deprecated as Compose's: the state-based field's [`decorator`](Self::decorator) replaces it.
+    #[deprecated(
+        note = "Use TextFieldDefaults.decorator with the BasicTextField(state: TextFieldState, ...) overload instead. To migrate: pass TextFieldDefaults.decorator(...) to the decorator parameter of BasicTextField, and replace value with state, visualTransformation with outputTransformation (OutputTransformation), and singleLine with lineLimits (TextFieldLineLimits). See https://developer.android.com/develop/ui/compose/text/migrate-state-based for full migration guidance."
+    )]
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn DecorationBox(
@@ -262,7 +269,7 @@ impl TextFieldDefaults {
                 })
             });
             ValueDecorationBox(
-                TextFieldType::Filled,
+                TextFieldLabelPosition::inside(false, Alignment::Start, Alignment::Start),
                 value.to_string(),
                 inner_text_field,
                 enabled,
@@ -302,6 +309,22 @@ impl TextFieldDefaults {
         #[default(TextFieldPadding)] bottom: Dp,
     ) -> PaddingValues {
         PaddingValues::new(start, top, end, bottom)
+    }
+
+    /// The padding of a filled field's content by its label (Compose's internal `defaultContentPadding(label,
+    /// labelPosition)`): [`content_padding_with_label`](Self::content_padding_with_label) with a label inside
+    /// (a deprecated attached one so taken), else
+    /// [`content_padding_without_label`](Self::content_padding_without_label).
+    pub(crate) fn default_content_padding(
+        &self,
+        has_label: bool,
+        label_position: &TextFieldLabelPosition,
+    ) -> PaddingValues {
+        if has_label && TextFieldDefaults.normalize(label_position.clone()).is_inside() {
+            TextFieldDefaults.content_padding_with_label()
+        } else {
+            TextFieldDefaults.content_padding_without_label()
+        }
     }
 
     /// The padding of a field's supporting text (Compose's internal `supportingTextPadding`): 16 dp at the sides,
@@ -472,8 +495,8 @@ impl TextFieldDefaults {
     }
 
     /// Compose's deprecated `outlinedTextFieldPadding`, renamed [`OutlinedTextFieldDefaults`]'
-    /// [`content_padding`](OutlinedTextFieldDefaults::content_padding).
-    #[deprecated(note = "Renamed to `OutlinedTextFieldDefaults.contentPadding`")]
+    /// [`content_padding_without_label`](OutlinedTextFieldDefaults::content_padding_without_label).
+    #[deprecated(note = "Renamed to `OutlinedTextFieldDefaults.contentPaddingWithoutLabel`")]
     pub fn outlined_text_field_padding(
         &self,
         #[default(TextFieldPadding)] start: Dp,
@@ -481,7 +504,35 @@ impl TextFieldDefaults {
         #[default(TextFieldPadding)] end: Dp,
         #[default(TextFieldPadding)] bottom: Dp,
     ) -> PaddingValues {
-        named_args!(OutlinedTextFieldDefaults.content_padding(start = start, top = top, end = end, bottom = bottom))
+        named_args!(OutlinedTextFieldDefaults.content_padding_without_label(
+            start = start,
+            top = top,
+            end = end,
+            bottom = bottom
+        ))
+    }
+}
+
+impl TextFieldDefaults {
+    /// The filled field's tonal colors (Compose's composable `TextFieldDefaults.tonalColors()`): a container of the
+    /// theme's surface container color (its error container in error), no indicator line — for a field on a
+    /// [`rounded_shape`](Self::rounded_shape).
+    ///
+    /// Kotlin: `tonalColors(): TextFieldColors`
+    #[track_caller]
+    pub fn tonal_colors(&self) -> TextFieldColors {
+        tonal_text_field_colors(&MaterialTheme::color_scheme(), LocalTextSelectionColors.current())
+    }
+
+    /// A label position as a filled field takes it (Compose's internal member `TextFieldLabelPosition.normalize()`):
+    /// the deprecated attached one as inside, the others as they are.
+    pub(crate) fn normalize(&self, label_position: TextFieldLabelPosition) -> TextFieldLabelPosition {
+        match label_position {
+            TextFieldLabelPosition::Attached { always_minimize, minimized_alignment, expanded_alignment } => {
+                TextFieldLabelPosition::inside(always_minimize, minimized_alignment, expanded_alignment)
+            }
+            other => other,
+        }
     }
 }
 
@@ -508,9 +559,17 @@ impl OutlinedTextFieldDefaults {
         OutlinedTextFieldTokens::ContainerShape.value()
     }
 
+    /// An outlined field's shape rounded all round (Compose's composable `OutlinedTextFieldDefaults.roundedShape`):
+    /// the theme's medium one, as tonal fields have.
+    pub fn rounded_shape() -> Arc<dyn Shape> {
+        ShapeKeyTokens::CornerMedium.value()
+    }
+
     /// The decorator of a state-based outlined field (Compose's composable `OutlinedTextFieldDefaults.decorator`):
-    /// as [`TextFieldDefaults`]' [`decorator`](TextFieldDefaults::decorator), the label in the outline when it is
-    /// minimized; `content_padding` 16 dp all round unless given, `container` the outlined
+    /// as [`TextFieldDefaults`]' [`decorator`](TextFieldDefaults::decorator), the label cut into the outline when it
+    /// is minimized by default (a deprecated attached one so taken); `content_padding` (`None`:
+    /// [`content_padding_with_label`](Self::content_padding_with_label) with a label inside, else
+    /// [`content_padding_without_label`](Self::content_padding_without_label)), `container` the outlined
     /// [`Container`](Self::Container) unless given.
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
@@ -521,7 +580,8 @@ impl OutlinedTextFieldDefaults {
         line_limits: TextFieldLineLimits,
         output_transformation: Option<Rc<dyn OutputTransformation>>,
         interaction_source: InteractionSource,
-        #[default(TextFieldLabelPosition::default())] label_position: TextFieldLabelPosition,
+        #[default(TextFieldLabelPosition::cutout(false, Alignment::Start, Alignment::Start))]
+        label_position: TextFieldLabelPosition,
         #[default(None)] label: Option<TextFieldLabel>,
         #[default(None)] placeholder: Option<TextFieldSlot>,
         #[default(None)] leading_icon: Option<TextFieldSlot>,
@@ -531,10 +591,12 @@ impl OutlinedTextFieldDefaults {
         #[default(None)] supporting_text: Option<TextFieldSlot>,
         #[default(false)] is_error: bool,
         #[default(self.colors())] colors: TextFieldColors,
-        #[default(OutlinedTextFieldDefaults.content_padding())] content_padding: PaddingValues,
+        #[default(None)] content_padding: Option<PaddingValues>,
         #[default(None)] container: Option<TextFieldSlot>,
     ) -> Rc<dyn TextFieldDecorator> {
         kompozable_block!({
+            let content_padding = content_padding
+                .unwrap_or_else(|| OutlinedTextFieldDefaults.default_content_padding(label.is_some(), &label_position));
             let source = interaction_source.clone();
             let container = container.unwrap_or_else(|| {
                 Rc::new(move || {
@@ -551,13 +613,12 @@ impl OutlinedTextFieldDefaults {
                 })
             });
             state_decorator(
-                TextFieldType::Outlined,
                 state,
                 enabled,
                 line_limits,
                 output_transformation,
                 interaction_source,
-                label_position,
+                OutlinedTextFieldDefaults.normalize(label_position),
                 label,
                 [placeholder, leading_icon, trailing_icon, prefix, suffix, supporting_text],
                 is_error,
@@ -571,7 +632,8 @@ impl OutlinedTextFieldDefaults {
     /// The outlined field's container (Compose's composable `OutlinedTextFieldDefaults.Container`): `colors`'
     /// container color in `shape` with a border of its indicator color, `unfocused_border_thickness` thick (both
     /// the focused ones, `focused_border_thickness` thick, animated in as `interaction_source` says it is focused,
-    /// by the theme's fast effects motion).
+    /// by the theme's fast effects and fast spatial motions; snapped while disabled), drawn by a node following the
+    /// focus itself (Compose's internal `Modifier.textFieldContainer`).
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn Container(
@@ -601,7 +663,12 @@ impl OutlinedTextFieldDefaults {
 
     /// The decoration box of a value-based outlined field (Compose's composable
     /// `OutlinedTextFieldDefaults.DecorationBox`): as [`TextFieldDefaults`]'
-    /// [`DecorationBox`](TextFieldDefaults::DecorationBox), the outlined [`Container`](Self::Container) unless given.
+    /// [`DecorationBox`](TextFieldDefaults::DecorationBox), the label cut into the outline, the outlined
+    /// [`Container`](Self::Container) unless given. Deprecated as Compose's: the state-based field's
+    /// [`decorator`](Self::decorator) replaces it.
+    #[deprecated(
+        note = "Use OutlinedTextFieldDefaults.decorator with the BasicTextField(state: TextFieldState, ...) overload instead. To migrate: pass OutlinedTextFieldDefaults.decorator(...) to the decorator parameter of BasicTextField, and replace value with state, visualTransformation with outputTransformation (OutputTransformation), and singleLine with lineLimits (TextFieldLineLimits). See https://developer.android.com/develop/ui/compose/text/migrate-state-based for full migration guidance."
+    )]
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn DecorationBox(
@@ -621,7 +688,7 @@ impl OutlinedTextFieldDefaults {
         #[default(None)] suffix: Option<TextFieldSlot>,
         #[default(None)] supporting_text: Option<TextFieldSlot>,
         #[default(self.colors())] colors: TextFieldColors,
-        #[default(OutlinedTextFieldDefaults.content_padding())] content_padding: PaddingValues,
+        #[default(OutlinedTextFieldDefaults.content_padding_without_label())] content_padding: PaddingValues,
         #[default(None)] container: Option<TextFieldSlot>,
     ) {
         kompozable_block!({
@@ -641,7 +708,7 @@ impl OutlinedTextFieldDefaults {
                 })
             });
             ValueDecorationBox(
-                TextFieldType::Outlined,
+                TextFieldLabelPosition::cutout(false, Alignment::Start, Alignment::Start),
                 value.to_string(),
                 inner_text_field,
                 enabled,
@@ -658,8 +725,21 @@ impl OutlinedTextFieldDefaults {
         })
     }
 
-    /// The padding of an outlined field's content (Compose's `contentPadding`): 16 dp all round.
-    pub fn content_padding(
+    /// The padding of an outlined field's content with a label inside (Compose's `contentPaddingWithLabel`): 16 dp
+    /// at the sides, 8 dp above and below.
+    pub fn content_padding_with_label(
+        &self,
+        #[default(TextFieldPadding)] start: Dp,
+        #[default(TextFieldWithLabelVerticalPadding)] top: Dp,
+        #[default(TextFieldPadding)] end: Dp,
+        #[default(TextFieldWithLabelVerticalPadding)] bottom: Dp,
+    ) -> PaddingValues {
+        PaddingValues::new(start, top, end, bottom)
+    }
+
+    /// The padding of an outlined field's content without a label inside (Compose's `contentPaddingWithoutLabel`):
+    /// 16 dp all round.
+    pub fn content_padding_without_label(
         &self,
         #[default(TextFieldPadding)] start: Dp,
         #[default(TextFieldPadding)] top: Dp,
@@ -667,6 +747,40 @@ impl OutlinedTextFieldDefaults {
         #[default(TextFieldPadding)] bottom: Dp,
     ) -> PaddingValues {
         PaddingValues::new(start, top, end, bottom)
+    }
+
+    /// Compose's deprecated `contentPadding`, now
+    /// [`content_padding_without_label`](Self::content_padding_without_label) (or
+    /// [`content_padding_with_label`](Self::content_padding_with_label)).
+    #[deprecated(note = "Use contentPaddingWithoutLabel or contentPaddingWithLabel instead")]
+    pub fn content_padding(
+        &self,
+        #[default(TextFieldPadding)] start: Dp,
+        #[default(TextFieldPadding)] top: Dp,
+        #[default(TextFieldPadding)] end: Dp,
+        #[default(TextFieldPadding)] bottom: Dp,
+    ) -> PaddingValues {
+        named_args!(OutlinedTextFieldDefaults.content_padding_without_label(
+            start = start,
+            top = top,
+            end = end,
+            bottom = bottom
+        ))
+    }
+
+    /// The padding of an outlined field's content by its label (Compose's internal `defaultContentPadding(label,
+    /// labelPosition)`): [`content_padding_with_label`](Self::content_padding_with_label) with a label inside, else
+    /// [`content_padding_without_label`](Self::content_padding_without_label).
+    pub(crate) fn default_content_padding(
+        &self,
+        has_label: bool,
+        label_position: &TextFieldLabelPosition,
+    ) -> PaddingValues {
+        if has_label && label_position.is_inside() {
+            OutlinedTextFieldDefaults.content_padding_with_label()
+        } else {
+            OutlinedTextFieldDefaults.content_padding_without_label()
+        }
     }
 
     /// The outlined field's colors (Compose's composable `OutlinedTextFieldDefaults.colors()` and `colors(…)`: one
@@ -797,12 +911,33 @@ impl OutlinedTextFieldDefaults {
     }
 }
 
+impl OutlinedTextFieldDefaults {
+    /// The outlined field's tonal colors (Compose's composable `OutlinedTextFieldDefaults.tonalColors()`): no
+    /// container, the border in the theme's outline variant color (its error color in error).
+    ///
+    /// Kotlin: `tonalColors(): TextFieldColors`
+    #[track_caller]
+    pub fn tonal_colors(&self) -> TextFieldColors {
+        tonal_outlined_text_field_colors(&MaterialTheme::color_scheme(), LocalTextSelectionColors.current())
+    }
+
+    /// A label position as an outlined field takes it (Compose's internal member
+    /// `TextFieldLabelPosition.normalize()`): the deprecated attached one as a cutout, the others as they are.
+    pub(crate) fn normalize(&self, label_position: TextFieldLabelPosition) -> TextFieldLabelPosition {
+        match label_position {
+            TextFieldLabelPosition::Attached { always_minimize, minimized_alignment, expanded_alignment } => {
+                TextFieldLabelPosition::cutout(always_minimize, minimized_alignment, expanded_alignment)
+            }
+            other => other,
+        }
+    }
+}
+
 /// The decorator both state-based kinds make (the bodies of Compose's `decorator`s' `TextFieldDecorator`s): the
 /// field's visual text (`state`'s, through `output_transformation`) read as it composes, then the common decoration
 /// box. The slots in Compose's order: placeholder, leading and trailing icons, prefix, suffix, supporting text.
 #[allow(clippy::too_many_arguments)]
 fn state_decorator(
-    type_: TextFieldType,
     state: TextFieldState,
     enabled: bool,
     line_limits: TextFieldLineLimits,
@@ -828,7 +963,6 @@ fn state_decorator(
             };
             let [placeholder, leading_icon, trailing_icon, prefix, suffix, supporting_text] = slots.clone();
             CommonDecorationBox(
-                type_,
                 visual_text,
                 inner_text_field,
                 label_position.clone(),
@@ -851,8 +985,8 @@ fn state_decorator(
     })
 }
 
-/// The filled container (the body of Compose's `TextFieldDefaults.Container`): a style of the container color in
-/// the shape, the focused color animated in by the style state of `interaction_source` (remembered for it), under
+/// The filled container (the body of Compose's `TextFieldDefaults.Container`): the container color in the shape,
+/// drawn by the [text field container](TextFieldContainerModifiers::text_field_container) node (no border), under
 /// the indicator line.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
@@ -866,31 +1000,30 @@ fn FilledContainer(
     focused_indicator_line_thickness: Dp,
     unfocused_indicator_line_thickness: Dp,
 ) {
-    let source = interaction_source.clone();
-    let style_state = remember_keyed(interaction_source.clone(), move || MutableStyleState::new(Some(source)));
-    let animation_spec = MotionSchemeKeyTokens::FastEffects.value::<f32>();
-    let style_shape = shape.clone();
-    let style = move |s: &dyn StyleScope| {
-        s.shape(style_shape.clone());
-        s.background(colors.container_color(enabled, is_error, false));
-        s.focused(|| {
-            s.animate_spec(animation_spec.clone(), || s.background(colors.container_color(enabled, is_error, true)));
-        });
-    };
-    Box(modifier = modifier.styleable_with(Some(style_state.into()), style).indicator_line_with(
-        enabled,
-        is_error,
-        interaction_source,
-        Some(colors),
-        Some(shape),
-        focused_indicator_line_thickness,
-        unfocused_indicator_line_thickness,
-    ));
+    Box(modifier = modifier
+        .text_field_container(
+            enabled,
+            is_error,
+            interaction_source.clone(),
+            colors,
+            shape.clone(),
+            Dp::Unspecified,
+            Dp::Unspecified,
+        )
+        .indicator_line_with(
+            enabled,
+            is_error,
+            interaction_source,
+            Some(colors),
+            Some(shape),
+            focused_indicator_line_thickness,
+            unfocused_indicator_line_thickness,
+        ));
 }
 
-/// The outlined container (the body of Compose's `OutlinedTextFieldDefaults.Container`): a style of the container
-/// color in the shape with a border of the indicator color, both focused ones animated in by the style state of
-/// `interaction_source` (remembered for it).
+/// The outlined container (the body of Compose's `OutlinedTextFieldDefaults.Container`): the container color in the
+/// shape with a border of the indicator color, drawn by the
+/// [text field container](TextFieldContainerModifiers::text_field_container) node.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 fn OutlinedContainer(
@@ -903,21 +1036,15 @@ fn OutlinedContainer(
     focused_border_thickness: Dp,
     unfocused_border_thickness: Dp,
 ) {
-    let source = interaction_source.clone();
-    let style_state = remember_keyed(interaction_source, move || MutableStyleState::new(Some(source)));
-    let animation_spec = MotionSchemeKeyTokens::FastEffects.value::<f32>();
-    let style = move |s: &dyn StyleScope| {
-        s.shape(shape.clone());
-        s.background(colors.container_color(enabled, is_error, false));
-        s.border(unfocused_border_thickness, colors.indicator_color(enabled, is_error, false));
-        s.focused(|| {
-            s.animate_spec(animation_spec.clone(), || {
-                s.background(colors.container_color(enabled, is_error, true));
-                s.border(focused_border_thickness, colors.indicator_color(enabled, is_error, true));
-            });
-        });
-    };
-    Box(modifier = modifier.styleable_with(Some(style_state.into()), style));
+    Box(modifier = modifier.text_field_container(
+        enabled,
+        is_error,
+        interaction_source,
+        colors,
+        shape,
+        focused_border_thickness,
+        unfocused_border_thickness,
+    ));
 }
 
 /// A color of a scheme's at an alpha (Compose's `fromToken(…).copy(alpha = …)`).
@@ -1083,6 +1210,166 @@ pub(crate) fn default_outlined_text_field_colors(
             OutlinedTextFieldTokens::DisabledInputOpacity,
         ),
         error_suffix_color: scheme.from_token(OutlinedTextFieldTokens::InputSuffixColor),
+    }
+}
+
+/// The filled field's tonal colors of `scheme` (Compose's internal `ColorScheme.tonalTextFieldColors`), selecting
+/// text in `local_text_selection_colors`: a surface container, no indicator line. (Compose caches them on the
+/// scheme: here they are made as asked, as the default ones.)
+pub(crate) fn tonal_text_field_colors(
+    scheme: &ColorScheme,
+    local_text_selection_colors: TextSelectionColors,
+) -> TextFieldColors {
+    let c = |token: ColorSchemeKeyTokens| scheme.from_token(token);
+    TextFieldColors {
+        unfocused_container_color: c(ColorSchemeKeyTokens::SurfaceContainer),
+        unfocused_indicator_color: Color::Transparent,
+        unfocused_text_color: c(ColorSchemeKeyTokens::OnSurface),
+        unfocused_label_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        unfocused_leading_icon_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        unfocused_trailing_icon_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        unfocused_supporting_text_color: c(ColorSchemeKeyTokens::OnBackground),
+        unfocused_placeholder_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        unfocused_prefix_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        unfocused_suffix_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        focused_container_color: c(ColorSchemeKeyTokens::SurfaceContainer),
+        focused_indicator_color: Color::Transparent,
+        focused_text_color: c(ColorSchemeKeyTokens::OnBackground),
+        focused_label_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        focused_leading_icon_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        focused_trailing_icon_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        focused_supporting_text_color: c(ColorSchemeKeyTokens::OnBackground),
+        focused_placeholder_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        focused_prefix_color: c(ColorSchemeKeyTokens::OnBackground),
+        focused_suffix_color: c(ColorSchemeKeyTokens::OnBackground),
+        disabled_container_color: with_alpha(
+            c(ColorSchemeKeyTokens::SurfaceContainer),
+            FilledTextFieldTokens::DisabledInputOpacity,
+        ),
+        disabled_indicator_color: Color::Transparent,
+        disabled_text_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurface),
+            FilledTextFieldTokens::DisabledInputOpacity,
+        ),
+        disabled_label_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            FilledTextFieldTokens::DisabledLabelOpacity,
+        ),
+        disabled_leading_icon_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            FilledTextFieldTokens::DisabledLeadingIconOpacity,
+        ),
+        disabled_trailing_icon_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            FilledTextFieldTokens::DisabledTrailingIconOpacity,
+        ),
+        disabled_supporting_text_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnBackground),
+            FilledTextFieldTokens::DisabledSupportingOpacity,
+        ),
+        disabled_placeholder_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            FilledTextFieldTokens::DisabledInputOpacity,
+        ),
+        disabled_prefix_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            FilledTextFieldTokens::DisabledInputOpacity,
+        ),
+        disabled_suffix_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            FilledTextFieldTokens::DisabledInputOpacity,
+        ),
+        error_container_color: c(ColorSchemeKeyTokens::ErrorContainer),
+        error_indicator_color: Color::Transparent,
+        error_text_color: c(ColorSchemeKeyTokens::OnBackground),
+        error_label_color: c(ColorSchemeKeyTokens::Error),
+        error_leading_icon_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        error_trailing_icon_color: c(ColorSchemeKeyTokens::Error),
+        error_cursor_color: c(ColorSchemeKeyTokens::Error),
+        error_supporting_text_color: c(ColorSchemeKeyTokens::Error),
+        error_placeholder_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        error_prefix_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        error_suffix_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        cursor_color: c(ColorSchemeKeyTokens::Primary),
+        text_selection_colors: local_text_selection_colors,
+    }
+}
+
+/// The outlined field's tonal colors of `scheme` (Compose's internal `ColorScheme.tonalOutlinedTextFieldColors`),
+/// selecting text in `local_text_selection_colors`: no container, the border in the outline variant color.
+pub(crate) fn tonal_outlined_text_field_colors(
+    scheme: &ColorScheme,
+    local_text_selection_colors: TextSelectionColors,
+) -> TextFieldColors {
+    let c = |token: ColorSchemeKeyTokens| scheme.from_token(token);
+    TextFieldColors {
+        unfocused_container_color: Color::Transparent,
+        unfocused_indicator_color: c(ColorSchemeKeyTokens::OutlineVariant),
+        unfocused_text_color: c(ColorSchemeKeyTokens::OnSurface),
+        unfocused_label_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        unfocused_leading_icon_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        unfocused_trailing_icon_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        unfocused_supporting_text_color: c(ColorSchemeKeyTokens::OnBackground),
+        unfocused_placeholder_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        unfocused_prefix_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        unfocused_suffix_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        focused_container_color: Color::Transparent,
+        focused_indicator_color: c(ColorSchemeKeyTokens::OutlineVariant),
+        focused_text_color: c(ColorSchemeKeyTokens::OnBackground),
+        focused_label_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        focused_leading_icon_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        focused_trailing_icon_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        focused_supporting_text_color: c(ColorSchemeKeyTokens::OnBackground),
+        focused_placeholder_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        focused_prefix_color: c(ColorSchemeKeyTokens::OnBackground),
+        focused_suffix_color: c(ColorSchemeKeyTokens::OnBackground),
+        disabled_container_color: Color::Transparent,
+        disabled_indicator_color: c(ColorSchemeKeyTokens::OutlineVariant),
+        disabled_text_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurface),
+            OutlinedTextFieldTokens::DisabledInputOpacity,
+        ),
+        disabled_label_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            OutlinedTextFieldTokens::DisabledLabelOpacity,
+        ),
+        disabled_leading_icon_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            OutlinedTextFieldTokens::DisabledLeadingIconOpacity,
+        ),
+        disabled_trailing_icon_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            OutlinedTextFieldTokens::DisabledTrailingIconOpacity,
+        ),
+        disabled_supporting_text_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnBackground),
+            OutlinedTextFieldTokens::DisabledSupportingOpacity,
+        ),
+        disabled_placeholder_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            OutlinedTextFieldTokens::DisabledInputOpacity,
+        ),
+        disabled_prefix_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            OutlinedTextFieldTokens::DisabledInputOpacity,
+        ),
+        disabled_suffix_color: with_alpha(
+            c(ColorSchemeKeyTokens::OnSurfaceVariant),
+            OutlinedTextFieldTokens::DisabledInputOpacity,
+        ),
+        error_container_color: Color::Transparent,
+        error_indicator_color: c(ColorSchemeKeyTokens::Error),
+        error_text_color: c(ColorSchemeKeyTokens::OnBackground),
+        error_label_color: c(ColorSchemeKeyTokens::Error),
+        error_leading_icon_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        error_trailing_icon_color: c(ColorSchemeKeyTokens::Error),
+        error_cursor_color: c(ColorSchemeKeyTokens::Error),
+        error_supporting_text_color: c(ColorSchemeKeyTokens::Error),
+        error_placeholder_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        error_prefix_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        error_suffix_color: c(ColorSchemeKeyTokens::OnSurfaceVariant),
+        cursor_color: c(ColorSchemeKeyTokens::Primary),
+        text_selection_colors: local_text_selection_colors,
     }
 }
 
@@ -1601,16 +1888,35 @@ fn pick(
     }
 }
 
-/// Where a field's label goes (Compose's TextFieldLabelPosition): attached to the field — inside it, at the text's
-/// place while the field is empty and unfocused (unless `always_minimize`), minimized above the text (the outlined
-/// field's in its outline) otherwise, placed across by `expanded_alignment` and `minimized_alignment` — or above
-/// it, aligned by `alignment`, always minimized.
+/// Where a field's label goes (Compose's TextFieldLabelPosition): inside the field ([`Inside`](Self::Inside), the
+/// filled field's default) or minimized into a cut of its border ([`Cutout`](Self::Cutout), the outlined field's
+/// default) — at the text's place while the field is empty and unfocused (unless always minimized), placed across by
+/// `expanded_alignment` there and by `minimized_alignment` minimized —, or above it ([`Above`](Self::Above),
+/// aligned by `alignment`, always minimized). Compose's deprecated [`Attached`](Self::Attached) is each field's
+/// default kind: [`Inside`](Self::Inside) for a filled field, [`Cutout`](Self::Cutout) for an outlined one.
 #[derive(Clone, PartialEq)]
 pub enum TextFieldLabelPosition {
-    /// Inside the field (Compose's `TextFieldLabelPosition.Attached`; make it with
-    /// [`TextFieldLabelPosition::attached`]).
+    /// Compose's deprecated `TextFieldLabelPosition.Attached` (make it with [`TextFieldLabelPosition::attached`]):
+    /// a filled field takes it as [`Inside`](Self::Inside), an outlined one as [`Cutout`](Self::Cutout).
+    #[deprecated(
+        note = "Use Inside for the default filled TextField behavior, or Cutout for the default OutlinedTextField behavior."
+    )]
     Attached {
         always_minimize: bool,
+        minimized_alignment: HorizontalAlignment,
+        expanded_alignment: HorizontalAlignment,
+    },
+    /// Inside the field, minimized above the text (Compose's `TextFieldLabelPosition.Inside`; make it with
+    /// [`TextFieldLabelPosition::inside`]).
+    Inside {
+        is_always_minimized: bool,
+        minimized_alignment: HorizontalAlignment,
+        expanded_alignment: HorizontalAlignment,
+    },
+    /// Minimized into a cut of the field's top edge, half its height above the field (Compose's
+    /// `TextFieldLabelPosition.Cutout`; make it with [`TextFieldLabelPosition::cutout`]).
+    Cutout {
+        is_always_minimized: bool,
         minimized_alignment: HorizontalAlignment,
         expanded_alignment: HorizontalAlignment,
     },
@@ -1619,15 +1925,40 @@ pub enum TextFieldLabelPosition {
 }
 
 impl TextFieldLabelPosition {
-    /// The label attached to the field (Compose's `TextFieldLabelPosition.Attached(…)`).
+    /// Compose's deprecated `TextFieldLabelPosition.Attached(…)`.
     ///
     /// Kotlin: `TextFieldLabelPosition.Attached(alwaysMinimize: Boolean = false, minimizedAlignment: Alignment.Horizontal = Alignment.Start, expandedAlignment: Alignment.Horizontal = Alignment.Start)`
+    #[deprecated(
+        note = "Use Inside for the default filled TextField behavior, or Cutout for the default OutlinedTextField behavior."
+    )]
     pub fn attached(
         always_minimize: bool,
         minimized_alignment: HorizontalAlignment,
         expanded_alignment: HorizontalAlignment,
     ) -> TextFieldLabelPosition {
         TextFieldLabelPosition::Attached { always_minimize, minimized_alignment, expanded_alignment }
+    }
+
+    /// The label inside the field (Compose's `TextFieldLabelPosition.Inside(…)`).
+    ///
+    /// Kotlin: `TextFieldLabelPosition.Inside(isAlwaysMinimized: Boolean = false, minimizedAlignment: Alignment.Horizontal = Alignment.Start, expandedAlignment: Alignment.Horizontal = Alignment.Start)`
+    pub fn inside(
+        is_always_minimized: bool,
+        minimized_alignment: HorizontalAlignment,
+        expanded_alignment: HorizontalAlignment,
+    ) -> TextFieldLabelPosition {
+        TextFieldLabelPosition::Inside { is_always_minimized, minimized_alignment, expanded_alignment }
+    }
+
+    /// The label minimized into a cut of the field's border (Compose's `TextFieldLabelPosition.Cutout(…)`).
+    ///
+    /// Kotlin: `TextFieldLabelPosition.Cutout(isAlwaysMinimized: Boolean = false, minimizedAlignment: Alignment.Horizontal = Alignment.Start, expandedAlignment: Alignment.Horizontal = Alignment.Start)`
+    pub fn cutout(
+        is_always_minimized: bool,
+        minimized_alignment: HorizontalAlignment,
+        expanded_alignment: HorizontalAlignment,
+    ) -> TextFieldLabelPosition {
+        TextFieldLabelPosition::Cutout { is_always_minimized, minimized_alignment, expanded_alignment }
     }
 
     /// The label above the field (Compose's `TextFieldLabelPosition.Above(…)`).
@@ -1641,22 +1972,34 @@ impl TextFieldLabelPosition {
     pub fn is_above(&self) -> bool {
         matches!(self, TextFieldLabelPosition::Above { .. })
     }
-}
 
-impl Default for TextFieldLabelPosition {
-    /// Compose's default: `TextFieldLabelPosition.Attached()`, start aligned, not always minimized.
-    fn default() -> TextFieldLabelPosition {
-        TextFieldLabelPosition::attached(false, Alignment::Start, Alignment::Start)
+    /// Whether it is inside the field (Kotlin's `is TextFieldLabelPosition.Inside`).
+    pub fn is_inside(&self) -> bool {
+        matches!(self, TextFieldLabelPosition::Inside { .. })
+    }
+
+    /// Whether it is cut into the field's border (Kotlin's `is TextFieldLabelPosition.Cutout`).
+    pub fn is_cutout(&self) -> bool {
+        matches!(self, TextFieldLabelPosition::Cutout { .. })
     }
 }
 
-/// Compose's toString: `Attached(alwaysMinimize=…, minimizedAlignment=…, expandedAlignment=…)`, `Above(alignment=…)`.
+/// Compose's toString: `Attached(alwaysMinimize=…, …)`, `Inside(isAlwaysMinimized=…, minimizedAlignment=…,
+/// expandedAlignment=…)`, `Cutout(…)`, `Above(alignment=…)`.
 impl fmt::Debug for TextFieldLabelPosition {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             TextFieldLabelPosition::Attached { always_minimize, minimized_alignment, expanded_alignment } => write!(
                 f,
                 "Attached(alwaysMinimize={always_minimize}, minimizedAlignment={minimized_alignment:?}, expandedAlignment={expanded_alignment:?})"
+            ),
+            TextFieldLabelPosition::Inside { is_always_minimized, minimized_alignment, expanded_alignment } => write!(
+                f,
+                "Inside(isAlwaysMinimized={is_always_minimized}, minimizedAlignment={minimized_alignment:?}, expandedAlignment={expanded_alignment:?})"
+            ),
+            TextFieldLabelPosition::Cutout { is_always_minimized, minimized_alignment, expanded_alignment } => write!(
+                f,
+                "Cutout(isAlwaysMinimized={is_always_minimized}, minimizedAlignment={minimized_alignment:?}, expandedAlignment={expanded_alignment:?})"
             ),
             TextFieldLabelPosition::Above { alignment } => write!(f, "Above(alignment={alignment:?})"),
         }

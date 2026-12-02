@@ -33,7 +33,7 @@ fun SwipeToDismissListItems() {
         ) {
             OutlinedCard(shape = RectangleShape) {
                 ListItem(
-                    headlineContent = { Text("Cupcake") },
+                    content = { Text("Cupcake") },
                     supportingContent = { Text("Swipe me left or right!") },
                 )
             }
@@ -191,7 +191,7 @@ fun PullToRefreshSample() {
             onRefresh = onRefresh,
         ) {
             LazyColumn(Modifier.fillMaxSize()) {
-                items(itemCount) { ListItem({ Text(text = "Item ${itemCount - it}") }) }
+                items(itemCount) { ListItem { Text(text = "Item ${itemCount - it}") } }
             }
         }
     }
@@ -242,7 +242,7 @@ fun PullToRefreshWithLoadingIndicatorSample() {
             },
         ) {
             LazyColumn(Modifier.fillMaxSize()) {
-                items(itemCount) { ListItem({ Text(text = "Item ${itemCount - it}") }) }
+                items(itemCount) { ListItem { Text(text = "Item ${itemCount - it}") } }
             }
         }
     }
@@ -294,7 +294,7 @@ fun PullToRefreshScalingSample() {
         Box(Modifier.padding(it)) {
             LazyColumn(Modifier.fillMaxSize()) {
                 if (!isRefreshing) {
-                    items(itemCount) { ListItem({ Text(text = "Item ${itemCount - it}") }) }
+                    items(itemCount) { ListItem { Text(text = "Item ${itemCount - it}") } }
                 }
             }
             Box(
@@ -350,7 +350,7 @@ fun PullToRefreshLinearProgressIndicatorSample() {
         Box(Modifier.padding(it)) {
             LazyColumn(Modifier.fillMaxSize()) {
                 if (!isRefreshing) {
-                    items(itemCount) { ListItem({ Text(text = "Item ${itemCount - it}") }) }
+                    items(itemCount) { ListItem { Text(text = "Item ${itemCount - it}") } }
                 }
             }
             if (isRefreshing) {
@@ -420,7 +420,7 @@ fun PullToRefreshCustomIndicatorWithDefaultTransform() {
             },
         ) {
             LazyColumn(Modifier.fillMaxSize()) {
-                items(itemCount) { ListItem({ Text(text = "Item ${itemCount - it}") }) }
+                items(itemCount) { ListItem { Text(text = "Item ${itemCount - it}") } }
             }
         }
     }
@@ -471,7 +471,7 @@ fun LoadingIndicatorPullToRefreshSample() {
         Box(Modifier.padding(it)) {
             LazyColumn(Modifier.fillMaxSize()) {
                 if (!isRefreshing) {
-                    items(itemCount) { ListItem({ Text(text = "Item ${itemCount - it}") }) }
+                    items(itemCount) { ListItem { Text(text = "Item ${itemCount - it}") } }
                 }
             }
             Box(
@@ -542,7 +542,7 @@ fun PullToRefreshViewModelSample() {
             LazyColumn(Modifier.fillMaxSize()) {
                 if (!viewModel.isRefreshing) {
                     items(viewModel.itemCount) {
-                        ListItem({ Text(text = "Item ${viewModel.itemCount - it}") })
+                        ListItem { Text(text = "Item ${viewModel.itemCount - it}") }
                     }
                 }
             }
@@ -613,7 +613,7 @@ fun PullToRefreshSampleCustomState() {
         ) {
             LazyColumn(Modifier.fillMaxSize()) {
                 if (!isRefreshing) {
-                    items(itemCount) { ListItem({ Text(text = "Item ${itemCount - it}") }) }
+                    items(itemCount) { ListItem { Text(text = "Item ${itemCount - it}") } }
                 }
             }
         }

@@ -723,6 +723,8 @@ fn secure_text_field_shows_the_character_just_typed_for_a_moment() {
                         sc.clone(),
                         modifier = Modifier.test_tag("şifre"),
                         label = label_slot("Parola"),
+                        // (1.6's default is the platform's mode, which the test host doesn't reveal by)
+                        text_obfuscation_mode = TextObfuscationMode::RevealLastTyped,
                         keyboard_options = KeyboardOptions::SecureTextField.copy(ime_action = ImeAction::Done),
                         on_keyboard_action = Some(handler),
                     );

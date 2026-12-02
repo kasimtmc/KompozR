@@ -18,7 +18,9 @@ use kompoz_runtime::{
     remember, remember_keyed, remember_saveable_with,
 };
 use kompoz_ui::draw::ContentDrawScope;
-use kompoz_ui::focus::FocusRequester;
+use kompoz_ui::focus::{FocusDirection, FocusRequester};
+use kompoz_ui::input::KeyEvent;
+use kompoz_ui::platform::LocalFocusManager;
 use kompoz_ui::semantics::{CustomAccessibilityAction, LiveRegionMode, ScrollAxisRange};
 use kompoz_ui::{Alignment, Modifier};
 
@@ -31,6 +33,7 @@ use crate::date_picker::{
 };
 use crate::date_range_input::DateRangeInputContent;
 use crate::internal::calendar_model::{CalendarDate, CalendarModel, CalendarMonth, DaysInWeek, create_calendar_model};
+use crate::internal::keyboard_util::{is_shift_tab, is_tab};
 use crate::internal::strings::{Strings, get_string};
 use crate::text::{ProvideTextStyle, Text};
 use crate::tokens::{DatePickerModalTokens, MotionSchemeKeyTokens};
@@ -98,6 +101,9 @@ pub fn DateRangePicker(
         None
     };
     let content_state = state.clone();
+    let (top_target_focus_requester, bottom_target_focus_requester) =
+        remember(|| (FocusRequester::new(), FocusRequester::new()));
+    let (top_target, bottom_target) = (top_target_focus_requester.clone(), bottom_target_focus_requester.clone());
     DateEntryContainer(
         modifier,
         title,
@@ -106,6 +112,8 @@ pub fn DateRangePicker(
         colors,
         DatePickerModalTokens::RangeSelectionHeaderHeadlineFont.value(),
         DatePickerModalTokens::RangeSelectionHeaderContainerHeight - HeaderHeightOffset,
+        Some(top_target_focus_requester),
+        Some(bottom_target_focus_requester),
         move || {
             let state = content_state.clone();
             let on_select: Rc<dyn DateRangePickerState> = state.clone();
@@ -127,6 +135,8 @@ pub fn DateRangePicker(
                 state.selectable_dates(),
                 colors,
                 focus_requester.clone(),
+                top_target.clone(),
+                bottom_target.clone(),
             );
         },
     );
@@ -507,6 +517,8 @@ fn SwitchableDateEntryContent(
     selectable_dates: Rc<dyn SelectableDates>,
     colors: DatePickerColors,
     focus_requester: Option<FocusRequester>,
+    top_target_focus_requester: FocusRequester,
+    bottom_target_focus_requester: FocusRequester,
 ) {
     // TODO(b/266480386): Apply the motion spec for this once we have it. Consider replacing this with
     //  AnimatedContent when it's out of experimental.
@@ -527,6 +539,8 @@ fn SwitchableDateEntryContent(
                 date_formatter.clone(),
                 selectable_dates.clone(),
                 colors,
+                top_target_focus_requester.clone(),
+                bottom_target_focus_requester.clone(),
             ),
             DisplayMode::Input => DateRangeInputContent(
                 selected_start_date_millis,
@@ -544,7 +558,9 @@ fn SwitchableDateEntryContent(
     );
 }
 
-/// The range's calendar (Compose's private `DateRangePickerContent`): the weekdays over the months' list.
+/// The range's calendar (Compose's private `DateRangePickerContent`): the weekdays over the months' list; Tab and
+/// Shift+Tab leave it for the focus targets right below and above it (`bottom_target_focus_requester`,
+/// `top_target_focus_requester`), moving on from there, rather than going through its scrolling months.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 fn DateRangePickerContent(
@@ -558,6 +574,8 @@ fn DateRangePickerContent(
     date_formatter: Rc<dyn DatePickerFormatter>,
     selectable_dates: Rc<dyn SelectableDates>,
     colors: DatePickerColors,
+    top_target_focus_requester: FocusRequester,
+    bottom_target_focus_requester: FocusRequester,
 ) {
     let displayed_month = calendar_model.get_month(displayed_month_millis);
     let month_index = displayed_month.index_in(&year_range).max(0);
@@ -575,8 +593,23 @@ fn DateRangePickerContent(
         });
     }
 
+    let focus_manager = LocalFocusManager.current();
     Column(
-        modifier = named_args!(Modifier.padding_hv(horizontal = DatePickerHorizontalPadding)),
+        modifier = named_args!(Modifier.padding_hv(horizontal = DatePickerHorizontalPadding)).on_preview_key_event(
+            move |it: &KeyEvent| {
+                if is_shift_tab(it) {
+                    top_target_focus_requester.request_focus();
+                    focus_manager.move_focus(FocusDirection::Previous);
+                    true
+                } else if is_tab(it) {
+                    bottom_target_focus_requester.request_focus();
+                    focus_manager.move_focus(FocusDirection::Next);
+                    true
+                } else {
+                    false
+                }
+            },
+        ),
         content = move || {
             WeekDays(colors, calendar_model.clone());
             VerticalMonthsList(

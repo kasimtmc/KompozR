@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-material3-adaptive"
-description = "KompozR's Material 3 adaptive layouts (androidx.compose.material3.adaptive 1.2.0 and androidx.window's window-core 1.5.0 size classes): the window's size class and posture, the three-pane scaffolds (list-detail, supporting pane) with their directives, values, motion and draggable pane expansion, and their navigators"
+description = "KompozR's Material 3 adaptive layouts (androidx.compose.material3.adaptive 1.4.0-alpha03 and androidx.window's window-core 1.5.0 size classes): the window's size class and posture, the three-pane scaffolds (list-detail, supporting pane) with their directives, values, motion and draggable pane expansion, and their navigators"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

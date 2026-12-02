@@ -228,7 +228,10 @@ pub(crate) fn animate_scroll_by_of<S: ScrollableState + ?Sized>(
 }
 
 /// What a scroll indicator shows of a scrollable (Compose's ScrollIndicatorState): how far it scrolled, how long
-/// its content is and how much of it shows, px.
+/// its content is and how much of it shows, px. Two are equal when they show the same scrollable: Compose's states
+/// hand the same object out at each `scrollIndicatorState` read, KompozR's a new handle of it
+/// ([`indicator_eq`](ScrollIndicatorState::indicator_eq) tells them apart, so a modifier element holding one is
+/// equal to the next composition's).
 pub trait ScrollIndicatorState: kompoz_runtime::kt::KtClassOf {
     /// How far its content is scrolled from its start (Compose's `scrollOffset`).
     fn scroll_offset(&self) -> i32;
@@ -236,6 +239,29 @@ pub trait ScrollIndicatorState: kompoz_runtime::kt::KtClassOf {
     fn content_size(&self) -> i32;
     /// The length that shows of it (Compose's `viewportSize`).
     fn viewport_size(&self) -> i32;
+    /// Whether `other` (the other's [`kt_class_any`](kompoz_runtime::kt::KtClassOf::kt_class_any)) shows the same
+    /// scrollable as this one (Kotlin's `==` of the same object): by default the same object.
+    fn indicator_eq(&self, other: &dyn Any) -> bool {
+        std::ptr::addr_eq(self.kt_class_any() as *const dyn Any, other as *const dyn Any)
+    }
+}
+
+impl PartialEq for dyn ScrollIndicatorState {
+    fn eq(&self, other: &dyn ScrollIndicatorState) -> bool {
+        self.indicator_eq(other.kt_class_any())
+    }
+}
+
+impl fmt::Debug for dyn ScrollIndicatorState {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(
+            f,
+            "ScrollIndicatorState(scrollOffset={}, contentSize={}, viewportSize={})",
+            self.scroll_offset(),
+            self.content_size(),
+            self.viewport_size()
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

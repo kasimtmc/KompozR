@@ -535,6 +535,14 @@ impl Slot {
     fn nodes(&self) -> Vec<Rc<LayoutNode>> {
         self.root.nodes.borrow().clone()
     }
+
+    /// The layouts it gives the measure to measure: its nodes but popup roots, which are measured in their own
+    /// windows (Compose's Popup leaves only a 0 × 0 layout in place; as a layout's children, here a slot's
+    /// measurables have none of them — a slot measuring all its layouts, as material3 1.6's Scaffold does, would
+    /// otherwise measure a popup as big as its window).
+    fn measurables(&self) -> Vec<Rc<LayoutNode>> {
+        self.nodes().into_iter().filter(|n| !n.is_popup_root()).collect()
+    }
 }
 
 /// A subcomposing layout node's slots and their compositions (Compose's `LayoutNodeSubcompositionsState`), kept by
@@ -702,9 +710,9 @@ impl LayoutNodeSubcompositionsState {
         self.current_index.set(current + 1);
         self.subcompose_slot(&slot, false, content);
         if layout_state == LayoutState::Measuring || layout_state == LayoutState::LayingOut {
-            slot.nodes().into_iter().map(|n| n as Rc<dyn Measurable>).collect()
+            slot.measurables().into_iter().map(|n| n as Rc<dyn Measurable>).collect()
         } else {
-            slot.nodes().into_iter().map(|n| n.lookahead_pass_delegate() as Rc<dyn Measurable>).collect()
+            slot.measurables().into_iter().map(|n| n.lookahead_pass_delegate() as Rc<dyn Measurable>).collect()
         }
     }
 
@@ -715,7 +723,7 @@ impl LayoutNodeSubcompositionsState {
         if let Some(slot) = node_in_slot {
             let index = self.folded.borrow().iter().position(|s| Rc::ptr_eq(s, &slot));
             if index.is_some_and(|i| i < self.current_index.get()) {
-                return slot.nodes().into_iter().map(|n| n as Rc<dyn Measurable>).collect();
+                return slot.measurables().into_iter().map(|n| n as Rc<dyn Measurable>).collect();
             }
         }
         self.approach_subcompose(slot_id, content)

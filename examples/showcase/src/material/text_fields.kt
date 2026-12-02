@@ -98,7 +98,7 @@ fun TextFieldsSection() {
                 inputTransformation = InputTransformation.byValue { _, proposed -> proposed.filter { c -> c.isDigit() } },
                 lineLimits = TextFieldLineLimits.SingleLine, placeholder = { Text("0") }, label = { Text("Ağırlık") }, suffix = { Text("kg") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
+                labelPosition = TextFieldLabelPosition.Cutout(isAlwaysMinimized = true),
             )
         }
         // A TextFieldState with an InputTransformation: what is typed comes in as

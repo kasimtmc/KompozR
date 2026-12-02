@@ -1,6 +1,7 @@
-//! The date pickers' input mode, as Compose's DateInput.kt (material3 1.5.0-alpha17): an outlined text field the
-//! date is typed in by the locale's short pattern (its digits only, the delimiters shown as they're typed), checked
-//! as typed — the pattern, the year range, the selectable dates, a range's order — the error under it.
+//! The date pickers' input mode, as Compose's DateInput.kt (material3 1.6.0-alpha01): an outlined state-based text
+//! field the date is typed in by the locale's short pattern (its digits only, an input transformation refusing the
+//! rest, the delimiters shown by an output transformation), checked as typed — the pattern, the year range, the
+//! selectable dates, a range's order — the error under it.
 
 use std::cell::Cell;
 use std::ops::RangeInclusive;
@@ -9,11 +10,12 @@ use std::rc::Rc;
 use kompoz_coroutines::{LaunchedEffect, delay_ms};
 use kompoz_foundation::prelude::*;
 use kompoz_foundation::text::KeyboardOptions;
-use kompoz_graphics::Dp;
-use kompoz_runtime::{
-    MutableState, kompozable, mutable_state_of, named_args, remember_keyed, remember_saveable, remember_saveable_keyed,
+use kompoz_foundation::text::input::{
+    InputTransformation, OutputTransformation, TextFieldBuffer, TextFieldLineLimits, TransformInput,
+    output_transformation, remember_text_field_state,
 };
-use kompoz_text::{AnnotatedString, OffsetMapping, TextFieldValue, TextRange, TransformedText, VisualTransformation};
+use kompoz_graphics::Dp;
+use kompoz_runtime::{kompozable, named_args, remember_keyed};
 use kompoz_ui::Modifier;
 use kompoz_ui::focus::FocusRequester;
 use kompoz_ui::platform::{ImeAction, KeyboardType};
@@ -22,9 +24,10 @@ use crate::calendar_locale::{CalendarLocale, to_local_string_min};
 use crate::date_picker::{DatePickerColors, DatePickerFormatter, SelectableDates};
 use crate::internal::calendar_model::{CalendarDate, CalendarModel, DateInputFormat};
 use crate::internal::strings::{Strings, format_string, get_string};
-use crate::outlined_text_field::ValueOutlinedTextField;
+use crate::outlined_text_field::OutlinedTextField;
 use crate::text::Text;
-use crate::text_field_defaults::{TextFieldDefaults, TextFieldSlot};
+use crate::text_field_defaults::{TextFieldDefaults, TextFieldLabel, TextFieldLabelScope, TextFieldSlot};
+use crate::time_picker::{byte_offset, is_kotlin_digit, utf16_index, utf16_len};
 use crate::tokens::MotionTokens;
 
 /// The single date's input (Compose's internal `DateInputContent`): the field labelled "Date" (read out with the
@@ -102,10 +105,12 @@ impl PartialEq for FormatterKey {
     }
 }
 
-/// A date's text field (Compose's internal `DateInputTextField`): digits only, at most the pattern's, the
-/// delimiters shown by a visual transformation; a full date is parsed and validated, picked if valid (none while
-/// short or wrong), the error shown as its supporting text; the field shows `initial_date_millis` as it changes,
-/// takes the focus a moment after it shows if given a requester.
+/// A date's text field (Compose's internal `DateInputTextField`, on 1.6's state-based field): `initial_date_millis`
+/// formatted as the state's first text; digits only, at most the pattern's (an
+/// [input transformation](DateInputTransformation) refusing the rest, picking a full valid date or none), the
+/// delimiters shown by an [output transformation](date_output_transformation); a full date's error, checked as the
+/// text changes, shown as its supporting text; the field shows `initial_date_millis` as it changes, takes the focus
+/// a moment after it shows if given a requester.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn DateInputTextField(
@@ -122,29 +127,78 @@ pub(crate) fn DateInputTextField(
     colors: DatePickerColors,
     focus_requester: Option<FocusRequester>,
 ) {
-    let text: MutableState<TextFieldValue> = remember_saveable(|| mutable_state_of(TextFieldValue::default()));
-    let error_text: MutableState<String> = {
+    let initial_text = {
+        let (model, format, locale) = (calendar_model.clone(), date_input_format.clone(), locale.clone());
+        remember_keyed((initial_date_millis, date_input_format.clone(), locale.clone()), move || {
+            initial_date_millis
+                .map(|millis| model.format_with_pattern(millis, &format.pattern_without_delimiters, &locale))
+                .unwrap_or_default()
+        })
+    };
+    let state = remember_text_field_state(initial_text);
+    let state_text = state.text();
+    let error_text: String = {
         let (model, validator, format, locale) =
             (calendar_model.clone(), date_input_validator.clone(), date_input_format.clone(), locale.clone());
-        let current = text.get();
-        remember_saveable_keyed(current.clone(), move || {
-            // Run an initial validation if the text is not empty.
-            let mut initial_error = String::new();
-            if !current.text().is_empty() {
-                initial_error = validator.validate(
-                    model.parse(current.text(), &format.pattern_without_delimiters, &locale),
+        let text = state_text.trim().to_string();
+        remember_keyed(
+            (
+                state_text,
+                Rc::as_ptr(&date_input_validator) as usize,
+                date_input_format.clone(),
+                locale.clone(),
+                input_identifier,
+            ),
+            move || {
+                // (Kotlin's lengths: UTF-16 units)
+                if utf16_len(&text) == utf16_len(&format.pattern_without_delimiters) {
+                    let parsed_date = model.parse(&text, &format.pattern_without_delimiters, &locale);
+                    validator.validate(parsed_date, input_identifier, &locale)
+                } else {
+                    String::new()
+                }
+            },
+        )
+    };
+    let input_transformation = {
+        let (model, validator, format, locale, on_change) = (
+            calendar_model.clone(),
+            date_input_validator.clone(),
+            date_input_format.clone(),
+            locale.clone(),
+            on_date_selection_change.clone(),
+        );
+        remember_keyed(
+            (
+                date_input_format.clone(),
+                Rc::as_ptr(&calendar_model) as *const () as usize,
+                Rc::as_ptr(&date_input_validator) as usize,
+                input_identifier,
+                locale.clone(),
+                Rc::as_ptr(&on_date_selection_change) as *const () as usize,
+            ),
+            move || {
+                InputTransformation::of(DateInputTransformation {
+                    date_input_format: format,
+                    calendar_model: model,
+                    date_input_validator: validator,
                     input_identifier,
-                    &locale,
-                );
-            }
-            mutable_state_of(initial_error)
-        })
+                    locale,
+                    on_date_selection_change: on_change,
+                })
+            },
+        )
+    };
+    let output_transformation = {
+        let format = date_input_format.clone();
+        remember_keyed(date_input_format.clone(), move || date_output_transformation(&format))
     };
 
     // Calculate how much bottom padding should be added. In case there is an error text, which is added as a
     // supportingText, take into account the default supportingText padding to ensure the padding does not trigger a
     // component height change.
-    let bottom_padding = if error_text.get().trim().is_empty() {
+    let is_error = !error_text.trim().is_empty();
+    let bottom_padding = if !is_error {
         InputTextNonErroneousBottomPadding
     } else {
         let text_field_padding = TextFieldDefaults.supporting_text_padding();
@@ -152,71 +206,36 @@ pub(crate) fn DateInputTextField(
             - (text_field_padding.calculate_bottom_padding() + text_field_padding.calculate_top_padding())
     };
     let error_for_semantics = error_text.clone();
-    let error_for_supporting = error_text.clone();
-    let is_error = !error_text.get().trim().is_empty();
-    let on_change = {
-        let (text, error_text, model, validator, format, locale) = (
-            text.clone(),
-            error_text.clone(),
-            calendar_model.clone(),
-            date_input_validator.clone(),
-            date_input_format.clone(),
-            locale.clone(),
-        );
-        let on_date_selection_change = on_date_selection_change.clone();
-        move |input: TextFieldValue| {
-            let pattern_length = format.pattern_without_delimiters.chars().count();
-            if input.text().chars().count() <= pattern_length && input.text().chars().all(|c| c.is_ascii_digit()) {
-                text.set(input.clone());
-                let trimmed_text = input.text().trim();
-                if trimmed_text.is_empty() || trimmed_text.chars().count() < pattern_length {
-                    error_text.set(String::new());
-                    on_date_selection_change(None);
-                } else {
-                    let parsed_date = model.parse(trimmed_text, &format.pattern_without_delimiters, &locale);
-                    error_text.set(validator.validate(parsed_date, input_identifier, &locale));
-                    // Set the parsed date only if the error validation returned an empty string. Otherwise, set it
-                    // to null, as the validation failed.
-                    on_date_selection_change(if error_text.peek().is_empty() {
-                        parsed_date.map(|date| date.utc_time_millis)
-                    } else {
-                        None
-                    });
-                }
-            }
-        }
-    };
-    ValueOutlinedTextField(
-        value = text.get(),
-        on_value_change = on_change,
+    let error_for_supporting = error_text;
+    OutlinedTextField(
+        state.clone(),
         modifier = named_args!(modifier.padding_sides(bottom = bottom_padding))
             .semantics(move |c| {
-                let error = error_for_semantics.get();
-                if !error.trim().is_empty() {
-                    c.error(error);
+                if !error_for_semantics.trim().is_empty() {
+                    c.error(error_for_semantics.clone());
                 }
             })
             .then(match &focus_requester {
                 Some(focus_requester) => Modifier.focus_requester(focus_requester),
                 None => Modifier,
             }),
-        label = label,
+        label = label.map(|label| Rc::new(move |_: &dyn TextFieldLabelScope| label()) as TextFieldLabel),
         placeholder = placeholder,
         supporting_text = Some(Rc::new(move || {
-            let error = error_for_supporting.get();
-            if !error.trim().is_empty() {
-                Text(error);
+            if !error_for_supporting.trim().is_empty() {
+                Text(error_for_supporting.clone());
             }
         }) as TextFieldSlot),
         is_error = is_error,
-        visual_transformation = date_visual_transformation(&date_input_format),
+        input_transformation = Some(input_transformation),
+        output_transformation = Some(output_transformation),
         keyboard_options = KeyboardOptions {
             auto_correct_enabled: Some(false),
             keyboard_type: KeyboardType::Number,
             ime_action: ImeAction::Done,
             ..KeyboardOptions::Default
         },
-        single_line = true,
+        line_limits = TextFieldLineLimits::SingleLine,
         colors = colors.date_text_field_colors,
     );
 
@@ -234,15 +253,11 @@ pub(crate) fn DateInputTextField(
 
     LaunchedEffect(initial_date_millis, async move {
         if let Some(millis) = initial_date_millis {
-            let initial_text =
+            let date_text =
                 calendar_model.format_with_pattern(millis, &date_input_format.pattern_without_delimiters, &locale);
-            let length = initial_text.chars().count();
-            text.set(TextFieldValue::from_text(
-                &initial_text,
-                // Ensures that the initial cursor position is at the end of the text.
-                if initial_text.is_empty() { TextRange::Zero } else { TextRange::new(length, length) },
-                None,
-            ));
+            if state.text() != date_text {
+                state.set_text_and_place_cursor_at_end(&date_text);
+            }
         }
     });
 }
@@ -364,54 +379,62 @@ impl std::fmt::Display for InputIdentifier {
     }
 }
 
-/// The delimiters shown in the typed digits (Compose's private `DateVisualTransformation`): after the first group
-/// and the second, the cursor mapped across them.
-fn date_visual_transformation(date_input_format: &DateInputFormat) -> VisualTransformation {
-    let pattern: Vec<char> = date_input_format.pattern_with_delimiters.chars().collect();
-    let delimiter = date_input_format.delimiter;
-    let first_delimiter_offset = pattern.iter().position(|&c| c == delimiter).map_or(-1, |i| i as isize);
-    let second_delimiter_offset = pattern.iter().rposition(|&c| c == delimiter).map_or(-1, |i| i as isize);
-    let date_format_length = date_input_format.pattern_without_delimiters.chars().count() as isize;
-    let offset_mapping = OffsetMapping::new(
-        move |offset| {
-            let offset = offset as isize;
-            let transformed = if offset < first_delimiter_offset {
-                offset
-            } else if offset < second_delimiter_offset {
-                offset + 1
-            } else if offset <= date_format_length {
-                offset + 2
-            } else {
-                date_format_length + 2 // 10
-            };
-            transformed.max(0) as usize
-        },
-        move |offset| {
-            let offset = offset as isize;
-            // (Compose's `offset <= firstDelimiterOffset - 1`, `offset <= secondDelimiterOffset - 1`)
-            let original = if offset < first_delimiter_offset {
-                offset
-            } else if offset < second_delimiter_offset {
-                offset - 1
-            } else if offset <= date_format_length + 1 {
-                offset - 2
-            } else {
-                date_format_length // 8
-            };
-            original.max(0) as usize
-        },
-    );
-    VisualTransformation::new(move |text: &AnnotatedString| {
-        let trimmed_text: Vec<char> = text.text().chars().take(date_format_length as usize).collect();
-        let mut transformed_text = String::new();
-        for (index, char) in trimmed_text.iter().enumerate() {
-            transformed_text.push(*char);
-            let index = index as isize;
-            if index + 1 == first_delimiter_offset || index + 2 == second_delimiter_offset {
-                transformed_text.push(delimiter);
-            }
+/// What a date's field takes (Compose's private `DateInputTransformation`, 1.6's input transformation in place of
+/// the value callback): what isn't all digits, or is longer than the pattern's digits, is refused; a shorter text
+/// picks no date; a full one is parsed and validated, its date picked if valid (none otherwise).
+struct DateInputTransformation {
+    date_input_format: DateInputFormat,
+    calendar_model: Rc<dyn CalendarModel>,
+    date_input_validator: Rc<DateInputValidator>,
+    input_identifier: InputIdentifier,
+    locale: CalendarLocale,
+    on_date_selection_change: Rc<dyn Fn(Option<i64>)>,
+}
+
+impl TransformInput for DateInputTransformation {
+    fn transform_input(&self, buffer: &mut TextFieldBuffer) {
+        let pattern = &self.date_input_format.pattern_without_delimiters;
+        let text = buffer.as_char_sequence().to_string();
+        // (Kotlin's lengths: UTF-16 units)
+        if utf16_len(&text) > utf16_len(pattern) || !text.chars().all(is_kotlin_digit) {
+            buffer.revert_all_changes();
+            return;
         }
-        TransformedText::new(AnnotatedString::new(transformed_text), offset_mapping.clone())
+        let text = text.trim();
+        if utf16_len(text) < utf16_len(pattern) {
+            (self.on_date_selection_change)(None);
+        } else {
+            let parsed_date = self.calendar_model.parse(text, pattern, &self.locale);
+            let error = self.date_input_validator.validate(parsed_date, self.input_identifier, &self.locale);
+            (self.on_date_selection_change)(if error.is_empty() {
+                parsed_date.map(|date| date.utc_time_millis)
+            } else {
+                None
+            });
+        }
+    }
+}
+
+/// The delimiters shown in the typed digits (Compose's private `DateOutputTransformation`): inserted at the
+/// pattern's delimiter offsets as far as the text reaches them (the field maps the caret across them).
+fn date_output_transformation(date_input_format: &DateInputFormat) -> Rc<dyn OutputTransformation> {
+    let pattern = &date_input_format.pattern_with_delimiters;
+    let delimiter = date_input_format.delimiter;
+    // (Kotlin's `indexOf` and `lastIndexOf`: UTF-16 indices, -1 where there is none)
+    let first_delimiter_offset = pattern.find(delimiter).map_or(-1, |i| utf16_index(pattern, i) as i64);
+    let second_delimiter_offset = pattern.rfind(delimiter).map_or(-1, |i| utf16_index(pattern, i) as i64);
+    let delimiter_string = delimiter.to_string();
+    output_transformation(move |buffer: &mut TextFieldBuffer| {
+        let length = utf16_len(buffer.as_char_sequence()) as i64;
+        if (0..=length).contains(&first_delimiter_offset) {
+            let at = byte_offset(buffer.as_char_sequence(), first_delimiter_offset as usize);
+            buffer.insert(at, &delimiter_string);
+        }
+        let length = utf16_len(buffer.as_char_sequence()) as i64;
+        if second_delimiter_offset > first_delimiter_offset && (0..=length).contains(&second_delimiter_offset) {
+            let at = byte_offset(buffer.as_char_sequence(), second_delimiter_offset as usize);
+            buffer.insert(at, &delimiter_string);
+        }
     })
 }
 

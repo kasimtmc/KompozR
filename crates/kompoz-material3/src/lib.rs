@@ -82,6 +82,8 @@ mod otp_field;
 mod short_navigation_bar;
 // (WP4b: rail)
 mod navigation_rail;
+// (stage 16: material3 1.6's navigation transitions)
+mod navigation_transitions;
 mod wide_navigation_rail;
 // (stage 15 closing: material3-window-size-class)
 mod wide_navigation_rail_state;
@@ -97,6 +99,8 @@ mod ripples;
 // (WP4a: scaffold)
 mod scaffold;
 mod scrim;
+// (stage 16: material3 1.6's visual-only scrollbar)
+mod scrollbar;
 // (WP7: search)
 mod search_bar;
 mod search_bar_defaults;
@@ -131,7 +135,6 @@ pub(crate) mod tokens;
 // (WP1b: toggle_split)
 mod split_button;
 mod toggle_button;
-mod tonal_palette;
 mod tooltip;
 // (WP4a: toolbar)
 mod floating_toolbar;
@@ -210,9 +213,10 @@ pub use checkbox::{
     Checkbox, CheckboxColors, CheckboxDefaults, StrokedCheckbox, StrokedTriStateCheckbox, TriStateCheckbox,
 };
 pub use chip::{
-    AssistChip, AssistChipDefaults, ChipColors, ChipElevation, ElevatedAssistChip, ElevatedFilterChip,
-    ElevatedSuggestionChip, FilterChip, FilterChipDefaults, InputChip, InputChipDefaults, SelectableChipColors,
-    SelectableChipElevation, SuggestionChip, SuggestionChipDefaults,
+    AssistChip, AssistChipDefaults, ChipColors, ChipElevation, ChipShapes, ElevatedAssistChip, ElevatedFilterChip,
+    ElevatedFilterChipWithShapes, ElevatedSuggestionChip, FilterChip, FilterChipDefaults, FilterChipWithShapes,
+    InputChip, InputChipDefaults, InputChipWithShapes, SelectableChipColors, SelectableChipElevation, SuggestionChip,
+    SuggestionChipDefaults,
 };
 #[allow(deprecated)]
 pub use chip::{
@@ -237,7 +241,6 @@ pub use dynamic_color::{
     wallpaper_light_color_scheme,
 };
 #[allow(deprecated)]
-pub use exposed_dropdown_menu::MenuAnchorType;
 pub use exposed_dropdown_menu::{
     ExposedDropdownMenuAnchorType, ExposedDropdownMenuBox, ExposedDropdownMenuBoxScope, ExposedDropdownMenuDefaults,
 };
@@ -252,11 +255,12 @@ pub use interactive_component_size::{
 pub use label::Label;
 pub use material_theme::{LocalUsingExpressiveTheme, MaterialExpressiveTheme, MaterialTheme, MaterialThemeValues};
 pub use menu::{
-    CheckableDropdownMenuItem, DropdownMenuGroup, MenuGroupShapes, MenuItemColors, MenuItemShapes,
-    SelectableDropdownMenuItem, ShapedDropdownMenuItem,
+    CheckableDropdownMenuItem, DropdownMenuGroup, DropdownMenuPopup, DropdownMenuPopupPositionProvider,
+    MenuAnchorPosition, MenuGroupShapes, MenuItemColors, MenuItemShapes, MenuPositionCandidates, MenuPositionScope,
+    SelectableDropdownMenuItem, SelectableMenuItemColors, ShapedDropdownMenuItem,
 };
 pub use menu_defaults::MenuDefaults;
-pub use menu_desktop::{DropdownMenu, DropdownMenuItem, DropdownMenuPopup};
+pub use menu_desktop::{DropdownMenu, DropdownMenuItem};
 pub use motion_scheme::{AnyTypeAnimationSpec, AnyTypeSpec, MotionScheme, MotionSchemeSpecs};
 pub use outlined_text_field::{OutlinedTextField, StringOutlinedTextField, ValueOutlinedTextField};
 // (WP4b: bar — NavigationBar, NavigationItem, ShortNavigationBar)
@@ -272,6 +276,10 @@ pub use short_navigation_bar::{
 pub use navigation_rail::{
     NavigationRail, NavigationRailDefaults, NavigationRailItem, NavigationRailItemColors, NavigationRailItemDefaults,
 };
+// (stage 16: material3 1.6's navigation transitions)
+pub use navigation_transitions::{FadeThroughNavigationTransitions, HorizontalSharedAxisNavigationTransitions};
+// (stage 16: material3 1.6's scrollbar)
+pub use scrollbar::{NonInteractiveScrollbarDefaults, NonInteractiveScrollbarModifiers};
 // (WP4b: rail — WideNavigationRailState)
 pub use wide_navigation_rail_state::{
     WideNavigationRailState, WideNavigationRailValue, remember_wide_navigation_rail_state,
@@ -305,13 +313,13 @@ pub use scaffold::{FabPosition, Scaffold, ScaffoldDefaults};
 pub use scrim::{Scrim, ScrimDefaults};
 // (WP7: search — SearchBar, SearchBarState, SearchBarDefaults)
 pub use search_bar::{
-    AppBarWithSearch, DockedSearchBar, ExpandedDockedSearchBar, ExpandedDockedSearchBarWithGap,
-    ExpandedFullScreenContainedSearchBar, ExpandedFullScreenSearchBar, SearchBar, SearchBarScrollBehavior,
-    SearchBarSlot, SearchBarState, SearchBarValue, SearchBarWithContent, remember_contained_search_bar_state,
-    remember_search_bar_state, remember_with_gap_search_bar_state,
+    AppBarWithSearch, ExpandedDockedSearchBar, ExpandedDockedSearchBarWithGap, ExpandedFullScreenContainedSearchBar,
+    ExpandedFullScreenSearchBar, SearchBar, SearchBarScrollBehavior, SearchBarScrollState, SearchBarSlot,
+    SearchBarState, SearchBarValue, remember_contained_search_bar_state, remember_search_bar_scroll_state,
+    remember_search_bar_state, remember_search_bar_with_gap_state,
 };
 #[allow(deprecated)]
-pub use search_bar::{StringDockedSearchBar, StringSearchBar, TopSearchBar};
+pub use search_bar::{DockedSearchBar, SearchBarWithContent, StringDockedSearchBar, StringSearchBar, TopSearchBar};
 pub use search_bar_defaults::{AppBarWithSearchColors, SearchBarColors, SearchBarDefaults};
 pub use secure_text_field::{OutlinedSecureTextField, SecureTextField};
 // (WP1b: fab_segmented — FloatingActionButtonMenu)
@@ -342,8 +350,8 @@ pub use swipe_to_dismiss_box::{
 pub use swipe_to_dismiss_box::{remember_swipe_to_dismiss_box_state_confirming, swipe_to_dismiss_box_state_confirming};
 // (WP5: lists)
 pub use list_item::{
-    ClickableListItem, ListItem, SegmentedListItem, SelectableListItem, SelectableSegmentedListItem,
-    ToggleableListItem, ToggleableSegmentedListItem,
+    ClickableListItem, ContentListItem, ContentSegmentedListItem, ListItem, SegmentedListItem, SelectableListItem,
+    SelectableSegmentedListItem, ToggleableListItem, ToggleableSegmentedListItem,
 };
 pub use list_item_defaults::{ListItemColors, ListItemDefaults, ListItemElevation, ListItemShapes};
 pub use loading_indicator::{
@@ -409,11 +417,10 @@ pub use bottom_app_bar::{
 
 // (WP4a: toolbar — FloatingToolbar.kt)
 pub use floating_toolbar::{
-    ExitAlwaysFloatingToolbarScrollBehavior, FloatingToolbarColors, FloatingToolbarDefaults,
-    FloatingToolbarDefaultsModifiers, FloatingToolbarExitDirection, FloatingToolbarHorizontalFabPosition,
-    FloatingToolbarScrollBehavior, FloatingToolbarState, FloatingToolbarVerticalFabPosition, HorizontalFloatingToolbar,
-    HorizontalFloatingToolbarWithFab, VerticalFloatingToolbar, VerticalFloatingToolbarWithFab,
-    remember_floating_toolbar_state,
+    FloatingToolbarColors, FloatingToolbarDefaults, FloatingToolbarDefaultsModifiers, FloatingToolbarExitDirection,
+    FloatingToolbarHorizontalFabPosition, FloatingToolbarScrollBehavior, FloatingToolbarState,
+    FloatingToolbarVerticalFabPosition, HorizontalFloatingToolbar, HorizontalFloatingToolbarWithFab,
+    VerticalFloatingToolbar, VerticalFloatingToolbarWithFab, remember_floating_toolbar_state,
 };
 
 // (WP4a: top app bars — TopAppBar & co, TopAppBarDefaults, TopAppBarState, the scroll behaviors, the overrides)
@@ -426,14 +433,14 @@ pub use top_app_bar_defaults::{
 };
 
 // (WP1b: group — ButtonGroup)
-pub use button_group::ButtonGroupWithoutOverflowIndicator;
 pub use button_group::{ButtonGroup, ButtonGroupDefaults, ButtonGroupMenuState, ButtonGroupScope};
 // (WP1b: toggle_split — SplitButton)
 pub use split_button::{SplitButtonDefaults, SplitButtonLayout, SplitButtonShapes};
 // (WP1b: toggle_split — ToggleButton)
 pub use toggle_button::{
-    ElevatedToggleButton, OutlinedToggleButton, ToggleButton, ToggleButtonColors, ToggleButtonDefaults,
-    ToggleButtonShapes, TonalToggleButton,
+    ElevatedToggleButton, ElevatedToggleButtonDefaults, FilledTonalToggleButton, FilledTonalToggleButtonDefaults,
+    OutlinedToggleButton, OutlinedToggleButtonDefaults, ToggleButton, ToggleButtonColors, ToggleButtonDefaults,
+    ToggleButtonElevation, ToggleButtonShapes, ToggleButtonSize,
 };
 
 // (WP6: pickers)
@@ -454,8 +461,9 @@ pub mod prelude {
     };
     // (WP7: carousel — what a Compose app imports from androidx.compose.material3.carousel)
     pub use crate::carousel::{
-        CarouselDefaults, CarouselItemDrawInfo, CarouselItemScope, CarouselState, GridMultiAspectCarouselItemDrawInfo,
-        HorizontalCenteredHeroCarousel, HorizontalMultiBrowseCarousel, HorizontalUncontainedCarousel,
-        MultiAspectCarouselItemDrawInfo, MultiAspectCarouselScope, remember_carousel_state,
+        CarouselDefaults, CarouselItemDrawInfo, CarouselItemScope, CarouselParallaxScrollEffectItemInfo,
+        CarouselParallaxScrollEffectModifiers, CarouselParallaxScrollEffectState, CarouselState,
+        GridCarouselParallaxScrollEffectState, HorizontalCenteredHeroCarousel, HorizontalMultiBrowseCarousel,
+        HorizontalUncontainedCarousel, remember_carousel_state,
     };
 }

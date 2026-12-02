@@ -1,4 +1,4 @@
-//! A foldable's posture, as Compose's adaptive Posture.kt (material3-adaptive 1.2.0): [`Posture`] (tabletop or
+//! A foldable's posture, as Compose's adaptive Posture.kt (material3-adaptive 1.4.0-alpha03): [`Posture`] (tabletop or
 //! not, the hinges) and [`HingeInfo`], the hinge bounds a layout keeps clear of ([`PostureHingeBounds`]).
 
 use kompoz_graphics::Rect;

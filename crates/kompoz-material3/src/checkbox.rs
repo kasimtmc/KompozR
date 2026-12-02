@@ -18,7 +18,9 @@ use kompoz_animation::{
     AnimationSpec, FiniteAnimationSpec, Segment, SnapSpec, animate_color_as_state, update_transition,
 };
 use kompoz_foundation::prelude::*;
-use kompoz_graphics::{Color, CornerRadius, Dp, Offset, Path, PathMeasure, Size, Stroke, StrokeCap};
+use kompoz_graphics::{
+    Color, CornerRadius, CornerSize, Dp, Offset, Path, PathMeasure, RoundedCornerShape, Shape, Size, Stroke, StrokeCap,
+};
 use kompoz_runtime::{State, kompozable, kompozable_block, named, named_args, remember, remember_updated_state};
 use kompoz_ui::draw::{DrawScope, DrawStyle, Fill};
 use kompoz_ui::platform::LocalDensity;
@@ -42,16 +44,15 @@ pub fn Checkbox(
     #[default(CheckboxDefaults.colors())] colors: CheckboxColors,
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
 ) {
-    let stroke_width_px = LocalDensity.current().to_px(CheckboxDefaults::StrokeWidth).floor();
-    StrokedTriStateCheckbox(
+    CheckboxImplColors(
+        modifier,
+        enabled,
         ToggleableState::of(checked),
-        on_checked_change.map(|on_checked_change| Rc::new(move || on_checked_change(!checked)) as Rc<dyn Fn()>),
-        Stroke(width = stroke_width_px, cap = StrokeCap::Square),
-        Stroke(width = stroke_width_px),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        interaction_source = interaction_source,
+        colors,
+        None,
+        None,
+        wrap_on_checked_change(checked, on_checked_change),
+        interaction_source,
     );
 }
 
@@ -72,15 +73,15 @@ pub fn StrokedCheckbox(
     #[default(CheckboxDefaults.colors())] colors: CheckboxColors,
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
 ) {
-    StrokedTriStateCheckbox(
+    CheckboxImplColors(
+        modifier,
+        enabled,
         ToggleableState::of(checked),
-        on_checked_change.map(|on_checked_change| Rc::new(move || on_checked_change(!checked)) as Rc<dyn Fn()>),
-        checkmark_stroke,
-        outline_stroke,
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        interaction_source = interaction_source,
+        colors,
+        Some(checkmark_stroke),
+        Some(outline_stroke),
+        wrap_on_checked_change(checked, on_checked_change),
+        interaction_source,
     );
 }
 
@@ -96,17 +97,7 @@ pub fn TriStateCheckbox(
     #[default(CheckboxDefaults.colors())] colors: CheckboxColors,
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
 ) {
-    let stroke_width_px = LocalDensity.current().to_px(CheckboxDefaults::StrokeWidth).floor();
-    StrokedTriStateCheckbox(
-        state,
-        on_click,
-        Stroke(width = stroke_width_px, cap = StrokeCap::Square),
-        Stroke(width = stroke_width_px),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        interaction_source = interaction_source,
-    );
+    CheckboxImplColors(modifier, enabled, state, colors, None, None, on_click, interaction_source);
 }
 
 /// A checkbox of three states drawn with strokes of its own (Compose's `TriStateCheckbox(state, onClick,
@@ -127,34 +118,15 @@ pub fn StrokedTriStateCheckbox(
     #[default(CheckboxDefaults.colors())] colors: CheckboxColors,
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
 ) {
-    let is_checkbox_styling_fix_enabled = ComposeMaterial3Flags::is_checkbox_styling_fix_enabled();
-    let indication = if is_checkbox_styling_fix_enabled {
-        ripple(bounded = false, radius = CheckboxTokens::StateLayerSize / 2.0, color = colors.indicator_color(state))
-    } else {
-        ripple(bounded = false, radius = CheckboxTokens::StateLayerSize / 2.0)
-    };
-    let clickable = on_click.is_some();
-    let toggleable_modifier = match on_click {
-        Some(on_click) => Modifier.tri_state_toggleable_indication_with(
-            state,
-            interaction_source,
-            Some(indication),
-            enabled,
-            Some(Role::Checkbox),
-            move || on_click(),
-        ),
-        None => Modifier,
-    };
-    CheckboxImpl(
+    CheckboxImplColors(
+        modifier,
         enabled,
         state,
-        modifier
-            .then(if clickable { Modifier.minimum_interactive_component_size() } else { Modifier })
-            .then(toggleable_modifier)
-            .then(if is_checkbox_styling_fix_enabled { Modifier } else { Modifier.padding(CheckboxDefaultPadding) }),
         colors,
-        checkmark_stroke,
-        outline_stroke,
+        Some(checkmark_stroke),
+        Some(outline_stroke),
+        on_click,
+        interaction_source,
     );
 }
 
@@ -269,18 +241,91 @@ pub(crate) fn default_checkbox_colors(scheme: &ColorScheme) -> CheckboxColors {
     )
 }
 
-/// The box and its check mark (Compose's private `CheckboxImpl`): the check drawn along as it is checked, at once
-/// gone 100 ms after it is unchecked, bent into a dash toward partly checked; the colors eased.
+/// A checkbox of `colors` in `state` (Compose 1.6's private `CheckboxImpl(modifier, enabled, state, colors, …)`):
+/// its colors resolved for the state — with the styling fix ([`ComposeMaterial3Flags::is_checkbox_styling_fix_enabled`])
+/// the check mark disabled too, the ripple in the box's color, 18 dp with no padding (else 20 dp in 2 dp of padding).
+/// No stroke: [`CheckboxDefaults::StrokeWidth`] in whole pixels (the check mark's ends square).
 #[kompozable]
-fn CheckboxImpl(
-    enabled: bool,
-    value: ToggleableState,
+#[allow(clippy::too_many_arguments)]
+fn CheckboxImplColors(
     modifier: Modifier,
+    enabled: bool,
+    state: ToggleableState,
     colors: CheckboxColors,
-    checkmark_stroke: Stroke,
-    outline_stroke: Stroke,
+    checkmark_stroke: Option<Stroke>,
+    outline_stroke: Option<Stroke>,
+    on_click: Option<Rc<dyn Fn()>>,
+    interaction_source: Option<MutableInteractionSource>,
 ) {
     let is_checkbox_styling_fix_enabled = ComposeMaterial3Flags::is_checkbox_styling_fix_enabled();
+    CheckboxImpl(
+        enabled,
+        state,
+        modifier,
+        if is_checkbox_styling_fix_enabled {
+            colors.checkmark_color_enabled(enabled, state)
+        } else {
+            colors.checkmark_color(state)
+        },
+        colors.box_color(enabled, state),
+        colors.border_color(enabled, state),
+        if is_checkbox_styling_fix_enabled { colors.indicator_color(state) } else { Color::Unspecified },
+        checkmark_stroke,
+        outline_stroke,
+        if is_checkbox_styling_fix_enabled { CheckboxTokens::ContainerSize } else { CheckboxSize },
+        if is_checkbox_styling_fix_enabled { Dp::Unspecified } else { CheckboxDefaultPadding },
+        on_click,
+        interaction_source,
+    );
+}
+
+/// The box and its check mark (Compose 1.6's private `CheckboxImpl` of resolved colors): toggleable at least 48 dp
+/// each way where it takes clicks (the ripple in a 40 dp circle in `ripple_color`, its focus ring a rounded square
+/// of 25% corners), padded by `padding` where specified, `container_size` square; the check drawn along as it is
+/// checked, at once gone 100 ms after it is unchecked, bent into a dash toward partly checked; the colors eased
+/// (the box's and the border's only while enabled: they snap to disabled ones).
+#[kompozable]
+#[allow(clippy::too_many_arguments)]
+fn CheckboxImpl(
+    enabled: bool,
+    state: ToggleableState,
+    modifier: Modifier,
+    checkmark_color: Color,
+    box_color: Color,
+    border_color: Color,
+    ripple_color: Color,
+    checkmark_stroke: Option<Stroke>,
+    outline_stroke: Option<Stroke>,
+    container_size: Dp,
+    padding: Dp,
+    on_click: Option<Rc<dyn Fn()>>,
+    interaction_source: Option<MutableInteractionSource>,
+) {
+    let indication = named_args!(ripple(
+        bounded = false,
+        radius = CheckboxTokens::StateLayerSize / 2.0,
+        color = ripple_color,
+        focus_ring_shape = Some(Arc::new(RoundedCornerShape(CornerSize::percent(25))) as Arc<dyn Shape>),
+    ));
+    let clickable = on_click.is_some();
+    let toggleable_modifier = match on_click {
+        Some(on_click) => Modifier.tri_state_toggleable_indication_with(
+            state,
+            interaction_source,
+            Some(indication),
+            enabled,
+            Some(Role::Checkbox),
+            move || on_click(),
+        ),
+        None => Modifier,
+    };
+    let canvas_modifier = modifier
+        .then(if clickable { Modifier.minimum_interactive_component_size() } else { Modifier })
+        .then(toggleable_modifier)
+        .then(if padding == Dp::Unspecified { Modifier } else { Modifier.padding(padding) })
+        .wrap_content_size(Alignment::Center)
+        .required_size(container_size);
+    let value = state;
     let transition = update_transition(value);
     let default_animation_spec = MotionSchemeKeyTokens::DefaultSpatial.value::<f32>();
     let draw_spec = default_animation_spec.clone();
@@ -319,20 +364,37 @@ fn CheckboxImpl(
         },
     );
     let check_cache = remember(|| Rc::new(RefCell::new(CheckDrawingCache::default())));
-    let check_color = if is_checkbox_styling_fix_enabled {
-        colors.checkmark_color_enabled(enabled, value)
+    let color_animation_spec = color_animation_spec_for_state(state);
+    let animated_checkbox_color = animate_color_as_state(checkmark_color, color_animation_spec.clone());
+    // If not enabled 'snap' to the disabled state, as there should be no animations between
+    // enabled / disabled.
+    let animated_box_color: State<Color> = kompozable_block!({
+        if enabled {
+            animate_color_as_state(box_color, color_animation_spec.clone())
+        } else {
+            remember_updated_state!(box_color)
+        }
+    });
+    let animated_border_color: State<Color> = kompozable_block!({
+        if enabled {
+            animate_color_as_state(border_color, color_animation_spec.clone())
+        } else {
+            remember_updated_state!(border_color)
+        }
+    });
+    let stroke_width_px = if outline_stroke.is_none() || checkmark_stroke.is_none() {
+        LocalDensity.current().to_px(CheckboxDefaults::StrokeWidth).floor()
     } else {
-        colors.checkmark_color(value)
+        0.0
     };
-    let box_color = colors.box_color(enabled, value);
-    let border_color = colors.border_color(enabled, value);
-    let container_size = if is_checkbox_styling_fix_enabled { CheckboxTokens::ContainerSize } else { CheckboxSize };
-    Canvas(modifier.wrap_content_size(Alignment::Center).required_size(container_size), move |d| {
+    let outline_stroke = outline_stroke.unwrap_or_else(|| Stroke(width = stroke_width_px));
+    let checkmark_stroke = checkmark_stroke.unwrap_or_else(|| Stroke(width = stroke_width_px, cap = StrokeCap::Square));
+    Canvas(canvas_modifier, move |d| {
         let radius = d.to_px(RadiusSize);
-        draw_box(d, box_color.value(), border_color.value(), radius, &outline_stroke);
+        draw_box(d, animated_box_color.value(), animated_border_color.value(), radius, &outline_stroke);
         draw_check(
             d,
-            check_color.value(),
+            animated_checkbox_color.value(),
             check_draw_fraction.value(),
             check_center_gravitation_shift_fraction.value(),
             &checkmark_stroke,
@@ -606,27 +668,23 @@ impl CheckboxColors {
     }
 
     /// The check mark's color in `state`, disabled too (Compose's internal `checkmarkColor(enabled, state)`, the
-    /// styling fix's), eased.
-    pub(crate) fn checkmark_color_enabled(&self, enabled: bool, state: ToggleableState) -> State<Color> {
-        let target = if enabled {
+    /// styling fix's; plain since 1.6: the checkbox eases to it).
+    pub(crate) fn checkmark_color_enabled(&self, enabled: bool, state: ToggleableState) -> Color {
+        if enabled {
             if state == ToggleableState::Off { self.unchecked_checkmark_color } else { self.checked_checkmark_color }
         } else {
             self.disabled_checkmark_color
-        };
-        kompozable_block!(animate_color_as_state(target, color_animation_spec_for_state(state)))
+        }
     }
 
-    /// The check mark's color in `state` (Compose's internal `checkmarkColor(state)`): enabled or not, eased.
-    pub(crate) fn checkmark_color(&self, state: ToggleableState) -> State<Color> {
-        let target =
-            if state == ToggleableState::Off { self.unchecked_checkmark_color } else { self.checked_checkmark_color };
-        kompozable_block!(animate_color_as_state(target, color_animation_spec_for_state(state)))
+    /// The check mark's color in `state` (Compose's internal `checkmarkColor(state)`): enabled or not.
+    pub(crate) fn checkmark_color(&self, state: ToggleableState) -> Color {
+        if state == ToggleableState::Off { self.unchecked_checkmark_color } else { self.checked_checkmark_color }
     }
 
-    /// The box's color in `state` (Compose's internal `boxColor`): eased while enabled, the disabled one at once
-    /// (no animation between enabled and disabled).
-    pub(crate) fn box_color(&self, enabled: bool, state: ToggleableState) -> State<Color> {
-        let target = if enabled {
+    /// The box's color in `state` (Compose's internal `boxColor`).
+    pub(crate) fn box_color(&self, enabled: bool, state: ToggleableState) -> Color {
+        if enabled {
             match state {
                 ToggleableState::On | ToggleableState::Indeterminate => self.checked_box_color,
                 ToggleableState::Off => self.unchecked_box_color,
@@ -637,21 +695,12 @@ impl CheckboxColors {
                 ToggleableState::Indeterminate => self.disabled_indeterminate_box_color,
                 ToggleableState::Off => self.disabled_unchecked_box_color,
             }
-        };
-        // If not enabled 'snap' to the disabled state, as there should be no animations between
-        // enabled / disabled.
-        kompozable_block!({
-            if enabled {
-                animate_color_as_state(target, color_animation_spec_for_state(state))
-            } else {
-                remember_updated_state!(target)
-            }
-        })
+        }
     }
 
-    /// The border's color in `state` (Compose's internal `borderColor`): as [`box_color`](Self::box_color).
-    pub(crate) fn border_color(&self, enabled: bool, state: ToggleableState) -> State<Color> {
-        let target = if enabled {
+    /// The border's color in `state` (Compose's internal `borderColor`).
+    pub(crate) fn border_color(&self, enabled: bool, state: ToggleableState) -> Color {
+        if enabled {
             match state {
                 ToggleableState::On | ToggleableState::Indeterminate => self.checked_border_color,
                 ToggleableState::Off => self.unchecked_border_color,
@@ -662,16 +711,7 @@ impl CheckboxColors {
                 ToggleableState::On => self.disabled_border_color,
                 ToggleableState::Off => self.disabled_unchecked_border_color,
             }
-        };
-        // If not enabled 'snap' to the disabled state, as there should be no animations between
-        // enabled / disabled.
-        kompozable_block!({
-            if enabled {
-                animate_color_as_state(target, color_animation_spec_for_state(state))
-            } else {
-                remember_updated_state!(target)
-            }
-        })
+        }
     }
 }
 
@@ -686,6 +726,11 @@ fn color_animation_spec_for_state(state: ToggleableState) -> Arc<dyn AnimationSp
         // Box in
         MotionSchemeKeyTokens::DefaultEffects.value::<Color>()
     }
+}
+
+/// The click calling `on_checked_change` with the other state (Compose 1.6's private `wrapOnCheckedChange`).
+fn wrap_on_checked_change(checked: bool, on_checked_change: Option<Rc<dyn Fn(bool)>>) -> Option<Rc<dyn Fn()>> {
+    on_checked_change.map(|on_checked_change| Rc::new(move || on_checked_change(!checked)) as Rc<dyn Fn()>)
 }
 
 const SnapAnimationDelay: i32 = 100;

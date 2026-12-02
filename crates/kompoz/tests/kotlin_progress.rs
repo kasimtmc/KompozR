@@ -1,8 +1,8 @@
 //! Material's progress indicators in Kotlin's syntax, as a Compose user writes them (kt/progress.kt through
 //! `kompoz_file!`): the progress lines of the C++ Kompoz's GraphicsForms (kompozable_tests.cpp
 //! `graphics_forms_as_compose_writes_them`, checked in detail; MaterialForms and GraphicsForms' Material lines are
-//! whole in kotlin_material_sources.rs), material3 1.5's ProgressIndicatorSamples (determinate,
-//! endless, wavy, thick, legacy) and the deprecated value forms and the defaults by name; the loading indicators of
+//! whole in kotlin_material_sources.rs), material3 1.6's ProgressIndicatorSamples (determinate,
+//! endless, wavy, thick, legacy, indeterminate to determinate) and the deprecated value forms and the defaults by name; the loading indicators of
 //! the C++'s Containers and GraphicsForms (`containers_as_compose_writes_them`, `graphics_forms_as_compose_writes_them`)
 //! and material3 1.5's LoadingIndicatorSamples, and the loading indicators by name.
 
@@ -200,6 +200,28 @@ fn progress_by_name() {
     assert!(near(halka.sweep, 270.0, 0.01));
 }
 
+fn indeterminate_to_determinate_sample() {
+    // 1.6's IndeterminateToDeterminateWavyProgressIndicatorSample: both wavy indicators indeterminate for 3 s (a
+    // progress of NaN), then the progress counted up 3% each 200 ms, animated to (500 ms, linear). Its effect loops
+    // forever: the clock is the test's.
+    let rule = KompozTestRule::empty();
+    rule.main_clock().set_auto_advance(false);
+    rule.set_content(IndeterminateToDeterminateWavyProgressIndicatorSample);
+    assert_eq!(progress_of(&rule), [ProgressBarRangeInfo::Indeterminate, ProgressBarRangeInfo::Indeterminate]);
+    let canvas = rule.draw();
+    assert!(canvas.rects.is_empty()); // (no stop indicator while indeterminate)
+    rule.main_clock().advance_time_by(2900);
+    assert_eq!(progress_of(&rule), [ProgressBarRangeInfo::Indeterminate, ProgressBarRangeInfo::Indeterminate]);
+    rule.main_clock().advance_time_by(200);
+    assert_eq!(progress_of(&rule), [determinate(0.0), determinate(0.0)]);
+    rule.main_clock().advance_time_by(1000); // (0.15 by then, animated to)
+    let now = progress_of(&rule);
+    assert!(now[0] == now[1] && now[0].current > 0.02 && now[0].current < 0.15, "{now:?}");
+    // The bar 24 dp above the ring (its semantics 10 dp taller each way).
+    let bounds: Vec<_> = indicators(&rule).iter().map(|n| n.bounds_in_root()).collect();
+    assert!(near(bounds[1].top - bounds[0].bottom, 24.0 - 10.0, 0.01), "{bounds:?}");
+}
+
 fn containers_loading_indicators() {
     // Containers' `LoadingIndicator(modifier = …)` and `LoadingIndicator(progress = { 0.5f }, …)` (the C++'s
     // `progress = 0.5f`): there (C++'s check), an endless one and one half way.
@@ -270,6 +292,7 @@ fn main() {
         ("indeterminate_samples", indeterminate_samples),
         ("legacy_samples", legacy_samples),
         ("progress_by_name", progress_by_name),
+        ("indeterminate_to_determinate_sample", indeterminate_to_determinate_sample),
         ("containers_loading_indicators", containers_loading_indicators),
         ("graphics_forms_loading_indicator", graphics_forms_loading_indicator),
         ("loading_indicator_samples", loading_indicator_samples),

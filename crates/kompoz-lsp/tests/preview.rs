@@ -196,8 +196,9 @@ fn kate_s_command_draws_them_too() {
         .env("PATH", path)
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let said = String::from_utf8_lossy(&out.stdout);
+    // (all it said, on a failure: its build's messages may be on either stream)
+    assert!(out.status.success(), "{}: {}\n{said}", out.status, String::from_utf8_lossy(&out.stderr));
     assert!(said.contains("SwatchPreview - Fixed: ") && said.contains("TurkishSwatch: "), "{said}");
     if cfg!(unix) && !cfg!(target_os = "macos") {
         // (the cursor on line 48, in TurkishSwatch: its PNG opened)

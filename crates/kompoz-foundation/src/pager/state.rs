@@ -888,6 +888,10 @@ impl PagerScrollIndicatorState {
 }
 
 impl ScrollIndicatorState for PagerScrollIndicatorState {
+    fn indicator_eq(&self, other: &dyn std::any::Any) -> bool {
+        // (the same scrollable's: Compose hands its one object out)
+        other.downcast_ref::<PagerScrollIndicatorState>().is_some_and(|o| o.0 == self.0)
+    }
     fn scroll_offset(&self) -> i32 {
         let info = self.0.layout_info();
         if info.reverse_layout {

@@ -154,7 +154,7 @@ pub fn Old() {
         |this| {
             TextField(
                 state = remember_text_field_state(),
-                modifier = this.menu_anchor(Modifier, ::core::convert::Into::into(MenuAnchorType::PrimaryEditable)),
+                modifier = this.menu_anchor(Modifier, ExposedDropdownMenuAnchorType::PrimaryEditable),
             );
         },
     );

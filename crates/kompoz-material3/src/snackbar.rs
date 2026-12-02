@@ -17,7 +17,7 @@ use crate::surface::Surface;
 use crate::text::{LocalTextStyle, Text};
 use crate::tokens::SnackbarTokens;
 use crate::tooltip::{
-    TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, TooltipScopeComposables, remember_tooltip_state,
+    PlainTooltipInternal, TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, remember_tooltip_state,
 };
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Dp, Shape};
@@ -149,7 +149,7 @@ pub fn DataSnackbar(
                 position_provider = TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
                 tooltip = move |scope: &dyn TooltipScope| {
                     let text = tooltip_text.clone();
-                    scope.PlainTooltip(content = move || Text(text.clone()));
+                    PlainTooltipInternal(scope, tooltip_text.clone(), Modifier, move || Text(text.clone()));
                 },
                 state = remember_tooltip_state(),
                 content = move || {

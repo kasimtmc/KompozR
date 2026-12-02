@@ -1,7 +1,8 @@
-//! Material's floating toolbars as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's test by name
-//! (kompoz_tests.cpp; M15's behaviour and values where the C++ differed, said at each), Compose's behaviour (the
+//! Material's floating toolbars as Compose's material3 (1.6.0-alpha01) has them: the C++ Kompoz's test by name
+//! (kompoz_tests.cpp; Compose's behaviour and values where the C++ differed, said at each), Compose's behaviour (the
 //! screen reader's actions, the FAB's places and sizes, the balanced padding, the vertical nested scroll's thresholds,
-//! the exit directions right to left, the overrides, the defaults) and M15's FloatingToolbarSamples (all 11). Density
+//! the exit directions right to left, 1.6's scroll behavior modifier, the defaults) and 1.6's FloatingToolbarSamples
+//! (all 11). Density
 //! 1: dp are px; the viewport is 400 × 800 unless said.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -19,7 +20,7 @@ use kompoz_runtime::*;
 use kompoz_test::KompozTestRule;
 use kompoz_ui::input::PointerType;
 use kompoz_ui::platform::LocalLayoutDirection;
-use kompoz_ui::semantics::{CustomAccessibilityAction, SemanticsActions};
+use kompoz_ui::semantics::{CustomAccessibilityAction, LiveRegionMode, SemanticsActions};
 use kompoz_ui::tooling::preview::LoremIpsum;
 use kompoz_ui::*;
 use std::cell::RefCell;
@@ -36,7 +37,8 @@ tests!(
     exit_always_moves_towards_its_direction_and_mirrors_right_to_left,
     an_offscreen_toolbar_takes_no_keyboard_focus,
     floating_toolbar_defaults_colors_and_values,
-    // (M15's samples)
+    a_scroll_behavior_gives_one_modifier_the_toolbar_applies,
+    // (1.6's samples)
     expandable_horizontal_floating_toolbar_sample,
     overflowing_horizontal_floating_toolbar_sample,
     scrollable_horizontal_floating_toolbar_sample,
@@ -576,17 +578,13 @@ fn an_offscreen_toolbar_takes_no_keyboard_focus() {
         let (state, m) = (state.clone(), modes.clone());
         KompozTestRule::new(kompozable_lambda!(move || {
             *m.borrow_mut() = Some(kompoz_ui::platform::LocalInputModeManager.current());
-            let behavior = remember({
-                let state = state.clone();
-                move || -> Rc<dyn FloatingToolbarScrollBehavior> {
-                    Rc::new(ExitAlwaysFloatingToolbarScrollBehavior::new(
-                        FloatingToolbarExitDirection::Bottom,
-                        state,
-                        std::sync::Arc::new(spring::<f32>()),
-                        std::sync::Arc::new(exponential_decay::<f32>()),
-                    ))
-                }
-            });
+            // (1.6 made the behavior's class private: the defaults' function makes it)
+            let behavior = named_args!(FloatingToolbarDefaults.exit_always_scroll_behavior(
+                FloatingToolbarExitDirection::Bottom,
+                state = Some(state.clone()),
+                snap_animation_spec = std::sync::Arc::new(spring::<f32>()),
+                fling_animation_spec = Some(std::sync::Arc::new(exponential_decay::<f32>())),
+            ));
             HorizontalFloatingToolbar(
                 true,
                 modifier = Modifier.test_tag("bar"),
@@ -712,15 +710,61 @@ fn floating_toolbar_defaults_colors_and_values() {
     assert_eq!(state.content_offset(), 3.0);
 }
 
-// ---- M15's samples ---------------------------------------------------------------------------------------------
+/// 1.6: a scroll behavior's `floatingScrollBehaviorModifier` is made once with it (the same modifier each time, so
+/// the toolbar's layout and drag nodes stay); the deprecated `Modifier.floatingScrollBehavior()` is the given
+/// modifier then that one, moving the toolbar as its state says.
+#[allow(deprecated)]
+fn a_scroll_behavior_gives_one_modifier_the_toolbar_applies() {
+    let state = FloatingToolbarState(-80.0, 0.0, 0.0);
+    let behavior: Rc<RefCell<Option<Rc<dyn FloatingToolbarScrollBehavior>>>> = Rc::new(RefCell::new(None));
+    let rule = {
+        let (state, behavior) = (state.clone(), behavior.clone());
+        KompozTestRule::new(kompozable_lambda!(move || {
+            let b = named_args!(
+                FloatingToolbarDefaults
+                    .exit_always_scroll_behavior(FloatingToolbarExitDirection::Bottom, state = Some(state.clone()),)
+            );
+            *behavior.borrow_mut() = Some(b.clone());
+            Box(
+                modifier = Modifier.fill_max_size(),
+                content = move || {
+                    Box(modifier = b.floating_scroll_behavior(Modifier.size(40.dp())).test_tag("kutu"));
+                },
+            );
+        }))
+    };
+    let b = behavior.borrow().clone().unwrap();
+    assert!(b.floating_scroll_behavior_modifier() == b.floating_scroll_behavior_modifier());
+    let at_rest = rule.on_node_with_tag("kutu").get_unclipped_bounds_in_root();
+    assert!((at_rest.top - 0.0).abs() < 0.01, "{at_rest:?}");
+    // (the box's limit: the parent's height less where it is)
+    assert!((state.offset_limit() + 800.0).abs() < 0.5, "{}", state.offset_limit());
+    state.set_offset(-30.0);
+    rule.wait_for_idle();
+    let moved = rule.on_node_with_tag("kutu").get_unclipped_bounds_in_root();
+    assert!((moved.top - 30.0).abs() < 0.01, "{moved:?}");
+}
+
+// ---- 1.6's samples ---------------------------------------------------------------------------------------------
 // (as written, in Rust; Kotlin's twins in crates/kompoz/tests/kt/floating_toolbar.kt)
 
-/// The tooltip box around each sample's buttons.
+/// The tooltip box around each sample's buttons (1.6's tooltip said as it shows: `PlainTooltip(modifier =
+/// Modifier.semantics { liveRegion = LiveRegionMode.Assertive; paneTitle = "Localized description" }) { … }`).
 #[kompozable]
 fn Tooltipped(content: impl Fn() + 'static) {
     TooltipBox(
         position_provider = TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
-        tooltip = |scope: &dyn TooltipScope| scope.PlainTooltip(content = || Text("Localized description")),
+        tooltip = |scope: &dyn TooltipScope| {
+            scope.PlainTooltip(
+                modifier = Modifier.semantics(|s| {
+                    // TODO(b/496338253): Remove this modifier once bug where tooltip text is not announced by a11y
+                    //  screen readers is resolved.
+                    s.set_live_region(LiveRegionMode::Assertive);
+                    s.set_pane_title("Localized description".to_string());
+                }),
+                content = || Text("Localized description"),
+            )
+        },
         state = remember_tooltip_state(),
         content = content,
     );

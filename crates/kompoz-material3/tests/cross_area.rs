@@ -204,33 +204,52 @@ fn layout_is_in_whole_pixels_as_composes() {
                     },
                 );
                 let h = h.clone();
-                // (M15's deprecated content overload, as the C++ composed it)
-                #[allow(deprecated)]
-                ButtonGroupWithoutOverflowIndicator(
+                // (the C++ composed its buttons as written; 1.6 removed that overload: custom items, as its
+                // ButtonGroupWithCustomItemSample)
+                ButtonGroup(
+                    overflow_indicator = |m: &ButtonGroupMenuState| ButtonGroupDefaults.OverflowIndicator(m),
                     content = move |group: &ButtonGroupScope| {
-                        let g0 = remember(MutableInteractionSource::new);
-                        let g2 = remember(MutableInteractionSource::new);
-                        Button(
-                            || {},
-                            modifier = group.animate_width(Modifier, &g0).test_tag("g0"),
-                            content = || Text("Önceki"),
+                        let scope = group.clone();
+                        group.custom_item(
+                            move || {
+                                let g0 = remember(MutableInteractionSource::new);
+                                Button(
+                                    || {},
+                                    modifier = scope.animate_width(Modifier, &g0).test_tag("g0"),
+                                    content = || Text("Önceki"),
+                                );
+                            },
+                            |_| {},
                         );
-                        Button(
-                            || {},
-                            modifier = group.animate_width(Modifier, &h).test_tag("g1"),
-                            interaction_source = Some(h.clone()),
-                            content = || Text("Oynat"),
+                        let (scope, h) = (group.clone(), h.clone());
+                        group.custom_item(
+                            move || {
+                                Button(
+                                    || {},
+                                    modifier = scope.animate_width(Modifier, &h).test_tag("g1"),
+                                    interaction_source = Some(h.clone()),
+                                    content = || Text("Oynat"),
+                                );
+                            },
+                            |_| {},
                         );
-                        Button(
-                            || {},
-                            modifier = group.animate_width(Modifier, &g2).test_tag("g2"),
-                            content = || Text("Sonraki"),
+                        let scope = group.clone();
+                        group.custom_item(
+                            move || {
+                                let g2 = remember(MutableInteractionSource::new);
+                                Button(
+                                    || {},
+                                    modifier = scope.animate_width(Modifier, &g2).test_tag("g2"),
+                                    content = || Text("Sonraki"),
+                                );
+                            },
+                            |_| {},
                         );
                     },
                 );
             });
         }),
-        IntSize::new(400, 800),
+        IntSize::new(1000, 800), // (room for the group's three buttons at 2.625: 1.6's group puts what doesn't fit in its menu)
     );
     rows.host().set_density(Density::new(d, 1.0));
     rows.wait_for_idle();
@@ -244,9 +263,10 @@ fn layout_is_in_whole_pixels_as_composes() {
     let (g0, g1, g2) = (px("g0").width(), px("g1").width(), px("g2").width());
     rows.host().pointer_down(px("g1").center(), -1, 0, PointerType::Touch);
     rows.advance_time_by(500);
-    // (its natural width a whole px: what it grows by rounded, half of it from each neighbour)
+    // (its natural width a whole px: 1.6 rounds what it takes from each neighbour, half of its growth, and grows by
+    // both; M15 rounded the whole growth)
     let growth = g1 * 0.15;
-    assert!(near(px("g1").width(), g1 + (growth + 0.5).floor(), 1e-3), "{:?} {g1}", px("g1"));
+    assert!(near(px("g1").width(), g1 + 2.0 * (growth / 2.0 + 0.5).floor(), 1e-3), "{:?} {g1}", px("g1"));
     assert!(near(px("g0").width(), g0 - (growth / 2.0 + 0.5).floor(), 1e-3));
     assert!(near(px("g2").width(), g2 - (growth / 2.0 + 0.5).floor(), 1e-3));
     for tag in ["g0", "g1", "g2", "s0", "s1", "s2"] {

@@ -1,7 +1,8 @@
-//! The three-pane scaffolds as Compose's adaptive-layout and adaptive-navigation 1.2.0 have them: the C++ Kompoz's
-//! pane scaffold tests by name (written as a Compose user writes them: a navigator, the navigable scaffold, its
-//! panes `AnimatedPane`s; where Compose's navigation differs from the C++'s, Compose's is asserted and said), and
-//! Compose's behaviour of the values, directives, strategies, navigators, levitated panes and preferred sizes.
+//! The three-pane scaffolds as Compose's adaptive-layout and adaptive-navigation 1.4.0-alpha03 have them: the C++
+//! Kompoz's pane scaffold tests by name (written as a Compose user writes them: a navigator, the navigable scaffold,
+//! its panes `AnimatedPane`s; where Compose's navigation differs from the C++'s, Compose's is asserted and said), and
+//! Compose's behaviour of the values, directives, strategies, navigators, levitated panes and preferred sizes, and
+//! 1.4's drag-to-resize levitated panes, pane margins, focus directive and navigators snapping to a new directive.
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
 
@@ -17,6 +18,7 @@ use kompoz_material3_adaptive::prelude::*;
 use kompoz_runtime::*;
 use kompoz_test::KompozTestRule;
 use kompoz_ui::input::{Key, KeyModifiers, PointerType};
+use kompoz_ui::layout::{Layout, RectRulers, measure_policy};
 use kompoz_ui::platform::LocalLayoutDirection;
 use kompoz_ui::*;
 use std::cell::RefCell;
@@ -30,6 +32,10 @@ tests!(
     navigators_go_back_by_their_behavior_and_come_back_saved,
     a_levitated_pane_floats_over_the_others_behind_its_scrim,
     preferred_widths_size_the_panes,
+    a_resizable_levitated_pane_follows_its_handle,
+    panes_keep_inside_their_margins,
+    the_focus_follows_the_destination_unless_the_directive_says_not,
+    a_navigator_snaps_to_a_new_directive,
 );
 
 type Slot<T> = Rc<RefCell<Option<T>>>;
@@ -367,16 +373,16 @@ fn scaffold_values_follow_the_strategies_and_the_destinations() {
     let levitate = ThreePaneScaffoldAdaptStrategies(
         AdaptStrategy::Hide,
         AdaptStrategy::Hide,
-        AdaptStrategy::levitate(Alignment::BottomCenter, Some(scrim.clone())),
+        AdaptStrategy::levitate(Alignment::BottomCenter, Some(scrim.clone()), None),
     );
     let levitated = calculate_three_pane_scaffold_value(2, &levitate, &[item(s), item(t)]);
-    assert_eq!(levitated.tertiary, PaneAdaptedValue::levitated(Alignment::BottomCenter, Some(scrim.clone())));
-    assert_ne!(levitated.tertiary, PaneAdaptedValue::levitated(Alignment::BottomCenter, Some(Rc::new(|| {}))));
+    assert_eq!(levitated.tertiary, PaneAdaptedValue::levitated(Alignment::BottomCenter, Some(scrim.clone()), None));
+    assert_ne!(levitated.tertiary, PaneAdaptedValue::levitated(Alignment::BottomCenter, Some(Rc::new(|| {})), None));
     assert_eq!((levitated.primary.clone(), levitated.secondary.clone()), (e.clone(), e.clone()));
     let away = calculate_three_pane_scaffold_value(2, &levitate, &[item(t), item(s)]);
     assert_eq!(away.tertiary, h);
     // Strategies' helpers and texts.
-    let only = AdaptStrategy::levitate(Alignment::Center, None);
+    let only = AdaptStrategy::levitate(Alignment::Center, None, None);
     assert_eq!(only.only_if(false), AdaptStrategy::Hide);
     assert_eq!(only.only_if_single_pane(&PaneScaffoldDirective::Default()), only);
     assert_eq!(AdaptStrategy::Hide.to_string(), "AdaptStrategy[Hide]");
@@ -508,10 +514,9 @@ fn a_levitated_pane_floats_over_the_others_behind_its_scrim() {
                     );
                 }) as Rc<dyn Fn()>
             });
-            let strategies =
-                named_args!(ListDetailPaneScaffoldDefaults.adapt_strategies(
-                    extra_pane_adapt_strategy = AdaptStrategy::levitate(Alignment::Center, Some(scrim))
-                ));
+            let strategies = named_args!(ListDetailPaneScaffoldDefaults.adapt_strategies(
+                extra_pane_adapt_strategy = AdaptStrategy::levitate(Alignment::Center, Some(scrim), None)
+            ));
             let nv: Navigator = remember_list_detail_pane_scaffold_navigator(adapt_strategies = strategies);
             *navigator.borrow_mut() = Some(nv.clone());
             NavigableListDetailPaneScaffold(
@@ -535,9 +540,11 @@ fn a_levitated_pane_floats_over_the_others_behind_its_scrim() {
     assert!(!rule.on_node_with_tag("ek").exists());
     launch(&scope, navigator.navigate_to_with(ListDetailPaneScaffoldRole::Extra, None));
     rule.wait_for_idle();
-    // Levitated in the middle, 300 × 200, over the two expanded panes, the scrim over the whole scaffold.
+    // Levitated in the middle, 300 × 200, over the two expanded panes, the scrim over the whole scaffold. (The panes
+    // under it take no interaction, their semantics cleared: since 1.4 the pane's modifier — its test tag — is on
+    // its content, cleared with it.)
     assert_eq!(bounds(&rule, "ek"), Rect::new(350.0, 300.0, 650.0, 500.0));
-    assert!(rule.on_node_with_tag("liste").exists() && rule.on_node_with_tag("ayrıntı").exists());
+    assert!(!rule.on_node_with_tag("liste").exists() && !rule.on_node_with_tag("ayrıntı").exists());
     assert_eq!(bounds(&rule, "perde"), Rect::new(0.0, 0.0, 1000.0, 800.0));
     assert_eq!(
         navigator.scaffold_value().tertiary.to_string().split(" with").next(),
@@ -547,6 +554,7 @@ fn a_levitated_pane_floats_over_the_others_behind_its_scrim() {
     rule.on_node_with_tag("perde").perform_click();
     rule.wait_for_idle();
     assert!(!rule.on_node_with_tag("ek").exists() && !rule.on_node_with_tag("perde").exists());
+    assert!(rule.on_node_with_tag("liste").exists() && rule.on_node_with_tag("ayrıntı").exists());
     assert_eq!(LevitatedPaneScrimDefaults::Color, Color::new(0.0, 0.0, 0.0, 0.32));
 }
 
@@ -571,4 +579,246 @@ fn preferred_widths_size_the_panes() {
     // The list half of the scaffold (500), the detail 200 dp and the rest (the highest priority's): 476.
     assert!(near(bounds(&rule, "liste").width(), 500.0));
     assert!(near(bounds(&rule, "ayrıntı").left, 524.0) && near(bounds(&rule, "ayrıntı").width(), 476.0));
+}
+
+/// A list-detail scaffold whose extra pane levitates at the bottom, resizable by `state`'s drag-to-resize state
+/// (made in the composition: Compose's `rememberDragToResizeState(DockedEdge.Bottom, minSize = 100.dp)`), its
+/// `AnimatedPane` with a handle when `with_handle`.
+#[kompozable]
+fn ResizableExtra(nav: Slot<Navigator>, scope_out: Slot<CoroutineScope>, with_handle: bool) {
+    *scope_out.borrow_mut() = Some(remember_coroutine_scope());
+    let state = remember_drag_to_resize_state(DockedEdge::Bottom, min_size = 100.dp());
+    let strategies = named_args!(ListDetailPaneScaffoldDefaults.adapt_strategies(
+        extra_pane_adapt_strategy = AdaptStrategy::levitate(Alignment::BottomCenter, None, Some(state))
+    ));
+    let n: Navigator = remember_list_detail_pane_scaffold_navigator(adapt_strategies = strategies);
+    *nav.borrow_mut() = Some(n.clone());
+    NavigableListDetailPaneScaffold(
+        n,
+        list_pane = |pane: &ThreePaneScaffoldPaneScope| {
+            pane.AnimatedPane(content = |_: &AnimatedPaneScope| {});
+        },
+        detail_pane = |pane: &ThreePaneScaffoldPaneScope| {
+            pane.AnimatedPane(content = |_: &AnimatedPaneScope| {});
+        },
+        extra_pane = Some(Rc::new(move |pane: &ThreePaneScaffoldPaneScope| {
+            let modifier = pane.preferred_height(Modifier.test_tag("ek"), 300.dp());
+            let handle: Option<Rc<dyn Fn(DragToResizeState)>> = if with_handle {
+                Some(Rc::new(|_: DragToResizeState| {
+                    Box(modifier = Modifier.size_wh(40.dp(), 10.dp()).test_tag("tutamak"))
+                }))
+            } else {
+                None
+            };
+            pane.AnimatedPane(
+                modifier = modifier,
+                drag_to_resize_handle = handle,
+                shape = std::sync::Arc::new(RoundedCornerShape(16.dp())),
+                content = |_: &AnimatedPaneScope| Text("Ek", modifier = Modifier.test_tag("ek-metin")),
+            );
+        }) as ThreePanePane),
+    );
+}
+
+/// 1.4: a levitated pane with a drag-to-resize state shows its `AnimatedPane`'s handle above its content; dragging
+/// the handle resizes the pane from the edge it is docked to, clicking it goes expanded (the scaffold's height),
+/// collapsed (its minimum), then back to its size. Without a handle, the whole pane clicks to resize.
+fn a_resizable_levitated_pane_follows_its_handle() {
+    let (nav, scope): (Slot<Navigator>, Slot<CoroutineScope>) = (slot(), slot());
+    let (n, s) = (nav.clone(), scope.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || ResizableExtra(n.clone(), s.clone(), true)),
+        IntSize::new(1000, 800),
+    );
+    let navigator = get(&nav);
+    launch(&scope, navigator.navigate_to_with(ListDetailPaneScaffoldRole::Extra, None));
+    finish_animations(&rule);
+    // (the pane's content, which its test tag is on, merged into the pane's clickables: unmerged)
+    let ek = |rule: &KompozTestRule| {
+        named_args!(rule.on_node_with_tag("ek", use_unmerged_tree = true)).get_unclipped_bounds_in_root()
+    };
+    // At the bottom in the middle: the default width (360), its preferred height (300), the handle centered on top
+    // of the content.
+    assert_eq!(ek(&rule), Rect::new(320.0, 500.0, 680.0, 800.0));
+    // (the handle's clickable box merges it: unmerged)
+    let handle = || named_args!(rule.on_node_with_tag("tutamak", use_unmerged_tree = true));
+    assert_eq!(handle().get_unclipped_bounds_in_root(), Rect::new(480.0, 500.0, 520.0, 510.0));
+    let text = |rule: &KompozTestRule| {
+        named_args!(rule.on_node_with_tag("ek-metin", use_unmerged_tree = true)).get_unclipped_bounds_in_root()
+    };
+    assert_eq!(text(&rule).top, 510.0);
+    // Dragged up: taller (by the drag past the touch slop), still at the bottom.
+    handle().perform_touch_input(|t| t.swipe_with(Offset::new(20.0, 5.0), Offset::new(20.0, -145.0), 200));
+    finish_animations(&rule);
+    let dragged = ek(&rule);
+    assert!(dragged.top < 380.0 && dragged.top > 340.0 && dragged.bottom == 800.0, "{dragged:?}");
+    // Clicked: expanded to the scaffold's height, then collapsed to 100 dp, then back to the dragged size.
+    handle().perform_click();
+    finish_animations(&rule);
+    assert_eq!(ek(&rule), Rect::new(320.0, 0.0, 680.0, 800.0));
+    handle().perform_click();
+    finish_animations(&rule);
+    assert_eq!(ek(&rule), Rect::new(320.0, 700.0, 680.0, 800.0));
+    handle().perform_click();
+    finish_animations(&rule);
+    assert!(near(ek(&rule).top, dragged.top), "{:?}", ek(&rule));
+    drop(rule);
+
+    // Without a handle: no handle shown, the pane itself clicks to resize.
+    let (n, s) = (nav.clone(), scope.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || ResizableExtra(n.clone(), s.clone(), false)),
+        IntSize::new(1000, 800),
+    );
+    let navigator = get(&nav);
+    launch(&scope, navigator.navigate_to_with(ListDetailPaneScaffoldRole::Extra, None));
+    finish_animations(&rule);
+    assert!(!named_args!(rule.on_node_with_tag("tutamak", use_unmerged_tree = true)).exists());
+    assert_eq!(text(&rule).top, 500.0);
+    named_args!(rule.on_node_with_tag("ek-metin", use_unmerged_tree = true)).perform_click();
+    finish_animations(&rule);
+    assert_eq!(ek(&rule), Rect::new(320.0, 0.0, 680.0, 800.0));
+}
+
+/// 1.4's `paneMargins` on the panes' scope: the pane kept inside fixed margins and rulers' insets (a ruler of an
+/// ancestor's), the rest of the pane's modifier (the padding) on its content.
+fn panes_keep_inside_their_margins() {
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(|| {
+            let rulers = remember(RectRulers::new);
+            let (inner, provided) = (rulers.clone(), rulers.clone());
+            Layout(
+                content = move || {
+                    let rulers = inner.clone();
+                    let n = remember_list_detail_pane_scaffold_navigator::<i32>();
+                    NavigableListDetailPaneScaffold(
+                        n,
+                        list_pane = move |pane: &ThreePaneScaffoldPaneScope| {
+                            let modifier = pane.pane_margins_with_fixed_margins(
+                                Modifier.test_tag("liste").padding(8.dp()),
+                                PaddingValues::new(16.dp(), 20.dp(), 0.dp(), 0.dp()),
+                                std::slice::from_ref(&rulers),
+                            );
+                            pane.AnimatedPane(
+                                modifier = modifier,
+                                content =
+                                    |_: &AnimatedPaneScope| Box(modifier = Modifier.fill_max_size().test_tag("içerik")),
+                            );
+                        },
+                        detail_pane = |pane: &ThreePaneScaffoldPaneScope| {
+                            pane.AnimatedPane(
+                                modifier = Modifier.test_tag("ayrıntı"),
+                                content = |_: &AnimatedPaneScope| {},
+                            );
+                        },
+                    );
+                },
+                measure_policy = measure_policy(move |ms, measurables, c| {
+                    let p = measurables[0].measure(c);
+                    let r = provided.clone();
+                    ms.layout_with_rulers(
+                        c.max_width,
+                        c.max_height,
+                        move |rs| rs.provides(r.bottom.clone(), 700.0),
+                        move |pl| pl.place(&p, 0, 0),
+                    )
+                }),
+            );
+        }),
+        IntSize::new(1000, 800),
+    );
+    // The list measured 0 to 360: its left and top the fixed margins', its bottom the ruler's; its content padded.
+    assert_eq!(bounds(&rule, "liste"), Rect::new(16.0, 20.0, 360.0, 700.0));
+    assert_eq!(bounds(&rule, "içerik"), Rect::new(24.0, 28.0, 352.0, 692.0));
+    assert_eq!(bounds(&rule, "ayrıntı"), Rect::new(384.0, 0.0, 1000.0, 800.0));
+}
+
+/// Two panes, the detail's content focusable; the directive's `should_auto_focus_current_destination` as given.
+#[kompozable]
+fn FocusingScaffold(nav: Slot<Navigator>, scope_out: Slot<CoroutineScope>, auto_focus: bool) {
+    *scope_out.borrow_mut() = Some(remember_coroutine_scope());
+    let mut directive = calculate_pane_scaffold_directive(&current_window_adaptive_info_v2());
+    directive.should_auto_focus_current_destination = auto_focus;
+    let n: Navigator = remember_list_detail_pane_scaffold_navigator(scaffold_directive = directive);
+    *nav.borrow_mut() = Some(n.clone());
+    NavigableListDetailPaneScaffold(
+        n,
+        list_pane = |pane: &ThreePaneScaffoldPaneScope| {
+            pane.AnimatedPane(content = |_: &AnimatedPaneScope| {});
+        },
+        detail_pane = |pane: &ThreePaneScaffoldPaneScope| {
+            pane.AnimatedPane(
+                content = |_: &AnimatedPaneScope| {
+                    Box(modifier = Modifier.size(40.dp()).focusable().test_tag("odak"));
+                },
+            );
+        },
+    );
+}
+
+/// The current destination's pane takes the focus when it changes (into its first focusable; a change of the
+/// scaffold's value — its equality leaves the destination out — so one pane at a time here) — unless the directive
+/// says not to (1.4's `shouldAutoFocusCurrentDestination`, `true` by default; not part of the directive's
+/// equality, and `copy` sets it again).
+fn the_focus_follows_the_destination_unless_the_directive_says_not() {
+    for auto_focus in [true, false] {
+        let (nav, scope): (Slot<Navigator>, Slot<CoroutineScope>) = (slot(), slot());
+        let (n, s) = (nav.clone(), scope.clone());
+        let rule = KompozTestRule::with_viewport(
+            kompozable_lambda!(move || FocusingScaffold(n.clone(), s.clone(), auto_focus)),
+            IntSize::new(400, 800),
+        );
+        assert!(!rule.on_node_with_tag("odak").exists());
+        launch(&scope, get(&nav).navigate_to_with(ListDetailPaneScaffoldRole::Detail, Some(1)));
+        finish_animations(&rule);
+        if auto_focus {
+            rule.on_node_with_tag("odak").assert_is_focused();
+        } else {
+            rule.on_node_with_tag("odak").assert_is_not_focused();
+        }
+    }
+    let default = PaneScaffoldDirective::Default();
+    assert!(default.should_auto_focus_current_destination);
+    let mut off = default.clone();
+    off.should_auto_focus_current_destination = false;
+    assert_eq!(off, default);
+    assert!(named_args!(off.copy(max_horizontal_partitions = 1)).should_auto_focus_current_destination);
+}
+
+/// 1.4: a navigator given a new directive snaps its scaffold's state to the new value at once (before, the value
+/// changed but the state stayed until the next navigation).
+fn a_navigator_snaps_to_a_new_directive() {
+    let partitions = mutable_state_of(2);
+    let nav: Slot<Navigator> = slot();
+    let (p, n) = (partitions.clone(), nav.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let directive = named_args!(PaneScaffoldDirective::Default().copy(max_horizontal_partitions = p.get()));
+            let navigator: Navigator = remember_list_detail_pane_scaffold_navigator(scaffold_directive = directive);
+            *n.borrow_mut() = Some(navigator.clone());
+            NavigableListDetailPaneScaffold(
+                navigator,
+                list_pane = |pane: &ThreePaneScaffoldPaneScope| {
+                    pane.AnimatedPane(modifier = Modifier.test_tag("liste"), content = |_: &AnimatedPaneScope| {});
+                },
+                detail_pane = |pane: &ThreePaneScaffoldPaneScope| {
+                    pane.AnimatedPane(modifier = Modifier.test_tag("ayrıntı"), content = |_: &AnimatedPaneScope| {});
+                },
+            );
+        }),
+        IntSize::new(1000, 800),
+    );
+    let navigator = get(&nav);
+    assert!(rule.on_node_with_tag("liste").exists() && rule.on_node_with_tag("ayrıntı").exists());
+    // One partition: the list alone (the destination), the state snapped there — no motion on the way.
+    rule.main_clock().set_auto_advance(false);
+    partitions.set(1);
+    rule.advance_frame();
+    rule.advance_frame();
+    let state = navigator.scaffold_state();
+    assert_eq!(state.target_state(), navigator.scaffold_value());
+    assert_eq!(state.current_state(), navigator.scaffold_value());
+    assert_eq!(navigator.scaffold_value().primary, PaneAdaptedValue::Hidden);
+    finish_animations(&rule);
+    assert!(rule.on_node_with_tag("liste").exists() && !rule.on_node_with_tag("ayrıntı").exists());
 }

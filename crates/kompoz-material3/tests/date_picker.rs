@@ -40,6 +40,7 @@ tests!(
     date_range_picker_samples,
     date_pickers_take_and_give_java_time_dates,
     pickers_take_their_texts_from_local_strings_unless_given,
+    date_pickers_of_material3_1_6,
 );
 
 /// The C++ test with Compose's pickers (date, time, time input, date range): Material's texts — titles, arrows'
@@ -1013,5 +1014,77 @@ fn date_range_picker_samples() {
     rule.wait_for_idle();
     rule.on_node_with_text(&format!("Saved range (timestamps): {}..{}", millis(2023, 4, 3), millis(2023, 4, 7)))
         .assert_exists();
+    set_today_for_tests(None);
+}
+
+/// material3 1.6's pickers: the month arrows by the month's place in the year range (the first month has no
+/// previous one, the last no next one, whatever the list can scroll); the dialog's buttons in Material's order — the
+/// dismiss button before the confirm one, across (Android's actual) — Tab going from the dismiss button to the
+/// confirm one; the typed date's field shows the delimiters by its output transformation, a full date picked by its
+/// input transformation.
+fn date_pickers_of_material3_1_6() {
+    set_today_for_tests(Some(|| (2026, 3, 1)));
+    let state: Rc<RefCell<Option<Rc<dyn DatePickerState>>>> = Rc::default();
+    let s = state.clone();
+    let modes: Rc<RefCell<Option<kompoz_ui::platform::InputModeManager>>> = Rc::new(RefCell::new(None));
+    let md = modes.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let (s, md) = (s.clone(), md.clone());
+            *md.borrow_mut() = Some(kompoz_ui::platform::LocalInputModeManager.current());
+            Turkish(move || {
+                let st = remember_date_picker_state(
+                    None,
+                    Some(Some(millis(2020, 1, 1))),
+                    2020..=2021,
+                    DisplayMode::Picker,
+                    DatePickerDefaults::AllDates(),
+                );
+                *s.borrow_mut() = Some(st.clone());
+                let st2 = st.clone();
+                DatePickerDialog(
+                    || {},
+                    || TextButton(|| {}, content = || Text("Tamam")),
+                    dismiss_button = Some(Rc::new(|| TextButton(|| {}, content = || Text("Vazgeç")))),
+                    content = move || DatePicker(st2.clone()),
+                );
+            })
+        }),
+        IntSize::new(400, 900),
+    );
+    let st = state.borrow().clone().unwrap();
+    // The first month of the range: no previous month, a next one.
+    rule.on_node_with_content_description("Önceki aya değiştir").assert_is_not_enabled();
+    rule.on_node_with_content_description("Sonraki aya değiştir").assert_is_enabled();
+    st.set_displayed_month_millis(millis(2021, 12, 1));
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("Önceki aya değiştir").assert_is_enabled();
+    rule.on_node_with_content_description("Sonraki aya değiştir").assert_is_not_enabled();
+    // The dismiss button left of the confirm one.
+    let dismiss = rule.on_node_with_text("Vazgeç").get_unclipped_bounds_in_root();
+    let confirm = rule.on_node_with_text("Tamam").get_unclipped_bounds_in_root();
+    assert!(dismiss.right <= confirm.left && (dismiss.center().y - confirm.center().y).abs() < 0.5);
+    // Tab from the dismiss button to the confirm one (the keyboard's input mode, as a Compose test asks through
+    // LocalInputModeManager).
+    let modes = modes.borrow().clone().expect("composed");
+    rule.run_on_idle(|| modes.request_input_mode(kompoz_ui::platform::InputMode::Keyboard));
+    rule.wait_for_idle();
+    rule.on_node_with_text("Vazgeç").request_focus();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Vazgeç").assert_is_focused();
+    rule.host().key_down(Key::Tab, KeyModifiers::None);
+    rule.host().key_up(Key::Tab, KeyModifiers::None);
+    rule.wait_for_idle();
+    rule.on_node_with_text("Tamam").assert_is_focused();
+    // Typed: the delimiters shown, a full date picked.
+    rule.on_node_with_content_description("Metin giriş moduna geç").perform_click();
+    rule.wait_for_idle();
+    let field = rule.on_node_with_content_description("Tarih, DD.MM.YYYY").get_unclipped_bounds_in_root();
+    tap(&rule, field.center());
+    select_all_and_type(&rule, "0507");
+    assert!(shows(&rule, "05.07.") && st.selected_date_millis().is_none());
+    rule.host().text_input("2021");
+    rule.wait_for_idle();
+    assert_eq!(st.selected_date_millis(), Some(millis(2021, 7, 5)));
     set_today_for_tests(None);
 }

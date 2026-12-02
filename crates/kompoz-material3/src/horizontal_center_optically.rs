@@ -7,7 +7,7 @@
 #![allow(dead_code)]
 
 use crate::internal::animated_shape::AnimatedShape;
-use kompoz_graphics::{CornerBasedShape, Dp, RoundedCornerShape, Shape, Size};
+use kompoz_graphics::{CornerBasedShape, Density, Dp, Shape, Size};
 use kompoz_runtime::named;
 use kompoz_ui::Modifier;
 use std::any::Any;
@@ -20,8 +20,9 @@ pub(crate) const CenterOpticallyCoefficient: f32 = 0.11;
 /// A shape that says how far its content moves to look centered (Compose's internal interface
 /// `ShapeWithHorizontalCenterOptically`): the animated shapes'.
 pub(crate) trait ShapeWithHorizontalCenterOptically: Shape {
-    /// How far to the end its content moves, px (to the start where negative).
-    fn offset(&self) -> f32;
+    /// How far to the end its content moves, px (to the start where negative), the shape being `size` (1.6 gives
+    /// the size and density: the shape no longer keeps those of its last outline).
+    fn offset(&self, size: Size, density: &Density) -> f32;
 }
 
 /// `shape` as a [`ShapeWithHorizontalCenterOptically`] if it is one (Kotlin's `is
@@ -30,11 +31,7 @@ pub(crate) fn as_shape_with_horizontal_center_optically(
     shape: &Arc<dyn Shape>,
 ) -> Option<Arc<dyn ShapeWithHorizontalCenterOptically>> {
     let any: Arc<dyn Any + Send + Sync> = shape.clone();
-    let any = match any.downcast::<AnimatedShape<RoundedCornerShape>>() {
-        Ok(s) => return Some(s),
-        Err(any) => any,
-    };
-    match any.downcast::<AnimatedShape<CornerBasedShape>>() {
+    match any.downcast::<AnimatedShape>() {
         Ok(s) => Some(s),
         Err(_) => None,
     }
@@ -138,11 +135,13 @@ impl Modifier {
             let placeable = measurable.measure(constraints);
             let width = placeable.width();
             let height = placeable.height();
+            let size = Size::new(width as f32, height as f32);
+            let density = scope.density();
             let max_start_offset_px = -scope.density().to_px(max_start_offset);
             let max_end_offset_px = scope.density().to_px(max_end_offset);
             let shape = shape.clone();
             scope.layout(width, height, move |p| {
-                let coerced_offset = coerce_in(shape.offset(), max_start_offset_px, max_end_offset_px);
+                let coerced_offset = coerce_in(shape.offset(size, &density), max_start_offset_px, max_end_offset_px);
                 p.place_relative(&placeable, round_to_int(coerced_offset), 0);
             })
         })
@@ -155,7 +154,7 @@ mod tests {
     use crate::internal::animated_shape::remember_animated_shape;
     use kompoz_animation::{FiniteAnimationSpec, LinearEasing, TweenSpec};
     use kompoz_foundation::prelude::*;
-    use kompoz_graphics::{Color, CornerSize, IntSize, LayoutDirection, Rect, UnitExt};
+    use kompoz_graphics::{Color, CornerSize, IntSize, LayoutDirection, Rect, RoundedCornerShape, UnitExt};
     use kompoz_runtime::{KompozitionLocalProvider, kompozable_lambda, mutable_state_of, named_args, remember};
     use kompoz_test::KompozTestRule;
     use kompoz_ui::platform::LocalLayoutDirection;
@@ -243,7 +242,7 @@ mod tests {
         );
         let offset = || {
             let shape = shape_seen.borrow().clone().unwrap();
-            as_shape_with_horizontal_center_optically(&shape).unwrap().offset()
+            as_shape_with_horizontal_center_optically(&shape).unwrap().offset(Size::new(100.0, 40.0), &rule.density())
         };
         // Where the content (in red) is drawn: its placement reads the offset, placed again as it changes.
         let content_left = || {
@@ -251,7 +250,6 @@ mod tests {
             let red = canvas.rects.iter().zip(&canvas.rect_colors).find(|(_, c)| **c == Color::Red);
             red.expect("the content drawn").0.left
         };
-        // (its corners are made as the outline is: until then each is within 0..1, Compose's first clamped range)
         rule.draw();
         assert!((offset() - 2.2).abs() < 1e-4, "{}", offset());
         rule.wait_for_idle();

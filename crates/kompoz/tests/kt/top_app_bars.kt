@@ -1,5 +1,5 @@
-// Material's top app bars as Compose's samples write them: material3 1.5's AppBarSamples.kt top-bar samples, as written
-// (their @Sampled/@Preview annotations and KDoc left out).
+// Material's top app bars as Compose's samples write them: material3 1.6.0-alpha01's AppBarSamples.kt top-bar samples,
+// as written (their @Sampled/@Preview annotations and KDoc left out).
 
 @Composable
 fun SimpleTopAppBar() {
@@ -15,7 +15,20 @@ fun SimpleTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -29,7 +42,20 @@ fun SimpleTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Add to favorites") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Add to favorites"
+                                    }
+                            ) {
+                                Text("Add to favorites")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -44,7 +70,7 @@ fun SimpleTopAppBar() {
         },
         content = { innerPadding ->
             LazyColumn(
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -94,7 +120,20 @@ fun SimpleTopAppBarWithAdaptiveActions() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -111,7 +150,21 @@ fun SimpleTopAppBarWithAdaptiveActions() {
                                     TooltipDefaults.rememberTooltipPositionProvider(
                                         TooltipAnchorPosition.Above
                                     ),
-                                tooltip = { PlainTooltip { Text("Overflow") } },
+                                tooltip = {
+                                    PlainTooltip(
+                                        modifier =
+                                            Modifier.semantics {
+                                                // TODO(b/496338253): Remove this modifier once bug
+                                                // where
+                                                // tooltip text is not announced
+                                                //  by a11y screen readers is resolved.
+                                                liveRegion = LiveRegionMode.Assertive
+                                                paneTitle = "Overflow"
+                                            }
+                                    ) {
+                                        Text("Overflow")
+                                    }
+                                },
                                 state = rememberTooltipState(),
                             ) {
                                 IconButton(onClick = { it.show() }) {
@@ -138,7 +191,7 @@ fun SimpleTopAppBarWithAdaptiveActions() {
         },
         content = { innerPadding ->
             LazyColumn(
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -154,7 +207,6 @@ fun SimpleTopAppBarWithAdaptiveActions() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SimpleTopAppBarWithSubtitle() {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -172,7 +224,20 @@ fun SimpleTopAppBarWithSubtitle() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -186,7 +251,20 @@ fun SimpleTopAppBarWithSubtitle() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Add to favorites") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Add to favorites"
+                                    }
+                            ) {
+                                Text("Add to favorites")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -202,7 +280,7 @@ fun SimpleTopAppBarWithSubtitle() {
         },
         content = { innerPadding ->
             LazyColumn(
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -232,7 +310,20 @@ fun SimpleCenterAlignedTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -246,7 +337,20 @@ fun SimpleCenterAlignedTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Add to favorites") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Add to favorites"
+                                    }
+                            ) {
+                                Text("Add to favorites")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -261,7 +365,7 @@ fun SimpleCenterAlignedTopAppBar() {
         },
         content = { innerPadding ->
             LazyColumn(
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -277,9 +381,8 @@ fun SimpleCenterAlignedTopAppBar() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SimpleCenterAlignedTopAppBarWithSubtitle() {
+fun SimpleTopAppBarWithSubtitleAndCenterAligned() {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -296,7 +399,20 @@ fun SimpleCenterAlignedTopAppBarWithSubtitle() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -310,7 +426,20 @@ fun SimpleCenterAlignedTopAppBarWithSubtitle() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Add to favorites") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Add to favorites"
+                                    }
+                            ) {
+                                Text("Add to favorites")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -326,7 +455,7 @@ fun SimpleCenterAlignedTopAppBarWithSubtitle() {
         },
         content = { innerPadding ->
             LazyColumn(
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -356,7 +485,20 @@ fun PinnedTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -371,7 +513,20 @@ fun PinnedTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Add to favorites") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Add to favorites"
+                                    }
+                            ) {
+                                Text("Add to favorites")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -386,7 +541,20 @@ fun PinnedTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Add to starred") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Add to starred"
+                                    }
+                            ) {
+                                Text("Add to starred")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -399,7 +567,7 @@ fun PinnedTopAppBar() {
         },
         content = { innerPadding ->
             LazyColumn(
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -420,7 +588,7 @@ fun PinnedTopAppBarWithPreScrolledLazyColumn() {
     val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = 30)
     // Pass the state to ensure the top app bar color updates correctly when content is reversed or
     // pre-scrolled.
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(lazyListState = lazyListState)
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(scrollableState = lazyListState)
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -432,7 +600,20 @@ fun PinnedTopAppBarWithPreScrolledLazyColumn() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -446,7 +627,7 @@ fun PinnedTopAppBarWithPreScrolledLazyColumn() {
         content = { innerPadding ->
             LazyColumn(
                 state = lazyListState,
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -465,22 +646,7 @@ fun PinnedTopAppBarWithPreScrolledLazyColumn() {
 @Composable
 fun PinnedTopAppBarWithReversedLazyGrid() {
     val lazyGridState = rememberLazyGridState()
-    // In a reversed grid, we need to provide a custom `isScrollingContentAtStart` to the scroll
-    // behavior to ensure the top app bar's color changes correctly.
-    val isScrollingContentAtStart =
-        remember(lazyGridState) {
-            derivedStateOf {
-                if (lazyGridState.layoutInfo.reverseLayout) {
-                    !lazyGridState.canScrollForward
-                } else {
-                    !lazyGridState.canScrollBackward
-                }
-            }
-        }
-    val scrollBehavior =
-        TopAppBarDefaults.pinnedScrollBehavior(
-            isScrollingContentAtStart = { isScrollingContentAtStart.value }
-        )
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(scrollableState = lazyGridState)
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -492,7 +658,20 @@ fun PinnedTopAppBarWithReversedLazyGrid() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -507,7 +686,7 @@ fun PinnedTopAppBarWithReversedLazyGrid() {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 100.dp),
                 reverseLayout = true,
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 state = lazyGridState,
             ) {
                 val list = (0..75).map { it.toString() }
@@ -525,7 +704,6 @@ fun PinnedTopAppBarWithReversedLazyGrid() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EnterAlwaysTopAppBar() {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -541,7 +719,20 @@ fun EnterAlwaysTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -555,7 +746,20 @@ fun EnterAlwaysTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Add to favorites") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Add to favorites"
+                                    }
+                            ) {
+                                Text("Add to favorites")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -571,7 +775,7 @@ fun EnterAlwaysTopAppBar() {
         },
         content = { innerPadding ->
             LazyColumn(
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -587,17 +791,13 @@ fun EnterAlwaysTopAppBar() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EnterAlwaysTopAppBarWithReverseScrolling() {
     val scrollState = rememberScrollState()
     val scrollBehavior =
-        // Pass these parameters to ensure the top app bar color updates correctly when content has
+        // Pass this state to ensure the top app bar color updates correctly when content has
         // reverse scrolling.
-        TopAppBarDefaults.enterAlwaysScrollBehavior(
-            scrollState = scrollState,
-            reverseScrolling = true,
-        )
+        TopAppBarDefaults.enterAlwaysScrollBehavior(scrollableState = scrollState)
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -609,7 +809,20 @@ fun EnterAlwaysTopAppBarWithReverseScrolling() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -654,7 +867,20 @@ fun ExitUntilCollapsedMediumTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -668,7 +894,20 @@ fun ExitUntilCollapsedMediumTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Add to favorites") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Add to favorites"
+                                    }
+                            ) {
+                                Text("Add to favorites")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -684,7 +923,7 @@ fun ExitUntilCollapsedMediumTopAppBar() {
         },
         content = { innerPadding ->
             LazyColumn(
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -700,9 +939,8 @@ fun ExitUntilCollapsedMediumTopAppBar() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ExitUntilCollapsedCenterAlignedMediumFlexibleTopAppBar() {
+fun ExitUntilCollapsedMediumFlexibleTopAppBar() {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -712,14 +950,26 @@ fun ExitUntilCollapsedCenterAlignedMediumFlexibleTopAppBar() {
                     Text("Medium TopAppBar", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 subtitle = { Text("Subtitle", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                titleHorizontalAlignment = Alignment.CenterHorizontally,
                 navigationIcon = {
                     TooltipBox(
                         positionProvider =
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -733,7 +983,20 @@ fun ExitUntilCollapsedCenterAlignedMediumFlexibleTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Add to favorites") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Add to favorites"
+                                    }
+                            ) {
+                                Text("Add to favorites")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -749,7 +1012,50 @@ fun ExitUntilCollapsedCenterAlignedMediumFlexibleTopAppBar() {
         },
         content = { innerPadding ->
             LazyColumn(
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val list = (0..75).map { it.toString() }
+                items(count = list.size) {
+                    Text(
+                        text = list[it],
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
+                }
+            }
+        },
+    )
+}
+
+@Composable
+fun MediumFlexibleTopAppBarWithSubtitleAndCenterAligned() {
+    Scaffold(
+        topBar = {
+            MediumFlexibleTopAppBar(
+                title = {
+                    Text("Medium TopAppBar", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                subtitle = { Text("Subtitle", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                titleHorizontalAlignment = Alignment.CenterHorizontally,
+                navigationIcon = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(imageVector = Icons.Filled.Menu, contentDescription = "Menu")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(
+                            imageVector = Icons.Filled.Favorite,
+                            contentDescription = "Add to favorites",
+                        )
+                    }
+                },
+            )
+        },
+        content = { innerPadding ->
+            LazyColumn(
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -779,7 +1085,20 @@ fun ExitUntilCollapsedLargeTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -793,7 +1112,20 @@ fun ExitUntilCollapsedLargeTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Add to favorites") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Add to favorites"
+                                    }
+                            ) {
+                                Text("Add to favorites")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -809,7 +1141,7 @@ fun ExitUntilCollapsedLargeTopAppBar() {
         },
         content = { innerPadding ->
             LazyColumn(
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -825,9 +1157,8 @@ fun ExitUntilCollapsedLargeTopAppBar() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ExitUntilCollapsedCenterAlignedLargeFlexibleTopAppBar() {
+fun ExitUntilCollapsedLargeFlexibleTopAppBar() {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -835,14 +1166,26 @@ fun ExitUntilCollapsedCenterAlignedLargeFlexibleTopAppBar() {
             LargeFlexibleTopAppBar(
                 title = { Text("Large TopAppBar", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text("Subtitle", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                titleHorizontalAlignment = Alignment.CenterHorizontally,
                 navigationIcon = {
                     TooltipBox(
                         positionProvider =
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -856,7 +1199,20 @@ fun ExitUntilCollapsedCenterAlignedLargeFlexibleTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Add to favorites") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Add to favorites"
+                                    }
+                            ) {
+                                Text("Add to favorites")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -872,7 +1228,7 @@ fun ExitUntilCollapsedCenterAlignedLargeFlexibleTopAppBar() {
         },
         content = { innerPadding ->
             LazyColumn(
-                contentPadding = innerPadding,
+                modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val list = (0..75).map { it.toString() }
@@ -888,7 +1244,47 @@ fun ExitUntilCollapsedCenterAlignedLargeFlexibleTopAppBar() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LargeFlexibleTopAppBarWithSubtitleAndCenterAligned() {
+    Scaffold(
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text("Large TopAppBar", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                subtitle = { Text("Subtitle", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                titleHorizontalAlignment = Alignment.CenterHorizontally,
+                navigationIcon = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(imageVector = Icons.Filled.Menu, contentDescription = "Menu")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(
+                            imageVector = Icons.Filled.Favorite,
+                            contentDescription = "Add to favorites",
+                        )
+                    }
+                },
+            )
+        },
+        content = { innerPadding ->
+            LazyColumn(
+                modifier = Modifier.padding(innerPadding),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val list = (0..75).map { it.toString() }
+                items(count = list.size) {
+                    Text(
+                        text = list[it],
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
+                }
+            }
+        },
+    )
+}
+
 @Composable
 fun CustomTwoRowsTopAppBar() {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -923,7 +1319,20 @@ fun CustomTwoRowsTopAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Menu") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Menu"
+                                    }
+                            ) {
+                                Text("Menu")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {

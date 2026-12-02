@@ -1,163 +1,147 @@
-// Material's Expressive toggle and split buttons as Compose's samples write them (material3 1.5.0-alpha17's
-// ToggleButtonSamples.kt, 10, and SplitButtonSamples.kt, 12, as written: their TooltipBoxes and DropdownMenu are on
-// main).
+// Material's Expressive toggle and split buttons as Compose's samples write them (material3 1.6.0-alpha01's
+// ToggleButtonSamples.kt, 10, and SplitButtonSamples.kt, 12, as written — @Preview/@Sampled and the /* */ notes in
+// empty lambdas left out —: their TooltipBoxes and DropdownMenu are on main).
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ToggleButtonSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(checked = checked, onCheckedChange = { checked = it }) { Text("Button") }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun SquareToggleButtonSample() {
-    var checked by remember { mutableStateOf(false) }
-    val shapes =
-        ToggleButtonShapes(
-            shape = ToggleButtonDefaults.squareShape,
-            pressedShape = ToggleButtonDefaults.pressedShape,
-            checkedShape = ToggleButtonDefaults.roundShape,
-        )
-    ToggleButton(checked = checked, onCheckedChange = { checked = it }, shapes = shapes) {
-        Text("Button")
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ElevatedToggleButtonSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
     ElevatedToggleButton(checked = checked, onCheckedChange = { checked = it }) {
         Text("Elevated Button")
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun TonalToggleButtonSample() {
-    var checked by remember { mutableStateOf(false) }
-    TonalToggleButton(checked = checked, onCheckedChange = { checked = it }) {
+fun FilledTonalToggleButtonSample() {
+    var checked by rememberSaveable { mutableStateOf(false) }
+    FilledTonalToggleButton(checked = checked, onCheckedChange = { checked = it }) {
         Text("Tonal Button")
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OutlinedToggleButtonSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
     OutlinedToggleButton(checked = checked, onCheckedChange = { checked = it }) {
         Text("Outlined Button")
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ToggleButtonWithIconSample() {
-    var checked by remember { mutableStateOf(false) }
-    ElevatedToggleButton(checked = checked, onCheckedChange = { checked = it }) {
-        Icon(
-            if (checked) Icons.Filled.Edit else Icons.Outlined.Edit,
-            contentDescription = "Localized description",
-            modifier = Modifier.size(ButtonDefaults.IconSize),
-        )
-        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+    var checked by rememberSaveable { mutableStateOf(false) }
+    ToggleButton(
+        checked = checked,
+        onCheckedChange = { checked = it },
+        icon = {
+            Icon(
+                if (checked) Icons.Filled.Edit else Icons.Outlined.Edit,
+                contentDescription = "Localized description",
+            )
+        },
+    ) {
         Text("Edit")
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun XSmallToggleButtonWithIconSample() {
-    var checked by remember { mutableStateOf(false) }
-    val size = ButtonDefaults.ExtraSmallContainerHeight
+    var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(
         checked = checked,
         onCheckedChange = { checked = it },
-        modifier = Modifier.heightIn(size),
-        shapes = ToggleButtonDefaults.shapesFor(size),
-        contentPadding = ButtonDefaults.contentPaddingFor(size),
+        buttonSize = ToggleButtonSize.ExtraSmall,
+        icon = {
+            Icon(
+                if (checked) Icons.Filled.Edit else Icons.Outlined.Edit,
+                contentDescription = "Localized description",
+            )
+        },
     ) {
-        Icon(
-            if (checked) Icons.Filled.Edit else Icons.Outlined.Edit,
-            contentDescription = "Localized description",
-            modifier = Modifier.size(ButtonDefaults.iconSizeFor(size)),
-        )
-        Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(size)))
         Text("Label")
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MediumToggleButtonWithIconSample() {
-    var checked by remember { mutableStateOf(false) }
-    val size = ButtonDefaults.MediumContainerHeight
+    var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(
         checked = checked,
         onCheckedChange = { checked = it },
-        modifier = Modifier.heightIn(size),
-        shapes = ToggleButtonDefaults.shapesFor(size),
-        contentPadding = ButtonDefaults.contentPaddingFor(size),
+        buttonSize = ToggleButtonSize.Medium,
+        icon = {
+            Icon(
+                if (checked) Icons.Filled.Edit else Icons.Outlined.Edit,
+                contentDescription = "Localized description",
+            )
+        },
     ) {
-        Icon(
-            if (checked) Icons.Filled.Edit else Icons.Outlined.Edit,
-            contentDescription = "Localized description",
-            modifier = Modifier.size(ButtonDefaults.iconSizeFor(size)),
-        )
-        Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(size)))
-        Text("Label", style = ButtonDefaults.textStyleFor(size))
+        Text("Label")
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LargeToggleButtonWithIconSample() {
-    var checked by remember { mutableStateOf(false) }
-    val size = ButtonDefaults.LargeContainerHeight
+    var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(
         checked = checked,
         onCheckedChange = { checked = it },
-        modifier = Modifier.heightIn(size),
-        shapes = ToggleButtonDefaults.shapesFor(size),
-        contentPadding = ButtonDefaults.contentPaddingFor(size),
+        buttonSize = ToggleButtonSize.Large,
+        icon = {
+            Icon(
+                if (checked) Icons.Filled.Edit else Icons.Outlined.Edit,
+                contentDescription = "Localized description",
+            )
+        },
     ) {
-        Icon(
-            if (checked) Icons.Filled.Edit else Icons.Outlined.Edit,
-            contentDescription = "Localized description",
-            modifier = Modifier.size(ButtonDefaults.iconSizeFor(size)),
-        )
-        Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(size)))
-        Text("Label", style = ButtonDefaults.textStyleFor(size))
+        Text("Label")
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun XLargeToggleButtonWithIconSample() {
-    var checked by remember { mutableStateOf(false) }
-    val size = ButtonDefaults.ExtraLargeContainerHeight
+    var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(
         checked = checked,
         onCheckedChange = { checked = it },
-        modifier = Modifier.heightIn(size),
-        shapes = ToggleButtonDefaults.shapesFor(size),
-        contentPadding = ButtonDefaults.contentPaddingFor(size),
+        buttonSize = ToggleButtonSize.ExtraLarge,
+        icon = {
+            Icon(
+                if (checked) Icons.Filled.Edit else Icons.Outlined.Edit,
+                contentDescription = "Localized description",
+            )
+        },
     ) {
-        Icon(
-            if (checked) Icons.Filled.Edit else Icons.Outlined.Edit,
-            contentDescription = "Localized description",
-            modifier = Modifier.size(ButtonDefaults.iconSizeFor(size)),
-        )
-        Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(size)))
-        Text("Label", style = ButtonDefaults.textStyleFor(size))
+        Text("Label")
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ToggleButtonWithButtonSizeSample() {
+    var checked by rememberSaveable { mutableStateOf(false) }
+    ToggleButton(
+        checked = checked,
+        onCheckedChange = { checked = it },
+        buttonSize = ToggleButtonSize.Small,
+        icon = {
+            Icon(
+                if (checked) Icons.Filled.Edit else Icons.Outlined.Edit,
+                contentDescription = "Localized description",
+            )
+        },
+    ) {
+        Text("Label")
+    }
+}
+
 @Composable
 fun FilledSplitButtonSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
 
     SplitButtonLayout(
         leadingButton = {
@@ -177,7 +161,19 @@ fun FilledSplitButtonSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.TrailingButton(
@@ -208,7 +204,6 @@ fun FilledSplitButtonSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SplitButtonWithUnCheckableTrailingButtonSample() {
     SplitButtonLayout(
@@ -229,7 +224,19 @@ fun SplitButtonWithUnCheckableTrailingButtonSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.TrailingButton(onClick = {  }) {
@@ -244,10 +251,9 @@ fun SplitButtonWithUnCheckableTrailingButtonSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SplitButtonWithDropdownMenuSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize().wrapContentSize()) {
         SplitButtonLayout(
@@ -270,7 +276,20 @@ fun SplitButtonWithDropdownMenuSample() {
                         TooltipDefaults.rememberTooltipPositionProvider(
                             TooltipAnchorPosition.Above
                         ),
-                    tooltip = { PlainTooltip { Text(description) } },
+                    tooltip = {
+                        PlainTooltip(
+                            modifier =
+                                Modifier.semantics {
+                                    // TODO(b/496338253): Remove this modifier once bug where
+                                    //  tooltip text is not announced by a11y screen readers is
+                                    //  resolved.
+                                    liveRegion = LiveRegionMode.Assertive
+                                    paneTitle = description
+                                }
+                        ) {
+                            Text(description)
+                        }
+                    },
                     state = rememberTooltipState(),
                 ) {
                     SplitButtonDefaults.TrailingButton(
@@ -322,10 +341,9 @@ fun SplitButtonWithDropdownMenuSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TonalSplitButtonSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
 
     SplitButtonLayout(
         leadingButton = {
@@ -345,7 +363,19 @@ fun TonalSplitButtonSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.TonalTrailingButton(
@@ -376,10 +406,9 @@ fun TonalSplitButtonSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ElevatedSplitButtonSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
 
     SplitButtonLayout(
         leadingButton = {
@@ -399,7 +428,19 @@ fun ElevatedSplitButtonSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.ElevatedTrailingButton(
@@ -430,10 +471,9 @@ fun ElevatedSplitButtonSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OutlinedSplitButtonSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
 
     SplitButtonLayout(
         leadingButton = {
@@ -453,7 +493,19 @@ fun OutlinedSplitButtonSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.OutlinedTrailingButton(
@@ -484,10 +536,9 @@ fun OutlinedSplitButtonSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SplitButtonWithTextSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
 
     SplitButtonLayout(
         leadingButton = {
@@ -499,7 +550,19 @@ fun SplitButtonWithTextSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.TrailingButton(
@@ -530,10 +593,9 @@ fun SplitButtonWithTextSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SplitButtonWithIconSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
 
     SplitButtonLayout(
         leadingButton = {
@@ -542,7 +604,19 @@ fun SplitButtonWithIconSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.LeadingButton(onClick = {  }) {
@@ -560,7 +634,19 @@ fun SplitButtonWithIconSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.TrailingButton(
@@ -591,10 +677,9 @@ fun SplitButtonWithIconSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun XSmallFilledSplitButtonSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
     val size = SplitButtonDefaults.ExtraSmallContainerHeight
 
     SplitButtonLayout(
@@ -611,7 +696,7 @@ fun XSmallFilledSplitButtonSample() {
                     contentDescription = "Localized description",
                 )
                 Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(size)))
-                Text("My Button", style = ButtonDefaults.textStyleFor(size))
+                Text("Label", style = ButtonDefaults.textStyleFor(size))
             }
         },
         trailingButton = {
@@ -620,7 +705,19 @@ fun XSmallFilledSplitButtonSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.TrailingButton(
@@ -652,10 +749,9 @@ fun XSmallFilledSplitButtonSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MediumFilledSplitButtonSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
     val size = SplitButtonDefaults.MediumContainerHeight
 
     SplitButtonLayout(
@@ -672,7 +768,7 @@ fun MediumFilledSplitButtonSample() {
                     contentDescription = "Localized description",
                 )
                 Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(size)))
-                Text("My Button", style = ButtonDefaults.textStyleFor(size))
+                Text("Label", style = ButtonDefaults.textStyleFor(size))
             }
         },
         trailingButton = {
@@ -681,7 +777,19 @@ fun MediumFilledSplitButtonSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.TrailingButton(
@@ -713,10 +821,9 @@ fun MediumFilledSplitButtonSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LargeFilledSplitButtonSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
     val size = SplitButtonDefaults.LargeContainerHeight
 
     SplitButtonLayout(
@@ -733,7 +840,7 @@ fun LargeFilledSplitButtonSample() {
                     contentDescription = "Localized description",
                 )
                 Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(size)))
-                Text("My Button", style = ButtonDefaults.textStyleFor(size))
+                Text("Label", style = ButtonDefaults.textStyleFor(size))
             }
         },
         trailingButton = {
@@ -742,7 +849,19 @@ fun LargeFilledSplitButtonSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.TrailingButton(
@@ -774,10 +893,9 @@ fun LargeFilledSplitButtonSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExtraLargeFilledSplitButtonSample() {
-    var checked by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
     val size = SplitButtonDefaults.ExtraLargeContainerHeight
 
     SplitButtonLayout(
@@ -794,7 +912,7 @@ fun ExtraLargeFilledSplitButtonSample() {
                     contentDescription = "Localized description",
                 )
                 Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(size)))
-                Text("Button", style = ButtonDefaults.textStyleFor(size))
+                Text("Label", style = ButtonDefaults.textStyleFor(size))
             }
         },
         trailingButton = {
@@ -803,14 +921,31 @@ fun ExtraLargeFilledSplitButtonSample() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(description) } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = description
+                            }
+                    ) {
+                        Text(description)
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 SplitButtonDefaults.TrailingButton(
                     checked = checked,
                     onCheckedChange = { checked = it },
+                    // When the leading button text wraps to multiple lines (e.g., long text or
+                    // large
+                    // display settings), the trailing button might be shorter than the parent
+                    // container.
+                    // fillMaxHeight ensures it fills the full synchronized height.
                     modifier =
-                        Modifier.heightIn(size).semantics {
+                        Modifier.fillMaxHeight().heightIn(size).semantics {
                             stateDescription = if (checked) "Expanded" else "Collapsed"
                             contentDescription = description
                         },

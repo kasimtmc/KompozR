@@ -359,7 +359,12 @@ pub struct CarouselItemDrawInfo {
     pub(crate) size_state: MutableState<f32>,
     pub(crate) min_size_state: MutableState<f32>,
     pub(crate) max_size_state: MutableState<f32>,
-    pub(crate) mask_rect_state: MutableState<Rect>,
+    // (1.6: the mask's edges as four float states, the rect made of them as it is read; Compose keeps the last rect
+    // made to give the same object back while they stay — a Rust `Rect` is a plain value, equal when they are)
+    pub(crate) mask_left_state: MutableState<f32>,
+    pub(crate) mask_top_state: MutableState<f32>,
+    pub(crate) mask_right_state: MutableState<f32>,
+    pub(crate) mask_bottom_state: MutableState<f32>,
 }
 
 impl PartialEq for CarouselItemDrawInfo {
@@ -370,11 +375,17 @@ impl PartialEq for CarouselItemDrawInfo {
 
 impl fmt::Debug for CarouselItemDrawInfo {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let mask = Rect::new(
+            self.mask_left_state.peek(),
+            self.mask_top_state.peek(),
+            self.mask_right_state.peek(),
+            self.mask_bottom_state.peek(),
+        );
         f.debug_struct("CarouselItemDrawInfo")
             .field("size", &self.size_state.peek())
             .field("min_size", &self.min_size_state.peek())
             .field("max_size", &self.max_size_state.peek())
-            .field("mask_rect", &self.mask_rect_state.peek())
+            .field("mask_rect", &mask)
             .finish()
     }
 }
@@ -385,7 +396,10 @@ impl CarouselItemDrawInfo {
             size_state: mutable_float_state_of(0.0),
             min_size_state: mutable_float_state_of(0.0),
             max_size_state: mutable_float_state_of(0.0),
-            mask_rect_state: mutable_state_of(Rect::Zero),
+            mask_left_state: mutable_float_state_of(0.0),
+            mask_top_state: mutable_float_state_of(0.0),
+            mask_right_state: mutable_float_state_of(0.0),
+            mask_bottom_state: mutable_float_state_of(0.0),
         }
     }
 
@@ -394,18 +408,25 @@ impl CarouselItemDrawInfo {
         self.size_state.get()
     }
 
-    /// The least it is along the main axis (as it scrolls off the sides), px (Compose's `minSize`).
+    /// The least it is along the main axis (as it scrolls off the sides), px (Compose's `minSize`: since 1.6 the
+    /// strategy's smallest keyline anywhere along the scroll).
     pub fn min_size(&self) -> f32 {
         self.min_size_state.get()
     }
 
-    /// The most it is along the main axis (at a focal position), px (Compose's `maxSize`).
+    /// The most it is along the main axis (at a focal position), px (Compose's `maxSize`: since 1.6 the strategy's
+    /// largest keyline anywhere along the scroll).
     pub fn max_size(&self) -> f32 {
         self.max_size_state.get()
     }
 
     /// The rect it is clipped by (Compose's `maskRect`).
     pub fn mask_rect(&self) -> Rect {
-        self.mask_rect_state.get()
+        Rect::new(
+            self.mask_left_state.get(),
+            self.mask_top_state.get(),
+            self.mask_right_state.get(),
+            self.mask_bottom_state.get(),
+        )
     }
 }

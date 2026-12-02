@@ -58,6 +58,7 @@ use crate::internal::calendar_model::{
     format_with_skeleton,
 };
 use crate::internal::icons::Icons;
+use crate::internal::keyboard_util::{is_shift_tab, is_tab};
 use crate::internal::provide_content_color_text_style::ProvideContentColorTextStyle;
 use crate::internal::strings::{Strings, format_string, get_string};
 use crate::material_theme::MaterialTheme;
@@ -66,7 +67,7 @@ use crate::text::{ProvideTextStyle, Text};
 use crate::text_field_defaults::{TextFieldColors, default_outlined_text_field_colors};
 use crate::tokens::{DatePickerModalTokens, DividerTokens, ElevationTokens, MotionSchemeKeyTokens};
 use crate::tooltip::{
-    TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, TooltipScopeComposables, remember_tooltip_state,
+    PlainTooltipInternal, TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, remember_tooltip_state,
 };
 
 // ---- DatePicker ------------------------------------------------------------------------------------------------
@@ -143,6 +144,8 @@ pub fn DatePicker(
         colors,
         DatePickerModalTokens::HeaderHeadlineFont.value(),
         DatePickerModalTokens::HeaderContainerHeight,
+        None,
+        None,
         move || {
             let state = content_state.clone();
             let (on_select, on_month) = (state.clone(), state.clone());
@@ -1167,7 +1170,10 @@ impl DatePickerColors {
 // ---- The pieces --------------------------------------------------------------------------------------------------
 
 /// The date pickers' frame (Compose's internal `DateEntryContainer`): at least 360 dp wide in the container color,
-/// the header — the title, the headline beside the mode button, a divider under them if any — over `content`.
+/// the header — the title, the headline beside the mode button, a divider under them if any — over `content`; the
+/// range picker's invisible focus targets (`range_picker_top_focus_target_focus_requester` and
+/// `range_picker_bottom_focus_target_focus_requester`) right above and below the content, where Tab leaves its
+/// scrolling months for.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn DateEntryContainer(
@@ -1178,6 +1184,8 @@ pub(crate) fn DateEntryContainer(
     colors: DatePickerColors,
     headline_text_style: TextStyle,
     header_min_height: Dp,
+    range_picker_top_focus_target_focus_requester: Option<FocusRequester>,
+    range_picker_bottom_focus_target_focus_requester: Option<FocusRequester>,
     content: impl Fn() + 'static,
 ) {
     let has_title = title.is_some();
@@ -1233,8 +1241,42 @@ pub(crate) fn DateEntryContainer(
                     );
                 },
             );
+            let focus_manager = LocalFocusManager.current();
+            if let Some(requester) = &range_picker_top_focus_target_focus_requester {
+                InvisibleDivider(requester.clone(), focus_manager.clone());
+            }
             content();
+            if let Some(requester) = &range_picker_bottom_focus_target_focus_requester {
+                InvisibleDivider(requester.clone(), focus_manager.clone());
+            }
         },
+    );
+}
+
+/// A focus target taking no room (Compose's private `InvisibleDivider`): a transparent divider of no size where the
+/// focus can land, moving it on at once — back for Up (the number pad's too) or Shift+Tab, forward for Down or Tab.
+#[kompozable]
+fn InvisibleDivider(focus_requester: FocusRequester, focus_manager: FocusManager) {
+    HorizontalDivider(
+        color = Color::Transparent,
+        modifier = Modifier
+            .size(Dp(0.0))
+            .focus_requester(&focus_requester)
+            .on_key_event(move |it: &KeyEvent| {
+                if it.key == Key::DirectionUp
+                    || it.key == Key::NumPadDirectionUp
+                    || (it.is_shift_pressed() && it.key == Key::Tab)
+                {
+                    focus_manager.move_focus(FocusDirection::Previous);
+                    true
+                } else if it.key == Key::DirectionDown || it.key == Key::NumPadDirectionDown || it.key == Key::Tab {
+                    focus_manager.move_focus(FocusDirection::Next);
+                    true
+                } else {
+                    false
+                }
+            })
+            .focus_target(),
     );
 }
 
@@ -1391,6 +1433,10 @@ fn DatePickerContent(
     let coroutine_scope = remember_coroutine_scope();
     let year_picker_visible = remember_saveable(|| mutable_state_of(false));
     let focus_manager = LocalFocusManager.current();
+    let total_months = {
+        let range = year_range.clone();
+        remember_keyed(year_range.clone(), move || number_of_months_in_range(&range))
+    };
     let (
         next_button_focus_requester,
         year_selection_button_focus_requester,
@@ -1412,8 +1458,8 @@ fn DatePickerContent(
                 (year_picker_visible.clone(), current_year_focus_requester.clone(), focus_manager.clone());
             MonthsNavigation(
                 named_args!(Modifier.padding_hv(horizontal = DatePickerHorizontalPadding)),
-                months_list_state.can_scroll_forward(),
-                months_list_state.can_scroll_backward(),
+                month_index < total_months - 1,
+                month_index > 0,
                 year_picker_visible.get(),
                 year_picker_text,
                 Modifier.focus_requester(&next_button_focus_requester),
@@ -1587,19 +1633,25 @@ fn DatePickerContent(
                                 // dismiss/confirm buttons, which we don't have access to from DatePicker. However, the
                                 // divider won't ever actually have the focus stay on it, so it'll be as if it's not
                                 // focusable when interacting with the picker.
-                                let fm = focus_manager.clone();
+                                let (fm, current_year) = (focus_manager.clone(), current_year.clone());
                                 HorizontalDivider(
                                     color = colors.divider_color,
                                     modifier = Modifier
                                         .focus_requester(&divider)
                                         .on_key_event(move |it: &KeyEvent| {
-                                            if it.key == Key::DirectionUp
-                                                || (it.is_shift_pressed() && it.key == Key::Tab)
-                                            {
+                                            if it.key == Key::DirectionUp || it.key == Key::NumPadDirectionUp {
                                                 // If focus is coming from below, move back up.
                                                 fm.move_focus(FocusDirection::Previous);
                                                 true
-                                            } else if it.key == Key::DirectionDown || it.key == Key::Tab {
+                                            } else if it.is_shift_pressed() && it.key == Key::Tab {
+                                                // To keep focus order consistent, if shift + tabbing then focus back
+                                                // on the selected year.
+                                                current_year.request_focus();
+                                                true
+                                            } else if it.key == Key::DirectionDown
+                                                || it.key == Key::NumPadDirectionDown
+                                                || it.key == Key::Tab
+                                            {
                                                 // If focus is coming from above, move forward down.
                                                 fm.move_focus(FocusDirection::Next);
                                                 true
@@ -2000,17 +2052,11 @@ fn day_on_key_event(
         modifier.on_key_event(move |it: &KeyEvent| {
             // Tab should exit days selection and move focus down.
             if is_tab(it) {
-                // Move to dismiss button.
-                let moved = focus_manager.move_focus(FocusDirection::Down);
-                if moved {
-                    let direction = if is_rtl { FocusDirection::Left } else { FocusDirection::Right };
-                    // Then move to ok button as its focus comes before the dismiss button's.
-                    focus_manager.move_focus(direction);
-                } else if !state.is_scroll_in_progress() {
-                    // If focus didn't move, it's because there's no focus target down like to an ok or cancel
-                    // button. So scroll and move focus forward instead to next month.
-                    go_to_month(1, &state, &focus_manager, FocusDirection::Next, &coroutine_scope);
-                }
+                // Move focus Down instead of Next, as that'd go to following month and keep focus trapped within the
+                // date picker. If the date picker is the last element on the screen, the user should implement a
+                // custom focus move back to the top of the screen to keep the focus flowing. That is not possible to
+                // do here with the existing FocusDirection options.
+                focus_manager.move_focus(FocusDirection::Down);
                 return true;
             }
             if state.is_scroll_in_progress() {
@@ -2343,38 +2389,46 @@ fn MonthsNavigation(
         horizontal_arrangement = if year_picker_visible { Arrangement::Start } else { Arrangement::SpaceBetween },
         vertical_alignment = Alignment::CenterVertically,
         content = move || {
-            // A menu button for selecting a year.
-            let tab = on_year_picker_button_tab_pressed.clone();
-            let text = year_picker_text.clone();
-            YearPickerMenuButton(
+            let (on_clicked, tab, text) = (
                 on_year_picker_button_clicked.clone(),
-                year_picker_visible,
-                Modifier.focus_requester(&year_selection_button_focus_requester).on_key_event(move |it: &KeyEvent| {
-                    if year_picker_visible && is_tab(it) {
-                        tab();
-                        return true;
-                    }
-                    false
-                }),
-                move || {
-                    let description = text.clone();
-                    Text(
-                        text.clone(),
-                        modifier = Modifier.semantics(move |c| {
-                            // Make the screen reader read out updates to the menu button text as the user navigates
-                            // the arrows or scrolls to change the displayed month.
-                            c.set_live_region(LiveRegionMode::Polite);
-                            c.set_content_description(description.clone());
-                        }),
-                        color = colors.navigation_content_color,
-                    )
-                },
+                on_year_picker_button_tab_pressed.clone(),
+                year_picker_text.clone(),
             );
-            // Show arrows for traversing months (only visible when the year selection is off)
-            if !year_picker_visible {
-                let (previous, next, next_modifier) =
-                    (on_previous_clicked.clone(), on_next_clicked.clone(), next_button_modifier.clone());
-                KompozitionLocalProvider(&[LocalContentColor.provides(colors.navigation_content_color)], move || {
+            let (previous, next, next_modifier) =
+                (on_previous_clicked.clone(), on_next_clicked.clone(), next_button_modifier.clone());
+            let year_selection_button_focus_requester = year_selection_button_focus_requester.clone();
+            // (1.6: the month's button in the navigation's content color too)
+            KompozitionLocalProvider(&[LocalContentColor.provides(colors.navigation_content_color)], move || {
+                // A menu button for selecting a year.
+                let (tab, text) = (tab.clone(), text.clone());
+                YearPickerMenuButton(
+                    on_clicked.clone(),
+                    year_picker_visible,
+                    Modifier.focus_requester(&year_selection_button_focus_requester).on_key_event(
+                        move |it: &KeyEvent| {
+                            if year_picker_visible && is_tab(it) {
+                                tab();
+                                return true;
+                            }
+                            false
+                        },
+                    ),
+                    move || {
+                        let description = text.clone();
+                        Text(
+                            text.clone(),
+                            modifier = Modifier.semantics(move |c| {
+                                // Make the screen reader read out updates to the menu button text as the user
+                                // navigates the arrows or scrolls to change the displayed month.
+                                c.set_live_region(LiveRegionMode::Polite);
+                                c.set_content_description(description.clone());
+                            }),
+                            color = colors.navigation_content_color,
+                        )
+                    },
+                );
+                // Show arrows for traversing months (only visible when the year selection is off)
+                if !year_picker_visible {
                     let (previous, next, next_modifier) = (previous.clone(), next.clone(), next_modifier.clone());
                     Row(content = move || {
                         IconButtonWithTooltip(
@@ -2392,8 +2446,8 @@ fn MonthsNavigation(
                             next_available,
                         );
                     });
-                });
-            }
+                }
+            });
         },
     );
 }
@@ -2425,7 +2479,9 @@ fn YearPickerMenuButton(on_click: Rc<dyn Fn()>, expanded: bool, modifier: Modifi
     );
 }
 
-/// An icon button with a plain tooltip of its description above (Compose's private `IconButtonWithTooltip`).
+/// An icon button with a plain tooltip of its description above (Compose's private `IconButtonWithTooltip`). The
+/// tooltip is 1.6's internal `PlainTooltipInternal`: a plain tooltip that says its text assertively, its pane titled
+/// by it.
 #[kompozable]
 fn IconButtonWithTooltip(
     on_click: Rc<dyn Fn()>,
@@ -2439,7 +2495,7 @@ fn IconButtonWithTooltip(
         position_provider = TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
         tooltip = move |s: &dyn TooltipScope| {
             let text = tooltip_text.clone();
-            s.PlainTooltip(content = move || Text(text.clone()));
+            PlainTooltipInternal(s, tooltip_text.clone(), Modifier, move || Text(text.clone()));
         },
         state = remember_tooltip_state(),
         content = move || {
@@ -2484,18 +2540,11 @@ const YearsVerticalPadding: Dp = Dp(16.0);
 const MaxCalendarRows: i32 = 6;
 const YearsInRow: i32 = 3;
 
-fn is_shift_tab(event: &KeyEvent) -> bool {
-    event.is_shift_pressed() && event.r#type == KeyEventType::KeyDown && event.key == Key::Tab
-}
-
-fn is_tab(event: &KeyEvent) -> bool {
-    !event.is_shift_pressed() && event.r#type == KeyEventType::KeyDown && event.key == Key::Tab
-}
-
 fn is_direction_left(event: &KeyEvent) -> bool {
-    event.r#type == KeyEventType::KeyDown && event.key == Key::DirectionLeft
+    event.r#type == KeyEventType::KeyDown && (event.key == Key::DirectionLeft || event.key == Key::NumPadDirectionLeft)
 }
 
 fn is_direction_right(event: &KeyEvent) -> bool {
-    event.r#type == KeyEventType::KeyDown && event.key == Key::DirectionRight
+    event.r#type == KeyEventType::KeyDown
+        && (event.key == Key::DirectionRight || event.key == Key::NumPadDirectionRight)
 }

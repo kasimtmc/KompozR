@@ -10,22 +10,28 @@
 //!
 //! Compose's overloads kept for binary compatibility (hidden from Kotlin source) are composables of their own here,
 //! deprecated: `…WithoutArrangement` (Kotlin's overloads without `horizontalArrangement` and `contentPadding`) and
-//! `…WithChipBorder` (those taking the deprecated [`ChipBorder`]).
+//! `…WithChipBorder` (those taking the deprecated [`ChipBorder`]). 1.6's overloads of the filter and input chips
+//! taking [`ChipShapes`] — the chip's shape morphing as it is selected and pressed — are `…WithShapes`.
 
 // (the deprecated ChipBorder's own items name it)
 #![allow(deprecated)]
 
 use crate::color_scheme::ColorScheme;
 use crate::content_color::LocalContentColor;
+use crate::internal::animated_shape::remember_animated_shape;
 use crate::internal::elevation::AnimateElevation;
 use crate::internal::interactions::track_interaction_with_drags; // (WP1b: toggle_split)
 use crate::material_theme::MaterialTheme;
+use crate::menu::{as_corner_based_shape, as_rounded_corner_shape, shapes_key};
+use crate::shapes::Shapes;
 use crate::surface::{ClickableSurface, SelectableSurface};
 use crate::text::LocalTextStyle;
-use crate::tokens::{AssistChipTokens, FilterChipTokens, InputChipTokens, MotionSchemeKeyTokens, SuggestionChipTokens};
+use crate::tokens::{
+    AssistChipTokens, ChipsTokens, FilterChipTokens, InputChipTokens, MotionSchemeKeyTokens, SuggestionChipTokens,
+};
 use kompoz_animation::{
-    Animatable, AnimationVector1D, RowAnimatedVisibility, VectorConverter, expand_horizontally, fade_in, fade_out,
-    shrink_horizontally,
+    Animatable, AnimationVector1D, FiniteAnimationSpec, RowAnimatedVisibility, VectorConverter, expand_horizontally,
+    fade_in, fade_out, shrink_horizontally,
 };
 use kompoz_coroutines::LaunchedEffect;
 use kompoz_foundation::interaction::{
@@ -35,7 +41,7 @@ use kompoz_foundation::interaction::{
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{BorderStroke, Color, Dp, IntSize, LayoutDirection, Shape};
 use kompoz_runtime::{
-    KompozitionLocalProvider, KotlinProperties, State, kompozable, kompozable_block, mutable_state_list_of, named,
+    KompozitionLocalProvider, KotlinProperties, State, key, kompozable, kompozable_block, mutable_state_list_of, named,
     named_args, remember, remember_updated_state,
 };
 use kompoz_text::TextStyle;
@@ -327,6 +333,59 @@ pub fn FilterChip(
     );
 }
 
+/// A filter chip of [`ChipShapes`] (Compose's `FilterChip(selected, onClick, label, shapes, …)`, new in 1.6): a
+/// [`FilterChip`] in
+/// `shapes`' shape for its state (unselected, selected, pressed: 1.6's [`FilterChipDefaults::shapes`] by default),
+/// morphing between them along the motion scheme's fast spatial spec, in the tonal colors (the unselected leading
+/// icon in the surface variant's text color) by default, its parts 4 dp apart beside an icon
+/// ([`FilterChipDefaults::horizontal_arrangement_for`], Kotlin's default; `None` here).
+///
+/// Kotlin: `FilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, shapes: ChipShapes, modifier: Modifier = Modifier, enabled: Boolean = true, leadingIcon: @Composable (() -> Unit)? = null, trailingIcon: @Composable (() -> Unit)? = null, colors: SelectableChipColors = FilterChipDefaults.tonalFilterChipColors(), elevation: SelectableChipElevation? = FilterChipDefaults.filterChipElevation(), border: BorderStroke? = FilterChipDefaults.filterChipBorder(enabled, selected), horizontalArrangement: Arrangement.Horizontal = FilterChipDefaults.horizontalArrangement(leadingIcon != null, trailingIcon != null), contentPadding: PaddingValues = FilterChipDefaults.ContentPadding, interactionSource: MutableInteractionSource? = null)`
+#[kompozable]
+#[allow(clippy::too_many_arguments)]
+pub fn FilterChipWithShapes(
+    selected: bool,
+    on_click: impl Fn() + 'static,
+    label: impl Fn() + 'static,
+    shapes: ChipShapes,
+    #[default(Modifier)] modifier: Modifier,
+    #[default(true)] enabled: bool,
+    #[default(None)] leading_icon: Option<Rc<dyn Fn()>>,
+    #[default(None)] trailing_icon: Option<Rc<dyn Fn()>>,
+    #[default(FilterChipDefaults.tonal_filter_chip_colors())] colors: SelectableChipColors,
+    #[default(Some(FilterChipDefaults.filter_chip_elevation()))] elevation: Option<SelectableChipElevation>,
+    #[default(None)] border: Option<Option<BorderStroke>>,
+    #[default(None)] horizontal_arrangement: Option<HorizontalArrangement>,
+    #[default(FilterChipDefaults::ContentPadding())] content_padding: PaddingValues,
+    #[default(None)] interaction_source: Option<MutableInteractionSource>,
+) {
+    let border = border.unwrap_or_else(|| Some(FilterChipDefaults.filter_chip_border(enabled, selected)));
+    let horizontal_arrangement = horizontal_arrangement.unwrap_or_else(|| {
+        FilterChipDefaults::horizontal_arrangement_for(leading_icon.is_some(), trailing_icon.is_some())
+    });
+    let shape = shapes.shape.clone();
+    SelectableChip(
+        selected = selected,
+        modifier = modifier,
+        on_click = on_click,
+        enabled = enabled,
+        label = label,
+        label_text_style = FilterChipTokens::LabelTextFont.value(),
+        leading_icon = leading_icon,
+        avatar = None,
+        trailing_icon = trailing_icon,
+        elevation = elevation,
+        colors = colors,
+        min_height = FilterChipDefaults::Height,
+        horizontal_arrangement = horizontal_arrangement,
+        padding_values = content_padding,
+        shape = shape,
+        border = border,
+        interaction_source = interaction_source,
+        shapes = Some(shapes),
+    );
+}
+
 /// [`FilterChip`] without its arrangement and padding (Compose's hidden overload kept for binary compatibility):
 /// the defaults'.
 #[deprecated(note = "Maintained for binary compatibility")]
@@ -401,6 +460,58 @@ pub fn ElevatedFilterChip(
         shape = shape,
         border = border,
         interaction_source = interaction_source,
+    );
+}
+
+/// An elevated filter chip of [`ChipShapes`] (Compose's `ElevatedFilterChip(selected, onClick, label, shapes, …)`,
+/// new in 1.6): an [`ElevatedFilterChip`] in
+/// `shapes`' shape for its state (unselected, selected, pressed: 1.6's [`FilterChipDefaults::shapes`] by default),
+/// morphing between them along the motion scheme's fast spatial spec, in the elevated tonal colors (the unselected leading
+/// icon in the surface variant's text color) by default, its parts 4 dp apart beside an icon
+/// ([`FilterChipDefaults::horizontal_arrangement_for`], Kotlin's default; `None` here).
+///
+/// Kotlin: `ElevatedFilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, shapes: ChipShapes, modifier: Modifier = Modifier, enabled: Boolean = true, leadingIcon: @Composable (() -> Unit)? = null, trailingIcon: @Composable (() -> Unit)? = null, colors: SelectableChipColors = FilterChipDefaults.tonalElevatedFilterChipColors(), elevation: SelectableChipElevation? = FilterChipDefaults.elevatedFilterChipElevation(), border: BorderStroke? = null, horizontalArrangement: Arrangement.Horizontal = FilterChipDefaults.horizontalArrangement(leadingIcon != null, trailingIcon != null), contentPadding: PaddingValues = FilterChipDefaults.ContentPadding, interactionSource: MutableInteractionSource? = null)`
+#[kompozable]
+#[allow(clippy::too_many_arguments)]
+pub fn ElevatedFilterChipWithShapes(
+    selected: bool,
+    on_click: impl Fn() + 'static,
+    label: impl Fn() + 'static,
+    shapes: ChipShapes,
+    #[default(Modifier)] modifier: Modifier,
+    #[default(true)] enabled: bool,
+    #[default(None)] leading_icon: Option<Rc<dyn Fn()>>,
+    #[default(None)] trailing_icon: Option<Rc<dyn Fn()>>,
+    #[default(FilterChipDefaults.tonal_elevated_filter_chip_colors())] colors: SelectableChipColors,
+    #[default(Some(FilterChipDefaults.elevated_filter_chip_elevation()))] elevation: Option<SelectableChipElevation>,
+    #[default(None)] border: Option<BorderStroke>,
+    #[default(None)] horizontal_arrangement: Option<HorizontalArrangement>,
+    #[default(FilterChipDefaults::ContentPadding())] content_padding: PaddingValues,
+    #[default(None)] interaction_source: Option<MutableInteractionSource>,
+) {
+    let horizontal_arrangement = horizontal_arrangement.unwrap_or_else(|| {
+        FilterChipDefaults::horizontal_arrangement_for(leading_icon.is_some(), trailing_icon.is_some())
+    });
+    let shape = shapes.shape.clone();
+    SelectableChip(
+        selected = selected,
+        modifier = modifier,
+        on_click = on_click,
+        enabled = enabled,
+        label = label,
+        label_text_style = FilterChipTokens::LabelTextFont.value(),
+        leading_icon = leading_icon,
+        avatar = None,
+        trailing_icon = trailing_icon,
+        elevation = elevation,
+        colors = colors,
+        min_height = FilterChipDefaults::Height,
+        horizontal_arrangement = horizontal_arrangement,
+        padding_values = content_padding,
+        shape = shape,
+        border = border,
+        interaction_source = interaction_source,
+        shapes = Some(shapes),
     );
 }
 
@@ -511,6 +622,85 @@ pub fn InputChip(
         padding_values = content_padding,
         interaction_source = interaction_source,
     );
+}
+
+/// An input chip of [`ChipShapes`] (Compose's `InputChip(selected, onClick, label, shapes, …)`, new in 1.6): an
+/// [`InputChip`] in `shapes`' shape for its state (unselected, selected, pressed: 1.6's
+/// [`InputChipDefaults::shapes`] by default), morphing between them along the motion scheme's fast spatial spec, in
+/// the tonal colors (the unselected leading icon in the surface variant's text color) by default, its parts 4 dp
+/// apart beside an avatar or icon ([`InputChipDefaults::horizontal_arrangement_for`], Kotlin's default; `None`
+/// here); `content_padding` as [`InputChip`]'s.
+///
+/// Kotlin: `InputChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, shapes: ChipShapes, modifier: Modifier = Modifier, enabled: Boolean = true, leadingIcon: @Composable (() -> Unit)? = null, avatar: @Composable (() -> Unit)? = null, trailingIcon: @Composable (() -> Unit)? = null, colors: SelectableChipColors = InputChipDefaults.tonalInputChipColors(), elevation: SelectableChipElevation? = InputChipDefaults.inputChipElevation(), border: BorderStroke? = InputChipDefaults.inputChipBorder(enabled, selected), horizontalArrangement: Arrangement.Horizontal = InputChipDefaults.horizontalArrangement(avatar != null, leadingIcon != null, trailingIcon != null), contentPadding: PaddingValues = InputChipDefaults.contentPadding(avatar != null, leadingIcon != null, trailingIcon != null), interactionSource: MutableInteractionSource? = null)`
+#[kompozable]
+#[allow(clippy::too_many_arguments)]
+pub fn InputChipWithShapes(
+    selected: bool,
+    on_click: impl Fn() + 'static,
+    label: impl Fn() + 'static,
+    shapes: ChipShapes,
+    #[default(Modifier)] modifier: Modifier,
+    #[default(true)] enabled: bool,
+    #[default(None)] leading_icon: Option<Rc<dyn Fn()>>,
+    #[default(None)] avatar: Option<Rc<dyn Fn()>>,
+    #[default(None)] trailing_icon: Option<Rc<dyn Fn()>>,
+    #[default(InputChipDefaults.tonal_input_chip_colors())] colors: SelectableChipColors,
+    #[default(Some(InputChipDefaults.input_chip_elevation()))] elevation: Option<SelectableChipElevation>,
+    #[default(None)] border: Option<Option<BorderStroke>>,
+    #[default(None)] horizontal_arrangement: Option<HorizontalArrangement>,
+    #[default(None)] content_padding: Option<PaddingValues>,
+    #[default(None)] interaction_source: Option<MutableInteractionSource>,
+) {
+    let border = border.unwrap_or_else(|| Some(InputChipDefaults.input_chip_border(enabled, selected)));
+    let horizontal_arrangement = horizontal_arrangement.unwrap_or_else(|| {
+        InputChipDefaults::horizontal_arrangement_for(avatar.is_some(), leading_icon.is_some(), trailing_icon.is_some())
+    });
+    let content_padding = content_padding.unwrap_or_else(|| {
+        InputChipDefaults::content_padding(avatar.is_some(), leading_icon.is_some(), trailing_icon.is_some())
+    });
+    let shaped_avatar = shaped_avatar(avatar, enabled);
+    let shape = shapes.shape.clone();
+    SelectableChip(
+        selected = selected,
+        modifier = modifier,
+        on_click = on_click,
+        enabled = enabled,
+        label = label,
+        label_text_style = InputChipTokens::LabelTextFont.value(),
+        leading_icon = leading_icon,
+        avatar = shaped_avatar,
+        trailing_icon = trailing_icon,
+        shape = shape,
+        colors = colors,
+        elevation = elevation,
+        border = border,
+        min_height = InputChipDefaults::Height,
+        horizontal_arrangement = horizontal_arrangement,
+        padding_values = content_padding,
+        interaction_source = interaction_source,
+        shapes = Some(shapes),
+    );
+}
+
+/// An input chip's avatar in its shape (a circle), at 38% while not `enabled` (the avatar part of Compose's
+/// `InputChip`s' bodies).
+fn shaped_avatar(avatar: Option<Rc<dyn Fn()>>, enabled: bool) -> Option<Rc<dyn Fn()>> {
+    let avatar = avatar?;
+    let avatar_opacity = if enabled { 1.0 } else { InputChipTokens::DisabledAvatarOpacity };
+    let avatar_shape = InputChipTokens::AvatarShape.value();
+    Some(Rc::new(move || {
+        let avatar = avatar.clone();
+        let avatar_shape = avatar_shape.clone();
+        named_args!(Box(
+            modifier = Modifier.graphics_layer_block(move |l| {
+                l.alpha = avatar_opacity;
+                l.shape = avatar_shape.clone();
+                l.clip = true;
+            }),
+            content_alignment = Alignment::Center,
+            content = move || avatar(),
+        ));
+    }) as Rc<dyn Fn()>)
 }
 
 /// [`InputChip`] without its arrangement and padding (Compose's hidden overload kept for binary compatibility):
@@ -1026,9 +1216,22 @@ impl FilterChipDefaults {
     /// The space between its parts, 8 dp (Compose's `FilterChipDefaults.HorizontalSpacing`).
     pub const HorizontalSpacing: Dp = Dp(8.0);
 
+    /// The space beside an icon of a chip of [`ChipShapes`], 4 dp (Compose's
+    /// `FilterChipDefaults.CompactHorizontalSpacing`, new in 1.6).
+    pub const CompactHorizontalSpacing: Dp = Dp(4.0);
+
     /// Its parts' arrangement (Compose's `FilterChipDefaults.horizontalArrangement()`).
     pub fn horizontal_arrangement() -> HorizontalArrangement {
         DefaultHorizontalArrangement()
+    }
+
+    /// The arrangement of a chip with a leading icon and a trailing one or not (Compose's
+    /// `horizontalArrangement(hasLeadingIcon, hasTrailingIcon)`, new in 1.6): 4 dp
+    /// ([`CompactHorizontalSpacing`](Self::CompactHorizontalSpacing)) beside an icon, 8 dp else.
+    ///
+    /// Kotlin: `horizontalArrangement(hasLeadingIcon: Boolean, hasTrailingIcon: Boolean): Arrangement.Horizontal`
+    pub fn horizontal_arrangement_for(has_leading_icon: bool, has_trailing_icon: bool) -> HorizontalArrangement {
+        compact_arrangement(has_leading_icon, has_trailing_icon)
     }
 
     /// The same, the label `spacing` after the leading part (Compose's `horizontalArrangement(spacing)`).
@@ -1124,6 +1327,43 @@ impl FilterChipDefaults {
 
 #[named]
 impl FilterChipDefaults {
+    /// A filter chip's tonal colors, of a chip of [`ChipShapes`] (Compose's composable `tonalFilterChipColors()`,
+    /// new in 1.6): [`filter_chip_colors`](Self::filter_chip_colors)' with the unselected leading icon in the
+    /// surface variant's text color.
+    pub fn tonal_filter_chip_colors(&self) -> SelectableChipColors {
+        let scheme = MaterialTheme::color_scheme();
+        named_args!(
+            FilterChipDefaults::default_filter_chip_colors(&scheme)
+                .copy(leading_icon_color = scheme.from_token(ChipsTokens::UnselectedLeadingIconColor))
+        )
+    }
+
+    /// The same of an elevated chip (Compose's composable `tonalElevatedFilterChipColors()`, new in 1.6).
+    pub fn tonal_elevated_filter_chip_colors(&self) -> SelectableChipColors {
+        let scheme = MaterialTheme::color_scheme();
+        named_args!(
+            FilterChipDefaults::default_elevated_filter_chip_colors(&scheme)
+                .copy(leading_icon_color = scheme.from_token(ChipsTokens::UnselectedLeadingIconColor))
+        )
+    }
+
+    /// The shapes of a chip of [`ChipShapes`] (Compose's composable `shapes()` and `shapes(shape, selectedShape,
+    /// pressedShape)`, new in 1.6): the theme's — the medium corner unselected, fully round selected, the small
+    /// corner pressed — those given in their place.
+    ///
+    /// Kotlin: `shapes(shape: Shape? = null, selectedShape: Shape? = null, pressedShape: Shape? = null): ChipShapes`
+    pub fn shapes(
+        &self,
+        #[default(None)] shape: Option<Arc<dyn Shape>>,
+        #[default(None)] selected_shape: Option<Arc<dyn Shape>>,
+        #[default(None)] pressed_shape: Option<Arc<dyn Shape>>,
+    ) -> ChipShapes {
+        named_args!(default_chip_shapes(&MaterialTheme::shapes()).copy(
+            shape = shape,
+            selected_shape = selected_shape,
+            pressed_shape = pressed_shape,
+        ))
+    }
     /// A filter chip's colors (Compose's `FilterChipDefaults.filterChipColors()` and `filterChipColors(…)`): the
     /// theme's, those given in place of theirs (an unspecified one keeps the theme's; `icon_color` both icons').
     #[allow(clippy::too_many_arguments)]
@@ -1285,9 +1525,26 @@ impl InputChipDefaults {
     /// The space between its parts, 8 dp (Compose's `InputChipDefaults.HorizontalSpacing`).
     pub const HorizontalSpacing: Dp = Dp(8.0);
 
+    /// The space beside an avatar or icon of a chip of [`ChipShapes`], 4 dp (Compose's
+    /// `InputChipDefaults.CompactHorizontalSpacing`, new in 1.6).
+    pub const CompactHorizontalSpacing: Dp = Dp(4.0);
+
     /// Its parts' arrangement (Compose's `InputChipDefaults.horizontalArrangement()`).
     pub fn horizontal_arrangement() -> HorizontalArrangement {
         DefaultHorizontalArrangement()
+    }
+
+    /// The arrangement of a chip with an avatar, a leading icon and a trailing one or not (Compose's
+    /// `horizontalArrangement(hasAvatar, hasLeadingIcon, hasTrailingIcon)`, new in 1.6): 4 dp
+    /// ([`CompactHorizontalSpacing`](Self::CompactHorizontalSpacing)) beside an avatar or icon, 8 dp else.
+    ///
+    /// Kotlin: `horizontalArrangement(hasAvatar: Boolean, hasLeadingIcon: Boolean, hasTrailingIcon: Boolean): Arrangement.Horizontal`
+    pub fn horizontal_arrangement_for(
+        has_avatar: bool,
+        has_leading_icon: bool,
+        has_trailing_icon: bool,
+    ) -> HorizontalArrangement {
+        compact_arrangement(has_avatar || has_leading_icon, has_trailing_icon)
     }
 
     /// The same, the label `spacing` after the leading part (Compose's `horizontalArrangement(spacing)`).
@@ -1349,6 +1606,34 @@ impl InputChipDefaults {
 
 #[named]
 impl InputChipDefaults {
+    /// An input chip's tonal colors, of a chip of [`ChipShapes`] (Compose's composable `tonalInputChipColors()`,
+    /// new in 1.6): [`input_chip_colors`](Self::input_chip_colors)' with the unselected leading icon in the
+    /// surface variant's text color.
+    pub fn tonal_input_chip_colors(&self) -> SelectableChipColors {
+        let scheme = MaterialTheme::color_scheme();
+        named_args!(
+            InputChipDefaults::default_input_chip_colors(&scheme)
+                .copy(leading_icon_color = scheme.from_token(ChipsTokens::UnselectedLeadingIconColor))
+        )
+    }
+
+    /// The shapes of a chip of [`ChipShapes`] (Compose's composable `shapes()` and `shapes(shape, selectedShape,
+    /// pressedShape)`, new in 1.6): the theme's — the medium corner unselected, fully round selected, the small
+    /// corner pressed — those given in their place.
+    ///
+    /// Kotlin: `shapes(shape: Shape? = null, selectedShape: Shape? = null, pressedShape: Shape? = null): ChipShapes`
+    pub fn shapes(
+        &self,
+        #[default(None)] shape: Option<Arc<dyn Shape>>,
+        #[default(None)] selected_shape: Option<Arc<dyn Shape>>,
+        #[default(None)] pressed_shape: Option<Arc<dyn Shape>>,
+    ) -> ChipShapes {
+        named_args!(default_chip_shapes(&MaterialTheme::shapes()).copy(
+            shape = shape,
+            selected_shape = selected_shape,
+            pressed_shape = pressed_shape,
+        ))
+    }
     /// An input chip's colors (Compose's `InputChipDefaults.inputChipColors()` and `inputChipColors(…)`): the
     /// theme's, those given in place of theirs (an unspecified one keeps the theme's).
     #[allow(clippy::too_many_arguments)]
@@ -1654,20 +1939,32 @@ fn with_alpha(color: Color, alpha: f32) -> Color {
 
 // ---- The arrangement -------------------------------------------------------------------------------------------
 
-/// The chips' arrangement of their three parts (Compose's private `ChipArrangement` class): the first at the
-/// start, the second `spacing` after it, the third at the end, mirrored right to left. Equal only to itself (a
+/// The chips' arrangement of their three parts (Compose's private `ChipArrangement(spacing)` class): the first at
+/// the start, the second `spacing` after it, the third at the end, mirrored right to left. Equal only to itself (a
 /// clone of it), as Compose's class.
 fn ChipArrangement(spacing: Dp) -> HorizontalArrangement {
+    ChipArrangementOf(spacing, spacing)
+}
+
+/// 1.6's `ChipArrangement(leadingSpacing, trailingSpacing)`: the second part `leading_spacing` after a leading part
+/// that takes room, `trailing_spacing` after an empty one (no leading icon); its `spacing`, what intrinsic sizes
+/// count, the mean of the two.
+fn ChipArrangementOf(leading_spacing: Dp, trailing_spacing: Dp) -> HorizontalArrangement {
+    let spacing = Dp((leading_spacing.0 + trailing_spacing.0) / 2.0);
     Arrangement::horizontal(spacing, move |density, total_size, sizes, layout_direction, out_positions| {
         if sizes.is_empty() {
             return;
         }
-        let spacing_px = density.round_to_px(spacing);
+        let spacing1_px = density.round_to_px(leading_spacing);
+        let spacing2_px = density.round_to_px(trailing_spacing);
 
         for (index, (&size, out)) in sizes.iter().zip(out_positions.iter_mut()).enumerate() {
             let current_x = match index {
                 0 => 0,
-                1 => sizes[0] + spacing_px,
+                1 => {
+                    let actual_spacing = if sizes[0] > 0 { spacing1_px } else { spacing2_px };
+                    sizes[0] + actual_spacing
+                }
                 2 => total_size - size,
                 _ => 0,
             };
@@ -1684,6 +1981,32 @@ thread_local! {
 /// The one default arrangement every chip shares (Compose's private `DefaultHorizontalArrangement`).
 fn DefaultHorizontalArrangement() -> HorizontalArrangement {
     DEFAULT_HORIZONTAL_ARRANGEMENT.with(HorizontalArrangement::clone)
+}
+
+thread_local! {
+    /// The arrangements of chips with icons (1.6's `horizontalArrangement(hasLeadingIcon, hasTrailingIcon)`,
+    /// compact beside an icon): made once each — Compose makes a new one at each call, a chip's default
+    /// arrangement, where a KompozR arrangement is equal only to itself and a new one each composition would lay
+    /// the chip out again.
+    static COMPACT_ARRANGEMENTS: [HorizontalArrangement; 3] = [
+        ChipArrangement(FilterChipDefaults::CompactHorizontalSpacing),
+        ChipArrangementOf(FilterChipDefaults::CompactHorizontalSpacing, FilterChipDefaults::HorizontalSpacing),
+        ChipArrangementOf(FilterChipDefaults::HorizontalSpacing, FilterChipDefaults::CompactHorizontalSpacing),
+    ];
+}
+
+/// The arrangement of a chip with a leading part and a trailing icon or not (the body of 1.6's
+/// `FilterChipDefaults.horizontalArrangement(hasLeadingIcon, hasTrailingIcon)` and InputChipDefaults' of the
+/// avatar or leading icon): compact (4 dp) both ways with both, compact after the leading part with it, compact
+/// before the trailing icon with it, else the default one.
+fn compact_arrangement(has_leading: bool, has_trailing_icon: bool) -> HorizontalArrangement {
+    let index = match (has_leading, has_trailing_icon) {
+        (true, true) => 0,
+        (true, false) => 1,
+        (false, true) => 2,
+        (false, false) => return DefaultHorizontalArrangement(),
+    };
+    COMPACT_ARRANGEMENTS.with(|all| all[index].clone())
 }
 
 /// The space between a chip's parts by default (Compose's private `HorizontalElementsPadding`).
@@ -1760,8 +2083,12 @@ fn Chip(
     );
 }
 
-/// A chip that is selected (Compose's private `SelectableChip`): a [`SelectableSurface`] (a checkbox to
-/// accessibility) in `colors` for `enabled` and `selected`, its content an [`AnimatingChipContent`].
+/// A chip that is selected (Compose's private `SelectableChip`s, of a shape and, 1.6's, of [`ChipShapes`]): a
+/// [`SelectableSurface`] (a checkbox to accessibility) in `colors` for `enabled` and `selected`, its content an
+/// [`AnimatingChipContent`] — its icons coming in along the slow effects spec and going out along the fast
+/// effects and default effects ones; with `shapes`, of the shape [`chip_shape_by_interaction`] gives (morphing
+/// along the fast spatial spec) in place of `shape`, the icons fading both ways along the default effects spec
+/// and shrinking along the fast spatial one.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 fn SelectableChip(
@@ -1782,9 +2109,34 @@ fn SelectableChip(
     #[default(ChipArrangement(HorizontalElementsPadding))] horizontal_arrangement: HorizontalArrangement,
     padding_values: PaddingValues,
     interaction_source: Option<MutableInteractionSource>,
+    #[default(None)] shapes: Option<ChipShapes>,
 ) {
     let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
     let source = interaction_source.as_interaction_source();
+    let morphing = shapes.is_some();
+    let shape = match shapes {
+        Some(shapes) => {
+            let is_pressed = source.collect_is_pressed_as_state().get();
+            let default_animation_spec = MotionSchemeKeyTokens::FastSpatial.value::<f32>();
+            chip_shape_by_interaction(shapes, selected, is_pressed, default_animation_spec)
+        }
+        None => shape,
+    };
+    let (fade_in_spec, fade_out_spec, expand_spec, shrink_spec) = if morphing {
+        (
+            MotionSchemeKeyTokens::DefaultEffects.value::<f32>(),
+            MotionSchemeKeyTokens::DefaultEffects.value::<f32>(),
+            MotionSchemeKeyTokens::FastSpatial.value::<IntSize>(),
+            MotionSchemeKeyTokens::FastSpatial.value::<IntSize>(),
+        )
+    } else {
+        (
+            MotionSchemeKeyTokens::SlowEffects.value::<f32>(),
+            MotionSchemeKeyTokens::FastEffects.value::<f32>(),
+            MotionSchemeKeyTokens::FastSpatial.value::<IntSize>(),
+            MotionSchemeKeyTokens::DefaultEffects.value::<IntSize>(),
+        )
+    };
     let shadow_elevation = match elevation {
         Some(elevation) => elevation.shadow_elevation(enabled, &source).value(),
         None => Dp(0.0),
@@ -1814,6 +2166,10 @@ fn SelectableChip(
                 min_height = min_height,
                 horizontal_arrangement = horizontal_arrangement,
                 padding_values = padding_values,
+                fade_in_spec = fade_in_spec,
+                fade_out_spec = fade_out_spec,
+                expand_spec = expand_spec,
+                shrink_spec = shrink_spec,
             );
         },
     );
@@ -1892,9 +2248,9 @@ fn ChipContent(
 
 /// A selectable chip's content (Compose's private `AnimatingChipContent`): as [`ChipContent`] (the Row at most
 /// 1000 dp wide, the label not filling the rest), its leading and trailing parts coming in (expanding from their
-/// side along the scheme's fast spatial spec, fading in along its slow effects one) and going out (shrinking
-/// towards their side along its default effects spec, fading out along its fast effects one) as they come and go
-/// — the part going out still shown as it was.
+/// side along `expand_spec`, fading in along `fade_in_spec`) and going out (shrinking towards their side along
+/// `shrink_spec`, fading out along `fade_out_spec`) as they come and go — the part going out still shown as it was.
+/// (1.6 takes the four specs from the chip: the morphing chips' differ.)
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 fn AnimatingChipContent(
@@ -1909,15 +2265,14 @@ fn AnimatingChipContent(
     min_height: Dp,
     horizontal_arrangement: HorizontalArrangement,
     padding_values: PaddingValues,
+    fade_in_spec: Arc<dyn FiniteAnimationSpec<f32>>,
+    fade_out_spec: Arc<dyn FiniteAnimationSpec<f32>>,
+    expand_spec: Arc<dyn FiniteAnimationSpec<IntSize>>,
+    shrink_spec: Arc<dyn FiniteAnimationSpec<IntSize>>,
 ) {
     KompozitionLocalProvider(
         &[LocalContentColor.provides(label_color), LocalTextStyle.provides(label_text_style)],
         move || {
-            let fade_in_spec = MotionSchemeKeyTokens::SlowEffects.value::<f32>();
-            let fade_out_spec = MotionSchemeKeyTokens::FastEffects.value::<f32>();
-            let expand_spec = MotionSchemeKeyTokens::FastSpatial.value::<IntSize>();
-            let shrink_spec = MotionSchemeKeyTokens::DefaultEffects.value::<IntSize>();
-
             Row(
                 modifier = named_args!(Modifier.width_in(max = maxChipWidth))
                     .default_min_size_with(Dp::Unspecified, min_height)
@@ -2316,26 +2671,131 @@ impl ChipColors {
     }
 }
 
+// ---- ChipShapes ------------------------------------------------------------------------------------------------
+
+/// The shapes of a filter or input chip (Compose's `ChipShapes`, new in 1.6): `shape` unselected, `selected_shape`
+/// selected, `pressed_shape` pressed; the chip morphs between them where all three are rounded (or corner based)
+/// shapes. Equal as their shapes are.
+#[derive(Clone, Debug, KotlinProperties)]
+pub struct ChipShapes {
+    pub shape: Arc<dyn Shape>,
+    pub selected_shape: Arc<dyn Shape>,
+    pub pressed_shape: Arc<dyn Shape>,
+}
+
+/// Shapes of a chip (Compose's `ChipShapes(shape, selectedShape, pressedShape = selectedShape)`: `None` pressed,
+/// the selected one).
+///
+/// Kotlin: `ChipShapes(shape: Shape, selectedShape: Shape, pressedShape: Shape = selectedShape)`
+#[named(type)]
+pub fn ChipShapes(
+    shape: Arc<dyn Shape>,
+    selected_shape: Arc<dyn Shape>,
+    #[default(None)] pressed_shape: Option<Arc<dyn Shape>>,
+) -> ChipShapes {
+    let pressed_shape = pressed_shape.unwrap_or_else(|| selected_shape.clone());
+    ChipShapes { shape, selected_shape, pressed_shape }
+}
+
+impl PartialEq for ChipShapes {
+    fn eq(&self, other: &Self) -> bool {
+        *self.shape == *other.shape
+            && *self.selected_shape == *other.selected_shape
+            && *self.pressed_shape == *other.pressed_shape
+    }
+}
+
+#[named]
+impl ChipShapes {
+    /// The same with what is given replaced, `None` keeping its own (Compose's `copy`).
+    ///
+    /// Kotlin: `copy(shape: Shape? = this.shape, selectedShape: Shape? = this.selectedShape, pressedShape: Shape? = this.pressedShape)`
+    pub fn copy(
+        &self,
+        #[default(None)] shape: Option<Arc<dyn Shape>>,
+        #[default(None)] selected_shape: Option<Arc<dyn Shape>>,
+        #[default(None)] pressed_shape: Option<Arc<dyn Shape>>,
+    ) -> ChipShapes {
+        ChipShapes {
+            shape: shape.unwrap_or_else(|| self.shape.clone()),
+            selected_shape: selected_shape.unwrap_or_else(|| self.selected_shape.clone()),
+            pressed_shape: pressed_shape.unwrap_or_else(|| self.pressed_shape.clone()),
+        }
+    }
+}
+
+impl ChipShapes {
+    /// Whether all three are rounded corner shapes (Compose's internal `hasRoundedCornerShapes`).
+    pub(crate) fn has_rounded_corner_shapes(&self) -> bool {
+        [&self.shape, &self.selected_shape, &self.pressed_shape]
+            .iter()
+            .all(|s| as_rounded_corner_shape(&***s).is_some())
+    }
+
+    /// Whether all three are corner based shapes (Compose's internal `hasCornerBasedShapes`).
+    pub(crate) fn has_corner_based_shapes(&self) -> bool {
+        [&self.shape, &self.selected_shape, &self.pressed_shape].iter().all(|s| as_corner_based_shape(&***s).is_some())
+    }
+}
+
+/// The theme's chip shapes (Compose's internal `Shapes.defaultChipShapes`; made as asked, not cached on the
+/// shapes): the medium corner unselected, fully round selected, the small corner pressed.
+pub(crate) fn default_chip_shapes(shapes: &Shapes) -> ChipShapes {
+    ChipShapes {
+        shape: shapes.from_token(ChipsTokens::UnselectedShape),
+        selected_shape: shapes.from_token(ChipsTokens::SelectedShape),
+        pressed_shape: shapes.from_token(ChipsTokens::PressedShape),
+    }
+}
+
+/// A chip's shape for `selected` and `pressed` (Compose's private `shapeByInteraction`): the pressed one while
+/// pressed, else the selected one while selected, else its shape — morphing to it along `animation_spec` where all
+/// three are rounded (or corner based) shapes, else as it is.
+#[kompozable]
+fn chip_shape_by_interaction(
+    shapes: ChipShapes,
+    selected: bool,
+    pressed: bool,
+    animation_spec: Arc<dyn FiniteAnimationSpec<f32>>,
+) -> Arc<dyn Shape> {
+    let shape = if pressed {
+        shapes.pressed_shape.clone()
+    } else if selected {
+        shapes.selected_shape.clone()
+    } else {
+        shapes.shape.clone()
+    };
+    let all = [&shapes.shape, &shapes.selected_shape, &shapes.pressed_shape];
+    if shapes.has_rounded_corner_shapes() {
+        let current = as_rounded_corner_shape(&*shape).expect("a rounded corner shape");
+        key(&shapes_key("rounded", &all), move || remember_animated_shape(current, animation_spec))
+    } else if shapes.has_corner_based_shapes() {
+        let current = as_corner_based_shape(&*shape).expect("a corner based shape");
+        key(&shapes_key("corner based", &all), move || remember_animated_shape(current, animation_spec))
+    } else {
+        shape
+    }
+}
+
 // ---- SelectableChipColors --------------------------------------------------------------------------------------
 
 /// A selectable chip's colors (Compose's `SelectableChipColors`): its container's, label's and icons', enabled,
-/// disabled, selected (and the container disabled and selected). Its colors are private, as Compose's; equal by
-/// them.
-#[derive(Clone, Copy, PartialEq, Debug)]
+/// disabled, selected (and the container disabled and selected). Public since 1.6; equal by them.
+#[derive(Clone, Copy, PartialEq, Debug, KotlinProperties)]
 pub struct SelectableChipColors {
-    container_color: Color,
-    label_color: Color,
-    leading_icon_color: Color,
-    trailing_icon_color: Color,
-    disabled_container_color: Color,
-    disabled_label_color: Color,
-    disabled_leading_icon_color: Color,
-    disabled_trailing_icon_color: Color,
-    selected_container_color: Color,
-    disabled_selected_container_color: Color,
-    selected_label_color: Color,
-    selected_leading_icon_color: Color,
-    selected_trailing_icon_color: Color,
+    pub container_color: Color,
+    pub label_color: Color,
+    pub leading_icon_color: Color,
+    pub trailing_icon_color: Color,
+    pub disabled_container_color: Color,
+    pub disabled_label_color: Color,
+    pub disabled_leading_icon_color: Color,
+    pub disabled_trailing_icon_color: Color,
+    pub selected_container_color: Color,
+    pub disabled_selected_container_color: Color,
+    pub selected_label_color: Color,
+    pub selected_leading_icon_color: Color,
+    pub selected_trailing_icon_color: Color,
 }
 
 impl SelectableChipColors {

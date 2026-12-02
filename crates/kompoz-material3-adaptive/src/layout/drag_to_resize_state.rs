@@ -1,56 +1,63 @@
-//! Resizing a pane by dragging its edge, as Compose's internal (unpublished) DragToResizeState.kt (adaptive-layout
-//! 1.2.0): a draggable state of a size docked to an edge ([`DragToResizeState`], [`remember_drag_to_resize_state`],
-//! [`DockedEdge`]) and the click that expands, collapses or partly expands it ([`click_to_resize`]).
-
-// (Compose keeps it internal and unpublished: no scaffold of adaptive-layout 1.2.0 uses it yet; tested by the unit
-// tests below)
-#![allow(dead_code)]
+//! Resizing a levitated pane by dragging or clicking its handle, as Compose's adaptive-layout DragToResizeState.kt
+//! (1.4.0-alpha03, published there since 1.4): a draggable state of a size docked to an edge
+//! ([`DragToResizeState`], [`remember_drag_to_resize_state`], [`DockedEdge`]) and the scaffold's internal modifiers
+//! that drag it and click it through its collapsed, partially expanded and expanded sizes ([`drag_to_resize`],
+//! [`click_to_resize`]).
 
 use super::internal::delegable_modifier::{DelegableSemanticsPropertyReceiver, delegable_semantics};
 use super::internal::strings::{Strings, get_string_of_node};
 use kompoz_animation::{MutatePriority, MutatorMutex, animate};
 use kompoz_coroutines::{CoroutineScope, remember_coroutine_scope};
 use kompoz_foundation::gestures::{DragBlock, DragScope, DraggableState, LocalFuture, Orientation};
-use kompoz_foundation::prelude::ClickableModifiers;
+use kompoz_foundation::prelude::{ClickableModifiers, DraggableModifiers};
 use kompoz_graphics::{Dp, LayoutDirection};
 use kompoz_runtime::{
-    MutableState, Saveable, SavedValue, Saver, list_saver, mutable_float_state_of, mutable_state_of, named_args,
-    remember_saveable_keyed_with, without_read_observation,
+    MutableState, Saveable, SavedValue, Saver, kompozable, list_saver, mutable_float_state_of, mutable_state_of,
+    named_args, remember_saveable_keyed_with, without_read_observation,
 };
 use kompoz_ui::Modifier;
 use kompoz_ui::platform::{LocalDensity, LocalLayoutDirection};
 use std::cell::{Cell, RefCell};
+use std::fmt;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
-/// The edge a resizable pane is docked to (Compose's internal enum `DockedEdge`).
+/// The edge a resizable pane is docked to (Compose's enum `DockedEdge`): whether it is resized horizontally (start,
+/// end) or vertically (top, bottom), and which way a drag grows it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub(crate) enum DockedEdge {
+pub enum DockedEdge {
     Top,
     Bottom,
     Start,
     End,
 }
 
-/// A drag-to-resize state remembered (and saved) for `docked_edge` (Compose's internal composable
-/// `rememberDragToResizeState`): within `min_size` (unspecified: the scaffold's default minimum) and `max_size`
-/// (unspecified: no maximum) in this density; the composition's coroutine scope animating it.
-#[track_caller]
-#[allow(dead_code)]
-pub(crate) fn remember_drag_to_resize_state(docked_edge: DockedEdge, min_size: Dp, max_size: Dp) -> DragToResizeState {
-    kompoz_runtime::kompozable_block!({
-        let layout_direction = LocalLayoutDirection.current();
-        let density = LocalDensity.current();
-        let coroutine_scope = remember_coroutine_scope();
-        let state =
-            remember_saveable_keyed_with(docked_edge, &DragToResizeState::Saver(docked_edge, layout_direction), || {
-                DragToResizeState::of_edge(docked_edge, layout_direction)
-            });
-        *state.inner.coroutine_scope.borrow_mut() = Some(coroutine_scope);
-        state.inner.min_size.set(if min_size.is_specified() { density.round_to_px(min_size) } else { i32::MIN });
-        state.inner.max_size.set(if max_size.is_specified() { density.round_to_px(max_size) } else { i32::MAX });
-        state
-    })
+/// A drag-to-resize state remembered (and saved) for `docked_edge` (Compose's composable `rememberDragToResizeState`):
+/// give it to an [`AdaptStrategy::levitate`](crate::layout::AdaptStrategy::levitate) and a `drag_to_resize_handle` to
+/// the pane's [`AnimatedPane`](crate::layout::ThreePaneScaffoldPaneScope::AnimatedPane), and the levitated pane acts
+/// as a modal sheet: dragging its handle resizes it, clicking it goes through collapsed (`min_size`), partially
+/// expanded (its default or dragged size) and expanded (`max_size`, at most the scaffold's size). `min_size`
+/// unspecified: the scaffold's default minimum; `max_size` unspecified: no maximum but the scaffold's. Rounded in this
+/// density; the composition's coroutine scope animates it.
+///
+/// Kotlin: `rememberDragToResizeState(dockedEdge: DockedEdge, minSize: Dp = Dp.Unspecified, maxSize: Dp = Dp.Unspecified): DragToResizeState`
+#[kompozable]
+pub fn remember_drag_to_resize_state(
+    docked_edge: DockedEdge,
+    #[default(Dp::Unspecified)] min_size: Dp,
+    #[default(Dp::Unspecified)] max_size: Dp,
+) -> DragToResizeState {
+    let layout_direction = LocalLayoutDirection.current();
+    let density = LocalDensity.current();
+    let coroutine_scope = remember_coroutine_scope();
+    let state =
+        remember_saveable_keyed_with(docked_edge, &DragToResizeState::Saver(docked_edge, layout_direction), || {
+            DragToResizeState::of_edge(docked_edge, layout_direction)
+        });
+    *state.inner.coroutine_scope.borrow_mut() = Some(coroutine_scope);
+    state.inner.min_size.set(if min_size.is_specified() { density.round_to_px(min_size) } else { i32::MIN });
+    state.inner.max_size.set(if max_size.is_specified() { density.round_to_px(max_size) } else { i32::MAX });
+    state
 }
 
 /// Which edge a state's size grows from (Compose's internal subclasses `Left`, `Right`, `Top`, `Bottom`).
@@ -92,12 +99,12 @@ impl Saveable for DragToResizeValue {
     }
 }
 
-/// The size of a pane dragged to resize from the edge it is docked to (Compose's internal abstract class
-/// `DragToResizeState`, a `DraggableState`): its size within its range (at an end it is collapsed or expanded), its
-/// state, the size a measurement starts it at. A cheap handle: its clones are the same state, equal only to
-/// themselves.
+/// The size of a pane dragged to resize from the edge it is docked to (Compose's abstract class `DragToResizeState`,
+/// a `DraggableState`; made by [`remember_drag_to_resize_state`], its members the scaffold's): its size within its
+/// range (at an end it is collapsed or expanded), its state, the size a measurement starts it at. A cheap handle:
+/// its clones are the same state, equal only to themselves.
 #[derive(Clone)]
-pub(crate) struct DragToResizeState {
+pub struct DragToResizeState {
     inner: Rc<Inner>,
 }
 
@@ -122,7 +129,12 @@ impl PartialEq for DragToResizeState {
     }
 }
 
-#[allow(dead_code)]
+impl fmt::Debug for DragToResizeState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "DragToResizeState@{:p}", Rc::as_ptr(&self.inner))
+    }
+}
+
 impl DragToResizeState {
     fn new(kind: DragToResizeKind) -> DragToResizeState {
         DragToResizeState {
@@ -156,6 +168,7 @@ impl DragToResizeState {
         })
     }
 
+    #[cfg(test)]
     pub(crate) fn kind(&self) -> DragToResizeKind {
         self.inner.kind
     }
@@ -370,13 +383,26 @@ fn to_float_range(first: i32, last: i32) -> RangeInclusive<f32> {
     first as f32..=last as f32
 }
 
-/// `modifier` clicked to the state's next state, and telling accessibility the click's label and the state
-/// (Compose's internal `Modifier.clickToResize`).
-// TODO(conradchen): Figure out if we should publish it and the right API shape
-#[allow(dead_code)]
-pub(crate) fn click_to_resize(modifier: Modifier, state: DragToResizeState) -> Modifier {
+/// `modifier` dragged along the state's orientation to resize it and clicked to its next state (Compose's internal
+/// `Modifier.dragToResize`): the handle of a resizable pane (with the click's indication), or the pane itself when it
+/// has no handle (without).
+pub(crate) fn drag_to_resize(modifier: Modifier, state: DragToResizeState, show_indication: bool) -> Modifier {
+    let orientation = state.orientation();
+    let dragged = named_args!(modifier.draggable(state = state.clone(), orientation = orientation));
+    click_to_resize(dragged, state, show_indication)
+}
+
+/// `modifier` clicked to the state's next state — with the default indication when `show_indication`, else none and
+/// no interaction source — and telling accessibility the click's label and the state (Compose's internal
+/// `Modifier.clickToResize`).
+pub(crate) fn click_to_resize(modifier: Modifier, state: DragToResizeState, show_indication: bool) -> Modifier {
     let clicked = state.clone();
-    let modifier = named_args!(modifier.clickable(on_click = move || clicked.animate_to_state(clicked.next_state())));
+    let on_click = move || clicked.animate_to_state(clicked.next_state());
+    let modifier = if show_indication {
+        named_args!(modifier.clickable(on_click = on_click))
+    } else {
+        named_args!(modifier.clickable_indication(None, None, on_click = on_click))
+    };
     delegable_semantics(
         modifier,
         false,

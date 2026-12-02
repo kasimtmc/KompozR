@@ -114,16 +114,16 @@ fun DialogsSection(nav: NavController) {
                     DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 3)) {
                         val styles = listOf("Kalın", "İtalik")
                         for (i in 0 until 2) {
-                            DropdownMenuItem(checked = format[i], onCheckedChange = { format[i] = it }, text = { Text(styles[i]) },
-                                             shapes = MenuDefaults.itemShape(i, 2))
+                            CheckableDropdownMenuItem(checked = format[i], onCheckedChange = { format[i] = it }, text = { Text(styles[i]) },
+                                                      shapes = MenuDefaults.itemShape(i, 2))
                         }
                     }
                     Spacer(modifier = Modifier.height(MenuDefaults.GroupSpacing))
                     DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 3)) {
                         val sides = listOf("Sola hizala", "Ortala", "Sağa hizala")
                         for (i in 0 until 3) {
-                            DropdownMenuItem(selected = alignment == i, onClick = { alignment = i }, text = { Text(sides[i]) },
-                                             shapes = MenuDefaults.itemShape(i, 3))
+                            SelectableDropdownMenuItem(selected = alignment == i, onClick = { alignment = i }, text = { Text(sides[i]) },
+                                                       shapes = MenuDefaults.itemShape(i, 3))
                         }
                     }
                     Spacer(modifier = Modifier.height(MenuDefaults.GroupSpacing))

@@ -77,12 +77,6 @@ impl MaterialTheme {
     pub fn LocalMaterialTheme() -> &'static KompozitionLocal<MaterialThemeValues> {
         &LocalMaterialTheme
     }
-    /// The theme's motion scheme as a local of its own (Compose's deprecated `MaterialTheme.LocalMotionScheme`: a
-    /// local computed from [`LocalMaterialTheme`](MaterialTheme::LocalMaterialTheme) where it is read).
-    #[deprecated(note = "Use [LocalMaterialTheme.current.motionScheme] instead")]
-    pub fn LocalMotionScheme() -> &'static KompozitionLocal<MotionScheme> {
-        &LocalMotionScheme
-    }
 }
 
 /// A theme's values (Compose's `MaterialTheme.Values`): equal by its schemes, type scale and shapes.
@@ -134,10 +128,6 @@ impl fmt::Debug for MaterialThemeValues {
 /// The theme (Compose's `_localMaterialTheme`, a static local): Material's baseline where no `MaterialTheme` is.
 pub(crate) static LocalMaterialTheme: KompozitionLocal<MaterialThemeValues> =
     KompozitionLocal::new_static(MaterialThemeValues::default);
-
-/// Compose's deprecated `MaterialTheme.LocalMotionScheme`: the theme's motion scheme, computed where it is read.
-static LocalMotionScheme: KompozitionLocal<MotionScheme> =
-    KompozitionLocal::new_computed(|scope| scope.current_value(&LocalMaterialTheme).motion_scheme);
 
 /// Material Expressive's theme (Compose's `MaterialExpressiveTheme`): inside another Expressive theme, a
 /// `MaterialTheme` of what is given, the rest the theme around's; else one of what is given, the rest Expressive's

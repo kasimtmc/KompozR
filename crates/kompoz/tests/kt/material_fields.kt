@@ -111,7 +111,7 @@ fun TextFieldWithPlaceholder() {
             state = rememberTextFieldState(),
             lineLimits = TextFieldLineLimits.SingleLine,
             label = { Text("Email") },
-            labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = alwaysMinimizeLabel),
+            labelPosition = TextFieldLabelPosition.Inside(isAlwaysMinimized = alwaysMinimizeLabel),
             placeholder = { Text("example@gmail.com") },
         )
     }
@@ -130,7 +130,7 @@ fun TextFieldWithPrefixAndSuffix() {
             state = rememberTextFieldState(),
             lineLimits = TextFieldLineLimits.SingleLine,
             label = { Text("Label") },
-            labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = alwaysMinimizeLabel),
+            labelPosition = TextFieldLabelPosition.Inside(isAlwaysMinimized = alwaysMinimizeLabel),
             prefix = { Text("www.") },
             suffix = { Text(".com") },
             placeholder = { Text("google") },
@@ -615,4 +615,38 @@ fun IndicatorLineField() {
                 )
                 .padding(8.dp),
     )
+}
+
+// material3 1.6's label positions and tonal defaults: a filled field with its label cut into its container's top
+// edge (half the minimized label's height above the field), an outlined field with its label inside (its content
+// padded as with a label), tonal fields on the rounded shapes.
+@Composable
+fun LabelPositionsAndTonalFields() {
+    Column {
+        TextField(
+            state = rememberTextFieldState("ali"),
+            label = { Text("Ad") },
+            labelPosition = TextFieldLabelPosition.Cutout(),
+            modifier = Modifier.testTag("cutout"),
+        )
+        OutlinedTextField(
+            state = rememberTextFieldState("veli"),
+            label = { Text("Soyad") },
+            labelPosition = TextFieldLabelPosition.Inside(),
+            contentPadding = OutlinedTextFieldDefaults.contentPaddingWithLabel(),
+            modifier = Modifier.testTag("inside"),
+        )
+        TextField(
+            state = rememberTextFieldState("ton"),
+            shape = TextFieldDefaults.roundedShape,
+            colors = TextFieldDefaults.tonalColors(),
+            modifier = Modifier.testTag("tonal"),
+        )
+        OutlinedTextField(
+            state = rememberTextFieldState("ton2"),
+            shape = OutlinedTextFieldDefaults.roundedShape,
+            colors = OutlinedTextFieldDefaults.tonalColors(),
+            modifier = Modifier.testTag("tonal2"),
+        )
+    }
 }

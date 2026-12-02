@@ -1,12 +1,14 @@
-//! Material Expressive's button groups as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's
+//! Material Expressive's button groups as Compose's material3 (1.6.0-alpha01) has them: the C++ Kompoz's
 //! button_group_grows_the_held_button_and_squeezes_its_neighbours, button_group_puts_what_does_not_fit_into_a_menu
-//! and connected_button_group_rounds_the_outer_ends_and_the_checked_one (with M15's values where the C++ had its own,
-//! said at each; layout_is_in_whole_pixels_as_composes, its ButtonGroup part with it, is whole in cross_area.rs;
+//! and connected_button_group_rounds_the_outer_ends_and_the_checked_one (with Compose's values where the C++ had its
+//! own, said at each; layout_is_in_whole_pixels_as_composes, its ButtonGroup part with it, is whole in cross_area.rs;
 //! expressive_buttons_take_compose_named_arguments is in both syntaxes in crates/kompoz/tests/named_forms.rs),
-//! Compose's behaviour (weights, alignment, the defaults, the overflow indicator, the menu state) and the 6 samples of
-//! M15's ButtonGroupSamples.kt. Density 1 unless said: dp are px.
+//! Compose's behaviour (weights, alignment, compression limits, the defaults, the overflow indicator, the menu state)
+//! and the 5 samples of 1.6's ButtonGroupSamples.kt. 1.6 removed the content overload (`ButtonGroup(modifier, …,
+//! content)`, the C++'s way of composing the buttons as written): buttons of one's own are custom items, as 1.6's
+//! ButtonGroupWithCustomItemSample. Density 1 unless said: dp are px.
 
-#![allow(non_snake_case, non_upper_case_globals, deprecated)]
+#![allow(non_snake_case, non_upper_case_globals)]
 
 #[path = "../../kompoz-foundation/tests/common/mod.rs"]
 mod common;
@@ -19,6 +21,7 @@ use kompoz_material3::Text;
 use kompoz_material3::prelude::*;
 use kompoz_runtime::*;
 use kompoz_test::*;
+use kompoz_text::TextOverflow;
 use kompoz_ui::graphics_context::CornerRadii;
 use kompoz_ui::input::PointerType;
 use kompoz_ui::platform::LocalLayoutDirection;
@@ -127,6 +130,31 @@ fn same_corners(a: CornerRadii, b: [f32; 4]) -> bool {
         && near(a.bottom_left, b[3], 0.05)
 }
 
+/// Adds to `group` a [`Button`] of `label` tagged `tag`, growing while `source` says it is pressed (a custom item,
+/// as 1.6's ButtonGroupWithCustomItemSample's; in the menu, a menu item of its label).
+fn pressable_item(group: &ButtonGroupScope, tag: &'static str, label: &'static str, source: &MutableInteractionSource) {
+    let (scope, source) = (group.clone(), source.clone());
+    group.custom_item(
+        kompozable_lambda!(move || {
+            Button(
+                || {},
+                modifier = scope.animate_width(Modifier, &source).test_tag(tag),
+                interaction_source = Some(source.clone()),
+                content = move || Text(label),
+            );
+        }),
+        {
+            let item = kompozable_lambda!(move || DropdownMenuItem(text = move || Text(label), on_click = || {}));
+            move |_: &ButtonGroupMenuState| item()
+        },
+    );
+}
+
+/// The default overflow indicator, as Compose's samples give it.
+fn indicator(menu_state: &ButtonGroupMenuState) {
+    ButtonGroupDefaults.OverflowIndicator(menu_state);
+}
+
 /// Long enough for the theme's fast spatial spring to settle, drawn in between.
 fn settle(rule: &KompozTestRule) {
     rule.advance_time_by(1000);
@@ -137,8 +165,10 @@ fn settle(rule: &KompozTestRule) {
 // ---- The C++'s tests -------------------------------------------------------------------------------------------
 
 fn button_group_grows_the_held_button_and_squeezes_its_neighbours() {
-    // The C++'s test, on the deprecated content overload (the C++'s ButtonGroup composed its content as written).
-    // Compose's semantics bounds of a button are its clickable container's (40 dp, 4 dp into its 48 of room).
+    // The C++'s test, its buttons custom items (the C++'s ButtonGroup composed its content as written). Compose's
+    // semantics bounds of a button are its clickable container's (40 dp, 4 dp into its 48 of room). The growth here
+    // (15% of a button's width, half from each side for the middle one) stays under 1.6's compression limits (a
+    // neighbour's content padding's end, 24 dp).
     let (first, second, third) =
         (MutableInteractionSource::new(), MutableInteractionSource::new(), MutableInteractionSource::new());
     let rtl = mutable_state_of(false);
@@ -150,26 +180,12 @@ fn button_group_grows_the_held_button_and_squeezes_its_neighbours() {
             let (f, s, t) = (f.clone(), s.clone(), t.clone());
             Column(move || {
                 let (f, s, t) = (f.clone(), s.clone(), t.clone());
-                ButtonGroupWithoutOverflowIndicator(
+                ButtonGroup(
+                    overflow_indicator = indicator,
                     content = move |group: &ButtonGroupScope| {
-                        Button(
-                            || {},
-                            modifier = group.animate_width(Modifier, &f).test_tag("a"),
-                            interaction_source = Some(f.clone()),
-                            content = || Text("Önceki"),
-                        );
-                        Button(
-                            || {},
-                            modifier = group.animate_width(Modifier, &s).test_tag("b"),
-                            interaction_source = Some(s.clone()),
-                            content = || Text("Oynat"),
-                        );
-                        Button(
-                            || {},
-                            modifier = group.animate_width(Modifier, &t).test_tag("c"),
-                            interaction_source = Some(t.clone()),
-                            content = || Text("Sonraki"),
-                        );
+                        pressable_item(group, "a", "Önceki", &f);
+                        pressable_item(group, "b", "Oynat", &s);
+                        pressable_item(group, "c", "Sonraki", &t);
                     },
                 );
                 // narrower than its label and padding
@@ -242,33 +258,18 @@ fn button_group_grows_the_held_button_and_squeezes_its_neighbours() {
         let (only, big, small) = (only.clone(), big.clone(), small.clone());
         Column(move || {
             let (only, big, small) = (only.clone(), big.clone(), small.clone());
-            ButtonGroupWithoutOverflowIndicator(
-                content = move |group: &ButtonGroupScope| {
-                    Button(
-                        || {},
-                        modifier = group.animate_width(Modifier, &only).test_tag("tek"),
-                        interaction_source = Some(only.clone()),
-                        content = || Text("Tek"),
-                    );
-                },
+            ButtonGroup(
+                overflow_indicator = indicator,
+                content = move |group: &ButtonGroupScope| pressable_item(group, "tek", "Tek", &only),
             );
-            ButtonGroupWithoutOverflowIndicator(
+            ButtonGroup(
+                overflow_indicator = indicator,
                 expanded_ratio = 0.6,
                 horizontal_arrangement = Arrangement::spaced_by(4.dp()),
                 content = move |group: &ButtonGroupScope| {
-                    Button(
-                        || {},
-                        modifier = group.animate_width(Modifier, &big).test_tag("büyük"),
-                        interaction_source = Some(big.clone()),
-                        content = || Text("Önceki"),
-                    );
-                    Button(
-                        || {},
-                        modifier = group.animate_width(Modifier, &small).test_tag("küçük"),
-                        interaction_source = Some(small.clone()),
-                        content = || Text("Oynat"),
-                    );
-                    Box(modifier = Modifier.size(64.dp()).test_tag("kutu"));
+                    pressable_item(group, "büyük", "Önceki", &big);
+                    pressable_item(group, "küçük", "Oynat", &small);
+                    group.custom_item(|| Box(modifier = Modifier.size(64.dp()).test_tag("kutu")), |_| {});
                 },
             );
         });
@@ -281,16 +282,20 @@ fn button_group_grows_the_held_button_and_squeezes_its_neighbours() {
     release(&extreme, alone.center());
     extreme.advance_time_by(500);
     let (big0, small0, kutu) = (in_("büyük"), in_("küçük"), in_("kutu"));
-    // M15's deprecated group places its children at the top (the C++'s centered them: 8 dp down in the 64 dp row);
-    // the container 4 dp into its 48 dp of room. 4 dp apart.
+    // The group places its items at the top by default (the C++'s centered them: 8 dp down in the 64 dp row); the
+    // container 4 dp into its 48 dp of room. 4 dp apart.
     assert!(near(small0.top, kutu.top + 4.0, 0.01) && near(small0.left - big0.right, 4.0, 0.01), "{small0:?} {kutu:?}");
     press(&extreme, big0.center());
     extreme.advance_time_by(500);
-    assert!(near(in_("küçük").width(), small0.width() - big0.width() * 0.6, 1.0) && same_rect(in_("kutu"), kutu));
+    // 60% of the first one's width is more than its neighbour's compression limit (1.6: its content padding's end,
+    // 24 dp), so it takes only that (M15 took it all: the label left 0 wide); the box, not an animated item, keeps
+    // its size.
+    assert!(big0.width() * 0.6 > 24.0, "{big0:?}");
+    assert!(near(in_("küçük").width(), small0.width() - 24.0, 1.0) && same_rect(in_("kutu"), kutu));
+    assert!(near(in_("büyük").width(), big0.width() + 24.0, 1.0), "{:?}", in_("büyük"));
+    // (the label, given 24 dp less than its width, wraps: Compose's button keeps its paddings, the C++'s didn't)
     let wrapped = text_bounds(&extreme, "Oynat");
-    // Past its label and its paddings: Compose's button keeps its 24 dp paddings, so nothing is left for the label
-    // (measured 0 wide; the C++'s wrapped it inside), and the button grows taller with the letters' lines.
-    assert!(wrapped.width() == 0.0 && in_("küçük").height() > small0.height(), "{wrapped:?} {:?}", in_("küçük"));
+    assert!(wrapped.width() > 0.0 && in_("küçük").height() > small0.height(), "{wrapped:?} {:?}", in_("küçük"));
 }
 
 fn button_group_puts_what_does_not_fit_into_a_menu() {
@@ -352,7 +357,7 @@ fn button_group_puts_what_does_not_fit_into_a_menu() {
 }
 
 fn connected_button_group_rounds_the_outer_ends_and_the_checked_one() {
-    // The C++'s test: a connected group of toggle buttons in a Row (as M15's connected samples).
+    // The C++'s test: a connected group of toggle buttons in a Row (as M15's connected samples; 1.6's are in a FlowRow).
     let r = Size::new(100.0, 40.0);
     let radii = |shape: &Arc<dyn Shape>, direction: LayoutDirection| -> [f32; 4] {
         match shape.create_outline(r, direction, &Density::new(1.0, 1.0)) {
@@ -445,12 +450,21 @@ fn button_group_weights_share_what_is_left() {
             Box(
                 modifier = Modifier.width(320.dp()),
                 content = || {
-                    ButtonGroupWithoutOverflowIndicator(
+                    ButtonGroup(
+                        overflow_indicator = indicator,
                         modifier = Modifier.test_tag("grup"),
                         content = |group: &ButtonGroupScope| {
-                            Box(modifier = Modifier.size(50.dp()).test_tag("sabit"));
-                            Box(modifier = group.weight(Modifier, 1.0).height(10.dp()).test_tag("bir"));
-                            Box(modifier = group.weight(Modifier, 2.0).height(10.dp()).test_tag("iki"));
+                            group.custom_item(|| Box(modifier = Modifier.size(50.dp()).test_tag("sabit")), |_| {});
+                            let scope = group.clone();
+                            group.custom_item(
+                                move || Box(modifier = scope.weight(Modifier, 1.0).height(10.dp()).test_tag("bir")),
+                                |_| {},
+                            );
+                            let scope = group.clone();
+                            group.custom_item(
+                                move || Box(modifier = scope.weight(Modifier, 2.0).height(10.dp()).test_tag("iki")),
+                                |_| {},
+                            );
                         },
                     );
                 },
@@ -503,12 +517,13 @@ fn button_group_items_align_vertically() {
     assert!(near(bounds(&rule, "uzun").top, 0.0, 0.01));
     assert!(near(bounds(&rule, "orta").top, 17.0, 0.01));
     assert!(near(bounds(&rule, "alt").top, 44.0, 0.01));
-    // the deprecated group: at the top whatever the heights
+    // by default: at the top whatever the heights
     let top = KompozTestRule::new(kompozable_lambda!(|| {
-        ButtonGroupWithoutOverflowIndicator(
-            content = |_: &ButtonGroupScope| {
-                Box(modifier = Modifier.size(64.dp()));
-                Box(modifier = Modifier.size(30.dp()).test_tag("üst"));
+        ButtonGroup(
+            overflow_indicator = indicator,
+            content = |items: &ButtonGroupScope| {
+                items.custom_item(|| Box(modifier = Modifier.size(64.dp())), |_| {});
+                items.custom_item(|| Box(modifier = Modifier.size(30.dp()).test_tag("üst")), |_| {});
             },
         );
     }));
@@ -640,7 +655,7 @@ fn button_group_items_take_weights_and_icons() {
     rule.advance_time_by(500);
 }
 
-// ---- M15's ButtonGroupSamples.kt -------------------------------------------------------------------------------
+// ---- 1.6's ButtonGroupSamples.kt -------------------------------------------------------------------------------
 
 #[kompozable]
 fn ButtonGroupSample() {
@@ -653,6 +668,75 @@ fn ButtonGroupSample() {
         content = move |scope: &ButtonGroupScope| {
             for i in 0..num_buttons {
                 scope.clickable_item(on_click = || {}, label = format!("{i}"));
+            }
+        },
+    );
+}
+
+#[kompozable]
+fn ButtonGroupWithCustomItemSample() {
+    let options = ["Work", "Restaurant", "Home"];
+    let unchecked_icons = [Icons::Outlined::Work(), Icons::Outlined::Restaurant(), Icons::Outlined::Home()];
+    let checked_icons = [Icons::Filled::Work(), Icons::Filled::Restaurant(), Icons::Filled::Home()];
+    let checked = remember_saveable(|| mutable_state_list_of(vec![false, false, false]));
+    let interaction_sources =
+        remember(|| (0..options.len()).map(|_| MutableInteractionSource::new()).collect::<Vec<_>>());
+    ButtonGroup(
+        overflow_indicator = |menu_state: &ButtonGroupMenuState| {
+            ButtonGroupDefaults.OverflowIndicator(menu_state = menu_state);
+        },
+        expanded_ratio = 1.0,
+        content = move |scope: &ButtonGroupScope| {
+            for (index, label) in options.iter().enumerate() {
+                let label = *label;
+                let (group, checked, sources) = (scope.clone(), checked.clone(), interaction_sources.clone());
+                let (unchecked_icons, checked_icons) = (unchecked_icons.clone(), checked_icons.clone());
+                let menu_icons = checked_icons.clone();
+                let menu_source = sources[index].clone();
+                scope.custom_item(
+                    // buttonGroupContent
+                    move || {
+                        let content_padding = ButtonDefaults::ButtonWithIconContentPadding();
+                        let layout_direction = LocalLayoutDirection.current();
+                        let (c, on) = (checked.clone(), checked.get(index).unwrap());
+                        let icon = if on { checked_icons[index].clone() } else { unchecked_icons[index].clone() };
+                        ToggleButton(
+                            checked = on,
+                            on_checked_change = move |it| c.set(index, it),
+                            shapes = match index {
+                                0 => ButtonGroupDefaults.connected_leading_button_shapes(),
+                                i if i == options.len() - 1 => ButtonGroupDefaults.connected_trailing_button_shapes(),
+                                _ => ButtonGroupDefaults.connected_middle_button_shapes(),
+                            },
+                            content_padding = content_padding.clone(),
+                            interaction_source = Some(sources[index].clone()),
+                            modifier = group.animate_width_with_compression_limit(
+                                Modifier,
+                                &sources[index],
+                                content_padding.calculate_end_padding(layout_direction),
+                            ),
+                            content = move || {
+                                VectorIcon(icon.clone(), Some("Localized description".into()));
+                                Spacer(Modifier.size(ToggleButtonDefaults::IconSpacing));
+                                Text(label, soft_wrap = false, max_lines = 1, overflow = TextOverflow::Visible);
+                            },
+                        );
+                    },
+                    // menuContent
+                    move |_: &ButtonGroupMenuState| {
+                        // (the sample's `leadingIcon = { checkedIcons[index] }` gives the icon back without showing
+                        // it: an empty leading slot)
+                        let icons = menu_icons.clone();
+                        DropdownMenuItem(
+                            leading_icon = Some(Rc::new(move || {
+                                let _ = &icons[index];
+                            }) as Rc<dyn Fn()>),
+                            text = move || Text(label),
+                            on_click = || {},
+                            interaction_source = Some(menu_source.clone()),
+                        );
+                    },
+                );
             }
         },
     );
@@ -709,31 +793,6 @@ fn SampleToggle(
 
 #[kompozable]
 fn SingleSelectConnectedButtonGroupSample() {
-    let options = ["Work", "Restaurant", "Coffee"];
-    let selected_index = remember(|| mutable_int_state_of(0));
-    let s = selected_index.clone();
-    Row(
-        modifier = Modifier.padding_hv(horizontal = 8.dp()),
-        horizontal_arrangement = Arrangement::spaced_by(ButtonGroupDefaults::ConnectedSpaceBetween),
-        content = move || {
-            let modifiers = [Modifier.weight(1.0), Modifier.weight(1.5), Modifier.weight(1.0)];
-            for (index, label) in options.iter().enumerate() {
-                let s2 = s.clone();
-                SampleToggle(
-                    index,
-                    label,
-                    s.get() == index as i32,
-                    Rc::new(move |_| s2.set(index as i32)),
-                    modifiers[index].clone().semantics(|c| c.set_role(Role::RadioButton)),
-                    options.len() - 1,
-                );
-            }
-        },
-    );
-}
-
-#[kompozable]
-fn SingleSelectConnectedButtonGroupWithFlowLayoutSample() {
     let options = ["Work", "Restaurant", "Coffee", "Search", "Home"];
     let selected_index = remember(|| mutable_int_state_of(0));
     let s = selected_index.clone();
@@ -759,31 +818,6 @@ fn SingleSelectConnectedButtonGroupWithFlowLayoutSample() {
 
 #[kompozable]
 fn MultiSelectConnectedButtonGroupSample() {
-    let options = ["Work", "Restaurant", "Coffee"];
-    let checked = remember(|| mutable_state_list_of(vec![false, false, false]));
-    let c = checked.clone();
-    Row(
-        modifier = Modifier.padding_hv(horizontal = 8.dp()),
-        horizontal_arrangement = Arrangement::spaced_by(ButtonGroupDefaults::ConnectedSpaceBetween),
-        content = move || {
-            let modifiers = [Modifier.weight(1.0), Modifier.weight(1.5), Modifier.weight(1.0)];
-            for (index, label) in options.iter().enumerate() {
-                let c2 = c.clone();
-                SampleToggle(
-                    index,
-                    label,
-                    c.get(index).unwrap(),
-                    Rc::new(move |it| c2.set(index, it)),
-                    modifiers[index].clone(),
-                    options.len() - 1,
-                );
-            }
-        },
-    );
-}
-
-#[kompozable]
-fn MultiSelectConnectedButtonGroupWithFlowLayoutSample() {
     let options = ["Work", "Restaurant", "Coffee", "Search", "Home"];
     let checked = remember(|| mutable_state_list_of(vec![false, false, false, false, false]));
     let c = checked.clone();
@@ -845,10 +879,10 @@ fn VerticalButtonGroupSample() {
                 ToggleButton(
                     checked = s.get() == index as i32,
                     on_checked_change = move |_| s2.set(index as i32),
-                    shapes = ToggleButtonDefaults.shapes(
-                        shape = shape,
-                        checked_shape =
-                            Arc::new(ButtonGroupDefaults::connected_button_checked_shape()) as Arc<dyn Shape>,
+                    shapes = ToggleButtonShapes::new(
+                        shape,
+                        ToggleButtonDefaults::pressed_shape(),
+                        Arc::new(ButtonGroupDefaults::connected_button_checked_shape()),
                     ),
                     modifier = Modifier.semantics(|c| c.set_role(Role::RadioButton)),
                     content = move || Text(label),
@@ -866,37 +900,52 @@ fn button_group_samples() {
     tap(&rule, rule.on_node_with_content_description("More options").get_unclipped_bounds_in_root().center());
     assert!(drawn(&rule, "9"));
 
-    // SingleSelectConnectedButtonGroupSample: three radio buttons sharing the row 1:1.5:1, the first checked.
+    // ButtonGroupWithCustomItemSample: three connected toggle buttons, each growing by all its width when pressed
+    // (expanded ratio 1) but by no more than its neighbour's compression limit (its 24 dp end padding); in the menu,
+    // menu items of their labels.
+    let rule = KompozTestRule::new(ButtonGroupWithCustomItemSample);
+    rule.wait_for_idle();
+    let toggles = |rule: &KompozTestRule| -> Vec<Rect> {
+        rule.on_all_nodes(has_role(Role::Checkbox)).fetch_semantics_nodes().iter().map(|n| n.bounds_in_root()).collect()
+    };
+    let before = toggles(&rule);
+    assert_eq!(before.len(), 3);
+    rule.main_clock().set_auto_advance(false);
+    press(&rule, before[0].center());
+    rule.advance_time_by(1000);
+    let held = toggles(&rule);
+    assert!(near(held[0].width(), before[0].width() + 24.0, 1.0), "{before:?} {held:?}");
+    assert!(near(held[1].width(), before[1].width() - 24.0, 1.0) && near(held[2].width(), before[2].width(), 0.01));
+    release(&rule, before[0].center());
+    rule.advance_time_by(1000);
+    rule.main_clock().set_auto_advance(true);
+    rule.wait_for_idle();
+    rule.on_all_nodes(is_on().and(has_text("Work", false, false))).assert_count_equals(1);
+    rule.on_node_with_text("Home").perform_click();
+    rule.wait_for_idle();
+    rule.on_all_nodes(is_on()).assert_count_equals(2);
+
+    // SingleSelectConnectedButtonGroupSample: five radio buttons in a flow row; those that don't fit wrap, 2 dp
+    // below; the first checked.
     let rule = KompozTestRule::new(SingleSelectConnectedButtonGroupSample);
     let radios = rule.on_all_nodes(has_role(Role::RadioButton)).fetch_semantics_nodes();
-    assert_eq!(radios.len(), 3);
-    let widths: Vec<f32> = radios.iter().map(|n| n.bounds_in_root().width()).collect();
-    assert!(near(widths[1], widths[0] * 1.5, 1.0) && near(widths[0], widths[2], 1.0), "{widths:?}");
-    rule.on_node_with_text("Coffee").perform_click();
-    rule.wait_for_idle();
-    rule.on_all_nodes(is_on().and(has_text("Coffee", false, false))).assert_count_equals(1);
-    rule.on_all_nodes(is_on()).assert_count_equals(1);
-
-    // The flow row: five that don't fit in one row wrap, 2 dp below.
-    let rule = KompozTestRule::new(SingleSelectConnectedButtonGroupWithFlowLayoutSample);
+    assert_eq!(radios.len(), 5);
     let tops: Vec<f32> = ["Work", "Home"].iter().map(|t| text_bounds(&rule, t).top).collect();
     assert!(tops[1] > tops[0] + 40.0, "{tops:?}");
+    rule.on_all_nodes(is_on().and(has_text("Work", false, false))).assert_count_equals(1);
     rule.on_node_with_text("Home").perform_click();
     rule.wait_for_idle();
     rule.on_all_nodes(is_on().and(has_text("Home", false, false))).assert_count_equals(1);
+    rule.on_all_nodes(is_on()).assert_count_equals(1);
 
-    // Multi select: each toggles on its own.
+    // MultiSelectConnectedButtonGroupSample: each toggles on its own.
     let rule = KompozTestRule::new(MultiSelectConnectedButtonGroupSample);
     rule.on_node_with_text("Work").perform_click();
     rule.on_node_with_text("Coffee").perform_click();
+    rule.on_node_with_text("Search").perform_click();
+    rule.on_node_with_text("Search").perform_click();
     rule.wait_for_idle();
     rule.on_all_nodes(is_on()).assert_count_equals(2);
-    let rule = KompozTestRule::new(MultiSelectConnectedButtonGroupWithFlowLayoutSample);
-    rule.on_node_with_text("Search").perform_click();
-    rule.on_node_with_text("Home").perform_click();
-    rule.on_node_with_text("Home").perform_click();
-    rule.wait_for_idle();
-    rule.on_all_nodes(is_on()).assert_count_equals(1);
 
     // Vertical: one under the other, overlapping by 6 dp; the first checked.
     let rule = KompozTestRule::new(VerticalButtonGroupSample);

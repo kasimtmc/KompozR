@@ -38,6 +38,7 @@ tests!(
     interactive_list_items_pad_and_align_their_parts,
     interactive_list_items_tell_accessibility_what_they_are,
     interactive_list_items_long_click_and_disable,
+    list_items_of_material3_1_6,
     interactive_list_items_follow_hover_focus_and_drag,
     list_item_samples,
     clickable_list_item_samples,
@@ -286,7 +287,8 @@ fn segmented_list_items_round_the_ends_of_their_card() {
         assert!(near(f[0], 16.0, 0.01) && near(f[1], 16.0, 0.01) && near(f[3], 4.0, 0.01), "{f:?}");
         assert!(near(m[0], 4.0, 0.01) && near(m[2], 4.0, 0.01), "{m:?}");
         assert!(near(l[0], 4.0, 0.01) && near(l[3], 16.0, 0.01) && near(l[2], 16.0, 0.01), "{l:?}");
-        assert!(near(radii(&shapes[3].shape)[3], 4.0, 0.01)); // alone: as it is
+        // alone: all four corners the list's container's (1.6; alpha17 left it as it was, 4 dp)
+        assert_eq!(radii(&shapes[3].shape), [16.0, 16.0, 16.0, 16.0]);
         // (only the rest shape changes: the first item pressed takes the pressed shape as it is)
         assert!(*shapes[0].pressed_shape == *shapes[1].pressed_shape);
     }
@@ -312,6 +314,8 @@ fn MaterialTheme_light_surface() -> Color {
 
 // ---- Compose's behaviour -----------------------------------------------------------------------------------------
 
+// (1.6 deprecates the shape, the Elevation and the older names' constructor: still checked)
+#[allow(deprecated)]
 fn list_item_defaults_follow_the_tokens() {
     type Got = (ListItemColors, ListItemColors, ListItemShapes, Arc<dyn Shape>, Color, Color, VerticalAlignment);
     let got: Rc<RefCell<Option<Got>>> = Rc::new(RefCell::new(None));
@@ -416,6 +420,8 @@ fn list_item_defaults_follow_the_tokens() {
     assert_eq!(alignment.align(20, 60), 0);
 }
 
+// (1.6 deprecates the shape, the Elevation and the older names' constructor: still checked)
+#[allow(deprecated)]
 fn list_item_colors_pick_by_state_and_copy_what_is_given() {
     let c = |v: u32| Color::from_argb(0xFF00_0000 | v);
     let colors = ListItemColors::new(
@@ -1328,4 +1334,56 @@ fn segmented_list_item_with_expansion_sample() {
     rule.advance_time_by(1000);
     rule.on_node_with_text("Child 2").assert_is_on();
     assert_eq!(controls_on(&rule), (1, 0));
+}
+
+/// material3 1.6's Expressive items without a click (`ContentListItem`, Kotlin's `ListItem(modifier, …, content)`;
+/// `ContentSegmentedListItem`): no click action and no 48 dp kept for a touch, disabled to accessibility while not
+/// enabled; as tall as their lines want (56, 72, 88 dp, the 10 dp padding inside) — with
+/// `isExpressiveListItemHeightBasedOnTextLinesFixEnabled` off, 56 at least whatever the lines; a clickable item's ripple focus ring is its shape (its click still there).
+fn list_items_of_material3_1_6() {
+    let rule = KompozTestRule::new(kompozable_lambda!(|| {
+        Column(
+            content = || {
+                ContentListItem(modifier = Modifier.test_tag("bir"), content = || Text("Bir satır"));
+                ContentListItem(
+                    modifier = Modifier.test_tag("iki"),
+                    supporting_content = Some(Rc::new(|| Text("Destek")) as Rc<dyn Fn()>),
+                    content = || Text("İki satır"),
+                );
+                ContentListItem(
+                    modifier = Modifier.test_tag("üç"),
+                    overline_content = Some(Rc::new(|| Text("ÜST")) as Rc<dyn Fn()>),
+                    supporting_content = Some(Rc::new(|| Text("Destek")) as Rc<dyn Fn()>),
+                    content = || Text("Üç satır"),
+                );
+                ContentListItem(modifier = Modifier.test_tag("kapalı"), enabled = false, content = || Text("Kapalı"));
+                ContentSegmentedListItem(
+                    ListItemDefaults.segmented_shapes(0, 1),
+                    modifier = Modifier.test_tag("parça"),
+                    content = || Text("Parça"),
+                );
+            },
+        );
+    }));
+    let height = |tag: &str| bounds(&rule, tag).height();
+    assert_eq!([height("bir"), height("iki"), height("üç")], [56.0, 72.0, 88.0]);
+    rule.on_node_with_tag("bir").assert(!kompoz_test::has_click_action());
+    rule.on_node_with_tag("parça").assert(!kompoz_test::has_click_action());
+    rule.on_node_with_tag("kapalı").assert_is_not_enabled();
+    assert!(near(height("parça"), 56.0, 0.01));
+
+    // The fix off: 56 at least, as alpha17 had it (the lines' content and padding only).
+    ComposeMaterial3Flags::set_is_expressive_list_item_height_based_on_text_lines_fix_enabled(false);
+    let rule = KompozTestRule::new(kompozable_lambda!(|| {
+        ContentListItem(
+            modifier = Modifier.test_tag("iki"),
+            supporting_content = Some(Rc::new(|| Text("Destek")) as Rc<dyn Fn()>),
+            content = || Text("İki satır"),
+        );
+    }));
+    let two_lines = bounds(&rule, "iki").height();
+    ComposeMaterial3Flags::set_is_expressive_list_item_height_based_on_text_lines_fix_enabled(true);
+    assert!((56.0..72.0).contains(&two_lines), "{two_lines}");
+
+    // (a precision pointer's 12 dp padding: list_item_defaults.rs's unit test, the pointer's state being the crate's)
 }

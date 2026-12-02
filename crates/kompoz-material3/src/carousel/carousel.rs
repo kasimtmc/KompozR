@@ -16,9 +16,7 @@ use kompoz_foundation::pager::{
     VerticalPager,
 };
 use kompoz_foundation::prelude::*;
-use kompoz_graphics::{
-    Color, Constraints, Density, Dp, LayoutDirection, Offset, Outline, OutlineShape, Rect, Shape, Size,
-};
+use kompoz_graphics::{Color, Constraints, Density, Dp, LayoutDirection, Offset, Outline, OutlineShape, Shape, Size};
 use kompoz_runtime::kt::KtFloat;
 use kompoz_runtime::{MutableState, kompozable, mutable_state_of, named, named_args, remember, remember_keyed};
 use kompoz_ui::Modifier;
@@ -46,19 +44,19 @@ pub type CarouselItemContent = Rc<dyn Fn(&CarouselItemScope, i32)>;
 /// `item_spacing` separates the items; `fling_behavior` (None: [`CarouselDefaults::single_advance_fling_behavior`]
 /// of `state`, Kotlin's default naming it) runs after a drag; `user_scroll_enabled` allows scrolling by gesture and
 /// accessibility; `content_padding` pads the content after it is clipped (before the first item, after the last).
-/// Kotlin: `HorizontalMultiBrowseCarousel(state: CarouselState, preferredItemWidth: Dp, modifier: Modifier = Modifier, itemSpacing: Dp = 0.dp, flingBehavior: TargetedFlingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = state), userScrollEnabled: Boolean = true, minSmallItemWidth: Dp = CarouselDefaults.MinSmallItemSize, maxSmallItemWidth: Dp = CarouselDefaults.MaxSmallItemSize, contentPadding: PaddingValues = PaddingValues(0.dp), content: @Composable CarouselItemScope.(itemIndex: Int) -> Unit)`
+/// Kotlin: `HorizontalMultiBrowseCarousel(state: CarouselState, preferredItemWidth: Dp, modifier: Modifier = Modifier, itemSpacing: Dp = CarouselDefaults.ItemSpacing, flingBehavior: TargetedFlingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = state), userScrollEnabled: Boolean = true, minSmallItemWidth: Dp = CarouselDefaults.MinSmallItemSize, maxSmallItemWidth: Dp = CarouselDefaults.MaxSmallItemSize, contentPadding: PaddingValues = CarouselDefaults.ContentPadding, content: @Composable CarouselItemScope.(itemIndex: Int) -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn HorizontalMultiBrowseCarousel(
     state: CarouselState,
     preferred_item_width: Dp,
     #[default(Modifier)] modifier: Modifier,
-    #[default(Dp(0.0))] item_spacing: Dp,
+    #[default(CarouselDefaults::ItemSpacing)] item_spacing: Dp,
     #[default(None)] fling_behavior: Option<Rc<dyn TargetedFlingBehavior>>,
     #[default(true)] user_scroll_enabled: bool,
     #[default(CarouselDefaults::MinSmallItemSize)] min_small_item_width: Dp,
     #[default(CarouselDefaults::MaxSmallItemSize)] max_small_item_width: Dp,
-    #[default(PaddingValues::all(Dp(0.0)))] content_padding: PaddingValues,
+    #[default(CarouselDefaults::ContentPadding())] content_padding: PaddingValues,
     content: impl Fn(&CarouselItemScope, i32) + 'static,
 ) {
     let fling_behavior = match fling_behavior {
@@ -101,17 +99,17 @@ pub fn HorizontalMultiBrowseCarousel(
 /// `HorizontalUncontainedCarousel`): as many items as fit at that width (at most the carousel's), the last cut-off
 /// item sized so items moving off the edge still move. `fling_behavior` (None: [`CarouselDefaults::no_snap_fling_behavior`])
 /// and the others as [`HorizontalMultiBrowseCarousel`]'s.
-/// Kotlin: `HorizontalUncontainedCarousel(state: CarouselState, itemWidth: Dp, modifier: Modifier = Modifier, itemSpacing: Dp = 0.dp, flingBehavior: TargetedFlingBehavior = CarouselDefaults.noSnapFlingBehavior(), userScrollEnabled: Boolean = true, contentPadding: PaddingValues = PaddingValues(0.dp), content: @Composable CarouselItemScope.(itemIndex: Int) -> Unit)`
+/// Kotlin: `HorizontalUncontainedCarousel(state: CarouselState, itemWidth: Dp, modifier: Modifier = Modifier, itemSpacing: Dp = CarouselDefaults.ItemSpacing, flingBehavior: TargetedFlingBehavior = CarouselDefaults.noSnapFlingBehavior(), userScrollEnabled: Boolean = true, contentPadding: PaddingValues = CarouselDefaults.ContentPadding, content: @Composable CarouselItemScope.(itemIndex: Int) -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn HorizontalUncontainedCarousel(
     state: CarouselState,
     item_width: Dp,
     #[default(Modifier)] modifier: Modifier,
-    #[default(Dp(0.0))] item_spacing: Dp,
+    #[default(CarouselDefaults::ItemSpacing)] item_spacing: Dp,
     #[default(CarouselDefaults.no_snap_fling_behavior())] fling_behavior: Rc<dyn TargetedFlingBehavior>,
     #[default(true)] user_scroll_enabled: bool,
-    #[default(PaddingValues::all(Dp(0.0)))] content_padding: PaddingValues,
+    #[default(CarouselDefaults::ContentPadding())] content_padding: PaddingValues,
     content: impl Fn(&CarouselItemScope, i32) + 'static,
 ) {
     let density = LocalDensity.current();
@@ -136,22 +134,26 @@ pub fn HorizontalUncontainedCarousel(
 }
 
 /// A horizontal carousel centering at least one large item between two small ones (Compose's
-/// `HorizontalCenteredHeroCarousel`). `max_item_width`: [`Dp::Unspecified`] lets one large item fill the viewport
-/// less two small items' room; another width adds large items as space allows (for an aspect ratio of at most 2:1,
-/// the carousel's height × 2). The others as [`HorizontalMultiBrowseCarousel`]'s.
-/// Kotlin: `HorizontalCenteredHeroCarousel(state: CarouselState, modifier: Modifier = Modifier, maxItemWidth: Dp = Dp.Unspecified, itemSpacing: Dp = 0.dp, flingBehavior: TargetedFlingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = state), userScrollEnabled: Boolean = true, minSmallItemWidth: Dp = CarouselDefaults.MinSmallItemSize, maxSmallItemWidth: Dp = CarouselDefaults.MaxSmallItemSize, contentPadding: PaddingValues = PaddingValues(0.dp), content: @Composable CarouselItemScope.(itemIndex: Int) -> Unit)`
+/// `HorizontalCenteredHeroCarousel`): the selected item centered while items sit on both sides of it, the first
+/// aligned to the start and the last to the end at the list's bounds (fewer than three items stay at the start).
+/// `preferred_item_width` (1.6's name of `maxItemWidth`) is the width large items aim for: the arrangement whose
+/// large items land closest to it is picked, the small items sized between `min_small_item_width` and
+/// `max_small_item_width` to fill the rest, so the width may differ; [`Dp::Unspecified`] targets the whole viewport
+/// (one large item beside two small ones), smaller widths fit more large items (for an aspect ratio, the cross size
+/// times a multiplier: `220.dp × 2` for 2:1). The others as [`HorizontalMultiBrowseCarousel`]'s.
+/// Kotlin: `HorizontalCenteredHeroCarousel(state: CarouselState, modifier: Modifier = Modifier, preferredItemWidth: Dp = Dp.Unspecified, itemSpacing: Dp = CarouselDefaults.ItemSpacing, flingBehavior: TargetedFlingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = state), userScrollEnabled: Boolean = true, minSmallItemWidth: Dp = CarouselDefaults.MinSmallItemSize, maxSmallItemWidth: Dp = CarouselDefaults.MaxSmallItemSize, contentPadding: PaddingValues = CarouselDefaults.ContentPadding, content: @Composable CarouselItemScope.(itemIndex: Int) -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn HorizontalCenteredHeroCarousel(
     state: CarouselState,
     #[default(Modifier)] modifier: Modifier,
-    #[default(Dp::Unspecified)] max_item_width: Dp,
-    #[default(Dp(0.0))] item_spacing: Dp,
+    #[default(Dp::Unspecified)] preferred_item_width: Dp,
+    #[default(CarouselDefaults::ItemSpacing)] item_spacing: Dp,
     #[default(None)] fling_behavior: Option<Rc<dyn TargetedFlingBehavior>>,
     #[default(true)] user_scroll_enabled: bool,
     #[default(CarouselDefaults::MinSmallItemSize)] min_small_item_width: Dp,
     #[default(CarouselDefaults::MaxSmallItemSize)] max_small_item_width: Dp,
-    #[default(PaddingValues::all(Dp(0.0)))] content_padding: PaddingValues,
+    #[default(CarouselDefaults::ContentPadding())] content_padding: PaddingValues,
     content: impl Fn(&CarouselItemScope, i32) + 'static,
 ) {
     let fling_behavior = match fling_behavior {
@@ -160,14 +162,14 @@ pub fn HorizontalCenteredHeroCarousel(
     };
     let density = LocalDensity.current();
     // (Dp's NaN Unspecified compared by its bits: Kotlin's Dp is equal to itself)
-    let keys = (density, max_item_width.0.to_bits(), state.clone(), min_small_item_width, max_small_item_width);
+    let keys = (density, preferred_item_width.0.to_bits(), state.clone(), min_small_item_width, max_small_item_width);
     let s = state.clone();
     let keyline_list: KeylineListFn = remember_keyed(keys, move || {
         Rc::new(move |available_space: f32, item_spacing_px: f32| {
             hero_keyline_list(
                 &density,
                 available_space,
-                if max_item_width.is_specified() { Some(density.to_px(max_item_width)) } else { None },
+                if preferred_item_width.is_specified() { Some(density.to_px(preferred_item_width)) } else { None },
                 item_spacing_px,
                 s.pager_state().page_count_state.get()(),
                 true,
@@ -210,7 +212,7 @@ pub(crate) fn Carousel(
     content_padding: PaddingValues,
     max_non_focal_visible_item_count: i32,
     #[default(Modifier)] modifier: Modifier,
-    #[default(Dp(0.0))] item_spacing: Dp,
+    #[default(CarouselDefaults::ItemSpacing)] item_spacing: Dp,
     #[default(None)] fling_behavior: Option<Rc<dyn TargetedFlingBehavior>>,
     #[default(true)] user_scroll_enabled: bool,
     content: CarouselItemContent,
@@ -253,6 +255,8 @@ pub(crate) fn Carousel(
                     Rc::new(move || page_size.strategy()),
                     carousel_item_info,
                     clip_shape,
+                    // (1.6: the pager's orientation as given, not read of its layout info at each measure)
+                    orientation == Orientation::Vertical,
                 ),
                 content = move || content(&scope, page),
             );
@@ -381,11 +385,12 @@ impl PageSizeCalculator for CarouselPageSize {
 /// Masks and moves a carousel item as it moves along the carousel (Compose's internal `Modifier.carouselItem`).
 trait CarouselItemModifier {
     /// The item at `index`: measured at the strategy's item size along the main axis (nothing shown without a
-    /// valid strategy), the current item in front and the others behind the lower ones, and in its layer: the
-    /// keylines for the scroll offset, the keyline interpolated at the item's center giving its mask (written to
-    /// `carousel_item_draw_info`, clipped to by `clip_shape`, a rect of the mask's bounds — corners and the like are
-    /// the content's, by [`CarouselItemScope::mask_clip`] and [`CarouselItemScope::mask_border`]) and its
-    /// translation pinning the masked items' edges together.
+    /// valid strategy), in front the nearer it is to the current item; as it is placed, the keylines for the scroll
+    /// offset and the keyline interpolated at the item's center give its mask (written to `carousel_item_draw_info`,
+    /// clipped to by `clip_shape`, a rect of the mask's bounds — corners and the like are the content's, by
+    /// [`CarouselItemScope::mask_clip`] and [`CarouselItemScope::mask_border`]) and its translation pinning the
+    /// masked items' edges together, which its layer takes.
+    #[allow(clippy::too_many_arguments)]
     fn carousel_item(
         self,
         index: i32,
@@ -393,6 +398,7 @@ trait CarouselItemModifier {
         strategy: Rc<dyn Fn() -> Arc<Strategy>>,
         carousel_item_draw_info: CarouselItemDrawInfo,
         clip_shape: Arc<dyn Shape>,
+        is_vertical: bool,
     ) -> Modifier;
 }
 
@@ -404,6 +410,7 @@ impl CarouselItemModifier for Modifier {
         strategy: Rc<dyn Fn() -> Arc<Strategy>>,
         carousel_item_draw_info: CarouselItemDrawInfo,
         clip_shape: Arc<dyn Shape>,
+        is_vertical: bool,
     ) -> Modifier {
         self.layout(move |scope, measurable, constraints| {
             let strategy_result = strategy();
@@ -413,7 +420,6 @@ impl CarouselItemModifier for Modifier {
             }
 
             let pager = state.pager_state().pager_state.clone();
-            let is_vertical = pager.layout_info().orientation() == Orientation::Vertical;
             let is_rtl = scope.layout_direction() == LayoutDirection::Rtl;
 
             // The item takes the strategy's item size along its main axis.
@@ -433,23 +439,17 @@ impl CarouselItemModifier for Modifier {
             };
 
             let placeable = measurable.measure(item_constraints);
-            // The current item in front; the others in reverse order of placement (higher indices behind lower ones).
-            let item_z_index = if index == pager.current_page() {
-                1.0
-            } else if index == 0 {
-                0.0
-            } else {
-                1.0 / index as f32
-            };
-
+            // (1.6) In front the nearer the current item: the current one at 1, its neighbours at ½, then ⅓…
+            let distance = (index - pager.current_page()).abs();
+            let item_z_index = 1.0 / (1 + distance) as f32;
             let (width, height) = (placeable.width(), placeable.height());
             let state = state.clone();
             let info = carousel_item_draw_info.clone();
             let clip_shape = clip_shape.clone();
             named_args!(scope.layout(width, height, move |p| {
-                let state = state.clone();
-                let strategy_result = strategy_result.clone();
-                let info = info.clone();
+                // (1.6: the keylines and the mask worked out as the item is placed, the layer taking the result)
+                let (should_clip, translation) =
+                    place_item(index, &state, &strategy_result, &info, width as f32, height as f32, is_vertical);
                 let clip_shape = clip_shape.clone();
                 named_args!(p.place_with_layer(
                     &placeable,
@@ -457,16 +457,13 @@ impl CarouselItemModifier for Modifier {
                     0,
                     z_index = item_z_index,
                     layer_block = move |layer: &mut GraphicsLayerScope| {
-                        update_item_layer(
-                            layer,
-                            index,
-                            &state,
-                            &strategy_result,
-                            &info,
-                            &clip_shape,
-                            is_vertical,
-                            is_rtl,
-                        );
+                        layer.clip = should_clip;
+                        layer.shape = clip_shape.clone();
+                        if is_vertical {
+                            layer.translation_y = translation;
+                        } else {
+                            layer.translation_x = if is_rtl { -translation } else { translation };
+                        }
                     }
                 ));
             }))
@@ -474,24 +471,21 @@ impl CarouselItemModifier for Modifier {
     }
 }
 
-/// The item's layer block of [`CarouselItemModifier::carousel_item`].
-#[allow(clippy::too_many_arguments)]
-fn update_item_layer(
-    layer: &mut GraphicsLayerScope,
+/// What [`CarouselItemModifier::carousel_item`] works out as the item `width` × `height` is placed: the keylines
+/// for the scroll offset, the keyline interpolated at the item's center giving its mask (written to the draw info)
+/// and its translation. Whether it is clipped (its mask isn't its whole size) and the translation.
+fn place_item(
     index: i32,
     state: &CarouselState,
     strategy_result: &Strategy,
     carousel_item_draw_info: &CarouselItemDrawInfo,
-    clip_shape: &Arc<dyn Shape>,
+    width: f32,
+    height: f32,
     is_vertical: bool,
-    is_rtl: bool,
-) {
-    let size = layer.size();
+) -> (bool, f32) {
     let scroll_offset = calculate_current_scroll_offset(state, strategy_result);
     let max_scroll_offset = calculate_max_scroll_offset(state, strategy_result);
-    // (Compose's TODO: work keylines out fewer times)
     let keylines = strategy_result.get_keyline_list_for_scroll_offset(scroll_offset, max_scroll_offset, false);
-    let rounded_keylines = strategy_result.get_keyline_list_for_scroll_offset(scroll_offset, max_scroll_offset, true);
 
     // The center of the item at this index.
     let item_size_with_spacing = strategy_result.item_main_axis_size() + strategy_result.item_spacing;
@@ -505,31 +499,24 @@ fn update_item_layer(
     let interpolated_keyline = lerp_keyline(&keyline_before, &keyline_after, progress);
     let is_out_of_keyline_bounds = keyline_before == keyline_after;
 
-    let center_x = if is_vertical { size.height / 2.0 } else { strategy_result.item_main_axis_size() / 2.0 };
-    let center_y = if is_vertical { strategy_result.item_main_axis_size() / 2.0 } else { size.height / 2.0 };
-    let half_mask_width = if is_vertical { size.width / 2.0 } else { interpolated_keyline.size / 2.0 };
-    let half_mask_height = if is_vertical { interpolated_keyline.size / 2.0 } else { size.height / 2.0 };
-    let mask_rect = Rect::new(
-        center_x - half_mask_width,
-        center_y - half_mask_height,
-        center_x + half_mask_width,
-        center_y + half_mask_height,
-    );
+    let center_x = if is_vertical { width / 2.0 } else { strategy_result.item_main_axis_size() / 2.0 };
+    let center_y = if is_vertical { strategy_result.item_main_axis_size() / 2.0 } else { height / 2.0 };
+    let half_mask_width = if is_vertical { width / 2.0 } else { interpolated_keyline.size / 2.0 };
+    let half_mask_height = if is_vertical { interpolated_keyline.size / 2.0 } else { height / 2.0 };
+    let mask_left = center_x - half_mask_width;
+    let mask_top = center_y - half_mask_height;
+    let mask_right = center_x + half_mask_width;
+    let mask_bottom = center_y + half_mask_height;
 
-    // The item's draw info.
+    // The item's draw info (1.6: its least and most sizes the strategy's, of all its keylines).
     carousel_item_draw_info.size_state.set(interpolated_keyline.size);
-    let min_size = rounded_keylines
-        .iter()
-        .min_by(|a, b| a.size.total_cmp(&b.size))
-        .expect("Collection contains no element matching the predicate.")
-        .size;
-    carousel_item_draw_info.min_size_state.set(min_size);
-    carousel_item_draw_info.max_size_state.set(rounded_keylines.first_focal().size);
-    carousel_item_draw_info.mask_rect_state.set(mask_rect);
-
-    // Clip the item.
-    layer.clip = mask_rect != Rect::new(0.0, 0.0, size.width, size.height);
-    layer.shape = clip_shape.clone();
+    carousel_item_draw_info.min_size_state.set(strategy_result.min_item_size);
+    carousel_item_draw_info.max_size_state.set(strategy_result.max_item_size);
+    carousel_item_draw_info.mask_left_state.set(mask_left);
+    carousel_item_draw_info.mask_top_state.set(mask_top);
+    carousel_item_draw_info.mask_right_state.set(mask_right);
+    carousel_item_draw_info.mask_bottom_state.set(mask_bottom);
+    let should_clip = mask_left != 0.0 || mask_top != 0.0 || mask_right != width || mask_bottom != height;
 
     // Clipped items leave space between them: translated to pin their edges together.
     let mut translation = interpolated_keyline.offset - unadjusted_center;
@@ -539,11 +526,7 @@ fn update_item_layer(
             (unadjusted_center - interpolated_keyline.unadjusted_offset) / interpolated_keyline.size;
         translation += out_of_bounds_offset;
     }
-    if is_vertical {
-        layer.translation_y = translation;
-    } else {
-        layer.translation_x = if is_rtl { -translation } else { translation };
-    }
+    (should_clip, translation)
 }
 
 /// Draws the keylines over a carousel, to debug it (Compose's private `Modifier.drawDebugLines`; unused, as
@@ -630,6 +613,13 @@ impl CarouselDefaults {
     pub const MinSmallItemSize: Dp = Dp(40.0);
     /// The most a strategy may make small items (Compose's `MaxSmallItemSize`).
     pub const MaxSmallItemSize: Dp = Dp(56.0);
+    /// The default space separating a carousel's items: none (Compose 1.6's `ItemSpacing`).
+    pub const ItemSpacing: Dp = Dp(0.0);
+
+    /// The default padding around a carousel's content: none (Compose 1.6's `ContentPadding`).
+    pub fn ContentPadding() -> PaddingValues {
+        PaddingValues::all(Dp(0.0))
+    }
     /// The anchors' size, the keylines off the ends (Compose's internal `AnchorSize`).
     pub(crate) const AnchorSize: Dp = Dp(10.0);
     /// The part of a large item over which a medium one is too like it (Compose's internal

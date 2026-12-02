@@ -127,7 +127,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
 }
 
 /// An element's text with its children's (`<xliff:g …>%1$d</xliff:g>` kept as its text).
-fn flatten(e: &Element) -> String {
+pub(crate) fn flatten(e: &Element) -> String {
     e.children
         .iter()
         .map(|n| match n {
@@ -139,7 +139,7 @@ fn flatten(e: &Element) -> String {
 
 /// An Android resource text as it reads (aapt's rules): the parts in double quotes taken as they are, `\'`, `\"`,
 /// `\\`, `\n`, `\t`, `\@`, `\?` unescaped, whitespace outside quotes collapsed.
-fn unquote(raw: &str) -> String {
+pub(crate) fn unquote(raw: &str) -> String {
     let mut out = String::new();
     let mut quoted = false;
     let mut chars = raw.chars().peekable();

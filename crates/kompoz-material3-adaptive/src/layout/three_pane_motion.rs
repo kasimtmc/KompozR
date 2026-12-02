@@ -1,6 +1,6 @@
-//! A three-pane scaffold's motions, as Compose's adaptive-layout ThreePaneMotion.kt (1.2.0): [`ThreePaneMotion`]
-//! (each pane's motion), how they follow the scaffold state's change (`calculate_three_pane_motion`), and the
-//! scaffold's motion data provider.
+//! A three-pane scaffold's motions, as Compose's adaptive-layout ThreePaneMotion.kt (1.4.0-alpha03):
+//! [`ThreePaneMotion`] (each pane's motion), how they follow the scaffold state's change
+//! (`calculate_three_pane_motion`), and the scaffold's motion data provider.
 
 use super::pane_motion::{PaneMotion, PaneMotionData, PaneScaffoldMotionDataProvider, calculate_pane_motion};
 use super::pane_scaffold_role::ThreePaneScaffoldRole;

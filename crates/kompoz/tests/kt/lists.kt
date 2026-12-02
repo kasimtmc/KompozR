@@ -1,5 +1,6 @@
-// Material's list items as Compose's samples write them (material3 1.5's ListSamples), and the rest of their API as a
-// Compose user writes it (ListItemDefaults' colors, shapes, elevation, padding, gap and alignment, ListItemColors'
+// Material's list items as Compose's samples write them (material3 1.5's ListSamples, the classic ListItem 1.6
+// deprecates; 1.6's StandardListItems and SegmentedListItems, the Expressive items without a click), and the rest of
+// their API as a Compose user writes it (ListItemDefaults' colors, shapes, elevation, padding, gap and alignment, ListItemColors'
 // properties and state functions, the segmented items).
 
 @Composable
@@ -373,5 +374,87 @@ fun ListItemForms(log: (String) -> Unit) {
             }
         }
         SegmentedListItem(onClick = { log("tek") }, shapes = ListItemDefaults.segmentedShapes(0, 1)) { Text("Tek") }
+    }
+}
+
+@Composable
+fun StandardListItems() {
+    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        HorizontalDivider()
+
+        ListItem(
+            leadingContent = { Icon(Icons.Filled.Favorite, contentDescription = null) },
+            content = { Text("One line list item") },
+        )
+
+        HorizontalDivider()
+
+        ListItem(
+            leadingContent = { Icon(Icons.Filled.Favorite, contentDescription = null) },
+            supportingContent = { Text("Supporting text") },
+            content = { Text("Two line list item") },
+        )
+
+        HorizontalDivider()
+
+        ListItem(
+            leadingContent = { Icon(Icons.Filled.Favorite, contentDescription = null) },
+            overlineContent = { Text("Overline text") },
+            supportingContent = { Text("Supporting text") },
+            content = { Text("Three line list item") },
+        )
+
+        HorizontalDivider()
+
+        ListItem(
+            leadingContent = { Icon(Icons.Filled.Favorite, contentDescription = null) },
+            supportingContent = { Text("Supporting text\nthat is multiple lines") },
+            content = { Text("Another three line list item") },
+        )
+
+        HorizontalDivider()
+    }
+}
+
+@Composable
+fun SegmentedListItems() {
+    val count = 4
+    val colors =
+        ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    ) {
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(index = 0, count = count),
+            colors = colors,
+            leadingContent = { Icon(Icons.Filled.Favorite, contentDescription = null) },
+            content = { Text("One line list item") },
+        )
+
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(index = 1, count = count),
+            colors = colors,
+            leadingContent = { Icon(Icons.Filled.Favorite, contentDescription = null) },
+            supportingContent = { Text("Supporting text") },
+            content = { Text("Two line list item") },
+        )
+
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(index = 2, count = count),
+            colors = colors,
+            leadingContent = { Icon(Icons.Filled.Favorite, contentDescription = null) },
+            overlineContent = { Text("Overline text") },
+            supportingContent = { Text("Supporting text") },
+            content = { Text("Three line list item") },
+        )
+
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(index = 3, count = count),
+            colors = colors,
+            leadingContent = { Icon(Icons.Filled.Favorite, contentDescription = null) },
+            supportingContent = { Text("Supporting text\nthat is multiple lines") },
+            content = { Text("Another three line list item") },
+        )
     }
 }

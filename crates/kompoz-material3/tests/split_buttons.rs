@@ -29,7 +29,7 @@ use std::sync::Arc;
 
 tests!(
     split_button_rounds_its_menu_button_when_checked_and_turns_the_arrow,
-    split_button_layout_measures_the_leading_button_first,
+    split_button_layout_measures_the_trailing_button_first,
     split_button_kinds_take_their_buttons_colors,
     split_button_defaults_follow_the_tokens,
     split_button_shapes_paddings_and_icons_for_each_size,
@@ -205,9 +205,10 @@ fn split_button_rounds_its_menu_button_when_checked_and_turns_the_arrow() {
     assert!(!open.get() && same_corners(c, corners(4.0, 20.0, 20.0, 4.0)) && trail.right < lead.left, "{c:?}");
 }
 
-fn split_button_layout_measures_the_leading_button_first() {
-    // Compose's measure policy: the leading button unconstrained below, the trailing one what is left of the width
-    // and exactly the leading one's height, `spacing` apart; the layout keeps 48 dp of room to touch (its buttons
+fn split_button_layout_measures_the_trailing_button_first() {
+    // Compose 1.6's measure policy: both buttons the taller one's height by their intrinsic heights (the trailing
+    // one's at its intrinsic width, the leading one's in the width that leaves), the trailing button measured first
+    // (it has priority for the width), the leading one in what is left, `spacing` apart; the layout keeps 48 dp of room to touch (its buttons
     // none of their own).
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
@@ -251,9 +252,12 @@ fn split_button_layout_measures_the_leading_button_first() {
     // (86 wide, 48 of room to touch: the pair centered in it)
     assert!(near(l.width(), 86.0, 0.01) && near(l.height(), 48.0, 0.01), "{l:?}");
     assert!(near(a.top - l.top, 9.0, 0.01), "{a:?} {l:?}");
-    // (squeezed: what is left after 70 + 2)
-    let (c, d) = (bounds(&rule, "c"), bounds(&rule, "d"));
-    assert!(near(d.width(), 28.0, 0.01) && near(d.height(), 50.0, 0.01) && near(d.left - c.right, 2.0, 0.01));
+    // (the trailing button first: filling the width it takes all 100, the leading one left none — alpha17 measured
+    // the leading one first and squeezed the trailing one into the 28 after 70 + 2; both the leading one's 50 tall)
+    let (c, d, n) = (bounds(&rule, "c"), bounds(&rule, "d"), bounds(&rule, "dar"));
+    assert!(near(d.width(), 100.0, 0.01) && near(d.height(), 50.0, 0.01), "{d:?}");
+    assert!(near(c.width(), 0.0, 0.01) && near(d.left - c.right, 2.0, 0.01), "{c:?} {d:?}");
+    assert!(near(n.width(), 100.0, 0.01), "{n:?}");
     // The buttons: the leading one at least 48 wide (16 + 10 + 12 = 38 otherwise), the trailing one 48 (13 + 10 +
     // 13 = 36 otherwise), both 40 tall.
     let (front, back) = (bounds(&rule, "ön"), bounds(&rule, "arka"));
@@ -719,10 +723,17 @@ fn split_button_samples() {
         rule.on_node_with_text(item).assert_exists();
     }
     rule.on_node_with_tag("menülü").assert_is_on();
-    for (tag, height) in [("xs", 32.0), ("m", 56.0), ("l", 96.0), ("xl", 136.0)] {
+    // (1.6's layout gives both buttons the taller one's intrinsic height: the extra small leading button's row keeps
+    // the small one's 40 dp minimum, so it is 40 tall; the trailing one, inside the TooltipBox's box, which doesn't
+    // pass the minimum on, stays its own 32 at the top of that box — its default alignment —, as in Compose)
+    for (tag, lead_height, height) in [("xs", 40.0, 32.0), ("m", 56.0, 56.0), ("l", 96.0, 96.0), ("xl", 136.0, 136.0)] {
         let lead = bounds(&rule, &format!("{tag}-ön"));
         let trail = bounds(&rule, tag);
-        assert!(near(lead.height(), height, 0.01) && near(trail.height(), height, 0.01), "{tag}: {lead:?} {trail:?}");
+        assert!(
+            near(lead.height(), lead_height, 0.01) && near(trail.height(), height, 0.01),
+            "{tag}: {lead:?} {trail:?}"
+        );
+        assert!(near(lead.top, trail.top, 0.5), "{tag}: {lead:?} {trail:?}");
         rule.on_node_with_tag(tag).assert_is_off();
     }
 }

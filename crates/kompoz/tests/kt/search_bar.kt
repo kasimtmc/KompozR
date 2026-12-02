@@ -42,9 +42,10 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberContainedSearchBarState
+import androidx.compose.material3.rememberSearchBarScrollState
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.rememberWithGapSearchBarState
+import androidx.compose.material3.rememberSearchBarWithGapState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -153,7 +154,7 @@ fun FullScreenSearchBarScaffoldSample() {
 @Composable
 fun DockedSearchBarScaffoldSample() {
     val textFieldState = rememberTextFieldState()
-    val searchBarState = rememberWithGapSearchBarState()
+    val searchBarState = rememberSearchBarWithGapState()
     val scope = rememberCoroutineScope()
     val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
     val appBarWithSearchColors = SearchBarDefaults.appBarWithSearchColors()
@@ -211,7 +212,7 @@ private fun SampleSearchResults(onResultClick: (String) -> Unit, modifier: Modif
         repeat(10) { idx ->
             val resultText = "Suggestion $idx"
             ListItem(
-                headlineContent = { Text(resultText) },
+                content = { Text(resultText) },
                 supportingContent = { Text("Additional info") },
                 leadingContent = { Icon(Icons.Filled.Star, contentDescription = null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -322,7 +323,7 @@ fun SearchBarsByName(form: Int, seen: (String) -> Unit) {
         animationSpecForCollapse = snap(),
     )
     val contained = rememberContainedSearchBarState(initialValue = SearchBarValue.Collapsed)
-    val withGap = rememberWithGapSearchBarState(initialValue = SearchBarValue.Collapsed)
+    val withGap = rememberSearchBarWithGapState(initialValue = SearchBarValue.Collapsed)
     var expanded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     val behavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
@@ -334,6 +335,9 @@ fun SearchBarsByName(form: Int, seen: (String) -> Unit) {
         flingAnimationSpec = rememberSplineBasedDecay(),
         reverseLayout = false,
     )
+    // (1.6: the behavior of a scroll state, its offsets apart from it)
+    val scrollState = rememberSearchBarScrollState(initialScrollOffsetLimit = -100f, initialScrollOffset = -20f)
+    val stateBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(scrollState = scrollState, canScroll = { true })
     val colors = SearchBarDefaults.colors(
         containerColor = Color.Red,
         dividerColor = Color.Blue,
@@ -384,7 +388,8 @@ fun SearchBarsByName(form: Int, seen: (String) -> Unit) {
     val fullScreenInsets = SearchBarDefaults.fullScreenWindowInsets
     seen("insets ${insets.getTop(LocalDensity.current)} ${fullScreenInsets.getTop(LocalDensity.current)}")
     seen("state ${state.currentValue} ${state.targetValue} ${state.progress} ${state.isAnimating} ${withGap.currentValue}")
-    seen("behavior ${behavior.scrollOffset} ${behavior.contentOffset}")
+    seen("behavior ${behavior.scrollState.scrollOffset} ${behavior.scrollState.contentOffset}")
+    seen("scroll state ${stateBehavior.scrollState == scrollState} ${scrollState.scrollOffsetLimit} ${scrollState.scrollOffset}")
     val spec: AnimationSpec<Float> = snap()
     val saved = rememberSaveable(
         saver = SearchBarState.Saver(

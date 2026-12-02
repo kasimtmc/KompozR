@@ -43,6 +43,7 @@ tests!(
     swipe_to_dismiss_list_items_sample,
     // (pull to refresh)
     pull_to_refresh_refreshes_past_the_threshold,
+    pull_to_refresh_of_material3_1_6_hides_only_without_a_refresh,
     pull_to_refresh_goes_back_in_before_the_list_scrolls,
     pull_to_refresh_modifier_slows_past_the_threshold_and_can_be_turned_off,
     pull_to_refresh_box_can_be_turned_off,
@@ -692,6 +693,92 @@ fn pull_to_refresh_refreshes_past_the_threshold() {
     slow_drag20(&rule, at(200.0, 200.0), at(200.0, 350.0));
     rule.wait_for_idle();
     assert!(list.first_visible_item_index() < index && fraction() == 0.0 && refreshes.get() == 1);
+}
+
+/// A state that counts its hiding animations, the rest the default state's (a custom PullToRefreshState, which
+/// need not let `animate_to_threshold` interrupt `animate_to_hidden`).
+struct CountingState {
+    inner: Rc<dyn PullToRefreshState>,
+    hides: Rc<Cell<u32>>,
+}
+
+impl PullToRefreshState for CountingState {
+    fn distance_fraction(&self) -> f32 {
+        self.inner.distance_fraction()
+    }
+    fn is_animating(&self) -> bool {
+        self.inner.is_animating()
+    }
+    fn animate_to_threshold(&self) -> LocalFuture<'static, ()> {
+        self.inner.animate_to_threshold()
+    }
+    fn animate_to_hidden(&self) -> LocalFuture<'static, ()> {
+        self.hides.set(self.hides.get() + 1);
+        self.inner.animate_to_hidden()
+    }
+    fn snap_to(&self, target_value: f32) -> LocalFuture<'static, ()> {
+        self.inner.snap_to(target_value)
+    }
+}
+
+/// 1.6's onRelease: a refresh's `on_refresh` is waited a frame for (an `isRefreshing` it sets at once is applied
+/// first), and the indicator is hidden only if no refresh is shown then — alpha17 started hiding it beside the
+/// animation to the threshold. A pull short of the threshold still hides it. The pulled loading indicator gives
+/// the pull as its progress, nothing while it isn't pulled.
+fn pull_to_refresh_of_material3_1_6_hides_only_without_a_refresh() {
+    let refreshing = mutable_state_of(false);
+    let hides = Rc::new(Cell::new(0));
+    let state: Rc<dyn PullToRefreshState> =
+        Rc::new(CountingState { inner: PullToRefreshState(), hides: hides.clone() });
+    let list = LazyListState::new(0, 0);
+    let rule = {
+        let (refreshing, state, list) = (refreshing.clone(), state.clone(), list.clone());
+        KompozTestRule::with_viewport(
+            kompozable_lambda!(move || {
+                let r = refreshing.clone();
+                let (state, list, now) = (state.clone(), list.clone(), refreshing.get());
+                let indicator_state = state.clone();
+                PullToRefreshBox(
+                    now,
+                    move || r.set(true),
+                    modifier = Modifier.fill_max_size(),
+                    state = state.clone(),
+                    indicator = Some(Rc::new(move || {
+                        PullToRefreshDefaults.LoadingIndicator(
+                            indicator_state.clone(),
+                            now,
+                            modifier = Modifier.test_tag("yükleme"),
+                        );
+                    }) as Rc<dyn Fn()>),
+                    content = move || Rows(Some(list.clone()), "list".to_string()),
+                );
+            }),
+            IntSize::new(400, 800),
+        )
+    };
+    let progress = || {
+        rule.all_nodes(true).iter().find_map(|n| {
+            n.config()
+                .get(SemanticsProperties::ProgressBarRangeInfo)
+                .filter(|it| *it != ProgressBarRangeInfo::Indeterminate)
+                .map(|it| it.current)
+        })
+    };
+    // Not pulled: no progress given.
+    assert_eq!(progress(), None);
+    // Pulled short of the threshold and held: its fraction as the progress; let go, hidden.
+    pull_to(&rule, at(200.0, 100.0), at(200.0, 200.0));
+    let pulled = progress().expect("a pulled indicator's progress");
+    assert!(pulled > 0.0 && pulled < 1.0, "{pulled}");
+    let_go(&rule, at(200.0, 200.0));
+    assert_eq!(hides.get(), 1);
+    assert_eq!(state.distance_fraction(), 0.0);
+    // Past it: on_refresh sets refreshing at once; the indicator goes to the threshold, never hidden.
+    slow_drag20(&rule, at(200.0, 100.0), at(200.0, 400.0));
+    rule.wait_for_idle();
+    assert!(refreshing.peek());
+    assert_eq!(hides.get(), 1, "a refresh shown is not hidden");
+    assert!((state.distance_fraction() - 1.0).abs() < 0.001, "{}", state.distance_fraction());
 }
 
 fn pull_to_refresh_goes_back_in_before_the_list_scrolls() {

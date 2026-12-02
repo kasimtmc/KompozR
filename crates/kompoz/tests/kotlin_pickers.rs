@@ -546,7 +546,7 @@ fn kt_check_vibrant_time_picker_scroll_sample(rule: KompozTestRule) {
     rule.on_node_with_content_description("Switch to text input mode").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_content_description("for hour").assert_exists();
-    rule.on_node_with_content_description("Switch to scroll mode for the time input.").perform_click();
+    rule.on_node_with_content_description("Switch to scroll mode").perform_click();
     rule.wait_for_idle();
     hours().request_focus();
     rule.wait_for_idle();
@@ -565,7 +565,7 @@ fn kt_check_uncontained_time_picker_sample(rule: KompozTestRule) {
     rule.on_node_with_content_description("Switch to text input mode").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_content_description("for hour").assert_exists();
-    rule.on_node_with_content_description("Switch to scroll mode for the time input.").perform_click();
+    rule.on_node_with_content_description("Switch to scroll mode").perform_click();
     rule.wait_for_idle();
     assert_eq!(
         kt_state_description(rule.on_node_with_content_description("Select hour")).as_deref(),

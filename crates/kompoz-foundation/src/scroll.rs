@@ -236,6 +236,10 @@ impl ScrollableState for ScrollState {
 /// What a scrollbar shows of it (Compose's ScrollState `scrollIndicatorState`): its offset from the end it
 /// starts at.
 impl ScrollIndicatorState for ScrollState {
+    fn indicator_eq(&self, other: &dyn std::any::Any) -> bool {
+        // (the same scrollable's: Compose hands its one object out)
+        other.downcast_ref::<ScrollState>().is_some_and(|o| o == self)
+    }
     fn scroll_offset(&self) -> i32 {
         if self.inner.reverse_scrolling.get() { self.max_value() - self.value() } else { self.value() }
     }

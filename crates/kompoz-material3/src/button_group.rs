@@ -1,18 +1,14 @@
-//! Material Expressive's button groups, as Compose's ButtonGroup.kt: a row of buttons that grows the one pressed
-//! and squeezes its neighbours ([`ButtonGroup`], its items put into an overflow menu when they don't all fit, and the
-//! deprecated [`ButtonGroupWithoutOverflowIndicator`], whose content is composed as written), what the content says
-//! to the group ([`ButtonGroupScope`]: a child's weight, the interaction source it grows with, its vertical
+//! Material Expressive's button groups, as Compose's ButtonGroup.kt (material3 1.6): a row of buttons that grows the
+//! one pressed and squeezes its neighbours, no further than their compression limits ([`ButtonGroup`], its items put
+//! into an overflow menu when they don't all fit), what the content says to the group ([`ButtonGroupScope`]: a
+//! child's weight, the interaction source it grows with and how far it may squeeze its neighbours, its vertical
 //! alignment, the items of the group), the state of the overflow menu ([`ButtonGroupMenuState`]) and the defaults
 //! ([`ButtonGroupDefaults`]: the spacing, the ratio a pressed button grows by, the overflow indicator and the shapes
-//! of a connected group's buttons).
+//! of a connected group's buttons). 1.6 removed the deprecated overload without an overflow indicator (and its
+//! policy), and the scope's hidden `weight(weight, fill)`.
 //!
-//! Compose's two overloads Kotlin source can call are two composables here: `ButtonGroup(overflowIndicator, …)` is
-//! [`ButtonGroup`], the deprecated `ButtonGroup(modifier, expandedRatio, horizontalArrangement, content)`
-//! [`ButtonGroupWithoutOverflowIndicator`]. The scope's modifiers (Kotlin's member extensions `Modifier.weight(…)`,
-//! `Modifier.animateWidth(…)`, `Modifier.align(…)`) are its methods taking the modifier they extend.
-
-// (the deprecated overload's own generated items name it)
-#![allow(deprecated)]
+//! The scope's modifiers (Kotlin's member extensions `Modifier.weight(…)`, `Modifier.animateWidth(…)`,
+//! `Modifier.align(…)`) are its methods taking the modifier they extend.
 
 use crate::button::{Button, ButtonDefaults};
 use crate::icon::VectorIcon;
@@ -26,7 +22,7 @@ use crate::text::Text;
 use crate::toggle_button::{ToggleButton, ToggleButtonShapes};
 use crate::tokens::{ButtonGroupSmallTokens, ConnectedButtonGroupSmallTokens, MotionSchemeKeyTokens, ShapeTokens};
 use crate::tooltip::{
-    TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, TooltipScopeComposables, remember_tooltip_state,
+    PlainTooltipInternal, TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, remember_tooltip_state,
 };
 use kompoz_animation::{Animatable, AnimationSpec, AnimationVector1D};
 use kompoz_coroutines::{Job, with_frame_millis};
@@ -38,12 +34,12 @@ use kompoz_runtime::{
     mutable_int_state_of, mutable_state_of, named, named_args, never_equal_policy, remember, remember_keyed,
     remember_saveable_with, remember_updated_state,
 };
-use kompoz_ui::layout::{
-    MultiContentLayout, MultiContentMeasurePolicy, ParentDataModifierNode, Placeable, layout_into,
-};
+use kompoz_text::TextOverflow;
+use kompoz_ui::layout::{MultiContentLayout, MultiContentMeasurePolicy, ParentDataModifierNode, Placeable};
+use kompoz_ui::platform::LocalLayoutDirection;
 use kompoz_ui::{
-    Alignment, Constraints, Measurable, MeasurePolicy, MeasureResult, MeasureScope, Modifier, ModifierNode,
-    ModifierNodeElement, NodeCx, NodeHandle, VerticalAlignment, node_capabilities,
+    Alignment, Constraints, Measurable, MeasureResult, MeasureScope, Modifier, ModifierNode, ModifierNodeElement,
+    NodeCx, NodeHandle, VerticalAlignment, node_capabilities,
 };
 use std::any::Any;
 use std::cell::RefCell;
@@ -53,38 +49,6 @@ use std::sync::Arc;
 
 // ---- ButtonGroup -----------------------------------------------------------------------------------------------
 
-/// A row of buttons that grows the one pressed and squeezes its neighbours, its content composed as written (Compose's
-/// deprecated `ButtonGroup(modifier, expandedRatio, horizontalArrangement, content)`: it cuts off what doesn't fit —
-/// [`ButtonGroup`] puts that into a menu). A child given [`ButtonGroupScope::animate_width`] with its interaction
-/// source grows by `expanded_ratio` of its width while pressed (0: not at all, 1: to twice its width), taking that
-/// from its neighbours (half from each for a middle one); its children are `horizontal_arrangement`'d, each as wide
-/// as its widest content unless weighted ([`ButtonGroupScope::weight`]), at the top.
-///
-/// Kotlin: `ButtonGroup(modifier: Modifier = Modifier, expandedRatio: Float = ButtonGroupDefaults.ExpandedRatio, horizontalArrangement: Arrangement.Horizontal = ButtonGroupDefaults.HorizontalArrangement, content: @Composable ButtonGroupScope.() -> Unit)`
-#[deprecated(
-    note = "Please use the overload with overflowIndicator parameter. This overload will create a composable that is cut off if there are too many items to fit on the screen neatly."
-)]
-#[kompozable]
-pub fn ButtonGroupWithoutOverflowIndicator(
-    #[default(Modifier)] modifier: Modifier,
-    #[default(ButtonGroupDefaults::ExpandedRatio)] expanded_ratio: f32,
-    #[default(ButtonGroupDefaults::HorizontalArrangement())] horizontal_arrangement: HorizontalArrangement,
-    content: impl Fn(&ButtonGroupScope) + 'static,
-) {
-    // TODO Load the motionScheme tokens from the component tokens file
-    let default_animation_spec: Arc<dyn AnimationSpec<f32>> = MotionSchemeKeyTokens::FastSpatial.value::<f32>();
-    let scope = remember(move || ButtonGroupScope::new(default_animation_spec));
-
-    // (Compose's `remember(horizontalArrangement)`: a new expanded ratio alone keeps the policy made first)
-    let arrangement = horizontal_arrangement.clone();
-    let measure_policy = remember_keyed(horizontal_arrangement, move || {
-        Rc::new(NonAdaptiveButtonGroupMeasurePolicy { horizontal_arrangement: arrangement, expanded_ratio })
-            as Rc<dyn MeasurePolicy>
-    });
-
-    layout_into(modifier, measure_policy, false, move || content(&scope));
-}
-
 /// A row of buttons that grows the one pressed and squeezes its neighbours, what doesn't fit put into a menu
 /// (Compose's `ButtonGroup(overflowIndicator, modifier, expandedRatio, horizontalArrangement, verticalAlignment,
 /// content)`). `content` says the group's items ([`ButtonGroupScope::clickable_item`], `toggleable_item`,
@@ -92,7 +56,8 @@ pub fn ButtonGroupWithoutOverflowIndicator(
 /// each as wide as its widest content unless weighted, `vertical_alignment`'d (unless an item says otherwise); those
 /// that don't fit go into a [`DropdownMenu`] that `overflow_indicator` (shown at the end of the row, then) opens
 /// with the [`ButtonGroupMenuState`] it is given. An item growing as it is pressed grows by `expanded_ratio` of its
-/// width (0: not at all, 1: to twice its width), taking that from its neighbours.
+/// width (0: not at all, 1: to twice its width), taking that from its neighbours (half from each for a middle one),
+/// no more than each neighbour's compression limit (its content padding's end by default) nor its width.
 ///
 /// Kotlin: `ButtonGroup(overflowIndicator: @Composable (ButtonGroupMenuState) -> Unit, modifier: Modifier = Modifier, expandedRatio: Float = ButtonGroupDefaults.ExpandedRatio, horizontalArrangement: Arrangement.Horizontal = ButtonGroupDefaults.HorizontalArrangement, verticalAlignment: Alignment.Vertical = Alignment.Top, content: ButtonGroupScope.() -> Unit)`
 #[kompozable]
@@ -315,7 +280,7 @@ fn OverflowIndicatorImpl(
         position_provider = TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
         tooltip = move |scope: &dyn TooltipScope| {
             let text = tooltip_text.clone();
-            scope.PlainTooltip(content = move || Text(text.clone()));
+            PlainTooltipInternal(scope, tooltip_text.clone(), Modifier, move || Text(text.clone()));
         },
         state = remember_tooltip_state(),
         content = move || {
@@ -399,17 +364,23 @@ fn round_to_int(v: f32) -> i32 {
 }
 
 /// What a child of the group says (Compose's `ButtonGroupParentData`): its weight, the value its press animates
-/// (0 to 1), its vertical alignment.
+/// (0 to 1), its vertical alignment, how far a pressed neighbour may squeeze it (its compression limit).
 #[derive(Clone)]
 pub(crate) struct ButtonGroupParentData {
     pub(crate) weight: f32,
     pub(crate) pressed_animatable: Animatable<f32, AnimationVector1D>,
     pub(crate) alignment: Option<VerticalAlignment>,
+    pub(crate) compression_limit: Dp,
 }
 
 impl Default for ButtonGroupParentData {
     fn default() -> Self {
-        ButtonGroupParentData { weight: 0.0, pressed_animatable: Animatable(0.0f32), alignment: None }
+        ButtonGroupParentData {
+            weight: 0.0,
+            pressed_animatable: Animatable(0.0f32),
+            alignment: None,
+            compression_limit: Dp(0.0),
+        }
     }
 }
 
@@ -419,6 +390,7 @@ impl PartialEq for ButtonGroupParentData {
         self.weight == other.weight
             && self.pressed_animatable == other.pressed_animatable
             && self.alignment == other.alignment
+            && self.compression_limit == other.compression_limit
     }
 }
 
@@ -437,20 +409,14 @@ fn weight_of(data: &Option<ButtonGroupParentData>) -> f32 {
     data.as_ref().map_or(0.0, |d| d.weight)
 }
 
-/// The weights' part of both policies: each child's constraints (`None` until given), its main axis size, the
-/// fixed space and the weighted space (Compose's first half of `measure`, the same in both policies).
-struct WeightedSizes {
-    children_constraints: Vec<Option<Constraints>>,
-    children_main_axis_size: Vec<i32>,
-    fixed_space: i32,
-    weighted_space: i32,
-}
-
+/// The weights' part of the policy (Compose's first half of `measure`): each child's constraints (`None` where it
+/// has none). (Compose works out the children's main axis sizes and the weighted space here too, which only the
+/// removed overload's policy read; the weighted space's `coerceIn` is kept, as it throws on an empty range.)
 fn weighted_sizes(
     measurables: &[&dyn Measurable],
     constraints: Constraints,
     arrangement_spacing_int: i32,
-) -> WeightedSizes {
+) -> Vec<Option<Constraints>> {
     let arrangement_spacing_px = arrangement_spacing_int as i64;
     let size = measurables.len();
     let mut total_weight = 0.0f32;
@@ -487,8 +453,9 @@ fn weighted_sizes(
 
     let mut weighted_space = 0i32;
     if weight_children_count == 0 {
-        // fixedSpace contains an extra spacing after the last non-weight child.
-        fixed_space -= space_after_last_no_weight;
+        // (Compose takes the extra spacing after the last non-weight child off the fixed space here, a value it
+        // suppresses the never-read warning of since its other policy went: nothing reads it, so neither does this)
+        let _ = space_after_last_no_weight;
     } else {
         // obtain the constraints of the rest according to their weights.
         let target_space = if main_axis_max != Constraints::Infinity { main_axis_max } else { main_axis_min };
@@ -532,130 +499,49 @@ fn weighted_sizes(
         }
     }
 
-    WeightedSizes { children_constraints, children_main_axis_size, fixed_space, weighted_space }
+    children_constraints
 }
 
-/// The expand-and-compress part of both policies over the first `count` children (`size` of them in all): each one's
-/// growth (its pressed value × `expanded_ratio` × its width) taken from its neighbours' `widths`, how much each grew
-/// in `growths`.
+/// The expand-and-compress part of the policy over the first `count` children (Compose 1.6's): each pressed one's
+/// growth (its pressed value × the least of `expanded_ratio` of its width — half of it for a middle one — and its
+/// neighbours' compression limits) taken from its neighbours' `widths`, never more than a neighbour has.
 fn expand_and_compress(
-    animatables: &[Animatable<f32, AnimationVector1D>],
+    scope: &MeasureScope,
+    configs: &[ButtonGroupParentData],
     expanded_ratio: f32,
     widths: &mut [i32],
-    growths: &mut [i32],
     count: usize,
 ) {
     for index in 0..count {
-        // The amount the current item is expanding
-        let growth = animatables[index].value() * expanded_ratio * widths[index] as f32;
-        if index >= 1 && index + 1 < count {
+        let value = configs[index].pressed_animatable.value();
+        if value == 0.0 {
+            continue;
+        }
+        let limit = |i: usize| scope.to_px(configs[i].compression_limit);
+        let actual_growth = if index >= 1 && index + 1 < count {
             // We are a middle button, so we must compress both neighbors
-            growths[index] = round_to_int(growth / 2.0);
-            widths[index - 1] -= round_to_int(growth / 2.0);
-            widths[index + 1] -= round_to_int(growth / 2.0);
+            let target_growth = round_to_int(
+                value * (expanded_ratio * widths[index] as f32 / 2.0).min(limit(index - 1)).min(limit(index + 1)),
+            );
+            let growth_left = target_growth.min(widths[index - 1]);
+            let growth_right = target_growth.min(widths[index + 1]);
+            widths[index - 1] -= growth_left;
+            widths[index + 1] -= growth_right;
+            growth_left + growth_right
+        } else if index == 0 {
+            // We are the first item, so we need to compress the next item
+            let target_growth = round_to_int(value * (expanded_ratio * widths[index] as f32).min(limit(index + 1)));
+            let growth_right = target_growth.min(widths[index + 1]);
+            widths[index + 1] -= growth_right;
+            growth_right
         } else {
-            if index == 0 {
-                // We are the first item, so we need to compress the next item
-                widths[index + 1] -= round_to_int(growth);
-            } else {
-                // We are the last item, so we need to compress the previous item
-                widths[index - 1] -= round_to_int(growth);
-            }
-            growths[index] = round_to_int(growth);
-        }
-
-        widths[index] += round_to_int(growth);
-    }
-}
-
-/// How far a child is moved for the growths before it (Compose's placement `growth`): from the one before it left to
-/// right, from the one after it right to left.
-fn placement_growth(growths: &[i32], index: usize, count: usize, layout_direction: LayoutDirection) -> i32 {
-    match layout_direction {
-        LayoutDirection::Ltr => {
-            if index > 0 {
-                growths[index - 1] - growths[index]
-            } else {
-                0
-            }
-        }
-        LayoutDirection::Rtl => {
-            if index + 1 < count {
-                growths[index + 1] - growths[index]
-            } else {
-                0
-            }
-        }
-    }
-}
-
-/// The deprecated overload's policy (Compose's private `NonAdaptiveButtonGroupMeasurePolicy`): every child in the row,
-/// cut off where it doesn't fit. Compose's default intrinsics (it measures to answer).
-struct NonAdaptiveButtonGroupMeasurePolicy {
-    horizontal_arrangement: HorizontalArrangement,
-    expanded_ratio: f32,
-}
-
-impl MeasurePolicy for NonAdaptiveButtonGroupMeasurePolicy {
-    fn measure(
-        &self,
-        scope: &MeasureScope,
-        measurables: &[&dyn Measurable],
-        constraints: Constraints,
-    ) -> MeasureResult {
-        let arrangement_spacing_int = scope.round_to_px(self.horizontal_arrangement.spacing());
-        let size = measurables.len();
-        let configs: Vec<ButtonGroupParentData> =
-            measurables.iter().map(|m| button_group_parent_data(m.parent_data()).unwrap_or_default()).collect();
-        let animatables: Vec<_> = configs.iter().map(|c| c.pressed_animatable.clone()).collect();
-
-        let main_axis_min = constraints.min_width;
-
-        let WeightedSizes { children_constraints, children_main_axis_size, fixed_space, weighted_space } =
-            weighted_sizes(measurables, constraints, arrangement_spacing_int);
-
-        // The item's widths that we'll adjust for animation
-        let mut widths: Vec<i32> = children_constraints.iter().map(|c| c.unwrap_or(constraints).max_width).collect();
-        // The growths used to know how much each
-        // item should be adjusted in the horizontal placement
-        let mut growths = vec![0i32; size];
-
-        if size > 1 {
-            expand_and_compress(&animatables, self.expanded_ratio, &mut widths, &mut growths, size);
-        }
-
-        let placeables: Vec<Placeable> = measurables
-            .iter()
-            .enumerate()
-            .map(|(index, placeable)| {
-                placeable.measure(named_args!(
-                    children_constraints[index]
-                        .unwrap_or(constraints)
-                        .copy(min_width = widths[index], max_width = widths[index])
-                ))
-            })
-            .collect();
-
-        // Compute the row size and position the children.
-        let main_axis_layout_size = (fixed_space + weighted_space).max(0).max(main_axis_min);
-        let mut main_axis_positions = vec![0i32; size];
-        self.horizontal_arrangement.arrange(
-            &scope.density(),
-            main_axis_layout_size,
-            &children_main_axis_size,
-            scope.layout_direction(),
-            &mut main_axis_positions,
-        );
-
-        let height = placeables.iter().map(|p| p.height()).max().unwrap_or(constraints.min_height);
-        let layout_direction = scope.layout_direction();
-        scope.layout(main_axis_layout_size, height, move |p| {
-            for (index, placeable) in placeables.iter().enumerate() {
-                // We adjust the placement here depending on the expansion/compression of items
-                let growth = placement_growth(&growths, index, placeables.len(), layout_direction);
-                p.place(placeable, main_axis_positions[index] + growth, 0);
-            }
-        })
+            // We are the last item, so we need to compress the previous item
+            let target_growth = round_to_int(value * (expanded_ratio * widths[index] as f32).min(limit(index - 1)));
+            let growth_left = target_growth.min(widths[index - 1]);
+            widths[index - 1] -= growth_left;
+            growth_left
+        };
+        widths[index] += actual_growth;
     }
 }
 
@@ -684,13 +570,11 @@ impl MultiContentMeasurePolicy for ButtonGroupMeasurePolicy {
         let size = content_measurables.len();
         let configs: Vec<ButtonGroupParentData> =
             content_measurables.iter().map(|m| button_group_parent_data(m.parent_data()).unwrap_or_default()).collect();
-        let animatables: Vec<_> = configs.iter().map(|c| c.pressed_animatable.clone()).collect();
 
         let main_axis_min = constraints.min_width;
         let main_axis_max = constraints.max_width;
 
-        let WeightedSizes { children_constraints, children_main_axis_size, .. } =
-            weighted_sizes(content_measurables, constraints, arrangement_spacing_int);
+        let children_constraints = weighted_sizes(content_measurables, constraints, arrangement_spacing_int);
 
         let mut remaining_space = main_axis_max;
         // Total space required for shown items and overflow
@@ -731,19 +615,20 @@ impl MultiContentMeasurePolicy for ButtonGroupMeasurePolicy {
             Some(
                 overflow_measurables
                     .iter()
-                    .map(|m| m.measure(named_args!(constraints.copy(max_width = remaining_space + overflow_width))))
+                    .map(|m| {
+                        m.measure(named_args!(
+                            constraints.copy(min_width = 0, max_width = (remaining_space + overflow_width).max(0))
+                        ))
+                    })
                     .collect(),
             )
         };
 
         self.overflow_state.set_visible_item_count(last_item as i32);
 
-        // The growths used to know how much each
-        // item should be adjusted in the horizontal placement
-        let mut growths = vec![0i32; last_item];
         if size > 1 {
             // The expand and compress logic of button groups.
-            expand_and_compress(&animatables, self.expanded_ratio, &mut widths, &mut growths, last_item);
+            expand_and_compress(scope, &configs, self.expanded_ratio, &mut widths, last_item);
         }
 
         let placeables: Vec<Placeable> = (0..last_item)
@@ -765,24 +650,21 @@ impl MultiContentMeasurePolicy for ButtonGroupMeasurePolicy {
         self.horizontal_arrangement.arrange(
             &scope.density(),
             main_axis_layout_size,
-            &children_main_axis_size[..last_item],
+            &widths[..last_item],
             scope.layout_direction(),
             &mut main_axis_positions,
         );
 
         let height = placeables.iter().map(|p| p.height()).max().unwrap_or(constraints.min_height);
 
-        let layout_direction = scope.layout_direction();
         let vertical_alignment = self.vertical_alignment.clone();
         scope.layout(main_axis_layout_size, height, move |p| {
             for (index, placeable) in placeables.iter().enumerate() {
-                // We adjust the placement here depending on the expansion/compression of items
-                let growth = placement_growth(&growths, index, placeables.len(), layout_direction);
                 let y_position = match &alignments[index] {
                     Some(alignment) => alignment.align(placeable.height(), height),
                     None => vertical_alignment.align(placeable.height(), height),
                 };
-                p.place(placeable, main_axis_positions[index] + growth, y_position);
+                p.place(placeable, main_axis_positions[index], y_position);
             }
             if let Some(overflow_placeables) = &overflow_placeables {
                 for it in overflow_placeables {
@@ -860,13 +742,33 @@ impl ButtonGroupScope {
     }
 
     /// `modifier` growing while `interaction_source` says it is pressed, by the group's expanded ratio of its width,
-    /// its neighbours squeezed (Compose's `Modifier.animateWidth(interactionSource)`).
+    /// its neighbours squeezed (Compose's `Modifier.animateWidth(interactionSource)`); a pressed neighbour may squeeze
+    /// it by its compression limit, [`ButtonDefaults::ContentPadding`]'s end.
     ///
     /// Kotlin: `animateWidth(interactionSource: InteractionSource): Modifier`
     pub fn animate_width(&self, modifier: Modifier, interaction_source: impl Into<InteractionSource>) -> Modifier {
         modifier.then_element(EnlargeOnPressElement {
             interaction_source: interaction_source.into(),
             animation_spec: self.inner.animation_spec.clone(),
+            compression_limit: None,
+        })
+    }
+
+    /// As [`animate_width`](Self::animate_width), a pressed neighbour squeezing it by no more than
+    /// `compression_limit` (Compose 1.6's `Modifier.animateWidth(interactionSource, compressionLimit)`: its content
+    /// padding's end keeps its content from being squeezed).
+    ///
+    /// Kotlin: `animateWidth(interactionSource: InteractionSource, compressionLimit: Dp): Modifier`
+    pub fn animate_width_with_compression_limit(
+        &self,
+        modifier: Modifier,
+        interaction_source: impl Into<InteractionSource>,
+        compression_limit: Dp,
+    ) -> Modifier {
+        modifier.then_element(EnlargeOnPressElement {
+            interaction_source: interaction_source.into(),
+            animation_spec: self.inner.animation_spec.clone(),
+            compression_limit: Some(compression_limit),
         })
     }
 
@@ -983,22 +885,29 @@ pub(crate) trait ButtonGroupItem {
     fn MenuContent(&self, state: &ButtonGroupMenuState);
 }
 
-/// The modifier of an item growing as pressed through `interaction_source` and weighted by `weight` unless it is NaN.
+/// The modifier of an item growing as pressed through `interaction_source`, squeezed no more than
+/// `compression_limit`, and weighted by `weight` unless it is NaN.
 fn item_modifier(
     interaction_source: &MutableInteractionSource,
     animation_spec: Arc<dyn AnimationSpec<f32>>,
+    compression_limit: Dp,
     weight: f32,
 ) -> Modifier {
-    Modifier.then_element(EnlargeOnPressElement { interaction_source: interaction_source.into(), animation_spec }).then(
-        if !weight.is_nan() {
+    Modifier
+        .then_element(EnlargeOnPressElement {
+            interaction_source: interaction_source.into(),
+            animation_spec,
+            compression_limit: Some(compression_limit),
+        })
+        .then(if !weight.is_nan() {
             Modifier.then_element(ButtonGroupElement { weight: weight.min(f32::MAX) })
         } else {
             Modifier
-        },
-    )
+        })
 }
 
-/// An item's icon (if any, then the button's icon spacing) and label, as the items' buttons show them.
+/// An item's icon (if any, then the button's icon spacing) and label, as the items' buttons show them: the label on
+/// one line, not wrapped, overflowing visibly (1.6: a squeezed button doesn't break its label).
 fn item_label(icon: Option<Rc<dyn Fn()>>, label: String) -> impl Fn() + 'static {
     move || {
         kompozable_block!({
@@ -1006,9 +915,20 @@ fn item_label(icon: Option<Rc<dyn Fn()>>, label: String) -> impl Fn() + 'static 
                 icon();
                 Spacer(Modifier.size(ButtonDefaults::IconSpacing));
             }
-            Text(label.clone());
+            Text(label.clone(), max_lines = 1, soft_wrap = false, overflow = TextOverflow::Visible);
         });
     }
+}
+
+/// An item's content padding and compression limit (Compose 1.6's items): the button's padding (with an icon or
+/// not), its end in the layout's direction the most a neighbour may squeeze it by.
+#[track_caller]
+fn item_content_padding(has_icon: bool) -> (PaddingValues, Dp) {
+    let content_padding =
+        if has_icon { ButtonDefaults::ButtonWithIconContentPadding() } else { ButtonDefaults::ContentPadding() };
+    let layout_direction = LocalLayoutDirection.current();
+    let compression_limit = content_padding.calculate_end_padding(layout_direction);
+    (content_padding, compression_limit)
 }
 
 /// A clickable item (Compose's internal `ClickableButtonGroupItem`).
@@ -1062,12 +982,14 @@ fn ClickableButtonGroupItemContent(
     label: String,
 ) {
     let interaction_source = remember(MutableInteractionSource::new);
-    let modifier = item_modifier(&interaction_source, animation_spec, weight);
+    let (content_padding, compression_limit) = item_content_padding(icon.is_some());
+    let modifier = item_modifier(&interaction_source, animation_spec, compression_limit, weight);
     Button(
         on_click = move || on_click(),
         modifier = modifier,
         interaction_source = Some(interaction_source),
         enabled = enabled,
+        content_padding = content_padding,
         content = item_label(icon, label),
     );
 }
@@ -1127,13 +1049,15 @@ fn ToggleableButtonGroupItemContent(
     label: String,
 ) {
     let interaction_source = remember(MutableInteractionSource::new);
-    let modifier = item_modifier(&interaction_source, animation_spec, weight);
+    let (content_padding, compression_limit) = item_content_padding(icon.is_some());
+    let modifier = item_modifier(&interaction_source, animation_spec, compression_limit, weight);
     ToggleButton(
         checked = checked,
         on_checked_change = move |c| on_checked_change(c),
         modifier = modifier,
         interaction_source = Some(interaction_source),
         enabled = enabled,
+        content_padding = content_padding,
         content = item_label(icon, label),
     );
 }
@@ -1193,10 +1117,12 @@ impl ParentDataModifierNode for ButtonGroupNode {
     }
 }
 
-/// A child growing while pressed (Compose's internal `EnlargeOnPressElement`).
+/// A child growing while pressed (Compose's internal `EnlargeOnPressElement`), squeezed by a pressed neighbour no
+/// more than its compression limit (none given: [`ButtonDefaults::ContentPadding`]'s end).
 pub(crate) struct EnlargeOnPressElement {
     pub(crate) interaction_source: InteractionSource,
     pub(crate) animation_spec: Arc<dyn AnimationSpec<f32>>,
+    pub(crate) compression_limit: Option<Dp>,
 }
 
 impl PartialEq for EnlargeOnPressElement {
@@ -1213,6 +1139,7 @@ impl ModifierNodeElement for EnlargeOnPressElement {
         EnlargeOnPressNode {
             interaction_source: self.interaction_source.clone(),
             animation_spec: Rc::new(RefCell::new(self.animation_spec.clone())),
+            compression_limit: self.compression_limit,
             pressed_animatable: Animatable(0.0f32),
             collection_job: None,
             handle: None,
@@ -1224,6 +1151,7 @@ impl ModifierNodeElement for EnlargeOnPressElement {
             node.launch_collection_job();
         }
         *node.animation_spec.borrow_mut() = self.animation_spec.clone();
+        node.compression_limit = self.compression_limit;
     }
     fn name(&self) -> &'static str {
         "EnlargeOnPressElement"
@@ -1237,6 +1165,7 @@ pub(crate) struct EnlargeOnPressNode {
     interaction_source: InteractionSource,
     /// (read by the collecting coroutine each time it animates, as Compose's node property)
     animation_spec: Rc<RefCell<Arc<dyn AnimationSpec<f32>>>>,
+    compression_limit: Option<Dp>,
     pressed_animatable: Animatable<f32, AnimationVector1D>,
     collection_job: Option<Job>,
     handle: Option<NodeHandle>,
@@ -1309,11 +1238,20 @@ impl ModifierNode for EnlargeOnPressNode {
 
 impl ParentDataModifierNode for EnlargeOnPressNode {
     fn modify_parent_data(&mut self, _: &Density, parent_data: Option<Box<dyn Any>>) -> Option<Box<dyn Any>> {
-        let prev = previous_parent_data(parent_data);
+        let prev = previous_parent_data(parent_data).unwrap_or_default();
+        let resolved_limit = self.compression_limit.unwrap_or_else(|| {
+            // (a node is a composition local consumer in 1.6: the layout's direction while attached)
+            let layout_direction = match self.handle.as_ref().and_then(NodeHandle::cx) {
+                Some(cx) if cx.is_attached() => cx.current_value_of(&LocalLayoutDirection),
+                _ => LayoutDirection::Ltr,
+            };
+            ButtonDefaults::ContentPadding().calculate_end_padding(layout_direction)
+        });
         Some(Box::new(ButtonGroupParentData {
-            weight: weight_of(&prev),
+            weight: prev.weight,
             pressed_animatable: self.pressed_animatable.clone(),
-            alignment: prev.and_then(|p| p.alignment),
+            alignment: prev.alignment,
+            compression_limit: resolved_limit,
         }))
     }
 }

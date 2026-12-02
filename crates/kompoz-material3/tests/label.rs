@@ -9,7 +9,7 @@
 mod common;
 
 use common::*;
-use kompoz_foundation::interaction::{DragInteraction, PressInteraction};
+use kompoz_foundation::interaction::{DragInteraction, HoverInteraction, PressInteraction};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::*;
 use kompoz_material3::prelude::*;
@@ -109,13 +109,31 @@ fn a_label_shows_while_its_component_is_hovered_pressed_or_dragged() {
     rule.advance_frame();
     rule.on_node_with_tag("etiket").assert_does_not_exist();
 
-    // Each interaction takes over from the one before (collectLatest): a press cancelled, which isn't one of the
-    // ends it dismisses on, still ends the press's show — its mutation cancelled, the label hidden.
+    // A press cancelled ends it as its release does (1.6 tracks the ends of each start).
     let press = PressInteraction::Press::new(Offset::Zero);
     source().try_emit(press);
     rule.advance_frame();
     rule.on_node_with_tag("etiket").assert_exists();
     source().try_emit(PressInteraction::Cancel::new(press));
+    rule.advance_frame();
+    rule.on_node_with_tag("etiket").assert_does_not_exist();
+
+    // 1.6: shown while any of them is on — a hover ending while a press goes on keeps it (alpha17's each-takes-over
+    // dismissed it there) —, dismissed once the last ends.
+    let enter = HoverInteraction::Enter::new();
+    source().try_emit(enter);
+    let press = PressInteraction::Press::new(Offset::Zero);
+    source().try_emit(press);
+    rule.advance_frame();
+    rule.on_node_with_tag("etiket").assert_exists();
+    source().try_emit(HoverInteraction::Exit::new(enter));
+    rule.advance_frame();
+    rule.on_node_with_tag("etiket").assert_exists();
+    // (an end of nothing started changes nothing)
+    source().try_emit(DragInteraction::Stop::new(DragInteraction::Start::new()));
+    rule.advance_frame();
+    rule.on_node_with_tag("etiket").assert_exists();
+    source().try_emit(PressInteraction::Release::new(press));
     rule.advance_frame();
     rule.on_node_with_tag("etiket").assert_does_not_exist();
 }
@@ -150,8 +168,8 @@ fn the_label_scope_gives_the_anchor_and_the_position_provider() {
             let s = s.clone();
             Label(
                 label = move |scope: &dyn TooltipScope| {
-                    let measure_scope = MeasureScope::new(Density::default(), LayoutDirection::Ltr);
-                    let anchor = scope.obtain_anchor_bounds(&measure_scope).map(|c| c.size());
+                    // (1.6: no MeasureScope needed)
+                    let anchor = scope.obtain_anchor_bounds().map(|c| c.size());
                     *s.borrow_mut() = Some((anchor, scope.obtain_position_provider()));
                     Tagged("etiket".into(), 30, 10);
                 },

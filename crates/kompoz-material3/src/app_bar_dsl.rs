@@ -15,7 +15,7 @@ use crate::internal::strings::{Strings, get_string};
 use crate::menu_desktop::DropdownMenuItem;
 use crate::text::Text;
 use crate::tooltip::{
-    TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, TooltipScopeComposables, remember_tooltip_state,
+    PlainTooltipInternal, TooltipAnchorPosition, TooltipBox, TooltipDefaults, TooltipScope, remember_tooltip_state,
 };
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::Shape;
@@ -145,14 +145,15 @@ impl AppBarItemProvider for AppBarScopeImpl {
 }
 
 /// The icon button of an item, with a plain tooltip of its label above it (what Compose's items' `AppbarContent`
-/// write out each: "Icon buttons should have a tooltip associated with them").
+/// and `AppBarOverflowIndicator` write out each: "Icon buttons should have a tooltip associated with them"; 1.6's
+/// [`PlainTooltipInternal`], the label said as the tooltip shows).
 #[kompozable]
 fn LabelTooltipBox(label: String, content: impl Fn() + 'static) {
     TooltipBox(
         position_provider = TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
         tooltip = move |scope: &dyn TooltipScope| {
-            let label = label.clone();
-            scope.PlainTooltip(content = move || Text(label.clone()));
+            let text = label.clone();
+            PlainTooltipInternal(scope, label.clone(), Modifier, move || Text(text.clone()));
         },
         state = remember_tooltip_state(),
         content = content,

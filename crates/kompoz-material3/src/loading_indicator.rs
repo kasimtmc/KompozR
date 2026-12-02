@@ -141,8 +141,9 @@ fn DeterminateLoadingIndicatorImpl(
     let semantics_progress = coerced_progress.clone();
     let path = remember(|| Rc::new(RefCell::new(Path::new())));
     let scale_matrix = remember(|| Rc::new(RefCell::new(Matrix::new())));
-    let morph_sequence =
-        remember_keyed(indicator_polygons.clone(), || Rc::new(morph_sequence(&indicator_polygons, false)));
+    let morph_sequence = remember_keyed(indicator_polygons.clone(), || {
+        LoadingIndicatorDefaults::morph_sequence(&indicator_polygons, false)
+    });
     // (Compose keys this by the morph sequence, which changes exactly when the polygons it is made of do: keyed by
     // them here, a Morph having no equality)
     let morph_scale_factor = remember_keyed(indicator_polygons.clone(), || {
@@ -220,8 +221,9 @@ fn IndeterminateLoadingIndicatorImpl(
     indicator_polygons: Vec<RoundedPolygon>,
 ) {
     require_two_polygons(&indicator_polygons);
-    let morph_sequence =
-        remember_keyed(indicator_polygons.clone(), || Rc::new(morph_sequence(&indicator_polygons, true)));
+    let morph_sequence = remember_keyed(indicator_polygons.clone(), || {
+        LoadingIndicatorDefaults::morph_sequence(&indicator_polygons, true)
+    });
     let shapes_scale_factor = remember_keyed(indicator_polygons.clone(), || {
         // Calculate the shapes scale factor that will be applied to the morphed path as it's
         // scaled into the available size.
@@ -451,14 +453,48 @@ impl LoadingIndicatorDefaults {
     /// container size (Compose's internal `ActiveIndicatorScale`).
     pub(crate) const ActiveIndicatorScale: f32 = LoadingIndicatorDefaults::IndicatorSize.0
         / f32::min(LoadingIndicatorDefaults::ContainerWidth.0, LoadingIndicatorDefaults::ContainerHeight.0);
+
+    /// The morph sequence of `polygons` (Compose 1.6's internal `LoadingIndicatorDefaults.morphSequence`): building
+    /// morphs is expensive, so the sequences are cached ([`MorphSequenceCacheSize`] of them, the least recently
+    /// used dropped) and shared by all the indicators of equal polygons. (Compose's cache is one `LruCache` for
+    /// the process; KompozR's morphs are the UI thread's, so the cache is that thread's.)
+    pub(crate) fn morph_sequence(polygons: &[RoundedPolygon], circular_sequence: bool) -> Rc<Vec<Morph>> {
+        MORPH_SEQUENCE_CACHE.with(|cache| {
+            let mut cache = cache.borrow_mut();
+            if let Some(i) = cache.iter().position(|(p, c, _)| *c == circular_sequence && p.as_slice() == polygons) {
+                // (most recently used last, as an LruCache's access order)
+                let entry = cache.remove(i);
+                let morphs = entry.2.clone();
+                cache.push(entry);
+                return morphs;
+            }
+            let morphs = Rc::new(build_morph_sequence(polygons, circular_sequence));
+            if cache.len() == MorphSequenceCacheSize {
+                cache.remove(0);
+            }
+            cache.push((polygons.to_vec(), circular_sequence, morphs.clone()));
+            morphs
+        })
+    }
+}
+
+/// How many morph sequences [`LoadingIndicatorDefaults::morph_sequence`] keeps (Compose's `MorphSequenceCacheSize`).
+const MorphSequenceCacheSize: usize = 8;
+
+/// The UI thread's sequence cache (Compose's `morphSequenceCache`): polygons, circular or not, their sequence;
+/// least recently used first.
+type MorphSequenceCache = RefCell<Vec<(Vec<RoundedPolygon>, bool, Rc<Vec<Morph>>)>>;
+
+thread_local! {
+    static MORPH_SEQUENCE_CACHE: MorphSequenceCache = const { RefCell::new(Vec::new()) };
 }
 
 // ---- Morphs, scales and paths -------------------------------------------------------------------------------------
 
 /// The [`Morph`]s that describe the sequence of shapes that the loading indicator should animate in a loop
-/// (Compose's private `morphSequence`): one between each consecutive polygon, and with `circular_sequence` a final
+/// (Compose's private `buildMorphSequence`): one between each consecutive polygon, and with `circular_sequence` a final
 /// one from the last shape to the first. Each polygon within the morphs is normalized here.
-fn morph_sequence(polygons: &[RoundedPolygon], circular_sequence: bool) -> Vec<Morph> {
+fn build_morph_sequence(polygons: &[RoundedPolygon], circular_sequence: bool) -> Vec<Morph> {
     let mut morphs = Vec::with_capacity(polygons.len());
     for (i, polygon) in polygons.iter().enumerate() {
         if let Some(next) = polygons.get(i + 1) {
@@ -523,3 +559,33 @@ const MorphIntervalMillis: i64 = 650;
 
 const FullRotation: f32 = 360.0;
 const QuarterRotation: f32 = FullRotation / 4.0;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Compose 1.6's morph sequence cache: equal polygons share one sequence (circular or not apart), the least
+    /// recently used of more than eight dropped.
+    #[test]
+    fn morph_sequences_are_cached_and_shared() {
+        let polygons = LoadingIndicatorDefaults::IndeterminateIndicatorPolygons();
+        let a = LoadingIndicatorDefaults::morph_sequence(&polygons, true);
+        let b = LoadingIndicatorDefaults::morph_sequence(&polygons.clone(), true);
+        assert!(Rc::ptr_eq(&a, &b));
+        let open = LoadingIndicatorDefaults::morph_sequence(&polygons, false);
+        assert!(!Rc::ptr_eq(&a, &open));
+        assert_eq!((a.len(), open.len()), (polygons.len(), polygons.len() - 1));
+        // Ten other sequences (the first 2 to 6 polygons, both ways): `a`, the least recently used, is dropped;
+        // `open`, used again each time, stays.
+        for n in 2..=6 {
+            for circular in [true, false] {
+                let _ = LoadingIndicatorDefaults::morph_sequence(&polygons, false);
+                let _ = LoadingIndicatorDefaults::morph_sequence(&polygons[..n], circular);
+            }
+        }
+        let fresh = LoadingIndicatorDefaults::morph_sequence(&polygons, true);
+        let again = LoadingIndicatorDefaults::morph_sequence(&polygons, false);
+        assert!(Rc::ptr_eq(&open, &again));
+        assert!(!Rc::ptr_eq(&a, &fresh));
+    }
+}

@@ -1,6 +1,6 @@
-//! What the adaptive layout's animation modifiers share, as Compose's internal AnimateModifierUtils.kt
-//! (adaptive-layout 1.2.0): the invalid size, offset and rect, a layout's offset in its lookahead scope, an offset
-//! taken from lookahead to current coordinates, and [`Bounds`].
+//! What the adaptive layout's animation modifiers share, as Compose's internal AnimateModifierUtils.kt (adaptive-layout
+//! 1.4.0-alpha03): the invalid size, offset and rect, a layout's offset in its lookahead scope, an offset taken from
+//! lookahead to current coordinates, and [`Bounds`].
 
 use kompoz_graphics::{IntOffset, IntRect, IntSize, Offset};
 use kompoz_ui::layout::{LookaheadScope, PlacementScope};

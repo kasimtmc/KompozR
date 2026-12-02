@@ -1,8 +1,9 @@
-//! Material's bottom app bars, AppBarRow and AppBarColumn as Compose's material3 (1.5.0-alpha17) has them: the C++
-//! Kompoz's tests by name (kompoz_tests.cpp; M15's values and API where the C++ differed, said at each), Compose's
+//! Material's bottom app bars, AppBarRow and AppBarColumn as Compose's material3 (1.6.0-alpha01) has them: the C++
+//! Kompoz's tests by name (kompoz_tests.cpp; Compose's values and API where the C++ differed, said at each), Compose's
 //! behaviour (the state, its coercion and saver; the exit-always behavior's connection and remembering; the bar's
 //! drags and settling; the flexible bar's height; the defaults; the items, their menu and the overflow indicator; the
-//! block run again by what it reads), and the bottom-bar samples of M15's AppBarSamples.kt. Density 1: dp are px; the
+//! block run again by what it reads; the items' tooltips said as they show), and the bottom-bar samples of 1.6's
+//! AppBarSamples.kt. Density 1: dp are px; the
 //! viewport is 400 × 800 unless said.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -17,11 +18,13 @@ use kompoz_graphics::*;
 use kompoz_material_icons_core::Icons;
 use kompoz_material3::prelude::*;
 use kompoz_runtime::*;
-use kompoz_test::{KompozTestRule, RecordingCanvas, has_text};
+use kompoz_test::{KompozTestRule, RecordingCanvas, SemanticsMatcher, has_text};
 use kompoz_ui::input::{NestedScrollSource, PointerType};
+use kompoz_ui::semantics::{LiveRegionMode, SemanticsProperties};
 use kompoz_ui::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
 tests!(
     // (the C++ Kompoz's)
@@ -37,7 +40,10 @@ tests!(
     bottom_app_bar_defaults_as_compose,
     app_bar_items_of_their_own_disabled_items_and_overflow_indicators,
     app_bar_rows_run_their_block_again_when_what_it_reads_changes,
-    // (M15's samples)
+    // (1.6)
+    app_bar_item_and_sheet_handle_tooltips_are_said_as_they_show,
+    bottom_app_bar_defaults_give_the_behavior_its_specs,
+    // (1.6's samples)
     simple_bottom_app_bar,
     bottom_app_bar_with_fab,
     exit_always_bottom_app_bar,
@@ -769,17 +775,126 @@ fn app_bar_rows_run_their_block_again_when_what_it_reads_changes() {
     assert_eq!(runs.get(), settled + 1);
 }
 
-// ---- M15's samples ---------------------------------------------------------------------------------------------
+// ---- material3 1.6 ---------------------------------------------------------------------------------------------
+
+/// The tooltip of a node named `text` (its pane title, 1.6's PlainTooltipInternal's) is an assertive live region.
+fn assert_said(rule: &KompozTestRule, text: &str) {
+    let pane = SemanticsMatcher::expect_value(SemanticsProperties::PaneTitle, text.to_string());
+    let node = rule.on_node(pane).fetch_semantics_node();
+    assert_eq!(node.config().get(SemanticsProperties::LiveRegion), Some(LiveRegionMode::Assertive), "{text}");
+}
+
+/// 1.6's internal PlainTooltipInternal: the items' tooltips in an app bar row (a clickable item's, a toggleable
+/// item's, the overflow indicator's) and a sheet's drag handle's are panes titled by their text and assertive live
+/// regions, so a screen reader says them as they show.
+fn app_bar_item_and_sheet_handle_tooltips_are_said_as_they_show() {
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(|| {
+            Column(|| {
+                AppBarRow(
+                    max_item_count = 3,
+                    content = |scope: &dyn AppBarRowScope| {
+                        scope.clickable_item(
+                            on_click = || {},
+                            icon = || VectorIcon(Icons::Filled::Add(), content_description = Some("Ekle".into())),
+                            label = "Ekle".to_string(),
+                        );
+                        scope.toggleable_item(
+                            checked = false,
+                            on_checked_change = |_| {},
+                            icon = || VectorIcon(Icons::Filled::Check(), content_description = Some("Seç".into())),
+                            label = "Seç".to_string(),
+                        );
+                        for label in ["Bir", "İki"] {
+                            scope.clickable_item(
+                                on_click = || {},
+                                icon =
+                                    move || VectorIcon(Icons::Filled::Edit(), content_description = Some(label.into())),
+                                label = label.to_string(),
+                            );
+                        }
+                    },
+                );
+            });
+            BottomSheetScaffold(
+                sheet_content = || Box(modifier = Modifier.fill_max_width().height(200.dp())),
+                content = |_: PaddingValues| {},
+            );
+        }),
+        IntSize::new(400, 800),
+    );
+    for description in ["Ekle", "Seç", "More options"] {
+        long_press(&rule, description);
+        rule.wait_for_idle();
+        assert_said(&rule, description);
+        rule.advance_time_by(2000);
+        rule.wait_for_idle();
+    }
+    long_press(&rule, "Drag handle");
+    rule.wait_for_idle();
+    assert_said(&rule, "Drag handle");
+}
+
+/// 1.6's `BottomAppBarDefaults.snapAnimationSpec` (the fast spatial spec) and `flingAnimationSpec` (a spline based
+/// decay) are the exit-always behavior's defaults; `TopAppBarDefaults`' (the default effects spec) the top bars'.
+fn bottom_app_bar_defaults_give_the_behavior_its_specs() {
+    let seen: Slot<Vec<Option<Arc<dyn kompoz_animation::AnimationSpec<f32>>>>> = slot();
+    let flings: Slot<Vec<bool>> = slot();
+    let _rule = {
+        let (seen, flings) = (seen.clone(), flings.clone());
+        KompozTestRule::new(kompozable_lambda!(move || {
+            let bottom = BottomAppBarDefaults.exit_always_scroll_behavior();
+            let top = TopAppBarDefaults.enter_always_scroll_behavior();
+            let exit = TopAppBarDefaults.exit_until_collapsed_scroll_behavior();
+            *seen.borrow_mut() = Some(vec![
+                Some(BottomAppBarDefaults.snap_animation_spec()),
+                bottom.snap_animation_spec(),
+                Some(TopAppBarDefaults.snap_animation_spec()),
+                top.snap_animation_spec(),
+                exit.snap_animation_spec(),
+            ]);
+            let _ = BottomAppBarDefaults.fling_animation_spec();
+            *flings.borrow_mut() = Some(vec![
+                bottom.fling_animation_spec().is_some(),
+                top.fling_animation_spec().is_some(),
+                exit.fling_animation_spec().is_some(),
+            ]);
+        }))
+    };
+    let seen = get(&seen);
+    assert!(seen[0].is_some() && seen[0] == seen[1], "the bottom bar's");
+    assert!(seen[2].is_some() && seen[2] == seen[3] && seen[3] == seen[4], "the top bars'");
+    assert!(seen[0] != seen[2]);
+    assert_eq!(get(&flings), vec![true, true, true]);
+}
+
+// ---- 1.6's samples ---------------------------------------------------------------------------------------------
 // (as written, in Rust; Kotlin's twins in crates/kompoz/tests/kt/bottom_app_bars.kt)
 
+/// The samples' plain tooltips (1.6's `PlainTooltip(modifier = Modifier.semantics { liveRegion =
+/// LiveRegionMode.Assertive; paneTitle = text }) { Text(text) }`: said as it shows).
+#[track_caller]
+fn SampleTooltip(scope: &dyn TooltipScope, text: &'static str) {
+    let content = kompozable_lambda!(move || Text(text));
+    named_args!(scope.PlainTooltip(
+        modifier = Modifier.semantics(move |s| {
+            // TODO(b/496338253): Remove this modifier once bug where tooltip text is not announced by a11y
+            //  screen readers is resolved.
+            s.set_live_region(LiveRegionMode::Assertive);
+            s.set_pane_title(text.to_string());
+        }),
+        content = content,
+    ));
+}
+
 /// The samples' icon buttons, each in a plain tooltip above it (their `TooltipBox(positionProvider =
-/// TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), tooltip = { PlainTooltip {
+/// TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), tooltip = { PlainTooltip(…) {
 /// Text(tooltip) } }, state = rememberTooltipState()) { IconButton(onClick = { /* doSomething() */ }) { Icon(…) } }`).
 #[kompozable]
 fn TooltipIconButton(tooltip: &'static str, image_vector: ImageVector, content_description: &'static str) {
     TooltipBox(
         position_provider = TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
-        tooltip = move |scope: &dyn TooltipScope| scope.PlainTooltip(content = move || Text(tooltip)),
+        tooltip = move |scope: &dyn TooltipScope| SampleTooltip(scope, tooltip),
         state = remember_tooltip_state(),
         content = move || {
             let image_vector = image_vector.clone();
@@ -800,7 +915,7 @@ fn TooltipIconButton(tooltip: &'static str, image_vector: ImageVector, content_d
 fn AddFab(modifier: Modifier) {
     TooltipBox(
         position_provider = TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
-        tooltip = |scope: &dyn TooltipScope| scope.PlainTooltip(content = || Text("Add")),
+        tooltip = |scope: &dyn TooltipScope| SampleTooltip(scope, "Add"),
         state = remember_tooltip_state(),
         content = move || {
             FloatingActionButton(
@@ -855,7 +970,7 @@ fn SampleButtons() {
         let icon = icons[index].clone();
         TooltipBox(
             position_provider = TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
-            tooltip = move |scope: &dyn TooltipScope| scope.PlainTooltip(content = move || Text(button)),
+            tooltip = move |scope: &dyn TooltipScope| SampleTooltip(scope, button),
             state = remember_tooltip_state(),
             content = move || {
                 let icon = icon.clone();
@@ -991,7 +1106,7 @@ fn BottomAppBarWithOverflow() {
                     TooltipBox(
                         position_provider =
                             TooltipDefaults.remember_tooltip_position_provider(TooltipAnchorPosition::Above),
-                        tooltip = |scope: &dyn TooltipScope| scope.PlainTooltip(content = || Text("Overflow")),
+                        tooltip = |scope: &dyn TooltipScope| SampleTooltip(scope, "Overflow"),
                         state = remember_tooltip_state(),
                         content = move || {
                             let menu_state = menu_state.clone();

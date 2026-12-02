@@ -1,11 +1,11 @@
-// Material's navigation bars as Compose's samples write them (material3 1.5's NavigationBarSamples and BadgeSamples'
+// Material's navigation bars as Compose's samples write them (material3 1.6's NavigationBarSamples and BadgeSamples'
 // NavigationBarItemWithBadge, as written; their @Sampled/@Preview annotations left out).
 
 // ---- NavigationBarSamples.kt ----
 
 @Composable
 fun ShortNavigationBarSample() {
-    var selectedItem by remember { mutableIntStateOf(0) }
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Songs", "Artists", "Playlists")
     val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)
     val unselectedIcons =
@@ -30,7 +30,7 @@ fun ShortNavigationBarSample() {
 
 @Composable
 fun ShortNavigationBarWithHorizontalItemsSample() {
-    var selectedItem by remember { mutableIntStateOf(0) }
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Songs", "Artists", "Playlists")
     val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)
     val unselectedIcons =
@@ -66,7 +66,7 @@ fun ShortNavigationBarWithHorizontalItemsSample() {
 
 @Composable
 fun NavigationBarSample() {
-    var selectedItem by remember { mutableIntStateOf(0) }
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Songs", "Artists", "Playlists")
     val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)
     val unselectedIcons =

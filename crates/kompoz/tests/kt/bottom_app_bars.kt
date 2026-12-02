@@ -1,7 +1,7 @@
-// Material's bottom app bars as Compose's samples write them: material3 1.5's AppBarSamples.kt bottom-bar samples
-// (SimpleBottomAppBar to BottomAppBarWithOverflow), as written (their @Sampled/@Preview annotations and KDoc left out).
+// Material's bottom app bars as Compose's samples write them: material3 1.6.0-alpha01's AppBarSamples.kt bottom-bar
+// samples (SimpleBottomAppBar to BottomAppBarWithOverflow), as written (their @Sampled/@Preview annotations and KDoc left
+// out).
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SimpleBottomAppBar() {
     BottomAppBar(
@@ -9,7 +9,21 @@ fun SimpleBottomAppBar() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text("Menu") } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                // text is
+                                // not announced
+                                //  by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = "Menu"
+                            }
+                    ) {
+                        Text("Menu")
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 IconButton(onClick = { /* doSomething() */ }) {
@@ -20,7 +34,6 @@ fun SimpleBottomAppBar() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BottomAppBarWithFAB() {
     BottomAppBar(
@@ -28,7 +41,21 @@ fun BottomAppBarWithFAB() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text("Check") } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                // text is
+                                // not announced
+                                //  by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = "Check"
+                            }
+                    ) {
+                        Text("Check")
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 IconButton(onClick = { /* doSomething() */ }) {
@@ -38,7 +65,21 @@ fun BottomAppBarWithFAB() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text("Edit") } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                // text is
+                                // not announced
+                                //  by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = "Edit"
+                            }
+                    ) {
+                        Text("Edit")
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 IconButton(onClick = { /* doSomething() */ }) {
@@ -50,7 +91,21 @@ fun BottomAppBarWithFAB() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text("Add") } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                // text is
+                                // not announced
+                                //  by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = "Add"
+                            }
+                    ) {
+                        Text("Add")
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 FloatingActionButton(
@@ -65,7 +120,6 @@ fun BottomAppBarWithFAB() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExitAlwaysBottomAppBar() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
@@ -79,7 +133,20 @@ fun ExitAlwaysBottomAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Check") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Check"
+                                    }
+                            ) {
+                                Text("Check")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -91,7 +158,20 @@ fun ExitAlwaysBottomAppBar() {
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 TooltipAnchorPosition.Above
                             ),
-                        tooltip = { PlainTooltip { Text("Edit") } },
+                        tooltip = {
+                            PlainTooltip(
+                                modifier =
+                                    Modifier.semantics {
+                                        // TODO(b/496338253): Remove this modifier once bug where
+                                        //   tooltip text is not announced by a11y screen readers
+                                        //   is resolved.
+                                        liveRegion = LiveRegionMode.Assertive
+                                        paneTitle = "Edit"
+                                    }
+                            ) {
+                                Text("Edit")
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = { /* doSomething() */ }) {
@@ -106,7 +186,21 @@ fun ExitAlwaysBottomAppBar() {
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text("Add") } },
+                tooltip = {
+                    PlainTooltip(
+                        modifier =
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                // text is
+                                // not announced
+                                //  by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = "Add"
+                            }
+                    ) {
+                        Text("Add")
+                    }
+                },
                 state = rememberTooltipState(),
             ) {
                 FloatingActionButton(
@@ -138,7 +232,6 @@ fun ExitAlwaysBottomAppBar() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExitAlwaysBottomAppBarSpacedAround() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
@@ -166,7 +259,21 @@ fun ExitAlwaysBottomAppBarSpacedAround() {
                                 TooltipDefaults.rememberTooltipPositionProvider(
                                     TooltipAnchorPosition.Above
                                 ),
-                            tooltip = { PlainTooltip { Text(button) } },
+                            tooltip = {
+                                PlainTooltip(
+                                    modifier =
+                                        Modifier.semantics {
+                                            // TODO(b/496338253): Remove this modifier once bug
+                                            // where
+                                            // tooltip text is not announced
+                                            //  by a11y screen readers is resolved.
+                                            liveRegion = LiveRegionMode.Assertive
+                                            paneTitle = button
+                                        }
+                                ) {
+                                    Text(button)
+                                }
+                            },
                             state = rememberTooltipState(),
                         ) {
                             if (index == 2) {
@@ -204,7 +311,6 @@ fun ExitAlwaysBottomAppBarSpacedAround() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExitAlwaysBottomAppBarSpacedBetween() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
@@ -230,7 +336,21 @@ fun ExitAlwaysBottomAppBarSpacedBetween() {
                                 TooltipDefaults.rememberTooltipPositionProvider(
                                     TooltipAnchorPosition.Above
                                 ),
-                            tooltip = { PlainTooltip { Text(button) } },
+                            tooltip = {
+                                PlainTooltip(
+                                    modifier =
+                                        Modifier.semantics {
+                                            // TODO(b/496338253): Remove this modifier once bug
+                                            // where
+                                            // tooltip text is not announced
+                                            //  by a11y screen readers is resolved.
+                                            liveRegion = LiveRegionMode.Assertive
+                                            paneTitle = button
+                                        }
+                                ) {
+                                    Text(button)
+                                }
+                            },
                             state = rememberTooltipState(),
                         ) {
                             if (index == 2) {
@@ -268,7 +388,6 @@ fun ExitAlwaysBottomAppBarSpacedBetween() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExitAlwaysBottomAppBarSpacedEvenly() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
@@ -295,7 +414,21 @@ fun ExitAlwaysBottomAppBarSpacedEvenly() {
                                 TooltipDefaults.rememberTooltipPositionProvider(
                                     TooltipAnchorPosition.Above
                                 ),
-                            tooltip = { PlainTooltip { Text(button) } },
+                            tooltip = {
+                                PlainTooltip(
+                                    modifier =
+                                        Modifier.semantics {
+                                            // TODO(b/496338253): Remove this modifier once bug
+                                            // where
+                                            // tooltip text is not announced
+                                            //  by a11y screen readers is resolved.
+                                            liveRegion = LiveRegionMode.Assertive
+                                            paneTitle = button
+                                        }
+                                ) {
+                                    Text(button)
+                                }
+                            },
                             state = rememberTooltipState(),
                         ) {
                             if (index == 2) {
@@ -333,7 +466,6 @@ fun ExitAlwaysBottomAppBarSpacedEvenly() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExitAlwaysBottomAppBarFixed() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
@@ -359,7 +491,21 @@ fun ExitAlwaysBottomAppBarFixed() {
                                 TooltipDefaults.rememberTooltipPositionProvider(
                                     TooltipAnchorPosition.Above
                                 ),
-                            tooltip = { PlainTooltip { Text(button) } },
+                            tooltip = {
+                                PlainTooltip(
+                                    modifier =
+                                        Modifier.semantics {
+                                            // TODO(b/496338253): Remove this modifier once bug
+                                            // where
+                                            // tooltip text is not announced
+                                            //  by a11y screen readers is resolved.
+                                            liveRegion = LiveRegionMode.Assertive
+                                            paneTitle = button
+                                        }
+                                ) {
+                                    Text(button)
+                                }
+                            },
                             state = rememberTooltipState(),
                         ) {
                             if (index == 2) {
@@ -397,7 +543,6 @@ fun ExitAlwaysBottomAppBarFixed() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExitAlwaysBottomAppBarFixedVibrant() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
@@ -425,7 +570,21 @@ fun ExitAlwaysBottomAppBarFixedVibrant() {
                                 TooltipDefaults.rememberTooltipPositionProvider(
                                     TooltipAnchorPosition.Above
                                 ),
-                            tooltip = { PlainTooltip { Text(button) } },
+                            tooltip = {
+                                PlainTooltip(
+                                    modifier =
+                                        Modifier.semantics {
+                                            // TODO(b/496338253): Remove this modifier once bug
+                                            // where
+                                            // tooltip text is not announced
+                                            //  by a11y screen readers is resolved.
+                                            liveRegion = LiveRegionMode.Assertive
+                                            paneTitle = button
+                                        }
+                                ) {
+                                    Text(button)
+                                }
+                            },
                             state = rememberTooltipState(),
                         ) {
                             if (index == 2) {
@@ -463,7 +622,6 @@ fun ExitAlwaysBottomAppBarFixedVibrant() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BottomAppBarWithOverflow() {
     val icons =
@@ -487,7 +645,21 @@ fun BottomAppBarWithOverflow() {
                         TooltipDefaults.rememberTooltipPositionProvider(
                             TooltipAnchorPosition.Above
                         ),
-                    tooltip = { PlainTooltip { Text("Overflow") } },
+                    tooltip = {
+                        PlainTooltip(
+                            modifier =
+                                Modifier.semantics {
+                                    // TODO(b/496338253): Remove this modifier once bug where
+                                    // tooltip text
+                                    // is not announced
+                                    //  by a11y screen readers is resolved.
+                                    liveRegion = LiveRegionMode.Assertive
+                                    paneTitle = "Overflow"
+                                }
+                        ) {
+                            Text("Overflow")
+                        }
+                    },
                     state = rememberTooltipState(),
                 ) {
                     IconButton(

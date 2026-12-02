@@ -2,6 +2,7 @@
 
 // One task row that can be swiped away (left: delete, right: done). (The caller gives it LazyItemScope's
 // Modifier.animateItem(), so the others glide into place.)
+@Suppress("DEPRECATION") // (material3 1.6 deprecates this ListItem for ListItem(…) { headline }: kept, same look)
 @Composable
 fun SwipeableTask(id: Int, tasks: SnapshotStateList<Int>, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
@@ -62,6 +63,7 @@ private val cities = listOf("Adana", "Ankara", "Antalya", "Aydın", "Balıkesir"
 
 // The same search, full screen (ExpandedFullScreenSearchBar) or opening in place
 // (ExpandedDockedSearchBar), each a SearchBarState with its query in a TextFieldState.
+@Suppress("DEPRECATION") // (material3 1.6 deprecates this ListItem for ListItem(…) { headline }: kept, same look)
 @Composable
 private fun CitySearchBar(docked: Boolean, state: SearchBarState, query: TextFieldState, chosen: MutableState<String>) {
     val scope = rememberCoroutineScope()
@@ -511,6 +513,7 @@ private class NoIndicationNode : Modifier.Node(), DrawModifierNode {
 
 // Semantics: what accessibility services (TalkBack) read — a row as one, five star icons as
 // one sentence, a decoration not at all.
+@Suppress("DEPRECATION") // (material3 1.6 deprecates this ListItem for ListItem(…) { headline }: kept, same look)
 @Composable
 fun SemanticsSection() {
     val cs = MaterialTheme.colorScheme

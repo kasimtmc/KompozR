@@ -396,7 +396,8 @@ mod sealed {
 /// How a floating toolbar moves as the content scrolls (Compose's Expressive sealed interface
 /// `FloatingToolbarScrollBehavior`, a nested scroll connection): give it to the toolbar's `scroll_behavior` and, as
 /// a [`NestedScrollConnection`], to a `Modifier.nested_scroll` above the content. Shared as `Rc<dyn
-/// FloatingToolbarScrollBehavior>`; [`ExitAlwaysFloatingToolbarScrollBehavior`] is the one there is.
+/// FloatingToolbarScrollBehavior>`; the exit-always one ([`FloatingToolbarDefaults::exit_always_scroll_behavior`]) is
+/// the one there is (1.6 made its class private).
 pub trait FloatingToolbarScrollBehavior: NestedScrollConnection + sealed::Sealed {
     /// The way the toolbar leaves (Compose's `exitDirection`).
     fn exit_direction(&self) -> FloatingToolbarExitDirection;
@@ -410,31 +411,51 @@ pub trait FloatingToolbarScrollBehavior: NestedScrollConnection + sealed::Sealed
     /// What carries on a fling's velocity (Compose's `flingAnimationSpec`).
     fn fling_animation_spec(&self) -> Arc<dyn DecayAnimationSpec<f32>>;
 
-    /// `modifier` then what moves the toolbar by its state's offset, lets it be dragged and tells its state how far
-    /// it can go (Compose's member extension `Modifier.floatingScrollBehavior()`; the toolbar applies it).
-    fn floating_scroll_behavior(&self, modifier: Modifier) -> Modifier;
+    /// What moves the toolbar by its state's offset, lets it be dragged and tells its state how far it can go
+    /// (Compose 1.6's `floatingScrollBehaviorModifier`, made once with the behavior: the toolbar applies it, the same
+    /// modifier each time).
+    fn floating_scroll_behavior_modifier(&self) -> Modifier;
+
+    /// `modifier` then [`floating_scroll_behavior_modifier`](Self::floating_scroll_behavior_modifier) (Compose's
+    /// member extension `Modifier.floatingScrollBehavior()`, deprecated by 1.6).
+    #[deprecated(note = "Use floatingScrollBehaviorModifier instead.")]
+    fn floating_scroll_behavior(&self, modifier: Modifier) -> Modifier {
+        modifier.then(self.floating_scroll_behavior_modifier())
+    }
 }
 
 /// A scroll behavior moving the toolbar out of view as the content scrolls forwards, back as it scrolls back, also
-/// dragged by the user, settling at rest or out of view when let go (Compose's Expressive
-/// `ExitAlwaysFloatingToolbarScrollBehavior`; made by [`FloatingToolbarDefaults::exit_always_scroll_behavior`]).
-#[derive(Clone)]
-pub struct ExitAlwaysFloatingToolbarScrollBehavior {
+/// dragged by the user, settling at rest or out of view when let go (Compose's private
+/// `ExitAlwaysFloatingToolbarScrollBehavior`, public before 1.6; made by
+/// [`FloatingToolbarDefaults::exit_always_scroll_behavior`]).
+struct ExitAlwaysFloatingToolbarScrollBehavior {
     exit_direction: FloatingToolbarExitDirection,
     state: Rc<dyn FloatingToolbarState>,
     snap_animation_spec: Arc<dyn AnimationSpec<f32>>,
     fling_animation_spec: Arc<dyn DecayAnimationSpec<f32>>,
+    floating_scroll_behavior_modifier: Modifier,
 }
 
 impl ExitAlwaysFloatingToolbarScrollBehavior {
-    /// Kotlin: `ExitAlwaysFloatingToolbarScrollBehavior(exitDirection: FloatingToolbarExitDirection, state: FloatingToolbarState, snapAnimationSpec: AnimationSpec<Float>, flingAnimationSpec: DecayAnimationSpec<Float>)`
-    pub fn new(
+    fn new(
         exit_direction: FloatingToolbarExitDirection,
         state: Rc<dyn FloatingToolbarState>,
         snap_animation_spec: Arc<dyn AnimationSpec<f32>>,
         fling_animation_spec: Arc<dyn DecayAnimationSpec<f32>>,
     ) -> ExitAlwaysFloatingToolbarScrollBehavior {
-        ExitAlwaysFloatingToolbarScrollBehavior { exit_direction, state, snap_animation_spec, fling_animation_spec }
+        let floating_scroll_behavior_modifier = Self::floating_scroll_behavior_modifier_of(
+            exit_direction,
+            state.clone(),
+            snap_animation_spec.clone(),
+            fling_animation_spec.clone(),
+        );
+        ExitAlwaysFloatingToolbarScrollBehavior {
+            exit_direction,
+            state,
+            snap_animation_spec,
+            fling_animation_spec,
+            floating_scroll_behavior_modifier,
+        }
     }
 }
 
@@ -482,14 +503,25 @@ impl FloatingToolbarScrollBehavior for ExitAlwaysFloatingToolbarScrollBehavior {
         self.fling_animation_spec.clone()
     }
 
-    fn floating_scroll_behavior(&self, modifier: Modifier) -> Modifier {
+    fn floating_scroll_behavior_modifier(&self) -> Modifier {
+        self.floating_scroll_behavior_modifier.clone()
+    }
+}
+
+impl ExitAlwaysFloatingToolbarScrollBehavior {
+    /// Compose's `floatingScrollBehaviorModifier`'s initializer (`run { … }`, once per behavior).
+    fn floating_scroll_behavior_modifier_of(
+        exit_direction: FloatingToolbarExitDirection,
+        state: Rc<dyn FloatingToolbarState>,
+        snap_animation_spec: Arc<dyn AnimationSpec<f32>>,
+        fling_animation_spec: Arc<dyn DecayAnimationSpec<f32>>,
+    ) -> Modifier {
         use FloatingToolbarExitDirection as D;
-        let exit_direction = self.exit_direction;
         let horizontal = exit_direction == D::Start || exit_direction == D::End;
         let is_rtl = Rc::new(Cell::new(false));
         let orientation = if horizontal { Orientation::Horizontal } else { Orientation::Vertical };
         let draggable_state = {
-            let (state, is_rtl) = (self.state.clone(), is_rtl.clone());
+            let (state, is_rtl) = (state.clone(), is_rtl.clone());
             DraggableState(move |delta| {
                 let offset = if horizontal && is_rtl.get() { -delta } else { delta };
                 if exit_direction == D::Start || exit_direction == D::Top {
@@ -500,8 +532,7 @@ impl FloatingToolbarScrollBehavior for ExitAlwaysFloatingToolbarScrollBehavior {
             })
         };
         let on_drag_stopped: OnDragStopped = {
-            let (state, snap, fling) =
-                (self.state.clone(), self.snap_animation_spec.clone(), self.fling_animation_spec.clone());
+            let (state, snap, fling) = (state.clone(), snap_animation_spec, fling_animation_spec);
             Rc::new(move |_, velocity| {
                 let (state, snap, fling) = (state.clone(), snap.clone(), fling.clone());
                 Box::pin(async move {
@@ -509,9 +540,9 @@ impl FloatingToolbarScrollBehavior for ExitAlwaysFloatingToolbarScrollBehavior {
                 })
             })
         };
-        let (layout_state, layout_rtl) = (self.state.clone(), is_rtl.clone());
-        let (positioned_state, positioned_rtl) = (self.state.clone(), is_rtl);
-        let moved = modifier.layout(move |scope, measurable, constraints| {
+        let (layout_state, layout_rtl) = (state.clone(), is_rtl.clone());
+        let (positioned_state, positioned_rtl) = (state, is_rtl);
+        let moved = Modifier.layout(move |scope, measurable, constraints| {
             layout_rtl.set(scope.layout_direction() == LayoutDirection::Rtl);
             // Sets the toolbar's offset to collapse the entire bar's when content scrolled.
             let placeable = measurable.measure(constraints);
@@ -1385,7 +1416,7 @@ fn toolbar_container(
     shape: Arc<dyn Shape>,
 ) -> Modifier {
     let behavior = match scroll_behavior {
-        Some(behavior) => behavior.floating_scroll_behavior(Modifier),
+        Some(behavior) => behavior.floating_scroll_behavior_modifier(),
         None => Modifier,
     };
     modifier.then(behavior).graphics_layer_block(move |layer: &mut GraphicsLayerScope| {
@@ -1534,7 +1565,7 @@ fn HorizontalFloatingToolbarWithFabLayout(
     let collapse_toolbar_action_label = get_string(Strings::FloatingToolbarCollapse);
     let expanded_state = remember_updated_state!(expanded);
     let behavior = match &scroll_behavior {
-        Some(behavior) => behavior.floating_scroll_behavior(Modifier),
+        Some(behavior) => behavior.floating_scroll_behavior_modifier(),
         None => Modifier,
     };
     let progress = expanded_progress.clone();
@@ -1741,7 +1772,7 @@ fn VerticalFloatingToolbarWithFabLayout(
     let collapse_toolbar_action_label = get_string(Strings::FloatingToolbarCollapse);
     let expanded_state = remember_updated_state!(expanded);
     let behavior = match &scroll_behavior {
-        Some(behavior) => behavior.floating_scroll_behavior(Modifier),
+        Some(behavior) => behavior.floating_scroll_behavior_modifier(),
         None => Modifier,
     };
     let progress = expanded_progress.clone();

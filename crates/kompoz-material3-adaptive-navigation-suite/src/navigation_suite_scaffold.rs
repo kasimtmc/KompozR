@@ -1460,7 +1460,7 @@ impl fmt::Debug for NavigationSuiteItemColors {
 /// The window's adaptive info the defaults go by (Compose's internal `WindowAdaptiveInfoDefault`:
 /// `currentWindowAdaptiveInfo()`, without the large widths — "move to V2 when adaptive dependency is updated").
 #[track_caller]
-#[allow(non_snake_case)]
+#[allow(non_snake_case, deprecated)] // (Compose's @Suppress("DEPRECATION"): adaptive 1.4 deprecated it for V2)
 pub(crate) fn WindowAdaptiveInfoDefault() -> WindowAdaptiveInfo {
     kompozable_block!(current_window_adaptive_info())
 }

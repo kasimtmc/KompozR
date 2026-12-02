@@ -908,6 +908,7 @@ dependencies = [
  "kompoz-material3-adaptive",
  "kompoz-material3-adaptive-navigation-suite",
  "kompoz-material3-ripple",
+ "kompoz-navigationevent",
  "kompoz-resources",
  "kompoz-runtime",
  "kompoz-test",

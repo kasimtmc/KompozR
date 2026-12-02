@@ -4,18 +4,69 @@ pub fn Groups(source: MutableInteractionSource, bold: bool) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     let last = remember(|| ::kompoz::runtime::mutable_state_of!(::std::string::String::from("")));
-    ButtonGroupWithoutOverflowIndicator(|this| {
-        Button(
-            on_click = || {
-                ::kompoz::runtime::kt::KtMutableDelegate::set_value(&last, ::std::string::String::from("oynat"));
-            },
-            modifier = this.animate_width(Modifier, source.clone()).weight(1_f32),
-            interaction_source = ::core::option::Option::Some(source.clone()),
-            content = || {
-                Text("Oynat");
-            },
-        );
-    });
+    ButtonGroup(
+        |it| {
+            ButtonGroupDefaults.OverflowIndicator(&it.clone());
+        },
+        |this| {
+            let __kz_this = ::core::clone::Clone::clone(this);
+            this.custom_item(
+                {
+                    let last = ::kompoz::runtime::__private::capture(&last);
+                    let __kz_this = ::kompoz::runtime::__private::capture(&__kz_this);
+                    let source = ::kompoz::runtime::__private::capture(&source);
+                    move || {
+                        Button(
+                            on_click = || {
+                                ::kompoz::runtime::kt::KtMutableDelegate::set_value(
+                                    &last,
+                                    ::std::string::String::from("oynat"),
+                                );
+                            },
+                            modifier = __kz_this.animate_width(Modifier, source.clone()).weight(1_f32),
+                            interaction_source = ::core::option::Option::Some(source.clone()),
+                            content = || {
+                                Text("Oynat");
+                            },
+                        );
+                    }
+                },
+                {
+                    let last = ::kompoz::runtime::__private::capture(&last);
+                    move |_| {
+                        DropdownMenuItem(
+                            || {
+                                Text("Oynat");
+                            },
+                            on_click = || {
+                                ::kompoz::runtime::kt::KtMutableDelegate::set_value(
+                                    &last,
+                                    ::std::string::String::from("oynat"),
+                                );
+                            },
+                        );
+                    }
+                },
+            );
+            this.custom_item(
+                {
+                    let __kz_this = ::kompoz::runtime::__private::capture(&__kz_this);
+                    let source = ::kompoz::runtime::__private::capture(&source);
+                    move || {
+                        Button(
+                            on_click = || {},
+                            modifier = __kz_this.animate_width_with_compression_limit(Modifier, source.clone(), 8.dp()),
+                            interaction_source = ::core::option::Option::Some(source.clone()),
+                            content = || {
+                                Text("Sınırlı");
+                            },
+                        );
+                    }
+                },
+                move |_| {},
+            );
+        },
+    );
     ButtonGroup(
         overflow_indicator = |menu_state| {
             let __kz_menu_state = ::core::clone::Clone::clone(menu_state);

@@ -10,8 +10,10 @@ use super::pane_expansion_state::{
     PaneExpansionAnchor, PaneExpansionAnchorOffset, PaneExpansionState, PaneExpansionStateDataSaver,
     PaneExpansionStateKey, PaneExpansionStateKeySaver, remember_pane_expansion_state,
 };
-use super::pane_margins::{PaneMarginsImpl, WindowInsetsRulers, pane_margins_with_fixed_margins};
-use super::pane_scaffold::{SemanticsProperties, min_touch_target_size, pane_scaffold_parent_data};
+use super::pane_margins::PaneMarginsImpl;
+use super::pane_scaffold::{
+    SemanticsProperties, min_touch_target_size, pane_margins_modifier, pane_scaffold_parent_data,
+};
 use super::pane_scaffold_role::ThreePaneScaffoldRole;
 use super::three_pane_scaffold_value::TwoPaneExpansionStateKeyImpl;
 use kompoz_foundation::gestures::DraggableState;
@@ -25,7 +27,7 @@ use kompoz_runtime::{
 };
 use kompoz_test::KompozTestRule;
 use kompoz_ui::Modifier;
-use kompoz_ui::layout::{Layout, LookaheadScope, measure_policy};
+use kompoz_ui::layout::{Layout, LookaheadScope, RectRulers, measure_policy};
 use kompoz_ui::semantics::{SemanticsActions, SemanticsConfiguration, SemanticsProperties as Props};
 use kompoz_ui::strings::{LocalStrings, Strings as UiStrings};
 use std::cell::RefCell;
@@ -80,7 +82,7 @@ fn split(
                         let handle = measurables[0].measure(named_args!(c.copy(min_width = 0, min_height = 0)));
                         let touch = min_touch_target_size(measurables[0]);
                         assert_eq!(touch, Dp(48.0));
-                        measured.on_measured(c.max_width, &ms.density());
+                        measured.on_measured(c.max_width, &ms.density(), ms.layout_direction());
                         let dragged = measured.current_dragging_offset();
                         let offset = if dragged != PaneExpansionState::Unspecified { dragged } else { c.max_width / 2 };
                         measured.on_expansion_offset_measured(offset);
@@ -332,15 +334,12 @@ fn drag_to_resize_states_resize_within_their_range() {
     let s = state.clone();
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
-            let st = super::drag_to_resize_state::remember_drag_to_resize_state(
-                DockedEdge::Start,
-                100.dp(),
-                Dp::Unspecified,
-            );
+            let st = super::drag_to_resize_state::remember_drag_to_resize_state(DockedEdge::Start, min_size = 100.dp());
             *s.borrow_mut() = Some(st.clone());
             let measured = st.clone();
             Layout(
-                content = move || Box(modifier = click_to_resize(Modifier.test_tag("kenar").size(10.dp()), st.clone())),
+                content =
+                    move || Box(modifier = click_to_resize(Modifier.test_tag("kenar").size(10.dp()), st.clone(), true)),
                 measure_policy = measure_policy(move |ms, measurables, c| {
                     let width = measured.get_dragged_width(300, 50, c.max_width);
                     let p = measurables[0].measure(Constraints::fixed(width, 10));
@@ -392,7 +391,7 @@ fn drag_to_resize_states_resize_within_their_range() {
 
 /// A pane's margins keep its edges inside the fixed margins and the rulers' insets.
 fn pane_margins_keep_a_pane_inside() {
-    let rulers = WindowInsetsRulers::new();
+    let rulers = RectRulers::new();
     let r = rulers.clone();
     let seen: Slot<(i32, i32, i32, i32)> = Rc::default();
     let s = seen.clone();
@@ -402,7 +401,7 @@ fn pane_margins_keep_a_pane_inside() {
             let inner = r.clone();
             Layout(
                 content = move || {
-                    let modifier = pane_margins_with_fixed_margins(
+                    let modifier = pane_margins_modifier(
                         Modifier.test_tag("bölme"),
                         PaddingValues::new(10.dp(), 20.dp(), 0.dp(), 0.dp()),
                         std::slice::from_ref(&inner),

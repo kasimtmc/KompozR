@@ -416,6 +416,62 @@ fn preferred_size_drag_handle_and_reflow_samples_in_kotlin() {
     rule.on_node_with_tag("liste").assert_does_not_exist();
 }
 
+kompoz! {
+    // adaptive-layout 1.4 as a Compose user writes it: a supporting pane scaffold of the window's V2 directive, its
+    // extra pane levitated as a bottom sheet resizable by its drag handle (rememberDragToResizeState, AnimatedPane's
+    // dragToResizeHandle and shape), the main pane kept clear of the start by paneMargins.
+    @Composable
+    fun ResizableBottomSheetPane() {
+        val dragToResizeState = rememberDragToResizeState(dockedEdge = DockedEdge.Bottom, minSize = 100.dp)
+        val scaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
+        val navigator = rememberSupportingPaneScaffoldNavigator<Int>(
+            scaffoldDirective = scaffoldDirective,
+            adaptStrategies = SupportingPaneScaffoldDefaults.adaptStrategies(
+                extraPaneAdaptStrategy = AdaptStrategy.Levitate(
+                    alignment = Alignment.BottomCenter,
+                    dragToResizeState = dragToResizeState,
+                ),
+            ),
+        )
+        val scope = rememberCoroutineScope()
+        NavigableSupportingPaneScaffold(
+            navigator = navigator,
+            mainPane = {
+                AnimatedPane(modifier = Modifier.paneMargins(PaddingValues(start = 16.dp))) {
+                    Text("Göster", modifier = Modifier.clickable {
+                        scope.launch { navigator.navigateTo(SupportingPaneScaffoldRole.Extra) }
+                    })
+                }
+            },
+            supportingPane = { AnimatedPane { Text("destek") } },
+            extraPane = {
+                AnimatedPane(
+                    modifier = Modifier.preferredHeight(300.dp),
+                    dragToResizeHandle = { state -> Box(modifier = Modifier.size(40.dp, 10.dp).testTag("tutamak")) },
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Text("ek içerik")
+                }
+            },
+        )
+    }
+}
+
+fn a_resizable_levitated_pane_in_kotlin() {
+    // Compact: the main pane 16 dp from the start; shown, the extra pane at the bottom (the default 360 dp wide, its
+    // preferred 300 dp high), its handle centered on top; the handle clicked, the pane expanded to the window's
+    // height.
+    let rule = KompozTestRule::with_viewport(ResizableBottomSheetPane, IntSize::new(400, 800));
+    assert!(kt_samples_near(kt_samples_text_bounds(&rule, "Göster").left, 16.0));
+    kt_samples_click(&rule, "Göster");
+    let handle = || named_args!(rule.on_node_with_tag("tutamak", use_unmerged_tree = true));
+    assert_eq!(handle().get_unclipped_bounds_in_root(), Rect::new(180.0, 500.0, 220.0, 510.0));
+    assert!(kt_samples_near(kt_samples_text_bounds(&rule, "ek içerik").top, 510.0));
+    handle().perform_click();
+    rule.wait_for_idle();
+    assert_eq!(handle().get_unclipped_bounds_in_root(), Rect::new(180.0, 0.0, 220.0, 10.0));
+}
+
 fn navigable_list_detail_pane_scaffold_sample_in_kotlin() {
     // The welcome screen's back behaviors, PopLatest picked; Next; from the extra pane back to the detail, to the
     // list; the platform's back to the welcome screen, its choice kept.
@@ -777,6 +833,7 @@ fn main() {
             preferred_size_drag_handle_and_reflow_samples_in_kotlin,
         ),
         ("navigable_list_detail_pane_scaffold_sample_in_kotlin", navigable_list_detail_pane_scaffold_sample_in_kotlin),
+        ("a_resizable_levitated_pane_in_kotlin", a_resizable_levitated_pane_in_kotlin),
         ("nav_item_data_is_saved_by_its_parcel", nav_item_data_is_saved_by_its_parcel),
         // (navigation suite)
         ("navigation_suite_types_in_kotlin", navigation_suite_types_in_kotlin),

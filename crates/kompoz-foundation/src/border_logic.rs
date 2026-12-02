@@ -3,7 +3,8 @@
 //! brush or outline, its width read as it is drawn (so an animated width redraws without working it out again).
 
 use kompoz_graphics::{
-    BlendMode, Brush, CornerRadius, IntSize, Offset, Outline, Path, PathDirection, PathOperation, Rect, RoundRect, Size,
+    BlendMode, Brush, CornerRadius, Dp, IntSize, Offset, Outline, Path, PathDirection, PathOperation, Rect, RoundRect,
+    Size,
 };
 use kompoz_ui::draw::{DefaultBlendMode, DrawScope, Fill, GraphicsLayer, Stroke};
 use kompoz_ui::graphics_context::ClipOp;
@@ -199,4 +200,28 @@ fn create_round_rect_path(rr: &RoundRect, stroke_width: f32, fill_area: bool) ->
     let mut ring = Path::new();
     ring.op(&outer, &inner, PathOperation::Difference);
     ring
+}
+
+/// A border's drawing for a draw node of another crate (Compose's foundation `BorderRenderer`, what material3's
+/// text field container draws its outline with): the same drawing as a style's border — an inner border, its outer
+/// edge on the outline —, worked out again only for another brush or outline, a layer from its provider for a
+/// generic outline (the node keeps and releases that layer).
+pub struct BorderRenderer {
+    logic: BorderLogic,
+    layer_provider: Box<dyn FnMut() -> GraphicsLayer>,
+}
+
+impl BorderRenderer {
+    /// A renderer taking the layer a generic outline is drawn in from `layer_provider` (asked at each such draw:
+    /// it gives the same one back).
+    pub fn new(layer_provider: impl FnMut() -> GraphicsLayer + 'static) -> BorderRenderer {
+        BorderRenderer { logic: BorderLogic::default(), layer_provider: Box::new(layer_provider) }
+    }
+
+    /// Draws a border `width` wide along `outline` in `brush` (Compose's `drawBorder(drawScope, width, brush,
+    /// outline)`).
+    pub fn draw_border(&mut self, scope: &mut DrawScope<'_>, width: Dp, brush: &Brush, outline: &Outline) {
+        let width = scope.density().to_px(width);
+        self.logic.draw_border(scope, width, brush, &mut *self.layer_provider, outline, Offset::Zero);
+    }
 }

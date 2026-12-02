@@ -231,8 +231,14 @@ fn pane_expansion_handle_drags_the_split_and_settles_on_an_anchor() {
     rule.wait_for_idle(); // (settled on the start: the drag's settling is a coroutine, cleared after it)
     e.clear();
     rule.wait_for_idle();
-    // Right to left: the list on the right, dragging left widens it.
+    // Right to left (adaptive-layout 1.4: the anchors are from the start whatever the direction, mirrored when it
+    // changes): the split is still at its anchor, the start — now the right, the list collapsed there.
     rtl.set(true);
+    rule.wait_for_idle();
+    assert!(near(list().width(), 0.0) && near(details().left, 0.0) && near(details().width(), 1000.0));
+    assert_eq!(e.current_anchor(), Some(PaneExpansionAnchor::Proportion(0.0)));
+    // Cleared: the list on the right, dragging left widens it.
+    e.clear();
     rule.wait_for_idle();
     assert!(near(list().left, 640.0) && near(handle().center().x, 628.0), "{:?}", list());
     let c = handle().center();
@@ -242,13 +248,14 @@ fn pane_expansion_handle_drags_the_split_and_settles_on_an_anchor() {
     assert!(near(list().width(), 412.0) && near(list().left, 588.0), "{:?}", list());
     rule.host().pointer_up(Offset::new(c.x - 100.0, c.y), -1, 0);
     rule.wait_for_idle();
-    // (settled on half way; the C++'s too)
-    assert!(near(list().width(), 488.0) && near(list().left, 512.0), "{:?}", list());
-    // Flung left: wider. (Compose's anchor positions are from the left whatever the direction, the split's offset
-    // too: flung left, it goes to the anchor left of it, 360 dp from the left — the list 628 wide, where the C++
-    // mirrored its anchors and reached the one 100 dp from the end)
+    // (settled on the nearest anchor, 360 dp from the start — the right since 1.4, the split 640 px from the left:
+    // the list 348 wide as left to right; 1.2 had the anchors from the left and settled half way)
+    assert!(near(list().width(), 348.0) && near(list().left, 652.0), "{:?}", list());
+    assert_eq!(e.current_anchor(), Some(PaneExpansionAnchorOffset::from_start(360.dp()).into()));
+    // Flung left: wider, on to the anchor left of it, half way (the split's offset is from the left whatever the
+    // direction; the C++ mirrored its anchors too).
     fling(&rule, -60.0);
-    assert!(near(list().width(), 628.0) && near(list().left, 372.0), "{:?}", list());
+    assert!(near(list().width(), 488.0) && near(list().left, 512.0), "{:?}", list());
 }
 
 fn pane_expansion_handle_alone_brings_its_own_state() {

@@ -13,6 +13,7 @@ use crate::horizontal_center_optically::{
 };
 use crate::interactive_component_size::{InteractiveComponentSizeModifiers, LocalMinimumInteractiveComponentSize};
 use crate::internal::animated_shape::remember_animated_shape;
+use crate::internal::layout_util::SubtractConstraintSafely;
 use crate::internal::provide_content_color_text_style::ProvideContentColorTextStyle;
 use crate::material_theme::MaterialTheme;
 use crate::shapes::ShapeDefaults;
@@ -25,7 +26,6 @@ use kompoz_animation::FiniteAnimationSpec;
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{BorderStroke, CircleShape, CornerSize, Dp, RoundedCornerShape, Shape};
 use kompoz_runtime::{KompozitionLocalProvider, kompozable, kompozable_block, named, named_args, remember};
-use kompoz_ui::Constraints;
 use kompoz_ui::draw::{DefaultBlendMode, Fill};
 use kompoz_ui::layout::{Layout, measure_policy};
 use kompoz_ui::platform::LocalLayoutDirection;
@@ -65,36 +65,45 @@ pub fn SplitButtonLayout(
                 Box(
                     modifier = Modifier.layout_id(LeadingButtonLayoutId),
                     content_alignment = Alignment::Center,
+                    propagate_min_constraints = true,
                     content = move || leading_button(),
                 );
                 Box(
                     modifier = Modifier.layout_id(TrailingButtonLayoutId),
                     content_alignment = Alignment::Center,
+                    propagate_min_constraints = true,
                     content = move || trailing_button(),
                 );
             });
         },
         measure_policy = measure_policy(move |scope, measurables, constraints| {
-            let loose_constraints: Constraints = named_args!(constraints.copy(min_width = 0, min_height = 0));
+            // (1.6: both buttons the taller one's height, by their intrinsic heights — the trailing button's at its
+            // intrinsic width, the leading one's in the width it leaves —, the trailing button measured first)
+            let find = |id: &'static str| {
+                measurables
+                    .iter()
+                    .find(|m| m.layout_id().is_some_and(|it| it.is(&id)))
+                    .expect("Collection contains no element matching the predicate.")
+            };
+            let leading_measurable = find(LeadingButtonLayoutId);
+            let trailing_measurable = find(TrailingButtonLayoutId);
             let spacing_px = scope.round_to_px(spacing);
+            let trailing_intrinsic_width = trailing_measurable.max_intrinsic_width(constraints.max_height);
+            let available_leading_width =
+                constraints.max_width.subtract_constraint_safely(trailing_intrinsic_width + spacing_px);
+            let leading_height = leading_measurable.max_intrinsic_height(available_leading_width);
+            let trailing_height = trailing_measurable.max_intrinsic_height(trailing_intrinsic_width);
+            let max_height = constraints.constrain_height(leading_height.max(trailing_height));
 
-            let leading_button_placeable = measurables
-                .iter()
-                .find(|m| m.layout_id().is_some_and(|id| id.is(&LeadingButtonLayoutId)))
-                .expect("Collection contains no element matching the predicate.")
-                .measure(loose_constraints);
-
-            let trailing_button_placeable = measurables
-                .iter()
-                .find(|m| m.layout_id().is_some_and(|id| id.is(&TrailingButtonLayoutId)))
-                .expect("Collection contains no element matching the predicate.")
-                .measure({
-                    let offset = loose_constraints.offset(-(leading_button_placeable.width() + spacing_px), 0);
-                    named_args!(offset.copy(
-                        min_height = leading_button_placeable.height(),
-                        max_height = leading_button_placeable.height(),
-                    ))
-                });
+            let trailing_button_placeable = trailing_measurable.measure(named_args!(constraints.copy(
+                min_width = 0,
+                min_height = max_height,
+                max_height = max_height,
+            )));
+            let leading_button_placeable = leading_measurable.measure({
+                let offset = constraints.offset(-(trailing_button_placeable.width() + spacing_px), 0);
+                named_args!(offset.copy(min_width = 0, min_height = max_height, max_height = max_height))
+            });
 
             let content_width = leading_button_placeable.width() + trailing_button_placeable.width() + spacing_px;
             let content_height = leading_button_placeable.height().max(trailing_button_placeable.height());
@@ -103,8 +112,12 @@ pub fn SplitButtonLayout(
             let height = constraints.constrain_height(content_height);
 
             scope.layout(width, height, move |p| {
-                p.place_relative(&leading_button_placeable, 0, 0);
-                p.place_relative(&trailing_button_placeable, leading_button_placeable.width() + spacing_px, 0);
+                p.place_relative(&leading_button_placeable, 0, (height - leading_button_placeable.height()) / 2);
+                p.place_relative(
+                    &trailing_button_placeable,
+                    leading_button_placeable.width() + spacing_px,
+                    (height - trailing_button_placeable.height()) / 2,
+                );
             })
         }),
     );
@@ -346,8 +359,8 @@ impl SplitButtonDefaults {
     pub fn leading_button_shapes_for(&self, button_height: Dp) -> SplitButtonShapes {
         let x_small_height = ButtonDefaults::ExtraSmallContainerHeight;
         let small_height = ButtonDefaults::MinHeight();
-        let medium_height = ButtonDefaults::MediumContainerHeight();
-        let large_height = ButtonDefaults::LargeContainerHeight();
+        let medium_height = ButtonDefaults::MediumContainerHeight;
+        let large_height = ButtonDefaults::LargeContainerHeight;
         let x_large_height = ButtonDefaults::ExtraLargeContainerHeight;
         if button_height <= (x_small_height + small_height) / 2.0 {
             Self::leading_button_shapes_internal(
@@ -373,8 +386,8 @@ impl SplitButtonDefaults {
     pub fn trailing_button_shapes_for(&self, button_height: Dp) -> SplitButtonShapes {
         let x_small_height = ButtonDefaults::ExtraSmallContainerHeight;
         let small_height = ButtonDefaults::MinHeight();
-        let medium_height = ButtonDefaults::MediumContainerHeight();
-        let large_height = ButtonDefaults::LargeContainerHeight();
+        let medium_height = ButtonDefaults::MediumContainerHeight;
+        let large_height = ButtonDefaults::LargeContainerHeight;
         let x_large_height = ButtonDefaults::ExtraLargeContainerHeight;
         if button_height <= (x_small_height + small_height) / 2.0 {
             Self::trailing_button_shapes_internal(
@@ -437,8 +450,8 @@ impl SplitButtonDefaults {
     /// `trailingButtonIconSizeFor`): of the size it is at least.
     pub fn trailing_button_icon_size_for(&self, button_height: Dp) -> Dp {
         let small_height = ButtonDefaults::MinHeight();
-        let medium_height = ButtonDefaults::MediumContainerHeight();
-        let large_height = ButtonDefaults::LargeContainerHeight();
+        let medium_height = ButtonDefaults::MediumContainerHeight;
+        let large_height = ButtonDefaults::LargeContainerHeight;
         let x_large_height = ButtonDefaults::ExtraLargeContainerHeight;
         if button_height < small_height {
             Self::ExtraSmallTrailingButtonIconSize

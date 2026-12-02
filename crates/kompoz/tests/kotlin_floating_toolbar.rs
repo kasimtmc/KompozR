@@ -12,6 +12,7 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 // (the samples' imports of what the generated code names: TooltipBox's position provider, nestedScroll's connection)
 use kompoz::ui::input::PointerType;
+use kompoz::ui::semantics::LiveRegionMode;
 
 kompoz_file!("tests/kt/floating_toolbar.kt");
 

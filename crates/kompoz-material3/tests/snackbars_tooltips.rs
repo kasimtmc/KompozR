@@ -18,7 +18,7 @@ use kompoz_graphics::*;
 use kompoz_material_icons_core::Icons;
 use kompoz_material3::prelude::*;
 use kompoz_runtime::*;
-use kompoz_test::{KompozTestRule, RecordingCanvas};
+use kompoz_test::{KompozTestRule, RecordingCanvas, SemanticsMatcher};
 use kompoz_text::{TextOverflow, TextStyle};
 use kompoz_ui::input::PointerType;
 use kompoz_ui::platform::{
@@ -66,6 +66,7 @@ tests!(
     rich_tooltip_defaults_and_colors,
     rich_tooltip_samples,
     a_tooltip_composes_around_it_only_as_it_shows_and_goes,
+    tooltips_of_material3_1_6,
 );
 
 /// Waits for idle with the clock advancing on its own (Compose's `mainClock.autoAdvance = true; waitForIdle()`):
@@ -2032,4 +2033,73 @@ fn a_tooltip_composes_around_it_only_as_it_shows_and_goes() {
     assert_eq!(composed.get(), before);
     rule.wait_for_idle();
     assert!(!rule.on_node_with_text("İpucu").exists());
+}
+
+/// material3 1.6's tooltips: the position provider keeps the tooltip in the window both ways (an anchor at the
+/// window's right edge: the tooltip's end at the window's, not the anchor's; one beside an anchor near the bottom:
+/// its bottom at the window's), and the snackbar's dismiss tooltip is `PlainTooltipInternal` — its pane titled by
+/// its text, an assertive live region.
+fn tooltips_of_material3_1_6() {
+    let side = mutable_state_of(TooltipAnchorPosition::Above);
+    let sd = side.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let sd = sd.clone();
+            Box(
+                modifier = Modifier.fill_max_size(),
+                content = move || {
+                    let sd = sd.clone();
+                    let place = sd.get().to_string();
+                    Box(
+                        modifier = Modifier.offset(380.dp(), 370.dp()),
+                        content = move || {
+                            let sd = sd.clone();
+                            key(&place, move || {
+                                let s = remember_tooltip_state(initial_is_visible = true, is_persistent = true);
+                                TooltipBox(
+                                    position_provider = TooltipDefaults.remember_tooltip_position_provider(sd.get()),
+                                    tooltip = |scope: &dyn TooltipScope| {
+                                        scope.PlainTooltip(
+                                            modifier = Modifier.test_tag("ipucu"),
+                                            content = || Text("Uzunca bir ipucu"),
+                                        );
+                                    },
+                                    state = s,
+                                    content = || Box(Modifier.size(48.dp()).test_tag("çapa")),
+                                );
+                            });
+                        },
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    );
+    rule.wait_for_idle();
+    let (tip, anchor) = (bounds(&rule, "ipucu"), bounds(&rule, "çapa"));
+    // (the anchor runs past the window's right edge: alpha17 lined the tooltip's end up with it)
+    assert!(anchor.right > 400.0 && near(tip.right, 400.0, 0.5), "{tip:?} {anchor:?}");
+    assert!(near(tip.bottom, anchor.top - 4.0, 0.5), "{tip:?} {anchor:?}");
+    // Beside the anchor, centered on it down: kept in the window at the bottom.
+    side.set(TooltipAnchorPosition::Left);
+    rule.wait_for_idle();
+    let tip = bounds(&rule, "ipucu");
+    assert!(near(tip.bottom, 400.0, 0.5) && near(tip.right, anchor.left - 4.0, 0.5), "{tip:?} {anchor:?}");
+
+    // The snackbar's dismiss tooltip, shown by the mouse over its button.
+    let state = SnackbarHostState::new();
+    let s = state.clone();
+    let rule =
+        KompozTestRule::with_viewport(kompozable_lambda!(move || SnackbarHost(s.clone())), IntSize::new(400, 800));
+    let (scope, results) = (scope_of(&rule), Results::default());
+    show(&scope, &state, &results, "kapanır", None, Some(SnackbarDuration::Indefinite), true);
+    rule.wait_for_idle();
+    let dismiss = rule.on_node_with_content_description("Dismiss").fetch_semantics_node().bounds_in_root();
+    mouse_to(&rule, dismiss.center());
+    rule.wait_for_idle();
+    rule.advance_time_by(1000);
+    rule.wait_for_idle();
+    let pane = SemanticsMatcher::expect_value(SemanticsProperties::PaneTitle, "Dismiss".to_string());
+    let node = rule.on_node(pane).fetch_semantics_node();
+    assert_eq!(node.config().get(SemanticsProperties::LiveRegion), Some(LiveRegionMode::Assertive));
 }

@@ -1,5 +1,5 @@
 //! A layout fading out where it was and in where it goes as the scaffold moves, as Compose's internal
-//! AnimateWithFadingModifier.kt (adaptive-layout 1.2.0): [`animate_with_fading`].
+//! AnimateWithFadingModifier.kt (adaptive-layout 1.4.0-alpha03): [`animate_with_fading`].
 
 use super::animate_modifier_utils::{InvalidOffset, lookahead_offset};
 use kompoz_animation::{

@@ -16,13 +16,13 @@ mod toggle_split {
     use super::*;
     use kompoz::test::{RecordingCanvas, has_content_description, has_role, has_state_description, has_text, is_on};
     use kompoz::ui::input::PointerType;
-    use kompoz::ui::semantics::{Role, SemanticsProperties};
+    use kompoz::ui::semantics::{LiveRegionMode, Role, SemanticsProperties};
     use std::rc::Rc;
 
     // (WP1b: toggle_split) The C++ Kompoz's toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked and
     // split_button_rounds_its_menu_button_when_checked_and_turns_the_arrow (kompoz_tests.cpp; kompozable_tests.cpp has no
     // toggle or split button source) written in Kotlin, checked as crates/kompoz-material3/tests/{toggle_buttons,
-    // split_buttons}.rs check them (M15's values; the differences from the C++'s said there), and material3's
+    // split_buttons}.rs check them (Compose's values; the differences from the C++'s said there), and material3 1.6's
     // ToggleButtonSamples (10) and SplitButtonSamples (12) from kt/toggle_split_buttons.kt.
 
     kompoz! {
@@ -39,7 +39,7 @@ mod toggle_split {
                 Button(onClick = { clicks++ }, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("düğme")) {
                     Text("Bas")
                 }
-                TonalToggleButton(true, { clicks++ }, Modifier.testTag("ton")) { Text("Ton") }
+                FilledTonalToggleButton(true, { clicks++ }, Modifier.testTag("ton")) { Text("Ton") }
                 ToggleButton(true, { clicks++ }, Modifier.testTag("kapalı"), enabled = false) { Text("Kapalı") }
                 ElevatedToggleButton(true, {}, Modifier.testTag("kabarık")) { Text("Kabarık") }
                 Text("kalın=$bold italik=$italic tık=$clicks")
@@ -160,7 +160,7 @@ mod toggle_split {
         let morphing = kt_radius(&rule.draw(), at).expect("the container");
         assert!(morphing < 19.5 && morphing > 6.5, "on its way: {morphing}");
         kt_settle(&rule);
-        assert_eq!(kt_radius(&rule.draw(), at), Some(6.0)); // (M15's pressed toggle shape; the C++ 8)
+        assert_eq!(kt_radius(&rule.draw(), at), Some(8.0)); // (1.6's pressed toggle shape, as the C++'s; M15 6)
         rule.host().pointer_up(at.center(), -1, 0);
         kt_settle(&rule);
         let canvas = rule.draw();
@@ -266,21 +266,21 @@ mod toggle_split {
     }
 
     pub fn toggle_button_samples() {
-        // Each sample toggles with a click (a checkbox to accessibility, on after it); the sized ones as tall as their
-        // size; the square one turns round once checked.
+        // Each sample toggles with a click (a checkbox to accessibility, on after it); the sized ones (1.6's
+        // `buttonSize`) as tall as their size, their icon as big as the size says.
         let samples: [(&str, Rc<dyn Fn()>); 10] = [
             ("Button", Rc::new(kompozable_lambda!(|| ToggleButtonSample())) as Rc<dyn Fn()>),
-            ("Button", Rc::new(kompozable_lambda!(|| SquareToggleButtonSample())) as Rc<dyn Fn()>),
             ("Elevated Button", Rc::new(kompozable_lambda!(|| ElevatedToggleButtonSample())) as Rc<dyn Fn()>),
-            ("Tonal Button", Rc::new(kompozable_lambda!(|| TonalToggleButtonSample())) as Rc<dyn Fn()>),
+            ("Tonal Button", Rc::new(kompozable_lambda!(|| FilledTonalToggleButtonSample())) as Rc<dyn Fn()>),
             ("Outlined Button", Rc::new(kompozable_lambda!(|| OutlinedToggleButtonSample())) as Rc<dyn Fn()>),
             ("Edit", Rc::new(kompozable_lambda!(|| ToggleButtonWithIconSample())) as Rc<dyn Fn()>),
             ("Label", Rc::new(kompozable_lambda!(|| XSmallToggleButtonWithIconSample())) as Rc<dyn Fn()>),
             ("Label", Rc::new(kompozable_lambda!(|| MediumToggleButtonWithIconSample())) as Rc<dyn Fn()>),
             ("Label", Rc::new(kompozable_lambda!(|| LargeToggleButtonWithIconSample())) as Rc<dyn Fn()>),
             ("Label", Rc::new(kompozable_lambda!(|| XLargeToggleButtonWithIconSample())) as Rc<dyn Fn()>),
+            ("Label", Rc::new(kompozable_lambda!(|| ToggleButtonWithButtonSizeSample())) as Rc<dyn Fn()>),
         ];
-        let heights = [40.0, 40.0, 40.0, 40.0, 40.0, 40.0, 32.0, 56.0, 96.0, 136.0];
+        let heights = [40.0, 40.0, 40.0, 40.0, 40.0, 32.0, 56.0, 96.0, 136.0, 40.0];
         for ((text, sample), height) in samples.into_iter().zip(heights) {
             let rule = toggle_split_themed(move || sample());
             let node = rule.on_node(has_role(Role::Checkbox));
@@ -289,17 +289,14 @@ mod toggle_split {
             rule.on_node_with_text(text).assert_exists();
             node.perform_click();
             rule.on_node(has_role(Role::Checkbox)).assert_is_on();
-            if height == 40.0 && text == "Button" {
-                kt_settle(&rule);
-            }
         }
-        // SquareToggleButtonSample: square at rest, round once checked.
-        let rule = toggle_split_themed(kompozable_lambda!(|| SquareToggleButtonSample()));
+        // The plain one: round at rest, the theme's medium corners once checked.
+        let rule = toggle_split_themed(kompozable_lambda!(|| ToggleButtonSample()));
         let b = rule.on_node(has_role(Role::Checkbox)).get_unclipped_bounds_in_root();
-        assert_eq!(kt_radius(&rule.draw(), b), Some(12.0));
+        assert_eq!(kt_radius(&rule.draw(), b), Some(20.0));
         rule.on_node(has_role(Role::Checkbox)).perform_click();
         kt_settle(&rule);
-        assert_eq!(kt_radius(&rule.draw(), b), Some(20.0));
+        assert_eq!(kt_radius(&rule.draw(), b), Some(12.0));
     }
 
     pub fn split_button_samples() {
@@ -363,8 +360,10 @@ mod group {
     // each line), with its test expressive_buttons_and_sliders_as_compose_writes_them; the C++ Kompoz's ButtonGroup
     // tests (kompoz_tests.cpp: button_group_grows_the_held_button_and_squeezes_its_neighbours,
     // button_group_puts_what_does_not_fit_into_a_menu, connected_button_group_rounds_the_outer_ends_and_the_checked_one)
-    // written in Kotlin, checked as crates/kompoz-material3/tests/button_groups.rs checks them (M15's values; the
-    // differences from the C++'s said there); material3's ButtonGroupSamples (6) from kt/button_groups.kt.
+    // written in Kotlin, checked as crates/kompoz-material3/tests/button_groups.rs checks them (Compose's values; the
+    // differences from the C++'s said there); material3 1.6's ButtonGroupSamples (5) from kt/button_groups.kt. 1.6
+    // removed the group composing its content as written (the C++'s way): a button of one's own is a custom item, as
+    // its ButtonGroupWithCustomItemSample.
 
     kompoz! {
         @Composable
@@ -378,8 +377,14 @@ mod group {
             val stars = rememberSliderState(value = 3f, steps = 3, trackRange = 1f..5f)
             val hours = rememberRangeSliderState(startValue = 9f, endValue = 17f, steps = 23, trackRange = 0f..24f)
             Column {
-                ButtonGroup {
-                    Button(onClick = { last = "oynat" }, modifier = Modifier.animateWidth(source).testTag("oynat"), interactionSource = source) { Text("Oynat") }
+                // (C++: `ButtonGroup { Button(…) }`, the content overload 1.6 removed: a custom item)
+                ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) {
+                    customItem(
+                        buttonGroupContent = {
+                            Button(onClick = { last = "oynat" }, modifier = Modifier.animateWidth(source).testTag("oynat"), interactionSource = source) { Text("Oynat") }
+                        },
+                        menuContent = { DropdownMenuItem(text = { Text("Oynat") }, onClick = { last = "oynat" }) },
+                    )
                 }
                 ButtonGroup(
                     overflowIndicator = { menuState ->
@@ -425,22 +430,37 @@ mod group {
             }
         }
 
-        // C++ button_group_grows_the_held_button_and_squeezes_its_neighbours, in Kotlin (the group composing its content
-        // as written: M15's deprecated overload).
+        // C++ button_group_grows_the_held_button_and_squeezes_its_neighbours, in Kotlin (its buttons custom items: 1.6
+        // removed the group composing its content as written).
         @Composable
         fun HeldGroup(first: MutableInteractionSource, second: MutableInteractionSource, third: MutableInteractionSource) {
             var rtl by remember { mutableStateOf(false) }
             CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 Column {
-                    ButtonGroup {
-                        Button(onClick = {}, modifier = Modifier.animateWidth(first).testTag("a"), interactionSource = first) { Text("Önceki") }
-                        Button(onClick = {}, modifier = Modifier.animateWidth(second).testTag("b"), interactionSource = second) { Text("Oynat") }
-                        Button(onClick = {}, modifier = Modifier.animateWidth(third).testTag("c"), interactionSource = third) { Text("Sonraki") }
+                    ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) {
+                        listOf("a" to "Önceki", "b" to "Oynat", "c" to "Sonraki").forEachIndexed { i, (tag, label) ->
+                            val source = listOf(first, second, third)[i]
+                            customItem(
+                                buttonGroupContent = {
+                                    Button(onClick = {}, modifier = Modifier.animateWidth(source).testTag(tag), interactionSource = source) { Text(label) }
+                                },
+                                menuContent = { DropdownMenuItem(text = { Text(label) }, onClick = {}) },
+                            )
+                        }
                     }
-                    ButtonGroup(expandedRatio = 0.6f, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val big = remember { MutableInteractionSource() }
-                        Button(onClick = {}, modifier = Modifier.animateWidth(big).testTag("büyük"), interactionSource = big) { Text("Önceki") }
-                        Box(Modifier.size(64.dp).testTag("kutu"))
+                    ButtonGroup(
+                        overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+                        expandedRatio = 0.6f,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        customItem(
+                            buttonGroupContent = {
+                                val big = remember { MutableInteractionSource() }
+                                Button(onClick = {}, modifier = Modifier.animateWidth(big).testTag("büyük"), interactionSource = big) { Text("Önceki") }
+                            },
+                            menuContent = {},
+                        )
+                        customItem(buttonGroupContent = { Box(Modifier.size(64.dp).testTag("kutu")) }, menuContent = {})
                     }
                     Text(if (rtl) "sağdan" else "soldan", Modifier.clickable { rtl = !rtl }.testTag("yön"))
                 }
@@ -585,7 +605,7 @@ mod group {
         assert!(kt_near(kt_bounds(&rule, "b").width(), b0.width() - extra, 1.0) && kt_bounds(&rule, "c") == c0);
         rule.host().pointer_up(a0.center(), -1, 0);
         rule.advance_time_by(500);
-        // The second group: 4 dp apart, at the top (M15's deprecated group; the container 4 dp into its 48 of room).
+        // The second group: 4 dp apart, at the top (the group's default; the container 4 dp into its 48 of room).
         let (big, kutu) = (kt_bounds(&rule, "büyük"), kt_bounds(&rule, "kutu"));
         assert!(kt_near(kutu.left - big.right, 4.0, 0.01) && kt_near(big.top, kutu.top + 4.0, 0.01));
         // Right to left: from the right; the last one, on the left now, takes from the middle.
@@ -656,31 +676,37 @@ mod group {
         kt_tap(&rule, rule.on_node_with_content_description("More options").get_unclipped_bounds_in_root().center());
         assert!(kt_drawn(&rule, "9"));
 
-        let rule = KompozTestRule::new(kompozable_lambda!(|| SingleSelectConnectedButtonGroupSample()));
-        let radios = rule.on_all_nodes(has_role(Role::RadioButton)).fetch_semantics_nodes();
-        let widths: Vec<f32> = radios.iter().map(|n| n.bounds_in_root().width()).collect();
-        assert!(widths.len() == 3 && kt_near(widths[1], widths[0] * 1.5, 1.0), "{widths:?}");
-        rule.on_node_with_text("Coffee").perform_click();
+        // The custom items: three connected toggle buttons, the first held growing by its neighbour's compression
+        // limit (its 24 dp end padding; expanded ratio 1 asks for more).
+        let rule = KompozTestRule::new(kompozable_lambda!(|| ButtonGroupWithCustomItemSample()));
+        let toggles = |rule: &KompozTestRule| -> Vec<Rect> {
+            let nodes = rule.on_all_nodes(has_role(Role::Checkbox)).fetch_semantics_nodes();
+            nodes.iter().map(|n| n.bounds_in_root()).collect()
+        };
+        let before = toggles(&rule);
+        assert_eq!(before.len(), 3);
+        rule.host().pointer_down(before[0].center(), -1, 0, PointerType::Touch);
+        rule.advance_time_by(1000);
+        let held = toggles(&rule);
+        assert!(kt_near(held[0].width(), before[0].width() + 24.0, 1.0), "{before:?} {held:?}");
+        assert!(kt_near(held[1].width(), before[1].width() - 24.0, 1.0));
+        rule.host().pointer_up(before[0].center(), -1, 0);
         rule.wait_for_idle();
-        rule.on_all_nodes(is_on().and(has_text("Coffee", false, false))).assert_count_equals(1);
-        rule.on_all_nodes(is_on()).assert_count_equals(1);
+        rule.on_all_nodes(is_on().and(has_text("Work", false, false))).assert_count_equals(1);
 
-        let rule = KompozTestRule::new(kompozable_lambda!(|| SingleSelectConnectedButtonGroupWithFlowLayoutSample()));
+        let rule = KompozTestRule::new(kompozable_lambda!(|| SingleSelectConnectedButtonGroupSample()));
+        assert_eq!(rule.on_all_nodes(has_role(Role::RadioButton)).fetch_semantics_nodes().len(), 5);
         assert!(kt_text_bounds(&rule, "Home").top > kt_text_bounds(&rule, "Work").top + 40.0);
         rule.on_node_with_text("Home").perform_click();
         rule.wait_for_idle();
         rule.on_all_nodes(is_on().and(has_text("Home", false, false))).assert_count_equals(1);
+        rule.on_all_nodes(is_on()).assert_count_equals(1);
 
         let rule = KompozTestRule::new(kompozable_lambda!(|| MultiSelectConnectedButtonGroupSample()));
         rule.on_node_with_text("Work").perform_click();
         rule.on_node_with_text("Coffee").perform_click();
         rule.wait_for_idle();
         rule.on_all_nodes(is_on()).assert_count_equals(2);
-
-        let rule = KompozTestRule::new(kompozable_lambda!(|| MultiSelectConnectedButtonGroupWithFlowLayoutSample()));
-        rule.on_node_with_text("Search").perform_click();
-        rule.wait_for_idle();
-        rule.on_all_nodes(is_on().and(has_text("Search", false, false))).assert_count_equals(1);
 
         let rule = KompozTestRule::new(kompozable_lambda!(|| VerticalButtonGroupSample()));
         rule.on_node_with_text("Button 3").perform_click();

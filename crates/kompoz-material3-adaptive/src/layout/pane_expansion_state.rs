@@ -1,7 +1,7 @@
-//! The expansion of two panes side by side, as Compose's adaptive-layout PaneExpansionState.kt (1.2.0): the state a
-//! scaffold lays its first of two expanded panes out by — a width, a proportion or a dragged offset, and the anchors
-//! a drag settles on ([`PaneExpansionState`], [`remember_pane_expansion_state`], [`PaneExpansionAnchor`]); the keys
-//! it is remembered by ([`PaneExpansionStateKey`], [`PaneExpansionStateKeyProvider`]), its data and their savers.
+//! The expansion of two panes side by side, as Compose's adaptive-layout PaneExpansionState.kt (1.4.0-alpha03): the
+//! state a scaffold lays its first of two expanded panes out by — a width, a proportion or a dragged offset, and the
+//! anchors a drag settles on ([`PaneExpansionState`], [`remember_pane_expansion_state`], [`PaneExpansionAnchor`]); the
+//! keys it is remembered by ([`PaneExpansionStateKey`], [`PaneExpansionStateKeyProvider`]), its data and their savers.
 
 use super::internal::remember_utils::{remember_persistently_with_key, remember_updated_ref};
 use super::internal::strings::{Strings, get_string_formatted, get_string_of_node_formatted};
@@ -11,7 +11,7 @@ use kompoz_coroutines::LaunchedEffect;
 use kompoz_foundation::gestures::{
     DragBlock, DragScope, DraggableState, FlingBehavior, LocalFuture, ScrollScope, ScrollableDefaults,
 };
-use kompoz_graphics::{Density, Dp};
+use kompoz_graphics::{Density, Dp, LayoutDirection};
 use kompoz_runtime::kt::KtToString;
 use kompoz_runtime::{
     MutableState, Saveable, SavedValue, Saver, kompozable, list_saver, mutable_float_state_of, mutable_int_state_of,
@@ -164,6 +164,8 @@ struct Inner {
     /// (Kotlin's `lateinit`: set by the first `restore`)
     fling_behavior: RefCell<Option<Rc<dyn FlingBehavior>>>,
     measured_density: Cell<Option<Density>>,
+    /// (1.4) The layout direction measured in: anchors are from the start, the positions from the left.
+    measured_layout_direction: Cell<Option<LayoutDirection>>,
     drag_mutex: MutatorMutex,
 }
 
@@ -224,6 +226,7 @@ impl PaneExpansionState {
                 anchoring_animation_spec: RefCell::new(None),
                 fling_behavior: RefCell::new(None),
                 measured_density: Cell::new(None),
+                measured_layout_direction: Cell::new(None),
                 drag_mutex: MutatorMutex::new(),
             }),
         }
@@ -397,8 +400,12 @@ impl PaneExpansionState {
             this.inner.anchors.set(anchors.clone());
             if let Some(density) = this.inner.measured_density.get() {
                 // When maxExpansionWidth is updated, the anchor positions will be recalculated.
-                *this.inner.measured_anchor_positions.borrow_mut() =
-                    to_positions(&anchors, this.max_expansion_width(), &density);
+                *this.inner.measured_anchor_positions.borrow_mut() = to_positions(
+                    &anchors,
+                    this.max_expansion_width(),
+                    &density,
+                    this.inner.measured_layout_direction.get(),
+                );
             }
             let current_anchor = this.current_anchor();
             if !current_anchor.is_some_and(|a| anchors.contains(&a)) {
@@ -410,24 +417,34 @@ impl PaneExpansionState {
         named_args!(self.inner.drag_mutex.mutate(priority = MutatePriority::PreventUserInput, block = block)).await;
     }
 
-    /// Takes the room measured for the split and the density (Compose's internal `onMeasured`): when either
-    /// changed, the anchors' positions in it, and the split at the current anchor's (unless dragged or settling)
-    /// or its offset coerced into the room again — none of it read as a measurement's dependency.
-    pub(crate) fn on_measured(&self, measured_width: i32, density: &Density) {
-        if measured_width == self.max_expansion_width() && self.inner.measured_density.get().as_ref() == Some(density) {
+    /// Takes the room measured for the split, the density and the layout direction (Compose's internal
+    /// `onMeasured`; the direction since 1.4, anchors from the start being from the right right to left): when any
+    /// changed, the anchors' positions in it, and the split at the current anchor's (unless dragged or settling) or
+    /// its offset coerced into the room again — none of it read as a measurement's dependency.
+    pub(crate) fn on_measured(&self, measured_width: i32, density: &Density, layout_direction: LayoutDirection) {
+        if measured_width == self.max_expansion_width()
+            && self.inner.measured_density.get().as_ref() == Some(density)
+            && self.inner.measured_layout_direction.get() == Some(layout_direction)
+        {
             return;
         }
         self.inner.max_expansion_width.set(measured_width);
         self.inner.measured_density.set(Some(*density));
+        self.inner.measured_layout_direction.set(Some(layout_direction));
+        let direction = Some(layout_direction);
         without_read_observation(|| {
             *self.inner.measured_anchor_positions.borrow_mut() =
-                to_positions(&self.inner.anchors.get(), measured_width, density);
+                to_positions(&self.inner.anchors.get(), measured_width, density, direction);
             // Changes will always apply to the ongoing measurement, no need to trigger remeasuring
             let current_anchor = self.current_anchor();
             if !self.is_dragging_or_settling()
                 && let Some(current_anchor) = current_anchor
             {
-                self.set_current_dragging_offset(current_anchor.position_in(measured_width, density));
+                self.set_current_dragging_offset(current_anchor.position_in_direction(
+                    measured_width,
+                    density,
+                    direction,
+                ));
             } else if self.current_dragging_offset() != Unspecified {
                 // To re-coerce the value
                 self.set_current_dragging_offset(self.current_dragging_offset());
@@ -445,7 +462,11 @@ impl PaneExpansionState {
     pub(crate) fn snap_to_anchor(&self, anchor: PaneExpansionAnchor) {
         without_read_observation(|| {
             if let Some(density) = self.inner.measured_density.get() {
-                self.set_current_dragging_offset(anchor.position_in(self.max_expansion_width(), &density));
+                self.set_current_dragging_offset(anchor.position_in_direction(
+                    self.max_expansion_width(),
+                    &density,
+                    self.inner.measured_layout_direction.get(),
+                ));
             }
         });
     }
@@ -551,7 +572,11 @@ impl PaneExpansionState {
             );
             this.set_current_anchor(Some(anchor));
             if let Some(density) = this.inner.measured_density.get() {
-                let position = anchor.position_in(this.max_expansion_width(), &density);
+                let position = anchor.position_in_direction(
+                    this.max_expansion_width(),
+                    &density,
+                    this.inner.measured_layout_direction.get(),
+                );
                 this.animate_to_internal(position, initial_velocity).await;
             }
         })
@@ -712,8 +737,21 @@ impl PaneExpansionAnchor {
     /// Compose's internal type of an offset from the end.
     const OffsetFromEndType: i32 = 3;
 
-    /// Its position in a room of `total_size_px` (Compose's internal `positionIn`): a proportion's rounded and
-    /// within the room, an offset's rounded to px from the start or the end.
+    /// Its position from the left in a room of `total_size_px` laid out in `layout_direction` (Compose's internal
+    /// `positionIn(totalSizePx, density, layoutDirection)`, new in 1.4): [`position_in`](Self::position_in) left to
+    /// right (or before a direction was measured), mirrored right to left.
+    pub(crate) fn position_in_direction(
+        &self,
+        total_size_px: i32,
+        density: &Density,
+        layout_direction: Option<LayoutDirection>,
+    ) -> i32 {
+        let offset = self.position_in(total_size_px, density);
+        if layout_direction == Some(LayoutDirection::Rtl) { total_size_px - offset } else { offset }
+    }
+
+    /// Its position from the start in a room of `total_size_px` (Compose's internal `positionIn`): a proportion's
+    /// rounded and within the room, an offset's rounded to px from the start or the end.
     pub(crate) fn position_in(&self, total_size_px: i32, density: &Density) -> i32 {
         match self {
             PaneExpansionAnchor::Proportion(proportion) => {
@@ -934,10 +972,14 @@ fn to_positions(
     anchors: &[PaneExpansionAnchor],
     max_expansion_width: i32,
     density: &Density,
+    layout_direction: Option<LayoutDirection>,
 ) -> IndexedAnchorPositionList {
     let mut positions = IndexedAnchorPositionList::with_capacity(anchors.len());
     for (index, anchor) in anchors.iter().enumerate() {
-        positions.add(IndexedAnchorPosition::new(anchor.position_in(max_expansion_width, density), index as i32));
+        positions.add(IndexedAnchorPosition::new(
+            anchor.position_in_direction(max_expansion_width, density, layout_direction),
+            index as i32,
+        ));
     }
     positions.sort();
     positions
@@ -1028,6 +1070,25 @@ mod tests {
         Density((2.0, 1.0))
     }
 
+    /// 1.4: right to left, an anchor from the start is from the right (positions stay from the left); no direction
+    /// measured yet, from the left.
+    #[test]
+    fn anchors_are_mirrored_right_to_left() {
+        let d = density();
+        let start: PaneExpansionAnchor = PaneExpansionAnchorOffset::from_start(Dp(100.0)).into();
+        assert_eq!(start.position_in_direction(1000, &d, Some(LayoutDirection::Rtl)), 800);
+        assert_eq!(start.position_in_direction(1000, &d, Some(LayoutDirection::Ltr)), 200);
+        assert_eq!(start.position_in_direction(1000, &d, None), 200);
+        assert_eq!(
+            PaneExpansionAnchor::Proportion(0.3).position_in_direction(1000, &d, Some(LayoutDirection::Rtl)),
+            700
+        );
+        let anchors = [PaneExpansionAnchor::Proportion(0.25), start];
+        let positions = to_positions(&anchors, 1000, &d, Some(LayoutDirection::Rtl));
+        assert_eq!((positions.get(0).position(), positions.get(0).index()), (750, 0));
+        assert_eq!((positions.get(1).position(), positions.get(1).index()), (800, 1));
+    }
+
     #[test]
     fn anchors_take_their_positions_in_the_room() {
         let d = density();
@@ -1047,7 +1108,7 @@ mod tests {
             PaneExpansionAnchorOffset::from_start(Dp(10.0)).into(),
             PaneExpansionAnchorOffset::from_end(Dp(10.0)).into(),
         ];
-        let positions = to_positions(&anchors, 1000, &d);
+        let positions = to_positions(&anchors, 1000, &d, None);
         assert_eq!(positions.iter().collect::<Vec<_>>(), [(1, 20), (0, 500), (2, 980)]);
         assert_eq!(positions.size(), 3);
         assert_eq!(positions.get(1), IndexedAnchorPosition::new(500, 0));
@@ -1062,7 +1123,7 @@ mod tests {
             PaneExpansionAnchor::Proportion(0.5),
             PaneExpansionAnchor::Proportion(1.0),
         ];
-        let positions = to_positions(&anchors, 1000, &density());
+        let positions = to_positions(&anchors, 1000, &density(), Some(LayoutDirection::Ltr));
         let closest = |at, velocity| state.position_of_the_closest_anchor(&positions, at, velocity).position();
         assert_eq!(closest(300, 0.0), 500);
         assert_eq!(closest(200, 0.0), 0);

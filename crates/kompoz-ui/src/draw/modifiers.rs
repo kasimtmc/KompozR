@@ -618,6 +618,14 @@ struct GraphicsLayerElement {
     layer: GraphicsLayerScope,
 }
 
+/// Whether `element` is the graphics layer of properties ([`Modifier::graphics_layer_with`], Compose's
+/// `GraphicsLayerElement`), not a block's: material3-adaptive's `AnimatedPane` applies such a layer outside its pane's
+/// content and shadow (Compose tells it by the class's qualified name; the element type is private here, so it asks).
+#[doc(hidden)]
+pub fn is_graphics_layer_element(element: &dyn crate::modifier::AnyElement) -> bool {
+    element.is::<GraphicsLayerElement>()
+}
+
 impl PartialEq for GraphicsLayerElement {
     fn eq(&self, other: &Self) -> bool {
         same_layer(&self.layer, &other.layer)

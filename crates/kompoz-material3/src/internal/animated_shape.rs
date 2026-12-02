@@ -1,258 +1,168 @@
-//! A shape whose corners animate, as Compose's internal AnimatedShape.kt: a component's shape (a button's, a toggle
-//! button's, a menu item's) going to another one corner by corner along a spec, each corner kept within half the
-//! height; its optical center ([`ShapeWithHorizontalCenterOptically`]) moving with them.
+//! A shape that morphs from one corner-based shape to another, as Compose's internal AnimatedShape.kt (1.6): a
+//! component's shape (a button's, a toggle button's, a menu item's) going to another along a spec, as one progress
+//! from the shape it starts from to its target ([`lerp_corner_based_shape`], Compose's `Interpolatable.lerp`);
+//! turned back to where it came from, the progress runs back from where it is, its velocity kept; its optical center
+//! ([`ShapeWithHorizontalCenterOptically`]) moving with the shape, each corner within half the height.
+//!
+//! 1.6 replaced alpha17's four corner `Animatable`s (made as the shape first read them) by this one progress: the
+//! shape no longer needs its size and density stored in its state, and a morph between shapes of one family is
+//! exact at both ends.
 //!
 //! KompozR's shapes are `Send + Sync` (they are held in states and theme values), its `Animatable`s are the UI
-//! thread's. So each state's corners are in two parts: what the shape reads — the shape animated from, the size and
-//! density, and each corner's value as a snapshot state (Compose's `Animatable.value`, itself a state) — shared
-//! with the shape ([`AnimatedCorners`], `Send + Sync`), and each corner's `Animatable`, which the state keeps on the
-//! UI thread and whose value it writes into that corner's state on each frame of its animations. A corner is made
-//! when the shape first reads it, as Compose's `Animatable` is, and only the corners made animate; its
-//! `Animatable` keeps its velocity across animations, and a new animation interrupts the running one, as
-//! Compose's.
+//! thread's. So what the shape reads — the shapes it morphs between, the progress as a shared state of the
+//! `Animatable`'s value, the last morph made — is shared with it ([`MorphShared`]), and the `Animatable` stays with
+//! the state on the UI thread.
 
 use crate::horizontal_center_optically::{CenterOpticallyCoefficient, ShapeWithHorizontalCenterOptically};
 use kompoz_animation::{Animatable, AnimationSpec, AnimationVector1D, FiniteAnimationSpec};
-use kompoz_coroutines::{Channel, LaunchedEffect, coroutine_scope};
+use kompoz_coroutines::LaunchedEffect;
 use kompoz_graphics::{
-    CornerBasedShape, CornerSize, Density, LayoutDirection, Outline, RoundedCornerShape, Shape, Size,
+    CornerBasedShape, CornerSize, Density, LayoutDirection, Outline, RoundedCornerShape, Shape, Size, lerp_corner_size,
 };
-use kompoz_runtime::{MutableState, SideEffect, kompozable, mutable_state_of, named_args, remember, remember_keyed};
-use kompoz_ui::platform::LocalDensity;
-use std::cell::RefCell;
+use kompoz_runtime::{SharedState, kompozable, named_args, remember_keyed};
 use std::fmt;
 use std::future::Future;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
-/// The corner shapes a state animates from and to: their four corners, and the shape of rounded corners of these
-/// sizes the animated shape draws.
-pub(crate) trait AnimatedCornerShape: Clone + Send + Sync + 'static {
-    fn top_start(&self) -> &CornerSize;
-    fn top_end(&self) -> &CornerSize;
-    fn bottom_start(&self) -> &CornerSize;
-    fn bottom_end(&self) -> &CornerSize;
-    /// The shape drawn with corners of these px.
-    fn with_corners(&self, top_start: f32, top_end: f32, bottom_start: f32, bottom_end: f32) -> RoundedCornerShape;
+/// `fraction` of the way from `start` to `stop` (Compose's `Interpolatable.lerp(start, stop, fraction) as
+/// CornerBasedShape`): shapes of one family corner by corner; of different families (a cut corner shape and a
+/// rounded one) none can be made, so it switches half way, as `Interpolatable.lerp` does.
+pub(crate) fn lerp_corner_based_shape(
+    start: &CornerBasedShape,
+    stop: &CornerBasedShape,
+    fraction: f32,
+) -> CornerBasedShape {
+    if std::mem::discriminant(start) != std::mem::discriminant(stop) {
+        return if fraction < 0.5 { start.clone() } else { stop.clone() };
+    }
+    let l = |a: &CornerSize, b: &CornerSize| lerp_corner_size(a, b, fraction);
+    named_args!(start.copy(
+        top_start = l(start.top_start(), stop.top_start()),
+        top_end = l(start.top_end(), stop.top_end()),
+        bottom_end = l(start.bottom_end(), stop.bottom_end()),
+        bottom_start = l(start.bottom_start(), stop.bottom_start()),
+    ))
 }
 
-impl AnimatedCornerShape for RoundedCornerShape {
-    fn top_start(&self) -> &CornerSize {
-        &self.top_start
-    }
-    fn top_end(&self) -> &CornerSize {
-        &self.top_end
-    }
-    fn bottom_start(&self) -> &CornerSize {
-        &self.bottom_start
-    }
-    fn bottom_end(&self) -> &CornerSize {
-        &self.bottom_end
-    }
-    /// (Compose's `state.shape.copy(…)` of the corners)
-    fn with_corners(&self, top_start: f32, top_end: f32, bottom_start: f32, bottom_end: f32) -> RoundedCornerShape {
-        named_args!(self.copy(
-            top_start = CornerSize::px(top_start),
-            top_end = CornerSize::px(top_end),
-            bottom_start = CornerSize::px(bottom_start),
-            bottom_end = CornerSize::px(bottom_end),
-        ))
-    }
+/// What the shapes it morphs between are now (Compose's `startShape` and `targetShape`).
+#[derive(Clone)]
+struct Shapes {
+    start: CornerBasedShape,
+    target: CornerBasedShape,
 }
 
-impl AnimatedCornerShape for CornerBasedShape {
-    fn top_start(&self) -> &CornerSize {
-        CornerBasedShape::top_start(self)
-    }
-    fn top_end(&self) -> &CornerSize {
-        CornerBasedShape::top_end(self)
-    }
-    fn bottom_start(&self) -> &CornerSize {
-        CornerBasedShape::bottom_start(self)
-    }
-    fn bottom_end(&self) -> &CornerSize {
-        CornerBasedShape::bottom_end(self)
-    }
-    /// (Compose's `RoundedCornerShape(topStart, topEnd, bottomStart, bottomEnd)` of the px)
-    fn with_corners(&self, top_start: f32, top_end: f32, bottom_start: f32, bottom_end: f32) -> RoundedCornerShape {
-        RoundedCornerShape::new(
-            CornerSize::px(top_start),
-            CornerSize::px(top_end),
-            CornerSize::px(bottom_end),
-            CornerSize::px(bottom_start),
-        )
-    }
+/// What the morphed shape reads of its state (`Send + Sync`): the shapes, the progress (the state's `Animatable`
+/// value, a read that subscribes the outline and the placement reading it), and the last morph made with the
+/// progress it was made at (Compose's `cachedProgress` and `cachedMorphedShape`).
+struct MorphShared {
+    shapes: Mutex<Shapes>,
+    progress: SharedState<f32>,
+    cache: Mutex<Option<(f32, CornerBasedShape)>>,
 }
 
-/// The corners in their order (Compose's four `Animatable` fields).
-#[derive(Clone, Copy)]
-enum Corner {
-    TopStart = 0,
-    TopEnd = 1,
-    BottomStart = 2,
-    BottomEnd = 3,
-}
+impl MorphShared {
+    fn shapes(&self) -> Shapes {
+        self.shapes.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
 
-const CORNERS: [Corner; 4] = [Corner::TopStart, Corner::TopEnd, Corner::BottomStart, Corner::BottomEnd];
+    fn set_shapes(&self, start: CornerBasedShape, target: CornerBasedShape) {
+        *self.shapes.lock().unwrap_or_else(|e| e.into_inner()) = Shapes { start, target };
+        // (Compose's `cachedMorphedShape = null`)
+        *self.cache.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
 
-impl Corner {
-    fn of<S: AnimatedCornerShape>(self, shape: &S) -> &CornerSize {
-        match self {
-            Corner::TopStart => shape.top_start(),
-            Corner::TopEnd => shape.top_end(),
-            Corner::BottomStart => shape.bottom_start(),
-            Corner::BottomEnd => shape.bottom_end(),
+    /// The shape at the progress now (Compose's `getMorphedShape()`): the one made last if the progress hasn't
+    /// moved since — the layout and the draw of one frame read it each —, else a new one, kept.
+    fn morphed_shape(&self) -> CornerBasedShape {
+        let current_progress = self.progress.get();
+        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((progress, shape)) = &*cache
+            && *progress == current_progress
+        {
+            return shape.clone();
         }
+        let Shapes { start, target } = self.shapes();
+        let morphed = lerp_corner_based_shape(&start, &target, current_progress);
+        *cache = Some((current_progress, morphed.clone()));
+        morphed
     }
 }
 
-/// What the animated shape reads of its state (`Send + Sync`): the shape animated from, the size and density its
-/// corners are worked out in, and each corner's value once it is made.
-pub(crate) struct AnimatedCorners<S> {
-    shape: S,
-    size: Mutex<Size>,
-    density: Mutex<Density>,
-    values: [OnceLock<MutableState<f32>>; 4],
-}
-
-impl<S: AnimatedCornerShape> AnimatedCorners<S> {
-    fn size(&self) -> Size {
-        *self.size.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    fn density(&self) -> Density {
-        *self.density.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// The corner's value (a state read), made of the shape's corner in `size` and `density` the first time
-    /// (Compose's `topStart(size, density)` and the others).
-    fn value(&self, corner: Corner, size: Size, density: &Density) -> f32 {
-        self.values[corner as usize].get_or_init(|| mutable_state_of(corner.of(&self.shape).to_px(size, density))).get()
-    }
-}
-
-/// The state of a shape whose corners animate (Compose's internal `AnimatedShapeState` and
-/// `AnimatedCornerBasedShapeState`, of a [`RoundedCornerShape`] and a [`CornerBasedShape`]): from `shape`, along
-/// `spec`.
-pub(crate) struct AnimatedShapeStateOf<S> {
+/// The state of a shape morphing between corner-based shapes (Compose's internal `AnimatedShapeState`): from
+/// `initial_shape`, along `spec`; at rest its progress is 1 (at its target).
+pub(crate) struct AnimatedShapeState {
     pub(crate) spec: Arc<dyn FiniteAnimationSpec<f32>>,
-    corners: Arc<AnimatedCorners<S>>,
-    /// Each corner's `Animatable` (Compose's fields), made as it first animates, of its value then.
-    animatables: RefCell<[Option<Animatable<f32, AnimationVector1D>>; 4]>,
+    shared: Arc<MorphShared>,
+    /// Compose's `progress`, from the start shape (0) to the target (1).
+    progress: Animatable<f32, AnimationVector1D>,
 }
 
-/// Compose's internal `AnimatedShapeState`.
-pub(crate) type AnimatedShapeState = AnimatedShapeStateOf<RoundedCornerShape>;
-
-/// Compose's internal `AnimatedCornerBasedShapeState`.
-pub(crate) type AnimatedCornerBasedShapeState = AnimatedShapeStateOf<CornerBasedShape>;
-
-impl<S: AnimatedCornerShape> AnimatedShapeStateOf<S> {
-    pub(crate) fn new(shape: S, spec: Arc<dyn FiniteAnimationSpec<f32>>) -> AnimatedShapeStateOf<S> {
-        AnimatedShapeStateOf {
+impl AnimatedShapeState {
+    pub(crate) fn new(initial_shape: CornerBasedShape, spec: Arc<dyn FiniteAnimationSpec<f32>>) -> AnimatedShapeState {
+        let progress = kompoz_animation::Animatable(1.0);
+        AnimatedShapeState {
             spec,
-            corners: Arc::new(AnimatedCorners {
-                shape,
-                size: Mutex::new(Size::Zero),
-                density: Mutex::new(Density::new(0.0, 0.0)),
-                values: Default::default(),
+            shared: Arc::new(MorphShared {
+                shapes: Mutex::new(Shapes { start: initial_shape.clone(), target: initial_shape }),
+                progress: progress.as_shared_state(),
+                cache: Mutex::new(None),
             }),
-            animatables: RefCell::new(Default::default()),
+            progress,
         }
     }
 
-    /// The shape it animates from (Compose's `shape`).
-    pub(crate) fn shape(&self) -> &S {
-        &self.corners.shape
+    /// The shape it morphs from (Compose's `startShape`).
+    pub(crate) fn start_shape(&self) -> CornerBasedShape {
+        self.shared.shapes().start
     }
 
-    /// The size its corners are worked out in (Compose's `size`).
-    pub(crate) fn size(&self) -> Size {
-        self.corners.size()
+    /// The shape it morphs to (Compose's `targetShape`).
+    pub(crate) fn target_shape(&self) -> CornerBasedShape {
+        self.shared.shapes().target
     }
 
-    pub(crate) fn set_size(&self, size: Size) {
-        *self.corners.size.lock().unwrap_or_else(|e| e.into_inner()) = size;
+    /// The shape at its progress now (Compose's `getMorphedShape()`).
+    pub(crate) fn morphed_shape(&self) -> CornerBasedShape {
+        self.shared.morphed_shape()
     }
 
-    /// The density its corners are worked out in (Compose's `density`).
-    pub(crate) fn density(&self) -> Density {
-        self.corners.density()
-    }
-
-    pub(crate) fn set_density(&self, density: Density) {
-        *self.corners.density.lock().unwrap_or_else(|e| e.into_inner()) = density;
-    }
-}
-
-#[kompoz_runtime::named]
-impl<S: AnimatedCornerShape> AnimatedShapeStateOf<S> {
-    /// The top start corner, px (Compose's `topStart(size = this.size, density = this.density)`).
-    pub(crate) fn top_start(
-        &self,
-        #[default(self.size())] size: Size,
-        #[default(self.density())] density: Density,
-    ) -> f32 {
-        self.corners.value(Corner::TopStart, size, &density)
-    }
-
-    /// The top end corner, px (Compose's `topEnd`).
-    pub(crate) fn top_end(
-        &self,
-        #[default(self.size())] size: Size,
-        #[default(self.density())] density: Density,
-    ) -> f32 {
-        self.corners.value(Corner::TopEnd, size, &density)
-    }
-
-    /// The bottom start corner, px (Compose's `bottomStart`).
-    pub(crate) fn bottom_start(
-        &self,
-        #[default(self.size())] size: Size,
-        #[default(self.density())] density: Density,
-    ) -> f32 {
-        self.corners.value(Corner::BottomStart, size, &density)
-    }
-
-    /// The bottom end corner, px (Compose's `bottomEnd`).
-    pub(crate) fn bottom_end(
-        &self,
-        #[default(self.size())] size: Size,
-        #[default(self.density())] density: Density,
-    ) -> f32 {
-        self.corners.value(Corner::BottomEnd, size, &density)
-    }
-}
-
-impl<S: AnimatedCornerShape> AnimatedShapeStateOf<S> {
-    /// Animates each corner made to `shape`'s in the size and density it has (Compose's suspending
-    /// `animateToShape`): done when all are.
-    pub(crate) fn animate_to_shape<T: AnimatedCornerShape>(&self, shape: T) -> impl Future<Output = ()> + 'static {
-        let (size, density) = (self.size(), self.density());
+    /// Morphs to `new_target` (Compose's suspending `animateToShape`): nothing if it is the target already; back to
+    /// the shape it came from, the progress turned around (1 - itself) and run on with its velocity reversed, so
+    /// the motion carries on smoothly; to another shape, from the shape seen now (the start or the target at either
+    /// end — no shape of shapes made there, which toggling would nest deeper each time —, else the morph there),
+    /// the progress from 0.
+    pub(crate) fn animate_to_shape(&self, new_target: CornerBasedShape) -> impl Future<Output = ()> + 'static {
+        let (shared, progress) = (self.shared.clone(), self.progress.clone());
         let spec: Arc<dyn AnimationSpec<f32>> = self.spec.clone();
-        let mut animations = Vec::new();
-        for corner in CORNERS {
-            let Some(value) = self.corners.values[corner as usize].get().cloned() else { continue };
-            let animatable = self.animatables.borrow_mut()[corner as usize]
-                .get_or_insert_with(|| kompoz_animation::Animatable(value.peek()))
-                .clone();
-            let target = corner.of(&shape).to_px(size, &density);
-            animations.push((animatable, value, target));
-        }
-        coroutine_scope(move |scope| async move {
-            for (animatable, value, target) in animations {
-                let spec = spec.clone();
-                scope.launch(async move {
-                    let block: Box<dyn for<'a> FnMut(&'a Animatable<f32, AnimationVector1D>)> =
-                        Box::new(move |a| value.set(a.peek()));
-                    named_args!(animatable.animate_to(target, animation_spec = spec, block = Some(block))).await;
-                });
+        async move {
+            let Shapes { start, target } = shared.shapes();
+            if target == new_target {
+                return;
             }
-        })
+            if new_target == start {
+                shared.set_shapes(target, new_target);
+                let (p, v) = (progress.peek(), progress.velocity());
+                progress.snap_to(1.0 - p).await;
+                named_args!(progress.animate_to(1.0, animation_spec = spec, initial_velocity = -v)).await;
+            } else {
+                let current_progress = progress.peek();
+                let start = if current_progress == 1.0 {
+                    target
+                } else if current_progress == 0.0 {
+                    start
+                } else {
+                    lerp_corner_based_shape(&start, &target, current_progress)
+                };
+                shared.set_shapes(start, new_target);
+                progress.snap_to(0.0).await;
+                named_args!(progress.animate_to(1.0, animation_spec = spec)).await;
+            }
+        }
     }
 }
 
-/// A key comparing a state by its instance (Compose's `remember(…, state)`).
+/// A key comparing a state by its instance (Compose's `remember(state)`).
 struct InstanceKey<T>(Rc<T>);
 
 impl<T> PartialEq for InstanceKey<T> {
@@ -270,112 +180,68 @@ impl PartialEq for SpecKey {
     }
 }
 
-/// The animated shape of a state (Compose's private `object : ShapeWithHorizontalCenterOptically` of
-/// `rememberAnimatedShape(state)`): its corners the state's, each kept within half its height (`clamped_range`, a
-/// state of the outline's last height); equal only to itself.
-pub(crate) struct AnimatedShape<S> {
-    corners: Arc<AnimatedCorners<S>>,
-    clamped_range: MutableState<(f32, f32)>,
+/// The morphing shape of a state (Compose's private `object : ShapeWithHorizontalCenterOptically` of
+/// `rememberAnimatedShape(state)`): the outline of its state's morphed shape; equal only to itself.
+pub(crate) struct AnimatedShape {
+    shared: Arc<MorphShared>,
 }
 
-impl<S: AnimatedCornerShape> AnimatedShape<S> {
-    /// The state's corner within the clamped range (Kotlin's `coerceIn(clampedRange)`).
-    fn clamped(&self, corner: Corner) -> f32 {
-        let (start, end) = self.clamped_range.get();
-        let value = self.corners.value(corner, self.corners.size(), &self.corners.density());
-        if value < start {
-            start
-        } else if value > end {
-            end
-        } else {
-            value
-        }
-    }
-}
-
-impl<S> PartialEq for AnimatedShape<S> {
+impl PartialEq for AnimatedShape {
     fn eq(&self, other: &Self) -> bool {
-        self.clamped_range == other.clamped_range
+        Arc::ptr_eq(&self.shared, &other.shared)
     }
 }
 
-impl<S> fmt::Debug for AnimatedShape<S> {
+impl fmt::Debug for AnimatedShape {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "AnimatedShape({:p})", Arc::as_ptr(&self.corners))
+        write!(f, "AnimatedShape({:p})", Arc::as_ptr(&self.shared))
     }
 }
 
-impl<S: AnimatedCornerShape> ShapeWithHorizontalCenterOptically for AnimatedShape<S> {
-    fn offset(&self) -> f32 {
-        let top_start = self.clamped(Corner::TopStart);
-        let top_end = self.clamped(Corner::TopEnd);
-        let bottom_start = self.clamped(Corner::BottomStart);
-        let bottom_end = self.clamped(Corner::BottomEnd);
-        let avg_start = (top_start + bottom_start) / 2.0;
-        let avg_end = (top_end + bottom_end) / 2.0;
-        CenterOpticallyCoefficient * (avg_start - avg_end)
+impl ShapeWithHorizontalCenterOptically for AnimatedShape {
+    /// 0.11 of the start corners' average less the end corners', each corner of the morphed shape in `size` kept
+    /// within half its height (Compose's `offset(size, density)`).
+    fn offset(&self, size: Size, density: &Density) -> f32 {
+        let range = |v: f32| v.clamp(0.0, (size.height / 2.0).max(0.0));
+        let morphed = self.shared.morphed_shape();
+        let ts = range(morphed.top_start().to_px(size, density));
+        let te = range(morphed.top_end().to_px(size, density));
+        let bs = range(morphed.bottom_start().to_px(size, density));
+        let be = range(morphed.bottom_end().to_px(size, density));
+        CenterOpticallyCoefficient * (((ts + bs) / 2.0) - ((te + be) / 2.0))
     }
 }
 
-impl<S: AnimatedCornerShape> Shape for AnimatedShape<S> {
+impl Shape for AnimatedShape {
     fn create_outline(&self, size: Size, layout_direction: LayoutDirection, density: &Density) -> Outline {
-        *self.corners.size.lock().unwrap_or_else(|e| e.into_inner()) = size;
-
-        self.clamped_range.set((0.0, size.height / 2.0));
-        self.corners
-            .shape
-            .with_corners(
-                self.clamped(Corner::TopStart),
-                self.clamped(Corner::TopEnd),
-                self.clamped(Corner::BottomStart),
-                self.clamped(Corner::BottomEnd),
-            )
-            .create_outline(size, layout_direction, density)
+        self.shared.morphed_shape().create_outline(size, layout_direction, density)
     }
 }
 
-/// The shape of `state` (Compose's private `rememberAnimatedShape(state)`): the state given the density here, the
-/// shape remembered while the density and the state stay the same.
+/// The shape of `state` (Compose's internal `rememberAnimatedShape(state)`), remembered while the state stays the
+/// same.
 #[kompozable]
-fn remember_animated_shape_of_state<S: AnimatedCornerShape>(state: Rc<AnimatedShapeStateOf<S>>) -> Arc<dyn Shape> {
-    let density = LocalDensity.current();
-    state.set_density(density);
-
-    remember_keyed((density, InstanceKey(state.clone())), move || {
-        Arc::new(AnimatedShape { corners: state.corners.clone(), clamped_range: mutable_state_of((0.0, 1.0)) })
-            as Arc<dyn Shape>
-    })
+pub(crate) fn remember_animated_shape_of_state(state: Rc<AnimatedShapeState>) -> Arc<dyn Shape> {
+    let shared = state.shared.clone();
+    remember_keyed(InstanceKey(state), move || Arc::new(AnimatedShape { shared }) as Arc<dyn Shape>)
 }
 
-/// A shape whose corners animate to `current_shape`'s along `animation_spec` (Compose's internal
-/// `rememberAnimatedShape(currentShape: RoundedCornerShape, animationSpec)` and `rememberAnimatedShape(currentShape:
-/// CornerBasedShape, animationSpec)`): from the first shape given (a new spec starts again from the shape then),
-/// each new one sent to a conflated channel the state animates to, the latest first.
+/// A shape morphing to `current_shape` along `animation_spec` (Compose's internal `rememberAnimatedShape(
+/// currentShape: CornerBasedShape, animationSpec)`): from the first shape given (a new spec starts again from the
+/// shape then), to each new one as it is given. Shapes of one family morph corner by corner; of different families
+/// it switches half way. (alpha17's `RoundedCornerShape` overload is gone in 1.6: a rounded shape is taken as the
+/// corner-based shape it is.)
 #[kompozable]
-pub(crate) fn remember_animated_shape<S: AnimatedCornerShape>(
+pub(crate) fn remember_animated_shape<S: Into<CornerBasedShape>>(
     current_shape: S,
     animation_spec: Arc<dyn FiniteAnimationSpec<f32>>,
 ) -> Arc<dyn Shape> {
+    let current_shape: CornerBasedShape = current_shape.into();
     let state = remember_keyed(SpecKey(animation_spec.clone()), || {
-        Rc::new(AnimatedShapeStateOf::new(current_shape.clone(), animation_spec))
+        Rc::new(AnimatedShapeState::new(current_shape.clone(), animation_spec))
     });
 
-    let channel = remember(|| Rc::new(Channel::<S>::conflated()));
-
-    let (sent, shape) = (channel.clone(), current_shape);
-    SideEffect(move || {
-        let _ = sent.try_send(shape);
-    });
-    let (s, c) = (state.clone(), channel.clone());
-    LaunchedEffect(
-        (InstanceKey(state.clone()), InstanceKey(channel)),
-        coroutine_scope(move |scope| async move {
-            while let Some(target) = c.receive().await {
-                let new_target = c.try_receive().get_or_null().unwrap_or(target);
-                scope.launch(s.animate_to_shape(new_target));
-            }
-        }),
-    );
+    LaunchedEffect((current_shape.clone(), InstanceKey(state.clone())), state.animate_to_shape(current_shape));
 
     remember_animated_shape_of_state(state)
 }

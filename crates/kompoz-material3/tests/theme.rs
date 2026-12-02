@@ -473,13 +473,19 @@ fn expressive_themes_nest() {
 }
 
 fn typography_of_a_font_family() {
-    // Compose's Typography(fontFamily = …): every style in it, those given as they are; Material's type scale's
-    // numbers (Compose 1.5's tokens).
+    // Compose's Typography(fontFamily = …): every style in it; those given as they are, but (1.6's
+    // withDefaultFontFamily) one without a font family of its own takes it; Material's type scale's numbers.
     let given = TextStyle { font_size: 40.sp(), ..TextStyle::Default };
-    let ty = named_args!(typography_with_font_family(FontFamily::Monospace, title_large = Some(given.clone())));
+    let own = TextStyle { font_size: 30.sp(), font_family: Some(FontFamily::Serif), ..TextStyle::Default };
+    let ty = named_args!(typography_with_font_family(
+        FontFamily::Monospace,
+        title_large = Some(given.clone()),
+        title_small = Some(own.clone()),
+    ));
     assert_eq!(ty.body_large.font_family, Some(FontFamily::Monospace));
     assert_eq!(ty.display_small_emphasized.font_family, Some(FontFamily::Monospace));
-    assert_eq!(ty.title_large, given);
+    assert_eq!(ty.title_large, TextStyle { font_family: Some(FontFamily::Monospace), ..given });
+    assert_eq!(ty.title_small, own);
     let m = Typography();
     assert_eq!(
         (m.body_large.font_size, m.body_large.line_height, m.body_large.letter_spacing),

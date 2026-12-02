@@ -43,6 +43,7 @@ tests!(
     app_bars_with_search_take_their_scrolled_colors,
     deprecated_search_bars_of_a_query,
     search_bar_defaults_are_the_tokens,
+    search_bar_scroll_states_of_material3_1_6,
     // M15's samples
     simple_search_bar_sample,
     full_screen_search_bar_scaffold_sample,
@@ -738,26 +739,35 @@ fn top_search_bar_sits_alone_and_slides_away() {
     // what it is given); the content under its 64 dp.
     let p = pill();
     assert!(near(p.left, 20.0) && near(p.top, 4.0) && near(p.width(), 360.0) && near(p.height(), 56.0), "{p:?}");
-    assert!(near(bounds(&rule, "row0").top, 64.0) && near(b.scroll_offset_limit(), -64.0));
+    assert!(near(bounds(&rule, "row0").top, 64.0) && near(b.scroll_state().scroll_offset_limit(), -64.0));
     // Scrolled on (40 px, the slop's first): it slides up and gives the content its room.
     let moved = 40.0 - touch_slop();
     drag_held(&rule, Offset::new(200.0, 400.0), Offset::new(200.0, 360.0), 20);
-    assert!(near(b.scroll_offset(), -moved) && near(pill().top, 4.0 - moved), "{} {:?}", b.scroll_offset(), pill());
+    assert!(
+        near(b.scroll_state().scroll_offset(), -moved) && near(pill().top, 4.0 - moved),
+        "{} {:?}",
+        b.scroll_state().scroll_offset(),
+        pill()
+    );
     assert!(near(bounds(&rule, "row0").top, 64.0 - moved));
     let bottom_bar = get(&bottom);
     assert!(bottom_bar.height_offset() == 0.0); // the content hasn't moved yet
     // (M15: let go part way, it settles shown or gone, whichever is nearer)
     release(&rule, Offset::new(200.0, 360.0));
-    assert!(near(b.scroll_offset(), settled(-moved, -64.0)), "{}", b.scroll_offset());
+    assert!(near(b.scroll_state().scroll_offset(), settled(-moved, -64.0)), "{}", b.scroll_state().scroll_offset());
     // On until the content scrolls: the bottom bar, on the caller's state, leaves too.
     slow_drag(&rule, Offset::new(200.0, 600.0), Offset::new(200.0, 300.0), 20);
     rule.wait_for_idle();
-    assert!(near(b.scroll_offset(), -64.0) && bottom_bar.height_offset() != 0.0, "{}", bottom_bar.height_offset());
+    assert!(
+        near(b.scroll_state().scroll_offset(), -64.0) && bottom_bar.height_offset() != 0.0,
+        "{}",
+        bottom_bar.height_offset()
+    );
     // Back, and a tap on it expands the search.
     slow_drag(&rule, Offset::new(200.0, 300.0), Offset::new(200.0, 700.0), 20);
     slow_drag(&rule, Offset::new(200.0, 300.0), Offset::new(200.0, 700.0), 20);
     rule.wait_for_idle();
-    assert!(near(b.scroll_offset(), 0.0));
+    assert!(near(b.scroll_state().scroll_offset(), 0.0));
     rule.on_node_with_tag("hap").perform_click();
     rule.wait_for_idle();
     let s = get(&search);
@@ -847,7 +857,9 @@ fn app_bar_with_search_slides_away_with_the_content() {
     let account = rule.on_node_with_content_description("Hesap").get_unclipped_bounds_in_root();
     let pill = rule.on_node_with_content_description("Search").get_unclipped_bounds_in_root();
     assert!(
-        near(bar.height(), 64.0) && near(b.scroll_offset_limit(), -64.0) && near(bounds(&rule, "row0").top, 64.0),
+        near(bar.height(), 64.0)
+            && near(b.scroll_state().scroll_offset_limit(), -64.0)
+            && near(bounds(&rule, "row0").top, 64.0),
         "{bar:?}"
     );
     assert!(near(pill.height(), 56.0) && near(pill.top, 4.0), "{pill:?}");
@@ -860,11 +872,11 @@ fn app_bar_with_search_slides_away_with_the_content() {
     let moved = 40.0 - touch_slop();
     drag_held(&rule, Offset::new(200.0, 400.0), Offset::new(200.0, 360.0), 20);
     assert!(
-        near(b.scroll_offset(), -moved)
+        near(b.scroll_state().scroll_offset(), -moved)
             && list.first_visible_item_index() == 0
             && list.first_visible_item_scroll_offset() == 0,
         "{} {moved} {} {}",
-        b.scroll_offset(),
+        b.scroll_state().scroll_offset(),
         list.first_visible_item_index(),
         list.first_visible_item_scroll_offset()
     );
@@ -872,16 +884,16 @@ fn app_bar_with_search_slides_away_with_the_content() {
     let pill_now = rule.on_node_with_content_description("Search").get_unclipped_bounds_in_root();
     assert!(near(pill_now.top, 4.0 - moved), "{pill_now:?}"); // the pill slides with it
     release(&rule, Offset::new(200.0, 360.0)); // (M15: it settles)
-    assert!(near(b.scroll_offset(), settled(-moved, -64.0)), "{}", b.scroll_offset());
+    assert!(near(b.scroll_state().scroll_offset(), settled(-moved, -64.0)), "{}", b.scroll_state().scroll_offset());
     slow_drag(&rule, Offset::new(200.0, 400.0), Offset::new(200.0, 200.0), 20);
     rule.wait_for_idle();
-    assert!(near(b.scroll_offset(), -64.0) && near(bounds(&rule, "çubuk").height(), 0.0));
+    assert!(near(b.scroll_state().scroll_offset(), -64.0) && near(bounds(&rule, "çubuk").height(), 0.0));
     // Scrolled back: it comes back before the list moves.
     let index = list.first_visible_item_index();
     let offset = list.first_visible_item_scroll_offset();
     drag_held(&rule, Offset::new(200.0, 300.0), Offset::new(200.0, 340.0), 20);
     assert!(
-        near(b.scroll_offset(), -64.0 + moved)
+        near(b.scroll_state().scroll_offset(), -64.0 + moved)
             && list.first_visible_item_index() == index
             && list.first_visible_item_scroll_offset() == offset
     );
@@ -889,7 +901,7 @@ fn app_bar_with_search_slides_away_with_the_content() {
     // Its pill expands the search; the navigation icon is a button of its own.
     slow_drag(&rule, Offset::new(200.0, 300.0), Offset::new(200.0, 400.0), 20);
     rule.wait_for_idle();
-    assert!(near(b.scroll_offset(), 0.0));
+    assert!(near(b.scroll_state().scroll_offset(), 0.0));
     rule.on_node_with_content_description("Menü").perform_click();
     let s = get(&search);
     assert!(menus.get() == 1 && s.target_value() == SearchBarValue::Collapsed);
@@ -932,9 +944,8 @@ fn search_bar_states_animate_snap_and_save() {
         }))
     };
     let s = get(&state);
-    // The bar told it where it is.
-    let coords = s.collapsed_coords().expect("set as the bar is placed");
-    assert!(near(coords.position_in_window().x, 30.0) && coords.size().height == 56, "{:?}", coords.size());
+    // (where the bar is, which it tells the state, is internal since 1.6: the expanded forms' tests check that they
+    // grow from it)
     for (fraction, value) in
         [(0.01, SearchBarValue::Collapsed), (0.03, SearchBarValue::Expanded), (1.0, SearchBarValue::Expanded)]
     {
@@ -1218,7 +1229,7 @@ fn docked_search_bars_with_a_gap_drop_down_over_a_scrim() {
         let (state, scope) = (state.clone(), scope.clone());
         KompozTestRule::with_viewport(
             kompozable_lambda!(move || {
-                let s = remember_with_gap_search_bar_state();
+                let s = remember_search_bar_with_gap_state();
                 *state.borrow_mut() = Some(s.clone());
                 *scope.borrow_mut() = Some(remember_coroutine_scope());
                 let t = remember_text_field_state();
@@ -1297,33 +1308,33 @@ fn enter_always_scroll_behavior_settles_reverses_and_saves() {
     };
     let source = kompoz_ui::input::NestedScrollSource::UserInput;
     let b = get(&normal);
-    assert!(b.scroll_offset_limit() == -f32::MAX && b.scroll_offset() == 0.0);
-    b.set_scroll_offset_limit(-100.0);
+    assert!(b.scroll_state().scroll_offset_limit() == -f32::MAX && b.scroll_state().scroll_offset() == 0.0);
+    b.scroll_state().set_scroll_offset_limit(-100.0);
     let c = b.nested_scroll_connection();
     assert_eq!(c.on_pre_scroll(Offset::new(3.0, -30.0), source), Offset::new(0.0, -30.0));
-    assert!(b.scroll_offset() == -30.0);
+    assert!(b.scroll_state().scroll_offset() == -30.0);
     assert_eq!(c.on_pre_scroll(Offset::new(0.0, -100.0), source), Offset::new(0.0, -100.0));
-    assert!(b.scroll_offset() == -100.0);
+    assert!(b.scroll_state().scroll_offset() == -100.0);
     assert_eq!(c.on_pre_scroll(Offset::new(0.0, -10.0), source), Offset::Zero); // gone: the content takes it
     assert_eq!(c.on_post_scroll(Offset::new(0.0, -10.0), Offset::Zero, source), Offset::Zero);
-    assert!(b.content_offset() == -10.0);
+    assert!(b.scroll_state().content_offset() == -10.0);
     // Let go 60 % of the way: it settles gone; 40 %: shown.
-    b.set_scroll_offset(-60.0);
+    b.scroll_state().set_scroll_offset(-60.0);
     let cc = c.clone();
     launch(&scope, async move {
         cc.on_post_fling(kompoz_ui::unit::Velocity::Zero, kompoz_ui::unit::Velocity::Zero).await;
     });
     rule.wait_for_idle();
-    assert!(b.scroll_offset() == -100.0, "{}", b.scroll_offset());
-    b.set_scroll_offset(-40.0);
+    assert!(b.scroll_state().scroll_offset() == -100.0, "{}", b.scroll_state().scroll_offset());
+    b.scroll_state().set_scroll_offset(-40.0);
     let cc = c.clone();
     launch(&scope, async move {
         cc.on_post_fling(kompoz_ui::unit::Velocity::Zero, kompoz_ui::unit::Velocity::Zero).await;
     });
     rule.wait_for_idle();
-    assert!(b.scroll_offset() == 0.0, "{}", b.scroll_offset());
+    assert!(b.scroll_state().scroll_offset() == 0.0, "{}", b.scroll_state().scroll_offset());
     // A fling down carries it on to shown, what velocity is left given back.
-    b.set_scroll_offset(-80.0);
+    b.scroll_state().set_scroll_offset(-80.0);
     let cc = c.clone();
     let left = Rc::new(Cell::new(f32::NAN));
     let l = left.clone();
@@ -1333,34 +1344,34 @@ fn enter_always_scroll_behavior_settles_reverses_and_saves() {
     });
     rule.wait_for_idle();
     assert!(
-        b.scroll_offset() == 0.0 && left.get() > 0.0 && left.get() < 3000.0,
+        b.scroll_state().scroll_offset() == 0.0 && left.get() > 0.0 && left.get() < 3000.0,
         "{} {}",
-        b.scroll_offset(),
+        b.scroll_state().scroll_offset(),
         left.get()
     );
     // Compose's quirk kept: a fling up is stopped on its first frame (its check `abs(delta - consumed)` of a delta
     // under 0 against what was consumed, a distance), then the bar settles from where that frame left it.
-    b.set_scroll_offset(-20.0);
+    b.scroll_state().set_scroll_offset(-20.0);
     let cc = c.clone();
     launch(&scope, async move {
         cc.on_post_fling(kompoz_ui::unit::Velocity::Zero, kompoz_ui::unit::Velocity::new(0.0, -3000.0)).await;
     });
     rule.wait_for_idle();
-    assert!(b.scroll_offset() == 0.0, "{}", b.scroll_offset());
+    assert!(b.scroll_state().scroll_offset() == 0.0, "{}", b.scroll_state().scroll_offset());
     // Reversed: up isn't taken before the content; a pull down after it is, and moves the content's count too.
     let r = get(&reversed);
-    r.set_scroll_offset_limit(-100.0);
-    r.set_scroll_offset(-50.0);
+    r.scroll_state().set_scroll_offset_limit(-100.0);
+    r.scroll_state().set_scroll_offset(-50.0);
     let rc = r.nested_scroll_connection();
     assert_eq!(rc.on_pre_scroll(Offset::new(0.0, -10.0), source), Offset::Zero);
-    assert!(r.scroll_offset() == -60.0);
+    assert!(r.scroll_state().scroll_offset() == -60.0);
     assert_eq!(rc.on_post_scroll(Offset::Zero, Offset::new(0.0, 20.0), source), Offset::new(0.0, 20.0));
-    assert!(r.scroll_offset() == -40.0 && r.content_offset() == 20.0);
+    assert!(r.scroll_state().scroll_offset() == -40.0 && r.scroll_state().content_offset() == 20.0);
     // Frozen: nothing.
     let f = get(&frozen);
-    f.set_scroll_offset_limit(-100.0);
+    f.scroll_state().set_scroll_offset_limit(-100.0);
     assert_eq!(f.nested_scroll_connection().on_pre_scroll(Offset::new(0.0, -10.0), source), Offset::Zero);
-    assert!(f.scroll_offset() == 0.0);
+    assert!(f.scroll_state().scroll_offset() == 0.0);
 }
 
 /// Compose's `AppBarWithSearch` colors: while content is scrolled under the bar (its overlapped fraction past 1 %),
@@ -1395,7 +1406,7 @@ fn app_bars_with_search_take_their_scrolled_colors() {
     assert!(rects.contains(&scheme.surface) || paths.contains(&scheme.surface), "{rects:?} {paths:?}");
     assert!(paths.contains(&scheme.surface_container_high) || rects.contains(&scheme.surface_container_high));
     let b = get(&behavior);
-    b.set_content_offset(-20.0); // content scrolled under it
+    b.scroll_state().set_content_offset(-20.0); // content scrolled under it
     rule.wait_for_idle();
     let (rects, paths) = colors_drawn(&rule);
     assert!(
@@ -1793,7 +1804,7 @@ fn full_screen_search_bar_scaffold_sample() {
 #[kompozable]
 fn DockedSearchBarScaffoldSample() {
     let text_field_state = remember_text_field_state();
-    let search_bar_state = remember_with_gap_search_bar_state();
+    let search_bar_state = remember_search_bar_with_gap_state();
     let scope = remember_coroutine_scope();
     let scroll_behavior = SearchBarDefaults.enter_always_search_bar_scroll_behavior();
     let app_bar_with_search_colors = SearchBarDefaults.app_bar_with_search_colors();
@@ -1843,4 +1854,58 @@ fn docked_search_bar_scaffold_sample() {
     rule.on_node_with_text("Suggestion 1").perform_click();
     rule.wait_for_idle();
     assert!(rule.host().overlay_count() == 0 && !rule.on_node_with_text("Suggestion 0").exists());
+}
+
+/// material3 1.6's `SearchBarScrollState`: the offsets a scroll behavior keeps, apart from it — given to
+/// `enterAlwaysSearchBarScrollBehavior(scrollState)` the behavior's own (equal by identity), the offset kept between
+/// the limit and 0, saved and restored by its saver; the deprecated behavior of offsets starts its remembered state
+/// from them; a remembered state's defaults: the limit unknown, nothing scrolled.
+fn search_bar_scroll_states_of_material3_1_6() {
+    let given = slot::<SearchBarScrollState>();
+    let (behavior, old) = (slot::<Rc<dyn SearchBarScrollBehavior>>(), slot::<Rc<dyn SearchBarScrollBehavior>>());
+    let _rule = {
+        let (given, behavior, old) = (given.clone(), behavior.clone(), old.clone());
+        KompozTestRule::new(kompozable_lambda!(move || {
+            let st = remember_search_bar_scroll_state();
+            *given.borrow_mut() = Some(st.clone());
+            *behavior.borrow_mut() =
+                Some(SearchBarDefaults.enter_always_search_bar_scroll_behavior(scroll_state = Some(st)));
+            #[allow(deprecated)]
+            let with_offsets = SearchBarDefaults.enter_always_search_bar_scroll_behavior_with_offsets(
+                initial_offset = -20.0,
+                initial_offset_limit = -50.0,
+                initial_content_offset = 5.0,
+            );
+            *old.borrow_mut() = Some(with_offsets);
+        }))
+    };
+    let (st, b, o) = (get(&given), get(&behavior), get(&old));
+    assert!(b.scroll_state() == st && st.scroll_offset_limit() == -f32::MAX && st.scroll_offset() == 0.0);
+    assert!(st.content_offset() == 0.0);
+    st.set_scroll_offset_limit(-100.0);
+    st.set_scroll_offset(-150.0);
+    assert!(st.scroll_offset() == -100.0);
+    st.set_scroll_offset(10.0);
+    assert!(st.scroll_offset() == 0.0);
+    st.set_scroll_offset(-30.0);
+    st.set_content_offset(-7.0);
+    let os = o.scroll_state();
+    assert!(os.scroll_offset_limit() == -50.0 && os.scroll_offset() == -20.0 && os.content_offset() == 5.0);
+    // Saved: the limit, the offset, the content's offset.
+    let saver = SearchBarScrollState::Saver();
+    let saved = saver.save(&st);
+    assert_eq!(saved.as_list().map(|l| l.len()), Some(3));
+    let restored = saver.restore(&saved).expect("restored");
+    assert!(restored != st);
+    assert!(
+        restored.scroll_offset_limit() == -100.0
+            && restored.scroll_offset() == -30.0
+            && restored.content_offset() == -7.0
+    );
+    assert_eq!(
+        format!("{restored:?}"),
+        "SearchBarScrollState(scrollOffsetLimit=-100, scrollOffset=-30, contentOffset=-7)"
+    );
+    let made = SearchBarScrollState(-10.0, -4.0, 2.0);
+    assert!(made.scroll_offset_limit() == -10.0 && made.scroll_offset() == -4.0 && made.content_offset() == 2.0);
 }

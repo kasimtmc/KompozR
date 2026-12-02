@@ -1,4 +1,4 @@
-//! Material's menus in Kotlin's syntax: material3 1.5's MenuSamples.kt and ExposedDropdownMenuSamples.kt from a
+//! Material's menus in Kotlin's syntax: material3 1.6's MenuSamples.kt and ExposedDropdownMenuSamples.kt from a
 //! `.kt` file (kompoz_file!) — a DropdownMenu of items with icons, a divider and a trailing text; one scrolled to its
 //! end by its scroll state; checkable items in groups of a DropdownMenuPopup (MenuDefaults' group and item shapes);
 //! the exposed dropdown menus (a read-only anchor and selectable items, an editable one filtering its options as one
@@ -6,9 +6,8 @@
 //! form — each composed and used as a user does, the icon button anchors in their TooltipBox. (GroupedMenuSample's
 //! ButtonGroup, WP1b's, is as written.) Density 1: dp are px.
 
-// (GroupedMenuSample leaves its `homeChecked` state unused, as Compose's sample does; OldAnchorMenu uses the deprecated
-// `MenuAnchorType`)
-#![allow(non_snake_case, non_upper_case_globals, unused_variables, deprecated)]
+// (GroupedMenuSample leaves its `homeChecked` state unused, as Compose's sample does)
+#![allow(non_snake_case, non_upper_case_globals, unused_variables)]
 
 mod common;
 
@@ -268,8 +267,8 @@ fn exposed_dropdown_menu_of_strings() {
     assert_eq!(rule.host().overlay_count(), 0);
 }
 
-/// The deprecated `MenuAnchorType` anchors the menu as ExposedDropdownMenuAnchorType does; a shaped item in its
-/// colors (MenuDefaults.itemColors) closes it, a checkable one turns checked and keeps it open.
+/// A primary anchor that isn't edited opens the menu; a shaped item in its colors (MenuDefaults.itemColors) closes
+/// it, a checkable one (1.6's CheckableDropdownMenuItem) turns checked and keeps it open.
 fn old_anchor_menu() {
     let rule = in_theme(kompozable_lambda!(|| OldAnchorMenu()));
     tap(&rule, field_bounds(&rule).center());

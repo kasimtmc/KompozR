@@ -483,23 +483,37 @@ fn layouts_that_measure_twice_probe_first_so_sizes_settle() {
         Column(move || {
             // (WP1b: group)
             let (sq2, re2, f, sc) = (sq.clone(), re.clone(), f.clone(), sc.clone());
-            ButtonGroupWithoutOverflowIndicator(
+            // (1.6: the buttons as custom items)
+            ButtonGroup(
+                overflow_indicator = |m: &ButtonGroupMenuState| ButtonGroupDefaults.OverflowIndicator(m),
                 content = move |group: &ButtonGroupScope| {
-                    Button(
-                        || {},
-                        modifier = group.animate_width(Modifier, &f).test_tag("a"),
-                        interaction_source = Some(f.clone()),
-                        content = || Text("Önceki"),
+                    let (scope, f) = (group.clone(), f.clone());
+                    group.custom_item(
+                        move || {
+                            Button(
+                                || {},
+                                modifier = scope.animate_width(Modifier, &f).test_tag("a"),
+                                interaction_source = Some(f.clone()),
+                                content = || Text("Önceki"),
+                            );
+                        },
+                        |_| {},
                     );
-                    let (sq, re) = (sq2.clone(), re2.clone());
-                    Button(
-                        || {},
-                        modifier = group.animate_width(Modifier, &sc).on_size_changed(move |s| {
-                            re.set(re.get() + 1);
-                            sq.set(s.width as f32);
-                        }),
-                        interaction_source = Some(sc.clone()),
-                        content = || Text("Oynat"),
+                    let (scope, sq, re, sc) = (group.clone(), sq2.clone(), re2.clone(), sc.clone());
+                    group.custom_item(
+                        move || {
+                            let (sq, re) = (sq.clone(), re.clone());
+                            Button(
+                                || {},
+                                modifier = scope.animate_width(Modifier, &sc).on_size_changed(move |s| {
+                                    re.set(re.get() + 1);
+                                    sq.set(s.width as f32);
+                                }),
+                                interaction_source = Some(sc.clone()),
+                                content = || Text("Oynat"),
+                            );
+                        },
+                        |_| {},
                     );
                 },
             );

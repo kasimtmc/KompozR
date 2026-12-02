@@ -1,4 +1,4 @@
-// Material's navigation rails as Compose's samples write them (material3 1.5's NavigationRailSamples.kt): the
+// Material's navigation rails as Compose's samples write them (material3 1.6's NavigationRailSamples.kt): the
 // navigation rail (its items at the top or pushed to the bottom), and the wide navigation rail collapsed, expanded,
 // responsive, arranged, and modal (beside the content or dismissible).
 
@@ -7,7 +7,7 @@
 @Sampled
 @Composable
 fun WideNavigationRailResponsiveSample() {
-    var selectedItem by remember { mutableIntStateOf(0) }
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
     val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)
     val unselectedIcons =
@@ -31,7 +31,18 @@ fun WideNavigationRailResponsiveSample() {
                         TooltipDefaults.rememberTooltipPositionProvider(
                             TooltipAnchorPosition.Above
                         ),
-                    tooltip = { PlainTooltip { Text(headerDescription) } },
+                    tooltip = {
+                        PlainTooltip(
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = headerDescription
+                            }
+                        ) {
+                            Text(headerDescription)
+                        }
+                    },
                     state = rememberTooltipState(),
                 ) {
                     IconButton(
@@ -107,7 +118,7 @@ fun WideNavigationRailResponsiveSample() {
 @Sampled
 @Composable
 fun ModalWideNavigationRailSample() {
-    var selectedItem by remember { mutableIntStateOf(0) }
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
     val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)
     val unselectedIcons =
@@ -134,7 +145,18 @@ fun ModalWideNavigationRailSample() {
                         TooltipDefaults.rememberTooltipPositionProvider(
                             TooltipAnchorPosition.Above
                         ),
-                    tooltip = { PlainTooltip { Text(headerDescription) } },
+                    tooltip = {
+                        PlainTooltip(
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = headerDescription
+                            }
+                        ) {
+                            Text(headerDescription)
+                        }
+                    },
                     state = rememberTooltipState(),
                 ) {
                     IconButton(
@@ -206,7 +228,7 @@ fun ModalWideNavigationRailSample() {
 @Sampled
 @Composable
 fun DismissibleModalWideNavigationRailSample() {
-    var selectedItem by remember { mutableIntStateOf(0) }
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
     val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)
     val unselectedIcons =
@@ -249,7 +271,7 @@ fun DismissibleModalWideNavigationRailSample() {
 @Sampled
 @Composable
 fun WideNavigationRailCollapsedSample() {
-    var selectedItem by remember { mutableIntStateOf(0) }
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
     val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)
     val unselectedIcons =
@@ -276,7 +298,7 @@ fun WideNavigationRailCollapsedSample() {
 @Sampled
 @Composable
 fun WideNavigationRailExpandedSample() {
-    var selectedItem by remember { mutableIntStateOf(0) }
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
     val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)
     val unselectedIcons =
@@ -305,7 +327,7 @@ fun WideNavigationRailExpandedSample() {
 @Preview
 @Composable
 fun WideNavigationRailArrangementsSample() {
-    var selectedItem by remember { mutableIntStateOf(0) }
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
     val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)
     val unselectedIcons =
@@ -331,7 +353,18 @@ fun WideNavigationRailArrangementsSample() {
                         TooltipDefaults.rememberTooltipPositionProvider(
                             TooltipAnchorPosition.Above
                         ),
-                    tooltip = { PlainTooltip { Text(headerDescription) } },
+                    tooltip = {
+                        PlainTooltip(
+                            Modifier.semantics {
+                                // TODO(b/496338253): Remove this modifier once bug where tooltip
+                                //  text is not announced by a11y screen readers is resolved.
+                                liveRegion = LiveRegionMode.Assertive
+                                paneTitle = headerDescription
+                            }
+                        ) {
+                            Text(headerDescription)
+                        }
+                    },
                     state = rememberTooltipState(),
                 ) {
                     IconButton(
@@ -413,7 +446,7 @@ fun WideNavigationRailArrangementsSample() {
 @Sampled
 @Composable
 fun NavigationRailSample() {
-    var selectedItem by remember { mutableIntStateOf(0) }
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
     val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)
     val unselectedIcons =
@@ -437,7 +470,7 @@ fun NavigationRailSample() {
 
 @Composable
 fun NavigationRailBottomAlignSample() {
-    var selectedItem by remember { mutableIntStateOf(0) }
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
     val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)
     val unselectedIcons =

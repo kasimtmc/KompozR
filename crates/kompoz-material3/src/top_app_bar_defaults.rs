@@ -2,7 +2,9 @@
 //! ([`TopAppBarScrollBehavior`]: pinned, entering always, exiting until collapsed — the nested scroll connections
 //! moving a [`TopAppBarState`] as the content scrolls, and the settling after a fling or a drag of the bar), their
 //! state (how far collapsed, how far the content scrolled under them; saved), their colors ([`TopAppBarColors`]) and
-//! defaults ([`TopAppBarDefaults`]: colors, heights, insets, padding, the behaviors).
+//! defaults ([`TopAppBarDefaults`]: colors, heights, insets, padding, the behaviors and their specs). As material3 1.6:
+//! the scroll behaviors over a lazy list or a scroll state became ones over any [`ScrollableState`] (its scroll
+//! indicator state telling whether the content is at its start); the one taking that as a closure is deprecated.
 
 // (the deprecated colors functions and scroll behavior are defined here)
 #![allow(deprecated)]
@@ -20,12 +22,10 @@ use kompoz_animation::{
 };
 use kompoz_foundation::gestures::ScrollableState;
 use kompoz_foundation::layout::{PaddingValues, WindowInsets, WindowInsetsSides};
-use kompoz_foundation::lazy::LazyListState;
-use kompoz_foundation::prelude::ScrollState;
 use kompoz_graphics::{Color, Dp, Offset, lerp_color};
 use kompoz_runtime::{
-    DerivedState, KotlinProperties, MutableState, Saveable, SavedValue, Saver, derived_state_of, kompozable,
-    kompozable_block, list_saver, mutable_float_state_of, named, named_args, remember_keyed, remember_saveable_with,
+    KotlinProperties, MutableState, Saveable, SavedValue, Saver, kompozable, kompozable_block, list_saver,
+    mutable_float_state_of, named, named_args, remember_keyed, remember_saveable_with,
 };
 use kompoz_ui::input::{FlingFuture, NestedScrollConnection, NestedScrollSource};
 use kompoz_ui::unit::Velocity;
@@ -240,13 +240,25 @@ impl TopAppBarDefaults {
         )
     }
 
-    /// A pinned top app bar's behavior (Compose's `pinnedScrollBehavior(state, canScroll)` and
-    /// `pinnedScrollBehavior(state, canScroll, isScrollingContentAtStart)`): the bar stays; it only notes how far
-    /// the content scrolled under it (what its scrolled color follows) while `can_scroll` says so;
-    /// `is_scrolling_content_at_start` tells it whether the content is at its start (a list pre-scrolled, reversed:
-    /// the content is under the bar). Remembered while `state` and the two closures (by what they capture) stay.
+    /// How a top app bar snaps to collapsed or expanded when a fling or a drag left it between: the theme's default
+    /// effects spec (Compose 1.6's `snapAnimationSpec`, the scroll behaviors' default).
+    #[track_caller]
+    pub fn snap_animation_spec(&self) -> Arc<dyn AnimationSpec<f32>> {
+        MotionSchemeKeyTokens::DefaultEffects.value::<f32>()
+    }
+
+    /// How a top app bar goes on after a fling of it or of the content: a remembered spline based decay (Compose
+    /// 1.6's `flingAnimationSpec`, the scroll behaviors' default).
+    #[track_caller]
+    pub fn fling_animation_spec(&self) -> Arc<dyn DecayAnimationSpec<f32>> {
+        kompozable_block!(Arc::new(remember_spline_based_decay::<f32>()) as Arc<dyn DecayAnimationSpec<f32>>)
+    }
+
+    /// A pinned top app bar's behavior (Compose's `pinnedScrollBehavior(state, canScroll)`): the bar stays; it only
+    /// notes how far the content scrolled under it (what its scrolled color follows) while `can_scroll` says so.
+    /// Remembered while `state` and `can_scroll` (by what it captures) stay.
     ///
-    /// Kotlin: `pinnedScrollBehavior(state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }, isScrollingContentAtStart: () -> Boolean = { true }): TopAppBarScrollBehavior`
+    /// Kotlin: `pinnedScrollBehavior(state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }): TopAppBarScrollBehavior`
     #[track_caller]
     pub fn pinned_scroll_behavior(
         &self,
@@ -254,77 +266,48 @@ impl TopAppBarDefaults {
         #[default(|| true)]
         #[memoized]
         can_scroll: impl Fn() -> bool + 'static,
-        #[default(|| true)]
-        #[memoized]
-        is_scrolling_content_at_start: impl Fn() -> bool + 'static,
     ) -> Rc<dyn TopAppBarScrollBehavior> {
         let (can_scroll_id, can_scroll) = shared(can_scroll);
-        let (at_start_id, at_start) = shared(is_scrolling_content_at_start);
         kompozable_block!({
-            remember_keyed((state.clone(), can_scroll_id, at_start_id), move || {
-                Rc::new(PinnedScrollBehavior::new(state, can_scroll, at_start)) as Rc<dyn TopAppBarScrollBehavior>
+            remember_keyed((state.clone(), can_scroll_id), move || {
+                Rc::new(PinnedScrollBehavior::new(state, can_scroll, None)) as Rc<dyn TopAppBarScrollBehavior>
             })
         })
     }
 
-    /// A pinned top app bar's behavior over a lazy list (Compose's `pinnedScrollBehavior(lazyListState, state,
-    /// canScroll)`): [`pinned_scroll_behavior`](Self::pinned_scroll_behavior), told the content is at its start
-    /// while `lazy_list_state` can't scroll back (forward, reversed).
+    /// A pinned top app bar's behavior over the content `scrollable_state` scrolls (Compose 1.6's
+    /// `pinnedScrollBehavior(scrollableState, state, canScroll)`, in place of the lazy list and scroll state ones):
+    /// [`pinned_scroll_behavior`](Self::pinned_scroll_behavior), told the content is at its start while its scroll
+    /// indicator state says it is scrolled 0 (or it has none: a reversed list, a pre-scrolled one — under the bar —
+    /// are told apart by it). Remembered while `scrollable_state`, `state` and `can_scroll` stay.
     ///
-    /// Kotlin: `pinnedScrollBehavior(lazyListState: LazyListState, state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }): TopAppBarScrollBehavior`
+    /// Kotlin: `pinnedScrollBehavior(scrollableState: ScrollableState, state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }): TopAppBarScrollBehavior`
     #[track_caller]
-    pub fn pinned_scroll_behavior_lazy_list(
+    pub fn pinned_scroll_behavior_scrollable_state(
         &self,
-        lazy_list_state: LazyListState,
+        scrollable_state: impl ScrollableState + 'static,
         #[default(remember_top_app_bar_state())] state: TopAppBarState,
         #[default(|| true)]
         #[memoized]
         can_scroll: impl Fn() -> bool + 'static,
     ) -> Rc<dyn TopAppBarScrollBehavior> {
         let (can_scroll_id, can_scroll) = shared(can_scroll);
+        let scrollable_state: Rc<dyn ScrollableState> = Rc::new(scrollable_state);
         kompozable_block!({
-            let at_start = remember_is_scrolling_content_at_start_lazy_list(lazy_list_state);
-            remember_keyed((state.clone(), can_scroll_id, at_start.clone()), move || {
-                Rc::new(PinnedScrollBehavior::new(state, can_scroll, Rc::new(move || at_start.value())))
-                    as Rc<dyn TopAppBarScrollBehavior>
-            })
-        })
-    }
-
-    /// A pinned top app bar's behavior over a scrolled content (Compose's `pinnedScrollBehavior(scrollState,
-    /// reverseScrolling, state, canScroll)`): [`pinned_scroll_behavior`](Self::pinned_scroll_behavior), told the
-    /// content is at its start while `scroll_state` can't scroll back (forward, `reverse_scrolling`).
-    ///
-    /// Kotlin: `pinnedScrollBehavior(scrollState: ScrollState, reverseScrolling: Boolean = false, state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }): TopAppBarScrollBehavior`
-    #[track_caller]
-    pub fn pinned_scroll_behavior_scroll_state(
-        &self,
-        scroll_state: ScrollState,
-        #[default(false)] reverse_scrolling: bool,
-        #[default(remember_top_app_bar_state())] state: TopAppBarState,
-        #[default(|| true)]
-        #[memoized]
-        can_scroll: impl Fn() -> bool + 'static,
-    ) -> Rc<dyn TopAppBarScrollBehavior> {
-        let (can_scroll_id, can_scroll) = shared(can_scroll);
-        kompozable_block!({
-            let at_start = remember_is_scrolling_content_at_start_scroll_state(scroll_state, reverse_scrolling);
-            remember_keyed((state.clone(), can_scroll_id, at_start.clone()), move || {
-                Rc::new(PinnedScrollBehavior::new(state, can_scroll, Rc::new(move || at_start.value())))
+            remember_keyed((scrollable_state.clone(), state.clone(), can_scroll_id), move || {
+                Rc::new(PinnedScrollBehavior::new(state, can_scroll, Some(is_at_start_of(scrollable_state))))
                     as Rc<dyn TopAppBarScrollBehavior>
             })
         })
     }
 
     /// A top app bar's behavior entering always (Compose's `enterAlwaysScrollBehavior(state, canScroll,
-    /// snapAnimationSpec, flingAnimationSpec)` and `enterAlwaysScrollBehavior(…, isScrollingContentAtStart)`): the
-    /// bar collapses as the content scrolls up and comes back as soon as it scrolls down (before the content moves),
-    /// while `can_scroll` says so; after a fling it goes on along `fling_animation_spec`, then snaps by
-    /// `snap_animation_spec` to collapsed or expanded. `is_scrolling_content_at_start` as
-    /// [`pinned_scroll_behavior`](Self::pinned_scroll_behavior)'s. Remembered while `state`, `can_scroll` and the
-    /// specs stay.
+    /// snapAnimationSpec, flingAnimationSpec)`): the bar collapses as the content scrolls up and comes back as soon
+    /// as it scrolls down (before the content moves), while `can_scroll` says so; after a fling it goes on along
+    /// `fling_animation_spec`, then snaps by `snap_animation_spec` to collapsed or expanded. Remembered while
+    /// `state`, `can_scroll` and the specs stay.
     ///
-    /// Kotlin: `enterAlwaysScrollBehavior(state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = MotionSchemeKeyTokens.DefaultEffects.value(), flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay(), isScrollingContentAtStart: () -> Boolean = { true }): TopAppBarScrollBehavior`
+    /// Kotlin: `enterAlwaysScrollBehavior(state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = TopAppBarDefaults.snapAnimationSpec, flingAnimationSpec: DecayAnimationSpec<Float>? = TopAppBarDefaults.flingAnimationSpec): TopAppBarScrollBehavior`
     #[track_caller]
     pub fn enter_always_scroll_behavior(
         &self,
@@ -332,16 +315,26 @@ impl TopAppBarDefaults {
         #[default(|| true)]
         #[memoized]
         can_scroll: impl Fn() -> bool + 'static,
-        #[default(Some(MotionSchemeKeyTokens::DefaultEffects.value::<f32>() as Arc<dyn AnimationSpec<f32>>))]
-        snap_animation_spec: Option<Arc<dyn AnimationSpec<f32>>>,
-        #[default(Some(Arc::new(remember_spline_based_decay::<f32>()) as Arc<dyn DecayAnimationSpec<f32>>))]
-        fling_animation_spec: Option<Arc<dyn DecayAnimationSpec<f32>>>,
-        #[default(|| true)] is_scrolling_content_at_start: impl Fn() -> bool + 'static,
+        #[default(Some(TopAppBarDefaults.snap_animation_spec()))] snap_animation_spec: Option<
+            Arc<dyn AnimationSpec<f32>>,
+        >,
+        #[default(Some(TopAppBarDefaults.fling_animation_spec()))] fling_animation_spec: Option<
+            Arc<dyn DecayAnimationSpec<f32>>,
+        >,
     ) -> Rc<dyn TopAppBarScrollBehavior> {
         let (can_scroll_id, can_scroll) = shared(can_scroll);
-        let at_start: Rc<dyn Fn() -> bool> = Rc::new(is_scrolling_content_at_start);
         kompozable_block!({
-            remember_enter_always(state, can_scroll_id, can_scroll, snap_animation_spec, fling_animation_spec, at_start)
+            let keys =
+                (state.clone(), can_scroll_id, snap_animation_spec.clone(), DecayKey(fling_animation_spec.clone()));
+            remember_keyed(keys, move || {
+                Rc::new(EnterAlwaysScrollBehavior::new(
+                    state,
+                    snap_animation_spec,
+                    fling_animation_spec,
+                    can_scroll,
+                    None,
+                )) as Rc<dyn TopAppBarScrollBehavior>
+            })
         })
     }
 
@@ -350,10 +343,8 @@ impl TopAppBarDefaults {
     /// [`enter_always_scroll_behavior`](Self::enter_always_scroll_behavior), but over a `reverse_layout` content the
     /// bar takes nothing of the scrolls before the content and doesn't follow what it scrolls.
     ///
-    /// Kotlin: `enterAlwaysScrollBehavior(state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = MotionSchemeKeyTokens.DefaultEffects.value(), flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay(), reverseLayout: Boolean = false): TopAppBarScrollBehavior`
-    #[deprecated(
-        note = "Please use the enterAlwaysScrollBehavior() function that takes lazyListState or scrollState parameters."
-    )]
+    /// Kotlin: `enterAlwaysScrollBehavior(state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = TopAppBarDefaults.snapAnimationSpec, flingAnimationSpec: DecayAnimationSpec<Float>? = TopAppBarDefaults.flingAnimationSpec, reverseLayout: Boolean = false): TopAppBarScrollBehavior`
+    #[deprecated(note = "Please use the enterAlwaysScrollBehavior() function that takes a scrollableState parameter.")]
     #[track_caller]
     pub fn enter_always_scroll_behavior_reverse_layout(
         &self,
@@ -361,10 +352,12 @@ impl TopAppBarDefaults {
         #[default(|| true)]
         #[memoized]
         can_scroll: impl Fn() -> bool + 'static,
-        #[default(Some(MotionSchemeKeyTokens::DefaultEffects.value::<f32>() as Arc<dyn AnimationSpec<f32>>))]
-        snap_animation_spec: Option<Arc<dyn AnimationSpec<f32>>>,
-        #[default(Some(Arc::new(remember_spline_based_decay::<f32>()) as Arc<dyn DecayAnimationSpec<f32>>))]
-        fling_animation_spec: Option<Arc<dyn DecayAnimationSpec<f32>>>,
+        #[default(Some(TopAppBarDefaults.snap_animation_spec()))] snap_animation_spec: Option<
+            Arc<dyn AnimationSpec<f32>>,
+        >,
+        #[default(Some(TopAppBarDefaults.fling_animation_spec()))] fling_animation_spec: Option<
+            Arc<dyn DecayAnimationSpec<f32>>,
+        >,
         #[default(false)] reverse_layout: bool,
     ) -> Rc<dyn TopAppBarScrollBehavior> {
         let (can_scroll_id, can_scroll) = shared(can_scroll);
@@ -388,71 +381,86 @@ impl TopAppBarDefaults {
         })
     }
 
-    /// A top app bar's behavior entering always over a lazy list (Compose's `enterAlwaysScrollBehavior(
-    /// lazyListState, state, canScroll, snapAnimationSpec, flingAnimationSpec)`):
-    /// [`enter_always_scroll_behavior`](Self::enter_always_scroll_behavior), told the content is at its start while
-    /// `lazy_list_state` can't scroll back (forward, reversed).
+    /// A top app bar's behavior entering always, told by `is_scrolling_content_at_start` whether the content is at
+    /// its start (Compose's deprecated `enterAlwaysScrollBehavior(state, canScroll, snapAnimationSpec,
+    /// flingAnimationSpec, isScrollingContentAtStart)`): as [`enter_always_scroll_behavior`](
+    /// Self::enter_always_scroll_behavior); the closure isn't a key of what is remembered, as in Compose.
     ///
-    /// Kotlin: `enterAlwaysScrollBehavior(lazyListState: LazyListState, state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = MotionSchemeKeyTokens.DefaultEffects.value(), flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay()): TopAppBarScrollBehavior`
+    /// Kotlin: `enterAlwaysScrollBehavior(state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = TopAppBarDefaults.snapAnimationSpec, flingAnimationSpec: DecayAnimationSpec<Float>? = TopAppBarDefaults.flingAnimationSpec, isScrollingContentAtStart: () -> Boolean = { true }): TopAppBarScrollBehavior`
+    #[deprecated(note = "Please use the enterAlwaysScrollBehavior function that takes a ScrollableState parameter.")]
     #[track_caller]
-    pub fn enter_always_scroll_behavior_lazy_list(
+    pub fn enter_always_scroll_behavior_with_content_at_start(
         &self,
-        lazy_list_state: LazyListState,
         #[default(remember_top_app_bar_state())] state: TopAppBarState,
         #[default(|| true)]
         #[memoized]
         can_scroll: impl Fn() -> bool + 'static,
-        #[default(Some(MotionSchemeKeyTokens::DefaultEffects.value::<f32>() as Arc<dyn AnimationSpec<f32>>))]
-        snap_animation_spec: Option<Arc<dyn AnimationSpec<f32>>>,
-        #[default(Some(Arc::new(remember_spline_based_decay::<f32>()) as Arc<dyn DecayAnimationSpec<f32>>))]
-        fling_animation_spec: Option<Arc<dyn DecayAnimationSpec<f32>>>,
+        #[default(Some(TopAppBarDefaults.snap_animation_spec()))] snap_animation_spec: Option<
+            Arc<dyn AnimationSpec<f32>>,
+        >,
+        #[default(Some(TopAppBarDefaults.fling_animation_spec()))] fling_animation_spec: Option<
+            Arc<dyn DecayAnimationSpec<f32>>,
+        >,
+        #[default(|| true)] is_scrolling_content_at_start: impl Fn() -> bool + 'static,
     ) -> Rc<dyn TopAppBarScrollBehavior> {
         let (can_scroll_id, can_scroll) = shared(can_scroll);
+        let at_start: Rc<dyn Fn() -> bool> = Rc::new(is_scrolling_content_at_start);
         kompozable_block!({
-            let at_start = remember_is_scrolling_content_at_start_lazy_list(lazy_list_state);
-            remember_enter_always(
-                state,
-                can_scroll_id,
-                can_scroll,
-                snap_animation_spec,
-                fling_animation_spec,
-                Rc::new(move || at_start.value()),
-            )
+            let keys =
+                (state.clone(), can_scroll_id, snap_animation_spec.clone(), DecayKey(fling_animation_spec.clone()));
+            remember_keyed(keys, move || {
+                Rc::new(EnterAlwaysScrollBehavior::new(
+                    state,
+                    snap_animation_spec,
+                    fling_animation_spec,
+                    can_scroll,
+                    Some(at_start),
+                )) as Rc<dyn TopAppBarScrollBehavior>
+            })
         })
     }
 
-    /// A top app bar's behavior entering always over a scrolled content (Compose's `enterAlwaysScrollBehavior(
-    /// scrollState, reverseScrolling, state, canScroll, snapAnimationSpec, flingAnimationSpec)`):
-    /// [`enter_always_scroll_behavior`](Self::enter_always_scroll_behavior), told the content is at its start while
-    /// `scroll_state` can't scroll back (forward, `reverse_scrolling`).
+    /// A top app bar's behavior entering always over the content `scrollable_state` scrolls (Compose 1.6's
+    /// `enterAlwaysScrollBehavior(scrollableState, state, canScroll, snapAnimationSpec, flingAnimationSpec)`, in
+    /// place of the lazy list and scroll state ones): [`enter_always_scroll_behavior`](
+    /// Self::enter_always_scroll_behavior), told the content is at its start while its scroll indicator state says it
+    /// is scrolled 0 (or it has none). Remembered while `scrollable_state`, `state`, `can_scroll` and the specs stay.
     ///
-    /// Kotlin: `enterAlwaysScrollBehavior(scrollState: ScrollState, reverseScrolling: Boolean = false, state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = MotionSchemeKeyTokens.DefaultEffects.value(), flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay()): TopAppBarScrollBehavior`
+    /// Kotlin: `enterAlwaysScrollBehavior(scrollableState: ScrollableState, state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = TopAppBarDefaults.snapAnimationSpec, flingAnimationSpec: DecayAnimationSpec<Float>? = TopAppBarDefaults.flingAnimationSpec): TopAppBarScrollBehavior`
     #[track_caller]
-    #[allow(clippy::too_many_arguments)]
-    pub fn enter_always_scroll_behavior_scroll_state(
+    pub fn enter_always_scroll_behavior_scrollable_state(
         &self,
-        scroll_state: ScrollState,
-        #[default(false)] reverse_scrolling: bool,
+        scrollable_state: impl ScrollableState + 'static,
         #[default(remember_top_app_bar_state())] state: TopAppBarState,
         #[default(|| true)]
         #[memoized]
         can_scroll: impl Fn() -> bool + 'static,
-        #[default(Some(MotionSchemeKeyTokens::DefaultEffects.value::<f32>() as Arc<dyn AnimationSpec<f32>>))]
-        snap_animation_spec: Option<Arc<dyn AnimationSpec<f32>>>,
-        #[default(Some(Arc::new(remember_spline_based_decay::<f32>()) as Arc<dyn DecayAnimationSpec<f32>>))]
-        fling_animation_spec: Option<Arc<dyn DecayAnimationSpec<f32>>>,
+        #[default(Some(TopAppBarDefaults.snap_animation_spec()))] snap_animation_spec: Option<
+            Arc<dyn AnimationSpec<f32>>,
+        >,
+        #[default(Some(TopAppBarDefaults.fling_animation_spec()))] fling_animation_spec: Option<
+            Arc<dyn DecayAnimationSpec<f32>>,
+        >,
     ) -> Rc<dyn TopAppBarScrollBehavior> {
         let (can_scroll_id, can_scroll) = shared(can_scroll);
+        let scrollable_state: Rc<dyn ScrollableState> = Rc::new(scrollable_state);
         kompozable_block!({
-            let at_start = remember_is_scrolling_content_at_start_scroll_state(scroll_state, reverse_scrolling);
-            remember_enter_always(
-                state,
+            let keys = (
+                scrollable_state.clone(),
+                state.clone(),
                 can_scroll_id,
-                can_scroll,
-                snap_animation_spec,
-                fling_animation_spec,
-                Rc::new(move || at_start.value()),
-            )
+                snap_animation_spec.clone(),
+                DecayKey(fling_animation_spec.clone()),
+            );
+            remember_keyed(keys, move || {
+                Rc::new(EnterAlwaysScrollBehavior::new(
+                    state,
+                    snap_animation_spec,
+                    fling_animation_spec,
+                    can_scroll,
+                    Some(is_at_start_of(scrollable_state)),
+                )) as Rc<dyn TopAppBarScrollBehavior>
+            })
         })
     }
 
@@ -461,7 +469,7 @@ impl TopAppBarDefaults {
     /// while `can_scroll` says so; after a fling it goes on along `fling_animation_spec`, then snaps by
     /// `snap_animation_spec` to collapsed or expanded. Remembered while `state`, `can_scroll` and the specs stay.
     ///
-    /// Kotlin: `exitUntilCollapsedScrollBehavior(state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = MotionSchemeKeyTokens.DefaultEffects.value(), flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay()): TopAppBarScrollBehavior`
+    /// Kotlin: `exitUntilCollapsedScrollBehavior(state: TopAppBarState = rememberTopAppBarState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float>? = TopAppBarDefaults.snapAnimationSpec, flingAnimationSpec: DecayAnimationSpec<Float>? = TopAppBarDefaults.flingAnimationSpec): TopAppBarScrollBehavior`
     #[track_caller]
     pub fn exit_until_collapsed_scroll_behavior(
         &self,
@@ -469,10 +477,12 @@ impl TopAppBarDefaults {
         #[default(|| true)]
         #[memoized]
         can_scroll: impl Fn() -> bool + 'static,
-        #[default(Some(MotionSchemeKeyTokens::DefaultEffects.value::<f32>() as Arc<dyn AnimationSpec<f32>>))]
-        snap_animation_spec: Option<Arc<dyn AnimationSpec<f32>>>,
-        #[default(Some(Arc::new(remember_spline_based_decay::<f32>()) as Arc<dyn DecayAnimationSpec<f32>>))]
-        fling_animation_spec: Option<Arc<dyn DecayAnimationSpec<f32>>>,
+        #[default(Some(TopAppBarDefaults.snap_animation_spec()))] snap_animation_spec: Option<
+            Arc<dyn AnimationSpec<f32>>,
+        >,
+        #[default(Some(TopAppBarDefaults.fling_animation_spec()))] fling_animation_spec: Option<
+            Arc<dyn DecayAnimationSpec<f32>>,
+        >,
     ) -> Rc<dyn TopAppBarScrollBehavior> {
         let (can_scroll_id, can_scroll) = shared(can_scroll);
         kompozable_block!({
@@ -496,28 +506,11 @@ fn shared(f: kompoz_runtime::Memoized<impl Fn() -> bool + 'static>) -> (Option<u
     (id, Rc::new(f.into_value()))
 }
 
-/// The entering-always behavior, remembered while the state, `can_scroll` and the specs stay (Compose's
-/// `remember(state, canScroll, snapAnimationSpec, flingAnimationSpec) { EnterAlwaysScrollBehavior(…) }`: the
-/// content-at-start closure isn't a key, as there).
-#[track_caller]
-fn remember_enter_always(
-    state: TopAppBarState,
-    can_scroll_id: Option<u64>,
-    can_scroll: Rc<dyn Fn() -> bool>,
-    snap_animation_spec: Option<Arc<dyn AnimationSpec<f32>>>,
-    fling_animation_spec: Option<Arc<dyn DecayAnimationSpec<f32>>>,
-    is_scrolling_content_at_start: Rc<dyn Fn() -> bool>,
-) -> Rc<dyn TopAppBarScrollBehavior> {
-    let keys = (state.clone(), can_scroll_id, snap_animation_spec.clone(), DecayKey(fling_animation_spec.clone()));
-    remember_keyed(keys, move || {
-        Rc::new(EnterAlwaysScrollBehavior::new(
-            state,
-            snap_animation_spec,
-            fling_animation_spec,
-            can_scroll,
-            is_scrolling_content_at_start,
-        )) as Rc<dyn TopAppBarScrollBehavior>
-    })
+/// Whether the content `scrollable_state` scrolls is at its start, as 1.6's scrollable state overloads tell it
+/// (`(scrollableState.scrollIndicatorState?.scrollOffset ?: 0) == 0`): read when asked, so a state it reads is
+/// observed by who asks.
+fn is_at_start_of(scrollable_state: Rc<dyn ScrollableState>) -> Rc<dyn Fn() -> bool> {
+    Rc::new(move || scrollable_state.scroll_indicator_state().map_or(0, |s| s.scroll_offset()) == 0)
 }
 
 /// A decay spec as a `remember` key: the same instance (Kotlin's `==` of a decay spec, which has no `equals` of its
@@ -541,35 +534,6 @@ impl PartialEq for DecayKey {
             _ => false,
         }
     }
-}
-
-/// Whether a lazy list is at its start (Compose's private `rememberIsScrollingContentAtStart(lazyListState)`): it
-/// can't scroll back (forward, laid out reversed); remembered for the list.
-#[kompozable]
-fn remember_is_scrolling_content_at_start_lazy_list(lazy_list_state: LazyListState) -> DerivedState<bool> {
-    remember_keyed(lazy_list_state.clone(), move || {
-        derived_state_of(move || {
-            if lazy_list_state.layout_info().reverse_layout() {
-                !lazy_list_state.can_scroll_forward()
-            } else {
-                !lazy_list_state.can_scroll_backward()
-            }
-        })
-    })
-}
-
-/// Whether a scrolled content is at its start (Compose's private `rememberIsScrollingContentAtStart(scrollState,
-/// reverseScrolling)`): it can't scroll back (forward, `reverse_scrolling`); remembered for them.
-#[kompozable]
-fn remember_is_scrolling_content_at_start_scroll_state(
-    scroll_state: ScrollState,
-    reverse_scrolling: bool,
-) -> DerivedState<bool> {
-    remember_keyed((scroll_state.clone(), reverse_scrolling), move || {
-        derived_state_of(move || {
-            if reverse_scrolling { !scroll_state.can_scroll_forward() } else { !scroll_state.can_scroll_backward() }
-        })
-    })
 }
 
 // ---- TopAppBarState ----------------------------------------------------------------------------------------------
@@ -856,9 +820,12 @@ impl PinnedScrollBehavior {
     fn new(
         state: TopAppBarState,
         can_scroll: Rc<dyn Fn() -> bool>,
-        is_scrolling_content_at_start: Rc<dyn Fn() -> bool>,
+        is_scrolling_content_at_start: Option<Rc<dyn Fn() -> bool>>,
     ) -> PinnedScrollBehavior {
-        state.set_is_scrolling_content_at_start(is_scrolling_content_at_start);
+        // (1.6: told the state only when given, so a behavior made without one leaves what another told it)
+        if let Some(is_scrolling_content_at_start) = is_scrolling_content_at_start {
+            state.set_is_scrolling_content_at_start(is_scrolling_content_at_start);
+        }
         PinnedScrollBehavior { state: state.clone(), connection: Rc::new(PinnedConnection { state, can_scroll }) }
     }
 }
@@ -1031,9 +998,12 @@ impl EnterAlwaysScrollBehavior {
         snap_animation_spec: Option<Arc<dyn AnimationSpec<f32>>>,
         fling_animation_spec: Option<Arc<dyn DecayAnimationSpec<f32>>>,
         can_scroll: Rc<dyn Fn() -> bool>,
-        is_scrolling_content_at_start: Rc<dyn Fn() -> bool>,
+        is_scrolling_content_at_start: Option<Rc<dyn Fn() -> bool>>,
     ) -> EnterAlwaysScrollBehavior {
-        state.set_is_scrolling_content_at_start(is_scrolling_content_at_start);
+        // (1.6: told the state only when given)
+        if let Some(is_scrolling_content_at_start) = is_scrolling_content_at_start {
+            state.set_is_scrolling_content_at_start(is_scrolling_content_at_start);
+        }
         let connection = Rc::new(EnterAlwaysConnection {
             state: state.clone(),
             snap_animation_spec: snap_animation_spec.clone(),

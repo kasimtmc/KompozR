@@ -1,57 +1,96 @@
-//! Material's menus, as Compose's Menu.kt (its common code; Compose for desktop's actuals are in
-//! `menu_desktop.rs`): the Expressive menu's groups ([`DropdownMenuGroup`]) and items — one taking a shape
-//! ([`ShapedDropdownMenuItem`]), one checked like a checkbox ([`CheckableDropdownMenuItem`]), one selected like a
-//! radio button ([`SelectableDropdownMenuItem`]), each with a supporting text if given —, the colors and shapes of
-//! items and groups ([`MenuItemColors`], [`MenuItemShapes`], [`MenuGroupShapes`]), and what the menus share: the
-//! menu's animated surface, the items' content and its layout, where the menu scales from.
+//! Material's menus, as Compose's Menu.kt (its common code; the platform's parts are in `menu_desktop.rs`): the
+//! Expressive menu's popup ([`DropdownMenuPopup`]), placed by a [`DropdownMenuPopupPositionProvider`] — by default
+//! one of a [`MenuAnchorPosition`]'s ([`MenuDefaults::remember_dropdown_menu_popup_position_provider`]) —, its
+//! groups ([`DropdownMenuGroup`]) and items — one taking a shape ([`ShapedDropdownMenuItem`]), one checked like a
+//! checkbox ([`CheckableDropdownMenuItem`]), one selected like a radio button ([`SelectableDropdownMenuItem`]), each
+//! with a supporting text and trailing content if given —, the colors of items ([`MenuItemColors`],
+//! [`SelectableMenuItemColors`]) and the shapes of items and groups ([`MenuItemShapes`], [`MenuGroupShapes`]), and
+//! what the menus share: the menu's animated surface, the items' content, where the menu scales from.
 //!
 //! Compose's `DropdownMenuItem` overloads by their first parameters are composables of their own here (as
 //! [`ClickableSurface`](crate::ClickableSurface) and its siblings are): `DropdownMenuItem(text, onClick, …)` is
 //! [`DropdownMenuItem`](crate::DropdownMenuItem), `DropdownMenuItem(onClick, text, shape, …)`
-//! [`ShapedDropdownMenuItem`], `DropdownMenuItem(checked, onCheckedChange, …)` [`CheckableDropdownMenuItem`] and
-//! `DropdownMenuItem(selected, onClick, …)` [`SelectableDropdownMenuItem`]. The overloads Compose keeps hidden
-//! for binary compatibility (no supporting text) can't be called from Kotlin and aren't ported.
+//! [`ShapedDropdownMenuItem`]; 1.6's own `CheckableDropdownMenuItem` and `SelectableDropdownMenuItem` have the
+//! names they had here. The overloads Compose keeps hidden for binary compatibility (the `DropdownMenuItem(checked,
+//! …)`/`(selected, …)` ones 1.6 renamed, the `…Legacy` ones taking `MenuItemColors`) can't be called from Kotlin
+//! and aren't ported.
 
 use crate::content_color::LocalContentColor;
 use crate::internal::animated_shape::remember_animated_shape;
 use crate::material_theme::MaterialTheme;
 use crate::menu_defaults::MenuDefaults;
-use crate::precision_pointer::should_use_precision_pointer_component_sizing_state;
+use crate::menu_desktop::DropdownMenuPopupImpl;
 use crate::ripples::ripple;
 use crate::surface::{SelectableSurface, Surface};
 use crate::text::ProvideTextStyle;
-use crate::text_field::find_first;
 use crate::tokens::{ListTokens, MotionSchemeKeyTokens, SegmentedMenuTokens};
 use kompoz_animation::{
     AnimatedVisibility, AnimatedVisibilityScope, FiniteAnimationSpec, MutableTransitionState, animate_color_as_state,
     expand_horizontally, fade_in, fade_out, shrink_horizontally, update_transition_of_state,
 };
+use kompoz_foundation::layout::HorizontalArrangement;
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{
     AbsoluteCutCornerShape, AbsoluteRoundedCornerShape, BorderStroke, Color, CornerBasedShape, CutCornerShape, Dp,
-    IntRect, IntSize, RoundedCornerShape, Shape,
+    IntRect, IntSize, LayoutDirection, RoundedCornerShape, Shape,
 };
 use kompoz_runtime::{
-    KompozitionLocalProvider, KotlinProperties, MutableState, key, kompozable, mutable_state_of, named, named_args,
-    remember, remember_keyed,
+    KompozitionLocalProvider, KotlinProperties, key, kompozable, mutable_state_of, named, named_args, remember,
 };
-use kompoz_ui::layout::{
-    GraphicsLayerScope, Measurable, MeasurePolicy, MeasureResult, MeasureScope, TransformOrigin, layout_into,
-};
+use kompoz_ui::layout::{GraphicsLayerScope, TransformOrigin};
 use kompoz_ui::platform::LocalInspectionMode;
 use kompoz_ui::semantics::Role;
-use kompoz_ui::window::PopupProperties;
-use kompoz_ui::{Alignment, Constraints, Modifier};
+use kompoz_ui::window::{PopupPositionProvider, PopupProperties};
+use kompoz_ui::{Alignment, Modifier};
 use std::collections::hash_map::DefaultHasher;
+use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::sync::Arc;
 
-/// A group of a [`DropdownMenuPopup`](crate::DropdownMenuPopup)'s items set apart (Compose's Expressive
-/// `DropdownMenuGroup`): `content` in a column padded by `content_padding` on a surface of `container_color` in
-/// its `shapes`' shape — morphing to their inactive shape once the group has been hovered and isn't any more,
-/// along the theme's fast spatial spec —, with its tonal and shadow elevation and border. `modifier` is the
-/// column's; its hovers go to `interaction_source` (one of its own where none).
+/// The popup of an Expressive menu, for a menu of one's own (Compose's `DropdownMenuPopup`): while `expanded` (and
+/// while it scales and fades out after), a popup of `properties` placed by `popup_position_provider` (by default
+/// under its anchor, else above it, else against the window's edges, 8 dp from its sides and 48 from its top and
+/// bottom); in it, scaling from 0.8 and fading in about where the provider says it meets its anchor (along the
+/// theme's fast spatial and fast effects specs), `content` — typically [`DropdownMenuGroup`]s — in a column as wide
+/// as its widest child, with `modifier`, on no surface of its own. `on_dismiss_request` runs on a press outside and
+/// on back.
+///
+/// Kotlin: `DropdownMenuPopup(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, popupPositionProvider: DropdownMenuPopupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(MenuAnchorPosition.Below), properties: PopupProperties = MenuDefaults.DefaultMenuProperties, content: @Composable ColumnScope.() -> Unit)`
+#[kompozable]
+pub fn DropdownMenuPopup(
+    expanded: bool,
+    on_dismiss_request: impl Fn() + 'static,
+    #[default(Modifier)] modifier: Modifier,
+    #[default(MenuDefaults.remember_dropdown_menu_popup_position_provider(MenuAnchorPosition::Below))]
+    popup_position_provider: Rc<dyn DropdownMenuPopupPositionProvider>,
+    #[default(MenuDefaults::DefaultMenuProperties)] properties: PopupProperties,
+    content: impl Fn() + 'static,
+) {
+    let expanded_state = remember(|| MutableTransitionState::new(false));
+    expanded_state.set_target_state(expanded);
+
+    if expanded_state.current_state() || expanded_state.target_state() {
+        let provider = popup_position_provider.clone();
+        let transform_origin: Rc<dyn Fn() -> TransformOrigin> = Rc::new(move || provider.transform_origin());
+        let content = Rc::new(content);
+        DropdownMenuPopupImpl(Rc::new(on_dismiss_request), popup_position_provider, properties, move || {
+            let content = content.clone();
+            DropdownMenuPopupContent(
+                modifier.clone(),
+                expanded_state.clone(),
+                transform_origin.clone(),
+                Rc::new(move || content()),
+            );
+        });
+    }
+}
+
+/// A group of a [`DropdownMenuPopup`]'s items set apart (Compose's `DropdownMenuGroup`): `content` in a column
+/// padded by `content_padding` on a surface of `container_color` in its `shapes`' shape — morphing to their inactive
+/// shape once the group has been hovered and isn't any more, along the theme's fast spatial spec —, with its tonal
+/// and shadow elevation and border. `modifier` is the column's; its hovers go to `interaction_source` (one of its
+/// own where none).
 ///
 /// Kotlin: `DropdownMenuGroup(shapes: MenuGroupShapes, modifier: Modifier = Modifier, containerColor: Color = MenuDefaults.groupStandardContainerColor, tonalElevation: Dp = MenuDefaults.TonalElevation, shadowElevation: Dp = MenuDefaults.ShadowElevation, border: BorderStroke? = null, contentPadding: PaddingValues = MenuDefaults.DropdownMenuGroupContentPadding, interactionSource: MutableInteractionSource? = null, content: @Composable ColumnScope.() -> Unit)`
 #[kompozable]
@@ -90,13 +129,14 @@ pub fn DropdownMenuGroup(
     );
 }
 
-/// A menu item of a shape of its own (Compose's Expressive `DropdownMenuItem(onClick, text, shape, …)`): `text` (and
-/// `supporting_text` under it) between the icons, in `colors` for its enabled state, a button to accessibility;
-/// `shape` is [`MenuDefaults::leading_item_shape`]'s, [`MenuDefaults::middle_item_shape`]'s or
-/// [`MenuDefaults::trailing_item_shape`]'s by where it is. `on_click` runs on a click unless not `enabled`; its
-/// interactions go to `interaction_source` (one of its own where none).
+/// A menu item of a shape of its own (Compose's `DropdownMenuItem(onClick, text, shape, …)`): `text` (and
+/// `supporting_text` under it) between the leading icon and the trailing content, placed by
+/// `horizontal_arrangement` (by default the icon at the start, the text after it, the trailing content at the end),
+/// in `colors` for its enabled state, a button to accessibility; `shape` is [`MenuDefaults::leading_item_shape`]'s,
+/// [`MenuDefaults::middle_item_shape`]'s or [`MenuDefaults::trailing_item_shape`]'s by where it is. `on_click` runs
+/// on a click unless not `enabled`; its interactions go to `interaction_source` (one of its own where none).
 ///
-/// Kotlin: `DropdownMenuItem(onClick: () -> Unit, text: @Composable () -> Unit, shape: Shape, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null, trailingIcon: @Composable (() -> Unit)? = null, enabled: Boolean = true, colors: MenuItemColors = MenuDefaults.itemColors(), contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null, supportingText: @Composable (() -> Unit)? = null)`
+/// Kotlin: `DropdownMenuItem(onClick: () -> Unit, text: @Composable () -> Unit, shape: Shape, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null, trailingContent: @Composable (() -> Unit)? = null, supportingText: @Composable (() -> Unit)? = null, enabled: Boolean = true, colors: MenuItemColors = MenuDefaults.itemColors(), horizontalArrangement: Arrangement.Horizontal = MenuDefaults.DropdownMenuItemHorizontalArrangement, contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn ShapedDropdownMenuItem(
@@ -105,12 +145,13 @@ pub fn ShapedDropdownMenuItem(
     shape: Arc<dyn Shape>,
     #[default(Modifier)] modifier: Modifier,
     #[default(None)] leading_icon: Option<Rc<dyn Fn()>>,
-    #[default(None)] trailing_icon: Option<Rc<dyn Fn()>>,
+    #[default(None)] trailing_content: Option<Rc<dyn Fn()>>,
+    #[default(None)] supporting_text: Option<Rc<dyn Fn()>>,
     #[default(true)] enabled: bool,
     #[default(MenuDefaults.item_colors())] colors: MenuItemColors,
+    #[default(MenuDefaults::DropdownMenuItemHorizontalArrangement())] horizontal_arrangement: HorizontalArrangement,
     #[default(MenuDefaults::DropdownMenuSelectableItemContentPadding())] content_padding: PaddingValues,
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
-    #[default(None)] supporting_text: Option<Rc<dyn Fn()>>,
 ) {
     let shapes = named_args!(MenuDefaults.item_shapes(shape = Some(shape)));
     SelectableDropdownMenuItemContent(
@@ -121,22 +162,28 @@ pub fn ShapedDropdownMenuItem(
         supporting_text,
         leading_icon,
         None,
-        trailing_icon,
+        trailing_content,
         enabled,
-        colors,
+        ItemColors {
+            container_color: colors.container_color_of(enabled),
+            leading_icon_color: colors.leading_icon_color_of(enabled),
+            text_color: colors.text_color_of(enabled),
+            trailing_content_color: colors.trailing_icon_color_of(enabled),
+        },
         shapes,
+        horizontal_arrangement,
         content_padding,
         interaction_source,
     );
 }
 
-/// A menu item that is checked or not, as a checkbox or switch in a menu (Compose's Expressive
-/// `DropdownMenuItem(checked, onCheckedChange, …)`): a click calls `on_checked_change` with the other state; checked,
-/// it takes its `shapes`' selected shape (morphing there along the theme's fast spatial spec), `colors`' selected
-/// colors (its container's fading there) and `checked_leading_icon` (coming in across where it has no
-/// `leading_icon`); a checkbox to accessibility. Otherwise as [`ShapedDropdownMenuItem`].
+/// A menu item that is checked or not, as a checkbox or switch in a menu (Compose's `CheckableDropdownMenuItem`,
+/// 1.6's name of `DropdownMenuItem(checked, onCheckedChange, …)`): a click calls `on_checked_change` with the other
+/// state; checked, it takes its `shapes`' selected shape (morphing there along the theme's fast spatial spec),
+/// `colors`' selected colors (its container's fading there) and `checked_leading_icon` (coming in across where it
+/// has no `leading_icon`); a checkbox to accessibility. Otherwise as [`ShapedDropdownMenuItem`].
 ///
-/// Kotlin: `DropdownMenuItem(checked: Boolean, onCheckedChange: (Boolean) -> Unit, text: @Composable () -> Unit, shapes: MenuItemShapes, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null, checkedLeadingIcon: @Composable (() -> Unit)? = null, trailingIcon: @Composable (() -> Unit)? = null, enabled: Boolean = true, colors: MenuItemColors = MenuDefaults.selectableItemColors(), contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null, supportingText: @Composable (() -> Unit)? = null)`
+/// Kotlin: `CheckableDropdownMenuItem(checked: Boolean, onCheckedChange: (Boolean) -> Unit, text: @Composable () -> Unit, shapes: MenuItemShapes, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null, checkedLeadingIcon: @Composable (() -> Unit)? = null, trailingContent: @Composable (() -> Unit)? = null, supportingText: @Composable (() -> Unit)? = null, enabled: Boolean = true, colors: SelectableMenuItemColors = MenuDefaults.selectableItemColors(), horizontalArrangement: Arrangement.Horizontal = MenuDefaults.DropdownMenuItemHorizontalArrangement, contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn CheckableDropdownMenuItem(
@@ -147,12 +194,13 @@ pub fn CheckableDropdownMenuItem(
     #[default(Modifier)] modifier: Modifier,
     #[default(None)] leading_icon: Option<Rc<dyn Fn()>>,
     #[default(None)] checked_leading_icon: Option<Rc<dyn Fn()>>,
-    #[default(None)] trailing_icon: Option<Rc<dyn Fn()>>,
+    #[default(None)] trailing_content: Option<Rc<dyn Fn()>>,
+    #[default(None)] supporting_text: Option<Rc<dyn Fn()>>,
     #[default(true)] enabled: bool,
-    #[default(MenuDefaults.selectable_item_colors())] colors: MenuItemColors,
+    #[default(MenuDefaults.selectable_item_colors())] colors: SelectableMenuItemColors,
+    #[default(MenuDefaults::DropdownMenuItemHorizontalArrangement())] horizontal_arrangement: HorizontalArrangement,
     #[default(MenuDefaults::DropdownMenuSelectableItemContentPadding())] content_padding: PaddingValues,
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
-    #[default(None)] supporting_text: Option<Rc<dyn Fn()>>,
 ) {
     SelectableDropdownMenuItemContent(
         checked,
@@ -162,21 +210,22 @@ pub fn CheckableDropdownMenuItem(
         supporting_text,
         leading_icon,
         checked_leading_icon,
-        trailing_icon,
+        trailing_content,
         enabled,
-        colors,
+        ItemColors::selectable(&colors, enabled, checked),
         shapes,
+        horizontal_arrangement,
         content_padding,
         interaction_source,
     );
 }
 
-/// A menu item that is selected or not, as a radio button in a menu (Compose's Expressive
-/// `DropdownMenuItem(selected, onClick, …)`): `on_click` runs on a click; selected, it takes its `shapes`' selected
-/// shape, `colors`' selected colors and `selected_leading_icon`; a radio button to accessibility. Otherwise as
-/// [`CheckableDropdownMenuItem`].
+/// A menu item that is selected or not, as a radio button in a menu (Compose's `SelectableDropdownMenuItem`, 1.6's
+/// name of `DropdownMenuItem(selected, onClick, …)`): `on_click` runs on a click; selected, it takes its `shapes`'
+/// selected shape, `colors`' selected colors and `selected_leading_icon`; a radio button to accessibility.
+/// Otherwise as [`CheckableDropdownMenuItem`].
 ///
-/// Kotlin: `DropdownMenuItem(selected: Boolean, onClick: () -> Unit, text: @Composable () -> Unit, shapes: MenuItemShapes, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null, selectedLeadingIcon: @Composable (() -> Unit)? = null, trailingIcon: @Composable (() -> Unit)? = null, enabled: Boolean = true, colors: MenuItemColors = MenuDefaults.selectableItemColors(), contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null, supportingText: @Composable (() -> Unit)? = null)`
+/// Kotlin: `SelectableDropdownMenuItem(selected: Boolean, onClick: () -> Unit, text: @Composable () -> Unit, shapes: MenuItemShapes, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null, selectedLeadingIcon: @Composable (() -> Unit)? = null, trailingContent: @Composable (() -> Unit)? = null, supportingText: @Composable (() -> Unit)? = null, enabled: Boolean = true, colors: SelectableMenuItemColors = MenuDefaults.selectableItemColors(), horizontalArrangement: Arrangement.Horizontal = MenuDefaults.DropdownMenuItemHorizontalArrangement, contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn SelectableDropdownMenuItem(
@@ -187,12 +236,13 @@ pub fn SelectableDropdownMenuItem(
     #[default(Modifier)] modifier: Modifier,
     #[default(None)] leading_icon: Option<Rc<dyn Fn()>>,
     #[default(None)] selected_leading_icon: Option<Rc<dyn Fn()>>,
-    #[default(None)] trailing_icon: Option<Rc<dyn Fn()>>,
+    #[default(None)] trailing_content: Option<Rc<dyn Fn()>>,
+    #[default(None)] supporting_text: Option<Rc<dyn Fn()>>,
     #[default(true)] enabled: bool,
-    #[default(MenuDefaults.selectable_item_colors())] colors: MenuItemColors,
+    #[default(MenuDefaults.selectable_item_colors())] colors: SelectableMenuItemColors,
+    #[default(MenuDefaults::DropdownMenuItemHorizontalArrangement())] horizontal_arrangement: HorizontalArrangement,
     #[default(MenuDefaults::DropdownMenuSelectableItemContentPadding())] content_padding: PaddingValues,
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
-    #[default(None)] supporting_text: Option<Rc<dyn Fn()>>,
 ) {
     SelectableDropdownMenuItemContent(
         selected,
@@ -202,64 +252,48 @@ pub fn SelectableDropdownMenuItem(
         supporting_text,
         leading_icon,
         selected_leading_icon,
-        trailing_icon,
+        trailing_content,
         enabled,
-        colors,
+        ItemColors::selectable(&colors, enabled, selected),
         shapes,
+        horizontal_arrangement,
         content_padding,
         interaction_source,
     );
 }
 
-/// The properties of the menus' popups (Compose's internal `DefaultMenuProperties`, the same actual on Android and
-/// the desktop): focusable, dismissed by back and by a press outside, kept in the window, touch modal.
-pub(crate) const DefaultMenuProperties: PopupProperties = PopupProperties {
-    focusable: true,
-    dismiss_on_back_press: true,
-    dismiss_on_click_outside: true,
-    clipping_enabled: true,
-    use_platform_default_width: false,
-    touch_modal: true,
-};
-
 // ---- Colors and shapes ----------------------------------------------------------------------------------------
 
-/// A menu item's text, icon and container colors in its states (Compose's `MenuItemColors`): enabled, disabled,
-/// and enabled and selected (a checkable or selectable item's). Make them with [`MenuDefaults`]' `item_colors`,
-/// `selectable_item_colors` and `selectable_item_vibrant_colors`, [`MenuItemColors()`](fn@MenuItemColors) or
-/// [`copy`](MenuItemColors::copy).
+/// A standard menu item's text, icon and container colors, enabled and not (Compose's `MenuItemColors`; 1.6 left
+/// the selected colors to [`SelectableMenuItemColors`], keeping deprecated getters of them that give the unselected
+/// ones). Make them with [`MenuDefaults`]' `item_colors` and `item_vibrant_colors`,
+/// [`MenuItemColors()`](fn@MenuItemColors) or [`copy`](MenuItemColors::copy).
 #[derive(Clone, Copy, PartialEq, Debug, KotlinProperties)]
 pub struct MenuItemColors {
     /// The text color when enabled.
     pub text_color: Color,
     /// The leading icon color when enabled.
     pub leading_icon_color: Color,
-    /// The trailing icon color when enabled.
+    /// The trailing icon (content) color when enabled.
     pub trailing_icon_color: Color,
     /// The text color when not enabled.
     pub disabled_text_color: Color,
     /// The leading icon color when not enabled.
     pub disabled_leading_icon_color: Color,
-    /// The trailing icon color when not enabled.
+    /// The trailing icon (content) color when not enabled.
     pub disabled_trailing_icon_color: Color,
-    /// The container color when enabled and unselected.
+    /// The container color when enabled (transparent unless given).
     pub container_color: Color,
-    /// The container color when not enabled.
+    /// The container color when not enabled (transparent unless given).
     pub disabled_container_color: Color,
-    /// The text color when enabled and selected.
-    pub selected_text_color: Color,
-    /// The leading icon color when enabled and selected.
-    pub selected_leading_icon_color: Color,
-    /// The trailing icon color when enabled and selected.
-    pub selected_trailing_icon_color: Color,
-    /// The container color when enabled and selected.
-    pub selected_container_color: Color,
 }
 
-/// Colors of an item (Compose's `MenuItemColors(…)` constructors: the six text and icon colors of a standard item,
-/// the container and selected colors too for a selectable one; what the six-color one leaves out is unspecified).
+/// Colors of an item (Compose's `MenuItemColors(…)` constructors: the six text and icon colors, the two container
+/// colors transparent unless given). The four selected colors are those of Compose's two deprecated constructors
+/// ("MenuItemColors no longer supports selected colors. Use SelectableMenuItemColors instead."): taken and
+/// ignored, as there.
 ///
-/// Kotlin: `MenuItemColors(textColor: Color, leadingIconColor: Color, trailingIconColor: Color, disabledTextColor: Color, disabledLeadingIconColor: Color, disabledTrailingIconColor: Color, containerColor: Color = Color.Unspecified, disabledContainerColor: Color = Color.Unspecified, selectedTextColor: Color = Color.Unspecified, selectedLeadingIconColor: Color = Color.Unspecified, selectedTrailingIconColor: Color = Color.Unspecified, selectedContainerColor: Color = Color.Unspecified)`
+/// Kotlin: `MenuItemColors(textColor: Color, leadingIconColor: Color, trailingIconColor: Color, disabledTextColor: Color, disabledLeadingIconColor: Color, disabledTrailingIconColor: Color, containerColor: Color = Color.Transparent, disabledContainerColor: Color = Color.Transparent, selectedTextColor: Color = Color.Unspecified, selectedContainerColor: Color = Color.Unspecified, selectedLeadingIconColor: Color = Color.Unspecified, selectedTrailingIconColor: Color = Color.Unspecified)`
 #[named(type)]
 #[allow(clippy::too_many_arguments)]
 pub fn MenuItemColors(
@@ -269,13 +303,15 @@ pub fn MenuItemColors(
     disabled_text_color: Color,
     disabled_leading_icon_color: Color,
     disabled_trailing_icon_color: Color,
-    #[default(Color::Unspecified)] container_color: Color,
-    #[default(Color::Unspecified)] disabled_container_color: Color,
+    #[default(Color::Transparent)] container_color: Color,
+    #[default(Color::Transparent)] disabled_container_color: Color,
     #[default(Color::Unspecified)] selected_text_color: Color,
+    #[default(Color::Unspecified)] selected_container_color: Color,
     #[default(Color::Unspecified)] selected_leading_icon_color: Color,
     #[default(Color::Unspecified)] selected_trailing_icon_color: Color,
-    #[default(Color::Unspecified)] selected_container_color: Color,
 ) -> MenuItemColors {
+    // (Compose's deprecated constructors drop them: a standard item is never selected)
+    let _ = (selected_text_color, selected_container_color, selected_leading_icon_color, selected_trailing_icon_color);
     MenuItemColors {
         text_color,
         leading_icon_color,
@@ -285,10 +321,6 @@ pub fn MenuItemColors(
         disabled_trailing_icon_color,
         container_color,
         disabled_container_color,
-        selected_text_color,
-        selected_leading_icon_color,
-        selected_trailing_icon_color,
-        selected_container_color,
     }
 }
 
@@ -299,27 +331,28 @@ fn take_or_else(color: Color, other: Color) -> Color {
 
 #[named]
 impl MenuItemColors {
-    /// The same with what is given replaced, an unspecified color keeping its own (Compose's two `copy`s: the six
-    /// text and icon colors first, as the standard one's, then the container and selected ones of the Expressive
-    /// one; named, the same).
+    /// The same with what is given replaced, an unspecified color keeping its own (Compose's `copy`, the one named
+    /// `copyNew` in the JVM; the four selected colors are its deprecated `copySelectable`'s, ignored as there).
     ///
-    /// Kotlin: `copy(textColor: Color = this.textColor, leadingIconColor: Color = this.leadingIconColor, trailingIconColor: Color = this.trailingIconColor, disabledTextColor: Color = this.disabledTextColor, disabledLeadingIconColor: Color = this.disabledLeadingIconColor, disabledTrailingIconColor: Color = this.disabledTrailingIconColor, containerColor: Color = this.containerColor, disabledContainerColor: Color = this.disabledContainerColor, selectedTextColor: Color = this.selectedTextColor, selectedContainerColor: Color = this.selectedContainerColor, selectedLeadingIconColor: Color = this.selectedLeadingIconColor, selectedTrailingIconColor: Color = this.selectedTrailingIconColor)`
+    /// Kotlin: `copy(textColor: Color = this.textColor, containerColor: Color = this.containerColor, leadingIconColor: Color = this.leadingIconColor, trailingIconColor: Color = this.trailingIconColor, disabledTextColor: Color = this.disabledTextColor, disabledContainerColor: Color = this.disabledContainerColor, disabledLeadingIconColor: Color = this.disabledLeadingIconColor, disabledTrailingIconColor: Color = this.disabledTrailingIconColor, selectedTextColor: Color = Color.Unspecified, selectedContainerColor: Color = Color.Unspecified, selectedLeadingIconColor: Color = Color.Unspecified, selectedTrailingIconColor: Color = Color.Unspecified)`
     #[allow(clippy::too_many_arguments)]
     pub fn copy(
         &self,
         #[default(Color::Unspecified)] text_color: Color,
+        #[default(Color::Unspecified)] container_color: Color,
         #[default(Color::Unspecified)] leading_icon_color: Color,
         #[default(Color::Unspecified)] trailing_icon_color: Color,
         #[default(Color::Unspecified)] disabled_text_color: Color,
+        #[default(Color::Unspecified)] disabled_container_color: Color,
         #[default(Color::Unspecified)] disabled_leading_icon_color: Color,
         #[default(Color::Unspecified)] disabled_trailing_icon_color: Color,
-        #[default(Color::Unspecified)] container_color: Color,
-        #[default(Color::Unspecified)] disabled_container_color: Color,
         #[default(Color::Unspecified)] selected_text_color: Color,
         #[default(Color::Unspecified)] selected_container_color: Color,
         #[default(Color::Unspecified)] selected_leading_icon_color: Color,
         #[default(Color::Unspecified)] selected_trailing_icon_color: Color,
     ) -> MenuItemColors {
+        let _ =
+            (selected_text_color, selected_container_color, selected_leading_icon_color, selected_trailing_icon_color);
         MenuItemColors {
             text_color: take_or_else(text_color, self.text_color),
             leading_icon_color: take_or_else(leading_icon_color, self.leading_icon_color),
@@ -329,15 +362,174 @@ impl MenuItemColors {
             disabled_trailing_icon_color: take_or_else(disabled_trailing_icon_color, self.disabled_trailing_icon_color),
             container_color: take_or_else(container_color, self.container_color),
             disabled_container_color: take_or_else(disabled_container_color, self.disabled_container_color),
-            selected_text_color: take_or_else(selected_text_color, self.selected_text_color),
-            selected_leading_icon_color: take_or_else(selected_leading_icon_color, self.selected_leading_icon_color),
-            selected_trailing_icon_color: take_or_else(selected_trailing_icon_color, self.selected_trailing_icon_color),
-            selected_container_color: take_or_else(selected_container_color, self.selected_container_color),
         }
     }
 }
 
 impl MenuItemColors {
+    /// Compose's deprecated `selectedContainerColor`: the container color.
+    #[deprecated(note = "Use SelectableMenuItemColors instead.")]
+    pub fn selected_container_color(&self) -> Color {
+        self.container_color
+    }
+
+    /// Compose's deprecated `selectedTextColor`: the text color.
+    #[deprecated(note = "Use SelectableMenuItemColors instead.")]
+    pub fn selected_text_color(&self) -> Color {
+        self.text_color
+    }
+
+    /// Compose's deprecated `selectedLeadingIconColor`: the leading icon color.
+    #[deprecated(note = "Use SelectableMenuItemColors instead.")]
+    pub fn selected_leading_icon_color(&self) -> Color {
+        self.leading_icon_color
+    }
+
+    /// Compose's deprecated `selectedTrailingIconColor`: the trailing icon color.
+    #[deprecated(note = "Use SelectableMenuItemColors instead.")]
+    pub fn selected_trailing_icon_color(&self) -> Color {
+        self.trailing_icon_color
+    }
+
+    /// Compose's deprecated `selectedTrailingContentColor`: the trailing icon color.
+    #[deprecated(note = "Use SelectableMenuItemColors instead.")]
+    pub fn selected_trailing_content_color(&self) -> Color {
+        self.trailing_icon_color
+    }
+
+    /// The text color for an item `enabled` or not (Compose's internal `textColor(enabled)`).
+    pub(crate) fn text_color_of(&self, enabled: bool) -> Color {
+        if enabled { self.text_color } else { self.disabled_text_color }
+    }
+
+    /// The leading icon color (Compose's internal `leadingIconColor(enabled)`).
+    pub(crate) fn leading_icon_color_of(&self, enabled: bool) -> Color {
+        if enabled { self.leading_icon_color } else { self.disabled_leading_icon_color }
+    }
+
+    /// The trailing icon color (Compose's internal `trailingIconColor(enabled)`).
+    pub(crate) fn trailing_icon_color_of(&self, enabled: bool) -> Color {
+        if enabled { self.trailing_icon_color } else { self.disabled_trailing_icon_color }
+    }
+
+    /// The container color (Compose's internal `containerColor(enabled)`).
+    pub(crate) fn container_color_of(&self, enabled: bool) -> Color {
+        if enabled { self.container_color } else { self.disabled_container_color }
+    }
+}
+
+/// A checkable or selectable menu item's text, icon, trailing content and container colors in its states
+/// (Compose's `SelectableMenuItemColors`, new in 1.6): enabled, disabled, and enabled and selected. Make them with
+/// [`MenuDefaults`]' `selectable_item_colors` and `selectable_item_vibrant_colors`,
+/// [`SelectableMenuItemColors()`](fn@SelectableMenuItemColors) or [`copy`](SelectableMenuItemColors::copy).
+#[derive(Clone, Copy, PartialEq, Debug, KotlinProperties)]
+pub struct SelectableMenuItemColors {
+    /// The text color when enabled and unselected.
+    pub text_color: Color,
+    /// The container color when enabled and unselected.
+    pub container_color: Color,
+    /// The leading icon color when enabled and unselected.
+    pub leading_icon_color: Color,
+    /// The trailing content color when enabled and unselected.
+    pub trailing_content_color: Color,
+    /// The text color when not enabled.
+    pub disabled_text_color: Color,
+    /// The container color when not enabled.
+    pub disabled_container_color: Color,
+    /// The leading icon color when not enabled.
+    pub disabled_leading_icon_color: Color,
+    /// The trailing content color when not enabled.
+    pub disabled_trailing_content_color: Color,
+    /// The text color when enabled and selected.
+    pub selected_text_color: Color,
+    /// The container color when enabled and selected.
+    pub selected_container_color: Color,
+    /// The leading icon color when enabled and selected.
+    pub selected_leading_icon_color: Color,
+    /// The trailing content color when enabled and selected.
+    pub selected_trailing_content_color: Color,
+}
+
+/// Colors of a checkable or selectable item (Compose's `SelectableMenuItemColors(…)` constructor).
+///
+/// Kotlin: `SelectableMenuItemColors(textColor: Color, containerColor: Color, leadingIconColor: Color, trailingContentColor: Color, disabledTextColor: Color, disabledContainerColor: Color, disabledLeadingIconColor: Color, disabledTrailingContentColor: Color, selectedTextColor: Color, selectedContainerColor: Color, selectedLeadingIconColor: Color, selectedTrailingContentColor: Color)`
+#[named(type)]
+#[allow(clippy::too_many_arguments)]
+pub fn SelectableMenuItemColors(
+    text_color: Color,
+    container_color: Color,
+    leading_icon_color: Color,
+    trailing_content_color: Color,
+    disabled_text_color: Color,
+    disabled_container_color: Color,
+    disabled_leading_icon_color: Color,
+    disabled_trailing_content_color: Color,
+    selected_text_color: Color,
+    selected_container_color: Color,
+    selected_leading_icon_color: Color,
+    selected_trailing_content_color: Color,
+) -> SelectableMenuItemColors {
+    SelectableMenuItemColors {
+        text_color,
+        container_color,
+        leading_icon_color,
+        trailing_content_color,
+        disabled_text_color,
+        disabled_container_color,
+        disabled_leading_icon_color,
+        disabled_trailing_content_color,
+        selected_text_color,
+        selected_container_color,
+        selected_leading_icon_color,
+        selected_trailing_content_color,
+    }
+}
+
+#[named]
+impl SelectableMenuItemColors {
+    /// The same with what is given replaced, an unspecified color keeping its own (Compose's `copy`).
+    ///
+    /// Kotlin: `copy(textColor: Color = this.textColor, containerColor: Color = this.containerColor, leadingIconColor: Color = this.leadingIconColor, trailingContentColor: Color = this.trailingContentColor, disabledTextColor: Color = this.disabledTextColor, disabledContainerColor: Color = this.disabledContainerColor, disabledLeadingIconColor: Color = this.disabledLeadingIconColor, disabledTrailingContentColor: Color = this.disabledTrailingContentColor, selectedTextColor: Color = this.selectedTextColor, selectedContainerColor: Color = this.selectedContainerColor, selectedLeadingIconColor: Color = this.selectedLeadingIconColor, selectedTrailingContentColor: Color = this.selectedTrailingContentColor)`
+    #[allow(clippy::too_many_arguments)]
+    pub fn copy(
+        &self,
+        #[default(Color::Unspecified)] text_color: Color,
+        #[default(Color::Unspecified)] container_color: Color,
+        #[default(Color::Unspecified)] leading_icon_color: Color,
+        #[default(Color::Unspecified)] trailing_content_color: Color,
+        #[default(Color::Unspecified)] disabled_text_color: Color,
+        #[default(Color::Unspecified)] disabled_container_color: Color,
+        #[default(Color::Unspecified)] disabled_leading_icon_color: Color,
+        #[default(Color::Unspecified)] disabled_trailing_content_color: Color,
+        #[default(Color::Unspecified)] selected_text_color: Color,
+        #[default(Color::Unspecified)] selected_container_color: Color,
+        #[default(Color::Unspecified)] selected_leading_icon_color: Color,
+        #[default(Color::Unspecified)] selected_trailing_content_color: Color,
+    ) -> SelectableMenuItemColors {
+        SelectableMenuItemColors {
+            text_color: take_or_else(text_color, self.text_color),
+            container_color: take_or_else(container_color, self.container_color),
+            leading_icon_color: take_or_else(leading_icon_color, self.leading_icon_color),
+            trailing_content_color: take_or_else(trailing_content_color, self.trailing_content_color),
+            disabled_text_color: take_or_else(disabled_text_color, self.disabled_text_color),
+            disabled_container_color: take_or_else(disabled_container_color, self.disabled_container_color),
+            disabled_leading_icon_color: take_or_else(disabled_leading_icon_color, self.disabled_leading_icon_color),
+            disabled_trailing_content_color: take_or_else(
+                disabled_trailing_content_color,
+                self.disabled_trailing_content_color,
+            ),
+            selected_text_color: take_or_else(selected_text_color, self.selected_text_color),
+            selected_container_color: take_or_else(selected_container_color, self.selected_container_color),
+            selected_leading_icon_color: take_or_else(selected_leading_icon_color, self.selected_leading_icon_color),
+            selected_trailing_content_color: take_or_else(
+                selected_trailing_content_color,
+                self.selected_trailing_content_color,
+            ),
+        }
+    }
+}
+
+impl SelectableMenuItemColors {
     /// The text color for an item `enabled` and `selected` or not (Compose's internal `textColor`).
     pub(crate) fn text_color_of(&self, enabled: bool, selected: bool) -> Color {
         if enabled {
@@ -356,16 +548,16 @@ impl MenuItemColors {
         }
     }
 
-    /// The trailing icon color (Compose's internal `trailingIconColor`).
-    pub(crate) fn trailing_icon_color_of(&self, enabled: bool, selected: bool) -> Color {
+    /// The trailing content color (Compose's internal `trailingContentColor`).
+    pub(crate) fn trailing_content_color_of(&self, enabled: bool, selected: bool) -> Color {
         if enabled {
-            if selected { self.selected_trailing_icon_color } else { self.trailing_icon_color }
+            if selected { self.selected_trailing_content_color } else { self.trailing_content_color }
         } else {
-            self.disabled_trailing_icon_color
+            self.disabled_trailing_content_color
         }
     }
 
-    /// The container color (Compose's internal `containerColor(enabled, selected)`).
+    /// The container color (Compose's internal `containerColor`).
     pub(crate) fn container_color_of(&self, enabled: bool, selected: bool) -> Color {
         if enabled {
             if selected { self.selected_container_color } else { self.container_color }
@@ -373,6 +565,200 @@ impl MenuItemColors {
             self.disabled_container_color
         }
     }
+}
+
+/// The four colors an item's content is drawn in, resolved from its colors for its state (the parameters of
+/// Compose's private `DropdownMenuItemContent`, which its two internal overloads — of `MenuItemColors` and of
+/// `SelectableMenuItemColors` — call).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct ItemColors {
+    pub(crate) container_color: Color,
+    pub(crate) leading_icon_color: Color,
+    pub(crate) text_color: Color,
+    pub(crate) trailing_content_color: Color,
+}
+
+impl ItemColors {
+    /// A checkable or selectable item's (Compose's `DropdownMenuItemContent(…, colors: SelectableMenuItemColors,
+    /// …)`).
+    fn selectable(colors: &SelectableMenuItemColors, enabled: bool, selected: bool) -> ItemColors {
+        ItemColors {
+            container_color: colors.container_color_of(enabled, selected),
+            leading_icon_color: colors.leading_icon_color_of(enabled, selected),
+            text_color: colors.text_color_of(enabled, selected),
+            trailing_content_color: colors.trailing_content_color_of(enabled, selected),
+        }
+    }
+}
+
+// ---- Where a menu goes ----------------------------------------------------------------------------------------
+
+/// What a [`MenuAnchorPosition`]'s candidates are worked out from (Compose's interface `MenuPositionScope`, made by
+/// its internal `MenuPositionScopeImpl`): the anchor's bounds and the window's size, the menu's size and the layout
+/// direction.
+#[derive(Clone, Copy, PartialEq, Debug, KotlinProperties)]
+pub struct MenuPositionScope {
+    pub anchor_bounds: IntRect,
+    pub window_size: IntSize,
+    pub menu_size: IntSize,
+    pub layout_direction: LayoutDirection,
+}
+
+/// A function working out a menu's candidate positions one way (Kotlin's `MenuPositionScope.() -> IntList`).
+pub type MenuPositionCandidates = Rc<dyn Fn(&MenuPositionScope) -> Vec<i32>>;
+
+/// Where a menu goes about its anchor (Compose's class `MenuAnchorPosition`): its candidate x's and y's, which a
+/// [`DropdownMenuPopupPositionProvider`] of [`MenuDefaults::remember_dropdown_menu_popup_position_provider`] tries in
+/// turn, the first keeping the menu within the window's margins taken, else the last kept within them. Equal when
+/// it is the same one (a class of Kotlin's without `equals`: each of the six built-in ones is one object).
+#[derive(Clone)]
+pub struct MenuAnchorPosition(AnchorKind);
+
+#[derive(Clone)]
+enum AnchorKind {
+    Above,
+    Below,
+    Left,
+    Right,
+    Start,
+    End,
+    Custom { x_candidates: MenuPositionCandidates, y_candidates: MenuPositionCandidates },
+}
+
+impl MenuAnchorPosition {
+    /// Above the anchor, starting at its start (else ending at its end, else against the window's side nearer it),
+    /// else below it, else its middle at the anchor's top, else against the window's top or bottom nearer the anchor
+    /// (Compose's `Above`).
+    pub const Above: MenuAnchorPosition = MenuAnchorPosition(AnchorKind::Above);
+
+    /// Below the anchor, else above it, else its middle at its top, else against the window: across as
+    /// [`Above`](Self::Above) (Compose's `Below`, the default).
+    pub const Below: MenuAnchorPosition = MenuAnchorPosition(AnchorKind::Below);
+
+    /// To the left of the anchor — before it left to right, after it right to left —, else on its other side, else
+    /// against the window's side nearer it; down, its top at the anchor's top, else its bottom at the anchor's
+    /// bottom, else against the window's top or bottom (Compose's `Left`).
+    pub const Left: MenuAnchorPosition = MenuAnchorPosition(AnchorKind::Left);
+
+    /// To the right of the anchor (after it left to right, before it right to left), else on its other side; down as
+    /// [`Left`](Self::Left) (Compose's `Right`).
+    pub const Right: MenuAnchorPosition = MenuAnchorPosition(AnchorKind::Right);
+
+    /// Before the anchor (Compose's `Start`: as [`Left`](Self::Left), whose candidates are relative to the layout
+    /// direction already).
+    pub const Start: MenuAnchorPosition = MenuAnchorPosition(AnchorKind::Start);
+
+    /// After the anchor (Compose's `End`: as [`Right`](Self::Right)).
+    pub const End: MenuAnchorPosition = MenuAnchorPosition(AnchorKind::End);
+
+    /// A position of one's own (Compose's `MenuAnchorPosition.Custom(xCandidates, yCandidates)`): the menu's
+    /// candidate x's and y's in the window, worked out from a [`MenuPositionScope`].
+    ///
+    /// Kotlin: `MenuAnchorPosition.Custom(xCandidates: MenuPositionScope.() -> IntList, yCandidates: MenuPositionScope.() -> IntList): MenuAnchorPosition`
+    pub fn Custom(
+        x_candidates: impl Fn(&MenuPositionScope) -> Vec<i32> + 'static,
+        y_candidates: impl Fn(&MenuPositionScope) -> Vec<i32> + 'static,
+    ) -> MenuAnchorPosition {
+        MenuAnchorPosition(AnchorKind::Custom {
+            x_candidates: Rc::new(x_candidates),
+            y_candidates: Rc::new(y_candidates),
+        })
+    }
+
+    /// The candidate x's (Compose's internal `xCandidates`).
+    pub(crate) fn x_candidates(&self, scope: &MenuPositionScope) -> Vec<i32> {
+        use crate::internal::menu_position::MenuPosition as P;
+        let window_side = || {
+            if scope.anchor_bounds.center().x < scope.window_size.width / 2 {
+                P::left_to_window_left()
+            } else {
+                P::right_to_window_right()
+            }
+        };
+        let candidates = match &self.0 {
+            AnchorKind::Above | AnchorKind::Below => {
+                vec![P::start_to_anchor_start(), P::end_to_anchor_end(), window_side()]
+            }
+            AnchorKind::Left | AnchorKind::Start => {
+                vec![P::end_to_anchor_start(), P::start_to_anchor_end(), window_side()]
+            }
+            AnchorKind::Right | AnchorKind::End => {
+                vec![P::start_to_anchor_end(), P::end_to_anchor_start(), window_side()]
+            }
+            AnchorKind::Custom { x_candidates, .. } => return x_candidates(scope),
+        };
+        P::x_values_from_candidates(
+            &candidates,
+            scope.anchor_bounds,
+            scope.window_size,
+            scope.menu_size.width,
+            scope.layout_direction,
+        )
+    }
+
+    /// The candidate y's (Compose's internal `yCandidates`).
+    pub(crate) fn y_candidates(&self, scope: &MenuPositionScope) -> Vec<i32> {
+        use crate::internal::menu_position::MenuPosition as P;
+        let window_edge = || {
+            if scope.anchor_bounds.center().y < scope.window_size.height / 2 {
+                P::top_to_window_top()
+            } else {
+                P::bottom_to_window_bottom()
+            }
+        };
+        let candidates = match &self.0 {
+            AnchorKind::Above => {
+                vec![P::bottom_to_anchor_top(), P::top_to_anchor_bottom(), P::center_to_anchor_top(), window_edge()]
+            }
+            AnchorKind::Below => {
+                vec![P::top_to_anchor_bottom(), P::bottom_to_anchor_top(), P::center_to_anchor_top(), window_edge()]
+            }
+            AnchorKind::Left | AnchorKind::Right | AnchorKind::Start | AnchorKind::End => {
+                vec![P::top_to_anchor_top(), P::bottom_to_anchor_bottom(), window_edge()]
+            }
+            AnchorKind::Custom { y_candidates, .. } => return y_candidates(scope),
+        };
+        P::y_values_from_candidates(&candidates, scope.anchor_bounds, scope.window_size, scope.menu_size.height)
+    }
+}
+
+/// Kotlin's identity: the same built-in position, or the same custom one.
+impl PartialEq for MenuAnchorPosition {
+    fn eq(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (AnchorKind::Above, AnchorKind::Above)
+            | (AnchorKind::Below, AnchorKind::Below)
+            | (AnchorKind::Left, AnchorKind::Left)
+            | (AnchorKind::Right, AnchorKind::Right)
+            | (AnchorKind::Start, AnchorKind::Start)
+            | (AnchorKind::End, AnchorKind::End) => true,
+            (AnchorKind::Custom { x_candidates: x1, .. }, AnchorKind::Custom { x_candidates: x2, .. }) => {
+                Rc::ptr_eq(x1, x2)
+            }
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for MenuAnchorPosition {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self.0 {
+            AnchorKind::Above => "MenuAnchorPosition.Above",
+            AnchorKind::Below => "MenuAnchorPosition.Below",
+            AnchorKind::Left => "MenuAnchorPosition.Left",
+            AnchorKind::Right => "MenuAnchorPosition.Right",
+            AnchorKind::Start => "MenuAnchorPosition.Start",
+            AnchorKind::End => "MenuAnchorPosition.End",
+            AnchorKind::Custom { .. } => "MenuAnchorPosition.Custom",
+        })
+    }
+}
+
+/// A position provider of a menu that knows where the menu scales from (Compose's interface
+/// `DropdownMenuPopupPositionProvider`): the transform origin of the position it last worked out, read as a state.
+pub trait DropdownMenuPopupPositionProvider: PopupPositionProvider {
+    /// Where the menu scales from, as fractions of its size (Compose's `transformOrigin`).
+    fn transform_origin(&self) -> TransformOrigin;
 }
 
 /// The shapes of a checkable or selectable item (Compose's `MenuItemShapes`): `shape` unselected,
@@ -511,14 +897,15 @@ impl MenuGroupShapes {
 
 /// A menu's surface (Compose's internal `DropdownMenuContent`): scaled from 0.8 and faded in as `expanded_state`
 /// goes to expanded (and back as it goes the other way) along the theme's fast spatial and fast effects specs,
-/// about `transform_origin_state`'s origin (at their targets in inspection mode); `content` in a column padded
-/// 8 dp above and below, as wide as its widest item, scrolled by `scroll_state`, with `modifier`.
+/// about `transform_origin`'s origin (read as the layer is drawn: the position provider's state; at their targets
+/// in inspection mode); `content` in a column padded 8 dp above and below, as wide as its widest item, scrolled by
+/// `scroll_state`, with `modifier`.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn DropdownMenuContent(
     modifier: Modifier,
     expanded_state: MutableTransitionState<bool>,
-    transform_origin_state: MutableState<TransformOrigin>,
+    transform_origin: Rc<dyn Fn() -> TransformOrigin>,
     scroll_state: ScrollState,
     shape: Arc<dyn Shape>,
     container_color: Color,
@@ -543,7 +930,7 @@ pub(crate) fn DropdownMenuContent(
     );
 
     let is_inspecting = LocalInspectionMode.current();
-    let layer = menu_graphics_layer(is_inspecting, expanded_state, scale, alpha, transform_origin_state);
+    let layer = menu_graphics_layer(is_inspecting, expanded_state, scale, alpha, transform_origin);
     Surface(
         modifier = Modifier.graphics_layer_block(layer),
         shape = shape,
@@ -563,15 +950,46 @@ pub(crate) fn DropdownMenuContent(
     );
 }
 
+/// The content of a [`DropdownMenuPopup`] (Compose's internal `DropdownMenuPopupContent`): `content` in a column
+/// as wide as its widest child, with `modifier`, scaling and fading as [`DropdownMenuContent`]'s surface does, on
+/// no surface.
+#[kompozable]
+pub(crate) fn DropdownMenuPopupContent(
+    modifier: Modifier,
+    expanded_state: MutableTransitionState<bool>,
+    transform_origin: Rc<dyn Fn() -> TransformOrigin>,
+    content: Rc<dyn Fn()>,
+) {
+    let transition = update_transition_of_state(expanded_state.clone(), Some("DropDownMenu".to_string()));
+    let scale_animation_spec = MotionSchemeKeyTokens::FastSpatial.value::<f32>();
+    let alpha_animation_spec = MotionSchemeKeyTokens::FastEffects.value::<f32>();
+    let scale = transition.animate_float(
+        move |_| scale_animation_spec.clone(),
+        "FloatAnimation".to_string(),
+        |expanded: &bool| if *expanded { ExpandedScaleTarget } else { ClosedScaleTarget },
+    );
+    let alpha = transition.animate_float(
+        move |_| alpha_animation_spec.clone(),
+        "FloatAnimation".to_string(),
+        |expanded: &bool| if *expanded { ExpandedAlphaTarget } else { ClosedAlphaTarget },
+    );
+    let is_inspecting = LocalInspectionMode.current();
+    let layer = menu_graphics_layer(is_inspecting, expanded_state, scale, alpha, transform_origin);
+    Column(
+        modifier = modifier.width_intrinsic(IntrinsicSize::Max).graphics_layer_block(layer),
+        content = move || content(),
+    );
+}
+
 /// The graphics layer block of a menu's open and close animation (Compose's `graphicsLayer { … }` of
-/// `DropdownMenuContent` and `DropdownMenuPopup`): the scale and alpha (their targets while inspecting), the
+/// `DropdownMenuContent` and `DropdownMenuPopupContent`): the scale and alpha (their targets while inspecting), the
 /// transform origin.
 pub(crate) fn menu_graphics_layer(
     is_inspecting: bool,
     expanded_state: MutableTransitionState<bool>,
     scale: kompoz_runtime::State<f32>,
     alpha: kompoz_runtime::State<f32>,
-    transform_origin_state: MutableState<TransformOrigin>,
+    transform_origin: Rc<dyn Fn() -> TransformOrigin>,
 ) -> impl Fn(&mut GraphicsLayerScope) + 'static {
     move |l: &mut GraphicsLayerScope| {
         let target = || expanded_state.target_state();
@@ -596,17 +1014,18 @@ pub(crate) fn menu_graphics_layer(
         } else {
             ClosedAlphaTarget
         };
-        l.transform_origin = transform_origin_state.get();
+        l.transform_origin = transform_origin();
     }
 }
 
-/// The content of a checkable, selectable or shaped item (Compose's internal `DropdownMenuItemContent(selected, …)`,
-/// the Expressive one): a selectable surface as wide as the menu, inset 4 dp across (2 dp down too with a
-/// supporting text), in its shape for `selected` (morphing between `shapes`' two) and its container color of
-/// `colors` (fading between them); in it, in the label large style, the leading icon (the selected one while
-/// selected; coming in across and fading in where there is no unselected one), the text (and supporting text) and
-/// the trailing icon, each in its color of `colors`, laid out by [`DropdownMenuItemMeasurePolicy`] in
-/// `content_padding`, at least 112 dp wide (at most 280) and 44 dp tall.
+/// The content of a checkable, selectable or shaped item (Compose's private `DropdownMenuItemContent(selected, …,
+/// containerColor, leadingIconColor, textColor, trailingContentColor, …)`): a selectable surface as wide as the
+/// menu, inset 4 dp across (2 dp down too with a supporting text), in its shape for `selected` (morphing between
+/// `shapes`' two) and `colors`' container color (fading to it); in it, in the label large style, a row — at least
+/// 112 dp wide (at most 280) and 44 dp tall, padded by `content_padding`, its children centered down — of the leading
+/// icon (the selected one while selected; coming in across and fading in where there is no unselected one), the text
+/// (and supporting text) taking no more than what is left, and the trailing content, each in its color, placed by
+/// `horizontal_arrangement` (the default one, Compose's `MenuArrangement`, made again for the parts the item has).
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn SelectableDropdownMenuItemContent(
@@ -617,10 +1036,11 @@ pub(crate) fn SelectableDropdownMenuItemContent(
     supporting_text: Option<Rc<dyn Fn()>>,
     leading_icon: Option<Rc<dyn Fn()>>,
     selected_leading_icon: Option<Rc<dyn Fn()>>,
-    trailing_icon: Option<Rc<dyn Fn()>>,
+    trailing_content: Option<Rc<dyn Fn()>>,
     enabled: bool,
-    colors: MenuItemColors,
+    colors: ItemColors,
     shapes: MenuItemShapes,
+    horizontal_arrangement: HorizontalArrangement,
     content_padding: PaddingValues,
     interaction_source: Option<MutableInteractionSource>,
 ) {
@@ -631,12 +1051,17 @@ pub(crate) fn SelectableDropdownMenuItemContent(
     let morph_spec = MotionSchemeKeyTokens::FastSpatial.value::<f32>();
     let color_animation_spec = MotionSchemeKeyTokens::FastEffects.value::<Color>();
 
-    let container_color = colors.container_color_of(enabled, selected);
-    let animated_container_color = animate_color_as_state(container_color, animation_spec = color_animation_spec);
+    let animated_container_color =
+        animate_color_as_state(colors.container_color, animation_spec = color_animation_spec);
     let item_shape = item_shape_by_interaction(shapes, selected, morph_spec);
 
     let has_leading_icon = leading_icon.is_some() || selected_leading_icon.is_some();
-    let has_trailing_icon = trailing_icon.is_some();
+    let has_trailing_content = trailing_content.is_some();
+    let horizontal_arrangement = if is_menu_arrangement(&horizontal_arrangement) {
+        MenuDefaults::item_horizontal_arrangement(has_leading_icon, has_trailing_content)
+    } else {
+        horizontal_arrangement
+    };
 
     let padding = if supporting_text.is_some() {
         DropdownMenuSelectableItemWithSupportTexPadding()
@@ -654,17 +1079,12 @@ pub(crate) fn SelectableDropdownMenuItemContent(
         interaction_source = Some(interaction_source),
         content = move || {
             let (text, supporting_text) = (text.clone(), supporting_text.clone());
-            let (leading_icon, selected_leading_icon, trailing_icon) =
-                (leading_icon.clone(), selected_leading_icon.clone(), trailing_icon.clone());
+            let (leading_icon, selected_leading_icon, trailing_content) =
+                (leading_icon.clone(), selected_leading_icon.clone(), trailing_content.clone());
             let (expand_and_shrink_spec, fade_in_and_out_spec) =
                 (expand_and_shrink_spec.clone(), fade_in_and_out_spec.clone());
+            let (horizontal_arrangement, content_padding) = (horizontal_arrangement.clone(), content_padding.clone());
             ProvideTextStyle(label_large.clone(), move || {
-                // (Compose makes a new policy each time, a new instance measuring the layout again; one kept
-                // while its two flags stay here: the same layout)
-                let measure_policy = remember_keyed((has_leading_icon, has_trailing_icon), || {
-                    Rc::new(DropdownMenuItemMeasurePolicy { has_leading_icon, has_trailing_icon })
-                        as Rc<dyn MeasurePolicy>
-                });
                 let modifier = named_args!(Modifier.size_in(
                     min_width = DropdownMenuItemDefaultMinWidth,
                     max_width = DropdownMenuItemDefaultMaxWidth,
@@ -672,88 +1092,77 @@ pub(crate) fn SelectableDropdownMenuItemContent(
                 ))
                 .padding_values(content_padding.clone());
                 let (text, supporting_text) = (text.clone(), supporting_text.clone());
-                let (leading_icon, selected_leading_icon, trailing_icon) =
-                    (leading_icon.clone(), selected_leading_icon.clone(), trailing_icon.clone());
+                let (leading_icon, selected_leading_icon, trailing_content) =
+                    (leading_icon.clone(), selected_leading_icon.clone(), trailing_content.clone());
                 let (expand_and_shrink_spec, fade_in_and_out_spec) =
                     (expand_and_shrink_spec.clone(), fade_in_and_out_spec.clone());
-                layout_into(modifier, measure_policy, false, move || {
-                    if has_leading_icon {
-                        let (leading_icon, selected_leading_icon) =
-                            (leading_icon.clone(), selected_leading_icon.clone());
-                        let (expand_and_shrink_spec, fade_in_and_out_spec) =
-                            (expand_and_shrink_spec.clone(), fade_in_and_out_spec.clone());
-                        KompozitionLocalProvider(
-                            &[LocalContentColor.provides(colors.leading_icon_color_of(enabled, selected))],
-                            move || {
-                                Box(
-                                    modifier = Modifier.layout_id(LeadingIconLayoutId),
-                                    content_alignment = Alignment::Center,
-                                    content = move || {
-                                        LeadingIcon(
-                                            selected,
-                                            leading_icon.clone(),
-                                            selected_leading_icon.clone(),
-                                            expand_and_shrink_spec.clone(),
-                                            fade_in_and_out_spec.clone(),
-                                        );
-                                    },
-                                );
-                            },
-                        );
-                    }
+                Row(
+                    modifier = modifier,
+                    horizontal_arrangement = horizontal_arrangement.clone(),
+                    vertical_alignment = Alignment::CenterVertically,
+                    content = move || {
+                        if has_leading_icon {
+                            let (leading_icon, selected_leading_icon) =
+                                (leading_icon.clone(), selected_leading_icon.clone());
+                            let (expand_and_shrink_spec, fade_in_and_out_spec) =
+                                (expand_and_shrink_spec.clone(), fade_in_and_out_spec.clone());
+                            KompozitionLocalProvider(
+                                &[LocalContentColor.provides(colors.leading_icon_color)],
+                                move || {
+                                    let (leading_icon, selected_leading_icon) =
+                                        (leading_icon.clone(), selected_leading_icon.clone());
+                                    let (expand_and_shrink_spec, fade_in_and_out_spec) =
+                                        (expand_and_shrink_spec.clone(), fade_in_and_out_spec.clone());
+                                    Box(
+                                        content_alignment = Alignment::Center,
+                                        content = move || {
+                                            LeadingIcon(
+                                                selected,
+                                                leading_icon.clone(),
+                                                selected_leading_icon.clone(),
+                                                expand_and_shrink_spec.clone(),
+                                                fade_in_and_out_spec.clone(),
+                                            );
+                                        },
+                                    );
+                                },
+                            );
+                        }
 
-                    let (text, supporting_text) = (text.clone(), supporting_text.clone());
-                    KompozitionLocalProvider(
-                        &[LocalContentColor.provides(colors.text_color_of(enabled, selected))],
-                        move || {
-                            let text_padding = if has_trailing_icon { DropdownMenuIconTextPadding() } else { Dp(0.0) };
+                        let (text, supporting_text) = (text.clone(), supporting_text.clone());
+                        KompozitionLocalProvider(&[LocalContentColor.provides(colors.text_color)], move || {
+                            let (text, supporting_text) = (text.clone(), supporting_text.clone());
                             Box(
-                                modifier = Modifier.layout_id(TextLayoutId).padding_sides(end = text_padding),
+                                // (its share of what the icons leave, no more: the arrangement puts the trailing
+                                // content at the end)
+                                modifier = Modifier.weight_with(1.0, false),
                                 content_alignment = Alignment::CenterStart,
                                 content = move || {
                                     if let Some(supporting_text) = &supporting_text {
-                                        LabelWithSupportingText(
-                                            supporting_text.clone(),
-                                            Modifier.layout_id(TextLayoutId),
-                                            text.clone(),
-                                        );
+                                        LabelWithSupportingText(supporting_text.clone(), Modifier, text.clone());
                                     } else {
                                         text();
                                     }
                                 },
                             );
-                        },
-                    );
+                        });
 
-                    if let Some(trailing_icon) = trailing_icon.clone() {
-                        KompozitionLocalProvider(
-                            &[LocalContentColor.provides(colors.trailing_icon_color_of(enabled, selected))],
-                            move || {
-                                let trailing_icon = trailing_icon.clone();
-                                Box(
-                                    modifier = Modifier
-                                        .layout_id(TrailingIconLayoutId)
-                                        .default_min_size(min_width = SegmentedMenuTokens::ItemTrailingIconSize),
-                                    content_alignment = Alignment::Center,
-                                    content = move || trailing_icon(),
-                                );
-                            },
-                        );
-                    }
-
-                    // for measurement for trailing icon if provided
-                    if has_leading_icon {
-                        let icon = leading_icon.clone().or_else(|| selected_leading_icon.clone());
-                        Box(
-                            modifier = Modifier.layout_id(GhostLeadingIconLayoutId),
-                            content = move || {
-                                if let Some(icon) = icon.clone() {
-                                    WrappedLeadingIcon(move || icon());
-                                }
-                            },
-                        );
-                    }
-                });
+                        if let Some(trailing_content) = trailing_content.clone() {
+                            KompozitionLocalProvider(
+                                &[LocalContentColor.provides(colors.trailing_content_color)],
+                                move || {
+                                    let trailing_content = trailing_content.clone();
+                                    Box(
+                                        modifier = Modifier
+                                            .default_min_size(min_width = SegmentedMenuTokens::ItemTrailingIconSize),
+                                        content_alignment = Alignment::Center,
+                                        content = move || trailing_content(),
+                                    );
+                                },
+                            );
+                        }
+                    },
+                );
             });
         },
     );
@@ -846,7 +1255,7 @@ pub(crate) fn DropdownMenuItemContent(
                 let has_trailing_icon = trailing_icon.is_some();
                 if let Some(leading_icon) = leading_icon.clone() {
                     KompozitionLocalProvider(
-                        &[LocalContentColor.provides(colors.leading_icon_color_of(enabled, false))],
+                        &[LocalContentColor.provides(colors.leading_icon_color_of(enabled))],
                         move || {
                             let leading_icon = leading_icon.clone();
                             Box(
@@ -857,22 +1266,19 @@ pub(crate) fn DropdownMenuItemContent(
                     );
                 }
                 let text = text.clone();
-                KompozitionLocalProvider(
-                    &[LocalContentColor.provides(colors.text_color_of(enabled, false))],
-                    move || {
-                        let text = text.clone();
-                        Box(
-                            modifier = Modifier.weight(1.0).padding_sides(
-                                start = if has_leading_icon { DropdownMenuItemHorizontalPadding } else { Dp(0.0) },
-                                end = if has_trailing_icon { DropdownMenuItemHorizontalPadding } else { Dp(0.0) },
-                            ),
-                            content = move || text(),
-                        );
-                    },
-                );
+                KompozitionLocalProvider(&[LocalContentColor.provides(colors.text_color_of(enabled))], move || {
+                    let text = text.clone();
+                    Box(
+                        modifier = Modifier.weight(1.0).padding_sides(
+                            start = if has_leading_icon { DropdownMenuItemHorizontalPadding } else { Dp(0.0) },
+                            end = if has_trailing_icon { DropdownMenuItemHorizontalPadding } else { Dp(0.0) },
+                        ),
+                        content = move || text(),
+                    );
+                });
                 if let Some(trailing_icon) = trailing_icon.clone() {
                     KompozitionLocalProvider(
-                        &[LocalContentColor.provides(colors.trailing_icon_color_of(enabled, false))],
+                        &[LocalContentColor.provides(colors.trailing_icon_color_of(enabled))],
                         move || {
                             let trailing_icon = trailing_icon.clone();
                             Box(
@@ -933,7 +1339,7 @@ fn LabelWithSupportingText(supporting_text: Rc<dyn Fn()>, modifier: Modifier, co
 
 /// What keys a morphing shape's group: the shapes it morphs between, by their printed form (Compose keys it by the
 /// shapes, `key(shape, selectedShape)`; KompozR's shapes aren't `Hash`, equal ones print the same).
-fn shapes_key(kind: &str, shapes: &[&Arc<dyn Shape>]) -> u64 {
+pub(crate) fn shapes_key(kind: &str, shapes: &[&Arc<dyn Shape>]) -> u64 {
     let mut hasher = DefaultHasher::new();
     kind.hash(&mut hasher);
     for shape in shapes {
@@ -1001,191 +1407,73 @@ fn group_shape_by_interaction(
     }
 }
 
-/// A leading icon's box (Compose's private `WrappedLeadingIcon`): at least the icon's 20 dp wide, its gap to the
-/// text after it.
+/// A leading icon's box (Compose's private `WrappedLeadingIcon`): at least the icon's 20 dp wide (its gap to the
+/// text is the item's arrangement's since 1.6).
 #[kompozable]
 fn WrappedLeadingIcon(content: impl Fn() + 'static) {
-    Box(
-        modifier = Modifier
-            .default_min_size(min_width = SegmentedMenuTokens::ItemLeadingIconSize)
-            .padding_sides(end = DropdownMenuIconTextPadding()),
-        content = content,
-    );
+    Box(modifier = Modifier.default_min_size(min_width = SegmentedMenuTokens::ItemLeadingIconSize), content = content);
 }
 
-/// The layout of a selectable item's content (Compose's private `DropdownMenuItemMeasurePolicy`): the leading icon at
-/// the start, the text after it (in what the ghost leading icon — always the widest of the two — and the trailing
-/// icon leave), the trailing icon at the end, each centered down; as wide as the constraints allow (unbounded:
-/// what its parts take).
-pub(crate) struct DropdownMenuItemMeasurePolicy {
-    pub(crate) has_leading_icon: bool,
-    pub(crate) has_trailing_icon: bool,
-}
-
-impl MeasurePolicy for DropdownMenuItemMeasurePolicy {
-    fn measure(
-        &self,
-        scope: &MeasureScope,
-        measurables: &[&dyn Measurable],
-        constraints: Constraints,
-    ) -> MeasureResult {
-        if !self.has_leading_icon && !self.has_trailing_icon {
-            just_text_measure_result(scope, measurables, constraints)
-        } else if !self.has_trailing_icon {
-            no_trailing_icon_measure_result(scope, measurables, constraints)
-        } else if !self.has_leading_icon {
-            no_leading_icon_measure_result(scope, measurables, constraints)
-        } else {
-            default_measure_result(scope, measurables, constraints)
+/// An item's arrangement (Compose's internal class `MenuArrangement`): the first child (the leading icon, or the
+/// text without one) at the start, the second after it `leading_spacing` on (or, without a leading icon but with a
+/// trailing one, at the end), the third at the end; mirrored right to left. Its `spacing`, what intrinsic sizes
+/// count, is the mean of its two.
+pub(crate) fn menu_arrangement(
+    leading_spacing: Dp,
+    trailing_spacing: Dp,
+    has_leading_icon: bool,
+    has_trailing_icon: bool,
+) -> HorizontalArrangement {
+    let spacing = Dp((leading_spacing.0 + trailing_spacing.0) / 2.0);
+    HorizontalArrangement::horizontal(spacing, move |density, total_size, sizes, layout_direction, out_positions| {
+        if sizes.is_empty() {
+            return;
         }
-    }
-}
-
-/// Kotlin's `Alignment.CenterVertically.align(size, space)`.
-fn center_vertically(size: i32, space: i32) -> i32 {
-    Alignment::CenterVertically.align(size, space)
-}
-
-/// Kotlin's `Constraints.copy(minWidth = 0)`.
-fn loose_width(constraints: Constraints) -> Constraints {
-    named_args!(constraints.copy(min_width = 0))
-}
-
-fn just_text_measure_result(
-    scope: &MeasureScope,
-    measurables: &[&dyn Measurable],
-    constraints: Constraints,
-) -> MeasureResult {
-    let main_content_placeable = find_first(measurables, TextLayoutId).measure(loose_width(constraints));
-
-    let width = if constraints.has_bounded_width() {
-        constraints.max_width
-    } else {
-        // If unbounded, the total width is the sum of the measured static parts.
-        main_content_placeable.width()
-    };
-    let height = constraints.min_height.max(main_content_placeable.height());
-
-    scope.layout(width, height, move |p| {
-        p.place_relative(&main_content_placeable, 0, center_vertically(main_content_placeable.height(), height));
+        let spacing1_px = density.round_to_px(leading_spacing);
+        for (index, &size) in sizes.iter().enumerate() {
+            let current_x = match index {
+                0 => 0,
+                1 if has_leading_icon => sizes[0] + spacing1_px,
+                1 if has_trailing_icon => total_size - size,
+                2 => total_size - size,
+                _ => 0,
+            };
+            out_positions[index] =
+                if layout_direction == LayoutDirection::Ltr { current_x } else { total_size - current_x - size };
+        }
     })
 }
 
-fn no_leading_icon_measure_result(
-    scope: &MeasureScope,
-    measurables: &[&dyn Measurable],
-    constraints: Constraints,
-) -> MeasureResult {
-    let trailing_placeable = find_first(measurables, TrailingIconLayoutId).measure(loose_width(constraints));
+thread_local! {
+    /// The menu arrangements made, by their spacing's bits and two flags: Compose makes a new `MenuArrangement`
+    /// each time, compared by its class (`is MenuArrangement`); KompozR's custom arrangements are equal only to
+    /// themselves, so each is made once — a Row keeps its measure policy while its arrangement stays the same — and
+    /// "is a menu arrangement" is "is one of these".
+    static MENU_ARRANGEMENTS: std::cell::RefCell<Vec<((u32, bool, bool), HorizontalArrangement)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
 
-    let main_content_constraints = if constraints.has_bounded_width() {
-        let main_content_max_width = (constraints.max_width - trailing_placeable.width()).max(0);
-        Constraints::fixed_width(main_content_max_width)
-    } else {
-        // If width is unbounded, let the main content measure itself freely.
-        loose_width(constraints)
-    };
-
-    let main_placeable = find_first(measurables, TextLayoutId).measure(main_content_constraints);
-
-    let width = if constraints.has_bounded_width() {
-        constraints.max_width
-    } else {
-        // If unbounded, the total width is the sum of the measured static parts.
-        trailing_placeable.width() + main_placeable.width()
-    };
-
-    let height = constraints.min_height.max(trailing_placeable.height().max(main_placeable.height()));
-
-    scope.layout(width, height, move |p| {
-        p.place_relative(&main_placeable, 0, center_vertically(main_placeable.height(), height));
-
-        p.place_relative(
-            &trailing_placeable,
-            width - trailing_placeable.width(),
-            center_vertically(trailing_placeable.height(), height),
-        );
+/// The menu arrangement of `spacing` both ways (Compose's `MenuArrangement(spacing, hasLeadingIcon,
+/// hasTrailingIcon)`), made once.
+pub(crate) fn cached_menu_arrangement(
+    spacing: Dp,
+    has_leading_icon: bool,
+    has_trailing_icon: bool,
+) -> HorizontalArrangement {
+    let key = (spacing.0.to_bits(), has_leading_icon, has_trailing_icon);
+    MENU_ARRANGEMENTS.with(|all| {
+        if let Some((_, arrangement)) = all.borrow().iter().find(|(k, _)| *k == key) {
+            return arrangement.clone();
+        }
+        let arrangement = menu_arrangement(spacing, spacing, has_leading_icon, has_trailing_icon);
+        all.borrow_mut().push((key, arrangement.clone()));
+        arrangement
     })
 }
 
-fn no_trailing_icon_measure_result(
-    scope: &MeasureScope,
-    measurables: &[&dyn Measurable],
-    constraints: Constraints,
-) -> MeasureResult {
-    let leading_placeable = find_first(measurables, LeadingIconLayoutId).measure(loose_width(constraints));
-    let ghost_placeable = find_first(measurables, GhostLeadingIconLayoutId).measure(loose_width(constraints));
-
-    let main_content_constraints = if constraints.has_bounded_width() {
-        let main_content_max_width = (constraints.max_width - ghost_placeable.width()).max(0);
-        Constraints::fixed_width(main_content_max_width)
-    } else {
-        // If width is unbounded, let the main content measure itself freely.
-        loose_width(constraints)
-    };
-    let main_placeable = find_first(measurables, TextLayoutId).measure(main_content_constraints);
-
-    let width = if constraints.has_bounded_width() {
-        constraints.max_width
-    } else {
-        // If unbounded, the total width is the sum of the measured static parts.
-        ghost_placeable.width() + main_placeable.width()
-    };
-    let height = constraints.min_height.max(leading_placeable.height().max(main_placeable.height()));
-    scope.layout(width, height, move |p| {
-        p.place_relative(&leading_placeable, 0, center_vertically(leading_placeable.height(), height));
-
-        p.place_relative(
-            &main_placeable,
-            leading_placeable.width(),
-            center_vertically(main_placeable.height(), height),
-        );
-    })
-}
-
-fn default_measure_result(
-    scope: &MeasureScope,
-    measurables: &[&dyn Measurable],
-    constraints: Constraints,
-) -> MeasureResult {
-    let leading_placeable = find_first(measurables, LeadingIconLayoutId).measure(loose_width(constraints));
-    let trailing_placeable = find_first(measurables, TrailingIconLayoutId).measure(loose_width(constraints));
-    let ghost_placeable = find_first(measurables, GhostLeadingIconLayoutId).measure(loose_width(constraints));
-
-    let main_content_constraints = if constraints.has_bounded_width() {
-        let main_content_max_width =
-            (constraints.max_width - ghost_placeable.width() - trailing_placeable.width()).max(0);
-        Constraints::fixed_width(main_content_max_width)
-    } else {
-        // If width is unbounded, let the main content measure itself freely.
-        loose_width(constraints)
-    };
-    let main_placeable = find_first(measurables, TextLayoutId).measure(main_content_constraints);
-
-    let width = if constraints.has_bounded_width() {
-        constraints.max_width
-    } else {
-        // If unbounded, the total width is the sum of the measured static parts.
-        ghost_placeable.width() + main_placeable.width() + trailing_placeable.width()
-    };
-    let height = constraints
-        .min_height
-        .max(leading_placeable.height().max(main_placeable.height()).max(trailing_placeable.height()));
-    scope.layout(width, height, move |p| {
-        p.place_relative(&leading_placeable, 0, center_vertically(leading_placeable.height(), height));
-
-        p.place_relative(
-            &main_placeable,
-            leading_placeable.width(),
-            center_vertically(main_placeable.height(), height),
-        );
-
-        p.place_relative(
-            &trailing_placeable,
-            width - trailing_placeable.width(),
-            center_vertically(trailing_placeable.height(), height),
-        );
-    })
+/// Kotlin's `horizontalArrangement is MenuArrangement`.
+pub(crate) fn is_menu_arrangement(arrangement: &HorizontalArrangement) -> bool {
+    MENU_ARRANGEMENTS.with(|all| all.borrow().iter().any(|(_, a)| a == arrangement))
 }
 
 // Size defaults.
@@ -1204,22 +1492,11 @@ fn DropdownMenuSelectableItemWithSupportTexPadding() -> PaddingValues {
     PaddingValues::hv(Dp(4.0), Dp(2.0))
 }
 
-/// The gap between a leading icon (or the text) and what follows (Compose's private `DropdownMenuIconTextPadding`:
-/// 12 dp for a precision pointer, else 8; read as asked, where Kotlin reads the flag once as the file loads).
-fn DropdownMenuIconTextPadding() -> Dp {
-    if should_use_precision_pointer_component_sizing_state().value() { Dp(12.0) } else { Dp(8.0) }
-}
-
 pub(crate) const DropdownMenuVerticalPadding: Dp = Dp(8.0);
 pub(crate) const DropdownMenuItemDefaultMinWidth: Dp = Dp(112.0);
 pub(crate) const DropdownMenuItemDefaultMaxWidth: Dp = Dp(280.0);
 
 pub(crate) const DropdownMenuGroupDefaultMinHeight: Dp = Dp(32.0);
-
-const LeadingIconLayoutId: &str = "leadingIcon";
-const TextLayoutId: &str = "text";
-const TrailingIconLayoutId: &str = "trailingIcon";
-const GhostLeadingIconLayoutId: &str = "ghostLeadingIcon";
 
 // Menu open/close animation.
 pub(crate) const ExpandedScaleTarget: f32 = 1.0;
@@ -1230,7 +1507,7 @@ pub(crate) const ClosedAlphaTarget: f32 = 0.0;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kompoz_graphics::RectangleShape;
+    use kompoz_graphics::{Density, RectangleShape};
 
     #[test]
     fn menus_scale_from_where_they_meet_their_anchor() {
@@ -1273,31 +1550,43 @@ mod tests {
     #[test]
     fn item_colors_by_enabled_and_selected() {
         let c = |v: u32| Color::from_argb(0xFF000000 | v);
-        let colors = MenuItemColors {
-            text_color: c(1),
-            leading_icon_color: c(2),
-            trailing_icon_color: c(3),
-            disabled_text_color: c(4),
-            disabled_leading_icon_color: c(5),
-            disabled_trailing_icon_color: c(6),
-            container_color: c(7),
-            disabled_container_color: c(8),
-            selected_text_color: c(9),
-            selected_leading_icon_color: c(10),
-            selected_trailing_icon_color: c(11),
-            selected_container_color: c(12),
-        };
+        let colors =
+            SelectableMenuItemColors(c(1), c(7), c(2), c(3), c(4), c(8), c(5), c(6), c(9), c(12), c(10), c(11));
         let all = |enabled, selected| {
-            [
-                colors.text_color_of(enabled, selected),
-                colors.leading_icon_color_of(enabled, selected),
-                colors.trailing_icon_color_of(enabled, selected),
-                colors.container_color_of(enabled, selected),
-            ]
+            let i = ItemColors::selectable(&colors, enabled, selected);
+            [i.text_color, i.leading_icon_color, i.trailing_content_color, i.container_color]
         };
         assert_eq!(all(true, false), [c(1), c(2), c(3), c(7)]);
         assert_eq!(all(true, true), [c(9), c(10), c(11), c(12)]);
         assert_eq!(all(false, true), [c(4), c(5), c(6), c(8)]);
         assert_eq!(all(false, false), [c(4), c(5), c(6), c(8)]);
+        // A standard item's colors know no selection; its deprecated selected getters are the unselected ones.
+        let standard = MenuItemColors(c(1), c(2), c(3), c(4), c(5), c(6));
+        assert_eq!(standard.container_color, Color::Transparent);
+        assert_eq!([standard.text_color_of(false), standard.container_color_of(true)], [c(4), Color::Transparent]);
+        #[allow(deprecated)]
+        let selected = [standard.selected_text_color(), standard.selected_trailing_content_color()];
+        assert_eq!(selected, [c(1), c(3)]);
+    }
+
+    #[test]
+    fn a_menu_arrangement_puts_the_trailing_content_at_the_end() {
+        let density = Density { density: 1.0, font_scale: 1.0 };
+        let mut out = [0; 3];
+        let all = cached_menu_arrangement(Dp(8.0), true, true);
+        all.arrange(&density, 200, &[20, 50, 24], LayoutDirection::Ltr, &mut out);
+        assert_eq!(out, [0, 28, 176]);
+        all.arrange(&density, 200, &[20, 50, 24], LayoutDirection::Rtl, &mut out);
+        assert_eq!(out, [180, 122, 0]);
+        // No leading icon: the text at the start, the trailing content at the end.
+        let mut out = [0; 2];
+        cached_menu_arrangement(Dp(8.0), false, true).arrange(&density, 200, &[50, 24], LayoutDirection::Ltr, &mut out);
+        assert_eq!(out, [0, 176]);
+        assert_eq!(all.spacing(), Dp(8.0));
+        // Made once, and known as a menu arrangement; another arrangement isn't one.
+        assert!(cached_menu_arrangement(Dp(8.0), true, true) == all && is_menu_arrangement(&all));
+        assert!(!is_menu_arrangement(&HorizontalArrangement::spaced_by(Dp(8.0))));
+        let mean = menu_arrangement(Dp(8.0), Dp(12.0), true, true);
+        assert_eq!(mean.spacing(), Dp(10.0));
     }
 }

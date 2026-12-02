@@ -51,6 +51,7 @@ tests!(
     menus_take_their_properties_shapes_colors_and_paddings,
     the_keyboard_opens_walks_and_closes_an_exposed_menu_from_its_anchor,
     on_android_an_exposed_menu_lets_a_tap_outside_through_unless_accessibility_is_on,
+    menus_of_material3_1_6,
 );
 
 // ---- Helpers --------------------------------------------------------------------------------------------------
@@ -944,15 +945,19 @@ fn menus_scale_and_fade_in_from_where_they_meet_their_anchor() {
     assert!(scale < 1.0 && near(pivot.y, menu.height(), 1.0), "{scale} {pivot:?} {menu:?}");
 }
 
-/// Compose's `MenuItemColors`: the six-color constructor leaves the container and selected colors unspecified,
-/// `copy` keeps what is unspecified; the defaults are the tokens' (a standard item's list colors, the selectable
-/// standard and vibrant ones); an item draws its text and icons in its colors for enabled and selected (a disabled
-/// item in its disabled ones, a click doing nothing), its container in its container color.
+/// Compose 1.6's `MenuItemColors` and `SelectableMenuItemColors`: the six-color constructor makes the containers
+/// transparent and keeps no selected colors (the deprecated selected getters giving the unselected ones, the
+/// deprecated selected arguments ignored), `copy` keeps what is unspecified; the defaults are the tokens' (a
+/// standard item's list colors, the vibrant standard ones, the selectable standard and vibrant ones); an item draws
+/// its text and icons in its colors for enabled and selected (a disabled item in its disabled ones, a click doing
+/// nothing), its container in its container color.
+#[allow(deprecated)]
 fn menu_item_colors_follow_enabled_and_selected() {
     let cs = scheme();
     let red = Color::from_argb(0xFFFF0000);
     let six = MenuItemColors(red, red, red, red, red, red);
-    assert!(six.container_color.is_unspecified() && six.selected_text_color.is_unspecified());
+    assert!(six.container_color == Color::Transparent && six.disabled_container_color == Color::Transparent);
+    assert!(six.selected_text_color() == red && six.selected_container_color() == Color::Transparent);
     let all = named_args!(MenuItemColors(
         red,
         red,
@@ -963,27 +968,34 @@ fn menu_item_colors_follow_enabled_and_selected() {
         container_color = cs.surface,
         selected_container_color = cs.primary
     ));
-    assert_eq!(all.selected_container_color, cs.primary);
-    let copied = named_args!(all.copy(text_color = cs.secondary, selected_container_color = Color::Unspecified));
-    assert!(copied.text_color == cs.secondary && copied.selected_container_color == cs.primary && copied != all);
+    assert!(all.container_color == cs.surface && all.selected_container_color() == cs.surface);
+    let copied = named_args!(all.copy(text_color = cs.secondary, container_color = Color::Unspecified));
+    assert!(copied.text_color == cs.secondary && copied.container_color == cs.surface && copied != all);
     assert_eq!(all.copy(), all);
+    let selectable = SelectableMenuItemColors(red, red, red, red, red, red, red, red, cs.primary, red, red, red);
+    let copied = named_args!(selectable.copy(selected_container_color = cs.secondary, text_color = Color::Unspecified));
+    assert!(copied.selected_container_color == cs.secondary && copied.selected_text_color == cs.primary);
+    assert_eq!(selectable.copy(), selectable);
 
-    let defaults = Rc::new(RefCell::new(Vec::new()));
+    type Seen = (MenuItemColors, MenuItemColors, SelectableMenuItemColors, SelectableMenuItemColors, MenuItemColors);
+    let defaults: Rc<RefCell<Option<Seen>>> = Rc::new(RefCell::new(None));
     let clicks = Rc::new(Cell::new(0));
     let (d, k) = (defaults.clone(), clicks.clone());
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
         let (d, k) = (d.clone(), k.clone());
         MaterialTheme(
             content = move || {
-                *d.borrow_mut() = vec![
+                let seen = (
                     MenuDefaults.item_colors(),
+                    MenuDefaults.item_vibrant_colors(),
                     MenuDefaults.selectable_item_colors(),
                     MenuDefaults.selectable_item_vibrant_colors(),
                     MenuDefaults.item_colors(text_color = Color::from_argb(0xFF00FF00)),
-                ];
-                let (d, k) = (d.clone(), k.clone());
+                );
+                *d.borrow_mut() = Some(seen);
+                let k = k.clone();
                 Box(content = move || {
-                    let (d, k) = (d.clone(), k.clone());
+                    let k = k.clone();
                     DropdownMenu(
                         true,
                         || {},
@@ -999,7 +1011,7 @@ fn menu_item_colors_follow_enabled_and_selected() {
                                 || Text("Açık"),
                                 on_click = || {},
                                 trailing_icon = slot(|| VectorIcon(Icons::Filled::Delete(), None)),
-                                colors = d.borrow()[3],
+                                colors = seen.4,
                             );
                             CheckableDropdownMenuItem(
                                 true,
@@ -1013,7 +1025,13 @@ fn menu_item_colors_follow_enabled_and_selected() {
                                 |_| {},
                                 || Text("Canlı"),
                                 MenuDefaults.item_shapes(),
-                                colors = d.borrow()[2],
+                                colors = seen.3,
+                            );
+                            ShapedDropdownMenuItem(
+                                || {},
+                                || Text("Canlı düz"),
+                                MenuDefaults::standalone_item_shape(),
+                                colors = seen.1,
                             );
                         },
                     );
@@ -1021,11 +1039,12 @@ fn menu_item_colors_follow_enabled_and_selected() {
             },
         );
     }));
-    let d = defaults.borrow().clone();
-    let (standard, selectable, vibrant) = (d[0], d[1], d[2]);
+    let (standard, standard_vibrant, selectable, vibrant, green) = defaults.borrow().unwrap();
     assert!(standard.text_color == cs.on_surface && standard.leading_icon_color == cs.on_surface_variant);
     assert_eq!(standard.disabled_text_color, named_args!(cs.on_surface.copy(alpha = 0.38)));
-    assert!(standard.container_color.is_unspecified());
+    assert!(standard.container_color == Color::Transparent);
+    assert!(standard_vibrant.container_color == cs.tertiary_container);
+    assert!(standard_vibrant.text_color == cs.on_tertiary_container);
     assert!(
         selectable.container_color == cs.surface_container_low
             && selectable.selected_container_color == cs.tertiary_container
@@ -1036,7 +1055,9 @@ fn menu_item_colors_follow_enabled_and_selected() {
     );
     assert!(vibrant.container_color == cs.tertiary_container && vibrant.selected_container_color == cs.tertiary);
     assert!(vibrant.text_color == cs.on_tertiary_container && vibrant.selected_text_color == cs.on_tertiary);
-    assert!(d[3].text_color == Color::from_argb(0xFF00FF00) && d[3].leading_icon_color == standard.leading_icon_color);
+    assert!(
+        green.text_color == Color::from_argb(0xFF00FF00) && green.leading_icon_color == standard.leading_icon_color
+    );
     let c = rule.draw();
     let disabled = named_args!(cs.on_surface.copy(alpha = 0.38));
     assert_eq!(text_colors(&c, "Kapalı"), [disabled]);
@@ -1051,6 +1072,10 @@ fn menu_item_colors_follow_enabled_and_selected() {
     assert_eq!(text_colors(&c, "Canlı"), [cs.on_tertiary]);
     let row = text_bounds(&rule, "Canlı");
     assert!(fill(&c, Rect::new(0.0, row.top - 10.0, 400.0, row.bottom + 10.0), cs.tertiary).is_some());
+    // A standard item of the vibrant colors (1.6): on the tertiary container, its text on it.
+    assert_eq!(text_colors(&c, "Canlı düz"), [cs.on_tertiary_container]);
+    let row = text_bounds(&rule, "Canlı düz");
+    assert!(fill(&c, Rect::new(0.0, row.top - 10.0, 400.0, row.bottom + 10.0), cs.tertiary_container).is_some());
     rule.on_node_with_text("Kapalı").assert_is_not_enabled().perform_click();
     assert_eq!(clicks.get(), 0);
 }
@@ -1165,12 +1190,11 @@ fn exposed_menus_go_above_where_there_is_no_room_below() {
                                         match_anchor_width = false,
                                         content = items,
                                     ),
-                                    2 => scope.FocusableExposedDropdownMenu(
+                                    2 => scope.ExposedDropdownMenu(
                                         o.get(),
                                         move || o3.set(false),
                                         modifier = Modifier.test_tag("menü"),
-                                        focusable = false,
-                                        match_text_field_width = true,
+                                        match_anchor_width = true,
                                         content = items,
                                     ),
                                     _ => {
@@ -1224,7 +1248,7 @@ fn exposed_menus_go_above_where_there_is_no_room_below() {
 }
 
 /// Compose's `menuAnchor`, `expandable` and Compose for desktop's `popupPropertiesForAnchorType`: a primary anchor
-/// that isn't edited (the deprecated `menuAnchor()` too) opens a focusable menu — a tap outside it reaches nothing
+/// that isn't edited opens a focusable menu — a tap outside it reaches nothing
 /// beneath; an edited one a menu that isn't — the tap reaches what is beneath — until the keyboard goes for the
 /// menu (Down), which makes it focusable. A disabled anchor neither opens the menu nor tells it is a dropdown list.
 /// Enter and Space click an anchor that isn't edited; an edited one takes Enter only.
@@ -1249,7 +1273,7 @@ fn anchor_types_decide_whether_the_menu_takes_the_focus() {
                                 let m = match a.get() {
                                     0 => scope.menu_anchor(m, ExposedDropdownMenuAnchorType::PrimaryNotEditable),
                                     1 => scope.menu_anchor(m, ExposedDropdownMenuAnchorType::PrimaryEditable),
-                                    2 => scope.menu_anchor_untyped(m),
+                                    2 => scope.menu_anchor(m, ExposedDropdownMenuAnchorType::PrimaryNotEditable),
                                     _ => named_args!(scope.menu_anchor(
                                         m,
                                         ExposedDropdownMenuAnchorType::PrimaryNotEditable,
@@ -1309,7 +1333,7 @@ fn anchor_types_decide_whether_the_menu_takes_the_focus() {
     assert!(open.peek());
     open.set(false);
     rule.wait_for_idle();
-    // The deprecated `menuAnchor()`: not edited — Space opens it, the menu is focusable.
+    // Not edited again (1.6 removed the deprecated `menuAnchor()` this was): Space opens it, the menu is focusable.
     anchor.set(2);
     rule.wait_for_idle();
     rule.on_node_with_tag("çapa").request_focus();
@@ -1325,8 +1349,6 @@ fn anchor_types_decide_whether_the_menu_takes_the_focus() {
     assert!(!open.peek());
     assert_eq!(format!("{}", ExposedDropdownMenuAnchorType::SecondaryEditable), "SecondaryEditable");
     assert_eq!(format!("{:?}", ExposedDropdownMenuAnchorType::PrimaryEditable), "PrimaryEditable");
-    let renamed: MenuAnchorType = ExposedDropdownMenuAnchorType::PrimaryNotEditable;
-    assert_eq!(renamed, ExposedDropdownMenuAnchorType::PrimaryNotEditable);
 }
 
 /// Back (Escape on the desktop) closes a dropdown menu (its focusable popup's dismissal) and an exposed menu: one
@@ -1506,11 +1528,22 @@ fn menu_defaults_and_shapes_as_composes() {
                 ));
                 Column(
                     content = || {
-                        MenuDefaults.Label(content = || Text("Etiket"));
+                        MenuDefaults.DropdownMenuGroupLabel(
+                            modifier = Modifier.test_tag("etiket"),
+                            content = || Text("Etiket"),
+                        );
                         Row(content = || {
-                            MenuDefaults.DropdownMenuItemTrailingLabel(content = || Text("⌘C"));
+                            MenuDefaults.DropdownMenuItemTrailingLabel(
+                                modifier = Modifier.test_tag("kısayol"),
+                                content = || Text("⌘C"),
+                            );
                         });
-                        MenuDefaults.LabelWithSupportingText(|| Text("Destek"), || Text("Başlık"));
+                        ShapedDropdownMenuItem(
+                            || {},
+                            || Text("Başlık"),
+                            MenuDefaults::standalone_item_shape(),
+                            supporting_text = slot(|| Text("Destek")),
+                        );
                     },
                 );
             },
@@ -1573,12 +1606,17 @@ fn menu_defaults_and_shapes_as_composes() {
     assert!(near(label.left, 12.0, 0.5) && near(label.center().y, 16.0, 0.5), "{label:?}");
     let trailing = text_bounds(&rule, "⌘C");
     assert!(near(trailing.top, 32.0, 0.5) && near(trailing.left, 0.0, 0.5), "{trailing:?}");
+    // (1.6: both take a modifier)
+    let (label, shortcut) = (bounds(&rule, "etiket"), bounds(&rule, "kısayol"));
+    assert!(near(label.height(), 32.0, 0.5) && near(label.width(), 112.0, 0.5), "{label:?}");
+    assert!(near(shortcut.top, 32.0, 0.5), "{shortcut:?}");
 }
 
 /// Compose's items' layouts: the standard item's row (the leading icon 12 dp in, the text 12 dp after it taking the
-/// rest, the trailing icon 12 dp from the end; 48 dp tall, as wide as the menu); the Expressive item's
-/// `DropdownMenuItemMeasurePolicy` (the leading icon, the text after the ghost icon's width, the trailing icon at
-/// the end) and its checked icon coming in across as it is checked where it has no unchecked one.
+/// rest, the trailing icon 12 dp from the end; 48 dp tall, as wide as the menu); the Expressive item's 1.6 row of
+/// `MenuArrangement` (the leading icon, the text 8 dp after it — after its empty box where only a checked icon is
+/// given and the item isn't checked —, the trailing content at the end) and its checked icon coming in across as it
+/// is checked where it has no unchecked one.
 fn items_lay_out_their_icons_and_text() {
     let checked = mutable_state_of(false);
     let ch = checked.clone();
@@ -1617,7 +1655,7 @@ fn items_lay_out_their_icons_and_text() {
                                 MenuDefaults.item_shapes(),
                                 leading_icon =
                                     slot(|| VectorIcon(Icons::Filled::Star(), None, Modifier.test_tag("yıldız"))),
-                                trailing_icon = slot(|| {
+                                trailing_content = slot(|| {
                                     MenuDefaults.DropdownMenuItemTrailingLabel(content = || Text("⌘S"));
                                 }),
                             );
@@ -1625,7 +1663,7 @@ fn items_lay_out_their_icons_and_text() {
                                 || {},
                                 || Text("Sonda"),
                                 MenuDefaults::trailing_item_shape(),
-                                trailing_icon =
+                                trailing_content =
                                     slot(|| VectorIcon(Icons::Filled::Close(), None, Modifier.test_tag("x"))),
                             );
                         },
@@ -1644,8 +1682,9 @@ fn items_lay_out_their_icons_and_text() {
     let item = bounds(&rule, "işaret");
     assert!(near(item.left, 4.0, 0.5), "{item:?}");
     let unchecked = text_bounds(&rule, "İşaret");
-    assert!(near(unchecked.left, item.left + 12.0, 0.5), "{unchecked:?} {item:?}");
-    // (no check drawn: only the ghost icon measuring the room it takes, not placed)
+    // (1.6: the empty leading box still takes the arrangement's 8 dp before the text)
+    assert!(near(unchecked.left, item.left + 12.0 + 8.0, 0.5), "{unchecked:?} {item:?}");
+    // (no check drawn)
     let drawn_in =
         |rule: &KompozTestRule, at: Rect| rule.draw().vector_bounds.iter().filter(|b| at.contains(b.center())).count();
     assert_eq!(drawn_in(&rule, item), 0);
@@ -1663,7 +1702,7 @@ fn items_lay_out_their_icons_and_text() {
     let checked_text = text_bounds(&rule, "İşaret");
     // (the icon 24 dp, 8 dp before the text)
     assert!(
-        near(tick.left, unchecked.left, 0.5) && near(checked_text.left, tick.right + 8.0, 0.5),
+        near(tick.left, item.left + 12.0, 0.5) && near(checked_text.left, tick.right + 8.0, 0.5),
         "{tick:?} {checked_text:?}"
     );
     // Both icons: the leading one, the text after it, the trailing label at the end (centered in the trailing box,
@@ -1815,7 +1854,11 @@ fn menus_take_their_properties_shapes_colors_and_paddings() {
                                 DropdownMenuPopup(
                                     true,
                                     || {},
-                                    offset = DpOffset::new(0.dp(), 10.dp()),
+                                    popup_position_provider = MenuDefaults
+                                        .remember_dropdown_menu_popup_position_provider(
+                                            MenuAnchorPosition::Below,
+                                            offset = DpOffset::new(0.dp(), 10.dp()),
+                                        ),
                                     properties = PopupProperties { focusable: false, ..PopupProperties::default() },
                                     content = move || {
                                         DropdownMenuGroup(
@@ -2039,4 +2082,118 @@ fn on_android_an_exposed_menu_lets_a_tap_outside_through_unless_accessibility_is
     rule.wait_for_idle();
     assert!(tap_outside().is_empty());
     set_accessibility_services(AccessibilityServices::default());
+}
+
+/// material3 1.6's menus: `DropdownMenuPopup` placed by a position provider of a `MenuAnchorPosition` (above the
+/// anchor; after its end; a custom one's own candidates) and scaling from where its provider says it meets the
+/// anchor; `MenuDefaults.DefaultMenuProperties` focusable; an item's `horizontal_arrangement` of one's own placing
+/// its parts (the default `MenuArrangement` made again for the parts an item has: a lone text at the start); a
+/// selectable item's `SelectableMenuItemColors` and trailing content; Compose's roles (a checkable item a checkbox,
+/// a selectable one a radio button, a shaped one a button).
+fn menus_of_material3_1_6() {
+    let position = mutable_state_of(0);
+    let p = position.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let p = p.clone();
+            MaterialTheme(
+                content = move || {
+                    let p = p.clone();
+                    Box(
+                        modifier =
+                            Modifier.padding_sides(start = 100.dp(), top = 300.dp()).size(40.dp()).test_tag("çapa"),
+                        content = move || {
+                            let anchor_position = match p.get() {
+                                0 => MenuAnchorPosition::Above,
+                                1 => MenuAnchorPosition::End,
+                                _ => MenuAnchorPosition::Custom(
+                                    |s: &MenuPositionScope| vec![s.window_size.width - s.menu_size.width - 30],
+                                    |s: &MenuPositionScope| vec![s.anchor_bounds.bottom + 5],
+                                ),
+                            };
+                            DropdownMenuPopup(
+                                true,
+                                || {},
+                                modifier = Modifier.test_tag("açılır"),
+                                popup_position_provider =
+                                    MenuDefaults.remember_dropdown_menu_popup_position_provider(anchor_position),
+                                content = || {
+                                    DropdownMenuGroup(
+                                        MenuDefaults.group_shapes(),
+                                        content = || {
+                                            ShapedDropdownMenuItem(
+                                                || {},
+                                                || Text("Düz"),
+                                                MenuDefaults::standalone_item_shape(),
+                                                modifier = Modifier.test_tag("düz"),
+                                                horizontal_arrangement = Arrangement::End,
+                                            );
+                                            SelectableDropdownMenuItem(
+                                                true,
+                                                || {},
+                                                || Text("Seçili"),
+                                                MenuDefaults.item_shapes(),
+                                                modifier = Modifier.test_tag("seçili"),
+                                                trailing_content = slot(|| Text("⌘K")),
+                                                colors = named_args!(MenuDefaults.selectable_item_colors(
+                                                    selected_text_color = Color::from_argb(0xFF00FF00),
+                                                    selected_trailing_content_color = Color::from_argb(0xFF0000FF),
+                                                )),
+                                            );
+                                            CheckableDropdownMenuItem(
+                                                false,
+                                                |_| {},
+                                                || Text("Kutu"),
+                                                MenuDefaults.item_shapes(),
+                                                modifier = Modifier.test_tag("kutu"),
+                                            );
+                                            ShapedDropdownMenuItem(
+                                                || {},
+                                                || Text("Yalnız"),
+                                                MenuDefaults::standalone_item_shape(),
+                                                modifier = Modifier.test_tag("yalnız"),
+                                            );
+                                        },
+                                    );
+                                },
+                            );
+                        },
+                    );
+                },
+            );
+        }),
+        IntSize::new(600, 800),
+    );
+    const { assert!(MenuDefaults::DefaultMenuProperties.focusable) };
+    finish_animations(&rule);
+    let anchor = bounds(&rule, "çapa");
+    // Above: its bottom at the anchor's top, its start at the anchor's start.
+    let menu = bounds(&rule, "açılır");
+    assert!(near(menu.bottom, anchor.top, 0.5) && near(menu.left, anchor.left, 0.5), "{menu:?} {anchor:?}");
+    // An arrangement of one's own: the text at the end.
+    let (plain, text) = (bounds(&rule, "düz"), text_bounds(&rule, "Düz"));
+    assert!(near(text.right, plain.right - 12.0, 0.5), "{text:?} {plain:?}");
+    // The default one made for a lone text: at the start.
+    let (lone, text) = (bounds(&rule, "yalnız"), text_bounds(&rule, "Yalnız"));
+    assert!(near(text.left, lone.left + 12.0, 0.5), "{text:?} {lone:?}");
+    // The selectable item's selected colors, its trailing content at the end.
+    let c = rule.draw();
+    assert_eq!(text_colors(&c, "Seçili"), [Color::from_argb(0xFF00FF00)]);
+    assert_eq!(text_colors(&c, "⌘K"), [Color::from_argb(0xFF0000FF)]);
+    let (selected, shortcut) = (bounds(&rule, "seçili"), text_bounds(&rule, "⌘K"));
+    assert!(shortcut.right <= selected.right - 12.0 + 0.5 && shortcut.left > text_bounds(&rule, "Seçili").right);
+    // Roles.
+    rule.on_node_with_tag("seçili").assert(has_role(Role::RadioButton));
+    rule.on_node_with_tag("kutu").assert(has_role(Role::Checkbox));
+    rule.on_node_with_tag("düz").assert(has_role(Role::Button));
+    // After the anchor's end, its top at the anchor's top.
+    position.set(1);
+    finish_animations(&rule);
+    let menu = bounds(&rule, "açılır");
+    assert!(near(menu.left, anchor.right, 0.5) && near(menu.top, anchor.top, 0.5), "{menu:?} {anchor:?}");
+    // A custom position: 30 from the window's right, 5 under the anchor.
+    position.set(2);
+    finish_animations(&rule);
+    let menu = bounds(&rule, "açılır");
+    assert!(near(menu.right, 570.0, 0.5) && near(menu.top, anchor.bottom + 5.0, 0.5), "{menu:?}");
 }

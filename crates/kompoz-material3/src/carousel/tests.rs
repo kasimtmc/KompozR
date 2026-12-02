@@ -259,3 +259,49 @@ fn items_snap_where_their_steps_put_them_in_focus() {
     assert_eq!(get_snap_position_offset(&strategy, 0, 1), 0);
     assert_eq!(get_snap_position_offset(&Strategy::empty(), 3, 10), 0);
 }
+
+#[test]
+fn keyline_lists_know_their_least_and_most_sizes_and_anchors_are_never_focal() {
+    // 1.6: a list's least and most keyline sizes (f32::MAX and 0 for none, as Compose's).
+    let list = browse();
+    assert!(near(list.min_size, 10.0) && near(list.max_size, 187.2), "{} {}", list.min_size, list.max_size);
+    let empty = KeylineList::empty();
+    assert!(empty.min_size == f32::MAX && empty.max_size == 0.0);
+    // An anchor larger than every item isn't the focal one (1.6; M15 took it as focal).
+    let anchored = keyline_list_of_alignment(300.0, 0.0, CarouselAlignment::Start, |s| {
+        s.add(400.0, true);
+        s.add(100.0, false);
+        s.add(50.0, false);
+        s.add(10.0, true);
+    });
+    assert_eq!(anchored.first_focal_index, 1);
+    assert!(!anchored[0].is_focal && anchored[1].is_focal && near(anchored[1].size, 100.0));
+    // Only anchors: no focal keyline, so no keylines (1.6's guards; M15 indexed out of range).
+    let anchors_only = keyline_list_of_alignment(300.0, 0.0, CarouselAlignment::Start, |s| {
+        s.add(10.0, true);
+        s.add(10.0, true);
+    });
+    assert!(anchors_only.is_empty());
+}
+
+#[test]
+fn strategies_know_their_items_least_and_most_sizes_and_keep_the_last_keylines() {
+    // 1.6: the least and most keyline sizes of the default keylines and every shifting step.
+    let strategy = Strategy::new(browse(), 400.0, 8.0, 0.0, 0.0);
+    let all = std::iter::once(&strategy.default_keylines)
+        .chain(&strategy.start_keyline_steps)
+        .chain(&strategy.end_keyline_steps);
+    let (min, max) = all.fold((f32::MAX, 0.0f32), |(a, b), l| (a.min(l.min_size), b.max(l.max_size)));
+    assert!(near(strategy.min_item_size, min) && near(strategy.max_item_size, max));
+    assert!(near(strategy.min_item_size, 10.0) && near(strategy.max_item_size, 187.2));
+    // The keylines asked for again (every item of a carousel asks as it is placed) are the same ones; asked with
+    // another offset or rounding, worked out again.
+    let a = strategy.get_keyline_list_for_scroll_offset(40.0, 1000.0, false);
+    assert_eq!(strategy.get_keyline_list_for_scroll_offset(40.0, 1000.0, false), a);
+    let rounded = strategy.get_keyline_list_for_scroll_offset(40.0, 1000.0, true);
+    let fresh = Strategy::new(browse(), 400.0, 8.0, 0.0, 0.0);
+    assert_eq!(rounded, fresh.get_keyline_list_for_scroll_offset(40.0, 1000.0, true));
+    assert_eq!(a, fresh.get_keyline_list_for_scroll_offset(40.0, 1000.0, false));
+    // (a clone starts without the cache, the same keylines)
+    assert_eq!(strategy.clone().get_keyline_list_for_scroll_offset(40.0, 1000.0, false), a);
+}

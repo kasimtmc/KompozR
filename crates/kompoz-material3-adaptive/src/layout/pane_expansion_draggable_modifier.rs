@@ -1,8 +1,8 @@
-//! The pane expansion drag handle's modifier, as Compose's adaptive-layout PaneExpansionDraggableModifier.kt (1.2.0)
-//! with Compose for desktop's actual (PaneExpansionDragHandle.skiko.kt): what a scaffold scope's
+//! The pane expansion drag handle's modifier, as Compose's adaptive-layout PaneExpansionDraggableModifier.kt
+//! (1.4.0-alpha03) with Compose for desktop's actual (PaneExpansionDragHandle.skiko.kt): what a scaffold scope's
 //! `pane_expansion_draggable` makes of a drag handle ([`pane_expansion_draggable_internal`]: dragged and settling the
-//! split, clicked by its semantics' action, fading as the scaffold moves, at least its touch size to the scaffold),
-//! and the default semantics of a drag handle ([`PaneExpansionState::default_drag_handle_semantics`]).
+//! split, clicked by its semantics' action, fading as the scaffold moves, at least its touch size to the scaffold), and
+//! the default semantics of a drag handle ([`PaneExpansionState::default_drag_handle_semantics`]).
 
 use super::animate_with_fading_modifier::animate_with_fading;
 use super::internal::delegable_modifier::{DelegableSemanticsPropertyReceiver, delegable_semantics};

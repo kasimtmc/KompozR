@@ -859,7 +859,7 @@ fn adjust_height_offset_limit(scroll_behavior: &Option<Rc<dyn TopAppBarScrollBeh
 
 /// A bar's row (Compose's private `TopAppBarLayout`): the navigation icon (4 dp from the start), the title (and
 /// subtitle under it, a column lined up by `title_horizontal_alignment`; 4 dp at its sides, faded by `title_alpha`,
-/// hidden from accessibility with `hide_title_semantics`) and the actions (4 dp from the end), each in its color;
+/// hidden from accessibility with `hide_title_semantics`, else a traversal group) and the actions (4 dp from the end), each in its color;
 /// measured by [`TopAppBarMeasurePolicy`], `height` tall less the scrolled offset.
 #[kompozable(inline)]
 #[allow(clippy::too_many_arguments)]
@@ -907,8 +907,14 @@ fn TopAppBarLayout(
             }) as Rc<dyn MeasurePolicy>
         })
     };
-    let title_semantics =
-        move || if hide_title_semantics { Modifier.clear_and_set_semantics(|_| {}) } else { Modifier };
+    // (1.6: a shown title is a traversal group of its own, its title and subtitle read together)
+    let title_semantics = move || {
+        if hide_title_semantics {
+            Modifier.clear_and_set_semantics(|_| {})
+        } else {
+            Modifier.semantics(|c| c.set_is_traversal_group(true))
+        }
+    };
     layout_into(modifier, measure_policy, false, move || {
         let navigation_icon = navigation_icon.clone();
         Box(

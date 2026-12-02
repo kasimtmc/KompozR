@@ -441,7 +441,7 @@ fn levitate_as_dialog_sample<T: NavigatorContentKey>() -> Rc<dyn ThreePaneScaffo
         scaffold_directive = scaffold_directive.clone(),
         adapt_strategies = named_args!(SupportingPaneScaffoldDefaults.adapt_strategies(
             extra_pane_adapt_strategy =
-                AdaptStrategy::levitate(Alignment::Center, Some(scrim)).only_if_single_pane(&scaffold_directive)
+                AdaptStrategy::levitate(Alignment::Center, Some(scrim), None).only_if_single_pane(&scaffold_directive)
         )),
     );
     *navigator.borrow_mut() = Some(n.clone());

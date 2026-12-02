@@ -1004,7 +1004,9 @@ pub(crate) fn DrawerPredictiveBackHandler(
     {
         let (back_state, scope, closing) = (drawer_predictive_back_state.clone(), scope.clone(), drawer_state.clone());
         PredictiveBackHandler(
-            enabled = drawer_state.is_open(),
+            // (1.6: on while the drawer is opening or open — its target —, so a back gesture during the opening
+            // animation closes it; alpha17 waited until it was settled open)
+            enabled = drawer_state.target_value() == DrawerValue::Open,
             on_back = move |progress: Flow<BackEventCompat>| {
                 let (back_state, scope, drawer_state) = (back_state.clone(), scope.clone(), closing.clone());
                 async move {

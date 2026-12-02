@@ -1,7 +1,10 @@
-//! The window's adaptive info, as Compose's adaptive WindowAdaptiveInfo.kt (material3-adaptive 1.2.0, Compose for
-//! desktop's actual: no postures off Android) and its internal WindowSizeClassHelper.kt: the window's size class
-//! and posture ([`current_window_adaptive_info`], [`WindowAdaptiveInfo`]) and its size ([`current_window_size`],
-//! [`current_window_dp_size`]).
+//! The window's adaptive info, as Compose's adaptive WindowAdaptiveInfo.kt (material3-adaptive 1.4.0-alpha03, Compose
+//! for desktop's actual: no postures off Android) and its internal WindowSizeClassHelper.kt: the window's size class
+//! and posture ([`current_window_adaptive_info_v2`], the deprecated [`current_window_adaptive_info`],
+//! [`WindowAdaptiveInfo`]) and its size (the deprecated [`current_window_size`], [`current_window_dp_size`]).
+
+// (the deprecated functions' own composable wrappers call them)
+#![allow(deprecated)]
 
 use crate::posture::Posture;
 use crate::window_core::WindowSizeClass;
@@ -42,15 +45,27 @@ impl KtToString for WindowAdaptiveInfo {
     }
 }
 
-/// The current window's adaptive info (Compose's `currentWindowAdaptiveInfo`): its size class from
-/// [`current_window_dp_size`] — with the Large (1200 dp) and Extra Large (1600 dp) width classes only when
-/// `support_large_and_x_large_width` — and its posture (on the desktop the default one, as Compose for desktop's:
-/// postures and hinges are Android's).
+/// The current window's adaptive info with the Large (1200 dp) and Extra Large (1600 dp) width classes (Compose's
+/// `currentWindowAdaptiveInfoV2`, the one to use since 1.4: [`current_window_adaptive_info`] with
+/// `support_large_and_x_large_width`).
+///
+/// Kotlin: `currentWindowAdaptiveInfoV2(): WindowAdaptiveInfo`
+#[kompozable]
+pub fn current_window_adaptive_info_v2() -> WindowAdaptiveInfo {
+    current_window_adaptive_info(support_large_and_x_large_width = true)
+}
+
+/// The current window's adaptive info (Compose's `currentWindowAdaptiveInfo`, deprecated since 1.4 for
+/// [`current_window_adaptive_info_v2`]): its size class from the window's size in dp — with the Large (1200 dp) and
+/// Extra Large (1600 dp) width classes only when `support_large_and_x_large_width` — and its posture (on the desktop
+/// the default one, as Compose for desktop's: postures and hinges are Android's).
 ///
 /// Kotlin: `currentWindowAdaptiveInfo(supportLargeAndXLargeWidth: Boolean = false): WindowAdaptiveInfo`
+#[deprecated(note = "Please use V2 version of this function to support L and XL width size classes.")]
 #[kompozable]
 pub fn current_window_adaptive_info(#[default(false)] support_large_and_x_large_width: bool) -> WindowAdaptiveInfo {
-    let window_size = current_window_dp_size();
+    // (1.4 reads LocalWindowInfo here itself, no longer through the deprecated currentWindowDpSize)
+    let window_size = container_dp_size();
     WindowAdaptiveInfo {
         window_size_class: if support_large_and_x_large_width {
             compute_from_dp_size_v2(window_size)
@@ -61,28 +76,29 @@ pub fn current_window_adaptive_info(#[default(false)] support_large_and_x_large_
     }
 }
 
-/// The current window's adaptive info with the Large (1200 dp) and Extra Large (1600 dp) width classes (adaptive
-/// 1.3's `currentWindowAdaptiveInfoV2`, which material3 1.5's navigation suite samples call): [`current_window_adaptive_info`]
-/// with `support_large_and_x_large_width`.
-///
-/// Kotlin: `currentWindowAdaptiveInfoV2(): WindowAdaptiveInfo`
-#[kompozable]
-pub fn current_window_adaptive_info_v2() -> WindowAdaptiveInfo {
-    current_window_adaptive_info(support_large_and_x_large_width = true)
-}
-
-/// The current window's size in dp (Compose's `currentWindowDpSize`): [`current_window_size`] by the density.
+/// The current window's size in dp (Compose's `currentWindowDpSize`, deprecated since 1.4: "Going to be removed in
+/// the next version. Prefer LocalWindowInfo instead").
+#[deprecated(note = "Going to be removed in the next version. Prefer LocalWindowInfo instead")]
 #[kompozable]
 pub fn current_window_dp_size() -> DpSize {
-    let density = LocalDensity.current();
-    let size = current_window_size();
-    density.size_to_dp(Size::new(size.width as f32, size.height as f32))
+    container_dp_size()
 }
 
-/// The current window's size in pixels (Compose's `currentWindowSize`): `LocalWindowInfo`'s container size.
+/// The current window's size in pixels (Compose's `currentWindowSize`, deprecated since 1.4: "Prefer LocalWindowInfo
+/// instead"): `LocalWindowInfo`'s container size.
+#[deprecated(note = "Prefer LocalWindowInfo instead")]
 #[kompozable]
 pub fn current_window_size() -> IntSize {
     LocalWindowInfo.current().container_size()
+}
+
+/// `LocalWindowInfo.current.containerDpSize`: KompozR's WindowInfo keeps the container's size in px only, so it is
+/// worked out here by the composition's density (what Compose's platforms set `containerDpSize` to).
+#[kompozable]
+fn container_dp_size() -> DpSize {
+    let density = LocalDensity.current();
+    let size = LocalWindowInfo.current().container_size();
+    density.size_to_dp(Size::new(size.width as f32, size.height as f32))
 }
 
 /// The window's posture (Compose's internal `expect fun calculatePosture`): Compose for desktop's actual, the
@@ -102,8 +118,8 @@ mod dp_width_size_classes {
     pub const Compact: Dp = Dp(0.0);
     pub const Medium: Dp = Dp(WindowSizeClass::WIDTH_DP_MEDIUM_LOWER_BOUND as f32);
     pub const Expanded: Dp = Dp(WindowSizeClass::WIDTH_DP_EXPANDED_LOWER_BOUND as f32);
-    pub const Large: Dp = Dp(1200.0);
-    pub const ExtraLarge: Dp = Dp(1600.0);
+    pub const Large: Dp = Dp(WindowSizeClass::WIDTH_DP_LARGE_LOWER_BOUND as f32);
+    pub const ExtraLarge: Dp = Dp(WindowSizeClass::WIDTH_DP_EXTRA_LARGE_LOWER_BOUND as f32);
 }
 
 /// The lower bounds of the height size classes (Compose's private `DpHeightSizeClasses`): compact 0, medium 480,

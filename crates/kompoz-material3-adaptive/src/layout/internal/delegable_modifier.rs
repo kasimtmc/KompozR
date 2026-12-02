@@ -1,5 +1,5 @@
 //! A semantics modifier whose properties read the node's composition locals and launch coroutines, as Compose's
-//! internal DelegableModifier.kt (adaptive-layout 1.2.0): [`delegable_semantics`] and its receiver
+//! internal DelegableModifier.kt (adaptive-layout 1.4.0-alpha03): [`delegable_semantics`] and its receiver
 //! ([`DelegableSemanticsPropertyReceiver`]).
 
 use kompoz_coroutines::CoroutineScope;

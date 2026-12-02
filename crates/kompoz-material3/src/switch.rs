@@ -7,11 +7,12 @@ use crate::content_color::LocalContentColor;
 use crate::interactive_component_size::InteractiveComponentSizeModifiers;
 use crate::material_theme::MaterialTheme;
 use crate::ripples::ripple;
+use crate::surface::{inset_focus_ring, is_inset_focus_ring};
 use crate::tokens::{MotionSchemeKeyTokens, SwitchTokens};
 use kompoz_animation::{Animatable, AnimationVector1D, FiniteAnimationSpec, SnapSpec};
 use kompoz_foundation::interaction::{Interaction, InteractionSource, PressInteraction};
 use kompoz_foundation::prelude::*;
-use kompoz_graphics::{Color, Dp};
+use kompoz_graphics::{Color, Dp, Shape};
 use kompoz_runtime::{KompozitionLocalProvider, kompozable, named, named_args, remember};
 use kompoz_ui::layout::LayoutModifierNode;
 use kompoz_ui::semantics::Role;
@@ -39,6 +40,41 @@ pub fn Switch(
     #[default(SwitchDefaults.colors())] colors: SwitchColors,
     #[default(None)] interaction_source: Option<MutableInteractionSource>,
 ) {
+    SwitchImpl(
+        modifier,
+        on_checked_change,
+        checked,
+        enabled,
+        thumb_content,
+        SwitchTokens::HandleShape.value(),
+        SwitchTokens::TrackShape.value(),
+        colors.thumb_color(enabled, checked),
+        colors.icon_color(enabled, checked),
+        colors.track_color(enabled, checked),
+        colors.border_color(enabled, checked),
+        interaction_source,
+    );
+}
+
+/// The switch drawn (Compose 1.6's private `SwitchImpl`, taking its shapes and its colors resolved): the toggleable
+/// track, its focus an inset ring in the track's shape where the theme's ripples draw those (the thumb's ripple then
+/// not drawing the focus), the thumb in it.
+#[kompozable]
+#[allow(clippy::too_many_arguments)]
+fn SwitchImpl(
+    modifier: Modifier,
+    on_checked_change: Option<Rc<dyn Fn(bool)>>,
+    checked: bool,
+    enabled: bool,
+    thumb_content: Option<Rc<dyn Fn()>>,
+    thumb_shape: Arc<dyn Shape>,
+    track_shape: Arc<dyn Shape>,
+    thumb_color: Color,
+    icon_color: Color,
+    track_color: Color,
+    border_color: Color,
+    interaction_source: Option<MutableInteractionSource>,
+) {
     let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
 
     // TODO (Compose's): Add Swipeable modifier b/223797571
@@ -54,39 +90,18 @@ pub fn Switch(
         None => Modifier,
     };
 
-    SwitchImpl(
-        modifier
-            .then(toggleable_modifier)
-            .wrap_content_size(Alignment::Center)
-            .required_size_wh(SwitchWidth, SwitchHeight),
-        checked,
-        enabled,
-        colors,
-        thumb_content,
-        interaction_source.as_interaction_source(),
-        SwitchTokens::HandleShape.value(),
-    );
-}
-
-/// The track and the thumb (Compose's private `SwitchImpl`).
-#[kompozable]
-fn SwitchImpl(
-    modifier: Modifier,
-    checked: bool,
-    enabled: bool,
-    colors: SwitchColors,
-    thumb_content: Option<Rc<dyn Fn()>>,
-    interaction_source: InteractionSource,
-    thumb_shape: Arc<dyn kompoz_graphics::Shape>,
-) {
-    let track_color = colors.track_color(enabled, checked);
-    let resolved_thumb_color = colors.thumb_color(enabled, checked);
-    let track_shape = SwitchTokens::TrackShape.value();
+    let use_inset_ring = is_inset_focus_ring();
+    let focus_ring_modifier = inset_focus_ring(&interaction_source, track_shape.clone());
+    let interaction_source = interaction_source.as_interaction_source();
 
     Box(
         modifier = modifier
-            .border(TrackOutlineWidth, colors.border_color(enabled, checked), track_shape.clone())
-            .background(track_color, track_shape),
+            .then(toggleable_modifier)
+            .wrap_content_size(Alignment::Center)
+            .required_size_wh(SwitchWidth, SwitchHeight)
+            .border(TrackOutlineWidth, border_color, track_shape.clone())
+            .background(track_color, track_shape)
+            .then(focus_ring_modifier),
         content = move || {
             Box(
                 modifier = Modifier
@@ -99,13 +114,16 @@ fn SwitchImpl(
                     })
                     .indication(
                         interaction_source.clone(),
-                        Some(ripple(bounded = false, radius = SwitchTokens::StateLayerSize / 2.0)),
+                        Some(named_args!(ripple(
+                            bounded = false,
+                            radius = SwitchTokens::StateLayerSize / 2.0,
+                            enable_focus_indication = !use_inset_ring,
+                        ))),
                     )
-                    .background(resolved_thumb_color, thumb_shape.clone()),
+                    .background(thumb_color, thumb_shape.clone()),
                 content_alignment = Alignment::Center,
                 content = move || {
                     if let Some(thumb_content) = thumb_content.clone() {
-                        let icon_color = colors.icon_color(enabled, checked);
                         KompozitionLocalProvider(&[LocalContentColor.provides(icon_color)], move || thumb_content());
                     }
                 },

@@ -283,11 +283,7 @@ impl PullToRefreshCore {
         if self.is_refreshing.get() {
             return 0.0; // Already refreshing, do nothing
         }
-        // Trigger refresh
-        if self.adjusted_distance_pulled() > self.threshold_px() as f32 {
-            let on_refresh = self.on_refresh.borrow().clone();
-            on_refresh();
-        }
+        let refresh_triggered = self.adjusted_distance_pulled() > self.threshold_px() as f32;
 
         let consumed = if self.distance_pulled.get() == 0.0 {
             // We are flinging without having dragged the pull refresh (for example a fling inside a list) - don't
@@ -302,7 +298,21 @@ impl PullToRefreshCore {
             velocity
         };
 
-        self.animate_to_hidden().await;
+        if refresh_triggered {
+            let on_refresh = self.on_refresh.borrow().clone();
+            on_refresh();
+
+            // Wait a frame so an isRefreshing update made synchronously by onRefresh() is applied before deciding
+            // where the indicator goes. If it became true, update() animates to the threshold and
+            // animateToHidden() must not be started alongside it: whether animateToThreshold() interrupts an
+            // in-flight animateToHidden() is up to the PullToRefreshState implementation, and custom ones need not
+            // do so. If it stayed false, there is no refresh to show and the indicator is hidden below.
+            kompoz_coroutines::with_frame_nanos(|_| {}).await;
+        }
+
+        if !self.is_refreshing.get() {
+            self.animate_to_hidden().await;
+        }
 
         self.distance_pulled.set(0.0);
 
@@ -614,11 +624,24 @@ impl PullToRefreshDefaults {
                                 // The LoadingIndicator will rotate and morph for a coerced progress value of 0 to 1.
                                 // When the state's distanceFraction is above one, we rotate the entire component we
                                 // have a continuous rotation until the refreshing flag is true.
-                                let (s, d) = (progress_state.clone(), progress_state.clone());
+                                let (s, d, sem) =
+                                    (progress_state.clone(), progress_state.clone(), progress_state.clone());
                                 ContainedLoadingIndicator(
                                     // TODO Set the LoadingIndicator colors
                                     progress = move || s.distance_fraction(),
+                                    // (1.6: the pull's progress as the indicator's only semantics, none until
+                                    // it is pulled, and nothing drawn until then)
                                     modifier = Modifier
+                                        .clear_and_set_semantics(move |c| {
+                                            let progress = sem.distance_fraction();
+                                            if progress > 0.0 {
+                                                c.set_progress_bar_range_info(ProgressBarRangeInfo::new(
+                                                    progress.clamp(0.0, 1.0),
+                                                    0.0..=1.0,
+                                                    0,
+                                                ));
+                                            }
+                                        })
                                         .required_size_wh(LoaderIndicatorWidth, LoaderIndicatorHeight)
                                         .draw_with_content(move |c| {
                                             let progress = d.distance_fraction();
@@ -627,7 +650,7 @@ impl PullToRefreshDefaults {
                                                 // would be more noticeable on some LoadingIndicator shapes.
                                                 let center = c.center();
                                                 c.rotate_with(-(progress - 1.0) * 180.0, center, |c| c.draw_content());
-                                            } else {
+                                            } else if progress > 0.0 {
                                                 c.draw_content();
                                             }
                                         }),

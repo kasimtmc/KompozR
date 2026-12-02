@@ -1,5 +1,5 @@
-//! A three-pane scaffold's state, as Compose's adaptive-layout ThreePaneScaffoldState.kt (1.2.0): the value it is
-//! at and going to, and how far ([`ThreePaneScaffoldState`]); the one an app moves itself
+//! A three-pane scaffold's state, as Compose's adaptive-layout ThreePaneScaffoldState.kt (1.4.0-alpha03): the value it
+//! is at and going to, and how far ([`ThreePaneScaffoldState`]); the one an app moves itself
 //! ([`MutableThreePaneScaffoldState`]: snap, seek, animate — predictive back's seeking too).
 
 use super::three_pane_scaffold_value::ThreePaneScaffoldValue;

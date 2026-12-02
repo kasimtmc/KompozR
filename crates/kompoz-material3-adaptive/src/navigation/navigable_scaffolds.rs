@@ -1,6 +1,7 @@
 //! The scaffolds driven by a navigator with back handling, as Compose's adaptive-navigation
-//! AndroidThreePaneScaffold.android.kt and ThreePaneScaffoldPredictiveBackHandler.android.kt (1.2.0):
-//! [`NavigableListDetailPaneScaffold`], [`NavigableSupportingPaneScaffold`], [`ThreePaneScaffoldPredictiveBackHandler`].
+//! AndroidThreePaneScaffold.android.kt and ThreePaneScaffoldPredictiveBackHandler.android.kt (1.4.0-alpha03):
+//! [`NavigableListDetailPaneScaffold`], [`NavigableSupportingPaneScaffold`],
+//! [`ThreePaneScaffoldPredictiveBackHandler`].
 //!
 //! Compose has them in androidMain only (Compose for desktop 1.2.0 has neither: its desktop has no back events);
 //! KompozR's desktop has back (Escape, the back mouse button, a predictive gesture where the platform gives one:

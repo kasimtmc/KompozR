@@ -18,8 +18,10 @@ pub(crate) mod draggable_anchors;
 pub(crate) mod elevation;
 pub(crate) mod float_producer;
 pub(crate) mod icons;
+pub(crate) mod interaction_tracker;
 pub(crate) mod interactions; // (WP1b: toggle_split)
 pub(crate) mod internal_mutator_mutex;
+pub(crate) mod keyboard_util;
 pub(crate) mod kotlinx_datetime_calendar_model;
 pub(crate) mod l10n;
 pub(crate) mod layout_util;
@@ -27,6 +29,7 @@ pub(crate) mod linear_wavy_progress_modifiers;
 pub(crate) mod mapped_interaction_source;
 pub(crate) mod menu_position;
 pub(crate) mod mutable_window_insets;
+pub(crate) mod node_transition;
 pub(crate) mod platform_date_format;
 pub(crate) mod platform_optimized_cancellation_exception;
 pub(crate) mod provide_content_color_text_style;

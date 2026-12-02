@@ -869,15 +869,33 @@ fn buttons_animate_composing_around_them_only_as_they_turn() {
                 );
                 // (WP1b: group)
                 let h = h.clone();
-                ButtonGroupWithoutOverflowIndicator(
+                // (1.6: the buttons as custom items)
+                ButtonGroup(
+                    overflow_indicator = |m: &ButtonGroupMenuState| ButtonGroupDefaults.OverflowIndicator(m),
                     content = move |group: &ButtonGroupScope| {
-                        let other = remember(MutableInteractionSource::new);
-                        Button(|| {}, modifier = group.animate_width(Modifier, &other), content = || Text("Önceki"));
-                        Button(
-                            || {},
-                            modifier = group.animate_width(Modifier, &h).test_tag("tutulan"),
-                            interaction_source = Some(h.clone()),
-                            content = || Text("Oynat"),
+                        let scope = group.clone();
+                        group.custom_item(
+                            move || {
+                                let other = remember(MutableInteractionSource::new);
+                                Button(
+                                    || {},
+                                    modifier = scope.animate_width(Modifier, &other),
+                                    content = || Text("Önceki"),
+                                );
+                            },
+                            |_| {},
+                        );
+                        let (scope, h) = (group.clone(), h.clone());
+                        group.custom_item(
+                            move || {
+                                Button(
+                                    || {},
+                                    modifier = scope.animate_width(Modifier, &h).test_tag("tutulan"),
+                                    interaction_source = Some(h.clone()),
+                                    content = || Text("Oynat"),
+                                );
+                            },
+                            |_| {},
                         );
                     },
                 );

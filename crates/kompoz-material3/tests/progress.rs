@@ -1,4 +1,4 @@
-//! Material's progress indicators as Compose's material3 1.5 has them: LinearProgressIndicator and
+//! Material's progress indicators as Compose's material3 1.6 has them: LinearProgressIndicator and
 //! CircularProgressIndicator (a progress read as they draw, their endless forms, the deprecated value forms),
 //! Expressive's wavy ones, ProgressIndicatorDefaults and WavyProgressIndicatorDefaults — how they draw (gaps to
 //! their tracks, stop indicators, caps, right to left), how they animate (and what they ask for meanwhile), what
@@ -54,6 +54,10 @@ tests!(
     wavy_progress_indicator_defaults_as_compose,
     wavy_indicators_skip_transparent_parts_and_take_their_strokes,
     progress_indicators_semantics_bounds_and_ranges,
+    a_wavy_linear_indicator_hands_off_from_indeterminate_to_its_progress,
+    a_wavy_linear_indicator_unknown_again_while_its_lines_leave_goes_on,
+    a_wavy_circular_indicator_turns_back_to_its_progress_once_known,
+    wavy_indicators_hand_off_under_the_rules_policy,
 );
 
 fn near(a: f32, b: f32, tolerance: f32) -> bool {
@@ -614,7 +618,7 @@ fn a_wavy_wave_rising_composes_nothing_around_it() {
 // ---- Compose's behaviour ------------------------------------------------------------------------------------------
 
 fn determinate_progress_is_kept_between_0_and_1() {
-    // Compose's: the progress coerced into 0..1 as it draws and as it is told; NaN told as 0 (the range would throw).
+    // Compose's: the progress coerced into 0..1 as it draws and as it is told.
     let value = mutable_state_of(1.5f32);
     let v = value.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -649,10 +653,17 @@ fn determinate_progress_is_kept_between_0_and_1() {
     for tag in all {
         assert_eq!(range(&rule, tag), Some(ProgressBarRangeInfo::new(0.0, 0.0..=1.0, 0)), "{tag}");
     }
-    value.set(f32::NAN);
-    rule.wait_for_idle();
-    for tag in all {
-        assert_eq!(range(&rule, tag), Some(ProgressBarRangeInfo::new(0.0, 0.0..=1.0, 0)), "{tag}");
+    // NaN: the plain ones tell 0 (the range would throw), an infinity kept in the range; the wavy ones (1.6) are
+    // indeterminate while their progress is not finite.
+    for (unknown, plain) in [(f32::NAN, 0.0), (f32::INFINITY, 1.0)] {
+        value.set(unknown);
+        rule.wait_for_idle();
+        for tag in ["çizgi", "halka"] {
+            assert_eq!(range(&rule, tag), Some(ProgressBarRangeInfo::new(plain, 0.0..=1.0, 0)), "{tag}");
+        }
+        for tag in ["dalga", "dalgalı halka"] {
+            assert_eq!(range(&rule, tag), Some(ProgressBarRangeInfo::Indeterminate), "{tag}");
+        }
     }
 }
 
@@ -958,8 +969,8 @@ fn wavy_indicators_skip_transparent_parts_and_take_their_strokes() {
 
 fn progress_indicators_semantics_bounds_and_ranges() {
     // Compose's: the linear ones' semantics 10 dp taller at the top and the bottom (a screen reader's minimum), their
-    // layouts as they were; the circular ones' their own size; the indeterminate circular wavy one tells it from a
-    // spacer of its own over the drawing (b/347736702).
+    // layouts as they were; the circular ones' their own size; the indeterminate circular wavy one tells it from its
+    // box (1.6: 1.5 had a spacer of its own over the drawing for b/347736702).
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(
             content = || {
@@ -978,9 +989,185 @@ fn progress_indicators_semantics_bounds_and_ranges() {
     assert_eq!(range(&rule, "dalga"), Some(ProgressBarRangeInfo::new(0.5, 0.0..=1.0, 0)));
     assert_eq!(range(&rule, "belirsiz dalga"), Some(ProgressBarRangeInfo::Indeterminate));
     assert_eq!(range(&rule, "halka"), Some(ProgressBarRangeInfo::new(0.5, 0.0..=1.0, 0)));
-    // (the Box tagged, its second spacer telling)
-    let spacers = rule.on_node_with_tag("belirsiz halka").on_children().fetch_semantics_nodes();
-    let ranges: Vec<_> =
-        spacers.iter().filter_map(|n| n.config().get(SemanticsProperties::ProgressBarRangeInfo)).collect();
-    assert_eq!(ranges, [ProgressBarRangeInfo::Indeterminate]);
+    // (the Box tagged and telling, its drawing spacer no node of its own)
+    assert_eq!(range(&rule, "belirsiz halka"), Some(ProgressBarRangeInfo::Indeterminate));
+    assert!(rule.on_node_with_tag("belirsiz halka").on_children().fetch_semantics_nodes().is_empty());
+    assert!(same_rect(bounds("belirsiz halka"), rect(0.0, 72.0, 48.0, 48.0), 0.01), "{:?}", bounds("belirsiz halka"));
+}
+
+// ---- 1.6: indeterminate while the progress is unknown -----------------------------------------------------------
+
+/// The visible paths of `color` above `below` (the linear indicator's band), as drawn.
+fn visible_lines(c: &RecordingCanvas, color: Color, below: f32) -> Vec<Rect> {
+    (0..c.paths.len())
+        .filter(|&i| c.path_colors[i] == color && c.paths[i].top < below && !drawn_contours(c, i).is_empty())
+        .map(|i| drawn(c, i))
+        .collect()
+}
+
+fn a_wavy_linear_indicator_hands_off_from_indeterminate_to_its_progress() {
+    // 1.6: a progress that isn't finite draws the indeterminate lines (the amplitude function given NaN: the most,
+    // waving; no stop indicator), told as indeterminate. Known, the lines finish leaving the track, then the
+    // progress and the stop indicator grow from nothing to theirs (500 ms, linear).
+    let progress = mutable_state_of(f32::NAN);
+    let asked = Rc::new(RefCell::new(Vec::<f32>::new()));
+    let (p, a) = (progress.clone(), asked.clone());
+    let rule = rule_with_animations(kompozable_lambda!(move || {
+        let (p, a) = (p.clone(), a.clone());
+        let amplitude = remember(move || -> AmplitudeFunction {
+            Rc::new(move |progress: f32| {
+                a.borrow_mut().push(progress);
+                WavyProgressIndicatorDefaults::indicator_amplitude()(progress)
+            })
+        });
+        LinearWavyProgressIndicator(
+            progress = move || p.get(),
+            modifier = Modifier.width(200.dp()).test_tag("dalga"),
+            amplitude = amplitude,
+        );
+    }));
+    let primary = light_color_scheme().primary;
+    assert_eq!(range(&rule, "dalga"), Some(ProgressBarRangeInfo::Indeterminate));
+    let mut two_lines = 0;
+    for _ in 0..60 {
+        rule.advance_frame();
+        let c = rule.draw();
+        assert!(c.rects.is_empty()); // no stop indicator
+        let lines = visible_lines(&c, primary, 10.0);
+        two_lines += (lines.len() == 2) as i32;
+        for l in lines.iter().filter(|l| l.width() > 40.0) {
+            assert!(l.height() > 5.5, "{l:?}"); // waving
+        }
+    }
+    assert!(two_lines > 5, "{two_lines}");
+    assert!(!asked.borrow().is_empty() && asked.borrow().iter().all(|p| p.is_nan()), "{:?}", asked.borrow());
+
+    progress.set(0.5);
+    rule.advance_frame();
+    assert_eq!(range(&rule, "dalga"), Some(ProgressBarRangeInfo::new(0.5, 0.0..=1.0, 0)));
+    // (each frame: the stop's width, the progress's right end, the lines)
+    let mut frames = Vec::new();
+    for _ in 0..150 {
+        rule.advance_frame();
+        let c = rule.draw();
+        let lines = visible_lines(&c, primary, 10.0);
+        let right = lines.iter().map(|l| l.right).fold(0.0f32, f32::max);
+        frames.push((c.rects.first().map_or(0.0, |r| r.width()), right, lines.len()));
+    }
+    let handoff = frames.iter().position(|f| f.0 > 0.0).expect("the stop indicator grows back");
+    assert!(handoff > 0, "{frames:?}"); // the lines leave first
+    let growing = &frames[handoff..];
+    assert!(growing.windows(2).all(|w| w[1].0 >= w[0].0 - 0.001 && w[1].1 >= w[0].1 - 0.5), "{growing:?}");
+    assert!(growing.iter().any(|f| f.0 < 3.5 && f.1 < 90.0), "{growing:?}"); // from small
+    let last = frames.last().unwrap();
+    assert!(near(last.0, 4.0, 0.001) && near(last.1, 100.0, 0.5) && last.2 == 1, "{last:?}");
+    let c = rule.draw();
+    assert!(same_rect(c.rects[0], rect(196.0, 3.0, 4.0, 4.0), 0.01));
+    assert_eq!(asked.borrow().last(), Some(&0.5)); // the amplitude of the progress again
+
+    // Unknown again: the lines again.
+    progress.set(f32::NAN);
+    for _ in 0..20 {
+        rule.advance_frame();
+    }
+    assert!(rule.draw().rects.is_empty());
+    assert_eq!(range(&rule, "dalga"), Some(ProgressBarRangeInfo::Indeterminate));
+}
+
+fn a_wavy_linear_indicator_unknown_again_while_its_lines_leave_goes_on() {
+    // The progress unknown again while the lines leave the track: the cycle goes on, no handoff.
+    let progress = mutable_state_of(f32::NAN);
+    let p = progress.clone();
+    let rule = rule_with_animations(kompozable_lambda!(move || {
+        let p = p.clone();
+        LinearWavyProgressIndicator(progress = move || p.get(), modifier = Modifier.width(200.dp()));
+    }));
+    let primary = light_color_scheme().primary;
+    for _ in 0..30 {
+        rule.advance_frame();
+    }
+    progress.set(0.5);
+    rule.advance_frame();
+    let _ = rule.draw();
+    rule.advance_frame();
+    progress.set(f32::NAN);
+    // (the cycle's lines: none between a round's last line leaving and the next coming in)
+    let mut two_lines = 0;
+    for _ in 0..150 {
+        rule.advance_frame();
+        let c = rule.draw();
+        assert!(c.rects.is_empty());
+        two_lines += (visible_lines(&c, primary, 10.0).len() == 2) as i32;
+    }
+    assert!(two_lines > 5, "{two_lines}");
+}
+
+fn a_wavy_circular_indicator_turns_back_to_its_progress_once_known() {
+    // 1.6: unknown, the arc grows and shrinks as it turns; known, it turns on to 12 o'clock (300 to 600 ms, the
+    // emphasized decelerating curve) while its sweep goes to the progress, then draws unturned.
+    let progress = mutable_state_of(f32::NAN);
+    let p = progress.clone();
+    let rule = rule_with_animations(kompozable_lambda!(move || {
+        let p = p.clone();
+        CircularWavyProgressIndicator(progress = move || p.get(), modifier = Modifier.test_tag("halka"));
+    }));
+    let primary = light_color_scheme().primary;
+    let turned = |c: &RecordingCanvas| c.transforms.iter().any(|m| rotation_of(m).abs() > 0.01);
+    assert_eq!(range(&rule, "halka"), Some(ProgressBarRangeInfo::Indeterminate));
+    let mut turns = std::collections::BTreeSet::new();
+    for _ in 0..30 {
+        rule.advance_frame();
+        let c = rule.draw();
+        assert!(turned(&c) && !visible_lines(&c, primary, 48.0).is_empty());
+        turns.insert((rotation_of(c.transforms.last().unwrap()) * 10.0).round() as i32);
+    }
+    assert!(turns.len() > 10, "{turns:?}"); // turning
+
+    progress.set(0.25);
+    rule.advance_frame();
+    assert_eq!(range(&rule, "halka"), Some(ProgressBarRangeInfo::new(0.25, 0.0..=1.0, 0)));
+    let mut turning_frames = 0;
+    for _ in 0..60 {
+        rule.advance_frame();
+        turning_frames += turned(&rule.draw()) as i32;
+    }
+    // (handed off within 600 ms and a frame or two)
+    assert!(turning_frames > 10 && turning_frames <= 40, "{turning_frames}");
+    let c = rule.draw();
+    assert!(!turned(&c));
+    // The progress from 12 o'clock to 3 o'clock: the top right quarter.
+    let quarter = visible_lines(&c, primary, 48.0);
+    assert_eq!(quarter.len(), 1);
+    let q = quarter[0];
+    // (at full amplitude the ring is a star: 3 o'clock is short of its points' reach)
+    assert!(q.left > 22.0 && q.right > 42.0 && q.top < 4.0 && q.bottom < 30.0, "{q:?}");
+}
+
+fn wavy_indicators_hand_off_under_the_rules_policy() {
+    // The test rule's policy stops infinite animations while its clock advances on its own: unknown, the
+    // indicators wait for idle; known, they hand off to the progress all the same.
+    let progress = mutable_state_of(f32::NAN);
+    let p = progress.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (p1, p2) = (p.clone(), p.clone());
+        Column(
+            content = move || {
+                let (p1, p2) = (p1.clone(), p2.clone());
+                LinearWavyProgressIndicator(progress = move || p1.get(), modifier = Modifier.width(200.dp()));
+                CircularWavyProgressIndicator(progress = move || p2.get());
+            },
+        );
+    }));
+    let c = rule.draw();
+    assert!(c.rects.is_empty());
+    progress.set(0.5);
+    rule.wait_for_idle();
+    let c = rule.draw();
+    assert!(c.rects.len() == 1 && same_rect(c.rects[0], rect(196.0, 3.0, 4.0, 4.0), 0.01), "{:?}", c.rects);
+    assert!(c.transforms.iter().all(|m| rotation_of(m).abs() < 0.01));
+    let primary = light_color_scheme().primary;
+    let line = visible_lines(&c, primary, 10.0);
+    assert!(line.len() == 1 && near(line[0].right, 100.0, 0.5), "{line:?}");
+    let half: Vec<Rect> = visible_lines(&c, primary, 1000.0).into_iter().filter(|r| r.top > 9.0).collect();
+    assert!(half.len() == 1 && half[0].left > 22.0 && half[0].right > 44.6, "{half:?}"); // the right half
 }

@@ -1,8 +1,8 @@
-//! KompozR's Material 3 adaptive layouts, as Jetpack Compose's `androidx.compose.material3.adaptive` 1.2.0
+//! KompozR's Material 3 adaptive layouts, as Jetpack Compose's `androidx.compose.material3.adaptive` 1.4.0-alpha03
 //! (Compose for desktop's actuals where the platforms differ) and androidx.window's window-core 1.5.0:
 //!
 //! - the window: its size class ([`WindowSizeClass`], in [`window_core`]) and posture ([`Posture`]),
-//!   [`current_window_adaptive_info`];
+//!   [`current_window_adaptive_info_v2`];
 //! - [`layout`] (Compose's `adaptive-layout`): the three-pane scaffolds ([`ListDetailPaneScaffold`],
 //!   [`SupportingPaneScaffold`], [`ThreePaneScaffold`]), what they lay out by ([`PaneScaffoldDirective`],
 //!   [`ThreePaneScaffoldValue`], [`calculate_pane_scaffold_directive`]), their panes ([`AnimatedPane`]) and motion,
@@ -21,6 +21,7 @@ mod window_adaptive_info;
 pub mod window_core;
 
 pub use posture::{HingeInfo, Posture, PostureHingeBounds};
+#[allow(deprecated)]
 pub use window_adaptive_info::{
     WindowAdaptiveInfo, current_window_adaptive_info, current_window_adaptive_info_v2, current_window_dp_size,
     current_window_size,
@@ -37,6 +38,7 @@ pub mod prelude {
     #[allow(deprecated)]
     pub use crate::window_core::{WindowHeightSizeClass, WindowWidthSizeClass};
     pub use crate::window_core::{WindowSizeClass, WindowSizeClassSelectors};
+    #[allow(deprecated)]
     pub use crate::{
         HingeInfo, Posture, PostureHingeBounds, WindowAdaptiveInfo, current_window_adaptive_info,
         current_window_adaptive_info_v2, current_window_dp_size, current_window_size,

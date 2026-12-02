@@ -1,40 +1,46 @@
-//! The drawing of the circular wavy progress indicators, as Compose's internal CircularWavyProgressModifiers.kt:
-//! the modifiers ([`CircularWavyProgressModifiers`]) whose nodes draw a ring whose progress part waves (a star of
-//! rounded points as many as the circle holds wavelengths, morphed from a circle by the amplitude) and turns along
-//! at its speed, its track the rest of a plain ring; the amplitude animated as it changes; an endless one turning
-//! and growing and shrinking as Compose's indeterminate circular indicator; the paths cached and cut with a
-//! [`PathMeasure`].
+//! The drawing of the circular wavy progress indicators, as Compose's internal CircularWavyProgressModifiers.kt
+//! (material3 1.6): the modifier ([`CircularWavyProgressModifiers`]) whose node draws a ring whose progress part
+//! waves (a star of rounded points as many as the circle holds wavelengths, morphed from a circle by the amplitude)
+//! and turns along at its speed, its track the rest of a plain ring; the amplitude animated as it changes; while the
+//! progress is not finite, an arc turning and growing and shrinking as Compose's indeterminate circular indicator,
+//! run by the node's own clock (turning back to 12 o'clock as it hands off to the progress once it is known); the
+//! paths cached and cut with a [`PathMeasure`].
 
-use crate::internal::linear_wavy_progress_modifiers::{fast_round_to_int, on_frame};
+use crate::internal::linear_wavy_progress_modifiers::{fast_round_to_int, on_frame_of};
 use crate::progress_indicator::{
-    CircularAdditionalRotationDegreesTarget, CircularGlobalRotationDegreesTarget, CircularIndeterminateMaxProgress,
-    CircularIndeterminateMinProgress, circular_indeterminate_global_rotation_animation_spec,
-    circular_indeterminate_progress_animation_spec, circular_indeterminate_rotation_animation_spec, fast_coerce_in,
+    CircularAdditionalRotationDegreesTarget, CircularAnimationProgressDuration, CircularGlobalRotationDegreesTarget,
+    CircularIndeterminateMinProgress, circular_indeterminate_progress_animation_spec,
+    circular_indeterminate_rotation_animation_spec, fast_coerce_in,
 };
-use crate::wavy_progress_indicator::{DecreasingAmplitudeAnimationSpec, IncreasingAmplitudeAnimationSpec};
+use crate::tokens::MotionTokens;
+use crate::wavy_progress_indicator::{
+    DecreasingAmplitudeAnimationSpec, IncreasingAmplitudeAnimationSpec, animate_indeterminate_cycle,
+};
 use kompoz_animation::{
-    Animatable, AnimationSpec, AnimationVector1D, InfiniteRepeatableSpec, LinearEasing, RepeatMode, StartOffset,
-    TweenSpec, tween,
+    Animatable, AnimationScope, AnimationSpec, AnimationVector1D, InfiniteRepeatableSpec, LinearEasing, RepeatMode,
+    StartOffset, TweenSpec, VectorConverter, VectorizedAnimationSpec, float_animation_state, tween,
 };
 use kompoz_coroutines::Job;
 use kompoz_graphics::material_shapes::{CornerRounding, Morph, RoundedPolygon};
-use kompoz_graphics::{Color, Dp, DrawStyle, Matrix, Offset, Path, PathMeasure, Size, Stroke, StrokeCap};
+use kompoz_graphics::{Color, Dp, DrawStyle, Matrix, Offset, Path, PathMeasure, Size, Stroke, StrokeCap, lerp};
 use kompoz_runtime::{MutableState, mutable_float_state_of, mutable_int_state_of, named_args};
-use kompoz_ui::draw::{CacheDrawModifierNode, CacheDrawScope, DrawScope};
+use kompoz_ui::draw::{CacheDrawModifierNode, CacheDrawScope, DrawResult, DrawScope};
 use kompoz_ui::modifier::DelegatedNode;
 use kompoz_ui::{Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle, node_capabilities};
 use std::cell::{Cell, RefCell};
 use std::f64::consts::PI;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
-/// The circular wavy progress modifiers (Compose's internal `Modifier.circularWavyProgressIndicator` overloads).
+/// The circular wavy progress modifier (Compose's internal `Modifier.circularWavyProgressIndicator`). Semantics are
+/// left to the caller.
 #[allow(clippy::too_many_arguments)]
 pub(crate) trait CircularWavyProgressModifiers {
-    /// Draws a determinate circular wavy progress indicator (Compose's `circularWavyProgressIndicator(progress,
-    /// …)`): from 12 o'clock clockwise `progress()` of the ring in `color` (`stroke`), waving by
-    /// `amplitude(progress)` (0..1) with about `wavelength` long waves moving `wave_speed` a second; the rest of a
-    /// plain ring in `track_color` (`track_stroke`) `gap_size` away.
+    /// Draws a circular wavy progress indicator (Compose's `circularWavyProgressIndicator`): from 12 o'clock
+    /// clockwise `progress()` of the ring (kept in 0..1) in `color` (`stroke`), waving by `amplitude(progress)`
+    /// (0..1) with about `wavelength` long waves moving `wave_speed` a second; the rest of a plain ring in
+    /// `track_color` (`track_stroke`) `gap_size` away. While `progress()` is not finite, an indeterminate arc,
+    /// `amplitude` given NaN.
     fn circular_wavy_progress_indicator(
         self,
         progress: Rc<dyn Fn() -> f32>,
@@ -44,20 +50,6 @@ pub(crate) trait CircularWavyProgressModifiers {
         track_stroke: Stroke,
         gap_size: Dp,
         amplitude: Rc<dyn Fn(f32) -> f32>,
-        wavelength: Dp,
-        wave_speed: Dp,
-    ) -> Modifier;
-
-    /// Draws an indeterminate circular wavy progress indicator (Compose's `circularWavyProgressIndicator(color,
-    /// …, amplitude: Float, …)`): an arc growing and shrinking as it turns, waving by `amplitude` (0..1).
-    fn indeterminate_circular_wavy_progress_indicator(
-        self,
-        color: Color,
-        track_color: Color,
-        stroke: Stroke,
-        track_stroke: Stroke,
-        gap_size: Dp,
-        amplitude: f32,
         wavelength: Dp,
         wave_speed: Dp,
     ) -> Modifier;
@@ -76,74 +68,56 @@ impl CircularWavyProgressModifiers for Modifier {
         wavelength: Dp,
         wave_speed: Dp,
     ) -> Modifier {
-        self.then(Modifier::element(DeterminateCircularWavyProgressElement {
+        self.then(Modifier::element(CircularWavyProgressElement {
             progress,
+            color,
+            track_color,
+            stroke,
+            track_stroke,
+            gap_size,
             amplitude,
-            base: BaseCircularWavyProgressElement {
-                color,
-                track_color,
-                stroke,
-                track_stroke,
-                gap_size,
-                wavelength,
-                wave_speed,
-            },
-        }))
-    }
-
-    fn indeterminate_circular_wavy_progress_indicator(
-        self,
-        color: Color,
-        track_color: Color,
-        stroke: Stroke,
-        track_stroke: Stroke,
-        gap_size: Dp,
-        amplitude: f32,
-        wavelength: Dp,
-        wave_speed: Dp,
-    ) -> Modifier {
-        self.then(Modifier::element(IndeterminateCircularWavyProgressElement {
-            amplitude,
-            base: BaseCircularWavyProgressElement {
-                color,
-                track_color,
-                stroke,
-                track_stroke,
-                gap_size,
-                wavelength,
-                wave_speed,
-            },
+            wavelength,
+            wave_speed,
         }))
     }
 }
 
-// ---- The base element and node -----------------------------------------------------------------------------------
+// ---- The element ------------------------------------------------------------------------------------------------
 
-/// What both elements hold (Compose's abstract `BaseCircularWavyProgressElement`): equal by these.
-#[derive(Clone, PartialEq)]
-struct BaseCircularWavyProgressElement {
+/// Compose's private `CircularWavyProgressElement`: equal by its parameters, the lambdas by identity.
+struct CircularWavyProgressElement {
+    progress: Rc<dyn Fn() -> f32>,
     color: Color,
     track_color: Color,
     stroke: Stroke,
     track_stroke: Stroke,
     gap_size: Dp,
+    amplitude: Rc<dyn Fn(f32) -> f32>,
     wavelength: Dp,
     wave_speed: Dp,
 }
 
-impl BaseCircularWavyProgressElement {
-    fn update(&self, node: &Rc<BaseCircularWavyProgressNode>) {
-        node.set_color(self.color);
-        node.set_track_color(self.track_color);
-        node.set_stroke(self.stroke.clone());
-        node.set_track_stroke(self.track_stroke.clone());
-        node.set_gap_size(self.gap_size);
-        node.set_wavelength(self.wavelength);
-        node.set_wave_speed(self.wave_speed);
+impl PartialEq for CircularWavyProgressElement {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.progress, &other.progress)
+            && Rc::ptr_eq(&self.amplitude, &other.amplitude)
+            && self.color == other.color
+            && self.track_color == other.track_color
+            && self.stroke == other.stroke
+            && self.track_stroke == other.track_stroke
+            && self.gap_size == other.gap_size
+            && self.wavelength == other.wavelength
+            && self.wave_speed == other.wave_speed
     }
+}
 
-    fn create_base(&self, kind: WaveKind) -> Rc<BaseCircularWavyProgressNode> {
-        Rc::new(BaseCircularWavyProgressNode {
+impl ModifierNodeElement for CircularWavyProgressElement {
+    type Node = CircularWavyProgressNode;
+
+    fn create(&self) -> CircularWavyProgressNode {
+        CircularWavyProgressNode(Rc::new(CircularWavyProgress {
+            progress: RefCell::new(self.progress.clone()),
+            amplitude: RefCell::new(self.amplitude.clone()),
             color: Cell::new(self.color),
             track_color: Cell::new(self.track_color),
             stroke: RefCell::new(self.stroke.clone()),
@@ -151,31 +125,66 @@ impl BaseCircularWavyProgressElement {
             gap_size: Cell::new(self.gap_size),
             wavelength: Cell::new(self.wavelength),
             wave_speed: Cell::new(self.wave_speed),
+            indeterminate: Cell::new(false),
+            indeterminate_job: RefCell::new(None),
+            cycle_play_time_millis: Cell::new(0.0),
+            handoff_start_sweep: Cell::new(0.0),
+            handoff_start_rotation: Cell::new(0.0),
+            handoff_fraction: Cell::new(1.0),
             circular_shapes: RefCell::new(CircularShapes::new()),
             progress_drawing_cache: RefCell::new(CircularProgressDrawingCache::new()),
+            additional_rotation: circular_indeterminate_rotation_animation_spec().vectorize(&f32::VectorConverter),
+            sweep: circular_indeterminate_progress_animation_spec().vectorize(&f32::VectorConverter),
+            amplitude_state: mutable_float_state_of(0.0),
+            amplitude_animatable: RefCell::new(None),
+            amplitude_animation_job: RefCell::new(None),
+            current_target_amplitude: Cell::new(-1.0),
             wave_offset_state: mutable_float_state_of(0.0),
             offset_animatable: RefCell::new(None),
             offset_animation_job: RefCell::new(None),
             vertex_count_for_current_animation: Cell::new(-1),
-            kind,
             handle: RefCell::new(None),
             cache_draw_node: RefCell::new(None),
-        })
+        }))
+    }
+
+    fn update(&self, node: &mut CircularWavyProgressNode) {
+        let node = &node.0;
+        node.set_color(self.color);
+        node.set_track_color(self.track_color);
+        node.set_stroke(self.stroke.clone());
+        node.set_track_stroke(self.track_stroke.clone());
+        node.set_gap_size(self.gap_size);
+        node.set_wavelength(self.wavelength);
+        node.set_wave_speed(self.wave_speed);
+        let changed = !Rc::ptr_eq(&node.progress.borrow(), &self.progress)
+            || !Rc::ptr_eq(&node.amplitude.borrow(), &self.amplitude);
+        if changed {
+            *node.progress.borrow_mut() = self.progress.clone();
+            *node.amplitude.borrow_mut() = self.amplitude.clone();
+            node.invalidate_draw_cache();
+        }
+    }
+
+    fn name(&self) -> &'static str {
+        "circularWavyProgressIndicator"
     }
 }
 
-/// How a node tells whether it draws a wave (Compose's abstract `isDrawingWave`): the determinate node by its
-/// animated amplitude, the indeterminate one by its amplitude.
-enum WaveKind {
-    Determinate { amplitude_state: MutableState<f32> },
-    Indeterminate { amplitude: Cell<f32> },
-}
+// ---- The node ---------------------------------------------------------------------------------------------------
 
-/// What both nodes share with their draw caches (Compose's abstract `BaseCircularWavyProgressNode`, a
-/// DelegatingNode): its parameters (a change of color drawn again, of a size the cache built again, of the wave
-/// the offset animation started again), the shapes, the drawing cache, the wave offset animation. Its draw cache
-/// node is delegated to as it is first attached (a node has its context then).
-struct BaseCircularWavyProgressNode {
+/// Compose's private `CircularWavyProgressNode` (a DelegatingNode): what it holds is shared with its draw cache node
+/// and its coroutines, so it lives behind an `Rc`; the draw cache is delegated to as the node is first attached and
+/// holds it weakly (the node holds the delegate).
+struct CircularWavyProgressNode(Rc<CircularWavyProgress>);
+
+/// The node's parameters and state: a change of color drawn again, of a size the cache built again, of the wave the
+/// offset animation started again; the indeterminate cycle's play time and the handoff to the progress (from the
+/// sweep and rotation it had); the shapes, the drawing cache, the indeterminate specs on vectors (read at the
+/// cycle's play time); the amplitude and wave offset animations.
+struct CircularWavyProgress {
+    progress: RefCell<Rc<dyn Fn() -> f32>>,
+    amplitude: RefCell<Rc<dyn Fn(f32) -> f32>>,
     color: Cell<Color>,
     track_color: Cell<Color>,
     stroke: RefCell<Stroke>,
@@ -183,21 +192,39 @@ struct BaseCircularWavyProgressNode {
     gap_size: Cell<Dp>,
     wavelength: Cell<Dp>,
     wave_speed: Cell<Dp>,
+
+    indeterminate: Cell<bool>,
+    indeterminate_job: RefCell<Option<Job>>,
+    cycle_play_time_millis: Cell<f32>,
+    handoff_start_sweep: Cell<f32>,
+    handoff_start_rotation: Cell<f32>,
+    handoff_fraction: Cell<f32>,
+
     circular_shapes: RefCell<CircularShapes>,
     progress_drawing_cache: RefCell<CircularProgressDrawingCache>,
+    additional_rotation: Box<dyn VectorizedAnimationSpec<AnimationVector1D>>,
+    sweep: Box<dyn VectorizedAnimationSpec<AnimationVector1D>>,
+
+    // Amplitude animation
+    amplitude_state: MutableState<f32>,
+    amplitude_animatable: RefCell<Option<Animatable<f32, AnimationVector1D>>>,
+    amplitude_animation_job: RefCell<Option<Job>>,
+    current_target_amplitude: Cell<f32>,
+
     // Offset animation
     wave_offset_state: MutableState<f32>,
     offset_animatable: RefCell<Option<Animatable<f32, AnimationVector1D>>>,
     offset_animation_job: RefCell<Option<Job>>,
+
     // A vertex count used to calculate the speed of the wave offset animation. The animation will
     // only run when this number is greater than zero.
     vertex_count_for_current_animation: Cell<i32>,
-    kind: WaveKind,
+
     handle: RefCell<Option<NodeHandle>>,
     cache_draw_node: RefCell<Option<DelegatedNode<CacheDrawModifierNode>>>,
 }
 
-impl BaseCircularWavyProgressNode {
+impl CircularWavyProgress {
     fn set_color(&self, value: Color) {
         if self.color.get() != value {
             self.color.set(value);
@@ -233,7 +260,7 @@ impl BaseCircularWavyProgressNode {
         }
     }
 
-    fn set_wavelength(self: &Rc<Self>, value: Dp) {
+    fn set_wavelength(&self, value: Dp) {
         if self.wavelength.get() != value {
             self.wavelength.set(value);
             // Wavelength affects the offset animation
@@ -241,7 +268,7 @@ impl BaseCircularWavyProgressNode {
         }
     }
 
-    fn set_wave_speed(self: &Rc<Self>, value: Dp) {
+    fn set_wave_speed(&self, value: Dp) {
         if self.wave_speed.get() != value {
             self.wave_speed.set(value);
             // Speed affects the offset animation
@@ -249,11 +276,42 @@ impl BaseCircularWavyProgressNode {
         }
     }
 
+    fn progress(&self) -> f32 {
+        let progress = self.progress.borrow().clone();
+        progress()
+    }
+
     fn is_attached(&self) -> bool {
         self.handle.borrow().as_ref().is_some_and(NodeHandle::is_attached)
     }
 
-    /// Draws again (Compose's `invalidateDraw`: the cache node's).
+    fn coroutine_scope(&self) -> Option<kompoz_coroutines::CoroutineScope> {
+        self.handle.borrow().as_ref().and_then(NodeHandle::coroutine_scope)
+    }
+
+    /// Compose's `onAttach`: the indeterminate animation started for a progress that is not finite; the draw
+    /// cache built again.
+    fn on_attach(self: &Rc<Self>) {
+        if !self.progress().is_finite() {
+            self.start_indeterminate_animation();
+        }
+        // The draw cache outlives a detach, so rebuild it to restart what onDetach() reset. The
+        // rebuild resolves the circularShapes.currentVertexCount and triggers the
+        // startOffsetAnimation() to start the animation at the right speed.
+        self.invalidate_draw_cache();
+    }
+
+    /// Compose's `onDetach` (the coroutines end with the node's scope).
+    fn on_detach(&self) {
+        *self.amplitude_animatable.borrow_mut() = None;
+        self.current_target_amplitude.set(-1.0);
+        self.vertex_count_for_current_animation.set(-1);
+        *self.indeterminate_job.borrow_mut() = None;
+        self.indeterminate.set(false);
+        self.handoff_fraction.set(1.0);
+    }
+
+    /// Draws again (Compose's `cacheDrawNode.invalidateDraw()`).
     fn invalidate_draw(&self) {
         if let Some(h) = self.handle.borrow().as_ref() {
             h.invalidate_draw();
@@ -268,14 +326,6 @@ impl BaseCircularWavyProgressNode {
         }
     }
 
-    /// Whether it draws a wave now (Compose's `isDrawingWave`).
-    fn is_drawing_wave(&self) -> bool {
-        match &self.kind {
-            WaveKind::Determinate { amplitude_state } => amplitude_state.value() > 0.0,
-            WaveKind::Indeterminate { amplitude } => amplitude.get() > 0.0,
-        }
-    }
-
     /// Compose's `trackPathProvider`: the plain ring's path.
     fn track_path_provider(&self, path: &mut Path) -> bool {
         self.circular_shapes.borrow().get_track_path(path);
@@ -287,17 +337,18 @@ impl BaseCircularWavyProgressNode {
         self.circular_shapes.borrow().get_progress_path(amplitude, path, support_motion, 0.5, 0.5);
     }
 
-    /// Starts the wave offset animation (Compose's `startOffsetAnimation`): attached and drawing a wave, with a
-    /// speed, a wavelength and the vertex count known — a round of the offset every `wavelength / wave_speed`
-    /// seconds a vertex (at least 50 ms), from where it is, forever; else the offset snapped to 0.
-    fn start_offset_animation(self: &Rc<Self>) {
+    /// Starts the wave offset animation (Compose's `startOffsetAnimation`): attached and drawing a wave (an
+    /// amplitude, or one to come), with a speed, a wavelength and the vertex count known — a round of the offset
+    /// every `wavelength / wave_speed` seconds a vertex (at least 50 ms), from where it is, forever; else the offset
+    /// snapped to 0.
+    fn start_offset_animation(&self) {
         // Cancel previous job if running
         self.stop_offset_animation();
 
         // Don't animate if not attached or not drawing a wave (e.g. zero amplitude).
-        let scope = self.handle.borrow().as_ref().and_then(NodeHandle::coroutine_scope);
+        let scope = self.coroutine_scope();
         let Some(scope) = scope.filter(|s| self.is_attached() && s.is_active()) else { return };
-        if !self.is_drawing_wave() {
+        if self.amplitude_state.peek() == 0.0 && self.current_target_amplitude.get() <= 0.0 {
             return;
         }
 
@@ -325,7 +376,7 @@ impl BaseCircularWavyProgressNode {
                 named_args!(animatable.animate_to(
                     start_offset + 1.0,
                     animation_spec = spec,
-                    block = on_frame(move |a: &Animatable<f32, AnimationVector1D>| {
+                    block = on_frame_of(move |a: &Animatable<f32, AnimationVector1D>| {
                         // Update the state on each frame
                         wave_offset_state.set(a.value() % 1.0)
                     })
@@ -347,451 +398,280 @@ impl BaseCircularWavyProgressNode {
         *self.offset_animatable.borrow_mut() = None;
     }
 
-    /// Whether no offset animation runs (Compose's `offsetAnimationJob == null || offsetAnimationJob?.isCompleted
-    /// == true`).
-    fn offset_animation_done(&self) -> bool {
-        self.offset_animation_job.borrow().as_ref().is_none_or(Job::is_completed)
+    /// Animates the amplitude to `target_amplitude` (Compose's `updateAmplitudeAnimation`): made at it the first
+    /// time; a new target animated to at once (the running animation cancelled), rising on the standard curve,
+    /// falling on the emphasized accelerating one; reaching 0 stops the wave offset animation.
+    fn update_amplitude_animation(self: &Rc<Self>, target_amplitude: f32) {
+        let current_amplitude_animatable = self
+            .amplitude_animatable
+            .borrow_mut()
+            .get_or_insert_with(|| {
+                self.amplitude_state.set(target_amplitude);
+                self.current_target_amplitude.set(target_amplitude);
+                Animatable(target_amplitude)
+            })
+            .clone();
+
+        if !self.is_attached() || self.current_target_amplitude.get() == target_amplitude {
+            return;
+        }
+        self.current_target_amplitude.set(target_amplitude);
+        if let Some(job) = self.amplitude_animation_job.borrow_mut().take() {
+            job.cancel();
+        }
+        let Some(scope) = self.coroutine_scope() else { return };
+        let (state, node) = (self.amplitude_state.clone(), self.clone());
+        let job = named_args!(scope.launch(async move {
+            let spec: Arc<dyn AnimationSpec<f32>> = if current_amplitude_animatable.peek() < target_amplitude {
+                Arc::new(IncreasingAmplitudeAnimationSpec())
+            } else {
+                Arc::new(DecreasingAmplitudeAnimationSpec())
+            };
+            named_args!(current_amplitude_animatable.animate_to(
+                target_amplitude,
+                animation_spec = spec,
+                block = on_frame_of(move |a: &Animatable<f32, AnimationVector1D>| state.set(a.value()))
+            ))
+            .await;
+
+            // Check if we need to stop the animation if the target amplitude is 0
+            // at the end of the animation.
+            if target_amplitude == 0.0 {
+                node.stop_offset_animation();
+            }
+        }));
+        *self.amplitude_animation_job.borrow_mut() = Some(job);
     }
 
-    /// Updates the shapes (Compose's `circularShapes.update`) and then the vertex count the offset animation
-    /// runs by.
-    fn update_shapes(&self, size: Size, wavelength_px: f32, requires_morph: bool) {
+    /// Compose's `determinateProgress`: the progress kept in 0..1, 0 while it is not finite.
+    fn determinate_progress(&self) -> f32 {
+        let current_progress = self.progress();
+        if !current_progress.is_finite() { 0.0 } else { fast_coerce_in(current_progress, 0.0, 1.0) }
+    }
+
+    /// Compose's `targetAmplitude`: the amplitude of the progress (of NaN while indeterminate) kept in 0..1, the
+    /// most for NaN.
+    fn target_amplitude(&self) -> f32 {
+        let amplitude = self.amplitude.borrow().clone();
+        let value = amplitude(if self.indeterminate.get() { f32::NAN } else { self.determinate_progress() });
+        if value.is_nan() { 1.0 } else { fast_coerce_in(value, 0.0, 1.0) }
+    }
+
+    /// Starts the indeterminate animation (Compose's `startIndeterminateAnimation`): a clock running the arc's
+    /// cycle while the progress is not finite. Once it is, the arc hands off from the sweep and the rotation it had:
+    /// it turns on to 12 o'clock (300 ms, up to 600 ms for a whole turn left) on the emphasized decelerating curve
+    /// while its sweep goes to the progress.
+    fn start_indeterminate_animation(self: &Rc<Self>) {
+        self.indeterminate.set(true);
+        self.cycle_play_time_millis.set(0.0);
+        self.handoff_fraction.set(1.0);
+        if let Some(job) = self.indeterminate_job.borrow_mut().take() {
+            job.cancel();
+        }
+        let Some(scope) = self.coroutine_scope() else { return };
+        let this = self.clone();
+        let job = named_args!(scope.launch(async move {
+            let node = this.clone();
+            let is_indeterminate: Rc<dyn Fn() -> bool> = Rc::new(move || !node.progress().is_finite());
+            let node = this.clone();
+            animate_indeterminate_cycle(
+                &named_args!(float_animation_state(0.0)),
+                CircularAnimationProgressDuration,
+                is_indeterminate,
+                Rc::new(move |scope: &AnimationScope<f32, AnimationVector1D>| {
+                    node.cycle_play_time_millis.set(scope.value() % CircularAnimationProgressDuration as f32);
+                    node.invalidate_draw();
+                }),
+            )
+            .await;
+
+            this.handoff_start_sweep.set(this.indeterminate_sweep());
+            let current_rotation = this.indeterminate_rotation() % 360.0;
+            this.handoff_start_rotation.set(if current_rotation == 0.0 { 360.0 } else { current_rotation });
+            let remaining_rotation_fraction = (360.0 - this.handoff_start_rotation.get()) / 360.0;
+            this.indeterminate.set(false);
+            this.cycle_play_time_millis.set(0.0);
+            this.handoff_fraction.set(0.0);
+            this.invalidate_draw_cache();
+            let duration_millis = fast_round_to_int(lerp(
+                MinHandoffDurationMillis,
+                MaxHandoffDurationMillis,
+                remaining_rotation_fraction,
+            ));
+            let spec: TweenSpec<f32> = named_args!(tween(
+                duration_millis = duration_millis,
+                easing = Arc::new(MotionTokens::EasingEmphasizedDecelerateCubicBezier)
+            ));
+            let node = this.clone();
+            named_args!(Animatable(0.0f32).animate_to(
+                1.0,
+                animation_spec = Arc::new(spec),
+                block = on_frame_of(move |a: &Animatable<f32, AnimationVector1D>| {
+                    node.handoff_fraction.set(a.value());
+                    node.invalidate_draw();
+                })
+            ))
+            .await;
+        }));
+        *self.indeterminate_job.borrow_mut() = Some(job);
+    }
+
+    /// The arc's sweep at the cycle's play time (Compose's `indeterminateSweep`).
+    fn indeterminate_sweep(&self) -> f32 {
+        value_at(&*self.sweep, self.cycle_play_time_millis.get(), MinProgressVector, MinProgressVector)
+    }
+
+    /// The arc's rotation at the cycle's play time (Compose's `indeterminateRotation`): the global rotation (1080°
+    /// a cycle), the additional one and a quarter more (from 12 o'clock).
+    fn indeterminate_rotation(&self) -> f32 {
+        let t = self.cycle_play_time_millis.get();
+        CircularGlobalRotationDegreesTarget * t / CircularAnimationProgressDuration as f32
+            + value_at(&*self.additional_rotation, t, ZeroVector, AdditionalRotationTarget)
+            + CircularIndeterminateBaseRotation
+    }
+
+    /// Compose's `cacheDrawNode`'s block: a progress turned indeterminate starts the indeterminate animation; the
+    /// amplitude's target animated to (the wave offset animation started as it turns positive), the shapes updated;
+    /// then each frame the paths brought up to date and drawn, turned while indeterminate or handing off.
+    fn build_draw_cache(self: &Rc<Self>, scope: &mut CacheDrawScope) -> DrawResult {
+        let current_progress = self.progress();
+        if !current_progress.is_finite() && !self.indeterminate.get() {
+            self.start_indeterminate_animation();
+        }
+
+        let current_gap_px = scope.to_px(self.gap_size.get());
+        let current_wavelength_px = scope.to_px(self.wavelength.get());
+        let enable_motion = self.wave_speed.get() > Dp(0.0);
+
+        let target_amplitude = self.target_amplitude();
+        self.update_amplitude_animation(target_amplitude);
+
+        // Pass stroke width for potentially calculating polygon radius accurately. A Morph
+        // is required whenever the amplitude is, or animates through, a value between 0
+        // and 1.
+        let requires_morph =
+            self.amplitude_animation_job.borrow().is_some() || (target_amplitude > 0.0 && target_amplitude < 1.0);
         let stroke_width = self.stroke.borrow().width;
         let vertex_count = {
             let mut shapes = self.circular_shapes.borrow_mut();
-            shapes.update(size, wavelength_px, stroke_width, requires_morph);
+            shapes.update(scope.size(), current_wavelength_px, stroke_width, requires_morph);
             shapes.current_vertex_count.value()
         };
+
         // Update the vertexCountForCurrentAnimation after the circularShapes.update().
         if self.vertex_count_for_current_animation.get() != vertex_count {
             self.vertex_count_for_current_animation.set(vertex_count.max(MinCircularVertexCount));
         }
-    }
 
-    /// Brings the drawing cache up to date and draws the ring (the body of both nodes' `onDrawWithContent`).
-    #[allow(clippy::too_many_arguments)]
-    fn update_and_draw(
-        &self,
-        d: &mut DrawScope,
-        enable_motion: bool,
-        end_progress: f32,
-        amplitude: f32,
-        wave_offset: f32,
-        wavelength_px: f32,
-        gap_px: f32,
-    ) {
-        let (stroke, track_stroke) = (self.stroke.borrow().clone(), self.track_stroke.borrow().clone());
-        let mut cache = self.progress_drawing_cache.borrow_mut();
-        cache.update_paths(
-            d.size(),
-            &|amplitude: f32, support_motion: bool, path: &mut Path| {
-                self.progress_path_provider(amplitude, support_motion, path)
-            },
-            &|path: &mut Path| self.track_path_provider(path),
-            enable_motion,
-            0.0,
-            end_progress,
-            amplitude,
-            wave_offset,
-            wavelength_px,
-            gap_px,
-            &stroke,
-            &track_stroke,
-        );
-        draw_circular_indicator(d, self.color.get(), self.track_color.get(), &stroke, &track_stroke, &cache);
-    }
-
-    /// Attaches the node: its handle kept, its draw cache delegated to the first time.
-    fn attach(&self, cx: &NodeCx, cache: impl FnOnce() -> CacheDrawModifierNode) {
-        *self.handle.borrow_mut() = Some(cx.handle());
-        if self.cache_draw_node.borrow().is_none() {
-            let delegated = cx.delegate(cache());
-            *self.cache_draw_node.borrow_mut() = Some(delegated);
-        }
-    }
-}
-
-// ---- The determinate element and node ----------------------------------------------------------------------------
-
-/// Compose's private `DeterminateCircularWavyProgressElement`: equal by its parameters, the lambdas by identity.
-struct DeterminateCircularWavyProgressElement {
-    progress: Rc<dyn Fn() -> f32>,
-    amplitude: Rc<dyn Fn(f32) -> f32>,
-    base: BaseCircularWavyProgressElement,
-}
-
-impl PartialEq for DeterminateCircularWavyProgressElement {
-    fn eq(&self, other: &Self) -> bool {
-        self.base == other.base
-            && Rc::ptr_eq(&self.progress, &other.progress)
-            && Rc::ptr_eq(&self.amplitude, &other.amplitude)
-    }
-}
-
-impl ModifierNodeElement for DeterminateCircularWavyProgressElement {
-    type Node = DeterminateCircularWavyProgressNode;
-
-    fn create(&self) -> DeterminateCircularWavyProgressNode {
-        DeterminateCircularWavyProgressNode {
-            base: self.base.create_base(WaveKind::Determinate { amplitude_state: mutable_float_state_of(0.0) }),
-            own: Rc::new(DeterminateCircularOwn {
-                progress: RefCell::new(self.progress.clone()),
-                amplitude: RefCell::new(self.amplitude.clone()),
-                amplitude_animatable: RefCell::new(None),
-                amplitude_animation_job: RefCell::new(None),
-            }),
-        }
-    }
-
-    fn update(&self, node: &mut DeterminateCircularWavyProgressNode) {
-        self.base.update(&node.base);
-        let changed = !Rc::ptr_eq(&node.own.progress.borrow(), &self.progress)
-            || !Rc::ptr_eq(&node.own.amplitude.borrow(), &self.amplitude);
-        if changed {
-            *node.own.progress.borrow_mut() = self.progress.clone();
-            *node.own.amplitude.borrow_mut() = self.amplitude.clone();
-            node.base.invalidate_draw_cache();
-        }
-    }
-
-    fn name(&self) -> &'static str {
-        "determinateCircularWavyProgressIndicator"
-    }
-}
-
-/// The determinate node's own parameters and amplitude animation, shared with its draw cache.
-struct DeterminateCircularOwn {
-    progress: RefCell<Rc<dyn Fn() -> f32>>,
-    amplitude: RefCell<Rc<dyn Fn(f32) -> f32>>,
-    // Amplitude animation
-    amplitude_animatable: RefCell<Option<Animatable<f32, AnimationVector1D>>>,
-    amplitude_animation_job: RefCell<Option<Job>>,
-}
-
-/// Compose's private `DeterminateCircularWavyProgressNode`.
-struct DeterminateCircularWavyProgressNode {
-    base: Rc<BaseCircularWavyProgressNode>,
-    own: Rc<DeterminateCircularOwn>,
-}
-
-impl DeterminateCircularWavyProgressNode {
-    /// Compose's `cacheDrawNode`: the progress and the amplitude's target read (the amplitude animated to it,
-    /// the wave offset animation started as it turns positive), the shapes updated; then each frame the paths
-    /// brought up to date and drawn.
-    fn cache_draw_node(&self) -> CacheDrawModifierNode {
-        let (base, own) = (self.base.clone(), self.own.clone());
-        CacheDrawModifierNode(move |scope: &mut CacheDrawScope| {
-            let progress = own.progress.borrow().clone();
-            let amplitude = own.amplitude.borrow().clone();
-            let current_progress = fast_coerce_in(progress(), 0.0, 1.0);
-            let current_gap_px = scope.to_px(base.gap_size.get());
-            let current_wavelength_px = scope.to_px(base.wavelength.get());
-            let enable_motion = base.wave_speed.get() > Dp(0.0);
-            let WaveKind::Determinate { amplitude_state } = &base.kind else { unreachable!() };
-
-            //  Amplitude animation
-            let target_amplitude = fast_coerce_in(amplitude(current_progress), 0.0, 1.0);
-
-            let animatable = own
-                .amplitude_animatable
-                .borrow_mut()
-                .get_or_insert_with(|| {
-                    amplitude_state.set(target_amplitude);
-                    Animatable(target_amplitude)
-                })
-                .clone();
-
-            // Launch amplitude animation if target changed and node attached/active
-            let job_done = own.amplitude_animation_job.borrow().as_ref().is_none_or(Job::is_completed);
-            if base.is_attached()
-                && animatable.target_value() != target_amplitude
-                && job_done
-                && let Some(coroutine_scope) = base.handle.borrow().as_ref().and_then(NodeHandle::coroutine_scope)
-            {
-                let (state, node) = (amplitude_state.clone(), base.clone());
-                let job = named_args!(coroutine_scope.launch(async move {
-                    let spec: Arc<dyn AnimationSpec<f32>> = if animatable.peek() < target_amplitude {
-                        Arc::new(IncreasingAmplitudeAnimationSpec())
-                    } else {
-                        Arc::new(DecreasingAmplitudeAnimationSpec())
-                    };
-                    named_args!(animatable.animate_to(
-                        target_amplitude,
-                        animation_spec = spec,
-                        block = on_frame(move |a: &Animatable<f32, AnimationVector1D>| state.set(a.value()))
-                    ))
-                    .await;
-
-                    // Check if we need to stop the animation if the target amplitude is 0
-                    // at the end of the animation.
-                    if target_amplitude == 0.0 {
-                        node.stop_offset_animation();
-                    }
-                }));
-                *own.amplitude_animation_job.borrow_mut() = Some(job);
-            }
-
-            // Pass stroke width for potentially calculating polygon radius accurately
-            let requires_morph = own.amplitude_animation_job.borrow().is_some();
-            base.update_shapes(scope.size(), current_wavelength_px, requires_morph);
-
-            // Start the offset animation when the amplitude changes to a positive number. The
-            // animation will end when the amplitudeAnimatable finishes and reached
-            // zero amplitude again.
-            if target_amplitude > 0.0 && base.offset_animation_done() {
-                base.start_offset_animation();
-            }
-
-            let (base, amplitude_state) = (base.clone(), amplitude_state.clone());
-            scope.on_draw_with_content(move |c| {
-                // Read from the state here and update the CircularProgressDrawingCache inside
-                // the onDrawWithContent to avoid voiding the cache at this
-                // CacheDrawModifierNode.
-                let animated_amplitude_value = amplitude_state.value();
-                let wave_offset =
-                    if animated_amplitude_value > 0.0 && enable_motion { base.wave_offset_state.value() } else { 0.0 };
-                base.update_and_draw(
-                    c,
-                    enable_motion,
-                    current_progress,
-                    animated_amplitude_value,
-                    wave_offset,
-                    current_wavelength_px,
-                    current_gap_px,
-                );
-            })
-        })
-    }
-}
-
-impl ModifierNode for DeterminateCircularWavyProgressNode {
-    node_capabilities!();
-
-    fn on_attach(&mut self, cx: &NodeCx) {
-        let cache = || self.cache_draw_node();
-        self.base.attach(cx, cache);
-        // No op here. The first draw will resolve the circularShapes.currentVertexCount and will
-        // trigger the updateOffsetAnimationState() to start the animation at the right speed.
-    }
-
-    fn on_detach(&mut self, _: &NodeCx) {
-        *self.own.amplitude_animatable.borrow_mut() = None;
-        self.base.vertex_count_for_current_animation.set(-1);
-    }
-}
-
-// ---- The indeterminate element and node --------------------------------------------------------------------------
-
-/// Compose's private `IndeterminateCircularWavyProgressElement`: equal by its parameters.
-#[derive(PartialEq)]
-struct IndeterminateCircularWavyProgressElement {
-    amplitude: f32,
-    base: BaseCircularWavyProgressElement,
-}
-
-impl ModifierNodeElement for IndeterminateCircularWavyProgressElement {
-    type Node = IndeterminateCircularWavyProgressNode;
-
-    fn create(&self) -> IndeterminateCircularWavyProgressNode {
-        let amplitude = Cell::new(self.amplitude.clamp(0.0, 1.0));
-        IndeterminateCircularWavyProgressNode {
-            base: self.base.create_base(WaveKind::Indeterminate { amplitude }),
-            own: Rc::new(IndeterminateCircularOwn {
-                global_rotation_animatable: RefCell::new(None),
-                additional_rotation_animatable: RefCell::new(None),
-                progress_sweep_animatable: RefCell::new(None),
-                indeterminate_animations_job: RefCell::new(None),
-            }),
-        }
-    }
-
-    fn update(&self, node: &mut IndeterminateCircularWavyProgressNode) {
-        self.base.update(&node.base);
-        node.set_amplitude(self.amplitude);
-    }
-
-    fn name(&self) -> &'static str {
-        "indeterminateCircularWavyProgressIndicator"
-    }
-}
-
-/// The indeterminate node's own animations, shared with its draw cache.
-struct IndeterminateCircularOwn {
-    // Specific animations for indeterminate progress
-    global_rotation_animatable: RefCell<Option<Animatable<f32, AnimationVector1D>>>,
-    additional_rotation_animatable: RefCell<Option<Animatable<f32, AnimationVector1D>>>,
-    progress_sweep_animatable: RefCell<Option<Animatable<f32, AnimationVector1D>>>,
-    indeterminate_animations_job: RefCell<Option<Job>>,
-}
-
-/// Compose's private `IndeterminateCircularWavyProgressNode`.
-struct IndeterminateCircularWavyProgressNode {
-    base: Rc<BaseCircularWavyProgressNode>,
-    own: Rc<IndeterminateCircularOwn>,
-}
-
-impl IndeterminateCircularWavyProgressNode {
-    fn amplitude_cell(&self) -> &Cell<f32> {
-        let WaveKind::Indeterminate { amplitude } = &self.base.kind else { unreachable!() };
-        amplitude
-    }
-
-    /// Compose's `amplitude` setter: kept in 0..1; turning positive the offset animation starts, turning 0 it
-    /// stops.
-    fn set_amplitude(&self, value: f32) {
-        let coerced = value.clamp(0.0, 1.0);
-        let field = self.amplitude_cell();
-        let old_value = field.get();
-        if old_value != coerced {
-            field.set(coerced);
-            // If amplitude > 0 was false and is now true, start offset animation.
-            // If amplitude becomes 0, stop offset animation.
-            if coerced > 0.0 && old_value == 0.0 {
-                self.base.start_offset_animation()
-            } else if coerced == 0.0 {
-                self.base.stop_offset_animation()
-            }
-            self.base.invalidate_draw_cache();
-        }
-    }
-
-    /// Starts the three endless animations (Compose's `startIndeterminateAnimations`): the global rotation (1080°
-    /// in 6 s), the additional one (90° in 300 ms every 1.5 s) and the sweep (from 10% to 87% and back in 6 s),
-    /// each from where it is, drawing again each frame.
-    fn start_indeterminate_animations(&self) {
-        if let Some(job) = self.own.indeterminate_animations_job.borrow_mut().take() {
-            job.cancel();
+        // Start the offset animation when the amplitude changes to a positive number. The
+        // animation will end when the amplitudeAnimatable finishes and reached
+        // zero amplitude again.
+        if target_amplitude > 0.0 && self.offset_animation_job.borrow().as_ref().is_none_or(Job::is_completed) {
+            self.start_offset_animation();
         }
 
-        let base = &self.base;
-        let scope = base.handle.borrow().as_ref().and_then(NodeHandle::coroutine_scope);
-        let Some(scope) = scope.filter(|s| base.is_attached() && s.is_active()) else { return };
-
-        // Initialize the animatables if they are null
-        let own = &self.own;
-        let global = own.global_rotation_animatable.borrow_mut().get_or_insert_with(|| Animatable(0.0)).clone();
-        let additional = own.additional_rotation_animatable.borrow_mut().get_or_insert_with(|| Animatable(0.0)).clone();
-        let sweep = own
-            .progress_sweep_animatable
-            .borrow_mut()
-            .get_or_insert_with(|| Animatable(CircularIndeterminateMinProgress))
-            .clone();
-
-        let inner = scope.clone();
-        let handle = base.handle.borrow().clone();
-        let job = named_args!(scope.launch(async move {
-            // Launch all three indeterminate animations concurrently
-            let redraw = move || {
-                let handle = handle.clone();
-                on_frame(move |_: &Animatable<f32, AnimationVector1D>| {
-                    if let Some(h) = &handle {
-                        h.invalidate_draw();
-                    }
-                })
+        let this = self.clone();
+        scope.on_draw_with_content(move |c| {
+            // Read from the state here and update the CircularProgressDrawingCache inside
+            // the onDrawWithContent to avoid voiding the cache at this
+            // CacheDrawModifierNode.
+            let animated_amplitude_value = this.amplitude_state.value();
+            let (end_progress, rotation) = if this.indeterminate.get() {
+                (this.indeterminate_sweep(), this.indeterminate_rotation())
+            } else if this.handoff_fraction.get() < 1.0 {
+                let fraction = this.handoff_fraction.get();
+                (
+                    lerp(this.handoff_start_sweep.get(), this.determinate_progress(), fraction),
+                    lerp(this.handoff_start_rotation.get(), 360.0, fraction) % 360.0,
+                )
+            } else {
+                (this.determinate_progress(), 0.0)
             };
-            let block = redraw();
-            named_args!(inner.launch(async move {
-                let spec: Arc<dyn AnimationSpec<f32>> =
-                    Arc::new(circular_indeterminate_global_rotation_animation_spec());
-                let target = global.peek() + CircularGlobalRotationDegreesTarget;
-                named_args!(global.animate_to(target, animation_spec = spec, block = block)).await;
-            }));
-            let block = redraw();
-            named_args!(inner.launch(async move {
-                let spec: Arc<dyn AnimationSpec<f32>> = Arc::new(circular_indeterminate_rotation_animation_spec());
-                let target = additional.peek() + CircularAdditionalRotationDegreesTarget;
-                named_args!(additional.animate_to(target, animation_spec = spec, block = block)).await;
-            }));
-            let block = redraw();
-            named_args!(inner.launch(async move {
-                let spec: Arc<dyn AnimationSpec<f32>> = Arc::new(circular_indeterminate_progress_animation_spec());
-                let target =
-                    if sweep.peek() < (CircularIndeterminateMinProgress + CircularIndeterminateMaxProgress) / 2.0 {
-                        CircularIndeterminateMaxProgress
-                    } else {
-                        CircularIndeterminateMinProgress
-                    };
-                named_args!(sweep.animate_to(target, animation_spec = spec, block = block)).await;
-            }));
-        }));
-        *self.own.indeterminate_animations_job.borrow_mut() = Some(job);
-    }
 
-    /// Compose's `cacheDrawNode`: the shapes updated (a morph only for an amplitude between 0 and 1), the wave
-    /// offset animation started for a positive amplitude; then each frame the paths brought up to date and drawn
-    /// turned by the rotations (and a quarter more: from 12 o'clock).
-    fn cache_draw_node(&self) -> CacheDrawModifierNode {
-        let (base, own) = (self.base.clone(), self.own.clone());
-        CacheDrawModifierNode(move |scope: &mut CacheDrawScope| {
-            let WaveKind::Indeterminate { amplitude } = &base.kind else { unreachable!() };
-            let amplitude = amplitude.get();
-            let current_wavelength_px = scope.to_px(base.wavelength.get());
-            let current_gap_px = scope.to_px(base.gap_size.get());
-            let enable_motion = base.wave_speed.get() > Dp(0.0) && amplitude > 0.0;
+            // Update the drawing cache
+            let (stroke, track_stroke) = (this.stroke.borrow().clone(), this.track_stroke.borrow().clone());
+            let mut cache = this.progress_drawing_cache.borrow_mut();
+            cache.update_paths(
+                c.size(),
+                &|amplitude: f32, support_motion: bool, path: &mut Path| {
+                    this.progress_path_provider(amplitude, support_motion, path)
+                },
+                &|path: &mut Path| this.track_path_provider(path),
+                enable_motion,
+                0.0,
+                end_progress,
+                animated_amplitude_value,
+                if animated_amplitude_value > 0.0 && enable_motion { this.wave_offset_state.value() } else { 0.0 },
+                current_wavelength_px,
+                current_gap_px,
+                &stroke,
+                &track_stroke,
+            );
 
-            // Update the CircularShapes with the values. It will generate the RoundedPolygons
-            // required for the progress and track. Since the amplitude is not animating in the
-            // indeterminate indicator, the requiresMorph is set to true only when the amplitude
-            // is between 0 and 1. In those cases we will need a Morph object to generate a Path
-            // that represents that amplitude.
-            base.update_shapes(scope.size(), current_wavelength_px, amplitude > 0.0 && amplitude < 1.0);
-
-            // Start the offset animation when the amplitude changes to a positive number. The
-            // animation will end when the amplitudeAnimatable finishes and reached
-            // zero amplitude again.
-            if amplitude > 0.0 && base.offset_animation_done() {
-                base.start_offset_animation();
-            }
-
-            let (base, own) = (base.clone(), own.clone());
-            scope.on_draw_with_content(move |c| {
-                // Get the current animation values (or defaults if not yet running).
-                // Read from the states here and update the CircularProgressDrawingCache inside
-                // the onDrawWithContent to avoid voiding the cache at this
-                // CacheDrawModifierNode.
-                let value = |a: &RefCell<Option<Animatable<f32, AnimationVector1D>>>, default: f32| {
-                    a.borrow().as_ref().map_or(default, |a| a.value())
-                };
-                let current_global_rotation = value(&own.global_rotation_animatable, 0.0);
-                let current_additional_rotation = value(&own.additional_rotation_animatable, 0.0);
-                let current_progress_sweep = value(&own.progress_sweep_animatable, CircularIndeterminateMinProgress);
-                let wave_offset = if enable_motion { base.wave_offset_state.value() } else { 0.0 };
-
-                // Draw
+            let (color, track_color) = (this.color.get(), this.track_color.get());
+            if rotation == 0.0 {
+                draw_circular_indicator(c, color, track_color, &stroke, &track_stroke, &cache);
+            } else {
                 let pivot = c.center();
-                c.rotate_with(current_global_rotation + current_additional_rotation + 90.0, pivot, |c| {
-                    // Update the drawing cache
-                    base.update_and_draw(
-                        c,
-                        enable_motion,
-                        current_progress_sweep,
-                        amplitude,
-                        wave_offset,
-                        current_wavelength_px,
-                        current_gap_px,
-                    );
+                c.rotate_with(rotation, pivot, |c| {
+                    draw_circular_indicator(c, color, track_color, &stroke, &track_stroke, &cache);
                 });
-            })
+            }
         })
     }
 }
 
-impl ModifierNode for IndeterminateCircularWavyProgressNode {
+impl ModifierNode for CircularWavyProgressNode {
     node_capabilities!();
 
     fn on_attach(&mut self, cx: &NodeCx) {
-        let cache = || self.cache_draw_node();
-        self.base.attach(cx, cache);
-        self.start_indeterminate_animations();
-        // The offset animation will be triggered from cacheDrawNode or amplitude setter
+        let node = &self.0;
+        *node.handle.borrow_mut() = Some(cx.handle());
+        if node.cache_draw_node.borrow().is_none() {
+            // (weakly: the node holds its delegate)
+            let weak: Weak<CircularWavyProgress> = Rc::downgrade(node);
+            let delegated =
+                cx.delegate(CacheDrawModifierNode(move |scope: &mut CacheDrawScope| match weak.upgrade() {
+                    Some(node) => node.build_draw_cache(scope),
+                    None => scope.on_draw_with_content(|_| {}),
+                }));
+            *node.cache_draw_node.borrow_mut() = Some(delegated);
+        }
+        node.on_attach();
     }
 
     fn on_detach(&mut self, _: &NodeCx) {
-        *self.own.global_rotation_animatable.borrow_mut() = None;
-        *self.own.additional_rotation_animatable.borrow_mut() = None;
-        *self.own.progress_sweep_animatable.borrow_mut() = None;
-        self.base.vertex_count_for_current_animation.set(-1);
+        self.0.on_detach();
     }
+}
+
+/// The base rotation of the indeterminate arc: a quarter turn, from 12 o'clock (Compose's
+/// `CircularIndeterminateBaseRotation`).
+const CircularIndeterminateBaseRotation: f32 = 90.0;
+/// The shortest handoff, for no rotation left (Compose's `MinHandoffDurationMillis`: medium 2).
+const MinHandoffDurationMillis: f32 = MotionTokens::DurationMedium2 as f32;
+/// The longest handoff, for a whole turn left (Compose's `MaxHandoffDurationMillis`: long 4).
+const MaxHandoffDurationMillis: f32 = MotionTokens::DurationLong4 as f32;
+
+const ZeroVector: AnimationVector1D = AnimationVector1D(0.0);
+const AdditionalRotationTarget: AnimationVector1D = AnimationVector1D(CircularAdditionalRotationDegreesTarget);
+const MinProgressVector: AnimationVector1D = AnimationVector1D(CircularIndeterminateMinProgress);
+
+/// A spec's value at `play_time_millis` from `initial_value` to `target_value` (Compose's private `valueAt`).
+/// Keyframes truncate the play time to whole milliseconds, so the float error is rounded away first.
+fn value_at(
+    spec: &dyn VectorizedAnimationSpec<AnimationVector1D>,
+    play_time_millis: f32,
+    initial_value: AnimationVector1D,
+    target_value: AnimationVector1D,
+) -> f32 {
+    spec.get_value_from_nanos(
+        fast_round_to_int(play_time_millis) as i64 * 1_000_000,
+        initial_value,
+        target_value,
+        ZeroVector,
+    )
+    .value
 }
 
 // ---- Drawing, the drawing cache and the shapes -------------------------------------------------------------------

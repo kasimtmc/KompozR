@@ -1,6 +1,6 @@
 //! A pane's bounds animated by the scaffold's motion progress, as Compose's adaptive-layout AnimateBoundsModifier.kt
-//! (1.2.0, internal): an approach layout measuring and placing its layout, during the motion, at the bounds between
-//! where it was and where it goes (its lookahead size and position) that the bounds spec gives at the progress.
+//! (1.4.0-alpha03, internal): an approach layout measuring and placing its layout, during the motion, at the bounds
+//! between where it was and where it goes (its lookahead size and position) that the bounds spec gives at the progress.
 
 use super::animate_modifier_utils::{Bounds, InvalidIntRect, convert_offset_to_current_coordinates, lookahead_offset};
 use super::pane_motion::int_rect_to_vector;

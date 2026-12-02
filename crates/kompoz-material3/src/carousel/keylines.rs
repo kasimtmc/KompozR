@@ -135,15 +135,15 @@ pub(crate) fn uncontained_keyline_list(
     )
 }
 
-/// Keylines arranging items into a hero configuration (Compose's internal `heroKeylineList`). `max_item_size`:
-/// None, one large item fills the viewport less the small items' room; else large items of at most that size are
-/// added as space allows. `is_centered` (Kotlin's default false) centers the large item (start-aligned below three
+/// Keylines arranging items into a hero configuration (Compose's internal `heroKeylineList`). `preferred_item_size`:
+/// None, one large item fills the viewport less the small items' room; else the large items aim for that size (1.6's
+/// name of `maxItemSize`), more of them added as space allows. `is_centered` (Kotlin's default false) centers the large item (start-aligned below three
 /// items). The small sizes as [`multi_browse_keyline_list`]'s.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn hero_keyline_list(
     density: &Density,
     carousel_main_axis_size: f32,
-    max_item_size: Option<f32>,
+    preferred_item_size: Option<f32>,
     item_spacing: f32,
     item_count: i32,
     is_centered: bool,
@@ -170,7 +170,7 @@ pub(crate) fn hero_keyline_list(
         vec![1]
     };
 
-    let target_large_size = max_item_size.unwrap_or(carousel_main_axis_size).min(carousel_main_axis_size);
+    let target_large_size = preferred_item_size.unwrap_or(carousel_main_axis_size).min(carousel_main_axis_size);
     // Visually balanced layouts aim at small items a third of the large ones.
     let target_small_size = (target_large_size / 3.0).clamp(min_small_item_size, max_small_item_size);
 

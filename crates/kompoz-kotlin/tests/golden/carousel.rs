@@ -44,29 +44,50 @@ pub fn Browse(count: i32) {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
-pub fn Aspects(widths: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<Dp>>) {
+pub fn Aspects(widths: impl ::core::convert::Into<::kompoz::runtime::kt::ListView<Dp>>, grid: LazyGridState) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    MultiAspectCarouselScope(|this| {
-        let __kz_this = ::core::clone::Clone::clone(this);
-        let state = remember_lazy_list_state();
-        LazyRow(
-            state = ::core::option::Option::Some(state.clone()),
-            content = |this1| {
-                this1.items_indexed(widths.clone(), {
-                    let state = ::kompoz::runtime::__private::capture(&state);
-                    let __kz_this = ::kompoz::runtime::__private::capture(&__kz_this);
-                    move |i, width| {
-                        let width = ::core::clone::Clone::clone(width);
-                        let draw_info = remember(|| MultiAspectCarouselItemDrawInfo(i, state.clone()));
-                        Box(__kz_this.mask_clip(
-                            Modifier.width(width),
-                            ::std::sync::Arc::new(RectangleShape),
-                            draw_info.clone(),
-                        ));
-                    }
-                });
-            },
-        );
-    });
+    let state = remember_lazy_list_state();
+    let effect_state = remember_keyed(state.clone(), || CarouselParallaxScrollEffectState(state.clone()));
+    LazyRow(
+        state = ::core::option::Option::Some(state.clone()),
+        content = |this| {
+            this.items_indexed(widths.clone(), {
+                let effect_state = ::kompoz::runtime::__private::capture(&effect_state);
+                move |i, width| {
+                    let width = ::core::clone::Clone::clone(width);
+                    Box(Modifier.width(width).carousel_parallax_scroll_effect(
+                        i,
+                        {
+                            let __kz_f1: ::std::rc::Rc<dyn CarouselParallaxScrollEffectState> = effect_state.clone();
+                            __kz_f1
+                        },
+                        ::std::sync::Arc::new(RectangleShape),
+                        border = ::core::option::Option::Some(BorderStroke(1.dp(), Color::Red)),
+                    ));
+                }
+            });
+        },
+    );
+    let grid_effect = remember_keyed(grid.clone(), || GridCarouselParallaxScrollEffectState(grid.clone()));
+    LazyVerticalGrid(
+        columns = GridCells::Fixed(2),
+        state = ::core::option::Option::Some(grid.clone()),
+        content = |this| {
+            this.items(widths.size(), {
+                let widths = ::kompoz::runtime::__private::capture(&widths);
+                let grid_effect = ::kompoz::runtime::__private::capture(&grid_effect);
+                move |i| {
+                    Box(Modifier.height(widths.get(i)).carousel_parallax_scroll_effect(
+                        i,
+                        {
+                            let __kz_f2: ::std::rc::Rc<dyn CarouselParallaxScrollEffectState> = grid_effect.clone();
+                            __kz_f2
+                        },
+                        ::std::sync::Arc::new(RectangleShape),
+                    ));
+                }
+            });
+        },
+    );
 }

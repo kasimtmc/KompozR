@@ -26,7 +26,7 @@ use kompoz_animation::FiniteAnimationSpec;
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{BorderStroke, Color, Shape};
 use kompoz_runtime::{
-    KompozitionLocalProvider, KotlinProperties, State, key, kompozable, kompozable_block, named, remember,
+    KompozitionLocalProvider, KotlinProperties, State, key, kompozable, kompozable_block, named, named_args, remember,
     remember_updated_state,
 };
 use kompoz_ui::semantics::Role;
@@ -113,15 +113,15 @@ fn IconButtonImpl(
     interaction_source: Option<MutableInteractionSource>,
     content: impl Fn() + 'static,
 ) {
-    let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
+    // Without an interaction source, clickable creates the ripple on the first interaction.
     let m = modifier
         .minimum_interactive_component_size()
         .size_dp(IconButtonDefaults.small_container_size(width_option = IconButtonWidthOption::Uniform))
         .clip(ClipShape(shape.clone()))
-        .background(colors.container_color_for(enabled), shape = shape)
+        .background(colors.container_color_for(enabled), shape = shape.clone())
         .clickable_indication_with(
-            Some(interaction_source),
-            Some(ripple()),
+            interaction_source,
+            Some(named_args!(ripple(focus_ring_shape = Some(shape)))),
             enabled,
             None,
             Some(Role::Button),
@@ -230,16 +230,16 @@ fn IconToggleButtonImpl(
     shape: Arc<dyn Shape>,
     content: impl Fn() + 'static,
 ) {
-    let interaction_source = interaction_source.unwrap_or_else(|| remember(MutableInteractionSource::new));
+    // Without an interaction source, toggleable creates the ripple on the first interaction.
     let m = modifier
         .minimum_interactive_component_size()
         .size_dp(IconButtonDefaults.small_container_size(width_option = IconButtonWidthOption::Uniform))
-        .clip(ClipShape(shape))
+        .clip(ClipShape(shape.clone()))
         .background(colors.container_color_for(enabled, checked).value())
         .toggleable_indication_with(
             checked,
-            Some(interaction_source),
-            Some(ripple()),
+            interaction_source,
+            Some(named_args!(ripple(focus_ring_shape = Some(shape)))),
             enabled,
             Some(Role::Checkbox),
             on_checked_change,

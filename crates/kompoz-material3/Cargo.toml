@@ -18,6 +18,8 @@ kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-lifecycle = { path = "../kompoz-lifecycle" }
 kompoz-material-ripple = { path = "../kompoz-material-ripple" }
 kompoz-material3-ripple = { path = "../kompoz-material3-ripple" }
+# (stage 16: material3 1.6's navigation transitions take androidx.navigationevent's NavigationEvent)
+kompoz-navigationevent = { path = "../kompoz-navigationevent" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-text = { path = "../kompoz-text" }
 kompoz-ui = { path = "../kompoz-ui" }
@@ -107,8 +109,8 @@ harness = false
 name = "search_bar"
 harness = false
 
-# (WP7: carousel) Carousels (the C++ Kompoz's carousel tests by name, M15's values; Compose's keyline math and
-# behaviour; M15's CarouselSamples).
+# (WP7: carousel) Carousels (the C++ Kompoz's carousel tests by name, Compose's values; Compose's keyline math and
+# behaviour; 1.6's CarouselSamples and parallax scroll effect).
 [[test]]
 name = "carousel"
 harness = false
@@ -271,4 +273,14 @@ harness = false
 # (stage 16 C1) The C++ Kompoz's own number field, masks and one-time code field (its tests by name).
 [[test]]
 name = "number_and_code_fields"
+harness = false
+
+# (stage 16 M3b) material3 1.6's visual-only scrollbar (Compose's behaviour, 1.6's ScrollbarSamples).
+[[test]]
+name = "scrollbar"
+harness = false
+
+# (stage 16 M3b) material3 1.6's navigation transitions (Compose's behaviour, 1.6's TransitionSamples).
+[[test]]
+name = "navigation_transitions"
 harness = false

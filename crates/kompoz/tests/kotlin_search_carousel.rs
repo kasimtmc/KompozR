@@ -663,23 +663,29 @@ fn top_search_bar_sits_alone_and_slides_away() {
             && sb_near(p.height(), 56.0, 0.5),
         "{p:?}"
     );
-    assert!(sb_near(sb_bounds(&rule, "row0").top, 64.0, 0.5) && sb_near(b.scroll_offset_limit(), -64.0, 0.5));
+    assert!(
+        sb_near(sb_bounds(&rule, "row0").top, 64.0, 0.5) && sb_near(b.scroll_state().scroll_offset_limit(), -64.0, 0.5)
+    );
     let moved = 40.0 - sb_touch_slop();
     sb_drag_held(&rule, Offset::new(200.0, 400.0), Offset::new(200.0, 360.0), 20);
-    assert!(sb_near(b.scroll_offset(), -moved, 0.5) && sb_near(pill().top, 4.0 - moved, 0.5));
+    assert!(sb_near(b.scroll_state().scroll_offset(), -moved, 0.5) && sb_near(pill().top, 4.0 - moved, 0.5));
     assert!(sb_near(sb_bounds(&rule, "row0").top, 64.0 - moved, 0.5));
     let bottom_bar = sb_get(&bottom);
     assert!(bottom_bar.height_offset() == 0.0); // the content hasn't moved yet
     sb_release(&rule, Offset::new(200.0, 360.0));
-    assert!(sb_near(b.scroll_offset(), sb_settled(-moved, -64.0), 0.5), "{}", b.scroll_offset());
+    assert!(
+        sb_near(b.scroll_state().scroll_offset(), sb_settled(-moved, -64.0), 0.5),
+        "{}",
+        b.scroll_state().scroll_offset()
+    );
     // On until the content scrolls: the bottom bar, on the caller's state, leaves too.
     sb_slow_drag(&rule, Offset::new(200.0, 600.0), Offset::new(200.0, 300.0), 20);
     rule.wait_for_idle();
-    assert!(sb_near(b.scroll_offset(), -64.0, 0.5) && bottom_bar.height_offset() != 0.0);
+    assert!(sb_near(b.scroll_state().scroll_offset(), -64.0, 0.5) && bottom_bar.height_offset() != 0.0);
     sb_slow_drag(&rule, Offset::new(200.0, 300.0), Offset::new(200.0, 700.0), 20);
     sb_slow_drag(&rule, Offset::new(200.0, 300.0), Offset::new(200.0, 700.0), 20);
     rule.wait_for_idle();
-    assert!(sb_near(b.scroll_offset(), 0.0, 0.5));
+    assert!(sb_near(b.scroll_state().scroll_offset(), 0.0, 0.5));
     rule.on_node_with_tag("hap").perform_click();
     rule.wait_for_idle();
     assert!(sb_get(&search).target_value() == SearchBarValue::Expanded);
@@ -730,7 +736,7 @@ fn app_bar_with_search_slides_away_with_the_content() {
     let pill = rule.on_node_with_content_description("Search").get_unclipped_bounds_in_root();
     assert!(
         sb_near(bar.height(), 64.0, 0.5)
-            && sb_near(b.scroll_offset_limit(), -64.0, 0.5)
+            && sb_near(b.scroll_state().scroll_offset_limit(), -64.0, 0.5)
             && sb_near(sb_bounds(&rule, "row0").top, 64.0, 0.5),
         "{bar:?}"
     );
@@ -745,7 +751,7 @@ fn app_bar_with_search_slides_away_with_the_content() {
     let moved = 40.0 - sb_touch_slop();
     sb_drag_held(&rule, Offset::new(200.0, 400.0), Offset::new(200.0, 360.0), 20);
     assert!(
-        sb_near(b.scroll_offset(), -moved, 0.5)
+        sb_near(b.scroll_state().scroll_offset(), -moved, 0.5)
             && list.first_visible_item_index() == 0
             && list.first_visible_item_scroll_offset() == 0
     );
@@ -756,22 +762,28 @@ fn app_bar_with_search_slides_away_with_the_content() {
     let pill_now = rule.on_node_with_content_description("Search").get_unclipped_bounds_in_root();
     assert!(sb_near(pill_now.top, 4.0 - moved, 0.5), "{pill_now:?}");
     sb_release(&rule, Offset::new(200.0, 360.0));
-    assert!(sb_near(b.scroll_offset(), sb_settled(-moved, -64.0), 0.5), "{}", b.scroll_offset());
+    assert!(
+        sb_near(b.scroll_state().scroll_offset(), sb_settled(-moved, -64.0), 0.5),
+        "{}",
+        b.scroll_state().scroll_offset()
+    );
     sb_slow_drag(&rule, Offset::new(200.0, 400.0), Offset::new(200.0, 200.0), 20);
     rule.wait_for_idle();
-    assert!(sb_near(b.scroll_offset(), -64.0, 0.5) && sb_near(sb_bounds(&rule, "çubuk").height(), 0.0, 0.5));
+    assert!(
+        sb_near(b.scroll_state().scroll_offset(), -64.0, 0.5) && sb_near(sb_bounds(&rule, "çubuk").height(), 0.0, 0.5)
+    );
     let index = list.first_visible_item_index();
     let offset = list.first_visible_item_scroll_offset();
     sb_drag_held(&rule, Offset::new(200.0, 300.0), Offset::new(200.0, 340.0), 20);
     assert!(
-        sb_near(b.scroll_offset(), -64.0 + moved, 0.5)
+        sb_near(b.scroll_state().scroll_offset(), -64.0 + moved, 0.5)
             && list.first_visible_item_index() == index
             && list.first_visible_item_scroll_offset() == offset
     );
     sb_release(&rule, Offset::new(200.0, 340.0));
     sb_slow_drag(&rule, Offset::new(200.0, 300.0), Offset::new(200.0, 400.0), 20);
     rule.wait_for_idle();
-    assert!(sb_near(b.scroll_offset(), 0.0, 0.5));
+    assert!(sb_near(b.scroll_state().scroll_offset(), 0.0, 0.5));
     rule.on_node_with_content_description("Menü").perform_click();
     let s = sb_get(&search);
     assert!(menus.get() == 1 && s.target_value() == SearchBarValue::Collapsed);
@@ -879,6 +891,7 @@ fn search_bars_take_compose_named_arguments() {
         "defaults 0.0.dp 0.0.dp 0.0.dp 56.0.dp 2.0.dp true true true true true true true",
         "state Collapsed Collapsed 0.0 false Collapsed",
         "behavior 0.0 0.0",
+        "scroll state true -100.0 -20.0",
         "made state Expanded 1.0",
     ] {
         assert!(has(line), "{line}: {:?}", seen.borrow());
@@ -1169,9 +1182,10 @@ fn rich_tooltips_take_compose_named_arguments() {
 
 // ==== carousels =====================================================================================================
 
-// The C++ Kompoz's kompozable_tests.cpp has no carousel source: material3's CarouselSamples from kt/carousel.kt (their
-// `Modifier.maskClip(…)` / `maskBorder(…)` and `carouselItemDrawInfo` through the item lambda's CarouselItemScope
-// receiver, the multi-aspect sample's through MultiAspectCarouselScope's), checked as
+// The C++ Kompoz's kompozable_tests.cpp has no carousel source: material3 1.6's CarouselSamples from kt/carousel.kt
+// (their `Modifier.maskClip(…)` / `maskBorder(…)` and `carouselItemDrawInfo` through the item lambda's
+// CarouselItemScope receiver, the multi-aspect sample's `Modifier.carouselParallaxScrollEffect(…)` of its
+// `CarouselParallaxScrollEffectState`), checked as
 // crates/kompoz-material3/tests/carousel.rs checks its Rust ones, and each public API by Kotlin's named arguments.
 
 mod carousel_kt {
@@ -1269,12 +1283,11 @@ fn carousel_samples_show_all() {
     rule.on_node_with_text("Show all").assert_exists();
 }
 
-/// MultiAspectCarouselLazyRowSample in Kotlin: images of their own widths, the one entering at the end masked.
+/// MultiAspectCarouselRowSample (1.6's, of the parallax scroll effect) in Kotlin: images of their own widths, the one
+/// entering at the end masked.
 fn carousel_samples_multi_aspect() {
-    let rule = KompozTestRule::with_viewport(
-        kompozable_lambda!(|| MultiAspectCarouselLazyRowSample()),
-        IntSize::new(412, 800),
-    );
+    let rule =
+        KompozTestRule::with_viewport(kompozable_lambda!(|| MultiAspectCarouselRowSample()), IntSize::new(412, 800));
     rule.wait_for_idle();
     let (first, second) = (image_bounds(&rule, 1), image_bounds(&rule, 2));
     assert!(near(first.width(), 305.0) && near(second.width(), 205.0) && near(second.left, 16.0 + 305.0 + 8.0));
@@ -1316,7 +1329,7 @@ kompoz! {
             HorizontalCenteredHeroCarousel(
                 state = rememberCarouselState(initialItem = 0) { 5 },
                 modifier = Modifier.width(400.dp).height(80.dp),
-                maxItemWidth = 160.dp,
+                preferredItemWidth = 160.dp,
                 itemSpacing = 4.dp,
                 flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = state, snapAnimationSpec = spring(stiffness = Spring.StiffnessLow)),
                 minSmallItemWidth = 40.dp,

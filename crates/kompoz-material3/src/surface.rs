@@ -3,6 +3,10 @@
 //! own elevation and a border where given — that gives its content a content color; one that is clicked, selected or
 //! toggled, the ripple showing its interactions, at least 48 dp each way.
 //!
+//! Where the theme's ripples draw inset focus rings ([`LocalRippleThemeConfiguration`]), the interactive ones draw
+//! their focus as a ring in their own shape outside their clip, the clicked ripple inside it showing the rest (as
+//! Compose's 1.6 does: a ring cut by the surface's clip would lose its outer stroke).
+//!
 //! Compose's overloads by their first parameters are composables of their own here: [`Surface`],
 //! [`ClickableSurface`] (Kotlin's `Surface(onClick, …)`), [`SelectableSurface`] (`Surface(selected, onClick, …)`) and
 //! [`ToggleableSurface`] (`Surface(checked, onCheckedChange, …)`).
@@ -13,13 +17,15 @@ use crate::interactive_component_size::InteractiveComponentSizeModifiers;
 use crate::internal::child_parent_semantics::ChildParentSemanticsModifiers;
 use crate::internal::shape_util::ClipShape;
 use crate::material_theme::MaterialTheme;
-use crate::ripples::ripple;
+use crate::ripples::{LocalRippleThemeConfiguration, RippleThemeConfigurationFocus, ripple};
+use kompoz_foundation::indication::Indication;
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{BorderStroke, Color, ColorProducer, Dp, RectangleShape, Shape};
 use kompoz_runtime::{KompozitionLocal, KompozitionLocalProvider, kompozable, named_args, remember};
 use kompoz_ui::Modifier;
 use kompoz_ui::layout::GraphicsLayerScope;
 use kompoz_ui::platform::LocalDensity;
+use std::rc::Rc;
 use std::sync::Arc;
 
 /// The tonal elevation of the surfaces around added up (Compose's LocalAbsoluteTonalElevation): what a surface's
@@ -84,13 +90,20 @@ pub fn ClickableSurface(
     let absolute_elevation = LocalAbsoluteTonalElevation.current() + tonal_elevation;
     let background_color = surface_color_at_elevation(color, absolute_elevation);
     let shadow = LocalDensity.current().to_px(shadow_elevation);
-    let indication = ripple();
+    let focus_ring = inset_focus_ring(&interaction_source, shape.clone());
+    let indication = surface_ripple(shape.clone());
     KompozitionLocalProvider(
         &[LocalContentColor.provides(content_color), LocalAbsoluteTonalElevation.provides(absolute_elevation)],
         move || {
-            let m = surface(modifier.minimum_interactive_component_size(), shape, background_color, border, shadow)
-                .clickable_indication_with(Some(interaction_source), Some(indication), enabled, None, None, on_click)
-                .child_semantics();
+            let m = surface(
+                modifier.minimum_interactive_component_size().then(focus_ring),
+                shape,
+                background_color,
+                border,
+                shadow,
+            )
+            .clickable_indication_with(Some(interaction_source), Some(indication), enabled, None, None, on_click)
+            .child_semantics();
             Box(modifier = m, propagate_min_constraints = true, content = content);
         },
     );
@@ -121,20 +134,20 @@ pub fn SelectableSurface(
     let absolute_elevation = LocalAbsoluteTonalElevation.current() + tonal_elevation;
     let background_color = surface_color_at_elevation(color, absolute_elevation);
     let shadow = LocalDensity.current().to_px(shadow_elevation);
-    let indication = ripple();
+    let focus_ring = inset_focus_ring(&interaction_source, shape.clone());
+    let indication = surface_ripple(shape.clone());
     KompozitionLocalProvider(
         &[LocalContentColor.provides(content_color), LocalAbsoluteTonalElevation.provides(absolute_elevation)],
         move || {
-            let m = surface(modifier.minimum_interactive_component_size(), shape, background_color, border, shadow)
-                .selectable_indication_with(
-                    selected,
-                    Some(interaction_source),
-                    Some(indication),
-                    enabled,
-                    None,
-                    on_click,
-                )
-                .child_semantics();
+            let m = surface(
+                modifier.minimum_interactive_component_size().then(focus_ring),
+                shape,
+                background_color,
+                border,
+                shadow,
+            )
+            .selectable_indication_with(selected, Some(interaction_source), Some(indication), enabled, None, on_click)
+            .child_semantics();
             Box(modifier = m, propagate_min_constraints = true, content = content);
         },
     );
@@ -165,20 +178,27 @@ pub fn ToggleableSurface(
     let absolute_elevation = LocalAbsoluteTonalElevation.current() + tonal_elevation;
     let background_color = surface_color_at_elevation(color, absolute_elevation);
     let shadow = LocalDensity.current().to_px(shadow_elevation);
-    let indication = ripple();
+    let focus_ring = inset_focus_ring(&interaction_source, shape.clone());
+    let indication = surface_ripple(shape.clone());
     KompozitionLocalProvider(
         &[LocalContentColor.provides(content_color), LocalAbsoluteTonalElevation.provides(absolute_elevation)],
         move || {
-            let m = surface(modifier.minimum_interactive_component_size(), shape, background_color, border, shadow)
-                .toggleable_indication_with(
-                    checked,
-                    Some(interaction_source),
-                    Some(indication),
-                    enabled,
-                    None,
-                    on_checked_change,
-                )
-                .child_semantics();
+            let m = surface(
+                modifier.minimum_interactive_component_size().then(focus_ring),
+                shape,
+                background_color,
+                border,
+                shadow,
+            )
+            .toggleable_indication_with(
+                checked,
+                Some(interaction_source),
+                Some(indication),
+                enabled,
+                None,
+                on_checked_change,
+            )
+            .child_semantics();
             Box(modifier = m, propagate_min_constraints = true, content = content);
         },
     );
@@ -221,6 +241,45 @@ pub(crate) fn ColorProducerSurface(
         let content = content.clone();
         Box(modifier = m, content = move || content());
     });
+}
+
+/// Whether the theme's ripples draw inset focus rings (Compose's `LocalRippleThemeConfiguration.current.focus is
+/// RippleThemeConfiguration.Focus.InsetRing`).
+#[track_caller]
+pub(crate) fn is_inset_focus_ring() -> bool {
+    matches!(LocalRippleThemeConfiguration.current().focus, RippleThemeConfigurationFocus::InsetRing { .. })
+}
+
+/// The focus ring of an interactive component in `shape` where the theme's ripples draw inset rings (Compose 1.6's
+/// `Modifier.indication(interactionSource, ripple(focusRingShape = shape, enablePressIndication = false,
+/// enableFocusIndication = true, enableDragIndication = false, enableHoverIndication = false))` when
+/// `LocalRippleThemeConfiguration.current.focus is InsetRing`), none otherwise: put before the clip of the
+/// component's shape, so the ring's outer stroke isn't cut, the component's own ripple not drawing the focus then
+/// ([`surface_ripple`]).
+#[track_caller]
+pub(crate) fn inset_focus_ring(interaction_source: &MutableInteractionSource, shape: Arc<dyn Shape>) -> Modifier {
+    if is_inset_focus_ring() {
+        Modifier.indication(
+            interaction_source.clone(),
+            Some(named_args!(ripple(
+                focus_ring_shape = Some(shape),
+                enable_press_indication = false,
+                enable_focus_indication = true,
+                enable_drag_indication = false,
+                enable_hover_indication = false,
+            ))),
+        )
+    } else {
+        Modifier
+    }
+}
+
+/// The ripple of an interactive component in `shape` (Compose 1.6's `ripple(focusRingShape = shape,
+/// enableFocusIndication = LocalRippleThemeConfiguration.current.focus !is InsetRing)`): its focus shown by
+/// [`inset_focus_ring`] instead where the theme draws inset rings.
+#[track_caller]
+pub(crate) fn surface_ripple(shape: Arc<dyn Shape>) -> Rc<dyn Indication> {
+    named_args!(ripple(focus_ring_shape = Some(shape), enable_focus_indication = !is_inset_focus_ring()))
 }
 
 /// The surface's background: its shadow, its border, its color, cut to its shape (Compose's private

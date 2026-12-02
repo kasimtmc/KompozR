@@ -29,7 +29,7 @@ use kompoz_coroutines::LaunchedEffect;
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{
     AbsoluteCutCornerShape, AbsoluteRoundedCornerShape, BorderStroke, Color, CornerBasedShape, CutCornerShape, Dp,
-    Offset, RoundedCornerShape, Shape, UnitExt,
+    Offset, RoundedCornerShape, Shape,
 };
 use kompoz_runtime::{
     KotlinProperties, State, key, kompozable, kompozable_block, mutable_state_list_of, named, named_args, remember,
@@ -482,18 +482,6 @@ impl ButtonDefaults {
         )
     }
 
-    /// A small button's padding, 8 dp above and below (Compose's hidden `SmallButtonContentPadding`, kept for
-    /// binary compatibility).
-    #[deprecated(note = "For binary compatibility")]
-    pub fn SmallButtonContentPadding() -> PaddingValues {
-        PaddingValues::new(
-            Self::SmallStartPadding,
-            Self::ButtonVerticalPadding,
-            Self::SmallEndPadding,
-            Self::ButtonVerticalPadding,
-        )
-    }
-
     /// A small button's padding: 16 dp at the sides, 10 above and below (8 with the precision pointer sizing)
     /// (Compose's Expressive `SmallContentPadding`).
     pub fn SmallContentPadding() -> PaddingValues {
@@ -522,45 +510,43 @@ impl ButtonDefaults {
         PaddingValues::new(Dp(12.0), Dp(6.0), Dp(12.0), Dp(6.0))
     }
 
-    /// A medium button's padding: 24 dp at the sides, 16 above and below (12 with the precision pointer sizing)
-    /// (Compose's Expressive `MediumContentPadding`).
+    /// A medium button's padding: 24 dp at the sides, 16 above and below (Compose's `MediumContentPadding`).
     pub fn MediumContentPadding() -> PaddingValues {
         PaddingValues::new(
             Self::MediumLeadingPadding,
-            Self::MediumVerticalPadding(),
+            Self::MediumVerticalPadding,
             Self::MediumTrailingPadding,
-            Self::MediumVerticalPadding(),
+            Self::MediumVerticalPadding,
         )
     }
 
     /// A medium button's padding, other at an end with an icon (Compose's private `getMediumContentPadding`).
     fn get_medium_content_padding(has_leading_icon: bool, has_trailing_icon: bool) -> PaddingValues {
         PaddingValues::new(
-            if has_leading_icon { Self::IconMediumLeadingPadding() } else { Self::MediumLeadingPadding },
-            Self::MediumVerticalPadding(),
-            if has_trailing_icon { Self::IconMediumTrailingPadding() } else { Self::MediumTrailingPadding },
-            Self::MediumVerticalPadding(),
+            if has_leading_icon { Self::IconMediumLeadingPadding } else { Self::MediumLeadingPadding },
+            Self::MediumVerticalPadding,
+            if has_trailing_icon { Self::IconMediumTrailingPadding } else { Self::MediumTrailingPadding },
+            Self::MediumVerticalPadding,
         )
     }
 
-    /// A large button's padding: 48 dp at the sides, 32 above and below (32 and 14 with the precision pointer
-    /// sizing) (Compose's Expressive `LargeContentPadding`).
+    /// A large button's padding: 48 dp at the sides, 32 above and below (Compose's `LargeContentPadding`).
     pub fn LargeContentPadding() -> PaddingValues {
         PaddingValues::new(
-            Self::LargeLeadingPadding(),
-            Self::LargeVerticalPadding(),
-            Self::LargeTrailingPadding(),
-            Self::LargeVerticalPadding(),
+            Self::LargeLeadingPadding,
+            Self::LargeVerticalPadding,
+            Self::LargeTrailingPadding,
+            Self::LargeVerticalPadding,
         )
     }
 
     /// A large button's padding, other at an end with an icon (Compose's private `getLargeContentPadding`).
     fn get_large_content_padding(has_leading_icon: bool, has_trailing_icon: bool) -> PaddingValues {
         PaddingValues::new(
-            if has_leading_icon { Self::IconLargeLeadingPadding() } else { Self::LargeLeadingPadding() },
-            Self::LargeVerticalPadding(),
-            if has_trailing_icon { Self::IconLargeTrailingPadding() } else { Self::LargeTrailingPadding() },
-            Self::LargeVerticalPadding(),
+            if has_leading_icon { Self::IconLargeLeadingPadding } else { Self::LargeLeadingPadding },
+            Self::LargeVerticalPadding,
+            if has_trailing_icon { Self::IconLargeTrailingPadding } else { Self::LargeTrailingPadding },
+            Self::LargeVerticalPadding,
         )
     }
 
@@ -607,17 +593,11 @@ impl ButtonDefaults {
     /// An extra small button's height, 32 dp (Compose's Expressive `ExtraSmallContainerHeight`).
     pub const ExtraSmallContainerHeight: Dp = ButtonXSmallTokens::ContainerHeight;
 
-    /// A medium button's height, 56 dp (46 with the precision pointer sizing) (Compose's Expressive
-    /// `MediumContainerHeight`).
-    pub fn MediumContainerHeight() -> Dp {
-        if precision_pointer() { Dp(46.0) } else { ButtonMediumTokens::ContainerHeight }
-    }
+    /// A medium button's height, 56 dp (Compose's `MediumContainerHeight`).
+    pub const MediumContainerHeight: Dp = ButtonMediumTokens::ContainerHeight;
 
-    /// A large button's height, 96 dp (54 with the precision pointer sizing) (Compose's Expressive
-    /// `LargeContainerHeight`).
-    pub fn LargeContainerHeight() -> Dp {
-        if precision_pointer() { Dp(54.0) } else { ButtonLargeTokens::ContainerHeight }
-    }
+    /// A large button's height, 96 dp (Compose's `LargeContainerHeight`).
+    pub const LargeContainerHeight: Dp = ButtonLargeTokens::ContainerHeight;
 
     /// An extra large button's height, 136 dp (Compose's Expressive `ExtraLargeContainerHeight`).
     pub const ExtraLargeContainerHeight: Dp = ButtonXLargeTokens::ContainerHeight;
@@ -635,11 +615,8 @@ impl ButtonDefaults {
     /// A medium button's icon size, 24 dp (Compose's Expressive `MediumIconSize`).
     pub const MediumIconSize: Dp = ButtonMediumTokens::IconSize;
 
-    /// A large button's icon size, 32 dp (24 with the precision pointer sizing) (Compose's Expressive
-    /// `LargeIconSize`).
-    pub fn LargeIconSize() -> Dp {
-        if precision_pointer() { Dp(24.0) } else { ButtonLargeTokens::IconSize }
-    }
+    /// A large button's icon size, 32 dp (Compose's `LargeIconSize`).
+    pub const LargeIconSize: Dp = ButtonLargeTokens::IconSize;
 
     /// An extra large button's icon size, 40 dp (Compose's Expressive `ExtraLargeIconSize`).
     pub const ExtraLargeIconSize: Dp = ButtonXLargeTokens::IconSize;
@@ -654,11 +631,8 @@ impl ButtonDefaults {
     /// A medium button's space between icon and label, 8 dp (Compose's Expressive `MediumIconSpacing`).
     pub const MediumIconSpacing: Dp = ButtonMediumTokens::IconLabelSpace;
 
-    /// A large button's space between icon and label, 12 dp (8 with the precision pointer sizing) (Compose's
-    /// Expressive `LargeIconSpacing`).
-    pub fn LargeIconSpacing() -> Dp {
-        if precision_pointer() { Dp(8.0) } else { ButtonLargeTokens::IconLabelSpace }
-    }
+    /// A large button's space between icon and label, 12 dp (Compose's `LargeIconSpacing`).
+    pub const LargeIconSpacing: Dp = ButtonLargeTokens::IconLabelSpace;
 
     /// An extra large button's space between icon and label, 16 dp (Compose's Expressive `ExtraLargeIconSpacing`).
     pub const ExtraLargeIconSpacing: Dp = ButtonXLargeTokens::IconLabelSpace;
@@ -834,30 +808,14 @@ impl ButtonDefaults {
     }
     const MediumLeadingPadding: Dp = ButtonMediumTokens::LeadingSpace;
     const MediumTrailingPadding: Dp = ButtonMediumTokens::TrailingSpace;
-    fn MediumVerticalPadding() -> Dp {
-        if precision_pointer() { Dp(12.0) } else { Dp(16.0) }
-    }
-    fn IconMediumLeadingPadding() -> Dp {
-        if precision_pointer() { Dp(20.0) } else { ButtonMediumTokens::LeadingSpace }
-    }
-    fn IconMediumTrailingPadding() -> Dp {
-        if precision_pointer() { Dp(20.0) } else { ButtonMediumTokens::TrailingSpace }
-    }
-    fn LargeVerticalPadding() -> Dp {
-        if precision_pointer() { Dp(14.0) } else { Dp(32.0) }
-    }
-    fn LargeLeadingPadding() -> Dp {
-        if precision_pointer() { Dp(32.0) } else { ButtonLargeTokens::LeadingSpace }
-    }
-    fn LargeTrailingPadding() -> Dp {
-        if precision_pointer() { Dp(32.0) } else { ButtonLargeTokens::TrailingSpace }
-    }
-    fn IconLargeLeadingPadding() -> Dp {
-        if precision_pointer() { Dp(28.0) } else { ButtonLargeTokens::LeadingSpace }
-    }
-    fn IconLargeTrailingPadding() -> Dp {
-        if precision_pointer() { Dp(28.0) } else { ButtonLargeTokens::TrailingSpace }
-    }
+    const MediumVerticalPadding: Dp = Dp(16.0);
+    const IconMediumLeadingPadding: Dp = ButtonMediumTokens::LeadingSpace;
+    const IconMediumTrailingPadding: Dp = ButtonMediumTokens::TrailingSpace;
+    const LargeVerticalPadding: Dp = Dp(32.0);
+    const LargeLeadingPadding: Dp = ButtonLargeTokens::LeadingSpace;
+    const LargeTrailingPadding: Dp = ButtonLargeTokens::TrailingSpace;
+    const IconLargeLeadingPadding: Dp = ButtonLargeTokens::LeadingSpace;
+    const IconLargeTrailingPadding: Dp = ButtonLargeTokens::TrailingSpace;
 }
 
 #[named]
@@ -1036,8 +994,8 @@ impl ButtonDefaults {
     pub fn shapes_for(&self, button_height: Dp) -> ButtonShapes {
         let x_small_height = Self::ExtraSmallContainerHeight;
         let small_height = Self::MinHeight();
-        let medium_height = Self::MediumContainerHeight();
-        let large_height = Self::LargeContainerHeight();
+        let medium_height = Self::MediumContainerHeight;
+        let large_height = Self::LargeContainerHeight;
         let x_large_height = Self::ExtraLargeContainerHeight;
         if button_height <= (x_small_height + small_height) / 2.0 {
             named_args!(
@@ -1065,8 +1023,8 @@ impl ButtonDefaults {
         #[default(false)] has_end_icon: bool,
     ) -> PaddingValues {
         let small_height = Self::MinHeight();
-        let medium_height = Self::MediumContainerHeight();
-        let large_height = Self::LargeContainerHeight();
+        let medium_height = Self::MediumContainerHeight;
+        let large_height = Self::LargeContainerHeight;
         let x_large_height = Self::ExtraLargeContainerHeight;
         if button_height < small_height {
             Self::ExtraSmallContentPadding()
@@ -1081,32 +1039,11 @@ impl ButtonDefaults {
         }
     }
 
-    /// The padding of a button `button_height` tall without its icons' (Compose's hidden
-    /// `contentPaddingFor(buttonHeight)`, kept for binary compatibility).
-    #[deprecated(note = "Deprecated in favor of function with hasLeadingIcon and hasTrailingIcon params")]
-    pub fn content_padding_for_height(&self, button_height: Dp) -> PaddingValues {
-        let small_height = Self::MinHeight();
-        let medium_height = Self::MediumContainerHeight();
-        let large_height = Self::LargeContainerHeight();
-        let x_large_height = Self::ExtraLargeContainerHeight;
-        if button_height < small_height {
-            Self::ExtraSmallContentPadding()
-        } else if button_height < medium_height {
-            Self::SmallContentPadding()
-        } else if button_height < large_height {
-            Self::MediumContentPadding()
-        } else if button_height < x_large_height {
-            Self::LargeContentPadding()
-        } else {
-            Self::ExtraLargeContentPadding()
-        }
-    }
-
     /// The icon size of a button `button_height` tall (Compose's Expressive `iconSizeFor`).
     pub fn icon_size_for(&self, button_height: Dp) -> Dp {
         let small_height = Self::MinHeight();
-        let medium_height = Self::MediumContainerHeight();
-        let large_height = Self::LargeContainerHeight();
+        let medium_height = Self::MediumContainerHeight;
+        let large_height = Self::LargeContainerHeight;
         let x_large_height = Self::ExtraLargeContainerHeight;
         if button_height < small_height {
             Self::ExtraSmallIconSize
@@ -1115,7 +1052,7 @@ impl ButtonDefaults {
         } else if button_height < large_height {
             Self::MediumIconSize
         } else if button_height < x_large_height {
-            Self::LargeIconSize()
+            Self::LargeIconSize
         } else {
             Self::ExtraLargeIconSize
         }
@@ -1124,8 +1061,8 @@ impl ButtonDefaults {
     /// The space between icon and label of a button `button_height` tall (Compose's Expressive `iconSpacingFor`).
     pub fn icon_spacing_for(&self, button_height: Dp) -> Dp {
         let small_height = Self::MinHeight();
-        let medium_height = Self::MediumContainerHeight();
-        let large_height = Self::LargeContainerHeight();
+        let medium_height = Self::MediumContainerHeight;
+        let large_height = Self::LargeContainerHeight;
         let x_large_height = Self::ExtraLargeContainerHeight;
         if button_height < small_height {
             Self::ExtraSmallIconSpacing
@@ -1134,34 +1071,25 @@ impl ButtonDefaults {
         } else if button_height < large_height {
             Self::MediumIconSpacing
         } else if button_height < x_large_height {
-            Self::LargeIconSpacing()
+            Self::LargeIconSpacing
         } else {
             Self::ExtraLargeIconSpacing
         }
     }
 
-    /// The label style of a button `button_height` tall (Compose's Expressive `textStyleFor`): the theme's
-    /// `label_large`, `title_medium`, `headline_small` or `headline_large` (smaller with the precision pointer
-    /// sizing).
+    /// The label style of a button `button_height` tall (Compose's `textStyleFor`): the theme's `label_large`,
+    /// `title_medium`, `headline_small` or `headline_large`.
     pub fn text_style_for(&self, button_height: Dp) -> TextStyle {
-        let medium_height = Self::MediumContainerHeight();
-        let large_height = Self::LargeContainerHeight();
+        let medium_height = Self::MediumContainerHeight;
+        let large_height = Self::LargeContainerHeight;
         let x_large_height = Self::ExtraLargeContainerHeight;
         let typography = MaterialTheme::typography();
         if button_height < medium_height {
             typography.label_large
         } else if button_height < large_height {
-            if precision_pointer() {
-                named_args!(typography.title_medium.copy(font_size = 15.sp(), line_height = 22.sp()))
-            } else {
-                typography.title_medium
-            }
+            typography.title_medium
         } else if button_height < x_large_height {
-            if precision_pointer() {
-                named_args!(typography.headline_small.copy(font_size = 18.sp(), line_height = 26.sp()))
-            } else {
-                typography.headline_small
-            }
+            typography.headline_small
         } else {
             typography.headline_large
         }

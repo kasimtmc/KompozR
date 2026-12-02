@@ -1,6 +1,6 @@
 //! The list-detail and supporting pane scaffolds, as Compose's adaptive-layout ListDetailPaneScaffold.kt and
-//! SupportingPaneScaffold.kt (1.2.0): a three-pane scaffold of a list pane and its detail (and an extra pane), or of
-//! a main pane and a supporting one (and an extra pane), with their roles and defaults.
+//! SupportingPaneScaffold.kt (1.4.0-alpha03): a three-pane scaffold of a list pane and its detail (and an extra pane),
+//! or of a main pane and a supporting one (and an extra pane), with their roles and defaults.
 
 use super::pane_adapted_value::{AdaptStrategy, ThreePaneScaffoldAdaptStrategies};
 use super::pane_expansion_state::{

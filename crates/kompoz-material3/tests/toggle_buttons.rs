@@ -1,8 +1,8 @@
-//! Material Expressive's toggle buttons as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's
+//! Material Expressive's toggle buttons as Compose's material3 (1.6.0-alpha01) has them: the C++ Kompoz's
 //! toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked (with M15's values where the C++ had its
 //! own), Compose's behaviour (colors per kind and state, the shapes of each Expressive size, the morphing between
-//! the rest, pressed and checked shapes, the elevation, the outlined one's border, a checkbox to accessibility) and
-//! the 10 samples of M15's ToggleButtonSamples.kt.
+//! the rest, pressed and checked shapes, the elevation, the outlined one's border, a checkbox to accessibility, 1.6's
+//! sizes and per-kind defaults) and the 10 samples of 1.6's ToggleButtonSamples.kt.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -104,10 +104,10 @@ fn settle(rule: &KompozTestRule) {
 }
 
 fn toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked() {
-    // The C++'s test. M15's values: pressed, the default toggle button shapes' 6 dp corners (the C++ had 8, its
-    // button's); checked, the theme's medium corners (12). The C++'s first checks (lerping a CircleShape and a
-    // RectangleShape) are its shapes' own, not a toggle button's. Compose's semantics bounds of a toggle button are
-    // its toggleable's (the 40 dp container; the C++ measured 48 of room and took 4 off each side).
+    // The C++'s test. 1.6's values: pressed, the small button's pressed shape, the theme's small corners (8 dp, as
+    // the C++ had; M15 had 6); checked, the theme's medium corners (12). The C++'s first checks (lerping a CircleShape
+    // and a RectangleShape) are its shapes' own, not a toggle button's. Compose's semantics bounds of a toggle button
+    // are its toggleable's (the 40 dp container; the C++ measured 48 of room and took 4 off each side).
     let bold = mutable_state_of(false);
     let italic = mutable_state_of(true);
     let clicks = Rc::new(Cell::new(0));
@@ -135,7 +135,7 @@ fn toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked() {
                 modifier = Modifier.test_tag("düğme"),
                 content = || Text("Bas"),
             );
-            TonalToggleButton(
+            FilledTonalToggleButton(
                 true,
                 move |_| c2.set(c2.get() + 1),
                 modifier = Modifier.test_tag("ton"),
@@ -163,7 +163,7 @@ fn toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked() {
     let (morphing, _) = look(&rule.draw(), at).expect("the container");
     assert!(morphing < 19.5 && morphing > 6.5, "on its way: {morphing}");
     settle(&rule);
-    assert!(near(look(&rule.draw(), at).unwrap().0, 6.0, 0.01), "squarer while held"); // (M15: 6, the C++ 8)
+    assert!(near(look(&rule.draw(), at).unwrap().0, 8.0, 0.01), "squarer while held"); // (1.6: 8; M15 had 6)
     release(&rule, at.center());
     settle(&rule);
     let (square, filled) = look(&rule.draw(), at).unwrap();
@@ -213,7 +213,7 @@ fn toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked() {
 }
 
 fn toggle_button_colors_follow_the_scheme_and_the_state() {
-    // Compose's ToggleButtonDefaults colors: unchecked / disabled / checked container and content of each kind.
+    // 1.6's per-kind defaults' colors() (ToggleButtonDefaults, ElevatedToggleButtonDefaults…): unchecked / disabled / checked container and content of each kind.
     let seen = Rc::new(RefCell::new(Vec::new()));
     let s = seen.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -221,10 +221,10 @@ fn toggle_button_colors_follow_the_scheme_and_the_state() {
         MaterialTheme(
             content = move || {
                 s.borrow_mut().extend([
-                    ToggleButtonDefaults.toggle_button_colors(),
-                    ToggleButtonDefaults.elevated_toggle_button_colors(),
-                    ToggleButtonDefaults.tonal_toggle_button_colors(),
-                    ToggleButtonDefaults.outlined_toggle_button_colors(),
+                    ToggleButtonDefaults.colors(),
+                    ElevatedToggleButtonDefaults.colors(),
+                    FilledTonalToggleButtonDefaults.colors(),
+                    OutlinedToggleButtonDefaults.colors(),
                 ]);
             },
         );
@@ -295,7 +295,7 @@ fn toggle_button_colors_copy_keeps_what_is_unspecified() {
     let seen = Rc::new(Cell::new(None));
     let s = seen.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
-        s.set(Some(ToggleButtonDefaults.tonal_toggle_button_colors(checked_content_color = Color::Red)));
+        s.set(Some(FilledTonalToggleButtonDefaults.colors(checked_content_color = Color::Red)));
     }));
     rule.wait_for_idle();
     let c = seen.get().unwrap();
@@ -303,34 +303,53 @@ fn toggle_button_colors_copy_keeps_what_is_unspecified() {
 }
 
 fn toggle_button_defaults_follow_the_tokens() {
+    // 1.6: each kind's defaults object (the same size, heights, icon size and spacing, paddings and shapes), the
+    // default size the small one; the shapes round at rest, the theme's small corners pressed (the small button's
+    // pressed shape since 1.6), its medium ones checked; the paddings by height (12/6 extra small, 16/10 small,
+    // 24/16 medium, 48/32 large, 64/48 extra large).
     assert_eq!(ToggleButtonDefaults::MinHeight, Dp(40.0));
     assert_eq!(ToggleButtonDefaults::IconSize, Dp(20.0));
     assert_eq!(ToggleButtonDefaults::IconSpacing, Dp(8.0));
-    assert_eq!(ToggleButtonDefaults::ContentPadding(), PaddingValues::new(Dp(16.0), Dp(8.0), Dp(16.0), Dp(8.0)));
+    assert_eq!(ToggleButtonDefaults::size, ToggleButtonSize::Small);
+    for (size, height) in [
+        (ToggleButtonSize::ExtraSmall, 32.0),
+        (ToggleButtonSize::Small, 40.0),
+        (ToggleButtonSize::Medium, 56.0),
+        (ToggleButtonSize::Large, 96.0),
+        (ToggleButtonSize::ExtraLarge, 136.0),
+    ] {
+        assert_eq!(size.height(), Dp(height));
+    }
+    assert_eq!(ElevatedToggleButtonDefaults::size, ToggleButtonSize::Small);
+    assert_eq!(FilledTonalToggleButtonDefaults::MinHeight, Dp(40.0));
+    assert_eq!(OutlinedToggleButtonDefaults::IconSpacing, Dp(8.0));
+    assert_eq!(ElevatedToggleButtonDefaults::IconSize, Dp(20.0));
     let full = RoundedCornerShape(CornerSize::percent(50));
-    assert!(same(&ToggleButtonDefaults::round_shape(), full.clone()));
-    assert!(same(&ToggleButtonDefaults::shape(), full));
-    assert!(same(&ToggleButtonDefaults::square_shape(), RoundedCornerShape(12.dp())));
-    assert!(same(&ToggleButtonDefaults::pressed_shape(), RoundedCornerShape(6.dp())));
+    assert!(same(&ToggleButtonDefaults::shape(), full.clone()));
+    assert!(same(&ToggleButtonDefaults::pressed_shape(), RoundedCornerShape(8.dp())));
     assert!(same(&ToggleButtonDefaults::checked_shape(), RoundedCornerShape(12.dp())));
-    // Each Expressive size's square, pressed and checked corners (the theme's medium, large, extra large…).
-    assert!(same(&ToggleButtonDefaults::extra_small_square_shape(), RoundedCornerShape(12.dp())));
-    assert!(same(&ToggleButtonDefaults::medium_square_shape(), RoundedCornerShape(16.dp())));
-    assert!(same(&ToggleButtonDefaults::large_square_shape(), RoundedCornerShape(28.dp())));
-    assert!(same(&ToggleButtonDefaults::extra_large_square_shape(), RoundedCornerShape(28.dp())));
-    assert!(same(&ToggleButtonDefaults::extra_small_pressed_shape(), RoundedCornerShape(8.dp())));
-    assert!(same(&ToggleButtonDefaults::medium_pressed_shape(), RoundedCornerShape(12.dp())));
-    assert!(same(&ToggleButtonDefaults::large_pressed_shape(), RoundedCornerShape(16.dp())));
-    assert!(same(&ToggleButtonDefaults::extra_large_pressed_shape(), RoundedCornerShape(16.dp())));
-    assert!(same(&ToggleButtonDefaults::extra_small_checked_square_shape(), RoundedCornerShape(12.dp())));
-    assert!(same(&ToggleButtonDefaults::medium_checked_square_shape(), RoundedCornerShape(16.dp())));
-    assert!(same(&ToggleButtonDefaults::large_checked_square_shape(), RoundedCornerShape(28.dp())));
-    assert!(same(&ToggleButtonDefaults::extra_large_checked_square_shape(), RoundedCornerShape(28.dp())));
+    assert!(same(&OutlinedToggleButtonDefaults::shape(), full));
+    assert!(same(&FilledTonalToggleButtonDefaults::pressed_shape(), RoundedCornerShape(8.dp())));
+    assert!(same(&ElevatedToggleButtonDefaults::checked_shape(), RoundedCornerShape(12.dp())));
+    let pad = |s, t, e, b| PaddingValues::new(Dp(s), Dp(t), Dp(e), Dp(b));
+    let d = ToggleButtonDefaults;
+    assert_eq!(d.content_padding_for(Dp(32.0)), pad(12.0, 6.0, 12.0, 6.0));
+    assert_eq!(d.content_padding_for(Dp(40.0)), pad(16.0, 10.0, 16.0, 10.0));
+    assert_eq!(named_args!(d.content_padding_for(Dp(40.0), has_start_icon = true)), pad(16.0, 10.0, 16.0, 10.0));
+    assert_eq!(d.content_padding_for(Dp(56.0)), pad(24.0, 16.0, 24.0, 16.0));
+    assert_eq!(d.content_padding_for(Dp(96.0)), pad(48.0, 32.0, 48.0, 32.0));
+    assert_eq!(d.content_padding_for(Dp(136.0)), pad(64.0, 48.0, 64.0, 48.0));
+    assert_eq!(d.content_padding_for_size(ToggleButtonSize::Medium), d.content_padding_for(Dp(56.0)));
+    assert_eq!(
+        OutlinedToggleButtonDefaults.content_padding_for_size(ToggleButtonSize::Large),
+        d.content_padding_for(Dp(96.0))
+    );
 }
 
 fn toggle_button_shapes_for_each_size() {
     // Compose's shapesFor: round at rest; pressed and checked in the corners of the nearest size (32, 40, 56, 96,
-    // 136 dp: halfway between two goes to the smaller); shapes() the default ones, given ones replacing them.
+    // 136 dp: halfway between two goes to the smaller); the small size's the theme's defaults; by a size, those of
+    // its height; each kind's defaults the same.
     let seen = Rc::new(RefCell::new(Vec::new()));
     let s = seen.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -338,8 +357,10 @@ fn toggle_button_shapes_for_each_size() {
         for h in [32.0, 36.0, 40.0, 48.0, 56.0, 76.0, 96.0, 116.0, 136.0] {
             s.push(ToggleButtonDefaults.shapes_for(Dp(h)));
         }
-        s.push(ToggleButtonDefaults.shapes());
-        s.push(named_args!(ToggleButtonDefaults.shapes(checked_shape = Some(Arc::new(CircleShape)))));
+        s.push(ToggleButtonDefaults.shapes_for_size(ToggleButtonSize::Medium));
+        s.push(ElevatedToggleButtonDefaults.shapes_for_size(ToggleButtonSize::Large));
+        s.push(FilledTonalToggleButtonDefaults.shapes_for(Dp(32.0)));
+        s.push(OutlinedToggleButtonDefaults.shapes_for_size(ToggleButtonSize::ExtraLarge));
     }));
     rule.wait_for_idle();
     let seen = seen.borrow();
@@ -358,8 +379,8 @@ fn toggle_button_shapes_for_each_size() {
     let expected = [
         (100.0, 8.0, 12.0),
         (100.0, 8.0, 12.0),
-        (100.0, 6.0, 12.0),
-        (100.0, 6.0, 12.0),
+        (100.0, 8.0, 12.0),
+        (100.0, 8.0, 12.0),
         (100.0, 12.0, 16.0),
         (100.0, 12.0, 16.0),
         (100.0, 16.0, 28.0),
@@ -369,8 +390,10 @@ fn toggle_button_shapes_for_each_size() {
     for (i, e) in expected.iter().enumerate() {
         assert_eq!(corners(&seen[i]), *e, "shapes_for #{i}");
     }
-    assert_eq!(seen[9], seen[2]);
-    assert_eq!(corners(&seen[10]), (100.0, 6.0, 100.0));
+    assert_eq!(seen[9], seen[4]);
+    assert_eq!(seen[10], seen[6]);
+    assert_eq!(seen[11], seen[0]);
+    assert_eq!(seen[12], seen[8]);
     // Equal by their shapes; copy keeps what isn't given.
     let shapes =
         ToggleButtonShapes::new(Arc::new(RectangleShape), Arc::new(RoundedCornerShape(4.dp())), Arc::new(CircleShape));
@@ -405,7 +428,7 @@ fn toggle_buttons_draw_their_colors_per_state() {
                     enabled = enabled,
                     content = || VectorIcon(Icons::Filled::Edit(), None),
                 );
-                TonalToggleButton(
+                FilledTonalToggleButton(
                     checked,
                     |_| {},
                     modifier = Modifier.test_tag(tag("ton")),
@@ -558,7 +581,7 @@ fn toggle_button_elevations_follow_their_kind() {
         Column(|| {
             ToggleButton(false, |_| {}, modifier = Modifier.test_tag("dolu"), content = || Text("A"));
             ElevatedToggleButton(false, |_| {}, modifier = Modifier.test_tag("kabarık"), content = || Text("B"));
-            TonalToggleButton(false, |_| {}, modifier = Modifier.test_tag("ton"), content = || Text("C"));
+            FilledTonalToggleButton(false, |_| {}, modifier = Modifier.test_tag("ton"), content = || Text("C"));
             OutlinedToggleButton(false, |_| {}, modifier = Modifier.test_tag("çizgili"), content = || Text("D"));
         });
     }));
@@ -628,8 +651,8 @@ fn toggle_buttons_are_checkboxes_in_label_large() {
 }
 
 fn toggle_button_samples() {
-    // M15's ToggleButtonSamples.kt, each toggled by a click; the sized ones as tall as their size, their icon
-    // filled once checked.
+    // 1.6's ToggleButtonSamples.kt, each toggled by a click; the sized ones (the `buttonSize` and `icon` parameters)
+    // as tall as their size, their icon filled once checked.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             MaterialTheme(
@@ -646,23 +669,6 @@ fn toggle_button_samples() {
                                 content = || Text("Button"),
                             );
                         }
-                        // SquareToggleButtonSample
-                        {
-                            let checked = remember(|| mutable_state_of(false));
-                            let c = checked.clone();
-                            let shapes = ToggleButtonShapes::new(
-                                ToggleButtonDefaults::square_shape(),
-                                ToggleButtonDefaults::pressed_shape(),
-                                ToggleButtonDefaults::round_shape(),
-                            );
-                            ToggleButton(
-                                checked.get(),
-                                move |it| c.set(it),
-                                shapes = shapes,
-                                modifier = Modifier.test_tag("kare"),
-                                content = || Text("Button"),
-                            );
-                        }
                         // ElevatedToggleButtonSample
                         {
                             let checked = remember(|| mutable_state_of(false));
@@ -673,11 +679,15 @@ fn toggle_button_samples() {
                                 content = || Text("Elevated Button"),
                             );
                         }
-                        // TonalToggleButtonSample
+                        // FilledTonalToggleButtonSample
                         {
                             let checked = remember(|| mutable_state_of(false));
                             let c = checked.clone();
-                            TonalToggleButton(checked.get(), move |it| c.set(it), content = || Text("Tonal Button"));
+                            FilledTonalToggleButton(
+                                checked.get(),
+                                move |it| c.set(it),
+                                content = || Text("Tonal Button"),
+                            );
                         }
                         // OutlinedToggleButtonSample
                         {
@@ -694,51 +704,44 @@ fn toggle_button_samples() {
                             let checked = remember(|| mutable_state_of(false));
                             let c = checked.clone();
                             let on = checked.get();
-                            ElevatedToggleButton(
+                            ToggleButton(
                                 checked.get(),
                                 move |it| c.set(it),
-                                content = move || {
+                                modifier = Modifier.test_tag("ikon"),
+                                icon = Some(Rc::new(move || {
                                     VectorIcon(
                                         if on { Icons::Filled::Edit() } else { Icons::Outlined::Edit() },
                                         Some("Localized description".into()),
-                                        modifier = Modifier.size(ButtonDefaults::IconSize),
                                     );
-                                    Spacer(Modifier.size(ButtonDefaults::IconSpacing));
-                                    Text("Edit");
-                                },
+                                })),
+                                content = || Text("Edit"),
                             );
                         }
-                        // XSmall / Medium / Large / XLargeToggleButtonWithIconSample
+                        // XSmall / Medium / Large / XLargeToggleButtonWithIconSample, ToggleButtonWithButtonSizeSample
                         for (name, size) in [
-                            ("xs", ButtonDefaults::ExtraSmallContainerHeight),
-                            ("m", ButtonDefaults::MediumContainerHeight()),
-                            ("l", ButtonDefaults::LargeContainerHeight()),
-                            ("xl", ButtonDefaults::ExtraLargeContainerHeight),
+                            ("xs", ToggleButtonSize::ExtraSmall),
+                            ("m", ToggleButtonSize::Medium),
+                            ("l", ToggleButtonSize::Large),
+                            ("xl", ToggleButtonSize::ExtraLarge),
+                            ("s", ToggleButtonSize::Small),
                         ] {
                             key(&name, || {
                                 let checked = remember(|| mutable_state_of(false));
                                 let c = checked.clone();
                                 let on = checked.get();
-                                let small = name == "xs";
                                 ToggleButton(
                                     checked.get(),
                                     move |it| c.set(it),
-                                    modifier = Modifier.height_in(size).test_tag(name),
-                                    shapes = ToggleButtonDefaults.shapes_for(size),
-                                    content_padding = ButtonDefaults.content_padding_for(size),
-                                    content = move || {
+                                    modifier = Modifier.test_tag(name),
+                                    button_size = size,
+                                    icon = Some(Rc::new(move || {
                                         VectorIcon(
                                             if on { Icons::Filled::Edit() } else { Icons::Outlined::Edit() },
                                             Some(name.into()),
-                                            modifier = Modifier.size(ButtonDefaults.icon_size_for(size)),
+                                            modifier = Modifier.test_tag(format!("{name}-ikon")),
                                         );
-                                        Spacer(Modifier.size(ButtonDefaults.icon_spacing_for(size)));
-                                        if small {
-                                            Text("Label");
-                                        } else {
-                                            Text("Label", style = ButtonDefaults.text_style_for(size));
-                                        }
-                                    },
+                                    })),
+                                    content = || Text("Label"),
                                 );
                             });
                         }
@@ -746,20 +749,20 @@ fn toggle_button_samples() {
                 },
             );
         }),
-        IntSize::new(600, 1200),
+        IntSize::new(600, 1400),
     );
     rule.on_node_with_tag("düz").assert_is_off().perform_click().assert_is_on();
-    for text in ["Elevated Button", "Tonal Button", "Outlined Button", "Edit"] {
+    for text in ["Elevated Button", "Tonal Button", "Outlined Button"] {
         rule.on_node_with_text(text).assert_is_off().perform_click();
         rule.on_node_with_text(text).assert_is_on();
     }
-    rule.on_node_with_tag("kare").assert_is_off().perform_click().assert_is_on();
-    // (the square sample turns round once checked)
-    settle(&rule);
-    let k = bounds(&rule, "kare");
-    assert!(near(look(&rule.draw(), k).unwrap().0, 20.0, 0.01));
-    for (tag, height) in [("xs", 32.0), ("m", 56.0), ("l", 96.0), ("xl", 136.0)] {
+    rule.on_node_with_tag("ikon").assert_is_off().perform_click().assert_is_on();
+    // Each size's height, its icon as big as ButtonDefaults.iconSizeFor its height says.
+    for (tag, height, icon) in
+        [("xs", 32.0, 20.0), ("m", 56.0, 24.0), ("l", 96.0, 32.0), ("xl", 136.0, 40.0), ("s", 40.0, 20.0)]
+    {
         assert!(near(bounds(&rule, tag).height(), height, 0.01), "{tag}");
+        assert!(near(bounds(&rule, &format!("{tag}-ikon")).width(), icon, 0.01), "{tag} icon");
         let before = rule.draw().vectors.clone();
         rule.on_node_with_tag(tag).assert_is_off().perform_click().assert_is_on();
         rule.wait_for_idle();

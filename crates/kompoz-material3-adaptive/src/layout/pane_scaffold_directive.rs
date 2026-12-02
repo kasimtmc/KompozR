@@ -1,6 +1,7 @@
 //! What a pane scaffold lays out by, as Compose's adaptive-layout PaneScaffoldDirective.kt and its internal
-//! WindowSizeClassHelper.kt (1.2.0): [`PaneScaffoldDirective`] (partitions, spacers, default pane sizes, excluded
-//! bounds), [`calculate_pane_scaffold_directive`] from the window's adaptive info, [`HingePolicy`].
+//! WindowSizeClassHelper.kt (1.4.0-alpha03): [`PaneScaffoldDirective`] (partitions, spacers, default pane sizes,
+//! excluded bounds, whether the focus follows the current destination), [`calculate_pane_scaffold_directive`] from the
+//! window's adaptive info, [`HingePolicy`].
 
 use crate::posture::{Posture, PostureHingeBounds};
 use crate::window_adaptive_info::WindowAdaptiveInfo;
@@ -19,9 +20,9 @@ pub(crate) mod width_size_classes {
     pub const Medium: Dp = Dp(WindowSizeClass::WIDTH_DP_MEDIUM_LOWER_BOUND as f32);
     pub const Expanded: Dp = Dp(WindowSizeClass::WIDTH_DP_EXPANDED_LOWER_BOUND as f32);
     #[allow(dead_code)]
-    pub const Large: Dp = Dp(1200.0);
+    pub const Large: Dp = Dp(WindowSizeClass::WIDTH_DP_LARGE_LOWER_BOUND as f32);
     #[allow(dead_code)]
-    pub const ExtraLarge: Dp = Dp(1600.0);
+    pub const ExtraLarge: Dp = Dp(WindowSizeClass::WIDTH_DP_EXTRA_LARGE_LOWER_BOUND as f32);
 }
 
 /// The lower bounds of the height size classes (Compose's internal `DpHeightSizeClasses`).
@@ -83,6 +84,7 @@ pub fn calculate_pane_scaffold_directive(
         default_pane_preferred_width,
         default_pane_preferred_height: PaneScaffoldDirective::DefaultPreferredHeight,
         excluded_bounds: get_excluded_vertical_bounds(&window_adaptive_info.window_posture, vertical_hinge_policy),
+        should_auto_focus_current_destination: true,
     }
 }
 
@@ -126,8 +128,10 @@ fn get_excluded_vertical_bounds(posture: &Posture, hinge_policy: HingePolicy) ->
 /// What a pane scaffold lays out by (Compose's `PaneScaffoldDirective`): how many panes side by side
 /// (`max_horizontal_partitions`) and the spacer between them, how many stacked (`max_vertical_partitions`) and
 /// the spacer between those, a pane's default preferred width and height, and the bounds no pane is put over
-/// (hinges, in window coordinates). Equal by its values.
-#[derive(Clone, PartialEq, Debug)]
+/// (hinges, in window coordinates), and whether the scaffold moves the focus onto the current destination's pane
+/// when it changes (`should_auto_focus_current_destination`, new in 1.4). Equal by its values but that last one (as
+/// Compose's `equals`, which leaves it out).
+#[derive(Clone, Debug)]
 pub struct PaneScaffoldDirective {
     pub max_horizontal_partitions: i32,
     pub horizontal_partition_spacer_size: Dp,
@@ -136,10 +140,28 @@ pub struct PaneScaffoldDirective {
     pub default_pane_preferred_width: Dp,
     pub default_pane_preferred_height: Dp,
     pub excluded_bounds: Vec<Rect>,
+    pub should_auto_focus_current_destination: bool,
 }
 
-/// Kotlin: `PaneScaffoldDirective(maxHorizontalPartitions: Int, horizontalPartitionSpacerSize: Dp, maxVerticalPartitions: Int, verticalPartitionSpacerSize: Dp, defaultPanePreferredWidth: Dp, defaultPanePreferredHeight: Dp, excludedBounds: List<Rect>)`
+/// Compose's `equals` (and `hashCode`): every value but `should_auto_focus_current_destination`.
+impl PartialEq for PaneScaffoldDirective {
+    fn eq(&self, other: &Self) -> bool {
+        self.max_horizontal_partitions == other.max_horizontal_partitions
+            && self.horizontal_partition_spacer_size == other.horizontal_partition_spacer_size
+            && self.max_vertical_partitions == other.max_vertical_partitions
+            && self.vertical_partition_spacer_size == other.vertical_partition_spacer_size
+            && self.default_pane_preferred_width == other.default_pane_preferred_width
+            && self.default_pane_preferred_height == other.default_pane_preferred_height
+            && self.excluded_bounds == other.excluded_bounds
+    }
+}
+
+/// Kotlin: `PaneScaffoldDirective(maxHorizontalPartitions: Int, horizontalPartitionSpacerSize: Dp, maxVerticalPartitions: Int, verticalPartitionSpacerSize: Dp, defaultPanePreferredWidth: Dp, defaultPanePreferredHeight: Dp, excludedBounds: List<Rect>, shouldAutoFocusCurrentDestination: Boolean)`
+///
+/// (Compose's secondary constructors leave `defaultPanePreferredHeight` out, or `shouldAutoFocusCurrentDestination`
+/// — `true` then: defaults here.)
 #[kompoz_runtime::named(type)]
+#[allow(clippy::too_many_arguments)]
 pub fn PaneScaffoldDirective(
     max_horizontal_partitions: i32,
     horizontal_partition_spacer_size: Dp,
@@ -148,6 +170,7 @@ pub fn PaneScaffoldDirective(
     default_pane_preferred_width: Dp,
     #[default(PaneScaffoldDirective::DefaultPreferredHeight)] default_pane_preferred_height: Dp,
     excluded_bounds: Vec<Rect>,
+    #[default(true)] should_auto_focus_current_destination: bool,
 ) -> PaneScaffoldDirective {
     PaneScaffoldDirective {
         max_horizontal_partitions,
@@ -157,6 +180,7 @@ pub fn PaneScaffoldDirective(
         default_pane_preferred_width,
         default_pane_preferred_height,
         excluded_bounds,
+        should_auto_focus_current_destination,
     }
 }
 
@@ -178,10 +202,13 @@ impl PaneScaffoldDirective {
             default_pane_preferred_width: Self::DefaultPreferredWidth,
             default_pane_preferred_height: Self::DefaultPreferredHeight,
             excluded_bounds: Vec::new(),
+            should_auto_focus_current_destination: true,
         }
     }
 
-    /// A copy with the values given (Kotlin's `copy`).
+    /// A copy with the values given (Kotlin's `copy`). Compose's `copy` has no `shouldAutoFocusCurrentDestination`
+    /// and makes its copy by the constructor without it: the copy's is `true` again (kept so: a directive turning
+    /// it off is made by the constructor).
     ///
     /// Kotlin: `copy(maxHorizontalPartitions: Int = this.maxHorizontalPartitions, horizontalPartitionSpacerSize: Dp = this.horizontalPartitionSpacerSize, maxVerticalPartitions: Int = this.maxVerticalPartitions, verticalPartitionSpacerSize: Dp = this.verticalPartitionSpacerSize, defaultPanePreferredWidth: Dp = this.defaultPanePreferredWidth, excludedBounds: List<Rect> = this.excludedBounds, defaultPanePreferredHeight: Dp = this.defaultPanePreferredHeight): PaneScaffoldDirective`
     pub fn copy(
@@ -202,6 +229,7 @@ impl PaneScaffoldDirective {
             default_pane_preferred_width,
             default_pane_preferred_height,
             excluded_bounds,
+            should_auto_focus_current_destination: true,
         }
     }
 

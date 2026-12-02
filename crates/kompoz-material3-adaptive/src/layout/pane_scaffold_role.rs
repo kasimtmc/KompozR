@@ -1,5 +1,5 @@
-//! The roles of panes, as Compose's adaptive-layout PaneScaffoldRole.kt (1.2.0): [`PaneScaffoldRole`] (what a pane
-//! scaffold indexes its panes by) and [`ThreePaneScaffoldRole`] (the three-pane scaffolds' primary, secondary and
+//! The roles of panes, as Compose's adaptive-layout PaneScaffoldRole.kt (1.4.0-alpha03): [`PaneScaffoldRole`] (what a
+//! pane scaffold indexes its panes by) and [`ThreePaneScaffoldRole`] (the three-pane scaffolds' primary, secondary and
 //! tertiary panes).
 
 use kompoz_runtime::kt::KtToString;

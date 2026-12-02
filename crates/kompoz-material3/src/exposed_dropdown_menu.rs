@@ -7,10 +7,10 @@
 //! as the field and no taller than the window leaves; [`ExposedDropdownMenuDefaults`]' trailing icon, field colors
 //! and item padding.
 //!
-//! Compose's overloads kept hidden for binary compatibility can't be called from Kotlin and aren't ported.
-
-// (the deprecated items' own generated items name them)
-#![allow(deprecated)]
+//! Compose's overloads kept hidden for binary compatibility (1.6's member `ExposedDropdownMenu`, replaced by the
+//! scope's extension of the same name and parameters, which is the method here) can't be called from Kotlin and
+//! aren't ported; 1.6 removed the deprecated `Modifier.menuAnchor()`, the `ExposedDropdownMenu(…, focusable,
+//! matchTextFieldWidth, …)` overload and the `MenuAnchorType` alias, gone here too.
 
 use crate::exposed_dropdown_menu_desktop::{
     OnPlatformWindowBoundsChange, platform_window_bounds_calculator, popup_properties_for_anchor_type,
@@ -18,9 +18,11 @@ use crate::exposed_dropdown_menu_desktop::{
 use crate::icon::VectorIcon;
 use crate::internal::back_handler::BackHandler;
 use crate::internal::icons::Icons;
-use crate::internal::menu_position::{MenuPosition, MenuPositionHorizontal, MenuPositionVertical};
+use crate::internal::menu_position::{MenuPosition, MenuPositionHorizontal, MenuPositionVertical, coerce_in};
 use crate::internal::strings::{Strings, get_string};
-use crate::menu::{DropdownMenuContent, MenuVerticalMargin, calculate_transform_origin};
+use crate::menu::{
+    DropdownMenuContent, DropdownMenuPopupPositionProvider, MenuVerticalMargin, calculate_transform_origin,
+};
 use crate::menu_defaults::MenuDefaults;
 use crate::text_field_defaults::{OutlinedTextFieldDefaults, TextFieldColors, TextFieldDefaults};
 use crate::tokens::{FilledAutocompleteTokens, OutlinedAutocompleteTokens};
@@ -38,7 +40,7 @@ use kompoz_ui::layout::{LayoutCoordinates, TransformOrigin};
 use kompoz_ui::platform::{LocalDensity, LocalSoftwareKeyboardController, SoftwareKeyboardController};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::window::{Popup, PopupPositionProvider};
-use kompoz_ui::{Modifier, ModifierNode, ModifierNodeElement, NodeCx, node_capabilities};
+use kompoz_ui::{Alignment, Modifier, ModifierNode, ModifierNodeElement, NodeCx, node_capabilities};
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
@@ -198,16 +200,8 @@ impl ExposedDropdownMenuBoxScope {
             inner.collapsed_description.clone(),
             inner.toggle_description.clone(),
             Some(inner.keyboard_controller.clone()),
+            inner.focus_requester.clone(),
         )
-    }
-
-    /// Compose's deprecated `Modifier.menuAnchor()`: [`menu_anchor`](Self::menu_anchor) of a primary anchor that
-    /// isn't edited.
-    ///
-    /// Kotlin: `menuAnchor(): Modifier`
-    #[deprecated(note = "Use overload that takes ExposedDropdownMenuAnchorType and enabled parameters")]
-    pub fn menu_anchor_untyped(&self, modifier: Modifier) -> Modifier {
-        self.menu_anchor(modifier, ExposedDropdownMenuAnchorType::PrimaryNotEditable)
     }
 
     /// `modifier` sized as the box's menu (Compose's `Modifier.exposedDropdownSize(matchAnchorWidth)`): no taller
@@ -285,50 +279,6 @@ impl ExposedDropdownMenuBoxScope {
             );
         });
     }
-
-    /// Compose's deprecated `ExposedDropdownMenu(…, focusable, matchTextFieldWidth, …)`: `focusable` is unused (the
-    /// anchor's type decides), `match_text_field_width` is
-    /// [`ExposedDropdownMenu`](Self::ExposedDropdownMenu)'s `match_anchor_width`. Composable.
-    ///
-    /// Kotlin: `ExposedDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, scrollState: ScrollState = rememberScrollState(), focusable: Boolean = true, matchTextFieldWidth: Boolean = true, shape: Shape = MenuDefaults.shape, containerColor: Color = MenuDefaults.containerColor, tonalElevation: Dp = MenuDefaults.TonalElevation, shadowElevation: Dp = MenuDefaults.ShadowElevation, border: BorderStroke? = null, content: @Composable ColumnScope.() -> Unit)`
-    #[deprecated(
-        note = "The `focusable` parameter is unused. Pass the proper ExposedDropdownMenuAnchorType to Modifier.menuAnchor instead, which will handle focusability automatically."
-    )]
-    #[track_caller]
-    #[allow(clippy::too_many_arguments)]
-    pub fn FocusableExposedDropdownMenu(
-        &self,
-        expanded: bool,
-        on_dismiss_request: impl Fn() + 'static,
-        #[default(Modifier)] modifier: Modifier,
-        #[default(None)] scroll_state: Option<ScrollState>,
-        #[default(true)] focusable: bool,
-        #[default(true)] match_text_field_width: bool,
-        #[default(MenuDefaults::shape())] shape: Arc<dyn Shape>,
-        #[default(MenuDefaults::container_color())] container_color: Color,
-        #[default(MenuDefaults::TonalElevation)] tonal_elevation: Dp,
-        #[default(MenuDefaults::ShadowElevation)] shadow_elevation: Dp,
-        #[default(None)] border: Option<BorderStroke>,
-        content: impl Fn() + 'static,
-    ) {
-        let _ = focusable;
-        kompozable_block!({
-            ExposedDropdownMenuImpl(
-                self.clone(),
-                expanded,
-                Rc::new(on_dismiss_request),
-                modifier,
-                scroll_state,
-                match_text_field_width,
-                shape,
-                container_color,
-                tonal_elevation,
-                shadow_elevation,
-                border,
-                Rc::new(content),
-            );
-        });
-    }
 }
 
 /// The body of [`ExposedDropdownMenuBoxScope::ExposedDropdownMenu`] (Compose's: a member of the scope there; a
@@ -366,32 +316,30 @@ fn ExposedDropdownMenuImpl(
     expanded_state.set_target_state(expanded);
 
     if expanded_state.current_state() || expanded_state.target_state() {
-        let transform_origin_state = remember(|| mutable_state_of(TransformOrigin::Center));
-        let (origin, signal) = (transform_origin_state.clone(), keyboard_signal_state.clone());
+        let signal = keyboard_signal_state.clone();
         let popup_position_provider = remember_keyed((density, top_window_insets), move || {
-            let origin = origin.clone();
             Rc::new(ExposedDropdownMenuPositionProvider::new(
                 density,
                 top_window_insets,
                 Some(State::from(signal.clone())),
                 density.round_to_px(MenuVerticalMargin),
-                Rc::new(move |anchor_bounds, menu_bounds| {
-                    origin.set(calculate_transform_origin(anchor_bounds, menu_bounds));
-                }),
-            )) as Rc<dyn PopupPositionProvider>
+                Rc::new(|_, _| {}),
+            ))
         });
+        let provider = popup_position_provider.clone();
+        let transform_origin: Rc<dyn Fn() -> TransformOrigin> = Rc::new(move || provider.transform_origin());
 
         let properties = popup_properties_for_anchor_type(scope.anchor_type(), scope.always_focusable());
         Popup(
             on_dismiss_request = move || on_dismiss_request(),
-            popup_position_provider = Some(popup_position_provider),
+            popup_position_provider = Some(popup_position_provider as Rc<dyn PopupPositionProvider>),
             properties = properties,
             content = move || {
                 let content = content.clone();
                 DropdownMenuContent(
                     named_args!(scope.exposed_dropdown_size(modifier.clone(), match_anchor_width = match_anchor_width)),
                     expanded_state.clone(),
-                    transform_origin_state.clone(),
+                    transform_origin.clone(),
                     scroll_state.clone(),
                     shape.clone(),
                     container_color,
@@ -448,10 +396,6 @@ impl fmt::Debug for ExposedDropdownMenuAnchorType {
         fmt::Display::fmt(self, f)
     }
 }
-
-/// Compose's deprecated `MenuAnchorType`, renamed [`ExposedDropdownMenuAnchorType`].
-#[deprecated(note = "Renamed to ExposedDropdownMenuAnchorType")]
-pub type MenuAnchorType = ExposedDropdownMenuAnchorType;
 
 /// The exposed dropdown menu's defaults (Compose's `object ExposedDropdownMenuDefaults`).
 pub struct ExposedDropdownMenuDefaults;
@@ -687,10 +631,11 @@ fn with_alpha(color: Color, alpha: f32) -> Color {
 
 /// Where an exposed dropdown menu goes (Compose's internal `ExposedDropdownMenuPositionProvider`): across, its
 /// start at its anchor's start, else its end at the anchor's end, else against the window's side nearer the
-/// anchor; down, below the anchor, else above it, else against the window's top or bottom nearer it
-/// (`vertical_margin` from them) — the first that keeps it in the window, its height taken with the status bars'
-/// `top_window_insets` (Compose's workaround of b/256233441). It reads `keyboard_signal_state` as it works the
-/// position out, so a write to it places the menu again (b/326394521); `on_position_calculated` is told the bounds.
+/// anchor; down, below the anchor, else above it, else against the window's top or bottom nearer it, kept
+/// `vertical_margin` from them (centered where too tall for that) — the first that keeps it in the window, its
+/// height taken with the status bars' `top_window_insets` (Compose's workaround of b/256233441). It reads
+/// `keyboard_signal_state` as it works the position out, so a write to it places the menu again (b/326394521);
+/// it keeps where the menu scales from as a state, and tells `on_position_calculated` the bounds.
 #[allow(dead_code)] // (Compose's constructor properties, kept as its `val`s are)
 pub(crate) struct ExposedDropdownMenuPositionProvider {
     pub(crate) density: Density,
@@ -698,6 +643,7 @@ pub(crate) struct ExposedDropdownMenuPositionProvider {
     pub(crate) keyboard_signal_state: Option<State<()>>,
     pub(crate) vertical_margin: i32,
     pub(crate) on_position_calculated: Rc<dyn Fn(IntRect, IntRect)>,
+    transform_origin: MutableState<TransformOrigin>,
     // Horizontal position
     start_to_anchor_start: Rc<dyn MenuPositionHorizontal>,
     end_to_anchor_end: Rc<dyn MenuPositionHorizontal>,
@@ -726,14 +672,15 @@ impl ExposedDropdownMenuPositionProvider {
             keyboard_signal_state,
             vertical_margin,
             on_position_calculated,
-            start_to_anchor_start: MenuPosition::start_to_anchor_start(0),
-            end_to_anchor_end: MenuPosition::end_to_anchor_end(0),
-            left_to_window_left: MenuPosition::left_to_window_left(0),
-            right_to_window_right: MenuPosition::right_to_window_right(0),
-            top_to_anchor_bottom: MenuPosition::top_to_anchor_bottom(0),
-            bottom_to_anchor_top: MenuPosition::bottom_to_anchor_top(0),
-            top_to_window_top: MenuPosition::top_to_window_top(vertical_margin),
-            bottom_to_window_bottom: MenuPosition::bottom_to_window_bottom(vertical_margin),
+            transform_origin: mutable_state_of(TransformOrigin::Center),
+            start_to_anchor_start: MenuPosition::start_to_anchor_start(),
+            end_to_anchor_end: MenuPosition::end_to_anchor_end(),
+            left_to_window_left: MenuPosition::left_to_window_left(),
+            right_to_window_right: MenuPosition::right_to_window_right(),
+            top_to_anchor_bottom: MenuPosition::top_to_anchor_bottom(),
+            bottom_to_anchor_top: MenuPosition::bottom_to_anchor_top(),
+            top_to_window_top: MenuPosition::top_to_window_top(),
+            bottom_to_window_bottom: MenuPosition::bottom_to_window_bottom(),
         }
     }
 }
@@ -788,7 +735,19 @@ impl PopupPositionProvider for ExposedDropdownMenuPositionProvider {
         ];
         let mut y = 0;
         for (index, candidate) in y_candidates.iter().enumerate() {
-            let y_candidate = candidate.position(anchor_bounds, window_size, popup_content_size.height);
+            let mut y_candidate = candidate.position(anchor_bounds, window_size, popup_content_size.height);
+            if index == y_candidates.len() - 1 {
+                // (the window's edge, kept within the margins: 1.6's, where the position kept them before)
+                y_candidate = if popup_content_size.height >= window_size.height - 2 * self.vertical_margin {
+                    Alignment::CenterVertically.align(popup_content_size.height, window_size.height)
+                } else {
+                    coerce_in(
+                        y_candidate,
+                        self.vertical_margin,
+                        window_size.height - self.vertical_margin - popup_content_size.height,
+                    )
+                };
+            }
             if index == y_candidates.len() - 1
                 || (y_candidate >= 0 && y_candidate + popup_content_size.height <= window_size.height)
             {
@@ -798,8 +757,16 @@ impl PopupPositionProvider for ExposedDropdownMenuPositionProvider {
         }
 
         let menu_offset = IntOffset::new(x, y);
-        (self.on_position_calculated)(anchor_bounds, IntRect::from_offset_size(menu_offset, popup_content_size));
+        let menu_bounds = IntRect::from_offset_size(menu_offset, popup_content_size);
+        self.transform_origin.set(calculate_transform_origin(anchor_bounds, menu_bounds));
+        (self.on_position_calculated)(anchor_bounds, menu_bounds);
         menu_offset
+    }
+}
+
+impl DropdownMenuPopupPositionProvider for ExposedDropdownMenuPositionProvider {
+    fn transform_origin(&self) -> TransformOrigin {
+        self.transform_origin.get()
     }
 }
 
@@ -846,8 +813,9 @@ impl ModifierNode for ExposedDropdownMenuAnchorNode {
 /// What makes an anchor expand and collapse the menu (Compose's private `Modifier.expandable`): a press released
 /// (seen in the initial pass, before the field takes it — a clickable would take the focus from the field; a
 /// secondary editable anchor's press consumed), a key click (an editable primary anchor: Enter only), and the
-/// semantics' click (an editable primary anchor showing the keyboard too); an editable primary anchor of an
-/// expanded menu sends Tab, Down and Up to the menu, made focusable. To accessibility a dropdown list, or (a
+/// semantics' click (an editable primary anchor taking the focus, through `focus_requester`, and showing the
+/// keyboard too); an editable primary anchor of an expanded menu sends Tab, Down and Up (the keypad's too) to the
+/// menu, made focusable. To accessibility a dropdown list, or (a
 /// secondary editable anchor) a button with the menu's state and a toggle description.
 #[allow(clippy::too_many_arguments)]
 fn expandable(
@@ -860,6 +828,7 @@ fn expandable(
     collapsed_description: String,
     toggle_description: String,
     keyboard_controller: Option<SoftwareKeyboardController>,
+    focus_requester: FocusRequester,
 ) -> Modifier {
     let (on_press, on_key, on_semantics_click) =
         (on_expanded_change.clone(), on_expanded_change.clone(), on_expanded_change.clone());
@@ -904,7 +873,14 @@ fn expandable(
                 // Since we make the popup menu not focusable for PrimaryEditable to not interrupt
                 // typing, we need to make sure the menu becomes focusable when the user try to
                 // reach the menu via keyboard navigation.
-                if it.key == Key::Tab || it.key == Key::DirectionDown || it.key == Key::DirectionUp {
+                if matches!(
+                    it.key,
+                    Key::Tab
+                        | Key::DirectionDown
+                        | Key::NumPadDirectionDown
+                        | Key::DirectionUp
+                        | Key::NumPadDirectionUp
+                ) {
                     always_focusable.set(true);
                     return true;
                 }
@@ -926,7 +902,11 @@ fn expandable(
                 c.set_role(Role::DropdownList);
             }
             let (on_click, keyboard_controller) = (on_semantics_click.clone(), keyboard_controller.clone());
+            let focus_requester = focus_requester.clone();
             c.on_click(move || {
+                if anchor_type == ExposedDropdownMenuAnchorType::PrimaryEditable {
+                    focus_requester.request_focus();
+                }
                 on_click();
                 if anchor_type == ExposedDropdownMenuAnchorType::PrimaryEditable
                     && let Some(keyboard_controller) = &keyboard_controller

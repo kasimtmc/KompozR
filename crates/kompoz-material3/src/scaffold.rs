@@ -15,7 +15,7 @@ use kompoz_foundation::layout::{CustomPaddingValues, WindowInsets};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, Dp, LayoutDirection};
 use kompoz_runtime::{
-    Memoized, MutableState, kompozable, kompozable_block, mutable_confined_state_of, remember, remember_keyed,
+    Memoized, MutableState, kompozable, mutable_confined_state_of, named_args, remember, remember_keyed,
 };
 use kompoz_ui::layout::{Placeable, SubcomposeLayout};
 use kompoz_ui::{Constraints, Measurable, Modifier};
@@ -113,8 +113,11 @@ impl CustomPaddingValues for ScaffoldContentPadding {
 
 /// The scaffold's layout (Compose's private `ScaffoldLayout`): `top_bar` at the top, `content` (the main body,
 /// given the padding the bars and `content_window_insets` leave) under everything, `snackbar` above the floating
-/// action button `fab` (where `fab_position` says), above `bottom_bar` at the bottom. Each slot is composed in a
-/// `Box` as the layout measures, the body last, once its padding is set.
+/// action button `fab` (where `fab_position` says), above `bottom_bar` at the bottom; each slot's layouts drawn in
+/// that order (their z indices). 1.6 measures what each slot emits as it is — no `Box` around a slot (alpha17's) —:
+/// a slot emitting nothing has no size, a FAB emitting only empty layouts counts as none, several layouts in a
+/// slot are placed together (the slot as tall and wide as its tallest and widest). The body is composed last, once
+/// its padding is set.
 #[kompozable]
 fn ScaffoldLayout(
     fab_position: FabPosition,
@@ -134,21 +137,16 @@ fn ScaffoldLayout(
         (holder.clone(), PaddingValues::custom(ScaffoldContentPadding { holder }))
     });
 
-    // (Compose's `remember(slot) { { Box { slot() } } }`: kept while the slot is the same lambda — each closure
-    // parameter's identity is `__kz_id_<name>`, bound by `#[kompozable]` —; the content padding, remembered for
-    // good, needs no key of its own)
-    let top_bar_content = box_content(Memoized::new(top_bar, __kz_id_top_bar));
-    let snackbar_content = box_content(Memoized::new(snackbar, __kz_id_snackbar));
-    let fab_content = box_content(Memoized::new(fab, __kz_id_fab));
-    let body_content: Rc<dyn Fn()> = Memoized::new(content, __kz_id_content).remember(move |content| {
-        Rc::new(move || {
-            kompozable_block!({
-                let (content, content_padding) = (content.clone(), content_padding.clone());
-                Box(content = move || content(content_padding));
-            })
-        }) as Rc<dyn Fn()>
-    });
-    let bottom_bar_content = box_content(Memoized::new(bottom_bar, __kz_id_bottom_bar));
+    // (Compose subcomposes each slot lambda as it is, composed again when it is another lambda: here each slot
+    // kept by its identity — each closure parameter's identity is `__kz_id_<name>`, bound by `#[kompozable]` —.
+    // Compose's body is a new lambda each measure, `{ content(contentPadding) }`, whose call then skips while
+    // `content` and the padding object are the same; here it is kept while `content` is, which is the same.)
+    let top_bar_content = slot_content(Memoized::new(top_bar, __kz_id_top_bar));
+    let snackbar_content = slot_content(Memoized::new(snackbar, __kz_id_snackbar));
+    let fab_content = slot_content(Memoized::new(fab, __kz_id_fab));
+    let body_content: Rc<dyn Fn()> = Memoized::new(content, __kz_id_content)
+        .remember(move |content| Rc::new(move || content(content_padding.clone())) as Rc<dyn Fn()>);
+    let bottom_bar_content = slot_content(Memoized::new(bottom_bar, __kz_id_bottom_bar));
     SubcomposeLayout(
         measure_policy = move |scope, constraints| {
             let layout_width = constraints.max_width;
@@ -163,30 +161,39 @@ fn ScaffoldLayout(
             let right_inset = content_window_insets.get_right(&density, layout_direction);
             let bottom_inset = content_window_insets.get_bottom(&density);
 
-            let first = |measurables: Vec<Rc<dyn Measurable>>, constraints: Constraints| -> Placeable {
-                measurables.first().expect("a slot composes a Box").measure(constraints)
+            let measure_all = |measurables: Vec<Rc<dyn Measurable>>, constraints: Constraints| -> Vec<Placeable> {
+                measurables.iter().map(|it| it.measure(constraints)).collect()
             };
+            // (Kotlin's `fastMaxBy { it.height }?.height` and `… { it.width }?.width`)
+            let max_height = |placeables: &[Placeable]| placeables.iter().map(|it| it.height()).max();
+            let max_width = |placeables: &[Placeable]| placeables.iter().map(|it| it.width()).max();
 
-            let top_bar_placeable = first(
+            let top_bar_placeables = measure_all(
                 scope.subcompose_shared(ScaffoldLayoutContent::TopBar, top_bar_content.clone()),
                 loose_constraints,
             );
+            let top_bar_height = max_height(&top_bar_placeables).unwrap_or(0);
 
-            let snackbar_placeable = first(
+            let snackbar_placeables = measure_all(
                 scope.subcompose_shared(ScaffoldLayoutContent::Snackbar, snackbar_content.clone()),
                 loose_constraints.offset(-left_inset - right_inset, -bottom_inset),
             );
+            let snackbar_height = max_height(&snackbar_placeables).unwrap_or(0);
+            let snackbar_width = max_width(&snackbar_placeables).unwrap_or(0);
 
-            let fab_placeable = first(
+            // (Kotlin's `fastMapNotNull { measure(…).takeIf { it.height != 0 && it.width != 0 } }`)
+            let fab_placeables: Vec<Placeable> = measure_all(
                 scope.subcompose_shared(ScaffoldLayoutContent::Fab, fab_content.clone()),
                 loose_constraints.offset(-left_inset - right_inset, -bottom_inset),
-            );
+            )
+            .into_iter()
+            .filter(|it| it.height() != 0 && it.width() != 0)
+            .collect();
 
             let fab_spacing = density.round_to_px(FabSpacing);
-            let is_fab_empty = fab_placeable.width() == 0 && fab_placeable.height() == 0;
-            let fab_placement = if !is_fab_empty {
-                let fab_width = fab_placeable.width();
-                let fab_height = fab_placeable.height();
+            let fab_placement = if !fab_placeables.is_empty() {
+                let fab_width = max_width(&fab_placeables).unwrap_or(0);
+                let fab_height = max_height(&fab_placeables).unwrap_or(0);
                 // FAB distance from the left of the layout, taking into account LTR / RTL
                 let fab_left_offset = match fab_position {
                     FabPosition::Start => {
@@ -211,28 +218,28 @@ fn ScaffoldLayout(
                 None
             };
 
-            let bottom_bar_placeable = first(
+            let bottom_bar_placeables = measure_all(
                 scope.subcompose_shared(ScaffoldLayoutContent::BottomBar, bottom_bar_content.clone()),
                 loose_constraints,
             );
-
-            let is_bottom_bar_empty = bottom_bar_placeable.width() == 0 && bottom_bar_placeable.height() == 0;
+            // (none where the bottom bar emits nothing: an empty layout it emits is a bar 0 px tall)
+            let bottom_bar_height = max_height(&bottom_bar_placeables);
 
             let fab_offset_from_bottom = fab_placement.as_ref().map(|it| {
-                if is_bottom_bar_empty || fab_position == FabPosition::EndOverlay {
-                    it.height + fab_spacing + content_window_insets.get_bottom(&density)
-                } else {
-                    // Total height is the bottom bar height + the FAB height + the padding
-                    // between the FAB and bottom bar
-                    bottom_bar_placeable.height() + it.height + fab_spacing
+                match bottom_bar_height {
+                    Some(bottom_bar_height) if fab_position != FabPosition::EndOverlay => {
+                        // Total height is the bottom bar height + the FAB height + the padding
+                        // between the FAB and bottom bar
+                        bottom_bar_height + it.height + fab_spacing
+                    }
+                    _ => it.height + fab_spacing + content_window_insets.get_bottom(&density),
                 }
             });
 
-            let snackbar_height = snackbar_placeable.height();
             let snackbar_offset_from_bottom = if snackbar_height != 0 {
                 snackbar_height
                     + fab_offset_from_bottom
-                        .or((!is_bottom_bar_empty).then(|| bottom_bar_placeable.height()))
+                        .or(bottom_bar_height)
                         .unwrap_or_else(|| content_window_insets.get_bottom(&density))
             } else {
                 0
@@ -242,61 +249,73 @@ fn ScaffoldLayout(
             let insets = content_window_insets.as_padding_values_with(density);
             padding_holder.set(PaddingValues::new(
                 insets.calculate_start_padding(layout_direction),
-                if top_bar_placeable.width() == 0 && top_bar_placeable.height() == 0 {
+                if top_bar_placeables.is_empty() {
                     insets.calculate_top_padding()
                 } else {
-                    density.to_dp(top_bar_placeable.height() as f32)
+                    density.to_dp(top_bar_height as f32)
                 },
                 insets.calculate_end_padding(layout_direction),
-                if is_bottom_bar_empty {
-                    insets.calculate_bottom_padding()
-                } else {
-                    density.to_dp(bottom_bar_placeable.height() as f32)
+                match bottom_bar_height {
+                    Some(height) => density.to_dp(height as f32),
+                    None => insets.calculate_bottom_padding(),
                 },
             ));
 
-            let body_content_placeable = first(
+            let body_content_placeables = measure_all(
                 scope.subcompose_shared(ScaffoldLayoutContent::MainContent, body_content.clone()),
                 loose_constraints,
             );
 
             let content_window_insets = content_window_insets.clone();
             scope.layout(layout_width, layout_height, move |p| {
-                // Placing to control drawing order to match default elevation of each placeable
-                p.place(&body_content_placeable, 0, 0);
-                p.place(&top_bar_placeable, 0, 0);
-                p.place(
-                    &snackbar_placeable,
-                    (layout_width - snackbar_placeable.width()
-                        + content_window_insets.get_left(&density, layout_direction)
-                        - content_window_insets.get_right(&density, layout_direction))
-                        / 2,
-                    layout_height - snackbar_offset_from_bottom,
-                );
-                // The bottom bar is always at the bottom of the layout
-                p.place(&bottom_bar_placeable, 0, layout_height - bottom_bar_placeable.height());
+                // (each slot's z index orders their drawing: Compose 1.6's, the order alpha17 placed them in)
+                for it in &top_bar_placeables {
+                    named_args!(p.place(it, 0, 0, z_index = TopBarZIndex));
+                }
+                for it in &body_content_placeables {
+                    named_args!(p.place(it, 0, 0, z_index = ContentZIndex));
+                }
+                for it in &snackbar_placeables {
+                    named_args!(p.place(
+                        it,
+                        (layout_width - snackbar_width + content_window_insets.get_left(&density, layout_direction)
+                            - content_window_insets.get_right(&density, layout_direction))
+                            / 2,
+                        layout_height - snackbar_offset_from_bottom,
+                        z_index = SnackbarZIndex,
+                    ));
+                }
                 // Explicitly not using placeRelative here as `leftOffset` already accounts for RTL
                 if let (Some(placement), Some(fab_offset_from_bottom)) = (&fab_placement, fab_offset_from_bottom) {
-                    p.place(&fab_placeable, placement.left, layout_height - fab_offset_from_bottom);
+                    for it in &fab_placeables {
+                        named_args!(p.place(
+                            it,
+                            placement.left,
+                            layout_height - fab_offset_from_bottom,
+                            z_index = FabZIndex
+                        ));
+                    }
+                }
+                // The bottom bar is always at the bottom of the layout
+                for it in &bottom_bar_placeables {
+                    named_args!(p.place(
+                        it,
+                        0,
+                        layout_height - bottom_bar_height.unwrap_or(0),
+                        z_index = BottomBarZIndex
+                    ));
                 }
             })
         },
     );
 }
 
-/// A slot in a `Box` (Compose's `remember(slot) { { Box { slot() } } }`): made again when the slot is another
-/// lambda. `slot` comes with its identity as a memoized closure (a restartable composable's `__kz_id_<name>`, what
-/// `#[kompozable]` binds beside a closure parameter).
+/// A slot's content kept by its identity (Compose subcomposes the slot lambda itself): made again when the slot is
+/// another lambda. `slot` comes with its identity as a memoized closure (a restartable composable's
+/// `__kz_id_<name>`, what `#[kompozable]` binds beside a closure parameter).
 #[track_caller]
-fn box_content(slot: Memoized<impl Fn() + Clone + 'static>) -> Rc<dyn Fn()> {
-    slot.remember(|slot| {
-        Rc::new(move || {
-            kompozable_block!({
-                let slot = slot.clone();
-                Box(content = slot);
-            })
-        }) as Rc<dyn Fn()>
-    })
+fn slot_content(slot: Memoized<impl Fn() + Clone + 'static>) -> Rc<dyn Fn()> {
+    slot.remember(|slot| Rc::new(slot) as Rc<dyn Fn()>)
 }
 
 /// The scaffold's defaults (Compose's `object ScaffoldDefaults`): its composables are methods of the value, as
@@ -359,6 +378,13 @@ pub(crate) struct FabPlacement {
 
 /// The FAB's spacing above the bottom bar / the bottom of the scaffold (Compose's `FabSpacing`).
 const FabSpacing: Dp = Dp(16.0);
+
+// The slots' z indices (Compose 1.6's): the body under the top bar, under the snackbar, the bottom bar, the FAB.
+const ContentZIndex: f32 = 0.0;
+const TopBarZIndex: f32 = 1.0;
+const SnackbarZIndex: f32 = 2.0;
+const BottomBarZIndex: f32 = 3.0;
+const FabZIndex: f32 = 4.0;
 
 /// The scaffold's slots (Compose's `ScaffoldLayoutContent`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

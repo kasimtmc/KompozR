@@ -6,30 +6,33 @@
 //! apart: [`InputField`](SearchBarDefaults::InputField) (Kotlin's `InputField(textFieldState, searchBarState, …)`),
 //! [`InputFieldWithExpanded`](SearchBarDefaults::InputFieldWithExpanded) (`InputField(state, onSearch, expanded,
 //! onExpandedChange, …)`) and [`StringInputField`](SearchBarDefaults::StringInputField) (`InputField(query:
-//! String, onQueryChange, …)`).
+//! String, onQueryChange, …)`); the last two are deprecated, as Compose's 1.6 deprecated them for the first.
+
+// (the deprecated members, kept public as Compose has them, are built and called as the others)
+#![allow(deprecated)]
 
 use crate::internal::strings::{Strings, get_string};
 use crate::internal::system_bars_default_insets::system_bars_for_visual_components;
 use crate::internal::text_field_impl::TextFieldImplModifiers;
+use crate::ripples::ripple;
 use crate::search_bar::{
     AnimationDelayMillis, DetectClickFromInteractionSource, EnterAlwaysSearchBarScrollBehavior, SearchBarIconOffsetX,
-    SearchBarMaxWidth, SearchBarMinWidth, SearchBarScrollBehavior, SearchBarState,
+    SearchBarMaxWidth, SearchBarMinWidth, SearchBarScrollBehavior, SearchBarScrollState, SearchBarState,
+    remember_search_bar_scroll_state,
 };
+use crate::slider::is_inset_focus_ring;
 use crate::text::LocalTextStyle;
 use crate::text_field_defaults::{TextFieldColors, TextFieldDefaults, TextFieldSlot};
 use crate::tokens::{
     AppBarTokens, ColorSchemeKeyTokens, ElevationTokens, FilledTextFieldTokens, MotionSchemeKeyTokens, ScrimTokens,
     SearchBarTokens, SearchViewTokens,
 };
-use kompoz_animation::{
-    AnimationSpec, DecayAnimationSpec, Easing, FastOutLinearInEasing, animate_color_as_state,
-    remember_spline_based_decay,
-};
+use kompoz_animation::{AnimationSpec, DecayAnimationSpec, animate_color_as_state, remember_spline_based_decay};
 use kompoz_coroutines::{LaunchedEffect, delay, remember_coroutine_scope, snapshot_flow};
 use kompoz_foundation::prelude::*;
 use kompoz_foundation::text::{KeyboardAction, KeyboardActions};
-use kompoz_graphics::{Color, ColorProducer, Dp, RoundedCornerShape, Shape, SolidColor, lerp_color};
-use kompoz_runtime::{KotlinProperties, kompozable_block, named, named_args, remember, remember_saveable_keyed_with};
+use kompoz_graphics::{Color, ColorProducer, Dp, RoundedCornerShape, Shape, SolidColor};
+use kompoz_runtime::{KotlinProperties, kompozable_block, named, named_args, remember, remember_keyed};
 use kompoz_text::TextStyle;
 use kompoz_text::input::VisualTransformation;
 use kompoz_ui::Modifier;
@@ -128,17 +131,56 @@ impl SearchBarDefaults {
 #[named]
 impl SearchBarDefaults {
     /// The scroll behavior of an [`AppBarWithSearch`](crate::AppBarWithSearch) that slides it away as content
-    /// scrolls up and brings it back as soon as content scrolls down (Compose's
-    /// `enterAlwaysSearchBarScrollBehavior`), saved and remade when the specs, `can_scroll` (by identity) or
-    /// `reverse_layout` change: its offset from `initial_offset` within `initial_offset_limit` (until the bar is
-    /// measured) and 0, the content's from `initial_content_offset`; it moves only while `can_scroll` says; a
-    /// released drag settles it shown or gone along `snap_animation_spec`, a fling's velocity carried on along
-    /// `fling_animation_spec`; `reverse_layout` for content laid out from the bottom (its pull down reveals it).
+    /// scrolls up and brings it back as soon as content scrolls down (Compose's 1.6
+    /// `enterAlwaysSearchBarScrollBehavior(scrollState, …)`), remembered for `scroll_state`, the specs, `can_scroll`
+    /// (by identity) and `reverse_layout`: its offsets in `scroll_state` (`None`: one remembered and saved, Kotlin's
+    /// `rememberSearchBarScrollState()`); it moves only while `can_scroll` says; a released drag settles it shown or
+    /// gone along `snap_animation_spec`, a fling's velocity carried on along `fling_animation_spec`;
+    /// `reverse_layout` for content laid out from the bottom (its pull down reveals it).
     ///
-    /// Kotlin: `enterAlwaysSearchBarScrollBehavior(initialOffset: Float = 0f, initialOffsetLimit: Float = -Float.MAX_VALUE, initialContentOffset: Float = 0f, canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float> = MotionSchemeKeyTokens.DefaultEffects.value(), flingAnimationSpec: DecayAnimationSpec<Float> = rememberSplineBasedDecay(), reverseLayout: Boolean = false): SearchBarScrollBehavior`
+    /// Kotlin: `enterAlwaysSearchBarScrollBehavior(scrollState: SearchBarScrollState = rememberSearchBarScrollState(), canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float> = MotionSchemeKeyTokens.DefaultEffects.value(), flingAnimationSpec: DecayAnimationSpec<Float> = rememberSplineBasedDecay(), reverseLayout: Boolean = false): SearchBarScrollBehavior`
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn enter_always_search_bar_scroll_behavior(
+        &self,
+        #[default(None)] scroll_state: Option<SearchBarScrollState>,
+        #[default(|| true)]
+        #[memoized]
+        can_scroll: impl Fn() -> bool + 'static,
+        // TODO Load the motionScheme tokens from the component tokens file
+        #[default(MotionSchemeKeyTokens::DefaultEffects.value::<f32>())] snap_animation_spec: Arc<
+            dyn AnimationSpec<f32>,
+        >,
+        #[default(None)] fling_animation_spec: Option<Arc<dyn DecayAnimationSpec<f32>>>,
+        #[default(false)] reverse_layout: bool,
+    ) -> Rc<dyn SearchBarScrollBehavior> {
+        kompozable_block!({
+            // (Kotlin's default `rememberSearchBarScrollState()`: None is it)
+            let scroll_state = scroll_state.unwrap_or_else(|| remember_search_bar_scroll_state());
+            let can_scroll_id = can_scroll.id();
+            remember_enter_always_behavior(
+                scroll_state,
+                Rc::new(can_scroll.into_value()),
+                can_scroll_id,
+                snap_animation_spec,
+                fling_animation_spec,
+                reverse_layout,
+            )
+        })
+    }
+
+    /// Compose's deprecated `enterAlwaysSearchBarScrollBehavior(initialOffset, initialOffsetLimit,
+    /// initialContentOffset, …)`: [`enter_always_search_bar_scroll_behavior`](Self::enter_always_search_bar_scroll_behavior)
+    /// of a scroll state remembered from the offsets given (its offset from `initial_offset` within
+    /// `initial_offset_limit` until the bar is measured, the content's from `initial_content_offset`).
+    ///
+    /// Kotlin: `enterAlwaysSearchBarScrollBehavior(initialOffset: Float = 0f, initialOffsetLimit: Float = -Float.MAX_VALUE, initialContentOffset: Float = 0f, canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float> = MotionSchemeKeyTokens.DefaultEffects.value(), flingAnimationSpec: DecayAnimationSpec<Float> = rememberSplineBasedDecay(), reverseLayout: Boolean = false): SearchBarScrollBehavior`
+    #[deprecated(
+        note = "Use `enterAlwaysSearchBarScrollBehavior` that accepts a `SearchBarScrollState` parameter. (Rust: `enter_always_search_bar_scroll_behavior(scroll_state = …)`)"
+    )]
+    #[track_caller]
+    #[allow(clippy::too_many_arguments)]
+    pub fn enter_always_search_bar_scroll_behavior_with_offsets(
         &self,
         #[default(0.0)] initial_offset: f32,
         #[default(-f32::MAX)] initial_offset_limit: f32,
@@ -154,33 +196,20 @@ impl SearchBarDefaults {
         #[default(false)] reverse_layout: bool,
     ) -> Rc<dyn SearchBarScrollBehavior> {
         kompozable_block!({
-            // (Kotlin's default `rememberSplineBasedDecay()`: None is it)
-            let fling_animation_spec = fling_animation_spec
-                .unwrap_or_else(|| Arc::new(remember_spline_based_decay::<f32>()) as Arc<dyn DecayAnimationSpec<f32>>);
+            let scroll_state = named_args!(remember_search_bar_scroll_state(
+                initial_scroll_offset = initial_offset,
+                initial_scroll_offset_limit = initial_offset_limit,
+                initial_content_offset = initial_content_offset,
+            ));
             let can_scroll_id = can_scroll.id();
-            let can_scroll: Rc<dyn Fn() -> bool> = Rc::new(can_scroll.into_value());
-            let saver = EnterAlwaysSearchBarScrollBehavior::saver(
-                can_scroll.clone(),
-                snap_animation_spec.clone(),
-                fling_animation_spec.clone(),
-            );
-            let fling_key = Arc::as_ptr(&fling_animation_spec) as *const () as usize;
-            let behavior = remember_saveable_keyed_with(
-                (snap_animation_spec.clone(), fling_key, can_scroll_id, reverse_layout),
-                &saver,
-                move || {
-                    EnterAlwaysSearchBarScrollBehavior::new(
-                        initial_offset,
-                        initial_offset_limit,
-                        initial_content_offset,
-                        can_scroll,
-                        reverse_layout,
-                        snap_animation_spec,
-                        fling_animation_spec,
-                    )
-                },
-            );
-            Rc::new(behavior) as Rc<dyn SearchBarScrollBehavior>
+            remember_enter_always_behavior(
+                scroll_state,
+                Rc::new(can_scroll.into_value()),
+                can_scroll_id,
+                snap_animation_spec,
+                fling_animation_spec,
+                reverse_layout,
+            )
         })
     }
 
@@ -384,26 +413,44 @@ impl SearchBarDefaults {
             let on_keyboard_action: Rc<dyn KeyboardActionHandler> =
                 Rc::new(move |_: &dyn Fn()| on_search(search_text.text()));
             let container_source = source.clone();
+            let ring_source = interaction_source.clone();
             let container: TextFieldSlot = Rc::new(move || {
                 let focused = container_source.collect_is_focused_as_state().get();
                 let container_color = animate_color_as_state(
                     colors.container_color(enabled, false, focused),
                     animation_spec = MotionSchemeKeyTokens::FastEffects.value::<Color>(),
                 );
-                Box(modifier =
-                    Modifier.text_field_background(ColorProducer::new(move || container_color.get()), shape.clone()));
+                // (1.6: with the theme's inset focus rings, the field's ring in its shape, not in touch mode)
+                let focus_ring = if !is_in_touch_mode && is_inset_focus_ring() {
+                    Modifier.indication(
+                        ring_source.clone(),
+                        Some(named_args!(ripple(
+                            focus_ring_shape = Some(shape.clone()),
+                            enable_press_indication = false,
+                            enable_focus_indication = true,
+                            enable_drag_indication = false,
+                            enable_hover_indication = false,
+                        ))),
+                    )
+                } else {
+                    Modifier
+                };
+                Box(modifier = Modifier
+                    .text_field_background(ColorProducer::new(move || container_color.get()), shape.clone())
+                    .then(focus_ring));
             });
             BasicTextField(
                 text_field_state.clone(),
                 modifier = modifier
                     .on_preview_key_event(move |it: &KeyEvent| {
                         let expand_on_down_key = !is_in_touch_mode && !key_state.is_expanded();
-                        if expand_on_down_key && it.key == Key::DirectionDown {
+                        let is_down = it.key == Key::DirectionDown || it.key == Key::NumPadDirectionDown;
+                        if expand_on_down_key && is_down {
                             launch_animate_to_expanded(&key_scope, &key_state);
                             return true;
                         }
                         // Make sure arrow key down moves to list of suggestions.
-                        if key_state.is_expanded() && it.key == Key::DirectionDown {
+                        if key_state.is_expanded() && is_down {
                             key_focus_manager.move_focus(FocusDirection::Down);
                             return true;
                         }
@@ -505,6 +552,7 @@ impl SearchBarDefaults {
     /// false. It tells accessibility it searches, and that suggestions are below while expanded.
     ///
     /// Kotlin: `InputField(state: TextFieldState, onSearch: (String) -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, readOnly: Boolean = false, textStyle: TextStyle = LocalTextStyle.current, placeholder: @Composable (() -> Unit)? = null, leadingIcon: @Composable (() -> Unit)? = null, trailingIcon: @Composable (() -> Unit)? = null, prefix: @Composable (() -> Unit)? = null, suffix: @Composable (() -> Unit)? = null, inputTransformation: InputTransformation? = null, outputTransformation: OutputTransformation? = null, scrollState: ScrollState = rememberScrollState(), shape: Shape = inputFieldShape, colors: TextFieldColors = inputFieldColors(), interactionSource: MutableInteractionSource? = null)`
+    #[deprecated(note = "Use SearchBarDefaults.InputField with SearchBarState.")]
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn InputFieldWithExpanded(
@@ -593,7 +641,13 @@ impl SearchBarDefaults {
                     suffix = suffix,
                     colors = colors,
                     content_padding = Some(TextFieldDefaults.content_padding_without_label()),
-                    container = Some(animated_container(source.clone(), enabled, colors, shape)),
+                    container = Some(animated_container(
+                        source.clone(),
+                        enabled,
+                        colors,
+                        shape,
+                        Some(interaction_source.clone()),
+                    )),
                 )),
             );
 
@@ -618,6 +672,7 @@ impl SearchBarDefaults {
     /// accessibility it searches, and that suggestions are below while expanded.
     ///
     /// Kotlin: `InputField(query: String, onQueryChange: (String) -> Unit, onSearch: (String) -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, placeholder: @Composable (() -> Unit)? = null, leadingIcon: @Composable (() -> Unit)? = null, trailingIcon: @Composable (() -> Unit)? = null, colors: TextFieldColors = inputFieldColors(), interactionSource: MutableInteractionSource? = null)`
+    #[deprecated(note = "Use SearchBarDefaults.InputField with TextFieldState and SearchBarState.")]
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn StringInputField(
@@ -670,10 +725,13 @@ impl SearchBarDefaults {
                     shape = input_field_shape.clone(),
                     colors = colors,
                     content_padding = Some(TextFieldDefaults.content_padding_without_label()),
-                    container =
-                        Some(
-                            animated_container(decoration_source.clone(), enabled, colors, input_field_shape.clone(),)
-                        ),
+                    container = Some(animated_container(
+                        decoration_source.clone(),
+                        enabled,
+                        colors,
+                        input_field_shape.clone(),
+                        None,
+                    )),
                 ));
             });
             let search_query = query.clone();
@@ -723,6 +781,38 @@ impl SearchBarDefaults {
     }
 }
 
+/// The enter-always behavior both of [`SearchBarDefaults`]' functions make (the body of Compose's 1.6
+/// `enterAlwaysSearchBarScrollBehavior(scrollState, …)`): remembered for the scroll state, `can_scroll`'s identity
+/// (as a memoized closure: `can_scroll_id`), the specs and `reverse_layout`; the fling spec
+/// `rememberSplineBasedDecay()` where `None`.
+#[track_caller]
+fn remember_enter_always_behavior(
+    scroll_state: SearchBarScrollState,
+    can_scroll: Rc<dyn Fn() -> bool>,
+    can_scroll_id: Option<u64>,
+    snap_animation_spec: Arc<dyn AnimationSpec<f32>>,
+    fling_animation_spec: Option<Arc<dyn DecayAnimationSpec<f32>>>,
+    reverse_layout: bool,
+) -> Rc<dyn SearchBarScrollBehavior> {
+    // (Kotlin's default `rememberSplineBasedDecay()`: None is it)
+    let fling_animation_spec = fling_animation_spec
+        .unwrap_or_else(|| Arc::new(remember_spline_based_decay::<f32>()) as Arc<dyn DecayAnimationSpec<f32>>);
+    let fling_key = Arc::as_ptr(&fling_animation_spec) as *const () as usize;
+    let behavior = remember_keyed(
+        (scroll_state.clone(), can_scroll_id, snap_animation_spec.clone(), fling_key, reverse_layout),
+        move || {
+            EnterAlwaysSearchBarScrollBehavior::new(
+                scroll_state,
+                can_scroll,
+                reverse_layout,
+                snap_animation_spec,
+                fling_animation_spec,
+            )
+        },
+    );
+    Rc::new(behavior) as Rc<dyn SearchBarScrollBehavior>
+}
+
 /// An icon slot moved `x` sideways (Kotlin's `leadingIcon?.let { leading -> { Box(Modifier.offset(x = …)) {
 /// leading() } } }`).
 fn offset_icon(x: Dp) -> impl Fn(TextFieldSlot) -> TextFieldSlot {
@@ -734,13 +824,15 @@ fn offset_icon(x: Dp) -> impl Fn(TextFieldSlot) -> TextFieldSlot {
     }
 }
 
-/// The input fields' container (their `container = { … }` lambda): `colors`' container color of the field's
-/// state, animated by the theme's fast effects motion, in `shape` behind.
+/// The older input fields' container (their `container = { … }` lambda): `colors`' container color of the field's
+/// state, animated by the theme's fast effects motion, in `shape` behind; with `focus_ring_source` (1.6's
+/// state-based field with an expanded flag) and the theme's inset focus rings, the field's ring in `shape`.
 fn animated_container(
     source: InteractionSource,
     enabled: bool,
     colors: TextFieldColors,
     shape: Arc<dyn Shape>,
+    focus_ring_source: Option<MutableInteractionSource>,
 ) -> TextFieldSlot {
     Rc::new(move || {
         let focused = source.collect_is_focused_as_state().get();
@@ -748,9 +840,14 @@ fn animated_container(
             colors.container_color(enabled, false, focused),
             animation_spec = MotionSchemeKeyTokens::FastEffects.value::<Color>(),
         ));
-        named_args!(Box(
-            modifier = Modifier.text_field_background(ColorProducer::new(move || container_color.get()), shape.clone())
-        ));
+        let focus_ring = match &focus_ring_source {
+            Some(ring_source) if is_inset_focus_ring() => Modifier
+                .indication(ring_source.clone(), Some(named_args!(ripple(focus_ring_shape = Some(shape.clone()))))),
+            _ => Modifier,
+        };
+        named_args!(Box(modifier = Modifier
+            .text_field_background(ColorProducer::new(move || container_color.get()), shape.clone())
+            .then(focus_ring)));
     })
 }
 
@@ -855,32 +952,6 @@ impl AppBarWithSearchColors {
             Color::Unspecified,
             app_bar_navigation_icon_color,
             app_bar_action_icon_color,
-        )
-    }
-
-    /// The search bar's container color `color_transition_fraction` of the way scrolled (Compose's internal
-    /// `searchBarContainerColor(colorTransitionFraction)`): through the fast-out-linear-in easing.
-    pub(crate) fn search_bar_container_color_at(&self, color_transition_fraction: f32) -> Color {
-        if self.scrolled_search_bar_container_color == Color::Unspecified {
-            return self.search_bar_colors.container_color;
-        }
-        lerp_color(
-            self.search_bar_colors.container_color,
-            self.scrolled_search_bar_container_color,
-            FastOutLinearInEasing.transform(color_transition_fraction),
-        )
-    }
-
-    /// The app bar's container color `color_transition_fraction` of the way scrolled (Compose's internal
-    /// `appBarContainerColor(colorTransitionFraction)`).
-    pub(crate) fn app_bar_container_color_at(&self, color_transition_fraction: f32) -> Color {
-        if self.scrolled_app_bar_container_color == Color::Unspecified {
-            return self.app_bar_container_color;
-        }
-        lerp_color(
-            self.app_bar_container_color,
-            self.scrolled_app_bar_container_color,
-            FastOutLinearInEasing.transform(color_transition_fraction),
         )
     }
 }

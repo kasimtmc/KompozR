@@ -57,29 +57,8 @@ fn find_translation(language: &str, region: &str) -> &'static Translation {
         .expect("the default translation (English's) is always there")
 }
 
-/// The first id of the texts material3 1.6 added that Compose for desktop's l10n doesn't have yet (past the generated
-/// table's ids).
-const ProvisionalStringsStart: i32 = 1000;
-
-/// Texts material3 1.6.0-alpha01 added (internal/Strings.kt) whose translations are only in the material3 aar's
-/// resources, which KompozR hasn't taken yet: KompozR's provisional English, which every language falls back to until
-/// the aar's translations are taken into the generated `l10n/`.
-impl Strings {
-    /// The time picker dialog's title in its scroll mode ("Select time", as `TimePickerDialogTitle`'s).
-    pub(crate) const TimeScrollDialogTitle: Strings = Strings(ProvisionalStringsStart);
-    /// The time picker dialog's toggle to its scroll mode.
-    pub(crate) const TimePickerToggleScroll: Strings = Strings(ProvisionalStringsStart + 1);
-}
-
-/// The English of the provisional texts, by id from [`ProvisionalStringsStart`].
-const ProvisionalEnglish: [&str; 2] = ["Select time", "Switch to scroll mode for the time input."];
-
-/// `string` in a language and region (Compose's `getTranslation`); the provisional texts in English whatever the
-/// language.
+/// `string` in a language and region (Compose's `getTranslation`).
 pub(crate) fn translation(string: Strings, language: &str, region: &str) -> String {
-    if string.0 >= ProvisionalStringsStart {
-        return ProvisionalEnglish[(string.0 - ProvisionalStringsStart) as usize].to_string();
-    }
     let tag = locale_tag(language, region);
     let translation = TRANSLATION_BY_LOCALE_TAG
         .with(|t| *t.borrow_mut().entry(tag).or_insert_with(|| find_translation(language, region)));
@@ -148,8 +127,12 @@ mod tests {
     }
 
     #[test]
-    fn provisional_texts_are_english_in_every_language() {
-        assert_eq!(translation(Strings::TimeScrollDialogTitle, "tr", "TR"), "Select time");
-        assert_eq!(translation(Strings::TimePickerToggleScroll, "", ""), "Switch to scroll mode for the time input.");
+    fn texts_material3_1_6_added_come_translated_from_its_aar() {
+        // (Compose for desktop's l10n doesn't have them yet: material3-android 1.6.0-alpha01's resources)
+        assert_eq!(translation(Strings::TimeScrollDialogTitle, "", ""), "Select Time");
+        assert_eq!(translation(Strings::TimeScrollDialogTitle, "tr", "TR"), "Saat Seçin");
+        assert_eq!(translation(Strings::TimePickerToggleScroll, "tr", ""), "Kaydırma moduna geç");
+        assert_eq!(translation(Strings::TimePickerToggleScroll, "en", "GB"), "Switch to scroll mode");
+        assert_eq!(translation(Strings::TimePickerToggleScroll, "pt", "BR"), "Mudar para o modo de rolagem");
     }
 }
