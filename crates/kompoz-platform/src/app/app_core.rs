@@ -1964,6 +1964,13 @@ impl<P: Platform> AppCore<P> {
                     }
                 }
                 Command::Quit => {
+                    // (The app ends once its windows have run what its script handed them: a shot handed on in this
+                    // very step — "shot x.png; quit" — is taken at the window's next frame, which a quit now would
+                    // never let come. Tried again at the next frame.)
+                    if !self.script_out.is_empty() || self.script.quit_held {
+                        self.script.next -= 1;
+                        return None;
+                    }
                     self.quit = true;
                     return None;
                 }
@@ -2072,6 +2079,17 @@ impl<P: Platform> AppCore<P> {
     /// Holds its script (an app of windows' root) while its windows run what it handed them.
     pub fn hold_script(&mut self, held: bool) {
         self.script.held = held;
+    }
+
+    /// Whether its script still runs: commands to come (its own or handed to it), a wait, a sleep or a swipe.
+    pub fn script_running(&self) -> bool {
+        self.script.running()
+    }
+
+    /// Holds its script's `quit` while the app's windows still run what it handed them (their scripts running,
+    /// their shots being written).
+    pub fn hold_quit(&mut self, held: bool) {
+        self.script.quit_held = held;
     }
 
     /// The script's "@Title: command"s since, taken (for the windows they name).

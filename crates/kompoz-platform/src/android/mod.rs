@@ -20,7 +20,8 @@
 //! ```
 //!
 //! For a run compared with the headless platform's (`cargo xtask android ci-emulator`), `KOMPOZ_SCALE` gives it the
-//! same density, `KOMPOZ_SYSTEM_INSETS=0` and `KOMPOZ_SYSTEM_PALETTE=0` leave out the system's insets and palettes.
+//! same density, `KOMPOZ_SYSTEM_INSETS=0`, `KOMPOZ_SYSTEM_PALETTE=0` and `KOMPOZ_SYSTEM_DEVICES=0` leave out the
+//! system's insets, palettes and input devices (a pointer, a keyboard, a microphone, a camera).
 //!
 //! Our own JNI and NDK bindings (`jni`, `ndk`: no crates; text crosses as UTF-8 `byte[]`). What comes in later
 //! packages, each with a Kotlin class of its own beside KompozActivity and KompozView: the input methods, stylus

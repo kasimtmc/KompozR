@@ -24,6 +24,42 @@ pub fn set_log_sink(sink: Option<LogSink>) {
     *SINK.write().unwrap_or_else(|e| e.into_inner()) = sink;
 }
 
+/// The app's id as [`set_app_id`] made it (none: before an app ran).
+static APP_ID: RwLock<Option<String>> = RwLock::new(None);
+
+/// The app's id (reverse DNS, `dev.kompozr.showcase`; else the program's name): what the desktop knows the app's
+/// windows by — Wayland's app_id, X11's WM_CLASS, Windows' AppUserModelID, the macOS log's subsystem —, matching its
+/// packages' (the desktop entry's name and `StartupWMClass`, the Flatpak's id, the bundle's identifier). Set as the
+/// app starts ([`App::id`](crate::App::id), `kompoz::app_id!()`); before that, what it would be without one.
+pub fn app_id() -> String {
+    if let Some(id) = &*APP_ID.read().unwrap_or_else(|e| e.into_inner()) {
+        return id.clone();
+    }
+    resolved_app_id(None)
+}
+
+/// The app's id from now on: Flatpak's (`FLATPAK_ID`: the sandbox's, which its portals and the compositor know the
+/// app by), else `KOMPOZ_APP_ID` (a launcher's or a test's), else `id` (the app's own), else the program's name.
+pub fn set_app_id(id: Option<&str>) {
+    *APP_ID.write().unwrap_or_else(|e| e.into_inner()) = Some(resolved_app_id(id));
+}
+
+fn resolved_app_id(id: Option<&str>) -> String {
+    let set = |name: &str| std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    set("FLATPAK_ID")
+        .or_else(|| set("KOMPOZ_APP_ID"))
+        .or_else(|| id.map(str::trim).filter(|i| !i.is_empty()).map(String::from))
+        .or_else(program_name)
+        .unwrap_or_else(|| "kompozr".to_string())
+}
+
+/// The program's name: its file's, without a directory or an extension (`showcase`, `showcase.exe`'s too).
+pub fn program_name() -> Option<String> {
+    let path = std::env::current_exe().ok().or_else(|| std::env::args_os().next().map(PathBuf::from))?;
+    let stem = path.file_stem()?.to_string_lossy().into_owned();
+    (!stem.is_empty()).then_some(stem)
+}
+
 /// The directory the program's binary is in (C++'s `programDirectory`); none where it can't be told.
 pub fn program_directory() -> Option<&'static Path> {
     static DIRECTORY: OnceLock<Option<PathBuf>> = OnceLock::new();

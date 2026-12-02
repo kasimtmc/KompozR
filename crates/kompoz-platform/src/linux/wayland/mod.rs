@@ -1528,7 +1528,7 @@ impl Platform for WaylandPlatform {
         {
             token.set_serial(self.last_serial, seat);
         }
-        token.set_app_id("dev.kompoz.app");
+        token.set_app_id(&crate::system::app_id());
         token.set_surface(&w.surface);
         token.commit();
         self.activations.push((token, self.win.id));

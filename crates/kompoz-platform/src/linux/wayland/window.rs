@@ -162,7 +162,7 @@ impl WaylandPlatform {
         let xdg_surface = wm_base.get_xdg_surface(&surface).ok_or("no xdg_surface")?;
         let toplevel = xdg_surface.get_toplevel().ok_or("no xdg_toplevel")?;
         toplevel.set_title(&self.win.title);
-        toplevel.set_app_id("dev.kompoz.app");
+        toplevel.set_app_id(&crate::system::app_id());
         // The compositor's decorations where it has them (unless KOMPOZ_DECORATIONS=kompoz, or the window is
         // undecorated: client side, KompozR drawing none), else KompozR's own: as the decoration's configure says. (A
         // panel where the compositor has no layer-shell: a plain window without any.)

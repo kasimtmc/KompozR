@@ -577,6 +577,7 @@ dependencies = [
  "kompoz-kotlin-macro",
  "kompoz-kotstep",
  "kompoz-lifecycle",
+ "kompoz-macros",
  "kompoz-markdown",
  "kompoz-material-icons-core",
  "kompoz-material-icons-extended",

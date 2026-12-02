@@ -410,14 +410,27 @@ fn run_as(o: &Options, command: &str) -> Result<Vec<u8>, String> {
 /// into its files (KompozR's android::configuration reads them there), logcat cleared.
 fn start_scripted(o: &Options, script: &str) -> Result<(), String> {
     adb(o, &["shell", "am", "force-stop", PACKAGE])?;
-    run_as(o, "rm -f files/*.png files/kompoz-*")?;
+    // (A freshly installed app has no files folder until it first runs: the options would go nowhere, and the run
+    // would be an ordinary one — the system's insets and palette — with nothing said.)
+    run_as(o, "mkdir -p files && rm -f files/*.png files/kompoz-*")?;
     let mut options = o.options.clone();
     options.push(("KOMPOZ_SCRIPT".into(), script.to_string()));
     for (name, value) in &options {
         let path = format!("files/{}", option_file(name));
-        // (exec-in runs its command without a shell's quoting: the redirection one argument)
+        // (exec-in runs its command without a shell's quoting: the redirection one argument; it says nothing of
+        // the command's failure, so the file is read back)
         let write = format!("cat > {path}");
         adb_output(o, &["exec-in", "run-as", PACKAGE, "sh", "-c", &write], Some(value.as_bytes()))?;
+        // (exec-in can return before the device's `cat` has written: read again for a while)
+        let started = Instant::now();
+        let mut written = Vec::new();
+        while written != value.as_bytes() && started.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(100));
+            written = run_as(o, &format!("cat {path}")).unwrap_or_default();
+        }
+        if written != value.as_bytes() {
+            return Err(format!("the option {name} couldn't be written into the app's {path}"));
+        }
     }
     adb(o, &["logcat", "-c"])?;
     adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])

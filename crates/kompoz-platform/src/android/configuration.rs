@@ -160,8 +160,8 @@ pub fn option_value(text: &str) -> String {
     text.trim_end_matches(['\n', '\r']).to_string()
 }
 
-/// An option's value turns what it names off ("0", "false", "off", "no"): `KOMPOZ_SYSTEM_INSETS=0` and
-/// `KOMPOZ_SYSTEM_PALETTE=0` for a run compared with the headless platform's (which has neither: `cargo xtask
+/// An option's value turns what it names off ("0", "false", "off", "no"): `KOMPOZ_SYSTEM_INSETS=0`,
+/// `KOMPOZ_SYSTEM_PALETTE=0` and `KOMPOZ_SYSTEM_DEVICES=0` for a run compared with the headless platform's (which has neither: `cargo xtask
 /// android ci-emulator`'s shots), as `KOMPOZ_SCALE` gives it the same density.
 pub fn turned_off(value: Option<&str>) -> bool {
     matches!(value.map(|v| v.trim().to_ascii_lowercase()).as_deref(), Some("0" | "false" | "off" | "no"))

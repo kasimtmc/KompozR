@@ -14,7 +14,10 @@
 //! licenses = ["fonts/OFL.txt"]       # the app's own license files shipped with it (besides its crates')
 //! ```
 //!
-//! The same table is what `cargo xtask new` writes, so a new app packages as the showcase does.
+//! The same table is what `cargo xtask new` writes, so a new app packages as the showcase does. The running app takes
+//! the same id with `App::new(title).id(kompoz::app_id!())` (the showcase's and `cargo xtask new`'s apps do): its
+//! windows are then known by it (Wayland's app_id, X11's WM_CLASS, Windows' AppUserModelID), which the desktop
+//! entry's name and `StartupWMClass` are; in a Flatpak the sandbox's id is the app's whatever it says.
 
 use super::json::{self, Json};
 use std::path::{Path, PathBuf};

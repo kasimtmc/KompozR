@@ -338,8 +338,12 @@ impl Platform for AndroidPlatform {
 
     /// The input devices as KompozInputDevices told them (the most precise pointer, a physical keyboard, a
     /// microphone, a camera, a TV's or a car's distance); before it has, the touchscreen and the keyboard as the
-    /// configuration says.
+    /// configuration says. None with `KOMPOZ_SYSTEM_DEVICES=0` (a run compared with the headless platform's, which
+    /// has none: what the app shows of them, the showcase's media line, as there).
     fn media(&mut self, _probe: bool) -> MediaInfo {
+        if self.shared.turned_off("KOMPOZ_SYSTEM_DEVICES") {
+            return MediaInfo::default();
+        }
         if let Some(media) = self.shared.media.get() {
             return media;
         }

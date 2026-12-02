@@ -1500,7 +1500,15 @@ impl Platform for X11Platform {
         // (Older tools read a Latin-1 one.)
         let name_type = if self.win.title.is_ascii() { ffi::XA_STRING } else { a.UTF8_STRING };
         d.set_property_8(window, ffi::XA_WM_NAME, name_type, self.win.title.as_bytes());
-        d.set_class_hint(window, c"dev.kompoz.app", c"dev.kompoz.app");
+        // (WM_CLASS: its instance the program's name — ICCCM's, `RESOURCE_NAME` where it is set —, its class the
+        // app's id, which its desktop entry's StartupWMClass names)
+        let instance = std::env::var("RESOURCE_NAME")
+            .ok()
+            .filter(|n| !n.is_empty())
+            .or_else(crate::system::program_name)
+            .unwrap_or_else(crate::system::app_id);
+        let c_string = |s: String| std::ffi::CString::new(s.replace('\0', "")).unwrap_or_default();
+        d.set_class_hint(window, &c_string(instance), &c_string(crate::system::app_id()));
         d.set_property_32(window, a._NET_WM_PID, ffi::XA_CARDINAL, &[std::process::id() as c_long]);
         d.set_wm_protocols(window, &[a.WM_DELETE_WINDOW, a._NET_WM_PING]);
         // (a tray icon's panel: a utility window, which window managers keep out of the task switcher)

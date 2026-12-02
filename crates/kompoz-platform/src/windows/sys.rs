@@ -357,6 +357,15 @@ pub fn attach_parent_console() {
     }
 }
 
+/// The process's AppUserModelID (`SetCurrentProcessExplicitAppUserModelID`).
+pub fn set_app_user_model_id(id: &str) -> ::windows::core::Result<()> {
+    let wide: Vec<u16> = id.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: a NUL-terminated string alive across the call, which copies it.
+    unsafe {
+        ::windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(::windows::core::PCWSTR(wide.as_ptr()))
+    }
+}
+
 /// A line to the debugger (`OutputDebugStringW`: Visual Studio's output, DebugView, wine's `+debugstr`).
 pub fn debug_output(line: &str) {
     let text = wide(&format!("{line}\n"));

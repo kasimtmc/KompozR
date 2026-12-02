@@ -29,8 +29,9 @@ fn main() -> ExitCode {
         WindowPosition::PlatformDefault,
         DpSize(showcase::WINDOW_WIDTH.dp(), showcase::WINDOW_HEIGHT.dp()),
     );
-    // (The app's title names its caches and its window class; the window is the app's one, closing it ends the app.)
-    App::new(showcase::TITLE).application(single_window_content(
+    // (The app's title names its caches; its id — Cargo.toml's, its packages' — is what the desktop knows its window
+    // by; the window is the app's one, closing it ends the app.)
+    App::new(showcase::TITLE).id(kompoz::app_id!()).application(single_window_content(
         state,
         true,
         showcase::TITLE.to_string(),

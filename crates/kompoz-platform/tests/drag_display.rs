@@ -255,12 +255,17 @@ fn lavapipe_icd() -> String {
         .expect("lavapipe (Mesa's lvp_icd.json) for the display tests")
 }
 
+/// The app's id (`KOMPOZ_APP_ID`): what its windows are found by.
+const APP_ID: &str = "kompoz-drag-app";
+
 /// The app started on a display (`env`), its stderr into `work`/app.err; once it drew its first frame.
 fn start_app(work: &Path, env: &[(&str, &str)], pump: &mut dyn FnMut(Duration)) -> AppProcess {
     let mut c = Command::new(std::env::current_exe().unwrap());
     c.env(CHILD, "1")
         .env("VK_DRIVER_FILES", lavapipe_icd())
         .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
+        // (its windows' id: Wayland's app_id, X11's WM_CLASS class, which kwin's rules and the lookups name)
+        .env("KOMPOZ_APP_ID", APP_ID)
         .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
         .env("XDG_CACHE_HOME", work.join("cache"))
         .env_remove("KOMPOZ_HEADLESS")
@@ -721,7 +726,7 @@ mod wayland {
 
     /// kwin's rules: the app at 0, 0 and the receiver at 400, 0, both undecorated.
     pub const KWIN_RULES: &str = "[General]\ncount=2\nrules=1,2\n\n\
-        [1]\nDescription=app\nwmclass=dev.kompoz.app\nwmclassmatch=1\nposition=0,0\npositionrule=2\nnoborder=true\nnoborderrule=2\n\n\
+        [1]\nDescription=app\nwmclass=kompoz-drag-app\nwmclassmatch=1\nposition=0,0\npositionrule=2\nnoborder=true\nnoborderrule=2\n\n\
         [2]\nDescription=receiver\nwmclass=kompoz-drag-receiver\nwmclassmatch=1\nposition=400,0\npositionrule=2\nnoborder=true\nnoborderrule=2\n";
 
     /// kwin's output settings (in the test's own configuration): its virtual output `size` pixels at `scale` (what
@@ -1219,12 +1224,14 @@ mod x11 {
         d.flush();
     }
 
-    /// The app's window (WM_CLASS dev.kompoz.app) and where it is on the screen.
+    /// The app's window (its WM_CLASS class the app's id) and where it is on the screen.
     fn app_window(d: &Display) -> Option<(Window, i32, i32)> {
         let class = d.intern_atoms(&[c"WM_CLASS"])[0];
         let mut stack = vec![(d.root(), 0)];
         while let Some((w, depth)) = stack.pop() {
-            if d.property(w, class, false).is_some_and(|p| p.bytes.starts_with(b"dev.kompoz.app")) {
+            // (WM_CLASS: the instance's name, NUL, the class, NUL)
+            let class_of = |bytes: &[u8]| bytes.split(|&b| b == 0).nth(1).map(<[u8]>::to_vec);
+            if d.property(w, class, false).and_then(|p| class_of(&p.bytes)).is_some_and(|c| c == APP_ID.as_bytes()) {
                 let (x, y, _) = d.child_at(w, d.root(), 0, 0)?;
                 return Some((w, x, y));
             }

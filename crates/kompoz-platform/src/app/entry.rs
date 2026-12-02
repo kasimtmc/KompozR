@@ -39,9 +39,9 @@ fn ended(code: ExitCode, exit_process_on_exit: bool) -> ExitCode {
 /// Compose Desktop's `application(exitProcessOnExit = true) { }`: `content` composed without a window of its own,
 /// given the app's scope ([`ApplicationScope::exit_application`]), its `Window`s and `Tray`s shown, until it exits or
 /// nothing is left in it (no window, no tray icon). Then, with `exit_process_on_exit`, the process ends (what follows
-/// the call doesn't run, Compose's); else what the program returns. The app's title (its caches', its window
-/// class's) is the program's name; `App::new(title)….application(content)` gives another and the rest of its
-/// configuration.
+/// the call doesn't run, Compose's); else what the program returns. The app's title (its caches') and its id (what
+/// the desktop knows its windows by) are the program's name; `App::new(title).id(…)….application(content)` gives
+/// others and the rest of its configuration.
 ///
 /// ```text
 /// fn main() -> ExitCode {

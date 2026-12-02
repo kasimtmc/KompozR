@@ -248,6 +248,14 @@ class A11yProbe : Instrumentation() {
                         null
                     }
                 }
+                // (The text found can have come between the field's read and the search: logged too, or the driver,
+                // waiting for the field to show its last key, would wait for a line that never comes.)
+                found?.text?.toString()?.let { text ->
+                    if (text != said) {
+                        said = text
+                        android.util.Log.i("kompoz-probe", "field: $text")
+                    }
+                }
                 val last = said?.let { "\"$it\"" }
                 out.append(
                     found?.let { "found " + line(it) }

@@ -115,44 +115,97 @@ mod on_windows {
         unsafe { wm::GetParent(h) }.map(class_of).unwrap_or_default()
     }
 
-    /// The file name box's Edit: the control of one of the file name ids (the combo box's Edit, or the control
-    /// itself where it is one); else the Edit of a combo box that isn't the address bar's (a ComboBoxEx32's) — the
-    /// file name's is the dialog's only other editable combo box (the type box is a drop-down list).
-    fn name_edit(dialog: HWND) -> HWND {
-        let edit_of = |c: HWND| {
-            if class_of(c).eq_ignore_ascii_case("Edit") {
-                return Some(c);
+    /// The windows from `h` up to the dialog (`h` first, the dialog left out).
+    fn ancestry(dialog: HWND, h: HWND) -> Vec<HWND> {
+        let mut chain = vec![h];
+        let mut at = h;
+        // SAFETY: windows just enumerated (a gone one has no parent: the walk ends).
+        while let Ok(parent) = unsafe { wm::GetParent(at) } {
+            if parent == dialog || chain.len() > 16 {
+                break;
             }
-            descendants(c).into_iter().find(|&h| class_of(h).eq_ignore_ascii_case("Edit"))
-        };
-        let not_the_address_bars = |edit: HWND| {
-            // SAFETY: a window just enumerated.
-            unsafe { wm::GetParent(edit) }.is_ok_and(|combo| !parent_class(combo).eq_ignore_ascii_case("ComboBoxEx32"))
-        };
+            chain.push(parent);
+            at = parent;
+        }
+        chain
+    }
+
+    /// The file name box's Edit: a visible Edit under a control of one of the file name ids (the combo box's Edit,
+    /// or the control itself where it is one), outside the address bar (its band, its breadcrumb: the address bar's
+    /// own ComboBoxEx32 and Edit, hidden until it is clicked, come first among the dialog's windows, and a band of
+    /// the dialog's toolbar can have an id the save dialog's name box has); else a visible Edit of a combo box
+    /// outside the address bar — the file name's is the dialog's only other editable combo box (the type box is a
+    /// drop-down list). The dialog's Edits are logged once with what each is in (what CI's runner shows of a
+    /// dialog that answers otherwise).
+    fn name_edit(dialog: HWND) -> HWND {
+        const ADDRESS_BAR: [&str; 4] = ["ReBarWindow32", "Address Band Root", "msctls_progress32", "Breadcrumb Parent"];
+        let in_address_bar =
+            |chain: &[HWND]| chain.iter().any(|&h| ADDRESS_BAR.iter().any(|c| class_of(h).eq_ignore_ascii_case(c)));
+        // SAFETY: windows just enumerated (a gone one is neither visible nor has an id).
+        let visible = |h: HWND| unsafe { wm::IsWindowVisible(h) }.as_bool();
+        let id = |h: HWND| unsafe { wm::GetDlgCtrlID(h) };
         let found = || {
-            let all = descendants(dialog);
-            // SAFETY: ids of windows just enumerated (a gone one says 0).
-            all.iter()
-                .filter(|&&h| FILE_NAME.contains(&unsafe { wm::GetDlgCtrlID(h) }))
-                .find_map(|&h| edit_of(h))
+            let edits: Vec<(HWND, Vec<HWND>)> = descendants(dialog)
+                .into_iter()
+                .filter(|&h| class_of(h).eq_ignore_ascii_case("Edit") && visible(h))
+                .map(|h| (h, ancestry(dialog, h)))
+                .filter(|(_, chain)| !in_address_bar(chain))
+                .collect();
+            // (by the ids' order: an open dialog's name box, a save dialog's, wine's)
+            FILE_NAME
+                .iter()
+                .find_map(|want| edits.iter().find(|(_, chain)| chain.iter().any(|&h| id(h) == *want)))
                 .or_else(|| {
-                    all.iter().copied().find(|&h| {
-                        class_of(h).eq_ignore_ascii_case("Edit")
-                            && parent_class(h).eq_ignore_ascii_case("ComboBox")
-                            && not_the_address_bars(h)
+                    edits.iter().find(|(h, chain)| {
+                        // SAFETY: a window just enumerated.
+                        let parent = unsafe { wm::GetParent(*h) }.ok();
+                        parent.is_some_and(|p| class_of(p).eq_ignore_ascii_case("ComboBox"))
+                            && !chain
+                                .iter()
+                                .any(|&c| class_of(c).eq_ignore_ascii_case("ComboBoxEx32") && id(c) == 0xa205)
                     })
                 })
+                .map(|(h, _)| *h)
         };
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
             pump();
             if let Some(edit) = found() {
+                if LOGGED.with(|l| l.replace(Some(dialog)) != Some(dialog)) {
+                    println!("the dialog's Edits (the name box: {:?}):\n{}", edit.0, edits_of(dialog));
+                }
                 return edit;
             }
             // (what the dialog holds said where its box isn't found)
             assert!(Instant::now() < deadline, "no file name box in time; the dialog holds {}", controls(dialog));
             std::thread::sleep(Duration::from_millis(50));
         }
+    }
+
+    thread_local! {
+        /// The dialog whose Edits were logged last.
+        static LOGGED: std::cell::Cell<Option<HWND>> = const { std::cell::Cell::new(None) };
+    }
+
+    /// Each of the dialog's Edits on a line: its handle, whether it is visible, its text, and what it is in
+    /// (`class#id` up to the dialog).
+    fn edits_of(dialog: HWND) -> String {
+        descendants(dialog)
+            .into_iter()
+            .filter(|&h| class_of(h).eq_ignore_ascii_case("Edit"))
+            .map(|h| {
+                let chain = ancestry(dialog, h)
+                    .into_iter()
+                    // SAFETY: windows just enumerated (a gone one says 0).
+                    .map(|c| format!("{}#{:#x}", class_of(c), unsafe { wm::GetDlgCtrlID(c) }))
+                    .collect::<Vec<_>>()
+                    .join(" < ");
+                // SAFETY: as above.
+                let visible = unsafe { wm::IsWindowVisible(h) }.as_bool();
+                format!("  {:?} visible {visible} text {:?}: {chain}", h.0, text_of(h))
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// The dialog's controls, each as `class#id<its parent's class`.
@@ -192,7 +245,12 @@ mod on_windows {
                     break;
                 }
             }
-            assert_eq!(text_of(edit), name, "the file name box after typing");
+            assert_eq!(
+                text_of(edit),
+                name,
+                "the file name box after typing; the dialog's Edits:\n{}",
+                edits_of(dialog)
+            );
         }
         // (the dialog's own button of that id: Save or Open, Cancel)
         // SAFETY: ids of the dialog's children just enumerated.

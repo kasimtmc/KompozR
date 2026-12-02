@@ -164,6 +164,7 @@ impl Platform for TestPlatform {
 fn config(width: f32, height: f32) -> AppConfig {
     AppConfig {
         title: "KompozR app core test".into(),
+        id: None,
         width: Dp(width),
         height: Dp(height),
         image_disk_cache_bytes: 0,

@@ -40,13 +40,17 @@ unsafe extern "C" {
 #[unsafe(link_section = "__TEXT,__oslogstring,cstring_literals")]
 static FORMAT: [u8; 11] = *b"%{public}s\0";
 
-/// The app's log (`dev.kompozr`, category "app"), made once; none if the system gave none.
+/// The app's log (its subsystem the app's id — `dev.kompozr.showcase`, the bundle's identifier its package gives
+/// it —, category "app"), made once; none if the system gave none.
 fn app_log() -> Option<usize> {
     static LOG: OnceLock<usize> = OnceLock::new();
     let log = *LOG.get_or_init(|| {
+        let id = crate::system::app_id().replace('\0', "");
+        // (made once and kept: the log object holds on to its subsystem's name for the process's life)
+        let subsystem: &'static CStr = Box::leak(std::ffi::CString::new(id).unwrap_or_default().into_boxed_c_str());
         // SAFETY: both are NUL-terminated strings of 'static storage; os_log_create returns a log object that lives
         // as long as the process (or the default log, never freed either).
-        unsafe { os_log_create(c"dev.kompozr".as_ptr(), c"app".as_ptr()) as usize }
+        unsafe { os_log_create(subsystem.as_ptr(), c"app".as_ptr()) as usize }
     });
     (log != 0).then_some(log)
 }

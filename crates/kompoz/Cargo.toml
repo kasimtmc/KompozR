@@ -21,6 +21,7 @@ kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-gpu = { path = "../kompoz-gpu" }
 kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-macros = { path = "../kompoz-macros" }
 kompoz-kotlin-macro = { path = "../kompoz-kotlin-macro" }
 # (stage 13: lifecycles; navigation)
 kompoz-lifecycle = { path = "../kompoz-lifecycle" }

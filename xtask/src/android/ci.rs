@@ -6,9 +6,9 @@
 //!
 //! Each check runs even when one before it failed (CI shows them all), its logcat kept beside its shots:
 //!
-//! - `shots`: the app run by a script (KOMPOZ_SCRIPT, the device's density, Turkish; without the system's insets
-//!   and palettes, which the headless platform hasn't), its shots against the showcase's headless run on the device
-//!   at the same size (the same GPU, the same fonts): pixel for pixel;
+//! - `shots`: the app run by a script (KOMPOZ_SCRIPT, the device's density, Turkish; without the system's insets,
+//!   palettes and input devices, which the headless platform hasn't), its shots against the showcase's headless
+//!   run on the device at the same size (the same GPU, the same fonts): pixel for pixel;
 //! - `a11y`: the probe's dump and `uiautomator dump`'s tree (`cargo xtask android a11y`);
 //! - `ime`: a field clicked and focused (the probe), the IME ready (`dumpsys input_method`: the keyboard shown, served
 //!   to the app's view; `dumpsys window`: the app's window focused), `adb shell input text` typed
@@ -180,6 +180,7 @@ fn shots_compared(workspace: &Path, o: &Options, device: &Device, out: &Path) ->
         ("KOMPOZ_LANGUAGE", "tr".into()),
         ("KOMPOZ_SYSTEM_INSETS", "0".into()),
         ("KOMPOZ_SYSTEM_PALETTE", "0".into()),
+        ("KOMPOZ_SYSTEM_DEVICES", "0".into()),
     ]
     .map(|(name, value)| (name.to_string(), value))
     .to_vec();

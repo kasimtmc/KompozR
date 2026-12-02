@@ -15,7 +15,9 @@ fn entry_value(text: &str) -> String {
 }
 
 /// `<id>.desktop`: the app in the desktop's menus, launched as `exec` (the program's name, found on PATH; a path in
-/// an AppImage's or Flatpak's). StartupWMClass is the program's name: what its windows are recognized by.
+/// an AppImage's or Flatpak's). StartupWMClass is the app's id, as the entry's name: what KompozR gives its windows
+/// (Wayland's app_id, X11's WM_CLASS class: `App::id(kompoz::app_id!())`, the manifest's id; a Flatpak's sandbox
+/// gives it to every app), so the desktop shows the entry's name and icon for them.
 pub(crate) fn desktop_entry(app: &App, exec: &str) -> String {
     let mut categories = app.categories.join(";");
     categories.push(';');
@@ -25,7 +27,7 @@ pub(crate) fn desktop_entry(app: &App, exec: &str) -> String {
         entry_value(&app.name),
         entry_value(&app.summary),
         app.id,
-        app.bin,
+        app.id,
     )
 }
 
@@ -123,7 +125,7 @@ pub(crate) mod tests {
         assert!(entry.contains("\nName=KompozR Showcase\n"));
         assert!(entry.contains("\nIcon=dev.kompozr.showcase\n"));
         assert!(entry.contains("\nCategories=Development;GUIDesigner;\n"));
-        assert!(entry.contains("\nStartupWMClass=showcase\n"));
+        assert!(entry.contains("\nStartupWMClass=dev.kompozr.showcase\n"));
     }
 
     #[test]

@@ -123,12 +123,25 @@ fn log_line(message: &str) {
     sys::debug_output(message);
 }
 
+/// The process's AppUserModelID, the app's id (before its first window): what the taskbar groups its windows by and
+/// pins them as, the id a shortcut of its package names. Windows takes at most 128 characters, no spaces.
+fn set_app_user_model_id(id: &str) {
+    let id: String = id.chars().filter(|c| !c.is_whitespace()).take(128).collect();
+    if id.is_empty() {
+        return;
+    }
+    if let Err(e) = sys::set_app_user_model_id(&id) {
+        log(&format!("kompoz: the app's AppUserModelID {id}: {e}"));
+    }
+}
+
 /// The app on Windows until it quits (what the program returns), or none where it can't run (C++'s `runWin32`): no
 /// window class, no event, no timer. Its windows share the thread's loop: the root core's (the main window's, or the
 /// app's composition's without one) and each `Window`'s.
 fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     sys::attach_parent_console();
     set_log_sink(Some(log_line));
+    set_app_user_model_id(&crate::system::app_id());
     let app_id = match content {
         AppContent::Application(_) => WindowId::APPLICATION,
         AppContent::Window(_) => WindowId::MAIN,

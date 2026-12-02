@@ -269,6 +269,10 @@ impl<P: Platform> AppWindows<P> {
         if self.app.is_application() {
             self.app.hold_script(behind);
         }
+        // (the root's `quit` after its windows have run all it handed them, these too: on a display whose windows
+        // frame at their own pace, a shot handed on with the quit would otherwise never be taken)
+        let running = self.windows.iter().any(|w| w.core.script_running() || w.core.writing());
+        self.app.hold_quit(running);
         self.sync_trays();
     }
 

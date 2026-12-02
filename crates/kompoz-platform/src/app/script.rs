@@ -41,6 +41,8 @@ pub(crate) struct Script {
     pub realtime: bool,
     /// Held: an app of windows' root waits for its windows to run what it handed them.
     pub held: bool,
+    /// Its `quit` held: the app's windows still run what its script handed them (a shot's frame to come).
+    pub quit_held: bool,
 }
 
 impl Script {

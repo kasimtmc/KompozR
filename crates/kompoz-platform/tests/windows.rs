@@ -3,7 +3,8 @@
 //! reach it by its title ("@Title: command"); the user closing it is its `on_close_request` (the main window's ends
 //! the app); its state is followed both ways (size, minimized, placement, position, to the front); hidden, its
 //! composition and state stay; `application { }` ends with `exit_application` or with its last window; the tray
-//! icon's menu and notifications reach the platform and its clicks come back. One device-holding test after another
+//! icon's menu and notifications reach the platform and its clicks come back; an app of windows' script
+//! quits after its windows ran what it handed them. One device-holding test after another
 //! on this thread; without a device they are skipped, unless `KOMPOZ_GPU_REQUIRED=1`.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -25,6 +26,7 @@ use std::rc::Rc;
 fn config() -> AppConfig {
     AppConfig {
         title: "KompozR windows test".into(),
+        id: None,
         width: Dp(300.0),
         height: Dp(200.0),
         image_disk_cache_bytes: 0,
@@ -819,6 +821,67 @@ fn a_single_window_application_ends_with_its_window() {
     assert!(shared.window_titled("Solo").is_none());
 }
 
+/// On a display a window frames at its own pace (at the compositor's beat), the app's root as often as it likes:
+/// a script's shot handed on to the window with the app's `quit` after it — `shot x.png; quit`, in one step of the
+/// root's — is taken all the same; the app ends after it (the root's `quit` waits for its windows' scripts).
+fn an_app_of_windows_quits_after_its_windows_shots() {
+    let dir = temp_dir("paced");
+    let (first, last) = (dir.join("first.png"), dir.join("last.png"));
+    let content = kompoz_platform::app::single_window_content(
+        WindowState::new(WindowPlacement::Floating, false, WindowPosition::PlatformDefault, DpSize(Dp(80.0), Dp(60.0))),
+        true,
+        "Paced".to_string(),
+        None,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
+        Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
+        Rc::new(move |_: &SingleWindowApplicationScope| {
+            kompozable_block!({
+                Second(Color::Green);
+            });
+        }),
+    );
+    let content = AppContent::Application(Rc::new(content));
+    let script = format!("wait 3; shot {}; wait 10; shot {}; quit", first.display(), last.display());
+    let mut platform = HeadlessPlatform::new();
+    platform.set_option("KOMPOZ_SCRIPT", &script);
+    let queue = platform.queue();
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start(), "the app starts");
+    // Frames as a display gives them: the root's (no surface: whenever it wants one) three times for each of the
+    // window's, each followed by the windows synced.
+    let mut round = 0;
+    while !windows.quitting() && round < 400 {
+        for (id, e) in queue.take() {
+            if e != Event::Wake {
+                windows.handle(id, &e);
+            }
+        }
+        windows.sync();
+        windows.app_mut().frame(None);
+        windows.sync();
+        if windows.quitting() {
+            break;
+        }
+        if round % 3 == 2 {
+            for core in windows.window_cores_mut() {
+                core.frame(None);
+            }
+            windows.sync();
+        }
+        round += 1;
+    }
+    windows.quit();
+    assert!(round < 400, "the app quit");
+    assert!(first.exists(), "the first shot taken");
+    assert!(last.exists(), "the shot handed on with the quit taken before the app ended");
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -851,6 +914,7 @@ fn main() {
         ("a_menu_bar_the_platform_shows", a_menu_bar_the_platform_shows),
         ("a_transparent_window_shows_what_is_behind_it", a_transparent_window_shows_what_is_behind_it),
         ("a_single_window_application_ends_with_its_window", a_single_window_application_ends_with_its_window),
+        ("an_app_of_windows_quits_after_its_windows_shots", an_app_of_windows_quits_after_its_windows_shots),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = 0;

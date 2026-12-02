@@ -96,6 +96,9 @@ pub use kompoz_webview as webview;
 pub use kompoz_filekit as filekit;
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
+/// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
+/// `App::new(title).id(kompoz::app_id!())`.
+pub use kompoz_macros::app_id;
 // (stage 16 T1: Compose's @Preview — `#[kompoz::preview(…)]`, `kompoz::preview::previews()`: the attribute and the
 // module share the name, in their namespaces)
 pub use kompoz_preview as preview;
@@ -291,6 +294,9 @@ pub mod prelude {
     };
 
     pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
+    /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
+    /// `App::new(title).id(kompoz::app_id!())`.
+    pub use kompoz_macros::app_id;
     pub use kompoz_platform::App;
     // (stage 15 WP-MW: Compose Desktop's androidx.compose.ui.window — windows of their own and their state, the
     // application without a window of its own, the tray icon, its menu and notifications)

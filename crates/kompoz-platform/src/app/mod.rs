@@ -5,7 +5,7 @@
 //!
 //! ```text
 //! fn main() -> ExitCode {
-//!     App::new("Sayaç").size(360.dp(), 480.dp()).run(Counter)
+//!     App::new("Sayaç").id(kompoz::app_id!()).size(360.dp(), 480.dp()).run(Counter)
 //! }
 //! ```
 
@@ -50,11 +50,14 @@ use kompoz_ui::window::{ApplicationScope, FrameWindowScope, SingleWindowApplicat
 use std::process::ExitCode;
 use std::rc::Rc;
 
-/// What the app is (C++'s Application): its title, its window's first size (dp, desktops only), how much of what
-/// it downloads it keeps, the command line it was started with.
+/// What the app is (C++'s Application): its title, its id, its window's first size (dp, desktops only), how much of
+/// what it downloads it keeps, the command line it was started with.
 #[derive(Clone, PartialEq, Debug)]
 pub struct AppConfig {
     pub title: String,
+    /// Its id (reverse DNS: `dev.kompozr.showcase`), what the desktop knows its windows by and its packages are
+    /// named for ([`system::app_id`](crate::system::app_id)); none: the program's name.
+    pub id: Option<String>,
     pub width: Dp,
     pub height: Dp,
     /// Images AsyncImage downloaded are kept in the app's cache directory up to this size (the least recently used
@@ -71,6 +74,7 @@ impl AppConfig {
     pub fn new(title: impl Into<String>) -> AppConfig {
         AppConfig {
             title: title.into(),
+            id: None,
             width: Dp(480.0),
             height: Dp(800.0),
             image_disk_cache_bytes: 64 << 20,
@@ -141,6 +145,18 @@ impl App {
         App { config: AppConfig::new(title) }
     }
 
+    /// Its id (reverse DNS: `dev.kompozr.showcase`): what the desktop knows its windows by — Wayland's app_id, X11's
+    /// WM_CLASS (its class; the program's name its instance), Windows' AppUserModelID (the taskbar's group), the
+    /// macOS log's subsystem — and what its packages are named for (`cargo xtask package`: the desktop entry, its
+    /// `StartupWMClass`, the Flatpak, the bundle's identifier), so that the desktop finds its icon and name for its
+    /// windows. `kompoz::app_id!()` is the crate's own (Cargo.toml's `[package.metadata.kompoz] id`, else the
+    /// package's name). Without one: the program's name. A Flatpak's sandbox (`FLATPAK_ID`) and `KOMPOZ_APP_ID`
+    /// come before it.
+    pub fn id(mut self, id: impl Into<String>) -> App {
+        self.config.id = Some(id.into());
+        self
+    }
+
     /// Its window's first size (desktops).
     pub fn size(mut self, width: Dp, height: Dp) -> App {
         self.config.width = width;
@@ -189,6 +205,8 @@ impl App {
     /// Runs `content` as [`run`](App::run) does (headless, or on the first display platform that can); a preview
     /// instead where `KOMPOZ_PREVIEW` names one ([`preview`]).
     pub fn run_content(self, content: AppContent) -> ExitCode {
+        // (the app's id first: a preview shows as its app does)
+        crate::system::set_app_id(self.config.id.as_deref());
         // (stage 16 T1) A preview instead of the app (`KOMPOZ_PREVIEW`), or the previews listed or drawn.
         let (config, content) = match preview::intercept(&self.config) {
             Some(Ok((config, preview))) => (config, preview),

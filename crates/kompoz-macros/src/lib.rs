@@ -40,7 +40,9 @@ use syn::spanned::Spanned;
 use syn::visit_mut::VisitMut;
 use syn::*;
 
+// (stage 16 SP: app_id!)
 mod api_index;
+mod app_id;
 mod builder;
 mod known;
 mod kotlin_properties;
@@ -964,6 +966,25 @@ pub fn compose_resources(item: TokenStream) -> TokenStream {
         Ok(ts) => ts.into(),
         Err(message) => {
             let message = format!("kompoz: {message}");
+            quote!(::core::compile_error!(#message);).into()
+        }
+    }
+}
+
+/// The crate's app id, a `&'static str` at build time: its Cargo.toml's `[package.metadata.kompoz]` `id` (reverse
+/// DNS, `dev.kompozr.showcase`: what `cargo xtask package` names the app's packages for — the desktop entry and its
+/// `StartupWMClass`, the Flatpak, the bundle's identifier), else the package's name. Given to the app
+/// (`App::new(title).id(kompoz::app_id!())`), the desktop knows its windows by the same id as its packages (Wayland's
+/// app_id, X11's WM_CLASS, Windows' AppUserModelID). A change of the manifest rebuilds the crate.
+#[proc_macro]
+pub fn app_id(item: TokenStream) -> TokenStream {
+    if !item.is_empty() {
+        return quote!(::core::compile_error!("kompoz: app_id!() takes nothing");).into();
+    }
+    match app_id::expand() {
+        Ok(ts) => ts.into(),
+        Err(message) => {
+            let message = format!("kompoz: app_id!(): {message}");
             quote!(::core::compile_error!(#message);).into()
         }
     }
