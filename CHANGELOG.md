@@ -72,7 +72,7 @@ the web) and GPU backends (Vulkan, Metal, WebGPU). Everything below is new in th
 - `Modifier.on_occlusions_changed` (what covers a node), used by WebViews that sit over the window.
 - `Modifier.recompose_highlighter` and `WindowDraggableArea` (window moves on Wayland, X11, Windows and macOS).
 - Headless UI testing (`kompoz-test`): `KompozTestRule`, a virtual `MainClock`, finders that wait for idle as
-  Compose's do, touch, mouse and key injection, and golden image comparison.
+  Compose's do, touch, mouse and key injection, golden image comparison, and Compose's `createComposeRule()`.
 
 ### Foundation
 
@@ -220,6 +220,10 @@ the web) and GPU backends (Vulkan, Metal, WebGPU). Everything below is new in th
 - Material icons: the core set and the extended set (material-icons 1.7.8), every theme, auto-mirrored icons.
 - Ripples: material-ripple 1.12 and material3-ripple 1.6.0-alpha01.
 
+- State factories named as their interfaces with Compose's defaults: `BottomAppBarState()`, `TooltipState()`,
+  `TimePickerState()`, `DatePickerState()`, `DateRangePickerState()`, `BasicTooltipState()`, `SizeTransform()`,
+  `ViewModelStoreOwner()`.
+
 ### Navigation and lifecycle
 
 - Navigation 2.10.2 (`kompoz-navigation`): `NavHost`, `NavController`, typed routes with `#[derive(Route)]`, deep
@@ -294,6 +298,11 @@ the web) and GPU backends (Vulkan, Metal, WebGPU). Everything below is new in th
 - `x::class`, `simpleName` and `qualifiedName` with Kotlin's names.
 - kotlinx.serialization's `@Serializable`, `KSerializer` and `SerializersModule`, `Parcelable`/`@Parcelize`.
 - `@Preview` translated to `#[preview]`.
+- Kotlin's typing where it decides: `if`/`when` branches of different types take their common supertype, a call
+  past a same-named parameter reaches the extension or member, `setContent { … }` and `::F` are composables where
+  a composable is taken, object expressions and local classes in generic functions take its type parameters.
+- An interface and its same-named factory (`interface Foo` + `fun Foo(x = …)`) with Kotlin's defaults
+  (`#[named(dyn)]` on the Rust side).
 - Every Compose API both syntaxes reach through one API index (`cargo xtask kotlin-index`).
 - Documented differences from Kotlin where Rust needs them (data classes as values without identity, value classes,
   the `Send` rule of `withContext(Dispatchers.IO)`).
