@@ -31,7 +31,7 @@ use std::sync::Arc;
 /// (a [`BadgedBox`](crate::BadgedBox) inside it stays within the tab). `unselected_content_color` None is Kotlin's
 /// default, `selected_content_color` (by default the content color around).
 ///
-/// Kotlin: `Tab(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, text: @Composable (() -> Unit)? = null, icon: @Composable (() -> Unit)? = null)`
+/// Kotlin: `Tab(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, text: @Kompozable (() -> Unit)? = null, icon: @Kompozable (() -> Unit)? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn TextIconTab(
@@ -125,7 +125,7 @@ pub fn LeadingIconTab(
 /// `unselected_content_color` (None is Kotlin's default, `selected_content_color`), faded between them as it turns.
 /// Its interactions go to `interaction_source` (one of its own where none).
 ///
-/// Kotlin: `Tab(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, selectedContentColor: Color = LocalContentColor.current, unselectedContentColor: Color = selectedContentColor, interactionSource: MutableInteractionSource? = null, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `Tab(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, selectedContentColor: Color = LocalContentColor.current, unselectedContentColor: Color = selectedContentColor, interactionSource: MutableInteractionSource? = null, content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn Tab(

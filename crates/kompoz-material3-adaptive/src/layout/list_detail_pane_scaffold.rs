@@ -37,7 +37,7 @@ fn expansion_state_or_default(
 /// `pane_expansion_drag_handle`, two expanded panes' split can be dragged (by `pane_expansion_state`'s rules, else
 /// a state remembered for the value).
 ///
-/// Kotlin: `ListDetailPaneScaffold(directive: PaneScaffoldDirective, value: ThreePaneScaffoldValue, listPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, detailPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Composable ThreePaneScaffoldPaneScope.() -> Unit)? = null, paneExpansionDragHandle: (@Composable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
+/// Kotlin: `ListDetailPaneScaffold(directive: PaneScaffoldDirective, value: ThreePaneScaffoldValue, listPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, detailPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Kompozable ThreePaneScaffoldPaneScope.() -> Unit)? = null, paneExpansionDragHandle: (@Kompozable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn ListDetailPaneScaffold(
@@ -72,7 +72,7 @@ pub fn ListDetailPaneScaffold(
 /// The same moved by `scaffold_state` (Compose's `ListDetailPaneScaffold(directive, scaffoldState, …)`): seeking
 /// along its transition (a predictive back gesture's) as it is moved.
 ///
-/// Kotlin: `ListDetailPaneScaffold(directive: PaneScaffoldDirective, scaffoldState: ThreePaneScaffoldState, listPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, detailPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Composable ThreePaneScaffoldPaneScope.() -> Unit)? = null, paneExpansionDragHandle: (@Composable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
+/// Kotlin: `ListDetailPaneScaffold(directive: PaneScaffoldDirective, scaffoldState: ThreePaneScaffoldState, listPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, detailPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Kompozable ThreePaneScaffoldPaneScope.() -> Unit)? = null, paneExpansionDragHandle: (@Kompozable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn StateListDetailPaneScaffold(
@@ -152,7 +152,7 @@ impl ListDetailPaneScaffoldRole {
 /// value, …)`): a three-pane scaffold — the main pane primary, the supporting secondary, the optional `extra_pane`
 /// tertiary — filling the room it is given.
 ///
-/// Kotlin: `SupportingPaneScaffold(directive: PaneScaffoldDirective, value: ThreePaneScaffoldValue, mainPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, supportingPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Composable ThreePaneScaffoldPaneScope.() -> Unit)? = null, paneExpansionDragHandle: (@Composable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
+/// Kotlin: `SupportingPaneScaffold(directive: PaneScaffoldDirective, value: ThreePaneScaffoldValue, mainPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, supportingPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Kompozable ThreePaneScaffoldPaneScope.() -> Unit)? = null, paneExpansionDragHandle: (@Kompozable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn SupportingPaneScaffold(
@@ -186,7 +186,7 @@ pub fn SupportingPaneScaffold(
 
 /// The same moved by `scaffold_state` (Compose's `SupportingPaneScaffold(directive, scaffoldState, …)`).
 ///
-/// Kotlin: `SupportingPaneScaffold(directive: PaneScaffoldDirective, scaffoldState: ThreePaneScaffoldState, mainPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, supportingPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Composable ThreePaneScaffoldPaneScope.() -> Unit)? = null, paneExpansionDragHandle: (@Composable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
+/// Kotlin: `SupportingPaneScaffold(directive: PaneScaffoldDirective, scaffoldState: ThreePaneScaffoldState, mainPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, supportingPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Kompozable ThreePaneScaffoldPaneScope.() -> Unit)? = null, paneExpansionDragHandle: (@Kompozable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn StateSupportingPaneScaffold(

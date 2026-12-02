@@ -1,15 +1,15 @@
 package guide.navigation
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import plyg.kompozr.foundation.*
+import plyg.kompozr.lifecycle.ViewModel
+import plyg.kompozr.lifecycle.collectAsStateWithLifecycle
+import plyg.kompozr.lifecycle.viewModel
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
 // The screen's state lives in a ViewModel: it outlives recompositions and the screen's configuration changes.
 class CartViewModel : ViewModel() {
@@ -21,7 +21,7 @@ class CartViewModel : ViewModel() {
     }
 }
 
-@Composable
+@Kompozable
 fun CartScreen(vm: CartViewModel = viewModel()) {
     val items by vm.items.collectAsStateWithLifecycle()
     Column {

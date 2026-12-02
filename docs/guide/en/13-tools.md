@@ -12,24 +12,24 @@ A preview shows one composable on its own, with the size, theme, font scale and 
 ```kotlin
 package guide.tools
 
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.tooling.preview.Preview
+import plyg.kompozr.material3.*
+import plyg.kompozr.preview.Preview
+import plyg.kompozr.runtime.*
 
-@Composable
+@Kompozable
 fun Badge(count: Int) {
     Text(if (count > 99) "99+" else "$count")
 }
 
 // Previews: drawn by the editor's preview pane on save, or opened with `cargo xtask preview`.
 @Preview(name = "Few", showBackground = true)
-@Composable
+@Kompozable
 fun BadgePreview() {
     MaterialTheme { Badge(count = 3) }
 }
 
 @Preview(name = "Many", widthDp = 120, locale = "tr")
-@Composable
+@Kompozable
 fun ManyBadgePreview() {
     MaterialTheme { Badge(count = 120) }
 }

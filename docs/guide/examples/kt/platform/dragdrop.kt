@@ -1,18 +1,14 @@
 package guide.platform
 
-import androidx.compose.foundation.draganddrop.dragAndDropSource
-import androidx.compose.foundation.draganddrop.dragAndDropTarget
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draganddrop.*
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.unit.dp
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
 // Fruits dragged into a basket: each fruit a source carrying its name as text, the basket a target taking text —
 // from the fruits, or dropped from another app.
-@Composable
+@Kompozable
 fun FruitBasket() {
     var basket by remember { mutableStateOf(listOf<String>()) }
     val target = remember {

@@ -10,11 +10,11 @@ Oluşturulabilir (composable) işlev, arayüzü tarif eden bir işlevdir. Okudu�
 ```kotlin
 package guide.state
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
-@Composable
+@Kompozable
 fun Counter() {
     // Remembered across recompositions; reading it in Text subscribes this scope to it.
     var count by remember { mutableStateOf(0) }
@@ -56,13 +56,12 @@ Kendi durumunu tutmayan bir oluşturulabilir kolay yeniden kullanılır ve kolay
 ```kotlin
 package guide.state
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
 // Stateless: shows a value and says when the user wants it changed.
-@Composable
+@Kompozable
 fun Stepper(value: Int, onValueChange: (Int) -> Unit) {
     Row {
         Button(onClick = { onValueChange(value - 1) }) { Text("-") }
@@ -72,7 +71,7 @@ fun Stepper(value: Int, onValueChange: (Int) -> Unit) {
 }
 
 // The state lives in the caller, which can share it; rememberSaveable keeps it across a restart.
-@Composable
+@Kompozable
 fun Order() {
     var cups by rememberSaveable { mutableStateOf(1) }
     Column {
@@ -121,12 +120,12 @@ Bir Rust oluşturulabilirinin kapanış parametresi `impl Fn(…) + 'static`'tir
 ```kotlin
 package guide.state
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
 import kotlinx.coroutines.delay
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
-@Composable
+@Kompozable
 fun Stopwatch() {
     var running by remember { mutableStateOf(false) }
     var seconds by remember { mutableStateOf(0) }

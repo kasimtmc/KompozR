@@ -31,7 +31,7 @@ mod popup;
 pub mod tray;
 
 pub use application::{
-    ApplicationControl, ApplicationScope, ComposeWindow, FrameWindowScope, LocalWindowRegistry,
+    ApplicationControl, ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowRegistry,
     SingleWindowApplicationScope, Window, WindowContent, WindowId, WindowPlacement, WindowPopup, WindowPosition,
     WindowPositionArgs, WindowProperties, WindowRegistry, WindowRequest, WindowScope, WindowState, exit_application,
     is_tray_supported, remember_window_state, set_application_control,

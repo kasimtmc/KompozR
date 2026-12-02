@@ -4,7 +4,7 @@
 // lambda to a function pointer; an interface parameter (`Shape`) shared; a nested object (`Arrangement.Absolute`); a
 // vararg `Any?`'s arithmetic lent whole (`"%.1f".format(0.3 + 0.27 * i, …)`).
 
-@Composable
+@Kompozable
 fun Conversions(log: (String) -> Unit, onLines: (Int) -> Unit, shape: Shape = RoundedCornerShape(4.dp)) {
     val points = remember { mutableStateListOf<Offset>() }
     Row(horizontalArrangement = Arrangement.Absolute.Left) {

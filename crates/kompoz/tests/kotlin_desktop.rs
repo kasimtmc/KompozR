@@ -21,8 +21,8 @@ use kompoz::prelude::*;
 use kompoz::test::{KompozTestRule, RecordingCanvas};
 use kompoz::ui::input::{PointerButton, PointerEventType, PointerKeyboardModifiers, PointerType};
 use kompoz::ui::window::{
-    ApplicationScope, ComposeWindow, FrameWindowScope, KeyShortcut, MenuItemKind, Notification, NotificationType,
-    Popup, PopupPositionProvider, PopupProperties, SingleWindowApplicationScope, WindowPosition, WindowProperties,
+    ApplicationScope, FrameWindowScope, KeyShortcut, KompozWindow, MenuItemKind, Notification, NotificationType, Popup,
+    PopupPositionProvider, PopupProperties, SingleWindowApplicationScope, WindowPosition, WindowProperties,
     WindowRequest, WindowState,
 };
 use std::cell::Cell;
@@ -39,7 +39,7 @@ fn near(a: f32, b: f32) -> bool {
 // ---- input_forms_as_compose_writes_them (kompozable_tests.cpp 3044) --------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun InputForms() {
         var picked by remember { mutableStateOf("yok") }
         var clicks by remember { mutableStateOf(0) }
@@ -195,7 +195,7 @@ fn scrollbars_on_drag_and_menus_from_a_kt_file() {
 // ---- windows_and_tray_as_compose_writes_them (Compose Desktop's Window, Tray, notifications) ---------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Windows(app: ApplicationScope) {
         var open by remember { mutableStateOf(true) }
         var count by remember { mutableStateOf(0) }
@@ -224,7 +224,7 @@ kompoz! {
 }
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun ApplicationScope.Single() {
         Window(onCloseRequest = ::exitApplication, title = "Tek") {
             Text("tek")
@@ -290,7 +290,7 @@ fn windows_and_tray_as_compose_writes_them() {
     let host = KompozHost::new_window(
         kompozable_lambda!(move || {
             let content = r.content();
-            content(&FrameWindowScope::new(ComposeWindow::new(&r)));
+            content(&FrameWindowScope::new(KompozWindow::new(&r)));
         }),
         w.locals(),
     );
@@ -325,7 +325,7 @@ fn windows_and_tray_as_compose_writes_them() {
 kompoz! {
     // A tray icon's panel as the guide writes it: Tray's onAction taking the point clicked ({ at -> … }), a Window
     // opened there with popup = WindowPopup(anchor = at), closed by its onCloseRequest.
-    @Composable
+    @Kompozable
     fun TrayPanel() {
         var popup by remember { mutableStateOf<WindowPopup?>(null) }
         Tray(icon = ColorPainter(Color.Red), tooltip = "Uygulamam", onAction = { at -> popup = WindowPopup(anchor = at) })
@@ -338,7 +338,7 @@ kompoz! {
 
     // A panel that stays as the focus goes elsewhere and takes the keyboard as the pointer comes (a file dragged to
     // it from a file manager, Ctrl+V on it): WindowPopup(anchor = at, dismissOnFocusLoss = false, focusOnHover = true).
-    @Composable
+    @Kompozable
     fun TrayPanelStaying() {
         var popup by remember { mutableStateOf<WindowPopup?>(null) }
         Tray(icon = ColorPainter(Color.Red), tooltip = "AirLink", onAction = { at ->
@@ -350,7 +350,7 @@ kompoz! {
     }
 
     // Compose Desktop's onAction taking nothing, as before.
-    @Composable
+    @Kompozable
     fun TrayPlain(clicks: MutableState<Int>) {
         Tray(icon = ColorPainter(Color.Blue), tooltip = "Öteki", onAction = { clicks.value++ })
     }
@@ -461,7 +461,7 @@ fn tray_click_point_opens_a_popup_window() {
 // ---- menu_bar_and_single_window_app_as_compose_writes_them (Compose Desktop's MenuBar, singleWindowApplication) ---
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun SingleWindowApplicationScope.Editor(saved: MutableState<Int>) {
         var wrap by remember { mutableStateOf(false) }
         MenuBar {
@@ -511,7 +511,7 @@ fn menu_bar_and_single_window_app_as_compose_writes_them() {
     let (r, s) = (request.clone(), saved.clone());
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
-            let scope = SingleWindowApplicationScope::new(app.clone(), FrameWindowScope::new(ComposeWindow::new(&r)));
+            let scope = SingleWindowApplicationScope::new(app.clone(), FrameWindowScope::new(KompozWindow::new(&r)));
             scope.Editor(s.clone());
         }),
         IntSize::new(300, 200),

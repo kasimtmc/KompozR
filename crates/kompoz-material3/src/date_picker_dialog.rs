@@ -31,7 +31,7 @@ use crate::tokens::{DatePickerModalTokens, DialogTokens};
 /// The content gives way to the buttons on a small screen. `on_dismiss_request` is called on back or a press
 /// outside (not by the dismiss button).
 ///
-/// Kotlin: `DatePickerDialog(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, modifier: Modifier = Modifier, dismissButton: @Composable (() -> Unit)? = null, shape: Shape = DatePickerDefaults.shape, tonalElevation: Dp = DatePickerDefaults.TonalElevation, colors: DatePickerColors = DatePickerDefaults.colors(), properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false), content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `DatePickerDialog(onDismissRequest: () -> Unit, confirmButton: @Kompozable () -> Unit, modifier: Modifier = Modifier, dismissButton: @Kompozable (() -> Unit)? = null, shape: Shape = DatePickerDefaults.shape, tonalElevation: Dp = DatePickerDefaults.TonalElevation, colors: DatePickerColors = DatePickerDefaults.colors(), properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false), content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 pub fn DatePickerDialog(
     on_dismiss_request: impl Fn() + 'static,

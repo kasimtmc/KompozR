@@ -15,7 +15,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Notes(folder: String) {
         var text by remember { mutableStateOf("") }
         var picked by remember { mutableStateOf("yok") }

@@ -4,7 +4,7 @@
 // an object's function's result typing an overload (`Modifier.size(IconButtonDefaults.mediumContainerSize(…))`, a
 // DpSize); a value of a type of its own to a shared trait object's parameter (`Icon(rememberVectorPainter(…))`, a
 // Painter); Kotlin's `Random(seed)` and `shuffle(random)`.
-@Composable
+@Kompozable
 fun Chips(selected: Boolean, wide: Boolean) {
     val tasks = remember { mutableStateListOf(1, 2, 3) }
     Column {

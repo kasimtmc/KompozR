@@ -9,7 +9,7 @@
 //! [`NavHost_graph`]. The pop transitions left out are the enter (exit) one given, as Kotlin's defaults.
 
 use super::dialog::{DialogHost, DialogNavigator};
-use super::navigator::{ComposeNavGraphNavigator, ComposeNavigator, ComposeNavigatorDestination, NavTransitions};
+use super::navigator::{KompozNavGraphNavigator, KompozNavigator, KompozNavigatorDestination, NavTransitions};
 use crate::builder::{IntoStartDestination, NavGraphBuilder};
 use crate::controller::{NavController, NavHostController};
 use crate::destination::{NavDestination, NavGraph};
@@ -170,7 +170,7 @@ impl NavigationEventInfo for NavBackStackEntryInfo {}
 
 /// The states of a NavHost's back handler (Kotlin's `NavHostEventHandler`'s fields).
 struct HandlerStates {
-    navigator: Rc<ComposeNavigator>,
+    navigator: Rc<KompozNavigator>,
     current_back_stack_entry: RefCell<Option<NavBackStackEntry>>,
     in_predictive_back: MutableState<bool>,
     progress: MutableState<f32>,
@@ -246,7 +246,7 @@ impl PartialEq for NavHostEventHandler {
 }
 
 impl NavHostEventHandler {
-    fn new(navigator: Rc<ComposeNavigator>) -> NavHostEventHandler {
+    fn new(navigator: Rc<KompozNavigator>) -> NavHostEventHandler {
         let initial = NavBackStackEntryInfo(navigator.back_stack().value().last().cloned());
         let states = Rc::new(HandlerStates {
             navigator,
@@ -262,7 +262,7 @@ impl NavHostEventHandler {
 
 /// The same navigator (a key by identity).
 #[derive(Clone)]
-struct SameNavigator(Rc<ComposeNavigator>);
+struct SameNavigator(Rc<KompozNavigator>);
 
 impl PartialEq for SameNavigator {
     fn eq(&self, other: &Self) -> bool {
@@ -273,7 +273,7 @@ impl PartialEq for SameNavigator {
 /// Compose's internal `rememberNavHostEventHandler`: the handler of `navigator`, added to the nearest dispatcher
 /// while composed, back enabled while `enabled` and the lifecycle started.
 #[kompozable]
-fn remember_nav_host_event_handler(navigator: Rc<ComposeNavigator>, enabled: bool) -> NavHostEventHandler {
+fn remember_nav_host_event_handler(navigator: Rc<KompozNavigator>, enabled: bool) -> NavHostEventHandler {
     let dispatcher = LocalNavigationEventDispatcherOwner
         .current()
         .unwrap_or_else(|| panic!("No NavigationEventDispatcher was provided via LocalNavigationEventDispatcherOwner"))
@@ -505,10 +505,10 @@ fn nav_host_impl(
     // Then set the graph
     nav_controller.set_graph(graph);
 
-    // Find the ComposeNavigator, returning early if it isn't found (such as is the case when using
+    // Find the KompozNavigator, returning early if it isn't found (such as is the case when using
     // TestNavHostController)
-    let navigator = nav_controller.navigator_provider().get_navigator(ComposeNavigator::NAME);
-    if let Some(compose_navigator) = downcast_navigator::<ComposeNavigator>(navigator) {
+    let navigator = nav_controller.navigator_provider().get_navigator(KompozNavigator::NAME);
+    if let Some(compose_navigator) = downcast_navigator::<KompozNavigator>(navigator) {
         nav_host_content(
             nav_controller.clone(),
             compose_navigator,
@@ -528,7 +528,7 @@ fn nav_host_impl(
 #[kompozable]
 fn nav_host_content(
     nav_controller: NavController,
-    compose_navigator: Rc<ComposeNavigator>,
+    compose_navigator: Rc<KompozNavigator>,
     lifecycle_owner: Rc<dyn kompoz_lifecycle::LifecycleOwner>,
     modifier: Modifier,
     content_alignment: Alignment,
@@ -567,7 +567,7 @@ fn nav_host_content(
         derived_state_of(move || {
             all.get()
                 .into_iter()
-                .filter(|entry| entry.destination().navigator_name() == ComposeNavigator::NAME)
+                .filter(|entry| entry.destination().navigator_name() == KompozNavigator::NAME)
                 .collect::<Vec<_>>()
         })
     });
@@ -761,7 +761,7 @@ fn nav_host_content(
                 // while in the scope of the composable, we provide the navBackStackEntry as the
                 // ViewModelStoreOwner and LifecycleOwner
                 if let Some(entry) = current_entry {
-                    let destination = ComposeNavigatorDestination::from_destination(&entry.destination())
+                    let destination = KompozNavigatorDestination::from_destination(&entry.destination())
                         .expect("a composable destination");
                     let content = destination.content();
                     let (scope, e) = (scope.clone(), entry.clone());
@@ -799,8 +799,8 @@ fn nav_host_content(
 fn create_nav_controller(deep_links: &kompoz_ui::platform::DeepLinks) -> NavHostController {
     let controller = NavController::new();
     let provider = controller.navigator_provider();
-    provider.add_navigator(Rc::new(ComposeNavGraphNavigator::new(&provider)));
-    provider.add_navigator(Rc::new(ComposeNavigator::new()));
+    provider.add_navigator(Rc::new(KompozNavGraphNavigator::new(&provider)));
+    provider.add_navigator(Rc::new(KompozNavigator::new()));
     provider.add_navigator(Rc::new(DialogNavigator::new()));
     controller.set_deep_links(Some(deep_links.clone()));
     controller

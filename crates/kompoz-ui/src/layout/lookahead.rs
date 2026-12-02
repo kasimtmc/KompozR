@@ -100,7 +100,7 @@ impl LookaheadScope for LookaheadScopeImpl {
 /// `content` gets the scope (for its layouts' lookahead coordinates). It adds no layout: its layouts are its parent's
 /// children, as they would be without it.
 ///
-/// Kotlin: `LookaheadScope(content: @Composable LookaheadScope.() -> Unit)`
+/// Kotlin: `LookaheadScope(content: @Kompozable LookaheadScope.() -> Unit)`
 #[kompozable]
 pub fn LookaheadScope(content: impl Fn(&Rc<dyn LookaheadScope>) + 'static) {
     let scope = remember(|| Rc::new(LookaheadScopeImpl::default()));

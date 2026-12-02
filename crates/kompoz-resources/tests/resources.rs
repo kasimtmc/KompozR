@@ -496,14 +496,14 @@ fn fonts_are_read_once_for_their_weight_and_style() {
 
 // ---- Readers, environments ----------------------------------------------------------------------------------------
 
-/// A provided environment (CMP's tests' LocalComposeEnvironment) decides, whatever the composition's locale.
+/// A provided environment (CMP's tests' LocalKompozEnvironment) decides, whatever the composition's locale.
 fn a_provided_environment_decides() {
-    let fixed = ComposeEnvironment::fixed(env("pt", "BR", true, DensityQualifier::Xxhdpi));
+    let fixed = KompozEnvironment::fixed(env("pt", "BR", true, DensityQualifier::Xxhdpi));
     let seen: Rc<RefCell<(String, ResourceEnvironment)>> = Rc::new(RefCell::new((String::new(), english())));
     let s = seen.clone();
     let _rule = KompozTestRule::new(kompozable_lambda!(move || {
         let s = s.clone();
-        KompozitionLocalProvider(&[LocalComposeEnvironment.provides(fixed.clone())], || {
+        KompozitionLocalProvider(&[LocalKompozEnvironment.provides(fixed.clone())], || {
             *s.borrow_mut() = (string_resource(Res::string::app_name()), remember_resource_environment());
         });
     }));

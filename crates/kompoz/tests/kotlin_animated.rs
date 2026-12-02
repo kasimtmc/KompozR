@@ -34,7 +34,7 @@ fn near(a: f32, b: f32, tolerance: f32) -> bool {
 // ---- kompozable_tests.cpp 2452-2465 -----------------------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Visibilities(open: Boolean, count: Int) {
         Column {
             AnimatedVisibility(visible = open, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically(), label = "details") {
@@ -90,7 +90,7 @@ fn animated_visibility_and_content_as_compose_writes_them() {
 // ---- kompozable_tests.cpp 3351-3380 (GraphicsForms' stage-11 parts) ----------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Entering() {
         val shown = remember { MutableTransitionState(false).apply { targetState = true } }
         Column {

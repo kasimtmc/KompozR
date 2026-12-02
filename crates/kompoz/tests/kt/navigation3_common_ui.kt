@@ -4,33 +4,33 @@
 // { if (backstack is MutableList) backstack.removeAt(backstack.size - 1) }`, a default reading an earlier parameter).
 // Checked by kotlin_navigation3.rs (its module `common_ui`), through the caller after the sample (the test's own).
 //
-package androidx.navigation3.runtime.samples
+package com.example.navigation3.runtime.samples
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.material3.Icon
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.runtime.NavEntryDecorator
-import androidx.navigation3.runtime.rememberDecoratedNavEntries
-import androidx.navigation3.runtime.samples.CommonUiNavDisplay.DEFAULT_TRANSITION_DURATION_MILLISECOND
-import androidx.navigation3.runtime.samples.CommonUiNavDisplay.NAV_UI_LAYOUT_POLICY
-import androidx.navigation3.runtime.samples.CommonUiNavDisplay.POP_TRANSITION_SPEC
-import androidx.navigation3.runtime.samples.CommonUiNavDisplay.TRANSITION_SPEC
+import com.example.navigation3.runtime.samples.CommonUiNavDisplay.DEFAULT_TRANSITION_DURATION_MILLISECOND
+import com.example.navigation3.runtime.samples.CommonUiNavDisplay.NAV_UI_LAYOUT_POLICY
+import com.example.navigation3.runtime.samples.CommonUiNavDisplay.POP_TRANSITION_SPEC
+import com.example.navigation3.runtime.samples.CommonUiNavDisplay.TRANSITION_SPEC
+import plyg.kompozr.animation.AnimatedContent
+import plyg.kompozr.animation.AnimatedContentTransitionScope
+import plyg.kompozr.animation.ContentTransform
+import plyg.kompozr.animation.SizeTransform
+import plyg.kompozr.animation.fadeIn
+import plyg.kompozr.animation.fadeOut
+import plyg.kompozr.animation.tween
+import plyg.kompozr.animation.updateTransition
+import plyg.kompozr.graphics.ImageVector
+import plyg.kompozr.material3.Icon
+import plyg.kompozr.material3.adaptive.currentWindowAdaptiveInfo
+import plyg.kompozr.material3.adaptive.navigation.suite.NavigationSuiteScaffold
+import plyg.kompozr.material3.adaptive.navigation.suite.NavigationSuiteScaffoldDefaults
+import plyg.kompozr.material3.adaptive.navigation.suite.NavigationSuiteType
+import plyg.kompozr.navigation3.NavEntry
+import plyg.kompozr.navigation3.NavEntryDecorator
+import plyg.kompozr.navigation3.rememberDecoratedNavEntries
+import plyg.kompozr.runtime.Kompozable
+import plyg.kompozr.ui.Alignment
+import plyg.kompozr.ui.BackHandler
+import plyg.kompozr.ui.Modifier
 
 /** Object that indicates the features that can be handled by the [CommonUiNavDisplay] */
 object CommonUiNavDisplay {
@@ -64,7 +64,7 @@ object CommonUiNavDisplay {
         mapOf(NAV_UI_LAYOUT_POLICY to value)
 }
 
-@Composable
+@Kompozable
 fun <T : Any> CommonUiNavDisplay(
     backstack: List<T>,
     topLevelRoutes: List<TopLevelRoute>,
@@ -139,7 +139,7 @@ enum class NavUiLayoutPolicy {
     None, // Never show the common UI
     NoNavBar; // Never show the nav bar
 
-    @Composable
+    @Kompozable
     @Suppress("DEPRECATION") // Move to currentWindowAdaptiveInfoV2 when dependency is updated
     fun toLayoutType(): NavigationSuiteType {
         val defaultLayout =
@@ -177,7 +177,7 @@ private fun <T : Any> isPop(oldBackStack: List<T>, newBackStack: List<T>): Boole
 // default back popping the caller's list; each entry's metadata the sample's layout policy (`Map<String, Any>`, read
 // back by its name).
 
-@Composable
+@Kompozable
 fun CommonUiNavDisplayDemo() {
     val backStack = remember { mutableStateListOf("Ana") }
     Column {

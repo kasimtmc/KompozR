@@ -34,7 +34,7 @@ kompoz! {
     val size = 100
 
     @Preview(widthDp = size)
-    @Composable
+    @Kompozable
     fun NotConstant() {}
 }
 

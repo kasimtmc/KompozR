@@ -2,7 +2,7 @@
 // samples (SimpleBottomAppBar to BottomAppBarWithOverflow), as written (their @Sampled/@Preview annotations and KDoc left
 // out).
 
-@Composable
+@Kompozable
 fun SimpleBottomAppBar() {
     BottomAppBar(
         actions = {
@@ -34,7 +34,7 @@ fun SimpleBottomAppBar() {
     )
 }
 
-@Composable
+@Kompozable
 fun BottomAppBarWithFAB() {
     BottomAppBar(
         actions = {
@@ -120,7 +120,7 @@ fun BottomAppBarWithFAB() {
     )
 }
 
-@Composable
+@Kompozable
 fun ExitAlwaysBottomAppBar() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
     Scaffold(
@@ -232,7 +232,7 @@ fun ExitAlwaysBottomAppBar() {
     )
 }
 
-@Composable
+@Kompozable
 fun ExitAlwaysBottomAppBarSpacedAround() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
     val icons =
@@ -311,7 +311,7 @@ fun ExitAlwaysBottomAppBarSpacedAround() {
     )
 }
 
-@Composable
+@Kompozable
 fun ExitAlwaysBottomAppBarSpacedBetween() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
     val icons =
@@ -388,7 +388,7 @@ fun ExitAlwaysBottomAppBarSpacedBetween() {
     )
 }
 
-@Composable
+@Kompozable
 fun ExitAlwaysBottomAppBarSpacedEvenly() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
     val icons =
@@ -466,7 +466,7 @@ fun ExitAlwaysBottomAppBarSpacedEvenly() {
     )
 }
 
-@Composable
+@Kompozable
 fun ExitAlwaysBottomAppBarFixed() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
     val icons =
@@ -543,7 +543,7 @@ fun ExitAlwaysBottomAppBarFixed() {
     )
 }
 
-@Composable
+@Kompozable
 fun ExitAlwaysBottomAppBarFixedVibrant() {
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
     val icons =
@@ -622,7 +622,7 @@ fun ExitAlwaysBottomAppBarFixedVibrant() {
     )
 }
 
-@Composable
+@Kompozable
 fun BottomAppBarWithOverflow() {
     val icons =
         listOf(

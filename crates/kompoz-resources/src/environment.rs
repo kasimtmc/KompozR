@@ -44,20 +44,20 @@ impl ResourceEnvironment {
     }
 }
 
-/// How a composition's environment is made (CMP's internal `ComposeEnvironment`, provided by tests): a composable
+/// How a composition's environment is made (CMP's internal `KompozEnvironment`, provided by tests): a composable
 /// function, called where resources are read.
 #[derive(Clone)]
-pub struct ComposeEnvironment(Rc<dyn Fn() -> ResourceEnvironment>);
+pub struct KompozEnvironment(Rc<dyn Fn() -> ResourceEnvironment>);
 
-impl ComposeEnvironment {
+impl KompozEnvironment {
     /// The environment `remember_environment` gives (a composable function: it may read composition locals and
     /// remember).
-    pub fn new(remember_environment: impl Fn() -> ResourceEnvironment + 'static) -> ComposeEnvironment {
-        ComposeEnvironment(Rc::new(remember_environment))
+    pub fn new(remember_environment: impl Fn() -> ResourceEnvironment + 'static) -> KompozEnvironment {
+        KompozEnvironment(Rc::new(remember_environment))
     }
     /// One environment always (what tests provide).
-    pub fn fixed(environment: ResourceEnvironment) -> ComposeEnvironment {
-        ComposeEnvironment::new(move || environment.clone())
+    pub fn fixed(environment: ResourceEnvironment) -> KompozEnvironment {
+        KompozEnvironment::new(move || environment.clone())
     }
     /// The environment here (Kotlin's `rememberEnvironment()`).
     #[track_caller]
@@ -66,15 +66,15 @@ impl ComposeEnvironment {
     }
 }
 
-impl PartialEq for ComposeEnvironment {
-    fn eq(&self, other: &ComposeEnvironment) -> bool {
+impl PartialEq for KompozEnvironment {
+    fn eq(&self, other: &KompozEnvironment) -> bool {
         Rc::ptr_eq(&self.0, &other.0)
     }
 }
 
-impl fmt::Debug for ComposeEnvironment {
+impl fmt::Debug for KompozEnvironment {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("ComposeEnvironment")
+        f.write_str("KompozEnvironment")
     }
 }
 
@@ -92,22 +92,22 @@ pub fn default_remember_environment() -> ResourceEnvironment {
 }
 
 thread_local! {
-    static DEFAULT_COMPOSE_ENVIRONMENT: ComposeEnvironment = ComposeEnvironment::new(default_remember_environment);
+    static DEFAULT_KOMPOZ_ENVIRONMENT: KompozEnvironment = KompozEnvironment::new(default_remember_environment);
 }
 
-fn default_compose_environment() -> ComposeEnvironment {
-    DEFAULT_COMPOSE_ENVIRONMENT.with(Clone::clone)
+fn default_kompoz_environment() -> KompozEnvironment {
+    DEFAULT_KOMPOZ_ENVIRONMENT.with(Clone::clone)
 }
 
 /// How resources' environment is made where they are read (CMP's `LocalComposeEnvironment`, which its tests
-/// provide; KompozR's tests do the same: `LocalComposeEnvironment.provides(ComposeEnvironment::fixed(…))`).
-pub static LocalComposeEnvironment: KompozitionLocal<ComposeEnvironment> =
-    KompozitionLocal::new_static(default_compose_environment);
+/// provide; KompozR's tests do the same: `LocalKompozEnvironment.provides(KompozEnvironment::fixed(…))`).
+pub static LocalKompozEnvironment: KompozitionLocal<KompozEnvironment> =
+    KompozitionLocal::new_static(default_kompoz_environment);
 
 /// The environment here (CMP's `rememberResourceEnvironment()`).
 #[kompozable]
 pub fn remember_resource_environment() -> ResourceEnvironment {
-    LocalComposeEnvironment.current().remember_environment()
+    LocalKompozEnvironment.current().remember_environment()
 }
 
 /// What the system's environment is, outside a composition (CMP's `getSystemEnvironment`, which its tests

@@ -2,7 +2,7 @@
 // locals, Kotlin's evaluation order, backticked names (which kompoz! can't take).
 package com.example.ui
 
-import androidx.compose.runtime.*
+import plyg.kompozr.runtime.*
 
 val Accent: Color = Color.Red
 const val Greeting: String = "Merhaba"
@@ -12,7 +12,7 @@ fun Modifier.tagged(name: String): Modifier = this.testTag("tag-$name")
 
 fun `match`(x: Int): Int = x * Steps
 
-@Composable
+@Kompozable
 fun FileScreen(name: String, onDone: () -> Unit = {}) {
     var shown by remember { mutableStateOf(true) }
     val upper by remember(name) { derivedStateOf { name.uppercase() } }
@@ -30,7 +30,7 @@ fun FileScreen(name: String, onDone: () -> Unit = {}) {
     }
 }
 
-@Composable
+@Kompozable
 fun Effectful(onDone: () -> Unit) {
     DisposableEffect(Unit) {
         record("başla")

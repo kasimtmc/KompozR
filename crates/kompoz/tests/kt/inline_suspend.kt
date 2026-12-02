@@ -6,7 +6,7 @@ suspend fun fetched(n: Int): Int {
     return n + 1
 }
 
-@Composable
+@Kompozable
 fun Stepper(go: Boolean, target: Float?, log: (String) -> Unit) {
     val anim = remember { Animatable(0f) }
     LaunchedEffect(go) {

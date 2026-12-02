@@ -5,17 +5,13 @@
 // them.
 package com.example.textfield
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.*
-import androidx.compose.foundation.text.input.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.platform.*
-import androidx.compose.ui.text.input.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.text.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun Login(submit: (String, String) -> Unit) {
     val user = rememberTextFieldState()
     val password = rememberTextFieldState()
@@ -41,7 +37,7 @@ fun Login(submit: (String, String) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Phone() {
     val phone = rememberTextFieldState("5551234567")
     var digits by remember { mutableStateOf("a1b2") }

@@ -4,11 +4,11 @@
 // `interface Greeter` with its `fun Greeter(…)` (and a generic one), called with their arguments left out or named.
 // crates/kompoz/tests/named_forms.rs runs them beside the Rust form.
 
-import androidx.compose.animation.SizeTransform
-import androidx.compose.foundation.BasicTooltipState
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
 import java.util.Locale
+import plyg.kompozr.animation.SizeTransform
+import plyg.kompozr.foundation.BasicTooltipState
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
 interface Greeter {
     fun greet(): String
@@ -61,7 +61,7 @@ fun factoryStates(): List<String> {
     )
 }
 
-@Composable
+@Kompozable
 fun StateFactories() {
     val bar = remember { BottomAppBarState(initialHeightOffsetLimit = -80f) }
     val tooltip = remember { TooltipState(isPersistent = false) }

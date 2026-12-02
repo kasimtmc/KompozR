@@ -1,7 +1,7 @@
 // Notes, as FileKit's README writes an app: a text opened from a file, saved to one, a folder's files counted
 // (the C++ Kompoz's kompozable test Notes, in Kotlin's syntax).
 
-@Composable
+@Kompozable
 fun Notes() {
     var text by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf("-") }

@@ -5,7 +5,10 @@ use kompoz::prelude::*;
 kompoz! {
 // <------- meta.macro.kompoz.rust entity.name.function.macro.rust
 //      ^ meta.macro.kompoz.rust punctuation.brackets.curly.rust
-    @Composable
+    import plyg.kompozr.foundation.*
+//  ^^^^^^ meta.embedded.block.kotlin storage.type.kotlin
+//         ^^^^^^^^^^^^^^^^^^^^^^^ meta.embedded.block.kotlin entity.name.namespace.kotlin
+    @Kompozable
 //  ^ meta.embedded.block.kotlin storage.type.annotation.kotlin punctuation.definition.annotation.kotlin
     fun Greeting(name: String) {
 //  ^^^ meta.embedded.block.kotlin storage.type.function.kotlin

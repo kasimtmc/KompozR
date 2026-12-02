@@ -15,7 +15,7 @@ use kompoz::ui::semantics::SemanticsProperties as Props;
 kompoz! {
     // A photo viewer as telephoto's Modifier.zoomable is written: its state with a zoom spec, the content's location,
     // a click, a double click's listener, zoomTo and resetZoom from buttons.
-    @Composable
+    @Kompozable
     fun PhotoViewer() {
         val zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 3f))
         val scope = rememberCoroutineScope()
@@ -42,7 +42,7 @@ kompoz! {
 
     // Rating bars as compose-ratingbar's are written: a value and both callbacks (the last one as the block), a
     // style; an indicator in Fill's colors.
-    @Composable
+    @Kompozable
     fun RateIt() {
         var rating by remember { mutableStateOf(0f) }
         var saved by remember { mutableStateOf(0f) }
@@ -62,7 +62,7 @@ kompoz! {
 
     // A stepper as KotStep 3's is written: currentStep as a lambda, a horizontal style, steps by title, icon and none,
     // labels, a click that moves it on; its styles by name.
-    @Composable
+    @Kompozable
     fun Checkout() {
         var currentStep by remember { mutableStateOf(0f) }
         KotStep(
@@ -82,7 +82,7 @@ kompoz! {
     // A breadcrumb bar as compose-fluent-ui's gallery writes one: items by count, the folded ones as overflow items
     // (isOverflow), the last one without a chevron; large items with the inactive ones and a large overflow tag in its
     // flyout container.
-    @Composable
+    @Kompozable
     fun Breadcrumbs(narrow: Boolean) {
         val items = remember { listOf("Home", "Documents", "Design", "Northwind", "Images", "Folder1", "Folder2", "Folder3") }
         var opened by remember { mutableStateOf("") }
@@ -116,7 +116,7 @@ kompoz! {
 
     // A color picker as colorpicker-compose's README writes one: a controller, the HSV wheel with its envelope's hex
     // code, alpha and brightness sliders, an alpha tile.
-    @Composable
+    @Kompozable
     fun PickColor() {
         val controller = rememberColorPickerController()
         var hex by remember { mutableStateOf("") }

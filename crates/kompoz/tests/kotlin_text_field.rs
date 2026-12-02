@@ -59,7 +59,7 @@ fn type_text(rule: &KompozTestRule, text: &str) {
 }
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Search(searched: (String) -> Unit) {
         val query = rememberTextFieldState()
         Column {
@@ -77,7 +77,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Labeled() {
         val state = rememberTextFieldState("abc")
         BasicTextField(
@@ -93,7 +93,7 @@ kompoz! {
         )
     }
 
-    @Composable
+    @Kompozable
     fun Password() {
         val password = rememberTextFieldState("gizli")
         BasicSecureTextField(
@@ -106,7 +106,7 @@ kompoz! {
     // kompozable_tests.cpp 2343-2366's text fields, Material's OutlinedTextFields as the C++ wrote them: an email
     // field of a String value on one line with its label and supporting text, a message field of a state of at most
     // four lines with its placeholder (test tags added to find them).
-    @Composable
+    @Kompozable
     fun TextForms() {
         var email by remember { mutableStateOf("") }
         val message = rememberTextFieldState()

@@ -799,9 +799,35 @@ impl Server {
             }
             "textDocument/completion" if ours => {
                 let table = self.table_for(&uri);
+                let snippets =
+                    self.init["capabilities"]["textDocument"]["completion"]["completionItem"]["snippetSupport"]
+                        .as_bool()
+                        == Some(true);
                 let Some(doc) = self.docs.get(&uri) else { return };
-                let list = kotlin::completion(doc, at.unwrap_or(0), table);
+                let list = kotlin::completion(doc, at.unwrap_or(0), table, snippets);
                 self.respond(&id, list);
+            }
+            "textDocument/codeAction" if lang == Lang::Kotlin || touches_kotlin(doc, &m["params"]["range"]) => {
+                // (the generator's errors' quick fixes: KompozR's names for Compose's)
+                let range = &m["params"]["range"];
+                let only: Vec<String> =
+                    m["params"]["context"]["only"].array().iter().map(|k| k.str().to_string()).collect();
+                let ours = kotlin::code_actions(doc, range, &only);
+                let inside = doc.position_in_kotlin(&range["start"]) && doc.position_in_kotlin(&range["end"]);
+                if lang == Lang::Kotlin || inside {
+                    self.respond(&id, ours);
+                } else {
+                    // (a range over Rust and Kotlin: rust-analyzer's actions, kept off the Kotlin, and these)
+                    let params = m["params"].clone();
+                    self.analyzer_request("textDocument/codeAction", params, move |s, result| {
+                        let theirs = result.filter(|r| r.is_array()).unwrap_or(Json::Array(Vec::new()));
+                        let mut all = s.off_kotlin("textDocument/codeAction", &uri, theirs);
+                        for a in ours.array() {
+                            all.push(a.clone());
+                        }
+                        s.respond(&id, all);
+                    });
+                }
             }
             "textDocument/definition" | "textDocument/declaration" if ours => {
                 let table = self.table_for(&uri);
@@ -1026,6 +1052,8 @@ pub fn capabilities(init: &Json) -> Json {
     let mut caps = Json::parse(include_str!("capabilities.json")).unwrap_or_default();
     caps.entry("completionProvider")
         .set("resolveProvider", !td["completion"]["completionItem"]["resolveSupport"].is_null());
+    // (the Kotlin's annotations, completed after `@`)
+    caps.entry("completionProvider").entry("triggerCharacters").push("@");
     if resolve("codeAction") || !td["codeAction"]["codeActionLiteralSupport"].is_null() {
         caps.set(
             "codeActionProvider",
@@ -1033,10 +1061,19 @@ pub fn capabilities(init: &Json) -> Json {
                 (
                     "codeActionKinds",
                     Json::Array(
-                        ["", "quickfix", "refactor", "refactor.extract", "refactor.inline", "refactor.rewrite"]
-                            .iter()
-                            .map(|k| Json::from(*k))
-                            .collect(),
+                        // (`source.fixAll`: the Kotlin's, KompozR's names for Compose's)
+                        [
+                            "",
+                            "quickfix",
+                            "refactor",
+                            "refactor.extract",
+                            "refactor.inline",
+                            "refactor.rewrite",
+                            "source.fixAll",
+                        ]
+                        .iter()
+                        .map(|k| Json::from(*k))
+                        .collect(),
                     ),
                 ),
                 ("resolveProvider", resolve("codeAction").into()),

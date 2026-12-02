@@ -10,7 +10,7 @@
 mod common;
 
 use kompoz::prelude::*;
-use kompoz::test::create_compose_rule;
+use kompoz::test::create_kompoz_rule;
 
 kompoz_file!("tests/kt/k6_gaps.kt");
 

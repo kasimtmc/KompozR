@@ -1256,7 +1256,7 @@ pub fn content_of(
 /// modifier, transform, onState, alignment, contentScale, alpha, colorFilter, filterQuality, clipToBounds,
 /// content)`): in a box (with its constraints when they give the size), `content` composed with the painter.
 ///
-/// Kotlin: `SubcomposeAsyncImage(model: Any?, contentDescription: String?, imageLoader: ImageLoader, modifier: Modifier = Modifier, transform: (State) -> State = DefaultTransform, onState: ((State) -> Unit)? = null, alignment: Alignment = Alignment.Center, contentScale: ContentScale = ContentScale.Fit, alpha: Float = DefaultAlpha, colorFilter: ColorFilter? = null, filterQuality: FilterQuality = DefaultFilterQuality, clipToBounds: Boolean = true, content: @Composable SubcomposeAsyncImageScope.() -> Unit)`
+/// Kotlin: `SubcomposeAsyncImage(model: Any?, contentDescription: String?, imageLoader: ImageLoader, modifier: Modifier = Modifier, transform: (State) -> State = DefaultTransform, onState: ((State) -> Unit)? = null, alignment: Alignment = Alignment.Center, contentScale: ContentScale = ContentScale.Fit, alpha: Float = DefaultAlpha, colorFilter: ColorFilter? = null, filterQuality: FilterQuality = DefaultFilterQuality, clipToBounds: Boolean = true, content: @Kompozable SubcomposeAsyncImageScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn SubcomposeAsyncImageWith(
@@ -1313,7 +1313,7 @@ pub fn SubcomposeAsyncImageWith(
 /// loading, success, error, onLoading, onSuccess, onError, alignment, contentScale, alpha, colorFilter,
 /// filterQuality, clipToBounds)`): a slot composed for each state it is given, the image otherwise.
 ///
-/// Kotlin: `SubcomposeAsyncImage(model: Any?, contentDescription: String?, modifier: Modifier = Modifier, transform: (State) -> State = DefaultTransform, loading: @Composable (SubcomposeAsyncImageScope.(State.Loading) -> Unit)? = null, success: @Composable (SubcomposeAsyncImageScope.(State.Success) -> Unit)? = null, error: @Composable (SubcomposeAsyncImageScope.(State.Error) -> Unit)? = null, onLoading: ((State.Loading) -> Unit)? = null, onSuccess: ((State.Success) -> Unit)? = null, onError: ((State.Error) -> Unit)? = null, alignment: Alignment = Alignment.Center, contentScale: ContentScale = ContentScale.Fit, alpha: Float = DefaultAlpha, colorFilter: ColorFilter? = null, filterQuality: FilterQuality = DefaultFilterQuality, clipToBounds: Boolean = true)`
+/// Kotlin: `SubcomposeAsyncImage(model: Any?, contentDescription: String?, modifier: Modifier = Modifier, transform: (State) -> State = DefaultTransform, loading: @Kompozable (SubcomposeAsyncImageScope.(State.Loading) -> Unit)? = null, success: @Kompozable (SubcomposeAsyncImageScope.(State.Success) -> Unit)? = null, error: @Kompozable (SubcomposeAsyncImageScope.(State.Error) -> Unit)? = null, onLoading: ((State.Loading) -> Unit)? = null, onSuccess: ((State.Success) -> Unit)? = null, onError: ((State.Error) -> Unit)? = null, alignment: Alignment = Alignment.Center, contentScale: ContentScale = ContentScale.Fit, alpha: Float = DefaultAlpha, colorFilter: ColorFilter? = null, filterQuality: FilterQuality = DefaultFilterQuality, clipToBounds: Boolean = true)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn SubcomposeAsyncImage(

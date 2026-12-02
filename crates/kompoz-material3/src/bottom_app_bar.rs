@@ -41,7 +41,7 @@ use std::sync::Arc;
 /// `tonal_elevation`; with a `scroll_behavior` (unless a touch exploration service is on) it goes away as the content
 /// scrolls on and comes back as it scrolls back, and can be dragged.
 ///
-/// Kotlin: `BottomAppBar(actions: @Composable RowScope.() -> Unit, modifier: Modifier = Modifier, floatingActionButton: @Composable (() -> Unit)? = null, containerColor: Color = BottomAppBarDefaults.containerColor, contentColor: Color = contentColorFor(containerColor), tonalElevation: Dp = BottomAppBarDefaults.ContainerElevation, contentPadding: PaddingValues = BottomAppBarDefaults.ContentPadding, windowInsets: WindowInsets = BottomAppBarDefaults.windowInsets, scrollBehavior: BottomAppBarScrollBehavior? = null)`
+/// Kotlin: `BottomAppBar(actions: @Kompozable RowScope.() -> Unit, modifier: Modifier = Modifier, floatingActionButton: @Kompozable (() -> Unit)? = null, containerColor: Color = BottomAppBarDefaults.containerColor, contentColor: Color = contentColorFor(containerColor), tonalElevation: Dp = BottomAppBarDefaults.ContainerElevation, contentPadding: PaddingValues = BottomAppBarDefaults.ContentPadding, windowInsets: WindowInsets = BottomAppBarDefaults.windowInsets, scrollBehavior: BottomAppBarScrollBehavior? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn BottomAppBar(
@@ -92,7 +92,7 @@ pub fn BottomAppBar(
 /// the content scrolls on and comes back as it scrolls back; it can be dragged too (unless the behavior is pinned),
 /// settling as the behavior settles when let go.
 ///
-/// Kotlin: `BottomAppBar(modifier: Modifier = Modifier, containerColor: Color = BottomAppBarDefaults.containerColor, contentColor: Color = contentColorFor(containerColor), tonalElevation: Dp = BottomAppBarDefaults.ContainerElevation, contentPadding: PaddingValues = BottomAppBarDefaults.ContentPadding, windowInsets: WindowInsets = BottomAppBarDefaults.windowInsets, scrollBehavior: BottomAppBarScrollBehavior? = null, content: @Composable RowScope.() -> Unit)`
+/// Kotlin: `BottomAppBar(modifier: Modifier = Modifier, containerColor: Color = BottomAppBarDefaults.containerColor, contentColor: Color = contentColorFor(containerColor), tonalElevation: Dp = BottomAppBarDefaults.ContainerElevation, contentPadding: PaddingValues = BottomAppBarDefaults.ContentPadding, windowInsets: WindowInsets = BottomAppBarDefaults.windowInsets, scrollBehavior: BottomAppBarScrollBehavior? = null, content: @Kompozable RowScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn BottomAppBarWithContent(
@@ -127,7 +127,7 @@ pub fn BottomAppBarWithContent(
 /// `content_color_for(container_color)` —) without tonal elevation; a `scroll_behavior` takes it away and back as
 /// [`BottomAppBarWithContent`]'s does.
 ///
-/// Kotlin: `FlexibleBottomAppBar(modifier: Modifier = Modifier, containerColor: Color = BottomAppBarDefaults.containerColor, contentColor: Color = contentColorFor(containerColor), contentPadding: PaddingValues = BottomAppBarDefaults.FlexibleContentPadding, horizontalArrangement: Arrangement.Horizontal = BottomAppBarDefaults.FlexibleHorizontalArrangement, expandedHeight: Dp = BottomAppBarDefaults.FlexibleBottomAppBarHeight, windowInsets: WindowInsets = BottomAppBarDefaults.windowInsets, scrollBehavior: BottomAppBarScrollBehavior? = null, content: @Composable RowScope.() -> Unit)`
+/// Kotlin: `FlexibleBottomAppBar(modifier: Modifier = Modifier, containerColor: Color = BottomAppBarDefaults.containerColor, contentColor: Color = contentColorFor(containerColor), contentPadding: PaddingValues = BottomAppBarDefaults.FlexibleContentPadding, horizontalArrangement: Arrangement.Horizontal = BottomAppBarDefaults.FlexibleHorizontalArrangement, expandedHeight: Dp = BottomAppBarDefaults.FlexibleBottomAppBarHeight, windowInsets: WindowInsets = BottomAppBarDefaults.windowInsets, scrollBehavior: BottomAppBarScrollBehavior? = null, content: @Kompozable RowScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn FlexibleBottomAppBar(

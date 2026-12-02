@@ -19,7 +19,7 @@
 //! (`ldpi` … `xxxhdpi`). Values files are converted at build time into CMP's records (`values/strings.commonMain.cvr`:
 //! `type|key|base64` lines) that the strings are read from; everything is embedded in the program (CMP puts it on
 //! the class path) and read by [`DefaultResourceReader`] — a composition's reader is [`LocalResourceReader`]'s,
-//! its environment [`LocalComposeEnvironment`]'s (both for tests to provide).
+//! its environment [`LocalKompozEnvironment`]'s (both for tests to provide).
 
 #![allow(non_upper_case_globals, non_snake_case)]
 
@@ -40,7 +40,7 @@ pub mod vector;
 
 pub use caches::{ResourceCaches, run_blocking};
 pub use environment::{
-    ComposeEnvironment, LocalComposeEnvironment, ResourceEnvironment, ResourceSelectionError,
+    KompozEnvironment, LocalKompozEnvironment, ResourceEnvironment, ResourceSelectionError,
     default_remember_environment, get_system_resource_environment, remember_resource_environment,
     set_resource_environment_provider, system_environment,
 };
@@ -82,15 +82,15 @@ pub use kompoz_macros::compose_resources;
 pub mod prelude {
     pub use crate::image::ByteArrayImages as _;
     pub use crate::{
-        ComposeEnvironment, DensityQualifier, DrawableResource, FontResource, LanguageQualifier,
-        LocalComposeEnvironment, LocalResourceReader, MissingResourceException, PluralStringResource, RegionQualifier,
-        ResourceCaches, ResourceEnvironment, ResourceReader, ResourceReaderRef, StringArrayResource, StringResource,
-        ThemeQualifier, compose_resources, decode_to_image_vector, decode_to_svg_painter, font_resource,
-        get_drawable_resource_bytes, get_font_resource_bytes, get_plural_string, get_plural_string_formatted,
-        get_plural_string_formatted_in, get_plural_string_in, get_string, get_string_array, get_string_array_in,
-        get_string_formatted, get_string_formatted_in, get_string_in, get_system_resource_environment, image_resource,
-        painter_resource, plural_string_resource, plural_string_resource_formatted, remember_resource_environment,
-        string_array_resource, string_resource, string_resource_formatted, vector_resource,
+        DensityQualifier, DrawableResource, FontResource, KompozEnvironment, LanguageQualifier, LocalKompozEnvironment,
+        LocalResourceReader, MissingResourceException, PluralStringResource, RegionQualifier, ResourceCaches,
+        ResourceEnvironment, ResourceReader, ResourceReaderRef, StringArrayResource, StringResource, ThemeQualifier,
+        compose_resources, decode_to_image_vector, decode_to_svg_painter, font_resource, get_drawable_resource_bytes,
+        get_font_resource_bytes, get_plural_string, get_plural_string_formatted, get_plural_string_formatted_in,
+        get_plural_string_in, get_string, get_string_array, get_string_array_in, get_string_formatted,
+        get_string_formatted_in, get_string_in, get_system_resource_environment, image_resource, painter_resource,
+        plural_string_resource, plural_string_resource_formatted, remember_resource_environment, string_array_resource,
+        string_resource, string_resource_formatted, vector_resource,
     };
     // (Compose for Android's resource ids: `painterResource(id)`, `stringResource(id)`, …)
     pub use crate::{

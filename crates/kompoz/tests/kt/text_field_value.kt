@@ -4,15 +4,12 @@
 // of, as Compose writes them.
 package com.example.textfieldvalue
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.text.*
-import androidx.compose.ui.text.input.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.text.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun SignIn(signIn: (String, String) -> Unit) {
     var user by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -37,7 +34,7 @@ fun SignIn(signIn: (String, String) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Note() {
     var note by remember { mutableStateOf(TextFieldValue("taslak")) }
     Column {

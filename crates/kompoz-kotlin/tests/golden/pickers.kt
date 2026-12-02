@@ -2,7 +2,7 @@
 // (`yearRange = 2000..2030`), `a ?: "text"` of a value that isn't text, `LocalDate`s' `a..b` (a `ClosedRange`)
 // printed, java.time's `LocalDate.of`, the state's properties and its JVM extension functions.
 
-@Composable
+@Kompozable
 fun YearsAndElvis(month: Long) {
     val state = rememberDatePickerState(initialDisplayedMonthMillis = month, yearRange = 2000..2030)
     DatePicker(state = state)
@@ -10,7 +10,7 @@ fun YearsAndElvis(month: Long) {
     TextButton(onClick = { state.displayMode = DisplayMode.Input; state.selectedDateMillis = null }) { Text("type") }
 }
 
-@Composable
+@Kompozable
 fun DateRange() {
     val state = rememberDateRangePickerState(
         initialSelectedStartDate = LocalDate.of(2023, 4, 15),

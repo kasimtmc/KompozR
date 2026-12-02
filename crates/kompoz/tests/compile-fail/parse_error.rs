@@ -4,12 +4,12 @@
 use kompoz::prelude::*;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Greeting(name: ) {
         BasicText("Merhaba, $name")
     }
 
-    @Composable
+    @Kompozable
     fun Screen() {
         BasicText("ekran")
     }

@@ -17,7 +17,7 @@ use std::ops::Deref;
 use std::rc::{Rc, Weak};
 
 /// What a destination is beyond its navigator's name (Kotlin's subclass of `NavDestination` and the interfaces it
-/// implements): a navigator's own destination class (`ComposeNavigator.Destination` with its content) gives it.
+/// implements): a navigator's own destination class (`KompozNavigator.Destination` with its content) gives it.
 #[derive(Clone, Default)]
 pub struct NavDestinationKind {
     /// Kotlin's simple class name (what it prints as; `NavDestination` by default).

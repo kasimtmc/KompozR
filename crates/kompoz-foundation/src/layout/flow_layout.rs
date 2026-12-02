@@ -403,7 +403,7 @@ impl FlowRowOverflow {
     /// `min_rows_to_show_collapse` rows `min_height_to_show_collapse` tall (Compose's composable
     /// `expandOrCollapseIndicator`; remembered).
     ///
-    /// Kotlin: `expandOrCollapseIndicator(expandIndicator: @Composable FlowRowOverflowScope.() -> Unit, collapseIndicator: @Composable FlowRowOverflowScope.() -> Unit, minRowsToShowCollapse: Int = 1, minHeightToShowCollapse: Dp = 0.dp)`
+    /// Kotlin: `expandOrCollapseIndicator(expandIndicator: @Kompozable FlowRowOverflowScope.() -> Unit, collapseIndicator: @Kompozable FlowRowOverflowScope.() -> Unit, minRowsToShowCollapse: Int = 1, minHeightToShowCollapse: Dp = 0.dp)`
     #[track_caller]
     pub fn expand_or_collapse_indicator(
         expand_indicator: impl Fn(&FlowRowOverflowScope) + 'static,
@@ -440,7 +440,7 @@ impl FlowColumnOverflow {
     /// `min_columns_to_show_collapse` columns `min_width_to_show_collapse` wide (Compose's composable
     /// `expandOrCollapseIndicator`; remembered).
     ///
-    /// Kotlin: `expandOrCollapseIndicator(expandIndicator: @Composable FlowColumnOverflowScope.() -> Unit, collapseIndicator: @Composable FlowColumnOverflowScope.() -> Unit, minColumnsToShowCollapse: Int = 1, minWidthToShowCollapse: Dp = 0.dp)`
+    /// Kotlin: `expandOrCollapseIndicator(expandIndicator: @Kompozable FlowColumnOverflowScope.() -> Unit, collapseIndicator: @Kompozable FlowColumnOverflowScope.() -> Unit, minColumnsToShowCollapse: Int = 1, minWidthToShowCollapse: Dp = 0.dp)`
     #[track_caller]
     pub fn expand_or_collapse_indicator(
         expand_indicator: impl Fn(&FlowColumnOverflowScope) + 'static,
@@ -479,7 +479,7 @@ impl ContextualFlowRowOverflow {
     /// `min_rows_to_show_collapse` rows `min_height_to_show_collapse` tall (Compose's composable
     /// `expandOrCollapseIndicator`; remembered).
     ///
-    /// Kotlin: `expandOrCollapseIndicator(expandIndicator: @Composable ContextualFlowRowOverflowScope.() -> Unit, collapseIndicator: @Composable ContextualFlowRowOverflowScope.() -> Unit, minRowsToShowCollapse: Int = 1, minHeightToShowCollapse: Dp = 0.dp)`
+    /// Kotlin: `expandOrCollapseIndicator(expandIndicator: @Kompozable ContextualFlowRowOverflowScope.() -> Unit, collapseIndicator: @Kompozable ContextualFlowRowOverflowScope.() -> Unit, minRowsToShowCollapse: Int = 1, minHeightToShowCollapse: Dp = 0.dp)`
     #[track_caller]
     pub fn expand_or_collapse_indicator(
         expand_indicator: impl Fn(&ContextualFlowRowOverflowScope) + 'static,
@@ -522,7 +522,7 @@ impl ContextualFlowColumnOverflow {
     /// `min_columns_to_show_collapse` columns `min_width_to_show_collapse` wide (Compose's composable
     /// `expandOrCollapseIndicator`; remembered).
     ///
-    /// Kotlin: `expandOrCollapseIndicator(expandIndicator: @Composable ContextualFlowColumnOverflowScope.() -> Unit, collapseIndicator: @Composable ContextualFlowColumnOverflowScope.() -> Unit, minColumnsToShowCollapse: Int = 1, minWidthToShowCollapse: Dp = 0.dp)`
+    /// Kotlin: `expandOrCollapseIndicator(expandIndicator: @Kompozable ContextualFlowColumnOverflowScope.() -> Unit, collapseIndicator: @Kompozable ContextualFlowColumnOverflowScope.() -> Unit, minColumnsToShowCollapse: Int = 1, minWidthToShowCollapse: Dp = 0.dp)`
     #[track_caller]
     pub fn expand_or_collapse_indicator(
         expand_indicator: impl Fn(&ContextualFlowColumnOverflowScope) + 'static,

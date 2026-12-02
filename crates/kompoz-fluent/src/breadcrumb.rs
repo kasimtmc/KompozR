@@ -121,7 +121,7 @@ pub struct OverflowRowScope {
 impl OverflowRowScope {
     /// One item (compose-fluent-ui's `item`).
     ///
-    /// Kotlin: `item(key: Any? = null, contentType: Any? = null, content: @Composable OverflowRowItemScope.() -> Unit)`
+    /// Kotlin: `item(key: Any? = null, contentType: Any? = null, content: @Kompozable OverflowRowItemScope.() -> Unit)`
     pub fn item(
         &mut self,
         #[default(None)] key: Option<LazyKey>,
@@ -134,7 +134,7 @@ impl OverflowRowScope {
 
     /// `count` items, each given its index (compose-fluent-ui's `items`).
     ///
-    /// Kotlin: `items(count: Int, key: ((index: Int) -> Any)? = null, contentType: (index: Int) -> Any? = { null }, itemContent: @Composable OverflowRowItemScope.(index: Int) -> Unit)`
+    /// Kotlin: `items(count: Int, key: ((index: Int) -> Any)? = null, contentType: (index: Int) -> Any? = { null }, itemContent: @Kompozable OverflowRowItemScope.(index: Int) -> Unit)`
     pub fn items(
         &mut self,
         count: i32,
@@ -209,7 +209,7 @@ impl OverflowActionScope {
     /// The action in a box with the folded items' menu under it, which it opens by setting its scope's
     /// `is_flyout_visible` (compose-fluent-ui's `OverflowFlyoutContainer`; a Material menu here).
     ///
-    /// Kotlin: `OverflowFlyoutContainer(actionButton: @Composable FlyoutContainerScope.() -> Unit)`
+    /// Kotlin: `OverflowFlyoutContainer(actionButton: @Kompozable FlyoutContainerScope.() -> Unit)`
     #[track_caller]
     pub fn OverflowFlyoutContainer(&self, action_button: impl Fn(&FlyoutContainerScope) + 'static) {
         let (this, button): (OverflowActionScope, Rc<dyn Fn(&FlyoutContainerScope)>) =
@@ -222,7 +222,7 @@ impl OverflowActionScope {
     /// The same, the folded items in a lazy column at most 120 dp wide (compose-fluent-ui's
     /// `LazyOverflowFlyoutContainer`).
     ///
-    /// Kotlin: `LazyOverflowFlyoutContainer(actionButton: @Composable FlyoutContainerScope.() -> Unit)`
+    /// Kotlin: `LazyOverflowFlyoutContainer(actionButton: @Kompozable FlyoutContainerScope.() -> Unit)`
     #[track_caller]
     pub fn LazyOverflowFlyoutContainer(&self, action_button: impl Fn(&FlyoutContainerScope) + 'static) {
         let (this, button): (OverflowActionScope, Rc<dyn Fn(&FlyoutContainerScope)>) =
@@ -515,7 +515,7 @@ fn Item(
 /// none: by `inactive`, the defaults) and body text, a chevron after it (`chevron_colors`; none: the overflow tag's)
 /// unless it is the last.
 ///
-/// Kotlin: `BreadcrumbBarItem(onClick: () -> Unit, modifier: Modifier = Modifier, chevronVisible: Boolean = true, enabled: Boolean = true, inactive: Boolean = false, colorScheme: VisualStateScheme<Color>? = null, chevronColors: VisualStateScheme<Color>? = null, interaction: MutableInteractionSource? = null, content: @Composable () -> Unit)`
+/// Kotlin: `BreadcrumbBarItem(onClick: () -> Unit, modifier: Modifier = Modifier, chevronVisible: Boolean = true, enabled: Boolean = true, inactive: Boolean = false, colorScheme: VisualStateScheme<Color>? = null, chevronColors: VisualStateScheme<Color>? = null, interaction: MutableInteractionSource? = null, content: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn BreadcrumbBarItem(
     on_click: impl Fn() + 'static,
@@ -544,7 +544,7 @@ pub fn BreadcrumbBarItem(
 
 /// A large crumb (compose-fluent-ui's `LargeBreadcrumbBarItem`): headline text, a 16 dp chevron.
 ///
-/// Kotlin: `LargeBreadcrumbBarItem(onClick: () -> Unit, modifier: Modifier = Modifier, chevronVisible: Boolean = true, enabled: Boolean = true, inactive: Boolean = false, colorScheme: VisualStateScheme<Color>? = null, chevronColors: VisualStateScheme<Color>? = null, interaction: MutableInteractionSource? = null, content: @Composable () -> Unit)`
+/// Kotlin: `LargeBreadcrumbBarItem(onClick: () -> Unit, modifier: Modifier = Modifier, chevronVisible: Boolean = true, enabled: Boolean = true, inactive: Boolean = false, colorScheme: VisualStateScheme<Color>? = null, chevronColors: VisualStateScheme<Color>? = null, interaction: MutableInteractionSource? = null, content: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn LargeBreadcrumbBarItem(
     on_click: impl Fn() + 'static,
@@ -574,7 +574,7 @@ pub fn LargeBreadcrumbBarItem(
 /// A folded crumb, in the overflow's menu (compose-fluent-ui's `OverflowBreadcrumbBarItem`): a Material menu item
 /// (its colors and interactions the menu item's: the original's ListItem colors and interaction aren't taken).
 ///
-/// Kotlin: `OverflowBreadcrumbBarItem(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit)`
+/// Kotlin: `OverflowBreadcrumbBarItem(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn OverflowBreadcrumbBarItem(
     on_click: impl Fn() + 'static,
@@ -611,7 +611,7 @@ pub fn default_overflow_action(scope: &OverflowActionScope) {
 /// those left out are the folded ones the action shows. Arranged by `horizontal_arrangement`, aligned by
 /// `vertical_alignment`.
 ///
-/// Kotlin: `BreadcrumbBar(modifier: Modifier = Modifier, overflow: OverflowPosition = OverflowPosition.Start, horizontalArrangement: Arrangement.Horizontal = Arrangement.Start, verticalAlignment: Alignment.Vertical = Alignment.CenterVertically, overflowAction: @Composable OverflowActionScope.() -> Unit = { … }, content: OverflowRowScope.() -> Unit)`
+/// Kotlin: `BreadcrumbBar(modifier: Modifier = Modifier, overflow: OverflowPosition = OverflowPosition.Start, horizontalArrangement: Arrangement.Horizontal = Arrangement.Start, verticalAlignment: Alignment.Vertical = Alignment.CenterVertically, overflowAction: @Kompozable OverflowActionScope.() -> Unit = { … }, content: OverflowRowScope.() -> Unit)`
 #[kompozable]
 pub fn BreadcrumbBar(
     #[default(Modifier)] modifier: Modifier,

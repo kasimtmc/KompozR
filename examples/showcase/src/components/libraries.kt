@@ -8,7 +8,7 @@ class TagChip(text: String, val tint: Color) : Chip(text)
 
 // ChipTextField: tags typed one after another (Enter), each a chip edited where it is, removed with its × or
 // Backspace; chips of a class of one's own with a dot of their color before them.
-@Composable
+@Kompozable
 fun ChipTextFieldSection() {
     val cs = MaterialTheme.colorScheme
     val tags = rememberChipTextFieldState(chips = listOf(TagChip("kompozr", cs.primary), TagChip("rust", cs.tertiary)))
@@ -31,7 +31,7 @@ private val faq: List<Pair<String, String>> = listOf(
     "Kotlin mi, Rust mı?" to "İkisi de: bu ekranlar Kotlin'in sözdizimiyle yazıldı ve derlenirken Rust'a çevrilir; aynı API Rust'tan da kullanılır.")
 
 // Disclosure: an accordion, one section open at a time, its arrow turning as it opens.
-@Composable
+@Kompozable
 fun DisclosureSection() {
     var open by remember { mutableStateOf(0) }
     Section("Disclosure (Compose Unstyled)") {
@@ -54,7 +54,7 @@ fun DisclosureSection() {
 }
 
 // Placeholders while a profile "loads" (a button loads it again), and a shimmering skeleton list in step.
-@Composable
+@Kompozable
 fun PlaceholderSection() {
     var loading by remember { mutableStateOf(true) }
     LaunchedEffect(loading) {
@@ -91,7 +91,7 @@ fun PlaceholderSection() {
 
 // Toasts: one of each type (rich colors), one with an action, one updated in place; the toaster at the bottom of
 // the window, over everything.
-@Composable
+@Kompozable
 fun ToastSection() {
     val toaster = rememberToasterState()
     var count by remember { mutableStateOf(0) }
@@ -115,7 +115,7 @@ fun ToastSection() {
 // Zoomable (telephoto's Modifier.zoomable): a map pinched, panned, flung, double-tapped (in and back out) or zoomed
 // with one finger (a double tap held and dragged); Ctrl and = or -, and Alt and the wheel, once clicked. How far it
 // is zoomed under it; buttons zoom from code.
-@Composable
+@Kompozable
 fun ZoomableSection() {
     val zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 6f))
     val scope = rememberCoroutineScope()
@@ -150,7 +150,7 @@ fun ZoomableSection() {
 
 // RatingBar (compose-ratingbar's): stars pressed or dragged across, by whole stars or halves; what was let go on
 // under them; an indicator showing a fraction of a star.
-@Composable
+@Kompozable
 fun RatingSection() {
     var rating by remember { mutableStateOf(3f) }
     var halves by remember { mutableStateOf(2.5f) }
@@ -169,7 +169,7 @@ fun RatingSection() {
 
 // KotStep: a checkout's steps across, moved on and back by halves (the line fills as it goes); a delivery's
 // timeline down, labels on both sides lined up, dotted lines, a step that folds.
-@Composable
+@Kompozable
 fun StepperSection() {
     var checkout by remember { mutableStateOf(0f) }
     val cs = MaterialTheme.colorScheme
@@ -218,7 +218,7 @@ fun StepperSection() {
 
 // BreadcrumbBar (compose-fluent-ui's, in Material's look): a folder's path; narrowed, the first crumbs fold behind
 // "…", which opens them in a menu; clicking a crumb goes back up to it.
-@Composable
+@Kompozable
 fun BreadcrumbSection() {
     var path by remember { mutableStateOf(listOf("Ana sayfa", "Belgeler", "Tasarım", "Kuzeyrüzgârı", "Görseller", "2026", "Aralık")) }
     var narrow by remember { mutableStateOf(true) }
@@ -242,7 +242,7 @@ fun BreadcrumbSection() {
 
 // Color pickers (colorpicker-compose's): the HSV wheel, the brightness and alpha sliders and the tile sharing a
 // controller; the picked color's hex code; buttons picking by color.
-@Composable
+@Kompozable
 fun ColorPickerSection() {
     val controller = rememberColorPickerController()
     var hex by remember { mutableStateOf("") }
@@ -275,7 +275,7 @@ private const val welcomePage =
 // Web pages (compose-webview-multiplatform's WebView, each platform's own engine): a page of its own, its title and
 // loading progress from the state, the navigator going back, reloading, loading kotlinlang.org; the page calling the
 // app through the JS bridge, its console's last message.
-@Composable
+@Kompozable
 fun WebViewSection() {
     val state = rememberWebViewStateWithHTMLData(welcomePage)
     val navigator = rememberWebViewNavigator()

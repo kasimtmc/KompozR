@@ -246,7 +246,7 @@ impl WindowState {
     }
 
     /// The window to the front, restored if it is minimized, the keyboard's focus given to it (C++'s
-    /// `WindowState::toFront`; Compose Desktop's `window.toFront()`, [`ComposeWindow::to_front`]). Wayland lets a
+    /// `WindowState::toFront`; Compose Desktop's `window.toFront()`, [`KompozWindow::to_front`]). Wayland lets a
     /// window come forward only with an activation token (xdg-activation): the compositor may only mark it as
     /// wanting attention.
     pub fn to_front(&self) {
@@ -686,15 +686,15 @@ pub static LocalWindowRegistry: KompozitionLocal<Option<WindowRegistry>> = Kompo
 /// What a window's content is given (Compose Desktop's FrameWindowScope): its window.
 #[derive(Clone)]
 pub struct FrameWindowScope {
-    window: ComposeWindow,
+    window: KompozWindow,
 }
 
 impl FrameWindowScope {
-    pub fn new(window: ComposeWindow) -> FrameWindowScope {
+    pub fn new(window: KompozWindow) -> FrameWindowScope {
         FrameWindowScope { window }
     }
-    /// The window (Compose Desktop's `window`, an AWT ComposeWindow there).
-    pub fn window(&self) -> ComposeWindow {
+    /// The window (Compose Desktop's `window`, an AWT KompozWindow there).
+    pub fn window(&self) -> KompozWindow {
         self.window.clone()
     }
 
@@ -730,16 +730,16 @@ impl FrameWindowScope {
 /// Compose Desktop's WindowScope (`FrameWindowScope`'s supertype): the same scope.
 pub type WindowScope = FrameWindowScope;
 
-/// A window of the app's as its content reaches it (Compose Desktop's ComposeWindow, as far as a platform window is
+/// A window of the app's as its content reaches it (Compose Desktop's KompozWindow, as far as a platform window is
 /// the app's to move): its title, bringing it to the front.
 #[derive(Clone)]
-pub struct ComposeWindow {
+pub struct KompozWindow {
     request: Weak<WindowRequest>,
 }
 
-impl ComposeWindow {
-    pub fn new(request: &Rc<WindowRequest>) -> ComposeWindow {
-        ComposeWindow { request: Rc::downgrade(request) }
+impl KompozWindow {
+    pub fn new(request: &Rc<WindowRequest>) -> KompozWindow {
+        KompozWindow { request: Rc::downgrade(request) }
     }
     /// Its request (none: the window went).
     pub fn request(&self) -> Option<Rc<WindowRequest>> {
@@ -888,7 +888,7 @@ impl SingleWindowApplicationScope {
         self.application.exit_application();
     }
     /// The window (Compose Desktop's `window`).
-    pub fn window(&self) -> ComposeWindow {
+    pub fn window(&self) -> KompozWindow {
         self.frame.window()
     }
     /// The application's scope alone.

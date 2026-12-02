@@ -1,6 +1,6 @@
 // A shared closure (`Rc<dyn Fn(f32) -> f32>`) is a Kotlin function value: kept in a `val`, given on to a lambda
 // parameter of its type, called; still one kept under a declared function type.
-@Composable
+@Kompozable
 fun SharedClosures() {
     val threshold = SwipeToDismissBoxDefaults.positionalThreshold
     val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.EndToStart, positionalThreshold = threshold) }
@@ -13,7 +13,7 @@ fun SharedClosures() {
 
 // A lambda kept in a `val` (a closure moving its captures in) is a Kotlin function value too: given to two
 // parameters, each a clone of it; called in place.
-@Composable
+@Kompozable
 fun LambdaValues() {
     var count by remember { mutableStateOf(0) }
     val onRefresh: () -> Unit = { count += 1 }

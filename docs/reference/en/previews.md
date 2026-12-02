@@ -5,7 +5,7 @@ A preview shows one composable on its own, with the size, theme, font scale and 
 ```kotlin
 @Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Preview(widthDp = 200, fontScale = 1.5f, locale = "tr")
-@Composable
+@Kompozable
 fun CounterPreview() {
     Counter()
 }

@@ -303,7 +303,7 @@ pub mod prelude {
     pub use kompoz_platform::{application, single_window_application};
     // (what `application` and `singleWindowApplication` return: a Kotlin `fun main() = application { … }`'s type)
     pub use kompoz_ui::window::{
-        ApplicationScope, ComposeWindow, FrameWindowScope, KeyShortcut, MenuScope, Notification, NotificationType,
+        ApplicationScope, FrameWindowScope, KeyShortcut, KompozWindow, MenuScope, Notification, NotificationType,
         SingleWindowApplicationScope, Tray, TrayAction, TrayState, Window, WindowPlacement, WindowPopup,
         WindowPosition, WindowScope, WindowState, exit_application, is_tray_supported, remember_notification,
         remember_tray_state, remember_window_state,

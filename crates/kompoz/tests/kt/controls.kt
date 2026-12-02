@@ -1,13 +1,13 @@
 // Material's selection controls as Compose's samples write them (material3 1.5's CheckboxSamples,
 // RadioButtonSamples, SwitchSamples), and their colors given through XDefaults.colors(…).
 
-@Composable
+@Kompozable
 fun CheckboxSample() {
     val checkedState = remember { mutableStateOf(true) }
     Checkbox(checked = checkedState.value, onCheckedChange = { checkedState.value = it })
 }
 
-@Composable
+@Kompozable
 fun CheckboxWithTextSample() {
     val (checkedState, onStateChange) = remember { mutableStateOf(true) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -37,7 +37,7 @@ fun CheckboxWithTextSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun CheckboxRoundedStrokesSample() {
     val strokeWidthPx = with(LocalDensity.current) { floor(CheckboxDefaults.StrokeWidth.toPx()) }
     val checkmarkStroke =
@@ -54,7 +54,7 @@ fun CheckboxRoundedStrokesSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun TriStateCheckboxSample() {
     Column {
         // define dependent checkboxes states
@@ -120,7 +120,7 @@ fun TriStateCheckboxSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun TriStateCheckboxRoundedStrokesSample() {
     val strokeWidthPx = with(LocalDensity.current) { floor(CheckboxDefaults.StrokeWidth.toPx()) }
     val checkmarkStroke =
@@ -204,7 +204,7 @@ fun TriStateCheckboxRoundedStrokesSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun RadioButtonSample() {
     // We have two radio buttons and only one can be selected
     var state by remember { mutableStateOf(true) }
@@ -226,7 +226,7 @@ fun RadioButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun RadioGroupSample() {
     val radioOptions = listOf("Calls", "Missed", "Friends")
     val (selectedOption, onOptionSelected) = remember { mutableStateOf(radioOptions[0]) }
@@ -258,7 +258,7 @@ fun RadioGroupSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun SwitchSample() {
     var checked by remember { mutableStateOf(true) }
     Switch(
@@ -268,7 +268,7 @@ fun SwitchSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun SwitchWithThumbIconSample() {
     var checked by remember { mutableStateOf(true) }
 
@@ -290,7 +290,7 @@ fun SwitchWithThumbIconSample() {
 }
 
 // Colors given in their places, as an app writes them.
-@Composable
+@Kompozable
 fun ColoredControls(enabled: Boolean) {
     var checked by remember { mutableStateOf(true) }
     var selected by remember { mutableStateOf(true) }

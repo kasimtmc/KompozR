@@ -1190,13 +1190,13 @@ fn time_picker_vibrant_defaults_and_shapes() {
     assert!(canvas.rect_colors.contains(&cs.primary));
 
     // The flag off: the old toggle's colors (transparent, the tertiary container's).
-    ComposeMaterial3Flags::set_is_updated_timepicker_toggle_enabled(false);
+    KompozMaterial3Flags::set_is_updated_timepicker_toggle_enabled(false);
     let old: ColorsCell = Rc::new(RefCell::new(None));
     let o = old.clone();
     let _rule = KompozTestRule::new(kompozable_lambda!(move || {
         *o.borrow_mut() = Some(TimePickerDefaults.colors());
     }));
-    ComposeMaterial3Flags::set_is_updated_timepicker_toggle_enabled(true);
+    KompozMaterial3Flags::set_is_updated_timepicker_toggle_enabled(true);
     let old = old.borrow().unwrap();
     assert_eq!(
         (old.period_selector_container_color, old.period_selector_selected_container_color),

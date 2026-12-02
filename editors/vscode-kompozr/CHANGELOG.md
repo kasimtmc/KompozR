@@ -2,6 +2,14 @@
 
 ## 0.2.0
 
+- KompozR's own names in the Kotlin: `@Kompozable` and imports of `plyg.kompozr.<crate>` (`kompoz-material3`'s
+  names from `plyg.kompozr.material3`). Completing an API name, or an annotation after `@`, adds its import to a
+  `.kt` file (in order among its imports; none when it's imported already, by name or `.*`); `import` lines are
+  completed package by package, then the package's names; snippets for a `@Kompozable` function, a `@Preview` and a
+  remembered state; a hover names the import. Compose's names (`@Composable`, `import androidx.…`), the generator's
+  errors, have quick fixes writing KompozR's (`source.fixAll` for the whole file, `editor.codeActionsOnSave`).
+- The grammar scopes `package` and `import` paths (`entity.name.namespace.kotlin`), `.*` and an `as` alias.
+
 - The preview pane: **KompozR: Show Previews** (the editor title bar's button on Rust and Kotlin files) shows the
   source's previews (`#[preview]`, Kotlin's `@Preview`) beside it, as `kompoz-lsp` draws them into PNGs each time it
   is saved (its `kompoz/previews` notification), following the editor from source to source; a preview's name goes

@@ -31,7 +31,7 @@ fun made(): List<String> = listOf(
     Tag("b", prefix = "@"),
 )
 
-@Composable
+@Kompozable
 fun Factories() {
     val greeter = remember { Greeter(name = "Kompoz") }
     val bar = remember { BottomAppBarState(initialContentOffset = 2f) }

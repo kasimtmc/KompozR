@@ -4,15 +4,11 @@
 // text field with its own context menu.
 package com.example.desktop
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.text.*
-import androidx.compose.foundation.text.input.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun DesktopForms() {
     val scroll = rememberScrollState()
     val list = rememberLazyListState()

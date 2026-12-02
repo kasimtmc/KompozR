@@ -30,7 +30,7 @@ pub struct Analysis {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeclKind {
     Function,
-    /// A `@Composable` (`@Kompozable`) function.
+    /// A `@Kompozable` function.
     Composable,
     Property,
     Class,

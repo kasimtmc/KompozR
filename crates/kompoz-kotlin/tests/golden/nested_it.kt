@@ -1,7 +1,7 @@
 // Kotlin's implicit `it` is the nearest lambda's that has one: a lambda inside that takes no parameter (a coroutine's,
 // a scope's receiver lambda, `run { }`'s) leaves `it` the outer lambda's, which takes it then; one with an `it` of its
 // own hides the outer one; a lambda whose parameter isn't used takes `_`.
-@Composable
+@Kompozable
 fun Launched(xs: List<Int>, log: (Int) -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
@@ -18,7 +18,7 @@ fun Launched(xs: List<Int>, log: (Int) -> Unit) {
 }
 
 // (a lambda given to what the index doesn't know: its `it` its own when it uses one)
-@Composable
+@Kompozable
 fun Unknown(log: (Int) -> Unit) {
     madeElsewhere { madeElsewhere { log(it) } }
     madeElsewhere { madeElsewhere2 { log(0) }; log(it) }

@@ -103,7 +103,7 @@ export function previewPage(o: PageOptions): string {
         const status = s.rendering ? `<p class="note" id="status">Drawing…</p>` : "";
         const error = s.error ? `<pre class="error">${escape(s.error)}</pre>` : "";
         const empty = !s.rendering && !s.error && s.previews.length === 0
-            ? `<p class="note">No previews in this file (#[preview] on a composable, Kotlin's @Preview).</p>`
+            ? `<p class="note">No previews in this file (#[preview] on a #[kompozable] function, Kotlin's @Preview on a @Kompozable one).</p>`
             : "";
         const items = s.previews.map((p) => {
             const head = `<a href="#" class="name" data-line="${p.line}">${escape(p.name)}</a> <span class="line">line ${p.line}</span>`;

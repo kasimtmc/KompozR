@@ -79,14 +79,14 @@ fun whenTyped(which: Int): String {
 }
 
 // A composable given where the API takes what a composition composes: a test of it, written in Kotlin.
-@Composable
+@Kompozable
 fun Likes() {
     var likes by remember { mutableStateOf(0) }
     Button(onClick = { likes++ }) { Text("Likes: $likes") }
 }
 
 fun likesAreCounted() {
-    val rule = createComposeRule()
+    val rule = createKompozRule()
     rule.setContent { Likes() }
     rule.onNodeWithText("Likes: 0").assertExists()
     rule.onNodeWithText("Likes: 0").performClick()
@@ -94,7 +94,7 @@ fun likesAreCounted() {
 }
 
 fun likesByReference(): Boolean {
-    val rule = createComposeRule()
+    val rule = createKompozRule()
     rule.setContent(::Likes)
     rule.onNodeWithText("Likes: 0").performClick()
     rule.onNodeWithText("Likes: 1").performClick()

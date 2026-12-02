@@ -44,7 +44,7 @@ use crate::tokens::{DatePickerModalTokens, MotionSchemeKeyTokens};
 /// none) — over the months, one under another, or the two text fields. A selection the state's
 /// [`set_selection`](DateRangePickerState::set_selection) refuses is ignored.
 ///
-/// Kotlin: `DateRangePicker(state: DateRangePickerState, modifier: Modifier = Modifier, dateFormatter: DatePickerFormatter = remember { DatePickerDefaults.dateFormatter() }, colors: DatePickerColors = DatePickerDefaults.colors(), title: (@Composable () -> Unit)? = { … }, headline: (@Composable () -> Unit)? = { … }, showModeToggle: Boolean = true, focusRequester: FocusRequester? = remember { FocusRequester() })`
+/// Kotlin: `DateRangePicker(state: DateRangePickerState, modifier: Modifier = Modifier, dateFormatter: DatePickerFormatter = remember { DatePickerDefaults.dateFormatter() }, colors: DatePickerColors = DatePickerDefaults.colors(), title: (@Kompozable () -> Unit)? = { … }, headline: (@Kompozable () -> Unit)? = { … }, showModeToggle: Boolean = true, focusRequester: FocusRequester? = remember { FocusRequester() })`
 #[kompozable]
 pub fn DateRangePicker(
     state: Rc<dyn DateRangePickerState>,

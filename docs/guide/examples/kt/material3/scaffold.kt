@@ -1,16 +1,16 @@
 package guide.material
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material.icons.core.Add
+import plyg.kompozr.material.icons.core.Icons
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun NotesScreen() {
     val snackbars = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()

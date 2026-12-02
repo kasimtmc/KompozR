@@ -69,7 +69,7 @@ interface Shelf<out T> {
     fun String.tagged(): T
     val Int.nth: T
     fun label(): String = "raf"
-    @Composable
+    @Kompozable
     fun Show() {
         Text("raf " + label())
     }
@@ -81,7 +81,7 @@ class DogShelf : Shelf<Dog> {
     override fun String.tagged(): Dog = Dog(this + "!")
     override val Int.nth: Dog
         get() = Dog("d" + this)
-    @Composable
+    @Kompozable
     override fun Show() {
         Text("köpek rafı " + top().name)
     }
@@ -222,7 +222,7 @@ fun locals(): String {
     return l.item.name + " " + l.saw() + " " + seen
 }
 
-@Composable
+@Kompozable
 fun Shelves() {
     val s: Shelf<Animal> = DogShelf()
     s.Show()

@@ -6,7 +6,7 @@
 // nullable (`keyboardController?.hide()`); a `CharSequence`; a buffer's `usize`s read and given as Kotlin's `Int`;
 // a function of a nullable result returning a value; an extension of `List<String>`; `for (c in text)`; a property
 // of a measured text (`label.size.width / 2`, the division converted whole).
-@Composable
+@Kompozable
 fun Fields(error: Boolean) {
     val state = rememberTextFieldState()
     var text by remember { mutableStateOf("") }

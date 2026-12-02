@@ -3,16 +3,12 @@
 // zoomed, and a drag and drop source carrying text to a target given from Rust.
 package com.example.gestures
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.draganddrop.*
-import androidx.compose.foundation.gestures.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.draganddrop.*
 import kotlin.math.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun Pulled() {
     var pulled by remember { mutableStateOf(Offset.Zero) }
     var panned by remember { mutableStateOf(Offset.Zero) }
@@ -28,7 +24,7 @@ fun Pulled() {
     }
 }
 
-@Composable
+@Kompozable
 fun Zoom() {
     var scale by remember { mutableStateOf(1f) }
     var moved by remember { mutableStateOf(0f) }
@@ -42,7 +38,7 @@ fun Zoom() {
     }
 }
 
-@Composable
+@Kompozable
 fun Fruit(name: String, target: DragAndDropTarget) {
     Column {
         Box(

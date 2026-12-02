@@ -8,19 +8,18 @@
 ```kotlin
 package guide.graphics
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.Offset
+import plyg.kompozr.graphics.Size
+import plyg.kompozr.graphics.Stroke
+import plyg.kompozr.graphics.StrokeCap
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
 
 // A Canvas draws with DrawScope's functions, in pixels of its size.
-@Composable
+@Kompozable
 fun Gauge(fraction: Float) {
     Canvas(modifier = Modifier.size(96.dp)) {
         val width = 8.dp.toPx()
@@ -82,21 +81,19 @@ pub fn Gauge(fraction: f32) {
 ```kotlin
 package guide.graphics
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
+import plyg.kompozr.animation.AnimatedVisibility
+import plyg.kompozr.animation.animateColorAsState
+import plyg.kompozr.animation.animateDpAsState
+import plyg.kompozr.animation.tween
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
+import plyg.kompozr.ui.testTag
 
-@Composable
+@Kompozable
 fun ExpandingCard() {
     var open by remember { mutableStateOf(false) }
     // A value animated to its target whenever the target changes.

@@ -1,7 +1,7 @@
 // Material's Expressive button groups as Compose's samples write them (material3 1.6.0-alpha01's
 // ButtonGroupSamples.kt, 5, as written; @Preview/@Sampled left out).
 
-@Composable
+@Kompozable
 fun ButtonGroupSample() {
     val numButtons = 10
     ButtonGroup(
@@ -17,7 +17,7 @@ fun ButtonGroupSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun ButtonGroupWithCustomItemSample() {
     val options = listOf("Work", "Restaurant", "Home")
     val unCheckedIcons = listOf(Icons.Outlined.Work, Icons.Outlined.Restaurant, Icons.Outlined.Home)
@@ -81,7 +81,7 @@ fun ButtonGroupWithCustomItemSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun SingleSelectConnectedButtonGroupSample() {
     val options = listOf("Work", "Restaurant", "Coffee", "Search", "Home")
     val unCheckedIcons =
@@ -131,7 +131,7 @@ fun SingleSelectConnectedButtonGroupSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun MultiSelectConnectedButtonGroupSample() {
     val options = listOf("Work", "Restaurant", "Coffee", "Search", "Home")
     val unCheckedIcons =
@@ -180,7 +180,7 @@ fun MultiSelectConnectedButtonGroupSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun VerticalButtonGroupSample() {
     val options = listOf("Button 1", "Button 2", "Button 3", "Button 4", "Button 5")
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }

@@ -324,7 +324,7 @@ fn SupportingPaneScaffoldSample() {
     );
 }
 
-/// Kotlin: `fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInDpSample(modifier: Modifier = Modifier, preferredWidth: Dp, preferredHeight: Dp, content: @Composable () -> Unit)`
+/// Kotlin: `fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInDpSample(modifier: Modifier = Modifier, preferredWidth: Dp, preferredHeight: Dp, content: @Kompozable () -> Unit)`
 /// (Kotlin's receiver a handle passed by value: a test's composable taking defaults is a builder, its arguments
 /// owned.)
 #[kompozable]
@@ -342,7 +342,7 @@ fn PreferredSizeModifierInDpSample(
     );
 }
 
-/// Kotlin: `fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInProportionSample(modifier: Modifier = Modifier, preferredWidthInProportion: Float, preferredHeightInProportion: Float, content: @Composable () -> Unit)`
+/// Kotlin: `fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInProportionSample(modifier: Modifier = Modifier, preferredWidthInProportion: Float, preferredHeightInProportion: Float, content: @Kompozable () -> Unit)`
 /// (Kotlin's receiver a handle passed by value: a test's composable taking defaults is a builder, its arguments
 /// owned.)
 #[kompozable]
@@ -491,7 +491,7 @@ fn NavigableListDetailPaneScaffoldSample() {
         pop_exit_transition = Some(pop_exit),
         builder = move |graph: &mut NavGraphBuilder| {
             let (index, nav_controller) = (back_behavior_index.clone(), nav_controller.clone());
-            graph.composable(welcome_route, move |_, _| {
+            graph.kompozable(welcome_route, move |_, _| {
                 let (index, nav_controller) = (index.clone(), nav_controller.clone());
                 {
                     Scaffold(
@@ -558,7 +558,7 @@ fn NavigableListDetailPaneScaffoldSample() {
             });
             let (scaffold_navigator, coroutine_scope) = (scaffold_navigator.clone(), coroutine_scope.clone());
             let (items, extra_items) = (items.clone(), extra_items.clone());
-            graph.composable(list_detail_route, move |_, _| {
+            graph.kompozable(list_detail_route, move |_, _| {
                 let (scaffold_navigator, coroutine_scope) = (scaffold_navigator.clone(), coroutine_scope.clone());
                 let (items, extra_items) = (items.clone(), extra_items.clone());
                 {
@@ -863,7 +863,7 @@ fn ExtraPaneContent(
     );
 }
 
-/// Kotlin: `private fun BasicScreen(title: String, backButton: @Composable () -> Unit, containerColor: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `private fun BasicScreen(title: String, backButton: @Kompozable () -> Unit, containerColor: Color, modifier: Modifier = Modifier, content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 fn BasicScreen(
     title: String,

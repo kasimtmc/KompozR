@@ -23,6 +23,9 @@
           "include": "#annotations"
         },
         {
+          "include": "#headers"
+        },
+        {
           "include": "#declarations"
         },
         {
@@ -181,6 +184,30 @@
         },
         "1": {
           "name": "punctuation.definition.annotation.kotlin"
+        }
+      }
+    },
+    "headers": {
+      "$comment": "package a.b, import plyg.kompozr.material3.Text, import plyg.kompozr.foundation.*, import a.B as C: the path a namespace (KompozR's packages, plyg.kompozr.<crate>)",
+      "match": "\\b(package|import)\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*)(?:(\\.)(\\*))?(?:\\s+(as)\\s+([A-Za-z_][A-Za-z0-9_]*))?",
+      "captures": {
+        "1": {
+          "name": "storage.type.kotlin"
+        },
+        "2": {
+          "name": "entity.name.namespace.kotlin"
+        },
+        "3": {
+          "name": "punctuation.separator.dot.kotlin"
+        },
+        "4": {
+          "name": "keyword.operator.wildcard.kotlin"
+        },
+        "5": {
+          "name": "keyword.operator.type.kotlin"
+        },
+        "6": {
+          "name": "entity.name.type.alias.kotlin"
         }
       }
     },

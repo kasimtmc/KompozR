@@ -1163,7 +1163,7 @@ kompoz! {
             override val entries = listOf(entry)
             override val previousEntries = previous
             override val overlaidEntries = previous
-            override val content: @Composable () -> Unit = { Text("sayfa") }
+            override val content: @Kompozable () -> Unit = { Text("sayfa") }
             override suspend fun onRemove() {
                 log.value += "kaldırıldı"
             }
@@ -1598,7 +1598,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun MarkedBox(log: MarkLog, shown: Boolean) {
         if (shown) {
             // (a source of its own: the indication's node made with the clickable, not at the first press as for none)

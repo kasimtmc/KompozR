@@ -133,7 +133,7 @@ fn checkbox_toggles() {
 
 fn checkbox_draws_as_compose_1_4() {
     // material3 1.5 (M15) changed Checkbox.kt and CheckboxTokens.kt from 1.4: the corrected styling behind
-    // ComposeMaterial3Flags.isCheckboxStylingFixEnabled (off by default: checkbox_styling_fix_as_compose_1_5), a
+    // KompozMaterial3Flags.isCheckboxStylingFixEnabled (off by default: checkbox_styling_fix_as_compose_1_5), a
     // disabledCheckmarkColor (used only with the fix), CheckboxTokens.ContainerHeight/Width → ContainerSize (18 dp
     // both). With the flag at its default, a checkbox draws as 1.4's: these are the C++'s values unchanged.
     let state = mutable_state_of(ToggleableState::Off);
@@ -222,14 +222,14 @@ fn checkbox_draws_as_compose_1_4() {
 }
 
 fn checkbox_styling_fix_as_compose_1_5() {
-    // material3 1.5's ComposeMaterial3Flags.isCheckboxStylingFixEnabled: the box 18 dp (CheckboxTokens.ContainerSize)
+    // material3 1.5's KompozMaterial3Flags.isCheckboxStylingFixEnabled: the box 18 dp (CheckboxTokens.ContainerSize)
     // without its 2 dp of padding, the tick from 25% to 75% across (its cross at 65% down), the disabled tick in
     // its own color (SelectedDisabledIconColor: the surface), the ripple in the box's color.
-    ComposeMaterial3Flags::set_is_checkbox_styling_fix_enabled(true);
+    KompozMaterial3Flags::set_is_checkbox_styling_fix_enabled(true);
     struct Off;
     impl Drop for Off {
         fn drop(&mut self) {
-            ComposeMaterial3Flags::set_is_checkbox_styling_fix_enabled(false);
+            KompozMaterial3Flags::set_is_checkbox_styling_fix_enabled(false);
         }
     }
     let _off = Off;

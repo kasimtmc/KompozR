@@ -4,13 +4,12 @@
 // in code (append, replace) — as Compose writes them.
 package com.example.textinput
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.input.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun Phone() {
     val phone = rememberTextFieldState("5551234567")
     var digits by remember { mutableStateOf("a1b2") }
@@ -23,7 +22,7 @@ fun Phone() {
     }
 }
 
-@Composable
+@Kompozable
 fun Note(edits: Int) {
     val note = rememberTextFieldState()
     LaunchedEffect(edits) {

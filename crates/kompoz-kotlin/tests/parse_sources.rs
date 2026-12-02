@@ -269,7 +269,7 @@ fn the_umbrella_tests_kotlin_translates() {
     let path = format!("{}/../kompoz/tests/kt/empty.kt", env!("CARGO_MANIFEST_DIR"));
     let file = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let block = "    /** A composable that emits nothing. */\n    @Kompozable\n    fun Empty() {}\n\n    \
-                 // (pasted Compose code: @Composable is @Kompozable)\n    @Composable private fun AlsoEmpty() {\n    }";
+                 // (a private one)\n    @Kompozable private fun AlsoEmpty() {\n    }";
     let rebuilt = "@Kompozable fun EmptyToo() {}";
     for text in [file.as_str(), block, rebuilt] {
         let t = kompoz_kotlin::translate(

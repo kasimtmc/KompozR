@@ -1,5 +1,5 @@
 //! The navigators of composables and nested graphs (navigation-compose's `ComposeNavigator` with its `Destination`,
-//! `ComposeNavGraphNavigator` with its `ComposeNavGraph`): a composable destination holds its content and the
+//! `KompozNavGraphNavigator` with its `KompozNavGraph`): a composable destination holds its content and the
 //! transitions it enters and leaves with; a graph of the NavHost holds the transitions of the destinations in it.
 
 use crate::destination::{NavDestination, NavDestinationKind, NavGraph};
@@ -45,7 +45,7 @@ pub type DestinationSizeTransform =
 pub type DestinationContent = Rc<dyn Fn(&AnimatedContentScope, NavBackStackEntry)>;
 
 /// The transitions a destination or a graph of a NavHost sets (Kotlin's `internal var enterTransition` … of
-/// `ComposeNavigator.Destination` and `ComposeNavGraph`).
+/// `KompozNavigator.Destination` and `KompozNavGraph`).
 #[derive(Default)]
 pub(crate) struct NavTransitions {
     pub(crate) enter_transition: RefCell<Option<DestinationEnterTransition>>,
@@ -59,37 +59,37 @@ pub(crate) struct NavTransitions {
 
 impl NavTransitions {
     /// The transitions of `destination`, if it is a composable destination or a NavHost's graph (Kotlin's `when
-    /// (this) { is ComposeNavigator.Destination -> …; is ComposeNavGraph -> …; else -> null }`).
+    /// (this) { is KompozNavigator.Destination -> …; is KompozNavGraph -> …; else -> null }`).
     pub(crate) fn of(destination: &NavDestination) -> Option<Rc<NavTransitions>> {
-        if let Some(d) = destination.extra::<ComposeDestinationData>() {
+        if let Some(d) = destination.extra::<KompozDestinationData>() {
             return Some(d.transitions.clone());
         }
-        destination.extra::<ComposeNavGraphData>().map(|g| g.transitions.clone())
+        destination.extra::<KompozNavGraphData>().map(|g| g.transitions.clone())
     }
 }
 
-// ---- ComposeNavigator ----
+// ---- KompozNavigator ----
 
 /// The navigator of composable destinations (Compose's `ComposeNavigator`, named `"composable"`): a NavHost shows
 /// the top of its back stack, entries coming and going through transitions.
-pub struct ComposeNavigator {
+pub struct KompozNavigator {
     base: NavigatorBase,
     is_pop: MutableState<bool>,
 }
 
-impl Default for ComposeNavigator {
+impl Default for KompozNavigator {
     fn default() -> Self {
-        ComposeNavigator::new()
+        KompozNavigator::new()
     }
 }
 
-impl ComposeNavigator {
-    /// Its name (Kotlin's `ComposeNavigator.NAME`).
+impl KompozNavigator {
+    /// Its name (Kotlin's `KompozNavigator.NAME`).
     pub const NAME: &'static str = "composable";
 
-    /// Kotlin's `ComposeNavigator()`.
-    pub fn new() -> ComposeNavigator {
-        ComposeNavigator { base: NavigatorBase::new(), is_pop: mutable_state_of(false) }
+    /// Kotlin's `KompozNavigator()`.
+    pub fn new() -> KompozNavigator {
+        KompozNavigator { base: NavigatorBase::new(), is_pop: mutable_state_of(false) }
     }
 
     /// Its entries in a transition (Kotlin's internal `transitionsInProgress`).
@@ -119,9 +119,9 @@ impl ComposeNavigator {
     }
 }
 
-impl Navigator for ComposeNavigator {
+impl Navigator for KompozNavigator {
     fn name(&self) -> String {
-        ComposeNavigator::NAME.into()
+        KompozNavigator::NAME.into()
     }
 
     fn base(&self) -> &NavigatorBase {
@@ -129,7 +129,7 @@ impl Navigator for ComposeNavigator {
     }
 
     fn create_destination(&self) -> NavDestination {
-        ComposeNavigatorDestination::new(self, |_: &AnimatedContentScope, _: NavBackStackEntry| {}).into()
+        KompozNavigatorDestination::new(self, |_: &AnimatedContentScope, _: NavBackStackEntry| {}).into()
     }
 
     fn navigate(
@@ -150,8 +150,8 @@ impl Navigator for ComposeNavigator {
     }
 }
 
-/// What a composable destination keeps (Kotlin's `ComposeNavigator.Destination`'s fields).
-pub(crate) struct ComposeDestinationData {
+/// What a composable destination keeps (Kotlin's `KompozNavigator.Destination`'s fields).
+pub(crate) struct KompozDestinationData {
     pub(crate) content: DestinationContent,
     pub(crate) transitions: Rc<NavTransitions>,
 }
@@ -159,29 +159,28 @@ pub(crate) struct ComposeDestinationData {
 /// A composable destination (Compose's `ComposeNavigator.Destination`): its content, given its back stack entry in
 /// the NavHost's `AnimatedContentScope`, and its transitions. A [`NavDestination`] it derefs to.
 ///
-/// Kotlin: `ComposeNavigator.Destination`
+/// Kotlin: `KompozNavigator.Destination`
 #[derive(Clone)]
-pub struct ComposeNavigatorDestination(NavDestination);
+pub struct KompozNavigatorDestination(NavDestination);
 
-impl ComposeNavigatorDestination {
+impl KompozNavigatorDestination {
     /// A destination of `navigator` showing `content` (Kotlin's `Destination(navigator, content)`).
     ///
-    /// Kotlin: `ComposeNavigator.Destination(navigator: ComposeNavigator, content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit)`
+    /// Kotlin: `KompozNavigator.Destination(navigator: KompozNavigator, content: @Kompozable AnimatedContentScope.(NavBackStackEntry) -> Unit)`
     pub fn new(
-        navigator: &ComposeNavigator,
+        navigator: &KompozNavigator,
         content: impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static,
-    ) -> ComposeNavigatorDestination {
-        let data =
-            ComposeDestinationData { content: Rc::new(content), transitions: Rc::new(NavTransitions::default()) };
-        ComposeNavigatorDestination(NavDestination::of_kind(
+    ) -> KompozNavigatorDestination {
+        let data = KompozDestinationData { content: Rc::new(content), transitions: Rc::new(NavTransitions::default()) };
+        KompozNavigatorDestination(NavDestination::of_kind(
             navigator.name(),
             NavDestinationKind { class_name: "Destination", extra: Some(Rc::new(data)), ..Default::default() },
         ))
     }
 
-    /// `destination` as a composable destination, if it is one (Kotlin's `destination as? ComposeNavigator.Destination`).
-    pub fn from_destination(destination: &NavDestination) -> Option<ComposeNavigatorDestination> {
-        destination.extra::<ComposeDestinationData>().map(|_| ComposeNavigatorDestination(destination.clone()))
+    /// `destination` as a composable destination, if it is one (Kotlin's `destination as? KompozNavigator.Destination`).
+    pub fn from_destination(destination: &NavDestination) -> Option<KompozNavigatorDestination> {
+        destination.extra::<KompozDestinationData>().map(|_| KompozNavigatorDestination(destination.clone()))
     }
 
     /// It as a destination.
@@ -189,8 +188,8 @@ impl ComposeNavigatorDestination {
         self.0.clone()
     }
 
-    fn data(&self) -> Rc<ComposeDestinationData> {
-        self.0.extra::<ComposeDestinationData>().expect("a composable destination")
+    fn data(&self) -> Rc<KompozDestinationData> {
+        self.0.extra::<KompozDestinationData>().expect("a composable destination")
     }
 
     /// Its content (Kotlin's internal `content`).
@@ -204,45 +203,45 @@ impl ComposeNavigatorDestination {
     }
 }
 
-impl Deref for ComposeNavigatorDestination {
+impl Deref for KompozNavigatorDestination {
     type Target = NavDestination;
     fn deref(&self) -> &NavDestination {
         &self.0
     }
 }
 
-impl From<ComposeNavigatorDestination> for NavDestination {
-    fn from(d: ComposeNavigatorDestination) -> NavDestination {
+impl From<KompozNavigatorDestination> for NavDestination {
+    fn from(d: KompozNavigatorDestination) -> NavDestination {
         d.0
     }
 }
 
-impl fmt::Debug for ComposeNavigatorDestination {
+impl fmt::Debug for KompozNavigatorDestination {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Debug::fmt(&self.0, f)
     }
 }
 
-// ---- ComposeNavGraphNavigator ----
+// ---- KompozNavGraphNavigator ----
 
-/// What a NavHost's graph keeps (Kotlin's `ComposeNavGraph`'s fields).
-pub(crate) struct ComposeNavGraphData {
+/// What a NavHost's graph keeps (Kotlin's `KompozNavGraph`'s fields).
+pub(crate) struct KompozNavGraphData {
     pub(crate) transitions: Rc<NavTransitions>,
 }
 
-/// The navigator of a NavHost's graphs (Compose's internal `ComposeNavGraphNavigator`, named `"navigation"`): a
-/// [`NavGraphNavigator`] whose graphs (Kotlin's `ComposeNavGraph`) hold the transitions of the destinations in them.
-pub(crate) struct ComposeNavGraphNavigator {
+/// The navigator of a NavHost's graphs (Compose's internal `KompozNavGraphNavigator`, named `"navigation"`): a
+/// [`NavGraphNavigator`] whose graphs (Kotlin's `KompozNavGraph`) hold the transitions of the destinations in them.
+pub(crate) struct KompozNavGraphNavigator {
     graph_navigator: NavGraphNavigator,
 }
 
-impl ComposeNavGraphNavigator {
-    pub(crate) fn new(navigator_provider: &NavigatorProvider) -> ComposeNavGraphNavigator {
-        ComposeNavGraphNavigator { graph_navigator: NavGraphNavigator::new(navigator_provider) }
+impl KompozNavGraphNavigator {
+    pub(crate) fn new(navigator_provider: &NavigatorProvider) -> KompozNavGraphNavigator {
+        KompozNavGraphNavigator { graph_navigator: NavGraphNavigator::new(navigator_provider) }
     }
 }
 
-impl Navigator for ComposeNavGraphNavigator {
+impl Navigator for KompozNavGraphNavigator {
     fn name(&self) -> String {
         NavGraphNavigator::NAME.into()
     }
@@ -252,10 +251,10 @@ impl Navigator for ComposeNavGraphNavigator {
     }
 
     fn create_destination(&self) -> NavDestination {
-        let data = ComposeNavGraphData { transitions: Rc::new(NavTransitions::default()) };
+        let data = KompozNavGraphData { transitions: Rc::new(NavTransitions::default()) };
         NavGraph::of_kind(
             NavGraphNavigator::NAME,
-            NavDestinationKind { class_name: "ComposeNavGraph", extra: Some(Rc::new(data)), ..Default::default() },
+            NavDestinationKind { class_name: "KompozNavGraph", extra: Some(Rc::new(data)), ..Default::default() },
         )
         .as_destination()
     }

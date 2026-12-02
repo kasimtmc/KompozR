@@ -1,18 +1,17 @@
 package guide.graphics
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.Offset
+import plyg.kompozr.graphics.Size
+import plyg.kompozr.graphics.Stroke
+import plyg.kompozr.graphics.StrokeCap
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
 
 // A Canvas draws with DrawScope's functions, in pixels of its size.
-@Composable
+@Kompozable
 fun Gauge(fraction: Float) {
     Canvas(modifier = Modifier.size(96.dp)) {
         val width = 8.dp.toPx()

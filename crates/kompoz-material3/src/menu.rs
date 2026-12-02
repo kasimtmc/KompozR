@@ -56,7 +56,7 @@ use std::sync::Arc;
 /// as its widest child, with `modifier`, on no surface of its own. `on_dismiss_request` runs on a press outside and
 /// on back.
 ///
-/// Kotlin: `DropdownMenuPopup(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, popupPositionProvider: DropdownMenuPopupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(MenuAnchorPosition.Below), properties: PopupProperties = MenuDefaults.DefaultMenuProperties, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `DropdownMenuPopup(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, popupPositionProvider: DropdownMenuPopupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(MenuAnchorPosition.Below), properties: PopupProperties = MenuDefaults.DefaultMenuProperties, content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 pub fn DropdownMenuPopup(
     expanded: bool,
@@ -92,7 +92,7 @@ pub fn DropdownMenuPopup(
 /// and shadow elevation and border. `modifier` is the column's; its hovers go to `interaction_source` (one of its
 /// own where none).
 ///
-/// Kotlin: `DropdownMenuGroup(shapes: MenuGroupShapes, modifier: Modifier = Modifier, containerColor: Color = MenuDefaults.groupStandardContainerColor, tonalElevation: Dp = MenuDefaults.TonalElevation, shadowElevation: Dp = MenuDefaults.ShadowElevation, border: BorderStroke? = null, contentPadding: PaddingValues = MenuDefaults.DropdownMenuGroupContentPadding, interactionSource: MutableInteractionSource? = null, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `DropdownMenuGroup(shapes: MenuGroupShapes, modifier: Modifier = Modifier, containerColor: Color = MenuDefaults.groupStandardContainerColor, tonalElevation: Dp = MenuDefaults.TonalElevation, shadowElevation: Dp = MenuDefaults.ShadowElevation, border: BorderStroke? = null, contentPadding: PaddingValues = MenuDefaults.DropdownMenuGroupContentPadding, interactionSource: MutableInteractionSource? = null, content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn DropdownMenuGroup(
@@ -136,7 +136,7 @@ pub fn DropdownMenuGroup(
 /// [`MenuDefaults::middle_item_shape`]'s or [`MenuDefaults::trailing_item_shape`]'s by where it is. `on_click` runs
 /// on a click unless not `enabled`; its interactions go to `interaction_source` (one of its own where none).
 ///
-/// Kotlin: `DropdownMenuItem(onClick: () -> Unit, text: @Composable () -> Unit, shape: Shape, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null, trailingContent: @Composable (() -> Unit)? = null, supportingText: @Composable (() -> Unit)? = null, enabled: Boolean = true, colors: MenuItemColors = MenuDefaults.itemColors(), horizontalArrangement: Arrangement.Horizontal = MenuDefaults.DropdownMenuItemHorizontalArrangement, contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null)`
+/// Kotlin: `DropdownMenuItem(onClick: () -> Unit, text: @Kompozable () -> Unit, shape: Shape, modifier: Modifier = Modifier, leadingIcon: @Kompozable (() -> Unit)? = null, trailingContent: @Kompozable (() -> Unit)? = null, supportingText: @Kompozable (() -> Unit)? = null, enabled: Boolean = true, colors: MenuItemColors = MenuDefaults.itemColors(), horizontalArrangement: Arrangement.Horizontal = MenuDefaults.DropdownMenuItemHorizontalArrangement, contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn ShapedDropdownMenuItem(
@@ -183,7 +183,7 @@ pub fn ShapedDropdownMenuItem(
 /// `colors`' selected colors (its container's fading there) and `checked_leading_icon` (coming in across where it
 /// has no `leading_icon`); a checkbox to accessibility. Otherwise as [`ShapedDropdownMenuItem`].
 ///
-/// Kotlin: `CheckableDropdownMenuItem(checked: Boolean, onCheckedChange: (Boolean) -> Unit, text: @Composable () -> Unit, shapes: MenuItemShapes, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null, checkedLeadingIcon: @Composable (() -> Unit)? = null, trailingContent: @Composable (() -> Unit)? = null, supportingText: @Composable (() -> Unit)? = null, enabled: Boolean = true, colors: SelectableMenuItemColors = MenuDefaults.selectableItemColors(), horizontalArrangement: Arrangement.Horizontal = MenuDefaults.DropdownMenuItemHorizontalArrangement, contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null)`
+/// Kotlin: `CheckableDropdownMenuItem(checked: Boolean, onCheckedChange: (Boolean) -> Unit, text: @Kompozable () -> Unit, shapes: MenuItemShapes, modifier: Modifier = Modifier, leadingIcon: @Kompozable (() -> Unit)? = null, checkedLeadingIcon: @Kompozable (() -> Unit)? = null, trailingContent: @Kompozable (() -> Unit)? = null, supportingText: @Kompozable (() -> Unit)? = null, enabled: Boolean = true, colors: SelectableMenuItemColors = MenuDefaults.selectableItemColors(), horizontalArrangement: Arrangement.Horizontal = MenuDefaults.DropdownMenuItemHorizontalArrangement, contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn CheckableDropdownMenuItem(
@@ -225,7 +225,7 @@ pub fn CheckableDropdownMenuItem(
 /// selected shape, `colors`' selected colors and `selected_leading_icon`; a radio button to accessibility.
 /// Otherwise as [`CheckableDropdownMenuItem`].
 ///
-/// Kotlin: `SelectableDropdownMenuItem(selected: Boolean, onClick: () -> Unit, text: @Composable () -> Unit, shapes: MenuItemShapes, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null, selectedLeadingIcon: @Composable (() -> Unit)? = null, trailingContent: @Composable (() -> Unit)? = null, supportingText: @Composable (() -> Unit)? = null, enabled: Boolean = true, colors: SelectableMenuItemColors = MenuDefaults.selectableItemColors(), horizontalArrangement: Arrangement.Horizontal = MenuDefaults.DropdownMenuItemHorizontalArrangement, contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null)`
+/// Kotlin: `SelectableDropdownMenuItem(selected: Boolean, onClick: () -> Unit, text: @Kompozable () -> Unit, shapes: MenuItemShapes, modifier: Modifier = Modifier, leadingIcon: @Kompozable (() -> Unit)? = null, selectedLeadingIcon: @Kompozable (() -> Unit)? = null, trailingContent: @Kompozable (() -> Unit)? = null, supportingText: @Kompozable (() -> Unit)? = null, enabled: Boolean = true, colors: SelectableMenuItemColors = MenuDefaults.selectableItemColors(), horizontalArrangement: Arrangement.Horizontal = MenuDefaults.DropdownMenuItemHorizontalArrangement, contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding, interactionSource: MutableInteractionSource? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn SelectableDropdownMenuItem(

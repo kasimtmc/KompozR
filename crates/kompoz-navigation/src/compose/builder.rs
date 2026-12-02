@@ -1,8 +1,8 @@
 //! Building a NavHost's graph (navigation-compose's `ComposeNavigatorDestinationBuilder`,
 //! `DialogNavigatorDestinationBuilder` and NavGraphBuilder's `composable`, `navigation` and `dialog`): KompozR's
-//! builder of a composable destination is `kompozable` (C++ Kompoz's name), `composable` Compose's (both here, the
-//! same). Rust has no overloads: a route's form is `kompozable(route, …)`, a typed route's `kompozable_of::<T>(…)`, a
-//! route class's `kompozable_class(route, …)` (Kotlin's `composable(route: KClass<T>, …)`); the same of `navigation`
+//! builder of a composable destination is `kompozable` (Compose's `composable`: KompozR's names say Kompoz, in
+//! Kotlin too). Rust has no overloads: a route's form is `kompozable(route, …)`, a typed route's `kompozable_of::<T>(…)`, a
+//! route class's `kompozable_class(route, …)` (Kotlin's `kompozable(route: KClass<T>, …)`); the same of `navigation`
 //! and `dialog`.
 //!
 //! A pop transition left out is the enter (exit) transition given (Kotlin's default `popEnterTransition =
@@ -11,8 +11,8 @@
 
 use super::dialog::{DialogNavigator, DialogNavigatorDestination};
 use super::navigator::{
-    ComposeNavigator, ComposeNavigatorDestination, DestinationEnterTransition, DestinationExitTransition,
-    DestinationSizeTransform, NavTransitions,
+    DestinationEnterTransition, DestinationExitTransition, DestinationSizeTransform, KompozNavigator,
+    KompozNavigatorDestination, NavTransitions,
 };
 use crate::argument::NamedNavArgument;
 use crate::builder::{DestinationBuilder, IntoStartDestination, NavDestinationBuilder, NavGraphBuilder};
@@ -27,11 +27,11 @@ use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
 
 /// The builder of a composable destination (Compose's `ComposeNavigatorDestinationBuilder`): a
-/// [`NavDestinationBuilder`] (it derefs to it: arguments, deep links) of a [`ComposeNavigator`]'s destination with
+/// [`NavDestinationBuilder`] (it derefs to it: arguments, deep links) of a [`KompozNavigator`]'s destination with
 /// its content and transitions.
-pub struct ComposeNavigatorDestinationBuilder {
+pub struct KompozNavigatorDestinationBuilder {
     base: NavDestinationBuilder,
-    compose_navigator: Rc<ComposeNavigator>,
+    compose_navigator: Rc<KompozNavigator>,
     content: Rc<dyn Fn(&AnimatedContentScope, NavBackStackEntry)>,
     /// Kotlin's `enterTransition`.
     pub enter_transition: Option<DestinationEnterTransition>,
@@ -45,13 +45,13 @@ pub struct ComposeNavigatorDestinationBuilder {
     pub size_transform: Option<DestinationSizeTransform>,
 }
 
-impl ComposeNavigatorDestinationBuilder {
+impl KompozNavigatorDestinationBuilder {
     fn make(
         base: NavDestinationBuilder,
-        navigator: Rc<ComposeNavigator>,
+        navigator: Rc<KompozNavigator>,
         content: impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static,
     ) -> Self {
-        ComposeNavigatorDestinationBuilder {
+        KompozNavigatorDestinationBuilder {
             base,
             compose_navigator: navigator,
             content: Rc::new(content),
@@ -63,32 +63,32 @@ impl ComposeNavigatorDestinationBuilder {
         }
     }
 
-    /// A destination of `navigator` with `route` (Kotlin's `ComposeNavigatorDestinationBuilder(navigator, route,
+    /// A destination of `navigator` with `route` (Kotlin's `KompozNavigatorDestinationBuilder(navigator, route,
     /// content)`).
     pub fn new(
-        navigator: Rc<ComposeNavigator>,
+        navigator: Rc<KompozNavigator>,
         route: &str,
         content: impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static,
     ) -> Self {
         let base = NavDestinationBuilder::new(navigator.clone(), Some(route.to_string()));
-        ComposeNavigatorDestinationBuilder::make(base, navigator, content)
+        KompozNavigatorDestinationBuilder::make(base, navigator, content)
     }
 
-    /// A destination of the typed route `route` (Kotlin's `ComposeNavigatorDestinationBuilder(navigator, route:
+    /// A destination of the typed route `route` (Kotlin's `KompozNavigatorDestinationBuilder(navigator, route:
     /// KClass<*>, typeMap, content)`).
     pub fn new_class(
-        navigator: Rc<ComposeNavigator>,
+        navigator: Rc<KompozNavigator>,
         route: RouteClass,
         type_map: TypeMap,
         content: impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static,
     ) -> Self {
         let base = NavDestinationBuilder::new_class(navigator.clone(), Some(route), type_map);
-        ComposeNavigatorDestinationBuilder::make(base, navigator, content)
+        KompozNavigatorDestinationBuilder::make(base, navigator, content)
     }
 
     /// The destination (Kotlin's `build()`: its `instantiateDestination` filled, the transitions set).
-    pub fn build(self) -> ComposeNavigatorDestination {
-        let ComposeNavigatorDestinationBuilder {
+    pub fn build(self) -> KompozNavigatorDestination {
+        let KompozNavigatorDestinationBuilder {
             base,
             compose_navigator,
             content,
@@ -99,7 +99,7 @@ impl ComposeNavigatorDestinationBuilder {
             size_transform,
         } = self;
         let destination =
-            ComposeNavigatorDestination::new(&compose_navigator, move |scope, entry| content(scope, entry));
+            KompozNavigatorDestination::new(&compose_navigator, move |scope, entry| content(scope, entry));
         base.build_with(destination.as_destination());
         let t = destination.transitions();
         *t.enter_transition.borrow_mut() = enter_transition;
@@ -111,20 +111,20 @@ impl ComposeNavigatorDestinationBuilder {
     }
 }
 
-impl Deref for ComposeNavigatorDestinationBuilder {
+impl Deref for KompozNavigatorDestinationBuilder {
     type Target = NavDestinationBuilder;
     fn deref(&self) -> &NavDestinationBuilder {
         &self.base
     }
 }
 
-impl DerefMut for ComposeNavigatorDestinationBuilder {
+impl DerefMut for KompozNavigatorDestinationBuilder {
     fn deref_mut(&mut self) -> &mut NavDestinationBuilder {
         &mut self.base
     }
 }
 
-impl DestinationBuilder for ComposeNavigatorDestinationBuilder {
+impl DestinationBuilder for KompozNavigatorDestinationBuilder {
     fn build_destination(self) -> NavDestination {
         self.build().as_destination()
     }
@@ -206,7 +206,7 @@ impl DestinationBuilder for DialogNavigatorDestinationBuilder {
 
 /// The transitions of a composable builder, the pop ones the enter/exit ones when left out.
 fn set_transitions(
-    b: &mut ComposeNavigatorDestinationBuilder,
+    b: &mut KompozNavigatorDestinationBuilder,
     enter_transition: Option<DestinationEnterTransition>,
     exit_transition: Option<DestinationExitTransition>,
     pop_enter_transition: Option<DestinationEnterTransition>,
@@ -220,7 +220,7 @@ fn set_transitions(
     b.size_transform = size_transform;
 }
 
-/// The same of a nested graph, if it is a NavHost's (Kotlin's `if (this is ComposeNavGraph)`).
+/// The same of a nested graph, if it is a NavHost's (Kotlin's `if (this is KompozNavGraph)`).
 fn set_graph_transitions(
     graph: &NavDestination,
     enter_transition: Option<DestinationEnterTransition>,
@@ -229,7 +229,7 @@ fn set_graph_transitions(
     pop_exit_transition: Option<DestinationExitTransition>,
     size_transform: Option<DestinationSizeTransform>,
 ) {
-    if graph.extra::<super::navigator::ComposeNavGraphData>().is_none() {
+    if graph.extra::<super::navigator::KompozNavGraphData>().is_none() {
         return;
     }
     let t: Rc<NavTransitions> = NavTransitions::of(graph).expect("a NavHost's graph");
@@ -243,39 +243,12 @@ fn set_graph_transitions(
 #[named]
 impl NavGraphBuilder {
     /// Adds a composable destination of `route` showing `content` (Compose's `composable(route, …) { entry -> … }`;
-    /// KompozR's name, Compose's is [`composable`](Self::composable)): its arguments, deep links and transitions
+    /// KompozR's name): its arguments, deep links and transitions
     /// (none: its graph's, then the NavHost's).
     ///
-    /// Kotlin: `kompozable(route: String, arguments: List<NamedNavArgument> = emptyList(), deepLinks: List<NavDeepLink> = emptyList(), enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null, exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null, popEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = enterTransition, popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = exitTransition, sizeTransform: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> SizeTransform?)? = null, content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit)`
+    /// Kotlin: `kompozable(route: String, arguments: List<NamedNavArgument> = emptyList(), deepLinks: List<NavDeepLink> = emptyList(), enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null, exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null, popEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = enterTransition, popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = exitTransition, sizeTransform: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> SizeTransform?)? = null, content: @Kompozable AnimatedContentScope.(NavBackStackEntry) -> Unit)`
     #[allow(clippy::too_many_arguments)]
     pub fn kompozable(
-        &mut self,
-        route: &str,
-        #[default(Vec::new())] arguments: Vec<NamedNavArgument>,
-        #[default(Vec::new())] deep_links: Vec<NavDeepLink>,
-        #[default(None)] enter_transition: Option<DestinationEnterTransition>,
-        #[default(None)] exit_transition: Option<DestinationExitTransition>,
-        #[default(None)] pop_enter_transition: Option<DestinationEnterTransition>,
-        #[default(None)] pop_exit_transition: Option<DestinationExitTransition>,
-        #[default(None)] size_transform: Option<DestinationSizeTransform>,
-        content: impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static,
-    ) {
-        self.kompozable_impl_route(
-            route,
-            arguments,
-            deep_links,
-            [enter_transition, pop_enter_transition],
-            [exit_transition, pop_exit_transition],
-            size_transform,
-            Rc::new(content),
-        );
-    }
-
-    /// Compose's name of [`kompozable`](Self::kompozable).
-    ///
-    /// Kotlin: `composable(route: String, arguments: List<NamedNavArgument> = emptyList(), deepLinks: List<NavDeepLink> = emptyList(), enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null, exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null, popEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = enterTransition, popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = exitTransition, sizeTransform: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> SizeTransform?)? = null, content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit)`
-    #[allow(clippy::too_many_arguments)]
-    pub fn composable(
         &mut self,
         route: &str,
         #[default(Vec::new())] arguments: Vec<NamedNavArgument>,
@@ -301,35 +274,9 @@ impl NavGraphBuilder {
     /// Adds a composable destination of the typed route `T` (Compose's `composable<T> { entry -> … }`; KompozR's
     /// name): its arguments `T`'s fields (of the types `type_map` adds), its deep links and transitions.
     ///
-    /// Kotlin: `kompozable<T>(typeMap: Map<KType, NavType<*>> = emptyMap(), deepLinks: List<NavDeepLink> = emptyList(), enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null, exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null, popEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = enterTransition, popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = exitTransition, sizeTransform: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> SizeTransform?)? = null, content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit)`
+    /// Kotlin: `kompozable<T>(typeMap: Map<KType, NavType<*>> = emptyMap(), deepLinks: List<NavDeepLink> = emptyList(), enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null, exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null, popEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = enterTransition, popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = exitTransition, sizeTransform: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> SizeTransform?)? = null, content: @Kompozable AnimatedContentScope.(NavBackStackEntry) -> Unit)`
     #[allow(clippy::too_many_arguments)]
     pub fn kompozable_of<T: Route>(
-        &mut self,
-        #[default(TypeMap::default())] type_map: TypeMap,
-        #[default(Vec::new())] deep_links: Vec<NavDeepLink>,
-        #[default(None)] enter_transition: Option<DestinationEnterTransition>,
-        #[default(None)] exit_transition: Option<DestinationExitTransition>,
-        #[default(None)] pop_enter_transition: Option<DestinationEnterTransition>,
-        #[default(None)] pop_exit_transition: Option<DestinationExitTransition>,
-        #[default(None)] size_transform: Option<DestinationSizeTransform>,
-        content: impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static,
-    ) {
-        self.kompozable_impl_class(
-            RouteClass::of::<T>(),
-            type_map,
-            deep_links,
-            [enter_transition, pop_enter_transition],
-            [exit_transition, pop_exit_transition],
-            size_transform,
-            Rc::new(content),
-        );
-    }
-
-    /// Compose's name of [`kompozable_of`](Self::kompozable_of).
-    ///
-    /// Kotlin: `composable<T>(typeMap: Map<KType, NavType<*>> = emptyMap(), deepLinks: List<NavDeepLink> = emptyList(), enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null, exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null, popEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = enterTransition, popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = exitTransition, sizeTransform: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> SizeTransform?)? = null, content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit)`
-    #[allow(clippy::too_many_arguments)]
-    pub fn composable_of<T: Route>(
         &mut self,
         #[default(TypeMap::default())] type_map: TypeMap,
         #[default(Vec::new())] deep_links: Vec<NavDeepLink>,
@@ -354,36 +301,9 @@ impl NavGraphBuilder {
     /// Adds a composable destination of the route class `route` (Compose's `composable(route: KClass<T>, …)`;
     /// KompozR's name).
     ///
-    /// Kotlin: `kompozable(route: KClass<T>, typeMap: Map<KType, NavType<*>> = emptyMap(), deepLinks: List<NavDeepLink> = emptyList(), enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null, exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null, popEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = enterTransition, popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = exitTransition, sizeTransform: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> SizeTransform?)? = null, content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit)`
+    /// Kotlin: `kompozable(route: KClass<T>, typeMap: Map<KType, NavType<*>> = emptyMap(), deepLinks: List<NavDeepLink> = emptyList(), enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null, exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null, popEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = enterTransition, popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = exitTransition, sizeTransform: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> SizeTransform?)? = null, content: @Kompozable AnimatedContentScope.(NavBackStackEntry) -> Unit)`
     #[allow(clippy::too_many_arguments)]
     pub fn kompozable_class(
-        &mut self,
-        route: RouteClass,
-        #[default(TypeMap::default())] type_map: TypeMap,
-        #[default(Vec::new())] deep_links: Vec<NavDeepLink>,
-        #[default(None)] enter_transition: Option<DestinationEnterTransition>,
-        #[default(None)] exit_transition: Option<DestinationExitTransition>,
-        #[default(None)] pop_enter_transition: Option<DestinationEnterTransition>,
-        #[default(None)] pop_exit_transition: Option<DestinationExitTransition>,
-        #[default(None)] size_transform: Option<DestinationSizeTransform>,
-        content: impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static,
-    ) {
-        self.kompozable_impl_class(
-            route,
-            type_map,
-            deep_links,
-            [enter_transition, pop_enter_transition],
-            [exit_transition, pop_exit_transition],
-            size_transform,
-            Rc::new(content),
-        );
-    }
-
-    /// Compose's name of [`kompozable_class`](Self::kompozable_class).
-    ///
-    /// Kotlin: `composable(route: KClass<T>, typeMap: Map<KType, NavType<*>> = emptyMap(), deepLinks: List<NavDeepLink> = emptyList(), enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null, exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null, popEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = enterTransition, popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = exitTransition, sizeTransform: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> SizeTransform?)? = null, content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit)`
-    #[allow(clippy::too_many_arguments)]
-    pub fn composable_class(
         &mut self,
         route: RouteClass,
         #[default(TypeMap::default())] type_map: TypeMap,
@@ -507,7 +427,7 @@ impl NavGraphBuilder {
     /// Adds a dialog destination of `route` showing `content` in a `Dialog` of `dialog_properties` (Compose's
     /// `dialog(route) { entry -> … }`).
     ///
-    /// Kotlin: `dialog(route: String, arguments: List<NamedNavArgument> = emptyList(), deepLinks: List<NavDeepLink> = emptyList(), dialogProperties: DialogProperties = DialogProperties(), content: @Composable (NavBackStackEntry) -> Unit)`
+    /// Kotlin: `dialog(route: String, arguments: List<NamedNavArgument> = emptyList(), deepLinks: List<NavDeepLink> = emptyList(), dialogProperties: DialogProperties = DialogProperties(), content: @Kompozable (NavBackStackEntry) -> Unit)`
     pub fn dialog(
         &mut self,
         route: &str,
@@ -529,7 +449,7 @@ impl NavGraphBuilder {
 
     /// Adds a dialog destination of the typed route `T` (Compose's `dialog<T> { entry -> … }`).
     ///
-    /// Kotlin: `dialog<T>(typeMap: Map<KType, NavType<*>> = emptyMap(), deepLinks: List<NavDeepLink> = emptyList(), dialogProperties: DialogProperties = DialogProperties(), content: @Composable (NavBackStackEntry) -> Unit)`
+    /// Kotlin: `dialog<T>(typeMap: Map<KType, NavType<*>> = emptyMap(), deepLinks: List<NavDeepLink> = emptyList(), dialogProperties: DialogProperties = DialogProperties(), content: @Kompozable (NavBackStackEntry) -> Unit)`
     pub fn dialog_of<T: Route>(
         &mut self,
         #[default(TypeMap::default())] type_map: TypeMap,
@@ -542,7 +462,7 @@ impl NavGraphBuilder {
 
     /// Adds a dialog destination of the route class `route` (Compose's `dialog(route: KClass<T>, …)`).
     ///
-    /// Kotlin: `dialog(route: KClass<T>, typeMap: Map<KType, NavType<*>> = emptyMap(), deepLinks: List<NavDeepLink> = emptyList(), dialogProperties: DialogProperties = DialogProperties(), content: @Composable (NavBackStackEntry) -> Unit)`
+    /// Kotlin: `dialog(route: KClass<T>, typeMap: Map<KType, NavType<*>> = emptyMap(), deepLinks: List<NavDeepLink> = emptyList(), dialogProperties: DialogProperties = DialogProperties(), content: @Kompozable (NavBackStackEntry) -> Unit)`
     pub fn dialog_class(
         &mut self,
         route: RouteClass,
@@ -610,8 +530,8 @@ impl NavGraphBuilder {
         size_transform: Option<DestinationSizeTransform>,
         content: Content,
     ) {
-        let navigator = self.provider().get_navigator_of::<ComposeNavigator>();
-        let mut b = ComposeNavigatorDestinationBuilder::new(navigator, route, move |s, e| content(s, e));
+        let navigator = self.provider().get_navigator_of::<KompozNavigator>();
+        let mut b = KompozNavigatorDestinationBuilder::new(navigator, route, move |s, e| content(s, e));
         for a in arguments {
             b.argument_value(&a.name(), a.argument());
         }
@@ -633,9 +553,8 @@ impl NavGraphBuilder {
         size_transform: Option<DestinationSizeTransform>,
         content: Content,
     ) {
-        let navigator = self.provider().get_navigator_of::<ComposeNavigator>();
-        let mut b =
-            ComposeNavigatorDestinationBuilder::new_class(navigator, route, type_map, move |s, e| content(s, e));
+        let navigator = self.provider().get_navigator_of::<KompozNavigator>();
+        let mut b = KompozNavigatorDestinationBuilder::new_class(navigator, route, type_map, move |s, e| content(s, e));
         for d in deep_links {
             b.deep_link_value(d);
         }

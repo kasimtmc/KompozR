@@ -3,9 +3,9 @@
 pub fn EveryTransition(shown: bool) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    ::kompoz::runtime::key(&(18u32, 5u32), || {
+    ::kompoz::runtime::key(&(16u32, 5u32), || {
         Column(|| {
-            ::kompoz::runtime::key(&(19u32, 9u32), || {
+            ::kompoz::runtime::key(&(17u32, 9u32), || {
                 ColumnAnimatedVisibility(
                     visible = shown,
                     enter = slide_in(
@@ -18,13 +18,13 @@ pub fn EveryTransition(shown: bool) {
                     ) + fade_out(target_alpha = 0.1_f32),
                     content = |this| {
                         let _ = &this;
-                        ::kompoz::runtime::key(&(24u32, 13u32), || {
+                        ::kompoz::runtime::key(&(22u32, 13u32), || {
                             Box(modifier = Modifier.size_wh(100.dp(), 50.dp()).test_tag("kayan"))
                         });
                     },
                 )
             });
-            ::kompoz::runtime::key(&(26u32, 9u32), || {
+            ::kompoz::runtime::key(&(24u32, 9u32), || {
                 ColumnAnimatedVisibility(
                     visible = shown,
                     modifier = Modifier.test_tag("büyüyen"),
@@ -41,11 +41,11 @@ pub fn EveryTransition(shown: bool) {
                     ),
                     content = |this| {
                         let _ = &this;
-                        ::kompoz::runtime::key(&(32u32, 13u32), || Box(modifier = Modifier.size_wh(100.dp(), 50.dp())));
+                        ::kompoz::runtime::key(&(30u32, 13u32), || Box(modifier = Modifier.size_wh(100.dp(), 50.dp())));
                     },
                 )
             });
-            ::kompoz::runtime::key(&(34u32, 9u32), || {
+            ::kompoz::runtime::key(&(32u32, 9u32), || {
                 ColumnAnimatedVisibility(
                     visible = shown,
                     enter = scale_in(initial_scale = 0.5_f32, transform_origin = TransformOrigin(0_f32, 0_f32))
@@ -66,7 +66,7 @@ pub fn EveryTransition(shown: bool) {
                                 if it == EnterExitState::Visible { 1_f32 } else { 0_f32 }
                             },
                         );
-                        ::kompoz::runtime::key(&(43u32, 13u32), || {
+                        ::kompoz::runtime::key(&(41u32, 13u32), || {
                             Box(modifier = Modifier
                                 .size(20.dp())
                                 .graphics_layer_block({
@@ -88,10 +88,10 @@ pub fn EveryTransition(shown: bool) {
 pub fn OfATransition(step: i32) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    let transition = ::kompoz::runtime::key(&(50u32, 22u32), || {
+    let transition = ::kompoz::runtime::key(&(48u32, 22u32), || {
         update_transition(step, label = ::core::option::Option::Some(::std::string::String::from("adım")))
     });
-    ::kompoz::runtime::key(&(51u32, 5u32), || {
+    ::kompoz::runtime::key(&(49u32, 5u32), || {
         Column(|| {
             transition.AnimatedVisibility(
                 visible = |it| {
@@ -103,7 +103,7 @@ pub fn OfATransition(step: i32) {
                 exit = fade_out(animation_spec = ::std::sync::Arc::new(tween(duration_millis = 200))),
                 content = |this| {
                     let _ = &this;
-                    ::kompoz::runtime::key(&(53u32, 13u32), || Box(modifier = Modifier.size(20.dp())));
+                    ::kompoz::runtime::key(&(51u32, 13u32), || Box(modifier = Modifier.size(20.dp())));
                 },
             );
             transition.AnimatedContent(
@@ -114,7 +114,7 @@ pub fn OfATransition(step: i32) {
                 },
                 content = |this, s| {
                     let _ = &this;
-                    ::kompoz::runtime::key(&(56u32, 13u32), || Text(::kompoz::runtime::kt::template!("adım ", s)));
+                    ::kompoz::runtime::key(&(54u32, 13u32), || Text(::kompoz::runtime::kt::template!("adım ", s)));
                 },
             );
             transition.Crossfade(
@@ -128,7 +128,7 @@ pub fn OfATransition(step: i32) {
                     __kz_f1
                 }),
                 content = |s| {
-                    ::kompoz::runtime::key(&(58u32, 90u32), || Text(::kompoz::runtime::kt::template!("geçiş ", s)));
+                    ::kompoz::runtime::key(&(56u32, 90u32), || Text(::kompoz::runtime::kt::template!("geçiş ", s)));
                 },
             );
         })
@@ -139,7 +139,7 @@ pub fn OfATransition(step: i32) {
 pub fn Sliding(state: SeekableTransitionState<i32>) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    let transition = ::kompoz::runtime::key(&(64u32, 22u32), || {
+    let transition = ::kompoz::runtime::key(&(62u32, 22u32), || {
         remember_transition(state.clone(), label = ::core::option::Option::Some(::std::string::String::from("sayfa")))
     });
     transition.AnimatedContent(
@@ -166,7 +166,7 @@ pub fn Sliding(state: SeekableTransitionState<i32>) {
         content_alignment = Alignment::Center,
         content = |this, page| {
             let _ = &this;
-            ::kompoz::runtime::key(&(77u32, 9u32), || {
+            ::kompoz::runtime::key(&(75u32, 9u32), || {
                 Box(modifier =
                     Modifier.size_wh(100.dp(), 40.dp()).test_tag(::kompoz::runtime::kt::template!("parça ", page)))
             });
@@ -178,8 +178,8 @@ pub fn Sliding(state: SeekableTransitionState<i32>) {
 pub fn Deferred(visible: DeferredTransitionState<bool>, page: DeferredTransitionState<i32>, drag: i32) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    let shown = ::kompoz::runtime::key(&(83u32, 17u32), || remember_deferred_transition(visible.clone()));
-    let transform = ::kompoz::runtime::key(&(84u32, 21u32), || remember(|| MutableTransform()));
+    let shown = ::kompoz::runtime::key(&(81u32, 17u32), || remember_deferred_transition(visible.clone()));
+    let transform = ::kompoz::runtime::key(&(82u32, 21u32), || remember(|| MutableTransform()));
     transform.update({
         let drag = ::kompoz::runtime::__private::capture(&drag);
         move |this, full_size| {
@@ -188,7 +188,7 @@ pub fn Deferred(visible: DeferredTransitionState<bool>, page: DeferredTransition
             this.set_alpha(1_f32 - (drag as f32) / 200_f32);
         }
     });
-    ::kompoz::runtime::key(&(86u32, 5u32), || {
+    ::kompoz::runtime::key(&(84u32, 5u32), || {
         Column(|| {
             shown.DeferredAnimatedVisibility(
                 visible = |it| {
@@ -202,12 +202,12 @@ pub fn Deferred(visible: DeferredTransitionState<bool>, page: DeferredTransition
                 mutable_transform = ::core::option::Option::Some(transform.clone()),
                 content = |this| {
                     let _ = &this;
-                    ::kompoz::runtime::key(&(88u32, 13u32), || {
+                    ::kompoz::runtime::key(&(86u32, 13u32), || {
                         Box(modifier = Modifier.size_wh(100.dp(), 40.dp()).test_tag("sürüklenen"))
                     });
                 },
             );
-            let pages = ::kompoz::runtime::key(&(90u32, 21u32), || remember_deferred_transition(page.clone()));
+            let pages = ::kompoz::runtime::key(&(88u32, 21u32), || remember_deferred_transition(page.clone()));
             pages.DeferredAnimatedContent(
                 transition_spec = |this: &AnimatedContentTransitionScope<_>| {
                     let _ = &this;
@@ -235,7 +235,7 @@ pub fn Deferred(visible: DeferredTransitionState<bool>, page: DeferredTransition
                 },
                 content = |this, n| {
                     let _ = &this;
-                    ::kompoz::runtime::key(&(100u32, 13u32), || {
+                    ::kompoz::runtime::key(&(98u32, 13u32), || {
                         Box(modifier =
                             Modifier.size_wh(100.dp(), 40.dp()).test_tag(::kompoz::runtime::kt::template!("sayfa ", n)))
                     });
@@ -249,7 +249,7 @@ pub fn Deferred(visible: DeferredTransitionState<bool>, page: DeferredTransition
 pub fn Pane(scope: AnimatedVisibilityScope, page: i32) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    ::kompoz::runtime::key(&(107u32, 5u32), || {
+    ::kompoz::runtime::key(&(105u32, 5u32), || {
         Box(modifier = ::kompoz::runtime::kt::with(scope.clone(), |this: &mut _| {
             this.animate_enter_exit(Modifier, enter = slide_in_horizontally(initial_offset_x = |it| it))
         })
@@ -262,7 +262,7 @@ pub fn Pane(scope: AnimatedVisibilityScope, page: i32) {
 pub fn Panes(page: i32) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    ::kompoz::runtime::key(&(113u32, 5u32), || {
+    ::kompoz::runtime::key(&(111u32, 5u32), || {
         AnimatedContent(
             target_state = page,
             content_key = ::core::option::Option::Some({
@@ -274,7 +274,7 @@ pub fn Panes(page: i32) {
                 __kz_f2
             }),
             content = |this, p: i32| {
-                ::kompoz::runtime::key(&(114u32, 9u32), || Pane(::core::convert::Into::into(this.clone()), p));
+                ::kompoz::runtime::key(&(112u32, 9u32), || Pane(::core::convert::Into::into(this.clone()), p));
             },
         )
     });

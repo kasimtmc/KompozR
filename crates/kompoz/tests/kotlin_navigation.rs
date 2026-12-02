@@ -19,7 +19,7 @@ use kompoz::test::KompozTestRule;
 
 kompoz! {
     // (the C++'s: a Scaffold's bottom bar)
-    @Composable
+    @Kompozable
     fun BarSwitchingTabs() {
         var tab by remember { mutableStateOf(0) }
         Scaffold(Modifier.fillMaxSize(), bottomBar = {
@@ -30,7 +30,7 @@ kompoz! {
         }) { padding -> Text(if (tab == 0) "sayfa 1" else "sayfa 2", Modifier.padding(padding)) }
     }
 
-    @Composable
+    @Kompozable
     fun BarItems() {
         var tab by remember { mutableStateOf(0) }
         NavigationBar {
@@ -39,7 +39,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun ShortBarOverTheSystemBar() {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             ShortNavigationBar(Modifier.testTag("çubuk")) {
@@ -49,7 +49,7 @@ kompoz! {
     }
 
     // (Compose's items take their icon position: at the start with the Centered arrangement, as M15's sample)
-    @Composable
+    @Kompozable
     fun RippledShortBar(centered: Boolean) {
         val position = if (centered) NavigationItemIconPosition.Start else NavigationItemIconPosition.Top
         ShortNavigationBar(arrangement = if (centered) ShortNavigationBarArrangement.Centered else ShortNavigationBarArrangement.EqualWeight) {
@@ -58,7 +58,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun SharedShortBar(arrangement: ShortNavigationBarArrangement = ShortNavigationBarDefaults.arrangement) {
         var selected by remember { mutableStateOf(0) }
         val position =
@@ -80,7 +80,7 @@ kompoz! {
 
     // (WP1b: group) the C++'s ButtonGroup half too: a held button squeezing its neighbour (the C++ composed the
     // group's content as written; 1.6 removed that overload: custom items)
-    @Composable
+    @Kompozable
     fun MeasuredTwice() {
         var squeezed by remember { mutableStateOf(0) }
         var item by remember { mutableStateOf(0) }
@@ -298,7 +298,7 @@ fn navigation_bar_item_with_badge() {
 // NavigationRailSamples from kt/navigation_rail.kt.
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun RailAsCompose14() {
         var tab by remember { mutableIntStateOf(0) }
         NavigationRail(Modifier.testTag("ray"), header = { Box(Modifier.size(40.dp).testTag("baş")) }) {
@@ -317,7 +317,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun WindowSizeRail() {
         val window = LocalWindowInfo.current.containerSize
         if (window.width >= 600) {
@@ -333,7 +333,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun RailItemOptions() {
         var clicks by remember { mutableIntStateOf(0) }
         val own = remember { MutableInteractionSource() }
@@ -363,7 +363,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun WideRailWidens() {
         var selected by remember { mutableIntStateOf(0) }
         val state = rememberWideNavigationRailState()
@@ -390,7 +390,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun ModalWideRail() {
         var picked by remember { mutableIntStateOf(0) }
         var hide by remember { mutableStateOf(false) }
@@ -417,7 +417,7 @@ kompoz! {
     }
 
     // (navigation_items_animate_composing_nothing_around_them: the three components a tab change composes once)
-    @Composable
+    @Kompozable
     fun ThreeNavigations(onCompose: () -> Unit) {
         onCompose()
         var tab by remember { mutableIntStateOf(0) }

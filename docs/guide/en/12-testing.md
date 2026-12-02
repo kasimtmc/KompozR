@@ -9,18 +9,17 @@ kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.1.0", features
 
 (The same source as the app's `[dependencies]` one: KompozR's repository at its tag, or a path to a checkout.)
 
-The UI and its test can be written in either syntax. In Kotlin's, the test is Compose's — `createComposeRule()`, `setContent { … }`, `onNodeWithText(…)` —; the Rust module reading the file brings `kompoz::test::create_compose_rule` into scope, as Kotlin's imports aren't translated (part 14):
+The UI and its test can be written in either syntax. In Kotlin's, the test is Compose's — `createKompozRule()`, `setContent { … }`, `onNodeWithText(…)` —; the Rust module reading the file brings `kompoz::test::create_kompoz_rule` into scope, as Kotlin's imports aren't translated (part 14):
 
 <!-- example: kt/testing/likes.kt -->
 ```kotlin
 package guide.testing
 
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.test.*
 
-@Composable
+@Kompozable
 fun Likes() {
     var likes by remember { mutableStateOf(0) }
     Button(onClick = { likes++ }) { Text("Likes: $likes") }
@@ -28,7 +27,7 @@ fun Likes() {
 
 // A headless test, as Compose writes one: compose, find nodes by what they show, act on them, check what changed.
 fun likesAreCounted() {
-    val rule = createComposeRule()
+    val rule = createKompozRule()
     rule.setContent { Likes() }
     rule.onNodeWithText("Likes: 0").assertExists()
     rule.onNodeWithText("Likes: 0").performClick()

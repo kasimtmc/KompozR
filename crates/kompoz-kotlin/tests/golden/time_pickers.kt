@@ -1,10 +1,10 @@
 // Time pickers as Compose writes them (WP6): an object's member imported by name and read by it
 // (`import …TimePickerDialogDefaults.MinHeightForTimePicker`, as TimePickerSamples does; a companion's member under
 // another name), a state's properties and extension properties (`state.hour`, `state.isPm`), its properties set.
-import androidx.compose.material3.TimePickerDialogDefaults.MinHeightForTimePicker
-import androidx.compose.material3.TimePickerSelectionMode.Companion.Minute as MinuteMode
+import plyg.kompozr.material3.TimePickerDialogDefaults.MinHeightForTimePicker
+import plyg.kompozr.material3.TimePickerSelectionMode.Companion.Minute as MinuteMode
 
-@Composable
+@Kompozable
 fun TimePickers(height: Dp) {
     val state = rememberTimePickerState(initialHour = 9, is24Hour = true)
     Column {

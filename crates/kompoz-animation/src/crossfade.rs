@@ -22,7 +22,7 @@ fn default_crossfade_spec() -> Arc<dyn FiniteAnimationSpec<f32>> {
 /// fades out as the new fades in along `animation_spec` (a tween of 300 ms by default); `label` names its
 /// transition for tools.
 ///
-/// Kotlin: `Crossfade(targetState: T, modifier: Modifier = Modifier, animationSpec: FiniteAnimationSpec<Float> = tween(), label: String = "Crossfade", content: @Composable (T) -> Unit)`
+/// Kotlin: `Crossfade(targetState: T, modifier: Modifier = Modifier, animationSpec: FiniteAnimationSpec<Float> = tween(), label: String = "Crossfade", content: @Kompozable (T) -> Unit)`
 #[kompozable]
 pub fn Crossfade<T: AnimationValue>(
     target_state: T,
@@ -41,7 +41,7 @@ impl<S: AnimationValue> Transition<S> {
     /// `Transition<T>.Crossfade`): each content's alpha animates along it; `content_key` tells contents apart (by
     /// default the states). Composable.
     ///
-    /// Kotlin: `Crossfade(modifier: Modifier = Modifier, animationSpec: FiniteAnimationSpec<Float> = tween(), contentKey: (targetState: T) -> Any? = { it }, content: @Composable (targetState: T) -> Unit)`
+    /// Kotlin: `Crossfade(modifier: Modifier = Modifier, animationSpec: FiniteAnimationSpec<Float> = tween(), contentKey: (targetState: T) -> Any? = { it }, content: @Kompozable (targetState: T) -> Unit)`
     #[track_caller]
     pub fn Crossfade(
         &self,

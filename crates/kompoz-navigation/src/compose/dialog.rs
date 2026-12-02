@@ -108,7 +108,7 @@ pub struct DialogNavigatorDestination(NavDestination);
 impl DialogNavigatorDestination {
     /// A dialog destination of `navigator` (Kotlin's `Destination(navigator, dialogProperties, content)`).
     ///
-    /// Kotlin: `DialogNavigator.Destination(navigator: DialogNavigator, dialogProperties: DialogProperties = DialogProperties(), content: @Composable (NavBackStackEntry) -> Unit)`
+    /// Kotlin: `DialogNavigator.Destination(navigator: DialogNavigator, dialogProperties: DialogProperties = DialogProperties(), content: @Kompozable (NavBackStackEntry) -> Unit)`
     pub fn new(
         navigator: &DialogNavigator,
         dialog_properties: DialogProperties,

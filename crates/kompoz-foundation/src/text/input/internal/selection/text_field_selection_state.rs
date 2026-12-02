@@ -1446,7 +1446,7 @@ impl TextDragObserver for TextFieldTextDragObserver {
                 self.selection_adjustment_mode.get()
             };
         } else {
-            // (ComposeFoundationFlags.isConcurrentTextFieldSelectionFixEnabled, on)
+            // (KompozFoundationFlags.isConcurrentTextFieldSelectionFixEnabled, on)
             let text_length = s.text_layout_state.layout_result().map_or(0, |l| l.layout_input.text.text().len());
             start_offset = match begin {
                 Some(b) if b <= text_length => b,

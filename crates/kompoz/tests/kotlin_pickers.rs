@@ -23,7 +23,7 @@ const DAY: i64 = 86_400_000;
 const AUG_1_2026: i64 = 20_666 * DAY;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun DatePicking(month: Long) {
         val state = rememberDatePickerState(initialDisplayedMonthMillis = month)
         Column {
@@ -32,7 +32,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun DateTyping(month: Long) {
         val state = rememberDatePickerState(initialDisplayedMonthMillis = month, yearRange = 2000..2030, initialDisplayMode = DisplayMode.Input)
         Column {
@@ -41,7 +41,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun DateDialog(start: Long) {
         var open by remember { mutableStateOf(true) }
         var confirmed by remember { mutableStateOf<Long?>(null) }
@@ -58,7 +58,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun RangeTyping(month: Long) {
         val state = rememberDateRangePickerState(initialDisplayedMonthMillis = month, initialDisplayMode = DisplayMode.Input)
         Column {
@@ -67,7 +67,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun RangePicking(month: Long) {
         val state = rememberDateRangePickerState(initialDisplayedMonthMillis = month)
         Column {
@@ -254,7 +254,7 @@ fn date_picker_samples() {
 // and material3's TimePickerSamples from kt/time_picker.kt, its ScrollFieldSamples from kt/scroll_field.kt.
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun DialPicking() {
         val state = rememberTimePickerState(9, 30, is24Hour = true)
         Column {
@@ -263,12 +263,12 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun LandscapePicker() {
         TimePicker(rememberTimePickerState(9, 30, false))
     }
 
-    @Composable
+    @Kompozable
     fun TwelveHourPicker() {
         val state = rememberTimePickerState(initialHour = 21, initialMinute = 5, is24Hour = false)
         Column {
@@ -277,7 +277,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun TimeTyping() {
         val state = rememberTimePickerState(9, 30, true)
         Column {
@@ -286,7 +286,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun TimeDialog() {
         var open by remember { mutableStateOf(true) }
         var confirmed by remember { mutableStateOf("none") }

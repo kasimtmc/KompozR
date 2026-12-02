@@ -404,12 +404,7 @@ kompoz-runtime/subcomposition kompozable Column rr crates/kompoz-runtime/tests/c
 * super ComponentActivity - ActivityOwners
 * super ComponentRectPositionProvider - PopupPositionProvider
 * super ComposeLifecycleOwner - LifecycleOwner
-* super ComposeNavGraphNavigator - Navigator
 * super ComposeNavigationEventDispatcherOwner - NavigationEventDispatcherOwner
-* super ComposeNavigator - Navigator
-* super ComposeNavigatorDestination - NavDestination
-* super ComposeNavigatorDestinationBuilder - DestinationBuilder
-* super ComposeNavigatorDestinationBuilder - NavDestinationBuilder
 * super CompositionLocalConsumerModifierNode - KtClassOf
 * super ComputeScaleFactor - KtClassOf
 * fn Constraints dddd crates/kompoz-graphics/src/constraints.rs
@@ -1149,6 +1144,11 @@ kompoz-foundation/pager kompozable Keyed r crates/kompoz-foundation/tests/pager.
 kompoz-foundation/lazy kompozable KeyedItem r crates/kompoz-foundation/tests/lazy.rs
 * super KeylineSnapPositionCalculator - SnapPositionCalculator
 kompoz-runtime/macros kompozable KeywordNamed rr crates/kompoz-runtime/tests/macros.rs
+* super KompozNavGraphNavigator - Navigator
+* super KompozNavigator - Navigator
+* super KompozNavigatorDestination - NavDestination
+* super KompozNavigatorDestinationBuilder - DestinationBuilder
+* super KompozNavigatorDestinationBuilder - NavDestinationBuilder
 * kompozable KompozitionLocalProvider rr crates/kompoz-runtime/src/local.rs
 * kompozable KompozitionLocalProviderContext rr crates/kompoz-runtime/src/local.rs
 * kompozable KotStep drdr crates/kompoz-kotstep/src/lib.rs
@@ -3050,9 +3050,6 @@ kompoz-runtime/macros method cell rd crates/kompoz-runtime/tests/macros.rs Grid
 * method colors_with_headline_color ddddddddd crates/kompoz-material3/src/list_item_defaults.rs ListItemDefaults
 * method combined_clickable ddddddddr crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
 * method combined_clickable_indication rrdddddddr crates/kompoz-foundation/src/clickable.rs Modifier as ClickableModifiers
-* method composable rdddddddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
-* method composable_class rdddddddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
-* method composable_of dddddddr crates/kompoz-navigation/src/compose/builder.rs NavGraphBuilder
 * method connected_leading_button_shapes ddd crates/kompoz-material3/src/button_group.rs ButtonGroupDefaults
 * method connected_middle_button_shapes ddd crates/kompoz-material3/src/button_group.rs ButtonGroupDefaults
 * method connected_trailing_button_shapes ddd crates/kompoz-material3/src/button_group.rs ButtonGroupDefaults

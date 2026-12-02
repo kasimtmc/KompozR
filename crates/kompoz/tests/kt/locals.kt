@@ -3,23 +3,21 @@
 // the computation, where the local is read — and a computed default reading the density there.
 package com.example.locals
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.platform.*
-import androidx.compose.ui.unit.*
+import plyg.kompozr.animation.*
+import plyg.kompozr.graphics.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
 val LocalTint = compositionLocalOf { Color.Black }
 
 val LocalHairline = compositionLocalWithComputedDefaultOf { with(LocalDensity.currentValue) { 10.dp.toPx() } }
 
-@Composable
+@Kompozable
 fun TintReader(read: (Color) -> Unit) {
     read(LocalTint.current)
 }
 
-@Composable
+@Kompozable
 fun Tinted(on: Boolean, tick: Int, composed: (Int) -> Unit, read: (Color) -> Unit) {
     composed(tick)
     val color = animateColorAsState(if (on) Color.White else Color.Black, tween(160, easing = LinearEasing))
@@ -28,7 +26,7 @@ fun Tinted(on: Boolean, tick: Int, composed: (Int) -> Unit, read: (Color) -> Uni
     }
 }
 
-@Composable
+@Kompozable
 fun Hairlines(seen: (Float) -> Unit) {
     seen(LocalHairline.current)
     CompositionLocalProvider(LocalDensity provides Density(2f)) {

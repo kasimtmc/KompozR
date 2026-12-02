@@ -48,7 +48,7 @@ fn frames(rule: &KompozTestRule, n: usize) -> RecordingCanvas {
 // ---- kompozable_tests.cpp 2466-2470 -----------------------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Photo(open: Boolean) {
         SharedTransitionLayout(modifier = Modifier.fillMaxWidth()) {
             AnimatedContent(targetState = open, label = "photo") { o ->
@@ -82,7 +82,7 @@ fn a_shared_element_as_compose_writes_it() {
 kompoz! {
     // (SharedElementInAnimatedContentSample's shape: bounds shared between a thumbnail and a details screen, their
     // contents remeasured to the bounds; an element inside the details' with a placeholder of the animated size)
-    @Composable
+    @Kompozable
     fun Thumbnail(showThumbnail: Boolean) {
         SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(showThumbnail, transitionSpec = { fadeIn() togetherWith fadeOut() }) {
@@ -152,7 +152,7 @@ fn shared_bounds_as_compose_writes_them() {
 kompoz! {
     // (the navigation pattern: the scopes handed down, the shared transition scope's member extensions reached by
     // `with(sharedTransitionScope) { }`)
-    @Composable
+    @Kompozable
     fun Item(id: Int, big: Boolean, sharedTransitionScope: SharedTransitionScope, animatedVisibilityScope: AnimatedVisibilityScope) {
         with(sharedTransitionScope) {
             Box(
@@ -166,7 +166,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun ListToDetails(selected: Int) {
         SharedTransitionLayout {
             AnimatedContent(selected, label = "sayfa") { s ->
@@ -199,7 +199,7 @@ fn a_scope_handed_down_as_compose_writes_it() {
 kompoz! {
     // (SharedElementWithFABInOverlaySample's shape: a FAB drawn in the overlay over the moving elements, coming in
     // and going by its own enter/exit; a clip of a shape in the overlay)
-    @Composable
+    @Kompozable
     fun WithFab(details: Boolean) {
         SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(targetState = details) { d ->
@@ -248,7 +248,7 @@ fn an_overlay_fab_as_compose_writes_it() {
 }
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Tabs(first: Boolean) {
         SharedTransitionLayout {
             Row {

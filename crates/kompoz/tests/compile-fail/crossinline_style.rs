@@ -5,7 +5,7 @@
 use kompoz::prelude::*;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Styled() {
         LaunchedEffect(Unit) {
             val s = buildAnnotatedString {

@@ -7,7 +7,7 @@
 //!
 //! | Kotlin | Rust |
 //! |---|---|
-//! | `@Kompozable fun Name(p: T = d)` (`@Composable` too) | `#[kompozable] pub fn Name(#[default(d)] p: T)`; `inline` → `#[kompozable(inline)]` |
+//! | `@Kompozable fun Name(p: T = d)` | `#[kompozable] pub fn Name(#[default(d)] p: T)`; `inline` → `#[kompozable(inline)]` |
 //! | `fun name(…): R = e` / `{ … }` | `#[named] fn name(…) -> R` (`#[named]` when a parameter has a default); its body in `named_args!` |
 //! | `fun Recv.name(…)` | a method of `#[named(trait RecvNameExt)] impl Recv` (see below) |
 //! | `val NAME: T = e`, `val NAME = e` (top level) | `const` (numbers, booleans, characters, a string literal), a `static` (what a `const fn` makes: `compositionLocalOf { … }`, known by its address), else a `thread_local!` made at first read; its type its value's when not written (a generic's told by a lambda's value or a type argument), a camelCase name in snake_case |
@@ -45,7 +45,8 @@
 //! call (`Modifier.framed()`, or `framed()` inside another extension of `Modifier`) is a method call: the trait is
 //! in scope where the function is (Rust code elsewhere imports it, as Kotlin imports an extension).
 //!
-//! Kotlin's imports and package are not translated: the names come from the Rust module's own `use`s (the
+//! Kotlin's imports are checked (stage 16 KN, [`crate::names`]: KompozR's packages, `plyg.kompozr.material3.Text`, not
+//! Compose's) but not translated, nor is the package: the names come from the Rust module's own `use`s (the
 //! prelude: `use kompoz::prelude::*;`), the kt shims' traits from a `use` the generated bodies have.
 //!
 //! Stage 14 adds Kotlin's classes (`class`, `hierarchy`, `object_expr`) and its functions and control flow: exceptions
@@ -285,6 +286,17 @@ pub fn generate(
                 }
         })
         .collect();
+    // ((stage 16 KN) the imports of KompozR's packages, not Compose's: the crate's own names and packages are its)
+    {
+        let dotted = |f: &File| f.package.as_ref().map(|p| p.dotted()).unwrap_or_default();
+        let packages: Vec<String> = std::iter::once(file).chain(&module_files).map(dotted).collect();
+        let module_names: std::collections::HashSet<&str> =
+            module_files.iter().flat_map(|f| &f.decls).filter_map(|d| d.name()).map(|n| n.name.as_str()).collect();
+        let rust_names: std::collections::HashSet<&str> =
+            cx.module.map(|m| m.rust.iter().map(|r| r.kotlin.as_str()).collect()).unwrap_or_default();
+        let declared = |n: &str| own_names.contains(n) || module_names.contains(n) || rust_names.contains(n);
+        crate::names::check_imports(file, &declared, &packages, diags);
+    }
     let mut g = Gen::new(cx, diags);
     g.overlay = Some(crate::index::overlay::install(rust_overlay(cx.module)));
     g.collect(file, &own, &module);

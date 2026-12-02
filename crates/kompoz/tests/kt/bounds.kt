@@ -2,22 +2,19 @@
 // `LookaheadScope { }` gliding with `Modifier.animateBounds(this@LookaheadScope, …)`, as Compose writes them.
 package com.example.bounds
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.*
+import plyg.kompozr.animation.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun Growing(big: MutableState<Boolean>) {
     Box(modifier = Modifier.testTag("büyüyen").animateContentSize()) {
         Box(modifier = Modifier.size(if (big.value) 200.dp else 100.dp))
     }
 }
 
-@Composable
+@Kompozable
 fun Gliding(right: MutableState<Boolean>) {
     LookaheadScope {
         Box(

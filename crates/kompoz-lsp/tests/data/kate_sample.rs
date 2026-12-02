@@ -12,9 +12,9 @@ fn label(n: usize) -> String {
 }
 
 kompoz! {
+    import plyg.kompozr.material3.*
     data class Item(val id: Int, val title: String, val done: Boolean = false)
-
-    @Composable
+    @Kompozable
     fun ItemRow(item: Item, onToggle: (Boolean) -> Unit) {
         Row(modifier = Modifier.fillMaxWidth().clickable { onToggle(!item.done) }) {
             Checkbox(checked = item.done, onCheckedChange = onToggle)

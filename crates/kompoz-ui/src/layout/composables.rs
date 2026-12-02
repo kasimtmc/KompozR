@@ -179,7 +179,7 @@ fn default_multi_content_intrinsic<P: MultiContentMeasurePolicy + ?Sized>(
 /// measures them a list per content. Each content is composed in a virtual node of its own (Compose's
 /// `combineAsVirtualLayouts`).
 ///
-/// Kotlin: `Layout(contents: List<@Composable () -> Unit>, modifier: Modifier = Modifier, measurePolicy: MultiContentMeasurePolicy)`
+/// Kotlin: `Layout(contents: List<@Kompozable () -> Unit>, modifier: Modifier = Modifier, measurePolicy: MultiContentMeasurePolicy)`
 #[kompozable(inline)]
 pub fn MultiContentLayout(
     contents: Vec<Rc<dyn Fn()>>,

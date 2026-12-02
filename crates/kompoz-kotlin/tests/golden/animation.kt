@@ -1,4 +1,4 @@
-@Composable
+@Kompozable
 fun Grow(done: () -> Unit) {
     val size = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -9,7 +9,7 @@ fun Grow(done: () -> Unit) {
     Box(Modifier.testTag("grow").size(size.value.dp))
 }
 
-@Composable
+@Kompozable
 fun Slide(offset: Animatable<Offset, AnimationVector2D>) {
     LaunchedEffect(offset) {
         offset.animateTo(Offset(100f, 50f), animationSpec = tween(durationMillis = 160, delayMillis = 0))
@@ -18,7 +18,7 @@ fun Slide(offset: Animatable<Offset, AnimationVector2D>) {
     Box(Modifier.testTag("slide").offset(offset.value.x.dp, offset.value.y.dp).size(10.dp))
 }
 
-@Composable
+@Kompozable
 fun Pulse(log: (Float) -> Unit) {
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
@@ -38,7 +38,7 @@ fun Pulse(log: (Float) -> Unit) {
     })
 }
 
-@Composable
+@Kompozable
 fun Fling(target: (Float) -> Unit) {
     val position = remember { Animatable(0f, Offset.VisibilityThreshold.x) }
     LaunchedEffect(Unit) {
@@ -51,7 +51,7 @@ fun Fling(target: (Float) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Ticker(seen: (Float, Float) -> Unit) {
     LaunchedEffect(Unit) {
         animate(0f, 10f, animationSpec = tween(100, easing = LinearEasing)) { value, velocity ->
@@ -60,7 +60,7 @@ fun Ticker(seen: (Float, Float) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Forever(ticks: (Float) -> Unit) {
     val angle = remember { Animatable(0f) }
     LaunchedEffect(Unit) {

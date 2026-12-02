@@ -17,7 +17,7 @@ impl NavBackStackEntry {
     /// [`LocalSavedStateRegistryOwner`], its saveable values kept by `saveable_state_holder` under the entry's own
     /// key (Compose's `NavBackStackEntry.LocalOwnersProvider`). Composable.
     ///
-    /// Kotlin: `LocalOwnersProvider(saveableStateHolder: SaveableStateHolder, content: @Composable () -> Unit)`
+    /// Kotlin: `LocalOwnersProvider(saveableStateHolder: SaveableStateHolder, content: @Kompozable () -> Unit)`
     #[allow(non_snake_case)]
     #[track_caller]
     pub fn LocalOwnersProvider(&self, saveable_state_holder: &SaveableStateHolder, content: impl FnOnce()) {

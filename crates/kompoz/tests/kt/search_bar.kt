@@ -2,70 +2,70 @@
 // @Sampled/@Preview/@OptIn annotations left out; its imports kept: `motionScheme` is MaterialTheme's, imported), and
 // each public search API by Kotlin's named arguments.
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideIn
-import androidx.compose.animation.slideOut
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AppBarWithSearch
-import androidx.compose.material3.ExpandedDockedSearchBarWithGap
-import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
-import androidx.compose.material3.ExpandedFullScreenSearchBar
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme.motionScheme
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.SearchBar
-import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.SearchBarState
-import androidx.compose.material3.SearchBarValue
-import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberContainedSearchBarState
-import androidx.compose.material3.rememberSearchBarScrollState
-import androidx.compose.material3.rememberSearchBarState
-import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.rememberSearchBarWithGapState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import plyg.kompozr.animation.AnimatedVisibility
+import plyg.kompozr.animation.slideIn
+import plyg.kompozr.animation.slideOut
+import plyg.kompozr.animation.tween
+import plyg.kompozr.coroutines.rememberCoroutineScope
+import plyg.kompozr.foundation.Arrangement
+import plyg.kompozr.foundation.Column
+import plyg.kompozr.foundation.LazyColumn
+import plyg.kompozr.foundation.clickable
+import plyg.kompozr.foundation.fillMaxWidth
+import plyg.kompozr.foundation.padding
+import plyg.kompozr.foundation.rememberScrollState
+import plyg.kompozr.foundation.rememberTextFieldState
+import plyg.kompozr.foundation.setTextAndPlaceCursorAtEnd
+import plyg.kompozr.foundation.verticalScroll
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.IntOffset
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material.icons.core.AccountCircle
+import plyg.kompozr.material.icons.core.ArrowBack
+import plyg.kompozr.material.icons.core.Icons
+import plyg.kompozr.material.icons.core.Menu
+import plyg.kompozr.material.icons.core.Search
+import plyg.kompozr.material.icons.core.Star
+import plyg.kompozr.material.icons.extended.Mic
+import plyg.kompozr.material3.AppBarWithSearch
+import plyg.kompozr.material3.ExpandedDockedSearchBarWithGap
+import plyg.kompozr.material3.ExpandedFullScreenContainedSearchBar
+import plyg.kompozr.material3.ExpandedFullScreenSearchBar
+import plyg.kompozr.material3.Icon
+import plyg.kompozr.material3.IconButton
+import plyg.kompozr.material3.ListItem
+import plyg.kompozr.material3.ListItemDefaults
+import plyg.kompozr.material3.MaterialTheme.motionScheme
+import plyg.kompozr.material3.PlainTooltip
+import plyg.kompozr.material3.SearchBar
+import plyg.kompozr.material3.SearchBarDefaults
+import plyg.kompozr.material3.SearchBarState
+import plyg.kompozr.material3.SearchBarValue
+import plyg.kompozr.material3.Text
+import plyg.kompozr.material3.TooltipAnchorPosition
+import plyg.kompozr.material3.TooltipBox
+import plyg.kompozr.material3.TooltipDefaults
+import plyg.kompozr.material3.rememberContainedSearchBarState
+import plyg.kompozr.material3.rememberSearchBarScrollState
+import plyg.kompozr.material3.rememberSearchBarState
+import plyg.kompozr.material3.rememberSearchBarWithGapState
+import plyg.kompozr.material3.rememberTooltipState
+import plyg.kompozr.runtime.Kompozable
+import plyg.kompozr.ui.Modifier
+import plyg.kompozr.ui.clearAndSetSemantics
+import plyg.kompozr.ui.nestedScroll
 
 // ---- SearchBarSamples.kt ----
 
-@Composable
+@Kompozable
 fun SimpleSearchBarSample() {
     val searchBarState = rememberSearchBarState()
     val textFieldState = rememberTextFieldState()
     val scope = rememberCoroutineScope()
     val inputField =
-        @Composable {
+        @Kompozable {
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
@@ -89,7 +89,7 @@ fun SimpleSearchBarSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FullScreenSearchBarScaffoldSample() {
     val textFieldState = rememberTextFieldState()
     val searchBarState = rememberContainedSearchBarState()
@@ -100,7 +100,7 @@ fun FullScreenSearchBarScaffoldSample() {
             searchBarColors = SearchBarDefaults.containedColors(state = searchBarState)
         )
     val inputField =
-        @Composable {
+        @Kompozable {
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
@@ -151,7 +151,7 @@ fun FullScreenSearchBarScaffoldSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun DockedSearchBarScaffoldSample() {
     val textFieldState = rememberTextFieldState()
     val searchBarState = rememberSearchBarWithGapState()
@@ -159,7 +159,7 @@ fun DockedSearchBarScaffoldSample() {
     val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
     val appBarWithSearchColors = SearchBarDefaults.appBarWithSearchColors()
     val inputField =
-        @Composable {
+        @Kompozable {
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
@@ -206,7 +206,7 @@ fun DockedSearchBarScaffoldSample() {
     }
 }
 
-@Composable
+@Kompozable
 private fun SampleSearchResults(onResultClick: (String) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.verticalScroll(rememberScrollState())) {
         repeat(10) { idx ->
@@ -225,7 +225,7 @@ private fun SampleSearchResults(onResultClick: (String) -> Unit, modifier: Modif
     }
 }
 
-@Composable
+@Kompozable
 private fun SampleLeadingIcon(searchBarState: SearchBarState, scope: CoroutineScope) =
     if (searchBarState.currentValue == SearchBarValue.Expanded) {
         TooltipBox(
@@ -242,7 +242,7 @@ private fun SampleLeadingIcon(searchBarState: SearchBarState, scope: CoroutineSc
         Icon(Icons.Default.Search, contentDescription = null)
     }
 
-@Composable
+@Kompozable
 private fun SampleTrailingIcon() =
     TooltipBox(
         positionProvider =
@@ -255,7 +255,7 @@ private fun SampleTrailingIcon() =
         }
     }
 
-@Composable
+@Kompozable
 private fun SampleNavigationIcon(state: SearchBarState, isAnimated: Boolean = false) =
     AnimatedVisibility(
         visible = !isAnimated || state.targetValue == SearchBarValue.Collapsed,
@@ -282,7 +282,7 @@ private fun SampleNavigationIcon(state: SearchBarState, isAnimated: Boolean = fa
         }
     }
 
-@Composable
+@Kompozable
 private fun SampleActions(state: SearchBarState, isAnimated: Boolean = false) =
     AnimatedVisibility(
         visible = !isAnimated || state.targetValue == SearchBarValue.Collapsed,
@@ -314,7 +314,7 @@ private fun SampleActions(state: SearchBarState, isAnimated: Boolean = false) =
 // The bars of a state and their expanded forms, the deprecated bars of a query, the states, the scroll behavior and
 // SearchBarDefaults' members by Kotlin's names; what each gave handed to `seen`.
 @Suppress("DEPRECATION")
-@Composable
+@Kompozable
 fun SearchBarsByName(form: Int, seen: (String) -> Unit) {
     val text = rememberTextFieldState()
     val state = rememberSearchBarState(
@@ -408,7 +408,7 @@ fun SearchBarsByName(form: Int, seen: (String) -> Unit) {
         )
     }
     seen("made state ${saved.currentValue} ${saved.progress}")
-    val field = @Composable {
+    val field = @Kompozable {
         SearchBarDefaults.InputField(
             textFieldState = text,
             searchBarState = state,

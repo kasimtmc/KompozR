@@ -79,7 +79,7 @@ impl LoadingState {
 pub enum WebViewFileReadType {
     #[default]
     ASSET_RESOURCES,
-    COMPOSE_RESOURCE_FILES,
+    KOMPOZ_RESOURCE_FILES,
 }
 
 /// What a WebView shows (compose-webview-multiplatform's sealed `WebContent`): a URL (with headers), HTML data (its

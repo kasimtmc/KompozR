@@ -1,17 +1,14 @@
 package guide.layout
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
 
 data class Contact(val id: Int, val name: String)
 
-@Composable
+@Kompozable
 fun ContactList(contacts: List<Contact>, onOpen: (Contact) -> Unit) {
     // Only the rows on screen are composed; the keys keep each row's state with its contact.
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {

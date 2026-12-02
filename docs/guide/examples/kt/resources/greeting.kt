@@ -1,15 +1,14 @@
 package guide.resources
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.resources.painterResource
+import plyg.kompozr.resources.pluralStringResource
+import plyg.kompozr.resources.stringResource
+import plyg.kompozr.runtime.*
 
 // Res is made from composeResources/ by compose_resources! in the crate's root.
-@Composable
+@Kompozable
 fun Inbox(name: String, unread: Int) {
     Column {
         Image(painterResource(Res.drawable.logo), contentDescription = stringResource(Res.string.app_name))

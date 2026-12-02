@@ -238,7 +238,7 @@ impl NavigationSuiteScaffoldState for NavigationSuiteScaffoldStateImpl {
 /// `content` beside or above it, the insets the navigation component keeps clear of consumed while it shows.
 /// `state` hides and shows the navigation component, the screen taking its room.
 ///
-/// Kotlin: `NavigationSuiteScaffold(navigationItems: @Composable () -> Unit, modifier: Modifier = Modifier, navigationSuiteType: NavigationSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(WindowAdaptiveInfoDefault), navigationSuiteColors: NavigationSuiteColors = NavigationSuiteDefaults.colors(), containerColor: Color = NavigationSuiteScaffoldDefaults.containerColor, contentColor: Color = NavigationSuiteScaffoldDefaults.contentColor, state: NavigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState(), navigationItemVerticalArrangement: Arrangement.Vertical = NavigationSuiteDefaults.verticalArrangement, primaryActionContent: @Composable (() -> Unit) = {}, primaryActionContentHorizontalAlignment: Alignment.Horizontal = NavigationSuiteScaffoldDefaults.primaryActionContentAlignment, content: @Composable () -> Unit)`
+/// Kotlin: `NavigationSuiteScaffold(navigationItems: @Kompozable () -> Unit, modifier: Modifier = Modifier, navigationSuiteType: NavigationSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(WindowAdaptiveInfoDefault), navigationSuiteColors: NavigationSuiteColors = NavigationSuiteDefaults.colors(), containerColor: Color = NavigationSuiteScaffoldDefaults.containerColor, contentColor: Color = NavigationSuiteScaffoldDefaults.contentColor, state: NavigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState(), navigationItemVerticalArrangement: Arrangement.Vertical = NavigationSuiteDefaults.verticalArrangement, primaryActionContent: @Kompozable (() -> Unit) = {}, primaryActionContentHorizontalAlignment: Alignment.Horizontal = NavigationSuiteScaffoldDefaults.primaryActionContentAlignment, content: @Kompozable () -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn NavigationSuiteScaffold(
@@ -343,7 +343,7 @@ impl NavigationSuiteScaffoldWithPrimaryActionImpl {
 /// [`NavigationSuiteScaffoldDefaults::calculate_from_adaptive_info`]: a bar or a rail) and the screen's `content`,
 /// the insets of a bar, a rail or a drawer consumed while it shows.
 ///
-/// Kotlin: `NavigationSuiteScaffold(navigationSuiteItems: NavigationSuiteScope.() -> Unit, modifier: Modifier = Modifier, layoutType: NavigationSuiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(WindowAdaptiveInfoDefault), navigationSuiteColors: NavigationSuiteColors = NavigationSuiteDefaults.colors(), containerColor: Color = NavigationSuiteScaffoldDefaults.containerColor, contentColor: Color = NavigationSuiteScaffoldDefaults.contentColor, state: NavigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState(), content: @Composable () -> Unit = {})`
+/// Kotlin: `NavigationSuiteScaffold(navigationSuiteItems: NavigationSuiteScope.() -> Unit, modifier: Modifier = Modifier, layoutType: NavigationSuiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(WindowAdaptiveInfoDefault), navigationSuiteColors: NavigationSuiteColors = NavigationSuiteDefaults.colors(), containerColor: Color = NavigationSuiteScaffoldDefaults.containerColor, contentColor: Color = NavigationSuiteScaffoldDefaults.contentColor, state: NavigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState(), content: @Kompozable () -> Unit = {})`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn NavigationSuiteScaffoldWithLayoutType(
@@ -447,7 +447,7 @@ impl NavigationSuiteScaffoldImpl {
 /// or the end, or centered). As `state` hides the navigation component it slides out (down, or out at the start)
 /// on the scaffold's spring, the content following it into its room.
 ///
-/// Kotlin: `NavigationSuiteScaffoldLayout(navigationSuite: @Composable () -> Unit, navigationSuiteType: NavigationSuiteType, state: NavigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState(), primaryActionContent: @Composable (() -> Unit) = {}, primaryActionContentHorizontalAlignment: Alignment.Horizontal = NavigationSuiteScaffoldDefaults.primaryActionContentAlignment, content: @Composable () -> Unit)`
+/// Kotlin: `NavigationSuiteScaffoldLayout(navigationSuite: @Kompozable () -> Unit, navigationSuiteType: NavigationSuiteType, state: NavigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState(), primaryActionContent: @Kompozable (() -> Unit) = {}, primaryActionContentHorizontalAlignment: Alignment.Horizontal = NavigationSuiteScaffoldDefaults.primaryActionContentAlignment, content: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn NavigationSuiteScaffoldLayout(
     navigation_suite: impl Fn() + 'static,
@@ -551,7 +551,7 @@ pub fn NavigationSuiteScaffoldLayout(
 /// [`NavigationSuiteScaffoldLayout`]): that one, without a primary action. `layout_type` defaults to
 /// [`NavigationSuiteScaffoldDefaults::calculate_from_adaptive_info`].
 ///
-/// Kotlin: `NavigationSuiteScaffoldLayout(navigationSuite: @Composable () -> Unit, layoutType: NavigationSuiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(WindowAdaptiveInfoDefault), state: NavigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState(), content: @Composable () -> Unit = {})`
+/// Kotlin: `NavigationSuiteScaffoldLayout(navigationSuite: @Kompozable () -> Unit, layoutType: NavigationSuiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(WindowAdaptiveInfoDefault), state: NavigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState(), content: @Kompozable () -> Unit = {})`
 #[kompozable]
 pub fn NavigationSuiteScaffoldLayoutWithLayoutType(
     navigation_suite: impl Fn() + 'static,
@@ -580,7 +580,7 @@ pub fn NavigationSuiteScaffoldLayoutWithLayoutType(
 /// [`NavigationSuiteType::None`]. Each in `colors`; `content` (typically [`NavigationSuiteItem`]s) is movable
 /// content: its items keep their state as the type changes.
 ///
-/// Kotlin: `NavigationSuite(navigationSuiteType: NavigationSuiteType, modifier: Modifier = Modifier, colors: NavigationSuiteColors = NavigationSuiteDefaults.colors(), verticalArrangement: Arrangement.Vertical = NavigationSuiteDefaults.verticalArrangement, primaryActionContent: @Composable (() -> Unit) = {}, content: @Composable () -> Unit)`
+/// Kotlin: `NavigationSuite(navigationSuiteType: NavigationSuiteType, modifier: Modifier = Modifier, colors: NavigationSuiteColors = NavigationSuiteDefaults.colors(), verticalArrangement: Arrangement.Vertical = NavigationSuiteDefaults.verticalArrangement, primaryActionContent: @Kompozable (() -> Unit) = {}, content: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn NavigationSuite(
     navigation_suite_type: NavigationSuiteType,
@@ -838,7 +838,7 @@ pub fn NavigationSuiteWithLayoutType(
 /// [`NavigationSuiteScaffoldDefaults::navigation_suite_type`]. Its interactions go to `interaction_source` (one of
 /// its own where none).
 ///
-/// Kotlin: `NavigationSuiteItem(selected: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit, label: @Composable (() -> Unit)?, modifier: Modifier = Modifier, navigationSuiteType: NavigationSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(WindowAdaptiveInfoDefault), enabled: Boolean = true, badge: @Composable (() -> Unit)? = null, colors: NavigationItemColors? = null, interactionSource: MutableInteractionSource? = null)`
+/// Kotlin: `NavigationSuiteItem(selected: Boolean, onClick: () -> Unit, icon: @Kompozable () -> Unit, label: @Kompozable (() -> Unit)?, modifier: Modifier = Modifier, navigationSuiteType: NavigationSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(WindowAdaptiveInfoDefault), enabled: Boolean = true, badge: @Kompozable (() -> Unit)? = null, colors: NavigationItemColors? = null, interactionSource: MutableInteractionSource? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn NavigationSuiteItem(
@@ -1045,7 +1045,7 @@ impl NavigationSuiteScope {
     /// `label` (shown when unselected too while `always_show_label`), `badge`, `colors` (None:
     /// [`NavigationSuiteDefaults::item_colors`]) and `interaction_source` (None: one of its own).
     ///
-    /// Kotlin: `item(selected: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, label: @Composable (() -> Unit)? = null, alwaysShowLabel: Boolean = true, badge: (@Composable () -> Unit)? = null, colors: NavigationSuiteItemColors? = null, interactionSource: MutableInteractionSource? = null)`
+    /// Kotlin: `item(selected: Boolean, onClick: () -> Unit, icon: @Kompozable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, label: @Kompozable (() -> Unit)? = null, alwaysShowLabel: Boolean = true, badge: (@Kompozable () -> Unit)? = null, colors: NavigationSuiteItemColors? = null, interactionSource: MutableInteractionSource? = null)`
     #[allow(clippy::too_many_arguments)]
     pub fn item(
         &mut self,

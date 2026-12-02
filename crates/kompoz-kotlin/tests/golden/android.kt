@@ -8,11 +8,11 @@ import android.os.Build
 import android.os.LocaleList
 import android.os.Parcel
 import android.os.Parcelable
-import androidx.activity.ComponentActivity
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
-import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import plyg.kompozr.lifecycle.ComponentActivity
+import plyg.kompozr.material3.WindowWidthSizeClass
+import plyg.kompozr.material3.calculateWindowSizeClass
 
-@Composable
+@Kompozable
 fun Tall(): Boolean {
     val configuration = LocalConfiguration.current
     return configuration.screenHeightDp.dp > 400.dp
@@ -20,7 +20,7 @@ fun Tall(): Boolean {
 
 fun newer(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
-@Composable
+@Kompozable
 fun Hebrew() {
     val preferredLocales = LocaleList.forLanguageTags("HE")
     val config = Configuration()
@@ -31,11 +31,11 @@ fun Hebrew() {
     }
 }
 
-@Composable
+@Kompozable
 fun Compact(): Boolean =
     calculateWindowSizeClass(LocalActivity.current!!).widthSizeClass == WindowWidthSizeClass.Compact
 
-@Composable
+@Kompozable
 fun Logo() {
     Image(painterResource(R.drawable.logo), null)
 }

@@ -4,24 +4,23 @@
 // this@AnimatedContent in a SharedTransitionLayout.
 package com.example.animations
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import plyg.kompozr.animation.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.IntOffset
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.Text
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
+import plyg.kompozr.ui.graphicsLayer
+import plyg.kompozr.ui.testTag
 
 enum class Panel { Closed, Open }
 
 val InkBlue = Color(0xFF1E88E5)   // Compose's Color(Long): AARRGGBB
 
-@Composable
+@Kompozable
 fun Animations(open: Boolean, count: Int) {
     val scale by animateFloatAsState(if (open) 1.2f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "scale")
     val tint by animateColorAsState(if (open) Color.White else Color.Black, tween(300))

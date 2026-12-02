@@ -4,7 +4,7 @@
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun SwipeToDismissListItems() {
     val dismissState = rememberSwipeToDismissBoxState()
     var isVisible by remember { mutableStateOf(true) }
@@ -43,7 +43,7 @@ fun SwipeToDismissListItems() {
 
 // The swipe-to-dismiss API by name: a state of its own threshold, one made by the constructor with the defaults'
 // threshold, a direction turned off, the dismiss callback, the state moved from code.
-@Composable
+@Kompozable
 fun SwipeForms() {
     var log by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -75,7 +75,7 @@ fun SwipeForms() {
 // The pull-to-refresh API by name: Modifier.pullToRefresh with every parameter, the default Indicator and an
 // IndicatorBox of content of its own with the defaults' colors and elevation, the remembered state and one made by its
 // function, moved from code; a PullToRefreshBox with every parameter, its indicator the LoadingIndicator.
-@Composable
+@Kompozable
 fun PullForms() {
     var refreshing by remember { mutableStateOf(false) }
     var refreshes by remember { mutableStateOf(0) }
@@ -155,7 +155,7 @@ fun PullForms() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun PullToRefreshSample() {
     var itemCount by remember { mutableIntStateOf(15) }
@@ -198,7 +198,7 @@ fun PullToRefreshSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 fun PullToRefreshWithLoadingIndicatorSample() {
@@ -250,7 +250,7 @@ fun PullToRefreshWithLoadingIndicatorSample() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun PullToRefreshScalingSample() {
     var itemCount by remember { mutableIntStateOf(15) }
@@ -311,7 +311,7 @@ fun PullToRefreshScalingSample() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun PullToRefreshLinearProgressIndicatorSample() {
     var itemCount by remember { mutableIntStateOf(15) }
@@ -367,7 +367,7 @@ fun PullToRefreshLinearProgressIndicatorSample() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun PullToRefreshCustomIndicatorWithDefaultTransform() {
     var itemCount by remember { mutableIntStateOf(15) }
@@ -428,7 +428,7 @@ fun PullToRefreshCustomIndicatorWithDefaultTransform() {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Sampled
-@Composable
+@Kompozable
 fun LoadingIndicatorPullToRefreshSample() {
     var itemCount by remember { mutableStateOf(15) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -487,7 +487,7 @@ fun LoadingIndicatorPullToRefreshSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun PullToRefreshViewModelSample() {
     val viewModel = remember {
         object : ViewModel() {
@@ -552,7 +552,7 @@ fun PullToRefreshViewModelSample() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun PullToRefreshSampleCustomState() {
     var itemCount by remember { mutableIntStateOf(15) }

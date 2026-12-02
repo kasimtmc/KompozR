@@ -4,7 +4,7 @@
 // index doesn't know, a function parameter given to a nullable shared closure's parameter, and a list of a sealed
 // class's values and its nested subclass's.
 
-@Composable
+@Kompozable
 fun Described(selected: Int?) {
     val title: String
     val description: String
@@ -19,34 +19,34 @@ fun Described(selected: Int?) {
     Text(description)
 }
 
-@Composable
-fun ThreePaneScaffoldPaneScope.Proportioned(width: Float, content: @Composable () -> Unit) {
+@Kompozable
+fun ThreePaneScaffoldPaneScope.Proportioned(width: Float, content: @Kompozable () -> Unit) {
     AnimatedPane(modifier = Modifier.preferredWidth(width).preferredHeight(0.5f)) { content() }
 }
 
-@Composable
+@Kompozable
 fun Routed(route: String) {
     val holder = rememberSaveableStateHolder()
     holder.SaveableStateProvider(route) { Text(route) }
 }
 
-@Composable
+@Kompozable
 fun Compared(items: List<String>, selected: Int?) {
     items.forEachIndexed { index, item -> Text(item, color = if (index == selected) Color.Red else Color.Black) }
 }
 
-@Composable
+@Kompozable
 fun Picked(items: List<String>, picked: NavItemData?) {
     items.forEachIndexed { index, item -> Text(item, color = if (index == picked?.index) Color.Red else Color.Black) }
 }
 
-@Composable
+@Kompozable
 fun Routes(start: String) {
     val holder = rememberSaveableStateHolder()
     AnimatedContent(targetState = start) { route -> holder.SaveableStateProvider(route) { Text(route) } }
 }
 
-@Composable
+@Kompozable
 private fun RadioRow(selected: Boolean, onClick: () -> Unit, text: String) {
     Row(Modifier.selectable(selected = selected, onClick = onClick, role = Role.RadioButton)) {
         RadioButton(selected = selected, onClick = onClick)

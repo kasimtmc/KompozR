@@ -21,7 +21,7 @@ fun label(note: Note): String {
     return shown + sizes.size + Tally.add()
 }
 
-@Composable
+@Kompozable
 fun NoteRow(note: Note) {
     Text(label(note))
 }
@@ -58,7 +58,7 @@ fn declarations_with_headers_and_rust_names() {
             ("Tally.total", "total", DeclKind::Property, "var total"),
             ("Tally.add", "add", DeclKind::Function, "fun add(n: Int = 1): Int"),
             ("label", "label", DeclKind::Function, "fun label(note: Note): String"),
-            ("NoteRow", "NoteRow", DeclKind::Composable, "@Composable fun NoteRow(note: Note)"),
+            ("NoteRow", "NoteRow", DeclKind::Composable, "@Kompozable fun NoteRow(note: Note)"),
         ]
     );
     let add = &a.declarations[3];

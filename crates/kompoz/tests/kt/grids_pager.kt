@@ -4,16 +4,12 @@
 // animateScrollToPage, as Compose writes them.
 package com.example.grids
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.snapping.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.pager.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
 import kotlinx.coroutines.launch
+import plyg.kompozr.foundation.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun Gallery() {
     val state = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -36,7 +32,7 @@ fun Gallery() {
     }
 }
 
-@Composable
+@Kompozable
 fun Shelves() {
     LazyHorizontalGrid(rows = GridCells.Fixed(2), modifier = Modifier.fillMaxWidth().height(200.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.width(40.dp).fillMaxHeight().testTag("yan")) }
@@ -46,7 +42,7 @@ fun Shelves() {
     }
 }
 
-@Composable
+@Kompozable
 fun Story() {
     val state = rememberPagerState(pageCount = { 4 })
     Column {
@@ -57,7 +53,7 @@ fun Story() {
     }
 }
 
-@Composable
+@Kompozable
 fun Carousel() {
     val state = rememberPagerState(pageCount = { 6 })
     val scope = rememberCoroutineScope()

@@ -1,6 +1,6 @@
 // Components screen: icons, state flows, movable content, channels, the lifecycle, platform services, a chat.
 
-@Composable
+@Kompozable
 fun IconGallery() {
     val icons = listOf("Add" to Icons.Filled.Add, "ArrowBack" to Icons.AutoMirrored.Filled.ArrowBack, "Check" to Icons.Filled.Check, "Close" to Icons.Filled.Close,
                        "Delete" to Icons.Filled.Delete, "Edit" to Icons.Filled.Edit, "Favorite" to Icons.Filled.Favorite, "FavoriteBorder" to Icons.Filled.FavoriteBorder,
@@ -25,7 +25,7 @@ fun IconGallery() {
     }
 }
 
-@Composable
+@Kompozable
 fun IconButtons() {
     var liked by remember { mutableStateOf(false) }
     Section("IconButton") {
@@ -89,7 +89,7 @@ class DownloadViewModel : ViewModel() {
     }
 }
 
-@Composable
+@Kompozable
 fun StateFlowSection() {
     val vm = viewModel<DownloadViewModel>()
     val progress by vm.progress.collectAsState()
@@ -143,7 +143,7 @@ class CitySearchViewModel(private val state: SavedStateHandle) : ViewModel() {
     }
 }
 
-@Composable
+@Kompozable
 fun FlowSearchSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -175,7 +175,7 @@ fun FlowSearchSection() {
 
 // movableContentOf: a card with a count and a running timer moves between a Row and a Column
 // without starting over.
-@Composable
+@Kompozable
 fun MovableContentSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -196,7 +196,7 @@ fun MovableContentSection() {
             }
         }
     }
-    val other: @Composable () -> Unit = {
+    val other: @Kompozable () -> Unit = {
         Box(modifier = Modifier.background(cs.surfaceContainerHighest, RoundedCornerShape(12.dp)).padding(12.dp)) {
             Text("Öbür içerik", color = cs.onSurfaceVariant, style = typography.bodyMedium)
         }
@@ -220,7 +220,7 @@ fun MovableContentSection() {
 
 // A Channel between a button and a slow kitchen: each order made once, in turn, at most three
 // waiting (trySend says no when it is full); produce counts down from a coroutine.
-@Composable
+@Kompozable
 fun ChannelSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -307,7 +307,7 @@ class LifecycleViewModel : ViewModel() {
     }
 }
 
-@Composable
+@Kompozable
 fun LifecycleSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -369,7 +369,7 @@ fun openingMessages(): List<ChatMessage> {
 
 // A chat: LazyColumn(reverseLayout) keeps the newest message (item 0) at the bottom; a new one
 // comes in there, and the list glides back down to it if it was scrolled up.
-@Composable
+@Kompozable
 fun ChatSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -441,7 +441,7 @@ suspend fun countPrimesInBackground(limit: Int): PrimeCount {
     return PrimeCount(count, System.currentTimeMillis() - start)
 }
 
-@Composable
+@Kompozable
 fun PlatformServicesSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -558,7 +558,7 @@ fun PlatformServicesSection() {
 
 // The system's file dialogs, with FileKit's API: a text opened and saved, images picked, a folder's
 // files listed (on Android the picked files are content:// URIs, read and written all the same).
-@Composable
+@Kompozable
 fun FileDialogsSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -625,7 +625,7 @@ fun FileDialogsSection() {
 
 // Windows of their own (desktops): a plain one, and a transparent, undecorated one whose content
 // draws its own rounded shape (a tray panel's look).
-@Composable
+@Kompozable
 fun WindowsSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -664,7 +664,7 @@ fun WindowsSection() {
 
 // The windows' section on its own (KOMPOZ_PREVIEW=WindowsPreview).
 @Preview(widthDp = 420, heightDp = 260)
-@Composable
+@Kompozable
 fun WindowsPreview() {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
         Surface(modifier = Modifier.fillMaxSize()) { Column(modifier = Modifier.padding(16.dp)) { WindowsSection() } }

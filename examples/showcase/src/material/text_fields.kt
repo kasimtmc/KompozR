@@ -1,6 +1,6 @@
 // Material screen: text fields and focus.
 
-@Composable
+@Kompozable
 fun TextFieldsSection() {
     val cs = MaterialTheme.colorScheme
     var email by remember { mutableStateOf("") }
@@ -173,7 +173,7 @@ fun TextFieldsSection() {
 
 // NumberField (KompozR's, in Material's look): an Int's within 1..99, and a Double's in half steps with a unit;
 // − and + held step on, Up and Down step from the keyboard, the text typed becomes the value as the field is left.
-@Composable
+@Kompozable
 fun NumberFieldSection() {
     var quantity by remember { mutableStateOf(1) }
     var weight by remember { mutableStateOf(2.5) }
@@ -187,7 +187,7 @@ fun NumberFieldSection() {
 }
 
 // A phone number in a mask (MaskVisualTransformation), and a one-time code in boxes (a code pasted fills them all).
-@Composable
+@Kompozable
 fun CodeFieldsSection() {
     var phone by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }

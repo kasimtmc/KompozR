@@ -18,7 +18,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Browser() {
         val state = rememberWebViewState("https://github.com/KevinnZou/compose-webview-multiplatform", extraSettings = { customUserAgentString = "Kompoz" })
         val navigator = rememberWebViewNavigator()
@@ -39,7 +39,7 @@ kompoz! {
     @Serializable
     data class JsGreeting(val message: String, val count: Int = 0)
 
-    @Composable
+    @Kompozable
     fun BridgedPage() {
         val state = rememberWebViewStateWithHTMLData(data = "<p>hi</p>")
         val navigator = rememberWebViewNavigator(requestInterceptor = object : RequestInterceptor {
@@ -73,7 +73,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun SavedPage() {
         val state = rememberSaveableWebViewState("https://kotlinlang.org")
         val navigator = rememberWebViewNavigator()

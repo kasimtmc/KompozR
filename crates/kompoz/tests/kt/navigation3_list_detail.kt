@@ -6,23 +6,23 @@
 // popping the caller's list. Checked by kotlin_navigation3.rs (its module `list_detail`), through the caller after the
 // sample (the test's own).
 //
-package androidx.navigation3.runtime.samples
+package com.example.navigation3.runtime.samples
 
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
-import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
-import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.runtime.NavEntryDecorator
-import androidx.navigation3.runtime.rememberDecoratedNavEntries
-import androidx.navigation3.runtime.samples.ListDetailNavDisplay.IS_SUPPORTING_PANE
+import com.example.navigation3.runtime.samples.ListDetailNavDisplay.IS_SUPPORTING_PANE
+import plyg.kompozr.foundation.Box
+import plyg.kompozr.foundation.Row
+import plyg.kompozr.foundation.fillMaxWidth
+import plyg.kompozr.lifecycle.LocalActivity
+import plyg.kompozr.material3.ExperimentalMaterial3WindowSizeClassApi
+import plyg.kompozr.material3.Text
+import plyg.kompozr.material3.WindowWidthSizeClass
+import plyg.kompozr.material3.calculateWindowSizeClass
+import plyg.kompozr.navigation3.NavEntry
+import plyg.kompozr.navigation3.NavEntryDecorator
+import plyg.kompozr.navigation3.rememberDecoratedNavEntries
+import plyg.kompozr.runtime.Kompozable
+import plyg.kompozr.ui.BackHandler
+import plyg.kompozr.ui.Modifier
 
 object ListDetailNavDisplay {
     internal const val IS_SUPPORTING_PANE = "isSupportingPane"
@@ -31,7 +31,7 @@ object ListDetailNavDisplay {
 }
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
-@Composable
+@Kompozable
 fun <T : Any> ListDetailNavDisplay(
     backstack: List<T>,
     modifier: Modifier = Modifier,
@@ -79,7 +79,7 @@ fun <T : Any> ListDetailNavDisplay(
 // A back stack of texts (Compose's state list: a MutableList); buttons pushing a supporting pane and a plain entry,
 // the display's default back popping the caller's list.
 
-@Composable
+@Kompozable
 fun ListDetailNavDisplayDemo() {
     val backStack = remember { mutableStateListOf("Liste") }
     Column {

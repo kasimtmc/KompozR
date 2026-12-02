@@ -38,7 +38,7 @@ const SPINNER: &str = r##"<animated-vector xmlns:android="http://schemas.android
 </animated-vector>"##;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Spinner(image: AnimatedImageVector, atEnd: Boolean, seen: (VectorPainter) -> Unit) {
         val painter = rememberAnimatedVectorPainter(animatedImageVector = image, atEnd = atEnd)
         seen(painter)

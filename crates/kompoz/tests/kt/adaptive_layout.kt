@@ -16,7 +16,7 @@ import android.os.Parcelable
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun ListDetailPaneScaffoldSample() {
     val coroutineScope = rememberCoroutineScope()
     val scaffoldNavigator = rememberListDetailPaneScaffoldNavigator<NavItemData>()
@@ -52,7 +52,7 @@ fun ListDetailPaneScaffoldSample() {
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun ListDetailPaneScaffoldSampleWithExtraPane() {
     val coroutineScope = rememberCoroutineScope()
     val scaffoldNavigator = rememberListDetailPaneScaffoldNavigator<NavItemData>()
@@ -107,7 +107,7 @@ fun ListDetailPaneScaffoldSampleWithExtraPane() {
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun ListDetailPaneScaffoldSampleWithExtraPaneLevitatedAsDialog() {
     val coroutineScope = rememberCoroutineScope()
     val scaffoldNavigator = levitateAsDialogSample<NavItemData>()
@@ -162,7 +162,7 @@ fun ListDetailPaneScaffoldSampleWithExtraPaneLevitatedAsDialog() {
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun SupportingPaneScaffoldSample() {
     val coroutineScope = rememberCoroutineScope()
     val scaffoldNavigator = rememberSupportingPaneScaffoldNavigator<NavItemData>()
@@ -205,12 +205,12 @@ fun SupportingPaneScaffoldSample() {
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Sampled
-@Composable
+@Kompozable
 fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInDpSample(
     modifier: Modifier = Modifier,
     preferredWidth: Dp,
     preferredHeight: Dp,
-    content: @Composable () -> Unit,
+    content: @Kompozable () -> Unit,
 ) {
     AnimatedPane(
         modifier =
@@ -222,12 +222,12 @@ fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInDpSample(
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Sampled
-@Composable
+@Kompozable
 fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInProportionSample(
     modifier: Modifier = Modifier,
     @FloatRange(from = 0.0, to = 1.0) preferredWidthInProportion: Float,
     @FloatRange(from = 0.0, to = 1.0) preferredHeightInProportion: Float,
-    content: @Composable () -> Unit,
+    content: @Kompozable () -> Unit,
 ) {
     AnimatedPane(
         modifier =
@@ -242,7 +242,7 @@ fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInProportionSample(
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun ThreePaneScaffoldScope.PaneExpansionDragHandleSample(
     state: PaneExpansionState = rememberPaneExpansionState()
 ) {
@@ -261,7 +261,7 @@ fun ThreePaneScaffoldScope.PaneExpansionDragHandleSample(
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun NavigableListDetailPaneScaffoldSample() {
     val welcomeRoute = "welcome"
     val listDetailRoute = "listdetail"
@@ -297,7 +297,7 @@ fun NavigableListDetailPaneScaffoldSample() {
         popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) },
         popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) },
     ) {
-        composable(welcomeRoute) {
+        kompozable(welcomeRoute) {
                 Scaffold(Modifier.fillMaxSize()) { paddingValues ->
                     Column(
                         modifier =
@@ -346,7 +346,7 @@ fun NavigableListDetailPaneScaffoldSample() {
                     }
                 }
         }
-        composable(listDetailRoute) {
+        kompozable(listDetailRoute) {
                 val selectedItem = scaffoldNavigator.currentDestination?.contentKey
                 NavigableListDetailPaneScaffold(
                     navigator = scaffoldNavigator,
@@ -393,7 +393,7 @@ fun NavigableListDetailPaneScaffoldSample() {
 private fun ThreePaneScaffoldNavigator<*>.isExpanded(role: ThreePaneScaffoldRole) =
     scaffoldValue[role] == PaneAdaptedValue.Expanded
 
-@Composable
+@Kompozable
 private fun ListCard(
     title: String,
     isSelected: Boolean,
@@ -435,7 +435,7 @@ private fun ListCard(
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
-@Composable
+@Kompozable
 private fun ListPaneContent(
     items: List<String>,
     selectedItem: NavItemData?,
@@ -467,7 +467,7 @@ private fun ListPaneContent(
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
-@Composable
+@Kompozable
 private fun DetailPaneContent(
     items: List<String>,
     selectedItem: NavItemData?,
@@ -518,7 +518,7 @@ private fun DetailPaneContent(
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
-@Composable
+@Kompozable
 private fun MainPaneContent(
     scaffoldNavigator: ThreePaneScaffoldNavigator<NavItemData>,
     modifier: Modifier = Modifier,
@@ -555,7 +555,7 @@ private fun MainPaneContent(
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
-@Composable
+@Kompozable
 private fun SupportingPaneContent(modifier: Modifier = Modifier) {
     val items = listOf("Item 1", "Item 2", "Item 3")
     var selectedIndex by rememberSaveable { mutableIntStateOf(-1) }
@@ -574,7 +574,7 @@ private fun SupportingPaneContent(modifier: Modifier = Modifier) {
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
-@Composable
+@Kompozable
 private fun ExtraPaneContent(
     extraItems: List<String>,
     selectedItem: NavItemData?,
@@ -602,13 +602,13 @@ private fun ExtraPaneContent(
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 private fun BasicScreen(
     title: String,
-    backButton: @Composable () -> Unit,
+    backButton: @Kompozable () -> Unit,
     containerColor: Color,
     modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Kompozable ColumnScope.() -> Unit,
 ) {
     Scaffold(
         modifier = modifier,
@@ -627,7 +627,7 @@ private fun BasicScreen(
     }
 }
 
-@Composable
+@Kompozable
 private fun BackButton(visible: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     AnimatedVisibility(
         visible = visible,
@@ -642,7 +642,7 @@ private fun BackButton(visible: Boolean, onClick: () -> Unit, modifier: Modifier
     }
 }
 
-@Composable
+@Kompozable
 private fun RadioButtonRow(
     selected: Boolean,
     onClick: () -> Unit,
@@ -672,7 +672,7 @@ private val PaneExpansionAnchors =
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun <T> reflowAdaptStrategySample(): ThreePaneScaffoldNavigator<T> =
     rememberListDetailPaneScaffoldNavigator<T>(
         adaptStrategies =
@@ -690,7 +690,7 @@ fun <T> reflowAdaptStrategySample(): ThreePaneScaffoldNavigator<T> =
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun <T> levitateAsDialogSample(): ThreePaneScaffoldNavigator<T> {
     val coroutineScope = rememberCoroutineScope()
     val scaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())

@@ -2,7 +2,7 @@
 // scaffold and layout overloads chosen by their parameters' names, a parameter named `type` (Rust's `r#type`), and a
 // WindowAdaptiveInfo's properties read through `with(info) { }`.
 
-@Composable
+@Kompozable
 fun Suite(tab: Int, onTab: (Int) -> Unit) {
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -15,31 +15,31 @@ fun Suite(tab: Int, onTab: (Int) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Items(type: NavigationSuiteType, onClick: () -> Unit) {
     NavigationSuite(type, Modifier.testTag("suite"), verticalArrangement = Arrangement.Bottom) {
         NavigationSuiteItem(true, onClick, { Icon(Icons.Filled.Home, "") }, { Text("Ev") }, navigationSuiteType = type)
     }
 }
 
-@Composable
+@Kompozable
 fun Bodies(which: Int) {
-    val body = @Composable { Box(Modifier.size(60.dp, 40.dp)) }
-    val bar = @Composable { Box(Modifier.size(80.dp, 80.dp)) }
+    val body = @Kompozable { Box(Modifier.size(60.dp, 40.dp)) }
+    val bar = @Kompozable { Box(Modifier.size(80.dp, 80.dp)) }
     when (which) {
         2 -> NavigationSuiteScaffoldLayout(navigationSuite = bar, navigationSuiteType = NavigationSuiteType.NavigationBar, content = body)
         else -> NavigationSuiteScaffoldLayout(navigationSuite = bar, layoutType = NavigationSuiteType.None, content = body)
     }
 }
 
-@Composable
+@Kompozable
 fun Suited(): NavigationSuiteType =
     with(currentWindowAdaptiveInfoV2()) {
         if (windowPosture.isTabletop || windowSizeClass.minWidthDp < 600) NavigationSuiteType.ShortNavigationBarMedium
         else NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfoV2())
     }
 
-@Composable
+@Kompozable
 fun OwnItems(tab: Int, onTab: (Int) -> Unit, state: NavigationSuiteScaffoldState) {
     NavigationSuiteScaffold(
         navigationItems = {

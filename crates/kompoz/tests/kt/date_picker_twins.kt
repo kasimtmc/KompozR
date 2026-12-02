@@ -8,7 +8,7 @@ import java.time.ZoneId
 import java.util.Calendar
 import java.util.TimeZone
 
-@Composable
+@Kompozable
 fun DatePickerWithDateSelectableDatesSampleTwin(javaTime: Boolean) {
     val datePickerState =
         rememberDatePickerState(

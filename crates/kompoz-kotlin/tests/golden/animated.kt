@@ -2,7 +2,7 @@
 // `togetherWith` and `using` in an AnimatedContentTransitionScope, `AnimatedVisibility` in a Row (RowScope's), the
 // visibleState form, `animateEnterExit` of the content's scope, `this@AnimatedContent`.
 
-@Composable
+@Kompozable
 fun Visibilities(open: Boolean, count: Int) {
     Column {
         AnimatedVisibility(visible = open, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically(), label = "details") {
@@ -25,7 +25,7 @@ fun Visibilities(open: Boolean, count: Int) {
     }
 }
 
-@Composable
+@Kompozable
 fun Entering() {
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     Column {
@@ -38,12 +38,12 @@ fun Entering() {
     }
 }
 
-@Composable
+@Kompozable
 fun Pane(scope: AnimatedVisibilityScope, page: Int) {
     Box(modifier = with(scope) { Modifier.animateEnterExit() }.size(10.dp).testTag("sayfa $page"))
 }
 
-@Composable
+@Kompozable
 fun Contents(page: Int) {
     AnimatedContent(targetState = page, contentKey = { it / 2 }) { p ->
         Pane(this@AnimatedContent, p)

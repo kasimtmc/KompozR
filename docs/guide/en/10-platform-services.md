@@ -10,16 +10,15 @@ An app of several windows is Compose Desktop's: `application { }` runs it, each 
 ```kotlin
 package guide.platform
 
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.ColorPainter
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.DpSize
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
 // An app of a window and a tray icon; the window can be closed and opened again from the tray.
-@Composable
+@Kompozable
 fun ApplicationScope.Messenger() {
     var open by remember { mutableStateOf(true) }
     val tray = rememberTrayState()
@@ -111,15 +110,15 @@ and give it to the app as the getting-started programs (part 1) do: `App::new("H
 ```kotlin
 package guide.platform
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import kotlinx.coroutines.launch
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.ClipEntry
+import plyg.kompozr.ui.LocalClipboard
 
 // The system's clipboard: its reads and writes suspend, so they run in a coroutine.
-@Composable
+@Kompozable
 fun ShareCode(code: String) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -177,19 +176,15 @@ A source gives what its drag carries as the drag starts; a target says, as each 
 ```kotlin
 package guide.platform
 
-import androidx.compose.foundation.draganddrop.dragAndDropSource
-import androidx.compose.foundation.draganddrop.dragAndDropTarget
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draganddrop.*
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.unit.dp
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
 // Fruits dragged into a basket: each fruit a source carrying its name as text, the basket a target taking text —
 // from the fruits, or dropped from another app.
-@Composable
+@Kompozable
 fun FruitBasket() {
     var basket by remember { mutableStateOf(listOf<String>()) }
     val target = remember {
@@ -281,17 +276,17 @@ FileKit's API (`kompoz-filekit`) opens the system's own dialogs: the XDG portal'
 ```kotlin
 package guide.platform
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.readString
 import kotlinx.coroutines.launch
+import plyg.kompozr.filekit.name
+import plyg.kompozr.filekit.readString
+import plyg.kompozr.filekit.rememberFilePickerLauncher
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.FileKitType
 
 // The system's file dialog (FileKit): a launcher remembered, launched from a click, its result a PlatformFile.
-@Composable
+@Kompozable
 fun OpenNote() {
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("none") }
@@ -352,16 +347,16 @@ pub fn OpenNote() {
 ```kotlin
 package guide.platform
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import com.multiplatform.webview.web.WebView
-import com.multiplatform.webview.web.rememberWebViewNavigator
-import com.multiplatform.webview.web.rememberWebViewState
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
+import plyg.kompozr.webview.WebView
+import plyg.kompozr.webview.rememberWebViewNavigator
+import plyg.kompozr.webview.rememberWebViewState
 
 // A web page in the UI, by the platform's own engine; its state says what it shows.
-@Composable
+@Kompozable
 fun Browser() {
     val state = rememberWebViewState("https://example.org")
     val navigator = rememberWebViewNavigator()

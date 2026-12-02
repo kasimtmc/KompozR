@@ -25,7 +25,7 @@ fn width(rule: &KompozTestRule, tag: &str) -> f32 {
 kompoz! {
     enum class Panel { Closed, Open }
 
-    @Composable
+    @Kompozable
     fun AnimatedValues(open: Boolean, seen: (Float, Float, Float) -> Unit) {
         val scale by animateFloatAsState(if (open) 1.2f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "scale")
         val tint by animateColorAsState(if (open) Color.White else Color.Black, tween(300))
@@ -69,7 +69,7 @@ fn animated_values_as_compose_writes_them() {
 // ---- A segment's spec, animateColor, a MutableTransitionState ---------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun SegmentSpecs(on: Boolean, step: MutableTransitionState<Int>, seen: (Dp, Color, Float) -> Unit) {
         val transition = updateTransition(on, label = "açık")
         val dp by transition.animateDp(transitionSpec = { if (false isTransitioningTo true) tween(160, easing = LinearEasing) else snap() }) {

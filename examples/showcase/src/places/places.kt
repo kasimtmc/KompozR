@@ -6,7 +6,7 @@ val placeNames = listOf("Kadıköy İskelesi", "Moda Sahili", "Yeldeğirmeni", "
 // BottomSheetScaffold: a pretend map, and a sheet of nearby places peeking over it. Dragged up
 // the sheet opens, and then its list scrolls; its buttons move it from code.
 @Suppress("DEPRECATION") // (material3 1.6 deprecates this ListItem for ListItem(…) { headline }: kept, same look)
-@Composable
+@Kompozable
 fun PlacesScreen(modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
     val state = rememberBottomSheetScaffoldState()

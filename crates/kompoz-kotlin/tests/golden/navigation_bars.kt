@@ -2,7 +2,7 @@
 // `RowScope.NavigationBarItem`; the short bar's value classes (`ShortNavigationBarArrangement.Centered`,
 // `NavigationItemIconPosition.Start`) and the items' defaults objects used as values.
 
-@Composable
+@Kompozable
 fun Bars(selected: Int, onSelect: (Int) -> Unit) {
     Column {
         NavigationBar {

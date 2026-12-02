@@ -7,7 +7,7 @@
 
 data class Todo(val id: Int, val title: String, val done: Boolean = false)
 
-@Composable
+@Kompozable
 fun Todos(group: String?) {
     val todos = remember { mutableStateListOf(Todo(1, "Yaz", false), Todo(2, "Oku", false)) }
     val state = rememberLazyListState()

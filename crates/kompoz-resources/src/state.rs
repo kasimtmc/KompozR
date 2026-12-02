@@ -3,7 +3,7 @@
 //! environment change.
 
 use crate::caches::run_blocking;
-use crate::environment::{LocalComposeEnvironment, ResourceEnvironment};
+use crate::environment::{LocalKompozEnvironment, ResourceEnvironment};
 use kompoz_runtime::{State, kompozable, mutable_confined_state_of_with_policy, never_equal_policy, remember_keyed};
 use std::future::Future;
 
@@ -22,7 +22,7 @@ where
     F: Future<Output = T>,
 {
     let _ = get_default;
-    let environment = LocalComposeEnvironment.current().remember_environment();
+    let environment = LocalKompozEnvironment.current().remember_environment();
     remember_keyed((keys, environment.clone()), move || {
         mutable_confined_state_of_with_policy(run_blocking(block(environment)), never_equal_policy()).into()
     })

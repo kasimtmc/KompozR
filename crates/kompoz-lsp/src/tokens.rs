@@ -645,10 +645,10 @@ mod tests {
     #[test]
     fn read_as_kompozc_reads_them() {
         let got = kinds(
-            "@Composable\nfun Row(item: Item) { // note\n    Text(\"a ${item.title} $x\", style = s)\n    list.forEach { n -> n }\n}\nval Shout = 1",
+            "@Kompozable\nfun Row(item: Item) { // note\n    Text(\"a ${item.title} $x\", style = s)\n    list.forEach { n -> n }\n}\nval Shout = 1",
         );
         for want in [
-            ("@Composable", "decorator", false),
+            ("@Kompozable", "decorator", false),
             ("fun", "keyword", false),
             ("Row", "function", true),
             ("item", "parameter", true),

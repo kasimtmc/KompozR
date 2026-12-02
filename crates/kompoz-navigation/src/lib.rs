@@ -5,7 +5,7 @@
 //! depend on these.)
 //!
 //! - The NavHost: [`NavHost`] (and [`NavHost_of`], [`NavHost_graph`]), [`remember_nav_controller`],
-//!   `current_back_stack_entry_as_state`, [`ComposeNavigator`], [`DialogNavigator`], [`DialogHost`],
+//!   `current_back_stack_entry_as_state`, [`KompozNavigator`], [`DialogNavigator`], [`DialogHost`],
 //!   [`DefaultNavTransitions`] — see the `compose` module's docs.
 //! - The graph: [`NavDestination`] (route, arguments, deep links, `hierarchy`, `has_route::<T>()`), [`NavGraph`]
 //!   (nodes by id, start destination, nested graphs), built with [`NavGraphBuilder`] / [`NavDestinationBuilder`]

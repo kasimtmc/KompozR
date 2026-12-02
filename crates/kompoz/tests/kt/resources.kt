@@ -4,7 +4,7 @@
 // as Android's write them (`R.string.x`, `painterResource(id = R.drawable.x)`, `pluralStringResource(id, count)`:
 // Android's ids, `Int`s): both tests/composeResources' `Res`.
 
-@Composable
+@Kompozable
 fun ResourcesScreen(count: Int, name: String) {
     Column {
         Text(stringResource(Res.string.title), modifier = Modifier.testTag("title"))
@@ -19,7 +19,7 @@ fun ResourcesScreen(count: Int, name: String) {
     }
 }
 
-@Composable
+@Kompozable
 fun AndroidResources(count: Int) {
     Column {
         Text(stringResource(id = R.string.title), modifier = Modifier.testTag("android title"))

@@ -65,7 +65,7 @@ impl PopupManagers {
 /// as wide as its widest item, scrolled by `scroll_state`. `on_dismiss_request` runs on a press outside and on
 /// back. Down and Up move the focus to the next and previous item.
 ///
-/// Kotlin: `DropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, offset: DpOffset = DpOffset(0.dp, 0.dp), scrollState: ScrollState = rememberScrollState(), properties: PopupProperties = DefaultMenuProperties, shape: Shape = MenuDefaults.shape, containerColor: Color = MenuDefaults.containerColor, tonalElevation: Dp = MenuDefaults.TonalElevation, shadowElevation: Dp = MenuDefaults.ShadowElevation, border: BorderStroke? = null, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `DropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, offset: DpOffset = DpOffset(0.dp, 0.dp), scrollState: ScrollState = rememberScrollState(), properties: PopupProperties = DefaultMenuProperties, shape: Shape = MenuDefaults.shape, containerColor: Color = MenuDefaults.containerColor, tonalElevation: Dp = MenuDefaults.TonalElevation, shadowElevation: Dp = MenuDefaults.ShadowElevation, border: BorderStroke? = null, content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn DropdownMenu(
@@ -159,7 +159,7 @@ pub(crate) fn DropdownMenuPopupImpl(
 /// its enabled state, padded by `content_padding`, as wide as the menu and at least 48 dp tall. `on_click` runs on a
 /// click unless not `enabled`; its interactions go to `interaction_source` (one of its own where none).
 ///
-/// Kotlin: `DropdownMenuItem(text: @Composable () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null, trailingIcon: @Composable (() -> Unit)? = null, enabled: Boolean = true, colors: MenuItemColors = MenuDefaults.itemColors(), contentPadding: PaddingValues = MenuDefaults.DropdownMenuItemContentPadding, interactionSource: MutableInteractionSource? = null)`
+/// Kotlin: `DropdownMenuItem(text: @Kompozable () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier, leadingIcon: @Kompozable (() -> Unit)? = null, trailingIcon: @Kompozable (() -> Unit)? = null, enabled: Boolean = true, colors: MenuItemColors = MenuDefaults.itemColors(), contentPadding: PaddingValues = MenuDefaults.DropdownMenuItemContentPadding, interactionSource: MutableInteractionSource? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn DropdownMenuItem(

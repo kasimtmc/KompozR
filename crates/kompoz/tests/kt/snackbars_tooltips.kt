@@ -1,7 +1,7 @@
 // Material's snackbars and plain tooltips as Compose's samples write them: material3 1.5's ScaffoldSamples' snackbar
 // samples, over a Scaffold, and TooltipSamples' plain tooltips (the rich ones are in tooltips.kt).
 
-@Composable
+@Kompozable
 fun ScaffoldWithSimpleSnackbar() {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -27,7 +27,7 @@ fun ScaffoldWithSimpleSnackbar() {
     )
 }
 
-@Composable
+@Kompozable
 fun ScaffoldWithIndefiniteSnackbar() {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -60,7 +60,7 @@ fun ScaffoldWithIndefiniteSnackbar() {
     )
 }
 
-@Composable
+@Kompozable
 fun ScaffoldWithCustomSnackbar() {
     class SnackbarVisualsWithError(override val message: String, val isError: Boolean) :
         SnackbarVisuals {
@@ -140,7 +140,7 @@ fun ScaffoldWithCustomSnackbar() {
 // coroutines have the channel (`Channel::conflated()`) but not kotlinx's `Channel(capacity)` factory and its
 // companion's constants, so that sample is in Rust only (kompoz-material3's tests). Its flow collected with a
 // suspending collector is written here of a snapshot flow instead.)
-@Composable
+@Kompozable
 fun SnackbarForEachCount() {
     val snackbarHostState = remember { SnackbarHostState() }
     var clickCount by remember { mutableStateOf(0) }
@@ -166,7 +166,7 @@ fun SnackbarForEachCount() {
     )
 }
 
-@Composable
+@Kompozable
 fun ScaffoldWithMultilineSnackbar() {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -203,7 +203,7 @@ fun ScaffoldWithMultilineSnackbar() {
     )
 }
 
-@Composable
+@Kompozable
 fun PlainTooltipSample() {
     TooltipBox(
         positionProvider =
@@ -217,7 +217,7 @@ fun PlainTooltipSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun PlainTooltipWithManualInvocationSample() {
     val tooltipState = rememberTooltipState()
     val scope = rememberCoroutineScope()
@@ -242,7 +242,7 @@ fun PlainTooltipWithManualInvocationSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun PlainTooltipWithCaret() {
     TooltipBox(
         positionProvider =
@@ -258,7 +258,7 @@ fun PlainTooltipWithCaret() {
     }
 }
 
-@Composable
+@Kompozable
 fun PlainTooltipWithCaretBelowAnchor() {
     TooltipBox(
         positionProvider =
@@ -274,7 +274,7 @@ fun PlainTooltipWithCaretBelowAnchor() {
     }
 }
 
-@Composable
+@Kompozable
 fun PlainTooltipWithCaretLeftOfAnchor() {
     TooltipBox(
         positionProvider =
@@ -290,7 +290,7 @@ fun PlainTooltipWithCaretLeftOfAnchor() {
     }
 }
 
-@Composable
+@Kompozable
 fun PlainTooltipWithCaretRightOfAnchor() {
     TooltipBox(
         positionProvider =
@@ -306,7 +306,7 @@ fun PlainTooltipWithCaretRightOfAnchor() {
     }
 }
 
-@Composable
+@Kompozable
 fun PlainTooltipWithCaretStartOfAnchor() {
     TooltipBox(
         positionProvider =
@@ -322,7 +322,7 @@ fun PlainTooltipWithCaretStartOfAnchor() {
     }
 }
 
-@Composable
+@Kompozable
 fun PlainTooltipWithCaretEndOfAnchor() {
     TooltipBox(
         positionProvider =
@@ -338,7 +338,7 @@ fun PlainTooltipWithCaretEndOfAnchor() {
     }
 }
 
-@Composable
+@Kompozable
 fun PlainTooltipWithCustomCaret() {
     TooltipBox(
         positionProvider =

@@ -4,32 +4,17 @@
 // label above, the indicator line, the field's shape and colors).
 package com.example.materialfields
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.interaction.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.*
-import androidx.compose.foundation.text.input.*
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.*
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.platform.*
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.*
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.*
-import androidx.compose.ui.unit.*
-import androidx.core.text.isDigitsOnly
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.*
+import plyg.kompozr.material.icons.core.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.text.*
+import plyg.kompozr.ui.*
 
 // ---- material3's TextFieldSamples.kt ------------------------------------------------------------------------------
 
-@Composable
+@Kompozable
 fun SimpleTextFieldSample() {
     TextField(
         state = rememberTextFieldState(),
@@ -39,7 +24,7 @@ fun SimpleTextFieldSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun SimpleOutlinedTextFieldSample() {
     OutlinedTextField(
         state = rememberTextFieldState(),
@@ -49,7 +34,7 @@ fun SimpleOutlinedTextFieldSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun TextFieldWithTransformations() {
     TextField(
         state = rememberTextFieldState(),
@@ -73,7 +58,7 @@ fun TextFieldWithTransformations() {
     )
 }
 
-@Composable
+@Kompozable
 fun TextFieldWithIcons() {
     val state = rememberTextFieldState()
 
@@ -98,7 +83,7 @@ fun TextFieldWithIcons() {
     )
 }
 
-@Composable
+@Kompozable
 fun TextFieldWithPlaceholder() {
     var alwaysMinimizeLabel by remember { mutableStateOf(false) }
     Column {
@@ -117,7 +102,7 @@ fun TextFieldWithPlaceholder() {
     }
 }
 
-@Composable
+@Kompozable
 fun TextFieldWithPrefixAndSuffix() {
     var alwaysMinimizeLabel by remember { mutableStateOf(false) }
     Column {
@@ -138,7 +123,7 @@ fun TextFieldWithPrefixAndSuffix() {
     }
 }
 
-@Composable
+@Kompozable
 fun TextFieldWithErrorState() {
     val errorMessage = "Text input too long"
     val state = rememberTextFieldState()
@@ -175,7 +160,7 @@ fun TextFieldWithErrorState() {
     )
 }
 
-@Composable
+@Kompozable
 fun TextFieldWithSupportingText() {
     TextField(
         state = rememberTextFieldState(),
@@ -188,7 +173,7 @@ fun TextFieldWithSupportingText() {
     )
 }
 
-@Composable
+@Kompozable
 fun PasswordTextField() {
     var passwordHidden by rememberSaveable { mutableStateOf(true) }
     SecureTextField(
@@ -217,13 +202,13 @@ fun PasswordTextField() {
     )
 }
 
-@Composable
+@Kompozable
 fun TextFieldWithInitialValueAndSelection() {
     val state = rememberTextFieldState("Initial text", TextRange(0, 12))
     TextField(state = state, lineLimits = TextFieldLineLimits.SingleLine, label = { Text("Label") }, modifier = Modifier.testTag("initial"))
 }
 
-@Composable
+@Kompozable
 fun OutlinedTextFieldWithInitialValueAndSelection() {
     val state = rememberTextFieldState("Initial text", TextRange(0, 12))
     OutlinedTextField(
@@ -234,7 +219,7 @@ fun OutlinedTextFieldWithInitialValueAndSelection() {
     )
 }
 
-@Composable
+@Kompozable
 fun DenseTextFieldContentPadding() {
     TextField(
         state = rememberTextFieldState(),
@@ -246,7 +231,7 @@ fun DenseTextFieldContentPadding() {
     )
 }
 
-@Composable
+@Kompozable
 fun TextFieldWithHideKeyboardOnImeAction() {
     val keyboardController = LocalSoftwareKeyboardController.current
     TextField(
@@ -258,7 +243,7 @@ fun TextFieldWithHideKeyboardOnImeAction() {
     )
 }
 
-@Composable
+@Kompozable
 fun TextArea() {
     val state =
         rememberTextFieldState(
@@ -272,7 +257,7 @@ fun TextArea() {
     TextField(state = state, modifier = Modifier.height(120.dp).testTag("area"), label = { Text("Label") })
 }
 
-@Composable
+@Kompozable
 fun CustomTextFieldUsingDecorator() {
     val state = rememberTextFieldState()
     val interactionSource = remember { MutableInteractionSource() }
@@ -329,7 +314,7 @@ fun CustomTextFieldUsingDecorator() {
     )
 }
 
-@Composable
+@Kompozable
 fun CustomOutlinedTextFieldUsingDecorator() {
     val state = rememberTextFieldState()
     val interactionSource = remember { MutableInteractionSource() }
@@ -387,7 +372,7 @@ fun CustomOutlinedTextFieldUsingDecorator() {
     )
 }
 
-@Composable
+@Kompozable
 fun CustomTextFieldBasedOnDecorationBox() {
     var text by remember { mutableStateOf("") }
     val interactionSource = remember { MutableInteractionSource() }
@@ -447,7 +432,7 @@ fun CustomTextFieldBasedOnDecorationBox() {
     )
 }
 
-@Composable
+@Kompozable
 fun CustomOutlinedTextFieldBasedOnDecorationBox() {
     var text by remember { mutableStateOf("") }
     val interactionSource = remember { MutableInteractionSource() }
@@ -514,7 +499,7 @@ fun CustomOutlinedTextFieldBasedOnDecorationBox() {
 // label and supporting text, a state field with lineLimits and a placeholder, a measurer in a Canvas.
 fun openTerms() {}
 
-@Composable
+@Kompozable
 fun TextForms() {
     var email by remember { mutableStateOf("") }
     val message = rememberTextFieldState()
@@ -537,7 +522,7 @@ fun TextForms() {
 
 // A text field's transformations as Compose writes them: InputTransformation.byValue { current, proposed -> },
 // OutputTransformation { insert(…) } on the buffer, a text filtered by its characters, LocalFocusManager.
-@Composable
+@Kompozable
 fun Phone() {
     val phone = rememberTextFieldState("5551234567")
     var digits by remember { mutableStateOf("a1b2") }
@@ -556,7 +541,7 @@ fun Phone() {
 
 // Value-based fields (a String's and a TextFieldValue's: Compose's other overloads), the error state told to
 // accessibility.
-@Composable
+@Kompozable
 fun ValueTextFields() {
     var text by remember { mutableStateOf("") }
     var value by remember { mutableStateOf(TextFieldValue("ab", TextRange(2))) }
@@ -569,7 +554,7 @@ fun ValueTextFields() {
 
 // The label above the field (TextFieldLabelPosition.Above), the theme's field shape, a supporting text only in error
 // (an `if` of a lambda and `null`), a prefix and a suffix, outlined fields' colors and shape.
-@Composable
+@Kompozable
 fun LabelsAndShapes() {
     val amount = rememberTextFieldState()
     val isError = amount.text.length > 4
@@ -597,7 +582,7 @@ fun LabelsAndShapes() {
 }
 
 // A field of one's own: a BasicTextField with Material's indicator line under it (Modifier.indicatorLine).
-@Composable
+@Kompozable
 fun IndicatorLineField() {
     val state = rememberTextFieldState("çizgi")
     val interactionSource = remember { MutableInteractionSource() }
@@ -620,7 +605,7 @@ fun IndicatorLineField() {
 // material3 1.6's label positions and tonal defaults: a filled field with its label cut into its container's top
 // edge (half the minimized label's height above the field), an outlined field with its label inside (its content
 // padded as with a label), tonal fields on the rounded shapes.
-@Composable
+@Kompozable
 fun LabelPositionsAndTonalFields() {
     Column {
         TextField(

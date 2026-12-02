@@ -115,7 +115,7 @@ private class KompozRLspClientDescriptor(project: Project, private val server: S
     override fun getLanguageId(file: VirtualFile): String = if (KompozRSources.isKotlin(file)) "kotlin" else "rust"
 
     // The server's colors for the Kotlin (its semantic tokens; none for the Rust, which is the IDE's), asked for in
-    // the files it serves. An annotation (@Composable) as Kotlin colors one.
+    // the files it serves. An annotation (@Kompozable) as Kotlin colors one.
     override val lspCustomization = object : LspCustomization() {
         override val semanticTokensCustomizer = object : LspSemanticTokensSupport() {
             override fun shouldAskServerForSemanticTokens(psiFile: PsiFile): Boolean =

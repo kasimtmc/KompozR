@@ -38,7 +38,7 @@ use std::rc::Rc;
 /// item's `RowScope` form inside). The row is a selectable group. Content takes `content_color` (None is Kotlin's
 /// default, the scheme's `contentColorFor(container_color)`).
 ///
-/// Kotlin: `NavigationBar(modifier: Modifier = Modifier, containerColor: Color = NavigationBarDefaults.containerColor, contentColor: Color = MaterialTheme.colorScheme.contentColorFor(containerColor), tonalElevation: Dp = NavigationBarDefaults.Elevation, windowInsets: WindowInsets = NavigationBarDefaults.windowInsets, content: @Composable RowScope.() -> Unit)`
+/// Kotlin: `NavigationBar(modifier: Modifier = Modifier, containerColor: Color = NavigationBarDefaults.containerColor, contentColor: Color = MaterialTheme.colorScheme.contentColorFor(containerColor), tonalElevation: Dp = NavigationBarDefaults.Elevation, windowInsets: WindowInsets = NavigationBarDefaults.windowInsets, content: @Kompozable RowScope.() -> Unit)`
 #[kompozable]
 pub fn NavigationBar(
     #[default(Modifier)] modifier: Modifier,
@@ -117,7 +117,7 @@ struct NavigationBarArgs {
 /// A label makes the icon's description silent to accessibility while it shows. Its interactions go to
 /// `interaction_source` (one of its own where none). It gives a badge the bounds it keeps in.
 ///
-/// Kotlin: `RowScope.NavigationBarItem(selected: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, label: @Composable (() -> Unit)? = null, alwaysShowLabel: Boolean = true, colors: NavigationBarItemColors = NavigationBarItemDefaults.colors(), interactionSource: MutableInteractionSource? = null)`
+/// Kotlin: `RowScope.NavigationBarItem(selected: Boolean, onClick: () -> Unit, icon: @Kompozable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, label: @Kompozable (() -> Unit)? = null, alwaysShowLabel: Boolean = true, colors: NavigationBarItemColors = NavigationBarItemDefaults.colors(), interactionSource: MutableInteractionSource? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn NavigationBarItem(

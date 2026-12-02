@@ -17,11 +17,11 @@ In Kotlin's syntax:
 ```kotlin
 package guide.state
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
-@Composable
+@Kompozable
 fun Counter() {
     // Remembered across recompositions; reading it in Text subscribes this scope to it.
     var count by remember { mutableStateOf(0) }

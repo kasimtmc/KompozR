@@ -9,29 +9,9 @@
 // `val user by saved { … }`: androidx.activity's ComponentActivity, KompozR's on every platform (an activity of its own
 // owners, restored as it is made); each sample returns what its activity's `user` is, for the test.
 
-package androidx.lifecycle.viewmodel.compose.samples
+package com.example.lifecycle.viewmodel.compose.samples
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.ui.Modifier
-import androidx.lifecycle.DEFAULT_ARGS_KEY
-import androidx.lifecycle.HasDefaultViewModelProviderFactory
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.createSavedStateHandle
-import androidx.lifecycle.viewmodel.CreationExtras
-import androidx.lifecycle.viewmodel.MutableCreationExtras
-import androidx.lifecycle.viewmodel.compose.*
-import androidx.activity.ComponentActivity
-import androidx.savedstate.*
-import androidx.savedstate.serialization.saved
-import kotlinx.serialization.serializer
+import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.KSerializer
@@ -41,7 +21,14 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import java.util.UUID
+import kotlinx.serialization.serializer
+import plyg.kompozr.foundation.LazyColumn
+import plyg.kompozr.foundation.clickable
+import plyg.kompozr.foundation.items
+import plyg.kompozr.lifecycle.*
+import plyg.kompozr.material3.Text
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
 
 // ---- the C++ test's classes (kompozable_tests.cpp 2594-2609) ----
 
@@ -86,7 +73,7 @@ class Player { var playing = false; fun play() { playing = true } fun pause() { 
 
 // ---- TodoScreen (kompozable_tests.cpp 2611-2623) ----
 
-@Composable
+@Kompozable
 fun TodoScreen(player: Player) {
     val vm = viewModel<TodoViewModel>()
     val items by vm.items.collectAsState()
@@ -103,7 +90,7 @@ fun TodoScreen(player: Player) {
 
 // QueryViewModel's screen (kompozable_tests.cpp's class, saved_state_handles_outlive_the_process's app half): its
 // constructor takes the handle, the default factory gives it one.
-@Composable
+@Kompozable
 fun SearchScreen() {
     val vm = viewModel<QueryViewModel>()
     val query by vm.query.collectAsState()
@@ -113,7 +100,7 @@ fun SearchScreen() {
 // ---- LifecycleViewModelSamples.kt ----
 
 @Sampled
-@Composable
+@Kompozable
 fun CreationExtrasViewModel() {
     val owner = LocalViewModelStoreOwner.current
     val defaultExtras =
@@ -140,7 +127,7 @@ fun CreationExtrasViewModel() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun CreationExtrasViewModelInitializer() {
     // Just like any call to viewModel(), the default owner is the LocalViewModelStoreOwner.current.
     // The lambda is only called the first time the ViewModel needs to be created.
@@ -161,7 +148,7 @@ class TestViewModel(val args: String?) : ViewModel()
 class SavedStateViewModel(val handle: SavedStateHandle, val value: String) : ViewModel()
 
 @Sampled
-@Composable
+@Kompozable
 fun RememberViewModelStoreOwnerSample(showDetail: Boolean) {
     if (showDetail) {
         // Creates a ViewModelStoreOwner scoped to this specific call site.
@@ -177,7 +164,7 @@ fun RememberViewModelStoreOwnerSample(showDetail: Boolean) {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun RememberViewModelStoreOwnerWithKeySample() {
     val storeProvider = rememberViewModelStoreProvider()
     val pages = listOf("Page 1", "Page 2", "Page 3")
@@ -196,7 +183,7 @@ fun RememberViewModelStoreOwnerWithKeySample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun RememberViewModelStoreProviderSample() {
     // Creates a provider unique to this feature branch using hashCode.
     val storeProvider = rememberViewModelStoreProvider()
@@ -211,7 +198,7 @@ fun RememberViewModelStoreProviderSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun RememberViewModelStoreProviderWithKeySample() {
     val featureKey = "shared_feature_flow"
 
@@ -229,14 +216,14 @@ fun RememberViewModelStoreProviderWithKeySample() {
 
 // The samples' dummies ("Dummy implementation for sample compilation"), here with content: each page in turn, a
 // feature part's ViewModel of the shared provider.
-@Composable
-private fun HorizontalPager(pageCount: Int, content: @Composable (Int) -> Unit) {
+@Kompozable
+private fun HorizontalPager(pageCount: Int, content: @Kompozable (Int) -> Unit) {
     for (page in 0 until pageCount) {
         content(page)
     }
 }
 
-@Composable
+@Kompozable
 private fun FeaturePartA(provider: ViewModelStoreProvider) {
     val owner = rememberViewModelStoreOwner(provider = provider, key = "feature")
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
@@ -245,7 +232,7 @@ private fun FeaturePartA(provider: ViewModelStoreProvider) {
     }
 }
 
-@Composable
+@Kompozable
 private fun FeaturePartB(provider: ViewModelStoreProvider) {
     val owner = rememberViewModelStoreOwner(provider = provider, key = "feature")
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {

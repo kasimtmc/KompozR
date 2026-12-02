@@ -69,7 +69,7 @@ kompoz_file!("tests/kt/lifecycle.kt");
 kompoz! {
     // The effects as the samples' local Analytics write them (kt/lifecycle.kt: functions of their samples, called by
     // none), in one composable of the app's, reporting to a log of Rust's.
-    @Composable
+    @Kompozable
     fun ScreenAnalytics(dataAnalytics: LoggedAnalytics) {
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { dataAnalytics.trackScreenView("screen1") }
         LifecycleStartEffect(dataAnalytics) {
@@ -82,7 +82,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Navigating(navigate: (String) -> Unit) {
         Column {
             Button(onClick = dropUnlessStarted { navigate("başladı") }, modifier = Modifier.testTag("başladıysa")) { Text("ileri") }
@@ -95,7 +95,7 @@ kompoz! {
         for (i in from downTo 1) emit(i)
     }
 
-    @Composable
+    @Kompozable
     fun Countdown() {
         val flow = remember { countdown(3) }
         val left by flow.collectAsStateWithLifecycle(initialValue = 0)
@@ -103,7 +103,7 @@ kompoz! {
     }
 
     // An observer of one's own, the event a state is reached by, the runtime's suspending calls in effects.
-    @Composable
+    @Kompozable
     fun Observing(seen: (String) -> Unit, ticks: StateFlow<Int>) {
         val owner = LocalLifecycleOwner.current
         DisposableEffect(owner) {

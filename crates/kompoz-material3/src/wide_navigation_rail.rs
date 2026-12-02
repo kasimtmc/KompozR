@@ -58,7 +58,7 @@ use std::sync::Arc;
 /// together and at least the minimum interactive size — the width and the spacing animated on the default spatial
 /// motion. `state` None is Kotlin's default, a [`remember_wide_navigation_rail_state`].
 ///
-/// Kotlin: `WideNavigationRail(modifier: Modifier = Modifier, state: WideNavigationRailState = rememberWideNavigationRailState(), shape: Shape = WideNavigationRailDefaults.shape, colors: WideNavigationRailColors = WideNavigationRailDefaults.colors(), header: @Composable (() -> Unit)? = null, windowInsets: WindowInsets = WideNavigationRailDefaults.windowInsets, arrangement: Arrangement.Vertical = WideNavigationRailDefaults.arrangement, contentPadding: PaddingValues = WideNavigationRailDefaults.ContentPadding, content: @Composable () -> Unit)`
+/// Kotlin: `WideNavigationRail(modifier: Modifier = Modifier, state: WideNavigationRailState = rememberWideNavigationRailState(), shape: Shape = WideNavigationRailDefaults.shape, colors: WideNavigationRailColors = WideNavigationRailDefaults.colors(), header: @Kompozable (() -> Unit)? = null, windowInsets: WindowInsets = WideNavigationRailDefaults.windowInsets, arrangement: Arrangement.Vertical = WideNavigationRailDefaults.arrangement, contentPadding: PaddingValues = WideNavigationRailDefaults.ContentPadding, content: @Kompozable () -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn WideNavigationRail(
@@ -341,7 +341,7 @@ fn WideNavigationRailLayout(
 /// `hide_on_collapse` nothing stays in place: the rail slides in from off screen and out again, and can be swiped
 /// away. `state` None is Kotlin's default, a [`remember_wide_navigation_rail_state`].
 ///
-/// Kotlin: `ModalWideNavigationRail(modifier: Modifier = Modifier, state: WideNavigationRailState = rememberWideNavigationRailState(), hideOnCollapse: Boolean = false, collapsedShape: Shape = WideNavigationRailDefaults.modalCollapsedShape, expandedShape: Shape = WideNavigationRailDefaults.modalExpandedShape, colors: WideNavigationRailColors = WideNavigationRailDefaults.colors(), header: @Composable (() -> Unit)? = null, expandedHeaderTopPadding: Dp = 0.dp, windowInsets: WindowInsets = WideNavigationRailDefaults.windowInsets, arrangement: Arrangement.Vertical = WideNavigationRailDefaults.arrangement, expandedProperties: ModalWideNavigationRailProperties = WideNavigationRailDefaults.ModalExpandedProperties, contentPadding: PaddingValues = WideNavigationRailDefaults.ContentPadding, content: @Composable () -> Unit)`
+/// Kotlin: `ModalWideNavigationRail(modifier: Modifier = Modifier, state: WideNavigationRailState = rememberWideNavigationRailState(), hideOnCollapse: Boolean = false, collapsedShape: Shape = WideNavigationRailDefaults.modalCollapsedShape, expandedShape: Shape = WideNavigationRailDefaults.modalExpandedShape, colors: WideNavigationRailColors = WideNavigationRailDefaults.colors(), header: @Kompozable (() -> Unit)? = null, expandedHeaderTopPadding: Dp = 0.dp, windowInsets: WindowInsets = WideNavigationRailDefaults.windowInsets, arrangement: Arrangement.Vertical = WideNavigationRailDefaults.arrangement, expandedProperties: ModalWideNavigationRailProperties = WideNavigationRailDefaults.ModalExpandedProperties, contentPadding: PaddingValues = WideNavigationRailDefaults.ContentPadding, content: @Kompozable () -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn ModalWideNavigationRail(
@@ -882,7 +882,7 @@ fn calculate_predictive_back_scale_y(scope: &GraphicsLayerScope, progress: f32) 
 /// default, [`WideNavigationRailItemDefaults::indicator_padding`]`(rail_expanded)` (padding that moves with the
 /// icon). Its interactions go to `interaction_source` (one of its own where none).
 ///
-/// Kotlin: `WideNavigationRailItem(selected: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit, label: @Composable (() -> Unit)?, railExpanded: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, iconPosition: NavigationItemIconPosition = WideNavigationRailItemDefaults.iconPositionFor(railExpanded), colors: NavigationItemColors = WideNavigationRailItemDefaults.colors(), interactionSource: MutableInteractionSource? = null, indicatorPadding: PaddingValues = WideNavigationRailItemDefaults.indicatorPadding(railExpanded = railExpanded))`
+/// Kotlin: `WideNavigationRailItem(selected: Boolean, onClick: () -> Unit, icon: @Kompozable () -> Unit, label: @Kompozable (() -> Unit)?, railExpanded: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, iconPosition: NavigationItemIconPosition = WideNavigationRailItemDefaults.iconPositionFor(railExpanded), colors: NavigationItemColors = WideNavigationRailItemDefaults.colors(), interactionSource: MutableInteractionSource? = null, indicatorPadding: PaddingValues = WideNavigationRailItemDefaults.indicatorPadding(railExpanded = railExpanded))`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn WideNavigationRailItem(

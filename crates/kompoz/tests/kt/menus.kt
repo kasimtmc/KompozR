@@ -6,27 +6,19 @@
 
 package com.example.menus
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.*
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEachIndexed
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.ImageVector
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material.icons.core.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.text.*
+import plyg.kompozr.ui.Alignment
+import plyg.kompozr.ui.Modifier
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun MenuSample() {
     var expanded by remember { mutableStateOf(false) }
 
@@ -64,7 +56,7 @@ fun MenuSample() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun GroupedMenuSample() {
     val groupInteractionSource = remember { MutableInteractionSource() }
     var expanded by remember { mutableStateOf(false) }
@@ -183,7 +175,7 @@ fun GroupedMenuSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 private fun DropdownMenuButtonGroup() {
     ButtonGroup(
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
@@ -262,7 +254,7 @@ private fun DropdownMenuButtonGroup() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun MenuWithScrollStateSample() {
     var expanded by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -300,7 +292,7 @@ fun MenuWithScrollStateSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun ExposedDropdownMenuSample() {
     val options: List<String> = SampleData.take(5)
     var expanded by remember { mutableStateOf(false) }
@@ -350,7 +342,7 @@ fun ExposedDropdownMenuSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun EditableExposedDropdownMenuSample() {
     val options: List<String> = SampleData
     val textFieldState = rememberTextFieldState()
@@ -403,7 +395,7 @@ fun EditableExposedDropdownMenuSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun MultiAutocompleteExposedDropdownMenuSample() {
     /**
      * Returns the TextRange of the current token around the cursor, where commas define token
@@ -546,7 +538,7 @@ private val SampleData =
 
 // ExposedDropdownMenuBox's documentation sample as Compose 1.5 writes it: options given to `forEach`'s `it`, the
 // anchor a filling read-only TextField whose value is a String.
-@Composable
+@Kompozable
 fun ExposedDropdownMenuOfStrings(options: List<String>) {
     var expanded by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf(options[0]) }
@@ -578,7 +570,7 @@ fun ExposedDropdownMenuOfStrings(options: List<String>) {
 
 // A primary anchor that isn't edited (1.6 removed the deprecated `MenuAnchorType` this anchor was of), a menu in
 // MenuDefaults' shape and item colors, a shaped item and a checkable one (1.6's CheckableDropdownMenuItem).
-@Composable
+@Kompozable
 fun OldAnchorMenu() {
     var expanded by remember { mutableStateOf(false) }
     var checked by remember { mutableStateOf(false) }

@@ -1,6 +1,6 @@
 // Material screen: animated list items, ListItem and badges, dialogs, menus and sheets, cards.
 
-@Composable
+@Kompozable
 fun AnimateItemSection() {
     val tasks = remember { mutableStateListOf(1, 2, 3, 4, 5) }
     var nextTask by remember { mutableStateOf(6) }
@@ -22,7 +22,7 @@ fun AnimateItemSection() {
     }
 }
 
-@Composable
+@Kompozable
 fun ListItemSection() {
     val cs = MaterialTheme.colorScheme
     var notifications by remember { mutableStateOf(true) }
@@ -67,7 +67,7 @@ fun ListItemSection() {
     }
 }
 
-@Composable
+@Kompozable
 fun DialogsSection(nav: NavController) {
     val cs = MaterialTheme.colorScheme
     var dialog by remember { mutableStateOf(false) }
@@ -193,7 +193,7 @@ fun DialogsSection(nav: NavController) {
     }
 }
 
-@Composable
+@Kompozable
 fun CardsSection() {
     val cs = MaterialTheme.colorScheme
     var cardTaps by remember { mutableStateOf(0) }

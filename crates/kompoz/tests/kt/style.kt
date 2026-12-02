@@ -2,16 +2,10 @@
 // shape, padding, shadow and border, a hover block animated; the styleable box composed with them.
 package com.example.style
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.interaction.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.foundation.style.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.platform.*
-import androidx.compose.ui.unit.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
 val CardBase: Style = Style {
     size(64.dp, 32.dp)
@@ -34,7 +28,7 @@ val CardHover: Style = Style {
 }
 
 @OptIn(ExperimentalFoundationStyleApi::class)
-@Composable
+@Kompozable
 fun StyledCard(modifier: Modifier = Modifier, style: Style = Style) {
     val interactionSource = remember { MutableInteractionSource() }
     val styleState = rememberUpdatedStyleState(interactionSource) { it.isEnabled = true }
@@ -43,7 +37,7 @@ fun StyledCard(modifier: Modifier = Modifier, style: Style = Style) {
     }
 }
 
-@Composable
+@Kompozable
 fun StyleFile() {
     StyledCard(modifier = Modifier.testTag("kart"))
 }

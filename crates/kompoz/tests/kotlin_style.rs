@@ -42,12 +42,12 @@ fn up(rule: &KompozTestRule, p: Offset) {
 
 kompoz! {
     // (SimpleStyleSample: a styleable box styled 150x150 green)
-    @Composable
+    @Kompozable
     fun StyleableBox(modifier: Modifier = Modifier, style: Style = Style) {
         Box(modifier = modifier.styleable(null, style))
     }
 
-    @Composable
+    @Kompozable
     fun SimpleStyle() {
         StyleableBox(
             modifier = Modifier.testTag("yeşil"),
@@ -59,7 +59,7 @@ kompoz! {
     }
 
     // (StyleStateSample and StyleAnimationSample: a clickable styleable box)
-    @Composable
+    @Kompozable
     fun ClickableStyleableBox(
         onClick: () -> Unit,
         modifier: Modifier = Modifier,
@@ -76,7 +76,7 @@ kompoz! {
         )
     }
 
-    @Composable
+    @Kompozable
     fun StyleStates(enabled: Boolean) {
         ClickableStyleableBox(
             onClick = {},
@@ -92,7 +92,7 @@ kompoz! {
         )
     }
 
-    @Composable
+    @Kompozable
     fun StyleAnimations() {
         ClickableStyleableBox(
             onClick = {},
@@ -108,7 +108,7 @@ kompoz! {
     }
 
     // (StyleForegroundBackgroundSample: a semi-transparent overlay when pressed)
-    @Composable
+    @Kompozable
     fun StyleForegroundBackground() {
         val interactionSource = remember { MutableInteractionSource() }
         val styleState = rememberUpdatedStyleState(interactionSource)
@@ -128,7 +128,7 @@ kompoz! {
     }
 
     // (TextStyleTextMotionSample: a style made with `Style { }`, a font size animated when pressed)
-    @Composable
+    @Kompozable
     fun TextMotionStyle() {
         val interactionSource = remember { MutableInteractionSource() }
         val styleState = rememberUpdatedStyleState(interactionSource)
@@ -219,7 +219,7 @@ fn style_foreground_background_sample() {
 }
 
 fn text_motion_style_sample() {
-    ComposeFoundationFlags::set_is_inherited_text_style_enabled(true);
+    KompozFoundationFlags::set_is_inherited_text_style_enabled(true);
     let rule = KompozTestRule::new(TextMotionStyle);
     rule.wait_for_idle();
     let small = bounds(&rule, "hareketli").height();
@@ -227,7 +227,7 @@ fn text_motion_style_sample() {
     down(&rule, center);
     rule.wait_for_idle();
     let large = bounds(&rule, "hareketli").height();
-    ComposeFoundationFlags::set_is_inherited_text_style_enabled(false);
+    KompozFoundationFlags::set_is_inherited_text_style_enabled(false);
     assert!(large > small * 1.5, "{small} → {large}");
 }
 
@@ -236,7 +236,7 @@ fn text_motion_style_sample() {
 kompoz! {
     // (TextFieldDefaults.Container and OutlinedTextFieldDefaults.Container of material3 1.5.0-alpha17, their colors
     // and thicknesses given: the style's state follows the field's interaction source, focused animating)
-    @Composable
+    @Kompozable
     fun FilledContainer(
         enabled: Boolean,
         interactionSource: InteractionSource,
@@ -261,7 +261,7 @@ kompoz! {
         )
     }
 
-    @Composable
+    @Kompozable
     fun OutlinedContainer(
         interactionSource: InteractionSource,
         modifier: Modifier = Modifier,
@@ -286,7 +286,7 @@ kompoz! {
         )
     }
 
-    @Composable
+    @Kompozable
     fun Fields() {
         val filled = remember { MutableInteractionSource() }
         val outlined = remember { MutableInteractionSource() }
@@ -332,7 +332,7 @@ kompoz! {
     // `state[key] = value`)
     val PlayingKey = StyleStateKey(false)
 
-    @Composable
+    @Kompozable
     fun MediaPlayer(playing: Boolean) {
         val styleState = rememberUpdatedStyleState(null) { state -> state[PlayingKey] = playing }
         Box(Modifier.styleable(styleState) {
@@ -348,7 +348,7 @@ kompoz! {
         background(Color.Red)
     }
 
-    @Composable
+    @Kompozable
     fun Combined(blue: Boolean) {
         val over = Style { background(Color.Blue) }
         Column {
@@ -359,7 +359,7 @@ kompoz! {
 
     val LocalTint = compositionLocalOf { Color.Black }
 
-    @Composable
+    @Kompozable
     fun LocalsAndState(tint: Color) {
         val interactionSource = remember { MutableInteractionSource() }
         CompositionLocalProvider(LocalTint provides tint) {

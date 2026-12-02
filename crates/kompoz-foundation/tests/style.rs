@@ -4,7 +4,7 @@
 //! following a state's interactions (pressed, hovered, focused) and its component's parameters (enabled, a custom
 //! key); a state or a local read in a style changing only what it affects, nothing composed again; animated
 //! properties interpolated as their animations run, back when the state ends, from where they are when
-//! interrupted; text properties inherited by the text inside (ComposeFoundationFlags.isInheritedTextStyleEnabled).
+//! interrupted; text properties inherited by the text inside (KompozFoundationFlags.isInheritedTextStyleEnabled).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -496,7 +496,7 @@ fn an_interrupted_animation_goes_on_from_where_it_is() {
 // ---- Text -----------------------------------------------------------------------------------------------------
 
 fn text_inherits_a_styles_text_properties() {
-    ComposeFoundationFlags::set_is_inherited_text_style_enabled(true);
+    KompozFoundationFlags::set_is_inherited_text_style_enabled(true);
     let big = mutable_state_of(false);
     let b = big.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -531,12 +531,12 @@ fn text_inherits_a_styles_text_properties() {
     big.set(true);
     rule.wait_for_idle();
     let large = bounds(&rule, "miras").height();
-    ComposeFoundationFlags::set_is_inherited_text_style_enabled(false);
+    KompozFoundationFlags::set_is_inherited_text_style_enabled(false);
     assert!(large > small * 1.5, "{small} → {large}");
 }
 
 fn nested_styles_add_up_for_the_text() {
-    ComposeFoundationFlags::set_is_inherited_text_style_enabled(true);
+    KompozFoundationFlags::set_is_inherited_text_style_enabled(true);
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Box(
             modifier = Modifier.styleable_with(None, |s: &dyn StyleScope| {
@@ -558,7 +558,7 @@ fn nested_styles_add_up_for_the_text() {
     assert_eq!(c.colors[at], Color::Green);
     assert!(bounds(&rule, "iç içe").height() > bounds(&rule, "düz").height());
     // (off after the finders: they run what is due, the keep check drawing again)
-    ComposeFoundationFlags::set_is_inherited_text_style_enabled(false);
+    KompozFoundationFlags::set_is_inherited_text_style_enabled(false);
 }
 
 fn without_the_flag_text_inherits_nothing() {

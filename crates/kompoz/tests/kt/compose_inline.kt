@@ -7,7 +7,7 @@ suspend fun typed(): String {
     return "42"
 }
 
-@Composable
+@Kompozable
 fun Linked(go: Boolean, state: TextFieldState, log: (String) -> Unit) {
     LaunchedEffect(go) {
         if (!go) return@LaunchedEffect

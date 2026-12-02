@@ -18,56 +18,40 @@
 // `Cat` key's `@DrawableRes val imageId: Int` an Android resource id (`R.drawable.cat_1`), a serializable property of
 // a navigation key, `painterResource(id)`'s argument and the shared elements' key.
 
-package androidx.navigation3.ui.samples
+package com.example.navigation3.ui.samples
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.HouseSiding
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Color.Companion.LightGray
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.*
-import androidx.navigation3.runtime.deeplink.DeepLinkRequest
-import androidx.navigation3.runtime.deeplink.DeepLinkSerializer
-import androidx.navigation3.runtime.deeplink.DeepLinkUri
-import androidx.navigation3.runtime.deeplink.UriDeepLinkMatcher
-import androidx.navigation3.scene.*
-import androidx.navigation3.ui.NavDisplay
-import androidx.navigationevent.NavigationEvent
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.serializer
+import plyg.kompozr.animation.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.Color.Companion.LightGray
+import plyg.kompozr.graphics.ImageVector
+import plyg.kompozr.graphics.IntOffset
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.graphics.sp
+import plyg.kompozr.lifecycle.ViewModel
+import plyg.kompozr.lifecycle.viewModel
+import plyg.kompozr.material.icons.core.Icons
+import plyg.kompozr.material.icons.core.Person
+import plyg.kompozr.material.icons.extended.HouseSiding
+import plyg.kompozr.material3.*
+import plyg.kompozr.navigation3.*
+import plyg.kompozr.navigationevent.NavigationBackHandler
+import plyg.kompozr.navigationevent.NavigationEvent
+import plyg.kompozr.navigationevent.rememberNavigationEventState
+import plyg.kompozr.resources.DrawableRes
+import plyg.kompozr.resources.painterResource
+import plyg.kompozr.resources.stringResource
+import plyg.kompozr.runtime.*
+import plyg.kompozr.text.TextAlign
+import plyg.kompozr.text.TextStyle
+import plyg.kompozr.ui.Alignment
+import plyg.kompozr.ui.Dialog
+import plyg.kompozr.ui.DialogProperties
+import plyg.kompozr.ui.LocalWindowInfo
+import plyg.kompozr.ui.Modifier
 
 // ---- OverlaySamples.kt ----
 
@@ -75,7 +59,7 @@ import kotlinx.serialization.serializer
 
 @Serializable private object DialogNavKey : NavKey
 
-@Composable
+@Kompozable
 fun DialogSample() {
     val backStack = rememberNavBackStack(OverlaidNavKey)
     NavDisplay(
@@ -112,7 +96,7 @@ fun DialogSample() {
 
 // ---- SceneStateSamples.kt ----
 
-@Composable
+@Kompozable
 fun SceneStateSample() {
     val backStack = rememberSaveable { mutableStateListOf("a", "b") }
     val entries =
@@ -150,7 +134,7 @@ fun SceneStateSample() {
 
 @Serializable private object C : NavKey
 
-@Composable
+@Kompozable
 fun SceneDefaultTransitionsSample() {
     val backStack = rememberNavBackStack(A)
     NavDisplay(
@@ -184,12 +168,12 @@ private data class DefaultSceneTransitionsScene<T : Any>(
 ) : Scene<T> {
     override val key = currentEntry.contentKey
     override val entries: List<NavEntry<T>> = listOf(currentEntry)
-    override val content: @Composable (() -> Unit) = { currentEntry.Content() }
+    override val content: @Kompozable (() -> Unit) = { currentEntry.Content() }
     // overrides the default animations passed to NavDisplay
     override val metadata: Map<String, Any> = sceneTransitions
 }
 
-@Composable
+@Kompozable
 fun SceneOverrideEntryTransitionsSample() {
     val backStack = rememberNavBackStack(A)
     NavDisplay(
@@ -229,7 +213,7 @@ private data class SceneOverrideEntryTransitionsScene<T : Any>(
 ) : Scene<T> {
     override val key = currentEntry.contentKey
     override val entries: List<NavEntry<T>> = listOf(currentEntry)
-    override val content: @Composable (() -> Unit) = { currentEntry.Content() }
+    override val content: @Kompozable (() -> Unit) = { currentEntry.Content() }
     // super.metadata defaults to [entries.last()]'s metadata
     // so this overrides the last entry's transitions
     override val metadata: Map<String, Any> = super.metadata + sceneTransitions
@@ -255,7 +239,7 @@ fun SceneStrategyOnBackSample() {
         override val entries = listOf(entry)
         override val overlaidEntries = previousEntries
 
-        override val content: @Composable () -> Unit = {
+        override val content: @Kompozable () -> Unit = {
             Dialog(onDismissRequest = onBack) { entry.Content() }
         }
 
@@ -302,7 +286,7 @@ private val slideHorizontal =
 private val slideVertical =
     slideInVertically(animSpec) { it / 2 } togetherWith slideOutVertically(animSpec) { -it / 2 }
 
-@Composable
+@Kompozable
 fun BlueBox(text: String, onClick: (() -> Unit)?) {
     Box(
         Modifier.fillMaxSize().background(Color(0.2f, 0.2f, 1.0f, 1.0f)).border(10.dp, Color.Blue),
@@ -317,7 +301,7 @@ fun BlueBox(text: String, onClick: (() -> Unit)?) {
     }
 }
 
-@Composable
+@Kompozable
 fun RedBox(text: String) {
     Box(
         Modifier.fillMaxSize().background(Color(1.0f, 0.3f, 0.3f, 1.0f)).border(10.dp, Color.Red),
@@ -327,7 +311,7 @@ fun RedBox(text: String) {
     }
 }
 
-@Composable
+@Kompozable
 fun GreenBox(text: String) {
     Box(Modifier.fillMaxSize().background(Color.Green), contentAlignment = Alignment.Center) {
         BasicText(text, Modifier.size(300.dp), style = TextStyle(textAlign = TextAlign.Center))
@@ -336,7 +320,7 @@ fun GreenBox(text: String) {
 
 // ---- BasicSamples.kt ----
 
-@Composable
+@Kompozable
 fun SceneNav() {
     val backStack = rememberNavBackStack(Profile)
     val showDialog = remember { mutableStateOf(false) }
@@ -389,7 +373,7 @@ fun SceneNav() {
     }
 }
 
-@Composable
+@Kompozable
 fun SceneNavSharedEntrySample() {
     val backStack = rememberNavBackStack(CatList)
     SharedTransitionLayout {
@@ -415,7 +399,7 @@ fun SceneNavSharedEntrySample() {
     }
 }
 
-@Composable
+@Kompozable
 fun SceneNavSharedElementSample() {
     val backStack = rememberNavBackStack(CatList)
     SharedTransitionLayout {
@@ -453,7 +437,7 @@ private val catList: List<Cat> =
         Cat(R.drawable.cat_3, "chocolate cake", "cat upside down"),
     )
 
-@Composable
+@Kompozable
 fun CatList(sharedScope: SharedTransitionScope, onClick: (cat: Cat) -> Unit) {
     Column {
         catList.forEach { cat: Cat ->
@@ -473,7 +457,7 @@ fun CatList(sharedScope: SharedTransitionScope, onClick: (cat: Cat) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun CatDetail(cat: Cat, sharedScope: SharedTransitionScope, onBack: () -> Unit) {
     Column {
         Box {
@@ -521,7 +505,7 @@ data class Dashboard(val userId: String? = "no value given") : NavKey {
     }
 }
 
-@Composable
+@Kompozable
 fun Profile(viewModel: ProfileViewModel, navigateTo: (NavKey) -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().then(Modifier.padding(8.dp))) {
         Text(text = "${viewModel.name} ${stringResource(Profile.resourceId)}")
@@ -535,7 +519,7 @@ fun Profile(viewModel: ProfileViewModel, navigateTo: (NavKey) -> Unit, onBack: (
     }
 }
 
-@Composable
+@Kompozable
 fun Dashboard(title: String? = null, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().then(Modifier.padding(8.dp))) {
         Text(text = title ?: stringResource(Dashboard.resourceId))
@@ -544,7 +528,7 @@ fun Dashboard(title: String? = null, onBack: () -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Scrollable(navigateTo: (NavKey) -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().then(Modifier.padding(8.dp))) {
         NavigateButton(stringResource(Dashboard.resourceId)) { navigateTo(Dashboard()) }
@@ -555,7 +539,7 @@ fun Scrollable(navigateTo: (NavKey) -> Unit, onBack: () -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun DialogBase(onClick: () -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Text(stringResource(R.string.dialog))
@@ -565,7 +549,7 @@ fun DialogBase(onClick: () -> Unit, onBack: () -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun DialogContent(onDismissRequest: () -> Unit) {
     Dialog(onDismissRequest = onDismissRequest) {
         val dialogWidth = 300.dp
@@ -578,7 +562,7 @@ fun DialogContent(onDismissRequest: () -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun NavigateButton(text: String, listener: () -> Unit = {}) {
     Button(
         onClick = listener,
@@ -589,7 +573,7 @@ fun NavigateButton(text: String, listener: () -> Unit = {}) {
     }
 }
 
-@Composable
+@Kompozable
 fun NavigateBackButton(onBack: () -> Unit) {
     Button(
         onClick = onBack,
@@ -693,7 +677,7 @@ private object HatSerializer : DeepLinkSerializer<Hat>() {
     override fun serialize(value: Hat) = "${value.id}:${value.weight}"
 }
 
-@Composable
+@Kompozable
 fun NonPrimitiveArgFlattenedSample() {
     val matcher =
         UriDeepLinkMatcher(
@@ -723,7 +707,7 @@ fun NonPrimitiveArgFlattenedSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun DeepLinkSerializerSample() {
     val matcher =
         UriDeepLinkMatcher(
@@ -750,7 +734,7 @@ fun DeepLinkSerializerSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun ListTypeDeepLinkSerializerSample() {
     val matcher =
         UriDeepLinkMatcher(
@@ -778,7 +762,7 @@ fun ListTypeDeepLinkSerializerSample() {
 
 // ---- ComplexBackStackSamples.kt ----
 
-@Composable
+@Kompozable
 fun MultipleBackStackSample() {
     val tabKeys = listOf(Home, User)
 
@@ -826,7 +810,7 @@ fun MultipleBackStackSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun ConcatenatedBackStackSample() {
     val tabKeys = listOf(Home, User)
 
@@ -879,7 +863,7 @@ fun ConcatenatedBackStackSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun getHomeTabEntries(
     backStackString: String,
     backStack: NavBackStack<NavKey>,
@@ -907,7 +891,7 @@ fun getHomeTabEntries(
     return rememberDecoratedNavEntries(backStack, homeDecorators, homeEntryProvider)
 }
 
-@Composable
+@Kompozable
 fun getUserTabEntries(
     backStackString: String,
     backStack: NavBackStack<NavKey>,
@@ -959,7 +943,7 @@ data class Detail(val sourceTab: String) : SampleKey {
 
 // (BasicSamples.kt's screens of the samples above)
 
-@Composable
+@Kompozable
 fun HomeScreen(backStackString: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxSize().then(Modifier.padding(8.dp))) {
         Text(text = "Home Page")
@@ -968,7 +952,7 @@ fun HomeScreen(backStackString: String, onClick: () -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun UserScreen(backStackString: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxSize().then(Modifier.padding(8.dp))) {
         Text(text = "User Page")
@@ -977,7 +961,7 @@ fun UserScreen(backStackString: String, onClick: () -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun DetailScreen(backStackString: String, sourceTab: String) {
     Column(Modifier.fillMaxSize().then(Modifier.padding(8.dp))) {
         Text(text = "Detail Page $sourceTab")
@@ -992,7 +976,7 @@ fun DetailScreen(backStackString: String, sourceTab: String) {
 @Serializable private object AnimatedBottomSheet : NavKey
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun AnimatedBottomSheetSample() {
     val backStack = rememberNavBackStack(Landing)
     NavDisplay(
@@ -1038,7 +1022,7 @@ private class AnimatedBottomSheetSceneStrategy() : SceneStrategy<Any> {
 
             lateinit var sheetState: SheetState
 
-            override val content: @Composable (() -> Unit) = {
+            override val content: @Kompozable (() -> Unit) = {
                 sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
                 val minHeight = LocalWindowInfo.current.containerSize.height * 0.2 // 50% height
                 ModalBottomSheet(

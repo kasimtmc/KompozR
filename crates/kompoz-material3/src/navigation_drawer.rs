@@ -738,7 +738,7 @@ pub fn ModalDrawerSheet(
 /// predictive back gesture stretches the sheet out from its edge (shrinks it from the other) and lowers it, then
 /// closes the drawer.
 ///
-/// Kotlin: `ModalDrawerSheet(drawerState: DrawerState, modifier: Modifier = Modifier, drawerShape: Shape = DrawerDefaults.shape, drawerContainerColor: Color = DrawerDefaults.modalContainerColor, drawerContentColor: Color = contentColorFor(drawerContainerColor), drawerTonalElevation: Dp = DrawerDefaults.ModalDrawerElevation, windowInsets: WindowInsets = DrawerDefaults.windowInsets, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `ModalDrawerSheet(drawerState: DrawerState, modifier: Modifier = Modifier, drawerShape: Shape = DrawerDefaults.shape, drawerContainerColor: Color = DrawerDefaults.modalContainerColor, drawerContentColor: Color = contentColorFor(drawerContainerColor), drawerTonalElevation: Dp = DrawerDefaults.ModalDrawerElevation, windowInsets: WindowInsets = DrawerDefaults.windowInsets, content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 pub fn ModalDrawerSheetWithDrawerState(
     drawer_state: DrawerState,
@@ -796,7 +796,7 @@ pub fn DismissibleDrawerSheet(
 /// The same handling back while `drawer_state` is open (Compose's `DismissibleDrawerSheet(drawerState, …)`), as
 /// [`ModalDrawerSheetWithDrawerState`].
 ///
-/// Kotlin: `DismissibleDrawerSheet(drawerState: DrawerState, modifier: Modifier = Modifier, drawerShape: Shape = RectangleShape, drawerContainerColor: Color = DrawerDefaults.standardContainerColor, drawerContentColor: Color = contentColorFor(drawerContainerColor), drawerTonalElevation: Dp = DrawerDefaults.DismissibleDrawerElevation, windowInsets: WindowInsets = DrawerDefaults.windowInsets, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `DismissibleDrawerSheet(drawerState: DrawerState, modifier: Modifier = Modifier, drawerShape: Shape = RectangleShape, drawerContainerColor: Color = DrawerDefaults.standardContainerColor, drawerContentColor: Color = contentColorFor(drawerContainerColor), drawerTonalElevation: Dp = DrawerDefaults.DismissibleDrawerElevation, windowInsets: WindowInsets = DrawerDefaults.windowInsets, content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 pub fn DismissibleDrawerSheetWithDrawerState(
     drawer_state: DrawerState,

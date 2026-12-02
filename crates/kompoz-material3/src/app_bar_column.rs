@@ -25,7 +25,7 @@ use std::rc::Rc;
 /// again.
 /// (Compose's hidden deprecated overload, the indicator first, isn't ported.)
 ///
-/// Kotlin: `AppBarColumn(modifier: Modifier = Modifier, overflowIndicator: @Composable (AppBarMenuState) -> Unit = { menuState -> AppBarOverflowIndicator(menuState) }, maxItemCount: Int = Int.MAX_VALUE, content: AppBarColumnScope.() -> Unit)`
+/// Kotlin: `AppBarColumn(modifier: Modifier = Modifier, overflowIndicator: @Kompozable (AppBarMenuState) -> Unit = { menuState -> AppBarOverflowIndicator(menuState) }, maxItemCount: Int = Int.MAX_VALUE, content: AppBarColumnScope.() -> Unit)`
 #[kompozable]
 pub fn AppBarColumn(
     #[default(Modifier)] modifier: Modifier,

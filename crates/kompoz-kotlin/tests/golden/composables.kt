@@ -1,9 +1,9 @@
 // Composables: restartable and inline ones, parameters with types and defaults, visibility, a value-returning
-// one, `@Composable` as `@Kompozable`, imports and the package ignored.
+// one, `@Kompozable`, imports of KompozR's packages (checked, then left: the names come from the Rust module) and the package.
 package com.example.ui
 
-import androidx.compose.runtime.*
-import androidx.compose.foundation.layout.Column
+import plyg.kompozr.foundation.Column
+import plyg.kompozr.runtime.*
 
 @Kompozable
 fun Counter(start: Int = 0) {
@@ -14,8 +14,8 @@ fun Counter(start: Int = 0) {
     }
 }
 
-@Composable
-fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+@Kompozable
+fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Kompozable () -> Unit) {
     Box(modifier.clickable(onClick = onClick).testTag("button")) {
         content()
     }
@@ -41,8 +41,8 @@ private fun NamedArguments() {
 @Kompozable
 fun textSize(): TextUnit = 18.sp
 
-@Composable
-inline fun Twice(content: @Composable () -> Unit) {
+@Kompozable
+inline fun Twice(content: @Kompozable () -> Unit) {
     content()
     content()
 }

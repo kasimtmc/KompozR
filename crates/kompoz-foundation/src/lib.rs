@@ -67,7 +67,7 @@ pub use background::BackgroundModifiers;
 pub use border::{BorderModifierNode, BorderModifiers};
 pub use border_logic::BorderRenderer;
 pub use canvas::Canvas;
-pub use flags::ComposeFoundationFlags;
+pub use flags::KompozFoundationFlags;
 pub use image::{BitmapImage, Image, VectorImage};
 /// Compose's `androidx.compose.foundation.MutatorMutex` (kompoz-animation's, which Animatable uses too).
 pub use kompoz_animation::{MutatePriority, MutatorMutex};
@@ -177,7 +177,7 @@ pub mod prelude {
     // (stage 16 C2: Compose Desktop's androidx.compose.foundation.window.WindowDraggableArea)
     pub use crate::window::WindowDraggableAreaScope;
     pub use crate::{
-        BackgroundModifiers, BitmapImage, BorderModifiers, Canvas, ComposeFoundationFlags, Image, VectorImage,
+        BackgroundModifiers, BitmapImage, BorderModifiers, Canvas, Image, KompozFoundationFlags, VectorImage,
     };
     pub use crate::{MutatePriority, MutatorMutex};
     pub use kompoz_ui::layout::SlotKey;

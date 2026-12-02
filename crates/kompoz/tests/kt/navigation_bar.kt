@@ -3,7 +3,7 @@
 
 // ---- NavigationBarSamples.kt ----
 
-@Composable
+@Kompozable
 fun ShortNavigationBarSample() {
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Songs", "Artists", "Playlists")
@@ -28,7 +28,7 @@ fun ShortNavigationBarSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun ShortNavigationBarWithHorizontalItemsSample() {
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Songs", "Artists", "Playlists")
@@ -64,7 +64,7 @@ fun ShortNavigationBarWithHorizontalItemsSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun NavigationBarSample() {
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Songs", "Artists", "Playlists")
@@ -91,7 +91,7 @@ fun NavigationBarSample() {
 
 // ---- BadgeSamples.kt ----
 
-@Composable
+@Kompozable
 fun NavigationBarItemWithBadge() {
     NavigationBar {
         NavigationBarItem(

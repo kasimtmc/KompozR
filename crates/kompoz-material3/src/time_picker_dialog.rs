@@ -36,7 +36,7 @@ use std::sync::Arc;
 /// and `confirm_button` at the end, 8 dp apart — or, for a dial picker wider than tall, the title and the buttons
 /// beside the picker.
 ///
-/// Kotlin: `TimePickerDialog(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, title: @Composable () -> Unit, modifier: Modifier = Modifier, properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false), modeToggleButton: @Composable (() -> Unit)? = null, dismissButton: @Composable (() -> Unit)? = null, shape: Shape = TimePickerDialogDefaults.shape, containerColor: Color = TimePickerDialogDefaults.containerColor, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `TimePickerDialog(onDismissRequest: () -> Unit, confirmButton: @Kompozable () -> Unit, title: @Kompozable () -> Unit, modifier: Modifier = Modifier, properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false), modeToggleButton: @Kompozable (() -> Unit)? = null, dismissButton: @Kompozable (() -> Unit)? = null, shape: Shape = TimePickerDialogDefaults.shape, containerColor: Color = TimePickerDialogDefaults.containerColor, content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn TimePickerDialog(
@@ -217,7 +217,7 @@ pub(crate) fn TimePickerCustomLayout(title: Rc<dyn Fn()>, actions: Rc<dyn Fn()>,
 /// [`TimePickerDialog`] without a title, the content 12 dp from the surface's edges (24 dp at its sides in landscape)
 /// and the buttons 12 dp under it, by default in the surface container's color and the extra large corners.
 ///
-/// Kotlin: `VibrantTimePickerDialog(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, modifier: Modifier = Modifier, properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false), modeToggleButton: @Composable (() -> Unit)? = null, dismissButton: @Composable (() -> Unit)? = null, shape: Shape = TimePickerDialogDefaults.vibrantShape, containerColor: Color = TimePickerDialogDefaults.vibrantContainerColor, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `VibrantTimePickerDialog(onDismissRequest: () -> Unit, confirmButton: @Kompozable () -> Unit, modifier: Modifier = Modifier, properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false), modeToggleButton: @Kompozable (() -> Unit)? = null, dismissButton: @Kompozable (() -> Unit)? = null, shape: Shape = TimePickerDialogDefaults.vibrantShape, containerColor: Color = TimePickerDialogDefaults.vibrantContainerColor, content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn VibrantTimePickerDialog(

@@ -5,11 +5,11 @@
 //!
 //! Compose's overloads taking the strokes are composables of their own here: [`StrokedCheckbox`] (Kotlin's
 //! `Checkbox(checked, onCheckedChange, checkmarkStroke, outlineStroke, …)`) and [`StrokedTriStateCheckbox`].
-//! [`ComposeMaterial3Flags::is_checkbox_styling_fix_enabled`] switches Compose 1.5's corrected styling on (off by
+//! [`KompozMaterial3Flags::is_checkbox_styling_fix_enabled`] switches Compose 1.5's corrected styling on (off by
 //! default, as Compose's).
 
 use crate::color_scheme::ColorScheme;
-use crate::flags::ComposeMaterial3Flags;
+use crate::flags::KompozMaterial3Flags;
 use crate::interactive_component_size::InteractiveComponentSizeModifiers;
 use crate::material_theme::MaterialTheme;
 use crate::ripples::ripple;
@@ -102,7 +102,7 @@ pub fn TriStateCheckbox(
 
 /// A checkbox of three states drawn with strokes of its own (Compose's `TriStateCheckbox(state, onClick,
 /// checkmarkStroke, outlineStroke, …)`): see [`TriStateCheckbox`] and [`StrokedCheckbox`]. With the styling fix
-/// ([`ComposeMaterial3Flags::is_checkbox_styling_fix_enabled`]) its ripple takes the box's color and it is 18 dp
+/// ([`KompozMaterial3Flags::is_checkbox_styling_fix_enabled`]) its ripple takes the box's color and it is 18 dp
 /// with no padding (else 20 dp in 2 dp of padding).
 ///
 /// Kotlin: `TriStateCheckbox(state: ToggleableState, onClick: (() -> Unit)?, checkmarkStroke: Stroke, outlineStroke: Stroke)`
@@ -242,7 +242,7 @@ pub(crate) fn default_checkbox_colors(scheme: &ColorScheme) -> CheckboxColors {
 }
 
 /// A checkbox of `colors` in `state` (Compose 1.6's private `CheckboxImpl(modifier, enabled, state, colors, …)`):
-/// its colors resolved for the state — with the styling fix ([`ComposeMaterial3Flags::is_checkbox_styling_fix_enabled`])
+/// its colors resolved for the state — with the styling fix ([`KompozMaterial3Flags::is_checkbox_styling_fix_enabled`])
 /// the check mark disabled too, the ripple in the box's color, 18 dp with no padding (else 20 dp in 2 dp of padding).
 /// No stroke: [`CheckboxDefaults::StrokeWidth`] in whole pixels (the check mark's ends square).
 #[kompozable]
@@ -257,7 +257,7 @@ fn CheckboxImplColors(
     on_click: Option<Rc<dyn Fn()>>,
     interaction_source: Option<MutableInteractionSource>,
 ) {
-    let is_checkbox_styling_fix_enabled = ComposeMaterial3Flags::is_checkbox_styling_fix_enabled();
+    let is_checkbox_styling_fix_enabled = KompozMaterial3Flags::is_checkbox_styling_fix_enabled();
     CheckboxImpl(
         enabled,
         state,
@@ -453,7 +453,7 @@ fn draw_check(
     stroke: &Stroke,
     drawing_cache: &mut CheckDrawingCache,
 ) {
-    let is_checkbox_styling_fix_enabled = ComposeMaterial3Flags::is_checkbox_styling_fix_enabled();
+    let is_checkbox_styling_fix_enabled = KompozMaterial3Flags::is_checkbox_styling_fix_enabled();
     let width = d.size().width;
     let check_cross_x = 0.4;
     let check_cross_y = if is_checkbox_styling_fix_enabled { 0.65 } else { 0.7 };

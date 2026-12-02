@@ -12,7 +12,7 @@ suspend fun later(n: Int): Int {
     return n
 }
 
-@Composable
+@Kompozable
 fun Built(log: (AnnotatedString) -> Unit) {
     val plain = buildAnnotatedString {
         append("a")
@@ -37,7 +37,7 @@ fun Built(log: (AnnotatedString) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Values(state: TextFieldState, mutex: MutatorMutex, log: (String) -> Unit) {
     LaunchedEffect(Unit) {
         val color = Color.Unspecified.takeOrElse {
@@ -56,7 +56,7 @@ fun Values(state: TextFieldState, mutex: MutatorMutex, log: (String) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Vectors(nodes: (List<PathNode>) -> Unit, icon: (ImageVector) -> Unit) {
     LaunchedEffect(Unit) {
         nodes(PathData {
@@ -113,7 +113,7 @@ suspend fun paint(scope: DrawScope, log: (String) -> Unit) {
     log("painted")
 }
 
-@Composable
+@Kompozable
 fun NotSuspending(log: (Int) -> Unit) {
     LaunchedEffect(Unit) {
         val tagged = buildAnnotatedString {

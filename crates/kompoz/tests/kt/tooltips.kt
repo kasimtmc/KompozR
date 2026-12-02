@@ -5,7 +5,7 @@
 
 // ---- TooltipSamples.kt ----
 
-@Composable
+@Kompozable
 fun RichTooltipSample() {
     val tooltipState = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
@@ -33,7 +33,7 @@ fun RichTooltipSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun RichTooltipWithManualInvocationSample() {
     val tooltipState = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
@@ -67,7 +67,7 @@ fun RichTooltipWithManualInvocationSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun RichTooltipWithCaretSample() {
     val tooltipState = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
@@ -96,7 +96,7 @@ fun RichTooltipWithCaretSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun RichTooltipWithCustomCaretSample() {
     val tooltipState = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
@@ -137,7 +137,7 @@ const val richTooltipActionText = "Request Access"
 // RichTooltip with each parameter by name, RichTooltipColors and its copy, TooltipDefaults' rich members (the
 // deprecated rich position provider too); what each gave handed to `seen`.
 @Suppress("DEPRECATION")
-@Composable
+@Kompozable
 fun RichTooltipsByName(seen: (String) -> Unit) {
     val state = rememberTooltipState(initialIsVisible = true, isPersistent = true)
     val colors = TooltipDefaults.richTooltipColors(

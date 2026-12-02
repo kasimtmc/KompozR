@@ -29,7 +29,7 @@ interface Formatter {
 interface Screen {
     val title: String
 
-    @Composable
+    @Kompozable
     fun Header() {
         Text(title)
     }

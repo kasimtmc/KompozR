@@ -126,7 +126,7 @@ impl LazyStaggeredGridScope {
 
     /// A list's items (Compose's `items(items: List<T>)`): each one's key, content type and span by its element,
     /// its content given its element.
-    /// Kotlin: `items(items: List<T>, key: ((item: T) -> Any)? = null, contentType: (item: T) -> Any? = { null }, span: ((item: T) -> StaggeredGridItemSpan)? = null, itemContent: @Composable LazyStaggeredGridItemScope.(item: T) -> Unit)`
+    /// Kotlin: `items(items: List<T>, key: ((item: T) -> Any)? = null, contentType: (item: T) -> Any? = { null }, span: ((item: T) -> StaggeredGridItemSpan)? = null, itemContent: @Kompozable LazyStaggeredGridItemScope.(item: T) -> Unit)`
     pub fn items_list<T: 'static>(
         &mut self,
         items: impl LazyListItems<T>,
@@ -162,7 +162,7 @@ impl LazyStaggeredGridScope {
     }
 
     /// A list's items with their indices (Compose's `itemsIndexed`).
-    /// Kotlin: `itemsIndexed(items: List<T>, key: ((index: Int, item: T) -> Any)? = null, contentType: (index: Int, item: T) -> Any? = { _, _ -> null }, span: ((index: Int, item: T) -> StaggeredGridItemSpan)? = null, itemContent: @Composable LazyStaggeredGridItemScope.(index: Int, item: T) -> Unit)`
+    /// Kotlin: `itemsIndexed(items: List<T>, key: ((index: Int, item: T) -> Any)? = null, contentType: (index: Int, item: T) -> Any? = { _, _ -> null }, span: ((index: Int, item: T) -> StaggeredGridItemSpan)? = null, itemContent: @Kompozable LazyStaggeredGridItemScope.(index: Int, item: T) -> Unit)`
     pub fn items_indexed<T: 'static>(
         &mut self,
         items: impl LazyListItems<T>,

@@ -22,7 +22,7 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> [f32; 4] {
 // ---- Box, Row, Column, Spacer --------------------------------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Weights() {
         Row(Modifier.width(300.dp)) {
             Box(Modifier.testTag("a").weight(1f).height(10.dp))
@@ -30,7 +30,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Arranged() {
         Column(
             Modifier.size(200.dp, 200.dp),
@@ -42,7 +42,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Aligned() {
         Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.testTag("centered").size(20.dp))
@@ -50,7 +50,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Mirrored() {
         Column {
             Row(Modifier.width(100.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -71,7 +71,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Spaced() {
         Column {
             Row {
@@ -136,7 +136,7 @@ fn spacers_padding_and_fractions() {
 
 kompoz! {
     // (C++'s FakeTextMeasurer's numbers: 80 px hold 10 characters of 16 px, a line is 20 px)
-    @Composable
+    @Kompozable
     fun Texts(onLines: (Int) -> Unit) {
         val style = TextStyle(fontSize = 16.sp)
         Column {
@@ -177,7 +177,7 @@ fn basic_text_wraps_cuts_and_tells_its_layout() {
 // ---- Clicks, toggles, selections -----------------------------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Counter() {
         var count by remember { mutableStateOf(0) }
         Column {
@@ -186,7 +186,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Choices() {
         var checked by remember { mutableStateOf(false) }
         var selected by remember { mutableStateOf("a") }
@@ -207,7 +207,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Combined(log: (String) -> Unit) {
         Box(
             Modifier
@@ -273,7 +273,7 @@ kompoz! {
         .addPath(pathData = addPathNodes("M0,0h10v10h-10z"), fill = SolidColor(Blue))
         .build()
 
-    @Composable
+    @Kompozable
     fun Painted(onDraw: () -> Unit) {
         Column {
             Box(modifier = Modifier.size(20.dp).background(Red))
@@ -319,14 +319,14 @@ fn backgrounds_borders_canvases_and_images() {
 
 kompoz! {
     // (a component of one's own taking an interface, `Shape`, passed on to what takes one)
-    @Composable
+    @Kompozable
     fun Tag(text: String, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(4.dp)) {
         Box(modifier.background(Red, shape).border(1.dp, Blue, shape).padding(4.dp)) {
             BasicText(text, style = TextStyle(fontSize = 16.sp))
         }
     }
 
-    @Composable
+    @Kompozable
     fun Tags() {
         Column {
             Tag("etiket", Modifier.testTag("rounded"))

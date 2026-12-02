@@ -79,7 +79,7 @@ pub type SearchBarSlot = Rc<dyn Fn()>;
 /// forms ([`ExpandedFullScreenSearchBar`], [`ExpandedDockedSearchBar`], …) grow from. A text field in it doesn't
 /// show the software keyboard (the expanded view's field takes the typing).
 ///
-/// Kotlin: `SearchBar(state: SearchBarState, inputField: @Composable () -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation)`
+/// Kotlin: `SearchBar(state: SearchBarState, inputField: @Kompozable () -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn SearchBar(
@@ -136,7 +136,7 @@ fn SearchBarImpl(
 /// Compose's deprecated `TopSearchBar`, renamed [`AppBarWithSearch`]: an app bar of a search bar alone, its
 /// container transparent (the search bar's `colors`, no scrolled colors).
 ///
-/// Kotlin: `TopSearchBar(state: SearchBarState, inputField: @Composable () -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, windowInsets: WindowInsets = SearchBarDefaults.windowInsets, scrollBehavior: SearchBarScrollBehavior? = null)`
+/// Kotlin: `TopSearchBar(state: SearchBarState, inputField: @Kompozable () -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, windowInsets: WindowInsets = SearchBarDefaults.windowInsets, scrollBehavior: SearchBarScrollBehavior? = null)`
 #[deprecated(note = "Renamed to `AppBarWithSearch`")]
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
@@ -178,7 +178,7 @@ pub fn TopSearchBar(
 /// `scroll_behavior` (None: it stays) it slides away with the content and back. The search bar fades out while
 /// its full-screen form is open (not to show twice).
 ///
-/// Kotlin: `AppBarWithSearch(state: SearchBarState, inputField: @Composable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Composable (() -> Unit)? = null, actions: @Composable (RowScope.() -> Unit)? = null, shape: Shape = SearchBarDefaults.inputFieldShape, colors: AppBarWithSearchColors = SearchBarDefaults.appBarWithSearchColors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, contentPadding: PaddingValues = SearchBarDefaults.AppBarContentPadding, windowInsets: WindowInsets = SearchBarDefaults.windowInsets, scrollBehavior: SearchBarScrollBehavior? = null)`
+/// Kotlin: `AppBarWithSearch(state: SearchBarState, inputField: @Kompozable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Kompozable (() -> Unit)? = null, actions: @Kompozable (RowScope.() -> Unit)? = null, shape: Shape = SearchBarDefaults.inputFieldShape, colors: AppBarWithSearchColors = SearchBarDefaults.appBarWithSearchColors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, contentPadding: PaddingValues = SearchBarDefaults.AppBarContentPadding, windowInsets: WindowInsets = SearchBarDefaults.windowInsets, scrollBehavior: SearchBarScrollBehavior? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn AppBarWithSearch(
@@ -410,7 +410,7 @@ fn get_app_bar_container_color(
 /// state ([`SearchBarDefaults`]`.contained_colors(state)`). Back, or a press outside where `properties` say,
 /// collapses the state; a back gesture shrinks the view as it goes. `window_insets` pad it and are consumed.
 ///
-/// Kotlin: `ExpandedFullScreenContainedSearchBar(state: SearchBarState, inputField: @Composable () -> Unit, modifier: Modifier = Modifier, collapsedShape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.containedColors(state = state), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, windowInsets: @Composable () -> WindowInsets = { SearchBarDefaults.fullScreenWindowInsets }, properties: DialogProperties = DialogProperties(), content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `ExpandedFullScreenContainedSearchBar(state: SearchBarState, inputField: @Kompozable () -> Unit, modifier: Modifier = Modifier, collapsedShape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.containedColors(state = state), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, windowInsets: @Kompozable () -> WindowInsets = { SearchBarDefaults.fullScreenWindowInsets }, properties: DialogProperties = DialogProperties(), content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn ExpandedFullScreenContainedSearchBar(
@@ -469,7 +469,7 @@ pub fn ExpandedFullScreenContainedSearchBar(
 /// Back, or a press outside where `properties` say, collapses the state; a back gesture shrinks the view as it
 /// goes. `window_insets` pad it and are consumed.
 ///
-/// Kotlin: `ExpandedFullScreenSearchBar(state: SearchBarState, inputField: @Composable () -> Unit, modifier: Modifier = Modifier, collapsedShape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, windowInsets: @Composable () -> WindowInsets = { SearchBarDefaults.fullScreenWindowInsets }, properties: DialogProperties = DialogProperties(), content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `ExpandedFullScreenSearchBar(state: SearchBarState, inputField: @Kompozable () -> Unit, modifier: Modifier = Modifier, collapsedShape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, windowInsets: @Kompozable () -> WindowInsets = { SearchBarDefaults.fullScreenWindowInsets }, properties: DialogProperties = DialogProperties(), content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn ExpandedFullScreenSearchBar(
@@ -573,7 +573,7 @@ fn ExpandedFullScreenSearchBarImpl(
 /// `dropdown_shape` `dropdown_gap_size` under it, sliding in from half its height and fading by the state's
 /// content animation. Back collapses the state.
 ///
-/// Kotlin: `ExpandedDockedSearchBarWithGap(state: SearchBarState, inputField: @Composable () -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.dockedShape, dropdownShape: Shape = SearchBarDefaults.dockedDropdownShape, dropdownGapSize: Dp = SearchBarDefaults.dockedDropdownGapSize, dropdownScrimColor: Color = SearchBarDefaults.dockedDropdownScrimColor, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, properties: PopupProperties = PopupProperties(focusable = true, clippingEnabled = false), content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `ExpandedDockedSearchBarWithGap(state: SearchBarState, inputField: @Kompozable () -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.dockedShape, dropdownShape: Shape = SearchBarDefaults.dockedDropdownShape, dropdownGapSize: Dp = SearchBarDefaults.dockedDropdownGapSize, dropdownScrimColor: Color = SearchBarDefaults.dockedDropdownScrimColor, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, properties: PopupProperties = PopupProperties(focusable = true, clippingEnabled = false), content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn ExpandedDockedSearchBarWithGap(
@@ -630,7 +630,7 @@ pub fn ExpandedDockedSearchBarWithGap(
 /// `shape` as wide as the collapsed bar, growing from its height to two thirds of the window's (at least 240 dp)
 /// as the state expands. Back, or a press outside where `properties` say, collapses the state.
 ///
-/// Kotlin: `ExpandedDockedSearchBar(state: SearchBarState, inputField: @Composable () -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.dockedShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, properties: PopupProperties = PopupProperties(focusable = true, clippingEnabled = false), content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `ExpandedDockedSearchBar(state: SearchBarState, inputField: @Kompozable () -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.dockedShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, properties: PopupProperties = PopupProperties(focusable = true, clippingEnabled = false), content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn ExpandedDockedSearchBar(
@@ -782,7 +782,7 @@ fn launch_animate_to_collapsed(scope: &CoroutineScope, state: &SearchBarState) {
 /// under the field and a divider in `colors`' divider color, fading in. Back gives `on_expanded_change` false; a
 /// back gesture shrinks it as it goes. `window_insets` pad it (animated) and are consumed.
 ///
-/// Kotlin: `SearchBar(inputField: @Composable () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, windowInsets: WindowInsets = SearchBarDefaults.windowInsets, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `SearchBar(inputField: @Kompozable () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, windowInsets: WindowInsets = SearchBarDefaults.windowInsets, content: @Kompozable ColumnScope.() -> Unit)`
 #[deprecated(
     note = "Use SearchBar with SearchBarState, and ExpandedFullScreenSearchBar or ExpandedDockedSearchBar to display results."
 )]
@@ -949,7 +949,7 @@ impl Drop for RestoreIfCancelled {
 /// `colors`' divider color and `content` in a Column under the field, between 240 dp and two thirds of the window
 /// tall, fading and expanding in. Back gives `on_expanded_change` false.
 ///
-/// Kotlin: `DockedSearchBar(inputField: @Composable () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.dockedShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `DockedSearchBar(inputField: @Kompozable () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, shape: Shape = SearchBarDefaults.dockedShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, content: @Kompozable ColumnScope.() -> Unit)`
 #[deprecated(note = "Use SearchBar with SearchBarState, and ExpandedDockedSearchBar to display results.")]
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
@@ -1007,7 +1007,7 @@ pub fn DockedSearchBar(
 /// Compose's deprecated `SearchBar(query: String, …)`: a [`SearchBarWithContent`] of a
 /// [`SearchBarDefaults`]`.StringInputField(…)` of these (filling the width, in `colors`' input field colors).
 ///
-/// Kotlin: `SearchBar(query: String, onQueryChange: (String) -> Unit, onSearch: (String) -> Unit, active: Boolean, onActiveChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, placeholder: @Composable (() -> Unit)? = null, leadingIcon: @Composable (() -> Unit)? = null, trailingIcon: @Composable (() -> Unit)? = null, shape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, windowInsets: WindowInsets = SearchBarDefaults.windowInsets, interactionSource: MutableInteractionSource? = null, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `SearchBar(query: String, onQueryChange: (String) -> Unit, onSearch: (String) -> Unit, active: Boolean, onActiveChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, placeholder: @Kompozable (() -> Unit)? = null, leadingIcon: @Kompozable (() -> Unit)? = null, trailingIcon: @Kompozable (() -> Unit)? = null, shape: Shape = SearchBarDefaults.inputFieldShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, windowInsets: WindowInsets = SearchBarDefaults.windowInsets, interactionSource: MutableInteractionSource? = null, content: @Kompozable ColumnScope.() -> Unit)`
 #[deprecated(note = "Use overload which takes inputField as a parameter")]
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
@@ -1069,7 +1069,7 @@ pub fn StringSearchBar(
 /// Compose's deprecated `DockedSearchBar(query: String, …)`: a [`DockedSearchBar`] of a
 /// [`SearchBarDefaults`]`.StringInputField(…)` of these (filling the width, in `colors`' input field colors).
 ///
-/// Kotlin: `DockedSearchBar(query: String, onQueryChange: (String) -> Unit, onSearch: (String) -> Unit, active: Boolean, onActiveChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, placeholder: @Composable (() -> Unit)? = null, leadingIcon: @Composable (() -> Unit)? = null, trailingIcon: @Composable (() -> Unit)? = null, shape: Shape = SearchBarDefaults.dockedShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, interactionSource: MutableInteractionSource? = null, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `DockedSearchBar(query: String, onQueryChange: (String) -> Unit, onSearch: (String) -> Unit, active: Boolean, onActiveChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, placeholder: @Kompozable (() -> Unit)? = null, leadingIcon: @Kompozable (() -> Unit)? = null, trailingIcon: @Kompozable (() -> Unit)? = null, shape: Shape = SearchBarDefaults.dockedShape, colors: SearchBarColors = SearchBarDefaults.colors(), tonalElevation: Dp = SearchBarDefaults.TonalElevation, shadowElevation: Dp = SearchBarDefaults.ShadowElevation, interactionSource: MutableInteractionSource? = null, content: @Kompozable ColumnScope.() -> Unit)`
 #[deprecated(note = "Use overload which takes inputField as a parameter")]
 #[kompozable]
 #[allow(clippy::too_many_arguments)]

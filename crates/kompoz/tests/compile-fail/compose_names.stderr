@@ -1,0 +1,23 @@
+error: kompoz: `@Composable` is Compose's name: use `@Kompozable`
+  --> tests/compile-fail/compose_names.rs:10:6
+   |
+10 |     @Composable
+   |      ^^^^^^^^^^
+
+error: kompoz: `createComposeRule` is Compose's name: use `createKompozRule`
+  --> tests/compile-fail/compose_names.rs:15:18
+   |
+15 |     fun rule() { createComposeRule() }
+   |                  ^^^^^^^^^^^^^^^^^
+
+error: kompoz: `import androidx.compose.material3.Text` is Compose's package: use `import plyg.kompozr.material3.Text`
+ --> tests/compile-fail/compose_names.rs:7:5
+  |
+7 |     import androidx.compose.material3.Text
+  |     ^^^^^^
+
+error: kompoz: `Button` isn't in `plyg.kompozr.foundation`: use `import plyg.kompozr.material3.Button`
+ --> tests/compile-fail/compose_names.rs:8:5
+  |
+8 |     import plyg.kompozr.foundation.Button
+  |     ^^^^^^

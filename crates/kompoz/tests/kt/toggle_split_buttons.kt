@@ -2,13 +2,13 @@
 // ToggleButtonSamples.kt, 10, and SplitButtonSamples.kt, 12, as written — @Preview/@Sampled and the /* */ notes in
 // empty lambdas left out —: their TooltipBoxes and DropdownMenu are on main).
 
-@Composable
+@Kompozable
 fun ToggleButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(checked = checked, onCheckedChange = { checked = it }) { Text("Button") }
 }
 
-@Composable
+@Kompozable
 fun ElevatedToggleButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     ElevatedToggleButton(checked = checked, onCheckedChange = { checked = it }) {
@@ -16,7 +16,7 @@ fun ElevatedToggleButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FilledTonalToggleButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     FilledTonalToggleButton(checked = checked, onCheckedChange = { checked = it }) {
@@ -24,7 +24,7 @@ fun FilledTonalToggleButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun OutlinedToggleButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     OutlinedToggleButton(checked = checked, onCheckedChange = { checked = it }) {
@@ -32,7 +32,7 @@ fun OutlinedToggleButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun ToggleButtonWithIconSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(
@@ -49,7 +49,7 @@ fun ToggleButtonWithIconSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun XSmallToggleButtonWithIconSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(
@@ -67,7 +67,7 @@ fun XSmallToggleButtonWithIconSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun MediumToggleButtonWithIconSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(
@@ -85,7 +85,7 @@ fun MediumToggleButtonWithIconSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun LargeToggleButtonWithIconSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(
@@ -103,7 +103,7 @@ fun LargeToggleButtonWithIconSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun XLargeToggleButtonWithIconSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(
@@ -121,7 +121,7 @@ fun XLargeToggleButtonWithIconSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun ToggleButtonWithButtonSizeSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     ToggleButton(
@@ -139,7 +139,7 @@ fun ToggleButtonWithButtonSizeSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FilledSplitButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
 
@@ -204,7 +204,7 @@ fun FilledSplitButtonSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun SplitButtonWithUnCheckableTrailingButtonSample() {
     SplitButtonLayout(
         leadingButton = {
@@ -251,7 +251,7 @@ fun SplitButtonWithUnCheckableTrailingButtonSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun SplitButtonWithDropdownMenuSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
 
@@ -341,7 +341,7 @@ fun SplitButtonWithDropdownMenuSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun TonalSplitButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
 
@@ -406,7 +406,7 @@ fun TonalSplitButtonSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun ElevatedSplitButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
 
@@ -471,7 +471,7 @@ fun ElevatedSplitButtonSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun OutlinedSplitButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
 
@@ -536,7 +536,7 @@ fun OutlinedSplitButtonSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun SplitButtonWithTextSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
 
@@ -593,7 +593,7 @@ fun SplitButtonWithTextSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun SplitButtonWithIconSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
 
@@ -677,7 +677,7 @@ fun SplitButtonWithIconSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun XSmallFilledSplitButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     val size = SplitButtonDefaults.ExtraSmallContainerHeight
@@ -749,7 +749,7 @@ fun XSmallFilledSplitButtonSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun MediumFilledSplitButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     val size = SplitButtonDefaults.MediumContainerHeight
@@ -821,7 +821,7 @@ fun MediumFilledSplitButtonSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun LargeFilledSplitButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     val size = SplitButtonDefaults.LargeContainerHeight
@@ -893,7 +893,7 @@ fun LargeFilledSplitButtonSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun ExtraLargeFilledSplitButtonSample() {
     var checked by rememberSaveable { mutableStateOf(false) }
     val size = SplitButtonDefaults.ExtraLargeContainerHeight

@@ -22,7 +22,7 @@ use std::path::Path;
 // A section in the showcase's theme and strings, as the Material screen shows it (by its index, MaterialScreen's
 // order; the dynamic color one with the app's colors chosen).
 kompoz::kompoz! {
-    @Composable
+    @Kompozable
     fun SectionInTheme(index: Int) {
         val source = remember { mutableStateOf(ColorSource.App) }
         MaterialTheme(colorScheme = lightColorScheme()) {
@@ -67,7 +67,7 @@ kompoz::kompoz! {
 
 // A section of the components screen in the showcase's theme and strings (by its name: ComponentSection's).
 kompoz::kompoz! {
-    @Composable
+    @Kompozable
     fun ComponentInTheme(name: String) {
         MaterialTheme(colorScheme = lightColorScheme()) {
             CompositionLocalProvider(LocalStrings provides Strings.turkish()) {
@@ -324,7 +324,7 @@ fn the_keyboard_leaves_no_band_above_it() {
 fn the_menu_bar_runs_the_shell() {
     use kompoz::ui::input::{KeyEvent, KeyEventType};
     use kompoz::ui::window::{
-        ComposeWindow, FrameWindowScope, KeyShortcut, MenuItemKind, WindowProperties, WindowRequest, WindowState,
+        FrameWindowScope, KeyShortcut, KompozWindow, MenuItemKind, WindowProperties, WindowRequest, WindowState,
     };
     use std::rc::Rc;
     let request = Rc::new(WindowRequest::new(
@@ -336,7 +336,7 @@ fn the_menu_bar_runs_the_shell() {
     ));
     let r = request.clone();
     let rule = KompozTestRule::with_viewport(
-        kompozable_lambda!(move || showcase::ShowcaseWindow(FrameWindowScope::new(ComposeWindow::new(&r)))),
+        kompozable_lambda!(move || showcase::ShowcaseWindow(FrameWindowScope::new(KompozWindow::new(&r)))),
         IntSize::new(440, 872),
     );
     rule.wait_for_idle();

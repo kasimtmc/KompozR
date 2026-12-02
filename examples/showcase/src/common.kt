@@ -23,7 +23,7 @@ val LocalShowRekompozitions = compositionLocalOf { false }
 
 // Outlines a node with the recompose highlighter (Compose's recomposeHighlighter snippet) while the switch in the
 // header is on.
-@Composable
+@Kompozable
 fun traced(m: Modifier = Modifier): Modifier = if (LocalShowRekompozitions.current) m.recomposeHighlighter() else m
 
 // The likes of the list's items. It belongs to the "list" navigation graph, so the list and the
@@ -41,7 +41,7 @@ class LikesViewModel : ViewModel() {
 enum class ColorSource { App, System, Wallpaper }
 
 // Every color animates when the theme changes, each its own animation (their calls in a fixed order).
-@Composable
+@Kompozable
 fun animateColorScheme(t: ColorScheme): ColorScheme {
     val spec = tween<Color>(400)
     return t.copy(
@@ -117,8 +117,8 @@ fun hueColor(i: Int): Color {
 }
 
 // A small titled section of the components screen.
-@Composable
-fun Section(title: String, content: @Composable () -> Unit) {
+@Kompozable
+fun Section(title: String, content: @Kompozable () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -128,7 +128,7 @@ fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 // On a phone, above a section that needs what phones seldom have (a hardware keyboard): a warning.
-@Composable
+@Kompozable
 fun DesktopNote(text: String) {
     if (!onAndroid) return
     val cs = MaterialTheme.colorScheme

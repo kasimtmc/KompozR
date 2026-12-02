@@ -51,7 +51,7 @@ fun apiClasses(): String =
     "${Shape::class.simpleName} ${RoundedCornerShape::class.simpleName} ${LayoutDirection::class.simpleName} " +
         "${Modifier.Node::class.simpleName} ${Shape::class == RoundedCornerShape::class}"
 
-@Composable
+@Kompozable
 fun Picks(log: (String) -> Unit) {
     val many = rememberFilePickerLauncher(mode = FileKitMode.MultipleWithState(maxItems = 3)) { state ->
         when (state) {

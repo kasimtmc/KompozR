@@ -1,8 +1,8 @@
 package guide.kotlin
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
 data class Task(val title: String, val done: Boolean = false)
 
@@ -18,7 +18,7 @@ fun List<Task>.visible(filter: Filter): List<Task> = when (filter) {
     is Filter.Search -> filter { it.title.contains(filter.text, ignoreCase = true) }
 }
 
-@Composable
+@Kompozable
 fun TaskList(tasks: List<Task>, filter: Filter) {
     val shown = tasks.visible(filter)
     Column {

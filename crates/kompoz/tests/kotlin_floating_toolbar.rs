@@ -67,12 +67,12 @@ fn moved(rule: &KompozTestRule, tag: &str) -> Rect {
 
 kompoz! {
     // (the C++'s `action`: a 48 dp action)
-    @Composable
+    @Kompozable
     fun Action(tag: String) {
         Box(Modifier.size(48.dp).testTag(tag))
     }
 
-    @Composable
+    @Kompozable
     fun SideActions() {
         var expanded by remember { mutableStateOf(false) }
         Column {
@@ -95,7 +95,7 @@ kompoz! {
     }
 
     // (the C++'s second page: toolbars leaving as the list scrolls)
-    @Composable
+    @Kompozable
     fun LeavingToolbars() {
         val kept = FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = FloatingToolbarExitDirection.Bottom)
         val side = FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = FloatingToolbarExitDirection.End)
@@ -114,7 +114,7 @@ kompoz! {
 
     // (Kotlin's layout scopes of a toolbar's content: `RowScope.AnimatedVisibility` in a horizontal one's, leading
     // content too, `ColumnScope.AnimatedVisibility` in a vertical one's)
-    @Composable
+    @Kompozable
     fun ToolbarScopes() {
         var shown by remember { mutableStateOf(true) }
         Box {

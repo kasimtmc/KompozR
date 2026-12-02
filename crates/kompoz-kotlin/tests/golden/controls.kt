@@ -2,7 +2,7 @@
 // destructuring given as one (`Rc::new` of it), kotlin.math's `floor`, `toPx()` in `with(density)`, the overloads of
 // `XDefaults.colors(…)` by their parameters' names, `toggleable(…, indication = null, …)`.
 
-@Composable
+@Kompozable
 fun Controls() {
     val (checked, onCheckedChange) = remember { mutableStateOf(true) }
     val strokeWidthPx = with(LocalDensity.current) { floor(CheckboxDefaults.StrokeWidth.toPx()) }

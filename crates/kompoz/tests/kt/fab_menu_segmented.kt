@@ -2,7 +2,7 @@
 // SegmentedButtonSamples.kt, 2, and FloatingActionButtonMenuSamples.kt, 1, as written).
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun SegmentedButtonSingleSelectSample() {
     var selectedIndex by remember { mutableStateOf(0) }
@@ -21,7 +21,7 @@ fun SegmentedButtonSingleSelectSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun SegmentedButtonMultiSelectSample() {
     val checkedList = remember { mutableStateListOf<Int>() }
@@ -63,7 +63,7 @@ fun SegmentedButtonMultiSelectSample() {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun FloatingActionButtonMenuSample() {
     val listState = rememberLazyListState()
     val fabVisible by remember {

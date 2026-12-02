@@ -21,7 +21,7 @@ val componentGroups: List<ComponentGroup> = listOf(
 )
 
 // A section by its name.
-@Composable
+@Kompozable
 fun ComponentSection(name: String) {
     when (name) {
         "StateFlowSection" -> StateFlowSection()
@@ -100,7 +100,7 @@ fun ComponentSection(name: String) {
     }
 }
 
-@Composable
+@Kompozable
 fun ComponentsScreen(modifier: Modifier) {
     // A LazyColumn, as Compose has a long list: only the sections in view (and a little past them) are composed,
     // laid out and drawn; one scrolled away leaves the composition.

@@ -11,7 +11,7 @@
 #![allow(deprecated)]
 
 use crate::color_scheme::content_color_for;
-use crate::flags::ComposeMaterial3Flags;
+use crate::flags::KompozMaterial3Flags;
 use crate::internal::back_handler::{PredictiveBack, PredictiveBackHandler};
 use crate::internal::draggable_anchors::DraggableAnchorsModifiers;
 use crate::internal::strings::{Strings, get_string};
@@ -602,7 +602,7 @@ impl fmt::Debug for SheetState {
 /// it has an anchor for, when its sheet's size allows); `positional_threshold` (px) how far from the start of a move
 /// it must be dragged to settle on the next value, `velocity_threshold` (px/s) how fast a fling must be to go on to
 /// the next one anyway; `initial_value` where it starts; `confirm_value_change` may veto a change. Its partially
-/// expanded anchor follows [`ComposeMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled`] as
+/// expanded anchor follows [`KompozMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled`] as
 /// it is made.
 ///
 /// Panics (Kotlin's IllegalArgumentException) when `enabled_values` lacks [`Expanded`](SheetValue::Expanded) or
@@ -621,7 +621,7 @@ pub fn SheetState(
         Rc::new(velocity_threshold),
         initial_value,
         Rc::new(confirm_value_change),
-        ComposeMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled(),
+        KompozMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled(),
     )
 }
 
@@ -977,7 +977,7 @@ impl SheetState {
             Rc::new(positional_threshold),
             Rc::new(velocity_threshold),
             Rc::new(confirm_value_change),
-            ComposeMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled(),
+            KompozMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled(),
         )
     }
 
@@ -1366,7 +1366,7 @@ pub(crate) fn remember_sheet_state(
     #[default(Hidden)] initial_value: SheetValue,
     #[default(BottomSheetDefaults::PositionalThreshold)] positional_threshold: Dp,
     #[default(BottomSheetDefaults::VelocityThreshold)] velocity_threshold: Dp,
-    #[default(ComposeMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled())]
+    #[default(KompozMaterial3Flags::is_bottom_sheet_partially_expanded_deterministic_enabled())]
     is_bottom_sheet_partially_expanded_deterministic_enabled: bool,
 ) -> SheetState {
     let density = LocalDensity.current();

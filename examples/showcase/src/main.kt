@@ -6,7 +6,7 @@
 // home, the list and its items (a nested graph with its LikesViewModel), the components, Material and places.
 
 // `window`: the desktop window it is in (Compose Desktop's FrameWindowScope: its menu bar), none on a phone.
-@Composable
+@Kompozable
 fun ShowcaseApp(window: FrameWindowScope? = null) {
     val system = isSystemInDarkTheme()
     var dark by remember { mutableStateOf(system) }
@@ -104,7 +104,7 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
         }
     }
 
-    val drawerContent: @Composable () -> Unit = {
+    val drawerContent: @Kompozable () -> Unit = {
         ModalDrawerSheet {
             Text("KompozR", modifier = Modifier.padding(16.dp, 8.dp, 16.dp, 16.dp), style = MaterialTheme.typography.titleLarge)
             for (i in 0 until 4) {
@@ -131,7 +131,7 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
         }
     }
 
-    val topBar: @Composable () -> Unit = {
+    val topBar: @Kompozable () -> Unit = {
         TopAppBar(
             title = { Text("KompozR") },
             navigationIcon = {
@@ -182,7 +182,7 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
             scrollBehavior = barScroll)
     }
 
-    val fab: @Composable () -> Unit = {
+    val fab: @Kompozable () -> Unit = {
         if (destination?.hasRoute<Home>() == true) {
             ExtendedFloatingActionButton(
                 onClick = {
@@ -204,7 +204,7 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
         }
     }
 
-    val screen: @Composable (PaddingValues) -> Unit = { padding ->
+    val screen: @Kompozable (PaddingValues) -> Unit = { padding ->
         // Clear of the bars; the keyboard only takes what the bars don't already cover. The navigation suite
         // consumes only its bar's insets, not the bar's height (as Compose's does), so the screen first finds what it
         // consumes from where it is in the window (recalculateWindowInsets: the bar below it, or the rail beside it);
@@ -216,24 +216,24 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
             enterTransition = { fadeIn(animationSpec = tween(220, delayMillis = 60)) },
             exitTransition = { fadeOut(animationSpec = tween(120)) },
         ) {
-            composable<Home> { HomeScreen(Modifier.fillMaxSize()) }
+            kompozable<Home> { HomeScreen(Modifier.fillMaxSize()) }
             // The list and its items: a nested graph, with a ViewModel of its own.
             navigation<ListGraph>(startDestination = ListAll) {
-                composable<ListAll> { e ->
+                kompozable<ListAll> { e ->
                     ListScreen(Modifier.fillMaxSize(), listState, nav, viewModel<LikesViewModel>(remember(e) { nav.getBackStackEntry<ListGraph>() }))
                 }
                 // Also opened by a link: `showcase kompoz://item/42`, an Android intent, or #item/42 on the web.
-                composable<Item>(deepLinks = listOf(navDeepLink<Item>("kompoz://item"))) { e ->
+                kompozable<Item>(deepLinks = listOf(navDeepLink<Item>("kompoz://item"))) { e ->
                     ItemScreen(e.toRoute<Item>().n, nav, viewModel<LikesViewModel>(remember(e) { nav.getBackStackEntry<ListGraph>() }))
                 }
             }
-            composable<Components>(deepLinks = listOf(navDeepLink { uriPattern = "kompoz://components" })) {
+            kompozable<Components>(deepLinks = listOf(navDeepLink { uriPattern = "kompoz://components" })) {
                 ComponentsScreen(Modifier.fillMaxSize())
             }
-            composable<Material>(deepLinks = listOf(navDeepLink { uriPattern = "kompoz://material" })) {
+            kompozable<Material>(deepLinks = listOf(navDeepLink { uriPattern = "kompoz://material" })) {
                 MaterialScreen(Modifier.fillMaxSize(), colorSource, nav)
             }
-            composable<Places>(deepLinks = listOf(navDeepLink { uriPattern = "kompoz://places" })) {
+            kompozable<Places>(deepLinks = listOf(navDeepLink { uriPattern = "kompoz://places" })) {
                 PlacesScreen(Modifier.fillMaxSize())
             }
         }

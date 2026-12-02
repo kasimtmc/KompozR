@@ -57,7 +57,7 @@ fn dropped(entry: ClipEntry) -> DragAndDropTransferData {
 }
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun PasteImages(received: (Int, Int) -> Unit) {
         val state = rememberTextFieldState()
         Column {
@@ -82,7 +82,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun DropFiles(dropped: (String) -> Unit) {
         Box(
             modifier = Modifier.size(100.dp).contentReceiver { content ->
@@ -104,7 +104,7 @@ kompoz! {
 kompoz! {
     // Compose foundation's content receiving, as its samples write it: a lambda that takes the images
     // and leaves the rest to the field, and a listener object that hears of drags too.
-    @Composable
+    @Kompozable
     fun ImagePicker(onImage: (String) -> Unit) {
         val state = rememberTextFieldState()
         var hovering by remember { mutableStateOf(false) }

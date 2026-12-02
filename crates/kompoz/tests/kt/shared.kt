@@ -2,7 +2,7 @@
 // content state with a configuration, isTransitionActive and isMatchFound read in composition, skipToLookaheadSize()
 // after a shared element, animateBounds in the scope it is (this@SharedTransitionScope).
 
-@Composable
+@Kompozable
 fun SharedFile(open: Boolean, log: (String) -> Unit) {
     SharedTransitionScope { modifier ->
         Column(modifier = modifier.fillMaxSize()) {

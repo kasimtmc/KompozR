@@ -6,26 +6,19 @@
 //
 // The samples' local classes, private interfaces and local composables as written.
 
-package androidx.lifecycle.compose.samples
+package com.example.lifecycle.compose.samples
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.compose.*
 import kotlinx.coroutines.channels.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.lifecycle.*
+import plyg.kompozr.material3.Button
+import plyg.kompozr.material3.Text
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
 // ---- KitchenForms (kompozable_tests.cpp 3186-3226) ----
 
@@ -43,7 +36,7 @@ class TickViewModel : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 }
 
-@Composable
+@Kompozable
 fun KitchenForms() {
     val orders = remember { Channel<Int>(2) }
     var served by remember { mutableStateOf(listOf<Int>()) }
@@ -78,7 +71,7 @@ fun KitchenForms() {
 // ---- LifecycleComposeSamples.kt ----
 
 @Sampled
-@Composable
+@Kompozable
 fun StateFlowCollectAsStateWithLifecycle() {
     class ExampleState {
         private val _uiState = MutableStateFlow("")
@@ -92,7 +85,7 @@ fun StateFlowCollectAsStateWithLifecycle() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun FlowCollectAsStateWithLifecycle() {
     class ExampleState {
         val counter = flow {
@@ -122,9 +115,9 @@ private interface DataAnalytics {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun lifecycleEventEffectSample() {
-    @Composable
+    @Kompozable
     fun Analytics(dataAnalytics: DataAnalytics) {
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { dataAnalytics.trackScreenView("screen1") }
 
@@ -133,9 +126,9 @@ fun lifecycleEventEffectSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun lifecycleStartEffectSample() {
-    @Composable
+    @Kompozable
     fun Analytics(dataAnalytics: DataAnalytics) {
         LifecycleStartEffect(dataAnalytics) {
             val timeTracker = dataAnalytics.startTimeTracking()
@@ -148,9 +141,9 @@ fun lifecycleStartEffectSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun lifecycleResumeEffectSample() {
-    @Composable
+    @Kompozable
     fun Analytics(dataAnalytics: DataAnalytics) {
         LifecycleResumeEffect(dataAnalytics) {
             val timeTracker = dataAnalytics.startTimeTracking()
@@ -165,7 +158,7 @@ fun lifecycleResumeEffectSample() {
 // ---- DropUnlessLifecycleSamples.kt ----
 
 @Sampled
-@Composable
+@Kompozable
 fun DropUnlessStarted() {
     Button(
         onClick =
@@ -179,7 +172,7 @@ fun DropUnlessStarted() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun DropUnlessResumed() {
     Button(
         onClick =
@@ -194,14 +187,14 @@ fun DropUnlessResumed() {
 
 // ---- RememberLifecycleOwnerSamples.kt ----
 
-@Composable
+@Kompozable
 fun LifecycleAwareText() {
     val lifecycleState = LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     Text(text = "Current lifecycle state is ${lifecycleState.value}")
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun ComposableWithMaxLifecycle() {
     val cappedLifecycleOwner = rememberLifecycleOwner(maxLifecycle = Lifecycle.State.STARTED)
     CompositionLocalProvider(LocalLifecycleOwner provides cappedLifecycleOwner) {
@@ -210,7 +203,7 @@ fun ComposableWithMaxLifecycle() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun ComposableWithParentNull() {
     val detachedLifecycleOwner =
         rememberLifecycleOwner(parent = null, maxLifecycle = Lifecycle.State.STARTED)

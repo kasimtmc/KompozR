@@ -2,7 +2,7 @@
 //! layout's anchored-draggable state given its anchors from the layout's size (sheets, drawers, swipe-to-dismiss
 //! rows), and the layout moved by the state's offset.
 
-use crate::flags::ComposeMaterial3Flags;
+use crate::flags::KompozMaterial3Flags;
 use kompoz_foundation::gestures::{
     AnchorKey, AnchoredDraggableState, DraggableAnchors, DraggableAnchorsConfig, Orientation,
 };
@@ -98,7 +98,7 @@ impl<T: AnchorKey + fmt::Debug> DraggableAnchorsNode<T> {
     /// Compose's `update`: a new state measures again (the invalidation fix's flag on).
     fn update(&mut self, state: AnchoredDraggableState<T>, anchors: AnchorsFn<T>, orientation: Orientation) {
         let should_invalidate_measure =
-            ComposeMaterial3Flags::is_anchored_draggable_components_invalidation_fix_enabled() && self.state != state;
+            KompozMaterial3Flags::is_anchored_draggable_components_invalidation_fix_enabled() && self.state != state;
         self.state = state;
         self.anchors = anchors;
         self.orientation = orientation;
@@ -172,7 +172,7 @@ impl<T: AnchorKey + fmt::Debug> LayoutModifierNode for DraggableAnchorsNode<T> {
                 if is_looking_ahead { state.anchors().position_of(&state.target_value()) } else { state.offset() };
 
             // By default, we want to be strict about cases with uninitialized offsets and throw an exception.
-            if ComposeMaterial3Flags::is_anchored_draggable_components_strict_offset_check_enabled() {
+            if KompozMaterial3Flags::is_anchored_draggable_components_strict_offset_check_enabled() {
                 check_offset_is_valid(&state, offset, is_looking_ahead, did_lookahead.get());
             } else {
                 // For debugging purposes, we allow the offset to be uninitialized by disabling the flag. In that

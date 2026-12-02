@@ -47,7 +47,7 @@ use kompoz_ui::platform::{
 use kompoz_ui::strings::{Strings, is_rtl_language};
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
-    ApplicationScope, ComposeWindow, FrameWindowScope, WindowPlacement, WindowPopup, WindowPosition, WindowProperties,
+    ApplicationScope, FrameWindowScope, KompozWindow, WindowPlacement, WindowPopup, WindowPosition, WindowProperties,
     WindowRequest,
 };
 use kompoz_ui::{DisplayList, KompozHost};
@@ -369,7 +369,7 @@ impl<P: Platform> AppCore<P> {
         }
         let content: Rc<dyn Content> = {
             let request = request.clone();
-            let scope = FrameWindowScope::new(ComposeWindow::new(&request));
+            let scope = FrameWindowScope::new(KompozWindow::new(&request));
             Rc::new(kompozable_lambda!(move || {
                 let content = request.content();
                 content(&scope);

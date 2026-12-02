@@ -2,7 +2,7 @@
 // `showSnackbar(visuals: SnackbarVisuals)` (a string isn't a shared trait object: Kotlin's applicable overload);
 // `PlainTooltip { … }` in a tooltip lambda, a method of the tooltip scope's composables trait (implemented for its
 // trait object); a flow's `collect` taking a suspending collector; `tooltipState.show()` with its default priority.
-@Composable
+@Kompozable
 fun Snackbars() {
     val snackbarHostState = remember { SnackbarHostState() }
     val tooltipState = rememberTooltipState()

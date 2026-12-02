@@ -192,7 +192,7 @@ impl TextFieldLayoutStateCache {
 
     fn get_or_compute_layout(&self, non_measure: &NonMeasureInputs, measure: &MeasureInputs) -> TextLayoutResult {
         let visual_text = non_measure.text_field_state.visual_text();
-        // (ComposeFoundationFlags.isBasicTextFieldStyledTextEnabled, on: the tracked styles)
+        // (KompozFoundationFlags.isBasicTextFieldStyledTextEnabled, on: the tracked styles)
         let annotations = merge_nullable_lists(
             visual_text.composing_annotations().map(<[PlacedAnnotation]>::to_vec),
             visual_text.text_field_text_styles().map(|s| s.text_style_buffer().get_all_styles()),

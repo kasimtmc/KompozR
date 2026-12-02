@@ -81,14 +81,14 @@ fn top_color_of(rule: &KompozTestRule, text: &str) -> Option<Color> {
 
 kompoz! {
     // (the C++ tests' list: 100 rows 50 dp tall under the scaffold's padding)
-    @Composable
+    @Kompozable
     fun Rows(padding: PaddingValues) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             items(100) { i -> Text("Satır $i", Modifier.height(50.dp).testTag("row$i")) }
         }
     }
 
-    @Composable
+    @Kompozable
     fun EnterAlwaysBar() {
         val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
         Scaffold(
@@ -101,7 +101,7 @@ kompoz! {
 
     // (what lays out by the scaffold's padding: the list's content padding, Modifier.padding, consumed insets; told
     // each time the content composes)
-    @Composable
+    @Kompozable
     fun CollapsingBar(onCompose: () -> Unit) {
         val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
         Scaffold(
@@ -122,7 +122,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun LargeBar() {
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         Scaffold(
@@ -133,7 +133,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun OwnTitlesBar() {
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         // the style around the bar: 10 dp a letter
@@ -158,7 +158,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun PinnedBar() {
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
         Scaffold(
@@ -171,7 +171,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun FlexibleBars() {
         Column {
             MediumFlexibleTopAppBar(title = { Text("Notlar") }, windowInsets = WindowInsets(), modifier = Modifier.testTag("orta-çubuk"))
@@ -197,7 +197,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun SubtitledBars() {
         Column {
             TopAppBar(title = { Text("Gelen kutusu", Modifier.testTag("başlık")) }, subtitle = { Text("3 okunmamış", Modifier.testTag("alt")) })
@@ -210,7 +210,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun OwnColorsBars() {
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         Column {
@@ -240,7 +240,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun RightToLeftBar() {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             CenterAlignedTopAppBar(
@@ -253,7 +253,7 @@ kompoz! {
     }
 
     // (Kotlin's RowScope of a top app bar's actions: `RowScope.AnimatedVisibility` there)
-    @Composable
+    @Kompozable
     fun ActionsInARow() {
         var shown by remember { mutableStateOf(true) }
         Column {
@@ -682,7 +682,7 @@ fn bottom_swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
 
 kompoz! {
     // (bottom_app_bar_as_compose_1_4: the classic bar at the window's bottom, an action and a FAB)
-    @Composable
+    @Kompozable
     fun ClassicBottomBar() {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
             BottomAppBar(
@@ -696,7 +696,7 @@ kompoz! {
 
     // (app_bar_rows_put_what_does_not_fit_in_a_menu: four clickable items and a toggleable one, `width` wide, at most
     // `maxItems` slots)
-    @Composable
+    @Kompozable
     fun OverflowingRow(width: Dp, maxItems: Int) {
         var starred by remember { mutableStateOf(false) }
         var clicked by remember { mutableStateOf("yok") }
@@ -725,7 +725,7 @@ kompoz! {
     }
 
     // (app_bar_columns_put_what_does_not_fit_in_a_menu_below: four items in 150 dp)
-    @Composable
+    @Kompozable
     fun OverflowingColumn() {
         var picked by remember { mutableStateOf("yok") }
         Column {
@@ -743,7 +743,7 @@ kompoz! {
 
     // (bottom_app_bars_spread_out_and_leave_as_the_content_scrolls_on: the flexible bar or the classic one, an
     // exit-always behavior, over a list of 60 rows 60 dp tall)
-    @Composable
+    @Kompozable
     fun LeavingBottomBar(flexible: Boolean) {
         val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
         Scaffold(

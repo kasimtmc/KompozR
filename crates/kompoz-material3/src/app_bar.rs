@@ -44,7 +44,7 @@ use std::rc::Rc;
 /// `scroll_behavior` (none: it stays) collapses and expands it with a scrolled content; a bar that isn't pinned
 /// takes vertical drags too.
 ///
-/// Kotlin: `TopAppBar(title: @Composable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}, expandedHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null, contentPadding: PaddingValues = TopAppBarDefaults.ContentPadding)`
+/// Kotlin: `TopAppBar(title: @Kompozable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Kompozable () -> Unit = {}, actions: @Kompozable RowScope.() -> Unit = {}, expandedHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null, contentPadding: PaddingValues = TopAppBarDefaults.ContentPadding)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn TopAppBar(
@@ -79,7 +79,7 @@ pub fn TopAppBar(
 /// [`TopAppBar`], `subtitle` under the title (in the subtitle's color and the label medium style), the two lined up
 /// by `title_horizontal_alignment` (at the start; centered, they are in the middle of the whole bar).
 ///
-/// Kotlin: `TopAppBar(title: @Composable () -> Unit, subtitle: @Composable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}, titleHorizontalAlignment: Alignment.Horizontal = Alignment.Start, expandedHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null, contentPadding: PaddingValues = TopAppBarDefaults.ContentPadding)`
+/// Kotlin: `TopAppBar(title: @Kompozable () -> Unit, subtitle: @Kompozable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Kompozable () -> Unit = {}, actions: @Kompozable RowScope.() -> Unit = {}, titleHorizontalAlignment: Alignment.Horizontal = Alignment.Start, expandedHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null, contentPadding: PaddingValues = TopAppBarDefaults.ContentPadding)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn TopAppBarWithSubtitle(
@@ -115,7 +115,7 @@ pub fn TopAppBarWithSubtitle(
 /// A center aligned top app bar (Compose's `CenterAlignedTopAppBar`): as [`TopAppBar`], its title in the middle of
 /// the whole bar (moved aside where the navigation icon or the actions would cover it).
 ///
-/// Kotlin: `CenterAlignedTopAppBar(title: @Composable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}, expandedHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null, contentPadding: PaddingValues = TopAppBarDefaults.ContentPadding)`
+/// Kotlin: `CenterAlignedTopAppBar(title: @Kompozable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Kompozable () -> Unit = {}, actions: @Kompozable RowScope.() -> Unit = {}, expandedHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null, contentPadding: PaddingValues = TopAppBarDefaults.ContentPadding)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn CenterAlignedTopAppBar(
@@ -153,7 +153,7 @@ pub fn CenterAlignedTopAppBar(
 /// [`TopAppBarDefaults::MediumAppBarExpandedHeight`], 112 dp). `scroll_behavior` collapses it to the small bar; its
 /// container turns to the scrolled color as it collapses.
 ///
-/// Kotlin: `MediumTopAppBar(title: @Composable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}, collapsedHeight: Dp = TopAppBarDefaults.MediumAppBarCollapsedHeight, expandedHeight: Dp = TopAppBarDefaults.MediumAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null)`
+/// Kotlin: `MediumTopAppBar(title: @Kompozable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Kompozable () -> Unit = {}, actions: @Kompozable RowScope.() -> Unit = {}, collapsedHeight: Dp = TopAppBarDefaults.MediumAppBarCollapsedHeight, expandedHeight: Dp = TopAppBarDefaults.MediumAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn MediumTopAppBar(
@@ -197,7 +197,7 @@ pub fn MediumTopAppBar(
 /// [`TopAppBarDefaults::MediumFlexibleAppBarWithoutSubtitleExpandedHeight`] (112 dp), which an unspecified or
 /// infinite height falls back to too.
 ///
-/// Kotlin: `MediumFlexibleTopAppBar(title: @Composable () -> Unit, modifier: Modifier = Modifier, subtitle: (@Composable () -> Unit)? = null, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}, titleHorizontalAlignment: Alignment.Horizontal = Alignment.Start, collapsedHeight: Dp = TopAppBarDefaults.MediumAppBarCollapsedHeight, expandedHeight: Dp = if (subtitle != null) TopAppBarDefaults.MediumFlexibleAppBarWithSubtitleExpandedHeight else TopAppBarDefaults.MediumFlexibleAppBarWithoutSubtitleExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null)`
+/// Kotlin: `MediumFlexibleTopAppBar(title: @Kompozable () -> Unit, modifier: Modifier = Modifier, subtitle: (@Kompozable () -> Unit)? = null, navigationIcon: @Kompozable () -> Unit = {}, actions: @Kompozable RowScope.() -> Unit = {}, titleHorizontalAlignment: Alignment.Horizontal = Alignment.Start, collapsedHeight: Dp = TopAppBarDefaults.MediumAppBarCollapsedHeight, expandedHeight: Dp = if (subtitle != null) TopAppBarDefaults.MediumFlexibleAppBarWithSubtitleExpandedHeight else TopAppBarDefaults.MediumFlexibleAppBarWithoutSubtitleExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn MediumFlexibleTopAppBar(
@@ -246,7 +246,7 @@ pub fn MediumFlexibleTopAppBar(
 /// A large top app bar (Compose's `LargeTopAppBar`): as [`MediumTopAppBar`], its large title in the headline medium
 /// style 28 dp above the bottom, [`TopAppBarDefaults::LargeAppBarExpandedHeight`] (152 dp) tall expanded.
 ///
-/// Kotlin: `LargeTopAppBar(title: @Composable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}, collapsedHeight: Dp = TopAppBarDefaults.LargeAppBarCollapsedHeight, expandedHeight: Dp = TopAppBarDefaults.LargeAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null)`
+/// Kotlin: `LargeTopAppBar(title: @Kompozable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Kompozable () -> Unit = {}, actions: @Kompozable RowScope.() -> Unit = {}, collapsedHeight: Dp = TopAppBarDefaults.LargeAppBarCollapsedHeight, expandedHeight: Dp = TopAppBarDefaults.LargeAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn LargeTopAppBar(
@@ -290,7 +290,7 @@ pub fn LargeTopAppBar(
 /// [`TopAppBarDefaults::LargeFlexibleAppBarWithoutSubtitleExpandedHeight`] (120 dp), which an unspecified or infinite
 /// height falls back to too.
 ///
-/// Kotlin: `LargeFlexibleTopAppBar(title: @Composable () -> Unit, modifier: Modifier = Modifier, subtitle: (@Composable () -> Unit)? = null, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}, titleHorizontalAlignment: Alignment.Horizontal = Alignment.Start, collapsedHeight: Dp = TopAppBarDefaults.LargeAppBarCollapsedHeight, expandedHeight: Dp = if (subtitle != null) TopAppBarDefaults.LargeFlexibleAppBarWithSubtitleExpandedHeight else TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null)`
+/// Kotlin: `LargeFlexibleTopAppBar(title: @Kompozable () -> Unit, modifier: Modifier = Modifier, subtitle: (@Kompozable () -> Unit)? = null, navigationIcon: @Kompozable () -> Unit = {}, actions: @Kompozable RowScope.() -> Unit = {}, titleHorizontalAlignment: Alignment.Horizontal = Alignment.Start, collapsedHeight: Dp = TopAppBarDefaults.LargeAppBarCollapsedHeight, expandedHeight: Dp = if (subtitle != null) TopAppBarDefaults.LargeFlexibleAppBarWithSubtitleExpandedHeight else TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn LargeFlexibleTopAppBar(
@@ -341,7 +341,7 @@ pub fn LargeFlexibleTopAppBar(
 /// large, expanded one; `false` the small bar's), the large row's title right at its bottom; unspecified heights
 /// the medium bar's (64 dp collapsed; 136 dp expanded with a subtitle, else 112 dp).
 ///
-/// Kotlin: `TwoRowsTopAppBar(title: @Composable (expanded: Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: (@Composable (expanded: Boolean) -> Unit)? = null, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}, titleHorizontalAlignment: Alignment.Horizontal = Alignment.Start, collapsedHeight: Dp = Dp.Unspecified, expandedHeight: Dp = Dp.Unspecified, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null)`
+/// Kotlin: `TwoRowsTopAppBar(title: @Kompozable (expanded: Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: (@Kompozable (expanded: Boolean) -> Unit)? = null, navigationIcon: @Kompozable () -> Unit = {}, actions: @Kompozable RowScope.() -> Unit = {}, titleHorizontalAlignment: Alignment.Horizontal = Alignment.Start, collapsedHeight: Dp = Dp.Unspecified, expandedHeight: Dp = Dp.Unspecified, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(), scrollBehavior: TopAppBarScrollBehavior? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn TwoRowsTopAppBar(

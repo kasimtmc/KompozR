@@ -1,16 +1,16 @@
 package guide.platform
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.readString
 import kotlinx.coroutines.launch
+import plyg.kompozr.filekit.name
+import plyg.kompozr.filekit.readString
+import plyg.kompozr.filekit.rememberFilePickerLauncher
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.FileKitType
 
 // The system's file dialog (FileKit): a launcher remembered, launched from a click, its result a PlatformFile.
-@Composable
+@Kompozable
 fun OpenNote() {
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("none") }

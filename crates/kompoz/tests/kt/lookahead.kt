@@ -2,12 +2,11 @@
 // and an approach layout placed on its way by its placement approach, as Compose writes them.
 package com.example.lookahead
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun Scroller(scrolled: MutableState<Int>, seen: (Offset, Offset, Boolean) -> Unit) {
     Layout(
         content = {
@@ -32,7 +31,7 @@ fun Scroller(scrolled: MutableState<Int>, seen: (Offset, Offset, Boolean) -> Uni
     }
 }
 
-@Composable
+@Kompozable
 fun Mover(moving: MutableState<Boolean>) {
     LookaheadScope {
         Box(

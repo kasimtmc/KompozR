@@ -3,7 +3,7 @@
 /**
  * A composable from a file.
  */
-@Composable
+@Kompozable
 fun FromFile() {
 }
 

@@ -1413,7 +1413,7 @@ impl DrawModifierNode for SharedTransitionScopeRootModifierNode {
 /// `content` gets the [`SharedTransitionScope`] and the modifier its root layout must take (the overlay is drawn
 /// over that layout and the scope's coordinates are its). [`SharedTransitionLayout`] is the common case.
 ///
-/// Kotlin: `SharedTransitionScope(content: @Composable SharedTransitionScope.(Modifier) -> Unit)`
+/// Kotlin: `SharedTransitionScope(content: @Kompozable SharedTransitionScope.(Modifier) -> Unit)`
 #[kompozable]
 pub fn SharedTransitionScope(content: impl Fn(&SharedTransitionScope, Modifier) + 'static) {
     kompoz_ui::LookaheadScope(move |lookahead: &Rc<dyn LookaheadScope>| {
@@ -1439,7 +1439,7 @@ pub fn SharedTransitionScope(content: impl Fn(&SharedTransitionScope, Modifier) 
 /// other; the shared elements move in its overlay, drawn over it. `modifier` is before the scope's own (it sizes,
 /// places and clips the overlay too).
 ///
-/// Kotlin: `SharedTransitionLayout(modifier: Modifier = Modifier, content: @Composable SharedTransitionScope.() -> Unit)`
+/// Kotlin: `SharedTransitionLayout(modifier: Modifier = Modifier, content: @Kompozable SharedTransitionScope.() -> Unit)`
 #[kompozable]
 pub fn SharedTransitionLayout(
     #[default(Modifier)] modifier: Modifier,

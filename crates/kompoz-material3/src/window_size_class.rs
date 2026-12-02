@@ -8,7 +8,7 @@
 //!
 //! The Rust names are prefixed (`Material3WindowSizeClass`, …): androidx.window's window-core has classes of the same
 //! names (kompoz-material3-adaptive's `WindowSizeClass`),
-//! both in the prelude. A Kotlin file importing `androidx.compose.material3.windowsizeclass.WindowSizeClass` (or its
+//! both in the prelude. A Kotlin file importing `plyg.kompozr.material3.WindowSizeClass` (or its
 //! width and height classes) has these by their Kotlin names, as in Kotlin.
 
 use std::cmp::Ordering;
@@ -24,7 +24,7 @@ use kompoz_ui::platform::{LocalDensity, LocalWindowInfo};
 
 /// A window's size class (material3's `WindowSizeClass`): its width's and its height's buckets. Equal by both.
 ///
-/// Kotlin: `androidx.compose.material3.windowsizeclass.WindowSizeClass`
+/// Kotlin: `plyg.kompozr.material3.WindowSizeClass`
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Material3WindowSizeClass {
     width_size_class: Material3WindowWidthSizeClass,
@@ -85,7 +85,7 @@ impl fmt::Debug for Material3WindowSizeClass {
 /// tablets in portrait, large unfolded inner displays in portrait) from 600 dp, Expanded (most tablets in landscape)
 /// from 840 dp.
 ///
-/// Kotlin: `androidx.compose.material3.windowsizeclass.WindowWidthSizeClass`
+/// Kotlin: `plyg.kompozr.material3.WindowWidthSizeClass`
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Material3WindowWidthSizeClass(i32);
 
@@ -182,7 +182,7 @@ impl fmt::Debug for Material3WindowWidthSizeClass {
 /// tablets in landscape, most phones in portrait) from 480 dp, Expanded (most tablets in portrait) from 900 dp. (Its
 /// negative height's message says "Width", as Compose's does.)
 ///
-/// Kotlin: `androidx.compose.material3.windowsizeclass.WindowHeightSizeClass`
+/// Kotlin: `plyg.kompozr.material3.WindowHeightSizeClass`
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Material3WindowHeightSizeClass(i32);
 

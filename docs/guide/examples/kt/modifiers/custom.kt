@@ -1,15 +1,14 @@
 package guide.modifiers
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.Offset
+import plyg.kompozr.graphics.RoundedCornerShape
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
+import plyg.kompozr.ui.drawBehind
 
 // A modifier of your own is a function of Modifier that chains others.
 fun Modifier.outlined(color: Color): Modifier =
@@ -21,7 +20,7 @@ fun Modifier.unreadDot(unread: Boolean): Modifier =
         if (unread) drawCircle(Color.Red, radius = 4.dp.toPx(), center = Offset(size.width - 4.dp.toPx(), 4.dp.toPx()))
     }
 
-@Composable
+@Kompozable
 fun Note(text: String, unread: Boolean) {
     Text(text, modifier = Modifier.unreadDot(unread).outlined(Color.Gray))
 }

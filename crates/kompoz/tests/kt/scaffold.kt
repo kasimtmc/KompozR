@@ -2,14 +2,14 @@
 // Scaffold sample as the user wrote it: topAppBarColors imported, called without TopAppBarDefaults) and material3
 // 1.5's ScaffoldSamples' SimpleScaffoldWithTopBar (its snackbar samples are in snackbars_tooltips.kt).
 
-import androidx.compose.material3.TopAppBarDefaults.topAppBarColors
+import plyg.kompozr.material3.TopAppBarDefaults.topAppBarColors
 
 // (the C++'s icon from an object of the app's own)
 object AppIcons {
     val Add = Icons.Default.Add
 }
 
-@Composable
+@Kompozable
 fun ScaffoldExample() {
     var presses by remember { mutableIntStateOf(0) }
 
@@ -67,7 +67,7 @@ fun ScaffoldExample() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun SimpleScaffoldWithTopBar() {
     val colors =
         listOf(

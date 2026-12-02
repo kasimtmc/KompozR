@@ -229,7 +229,10 @@ pub fn open_command(file: &Path, line: Option<u32>) -> Result<String, String> {
     let file = crate::doc::plain_path(&file.canonicalize().map_err(|e| format!("{}: {e}", file.display()))?);
     let previews = render(&file, None)?;
     if previews.previews.is_empty() {
-        return Err(format!("{}: no previews (#[preview] on a composable, Kotlin's @Preview)", file.display()));
+        return Err(format!(
+            "{}: no previews (#[preview] on a #[kompozable] function, Kotlin's @Preview on a @Kompozable one)",
+            file.display()
+        ));
     }
     let mut said = String::new();
     for p in &previews.previews {
@@ -266,7 +269,7 @@ mod tests {
     fn sources_with_previews() {
         assert!(may_have_previews("#[preview(name = \"x\")]\nfn A() {}"));
         assert!(may_have_previews("#[kompoz::preview]"));
-        assert!(may_have_previews("@Preview\n@Composable fun A() {}"));
+        assert!(may_have_previews("@Preview\n@Kompozable fun A() {}"));
         assert!(may_have_previews("#[preview_light_dark]"));
         assert!(!may_have_previews("fn main() {}"));
     }

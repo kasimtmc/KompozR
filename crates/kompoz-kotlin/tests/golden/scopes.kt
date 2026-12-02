@@ -10,7 +10,7 @@ fun Modifier.tallerBy(extra: Dp) = layout { measurable, constraints ->
     }
 }
 
-@Composable
+@Kompozable
 fun Scopes() {
     val todos = remember { mutableStateOf(mutableListOf("bir")) }
     val tags = remember { mutableStateListOf("a") }

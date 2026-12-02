@@ -39,7 +39,7 @@ fn near(a: f32, b: f32) -> bool {
 kompoz! {
     // Kotlin's String.format with Java's specifiers, more of its collection functions, x++ as a value on a state,
     // ListItemDefaults.colors and a constructor called by place (CornerRadius(24f)).
-    @Composable
+    @Kompozable
     fun KotlinHelpers() {
         var nextId by remember { mutableStateOf(4) }
         val ids = remember { mutableStateListOf(1, 2, 3) }
@@ -89,7 +89,7 @@ fn kotlin_helpers_through_kompozc() {
 kompoz! {
     // Material as Compose writes it: chips with label = { }, toggleable(role = Role.Checkbox), a snackbar awaited
     // with actionLabel, progress = { }, NavigationSuiteScaffold's items block.
-    @Composable
+    @Kompozable
     fun MaterialForms(undo: () -> Unit) {
         var unread by remember { mutableStateOf(false) }
         var muted by remember { mutableStateOf(false) }
@@ -161,7 +161,7 @@ kompoz! {
     // form; `rememberDatePickerState(picked)` and `state.selectedDate` are the JVM's java.time forms,
     // `rememberDatePickerState(initialSelectedDate = …)` and `state.getSelectedDate()`; `WindowInsets.statusBars.top`
     // is `getTop(density)`.)
-    @Composable
+    @Kompozable
     fun SectionsForms() {
         val tasks = remember { mutableStateListOf(1, 2) }
         val search = rememberSearchBarState()
@@ -244,7 +244,7 @@ kompoz! {
     // Text styles as Compose writes them: a typography style's copy(brush = …, shadow = …, lineHeightStyle = …,
     // textIndent = TextIndent(24.sp), fontFeatureSettings = …, lineBreak = …), basicMarquee by name,
     // TextAutoSize.StepBased in sp, the measurer's style = a typography style.
-    @Composable
+    @Kompozable
     fun TextStyles() {
         val typography = MaterialTheme.typography
         val measurer = rememberTextMeasurer()
@@ -285,12 +285,12 @@ kompoz! {
     // clickableItem(onClick =, icon =, label =) }, AppBarWithSearch(state =, inputField =, navigationIcon =),
     // Modifier.pullToRefresh by name with PullToRefreshDefaults.Indicator / IndicatorBox and LoadingIndicator(progress =
     // { }), overscrollEffect = null and an OverscrollEffect? parameter, Animatable<Float, AnimationVector1D>.
-    @Composable
+    @Kompozable
     fun TiledRow(effect: OverscrollEffect?) {
         LazyRow(modifier = Modifier.height(40.dp), overscrollEffect = effect) { items(3) { Box(modifier = Modifier.size(40.dp)) } }
     }
 
-    @Composable
+    @Kompozable
     fun ScrollForms(a: Animatable<Float, AnimationVector1D>) {
         var log by remember { mutableStateOf("") }
         var refreshing by remember { mutableStateOf(false) }
@@ -355,7 +355,7 @@ fn scroll_forms_as_compose_writes_them() {
 kompoz! {
     // The wavy and contained indicators by name and MaterialShapes.Heart as a shape (the source's other lines are
     // animation's, graphics' and its object expression's: see this file's doc).
-    @Composable
+    @Kompozable
     fun GraphicsFormsMaterial() {
         Column {
             LinearWavyProgressIndicator(progress = { 0.5f }, modifier = Modifier.width(100.dp).testTag("dalga"), amplitude = { 0.5f }, stopSize = 0.dp)

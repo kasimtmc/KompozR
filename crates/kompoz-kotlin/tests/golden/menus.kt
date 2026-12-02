@@ -5,7 +5,7 @@
 // onClick positional (the macro takes a last unnamed closure for the last parameter: named); MenuDefaults' properties
 // (`shape`, `TrailingIconSize`) and functions; a slot given `x?.let { name -> { … } }`; a list of nullable icons
 // (`listOf(null, x)`, nested, declared); `Int == Int?`; a delegated `Int?` set from an `Int`; an editable anchor.
-@Composable
+@Kompozable
 fun Picker(options: List<String>, supporting: List<String?>) {
     var expanded by remember { mutableStateOf(false) }
     var picked: Int? by remember { mutableStateOf(null) }
@@ -40,7 +40,7 @@ fun Picker(options: List<String>, supporting: List<String?>) {
     }
 }
 
-@Composable
+@Kompozable
 fun Old() {
     ExposedDropdownMenuBox(expanded = false, onExpandedChange = {}) {
         TextField(state = rememberTextFieldState(), modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable))

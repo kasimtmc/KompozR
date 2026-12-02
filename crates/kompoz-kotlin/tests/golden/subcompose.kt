@@ -16,7 +16,7 @@ fun Underlined(content: @Kompozable () -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Adaptive() {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         Text(if (maxWidth < 600.dp) "compact ${constraints.maxWidth}" else "expanded ${minHeight}")

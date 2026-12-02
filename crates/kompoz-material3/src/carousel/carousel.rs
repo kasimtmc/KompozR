@@ -44,7 +44,7 @@ pub type CarouselItemContent = Rc<dyn Fn(&CarouselItemScope, i32)>;
 /// `item_spacing` separates the items; `fling_behavior` (None: [`CarouselDefaults::single_advance_fling_behavior`]
 /// of `state`, Kotlin's default naming it) runs after a drag; `user_scroll_enabled` allows scrolling by gesture and
 /// accessibility; `content_padding` pads the content after it is clipped (before the first item, after the last).
-/// Kotlin: `HorizontalMultiBrowseCarousel(state: CarouselState, preferredItemWidth: Dp, modifier: Modifier = Modifier, itemSpacing: Dp = CarouselDefaults.ItemSpacing, flingBehavior: TargetedFlingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = state), userScrollEnabled: Boolean = true, minSmallItemWidth: Dp = CarouselDefaults.MinSmallItemSize, maxSmallItemWidth: Dp = CarouselDefaults.MaxSmallItemSize, contentPadding: PaddingValues = CarouselDefaults.ContentPadding, content: @Composable CarouselItemScope.(itemIndex: Int) -> Unit)`
+/// Kotlin: `HorizontalMultiBrowseCarousel(state: CarouselState, preferredItemWidth: Dp, modifier: Modifier = Modifier, itemSpacing: Dp = CarouselDefaults.ItemSpacing, flingBehavior: TargetedFlingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = state), userScrollEnabled: Boolean = true, minSmallItemWidth: Dp = CarouselDefaults.MinSmallItemSize, maxSmallItemWidth: Dp = CarouselDefaults.MaxSmallItemSize, contentPadding: PaddingValues = CarouselDefaults.ContentPadding, content: @Kompozable CarouselItemScope.(itemIndex: Int) -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn HorizontalMultiBrowseCarousel(
@@ -99,7 +99,7 @@ pub fn HorizontalMultiBrowseCarousel(
 /// `HorizontalUncontainedCarousel`): as many items as fit at that width (at most the carousel's), the last cut-off
 /// item sized so items moving off the edge still move. `fling_behavior` (None: [`CarouselDefaults::no_snap_fling_behavior`])
 /// and the others as [`HorizontalMultiBrowseCarousel`]'s.
-/// Kotlin: `HorizontalUncontainedCarousel(state: CarouselState, itemWidth: Dp, modifier: Modifier = Modifier, itemSpacing: Dp = CarouselDefaults.ItemSpacing, flingBehavior: TargetedFlingBehavior = CarouselDefaults.noSnapFlingBehavior(), userScrollEnabled: Boolean = true, contentPadding: PaddingValues = CarouselDefaults.ContentPadding, content: @Composable CarouselItemScope.(itemIndex: Int) -> Unit)`
+/// Kotlin: `HorizontalUncontainedCarousel(state: CarouselState, itemWidth: Dp, modifier: Modifier = Modifier, itemSpacing: Dp = CarouselDefaults.ItemSpacing, flingBehavior: TargetedFlingBehavior = CarouselDefaults.noSnapFlingBehavior(), userScrollEnabled: Boolean = true, contentPadding: PaddingValues = CarouselDefaults.ContentPadding, content: @Kompozable CarouselItemScope.(itemIndex: Int) -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn HorizontalUncontainedCarousel(
@@ -141,7 +141,7 @@ pub fn HorizontalUncontainedCarousel(
 /// `max_small_item_width` to fill the rest, so the width may differ; [`Dp::Unspecified`] targets the whole viewport
 /// (one large item beside two small ones), smaller widths fit more large items (for an aspect ratio, the cross size
 /// times a multiplier: `220.dp × 2` for 2:1). The others as [`HorizontalMultiBrowseCarousel`]'s.
-/// Kotlin: `HorizontalCenteredHeroCarousel(state: CarouselState, modifier: Modifier = Modifier, preferredItemWidth: Dp = Dp.Unspecified, itemSpacing: Dp = CarouselDefaults.ItemSpacing, flingBehavior: TargetedFlingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = state), userScrollEnabled: Boolean = true, minSmallItemWidth: Dp = CarouselDefaults.MinSmallItemSize, maxSmallItemWidth: Dp = CarouselDefaults.MaxSmallItemSize, contentPadding: PaddingValues = CarouselDefaults.ContentPadding, content: @Composable CarouselItemScope.(itemIndex: Int) -> Unit)`
+/// Kotlin: `HorizontalCenteredHeroCarousel(state: CarouselState, modifier: Modifier = Modifier, preferredItemWidth: Dp = Dp.Unspecified, itemSpacing: Dp = CarouselDefaults.ItemSpacing, flingBehavior: TargetedFlingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = state), userScrollEnabled: Boolean = true, minSmallItemWidth: Dp = CarouselDefaults.MinSmallItemSize, maxSmallItemWidth: Dp = CarouselDefaults.MaxSmallItemSize, contentPadding: PaddingValues = CarouselDefaults.ContentPadding, content: @Kompozable CarouselItemScope.(itemIndex: Int) -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn HorizontalCenteredHeroCarousel(

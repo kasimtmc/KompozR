@@ -2,7 +2,7 @@
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun ModalNavigationDrawerSample() {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -78,7 +78,7 @@ fun ModalNavigationDrawerSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun PermanentNavigationDrawerSample() {
     // icons to mimic drawer destinations
     val items =
@@ -133,7 +133,7 @@ fun PermanentNavigationDrawerSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun DismissibleNavigationDrawerSample() {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()

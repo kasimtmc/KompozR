@@ -3,7 +3,7 @@
 // a scope handed down and reached by `with(sharedTransitionScope) { }`, nested types of the scope
 // (`SharedTransitionScope.ResizeMode.RemeasureToBounds`).
 
-@Composable
+@Kompozable
 fun Photo(open: Boolean) {
     SharedTransitionLayout(modifier = Modifier.fillMaxWidth()) {
         AnimatedContent(targetState = open, label = "photo") { o ->
@@ -13,7 +13,7 @@ fun Photo(open: Boolean) {
     }
 }
 
-@Composable
+@Kompozable
 fun Item(id: Int, sharedTransitionScope: SharedTransitionScope, animatedVisibilityScope: AnimatedVisibilityScope) {
     with(sharedTransitionScope) {
         Box(

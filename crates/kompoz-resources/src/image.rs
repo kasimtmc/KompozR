@@ -83,7 +83,7 @@ fn or_throw<T>(result: Result<T, ImageResourceError>) -> T {
 /// vector's painter (`.xml`), an SVG's (`.svg`), else a bitmap's. Panics if it can't be read.
 #[kompozable]
 pub fn painter_resource(resource: DrawableResource) -> Rc<dyn Painter> {
-    let environment = crate::environment::LocalComposeEnvironment.current().remember_environment();
+    let environment = crate::environment::LocalKompozEnvironment.current().remember_environment();
     let r = resource.clone();
     let file_path = remember_keyed((resource.clone(), environment.clone()), move || {
         or_throw(r.get_resource_item_by_environment(&environment).map(|i| i.path.clone()).map_err(Into::into))

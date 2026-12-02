@@ -2,7 +2,7 @@
 // numbers 1000 to 2000 drawn by the sample's own field, a time's hours and minutes, an amount and its unit.
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun ScrollFieldSample() {
     val minVal = 1000
@@ -55,7 +55,7 @@ fun ScrollFieldSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun TimeScrollFieldSample() {
     val hourCount = 24
@@ -106,7 +106,7 @@ fun TimeScrollFieldSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun UnitScrollFieldSample() {
     val amountCount = 100 // 0.1 to 10.0

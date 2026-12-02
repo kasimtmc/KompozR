@@ -11,8 +11,13 @@ blocks of Rust sources, and in whole `.kt` files read by `kompoz_file!("screen.k
   its shadow-project bridge (a second rust-analyzer over the Rust the Kotlin translates to, for type errors and
   type-accurate hovers); hovers, completion and going to definitions in the Kotlin. It stands in front of the
   toolchain's rust-analyzer, which answers for the Rust around the Kotlin: no rust-analyzer extension is needed.
-- **Previews**: the previews of a source (`#[preview]` on a composable, Kotlin's `@Preview`) beside it, drawn by
-  `kompoz-lsp` each time it is saved (see below).
+- **KompozR's own names**: the Kotlin imports KompozR's names from `plyg.kompozr.<crate>` (`kompoz-material3`'s
+  from `plyg.kompozr.material3`) and annotates with `@Kompozable`. Completing a name of the API (or an annotation
+  after `@`) adds its import to a `.kt` file; an `import` line is completed package by package; snippets write a
+  `@Kompozable` function and a `@Preview`. Compose's names (`@Composable`, `import androidx.…`) are errors whose
+  quick fixes write KompozR's, one by one or the whole file at once (`source.fixAll`, also on save).
+- **Previews**: the previews of a source (`#[preview]` on a `#[kompozable]` function, Kotlin's `@Preview` on a
+  `@Kompozable` one) beside it, drawn by `kompoz-lsp` each time it is saved (see below).
 
 ## Setting up
 

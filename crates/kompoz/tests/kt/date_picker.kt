@@ -18,7 +18,7 @@ import java.util.TimeZone
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun DatePickerSample() {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -38,7 +38,7 @@ fun DatePickerSample() {
 @RequiresApi(Build.VERSION_CODES.O)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun DatePickerApi26Sample() {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -58,7 +58,7 @@ fun DatePickerApi26Sample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun DatePickerDialogSample() {
     // Decoupled snackbar host state from scaffold state for demo purposes.
     val snackState = remember { SnackbarHostState() }
@@ -111,7 +111,7 @@ fun DatePickerDialogSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun DateInputSample() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val state = rememberDatePickerState(initialDisplayMode = DisplayMode.Input)
@@ -127,7 +127,7 @@ fun DateInputSample() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun DateRangePickerSample() {
     // Decoupled snackbar host state from scaffold state for demo purposes.
     val snackState = remember { SnackbarHostState() }
@@ -175,7 +175,7 @@ fun DateRangePickerSample() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun DateRangePickerApi26Sample() {
     // Decoupled snackbar host state from scaffold state for demo purposes.
     val snackState = remember { SnackbarHostState() }
@@ -226,7 +226,7 @@ fun DateRangePickerApi26Sample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun DatePickerWithDateSelectableDatesSample() {
     val datePickerState =
         rememberDatePickerState(
@@ -271,7 +271,7 @@ fun DatePickerWithDateSelectableDatesSample() {
 @RequiresApi(Build.VERSION_CODES.N)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun DatePickerCustomLocaleSample() {
     val preferredLocales = LocaleList.forLanguageTags("HE")
     val config = Configuration()
@@ -310,7 +310,7 @@ fun DatePickerCustomLocaleSample() {
 @RequiresApi(Build.VERSION_CODES.O)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun DatePickerCustomLocaleApi26Sample() {
     val preferredLocales = LocaleList.forLanguageTags("HE")
     val config = Configuration()

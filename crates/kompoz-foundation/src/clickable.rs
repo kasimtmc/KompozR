@@ -46,9 +46,9 @@ pub type Callback = Rc<dyn Fn()>;
 pub const TapIndicationDelay: i64 = 100;
 
 /// Whether the host's root is inside a scrolling container of the platform's, so presses wait to show (Compose's
-/// `isComposeRootInScrollableContainer`: Android's views around the ComposeView). A KompozR host is the whole
+/// `isKompozRootInScrollableContainer`: Android's views around the ComposeView). A KompozR host is the whole
 /// window: never.
-pub fn is_compose_root_in_scrollable_container(cx: &NodeCx) -> bool {
+pub fn is_kompoz_root_in_scrollable_container(cx: &NodeCx) -> bool {
     let _ = cx;
     false
 }
@@ -1255,7 +1255,7 @@ impl ClickableCore {
     /// Whether a press waits before it is shown (Compose's `delayPressInteraction`): a gesture above is still
     /// deciding, or the host is in a scrolling container.
     fn delay_press_interaction(&self) -> bool {
-        self.cx().is_some_and(|cx| has_waiting_parent(&cx) || is_compose_root_in_scrollable_container(&cx))
+        self.cx().is_some_and(|cx| has_waiting_parent(&cx) || is_kompoz_root_in_scrollable_container(&cx))
     }
 
     /// Compose's `handlePressInteractionStart`.

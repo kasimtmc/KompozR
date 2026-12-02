@@ -54,7 +54,7 @@ impl DragAndDropTarget for Dropped {
 kompoz! {
     enum class DragValue { Start, End }
 
-    @Composable
+    @Kompozable
     fun Gestures(onEvent: (String) -> Unit) {
         var x by remember { mutableStateOf(0f) }
         val state = remember { AnchoredDraggableState(DragValue.Start) }

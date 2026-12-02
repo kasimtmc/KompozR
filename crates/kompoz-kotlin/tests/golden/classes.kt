@@ -2,12 +2,12 @@
 
 data class Note(val id: Int, val title: String, val pinned: Boolean = false, val tags: List<String> = listOf())
 
-@Composable
+@Kompozable
 fun NoteRow(note: Note) {
     Text("${note.id}: ${note.title}${if (note.pinned) " *" else ""}")
 }
 
-@Composable
+@Kompozable
 fun Notes() {
     val a = Note(title = "alışveriş", id = 1)
     val b = a.copy(pinned = true, title = "iş")
@@ -75,7 +75,7 @@ fun uses(): String {
 }
 
 // (stage 14 WPD) local classes: beside their function, of its name (two functions' of one name apart)
-@Composable
+@Kompozable
 fun LocalItems() {
     data class Item(val id: Int, val label: String = "")
     class Counter {

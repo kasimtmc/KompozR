@@ -4,15 +4,12 @@
 // derived state, and a scroll asked for from a LaunchedEffect, as Compose writes them.
 package com.example.lazy
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.snapping.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
+import plyg.kompozr.animation.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun Carousel() {
     val state = rememberLazyListState()
     Column {
@@ -30,7 +27,7 @@ fun Carousel() {
     }
 }
 
-@Composable
+@Kompozable
 fun Shelf(order: List<Int>) {
     LazyColumn(modifier = Modifier.size(200.dp, 400.dp)) {
         items(order, key = { it }) { n ->
@@ -44,7 +41,7 @@ fun Shelf(order: List<Int>) {
     }
 }
 
-@Composable
+@Kompozable
 fun Jump(target: Int) {
     val state = rememberLazyListState()
     val lastVisible by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 } }

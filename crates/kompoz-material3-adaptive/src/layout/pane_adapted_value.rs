@@ -65,7 +65,7 @@ impl PaneAdaptedValue {
     /// [`remember_drag_to_resize_state`](crate::layout::remember_drag_to_resize_state)) (Compose's
     /// `PaneAdaptedValue.Levitated(…)`; 1.4 added the state, its old two-argument constructor is hidden there).
     ///
-    /// Kotlin: `PaneAdaptedValue.Levitated(alignment: Alignment, scrim: (@Composable () -> Unit)? = null, dragToResizeState: DragToResizeState? = null)`
+    /// Kotlin: `PaneAdaptedValue.Levitated(alignment: Alignment, scrim: (@Kompozable () -> Unit)? = null, dragToResizeState: DragToResizeState? = null)`
     pub fn levitated(
         alignment: Alignment,
         scrim: PaneScrim,
@@ -187,7 +187,7 @@ impl AdaptStrategy {
     /// shows its `drag_to_resize_handle` then) (Compose's `AdaptStrategy.Levitate(…)`; 1.4 added the state, its old
     /// two-argument constructor is hidden there).
     ///
-    /// Kotlin: `AdaptStrategy.Levitate(alignment: Alignment = Alignment.Center, scrim: (@Composable () -> Unit)? = null, dragToResizeState: DragToResizeState? = null)`
+    /// Kotlin: `AdaptStrategy.Levitate(alignment: Alignment = Alignment.Center, scrim: (@Kompozable () -> Unit)? = null, dragToResizeState: DragToResizeState? = null)`
     pub fn levitate(
         alignment: Alignment,
         scrim: PaneScrim,

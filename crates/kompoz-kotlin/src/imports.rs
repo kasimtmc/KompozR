@@ -1,5 +1,5 @@
 //! (stage 14 WPD) The JVM classes a file imports that the API has under another Rust name: Kotlin's `Locale` is
-//! Compose's text locale (`androidx.compose.ui.text.intl.Locale`) unless the file imports `java.util.Locale`, as
+//! KompozR's text locale (`plyg.kompozr.text.Locale`) unless the file imports `java.util.Locale`, as
 //! in Kotlin, and the kt shims' `java.util.Locale` is `JavaLocale` (the index's [`TYPES`](crate::index::TYPES) says
 //! so: ``Kotlin: `java.util.Locale` ``). An import naming such a class by its whole name (`import java.util.Locale`,
 //! or `… as JLocale`) makes the file's name for it the Rust type's, before the file is parsed: its type
@@ -142,8 +142,8 @@ mod tests {
         );
         assert_eq!(renamed("val l = Locale(\"he\")"), ["val", "l", "Locale"]);
         assert_eq!(
-            renamed("import androidx.compose.ui.text.intl.Locale\nval l = Locale.current"),
-            ["import", "androidx", "compose", "ui", "text", "intl", "Locale", "val", "l", "Locale", "current"]
+            renamed("import plyg.kompozr.text.Locale\nval l = Locale.current"),
+            ["import", "plyg", "kompozr", "text", "Locale", "val", "l", "Locale", "current"]
         );
         let aliased = renamed("import java.util.Locale as JLocale\nval l = JLocale(\"he\")");
         assert_eq!(aliased[aliased.len() - 1], "JavaLocale");

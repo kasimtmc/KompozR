@@ -1,10 +1,10 @@
 package guide.text
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
-@Composable
+@Kompozable
 fun NameField() {
     var name by remember { mutableStateOf("") }
     Column {

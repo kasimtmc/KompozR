@@ -1,7 +1,7 @@
 // A browser as compose-webview-multiplatform's sample writes one: the state with its settings, a navigator, the
 // progress while it loads (`is LoadingState.Loading`), the title, back, forward, reload and an address to go to.
 
-@Composable
+@Kompozable
 fun Browser() {
     val state = rememberWebViewState("https://kotlinlang.org", extraSettings = { customUserAgentString = null })
     val navigator = rememberWebViewNavigator()

@@ -28,7 +28,7 @@ fn near(a: f32, b: f32) -> bool {
 // ---- layouts_as_compose_writes_them (kompozable_tests.cpp 2124-2145): FlexBox, Grid, FlowRow ------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun ComposeLayouts() {
         Column {
             FlexBox(modifier = Modifier.width(200.dp).testTag("flex"), config = { columnGap(10.dp) }) {
@@ -62,7 +62,7 @@ fn layouts_as_compose_writes_them() {
 
 kompoz! {
     // (scrolling for ever once `on`)
-    @Composable
+    @Kompozable
     fun Marquee(on: MutableState<Boolean>) {
         Column {
             Text(
@@ -94,7 +94,7 @@ fn marquee_as_compose_writes_it() {
 // ---- A ripple through LocalIndication ----------------------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Rippling() {
         CompositionLocalProvider(LocalIndication provides ripple()) {
             Box(modifier = Modifier.size(100.dp).clickable { }.testTag("dalga"))

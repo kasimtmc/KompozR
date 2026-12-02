@@ -15,7 +15,7 @@ use kompoz::ui::semantics::SemanticsProperties as Props;
 
 kompoz! {
     // Number fields as Kotlin writes them: an Int's with an IntRange, a Double's with a step and a suffix.
-    @Composable
+    @Kompozable
     fun Quantities() {
         var quantity by remember { mutableStateOf(1) }
         var weight by remember { mutableStateOf(2.5) }
@@ -28,7 +28,7 @@ kompoz! {
     }
 
     // A code in boxes and a phone number in a mask, as Kotlin writes them.
-    @Composable
+    @Kompozable
     fun Verification() {
         var code by remember { mutableStateOf("") }
         var phone by remember { mutableStateOf("") }
@@ -45,7 +45,7 @@ kompoz! {
     // read-only and clicked.
     class TagChip(text: String, val tint: Color) : Chip(text)
 
-    @Composable
+    @Kompozable
     fun TagField() {
         val state = rememberChipTextFieldState<TagChip>()
         var value by remember { mutableStateOf("") }
@@ -69,7 +69,7 @@ kompoz! {
     }
 
     // ((stage 16 K3) plain chips: `Chip` itself the state's type, as Kotlin writes it)
-    @Composable
+    @Kompozable
     fun PlainChips() {
         val state = rememberChipTextFieldState<Chip>()
         var value by remember { mutableStateOf("") }
@@ -87,7 +87,7 @@ kompoz! {
     }
 
     // An accordion as Compose Unstyled's Disclosure writes it: one section open at a time.
-    @Composable
+    @Kompozable
     fun Faq() {
         val questions = listOf("Kompoz nedir?" to "C++ için bir UI kütüphanesi.", "Lisansı ne?" to "Apache 2.0.")
         var open by remember { mutableStateOf(-1) }
@@ -102,7 +102,7 @@ kompoz! {
     }
 
     // A placeholder and a shimmer as Kotlin writes them (compose-placeholder's and compose-shimmer's).
-    @Composable
+    @Kompozable
     fun Profile(loading: Boolean) {
         val shimmer = rememberShimmer(shimmerBounds = ShimmerBounds.Window)
         Column {
@@ -118,7 +118,7 @@ kompoz! {
     }
 
     // Toasts as compose-sonner writes them: shown from a click, with a type, an action and a duration.
-    @Composable
+    @Kompozable
     fun SaveWithToast() {
         val toaster = rememberToasterState()
         var undone by remember { mutableStateOf(0) }
@@ -132,7 +132,7 @@ kompoz! {
     }
 
     // kotlin.time's Durations: made by a number's units, reckoned, written as Kotlin writes them, waited for.
-    @Composable
+    @Kompozable
     fun Durations() {
         val total = 1.minutes + 30.seconds
         val half = 3.seconds / 2

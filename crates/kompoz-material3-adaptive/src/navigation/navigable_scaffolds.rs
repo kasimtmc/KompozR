@@ -23,7 +23,7 @@ use std::rc::Rc;
 /// A [`ListDetailPaneScaffold`](crate::layout::ListDetailPaneScaffold) driven by `navigator`, back (and a
 /// predictive back gesture) navigating back by `default_back_behavior` (Compose's `NavigableListDetailPaneScaffold`).
 ///
-/// Kotlin: `NavigableListDetailPaneScaffold(navigator: ThreePaneScaffoldNavigator<T>, listPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, detailPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Composable ThreePaneScaffoldPaneScope.() -> Unit)? = null, defaultBackBehavior: BackNavigationBehavior = BackNavigationBehavior.PopUntilScaffoldValueChange, paneExpansionDragHandle: (@Composable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
+/// Kotlin: `NavigableListDetailPaneScaffold(navigator: ThreePaneScaffoldNavigator<T>, listPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, detailPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Kompozable ThreePaneScaffoldPaneScope.() -> Unit)? = null, defaultBackBehavior: BackNavigationBehavior = BackNavigationBehavior.PopUntilScaffoldValueChange, paneExpansionDragHandle: (@Kompozable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn NavigableListDetailPaneScaffold<T: NavigatorContentKey>(
@@ -52,7 +52,7 @@ pub fn NavigableListDetailPaneScaffold<T: NavigatorContentKey>(
 /// A [`SupportingPaneScaffold`](crate::layout::SupportingPaneScaffold) driven by `navigator`, back navigating back
 /// by `default_back_behavior` (Compose's `NavigableSupportingPaneScaffold`).
 ///
-/// Kotlin: `NavigableSupportingPaneScaffold(navigator: ThreePaneScaffoldNavigator<T>, mainPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, supportingPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Composable ThreePaneScaffoldPaneScope.() -> Unit)? = null, defaultBackBehavior: BackNavigationBehavior = BackNavigationBehavior.PopUntilScaffoldValueChange, paneExpansionDragHandle: (@Composable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
+/// Kotlin: `NavigableSupportingPaneScaffold(navigator: ThreePaneScaffoldNavigator<T>, mainPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, supportingPane: @Kompozable ThreePaneScaffoldPaneScope.() -> Unit, modifier: Modifier = Modifier, extraPane: (@Kompozable ThreePaneScaffoldPaneScope.() -> Unit)? = null, defaultBackBehavior: BackNavigationBehavior = BackNavigationBehavior.PopUntilScaffoldValueChange, paneExpansionDragHandle: (@Kompozable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit)? = null, paneExpansionState: PaneExpansionState? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn NavigableSupportingPaneScaffold<T: NavigatorContentKey>(

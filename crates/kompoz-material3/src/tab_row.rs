@@ -10,7 +10,7 @@
 #![allow(deprecated)]
 
 use crate::divider::HorizontalDivider;
-use crate::flags::ComposeMaterial3Flags;
+use crate::flags::KompozMaterial3Flags;
 use crate::material_theme::LocalMaterialTheme;
 use crate::surface::Surface;
 use crate::tab::HorizontalTextPadding;
@@ -43,7 +43,7 @@ use std::sync::Arc;
 /// as wide as the selected tab's content (`tab_indicator_offset(selected_tab_index, match_content_size = true)`). The
 /// tabs are one selectable group.
 ///
-/// Kotlin: `PrimaryTabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, containerColor: Color = TabRowDefaults.primaryContainerColor, contentColor: Color = TabRowDefaults.primaryContentColor, indicator: @Composable TabIndicatorScope.() -> Unit, divider: @Composable () -> Unit = @Composable { HorizontalDivider() }, tabs: @Composable () -> Unit)`
+/// Kotlin: `PrimaryTabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, containerColor: Color = TabRowDefaults.primaryContainerColor, contentColor: Color = TabRowDefaults.primaryContentColor, indicator: @Kompozable TabIndicatorScope.() -> Unit, divider: @Kompozable () -> Unit = @Kompozable { HorizontalDivider() }, tabs: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn PrimaryTabRow(
     selected_tab_index: i32,
@@ -69,7 +69,7 @@ pub fn PrimaryTabRow(
 /// indicator (None) a [`TabRowDefaults::SecondaryIndicator`] under the whole selected tab
 /// (`tab_indicator_offset(selected_tab_index, match_content_size = false)`).
 ///
-/// Kotlin: `SecondaryTabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, containerColor: Color = TabRowDefaults.secondaryContainerColor, contentColor: Color = TabRowDefaults.secondaryContentColor, indicator: @Composable TabIndicatorScope.() -> Unit, divider: @Composable () -> Unit = @Composable { HorizontalDivider() }, tabs: @Composable () -> Unit)`
+/// Kotlin: `SecondaryTabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, containerColor: Color = TabRowDefaults.secondaryContainerColor, contentColor: Color = TabRowDefaults.secondaryContentColor, indicator: @Kompozable TabIndicatorScope.() -> Unit, divider: @Kompozable () -> Unit = @Kompozable { HorizontalDivider() }, tabs: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn SecondaryTabRow(
     selected_tab_index: i32,
@@ -96,7 +96,7 @@ pub fn SecondaryTabRow(
 /// primary colors, `divider` under them all, `indicator` (None: Kotlin's default, a
 /// [`TabRowDefaults::PrimaryIndicator`] as wide as the selected tab's content) over it.
 ///
-/// Kotlin: `PrimaryScrollableTabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, scrollState: ScrollState = rememberScrollState(), containerColor: Color = TabRowDefaults.primaryContainerColor, contentColor: Color = TabRowDefaults.primaryContentColor, edgePadding: Dp = TabRowDefaults.ScrollableTabRowEdgeStartPadding, indicator: @Composable TabIndicatorScope.() -> Unit, divider: @Composable () -> Unit = @Composable { HorizontalDivider() }, minTabWidth: Dp = TabRowDefaults.ScrollableTabRowMinTabWidth, tabs: @Composable () -> Unit)`
+/// Kotlin: `PrimaryScrollableTabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, scrollState: ScrollState = rememberScrollState(), containerColor: Color = TabRowDefaults.primaryContainerColor, contentColor: Color = TabRowDefaults.primaryContentColor, edgePadding: Dp = TabRowDefaults.ScrollableTabRowEdgeStartPadding, indicator: @Kompozable TabIndicatorScope.() -> Unit, divider: @Kompozable () -> Unit = @Kompozable { HorizontalDivider() }, minTabWidth: Dp = TabRowDefaults.ScrollableTabRowMinTabWidth, tabs: @Kompozable () -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn PrimaryScrollableTabRow(
@@ -137,7 +137,7 @@ pub fn PrimaryScrollableTabRow(
 /// secondary colors, its default indicator (None) a [`TabRowDefaults::SecondaryIndicator`] under the whole selected
 /// tab.
 ///
-/// Kotlin: `SecondaryScrollableTabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, scrollState: ScrollState = rememberScrollState(), containerColor: Color = TabRowDefaults.secondaryContainerColor, contentColor: Color = TabRowDefaults.secondaryContentColor, edgePadding: Dp = TabRowDefaults.ScrollableTabRowEdgeStartPadding, indicator: @Composable TabIndicatorScope.() -> Unit, divider: @Composable () -> Unit = @Composable { HorizontalDivider() }, minTabWidth: Dp = TabRowDefaults.ScrollableTabRowMinTabWidth, tabs: @Composable () -> Unit)`
+/// Kotlin: `SecondaryScrollableTabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, scrollState: ScrollState = rememberScrollState(), containerColor: Color = TabRowDefaults.secondaryContainerColor, contentColor: Color = TabRowDefaults.secondaryContentColor, edgePadding: Dp = TabRowDefaults.ScrollableTabRowEdgeStartPadding, indicator: @Kompozable TabIndicatorScope.() -> Unit, divider: @Kompozable () -> Unit = @Kompozable { HorizontalDivider() }, minTabWidth: Dp = TabRowDefaults.ScrollableTabRowMinTabWidth, tabs: @Kompozable () -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn SecondaryScrollableTabRow(
@@ -774,7 +774,7 @@ impl LayoutModifierNode for TabIndicatorOffsetByPositionNode {
 /// the whole row with the positions (None: Kotlin's default, a [`TabRowDefaults::SecondaryIndicator`] under the
 /// selected tab by [`TabRowDefaults::tab_indicator_offset`]). Its parts are composed as it measures.
 ///
-/// Kotlin: `TabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, containerColor: Color = TabRowDefaults.primaryContainerColor, contentColor: Color = TabRowDefaults.primaryContentColor, indicator: @Composable (tabPositions: List<TabPosition>) -> Unit, divider: @Composable () -> Unit = @Composable { HorizontalDivider() }, tabs: @Composable () -> Unit)`
+/// Kotlin: `TabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, containerColor: Color = TabRowDefaults.primaryContainerColor, contentColor: Color = TabRowDefaults.primaryContentColor, indicator: @Kompozable (tabPositions: List<TabPosition>) -> Unit, divider: @Kompozable () -> Unit = @Kompozable { HorizontalDivider() }, tabs: @Kompozable () -> Unit)`
 #[deprecated(note = "Replaced with PrimaryTabRow and SecondaryTabRow.")]
 #[kompozable]
 pub fn TabRow(
@@ -805,7 +805,7 @@ pub fn TabRow(
 /// `indicator` (None: Kotlin's default, a [`TabRowDefaults::SecondaryIndicator`] under the selected tab) over the
 /// whole row with the positions.
 ///
-/// Kotlin: `ScrollableTabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, containerColor: Color = TabRowDefaults.primaryContainerColor, contentColor: Color = TabRowDefaults.primaryContentColor, edgePadding: Dp = TabRowDefaults.ScrollableTabRowEdgeStartPadding, indicator: @Composable (tabPositions: List<TabPosition>) -> Unit, divider: @Composable () -> Unit = @Composable { HorizontalDivider() }, tabs: @Composable () -> Unit)`
+/// Kotlin: `ScrollableTabRow(selectedTabIndex: Int, modifier: Modifier = Modifier, containerColor: Color = TabRowDefaults.primaryContainerColor, contentColor: Color = TabRowDefaults.primaryContentColor, edgePadding: Dp = TabRowDefaults.ScrollableTabRowEdgeStartPadding, indicator: @Kompozable (tabPositions: List<TabPosition>) -> Unit, divider: @Kompozable () -> Unit = @Kompozable { HorizontalDivider() }, tabs: @Kompozable () -> Unit)`
 #[deprecated(note = "Replaced with PrimaryScrollableTabRow and SecondaryScrollableTabRow tab variants.")]
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
@@ -1214,7 +1214,7 @@ impl TabRowDefaults {
     #[track_caller]
     pub fn tab_indicator_offset(&self, modifier: Modifier, current_tab_position: TabPosition) -> Modifier {
         // (1.6: a modifier node animating as it measures, unless the flag asks for the composed animations)
-        if ComposeMaterial3Flags::is_tab_indicator_offset_node_enabled() {
+        if KompozMaterial3Flags::is_tab_indicator_offset_node_enabled() {
             return modifier
                 .fill_max_width()
                 .wrap_content_size_with(Alignment::BottomStart, false)

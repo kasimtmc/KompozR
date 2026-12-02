@@ -6,9 +6,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 static INHERITED_TEXT_STYLE_ENABLED: AtomicBool = AtomicBool::new(false);
 
 /// Compose's `ComposeFoundationFlags` (an `object` of mutable flags).
-pub struct ComposeFoundationFlags;
+pub struct KompozFoundationFlags;
 
-impl ComposeFoundationFlags {
+impl KompozFoundationFlags {
     /// Whether `BasicText` inherits the text properties of the styles of the layouts it is in
     /// ([`styleable`](crate::style::StyleModifiers::styleable)'s `font_size`, `content_color`…; Compose's
     /// `isInheritedTextStyleEnabled`, off by default): its own style's specified properties win.

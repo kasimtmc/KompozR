@@ -3,7 +3,7 @@
 // too); its title and navigation icon are plain lambdas (in a Column: `ColumnScope.AnimatedVisibility`, the outer
 // scope).
 
-@Composable
+@Kompozable
 fun Bars(shown: Boolean) {
     Column {
         TopAppBar(

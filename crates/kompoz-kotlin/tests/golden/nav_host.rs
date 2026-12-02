@@ -33,7 +33,7 @@ impl Detail {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<Detail>(
             ::core::option::Option::Some("Detail"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.Detail"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.Detail"),
         );
         ::kompoz::runtime::named_args!(types(Detail(rd)), { Detail { id, tab } })
     }
@@ -155,7 +155,7 @@ impl Start {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<Start>(
             ::core::option::Option::Some("Start"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.Start"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.Start"),
         );
         ::kompoz::runtime::named_args!({})
     }
@@ -370,7 +370,7 @@ impl Shell {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<Shell>(
             ::core::option::Option::Some("Shell"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.Shell"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.Shell"),
         );
         ::kompoz::runtime::named_args!({})
     }
@@ -455,7 +455,7 @@ impl AccountGraph {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<AccountGraph>(
             ::core::option::Option::Some("AccountGraph"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.AccountGraph"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.AccountGraph"),
         );
         ::kompoz::runtime::named_args!({})
     }
@@ -517,7 +517,7 @@ impl Member {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<Member>(
             ::core::option::Option::Some("Member"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.Member"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.Member"),
         );
         ::kompoz::runtime::named_args!(types(Member(r)), { Member { n } })
     }
@@ -763,7 +763,7 @@ impl Profile {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<Profile>(
             ::core::option::Option::Some("Profile"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.Profile"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.Profile"),
         );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::profile());
@@ -857,7 +857,7 @@ impl Scrollable {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<Scrollable>(
             ::core::option::Option::Some("Scrollable"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.Scrollable"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.Scrollable"),
         );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::scrollable());
@@ -951,7 +951,7 @@ impl Dialog {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<Dialog>(
             ::core::option::Option::Some("Dialog"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.Dialog"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.Dialog"),
         );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::dialog());
@@ -1024,7 +1024,7 @@ impl Dashboard {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<Dashboard>(
             ::core::option::Option::Some("Dashboard"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.Dashboard"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.Dashboard"),
         );
         ::kompoz::runtime::named_args!(types(Dashboard(d)), { Dashboard { user_id } })
     }
@@ -1133,7 +1133,7 @@ impl DashboardCompanion {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<DashboardCompanion>(
             ::core::option::Option::Some("Companion"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.Dashboard.Companion"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.Dashboard.Companion"),
         );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::dashboard());
@@ -1223,7 +1223,7 @@ impl Nested {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<Nested>(
             ::core::option::Option::Some("Nested"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.Nested"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.Nested"),
         );
         ::kompoz::runtime::named_args!({})
     }
@@ -1291,7 +1291,7 @@ impl NestedWithArg {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<NestedWithArg>(
             ::core::option::Option::Some("NestedWithArg"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.NestedWithArg"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.NestedWithArg"),
         );
         ::kompoz::runtime::named_args!(types(NestedWithArg(d)), { NestedWithArg { user_id } })
     }
@@ -1358,14 +1358,14 @@ pub fn BasicNav() {
     use ::kompoz::runtime::kt::ext::*;
     let nav_controller = remember_nav_controller();
     NavHost_of(nav_controller.clone(), Profile::__kz_object(), |this| {
-        this.composable_of::<Profile>({
+        this.kompozable_of::<Profile>({
             let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
             move |this1, _| {
                 let _ = &this1;
                 Profile(::core::convert::Into::into(nav_controller.clone()));
             }
         });
-        this.composable_of::<Dashboard>(
+        this.kompozable_of::<Dashboard>(
             enter_transition = ::core::option::Option::Some({
                 let __kz_f14: ::std::rc::Rc<
                     dyn ::core::ops::Fn(
@@ -1399,7 +1399,7 @@ pub fn BasicNav() {
                 Dashboard_nav_controller_string_or_null(nav_controller.clone());
             },
         );
-        this.composable_of::<Scrollable>(
+        this.kompozable_of::<Scrollable>(
             exit_transition = ::core::option::Option::Some({
                 let __kz_f16: ::std::rc::Rc<
                     dyn ::core::ops::Fn(
@@ -1449,7 +1449,7 @@ pub fn NestedNavStartDestination() {
     let nav_controller = remember_nav_controller();
     NavHost_of(nav_controller.clone(), Nested::__kz_object(), |this| {
         this.navigation_of::<Nested>(Profile::__kz_object(), |this1| {
-            this1.composable_of::<Profile>({
+            this1.kompozable_of::<Profile>({
                 let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
                 move |this2, _| {
                     let _ = &this2;
@@ -1457,14 +1457,14 @@ pub fn NestedNavStartDestination() {
                 }
             });
         });
-        this.composable_of::<Dashboard>({
+        this.kompozable_of::<Dashboard>({
             let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
             move |this1, _| {
                 let _ = &this1;
                 Dashboard_nav_controller_string_or_null(nav_controller.clone());
             }
         });
-        this.composable_of::<Scrollable>({
+        this.kompozable_of::<Scrollable>({
             let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
             move |this1, _| {
                 let _ = &this1;
@@ -1486,7 +1486,7 @@ pub fn NestedNavInGraph() {
     use ::kompoz::runtime::kt::ext::*;
     let nav_controller = remember_nav_controller();
     NavHost_of(nav_controller.clone(), Profile::__kz_object(), |this| {
-        this.composable_of::<Profile>({
+        this.kompozable_of::<Profile>({
             let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
             move |this1, _| {
                 let _ = &this1;
@@ -1494,7 +1494,7 @@ pub fn NestedNavInGraph() {
             }
         });
         this.navigation_of::<Dashboard>(Nested::__kz_object(), |this1| {
-            this1.composable_of::<Nested>({
+            this1.kompozable_of::<Nested>({
                 let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
                 move |this2, _| {
                     let _ = &this2;
@@ -1502,7 +1502,7 @@ pub fn NestedNavInGraph() {
                 }
             });
         });
-        this.composable_of::<Scrollable>({
+        this.kompozable_of::<Scrollable>({
             let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
             move |this1, _| {
                 let _ = &this1;
@@ -1529,21 +1529,21 @@ pub fn NavScaffold() {
             Profile::__kz_object(),
             Modifier.padding_values(inner_padding.clone()),
             builder = |this| {
-                this.composable_of::<Profile>({
+                this.kompozable_of::<Profile>({
                     let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
                     move |this1, _| {
                         let _ = &this1;
                         Profile(::core::convert::Into::into(nav_controller.clone()));
                     }
                 });
-                this.composable_of::<Dashboard>({
+                this.kompozable_of::<Dashboard>({
                     let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
                     move |this1, _| {
                         let _ = &this1;
                         Dashboard_nav_controller_string_or_null(nav_controller.clone());
                     }
                 });
-                this.composable_of::<Scrollable>({
+                this.kompozable_of::<Scrollable>({
                     let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
                     move |this1, _| {
                         let _ = &this1;
@@ -1567,7 +1567,7 @@ pub fn NavWithArgsInNestedGraph() {
     use ::kompoz::runtime::kt::ext::*;
     let nav_controller = remember_nav_controller();
     NavHost_of(nav_controller.clone(), Profile::__kz_object(), |this| {
-        this.composable_of::<Profile>({
+        this.kompozable_of::<Profile>({
             let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
             move |this1, _| {
                 let _ = &this1;
@@ -1575,7 +1575,7 @@ pub fn NavWithArgsInNestedGraph() {
             }
         });
         this.navigation_of::<Dashboard>(RouteClass::of::<NestedWithArg>(), |this1| {
-            this1.composable_of::<NestedWithArg>({
+            this1.kompozable_of::<NestedWithArg>({
                 let nav_controller = ::kompoz::runtime::__private::capture(&nav_controller);
                 move |this2, it| {
                     let _ = &this2;
@@ -1756,7 +1756,7 @@ pub fn NavHostPreview() {
             Modifier.fill_max_size().background(Color::Red),
             content = || {
                 NavHost(remember_nav_controller(), "home", |this| {
-                    this.composable("home", move |this1, _| {
+                    this.kompozable("home", move |this1, _| {
                         let _ = &this1;
                         Box(
                             Modifier.fill_max_size().background(Color::Blue),
@@ -1777,7 +1777,7 @@ pub fn ThirdPartySerializableType() {
     use ::kompoz::runtime::kt::ext::*;
     let nav_controller = remember_nav_controller();
     NavHost_of(nav_controller.clone(), User(WrappedUUID(UUID::random_uuid())), |this| {
-        this.composable_of::<User>(
+        this.kompozable_of::<User>(
             type_map = ::kompoz::runtime::kt::map_of([::kompoz::runtime::kt::to(
                 ::kompoz::runtime::kt::type_of::<WrappedUUID>(),
                 <NavType as ::core::convert::From<WrappedUUIDNavType>>::from(WrappedUUIDNavType::__kz_object()),
@@ -1838,7 +1838,7 @@ impl WrappedUUIDNavType {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<WrappedUUIDNavType>(
             ::core::option::Option::Some("WrappedUUIDNavType"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.WrappedUUIDNavType"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.WrappedUUIDNavType"),
         );
         ::kompoz::runtime::named_args!({})
     }
@@ -1979,7 +1979,7 @@ impl User {
     pub fn __kz_new(id: WrappedUUID) -> User {
         ::kompoz::runtime::kt::kt_class_named::<User>(
             ::core::option::Option::Some("User"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.User"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.User"),
         );
         let __kz_this = User { __kz_this: ::std::rc::Rc::new(__KzUser { id: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(id);
@@ -2094,7 +2094,7 @@ impl WrappedUUID {
     pub fn __kz_new(uuid: UUID) -> WrappedUUID {
         ::kompoz::runtime::kt::kt_class_named::<WrappedUUID>(
             ::core::option::Option::Some("WrappedUUID"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.WrappedUUID"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.WrappedUUID"),
         );
         let __kz_this = WrappedUUID {
             __kz_this: ::std::rc::Rc::new(__KzWrappedUUID { uuid: ::kompoz::runtime::kt::KtVal::new() }),
@@ -2243,7 +2243,7 @@ impl UUIDSerializer {
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::kt::kt_class_named::<UUIDSerializer>(
             ::core::option::Option::Some("UUIDSerializer"),
-            ::core::option::Option::Some("androidx.navigation.compose.samples.UUIDSerializer"),
+            ::core::option::Option::Some("com.example.navigation.compose.samples.UUIDSerializer"),
         );
         ::kompoz::runtime::named_args!({
             Self::__kz_state().descriptor.init(PrimitiveSerialDescriptor("UUID", PrimitiveKind::STRING));

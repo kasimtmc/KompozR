@@ -79,7 +79,7 @@ use crate::tooltip::{
 /// [`DisplayMode`]. Dates are formatted by `date_formatter` in the state's locale; the text field takes the focus of
 /// `focus_requester` when it shows (`None`: it doesn't).
 ///
-/// Kotlin: `DatePicker(state: DatePickerState, modifier: Modifier = Modifier, dateFormatter: DatePickerFormatter = remember { DatePickerDefaults.dateFormatter() }, colors: DatePickerColors = DatePickerDefaults.colors(), title: (@Composable () -> Unit)? = { … }, headline: (@Composable () -> Unit)? = { … }, showModeToggle: Boolean = true, focusRequester: FocusRequester? = remember { FocusRequester() })`
+/// Kotlin: `DatePicker(state: DatePickerState, modifier: Modifier = Modifier, dateFormatter: DatePickerFormatter = remember { DatePickerDefaults.dateFormatter() }, colors: DatePickerColors = DatePickerDefaults.colors(), title: (@Kompozable () -> Unit)? = { … }, headline: (@Kompozable () -> Unit)? = { … }, showModeToggle: Boolean = true, focusRequester: FocusRequester? = remember { FocusRequester() })`
 #[kompozable]
 pub fn DatePicker(
     state: Rc<dyn DatePickerState>,

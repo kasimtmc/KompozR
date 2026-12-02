@@ -406,7 +406,7 @@ pub fn ExtendedFloatingActionButton(
 /// square of at least 56 dp, the icon centered — it comes back the same way. The label is no part of its
 /// semantics (describe the icon). See [`FloatingActionButton`] for the rest.
 ///
-/// Kotlin: `ExtendedFloatingActionButton(text: @Composable () -> Unit, icon: @Composable () -> Unit, onClick: () -> Unit)`
+/// Kotlin: `ExtendedFloatingActionButton(text: @Kompozable () -> Unit, icon: @Kompozable () -> Unit, onClick: () -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn TextIconExtendedFloatingActionButton(
@@ -471,7 +471,7 @@ pub fn TextIconExtendedFloatingActionButton(
 /// animated (the theme's fast spatial and fast effects specs), the label gone once it has. The label is no part of
 /// its semantics. See [`FloatingActionButton`] for the rest.
 ///
-/// Kotlin: `SmallExtendedFloatingActionButton(text: @Composable () -> Unit, icon: @Composable () -> Unit, onClick: () -> Unit)`
+/// Kotlin: `SmallExtendedFloatingActionButton(text: @Kompozable () -> Unit, icon: @Kompozable () -> Unit, onClick: () -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn TextIconSmallExtendedFloatingActionButton(
@@ -511,7 +511,7 @@ pub fn TextIconSmallExtendedFloatingActionButton(
 /// [`FloatingActionButtonDefaults::MediumIconSize`]), 80 dp tall, the theme's `title_large`; an 80 dp square not
 /// `expanded`. See [`TextIconSmallExtendedFloatingActionButton`].
 ///
-/// Kotlin: `MediumExtendedFloatingActionButton(text: @Composable () -> Unit, icon: @Composable () -> Unit, onClick: () -> Unit)`
+/// Kotlin: `MediumExtendedFloatingActionButton(text: @Kompozable () -> Unit, icon: @Kompozable () -> Unit, onClick: () -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn TextIconMediumExtendedFloatingActionButton(
@@ -551,7 +551,7 @@ pub fn TextIconMediumExtendedFloatingActionButton(
 /// [`FloatingActionButtonDefaults::LargeIconSize`]), 96 dp tall, the theme's `headline_small`; a 96 dp square not
 /// `expanded`. See [`TextIconSmallExtendedFloatingActionButton`].
 ///
-/// Kotlin: `LargeExtendedFloatingActionButton(text: @Composable () -> Unit, icon: @Composable () -> Unit, onClick: () -> Unit)`
+/// Kotlin: `LargeExtendedFloatingActionButton(text: @Kompozable () -> Unit, icon: @Kompozable () -> Unit, onClick: () -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn TextIconLargeExtendedFloatingActionButton(

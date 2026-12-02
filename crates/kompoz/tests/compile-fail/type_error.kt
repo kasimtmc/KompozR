@@ -2,12 +2,12 @@
 
 package com.example.errors
 
-@Composable
+@Kompozable
 fun Count(n: Int) {
     BasicText("sayı: $n")
 }
 
-@Composable
+@Kompozable
 fun Screen() {
     Count("üç")
 }

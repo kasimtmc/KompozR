@@ -3,79 +3,79 @@
 // Scaffold, at the end), each IconButton and FAB in its TooltipBox; NavigationBarItemWithBadge is in navigation_bar.kt
 // (WP4b). ChipGroupSingleLineSample has its DropdownMenu (WP3's).
 
-@Composable
+@Kompozable
 fun ButtonSample() {
     Button(onClick = {}) { Text("Button") }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun ButtonWithAnimatedShapeSample() {
     Button(onClick = {}, shapes = ButtonDefaults.shapes()) { Text("Button") }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun SquareButtonSample() {
     Button(onClick = { /* Do something! */ }, shape = ButtonDefaults.squareShape) { Text("Button") }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun SmallButtonSample() {
     Button(onClick = { /* Do something! */ }, contentPadding = ButtonDefaults.SmallContentPadding) {
         Text("Button")
     }
 }
 
-@Composable
+@Kompozable
 fun ElevatedButtonSample() {
     ElevatedButton(onClick = { /* Do something! */ }) { Text("Elevated Button") }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun ElevatedButtonWithAnimatedShapeSample() {
     ElevatedButton(onClick = {}, shapes = ButtonDefaults.shapes()) { Text("Elevated Button") }
 }
 
-@Composable
+@Kompozable
 fun FilledTonalButtonSample() {
     FilledTonalButton(onClick = { /* Do something! */ }) { Text("Filled Tonal Button") }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun FilledTonalButtonWithAnimatedShapeSample() {
     FilledTonalButton(onClick = {}, shapes = ButtonDefaults.shapes()) {
         Text("Filled Tonal Button")
     }
 }
 
-@Composable
+@Kompozable
 fun OutlinedButtonSample() {
     OutlinedButton(onClick = { /* Do something! */ }) { Text("Outlined Button") }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun OutlinedButtonWithAnimatedShapeSample() {
     OutlinedButton(onClick = {}, shapes = ButtonDefaults.shapes()) { Text("Outlined Button") }
 }
 
-@Composable
+@Kompozable
 fun TextButtonSample() {
     TextButton(onClick = { /* Do something! */ }) { Text("Text Button") }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun TextButtonWithAnimatedShapeSample() {
     TextButton(onClick = {}, shapes = ButtonDefaults.shapes()) { Text("Text Button") }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun ButtonWithIconSample() {
     Button(
         onClick = { /* Do something! */ },
@@ -93,7 +93,7 @@ fun ButtonWithIconSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun XSmallButtonWithIconSample() {
     val size = ButtonDefaults.ExtraSmallContainerHeight
     Button(
@@ -112,7 +112,7 @@ fun XSmallButtonWithIconSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun MediumButtonWithIconSample() {
     val size = ButtonDefaults.MediumContainerHeight
     Button(
@@ -131,7 +131,7 @@ fun MediumButtonWithIconSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun LargeButtonWithIconSample() {
     val size = ButtonDefaults.LargeContainerHeight
     Button(
@@ -150,7 +150,7 @@ fun LargeButtonWithIconSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun XLargeButtonWithIconSample() {
     val size = ButtonDefaults.ExtraLargeContainerHeight
     Button(
@@ -168,13 +168,13 @@ fun XLargeButtonWithIconSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun ExtendedFloatingActionButtonTextSample() {
     ExtendedFloatingActionButton(onClick = { /* do something */ }) { Text(text = "Extended FAB") }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun SmallExtendedFloatingActionButtonTextSample() {
     SmallExtendedFloatingActionButton(onClick = { /* do something */ }) {
         Text(text = "Small Extended FAB")
@@ -182,7 +182,7 @@ fun SmallExtendedFloatingActionButtonTextSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun MediumExtendedFloatingActionButtonTextSample() {
     MediumExtendedFloatingActionButton(onClick = { /* do something */ }) {
         Text(text = "Medium Extended FAB")
@@ -190,14 +190,14 @@ fun MediumExtendedFloatingActionButtonTextSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun LargeExtendedFloatingActionButtonTextSample() {
     LargeExtendedFloatingActionButton(onClick = { /* do something */ }) {
         Text(text = "Large Extended FAB")
     }
 }
 
-@Composable
+@Kompozable
 fun ExtendedFloatingActionButtonSample() {
     ExtendedFloatingActionButton(
         onClick = { /* do something */ },
@@ -207,7 +207,7 @@ fun ExtendedFloatingActionButtonSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun SmallExtendedFloatingActionButtonSample() {
     SmallExtendedFloatingActionButton(
         onClick = { /* do something */ },
@@ -217,7 +217,7 @@ fun SmallExtendedFloatingActionButtonSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun MediumExtendedFloatingActionButtonSample() {
     MediumExtendedFloatingActionButton(
         onClick = { /* do something */ },
@@ -233,7 +233,7 @@ fun MediumExtendedFloatingActionButtonSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun LargeExtendedFloatingActionButtonSample() {
     LargeExtendedFloatingActionButton(
         onClick = { /* do something */ },
@@ -248,14 +248,14 @@ fun LargeExtendedFloatingActionButtonSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun CardSample() {
     Card(Modifier.size(width = 180.dp, height = 100.dp)) {
         Box(Modifier.fillMaxSize()) { Text("Card content", Modifier.align(Alignment.Center)) }
     }
 }
 
-@Composable
+@Kompozable
 fun ClickableCardSample() {
     Card(
         onClick = { /* Do something */ },
@@ -265,14 +265,14 @@ fun ClickableCardSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun ElevatedCardSample() {
     ElevatedCard(Modifier.size(width = 180.dp, height = 100.dp)) {
         Box(Modifier.fillMaxSize()) { Text("Card content", Modifier.align(Alignment.Center)) }
     }
 }
 
-@Composable
+@Kompozable
 fun ClickableElevatedCardSample() {
     ElevatedCard(
         onClick = { /* Do something */ },
@@ -282,14 +282,14 @@ fun ClickableElevatedCardSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun OutlinedCardSample() {
     OutlinedCard(Modifier.size(width = 180.dp, height = 100.dp)) {
         Box(Modifier.fillMaxSize()) { Text("Card content", Modifier.align(Alignment.Center)) }
     }
 }
 
-@Composable
+@Kompozable
 fun ClickableOutlinedCardSample() {
     OutlinedCard(
         onClick = { /* Do something */ },
@@ -299,7 +299,7 @@ fun ClickableOutlinedCardSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun AssistChipSample() {
     AssistChip(
         onClick = { /* Do something! */ },
@@ -314,7 +314,7 @@ fun AssistChipSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun ElevatedAssistChipSample() {
     ElevatedAssistChip(
         onClick = { /* Do something! */ },
@@ -329,7 +329,7 @@ fun ElevatedAssistChipSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun FilterChipSample() {
     var selected by remember { mutableStateOf(false) }
     FilterChip(
@@ -351,7 +351,7 @@ fun FilterChipSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun ElevatedFilterChipSample() {
     var selected by remember { mutableStateOf(false) }
     ElevatedFilterChip(
@@ -373,7 +373,7 @@ fun ElevatedFilterChipSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun FilterChipWithLeadingIconSample() {
     var selected by remember { mutableStateOf(false) }
     FilterChip(
@@ -401,7 +401,7 @@ fun FilterChipWithLeadingIconSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun FilterChipWithTrailingIconSample() {
     var selected by remember { mutableStateOf(false) }
     FilterChip(
@@ -430,7 +430,7 @@ fun FilterChipWithTrailingIconSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun FilterChipWithCustomSpacingSample() {
     var selected by remember { mutableStateOf(false) }
     FilterChip(
@@ -453,7 +453,7 @@ fun FilterChipWithCustomSpacingSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun InputChipSample() {
     var selected by remember { mutableStateOf(false) }
     InputChip(
@@ -463,7 +463,7 @@ fun InputChipSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun InputChipWithAvatarSample() {
     var selected by remember { mutableStateOf(false) }
     InputChip(
@@ -480,18 +480,18 @@ fun InputChipWithAvatarSample() {
     )
 }
 
-@Composable
+@Kompozable
 fun SuggestionChipSample() {
     SuggestionChip(onClick = { /* Do something! */ }, label = { Text("Suggestion Chip") })
 }
 
-@Composable
+@Kompozable
 fun ElevatedSuggestionChipSample() {
     ElevatedSuggestionChip(onClick = { /* Do something! */ }, label = { Text("Suggestion Chip") })
 }
 
 // (its Icons.Filled.Tune and Icons.AutoMirrored.Filled.ArrowRight the extended set's)
-@Composable
+@Kompozable
 fun ChipGroupSingleLineSample() {
     var expanded by remember { mutableStateOf(false) }
     val listSize = 9
@@ -541,7 +541,7 @@ fun ChipGroupSingleLineSample() {
 // (WP4b: icons) Its Icons.Filled.Tune the extended set's.
 @OptIn(ExperimentalLayoutApi::class)
 @Preview
-@Composable
+@Kompozable
 fun ChipGroupReflowSample() {
     var selected by remember { mutableStateOf(false) }
     val colorNames =
@@ -614,7 +614,7 @@ fun ChipGroupReflowSample() {
 
 // IconButtonSamples and the plain FAB samples of FloatingActionButtonSamples, each in its TooltipBox.
 
-@Composable
+@Kompozable
 fun IconButtonSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -630,7 +630,7 @@ fun IconButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun IconButtonWithAnimatedShapeSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -646,7 +646,7 @@ fun IconButtonWithAnimatedShapeSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun ExtraSmallNarrowSquareIconButtonsSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -677,7 +677,7 @@ fun ExtraSmallNarrowSquareIconButtonsSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun MediumRoundWideIconButtonSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -706,7 +706,7 @@ fun MediumRoundWideIconButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun LargeRoundUniformOutlinedIconButtonSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -730,7 +730,7 @@ fun LargeRoundUniformOutlinedIconButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun TintedIconButtonSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -750,7 +750,7 @@ fun TintedIconButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun IconToggleButtonSample() {
     var checked by remember { mutableStateOf(false) }
     val description = "Localized description"
@@ -771,7 +771,7 @@ fun IconToggleButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun IconToggleButtonWithAnimatedShapeSample() {
     var checked by remember { mutableStateOf(false) }
     val description = "Localized description"
@@ -796,7 +796,7 @@ fun IconToggleButtonWithAnimatedShapeSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FilledIconButtonSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -812,7 +812,7 @@ fun FilledIconButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FilledIconButtonWithAnimatedShapeSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -828,7 +828,7 @@ fun FilledIconButtonWithAnimatedShapeSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FilledIconToggleButtonSample() {
     var checked by remember { mutableStateOf(false) }
     val description = "Localized description"
@@ -849,7 +849,7 @@ fun FilledIconToggleButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FilledIconToggleButtonWithAnimatedShapeSample() {
     var checked by remember { mutableStateOf(false) }
     val description = "Localized description"
@@ -874,7 +874,7 @@ fun FilledIconToggleButtonWithAnimatedShapeSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FilledTonalIconButtonSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -890,7 +890,7 @@ fun FilledTonalIconButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FilledTonalIconButtonWithAnimatedShapeSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -909,7 +909,7 @@ fun FilledTonalIconButtonWithAnimatedShapeSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FilledTonalIconToggleButtonSample() {
     var checked by remember { mutableStateOf(false) }
     val description = "Localized description"
@@ -930,7 +930,7 @@ fun FilledTonalIconToggleButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FilledTonalIconToggleButtonWithAnimatedShapeSample() {
     var checked by remember { mutableStateOf(false) }
     val description = "Localized description"
@@ -955,7 +955,7 @@ fun FilledTonalIconToggleButtonWithAnimatedShapeSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun OutlinedIconButtonSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -971,7 +971,7 @@ fun OutlinedIconButtonSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun OutlinedIconButtonWithAnimatedShapeSample() {
     val description = "Localized description"
     // Icon button should have a tooltip associated with it for a11y.
@@ -990,7 +990,7 @@ fun OutlinedIconButtonWithAnimatedShapeSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun OutlinedIconToggleButtonSample() {
     var checked by remember { mutableStateOf(false) }
     val description = "Localized description"
@@ -1012,7 +1012,7 @@ fun OutlinedIconToggleButtonSample() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun OutlinedIconToggleButtonWithAnimatedShapeSample() {
     var checked by remember { mutableStateOf(false) }
     val description = "Localized description"
@@ -1038,7 +1038,7 @@ fun OutlinedIconToggleButtonWithAnimatedShapeSample() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun FloatingActionButtonSample() {
     // A FAB should have a tooltip associated with it.
     TooltipBox(
@@ -1054,7 +1054,7 @@ fun FloatingActionButtonSample() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun SmallFloatingActionButtonSample() {
     // A FAB should have a tooltip associated with it.
     TooltipBox(
@@ -1070,7 +1070,7 @@ fun SmallFloatingActionButtonSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun MediumFloatingActionButtonSample() {
     // A FAB should have a tooltip associated with it.
     TooltipBox(
@@ -1090,7 +1090,7 @@ fun MediumFloatingActionButtonSample() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun LargeFloatingActionButtonSample() {
     // A FAB should have a tooltip associated with it.
     TooltipBox(
@@ -1114,7 +1114,7 @@ fun LargeFloatingActionButtonSample() {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun AnimatedFloatingActionButtonSample() {
     val listState = rememberLazyListState()
     // The FAB is initially shown. Upon scrolling past the first item we hide the FAB by using a
@@ -1159,7 +1159,7 @@ fun AnimatedFloatingActionButtonSample() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun AnimatedExtendedFloatingActionButtonSample() {
     val listState = rememberLazyListState()
     // The FAB is initially expanded. Once the first visible item is past the first item we
@@ -1199,7 +1199,7 @@ fun AnimatedExtendedFloatingActionButtonSample() {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun SmallAnimatedExtendedFloatingActionButtonSample() {
     val listState = rememberLazyListState()
     // The FAB is initially expanded. Once the first visible item is past the first item we
@@ -1239,7 +1239,7 @@ fun SmallAnimatedExtendedFloatingActionButtonSample() {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun MediumAnimatedExtendedFloatingActionButtonSample() {
     val listState = rememberLazyListState()
     // The FAB is initially expanded. Once the first visible item is past the first item we
@@ -1285,7 +1285,7 @@ fun MediumAnimatedExtendedFloatingActionButtonSample() {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun LargeAnimatedExtendedFloatingActionButtonSample() {
     val listState = rememberLazyListState()
     // The FAB is initially expanded. Once the first visible item is past the first item we

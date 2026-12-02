@@ -10,7 +10,7 @@
   Kotlin: kompoz! { in a Rust comment or string is Rust's comment or string, as Kate's Rust's own contexts take
   them. A source without kompoz! is Kate's Rust throughout; .kt files (kompoz_file!'s) stay Kate's Kotlin.
 -->
-<language name="KompozR" section="Sources" version="1" kateversion="5.79" extensions="*.rs"
+<language name="KompozR" section="Sources" version="2" kateversion="5.79" extensions="*.rs"
           mimetype="text/rust" priority="20" indenter="cstyle" license="Apache-2.0" author="plyGround">
   <highlighting>
     <list name="control">
@@ -75,6 +75,9 @@
         <DetectChar attribute="String" context="String" char="&quot;"/>
         <RegExpr attribute="Char" String="'(?:\\(?:u[0-9A-Fa-f]{4}|[tbnr'&quot;\\$])|[^'\\])'"/>
         <RegExpr attribute="Annotation" String="@[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?::[A-Za-z_][A-Za-z0-9_]*)?"/>
+        <!-- import plyg.kompozr.material3.Text, package a.b: the path (KompozR's packages, plyg.kompozr.<crate>) -->
+        <WordDetect attribute="Keyword" context="ImportPath" String="import"/>
+        <WordDetect attribute="Keyword" context="ImportPath" String="package"/>
         <!-- fun <T> Receiver.name, class Name, val name -->
         <WordDetect attribute="Keyword" context="FunctionName" String="fun"/>
         <WordDetect attribute="Keyword" context="TypeName" String="class"/>
@@ -101,6 +104,10 @@
         <DetectIdentifier/>
       </context>
 
+      <context name="ImportPath" attribute="Normal Text" lineEndContext="#pop" fallthroughContext="#pop">
+        <DetectSpaces/>
+        <RegExpr attribute="Import" context="#pop" String="[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?:\.\*)?"/>
+      </context>
       <context name="FunctionName" attribute="Normal Text" lineEndContext="#pop" fallthroughContext="#pop">
         <DetectSpaces/>
         <RegExpr attribute="Symbol" String="&lt;[^&gt;]*&gt;"/>
@@ -168,6 +175,7 @@
       <itemData name="Variable" defStyleNum="dsVariable" spellChecking="false"/>
       <itemData name="Data Type" defStyleNum="dsDataType" spellChecking="false"/>
       <itemData name="Annotation" defStyleNum="dsAttribute" spellChecking="false"/>
+      <itemData name="Import" defStyleNum="dsImport" spellChecking="false"/>
       <itemData name="Label" defStyleNum="dsOthers" spellChecking="false"/>
       <itemData name="Number" defStyleNum="dsDecVal" spellChecking="false"/>
       <itemData name="Char" defStyleNum="dsChar" spellChecking="false"/>

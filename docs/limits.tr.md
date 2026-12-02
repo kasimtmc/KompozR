@@ -122,7 +122,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   `${'$'}`, `\u{8}`, `\u{41}` yazın.
 - Bir `.kt` dosyasında rustc'nin kendi hataları (tür uyuşmazlığı) Kotlin satırını değil `kompoz_file!` çağrısını
   gösterir; kompoz-lsp onları Kotlin satırında gösterir.
-- Kotlin'in `import` ve `package` bildirimleri çevrilmez: adlar Rust modülünün `use`'larından (prelude'dan) gelir.
+- Kotlin'in `import` ve `package` bildirimleri çevrilmez: içe aktarımlar KompozR'ın paketlerine göre denetlenir
+  (`plyg.kompozr.…`; Compose'un `androidx.*` paketleri hatadır), ama adlar Rust modülünün `use`'larından (prelude'dan) gelir.
 - KompozR'da yeri olmadığı için bilerek hata verilenler: bağlam parametreleri (`context(…)`), kesin boş olmayan
   türler (`T & Any`), tür bağımsız değişkenli bir türe çağrılabilir başvurular, ek açıklamalar dışında koleksiyon
   değişmezleri.

@@ -4,7 +4,7 @@
 //! items greyed; [`TextContextMenu::HideDisabledMenuItems`] leaves them out). A right click opens it where it was
 //! clicked (on macOS selecting the word there first, unless it is in the selection).
 //!
-//! (Compose 1.12's new text context menu, `ComposeFoundationFlags.isNewContextMenuEnabled`, is off on the desktop:
+//! (Compose 1.12's new text context menu, `KompozFoundationFlags.isNewContextMenuEnabled`, is off on the desktop:
 //! not ported, as the state field and SelectionContainer.)
 
 use super::input::internal::selection::TextFieldSelectionState;

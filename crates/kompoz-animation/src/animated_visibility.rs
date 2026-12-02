@@ -101,7 +101,7 @@ impl AnimatedVisibilityScope {
 /// it is going), animated in the main one. Content on its way out takes no input (taps, scrolls, hovers, focus
 /// moves): KompozR's, as C++ Kompoz, unlike Compose 1.12. `label` names its transition for tools.
 ///
-/// Kotlin: `AnimatedVisibility(visible: Boolean, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandIn(), exit: ExitTransition = shrinkOut() + fadeOut(), label: String = "AnimatedVisibility", content: @Composable AnimatedVisibilityScope.() -> Unit)`
+/// Kotlin: `AnimatedVisibility(visible: Boolean, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandIn(), exit: ExitTransition = shrinkOut() + fadeOut(), label: String = "AnimatedVisibility", content: @Kompozable AnimatedVisibilityScope.() -> Unit)`
 #[kompozable]
 pub fn AnimatedVisibility(
     visible: bool,
@@ -119,7 +119,7 @@ pub fn AnimatedVisibility(
 /// expanded across, goes faded and shrunk across by default. (Kotlin's receiver scope: the Kotlin syntax calls it
 /// for `AnimatedVisibility(…)` inside `Row { }`.)
 ///
-/// Kotlin: `RowScope.AnimatedVisibility(visible: Boolean, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandHorizontally(), exit: ExitTransition = fadeOut() + shrinkHorizontally(), label: String = "AnimatedVisibility", content: @Composable AnimatedVisibilityScope.() -> Unit)`
+/// Kotlin: `RowScope.AnimatedVisibility(visible: Boolean, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandHorizontally(), exit: ExitTransition = fadeOut() + shrinkHorizontally(), label: String = "AnimatedVisibility", content: @Kompozable AnimatedVisibilityScope.() -> Unit)`
 #[kompozable]
 pub fn RowAnimatedVisibility(
     visible: bool,
@@ -137,7 +137,7 @@ pub fn RowAnimatedVisibility(
 /// and expanded down, goes faded and shrunk up by default. (Kotlin's receiver scope: the Kotlin syntax calls it for
 /// `AnimatedVisibility(…)` inside `Column { }`.)
 ///
-/// Kotlin: `ColumnScope.AnimatedVisibility(visible: Boolean, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandVertically(), exit: ExitTransition = fadeOut() + shrinkVertically(), label: String = "AnimatedVisibility", content: @Composable AnimatedVisibilityScope.() -> Unit)`
+/// Kotlin: `ColumnScope.AnimatedVisibility(visible: Boolean, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandVertically(), exit: ExitTransition = fadeOut() + shrinkVertically(), label: String = "AnimatedVisibility", content: @Kompozable AnimatedVisibilityScope.() -> Unit)`
 #[kompozable]
 pub fn ColumnAnimatedVisibility(
     visible: bool,
@@ -155,7 +155,7 @@ pub fn ColumnAnimatedVisibility(
 /// true brings it in, to false takes it out; its current state and `is_idle` tell where it is (a state whose
 /// current state is false and target true comes in as it first composes).
 ///
-/// Kotlin: `AnimatedVisibility(visibleState: MutableTransitionState<Boolean>, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandIn(), exit: ExitTransition = fadeOut() + shrinkOut(), label: String = "AnimatedVisibility", content: @Composable AnimatedVisibilityScope.() -> Unit)`
+/// Kotlin: `AnimatedVisibility(visibleState: MutableTransitionState<Boolean>, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandIn(), exit: ExitTransition = fadeOut() + shrinkOut(), label: String = "AnimatedVisibility", content: @Kompozable AnimatedVisibilityScope.() -> Unit)`
 #[kompozable]
 pub fn AnimatedVisibilityWithState(
     visible_state: MutableTransitionState<bool>,
@@ -171,7 +171,7 @@ pub fn AnimatedVisibilityWithState(
 
 /// [`AnimatedVisibilityWithState`] in a Row (Compose's `RowScope.AnimatedVisibility(visibleState, …)`).
 ///
-/// Kotlin: `RowScope.AnimatedVisibility(visibleState: MutableTransitionState<Boolean>, modifier: Modifier = Modifier, enter: EnterTransition = expandHorizontally() + fadeIn(), exit: ExitTransition = shrinkHorizontally() + fadeOut(), label: String = "AnimatedVisibility", content: @Composable AnimatedVisibilityScope.() -> Unit)`
+/// Kotlin: `RowScope.AnimatedVisibility(visibleState: MutableTransitionState<Boolean>, modifier: Modifier = Modifier, enter: EnterTransition = expandHorizontally() + fadeIn(), exit: ExitTransition = shrinkHorizontally() + fadeOut(), label: String = "AnimatedVisibility", content: @Kompozable AnimatedVisibilityScope.() -> Unit)`
 #[kompozable]
 pub fn RowAnimatedVisibilityWithState(
     visible_state: MutableTransitionState<bool>,
@@ -187,7 +187,7 @@ pub fn RowAnimatedVisibilityWithState(
 
 /// [`AnimatedVisibilityWithState`] in a Column (Compose's `ColumnScope.AnimatedVisibility(visibleState, …)`).
 ///
-/// Kotlin: `ColumnScope.AnimatedVisibility(visibleState: MutableTransitionState<Boolean>, modifier: Modifier = Modifier, enter: EnterTransition = expandVertically() + fadeIn(), exit: ExitTransition = shrinkVertically() + fadeOut(), label: String = "AnimatedVisibility", content: @Composable AnimatedVisibilityScope.() -> Unit)`
+/// Kotlin: `ColumnScope.AnimatedVisibility(visibleState: MutableTransitionState<Boolean>, modifier: Modifier = Modifier, enter: EnterTransition = expandVertically() + fadeIn(), exit: ExitTransition = shrinkVertically() + fadeOut(), label: String = "AnimatedVisibility", content: @Kompozable AnimatedVisibilityScope.() -> Unit)`
 #[kompozable]
 pub fn ColumnAnimatedVisibilityWithState(
     visible_state: MutableTransitionState<bool>,
@@ -207,7 +207,7 @@ impl<S: AnimationValue> Transition<S> {
     /// `Transition<T>.AnimatedVisibility(visible, …)`): it comes in and goes along this transition, which runs until
     /// it is in or out. Composable.
     ///
-    /// Kotlin: `AnimatedVisibility(visible: (T) -> Boolean, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandIn(), exit: ExitTransition = shrinkOut() + fadeOut(), content: @Composable AnimatedVisibilityScope.() -> Unit)`
+    /// Kotlin: `AnimatedVisibility(visible: (T) -> Boolean, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandIn(), exit: ExitTransition = shrinkOut() + fadeOut(), content: @Kompozable AnimatedVisibilityScope.() -> Unit)`
     #[track_caller]
     pub fn AnimatedVisibility(
         &self,
@@ -229,7 +229,7 @@ impl<S: AnimationValue> DeferredTransition<S> {
     /// `DeferredTransition<T>.DeferredAnimatedVisibility`): while its state defers, `mutable_transform`'s block
     /// sets the content's alpha, scale, offset… by hand; the transition takes over from there. Composable.
     ///
-    /// Kotlin: `DeferredAnimatedVisibility(visible: (T) -> Boolean, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandIn(), exit: ExitTransition = shrinkOut() + fadeOut(), mutableTransform: MutableTransform? = null, content: @Composable AnimatedVisibilityScope.() -> Unit)`
+    /// Kotlin: `DeferredAnimatedVisibility(visible: (T) -> Boolean, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandIn(), exit: ExitTransition = shrinkOut() + fadeOut(), mutableTransform: MutableTransform? = null, content: @Kompozable AnimatedVisibilityScope.() -> Unit)`
     #[track_caller]
     pub fn DeferredAnimatedVisibility(
         &self,

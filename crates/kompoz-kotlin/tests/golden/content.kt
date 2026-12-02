@@ -3,15 +3,12 @@
 // clipboard through LocalClipboard's suspending getClipEntry/setClipEntry from a coroutine, its entry made of text.
 package com.example.content
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.content.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.platform.*
 import kotlinx.coroutines.launch
+import plyg.kompozr.foundation.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun NestedReceivers(log: (String) -> Unit) {
     Box(
         modifier = Modifier.size(200.dp).contentReceiver { content ->
@@ -28,7 +25,7 @@ fun NestedReceivers(log: (String) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun ClipboardButtons() {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -46,7 +43,7 @@ fun ClipboardButtons() {
 
 // (kotlin_content.rs' kompoz! part: a field's receiver returning early with `return@contentReceiver`, and a nullable
 // result made of an `if`'s branches — the content as it is, or what `consume` leaves)
-@Composable
+@Kompozable
 fun PasteImages(received: (Int, Int) -> Unit) {
     val state = rememberTextFieldState()
     Column {
@@ -71,7 +68,7 @@ fun PasteImages(received: (Int, Int) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun DropFiles(dropped: (String) -> Unit) {
     Box(
         modifier = Modifier.size(100.dp).contentReceiver { content ->

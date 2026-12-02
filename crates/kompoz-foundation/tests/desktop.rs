@@ -718,7 +718,7 @@ tests!(
 // Compose Desktop's WindowDraggableArea: a click doesn't move the window; a drag past the slop asks the window
 // manager to move it once, from where it began (px in the window: the area 40 px down); outside the area nothing.
 fn window_draggable_area_moves_its_window_from_a_drag() {
-    use kompoz_ui::window::{ComposeWindow, FrameWindowScope, WindowProperties, WindowRequest, WindowState};
+    use kompoz_ui::window::{FrameWindowScope, KompozWindow, WindowProperties, WindowRequest, WindowState};
     let request = Rc::new(WindowRequest::new(
         WindowProperties::default(),
         WindowState::default(),
@@ -729,7 +729,7 @@ fn window_draggable_area_moves_its_window_from_a_drag() {
     let r = request.clone();
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
-            let scope = FrameWindowScope::new(ComposeWindow::new(&r));
+            let scope = FrameWindowScope::new(KompozWindow::new(&r));
             Column(
                 content = || {
                     Box(modifier = Modifier.size_wh(100.dp(), 40.dp()));

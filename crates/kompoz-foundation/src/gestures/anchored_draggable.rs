@@ -405,7 +405,7 @@ impl<T: AnchorKey> AnchoredDragScope for StateDragScope<T> {
     }
 }
 
-/// Compose's `calculateTargetValue` (its target value calculation fix on: ComposeFoundationFlags'
+/// Compose's `calculateTargetValue` (its target value calculation fix on: KompozFoundationFlags'
 /// `isAnchoredDraggableTargetValueCalculationFixEnabled`, on by default): the value at `current_offset`.
 fn calculate_target_value<T: AnchorKey>(
     current_value: &T,

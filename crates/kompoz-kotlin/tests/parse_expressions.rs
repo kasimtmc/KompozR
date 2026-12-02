@@ -178,7 +178,7 @@ fn lambdas() {
     assert_eq!(expr_of("lbl@ { return@lbl 1 }"), "lbl@{(return@lbl 1)}");
     assert_eq!(expr_of("{ a }"), "{a}");
     assert_eq!(expr_of("{ a.b }"), "{(. a b)}");
-    assert_eq!(expr_of("@Composable { Text(\"a\") }"), "(@Composable {(call Text \"a\")})");
+    assert_eq!(expr_of("@Kompozable { Text(\"a\") }"), "(@Kompozable {(call Text \"a\")})");
 }
 
 #[test]

@@ -2,7 +2,7 @@
 // take none): a horizontal one's RowScope (`AnimatedVisibility` inside is `RowScope.AnimatedVisibility`), a vertical
 // one's ColumnScope; the FAB's lambda of the FAB forms, before the content, is a plain one (in a Box: no outer scope).
 
-@Composable
+@Kompozable
 fun Toolbars(shown: Boolean) {
     Box {
         HorizontalFloatingToolbar(

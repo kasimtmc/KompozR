@@ -6,29 +6,25 @@
 // NavigationEventHandler<NavigationEventInfo>(info, isBackEnabled = false) { … }`). The samples' TextField is
 // androidx.compose.material's (Material 2): Material 3's here.
 
-package androidx.activity.compose.samples
+package com.example.activity.compose.samples
 
-import androidx.activity.BackEventCompat
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.NavigationEventTransitionState
-import androidx.navigationevent.compose.*
-import androidx.navigationevent.NavigationEvent
-import androidx.navigationevent.NavigationEventHandler
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.Text
+import plyg.kompozr.material3.TextField
+import plyg.kompozr.navigationevent.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.BackEventCompat
+import plyg.kompozr.ui.BackHandler
+import plyg.kompozr.ui.Modifier
+import plyg.kompozr.ui.PredictiveBackHandler
+import plyg.kompozr.ui.testTag
 
 // ---- BackHandlerSample.kt (its `BackHandler()` sample as `BackHandlerSample()`: in Rust one name is one function) ----
 
 @Sampled
-@Composable
+@Kompozable
 fun BackHandlerSample() {
     var text by remember { mutableStateOf("") }
 
@@ -41,7 +37,7 @@ fun BackHandlerSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 fun PredictiveBack(callback: SampleCallbackHelper) {
     var text by remember { mutableStateOf("") }
 
@@ -68,7 +64,7 @@ public class SampleCallbackHelper(
 // ---- RememberNavigationEventDispatcherOwnerSamples.kt ----
 
 @Sampled
-@Composable
+@Kompozable
 fun RememberNavigationEventDispatcherOwner() {
     val newOwner = rememberNavigationEventDispatcherOwner(enabled = true)
     CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides newOwner) {
@@ -82,7 +78,7 @@ fun RememberNavigationEventDispatcherOwner() {
 data class Screen(val name: String) : NavigationEventInfo()
 
 // A detail screen closed by back: its state hoisted, the gesture's state read for the animation.
-@Composable
+@Kompozable
 fun Detail(onClose: () -> Unit) {
     val state = rememberNavigationEventState(currentInfo = Screen("detay"), backInfo = listOf(Screen("liste")))
     NavigationBackHandler(state = state, onBackCancelled = { }, onBackCompleted = onClose)
@@ -91,7 +87,7 @@ fun Detail(onClose: () -> Unit) {
 }
 
 // Pages with back and forward, and a part of the screen with its own scope (disabled: its handler is skipped).
-@Composable
+@Kompozable
 fun Pages(page: Int, onPage: (Int) -> Unit, scoped: Boolean) {
     val state = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationEventHandler(

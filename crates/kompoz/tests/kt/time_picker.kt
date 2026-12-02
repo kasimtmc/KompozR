@@ -10,13 +10,13 @@
 
 @file:OptIn(ExperimentalMaterial3Api::class)
 
-import androidx.compose.material3.TimePickerDialogDefaults.MinHeightForTimePicker
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import plyg.kompozr.material3.TimePickerDialogDefaults.MinHeightForTimePicker
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun TimePickerSample() {
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
@@ -63,7 +63,7 @@ fun TimePickerSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun TimeInputSample() {
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
@@ -109,7 +109,7 @@ fun TimeInputSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun TimePickerSwitchableSample() {
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
@@ -178,7 +178,7 @@ fun TimePickerSwitchableSample() {
 
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun VibrantTimePickerSample() {
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
@@ -220,7 +220,7 @@ fun VibrantTimePickerSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun VibrantTimeInputSample() {
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
@@ -262,7 +262,7 @@ fun VibrantTimeInputSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun VibrantTimePickerSwitchableSample() {
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
@@ -327,7 +327,7 @@ fun VibrantTimePickerSwitchableSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun VibrantTimePickerScrollSample() {
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
@@ -388,7 +388,7 @@ fun VibrantTimePickerScrollSample() {
 }
 
 @Sampled
-@Composable
+@Kompozable
 @Preview
 fun UncontainedTimePickerSample() {
     val state = rememberTimePickerState()
@@ -401,7 +401,7 @@ fun UncontainedTimePickerSample() {
         }
 
     val toggle =
-        @Composable {
+        @Kompozable {
             TimePickerDialogDefaults.ScrollDisplayModeToggle(
                 onDisplayModeChange = { isTextInputMode = !isTextInputMode },
                 displayMode = displayMode,

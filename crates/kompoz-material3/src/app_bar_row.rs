@@ -24,7 +24,7 @@ use std::rc::Rc;
 /// menu's state to show it. The block runs again when a state it reads changes, without composing the row again.
 /// (Compose's hidden deprecated overload, the indicator first, isn't ported.)
 ///
-/// Kotlin: `AppBarRow(modifier: Modifier = Modifier, overflowIndicator: @Composable (AppBarMenuState) -> Unit = { menuState -> AppBarOverflowIndicator(menuState) }, maxItemCount: Int = Int.MAX_VALUE, content: AppBarRowScope.() -> Unit)`
+/// Kotlin: `AppBarRow(modifier: Modifier = Modifier, overflowIndicator: @Kompozable (AppBarMenuState) -> Unit = { menuState -> AppBarOverflowIndicator(menuState) }, maxItemCount: Int = Int.MAX_VALUE, content: AppBarRowScope.() -> Unit)`
 #[kompozable]
 pub fn AppBarRow(
     #[default(Modifier)] modifier: Modifier,

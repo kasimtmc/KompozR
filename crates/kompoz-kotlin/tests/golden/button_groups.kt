@@ -4,7 +4,7 @@
 // `Modifier.weight(1f)`, its member extensions, before foundation's `Modifier.weight` of a Row); the overflow
 // indicator a lambda of the menu state (`it`, `menuState.isShowing`); `x as RoundedCornerShape` / `as?` (Kotlin's
 // casts through kt's KtAs); `if (b) FontWeight.Bold else null` to a nullable parameter.
-@Composable
+@Kompozable
 fun Groups(source: MutableInteractionSource, bold: Boolean) {
     var last by remember { mutableStateOf("") }
     ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) {
@@ -45,7 +45,7 @@ fun Groups(source: MutableInteractionSource, bold: Boolean) {
     Text(last, fontWeight = if (bold) FontWeight.Bold else null)
 }
 
-@Composable
+@Kompozable
 fun Casts() {
     val shape = ButtonGroupDefaults.connectedMiddleButtonShapes().shape
     val top = (shape as RoundedCornerShape).copy(topStart = CornerSize(100), topEnd = CornerSize(100))

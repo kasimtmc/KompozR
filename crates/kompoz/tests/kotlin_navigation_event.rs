@@ -22,7 +22,7 @@ kompoz_file!("tests/kt/navigation_event.kt");
 
 kompoz! {
     // An input of the app's own (a button sending a whole gesture) added to the nearest dispatcher, with a priority.
-    @Composable
+    @Kompozable
     fun OwnInput(onBack: () -> Unit, seen: (String) -> Unit) {
         val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
         val input = remember { DirectNavigationEventInput() }

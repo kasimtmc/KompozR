@@ -13,7 +13,7 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Greeting(name: String) {
         val state = rememberTextFieldState("Merhaba")
         LaunchedEffect(name) {

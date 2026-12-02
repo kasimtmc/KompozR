@@ -22,7 +22,7 @@ pub(crate) fn ProvideContentColorTextStyle(content_color: Color, text_style: Tex
 /// The same, `other_values` provided with them (Compose's internal `ProvideContentColorTextStyle(contentColor,
 /// textStyle, vararg otherValues, content)`).
 ///
-/// Kotlin: `ProvideContentColorTextStyle(contentColor: Color, textStyle: TextStyle, vararg otherValues: ProvidedValue<*>, content: @Composable () -> Unit)`
+/// Kotlin: `ProvideContentColorTextStyle(contentColor: Color, textStyle: TextStyle, vararg otherValues: ProvidedValue<*>, content: @Kompozable () -> Unit)`
 #[kompozable]
 pub(crate) fn ProvideContentColorTextStyleWithValues(
     content_color: Color,

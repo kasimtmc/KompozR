@@ -168,7 +168,7 @@ kompoz! {
         repeat(times) { before() }
     }
 
-    @Composable
+    @Kompozable
     fun ByName() {
         var count = 0
         withDefaults(times = 1, before = { count += 1 }) { count += 10 }
@@ -244,10 +244,10 @@ fn classes_names_and_labeled_super() {
 
 kompoz! {
     interface Renderer {
-        @Composable
+        @Kompozable
         fun <T> Show(item: T, label: (T) -> String)
 
-        @Composable
+        @Kompozable
         fun <T> Twice(item: T, label: (T) -> String) {
             Show(item, label)
             Show(item, label)
@@ -255,20 +255,20 @@ kompoz! {
     }
 
     class Plain : Renderer {
-        @Composable
+        @Kompozable
         override fun <T> Show(item: T, label: (T) -> String) {
             Text("düz " + label(item))
         }
     }
 
     class Framed(val tag: String) : Renderer {
-        @Composable
+        @Kompozable
         override fun <T> Show(item: T, label: (T) -> String) {
             Text("[$tag " + label(item) + "]")
         }
     }
 
-    @Composable
+    @Kompozable
     fun Renderers() {
         val all: List<Renderer> = listOf(Plain(), Framed("ç"))
         Column {
@@ -424,7 +424,7 @@ kompoz! {
         override fun create(interactionSource: InteractionSource): DelegatableNode = Delegator(log)
     }
 
-    @Composable
+    @Kompozable
     fun DelegatedBox(log: NodeLog, shown: Boolean) {
         if (shown) {
             val source = remember { MutableInteractionSource() }

@@ -62,23 +62,23 @@ const IDLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 const FRAME_MILLIS: i64 = FRAME_NANOS / 1_000_000;
 
 /// What `wait_until` and `advance_time_until` panic with when their time runs out (Compose's
-/// ComposeTimeoutException).
+/// KompozTimeoutException).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ComposeTimeoutException(pub String);
+pub struct KompozTimeoutException(pub String);
 
-impl std::fmt::Display for ComposeTimeoutException {
+impl std::fmt::Display for KompozTimeoutException {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         f.write_str(&self.0)
     }
 }
 
-impl std::error::Error for ComposeTimeoutException {}
+impl std::error::Error for KompozTimeoutException {}
 
-/// Panics with a [`ComposeTimeoutException`] (Kotlin's `throw`), its message written out first (a panic of a value
+/// Panics with a [`KompozTimeoutException`] (Kotlin's `throw`), its message written out first (a panic of a value
 /// that isn't text shows none).
 fn timed_out(message: String) -> ! {
-    eprintln!("kompoz: ComposeTimeoutException: {message}");
-    std::panic::panic_any(ComposeTimeoutException(message))
+    eprintln!("kompoz: KompozTimeoutException: {message}");
+    std::panic::panic_any(KompozTimeoutException(message))
 }
 
 /// The rule's virtual clock (Compose's MainTestClock): frames of 16 ms. While [`auto_advance`](Self::auto_advance)
@@ -129,7 +129,7 @@ impl<'a> MainClock<'a> {
     }
 
     /// Advances frame by frame until `condition` holds (Compose's `advanceTimeUntil`); panics with a
-    /// [`ComposeTimeoutException`] after `timeout_millis` of virtual time.
+    /// [`KompozTimeoutException`] after `timeout_millis` of virtual time.
     pub fn advance_time_until(&self, #[default(1_000)] timeout_millis: i64, condition: impl Fn() -> bool) {
         let start = self.current_time();
         while !condition() {
@@ -143,7 +143,7 @@ impl<'a> MainClock<'a> {
 
 /// Compose's `createComposeRule()`: a rule with nothing composed yet ([`KompozTestRule::empty`]), its content given by
 /// [`set_content`](KompozTestRule::set_content) — what a test written in Kotlin's syntax starts with.
-pub fn create_compose_rule() -> KompozTestRule {
+pub fn create_kompoz_rule() -> KompozTestRule {
     KompozTestRule::empty()
 }
 
@@ -494,7 +494,7 @@ impl KompozTestRule {
 impl KompozTestRule {
     /// Waits until `condition` holds (Compose's `waitUntil`): frame by frame while the clock's `auto_advance` is on;
     /// else what is due runs, the clock still, while the work of other threads (real time) goes on. Panics with a
-    /// [`ComposeTimeoutException`] after `timeout_millis` of real time, `condition_description` in its message.
+    /// [`KompozTimeoutException`] after `timeout_millis` of real time, `condition_description` in its message.
     pub fn wait_until(
         &self,
         #[default(None)] condition_description: Option<&str>,

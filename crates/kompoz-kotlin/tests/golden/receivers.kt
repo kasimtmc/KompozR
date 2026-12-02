@@ -6,7 +6,7 @@ val LocalBase = compositionLocalOf { 1 }
 val LocalTwice = compositionLocalOf { 0 }
 val LocalHalf = compositionLocalWithComputedDefaultOf { LocalBase.currentValue / 2 }
 
-@Composable
+@Kompozable
 fun Animated(seekable: SeekableTransitionState<Int>, deferred: DeferredTransitionState<Int>) {
     val written: Animatable<Float, AnimationVector1D> = madeElsewhere()
     val remembered = remember { Animatable(0f) }
@@ -30,13 +30,13 @@ fun Animated(seekable: SeekableTransitionState<Int>, deferred: DeferredTransitio
     }
 }
 
-@Composable
+@Kompozable
 fun Unclear() {
     val unknown = madeElsewhere()
     LaunchedEffect(Unit) { unknown.animateTo(5f) }
 }
 
-@Composable
+@Kompozable
 fun Computed(tint: State<Int>) {
     CompositionLocalProvider(LocalTwice providesComputed { LocalBase.currentValue * 2 + tint.value }, LocalBase provides 4) {
         Text("${LocalTwice.current} ${LocalHalf.current}")

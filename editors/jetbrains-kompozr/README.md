@@ -13,10 +13,15 @@ blocks of Rust sources, and in whole `.kt` files read by `kompoz_file!("screen.k
   own. The VS Code extension's injection for `kompoz!` has no counterpart here: a `.rs` file is the Rust plugin's,
   highlighted by its own lexer, not TextMate, so the Kotlin in a `kompoz!` block takes its colors from the server's
   semantic tokens.
+- **KompozR's own names**: the Kotlin imports KompozR's names from `plyg.kompozr.<crate>` (`kompoz-material3`'s
+  from `plyg.kompozr.material3`) and annotates with `@Kompozable`. Completing a name of the API (or an annotation
+  after `@`) adds its import to a `.kt` file; an `import` line is completed package by package; snippets write a
+  `@Kompozable` function and a `@Preview`. Compose's names (`@Composable`, `import androidx.…`) are errors whose
+  quick fixes (Alt+Enter) write KompozR's, one by one or the whole file at once.
 - **Previews**: the KompozR Previews tool window (on the right; Tools, Show KompozR Previews) shows the selected
-  source's previews (`#[preview]` on a composable, Kotlin's `@Preview`), each under its name (which goes to its
-  line), as `kompoz-lsp` draws them each time the source is saved: it builds the source's package's program
-  (`cargo build -p <package> --bins`, in the project's target directory: a package needs a binary to draw its
+  source's previews (`#[preview]` on a `#[kompozable]` function, Kotlin's `@Preview` on a `@Kompozable` one), each
+  under its name (which goes to its line), as `kompoz-lsp` draws them each time the source is saved: it builds the
+  source's package's program (`cargo build -p <package> --bins`, in the project's target directory: a package needs a binary to draw its
   previews with) and runs it headless (`KOMPOZ_PREVIEW_RENDER`) into `target/kompoz-previews/`. A build's errors,
   or why a preview wasn't drawn, are shown in its place; Refresh draws them again; the window follows the editor.
 

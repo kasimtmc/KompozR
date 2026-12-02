@@ -262,7 +262,7 @@ kompoz! {
         return block()
     }
 
-    @Composable
+    @Kompozable
     fun InlineTwins() {
         var shown by remember { mutableStateOf("…") }
         LaunchedEffect(Unit) {
@@ -316,7 +316,7 @@ kompoz! {
 
     fun describe(s: Shape) = "${s.name()} ${s.area()}"
 
-    @Composable
+    @Kompozable
     fun ParserPoints() {
         val items = listOf("a", "b", "c")
         Column {
@@ -337,8 +337,8 @@ kompoz! {
         }
     }
 
-    @Composable
-    fun Slot(content: @Composable () -> Unit) {
+    @Kompozable
+    fun Slot(content: @Kompozable () -> Unit) {
         content()
     }
 }

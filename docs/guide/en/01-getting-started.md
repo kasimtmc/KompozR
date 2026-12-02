@@ -37,14 +37,14 @@ The app's UI, as `cargo xtask new` writes it, in Kotlin's syntax: it is the Kotl
 
 package guide.start
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Alignment
+import plyg.kompozr.ui.Modifier
 
-@Composable
+@Kompozable
 fun App() {
     var count by remember { mutableStateOf(0) }
     MaterialTheme {

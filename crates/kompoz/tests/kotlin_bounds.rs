@@ -21,7 +21,7 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> Rect {
 // ---- animateContentSize -------------------------------------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Sized(big: Boolean, finished: (IntSize, IntSize) -> Unit) {
         Column {
             // (the overload without an alignment, its listener a trailing lambda)
@@ -62,7 +62,7 @@ fn animate_content_size_as_compose_writes_it() {
 // ---- animateBounds ------------------------------------------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Glide(right: Boolean, debugging: Boolean) {
         LookaheadAnimationVisualDebugging(isEnabled = debugging, inactiveElementColor = Color.Green) {
             CustomizedLookaheadAnimationVisualDebugging(Color.Blue) {

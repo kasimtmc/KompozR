@@ -3,7 +3,7 @@
 // their API as a Compose user writes it (ListItemDefaults' colors, shapes, elevation, padding, gap and alignment, ListItemColors'
 // properties and state functions, the segmented items).
 
-@Composable
+@Kompozable
 fun OneLineListItem() {
     Column {
         HorizontalDivider()
@@ -17,7 +17,7 @@ fun OneLineListItem() {
     }
 }
 
-@Composable
+@Kompozable
 fun TwoLineListItem() {
     Column {
         HorizontalDivider()
@@ -33,7 +33,7 @@ fun TwoLineListItem() {
     }
 }
 
-@Composable
+@Kompozable
 fun ThreeLineListItemWithOverlineAndSupporting() {
     Column {
         HorizontalDivider()
@@ -50,7 +50,7 @@ fun ThreeLineListItemWithOverlineAndSupporting() {
     }
 }
 
-@Composable
+@Kompozable
 fun ThreeLineListItemWithExtendedSupporting() {
     Column {
         HorizontalDivider()
@@ -67,7 +67,7 @@ fun ThreeLineListItemWithExtendedSupporting() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun ClickableListItemSample() {
     Column {
         HorizontalDivider()
@@ -88,7 +88,7 @@ fun ClickableListItemSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun ClickableListItemWithClickableChildSample() {
     Column {
         HorizontalDivider()
@@ -112,7 +112,7 @@ fun ClickableListItemWithClickableChildSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun SegmentedListItemWithExpansionSample() {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val numChildren = 3
@@ -170,7 +170,7 @@ fun SegmentedListItemWithExpansionSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun SingleSelectionListItemSample() {
     Column(Modifier.selectableGroup()) {
         HorizontalDivider()
@@ -193,7 +193,7 @@ fun SingleSelectionListItemSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun MultiSelectionListItemSample() {
     Column {
         HorizontalDivider()
@@ -215,7 +215,7 @@ fun MultiSelectionListItemSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun ListItemWithModeChangeOnLongClickSample() {
     Column {
         HorizontalDivider()
@@ -259,7 +259,7 @@ fun ListItemWithModeChangeOnLongClickSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun SingleSelectionSegmentedListItemSample() {
     val count = 4
     val colors =
@@ -286,7 +286,7 @@ fun SingleSelectionSegmentedListItemSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun MultiSelectionSegmentedListItemSample() {
     val count = 4
     val colors =
@@ -313,7 +313,7 @@ fun MultiSelectionSegmentedListItemSample() {
 // ListItemDefaults' colors (by either overload's names), shapes, elevation and padding given to the interactive
 // items; ListItemColors read as properties and by state; a segmented list of a single choice, its gap and shapes.
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+@Kompozable
 fun ListItemForms(log: (String) -> Unit) {
     var plan by remember { mutableStateOf(0) }
     var dark by remember { mutableStateOf(false) }
@@ -377,7 +377,7 @@ fun ListItemForms(log: (String) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun StandardListItems() {
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         HorizontalDivider()
@@ -416,7 +416,7 @@ fun StandardListItems() {
     }
 }
 
-@Composable
+@Kompozable
 fun SegmentedListItems() {
     val count = 4
     val colors =

@@ -25,7 +25,7 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> Rect {
 kompoz! {
     // (C++'s `DeferredTargetAnimation<Size>(glide)` and `approachMeasure = { s, measure, _, _ -> … }`: Compose takes the
     // converter, the spec at `updateTarget`, and an approach measure block as `MeasureScope.measure`)
-    @Composable
+    @Kompozable
     fun GlidingTag() {
         val glide = spring<Size>(Spring.DampingRatioLowBouncy, Spring.StiffnessLow)
         val tagSize = remember { DeferredTargetAnimation(Size.VectorConverter) }
@@ -59,7 +59,7 @@ fn layout_forms_approach_as_compose_writes_it() {
 // ---- A LookaheadScope --------------------------------------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun LookingAhead(wide: MutableState<Boolean>, approaching: MutableState<Boolean>, seen: (Offset, Offset) -> Unit) {
         LookaheadScope {
             Column {

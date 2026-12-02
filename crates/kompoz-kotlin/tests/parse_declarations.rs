@@ -10,7 +10,7 @@ use kompoz_kotlin::ast::*;
 fn package_imports_and_file_annotations() {
     let f = parse_ok(
         "#!/usr/bin/env kotlin\n@file:Suppress(\"UNUSED\")\n@file:[JvmName(\"Ui\") OptIn(X::class)]\npackage com.example.ui\n\n\
-         import androidx.compose.runtime.*\nimport a.b.C\nimport a.b.D as E\n\nfun f() {}",
+         import plyg.kompozr.runtime.*\nimport a.b.C\nimport a.b.D as E\n\nfun f() {}",
     );
     let anns: Vec<String> = f.annotations.iter().map(annotation).collect();
     assert_eq!(anns, ["@file:Suppress(\"UNUSED\")", "@file:JvmName(\"Ui\")", "@file:OptIn((:: X class))"]);
@@ -20,7 +20,7 @@ fn package_imports_and_file_annotations() {
     assert_eq!(
         imports,
         [
-            ("androidx.compose.runtime".into(), true, None),
+            ("plyg.kompozr.runtime".into(), true, None),
             ("a.b.C".into(), false, None),
             ("a.b.D".into(), false, Some("E".into()))
         ]
@@ -241,10 +241,10 @@ fn annotations_everywhere() {
             "@Preview(widthDp = 400, showBackground = true) @Kompozable fun P() {}",
             "(fun @Preview(widthDp=400 showBackground=true) @Kompozable P() {})",
         ),
-        ("@androidx.compose.runtime.Composable fun C() {}", "(fun @androidx.compose.runtime.Composable C() {})"),
+        ("@plyg.kompozr.runtime.Kompozable fun C() {}", "(fun @plyg.kompozr.runtime.Kompozable C() {})"),
         (
-            "@OptIn(ExperimentalFoundationApi::class)\n@Composable\nfun L() {}",
-            "(fun @OptIn((:: ExperimentalFoundationApi class)) @Composable L() {})",
+            "@OptIn(ExperimentalFoundationApi::class)\n@Kompozable\nfun L() {}",
+            "(fun @OptIn((:: ExperimentalFoundationApi class)) @Kompozable L() {})",
         ),
         ("@Suppress(\"A\", \"B\") private @Volatile var v = 0", "(var @Suppress(\"A\" \"B\") @Volatile private v = 0)"),
         (

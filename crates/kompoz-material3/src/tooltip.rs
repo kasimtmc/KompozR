@@ -793,7 +793,7 @@ impl<'a> DynTooltipScope<'a> {
     /// [`TooltipDefaults::caret_shape`]) a caret drawn of it points at the anchor (the tooltip's shape and the caret's
     /// united), placed by where the position provider put the tooltip; none: no caret.
     ///
-    /// Kotlin: `PlainTooltip(modifier: Modifier = Modifier, caretShape: Shape? = null, maxWidth: Dp = TooltipDefaults.plainTooltipMaxWidth, shape: Shape = TooltipDefaults.plainTooltipContainerShape, contentColor: Color = TooltipDefaults.plainTooltipContentColor, containerColor: Color = TooltipDefaults.plainTooltipContainerColor, tonalElevation: Dp = 0.dp, shadowElevation: Dp = 0.dp, content: @Composable () -> Unit)`
+    /// Kotlin: `PlainTooltip(modifier: Modifier = Modifier, caretShape: Shape? = null, maxWidth: Dp = TooltipDefaults.plainTooltipMaxWidth, shape: Shape = TooltipDefaults.plainTooltipContainerShape, contentColor: Color = TooltipDefaults.plainTooltipContentColor, containerColor: Color = TooltipDefaults.plainTooltipContainerColor, tonalElevation: Dp = 0.dp, shadowElevation: Dp = 0.dp, content: @Kompozable () -> Unit)`
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn PlainTooltip(
@@ -869,7 +869,7 @@ impl<'a> DynTooltipScope<'a> {
     /// `caret_shape` (see [`TooltipDefaults::caret_shape`]) a caret drawn of it points at the anchor, as a
     /// [`PlainTooltip`](TooltipScopeComposables::PlainTooltip)'s.
     ///
-    /// Kotlin: `RichTooltip(modifier: Modifier = Modifier, title: (@Composable () -> Unit)? = null, action: (@Composable () -> Unit)? = null, caretShape: Shape? = null, maxWidth: Dp = TooltipDefaults.richTooltipMaxWidth, shape: Shape = TooltipDefaults.richTooltipContainerShape, colors: RichTooltipColors = TooltipDefaults.richTooltipColors(), tonalElevation: Dp = 0.dp, shadowElevation: Dp = 3.dp, text: @Composable () -> Unit)`
+    /// Kotlin: `RichTooltip(modifier: Modifier = Modifier, title: (@Kompozable () -> Unit)? = null, action: (@Kompozable () -> Unit)? = null, caretShape: Shape? = null, maxWidth: Dp = TooltipDefaults.richTooltipMaxWidth, shape: Shape = TooltipDefaults.richTooltipContainerShape, colors: RichTooltipColors = TooltipDefaults.richTooltipColors(), tonalElevation: Dp = 0.dp, shadowElevation: Dp = 3.dp, text: @Kompozable () -> Unit)`
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn RichTooltip(

@@ -27,13 +27,13 @@ kompoz! {
         locale = "tr",
     )
     @PreviewLightDark
-    @Composable
+    @Kompozable
     fun KotlinPreview(label: String = "Kotlin") {
         Text(label)
     }
 
     @Preview(widthDp = 200)
-    @Composable
+    @Kompozable
     fun Plain() {}
 }
 

@@ -155,7 +155,7 @@ fn state_forms_take_compose_named_arguments() {
 // ---- C++ 8136: overscrollEffect = null on a LazyRow ---------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun ScrollForms(onRefreshed: () -> Unit) {
         val state = rememberPullToRefreshState()
         Column {
@@ -290,7 +290,7 @@ fn approach() {
 }
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun LayoutForms() {
         val names = listOf("a", "b")
         val picked: Int? = 1
@@ -368,7 +368,7 @@ fn layout_forms_take_compose_named_arguments() {
 // ---- C++ 11965: grid spans, pager states, scrollbars by name -----------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun ListForms(pages: MutableState<Int>, byName: MutableState<Int>, carouselItem: (Int) -> Unit) {
         Column {
             LazyVerticalGrid(GridCells.Fixed(3), modifier = Modifier.width(300.dp).height(200.dp)) {
@@ -500,7 +500,7 @@ fn lists_pagers_and_scrollbars_take_compose_arguments() {
 // ---- C++ 7683: animated values by name -----------------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun AnimationForms(on: Boolean, log: (String) -> Unit) {
         val scale = animateFloatAsState(targetValue = if (on) 2f else 1f, animationSpec = tween(100, 0, LinearEasing), label = "scale")
         val tint = animateColorAsState(if (on) Color.White else Color.Black, tween(100))
@@ -569,7 +569,7 @@ fn animations_take_compose_named_arguments() {
 // ---- C++ 7683's and 8240's AnimatedVisibility, AnimatedContent and Crossfade parts --------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun AnimatedForms(on: Boolean, count: Int, shown: MutableTransitionState<Boolean>) {
         val bouncy = spring<Float>(dampingRatio = 0.2f, stiffness = 200f)
         Column {
@@ -592,7 +592,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Sliding(visible: Boolean) {
         AnimatedVisibility(visible, enter = slideInVertically(tween(100, easing = LinearEasing)) { it / 2 }, exit = ExitTransition.None) {
             Box(modifier = Modifier.size(100.dp).testTag("kayan"))
@@ -714,7 +714,7 @@ fn animated_forms_take_compose_named_arguments() {
 // ---- C++ 7683's SharedTransitionLayout part ----------------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun SharedForms(on: Boolean) {
         SharedTransitionLayout(modifier = Modifier.testTag("paylaşım")) {
             AnimatedContent(targetState = on) { open ->
@@ -779,7 +779,7 @@ fn shared_forms_take_compose_named_arguments() {
 // ---- C++ material_components_take_compose_arguments ------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun MaterialComponents(on: MutableState<Boolean>, muted: MutableState<Boolean>, snackbars: SnackbarHostState, showing: Boolean) {
         var tab by remember { mutableStateOf(0) }
         // (the C++ showed its snackbar from the test; Compose's showSnackbar suspends: shown from an effect here)
@@ -940,7 +940,7 @@ kompoz! {
 
     fun serifType(): Typography = Typography().copy(headlineSmall = Typography().headlineSmall.copy(fontFamily = FontFamily.Serif, fontSize = 30.sp))
 
-    @Composable
+    @Kompozable
     fun ThemedType(type: Typography, seen: (TextStyle, Color) -> Unit) {
         MaterialTheme(darkColorScheme()) {
             MaterialTheme(typography = type) {
@@ -951,7 +951,7 @@ kompoz! {
 
     fun roundedMedium(): Shapes = Shapes().copy(medium = RoundedCornerShape(20.dp))
 
-    @Composable
+    @Kompozable
     fun ShapedTheme(seen: (CornerBasedShape) -> Unit) {
         MaterialTheme(shapes = Shapes().copy(large = RoundedCornerShape(24.dp))) {
             seen(MaterialTheme.shapes.large)
@@ -1033,7 +1033,7 @@ fn theme_pieces_take_compose_named_arguments() {
 // ---- C++ containers_take_compose_named_arguments -----------------------------------------------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun ContainerForms(tasks: SnapshotStateList<Int>, plan: MutableState<Int>) {
         Column {
             LazyColumn(modifier = Modifier.height(200.dp)) { items(tasks, key = { it }) { Text("görev $it") } }
@@ -1159,7 +1159,7 @@ fn containers_take_compose_named_arguments() {
 // written (the C++'s `ButtonGroup { Button(…) }`): the button is a custom item.
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun ExpressiveForms(last: MutableState<String>, bold: MutableState<Boolean>) {
         var open by remember { mutableStateOf(false) }
         var volume by remember { mutableStateOf(40f) }
@@ -1390,7 +1390,7 @@ fn expressive_buttons_take_compose_named_arguments() {
 // CircleShape (50% corners, the C++'s too).
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun SegmentedForms(pick: MutableState<Int>, bold: MutableState<Boolean>) {
         Column {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.width(300.dp)) {
@@ -1412,7 +1412,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun SegmentShapes(seen: (Shape, Shape, Shape) -> Unit) {
         seen(SegmentedButtonDefaults.itemShape(0, 3), SegmentedButtonDefaults.itemShape(1, 3), SegmentedButtonDefaults.itemShape(2, 3))
     }
@@ -1516,7 +1516,7 @@ fn segmented_buttons_take_compose_named_arguments() {
 // Its tabs, the FAB menu (its items made through the scope) and HorizontalFloatingToolbar's colors by name.
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun TabsAndFabMenu(tab: MutableState<Int>) {
         var open by remember { mutableStateOf(false) }
         var picked by remember { mutableStateOf("yok") }
@@ -1702,7 +1702,7 @@ kompoz! {
 
     fun composeKeys(): List<Key> = listOf(Key.DirectionLeft, Key.MoveEnd, Key.Spacebar)
 
-    @Composable
+    @Kompozable
     fun ShellSnackbars(snackbars: SnackbarHostState, log: (String) -> Unit) {
         LaunchedEffect(Unit) {
             snackbars.showSnackbar("m")
@@ -1717,7 +1717,7 @@ kompoz! {
         launchSingleTop = true
     }
 
-    @Composable
+    @Kompozable
     fun AppShell(onController: (NavHostController) -> Unit) {
         val nav = rememberNavController()
         onController(nav)
@@ -1923,7 +1923,7 @@ fn app_shell_forms_take_compose_named_arguments() {
 // as a block of options, the entry's destination, BackHandler(enabled =) { }, combinedClickable by name.
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun NavigationForms(onController: (NavHostController) -> Unit, onLongPress: () -> Unit, onBack: () -> Unit) {
         val nav = rememberNavController()
         onController(nav)
@@ -1932,9 +1932,9 @@ kompoz! {
         BackHandler(enabled = true) { onBack() }
         NavHost(navController = nav, startDestination = "ev", modifier = Modifier.size(200.dp),
                 enterTransition = { slideInHorizontally { it } }) {
-            composable(route = "ev") { Text("ev") }
+            kompozable(route = "ev") { Text("ev") }
             navigation(startDestination = "a", route = "grup") {
-                composable(route = "a", deepLinks = listOf(navDeepLink { uriPattern = "kompoz://a" })) { Text("a") }
+                kompozable(route = "a", deepLinks = listOf(navDeepLink { uriPattern = "kompoz://a" })) { Text("a") }
             }
         }
     }
@@ -1960,12 +1960,12 @@ fn RustNavigationForms(
         modifier = Modifier.size(200.dp()),
         enter_transition = |_: &NavTransitionScope| slide_in_horizontally(initial_offset_x = |it| it),
         builder = |graph: &mut NavGraphBuilder| {
-            graph.composable(route = "ev", content = |_, _| Text("rust ev"));
+            graph.kompozable(route = "ev", content = |_, _| Text("rust ev"));
             graph.navigation(
                 start_destination = "a",
                 route = "grup",
                 builder = |g: &mut NavGraphBuilder| {
-                    g.composable(
+                    g.kompozable(
                         route = "a",
                         deep_links = vec![nav_deep_link(|l| l.set_uri_pattern(Some("kompoz://a".into())))],
                         content = |_, _| Text("rust a"),
@@ -2025,7 +2025,7 @@ fn navigation_takes_compose_named_arguments() {
 // TextAutoSize.StepBased, the measurer's style a typography's.
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun TextStyles() {
         Column {
             val measurer = rememberTextMeasurer()
@@ -2112,7 +2112,7 @@ fn text_styles_take_compose_named_arguments() {
 // `object : DragAndDropTarget { override fun onDrop(…) }`; the Rust syntax's target a struct implementing it.
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun GestureForms(x: MutableState<Float>, dropped: (String) -> Unit) {
         val drag = rememberDraggableState { delta -> x.value = x.value + delta }
         Box(modifier = Modifier.size(56.dp).testTag("tutamaç").draggable(orientation = Orientation.Horizontal, state = drag))
@@ -2201,7 +2201,7 @@ fn gestures_take_compose_named_arguments() {
 // ColorMatrix, list arithmetic and Modifier shadow / paint / blur / magnifier are the lower crates'.)
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun GraphicsFormsMaterial() {
         Column {
             LinearWavyProgressIndicator(progress = { 0.5f }, modifier = Modifier.width(100.dp).testTag("dalga"), stopSize = 0.dp)
@@ -2213,7 +2213,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun HeartShapes(seen: (Shape, Shape) -> Unit) {
         val heart: Shape = MaterialShapes.Heart.toShape()
         val pill: Shape = MaterialShapes.Pill.toShape()
@@ -2307,7 +2307,7 @@ fn graphics_forms_take_compose_named_arguments() {
 // WindowInsets.statusBars' top. (The C++'s doc names date and time picker dialogs its body doesn't compose.)
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun SectionsForms(tasks: SnapshotStateList<Int>) {
         val search = rememberSearchBarState()
         Column {
@@ -2493,7 +2493,7 @@ kompoz! {
     }
 
     // A layer's properties (Compose's `layer.alpha`, `layer.topLeft`), read and written.
-    @Composable
+    @Kompozable
     fun LayerProperties(seen: (Float, IntOffset) -> Unit) {
         val layer = rememberGraphicsLayer()
         layer.alpha = 0.5f
@@ -2501,7 +2501,7 @@ kompoz! {
         seen(layer.alpha, layer.topLeft)
     }
 
-    @Composable
+    @Kompozable
     fun Drawn(byName: Boolean, text: Boolean) {
         val measurer = rememberTextMeasurer()
         val layer = rememberGraphicsLayer()
@@ -2521,7 +2521,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun SeenAndPulled(seen: (Boolean) -> Unit, pulled: MutableState<Offset>) {
         val state = rememberDraggable2DState { d -> pulled.value = pulled.value + d }
         Box(modifier = Modifier.size(200.dp).onVisibilityChanged(minFractionVisible = 0f) { v -> seen(v) }.draggable2D(state, startDragImmediately = true))

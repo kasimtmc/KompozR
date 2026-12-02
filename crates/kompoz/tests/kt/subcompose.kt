@@ -3,7 +3,7 @@
 // through a remembered state, and BoxWithConstraints' scope (its constraints, its bounds in dp).
 package com.example.subcompose
 
-@Composable
+@Kompozable
 fun TitleAndSide(title: String) {
     val state = remember { SubcomposeLayoutState(SubcomposeSlotReusePolicy(2)) }
     SubcomposeLayout(state = state, modifier = Modifier.testTag("title and side")) { constraints ->
@@ -22,7 +22,7 @@ fun TitleAndSide(title: String) {
     }
 }
 
-@Composable
+@Kompozable
 fun Adaptive() {
     Column {
         TitleAndSide("başlık")

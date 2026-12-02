@@ -429,7 +429,7 @@ impl KotStepScope {
     /// click (`on_click`) toggling a collapsible one's labels and line. `on_done` is kept, not called (as in KotStep
     /// 3).
     ///
-    /// Kotlin: `step(title: String? = null, icon: ImageVector? = null, content: (@Composable () -> Unit)? = null, leadingLabel: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, onDone: (() -> Unit)? = null, trailingLabel: (@Composable () -> Unit)? = null, isCollapsible: Boolean = false)`
+    /// Kotlin: `step(title: String? = null, icon: ImageVector? = null, content: (@Kompozable () -> Unit)? = null, leadingLabel: (@Kompozable () -> Unit)? = null, onClick: (() -> Unit)? = null, onDone: (() -> Unit)? = null, trailingLabel: (@Kompozable () -> Unit)? = null, isCollapsible: Boolean = false)`
     pub fn step(
         &mut self,
         #[default(None)] title: Option<String>,

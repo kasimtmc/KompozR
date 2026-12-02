@@ -17,7 +17,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun ScopeFunctions(go: Boolean, log: (String) -> Unit) {
         val anim = remember { Animatable(0f) }
         LaunchedEffect(go) {
@@ -59,7 +59,7 @@ kompoz! {
         return sum
     }
 
-    @Composable
+    @Kompozable
     fun Lists(go: Boolean, log: (String) -> Unit) {
         val anim = remember { Animatable(0f) }
         LaunchedEffect(go) {
@@ -123,7 +123,7 @@ kompoz! {
 }
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Inferred(go: Boolean, log: (String) -> Unit) {
         val anim = remember { Animatable(0f) }
         val scope = rememberCoroutineScope()

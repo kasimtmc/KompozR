@@ -3,7 +3,7 @@
 
 // ---- TabSamples.kt ----
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun PrimaryTextTabs() {
     var state by remember { mutableStateOf(0) }
@@ -26,7 +26,7 @@ fun PrimaryTextTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun PrimaryIconTabs() {
     var state by remember { mutableStateOf(0) }
@@ -59,7 +59,7 @@ fun PrimaryIconTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun SecondaryTextTabs() {
     var state by remember { mutableStateOf(0) }
@@ -82,7 +82,7 @@ fun SecondaryTextTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun TextTabs() {
     var state by remember { mutableStateOf(0) }
@@ -105,7 +105,7 @@ fun TextTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun SecondaryIconTabs() {
     var state by remember { mutableStateOf(0) }
@@ -138,7 +138,7 @@ fun SecondaryIconTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun TextAndIconTabs() {
     var state by remember { mutableStateOf(0) }
@@ -167,7 +167,7 @@ fun TextAndIconTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun LeadingIconTabs() {
     var state by remember { mutableStateOf(0) }
@@ -200,7 +200,7 @@ fun LeadingIconTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun ScrollingPrimaryTextTabs() {
     var state by remember { mutableStateOf(0) }
@@ -231,7 +231,7 @@ fun ScrollingPrimaryTextTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun ScrollingSecondaryTextTabs() {
     var state by remember { mutableStateOf(0) }
@@ -262,7 +262,7 @@ fun ScrollingSecondaryTextTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun ScrollingTextTabs() {
     var state by remember { mutableStateOf(0) }
@@ -293,7 +293,7 @@ fun ScrollingTextTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun FancyTabs() {
     var state by remember { mutableStateOf(0) }
@@ -312,7 +312,7 @@ fun FancyTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun FancyIndicatorTabs() {
     var state by remember { mutableStateOf(0) }
@@ -340,7 +340,7 @@ fun FancyIndicatorTabs() {
     }
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun FancyIndicatorContainerTabs() {
     var state by remember { mutableStateOf(0) }
@@ -363,7 +363,7 @@ fun FancyIndicatorContainerTabs() {
     }
 }
 
-@Composable
+@Kompozable
 fun FancyIndicator(color: Color, modifier: Modifier = Modifier) {
     // Draws a rounded rectangular with border around the Tab, with a 5.dp padding from the edges
     // Color is passed in as a parameter [color]
@@ -376,7 +376,7 @@ fun FancyIndicator(color: Color, modifier: Modifier = Modifier) {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun TabIndicatorScope.FancyAnimatedIndicatorWithModifier(
     index: Int,
     isScrollable: Boolean = false,
@@ -468,7 +468,7 @@ fun TabIndicatorScope.FancyAnimatedIndicatorWithModifier(
     )
 }
 
-@Composable
+@Kompozable
 @OptIn(ExperimentalMaterial3Api::class)
 fun ScrollingFancyIndicatorContainerTabs() {
     var state by remember { mutableStateOf(0) }
@@ -503,7 +503,7 @@ fun ScrollingFancyIndicatorContainerTabs() {
     }
 }
 
-@Composable
+@Kompozable
 fun FancyTab(title: String, onClick: () -> Unit, selected: Boolean) {
     Tab(selected, onClick) {
         Column(
@@ -530,7 +530,7 @@ fun FancyTab(title: String, onClick: () -> Unit, selected: Boolean) {
 
 // ---- AlertDialogSamples.kt ----
 
-@Composable
+@Kompozable
 fun AlertDialogSample() {
     val openDialog = remember { mutableStateOf(true) }
 
@@ -556,7 +556,7 @@ fun AlertDialogSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun AlertDialogWithIconSample() {
     val openDialog = remember { mutableStateOf(true) }
 
@@ -595,7 +595,7 @@ fun AlertDialogWithIconSample() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun BasicAlertDialogSample() {
     val openDialog = remember { mutableStateOf(true) }
 

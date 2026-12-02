@@ -3,27 +3,23 @@
 
 package com.example.counter
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.RoundedCornerShape
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.graphics.sp
+import plyg.kompozr.runtime.*
+import plyg.kompozr.text.TextStyle
+import plyg.kompozr.ui.Alignment
+import plyg.kompozr.ui.Modifier
+import plyg.kompozr.ui.Role
 
 /** The button's color, and the text's. */
 val Accent = Color(0xff3f51b5)
 val Ink = Color(0xff1c1b1f)
 
 /** A count and a button that adds to it; the count kept across runs with `KOMPOZ_STATE_FILE`. */
-@Composable
+@Kompozable
 fun Counter() {
     var count by rememberSaveable { mutableStateOf(0) }
     Column(

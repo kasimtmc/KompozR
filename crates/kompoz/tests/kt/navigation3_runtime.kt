@@ -11,24 +11,20 @@
 // CommonUiNavDisplaySample.kt is kt/navigation3_common_ui.kt, ListDetailNavDisplaySample.kt
 // kt/navigation3_list_detail.kt (their package has names of their own).
 
-package androidx.navigation3.runtime.samples
+package com.example.navigation3.runtime.samples
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.saveable.rememberSerializable
-import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.rememberNavBackStack
-import androidx.navigation3.runtime.serialization.NavBackStackSerializer
-import androidx.navigation3.runtime.deeplink.*
-import androidx.savedstate.serialization.SavedStateConfiguration
-import androidx.savedstate.serialization.decodeFromSavedState
-import androidx.savedstate.serialization.encodeToSavedState
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 import kotlinx.serialization.serializer
+import plyg.kompozr.lifecycle.SavedStateConfiguration
+import plyg.kompozr.lifecycle.decodeFromSavedState
+import plyg.kompozr.lifecycle.encodeToSavedState
+import plyg.kompozr.lifecycle.rememberSerializable
+import plyg.kompozr.navigation3.*
+import plyg.kompozr.runtime.Kompozable
 
 // ---- NavBackStackSamples.kt ----
 
@@ -51,7 +47,7 @@ object NavBackStackSamples {
     }
 }
 
-@Composable
+@Kompozable
 fun NavBackStack_OpenPolymorphism(): NavBackStack<NavKey> { // (returned: for the test)
     // https://github.com/Kotlin/kotlinx.serialization/blob/master/docs/polymorphism.md#open-polymorphism
     return rememberSerializable(
@@ -71,7 +67,7 @@ fun NavBackStack_OpenPolymorphism(): NavBackStack<NavKey> { // (returned: for th
     }
 }
 
-@Composable
+@Kompozable
 fun NavBackStack_ClosedPolymorphism(): NavBackStack<NavBackStackSamples.SealedKey> { // (returned: for the test)
     // https://github.com/Kotlin/kotlinx.serialization/blob/master/docs/polymorphism.md#closed-polymorphism
     return rememberSerializable(serializer = serializer()) { NavBackStack<NavBackStackSamples.SealedKey>() }
@@ -86,7 +82,7 @@ private object NavBackStackSerializerSamples {
     @Serializable open class Details(val itemId: Long) : NavKey
 }
 
-@Composable
+@Kompozable
 fun NavBackStackSerializer_withReflection(): NavBackStack<NavKey> { // (returned: for the test)
     // On Android, the no-argument overload uses reflection and requires no configuration.
     // This will throw a runtime exception on non-Android platforms during serialization.
@@ -98,7 +94,7 @@ fun NavBackStackSerializer_withReflection(): NavBackStack<NavKey> { // (returned
     return decoded // (for the test)
 }
 
-@Composable
+@Kompozable
 fun NavBackStackSerializer_withSerializersModule(): NavBackStack<NavKey> { // (returned: for the test)
     val module = SerializersModule {
         polymorphic(NavKey::class) {
@@ -126,13 +122,13 @@ private object RememberNavBackStackSamples {
     @Serializable open class Details(val itemId: Long) : NavKey
 }
 
-@Composable
+@Kompozable
 fun rememberNavBackStack_withReflection(): NavBackStack<NavKey> { // (returned: for the test)
     // Works on Android (uses reflection internally).
     return rememberNavBackStack(RememberNavBackStackSamples.Home("start"), RememberNavBackStackSamples.Details(42))
 }
 
-@Composable
+@Kompozable
 fun rememberNavBackStack_withSerializersModule(): NavBackStack<NavKey> { // (returned: for the test)
     val config = SavedStateConfiguration {
         // Register subtypes for open polymorphism or multiplatform use.

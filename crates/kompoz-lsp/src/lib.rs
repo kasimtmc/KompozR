@@ -13,6 +13,8 @@
 //!   shadow-project bridge (rustc's errors on the Kotlin's lines, rust-analyzer's hover of the Rust it becomes).
 //! - [`json`], [`rpc`]: JSON and LSP's framing, the server's own.
 //! - [`kate`]: `kompoz-lsp --kate`, Kate's highlighting definition, its LSP client's settings and its preview command.
+//! - [`names`]: KompozR's own names (`plyg.kompozr.*` packages, `@Kompozable`): imports added by completion, import
+//!   lines completed, the generator's suggestions for Compose's names as quick fixes.
 //! - [`preview`]: the editor's preview pane: a saved source's previews drawn into PNGs (`kompoz/previews`).
 
 pub mod bridge;
@@ -20,6 +22,7 @@ pub mod doc;
 pub mod json;
 pub mod kate;
 pub mod kotlin;
+pub mod names;
 pub mod preview;
 pub mod rpc;
 pub mod server;

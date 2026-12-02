@@ -79,7 +79,7 @@ pub struct DataColumn {
 
 /// A column of a table (compose-data-table's `DataColumn`): `header` its header's content.
 ///
-/// Kotlin: `DataColumn(alignment: Alignment.Horizontal = Alignment.Start, width: TableColumnWidth = TableColumnWidth.Flex(1f), onSort: ((columnIndex: Int, ascending: Boolean) -> Unit)? = null, resizable: Boolean = true, header: @Composable () -> Unit)`
+/// Kotlin: `DataColumn(alignment: Alignment.Horizontal = Alignment.Start, width: TableColumnWidth = TableColumnWidth.Flex(1f), onSort: ((columnIndex: Int, ascending: Boolean) -> Unit)? = null, resizable: Boolean = true, header: @Kompozable () -> Unit)`
 #[named(type)]
 pub fn DataColumn(
     #[default(Alignment::Start)] alignment: HorizontalAlignment,
@@ -740,7 +740,7 @@ pub trait DataTableRows {
     /// is [`data_table_row`], the composable, wherever it is called — in an item's content, as `items(…) { row { … }
     /// }` — so a block's `row` doesn't capture the block).
     ///
-    /// Kotlin: `rowItem(selected: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable () -> Unit)`
+    /// Kotlin: `rowItem(selected: Boolean = false, onClick: (() -> Unit)? = null, content: @Kompozable () -> Unit)`
     fn row_item(&mut self, selected: bool, on_click: Option<Rc<dyn Fn()>>, content: impl Fn() + 'static);
 }
 
@@ -760,7 +760,7 @@ impl DataTableRows for LazyListScope {
 /// }`): `selected` shows it so (and says so to accessibility services), `on_click` makes it clickable; `content` its
 /// cells (`cell { … }`).
 ///
-/// Kotlin: `row(selected: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable () -> Unit)`
+/// Kotlin: `row(selected: Boolean = false, onClick: (() -> Unit)? = null, content: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn data_table_row(
     #[default(false)] selected: bool,
@@ -796,7 +796,7 @@ pub fn data_table_row(
 
 /// A cell of a row (compose-data-table's `cell`): its content where its column says, or `alignment`.
 ///
-/// Kotlin: `cell(alignment: Alignment.Horizontal? = null, content: @Composable () -> Unit)`
+/// Kotlin: `cell(alignment: Alignment.Horizontal? = null, content: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn data_table_cell(#[default(None)] alignment: Option<HorizontalAlignment>, content: impl Fn() + 'static) {
     let padding = LocalDataTable

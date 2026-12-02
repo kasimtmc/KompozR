@@ -5,7 +5,7 @@
 // alone (`MutableInteractionSource()`, `MutableStyleState(source)`), its generic result (`StyleStateKey(false)`);
 // a parameter named as a member, a member call (`shape(shape)`); Kotlin's operators `get` and `set` of a type taking
 // a key (`state[key] = value`, `state[key]`).
-@Composable
+@Kompozable
 fun Container(enabled: Boolean, shape: Shape, style: Style = Style) {
     val interactionSource = remember { MutableInteractionSource() }
     val styleState = remember(interactionSource) { MutableStyleState(interactionSource) }
@@ -25,7 +25,7 @@ val PlayingKey = StyleStateKey(false)
 
 val Base = Style { background(Color.Red) }
 
-@Composable
+@Kompozable
 fun Uses(playing: Boolean) {
     val state = rememberUpdatedStyleState(null) { it[PlayingKey] = playing }
     Container(enabled = true, shape = RectangleShape, style = { alpha(0.5f) })

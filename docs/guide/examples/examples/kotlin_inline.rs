@@ -5,7 +5,7 @@ use kompoz::prelude::*;
 use std::process::ExitCode;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Greeting(name: String) {
         Text("Hello, ${shout(name)}!")
     }

@@ -4,7 +4,7 @@
 // generic type's members from its type arguments (`Animatable<Float, …>`'s `value`, `lowerBound`), an overloaded
 // constructor's from the overload its arguments take (`Animatable(0f)`: an `Animatable<Float, AnimationVector1D>`).
 // Each local's `toInt()` is the number's, which asked for the local's type before.
-@Composable
+@Kompozable
 fun Scoped(anim: Animatable<Float, AnimationVector1D>, log: (Int) -> Unit) {
     LaunchedEffect(Unit) {
         val got = anim.let {
@@ -25,7 +25,7 @@ fun Scoped(anim: Animatable<Float, AnimationVector1D>, log: (Int) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Remembered(log: (Int) -> Unit) {
     val anim = remember { Animatable(0f) }
     val color = remember { Animatable(Color.Red) }
@@ -40,7 +40,7 @@ fun Remembered(log: (Int) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Collections(log: (Int) -> Unit) {
     val floats = listOf(1, 2).map { it.toFloat() }
     log(floats[0].toInt())

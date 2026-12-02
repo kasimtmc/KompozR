@@ -242,7 +242,7 @@ pub use dynamic_color::{
 pub use exposed_dropdown_menu::{
     ExposedDropdownMenuAnchorType, ExposedDropdownMenuBox, ExposedDropdownMenuBoxScope, ExposedDropdownMenuDefaults,
 };
-pub use flags::ComposeMaterial3Flags;
+pub use flags::KompozMaterial3Flags;
 pub use icon::{BitmapIcon, Icon, TintProducerIcon, VectorIcon};
 #[allow(deprecated)]
 pub use interactive_component_size::LocalMinimumInteractiveComponentEnforcement;

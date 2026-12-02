@@ -219,7 +219,7 @@ impl WebEngine for AndroidWebEngine {
                 // (the app's assets, as the library's Android reads them; else a path)
                 let url = match read_type {
                     WebViewFileReadType::ASSET_RESOURCES => format!("file:///android_asset/{file_name}"),
-                    WebViewFileReadType::COMPOSE_RESOURCE_FILES => format!("file://{file_name}"),
+                    WebViewFileReadType::KOMPOZ_RESOURCE_FILES => format!("file://{file_name}"),
                 };
                 self.load(&WebContent::url(url));
             }

@@ -5,7 +5,7 @@
 // (`item.first` of `listOf(Icons.Filled.X to "…")` an ImageVector, picking `Icon(imageVector, …)`); the toggleable
 // FAB's defaults by Kotlin's names (`containerColor()` is `container_color`); a key event's
 // properties (`it.type`, `it.key`).
-@Composable
+@Kompozable
 fun Segments(pick: Int, bold: Boolean) {
     var picked by remember { mutableStateOf(pick) }
     var checked by remember { mutableStateOf(bold) }
@@ -19,7 +19,7 @@ fun Segments(pick: Int, bold: Boolean) {
     }
 }
 
-@Composable
+@Kompozable
 fun Menu(open: Boolean) {
     var expanded by remember { mutableStateOf(open) }
     val items = listOf(Icons.Filled.Add to "Ekle", Icons.Filled.Edit to "Düzenle")

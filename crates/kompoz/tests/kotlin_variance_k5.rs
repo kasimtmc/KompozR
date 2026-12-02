@@ -80,7 +80,7 @@ kompoz! {
         fun String.tagged(): T
         val Int.nth: T
         fun label(): String = "raf"
-        @Composable
+        @Kompozable
         fun Show() {
             Text("raf " + label())
         }
@@ -92,7 +92,7 @@ kompoz! {
         override fun String.tagged(): Dog = Dog(this + "!")
         override val Int.nth: Dog
             get() = Dog("d" + this)
-        @Composable
+        @Kompozable
         override fun Show() {
             Text("köpek rafı " + top().name)
         }
@@ -233,7 +233,7 @@ kompoz! {
         return l.item.name + " " + l.saw() + " " + seen
     }
 
-    @Composable
+    @Kompozable
     fun Shelves() {
         val s: Shelf<Animal> = DogShelf()
         s.Show()

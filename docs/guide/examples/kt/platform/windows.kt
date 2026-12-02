@@ -1,15 +1,14 @@
 package guide.platform
 
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.ColorPainter
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.DpSize
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
 // An app of a window and a tray icon; the window can be closed and opened again from the tray.
-@Composable
+@Kompozable
 fun ApplicationScope.Messenger() {
     var open by remember { mutableStateOf(true) }
     val tray = rememberTrayState()

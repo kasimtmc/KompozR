@@ -22,7 +22,7 @@ kompoz! {
         return n
     }
 
-    @Composable
+    @Kompozable
     fun Builders(
         go: Boolean,
         text: (AnnotatedString) -> Unit,
@@ -92,7 +92,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Editing(go: Boolean, state: TextFieldState, mutex: MutatorMutex, log: (String) -> Unit) {
         LaunchedEffect(go) {
             if (!go) return@LaunchedEffect

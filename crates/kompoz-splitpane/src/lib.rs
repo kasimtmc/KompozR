@@ -187,14 +187,14 @@ pub struct SplitPaneScope {
 impl SplitPaneScope {
     /// The first pane (at the start, or above), at least `min_size` along the split.
     ///
-    /// Kotlin: `first(minSize: Dp = 0.dp, content: @Composable () -> Unit)`
+    /// Kotlin: `first(minSize: Dp = 0.dp, content: @Kompozable () -> Unit)`
     pub fn first(&mut self, #[default(Dp(0.0))] min_size: Dp, content: impl Fn() + 'static) {
         self.first = Some(Pane { min_size, content: Rc::new(content) });
     }
 
     /// The second pane (at the end, or below), at least `min_size` along the split.
     ///
-    /// Kotlin: `second(minSize: Dp = 0.dp, content: @Composable () -> Unit)`
+    /// Kotlin: `second(minSize: Dp = 0.dp, content: @Kompozable () -> Unit)`
     pub fn second(&mut self, #[default(Dp(0.0))] min_size: Dp, content: impl Fn() + 'static) {
         self.second = Some(Pane { min_size, content: Rc::new(content) });
     }
@@ -218,7 +218,7 @@ pub struct SplitterScope {
 impl SplitterScope {
     /// What is drawn between the panes, taking its room along the split.
     ///
-    /// Kotlin: `visiblePart(content: @Composable () -> Unit)`
+    /// Kotlin: `visiblePart(content: @Kompozable () -> Unit)`
     pub fn visible_part(&mut self, content: impl Fn() + 'static) {
         self.visible_part = Some(Rc::new(content));
     }

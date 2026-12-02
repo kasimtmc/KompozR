@@ -916,7 +916,7 @@ kompoz! {
     // out of `Column`'s content (later.kt's old `Rows`), `break`/`continue` of a loop out of a `Row`'s, a
     // `return@Column` out of a `Row` inside it, a `return` with a value out of `key`'s and the file's own inline
     // composable's; what the lambda remembered after the jump forgotten, what it remembered before kept.
-    @Composable
+    @Kompozable
     fun Rows(xs: List<String>) {
         Column {
             if (xs.isEmpty()) return
@@ -924,7 +924,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Cut(xs: List<String>, limit: Int) {
         Column {
             for ((i, x) in xs.withIndex()) {
@@ -938,7 +938,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Labeled(xs: List<String>) {
         Column {
             Row {
@@ -950,12 +950,12 @@ kompoz! {
         Text("etiket sonu")
     }
 
-    @Composable
-    inline fun Framed(content: @Composable () -> Unit) {
+    @Kompozable
+    inline fun Framed(content: @Kompozable () -> Unit) {
         Box { content() }
     }
 
-    @Composable
+    @Kompozable
     fun Keyed(xs: List<String>): Int {
         for (x in xs) {
             key(x) {
@@ -968,7 +968,7 @@ kompoz! {
         return xs.size
     }
 
-    @Composable
+    @Kompozable
     fun Counted(stop: Boolean) {
         Column {
             var before by remember { mutableStateOf(0) }

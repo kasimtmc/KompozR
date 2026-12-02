@@ -13,7 +13,7 @@ use kompoz::test::KompozTestRule;
 
 kompoz! {
     // A rich text as Compose Rich Editor writes it: a toolbar of toggles, the editors, the text shown.
-    @Composable
+    @Kompozable
     fun Notebook() {
         val state = rememberRichTextState { setHtml("<p>Merhaba <b>dünya</b></p>") }
         val bold = state.currentSpanStyle.fontWeight == FontWeight.Bold
@@ -38,7 +38,7 @@ kompoz! {
 
     // Compose Rich Editor's README: a state remembered, its HTML and Markdown set and read, headings, code spans,
     // lists' levels, links, the editor's colors.
-    @Composable
+    @Kompozable
     fun RichEditorReadme() {
         val state = rememberRichTextState()
         LaunchedEffect(Unit) {
@@ -60,7 +60,7 @@ kompoz! {
 
     // Markdown as multiplatform-markdown-renderer writes it: the content, its colors, typography, padding and a
     // component of one's own.
-    @Composable
+    @Kompozable
     fun Readme() {
         Markdown(
             content = """

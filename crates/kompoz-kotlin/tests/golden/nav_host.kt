@@ -13,7 +13,7 @@
 // tests/navResources' (`R.string.*`). NavigationSamples' `@Serializable class User` and `@Serializable class
 // WrappedUUID` (plain classes as a route and a route's value), its `object UUIDSerializer : KSerializer<UUID>`.
 
-package androidx.navigation.compose.samples
+package com.example.navigation.compose.samples
 
 // ---- the C++ Kompoz's Navigator -----------------------------------------------------------------------------------
 
@@ -141,12 +141,12 @@ data class Dashboard(val userId: String? = "no value given") {
 
 @Serializable data class NestedWithArg(val userId: String? = "default nested arg")
 
-@Composable
+@Kompozable
 fun BasicNav() {
     val navController = rememberNavController()
     NavHost(navController, startDestination = Profile) {
-        composable<Profile> { Profile(navController) }
-        composable<Dashboard>(
+        kompozable<Profile> { Profile(navController) }
+        kompozable<Dashboard>(
             enterTransition = {
                 if (initialState.destination.hasRoute<Scrollable>()) {
                     // Slide in when entering from Scrollable
@@ -166,7 +166,7 @@ fun BasicNav() {
         ) {
             Dashboard(navController)
         }
-        composable<Scrollable>(
+        kompozable<Scrollable>(
             exitTransition = {
                 if (targetState.destination.hasRoute<Dashboard>()) {
                     // Slide out when navigating to Dashboard
@@ -190,52 +190,52 @@ fun BasicNav() {
     }
 }
 
-@Composable
+@Kompozable
 fun NestedNavStartDestination() {
     val navController = rememberNavController()
     NavHost(navController, startDestination = Nested) {
         navigation<Nested>(startDestination = Profile) {
-            composable<Profile> { Profile(navController) }
+            kompozable<Profile> { Profile(navController) }
         }
-        composable<Dashboard> { Dashboard(navController) }
-        composable<Scrollable> { Scrollable(navController) }
+        kompozable<Dashboard> { Dashboard(navController) }
+        kompozable<Scrollable> { Scrollable(navController) }
         dialog<Dialog> { DialogContent(navController) }
     }
 }
 
-@Composable
+@Kompozable
 fun NestedNavInGraph() {
     val navController = rememberNavController()
     NavHost(navController, startDestination = Profile) {
-        composable<Profile> { Profile(navController) }
+        kompozable<Profile> { Profile(navController) }
         navigation<Dashboard>(startDestination = Nested) {
-            composable<Nested> { Dashboard(navController) }
+            kompozable<Nested> { Dashboard(navController) }
         }
-        composable<Scrollable> { Scrollable(navController) }
+        kompozable<Scrollable> { Scrollable(navController) }
         dialog<Dialog> { DialogContent(navController) }
     }
 }
 
-@Composable
+@Kompozable
 fun NavScaffold() {
     val navController = rememberNavController()
     Scaffold { innerPadding ->
         NavHost(navController, Profile, Modifier.padding(innerPadding)) {
-            composable<Profile> { Profile(navController) }
-            composable<Dashboard> { Dashboard(navController) }
-            composable<Scrollable> { Scrollable(navController) }
+            kompozable<Profile> { Profile(navController) }
+            kompozable<Dashboard> { Dashboard(navController) }
+            kompozable<Scrollable> { Scrollable(navController) }
             dialog<Dialog> { DialogContent(navController) }
         }
     }
 }
 
-@Composable
+@Kompozable
 fun NavWithArgsInNestedGraph() {
     val navController = rememberNavController()
     NavHost(navController, startDestination = Profile) {
-        composable<Profile> { ProfileWithArgs(navController) }
+        kompozable<Profile> { ProfileWithArgs(navController) }
         navigation<Dashboard>(startDestination = NestedWithArg::class) {
-            composable<NestedWithArg> {
+            kompozable<NestedWithArg> {
                 // argument from parent graph Destination.Dashboard will automatically be
                 // bundled into the start destination's arguments
                 val userId = it.toRoute<NestedWithArg>().userId
@@ -245,7 +245,7 @@ fun NavWithArgsInNestedGraph() {
     }
 }
 
-@Composable
+@Kompozable
 fun Profile(navController: NavHostController) {
     Column(Modifier.fillMaxSize().then(Modifier.padding(8.dp))) {
         Text(text = stringResource(Profile.resourceId))
@@ -259,7 +259,7 @@ fun Profile(navController: NavHostController) {
     }
 }
 
-@Composable
+@Kompozable
 fun ProfileWithArgs(navController: NavController) {
     Column(Modifier.fillMaxSize().then(Modifier.padding(8.dp))) {
         Text(text = stringResource(Profile.resourceId))
@@ -277,7 +277,7 @@ fun ProfileWithArgs(navController: NavController) {
     }
 }
 
-@Composable
+@Kompozable
 fun Dashboard(navController: NavController, title: String? = null) {
     Column(Modifier.fillMaxSize().then(Modifier.padding(8.dp))) {
         Text(text = title ?: stringResource(Dashboard.resourceId))
@@ -286,7 +286,7 @@ fun Dashboard(navController: NavController, title: String? = null) {
     }
 }
 
-@Composable
+@Kompozable
 fun Scrollable(navController: NavController) {
     Column(Modifier.fillMaxSize().then(Modifier.padding(8.dp))) {
         NavigateButton(stringResource(Dashboard.resourceId)) { navController.navigate(Dashboard()) }
@@ -297,7 +297,7 @@ fun Scrollable(navController: NavController) {
     }
 }
 
-@Composable
+@Kompozable
 fun DialogContent(navController: NavController) {
     val dialogWidth = 300.dp
     val dialogHeight = 300.dp
@@ -309,7 +309,7 @@ fun DialogContent(navController: NavController) {
     }
 }
 
-@Composable
+@Kompozable
 fun NavigateButton(text: String, listener: () -> Unit = {}) {
     Button(
         onClick = listener,
@@ -320,7 +320,7 @@ fun NavigateButton(text: String, listener: () -> Unit = {}) {
     }
 }
 
-@Composable
+@Kompozable
 fun NavigateBackButton(navController: NavController) {
     // Use LocalLifecycleOwner.current as a proxy for the NavBackStackEntry
     // associated with this Composable
@@ -338,12 +338,12 @@ fun NavigateBackButton(navController: NavController) {
     }
 }
 
-@Composable
+@Kompozable
 fun NavHostPreview() {
     CompositionLocalProvider(LocalInspectionMode provides true) {
         Box(Modifier.fillMaxSize().background(Color.Red)) {
             NavHost(navController = rememberNavController(), startDestination = "home") {
-                composable("home") {
+                kompozable("home") {
                     Box(Modifier.fillMaxSize().background(Color.Blue)) {
                         Text(text = "test", modifier = Modifier.testTag("text"))
                     }
@@ -353,11 +353,11 @@ fun NavHostPreview() {
     }
 }
 
-@Composable
+@Kompozable
 fun ThirdPartySerializableType() {
     val navController = rememberNavController()
     NavHost(navController, startDestination = User(WrappedUUID(UUID.randomUUID()))) {
-        composable<User>(typeMap = mapOf(typeOf<WrappedUUID>() to WrappedUUIDNavType)) { entry ->
+        kompozable<User>(typeMap = mapOf(typeOf<WrappedUUID>() to WrappedUUIDNavType)) { entry ->
             val uuid = entry.toRoute<User>().id.uuid
             Box(Modifier.fillMaxSize().background(Color.Blue)) {
                 Text(text = "uuid: $uuid", modifier = Modifier.testTag("text"))

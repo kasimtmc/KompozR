@@ -2,7 +2,7 @@
 
 package com.example.errors
 
-@Composable
+@Kompozable
 fun Greeting(name: ) {
     BasicText("Merhaba, $name")
 }

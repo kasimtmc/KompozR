@@ -95,7 +95,7 @@ fun forms(more: List<Int>, onDone: (() -> Unit)?, load: suspend () -> Int): Int 
         describe("x").length + before + visits + greeting.length
 }
 
-@Composable
+@Kompozable
 fun Coroutines() {
     LaunchedEffect(Unit) {
         twice { delay(1) }

@@ -7,7 +7,7 @@
 // A slider's state with its trackRange, its thumb slot with a Label, a track lambda; a RangeSlider's range value and
 // steps; rememberSliderState, rememberRangeSliderState (1.6: the sliders take onValueChange, the states startValue,
 // endValue and trackRange); `price.start`, `.endInclusive`, `stars.value.roundToInt()`.
-@Composable
+@Kompozable
 fun ExpressiveSliders() {
     var bold by remember { mutableStateOf(false) }
     val volume = rememberSliderState(value = 40f, trackRange = 0f..100f)
@@ -59,7 +59,7 @@ fun ExpressiveSliders() {
 // material3's SliderSamples.
 
 @Sampled
-@Composable
+@Kompozable
 fun SliderSample() {
     val sliderState = rememberSliderState()
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -69,7 +69,7 @@ fun SliderSample() {
 }
 
 @Preview
-@Composable
+@Kompozable
 fun LegacySliderSample() {
     val sliderState = rememberSliderState()
     val interactionSource = remember { MutableInteractionSource() }
@@ -108,7 +108,7 @@ fun LegacySliderSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun StepsSliderSample() {
     val sliderState =
         rememberSliderState(
@@ -133,7 +133,7 @@ fun StepsSliderSample() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun SliderWithCustomThumbSample() {
     val sliderState = rememberSliderState(trackRange = 0f..100f)
     val interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
@@ -169,7 +169,7 @@ fun SliderWithCustomThumbSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun SliderWithCustomTrackAndThumbSample() {
     val sliderState = rememberSliderState(trackRange = 0f..100f)
     val interactionSource = remember { MutableInteractionSource() }
@@ -194,7 +194,7 @@ fun SliderWithCustomTrackAndThumbSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun SliderWithTrackIconsSample() {
     val sliderState = rememberSliderState(trackRange = 0f..100f)
     val interactionSource = remember { MutableInteractionSource() }
@@ -274,7 +274,7 @@ fun SliderWithTrackIconsSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun CenteredSliderSample() {
     val sliderState = rememberSliderState(trackRange = -50f..50f)
     val interactionSource = remember { MutableInteractionSource() }
@@ -296,7 +296,7 @@ fun CenteredSliderSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun VerticalSliderSample() {
     val coroutineScope = rememberCoroutineScope()
     val sliderState =
@@ -361,7 +361,7 @@ fun VerticalSliderSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun VerticalCenteredSliderSample() {
     val coroutineScope = rememberCoroutineScope()
     val sliderState =
@@ -420,7 +420,7 @@ fun VerticalCenteredSliderSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun RangeSliderSample() {
     val rangeSliderState = rememberRangeSliderState(0f, 100f, trackRange = 0f..100f)
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -442,7 +442,7 @@ fun RangeSliderSample() {
 }
 
 @Preview
-@Composable
+@Kompozable
 fun LegacyRangeSliderSample() {
     val rangeSliderState = rememberRangeSliderState(0f, 100f, trackRange = 0f..100f)
     val startInteractionSource = remember { MutableInteractionSource() }
@@ -505,7 +505,7 @@ fun LegacyRangeSliderSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun StepRangeSliderSample() {
     val rangeSliderState =
         rememberRangeSliderState(
@@ -537,7 +537,7 @@ fun StepRangeSliderSample() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun RangeSliderWithCustomComponents() {
     val rangeSliderState = rememberRangeSliderState(0f, 100f, trackRange = 0f..100f)
     val startInteractionSource = remember { MutableInteractionSource() }

@@ -1,7 +1,7 @@
 // Material's theme as Compose's samples write it (material3 1.5's ThemeSamples, SurfaceSamples, ColorSchemeSamples,
 // TextSamples), on the desktop: the system's dynamic colors where the host has them, its dark theme.
 
-@Composable
+@Kompozable
 fun MaterialThemeSample() {
     val isDarkTheme = isSystemInDarkTheme()
     val supportsDynamicColor = isDynamicColorAvailable()
@@ -29,7 +29,7 @@ fun MaterialThemeSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun MaterialExpressiveThemeSample() {
     val isDarkTheme = isSystemInDarkTheme()
     val darkColorScheme = darkColorScheme(primary = Color(0xFF66ffc7))
@@ -41,8 +41,8 @@ fun MaterialExpressiveThemeSample() {
     }
 }
 
-@Composable
-fun MyMaterialTheme(content: @Composable () -> Unit) {
+@Kompozable
+fun MyMaterialTheme(content: @Kompozable () -> Unit) {
     MaterialExpressiveTheme(
         colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else expressiveLightColorScheme()
     ) {
@@ -50,30 +50,30 @@ fun MyMaterialTheme(content: @Composable () -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun ThemeColorSample() {
     val colorScheme = MaterialTheme.colorScheme
     Box(Modifier.size(20.dp).aspectRatio(1f).fillMaxSize().background(color = colorScheme.primary).testTag("primary"))
 }
 
-@Composable
+@Kompozable
 fun ThemeTextStyleSample() {
     val typography = MaterialTheme.typography
     Text(text = "Headline small styled text", style = typography.headlineSmall, modifier = Modifier.testTag("headline"))
 }
 
-@Composable
+@Kompozable
 fun SurfaceSample() {
     Surface { Text("Text on Surface") }
 }
 
-@Composable
+@Kompozable
 fun ClickableSurfaceSample() {
     var count by remember { mutableStateOf(0) }
     Surface(onClick = { count++ }) { Text("Clickable Surface. Count: $count") }
 }
 
-@Composable
+@Kompozable
 fun SelectableSurfaceSample() {
     var selected by remember { mutableStateOf(false) }
     Surface(selected = selected, onClick = { selected = !selected }) {
@@ -81,7 +81,7 @@ fun SelectableSurfaceSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun ToggleableSurfaceSample() {
     var checked by remember { mutableStateOf(false) }
     Surface(

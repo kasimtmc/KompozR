@@ -5,7 +5,7 @@ package com.example.stickers
 
 data class Sticker(val label: String, val count: Int = 0)
 
-@Composable
+@Kompozable
 fun StickerRow(sticker: Sticker, prefix: String = "", suffix: String = "") {
     Text("$prefix${sticker.label}:${sticker.count}$suffix")
 }

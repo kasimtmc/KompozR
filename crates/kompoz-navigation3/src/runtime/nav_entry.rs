@@ -86,7 +86,7 @@ impl<T: NavEntryKey> NavEntry<T> {
 /// An entry of `key` showing `content` (Compose's `NavEntry(key, contentKey, metadata, content)`): its content key
 /// [`default_content_key`] unless given, its metadata none unless given.
 ///
-/// Kotlin: `NavEntry(key: T, contentKey: Any = defaultContentKey(key), metadata: Map<String, Any> = emptyMap(), content: @Composable (T) -> Unit)`
+/// Kotlin: `NavEntry(key: T, contentKey: Any = defaultContentKey(key), metadata: Map<String, Any> = emptyMap(), content: @Kompozable (T) -> Unit)`
 #[kompoz_runtime::named(type)]
 pub fn NavEntry<T: NavEntryKey>(
     key: T,
@@ -185,7 +185,7 @@ impl<T: NavEntryKey> NavEntryDecorator<T> {
 
 /// A decorator of these callbacks (Compose's `NavEntryDecorator(onPop, decorate)`): `on_pop` none unless given.
 ///
-/// Kotlin: `NavEntryDecorator(onPop: (key: Any) -> Unit = {}, decorate: @Composable (entry: NavEntry<T>) -> Unit)`
+/// Kotlin: `NavEntryDecorator(onPop: (key: Any) -> Unit = {}, decorate: @Kompozable (entry: NavEntry<T>) -> Unit)`
 #[kompoz_runtime::named(type)]
 pub fn NavEntryDecorator<T: NavEntryKey>(
     #[default(|_: SlotKey| {})] on_pop: impl Fn(SlotKey) + 'static,

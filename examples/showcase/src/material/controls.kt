@@ -1,6 +1,6 @@
 // Material screen: buttons, chips and selection controls.
 
-@Composable
+@Kompozable
 fun ButtonsSection() {
     val cs = MaterialTheme.colorScheme
     Section("Butonlar") {
@@ -90,7 +90,7 @@ fun ButtonsSection() {
     }
 }
 
-@Composable
+@Kompozable
 fun ChipsSection() {
     val cs = MaterialTheme.colorScheme
     val drinks = remember { mutableStateListOf("Kahve") }
@@ -127,7 +127,7 @@ fun ChipsSection() {
 }
 
 // One end of the price range: bold while that thumb is held.
-@Composable
+@Kompozable
 private fun RangeEnd(value: Float, source: MutableInteractionSource) {
     val pressed by source.collectIsPressedAsState()
     val dragged by source.collectIsDraggedAsState()
@@ -139,7 +139,7 @@ private fun RangeEnd(value: Float, source: MutableInteractionSource) {
 // The thumbs the slider section picks from. Material 3's bar is Compose's SliderDefaults.Thumb; the others are the
 // app's own: the classic circle (a halo while held), any shape and an icon in a circle (a little bigger while held),
 // and a pill with the value.
-@Composable
+@Kompozable
 fun CircleThumb(source: MutableInteractionSource) {
     val color = SliderDefaults.colors().thumbColor
     val pressed by source.collectIsPressedAsState()
@@ -151,14 +151,14 @@ fun CircleThumb(source: MutableInteractionSource) {
     })
 }
 
-@Composable
+@Kompozable
 fun ShapeThumb(source: MutableInteractionSource, shape: Shape, size: DpSize) {
     val pressed by source.collectIsPressedAsState()
     val grow by animateFloatAsState(if (pressed) 1.15f else 1f, animationSpec = tween(120))
     Box(modifier = Modifier.size(size).graphicsLayer { scaleX = grow; scaleY = grow }.background(SliderDefaults.colors().thumbColor, shape))
 }
 
-@Composable
+@Kompozable
 fun IconThumb(source: MutableInteractionSource, icon: ImageVector) {
     val pressed by source.collectIsPressedAsState()
     val grow by animateFloatAsState(if (pressed) 1.1f else 1f, animationSpec = tween(120))
@@ -168,7 +168,7 @@ fun IconThumb(source: MutableInteractionSource, icon: ImageVector) {
     }
 }
 
-@Composable
+@Kompozable
 fun ValueThumb(source: MutableInteractionSource, value: Float) {
     val pressed by source.collectIsPressedAsState()
     val grow by animateFloatAsState(if (pressed) 1.1f else 1f, animationSpec = tween(120))
@@ -180,7 +180,7 @@ fun ValueThumb(source: MutableInteractionSource, value: Float) {
 }
 
 // The thumb picked in the section (kind: the chip's index).
-@Composable
+@Kompozable
 fun PickedThumb(kind: Int, source: MutableInteractionSource, value: Float) {
     when (kind) {
         1 -> SliderDefaults.Thumb(interactionSource = source)
@@ -196,7 +196,7 @@ fun PickedThumb(kind: Int, source: MutableInteractionSource, value: Float) {
 
 // The classic thin track (4 dp, a dot for each step), the app's own beside Material 3's thick SliderDefaults.Track:
 // the active part from `from` to `to` (fractions of its length).
-@Composable
+@Kompozable
 fun ClassicTrack(from: Float, to: Float, steps: Int) {
     val cs = MaterialTheme.colorScheme
     Box(modifier = Modifier.fillMaxWidth().height(4.dp).drawBehind {
@@ -213,7 +213,7 @@ fun ClassicTrack(from: Float, to: Float, steps: Int) {
     })
 }
 
-@Composable
+@Kompozable
 fun SelectionControlsSection() {
     val cs = MaterialTheme.colorScheme
     var size by remember { mutableStateOf("Orta") }

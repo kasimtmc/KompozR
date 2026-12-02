@@ -59,7 +59,7 @@ use std::sync::Arc;
 /// width (0: not at all, 1: to twice its width), taking that from its neighbours (half from each for a middle one),
 /// no more than each neighbour's compression limit (its content padding's end by default) nor its width.
 ///
-/// Kotlin: `ButtonGroup(overflowIndicator: @Composable (ButtonGroupMenuState) -> Unit, modifier: Modifier = Modifier, expandedRatio: Float = ButtonGroupDefaults.ExpandedRatio, horizontalArrangement: Arrangement.Horizontal = ButtonGroupDefaults.HorizontalArrangement, verticalAlignment: Alignment.Vertical = Alignment.Top, content: ButtonGroupScope.() -> Unit)`
+/// Kotlin: `ButtonGroup(overflowIndicator: @Kompozable (ButtonGroupMenuState) -> Unit, modifier: Modifier = Modifier, expandedRatio: Float = ButtonGroupDefaults.ExpandedRatio, horizontalArrangement: Arrangement.Horizontal = ButtonGroupDefaults.HorizontalArrangement, verticalAlignment: Alignment.Vertical = Alignment.Top, content: ButtonGroupScope.() -> Unit)`
 #[kompozable]
 pub fn ButtonGroup(
     overflow_indicator: impl Fn(&ButtonGroupMenuState) + 'static,
@@ -786,7 +786,7 @@ impl ButtonGroupScope {
     ///
     /// Panics (Kotlin's IllegalArgumentException) for a weight neither greater than zero nor NaN.
     ///
-    /// Kotlin: `clickableItem(onClick: () -> Unit, label: String, icon: (@Composable () -> Unit)? = null, weight: Float = Float.NaN, enabled: Boolean = true)`
+    /// Kotlin: `clickableItem(onClick: () -> Unit, label: String, icon: (@Kompozable () -> Unit)? = null, weight: Float = Float.NaN, enabled: Boolean = true)`
     pub fn clickable_item(
         &self,
         on_click: impl Fn() + 'static,
@@ -812,7 +812,7 @@ impl ButtonGroupScope {
     ///
     /// Panics (Kotlin's IllegalArgumentException) for a weight neither greater than zero nor NaN.
     ///
-    /// Kotlin: `toggleableItem(checked: Boolean, label: String, onCheckedChange: (Boolean) -> Unit, icon: (@Composable () -> Unit)? = null, weight: Float = Float.NaN, enabled: Boolean = true)`
+    /// Kotlin: `toggleableItem(checked: Boolean, label: String, onCheckedChange: (Boolean) -> Unit, icon: (@Kompozable () -> Unit)? = null, weight: Float = Float.NaN, enabled: Boolean = true)`
     pub fn toggleable_item(
         &self,
         checked: bool,
@@ -837,7 +837,7 @@ impl ButtonGroupScope {
     /// Adds an item of one's own (Compose's `customItem`): `button_group_content` in the row, `menu_content` (given
     /// the menu's state) in the overflow menu.
     ///
-    /// Kotlin: `customItem(buttonGroupContent: @Composable () -> Unit, menuContent: @Composable (ButtonGroupMenuState) -> Unit)`
+    /// Kotlin: `customItem(buttonGroupContent: @Kompozable () -> Unit, menuContent: @Kompozable (ButtonGroupMenuState) -> Unit)`
     pub fn custom_item(
         &self,
         button_group_content: impl Fn() + 'static,

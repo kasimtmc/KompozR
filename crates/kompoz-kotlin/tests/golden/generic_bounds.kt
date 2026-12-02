@@ -6,7 +6,7 @@
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun <T> reflowAdaptStrategySample(): ThreePaneScaffoldNavigator<T> =
     rememberListDetailPaneScaffoldNavigator<T>(
         adaptStrategies =
@@ -24,7 +24,7 @@ fun <T> reflowAdaptStrategySample(): ThreePaneScaffoldNavigator<T> =
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun <T> levitateAsDialogSample(): ThreePaneScaffoldNavigator<T> {
     val coroutineScope = rememberCoroutineScope()
     val scaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())

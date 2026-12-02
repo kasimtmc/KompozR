@@ -6,19 +6,18 @@ Screen readers and other assistive technologies read the *semantics tree*: what 
 ```kotlin
 package guide.accessibility
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material.icons.core.Icons
+import plyg.kompozr.material.icons.core.Refresh
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
+import plyg.kompozr.ui.Role
+import plyg.kompozr.ui.heading
+import plyg.kompozr.ui.semantics
 
-@Composable
+@Kompozable
 fun WifiSettings() {
     var wifi by remember { mutableStateOf(true) }
     Column {

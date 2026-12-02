@@ -1,4 +1,4 @@
-@Composable
+@Kompozable
 fun Values(open: Boolean) {
     val scale by animateFloatAsState(if (open) 1.2f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "scale")
     val transition = updateTransition(targetState = open, label = "panel")
@@ -9,7 +9,7 @@ fun Values(open: Boolean) {
     Text("ölçek ${(scale * 10).roundToInt()} $count", modifier = Modifier.size(size))
 }
 
-@Composable
+@Kompozable
 fun Steps(step: MutableTransitionState<Int>, seekable: SeekableTransitionState<Int>) {
     val steps = rememberTransition(step, label = "adım")
     val x by steps.animateFloat(transitionSpec = { tween(160) }) { it * 10f }

@@ -16,7 +16,7 @@ mod kotlin {
 
     // (the test's side, in Kotlin too: a hundred contacts, the opened one's name handed out)
     kompoz! {
-        @Composable
+        @Kompozable
         fun ContactListCheck(onOpen: (String) -> Unit) {
             ContactList((0 until 100).map { Contact(it, "Contact $it") }) { onOpen(it.name) }
         }

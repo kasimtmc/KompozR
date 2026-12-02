@@ -350,7 +350,7 @@ fn supporting_pane_scaffold_sample_in_kotlin() {
 kompoz! {
     // The preferred size samples (the list pane's, its content tagged) and the drag handle sample, its own state, in a
     // scaffold: the file's extension composables called by their implicit receivers.
-    @Composable
+    @Kompozable
     fun PreferredSizes(proportion: Boolean) {
         val navigator = rememberListDetailPaneScaffoldNavigator<Int>()
         NavigableListDetailPaneScaffold(
@@ -420,7 +420,7 @@ kompoz! {
     // adaptive-layout 1.4 as a Compose user writes it: a supporting pane scaffold of the window's V2 directive, its
     // extra pane levitated as a bottom sheet resizable by its drag handle (rememberDragToResizeState, AnimatedPane's
     // dragToResizeHandle and shape), the main pane kept clear of the start by paneMargins.
-    @Composable
+    @Kompozable
     fun ResizableBottomSheetPane() {
         val dragToResizeState = rememberDragToResizeState(dockedEdge = DockedEdge.Bottom, minSize = 100.dp)
         val scaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
@@ -505,7 +505,7 @@ fn navigable_list_detail_pane_scaffold_sample_in_kotlin() {
 // differences from the C++'s said there), and NavigationSuiteScaffoldSamples from kt/navigation_suite.kt.
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun SuitedTypes(log: (String) -> Unit) {
         val phone = WindowSizeClass.compute(400f, 800f)
         log("${phone.windowWidthSizeClass} ${phone.windowHeightSizeClass}")
@@ -520,7 +520,7 @@ kompoz! {
         log("${currentWindowAdaptiveInfo().windowPosture.isTabletop}")
     }
 
-    @Composable
+    @Kompozable
     fun MovingItems(forced: NavigationSuiteType?, onPadding: (PaddingValues) -> Unit) {
         var tab by remember { mutableStateOf(0) }
         NavigationSuiteScaffold(
@@ -542,7 +542,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun OwnItemsAndAction(tab: Int, onTab: (Int) -> Unit, state: NavigationSuiteScaffoldState) {
         NavigationSuiteScaffold(
             navigationItems = {
@@ -558,7 +558,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun HidingScaffold() {
         var tab by remember { mutableStateOf(0) }
         val state = rememberNavigationSuiteScaffoldState()
@@ -574,7 +574,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun ItemsOfEachType(type: NavigationSuiteType, onClick: () -> Unit) {
         NavigationSuite(type, Modifier.testTag("suite"), verticalArrangement = Arrangement.Bottom,
                         primaryActionContent = { Box(Modifier.size(40.dp).testTag("başlık")) }) {
@@ -584,10 +584,10 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun ScaffoldBody(which: Int) {
-        val body = @Composable { Box(Modifier.size(60.dp, 40.dp).testTag("icerik")) }
-        val bar = @Composable { Box(Modifier.size(80.dp, 80.dp)) }
+        val body = @Kompozable { Box(Modifier.size(60.dp, 40.dp).testTag("icerik")) }
+        val bar = @Kompozable { Box(Modifier.size(80.dp, 80.dp)) }
         when (which) {
             2 -> NavigationSuiteScaffoldLayout(navigationSuite = bar, navigationSuiteType = NavigationSuiteType.NavigationBar, content = body)
             3 -> NavigationSuiteScaffoldLayout(navigationSuite = bar, navigationSuiteType = NavigationSuiteType.NavigationRail, content = body)

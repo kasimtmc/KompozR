@@ -116,12 +116,12 @@ fn protected_inline_expect_external() {
 
 kompoz! {
     class Holder<T>(val value: T) {
-        @Composable
+        @Kompozable
         fun Show(prefix: String) {
             Text("$prefix $value")
         }
 
-        @Composable
+        @Kompozable
         fun <R> ShowMapped(f: (T) -> R) {
             val r: R = f(value)
             Text("eşlenen $r")
@@ -131,18 +131,18 @@ kompoz! {
     interface Screen {
         val title: String
 
-        @Composable
+        @Kompozable
         fun Content()
 
         // (a body of the interface's: its object Kotlin's virtual call has)
-        @Composable
+        @Kompozable
         fun Header(suffix: String) {
             Text("$title$suffix")
         }
     }
 
     class Home(override val title: String) : Screen {
-        @Composable
+        @Kompozable
         override fun Content() {
             Header("!")
             Text("ev içeriği")
@@ -152,24 +152,24 @@ kompoz! {
     class About : Screen {
         override val title = "hakkında"
 
-        @Composable
+        @Kompozable
         override fun Content() {
             Header("?")
         }
 
-        @Composable
+        @Kompozable
         override fun Header(suffix: String) {
             Text("başlık $title$suffix")
         }
     }
 
     open class Card(val label: String) {
-        @Composable
+        @Kompozable
         open fun Body() {
             Text("kart $label")
         }
 
-        @Composable
+        @Kompozable
         fun Framed() {
             Row {
                 Text("[")
@@ -180,13 +180,13 @@ kompoz! {
     }
 
     class RedCard(label: String) : Card(label) {
-        @Composable
+        @Kompozable
         override fun Body() {
             Text("kırmızı $label")
         }
     }
 
-    @Composable
+    @Kompozable
     fun Screens() {
         val screens: List<Screen> = listOf(Home("ana"), About())
         val cards: List<Card> = listOf(Card("düz"), RedCard("kırmızı kart"))

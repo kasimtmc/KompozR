@@ -5,6 +5,7 @@
 
 use crate::doc::{Doc, ModuleDecl};
 use crate::json::Json;
+use crate::names::{self, Imports};
 use crate::tokens::{self, Names, SemanticToken};
 use kompoz_kotlin::analysis::{Analysis, DeclKind, Declaration, LocalDecl, LocalKind, Target};
 use kompoz_kotlin::index::{self, Item, Kind};
@@ -99,11 +100,11 @@ pub fn item_signature(i: &Item) -> String {
             .collect::<Vec<_>>()
             .join(", ")
     };
-    let composable = if i.has(index::flags::KOMPOZABLE) { "@Composable " } else { "" };
+    let kompozable = if i.has(index::flags::KOMPOZABLE) { "@Kompozable " } else { "" };
     let suspend = if i.has(index::flags::SUSPEND) { "suspend " } else { "" };
     match i.kind {
         Kind::Function | Kind::Method | Kind::Overload => {
-            format!("{composable}{suspend}fun {owner}{}({}){ret}", i.kotlin, params())
+            format!("{kompozable}{suspend}fun {owner}{}({}){ret}", i.kotlin, params())
         }
         Kind::FunInterface => format!("fun interface {}", i.kotlin),
         Kind::Property => format!("val {owner}{}{ret}", i.kotlin),
@@ -114,6 +115,12 @@ pub fn item_signature(i: &Item) -> String {
             format!("{owner}{}{args}{ret}", i.kotlin)
         }
     }
+}
+
+/// An API item's import as a hover's line (`import plyg.kompozr.material3.Text`), or nothing (a member, Kotlin's
+/// own name).
+fn import_line(i: &Item) -> String {
+    names::import_of(i).or_else(|| names::member_import_of(i)).map(|p| format!("\n\n`import {p}`")).unwrap_or_default()
 }
 
 /// Where an API item is in Rust: `kompoz_foundation::layout::padding::Modifier::padding`.
@@ -187,7 +194,7 @@ pub fn hover(doc: &Doc, offset: usize) -> Option<Json> {
             Target::Api { kotlin, rust, krate, module, owner } => {
                 let path = item_path(krate, module, owner, rust);
                 match api_item(kotlin, rust, krate, module, owner) {
-                    Some(i) => format!("{}\n\nRust: `{path}`", fenced(&item_signature(i))),
+                    Some(i) => format!("{}{}\n\nRust: `{path}`", fenced(&item_signature(i)), import_line(i)),
                     None => format!("{}\n\nRust: `{path}`", fenced(kotlin)),
                 }
             }
@@ -482,6 +489,67 @@ fn find_symbol<'a>(roots: &'a mut [(String, Json)], kotlin: &str) -> Option<&'a 
     Some(at)
 }
 
+// ---- Code actions ----------------------------------------------------------------------------------------------
+
+/// The quick fixes of the generator's errors that name what to write instead (Compose's names, `@Composable`,
+/// `import androidx.…`, whose messages say `` use `@Kompozable` ``: [`names::suggestions`]) in an LSP range of the
+/// document: one for each suggestion; one fixing every such error of the file when there are several; the file's
+/// as `source.fixAll` when `only` asks for it (an editor's fixes on save). `only`: LSP's `context.only`, the kinds
+/// wanted (none: all).
+pub fn code_actions(doc: &Doc, range: &Json, only: &[String]) -> Json {
+    let wanted = |kind: &str| only.is_empty() || only.iter().any(|o| kind == o || kind.starts_with(&format!("{o}.")));
+    let offset = |p: &Json| doc.lines.offset_of(&doc.text, p);
+    let (from, to) = (offset(&range["start"]), offset(&range["end"]));
+    let edit = |edits: Vec<Json>| Json::object([("changes", Json::object([(doc.uri.as_str(), Json::Array(edits))]))]);
+    let mut actions = Vec::new();
+    // (every fixable error of the file: its edit, of its one suggestion when it has one)
+    let mut whole: Vec<(Json, Json)> = Vec::new();
+    let mut here = 0;
+    for d in doc.kotlin_diagnostics() {
+        let suggested = names::suggestions(d["message"].str());
+        if suggested.is_empty() {
+            continue;
+        }
+        let (a, b) = (offset(&d["range"]["start"]), offset(&d["range"]["end"]));
+        let written = doc.text.get(a..b).unwrap_or("");
+        let text_edit =
+            |s: &str| Json::object([("range", d["range"].clone()), ("newText", names::replacement(written, s).into())]);
+        if suggested.len() == 1 {
+            whole.push((d.clone(), text_edit(&suggested[0])));
+        }
+        if !(a <= to && from <= b) || !wanted("quickfix") {
+            continue;
+        }
+        here += 1;
+        for s in &suggested {
+            actions.push(Json::object([
+                ("title", format!("Use `{s}`").into()),
+                ("kind", "quickfix".into()),
+                ("diagnostics", Json::Array(vec![d.clone()])),
+                ("isPreferred", (suggested.len() == 1).into()),
+                ("edit", edit(vec![text_edit(s)])),
+            ]));
+        }
+    }
+    let all = |kind: &str| {
+        let mut seen = std::collections::HashSet::new();
+        let fixes: Vec<&(Json, Json)> = whole.iter().filter(|(_, e)| seen.insert(e["range"].dump())).collect();
+        Json::object([
+            ("title", "Use KompozR's names throughout the file".into()),
+            ("kind", kind.into()),
+            ("diagnostics", Json::Array(fixes.iter().map(|(d, _)| d.clone()).collect())),
+            ("edit", edit(fixes.iter().map(|(_, e)| e.clone()).collect())),
+        ])
+    };
+    if here > 0 && whole.len() > 1 {
+        actions.push(all("quickfix"));
+    }
+    if !whole.is_empty() && !only.is_empty() && wanted("source.fixAll.kompoz") {
+        actions.push(all("source.fixAll.kompoz"));
+    }
+    Json::Array(actions)
+}
+
 // ---- Completion ------------------------------------------------------------------------------------------------
 
 /// LSP's completion item kinds.
@@ -516,7 +584,8 @@ fn decl_item_kind(k: DeclKind, member: bool) -> i64 {
     }
 }
 
-fn api_item_kind(i: &Item) -> i64 {
+/// An API item's LSP completion item kind.
+pub fn api_item_kind(i: &Item) -> i64 {
     match i.kind {
         Kind::Function | Kind::Overload => item_kind::FUNCTION,
         Kind::Method => item_kind::METHOD,
@@ -588,13 +657,14 @@ impl Items {
         label.to_lowercase().starts_with(&self.prefix.to_lowercase())
     }
 
-    fn add(&mut self, label: &str, kind: i64, detail: &str, doc: Option<String>, sort: &str) {
+    /// Adds an item (unless it doesn't match, is there already, or the list is full): it, for more of its fields.
+    fn add(&mut self, label: &str, kind: i64, detail: &str, doc: Option<String>, sort: &str) -> Option<&mut Json> {
         if label.is_empty() || !self.matches(label) || !self.seen.insert(format!("{label}\u{0}{detail}")) {
-            return;
+            return None;
         }
         if self.list.len() >= MOST {
             self.incomplete = true;
-            return;
+            return None;
         }
         let mut item = Json::object([
             ("label", label.into()),
@@ -607,6 +677,62 @@ impl Items {
             item.set("documentation", Json::object([("kind", "markdown".into()), ("value", d.into())]));
         }
         self.list.push(item);
+        self.list.last_mut()
+    }
+}
+
+/// The imports a completion adds: in a `.kt` file, or a `kompoz!` block that imports already (a block's names need
+/// no import, it is the crate's Rust: one is added only where the block's author writes them).
+struct Importer<'a> {
+    doc: &'a Doc,
+    region: usize,
+    header: Imports,
+}
+
+impl Importer<'_> {
+    fn new(doc: &Doc, region: usize) -> Importer<'_> {
+        Importer { doc, region, header: Imports::read(doc.kotlin(region)) }
+    }
+
+    /// The edits importing `paths` (`plyg.kompozr.material3.Text`), those not in scope already: LSP `TextEdit`s.
+    fn edits(&self, paths: &[String]) -> Vec<Json> {
+        let text = self.doc.kotlin(self.region);
+        let at_start = self.doc.lang == crate::doc::Lang::Kotlin;
+        let mut needed: Vec<&str> = paths
+            .iter()
+            .map(String::as_str)
+            .filter(|p| p.rsplit_once('.').is_some_and(|(package, name)| !self.header.has(package, name)))
+            .collect();
+        needed.sort_unstable();
+        needed.dedup();
+        // (no imports yet: the lines together, one block after the package or at the start)
+        let groups: Vec<String> = if self.header.list.is_empty() && !needed.is_empty() {
+            vec![needed.join("\nimport ")]
+        } else {
+            needed.iter().map(|p| p.to_string()).collect()
+        };
+        let pos = |offset| kompoz_kotlin::Pos { offset, line: 0, column: 0 };
+        groups
+            .iter()
+            .filter_map(|path| self.header.insertion(text, path, at_start))
+            .map(|(at, insert)| {
+                let range = self.doc.range(self.region, Loc::new(pos(at), pos(at)));
+                Json::object([("range", range), ("newText", insert.into())])
+            })
+            .collect()
+    }
+
+    /// `item` with the edits importing `paths`, and them named in its documentation.
+    fn add_to(&self, item: &mut Json, paths: &[String]) {
+        let edits = self.edits(paths);
+        if edits.is_empty() {
+            return;
+        }
+        let said: Vec<String> = paths.iter().map(|p| format!("`import {p}`")).collect();
+        let doc = item["documentation"]["value"].str().to_string();
+        let doc = if doc.is_empty() { said.join("\n") } else { format!("{}\n\n{doc}", said.join("\n")) };
+        item.set("documentation", Json::object([("kind", "markdown".into()), ("value", doc.into())]));
+        item.set("additionalTextEdits", Json::Array(edits));
     }
 }
 
@@ -688,21 +814,96 @@ fn kt_traits(base: &str) -> &'static [&'static str] {
     }
 }
 
-/// The completion list at a document offset in the Kotlin.
-pub fn completion(doc: &Doc, offset: usize, table: Option<Arc<ModuleTable>>) -> Json {
+/// The completion list at a document offset in the Kotlin (`snippets`: the editor takes snippets, LSP's
+/// `snippetSupport`).
+pub fn completion(doc: &Doc, offset: usize, table: Option<Arc<ModuleTable>>, snippets: bool) -> Json {
     let empty = Json::object([("isIncomplete", false.into()), ("items", Json::Array(Vec::new()))]);
     let Some((region, k)) = doc.region_at(offset) else { return empty };
     let text = doc.kotlin(region);
     let s = spot(text, k);
+    let mut items = Items { list: Vec::new(), seen: Default::default(), prefix: s.prefix.clone(), incomplete: false };
+    // (an import line's path: KompozR's packages, then a package's names)
+    if let Some(list) = names::import_completion(text, k) {
+        for i in list {
+            items.add(&i.label, i.kind, &i.detail, None, "0");
+        }
+        return Json::object([("isIncomplete", items.incomplete.into()), ("items", Json::Array(items.list))]);
+    }
+    let importer = Importer::new(doc, region);
+    // (after `@`: the annotations)
+    if s.receiver_end.is_none() && text[..s.start].ends_with('@') {
+        annotations(doc, &importer, &mut items);
+        return Json::object([("isIncomplete", items.incomplete.into()), ("items", Json::Array(items.list))]);
+    }
     let a = settled(doc, region, &s, k, table.clone());
     let current = doc.translated.get(region).map(|t| &t.analysis);
-    let mut items = Items { list: Vec::new(), seen: Default::default(), prefix: s.prefix.clone(), incomplete: false };
-    let kinds = declaration_kinds(doc);
     match s.receiver_end {
-        Some(end) => members(doc, &a, current, text, end, &kinds, &mut items),
-        None => names(doc, &a, current, s.start, table.as_deref(), &mut items),
+        Some(end) => members(doc, &a, current, text, end, &importer, &mut items),
+        None => {
+            if snippets {
+                snippet_items(&importer, &mut items);
+            }
+            names(doc, &a, current, s.start, table.as_deref(), &importer, &mut items)
+        }
     }
     Json::object([("isIncomplete", items.incomplete.into()), ("items", Json::Array(items.list))])
+}
+
+/// The annotations after `@`: KompozR's and Kotlin's the generator reads ([`names::ANNOTATIONS`]), with their
+/// imports, and the annotation classes the Kotlin declares.
+fn annotations(doc: &Doc, importer: &Importer, items: &mut Items) {
+    for a in names::ANNOTATIONS {
+        let detail = format!("annotation class {}", a.name);
+        let Some(item) = items.add(a.name, item_kind::CLASS, &detail, Some(a.doc.to_string()), "0") else { continue };
+        if let Some(p) = a.package {
+            importer.add_to(item, &[format!("{p}.{}", a.name)]);
+        }
+    }
+    for t in &doc.translated {
+        for d in &t.declarations {
+            if d.detail.contains("annotation class") && !d.kotlin.contains('.') {
+                items.add(&d.kotlin, item_kind::CLASS, &d.detail, None, "1");
+            }
+        }
+    }
+}
+
+/// Snippets of KompozR's Kotlin: a Kompozable function, a preview of one; their annotations imported.
+const SNIPPETS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "kompozable",
+        "@Kompozable fun …",
+        "@Kompozable\nfun ${1:Name}(${2}) {\n\t$0\n}",
+        &["plyg.kompozr.runtime.Kompozable"],
+    ),
+    (
+        "preview",
+        "@Preview @Kompozable fun …Preview()",
+        "@Preview\n@Kompozable\nfun ${1:Name}Preview() {\n\t$0\n}",
+        &["plyg.kompozr.preview.Preview", "plyg.kompozr.runtime.Kompozable"],
+    ),
+    (
+        "state",
+        "var … by remember { mutableStateOf(…) }",
+        "var ${1:name} by remember { mutableStateOf(${2:0}) }",
+        &[
+            "plyg.kompozr.runtime.getValue",
+            "plyg.kompozr.runtime.mutableStateOf",
+            "plyg.kompozr.runtime.remember",
+            "plyg.kompozr.runtime.setValue",
+        ],
+    ),
+];
+
+fn snippet_items(importer: &Importer, items: &mut Items) {
+    const SNIPPET: i64 = 15;
+    for (label, detail, body, imports) in SNIPPETS {
+        let Some(item) = items.add(label, SNIPPET, detail, None, "0") else { continue };
+        item.set("insertText", *body);
+        item.set("insertTextFormat", 2);
+        let paths: Vec<String> = imports.iter().map(|p| p.to_string()).collect();
+        importer.add_to(item, &paths);
+    }
 }
 
 /// The receiver's type at its end: the widest expression ending there the generator typed, else what the name just
@@ -738,11 +939,12 @@ fn members(
     current: Option<&Analysis>,
     text: &str,
     end: usize,
-    kinds: &HashMap<String, DeclKind>,
+    importer: &Importer,
     items: &mut Items,
 ) {
     let Some(ty) = receiver_type(a, current, text, end) else { return };
     let base = type_base(&ty).to_string();
+    let kinds = declaration_kinds(doc);
     // (the crate's own: a class's members, an object's, an enum's entries)
     let prefix = format!("{base}.");
     let mut own: Vec<(&Declaration, Option<&Path>)> = Vec::new();
@@ -771,7 +973,11 @@ fn members(
         }
         let label = i.kotlin.rsplit('.').next().unwrap_or(i.kotlin);
         let path = item_path(i.krate, i.module, i.owner, i.rust);
-        items.add(label, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), "1");
+        let item = items.add(label, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), "1");
+        // (an extension, imported as Kotlin imports one: `Modifier.padding`'s `padding`)
+        if let (Some(item), Some(import)) = (item, names::member_import_of(i)) {
+            importer.add_to(item, &[import]);
+        }
     }
 }
 
@@ -781,6 +987,7 @@ fn names(
     current: Option<&Analysis>,
     at: usize,
     table: Option<&ModuleTable>,
+    importer: &Importer,
     items: &mut Items,
 ) {
     // (the locals that can be named here, innermost first)
@@ -851,7 +1058,10 @@ fn names(
             continue;
         }
         let path = item_path(i.krate, i.module, i.owner, i.rust);
-        items.add(i.kotlin, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), "3");
+        let item = items.add(i.kotlin, api_item_kind(i), &item_signature(i), Some(format!("Rust: `{path}`")), "3");
+        if let (Some(item), Some(import)) = (item, names::import_of(i)) {
+            importer.add_to(item, &[import]);
+        }
     }
     for k in KEYWORDS {
         items.add(k, item_kind::KEYWORD, "", None, "4");
@@ -872,6 +1082,67 @@ mod tests {
         assert_eq!((s.start, s.prefix.as_str(), s.receiver_end), (4, "Te", None));
         assert_eq!(spot("1..", 3).receiver_end, None);
         assert_eq!(type_base("List<Note>?"), "List");
+    }
+
+    #[test]
+    fn snippets_import_what_kompozr_has() {
+        for (label, _, _, imports) in SNIPPETS {
+            for p in *imports {
+                let (package, name) = p.rsplit_once('.').unwrap();
+                let api = index::lookup(name).iter().any(|i| {
+                    names::import_of(i).as_deref() == Some(p) || names::member_import_of(i).as_deref() == Some(p)
+                });
+                let annotation = names::ANNOTATIONS.iter().any(|a| a.name == name && a.package == Some(package));
+                assert!(api || annotation, "{label}: {p}");
+            }
+        }
+    }
+
+    /// The quick fixes of the generator's errors in the form its messages have (KN's: `… use `X``).
+    #[test]
+    fn quick_fixes_of_the_generators_suggestions() {
+        let text = "import androidx.compose.runtime.Composable\n\n@Composable\nfun A() {}\n";
+        let mut doc = Doc::new("file:///w/src/a.kt", text.to_string(), 1);
+        doc.manifest = Some(std::path::PathBuf::from("/w"));
+        let at = |offset| kompoz_kotlin::Pos { offset, line: 0, column: 0 };
+        let loc = |needle: &str, skip: usize| {
+            let a = text.find(needle).unwrap() + skip;
+            Loc::new(at(a), at(text.find(needle).unwrap() + needle.len()))
+        };
+        let error = kompoz_kotlin::Diagnostic::error;
+        doc.translated = vec![crate::doc::Translated {
+            diagnostics: vec![
+                error(
+                    loc("import androidx.compose.runtime.Composable", 0),
+                    "`import androidx.compose.runtime.Composable` is Compose's package: use \
+                     `import plyg.kompozr.runtime.Kompozable`",
+                ),
+                error(loc("@Composable", 1), "`@Composable` is Compose's name: use `@Kompozable`"),
+                error(loc("fun A", 0), "something else"),
+            ],
+            ..Default::default()
+        }];
+        let line = |n: i64| {
+            Json::object([
+                ("start", Json::object([("line", n.into()), ("character", 0.into())])),
+                ("end", Json::object([("line", n.into()), ("character", 1.into())])),
+            ])
+        };
+        let texts = |a: &Json| -> Vec<String> {
+            a["edit"]["changes"]["file:///w/src/a.kt"].array().iter().map(|e| e["newText"].str().to_string()).collect()
+        };
+        let r = code_actions(&doc, &line(2), &[]);
+        assert_eq!(r[0]["title"].str(), "Use `@Kompozable`");
+        assert_eq!(texts(&r[0]), ["Kompozable"]);
+        assert_eq!(r[1]["title"].str(), "Use KompozR's names throughout the file");
+        assert_eq!(texts(&r[1]), ["import plyg.kompozr.runtime.Kompozable", "Kompozable"]);
+        let r = code_actions(&doc, &line(0), &["quickfix".to_string()]);
+        assert_eq!(texts(&r[0]), ["import plyg.kompozr.runtime.Kompozable"]);
+        let r = code_actions(&doc, &line(3), &[]);
+        assert!(r.array().is_empty(), "no suggestion: no fix");
+        let r = code_actions(&doc, &line(3), &["source.fixAll".to_string()]);
+        assert_eq!((r.array().len(), r[0]["kind"].str()), (1, "source.fixAll.kompoz"));
+        assert_eq!(texts(&r[0]).len(), 2);
     }
 
     #[test]

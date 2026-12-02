@@ -5,15 +5,13 @@
 // MutableTransform and a MutableContentTransform, the content's transition of EnterExitStates.
 package com.example.animated
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.unit.*
+import plyg.kompozr.animation.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun EveryTransition(shown: Boolean) {
     Column {
         AnimatedVisibility(
@@ -45,7 +43,7 @@ fun EveryTransition(shown: Boolean) {
     }
 }
 
-@Composable
+@Kompozable
 fun OfATransition(step: Int) {
     val transition = updateTransition(step, label = "adım")
     Column {
@@ -59,7 +57,7 @@ fun OfATransition(step: Int) {
     }
 }
 
-@Composable
+@Kompozable
 fun Sliding(state: SeekableTransitionState<Int>) {
     val transition = rememberTransition(state, label = "sayfa")
     transition.AnimatedContent(
@@ -78,7 +76,7 @@ fun Sliding(state: SeekableTransitionState<Int>) {
     }
 }
 
-@Composable
+@Kompozable
 fun Deferred(visible: DeferredTransitionState<Boolean>, page: DeferredTransitionState<Int>, drag: Int) {
     val shown = rememberTransition(visible)
     val transform = remember { MutableTransform() }
@@ -102,12 +100,12 @@ fun Deferred(visible: DeferredTransitionState<Boolean>, page: DeferredTransition
     }
 }
 
-@Composable
+@Kompozable
 fun Pane(scope: AnimatedVisibilityScope, page: Int) {
     Box(modifier = with(scope) { Modifier.animateEnterExit(enter = slideInHorizontally { it }) }.size(100.dp, 40.dp).testTag("bölme $page"))
 }
 
-@Composable
+@Kompozable
 fun Panes(page: Int) {
     // (this@AnimatedContent: the content's scope, an AnimatedVisibilityScope, given on; one key for each pair of pages)
     AnimatedContent(targetState = page, contentKey = { it / 2 }) { p ->

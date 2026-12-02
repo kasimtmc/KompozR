@@ -154,12 +154,12 @@ mod on_platform {
         // The history: two files, back, forward.
         kompoz_runtime::named_args!(navigator.load_html_file(
             dir.join("a.html").to_string_lossy().into_owned(),
-            read_type = WebViewFileReadType::COMPOSE_RESOURCE_FILES
+            read_type = WebViewFileReadType::KOMPOZ_RESOURCE_FILES
         ));
         let a = until(30, || title() == "A").await;
         kompoz_runtime::named_args!(navigator.load_html_file(
             dir.join("b.html").to_string_lossy().into_owned(),
-            read_type = WebViewFileReadType::COMPOSE_RESOURCE_FILES
+            read_type = WebViewFileReadType::KOMPOZ_RESOURCE_FILES
         ));
         let b = until(30, || title() == "B").await;
         let n = navigator.clone();
@@ -698,7 +698,7 @@ mod on_platform {
             for (name, title) in [("a.html", "A"), ("b.html", "B")] {
                 kompoz_runtime::named_args!(h.navigator.load_html_file(
                     dir.join(name).to_string_lossy().into_owned(),
-                    read_type = WebViewFileReadType::COMPOSE_RESOURCE_FILES
+                    read_type = WebViewFileReadType::KOMPOZ_RESOURCE_FILES
                 ));
                 let got = title_becomes(&h.navigator, title).await;
                 check!(format!("macos page {title}"), got.as_deref() == Some(title), format!("{got:?}"));

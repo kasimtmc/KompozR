@@ -54,7 +54,7 @@ class KompozRPreviewModel {
             source == null -> "Save the file to draw its previews (#[preview], @Preview)."
             source.rendering -> "Drawing…"
             source.error != null -> source.error
-            source.previews.isEmpty() -> "No previews in this file (#[preview] on a composable, Kotlin's @Preview)."
+            source.previews.isEmpty() -> "No previews in this file (#[preview] on a #[kompozable] function, Kotlin's @Preview on a @Kompozable one)."
             else -> null
         }
     }

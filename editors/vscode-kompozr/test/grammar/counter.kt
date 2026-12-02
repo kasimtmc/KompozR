@@ -1,9 +1,18 @@
 // SYNTAX TEST "source.kotlin.kompozr" "A .kt file read by kompoz_file!: KompozR's Kotlin"
 package com.example.counter
 // <------- storage.type.kotlin
+//      ^^^^^^^^^^^^^^^^^^^^ entity.name.namespace.kotlin
 
-import androidx.compose.runtime.*
+import plyg.kompozr.runtime.*
 // <------ storage.type.kotlin
+//     ^^^^^^^^^^^^^^^^^^^^ entity.name.namespace.kotlin
+//                         ^ punctuation.separator.dot.kotlin
+//                          ^ keyword.operator.wildcard.kotlin
+import plyg.kompozr.material3.Text
+//     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ entity.name.namespace.kotlin
+import plyg.kompozr.graphics.Color as KColor
+//                                 ^^ keyword.operator.type.kotlin
+//                                    ^^^^^^ entity.name.type.alias.kotlin
 
 /** The button's color. */
 // <--- comment.block.kotlin
@@ -13,8 +22,9 @@ val Accent = Color(0xff3f51b5)
 //           ^^^^^ entity.name.function.call.kotlin
 //                 ^^^^^^^^^^ constant.numeric.hex.kotlin
 
-@Composable
+@Kompozable
 // <- storage.type.annotation.kotlin punctuation.definition.annotation.kotlin
+// ^^^^^^^^^ storage.type.annotation.kotlin
 fun Counter(label: String = "Count: }", step: Int = 1) {
 // <--- storage.type.function.kotlin
 //  ^^^^^^^ entity.name.function.kotlin

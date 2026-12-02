@@ -1,14 +1,14 @@
 package guide.platform
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import kotlinx.coroutines.launch
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.ClipEntry
+import plyg.kompozr.ui.LocalClipboard
 
 // The system's clipboard: its reads and writes suspend, so they run in a coroutine.
-@Composable
+@Kompozable
 fun ShareCode(code: String) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()

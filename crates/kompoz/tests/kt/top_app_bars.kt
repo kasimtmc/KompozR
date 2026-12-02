@@ -1,7 +1,7 @@
 // Material's top app bars as Compose's samples write them: material3 1.6.0-alpha01's AppBarSamples.kt top-bar samples,
 // as written (their @Sampled/@Preview annotations and KDoc left out).
 
-@Composable
+@Kompozable
 fun SimpleTopAppBar() {
     Scaffold(
         topBar = {
@@ -86,7 +86,7 @@ fun SimpleTopAppBar() {
     )
 }
 
-@Composable
+@Kompozable
 @Suppress("DEPRECATION") // Move to currentWindowAdaptiveInfoV2 when dependency is updated
 fun SimpleTopAppBarWithAdaptiveActions() {
     val sizeClass = currentWindowAdaptiveInfo().windowSizeClass
@@ -207,7 +207,7 @@ fun SimpleTopAppBarWithAdaptiveActions() {
     )
 }
 
-@Composable
+@Kompozable
 fun SimpleTopAppBarWithSubtitle() {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -296,7 +296,7 @@ fun SimpleTopAppBarWithSubtitle() {
     )
 }
 
-@Composable
+@Kompozable
 fun SimpleCenterAlignedTopAppBar() {
     Scaffold(
         topBar = {
@@ -381,7 +381,7 @@ fun SimpleCenterAlignedTopAppBar() {
     )
 }
 
-@Composable
+@Kompozable
 fun SimpleTopAppBarWithSubtitleAndCenterAligned() {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -471,7 +471,7 @@ fun SimpleTopAppBarWithSubtitleAndCenterAligned() {
     )
 }
 
-@Composable
+@Kompozable
 fun PinnedTopAppBar() {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -583,7 +583,7 @@ fun PinnedTopAppBar() {
     )
 }
 
-@Composable
+@Kompozable
 fun PinnedTopAppBarWithPreScrolledLazyColumn() {
     val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = 30)
     // Pass the state to ensure the top app bar color updates correctly when content is reversed or
@@ -643,7 +643,7 @@ fun PinnedTopAppBarWithPreScrolledLazyColumn() {
     )
 }
 
-@Composable
+@Kompozable
 fun PinnedTopAppBarWithReversedLazyGrid() {
     val lazyGridState = rememberLazyGridState()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(scrollableState = lazyGridState)
@@ -704,7 +704,7 @@ fun PinnedTopAppBarWithReversedLazyGrid() {
     )
 }
 
-@Composable
+@Kompozable
 fun EnterAlwaysTopAppBar() {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
@@ -791,7 +791,7 @@ fun EnterAlwaysTopAppBar() {
     )
 }
 
-@Composable
+@Kompozable
 fun EnterAlwaysTopAppBarWithReverseScrolling() {
     val scrollState = rememberScrollState()
     val scrollBehavior =
@@ -851,7 +851,7 @@ fun EnterAlwaysTopAppBarWithReverseScrolling() {
     )
 }
 
-@Composable
+@Kompozable
 fun ExitUntilCollapsedMediumTopAppBar() {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
@@ -939,7 +939,7 @@ fun ExitUntilCollapsedMediumTopAppBar() {
     )
 }
 
-@Composable
+@Kompozable
 fun ExitUntilCollapsedMediumFlexibleTopAppBar() {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
@@ -1028,7 +1028,7 @@ fun ExitUntilCollapsedMediumFlexibleTopAppBar() {
     )
 }
 
-@Composable
+@Kompozable
 fun MediumFlexibleTopAppBarWithSubtitleAndCenterAligned() {
     Scaffold(
         topBar = {
@@ -1071,7 +1071,7 @@ fun MediumFlexibleTopAppBarWithSubtitleAndCenterAligned() {
     )
 }
 
-@Composable
+@Kompozable
 fun ExitUntilCollapsedLargeTopAppBar() {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
@@ -1157,7 +1157,7 @@ fun ExitUntilCollapsedLargeTopAppBar() {
     )
 }
 
-@Composable
+@Kompozable
 fun ExitUntilCollapsedLargeFlexibleTopAppBar() {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
@@ -1244,7 +1244,7 @@ fun ExitUntilCollapsedLargeFlexibleTopAppBar() {
     )
 }
 
-@Composable
+@Kompozable
 fun LargeFlexibleTopAppBarWithSubtitleAndCenterAligned() {
     Scaffold(
         topBar = {
@@ -1285,7 +1285,7 @@ fun LargeFlexibleTopAppBarWithSubtitleAndCenterAligned() {
     )
 }
 
-@Composable
+@Kompozable
 fun CustomTwoRowsTopAppBar() {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(

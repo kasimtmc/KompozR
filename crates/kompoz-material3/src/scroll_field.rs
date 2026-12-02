@@ -118,7 +118,7 @@ pub fn remember_scroll_field_state(item_count: i32, #[default(0)] index: i32) ->
 /// and a slider of the pages, its value said by `field_accessibility_description` of the target option (by default
 /// the option written in the locale's digits); `interaction_source` takes its focus.
 ///
-/// Kotlin: `ScrollField(state: ScrollFieldState, contentDescription: String?, modifier: Modifier = Modifier, enabled: Boolean = true, colors: ScrollFieldColors = ScrollFieldDefaults.colors(), fieldAccessibilityDescription: (index: Int) -> String = { index -> index.toLocalString() }, interactionSource: MutableInteractionSource? = null, field: @Composable (index: Int, selected: Boolean, enabled: Boolean) -> Unit = { … })`
+/// Kotlin: `ScrollField(state: ScrollFieldState, contentDescription: String?, modifier: Modifier = Modifier, enabled: Boolean = true, colors: ScrollFieldColors = ScrollFieldDefaults.colors(), fieldAccessibilityDescription: (index: Int) -> String = { index -> index.toLocalString() }, interactionSource: MutableInteractionSource? = null, field: @Kompozable (index: Int, selected: Boolean, enabled: Boolean) -> Unit = { … })`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn ScrollField(

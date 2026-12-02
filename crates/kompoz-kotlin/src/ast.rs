@@ -87,13 +87,14 @@ pub struct Annotation {
 }
 
 impl Annotation {
-    /// `@Kompozable`, or `@Composable` (pasted Compose code: an alias).
+    /// `@Kompozable`. (Compose's `@Composable` is an error naming it, [`crate::names`]; the function is still read as
+    /// a composable, so that one mistake doesn't bring more.)
     pub fn is_kompozable(&self) -> bool {
         matches!(self.name.last().name.as_str(), "Kompozable" | "Composable")
     }
 }
 
-/// Whether one of the annotations is `@Kompozable` (or `@Composable`).
+/// Whether one of the annotations is `@Kompozable`.
 pub fn has_kompozable(annotations: &[Annotation]) -> bool {
     annotations.iter().any(Annotation::is_kompozable)
 }
@@ -1115,8 +1116,8 @@ mod tests {
             args: None,
             loc: Loc::default(),
         };
-        assert!(has_kompozable(&[a(&["Preview"]), a(&["Composable"])]));
-        assert!(has_kompozable(&[a(&["androidx", "compose", "runtime", "Composable"])]));
+        assert!(has_kompozable(&[a(&["Preview"]), a(&["Kompozable"])]));
+        assert!(has_kompozable(&[a(&["plyg", "kompozr", "runtime", "Kompozable"])]));
         assert!(!has_kompozable(&[a(&["Preview"])]));
         assert_eq!(path(&["a", "b", "C"]).dotted(), "a.b.C");
 

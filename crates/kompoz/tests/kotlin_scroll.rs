@@ -34,7 +34,7 @@ fn drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32, hold: i32)
 }
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Feed() {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("feed")) {
             for (i in 0 until 40) {
@@ -43,7 +43,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Wheel(seen: (Float) -> Unit) {
         var turned by remember { mutableStateOf(0f) }
         Box(
@@ -58,7 +58,7 @@ kompoz! {
         )
     }
 
-    @Composable
+    @Kompozable
     fun JumpTo(value: Int, done: () -> Unit) {
         val state = rememberScrollState()
         LaunchedEffect(value) {

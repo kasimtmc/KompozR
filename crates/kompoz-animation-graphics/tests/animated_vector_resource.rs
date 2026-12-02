@@ -12,8 +12,8 @@ use kompoz_animation_graphics::*;
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::*;
 use kompoz_resources::{
-    ComposeEnvironment, DensityQualifier, DrawableResource, LanguageQualifier, LocalComposeEnvironment,
-    RegionQualifier, ResourceEnvironment, ResourceItem, ThemeQualifier, compose_resources, default_resource_reader,
+    DensityQualifier, DrawableResource, KompozEnvironment, LanguageQualifier, LocalKompozEnvironment, RegionQualifier,
+    ResourceEnvironment, ResourceItem, ThemeQualifier, compose_resources, default_resource_reader,
 };
 use kompoz_runtime::*;
 use kompoz_test::*;
@@ -70,7 +70,7 @@ fn references_follow_the_environment() {
     let _rule = KompozTestRule::new(kompozable_lambda!(move || {
         let s = s.clone();
         KompozitionLocalProvider(
-            &[LocalComposeEnvironment.provides(ComposeEnvironment::fixed(environment(true)))],
+            &[LocalKompozEnvironment.provides(KompozEnvironment::fixed(environment(true)))],
             || {
                 *s.borrow_mut() = Some(animated_vector_resource(Res::drawable::spin()));
             },

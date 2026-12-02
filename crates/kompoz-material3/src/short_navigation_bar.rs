@@ -29,7 +29,7 @@ use std::rc::Rc;
 /// ([`ShortNavigationBarArrangement::EqualWeight`], the default) or centered together
 /// ([`ShortNavigationBarArrangement::Centered`]); all the items as tall as the tallest.
 ///
-/// Kotlin: `ShortNavigationBar(modifier: Modifier = Modifier, containerColor: Color = ShortNavigationBarDefaults.containerColor, contentColor: Color = ShortNavigationBarDefaults.contentColor, windowInsets: WindowInsets = ShortNavigationBarDefaults.windowInsets, arrangement: ShortNavigationBarArrangement = ShortNavigationBarDefaults.arrangement, content: @Composable () -> Unit)`
+/// Kotlin: `ShortNavigationBar(modifier: Modifier = Modifier, containerColor: Color = ShortNavigationBarDefaults.containerColor, contentColor: Color = ShortNavigationBarDefaults.contentColor, windowInsets: WindowInsets = ShortNavigationBarDefaults.windowInsets, arrangement: ShortNavigationBarArrangement = ShortNavigationBarDefaults.arrangement, content: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn ShortNavigationBar(
     #[default(Modifier)] modifier: Modifier,
@@ -138,7 +138,7 @@ impl fmt::Debug for ShortNavigationBarArrangement {
 /// pill only, where the item was pressed. Its interactions go to `interaction_source` (one of its own where none).
 /// It gives a badge the bounds it keeps in.
 ///
-/// Kotlin: `ShortNavigationBarItem(selected: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit, label: @Composable (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true, iconPosition: NavigationItemIconPosition = NavigationItemIconPosition.Top, colors: NavigationItemColors = ShortNavigationBarItemDefaults.colors(), interactionSource: MutableInteractionSource? = null)`
+/// Kotlin: `ShortNavigationBarItem(selected: Boolean, onClick: () -> Unit, icon: @Kompozable () -> Unit, label: @Kompozable (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true, iconPosition: NavigationItemIconPosition = NavigationItemIconPosition.Top, colors: NavigationItemColors = ShortNavigationBarItemDefaults.colors(), interactionSource: MutableInteractionSource? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn ShortNavigationBarItem(

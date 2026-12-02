@@ -58,7 +58,7 @@ fn type_text(rule: &KompozTestRule, text: &str) {
 }
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Name(changed: (String) -> Unit) {
         var text by remember { mutableStateOf("") }
         Column {
@@ -76,7 +76,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Selected() {
         var value by remember { mutableStateOf(TextFieldValue(text = "merhaba", selection = TextRange(0, 3))) }
         Column {
@@ -90,7 +90,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Secret() {
         var password by remember { mutableStateOf("gizli") }
         var visible by remember { mutableStateOf(false) }
@@ -106,7 +106,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Decorated() {
         var text by remember { mutableStateOf("abc") }
         val state = rememberTextFieldState("durum")

@@ -6,7 +6,7 @@
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun NavigationSuiteScaffoldSample() {
     var selectedItem by remember { mutableIntStateOf(0) }
     val navItems = listOf("Songs", "Artists", "Playlists")
@@ -55,7 +55,7 @@ fun NavigationSuiteScaffoldSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 @Suppress("DEPRECATION") // WindowWidthSizeClass is deprecated
 fun NavigationSuiteScaffoldCustomConfigSample() {
     var selectedItem by remember { mutableIntStateOf(0) }

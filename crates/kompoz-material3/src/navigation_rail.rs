@@ -43,7 +43,7 @@ use std::sync::Arc;
 /// column is a selectable group and a traversal group to accessibility. Content takes `content_color` (None is
 /// Kotlin's default, `content_color_for(container_color)`).
 ///
-/// Kotlin: `NavigationRail(modifier: Modifier = Modifier, containerColor: Color = NavigationRailDefaults.ContainerColor, contentColor: Color = contentColorFor(containerColor), header: @Composable (ColumnScope.() -> Unit)? = null, windowInsets: WindowInsets = NavigationRailDefaults.windowInsets, content: @Composable ColumnScope.() -> Unit)`
+/// Kotlin: `NavigationRail(modifier: Modifier = Modifier, containerColor: Color = NavigationRailDefaults.ContainerColor, contentColor: Color = contentColorFor(containerColor), header: @Kompozable (ColumnScope.() -> Unit)? = null, windowInsets: WindowInsets = NavigationRailDefaults.windowInsets, content: @Kompozable ColumnScope.() -> Unit)`
 #[kompozable]
 pub fn NavigationRail(
     #[default(Modifier)] modifier: Modifier,
@@ -128,7 +128,7 @@ struct NavigationRailArgs {
 /// icon to accessibility (the icon's semantics cleared). Its interactions go to `interaction_source` (one of its own
 /// where none). It gives a badge the bounds it keeps in.
 ///
-/// Kotlin: `NavigationRailItem(selected: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, label: @Composable (() -> Unit)? = null, alwaysShowLabel: Boolean = true, colors: NavigationRailItemColors = NavigationRailItemDefaults.colors(), interactionSource: MutableInteractionSource? = null)`
+/// Kotlin: `NavigationRailItem(selected: Boolean, onClick: () -> Unit, icon: @Kompozable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, label: @Kompozable (() -> Unit)? = null, alwaysShowLabel: Boolean = true, colors: NavigationRailItemColors = NavigationRailItemDefaults.colors(), interactionSource: MutableInteractionSource? = null)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn NavigationRailItem(

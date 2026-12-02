@@ -2,7 +2,7 @@
 
 // FontVariation: one variable font file at three weights (Cantarell's, a font resource the showcase brings, so
 // every machine draws it alike: Compose Multiplatform's Font(Res.font.x, weight, variationSettings = …)).
-@Composable
+@Kompozable
 fun VariableFontSample() {
     val cantarell = FontFamily(
         Font(Res.font.cantarell_vf, FontWeight.Thin, variationSettings = FontVariation.Settings(FontVariation.weight(100))),
@@ -16,7 +16,7 @@ fun VariableFontSample() {
 }
 
 // AnnotatedString (styles, a link), overflow and the system font scale.
-@Composable
+@Kompozable
 fun TextSection() {
     var linkClicks by remember { mutableStateOf(0) }
     val cs = MaterialTheme.colorScheme
@@ -264,14 +264,14 @@ fun TextSection() {
 }
 
 // A toolbar button that is on while the selection has its style.
-@Composable
+@Kompozable
 fun FormatToggle(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
     IconToggleButton(checked = on, onCheckedChange = { onClick() }) { Icon(icon, contentDescription = label) }
 }
 
 // Rich text with Compose Rich Editor's API: a toolbar over the editor, the text as HTML or
 // Markdown, and shown as a Text.
-@Composable
+@Kompozable
 fun RichTextSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -330,7 +330,7 @@ fun RichTextSection() {
 }
 
 // Markdown shown as composables, with multiplatform-markdown-renderer's API.
-@Composable
+@Kompozable
 fun MarkdownSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography

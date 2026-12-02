@@ -26,7 +26,7 @@ mod toggle_split {
     // ToggleButtonSamples (10) and SplitButtonSamples (12) from kt/toggle_split_buttons.kt.
 
     kompoz! {
-        @Composable
+        @Kompozable
         fun ToggleMorph() {
             var bold by remember { mutableStateOf(false) }
             var italic by remember { mutableStateOf(true) }
@@ -46,7 +46,7 @@ mod toggle_split {
             }
         }
 
-        @Composable
+        @Kompozable
         fun SplitMenu() {
             var open by remember { mutableStateOf(false) }
             var rtl by remember { mutableStateOf(false) }
@@ -366,7 +366,7 @@ mod group {
     // its ButtonGroupWithCustomItemSample.
 
     kompoz! {
-        @Composable
+        @Kompozable
         fun Expressive() {
             var last by remember { mutableStateOf("") }
             var bold by remember { mutableStateOf(false) }
@@ -432,7 +432,7 @@ mod group {
 
         // C++ button_group_grows_the_held_button_and_squeezes_its_neighbours, in Kotlin (its buttons custom items: 1.6
         // removed the group composing its content as written).
-        @Composable
+        @Kompozable
         fun HeldGroup(first: MutableInteractionSource, second: MutableInteractionSource, third: MutableInteractionSource) {
             var rtl by remember { mutableStateOf(false) }
             CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -468,7 +468,7 @@ mod group {
         }
 
         // C++ button_group_puts_what_does_not_fit_into_a_menu, in Kotlin.
-        @Composable
+        @Kompozable
         fun OverflowingGroup() {
             var log by remember { mutableStateOf("") }
             var cut by remember { mutableStateOf(false) }
@@ -489,7 +489,7 @@ mod group {
         }
 
         // C++ connected_button_group_rounds_the_outer_ends_and_the_checked_one, in Kotlin.
-        @Composable
+        @Kompozable
         fun ConnectedGroup() {
             var picked by remember { mutableStateOf(-1) }
             val labels = listOf("Gün", "Hafta", "Ay")
@@ -785,7 +785,7 @@ mod fab_segmented {
 
         enum class Side { Left, Right }
 
-        @Composable
+        @Kompozable
         fun SideLine(vm: TodoViewModel, side: Side) {
             val items by vm.items.collectAsState()
             val counts = mapOf(1 to 3)
@@ -794,7 +794,7 @@ mod fab_segmented {
             Text("öğe ${items.size} · ${side.ordinal} · $n $m · ${counts.keys.sum()} · ${counts.values.sum()} · ${routes.Item(7).n}")
         }
 
-        @Composable
+        @Kompozable
         fun Mixed() {
             val vm = viewModel<TodoViewModel>()
             var pick by remember { mutableStateOf(0) }
@@ -817,7 +817,7 @@ mod fab_segmented {
             }
         }
 
-        @Composable
+        @Kompozable
         fun Navigation() {
             var tab by remember { mutableStateOf(0) }
             var open by remember { mutableStateOf(false) }
@@ -853,7 +853,7 @@ mod fab_segmented {
         }
 
         // C++ fab_menu_opens_from_the_bottom_and_its_button_turns_round, in Kotlin (the progress and the pick shown).
-        @Composable
+        @Kompozable
         fun OpeningMenu() {
             var open by remember { mutableStateOf(false) }
             var picked by remember { mutableStateOf("") }
@@ -879,7 +879,7 @@ mod fab_segmented {
         }
 
         // The C++ test's medium one: 80 dp, 56 once checked, shrinking towards its top end.
-        @Composable
+        @Kompozable
         fun MediumToggle() {
             var checked by remember { mutableStateOf(false) }
             Box {
@@ -888,7 +888,7 @@ mod fab_segmented {
         }
 
         // C++ segmented_buttons_as_compose_1_4, in Kotlin.
-        @Composable
+        @Kompozable
         fun TwoSegments() {
             var picked by remember { mutableStateOf(0) }
             SingleChoiceSegmentedButtonRow(Modifier.width(300.dp)) {
@@ -900,7 +900,7 @@ mod fab_segmented {
 
         // C++ segmented_buttons_keep_48_dp_of_room_and_draw_40, in Kotlin; also the segments of
         // chips_radio_buttons_and_segments_select (the picked one shown).
-        @Composable
+        @Kompozable
         fun RoomySegments() {
             var picked by remember { mutableStateOf(0) }
             var room by remember { mutableStateOf(48) }
@@ -917,7 +917,7 @@ mod fab_segmented {
         }
 
         // C++ multi_choice_segmented_buttons_toggle_each_and_tell_their_roles, in Kotlin.
-        @Composable
+        @Kompozable
         fun MultiChoice() {
             var walk by remember { mutableStateOf(true) }
             var bike by remember { mutableStateOf(false) }

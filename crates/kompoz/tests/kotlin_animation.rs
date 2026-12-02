@@ -20,7 +20,7 @@ fn width(rule: &KompozTestRule, tag: &str) -> f32 {
 }
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Grow(go: Boolean, done: () -> Unit) {
         val size = remember { Animatable(0f) }
         LaunchedEffect(go) {
@@ -32,7 +32,7 @@ kompoz! {
         Box(Modifier.testTag("grow").size(size.value.dp))
     }
 
-    @Composable
+    @Kompozable
     fun Slide(offset: Animatable<Offset, AnimationVector2D>, go: Boolean) {
         LaunchedEffect(offset, go) {
             if (go) {
@@ -42,7 +42,7 @@ kompoz! {
         Box(Modifier.offset(offset.value.x.dp, offset.value.y.dp).testTag("slide").size(10.dp))
     }
 
-    @Composable
+    @Kompozable
     fun Pulse(log: (Float) -> Unit) {
         val scale = remember { Animatable(1f) }
         val scope = rememberCoroutineScope()
@@ -62,7 +62,7 @@ kompoz! {
         })
     }
 
-    @Composable
+    @Kompozable
     fun Fling(target: (Float, Boolean) -> Unit) {
         val position = remember { Animatable(0f, Offset.VisibilityThreshold.x) }
         LaunchedEffect(Unit) {
@@ -72,7 +72,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Ticker(seen: (Float, Float) -> Unit) {
         LaunchedEffect(Unit) {
             animate(0f, 10f, animationSpec = tween(100, easing = LinearEasing)) { value, velocity ->
@@ -81,7 +81,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun Forever(go: Boolean, ticks: (Float) -> Unit) {
         val angle = remember { Animatable(0f) }
         LaunchedEffect(go) {

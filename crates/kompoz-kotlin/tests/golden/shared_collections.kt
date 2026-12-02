@@ -59,7 +59,7 @@ fun faded(duration: Int, spec: ContentTransform = ContentTransform(fadeIn(animat
 
 class Frame(val width: Int, val height: Int = width / 2)
 
-@Composable
+@Kompozable
 fun Titled(title: String, subtitle: String = title.uppercase()) {
     Text("$title $subtitle")
 }

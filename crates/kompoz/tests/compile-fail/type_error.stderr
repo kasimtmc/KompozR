@@ -10,7 +10,7 @@ error[E0308]: mismatched types
 note: method defined here
   --> tests/compile-fail/type_error.rs:8:15
    |
- 7 |     @Composable
+ 7 |     @Kompozable
    |     -
  8 |     fun Count(n: Int) {
    |               ^

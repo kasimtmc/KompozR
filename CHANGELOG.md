@@ -72,7 +72,7 @@ the web) and GPU backends (Vulkan, Metal, WebGPU). Everything below is new in th
 - `Modifier.on_occlusions_changed` (what covers a node), used by WebViews that sit over the window.
 - `Modifier.recompose_highlighter` and `WindowDraggableArea` (window moves on Wayland, X11, Windows and macOS).
 - Headless UI testing (`kompoz-test`): `KompozTestRule`, a virtual `MainClock`, finders that wait for idle as
-  Compose's do, touch, mouse and key injection, golden image comparison, and Compose's `createComposeRule()`.
+  Compose's do, touch, mouse and key injection, golden image comparison, and `createKompozRule()` (Compose's `createComposeRule()`).
 
 ### Foundation
 
@@ -280,7 +280,12 @@ the web) and GPU backends (Vulkan, Metal, WebGPU). Everything below is new in th
 - `kompoz! { … }` for Kotlin declarations inside a Rust file and `kompoz_file!("ui.kt")` for whole `.kt` files;
   errors point at the Kotlin lines (`file:line:column` for `.kt` files).
 - Kotlin's full lexer and parser with Kotlin's newline rules and per-declaration error recovery.
-- `@Composable`/`@Kompozable` functions with defaults, `remember`, delegated state (`var x by remember { … }`),
+- KompozR's own names: imports of KompozR's packages, one per crate under `plyg.kompozr` (`kompoz-material3` →
+  `import plyg.kompozr.material3.Text`, wildcards `import plyg.kompozr.material3.*`), `kotlin.*`/`kotlinx.*` as they
+  are; Kompoz where Compose says Compose (`@Kompozable`, `@ReadOnlyKompozable`, `createKompozRule()`, a graph's
+  `kompozable<Route> { }`). An `androidx.*` import, a name from the wrong package or `@Composable` is an error naming
+  KompozR's import or name.
+- `@Kompozable` functions with defaults, `remember`, delegated state (`var x by remember { … }`),
   string templates, `when`, ranges, null safety and smart casts.
 - Named arguments, trailing lambdas, receiver lambdas, suspend lambdas, extension functions and properties,
   top-level `val`s and `var`s.

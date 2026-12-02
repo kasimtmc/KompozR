@@ -15,11 +15,11 @@ static TAB_INDICATOR_OFFSET_NODE: AtomicBool = AtomicBool::new(true);
 static UPDATED_TIMEPICKER_TOGGLE: AtomicBool = AtomicBool::new(true);
 
 /// Material's process-wide flags (Compose's `object ComposeMaterial3Flags`): read
-/// `ComposeMaterial3Flags::is_checkbox_styling_fix_enabled()`, set with `set_is_checkbox_styling_fix_enabled(true)`
-/// (Kotlin: `ComposeMaterial3Flags.isCheckboxStylingFixEnabled = true`).
-pub struct ComposeMaterial3Flags;
+/// `KompozMaterial3Flags::is_checkbox_styling_fix_enabled()`, set with `set_is_checkbox_styling_fix_enabled(true)`
+/// (Kotlin: `KompozMaterial3Flags.isCheckboxStylingFixEnabled = true`).
+pub struct KompozMaterial3Flags;
 
-impl ComposeMaterial3Flags {
+impl KompozMaterial3Flags {
     /// The checkbox's corrected stroke and checkmark styling (off by default).
     pub fn is_checkbox_styling_fix_enabled() -> bool {
         CHECKBOX_STYLING_FIX.load(Ordering::Relaxed)

@@ -4,17 +4,17 @@
 // Result.
 package com.example.animatedvector
 
-import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
-import androidx.compose.animation.graphics.vector.AnimatedImageVector
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.VectorPainter
-import androidx.compose.ui.unit.dp
+import plyg.kompozr.animation.graphics.AnimatedImageVector
+import plyg.kompozr.animation.graphics.rememberAnimatedVectorPainter
+import plyg.kompozr.foundation.Image
+import plyg.kompozr.foundation.clickable
+import plyg.kompozr.foundation.size
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
+import plyg.kompozr.ui.VectorPainter
 
-@Composable
+@Kompozable
 fun AnimatedVectorSample(xml: String, seen: (Boolean, VectorPainter) -> Unit) {
     val image = remember(xml) { AnimatedImageVector.fromAnimatedVectorXml(xml).getOrThrow() }
     var atEnd by remember { mutableStateOf(false) }
@@ -27,7 +27,7 @@ fun AnimatedVectorSample(xml: String, seen: (Boolean, VectorPainter) -> Unit) {
     )
 }
 
-@Composable
+@Kompozable
 fun ReadOrNot(xml: String, seen: (Boolean, String?, Int) -> Unit) {
     val read = AnimatedImageVector.fromAnimatedVectorXml(xml)
     val duration = read.getOrNull()?.totalDuration ?: -1

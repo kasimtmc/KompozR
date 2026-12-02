@@ -18,7 +18,7 @@ use kompoz::prelude::*;
 use std::process::ExitCode;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Greeting(name: String) {
         Text("Hello, ${shout(name)}!")
     }
@@ -42,7 +42,7 @@ Bir Kotlin programının parçalarının Rust'taki karşılıkları:
 
 | Kotlin | Rust |
 | --- | --- |
-| `@Composable fun Name()` | `#[kompozable] fn Name()` |
+| `@Kompozable fun Name()` | `#[kompozable] fn Name()` |
 | `var x by remember { mutableStateOf(0) }` | `let x = remember(\|\| mutable_state_of(0));` ile `x.get()`, `x.set(…)` |
 | `fun f(a: Int = 1)`, `f(a = 2)` | `#[default(1)]` parametre, `#[kompozable]` gövdesinde `f(a = 2)` |
 | `Modifier.fillMaxSize()`, `16.dp` | `Modifier.fill_max_size()`, `16.dp()` |
@@ -60,9 +60,9 @@ Aynı küçük program iki yazımla; bir data class, bir sealed interface ve bir
 ```kotlin
 package guide.kotlin
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
 data class Task(val title: String, val done: Boolean = false)
 
@@ -78,7 +78,7 @@ fun List<Task>.visible(filter: Filter): List<Task> = when (filter) {
     is Filter.Search -> filter { it.title.contains(filter.text, ignoreCase = true) }
 }
 
-@Composable
+@Kompozable
 fun TaskList(tasks: List<Task>, filter: Filter) {
     val shown = tasks.visible(filter)
     Column {
@@ -143,6 +143,34 @@ pub fn TaskList(tasks: Vec<Task>, filter: Filter) {
     );
 }
 ```
+
+## KompozR'ın adları: paketler ve ek açıklamalar
+
+Kotlin yazımı Compose'un değil, KompozR'ın kendi adlarını kullanır.
+
+- **Paketler.** Her crate, `plyg.kompozr` altında bir pakettir: crate'in adından `kompoz-` atılır, `-` yerine `.` gelir. Bir crate'in herkese açık her adı, hangi Rust modülünde olursa olsun, kendi paketindedir.
+
+  | Crate | Paket | Örnek |
+  | --- | --- | --- |
+  | kompoz-runtime | `plyg.kompozr.runtime` | `import plyg.kompozr.runtime.remember` |
+  | kompoz-graphics | `plyg.kompozr.graphics` | `import plyg.kompozr.graphics.Color`, `….dp` |
+  | kompoz-text | `plyg.kompozr.text` | `import plyg.kompozr.text.TextStyle` |
+  | kompoz-ui | `plyg.kompozr.ui` | `import plyg.kompozr.ui.Modifier` |
+  | kompoz-foundation | `plyg.kompozr.foundation` | `import plyg.kompozr.foundation.*` |
+  | kompoz-animation | `plyg.kompozr.animation` | `import plyg.kompozr.animation.AnimatedVisibility` |
+  | kompoz-material3 | `plyg.kompozr.material3` | `import plyg.kompozr.material3.Text` |
+  | kompoz-material3-adaptive | `plyg.kompozr.material3.adaptive` | `import plyg.kompozr.material3.adaptive.*` |
+  | kompoz-material-icons-core | `plyg.kompozr.material.icons.core` | `import plyg.kompozr.material.icons.core.Icons` |
+  | kompoz-coroutines | `plyg.kompozr.coroutines` | `import plyg.kompozr.coroutines.LaunchedEffect` |
+  | kompoz-lifecycle, kompoz-navigation, kompoz-navigation3, kompoz-resources, … | `plyg.kompozr.lifecycle`, `plyg.kompozr.navigation`, … | |
+  | kompoz-webview, kompoz-filekit, kompoz-richtext, kompoz-markdown, … | `plyg.kompozr.webview`, `plyg.kompozr.filekit`, … | |
+  | kompoz-test | `plyg.kompozr.test` | `import plyg.kompozr.test.createKompozRule` |
+
+  Joker (`import plyg.kompozr.material3.*`) bütün bir paketi alır. Kotlin'in kendi paketleri olduğu gibi kalır: `kotlin.*`, `kotlinx.*` (`import kotlinx.coroutines.launch`) ve KompozR'ın sağladığı JVM ve Android sınıfları (`java.util.Locale`, `android.os.Build`); sizin paketleriniz de öyle.
+- **Compose değil, Kompoz.** Compose'ta Compose ya da Composable diyen ek açıklamalar ve API adları burada Kompoz ve Kompozable der: `@Kompozable`, `@ReadOnlyKompozable`, `@NonRestartableKompozable`, `createKompozRule()`, `KompozTimeoutException`, bir gezinme grafiğinin `kompozable<Route> { }`'i.
+- **Yalnız bu adlar.** Bir `androidx.*` içe aktarımı, bir KompozR crate'inin uyarladığı kütüphanenin içe aktarımı (`org.jetbrains.compose.resources.*`, `io.github.vinceglb.filekit.*`, …), yanlış paketten alınan bir ad ya da `@Composable`, ne yazılacağını söyleyen bir derleme hatasıdır: "`import androidx.compose.ui.graphics.Color` is Compose's package: use `import plyg.kompozr.graphics.Color`", "`@Composable` is Compose's name: use `@Kompozable`". Bir Compose uygulamasından yapıştırılan kod bunlara uyularak KompozR'ın olur (kompoz-lsp onları yazarken gösterir).
+
+İçe aktarımlar denetlenir ama gerekmez: bir ad içe aktarılsa da aktarılmasa da bulunur (Rust modülünün `use kompoz::prelude::*;`'ı API'yi getirir), Kotlin'in bir paketin adlarını bulduğu gibi.
 
 ## Sınırlar
 

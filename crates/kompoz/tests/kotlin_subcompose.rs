@@ -55,7 +55,7 @@ fn custom_layouts_as_compose_writes_them() {
 
 kompoz! {
     // (FlexBox, Grid and FlowRow, the rest of the C++ test, are WP3's; mediaQuery { } is the UI core's)
-    @Composable
+    @Kompozable
     fun ComposeLayouts() {
         Column {
             BoxWithConstraints(modifier = Modifier.width(150.dp)) {

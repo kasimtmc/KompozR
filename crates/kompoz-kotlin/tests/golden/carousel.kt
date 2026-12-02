@@ -4,7 +4,7 @@
 // material3 1.6's parallax scroll effect: `Modifier.carouselParallaxScrollEffect` (its border named) of a
 // `CarouselParallaxScrollEffectState` of a lazy list, and of a lazy grid (the other overload, by its argument's type).
 
-@Composable
+@Kompozable
 fun Browse(count: Int) {
     val state = rememberCarouselState { count }
     HorizontalMultiBrowseCarousel(state = state, preferredItemWidth = 186.dp, itemSpacing = 8.dp) { i ->
@@ -24,7 +24,7 @@ fun Browse(count: Int) {
     }
 }
 
-@Composable
+@Kompozable
 fun Aspects(widths: List<Dp>, grid: LazyGridState) {
     val state = rememberLazyListState()
     val effectState = remember(state) { CarouselParallaxScrollEffectState(state) }

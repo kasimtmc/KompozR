@@ -3,11 +3,11 @@
 //! ([`DataSnackbar`]), and their defaults ([`SnackbarDefaults`]). The message and the action share a row (the
 //! action on the message's baseline), or the action goes on a line of its own; two lines are 68 dp tall at least,
 //! one 48 dp; 600 dp wide at most. (Both of Compose's layouts are here: the styling fix's, the default, and the
-//! legacy one, by [`ComposeMaterial3Flags::is_snackbar_styling_fix_enabled`].)
+//! legacy one, by [`KompozMaterial3Flags::is_snackbar_styling_fix_enabled`].)
 
 use crate::button::{ButtonDefaults, TextButton};
 use crate::content_color::LocalContentColor;
-use crate::flags::ComposeMaterial3Flags;
+use crate::flags::KompozMaterial3Flags;
 use crate::icon::VectorIcon;
 use crate::icon_button::IconButton;
 use crate::internal::icons::Icons;
@@ -59,7 +59,7 @@ pub fn Snackbar(
             let action_text_style = SnackbarTokens::ActionLabelTextFont.value();
             KompozitionLocalProvider(&[LocalTextStyle.provides(text_style)], move || match &action {
                 Some(action) if action_on_new_line => {
-                    if ComposeMaterial3Flags::is_snackbar_styling_fix_enabled() {
+                    if KompozMaterial3Flags::is_snackbar_styling_fix_enabled() {
                         NewLineButtonSnackbar(
                             content.clone(),
                             action.clone(),
@@ -80,7 +80,7 @@ pub fn Snackbar(
                     }
                 }
                 _ => {
-                    if ComposeMaterial3Flags::is_snackbar_styling_fix_enabled() {
+                    if KompozMaterial3Flags::is_snackbar_styling_fix_enabled() {
                         OneRowSnackbar(
                             content.clone(),
                             action.clone(),

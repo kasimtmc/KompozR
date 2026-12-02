@@ -4,7 +4,7 @@
 @OptIn(ExperimentalMaterial3Api::class)
 @Sampled
 @Preview
-@Composable
+@Kompozable
 fun ManualModalBottomSheetSample() {
     var showSheet by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -51,7 +51,7 @@ fun ManualModalBottomSheetSample() {
 @Preview
 @Sampled
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun ModalBottomSheetSample() {
     var openBottomSheet by rememberSaveable { mutableStateOf(false) }
     var skipPartiallyExpanded by rememberSaveable { mutableStateOf(false) }
@@ -141,7 +141,7 @@ fun ModalBottomSheetSample() {
 @Preview
 @Sampled
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun SimpleBottomSheetScaffoldSample() {
     val scope = rememberCoroutineScope()
     val scaffoldState = rememberBottomSheetScaffoldState()
@@ -181,7 +181,7 @@ fun SimpleBottomSheetScaffoldSample() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun BottomSheetScaffoldNestedScrollSample() {
     val colors =
         listOf(
@@ -240,7 +240,7 @@ fun BottomSheetScaffoldNestedScrollSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun VerticalDragHandleSample() {
     var offsetX by remember { mutableStateOf(0f) }
     var screenSize by remember { mutableStateOf(IntSize.Zero) }

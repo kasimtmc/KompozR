@@ -299,7 +299,7 @@ fn ActionButton(label: &'static str) {
 }
 
 fn snackbars_lay_out_as_compose_and_host_your_own() {
-    // Compose's default layouts (ComposeMaterial3Flags' snackbar styling fix off: its legacy ones).
+    // Compose's default layouts (KompozMaterial3Flags' snackbar styling fix off: its legacy ones).
     let container = Color::new(0.1, 0.2, 0.3, 1.0);
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
@@ -363,9 +363,9 @@ fn snackbars_lay_out_as_compose_and_host_your_own() {
 }
 
 fn snackbars_with_the_styling_fix_lay_out_as_its_layouts() {
-    // ComposeMaterial3Flags.isSnackbarStylingFixEnabled: OneRowSnackbar (the text 14 dp above and below, everything
+    // KompozMaterial3Flags.isSnackbarStylingFixEnabled: OneRowSnackbar (the text 14 dp above and below, everything
     // centered in 48 dp at least) and NewLineButtonSnackbar (the action row at the end, 4 dp off the bottom).
-    ComposeMaterial3Flags::set_is_snackbar_styling_fix_enabled(true);
+    KompozMaterial3Flags::set_is_snackbar_styling_fix_enabled(true);
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             Column(
@@ -398,7 +398,7 @@ fn snackbars_with_the_styling_fix_lay_out_as_its_layouts() {
     let action = text_bounds(&rule, "Uzun bir eylem adı");
     assert!(near(below_text.top, below.top + 14.0, 0.5) && action.top >= below_text.bottom + 14.0);
     assert!(near(action.right, below.right - 8.0, 0.5), "{action:?} {below:?}");
-    ComposeMaterial3Flags::set_is_snackbar_styling_fix_enabled(false);
+    KompozMaterial3Flags::set_is_snackbar_styling_fix_enabled(false);
 }
 
 fn a_cancelled_caller_takes_its_snackbar_off_the_queue() {

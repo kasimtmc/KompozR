@@ -21,7 +21,7 @@ use crate::button::{ButtonDefaults, TextButton, corner_based_shape_of};
 use crate::calendar_locale::{default_locale, to_local_string_min};
 use crate::color_scheme::ColorScheme;
 use crate::content_color::LocalContentColor;
-use crate::flags::ComposeMaterial3Flags;
+use crate::flags::KompozMaterial3Flags;
 use crate::interactive_component_size::{InteractiveComponentSizeModifiers, LocalMinimumInteractiveComponentSize};
 use crate::internal::accessibility_service_state_provider::remember_accessibility_service_state;
 use crate::internal::strings::{Strings, format_string, get_string, get_string_formatted};
@@ -152,7 +152,7 @@ pub fn ShapedTimeInput(
 /// [`ShapedTimeInput`], its fields taller, beside them a column of the AM and PM toggle buttons (on a 12-hour clock)
 /// above `toggle` (a display mode toggle, say).
 ///
-/// Kotlin: `TimeInput(state: TimePickerState, shapes: TimePickerShapes, toggle: @Composable () -> Unit, modifier: Modifier = Modifier, colors: TimeInputColors = TimeInputDefaults.vibrantColors())`
+/// Kotlin: `TimeInput(state: TimePickerState, shapes: TimePickerShapes, toggle: @Kompozable () -> Unit, modifier: Modifier = Modifier, colors: TimeInputColors = TimeInputDefaults.vibrantColors())`
 #[kompozable]
 pub fn ToggleTimeInput(
     state: Rc<dyn TimePickerState>,
@@ -184,7 +184,7 @@ pub fn TimeScroll(
 /// [`TimeScroll`], its wheels taller, beside them a column of the AM and PM toggle buttons (on a 12-hour clock)
 /// above `toggle`.
 ///
-/// Kotlin: `TimeScroll(state: TimePickerState, shapes: TimePickerShapes, toggle: @Composable () -> Unit, modifier: Modifier = Modifier, colors: TimePickerColors = TimePickerDefaults.vibrantColors())`
+/// Kotlin: `TimeScroll(state: TimePickerState, shapes: TimePickerShapes, toggle: @Kompozable () -> Unit, modifier: Modifier = Modifier, colors: TimePickerColors = TimePickerDefaults.vibrantColors())`
 #[kompozable]
 pub fn ToggleTimeScroll(
     state: Rc<dyn TimePickerState>,
@@ -359,11 +359,11 @@ impl TimePickerDefaults {
 
 impl TimePickerDefaults {
     /// `scheme`'s default time picker colors (Compose's internal `ColorScheme.defaultTimePickerColors`, without its
-    /// cache): the tokens'; with [`ComposeMaterial3Flags::is_updated_timepicker_toggle_enabled`] (the default) the
+    /// cache): the tokens'; with [`KompozMaterial3Flags::is_updated_timepicker_toggle_enabled`] (the default) the
     /// AM/PM toggle's selected half in the primary container's colors and its other half the lowest surface
     /// container's, else the tokens' and transparent.
     pub(crate) fn default_time_picker_colors(scheme: &ColorScheme) -> TimePickerColors {
-        let updated_toggle = ComposeMaterial3Flags::is_updated_timepicker_toggle_enabled();
+        let updated_toggle = KompozMaterial3Flags::is_updated_timepicker_toggle_enabled();
         TimePickerColors::new(
             scheme.from_token(TimePickerTokens::ClockDialColor),
             scheme.from_token(TimePickerTokens::ClockDialSelectorHandleContainerColor),
@@ -503,7 +503,7 @@ impl TimeInputDefaults {
     /// as it reads [`OutlinedTextFieldDefaults`]' colors; without its cache).
     #[track_caller]
     pub(crate) fn default_time_input_colors(scheme: &ColorScheme) -> TimeInputColors {
-        let updated_toggle = ComposeMaterial3Flags::is_updated_timepicker_toggle_enabled();
+        let updated_toggle = KompozMaterial3Flags::is_updated_timepicker_toggle_enabled();
         TimeInputColors::new(
             scheme.from_token(TimePickerTokens::ContainerColor),
             scheme.from_token(TimePickerTokens::PeriodSelectorOutlineColor),
@@ -1805,7 +1805,7 @@ fn TimeInputImpl(
                 );
             }
 
-            let start_padding = if ComposeMaterial3Flags::is_updated_timepicker_toggle_enabled() {
+            let start_padding = if KompozMaterial3Flags::is_updated_timepicker_toggle_enabled() {
                 PeriodTogglePaddingSmall
             } else {
                 PeriodTogglePaddingOld
@@ -2004,7 +2004,7 @@ fn TimeScrollImpl(
                 );
             }
 
-            let start_padding = if ComposeMaterial3Flags::is_updated_timepicker_toggle_enabled() {
+            let start_padding = if KompozMaterial3Flags::is_updated_timepicker_toggle_enabled() {
                 PeriodTogglePaddingSmall
             } else {
                 PeriodTogglePaddingOld
@@ -2095,7 +2095,7 @@ fn HorizontalClockDisplay(
 /// AM/PM toggle beside them (4 dp off with the updated toggle, 12 dp without; 16 dp in a vibrant picker).
 #[kompozable]
 fn VerticalClockDisplay(state: Rc<AnalogTimePickerState>, colors: TimePickerColors, shapes: Option<TimePickerShapes>) {
-    let start_padding = if ComposeMaterial3Flags::is_updated_timepicker_toggle_enabled() {
+    let start_padding = if KompozMaterial3Flags::is_updated_timepicker_toggle_enabled() {
         PeriodTogglePaddingSmall
     } else {
         PeriodTogglePaddingOld
@@ -2225,7 +2225,7 @@ fn is_spacer(measurable: &dyn Measurable) -> bool {
 /// Whether the AM/PM toggle is the updated one, two toggle buttons (Compose's `useUpdatedToggle`): with the flag on,
 /// or in a vibrant picker.
 fn use_updated_toggle(shapes: &Option<TimePickerShapes>) -> bool {
-    ComposeMaterial3Flags::is_updated_timepicker_toggle_enabled() || or_vibrant(shapes, false, true)
+    KompozMaterial3Flags::is_updated_timepicker_toggle_enabled() || or_vibrant(shapes, false, true)
 }
 
 /// AM beside PM (Compose's private `HorizontalPeriodToggle`): the updated toggle's halves `gap` apart (4 dp, 16 dp in

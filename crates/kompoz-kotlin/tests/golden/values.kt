@@ -16,7 +16,7 @@ val LocalAccount = compositionLocalOf<Account> { error("not provided") }
 
 val defaultLabel = "etiket"
 
-@Composable
+@Kompozable
 fun Locals() {
     Text("$Greeting ${LocalSpacing.current} $OtherFilesVal")
     CompositionLocalProvider(LocalAccount provides Account("Ada")) {

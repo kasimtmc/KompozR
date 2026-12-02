@@ -5,7 +5,7 @@
 // lent again, the arguments reading it first. `colorFilter: ColorFilter?` is an `Option<&ColorFilter>`: a value lent, a
 // nullable one as a reference, `null` as `None`. (`size / 2f` is a `Size`: a value's operator with a number keeps its
 // type, as Kotlin's `Size.div(Float)`.)
-@Composable
+@Kompozable
 fun PaintedIcons(tint: Color, filter: ColorFilter?) {
     val painter = rememberVectorPainter(Icons.Filled.Favorite)
     Canvas(Modifier.size(48.dp)) {
@@ -23,7 +23,7 @@ fun PaintedIcons(tint: Color, filter: ColorFilter?) {
 
 // The same in a receiver lambda of a declared function type, as SliderWithTrackIconsSample draws its track's icons
 // (the scope a `ContentDrawScope`'s, a `DrawScope`).
-@Composable
+@Kompozable
 fun TrackIcons(color: Color) {
     val icon = rememberVectorPainter(Icons.Filled.Star)
     val drawAt: DrawScope.(Offset, Color) -> Unit = { offset, c ->

@@ -1186,7 +1186,7 @@ impl KompozHost {
     /// A key event (with the platform's character): along the focused path (previews down, events up), then the
     /// default (the root's: Tab and arrows move the focus; Escape and Back go back). Whether it was taken.
     pub fn send_key_event(&self, event: KeyEvent) -> bool {
-        // (A window's own handlers around it, as Compose Desktop's ComposeWindow has them.)
+        // (A window's own handlers around it, as Compose Desktop's KompozWindow has them.)
         let handlers = self.window_keys.borrow().clone();
         if let Some((preview, _)) = &handlers
             && preview(&event)

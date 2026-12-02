@@ -4,70 +4,70 @@
 // `FloatingToolbarExitDirection.Companion.Bottom`/`End`) name what the samples write bare.
 package com.example.floatingtoolbar
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.AppBarColumn
-import androidx.compose.material3.AppBarRow
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FabPosition
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
-import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
-import androidx.compose.material3.FloatingToolbarExitDirection.Companion.Bottom
-import androidx.compose.material3.FloatingToolbarExitDirection.Companion.End
-import androidx.compose.material3.HorizontalFloatingToolbar
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.VerticalFloatingToolbar
-import androidx.compose.material3.rememberTooltipState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.datasource.LoremIpsum
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import plyg.kompozr.foundation.Arrangement
+import plyg.kompozr.foundation.Box
+import plyg.kompozr.foundation.Column
+import plyg.kompozr.foundation.LazyColumn
+import plyg.kompozr.foundation.fillMaxWidth
+import plyg.kompozr.foundation.height
+import plyg.kompozr.foundation.offset
+import plyg.kompozr.foundation.padding
+import plyg.kompozr.foundation.rememberLazyListState
+import plyg.kompozr.foundation.rememberScrollState
+import plyg.kompozr.foundation.verticalScroll
+import plyg.kompozr.foundation.width
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material.icons.core.Add
+import plyg.kompozr.material.icons.core.Check
+import plyg.kompozr.material.icons.core.Edit
+import plyg.kompozr.material.icons.core.Favorite
+import plyg.kompozr.material.icons.core.Icons
+import plyg.kompozr.material.icons.core.MoreVert
+import plyg.kompozr.material.icons.core.Person
+import plyg.kompozr.material.icons.extended.ArrowUpward
+import plyg.kompozr.material.icons.extended.Download
+import plyg.kompozr.material3.AppBarColumn
+import plyg.kompozr.material3.AppBarRow
+import plyg.kompozr.material3.ExperimentalMaterial3Api
+import plyg.kompozr.material3.ExperimentalMaterial3ExpressiveApi
+import plyg.kompozr.material3.FabPosition
+import plyg.kompozr.material3.FilledIconButton
+import plyg.kompozr.material3.FloatingToolbarDefaults
+import plyg.kompozr.material3.FloatingToolbarDefaults.ScreenOffset
+import plyg.kompozr.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
+import plyg.kompozr.material3.FloatingToolbarExitDirection.Companion.Bottom
+import plyg.kompozr.material3.FloatingToolbarExitDirection.Companion.End
+import plyg.kompozr.material3.HorizontalFloatingToolbar
+import plyg.kompozr.material3.Icon
+import plyg.kompozr.material3.IconButton
+import plyg.kompozr.material3.MaterialTheme
+import plyg.kompozr.material3.PlainTooltip
+import plyg.kompozr.material3.Scaffold
+import plyg.kompozr.material3.Text
+import plyg.kompozr.material3.TooltipAnchorPosition
+import plyg.kompozr.material3.TooltipBox
+import plyg.kompozr.material3.TooltipDefaults
+import plyg.kompozr.material3.VerticalFloatingToolbar
+import plyg.kompozr.material3.rememberTooltipState
+import plyg.kompozr.runtime.Kompozable
+import plyg.kompozr.runtime.getValue
+import plyg.kompozr.runtime.mutableStateOf
+import plyg.kompozr.runtime.remember
+import plyg.kompozr.runtime.rememberSaveable
+import plyg.kompozr.runtime.setValue
+import plyg.kompozr.ui.Alignment
+import plyg.kompozr.ui.LiveRegionMode
+import plyg.kompozr.ui.LoremIpsum
+import plyg.kompozr.ui.Modifier
+import plyg.kompozr.ui.focusProperties
+import plyg.kompozr.ui.liveRegion
+import plyg.kompozr.ui.nestedScroll
+import plyg.kompozr.ui.paneTitle
+import plyg.kompozr.ui.semantics
+import plyg.kompozr.ui.zIndex
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun ExpandableHorizontalFloatingToolbarSample() {
     var expanded by rememberSaveable { mutableStateOf(true) }
     Scaffold(
@@ -140,7 +140,7 @@ fun ExpandableHorizontalFloatingToolbarSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun OverflowingHorizontalFloatingToolbarSample() {
     Scaffold(
         content = { innerPadding ->
@@ -257,7 +257,7 @@ fun OverflowingHorizontalFloatingToolbarSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun ScrollableHorizontalFloatingToolbarSample() {
     val exitAlwaysScrollBehavior =
         FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = Bottom)
@@ -325,7 +325,7 @@ fun ScrollableHorizontalFloatingToolbarSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun ExpandableVerticalFloatingToolbarSample() {
     var expanded by rememberSaveable { mutableStateOf(true) }
     Scaffold(
@@ -398,7 +398,7 @@ fun ExpandableVerticalFloatingToolbarSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun OverflowingVerticalFloatingToolbarSample() {
     Scaffold(
         content = { innerPadding ->
@@ -515,7 +515,7 @@ fun OverflowingVerticalFloatingToolbarSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun ScrollableVerticalFloatingToolbarSample() {
     val exitAlwaysScrollBehavior =
         FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = End)
@@ -583,7 +583,7 @@ fun ScrollableVerticalFloatingToolbarSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun HorizontalFloatingToolbarWithFabSample() {
     var expanded by rememberSaveable { mutableStateOf(true) }
     val vibrantColors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
@@ -772,7 +772,7 @@ fun HorizontalFloatingToolbarWithFabSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun CenteredHorizontalFloatingToolbarWithFabSample() {
     val exitAlwaysScrollBehavior =
         FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = Bottom)
@@ -941,7 +941,7 @@ fun CenteredHorizontalFloatingToolbarWithFabSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun VerticalFloatingToolbarWithFabSample() {
     var expanded by rememberSaveable { mutableStateOf(true) }
     val vibrantColors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
@@ -1132,7 +1132,7 @@ fun VerticalFloatingToolbarWithFabSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun CenteredVerticalFloatingToolbarWithFabSample() {
     val exitAlwaysScrollBehavior =
         FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = End)
@@ -1275,7 +1275,7 @@ fun CenteredVerticalFloatingToolbarWithFabSample() {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun HorizontalFloatingToolbarAsScaffoldFabSample() {
     var expanded by rememberSaveable { mutableStateOf(true) }
     val vibrantColors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
@@ -1468,7 +1468,7 @@ fun HorizontalFloatingToolbarAsScaffoldFabSample() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 private fun LeadingContent() {
     TooltipBox(
         positionProvider =
@@ -1519,7 +1519,7 @@ private fun LeadingContent() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 private fun TrailingContent() {
     TooltipBox(
         positionProvider =

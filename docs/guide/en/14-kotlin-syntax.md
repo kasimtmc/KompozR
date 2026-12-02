@@ -18,7 +18,7 @@ use kompoz::prelude::*;
 use std::process::ExitCode;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Greeting(name: String) {
         Text("Hello, ${shout(name)}!")
     }
@@ -42,7 +42,7 @@ This is how the parts of a Kotlin program map to Rust:
 
 | Kotlin | Rust |
 | --- | --- |
-| `@Composable fun Name()` | `#[kompozable] fn Name()` |
+| `@Kompozable fun Name()` | `#[kompozable] fn Name()` |
 | `var x by remember { mutableStateOf(0) }` | `let x = remember(\|\| mutable_state_of(0));` and `x.get()`, `x.set(…)` |
 | `fun f(a: Int = 1)`, `f(a = 2)` | a `#[default(1)]` parameter, `f(a = 2)` in a `#[kompozable]` body |
 | `Modifier.fillMaxSize()`, `16.dp` | `Modifier.fill_max_size()`, `16.dp()` |
@@ -60,9 +60,9 @@ The same small program in both, with a data class, a sealed interface and an ext
 ```kotlin
 package guide.kotlin
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
 data class Task(val title: String, val done: Boolean = false)
 
@@ -78,7 +78,7 @@ fun List<Task>.visible(filter: Filter): List<Task> = when (filter) {
     is Filter.Search -> filter { it.title.contains(filter.text, ignoreCase = true) }
 }
 
-@Composable
+@Kompozable
 fun TaskList(tasks: List<Task>, filter: Filter) {
     val shown = tasks.visible(filter)
     Column {
@@ -143,6 +143,34 @@ pub fn TaskList(tasks: Vec<Task>, filter: Filter) {
     );
 }
 ```
+
+## KompozR's names: packages and annotations
+
+The Kotlin syntax uses KompozR's own names, not Compose's.
+
+- **Packages.** Each crate is one package under `plyg.kompozr`: the crate's name without `kompoz-`, with `-` becoming `.`. Every public name of a crate is in its package, whatever Rust module it is in.
+
+  | Crate | Package | Example |
+  | --- | --- | --- |
+  | kompoz-runtime | `plyg.kompozr.runtime` | `import plyg.kompozr.runtime.remember` |
+  | kompoz-graphics | `plyg.kompozr.graphics` | `import plyg.kompozr.graphics.Color`, `….dp` |
+  | kompoz-text | `plyg.kompozr.text` | `import plyg.kompozr.text.TextStyle` |
+  | kompoz-ui | `plyg.kompozr.ui` | `import plyg.kompozr.ui.Modifier` |
+  | kompoz-foundation | `plyg.kompozr.foundation` | `import plyg.kompozr.foundation.*` |
+  | kompoz-animation | `plyg.kompozr.animation` | `import plyg.kompozr.animation.AnimatedVisibility` |
+  | kompoz-material3 | `plyg.kompozr.material3` | `import plyg.kompozr.material3.Text` |
+  | kompoz-material3-adaptive | `plyg.kompozr.material3.adaptive` | `import plyg.kompozr.material3.adaptive.*` |
+  | kompoz-material-icons-core | `plyg.kompozr.material.icons.core` | `import plyg.kompozr.material.icons.core.Icons` |
+  | kompoz-coroutines | `plyg.kompozr.coroutines` | `import plyg.kompozr.coroutines.LaunchedEffect` |
+  | kompoz-lifecycle, kompoz-navigation, kompoz-navigation3, kompoz-resources, … | `plyg.kompozr.lifecycle`, `plyg.kompozr.navigation`, … | |
+  | kompoz-webview, kompoz-filekit, kompoz-richtext, kompoz-markdown, … | `plyg.kompozr.webview`, `plyg.kompozr.filekit`, … | |
+  | kompoz-test | `plyg.kompozr.test` | `import plyg.kompozr.test.createKompozRule` |
+
+  A wildcard imports a whole package (`import plyg.kompozr.material3.*`). Kotlin's own packages stay as they are: `kotlin.*`, `kotlinx.*` (`import kotlinx.coroutines.launch`), and the JVM's and Android's classes KompozR provides (`java.util.Locale`, `android.os.Build`); so do your own packages.
+- **Kompoz, not Compose.** Annotations and API names that say Compose or Composable in Compose say Kompoz and Kompozable here: `@Kompozable`, `@ReadOnlyKompozable`, `@NonRestartableKompozable`, `createKompozRule()`, `KompozTimeoutException`, a navigation graph's `kompozable<Route> { }`.
+- **Only these names.** An `androidx.*` import, the import of a library a KompozR crate ports (`org.jetbrains.compose.resources.*`, `io.github.vinceglb.filekit.*`, …), a name imported from the wrong package, or `@Composable` is a compile error that names what to write: "`import androidx.compose.ui.graphics.Color` is Compose's package: use `import plyg.kompozr.graphics.Color`", "`@Composable` is Compose's name: use `@Kompozable`". Code pasted from a Compose app becomes KompozR's by following them (kompoz-lsp shows them as you type).
+
+Imports are checked, not needed: a name is found whether or not it is imported (the Rust module's `use kompoz::prelude::*;` brings the API in), as Kotlin finds a package's names.
 
 ## Limits
 

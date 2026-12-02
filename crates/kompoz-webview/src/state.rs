@@ -253,7 +253,7 @@ pub fn remember_web_view_state_with_html_data(
 
 /// The state of a WebView showing a file of the app's (compose-webview-multiplatform's
 /// `rememberWebViewStateWithHTMLFile`): Android's assets (`file:///android_asset/`), elsewhere the app's resource
-/// directory, or (`COMPOSE_RESOURCE_FILES`) a path.
+/// directory, or (`KOMPOZ_RESOURCE_FILES`) a path.
 ///
 /// Kotlin: `rememberWebViewStateWithHTMLFile(fileName: String, readType: WebViewFileReadType = WebViewFileReadType.ASSET_RESOURCES)`
 #[kompozable]

@@ -3,13 +3,11 @@
 // a value from a LaunchedEffect, as Compose writes them.
 package com.example.scroll
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
 
-@Composable
+@Kompozable
 fun Pull(seen: (Float) -> Unit) {
     var offset by remember { mutableStateOf(0f) }
     val state = rememberScrollableState { delta ->
@@ -35,7 +33,7 @@ fun Pull(seen: (Float) -> Unit) {
     )
 }
 
-@Composable
+@Kompozable
 fun Slider(moved: (Float) -> Unit, stopped: (Float) -> Unit) {
     var x by remember { mutableStateOf(0f) }
     Box(
@@ -52,7 +50,7 @@ fun Slider(moved: (Float) -> Unit, stopped: (Float) -> Unit) {
     )
 }
 
-@Composable
+@Kompozable
 fun Strip(target: Int) {
     val state = rememberScrollState()
     LaunchedEffect(target) {

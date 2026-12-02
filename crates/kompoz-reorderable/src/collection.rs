@@ -595,7 +595,7 @@ pub fn remember_reorderable_lazy_staggered_grid_state<Fut: Future<Output = ()> +
 /// glides to its new place as `animate_item_modifier` says (`Modifier.animateItem()` unless given). `enabled`:
 /// whether it can be dragged and moved over.
 ///
-/// Kotlin: `ReorderableItem(state: ReorderableLazyListState, key: Any, modifier: Modifier = Modifier, enabled: Boolean = true, animateItemModifier: Modifier = Modifier.animateItem(), content: @Composable ReorderableCollectionItemScope.(isDragging: Boolean) -> Unit)`
+/// Kotlin: `ReorderableItem(state: ReorderableLazyListState, key: Any, modifier: Modifier = Modifier, enabled: Boolean = true, animateItemModifier: Modifier = Modifier.animateItem(), content: @Kompozable ReorderableCollectionItemScope.(isDragging: Boolean) -> Unit)`
 #[kompozable]
 pub fn ReorderableItem(
     state: ReorderableLazyCollectionState,

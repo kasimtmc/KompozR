@@ -24,6 +24,7 @@ mod imports;
 pub mod index;
 pub mod lexer;
 pub mod module;
+pub mod names;
 pub mod parser;
 pub mod pos;
 mod refine;
@@ -120,6 +121,7 @@ pub struct Translation {
 pub fn translate(text: &str, base: Pos, spans: &dyn SpanMap, opts: &Options) -> Translation {
     let mut diags = Diagnostics::default();
     let mut tokens = lexer::lex(text, base, &mut diags);
+    names::check_tokens(&tokens, &mut diags);
     imports::rename_imported_jvm_classes(&mut tokens);
     let mut file = parser::parse(&tokens, &mut diags);
     refine::state_collections(&mut file);
@@ -173,7 +175,7 @@ mod tests {
             paths: Paths::umbrella(&proc_macro2::Ident::new("kz", proc_macro2::Span::call_site())),
             ..Default::default()
         };
-        let t = translate("@Composable internal fun `match`() {}", Pos::start(1, 1), &OneSpan::default(), &opts);
+        let t = translate("@Kompozable internal fun `match`() {}", Pos::start(1, 1), &OneSpan::default(), &opts);
         assert!(t.diagnostics.is_empty(), "{:?}", t.diagnostics);
         let allow = allow();
         let expected = quote! { #allow #[::kz::runtime::kompozable] pub(crate) fn r#match() {} };

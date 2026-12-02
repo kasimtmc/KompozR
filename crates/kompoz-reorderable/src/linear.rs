@@ -239,7 +239,7 @@ impl fmt::Debug for ItemMarker {
 /// content only, in a key of the element's (`key(city) { ReorderableItem { … } }`: its state goes with it when the
 /// list changes).
 ///
-/// Kotlin: `ReorderableItem(modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable ReorderableCollectionItemScope.(isDragging: Boolean) -> Unit)`
+/// Kotlin: `ReorderableItem(modifier: Modifier = Modifier, enabled: Boolean = true, content: @Kompozable ReorderableCollectionItemScope.(isDragging: Boolean) -> Unit)`
 #[kompozable]
 pub fn ReorderableLinearItem(
     #[default(Modifier)] modifier: Modifier,
@@ -417,7 +417,7 @@ fn reorderable_linear<T: 'static>(
 /// in a key of the element's. While an item is dragged the others move out of its way on the screen (`on_move` at
 /// each such step: a haptic tick); the list changes when it is let go, in `on_settle(from_index, to_index)`.
 ///
-/// Kotlin: `ReorderableColumn(list: List<T>, onSettle: (fromIndex: Int, toIndex: Int) -> Unit, modifier: Modifier = Modifier, onMove: () -> Unit = {}, verticalArrangement: Arrangement.Vertical = Arrangement.Top, horizontalAlignment: Alignment.Horizontal = Alignment.Start, content: @Composable ReorderableScope.(index: Int, item: T, isDragging: Boolean) -> Unit)`
+/// Kotlin: `ReorderableColumn(list: List<T>, onSettle: (fromIndex: Int, toIndex: Int) -> Unit, modifier: Modifier = Modifier, onMove: () -> Unit = {}, verticalArrangement: Arrangement.Vertical = Arrangement.Top, horizontalAlignment: Alignment.Horizontal = Alignment.Start, content: @Kompozable ReorderableScope.(index: Int, item: T, isDragging: Boolean) -> Unit)`
 #[allow(clippy::too_many_arguments)]
 #[kompozable]
 pub fn ReorderableColumn<T: Clone + 'static>(
@@ -451,7 +451,7 @@ pub fn ReorderableColumn<T: Clone + 'static>(
 /// A Row whose items the user reorders by dragging (Reorderable's `ReorderableRow`): as [`ReorderableColumn`],
 /// along the row (right to left, from the right).
 ///
-/// Kotlin: `ReorderableRow(list: List<T>, onSettle: (fromIndex: Int, toIndex: Int) -> Unit, modifier: Modifier = Modifier, onMove: () -> Unit = {}, horizontalArrangement: Arrangement.Horizontal = Arrangement.Start, verticalAlignment: Alignment.Vertical = Alignment.Top, content: @Composable ReorderableScope.(index: Int, item: T, isDragging: Boolean) -> Unit)`
+/// Kotlin: `ReorderableRow(list: List<T>, onSettle: (fromIndex: Int, toIndex: Int) -> Unit, modifier: Modifier = Modifier, onMove: () -> Unit = {}, horizontalArrangement: Arrangement.Horizontal = Arrangement.Start, verticalAlignment: Alignment.Vertical = Alignment.Top, content: @Kompozable ReorderableScope.(index: Int, item: T, isDragging: Boolean) -> Unit)`
 #[allow(clippy::too_many_arguments)]
 #[kompozable]
 pub fn ReorderableRow<T: Clone + 'static>(

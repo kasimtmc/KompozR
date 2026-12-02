@@ -22,7 +22,7 @@
 //! ```
 //!
 //! Text properties (`font_size`, `content_color`…) are inherited by `BasicText` inside where
-//! [`ComposeFoundationFlags::is_inherited_text_style_enabled`](crate::ComposeFoundationFlags) is on (off by
+//! [`KompozFoundationFlags::is_inherited_text_style_enabled`](crate::KompozFoundationFlags) is on (off by
 //! default, as Compose's).
 
 mod animations;

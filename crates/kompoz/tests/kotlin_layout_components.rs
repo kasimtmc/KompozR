@@ -14,7 +14,7 @@ use kompoz::ui::input::PointerType;
 
 kompoz! {
     // A playlist the user reorders by dragging its handles, as Compose apps write it with the Reorderable library.
-    @Composable
+    @Kompozable
     fun Playlist() {
         val songs = remember { listOf("Bir", "İki", "Üç", "Dört").toMutableStateList() }
         var log by remember { mutableStateOf("") }
@@ -39,7 +39,7 @@ kompoz! {
     }
 
     // A short list in a ReorderableColumn, its move given when let go.
-    @Composable
+    @Kompozable
     fun CityOrder() {
         var cities by remember { mutableStateOf(listOf("Ankara", "Bursa", "Çorum")) }
         var steps by remember { mutableStateOf(0) }
@@ -57,7 +57,7 @@ kompoz! {
     }
 
     // A grid the user reorders, as Compose apps write it with the Reorderable library.
-    @Composable
+    @Kompozable
     fun PhotoOrder() {
         val photos = remember { listOf(1, 2, 3, 4, 5, 6).toMutableStateList() }
         val gridState = rememberLazyGridState()
@@ -79,7 +79,7 @@ kompoz! {
     }
 
     // Two panes and the splitter between them, as Compose Multiplatform's SplitPane writes it.
-    @Composable
+    @Kompozable
     fun Workbench() {
         val state = rememberSplitPaneState(initialPositionPercentage = 0.5f)
         Column {
@@ -97,7 +97,7 @@ kompoz! {
     }
 
     // A tree as Jewel's LazyTree writes it: built with buildTree, opened and double-clicked.
-    @Composable
+    @Kompozable
     fun FileTree() {
         val tree = remember {
             buildTree {
@@ -122,7 +122,7 @@ kompoz! {
     // A table as compose-data-table writes it, its rows from a list, sorted from the header.
     data class Person(val id: Int, val name: String, val age: Int)
 
-    @Composable
+    @Kompozable
     fun People() {
         var ascending by remember { mutableStateOf(true) }
         val people = listOf(Person(1, "Ayşe", 34), Person(2, "Ali", 28), Person(3, "Cem", 41))

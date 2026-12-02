@@ -132,7 +132,7 @@ fn jumps_out_of_lambdas_kotlin_doesnt_inline() {
     // ((stage 14 FINAL) out of an inline function's lambda a jump is translated; out of one its callee keeps, or a
     // coroutine's, it is an error as Kotlin's)
     let text = "\
-@Composable
+@Kompozable
 fun B(n: Int) {
     Button(onClick = { if (n > 1) return }) { Text(\"a\") }
     val scope = rememberCoroutineScope()
@@ -166,7 +166,7 @@ fn try_around_composable_calls_and_overloads_no_call_fits() {
     // ((stage 14 WPB) Kotlin's compiler refuses a `try` around a composable's call: a composition can't be left half
     // written; an overloaded function's call that fits none of them says so)
     let text = "\
-@Composable
+@Kompozable
 fun Safe() {
     try { Text(\"a\") } catch (e: Exception) { }
 }
@@ -234,7 +234,7 @@ fn a_method_of_several_types_on_a_value_of_a_type_kompozr_cant_tell_asks_for_the
     // (`animateTo` is Animatable's, AnchoredDraggableState's, AnimationState's, DeferredTransitionState's and
     // SeekableTransitionState's: which one Kotlin calls its type tells, never a guess by the arguments)
     let text = "\
-@Composable
+@Kompozable
 fun Animated() {
     val x = madeElsewhere()
     LaunchedEffect(Unit) {
@@ -286,7 +286,7 @@ fn a_method_on_a_value_of_a_type_kompozr_tells_resolves_by_it() {
     // lambda's declared function type, a receiver lambda's (`with`, `run`), a call's result: no error; a method only
     // one type has, on a value of a type it can't tell, is that type's)
     let text = "\
-@Composable
+@Kompozable
 fun Animated(seekable: SeekableTransitionState<Int>, deferred: DeferredTransitionState<Int>) {
     val written: Animatable<Float, AnimationVector1D> = madeElsewhere()
     val remembered = remember { Animatable(0f) }

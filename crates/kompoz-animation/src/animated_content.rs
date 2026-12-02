@@ -540,7 +540,7 @@ pub type ContentKey<S> = Option<Rc<dyn Fn(&S) -> SlotKey>>;
 /// its [`AnimatedContentScope`] and its state. What leaves takes no input on its way out (KompozR's, as C++ Kompoz,
 /// unlike Compose 1.12).
 ///
-/// Kotlin: `AnimatedContent(targetState: S, modifier: Modifier = Modifier, transitionSpec: AnimatedContentTransitionScope<S>.() -> ContentTransform = { (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }, contentAlignment: Alignment = Alignment.TopStart, label: String = "AnimatedContent", contentKey: (targetState: S) -> Any? = { it }, content: @Composable AnimatedContentScope.(targetState: S) -> Unit)`
+/// Kotlin: `AnimatedContent(targetState: S, modifier: Modifier = Modifier, transitionSpec: AnimatedContentTransitionScope<S>.() -> ContentTransform = { (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }, contentAlignment: Alignment = Alignment.TopStart, label: String = "AnimatedContent", contentKey: (targetState: S) -> Any? = { it }, content: @Kompozable AnimatedContentScope.(targetState: S) -> Unit)`
 #[kompozable]
 pub fn AnimatedContent<S: AnimationValue>(
     target_state: S,
@@ -569,7 +569,7 @@ impl<S: AnimationValue> Transition<S> {
     /// [`AnimatedContent`] of this transition's states (Compose's `Transition<S>.AnimatedContent`): the contents come
     /// and go along it (a [`SeekableTransitionState`](crate::SeekableTransitionState)'s seeks them). Composable.
     ///
-    /// Kotlin: `AnimatedContent(modifier: Modifier = Modifier, transitionSpec: AnimatedContentTransitionScope<S>.() -> ContentTransform = { (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }, contentAlignment: Alignment = Alignment.TopStart, contentKey: (targetState: S) -> Any? = { it }, content: @Composable AnimatedContentScope.(targetState: S) -> Unit)`
+    /// Kotlin: `AnimatedContent(modifier: Modifier = Modifier, transitionSpec: AnimatedContentTransitionScope<S>.() -> ContentTransform = { (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }, contentAlignment: Alignment = Alignment.TopStart, contentKey: (targetState: S) -> Any? = { it }, content: @Kompozable AnimatedContentScope.(targetState: S) -> Unit)`
     #[track_caller]
     pub fn AnimatedContent(
         &self,
@@ -603,7 +603,7 @@ impl<S: AnimationValue> DeferredTransition<S> {
     /// [`MutableContentTransform`] (of the change pending) moves the two contents by hand; the transition takes over
     /// from there. Composable.
     ///
-    /// Kotlin: `DeferredAnimatedContent(modifier: Modifier = Modifier, transitionSpec: AnimatedContentTransitionScope<S>.() -> ContentTransform = { (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }, contentAlignment: Alignment = Alignment.TopStart, contentKey: (targetState: S) -> Any? = { it }, mutableTransformSpec: AnimatedContentTransitionScope<S>.() -> MutableContentTransform? = { null }, content: @Composable AnimatedContentScope.(targetState: S) -> Unit)`
+    /// Kotlin: `DeferredAnimatedContent(modifier: Modifier = Modifier, transitionSpec: AnimatedContentTransitionScope<S>.() -> ContentTransform = { (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }, contentAlignment: Alignment = Alignment.TopStart, contentKey: (targetState: S) -> Any? = { it }, mutableTransformSpec: AnimatedContentTransitionScope<S>.() -> MutableContentTransform? = { null }, content: @Kompozable AnimatedContentScope.(targetState: S) -> Unit)`
     #[track_caller]
     pub fn DeferredAnimatedContent(
         &self,

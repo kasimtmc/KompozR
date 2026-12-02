@@ -19,7 +19,7 @@ mod kotlin {
             else -> Filter.Search("GUIDE")
         }
 
-        @Composable
+        @Kompozable
         fun TaskListCheck(which: Int) {
             val tasks = listOf(Task("Write the guide", done = true), Task("Translate it"), Task("Check the examples"))
             TaskList(tasks, filterOf(which))

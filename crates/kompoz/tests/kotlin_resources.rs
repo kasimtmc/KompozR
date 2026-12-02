@@ -17,7 +17,7 @@ compose_resources!(dir = "tests/composeResources");
 kompoz_file!("tests/kt/resources.kt");
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun InlineResources(dark: Boolean) {
         val image = imageResource(Res.drawable.badge)
         Text("${image.width}x${image.height} ${Res.allDrawableResources.size}", modifier = Modifier.testTag("inline"))

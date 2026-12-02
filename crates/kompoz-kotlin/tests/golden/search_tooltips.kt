@@ -6,24 +6,24 @@
 // a ColumnScope and AppBarWithSearch's `actions` a RowScope (`AnimatedVisibility` in them the scope's); a
 // `const val` of literals joined by `+`; RichTooltip in a tooltip box's TooltipScope.
 
-import androidx.compose.material3.MaterialTheme.motionScheme
+import plyg.kompozr.material3.MaterialTheme.motionScheme
 
 const val tipText =
     "Configure permissions. " +
         "Visit go/permissions for details"
 
-@Composable
+@Kompozable
 private fun Results(onResultClick: (String) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier) { Text("Suggestion", Modifier.clickable { onResultClick("Suggestion") }) }
 }
 
 @Suppress("DEPRECATION")
-@Composable
+@Kompozable
 fun Searching(pinned: Boolean, onMenu: () -> Unit) {
     val searchBarState = rememberSearchBarState()
     val textFieldState = rememberTextFieldState()
     val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
-    val field = @Composable { tag: String ->
+    val field = @Kompozable { tag: String ->
         SearchBarDefaults.InputField(
             textFieldState = textFieldState,
             searchBarState = searchBarState,
@@ -57,7 +57,7 @@ fun Searching(pinned: Boolean, onMenu: () -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun RichTip() {
     val state = rememberTooltipState(isPersistent = true)
     TooltipBox(

@@ -104,7 +104,7 @@ pub fn Slider(
 /// thumb in, the thumb's middle at the value along it. Not `enabled`: faded, taking no input; its interactions are
 /// emitted to `interaction_source` (one of its own where none).
 ///
-/// Kotlin: `Slider(state: SliderState, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, onValueChangeFinished: (() -> Unit)? = null, colors: SliderColors = SliderDefaults.colors(), interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }, thumb: @Composable (SliderState) -> Unit = { … }, track: @Composable (SliderState) -> Unit = { … })`
+/// Kotlin: `Slider(state: SliderState, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, onValueChangeFinished: (() -> Unit)? = null, colors: SliderColors = SliderDefaults.colors(), interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }, thumb: @Kompozable (SliderState) -> Unit = { … }, track: @Kompozable (SliderState) -> Unit = { … })`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn StateSlider(
@@ -142,7 +142,7 @@ pub fn StateSlider(
 /// top down (`top_to_bottom`, else from the bottom up); a vertical drag moves it. Its default thumb lies across it,
 /// its default track's corners are half its width. The rest as [`StateSlider`]'s.
 ///
-/// Kotlin: `VerticalSlider(state: SliderState, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, onValueChangeFinished: (() -> Unit)? = null, topToBottom: Boolean = true, colors: SliderColors = SliderDefaults.colors(), interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }, thumb: @Composable (SliderState) -> Unit = { … }, track: @Composable (SliderState) -> Unit = { … })`
+/// Kotlin: `VerticalSlider(state: SliderState, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, onValueChangeFinished: (() -> Unit)? = null, topToBottom: Boolean = true, colors: SliderColors = SliderDefaults.colors(), interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }, thumb: @Kompozable (SliderState) -> Unit = { … }, track: @Kompozable (SliderState) -> Unit = { … })`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn VerticalSlider(
@@ -269,7 +269,7 @@ pub fn RangeSlider(
 /// composed with the state (none: [`SliderDefaults::Thumb`]s of their sources, [`SliderDefaults::RangeTrack`], in
 /// `colors`). The rest as [`RangeSlider`]'s.
 ///
-/// Kotlin: `RangeSlider(state: RangeSliderState, onValueChange: (ClosedFloatingPointRange<Float>) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, onValueChangeFinished: (() -> Unit)? = null, colors: SliderColors = SliderDefaults.colors(), startThumbInteractionSource: MutableInteractionSource = remember { MutableInteractionSource() }, endThumbInteractionSource: MutableInteractionSource = remember { MutableInteractionSource() }, startThumb: @Composable (RangeSliderState) -> Unit = { … }, endThumb: @Composable (RangeSliderState) -> Unit = { … }, track: @Composable (RangeSliderState) -> Unit = { … })`
+/// Kotlin: `RangeSlider(state: RangeSliderState, onValueChange: (ClosedFloatingPointRange<Float>) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, onValueChangeFinished: (() -> Unit)? = null, colors: SliderColors = SliderDefaults.colors(), startThumbInteractionSource: MutableInteractionSource = remember { MutableInteractionSource() }, endThumbInteractionSource: MutableInteractionSource = remember { MutableInteractionSource() }, startThumb: @Kompozable (RangeSliderState) -> Unit = { … }, endThumb: @Kompozable (RangeSliderState) -> Unit = { … }, track: @Kompozable (RangeSliderState) -> Unit = { … })`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn StateRangeSlider(

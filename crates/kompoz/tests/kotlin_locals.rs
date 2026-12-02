@@ -20,7 +20,7 @@ kompoz! {
     val LocalTwice = compositionLocalOf { 0 }
     val LocalThrice = compositionLocalWithComputedDefaultOf { LocalBase.currentValue * 3 }
 
-    @Composable
+    @Kompozable
     fun Computed(seen: (String) -> Unit) {
         seen("${LocalTwice.current}/${LocalThrice.current}")
         CompositionLocalProvider(LocalTwice providesComputed { LocalBase.currentValue * 2 }) {

@@ -83,7 +83,7 @@ kompoz! {
         return "${b.grown} ${back.grown} ${back === b} ${back == b} ${kind(s)}"
     }
 
-    @Composable
+    @Kompozable
     fun Drawn(blob: Blob) {
         Box(Modifier.size(20.dp).clip(blob).background(Color.Red).testTag("blob"))
     }
@@ -128,7 +128,7 @@ kompoz! {
 
     suspend fun here(n: Int): Int = withContext(Dispatchers.Main) { if (onWorkerThread()) -1 else n + 1 }
 
-    @Composable
+    @Kompozable
     fun Loads(log: (String) -> Unit) {
         LaunchedEffect(Unit) {
             log("start")

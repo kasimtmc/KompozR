@@ -1373,7 +1373,7 @@ fn list_items_of_material3_1_6() {
     assert!(near(height("parça"), 56.0, 0.01));
 
     // The fix off: 56 at least, as alpha17 had it (the lines' content and padding only).
-    ComposeMaterial3Flags::set_is_expressive_list_item_height_based_on_text_lines_fix_enabled(false);
+    KompozMaterial3Flags::set_is_expressive_list_item_height_based_on_text_lines_fix_enabled(false);
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         ContentListItem(
             modifier = Modifier.test_tag("iki"),
@@ -1382,7 +1382,7 @@ fn list_items_of_material3_1_6() {
         );
     }));
     let two_lines = bounds(&rule, "iki").height();
-    ComposeMaterial3Flags::set_is_expressive_list_item_height_based_on_text_lines_fix_enabled(true);
+    KompozMaterial3Flags::set_is_expressive_list_item_height_based_on_text_lines_fix_enabled(true);
     assert!((56.0..72.0).contains(&two_lines), "{two_lines}");
 
     // (a precision pointer's 12 dp padding: list_item_defaults.rs's unit test, the pointer's state being the crate's)

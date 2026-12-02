@@ -2,12 +2,12 @@
 // the suspend `animate` of any type, a MutatorMutex, as Compose writes them.
 package com.example.animation
 
-import androidx.compose.animation.core.*
-import androidx.compose.runtime.*
+import plyg.kompozr.animation.*
+import plyg.kompozr.runtime.*
 
 val Fade: AnimationSpec<Color> = tween(durationMillis = 100, easing = LinearEasing)
 
-@Composable
+@Kompozable
 fun Tint(seen: (Color) -> Unit) {
     val color = remember { Animatable(Color.Black) }
     LaunchedEffect(Unit) {
@@ -17,7 +17,7 @@ fun Tint(seen: (Color) -> Unit) {
     Box(Modifier.testTag("tint").size(10.dp).background(color.value))
 }
 
-@Composable
+@Kompozable
 fun Flung(result: (Float, Float) -> Unit) {
     LaunchedEffect(Unit) {
         val state = AnimationState(initialValue = 0f, initialVelocity = 420f)
@@ -26,7 +26,7 @@ fun Flung(result: (Float, Float) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Path2D(points: (Offset) -> Unit) {
     LaunchedEffect(Unit) {
         animate(
@@ -40,7 +40,7 @@ fun Path2D(points: (Offset) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun Mutations(log: (String) -> Unit) {
     val mutex = remember { MutatorMutex() }
     val scope = rememberCoroutineScope()

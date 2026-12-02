@@ -4,7 +4,7 @@
 // loading indicators of the C++'s Containers and GraphicsForms and material3 1.6's LoadingIndicatorSamples.
 
 // GraphicsForms' wavy indicators: a lambda amplitude, a stop size; an endless one with its track's color.
-@Composable
+@Kompozable
 fun GraphicsFormsProgress() {
     Column {
         LinearWavyProgressIndicator(progress = { 0.5f }, modifier = Modifier.width(100.dp).testTag("dalga"), amplitude = { 0.5f }, stopSize = 0.dp)
@@ -13,7 +13,7 @@ fun GraphicsFormsProgress() {
 }
 
 // GraphicsForms' heart: a material shape (`MaterialShapes.Heart`, an object's member) as a background's shape; one turned.
-@Composable
+@Kompozable
 fun GraphicsFormsShapes() {
     Column {
         Box(modifier = Modifier.size(20.dp).background(Color.Red, MaterialShapes.Heart.toShape()).testTag("kalp"))
@@ -23,7 +23,7 @@ fun GraphicsFormsShapes() {
 
 // ---- ProgressIndicatorSamples ----------------------------------------------------------------------------------
 
-@Composable
+@Kompozable
 fun LinearProgressIndicatorSample() {
     val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
@@ -44,7 +44,7 @@ fun LinearProgressIndicatorSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun LinearWavyProgressIndicatorSample() {
     val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
@@ -65,7 +65,7 @@ fun LinearWavyProgressIndicatorSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun LinearThickWavyProgressIndicatorSample() {
     val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
@@ -97,17 +97,17 @@ fun LinearThickWavyProgressIndicatorSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun IndeterminateLinearProgressIndicatorSample() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) { LinearProgressIndicator() }
 }
 
-@Composable
+@Kompozable
 fun IndeterminateLinearWavyProgressIndicatorSample() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) { LinearWavyProgressIndicator() }
 }
 
-@Composable
+@Kompozable
 fun IndeterminateToDeterminateWavyProgressIndicatorSample() {
     var progress by remember { mutableFloatStateOf(Float.NaN) }
     val animatedProgress by
@@ -139,7 +139,7 @@ fun IndeterminateToDeterminateWavyProgressIndicatorSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun CircularProgressIndicatorSample() {
     val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
@@ -160,7 +160,7 @@ fun CircularProgressIndicatorSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun CircularWavyProgressIndicatorSample() {
     val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
@@ -181,7 +181,7 @@ fun CircularWavyProgressIndicatorSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun CircularThickWavyProgressIndicatorSample() {
     val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
@@ -211,17 +211,17 @@ fun CircularThickWavyProgressIndicatorSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun IndeterminateCircularProgressIndicatorSample() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator() }
 }
 
-@Composable
+@Kompozable
 fun IndeterminateCircularWavyProgressIndicatorSample() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularWavyProgressIndicator() }
 }
 
-@Composable
+@Kompozable
 fun LegacyLinearProgressIndicatorSample() {
     val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
@@ -248,7 +248,7 @@ fun LegacyLinearProgressIndicatorSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun LegacyIndeterminateLinearProgressIndicatorSample() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         LinearProgressIndicator(
@@ -259,7 +259,7 @@ fun LegacyIndeterminateLinearProgressIndicatorSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun LegacyCircularProgressIndicatorSample() {
     val sliderState = rememberSliderState(0.1f)
     val animatedProgress by
@@ -285,7 +285,7 @@ fun LegacyCircularProgressIndicatorSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun LegacyIndeterminateCircularProgressIndicatorSample() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         CircularProgressIndicator(strokeCap = StrokeCap.Butt)
@@ -296,7 +296,7 @@ fun LegacyIndeterminateCircularProgressIndicatorSample() {
 
 // (Compose's deprecated `progress: Float` overloads, still callable; a stop indicator drawn by the defaults' function;
 // the wavy ones' strokes and wavelengths by name.)
-@Composable
+@Kompozable
 fun ProgressByName() {
     Column {
         LinearProgressIndicator(progress = 0.25f, modifier = Modifier.testTag("eski"))
@@ -334,7 +334,7 @@ fun ProgressByName() {
 
 // Containers' loading indicators (kompozable_tests.cpp containers_as_compose_writes_them: the rest of that source is
 // other packages'): an endless one sized by its modifier, a determinate one by name.
-@Composable
+@Kompozable
 fun ContainersLoadingIndicators() {
     Column {
         LoadingIndicator(modifier = Modifier.size(48.dp).testTag("yükleniyor"))
@@ -344,7 +344,7 @@ fun ContainersLoadingIndicators() {
 }
 
 // GraphicsForms' contained loading indicator (graphics_forms_as_compose_writes_them).
-@Composable
+@Kompozable
 fun GraphicsFormsLoadingIndicator() {
     Column {
         ContainedLoadingIndicator(progress = { 0.3f }, modifier = Modifier.testTag("kap"), containerColor = Color.Yellow)
@@ -353,17 +353,17 @@ fun GraphicsFormsLoadingIndicator() {
 
 // ---- LoadingIndicatorSamples (LoadingIndicatorPullToRefreshSample, a Scaffold, is in swipe_pull.kt) --------------
 
-@Composable
+@Kompozable
 fun LoadingIndicatorSample() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) { LoadingIndicator() }
 }
 
-@Composable
+@Kompozable
 fun ContainedLoadingIndicatorSample() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) { ContainedLoadingIndicator() }
 }
 
-@Composable
+@Kompozable
 fun DeterminateLoadingIndicatorSample() {
     val sliderState = rememberSliderState()
     val animatedProgress by
@@ -389,7 +389,7 @@ fun DeterminateLoadingIndicatorSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun DeterminateContainedLoadingIndicatorSample() {
     val sliderState = rememberSliderState()
     val animatedProgress by
@@ -417,7 +417,7 @@ fun DeterminateContainedLoadingIndicatorSample() {
 
 // The loading indicators by name: colors, a container's shape, polygons (the defaults' lists, a list of some of
 // them).
-@Composable
+@Kompozable
 fun LoadingIndicatorsByName() {
     val shapes = LoadingIndicatorDefaults.IndeterminateIndicatorPolygons
     Column {

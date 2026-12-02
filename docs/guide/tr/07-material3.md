@@ -10,17 +10,17 @@
 ```kotlin
 package guide.material
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material.icons.core.Add
+import plyg.kompozr.material.icons.core.Icons
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun NotesScreen() {
     val snackbars = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -102,20 +102,20 @@ pub fn NotesScreen() {
 ```kotlin
 package guide.material
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.sp
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.Color
+import plyg.kompozr.graphics.sp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.text.FontFamily
+import plyg.kompozr.ui.isSystemInDarkTheme
 
 private val Light = lightColorScheme(primary = Color(0xFF00629D), secondary = Color(0xFF50606F))
 private val Dark = darkColorScheme(primary = Color(0xFF9BCBFF), secondary = Color(0xFFB8C8DA))
 
 // The app's theme: its colors (light or dark as the system is), its type.
-@Composable
-fun AppTheme(content: @Composable () -> Unit) {
+@Kompozable
+fun AppTheme(content: @Kompozable () -> Unit) {
     val base = Typography()
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) Dark else Light,
@@ -124,7 +124,7 @@ fun AppTheme(content: @Composable () -> Unit) {
     )
 }
 
-@Composable
+@Kompozable
 fun ThemedButton() {
     AppTheme {
         // Components take their colors from the theme; read it with MaterialTheme.colorScheme.

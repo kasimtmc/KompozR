@@ -83,12 +83,12 @@ fn the_clock_advances_until_a_condition_holds() {
     named_args!(rule.main_clock().advance_time_until(condition = move || c.get() >= 5));
     assert_eq!(frames.get(), 5);
     assert_eq!(rule.main_clock().current_time() - start, 5 * 16);
-    // Not reached in time: a ComposeTimeoutException.
+    // Not reached in time: a KompozTimeoutException.
     let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         named_args!(rule.main_clock().advance_time_until(timeout_millis = 100, condition = || false));
     }));
     let error = failed.expect_err("timed out");
-    let error = error.downcast_ref::<ComposeTimeoutException>().expect("a ComposeTimeoutException");
+    let error = error.downcast_ref::<KompozTimeoutException>().expect("a KompozTimeoutException");
     assert_eq!(error.0, "Condition still not satisfied after 100 ms");
 }
 
@@ -140,7 +140,7 @@ fn waiting_until_and_running_on_idle() {
         named_args!(rule.wait_until(condition_description = Some("hiç"), timeout_millis = 50, condition = || false));
     }));
     let error = failed.expect_err("timed out");
-    let error = error.downcast_ref::<ComposeTimeoutException>().expect("a ComposeTimeoutException");
+    let error = error.downcast_ref::<KompozTimeoutException>().expect("a KompozTimeoutException");
     assert_eq!(error.0, "Condition (hiç) still not satisfied after 50 ms");
 }
 

@@ -4,12 +4,12 @@
 use kompoz::prelude::*;
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun Count(n: Int) {
         BasicText("sayı: $n")
     }
 
-    @Composable
+    @Kompozable
     fun Screen(label: String) {
         Count("üç")
         BasicText(label.lenght.toString())

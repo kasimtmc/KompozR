@@ -72,7 +72,7 @@ pub(crate) static LocalLookaheadAnimationVisualDebugColor: KompozitionLocal<Colo
 /// with several matches (`multiple_matches_color`) or none (`unmatched_element_color`) are marked; keys are written
 /// with `is_show_key_label_enabled`. What shows depends on where the modifiers are.
 ///
-/// Kotlin: `LookaheadAnimationVisualDebugging(isEnabled: Boolean = true, overlayColor: Color = Color(0x8034A853), multipleMatchesColor: Color = Color(0xFFEA4335), unmatchedElementColor: Color = Color(0xFF9AA0A6), inactiveElementColor: Color = Color(0xFF000000), isShowKeyLabelEnabled: Boolean = false, content: @Composable () -> Unit)`
+/// Kotlin: `LookaheadAnimationVisualDebugging(isEnabled: Boolean = true, overlayColor: Color = Color(0x8034A853), multipleMatchesColor: Color = Color(0xFFEA4335), unmatchedElementColor: Color = Color(0xFF9AA0A6), inactiveElementColor: Color = Color(0xFF000000), isShowKeyLabelEnabled: Boolean = false, content: @Kompozable () -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn LookaheadAnimationVisualDebugging(
@@ -98,7 +98,7 @@ pub fn LookaheadAnimationVisualDebugging(
 /// Gives the shared element and `animate_bounds` animations of everything `content` composes, however deep,
 /// `debug_color` in their visual debugging (Compose's `CustomizedLookaheadAnimationVisualDebugging`).
 ///
-/// Kotlin: `CustomizedLookaheadAnimationVisualDebugging(debugColor: Color, content: @Composable () -> Unit)`
+/// Kotlin: `CustomizedLookaheadAnimationVisualDebugging(debugColor: Color, content: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn CustomizedLookaheadAnimationVisualDebugging(debug_color: Color, content: impl Fn() + 'static) {
     KompozitionLocalProvider(&[LocalLookaheadAnimationVisualDebugColor.provides(debug_color)], content);

@@ -236,7 +236,7 @@ struct Press {
 /// End, Ctrl+A selects all. To accessibility services each row says whether it is selected and open, with actions
 /// that open and close it. Without a state, one of its own.
 ///
-/// Kotlin: `LazyTree(tree: Tree<T>, modifier: Modifier = Modifier, treeState: TreeState = rememberTreeState(), selectionMode: SelectionMode = SelectionMode.Multiple, onElementClick: (Tree.Element<T>) -> Unit = {}, onElementDoubleClick: (Tree.Element<T>) -> Unit = {}, onSelectionChange: (List<Tree.Element<T>>) -> Unit = {}, indentSize: Dp = 20.dp, nodeContent: @Composable (Tree.Element<T>) -> Unit)`
+/// Kotlin: `LazyTree(tree: Tree<T>, modifier: Modifier = Modifier, treeState: TreeState = rememberTreeState(), selectionMode: SelectionMode = SelectionMode.Multiple, onElementClick: (Tree.Element<T>) -> Unit = {}, onElementDoubleClick: (Tree.Element<T>) -> Unit = {}, onSelectionChange: (List<Tree.Element<T>>) -> Unit = {}, indentSize: Dp = 20.dp, nodeContent: @Kompozable (Tree.Element<T>) -> Unit)`
 #[allow(clippy::too_many_arguments)]
 #[kompozable]
 pub fn LazyTree<T: 'static>(

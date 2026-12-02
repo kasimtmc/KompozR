@@ -267,7 +267,7 @@ impl MenuDefaults {
     /// `DropdownMenuGroupLabel`, 1.6's name of `Label`): `content` in the label large style, aligned by
     /// `content_alignment` in `padding`, at least 112 dp wide (at most 280) and 32 dp tall, with `modifier`.
     ///
-    /// Kotlin: `DropdownMenuGroupLabel(modifier: Modifier = Modifier, contentAlignment: Alignment = Alignment.CenterStart, padding: PaddingValues = DropdownMenuGroupLabelHorizontalPadding, content: @Composable () -> Unit)`
+    /// Kotlin: `DropdownMenuGroupLabel(modifier: Modifier = Modifier, contentAlignment: Alignment = Alignment.CenterStart, padding: PaddingValues = DropdownMenuGroupLabelHorizontalPadding, content: @Kompozable () -> Unit)`
     #[track_caller]
     pub fn DropdownMenuGroupLabel(
         &self,
@@ -309,7 +309,7 @@ impl MenuDefaults {
     /// A trailing label for an item's trailing content (Compose's composable `DropdownMenuItemTrailingLabel`):
     /// `content` in the label large style, in `padding`, with `modifier`.
     ///
-    /// Kotlin: `DropdownMenuItemTrailingLabel(modifier: Modifier = Modifier, padding: PaddingValues = DropdownMenuItemTrailingLabelHorizontalPadding, content: @Composable () -> Unit)`
+    /// Kotlin: `DropdownMenuItemTrailingLabel(modifier: Modifier = Modifier, padding: PaddingValues = DropdownMenuItemTrailingLabelHorizontalPadding, content: @Kompozable () -> Unit)`
     #[track_caller]
     pub fn DropdownMenuItemTrailingLabel(
         &self,

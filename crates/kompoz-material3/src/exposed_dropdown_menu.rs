@@ -53,7 +53,7 @@ use std::sync::Arc;
 /// is focused, back (where the menu doesn't take it) collapses it, and the menu's height is kept to what the
 /// window leaves above or below the box (48 dp from its edges), followed as the window's size changes.
 ///
-/// Kotlin: `ExposedDropdownMenuBox(expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, content: @Composable ExposedDropdownMenuBoxScope.() -> Unit)`
+/// Kotlin: `ExposedDropdownMenuBox(expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, content: @Kompozable ExposedDropdownMenuBoxScope.() -> Unit)`
 #[kompozable]
 pub fn ExposedDropdownMenuBox(
     expanded: bool,
@@ -245,7 +245,7 @@ impl ExposedDropdownMenuBoxScope {
     /// [`exposed_dropdown_size`](Self::exposed_dropdown_size)`(match_anchor_width)`, with `modifier`.
     /// `on_dismiss_request` runs on a press outside and on back. Composable.
     ///
-    /// Kotlin: `ExposedDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, scrollState: ScrollState = rememberScrollState(), matchAnchorWidth: Boolean = true, shape: Shape = MenuDefaults.shape, containerColor: Color = MenuDefaults.containerColor, tonalElevation: Dp = MenuDefaults.TonalElevation, shadowElevation: Dp = MenuDefaults.ShadowElevation, border: BorderStroke? = null, content: @Composable ColumnScope.() -> Unit)`
+    /// Kotlin: `ExposedDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, scrollState: ScrollState = rememberScrollState(), matchAnchorWidth: Boolean = true, shape: Shape = MenuDefaults.shape, containerColor: Color = MenuDefaults.containerColor, tonalElevation: Dp = MenuDefaults.TonalElevation, shadowElevation: Dp = MenuDefaults.ShadowElevation, border: BorderStroke? = null, content: @Kompozable ColumnScope.() -> Unit)`
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn ExposedDropdownMenu(

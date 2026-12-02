@@ -1,12 +1,11 @@
 package guide.state
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
 // Stateless: shows a value and says when the user wants it changed.
-@Composable
+@Kompozable
 fun Stepper(value: Int, onValueChange: (Int) -> Unit) {
     Row {
         Button(onClick = { onValueChange(value - 1) }) { Text("-") }
@@ -16,7 +15,7 @@ fun Stepper(value: Int, onValueChange: (Int) -> Unit) {
 }
 
 // The state lives in the caller, which can share it; rememberSaveable keeps it across a restart.
-@Composable
+@Kompozable
 fun Order() {
     var cups by rememberSaveable { mutableStateOf(1) }
     Column {

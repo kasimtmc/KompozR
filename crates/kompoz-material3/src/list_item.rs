@@ -18,7 +18,7 @@
 #![allow(deprecated)]
 
 use crate::content_color::LocalContentColor;
-use crate::flags::ComposeMaterial3Flags;
+use crate::flags::KompozMaterial3Flags;
 use crate::interactive_component_size::{InteractiveComponentSizeModifiers, LocalMinimumInteractiveComponentSize};
 use crate::internal::float_producer::FloatProducer;
 use crate::internal::layout_util::{PlaceableOrZero, SubtractConstraintSafely};
@@ -169,7 +169,7 @@ pub fn ListItem(
 /// minimum) — its shape `shapes`' resting one, its colors `colors`' for `enabled` (disabled to accessibility while
 /// not), at least as tall as its lines want (56, 72 or 88 dp, its padding inside).
 ///
-/// Kotlin: `ListItem(modifier: Modifier = Modifier, enabled: Boolean = true, leadingContent: @Composable (() -> Unit)? = null, trailingContent: @Composable (() -> Unit)? = null, overlineContent: @Composable (() -> Unit)? = null, supportingContent: @Composable (() -> Unit)? = null, verticalAlignment: Alignment.Vertical = ListItemDefaults.verticalAlignment(), shapes: ListItemShapes = ListItemDefaults.shapes(), colors: ListItemColors = ListItemDefaults.colors(), elevation: ListItemElevation = ListItemDefaults.elevation(), contentPadding: PaddingValues = ListItemDefaults.ContentPadding, content: @Composable () -> Unit)`
+/// Kotlin: `ListItem(modifier: Modifier = Modifier, enabled: Boolean = true, leadingContent: @Kompozable (() -> Unit)? = null, trailingContent: @Kompozable (() -> Unit)? = null, overlineContent: @Kompozable (() -> Unit)? = null, supportingContent: @Kompozable (() -> Unit)? = null, verticalAlignment: Alignment.Vertical = ListItemDefaults.verticalAlignment(), shapes: ListItemShapes = ListItemDefaults.shapes(), colors: ListItemColors = ListItemDefaults.colors(), elevation: ListItemElevation = ListItemDefaults.elevation(), contentPadding: PaddingValues = ListItemDefaults.ContentPadding, content: @Kompozable () -> Unit)`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn ContentListItem(
@@ -217,7 +217,7 @@ pub fn ContentListItem(
 /// in 1.6): a [`ContentListItem`] of `shapes` (typically [`ListItemDefaults.segmented_shapes`] of its place in the
 /// list) in the segmented colors.
 ///
-/// Kotlin: `SegmentedListItem(shapes: ListItemShapes, modifier: Modifier = Modifier, enabled: Boolean = true, leadingContent: @Composable (() -> Unit)? = null, trailingContent: @Composable (() -> Unit)? = null, overlineContent: @Composable (() -> Unit)? = null, supportingContent: @Composable (() -> Unit)? = null, verticalAlignment: Alignment.Vertical = ListItemDefaults.verticalAlignment(), colors: ListItemColors = ListItemDefaults.segmentedColors(), elevation: ListItemElevation = ListItemDefaults.elevation(), contentPadding: PaddingValues = ListItemDefaults.ContentPadding, content: @Composable () -> Unit)`
+/// Kotlin: `SegmentedListItem(shapes: ListItemShapes, modifier: Modifier = Modifier, enabled: Boolean = true, leadingContent: @Kompozable (() -> Unit)? = null, trailingContent: @Kompozable (() -> Unit)? = null, overlineContent: @Kompozable (() -> Unit)? = null, supportingContent: @Kompozable (() -> Unit)? = null, verticalAlignment: Alignment.Vertical = ListItemDefaults.verticalAlignment(), colors: ListItemColors = ListItemDefaults.segmentedColors(), elevation: ListItemElevation = ListItemDefaults.elevation(), contentPadding: PaddingValues = ListItemDefaults.ContentPadding, content: @Kompozable () -> Unit)`
 ///
 /// [`ListItemDefaults.segmented_shapes`]: ListItemDefaults::segmented_shapes
 #[kompozable]
@@ -1613,8 +1613,7 @@ fn interactive_height(
 ) -> i32 {
     let main_content_height = content_height + overline_height + supporting_height;
     let calculated_height = leading_height.max(main_content_height).max(trailing_height);
-    let default_min_height = if ComposeMaterial3Flags::is_expressive_list_item_height_based_on_text_lines_fix_enabled()
-    {
+    let default_min_height = if KompozMaterial3Flags::is_expressive_list_item_height_based_on_text_lines_fix_enabled() {
         match list_item_type {
             ListItemType::OneLine => ListTokens::ItemOneLineContainerHeight,
             ListItemType::TwoLine => ListTokens::ItemTwoLineContainerHeight,

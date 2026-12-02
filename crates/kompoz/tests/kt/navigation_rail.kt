@@ -5,7 +5,7 @@
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun WideNavigationRailResponsiveSample() {
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
@@ -116,7 +116,7 @@ fun WideNavigationRailResponsiveSample() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun ModalWideNavigationRailSample() {
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
@@ -226,7 +226,7 @@ fun ModalWideNavigationRailSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun DismissibleModalWideNavigationRailSample() {
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
@@ -269,7 +269,7 @@ fun DismissibleModalWideNavigationRailSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun WideNavigationRailCollapsedSample() {
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
@@ -296,7 +296,7 @@ fun WideNavigationRailCollapsedSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun WideNavigationRailExpandedSample() {
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
@@ -325,7 +325,7 @@ fun WideNavigationRailExpandedSample() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
-@Composable
+@Kompozable
 fun WideNavigationRailArrangementsSample() {
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
@@ -444,7 +444,7 @@ fun WideNavigationRailArrangementsSample() {
 
 @Preview
 @Sampled
-@Composable
+@Kompozable
 fun NavigationRailSample() {
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")
@@ -468,7 +468,7 @@ fun NavigationRailSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun NavigationRailBottomAlignSample() {
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf("Home", "Search", "Settings")

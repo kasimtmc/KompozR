@@ -3,7 +3,7 @@
 // `key`'s and the file's own inline composable's: `kt::leave` in the lambda, `kt::leaving` around the call (its slot a
 // reference), which ends the groups the jump leaves (the composer's `end_to_marker`, Compose's `endToMarker`).
 
-@Composable
+@Kompozable
 fun Rows(xs: List<String>) {
     Column {
         if (xs.isEmpty()) return
@@ -11,7 +11,7 @@ fun Rows(xs: List<String>) {
     }
 }
 
-@Composable
+@Kompozable
 fun Cut(xs: List<String>, limit: Int) {
     Column {
         for ((i, x) in xs.withIndex()) {
@@ -25,7 +25,7 @@ fun Cut(xs: List<String>, limit: Int) {
     }
 }
 
-@Composable
+@Kompozable
 fun Labeled(xs: List<String>) {
     Column {
         Row {
@@ -37,12 +37,12 @@ fun Labeled(xs: List<String>) {
     Text("etiket sonu")
 }
 
-@Composable
-inline fun Framed(content: @Composable () -> Unit) {
+@Kompozable
+inline fun Framed(content: @Kompozable () -> Unit) {
     Box { content() }
 }
 
-@Composable
+@Kompozable
 fun Keyed(xs: List<String>): Int {
     for (x in xs) {
         key(x) {

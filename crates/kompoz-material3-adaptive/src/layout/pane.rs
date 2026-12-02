@@ -41,7 +41,7 @@ impl ThreePaneScaffoldPaneScope {
     /// and graphics layers of properties go on the pane, the rest on its content. `content` is kept (its saveable
     /// state) while the pane is hidden. Composable.
     ///
-    /// Kotlin: `AnimatedPane(modifier: Modifier = Modifier, enterTransition: EnterTransition = motionDataProvider.calculateDefaultEnterTransition(paneRole), exitTransition: ExitTransition = motionDataProvider.calculateDefaultExitTransition(paneRole), boundsAnimationSpec: FiniteAnimationSpec<IntRect> = PaneMotionDefaults.AnimationSpec, dragToResizeHandle: (@Composable (DragToResizeState) -> Unit)? = null, shape: Shape = RectangleShape, content: @Composable AnimatedPaneScope.() -> Unit)`
+    /// Kotlin: `AnimatedPane(modifier: Modifier = Modifier, enterTransition: EnterTransition = motionDataProvider.calculateDefaultEnterTransition(paneRole), exitTransition: ExitTransition = motionDataProvider.calculateDefaultExitTransition(paneRole), boundsAnimationSpec: FiniteAnimationSpec<IntRect> = PaneMotionDefaults.AnimationSpec, dragToResizeHandle: (@Kompozable (DragToResizeState) -> Unit)? = null, shape: Shape = RectangleShape, content: @Kompozable AnimatedPaneScope.() -> Unit)`
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn AnimatedPane(

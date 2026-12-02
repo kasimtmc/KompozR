@@ -8,7 +8,7 @@
 #![allow(deprecated)]
 
 use crate::color_scheme::content_color_for;
-use crate::flags::ComposeMaterial3Flags;
+use crate::flags::KompozMaterial3Flags;
 use crate::internal::strings::{Strings, get_string};
 use crate::scrim::Scrim;
 use crate::sheet_defaults::{
@@ -153,7 +153,7 @@ pub fn ModalBottomSheet(
         let s = sheet_state.clone();
         LaunchedEffect(sheet_state, async move {
             // (1.6: a state restored going somewhere else than hidden isn't shown again)
-            let should_show = if ComposeMaterial3Flags::is_modal_bottom_sheet_state_restoration_fix_enabled() {
+            let should_show = if KompozMaterial3Flags::is_modal_bottom_sheet_state_restoration_fix_enabled() {
                 s.target_value() == SheetValue::Hidden
             } else {
                 true

@@ -3,7 +3,7 @@
 // lambda's `this` lent mutably (`DrawScope.() -> Unit`, `&mut DrawScope`) given on to a `&mut DrawScope` parameter is
 // reborrowed; overloads told apart by their first argument (a lambda or a `Float` progress, none: the endless one).
 
-@Composable
+@Kompozable
 fun Progress() {
     Column {
         CircularWavyProgressIndicator(

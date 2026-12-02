@@ -191,7 +191,7 @@ fn preview_and_third_party_type_samples() {
 
 kompoz! {
     // The test's app: the sample in a Box tagged to measure (its size the NavHost's: the sample's own Box wraps it).
-    @Composable
+    @Kompozable
     fun SizeTransformMeasured() {
         Box(modifier = Modifier.testTag("host")) { SizeTransformComposable() }
     }

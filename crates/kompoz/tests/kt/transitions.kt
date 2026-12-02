@@ -2,10 +2,10 @@
 // a coroutine, a child transition of a parent's state, a DeferredTransitionState's pending state, as Compose writes them.
 package com.example.transitions
 
-import androidx.compose.animation.core.*
-import androidx.compose.runtime.*
+import plyg.kompozr.animation.*
+import plyg.kompozr.runtime.*
 
-@Composable
+@Kompozable
 fun Seeking(state: SeekableTransitionState<Boolean>, go: Int, seen: (Float) -> Unit) {
     val transition = rememberTransition(state, label = "arama")
     val x by transition.animateFloat(transitionSpec = { tween(320, easing = LinearEasing) }) { if (it) 100f else 0f }
@@ -19,7 +19,7 @@ fun Seeking(state: SeekableTransitionState<Boolean>, go: Int, seen: (Float) -> U
     seen(x)
 }
 
-@Composable
+@Kompozable
 fun Child(target: Int, seen: (Float, Boolean) -> Unit) {
     val parent = updateTransition(target, label = "ebeveyn")
     val child = parent.createChildTransition(label = "çocuk") { it > 1 }
@@ -27,7 +27,7 @@ fun Child(target: Int, seen: (Float, Boolean) -> Unit) {
     seen(x, parent.isRunning)
 }
 
-@Composable
+@Kompozable
 fun Deferring(state: DeferredTransitionState<Boolean>, seen: (Boolean?, Float) -> Unit) {
     val transition = rememberTransition(state)
     val x by transition.animateFloat { if (it) 1f else 0f }

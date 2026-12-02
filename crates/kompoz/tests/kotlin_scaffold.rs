@@ -40,7 +40,7 @@ fn insets(left: i32, top: i32, right: i32, bottom: i32) -> Insets {
 
 kompoz! {
     // (scaffold_pads_content_by_its_bars_and_insets)
-    @Composable
+    @Kompozable
     fun PaddedScaffold(seen: (PaddingValues) -> Unit) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -55,12 +55,12 @@ kompoz! {
     // (what_lays_out_by_a_scaffolds_padding_follows_it_without_recomposing: a bar as tall as `bar`, read as it is
     // measured, made taller by a click; a list, a carousel and a button laid out by the padding, a text reading it while
     // composing)
-    @Composable
+    @Kompozable
     fun TopPaddingText(padding: PaddingValues) {
         Text("Üst ${padding.calculateTopPadding().value.toInt()}")
     }
 
-    @Composable
+    @Kompozable
     fun FollowingScaffold(onComposed: () -> Unit) {
         var bar by remember { mutableStateOf(50) }
         Scaffold(
@@ -95,7 +95,7 @@ kompoz! {
 
     // (a_scaffolds_content_is_measured_with_the_padding_its_bars_give_it_then: the bar and the content's box change
     // together, by one click)
-    @Composable
+    @Kompozable
     fun MeasuredScaffold(told: (Float, Int) -> Unit) {
         var bar by remember { mutableStateOf(50) }
         var tall by remember { mutableStateOf(100) }
@@ -122,7 +122,7 @@ kompoz! {
     }
 
     // (scaffold_and_navigation_bar_leave_the_keyboard_to_ime_padding)
-    @Composable
+    @Kompozable
     fun KeyboardScaffold(seen: (PaddingValues) -> Unit) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -139,7 +139,7 @@ kompoz! {
 
     // (scaffold_bodies_and_carousel_items_leave_content_its_own_size_as_compose: the Scaffold, the BottomSheetScaffold
     // and the carousel cases)
-    @Composable
+    @Kompozable
     fun OwnSizeBodies(case: Int) {
         if (case == 2) {
             HorizontalMultiBrowseCarousel(
@@ -162,7 +162,7 @@ kompoz! {
     }
 
     // (center_aligned_bar_clickable_cards_fab_sizes_and_positions)
-    @Composable
+    @Kompozable
     fun CenterAlignedScaffold(longTitle: Boolean, position: FabPosition, onCard: () -> Unit) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),

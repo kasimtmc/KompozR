@@ -4,7 +4,7 @@
 // whose default depends on others (`Option<Option<…>>`); an overload chosen by its first argument's type. (material3
 // 1.6: the states take `trackRange`, the range state `startValue`/`endValue`, the sliders `onValueChange`.)
 
-@Composable
+@Kompozable
 fun Sliders(bold: Boolean) {
     var price by remember { mutableStateOf(200f..800f) }
     val whole: ClosedFloatingPointRange<Float> = 0f..1000f

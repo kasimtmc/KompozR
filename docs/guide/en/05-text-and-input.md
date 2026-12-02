@@ -10,18 +10,18 @@ An `AnnotatedString` gives parts of one text their own styles; `maxLines` and `o
 ```kotlin
 package guide.text
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.text.FontWeight
+import plyg.kompozr.text.SpanStyle
+import plyg.kompozr.text.TextOverflow
+import plyg.kompozr.text.buildAnnotatedString
+import plyg.kompozr.text.withStyle
+import plyg.kompozr.ui.Modifier
 
-@Composable
+@Kompozable
 fun Headline(author: String, title: String) {
     Column(modifier = Modifier.width(200.dp)) {
         // One text, several styles: the spans of an AnnotatedString.
@@ -75,11 +75,11 @@ A text field shows a value and gives back what the user types. Kotlin's `Outline
 ```kotlin
 package guide.text
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
-@Composable
+@Kompozable
 fun NameField() {
     var name by remember { mutableStateOf("") }
     Column {

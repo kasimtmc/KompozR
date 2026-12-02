@@ -8,14 +8,14 @@
 ```kotlin
 package guide.navigation
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.navigation.NavHost
+import plyg.kompozr.navigation.kompozable
+import plyg.kompozr.navigation.rememberNavController
+import plyg.kompozr.navigation.toRoute
+import plyg.kompozr.runtime.*
 
 // Typed routes: a destination is a class, its arguments its properties.
 @Serializable
@@ -24,14 +24,14 @@ object Home
 @Serializable
 data class Profile(val id: Int)
 
-@Composable
+@Kompozable
 fun AppNavigation() {
     val nav = rememberNavController()
     NavHost(navController = nav, startDestination = Home) {
-        composable<Home> {
+        kompozable<Home> {
             Button(onClick = { nav.navigate(Profile(id = 7)) }) { Text("Open profile 7") }
         }
-        composable<Profile> { entry ->
+        kompozable<Profile> { entry ->
             val profile = entry.toRoute<Profile>()
             Column {
                 Text("Profile ${profile.id}")
@@ -102,16 +102,16 @@ Navigation 3 (`kompoz-navigation3`) da vardır: sizin tuttuğunuz bir geri yığ
 ```kotlin
 package guide.navigation
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import plyg.kompozr.foundation.*
+import plyg.kompozr.lifecycle.ViewModel
+import plyg.kompozr.lifecycle.collectAsStateWithLifecycle
+import plyg.kompozr.lifecycle.viewModel
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
 // The screen's state lives in a ViewModel: it outlives recompositions and the screen's configuration changes.
 class CartViewModel : ViewModel() {
@@ -123,7 +123,7 @@ class CartViewModel : ViewModel() {
     }
 }
 
-@Composable
+@Kompozable
 fun CartScreen(vm: CartViewModel = viewModel()) {
     val items by vm.items.collectAsStateWithLifecycle()
     Column {

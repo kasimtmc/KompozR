@@ -32,7 +32,7 @@ impl FrameWindowScope {
     /// `content` in a Box with `modifier`, a drag (of the primary button, or a finger) past the touch slop handing
     /// the window to the window manager to move. Composable.
     ///
-    /// Kotlin: `WindowDraggableArea(modifier: Modifier = Modifier, content: @Composable () -> Unit = {})`
+    /// Kotlin: `WindowDraggableArea(modifier: Modifier = Modifier, content: @Kompozable () -> Unit = {})`
     #[track_caller]
     fn WindowDraggableArea(
         &self,

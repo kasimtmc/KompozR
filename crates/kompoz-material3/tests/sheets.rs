@@ -146,14 +146,14 @@ struct LegacyPartialExpansion;
 
 impl LegacyPartialExpansion {
     fn new() -> LegacyPartialExpansion {
-        ComposeMaterial3Flags::set_is_bottom_sheet_partially_expanded_deterministic_enabled(false);
+        KompozMaterial3Flags::set_is_bottom_sheet_partially_expanded_deterministic_enabled(false);
         LegacyPartialExpansion
     }
 }
 
 impl Drop for LegacyPartialExpansion {
     fn drop(&mut self) {
-        ComposeMaterial3Flags::set_is_bottom_sheet_partially_expanded_deterministic_enabled(true);
+        KompozMaterial3Flags::set_is_bottom_sheet_partially_expanded_deterministic_enabled(true);
     }
 }
 

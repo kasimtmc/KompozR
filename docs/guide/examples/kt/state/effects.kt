@@ -1,11 +1,11 @@
 package guide.state
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
 import kotlinx.coroutines.delay
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
 
-@Composable
+@Kompozable
 fun Stopwatch() {
     var running by remember { mutableStateOf(false) }
     var seconds by remember { mutableStateOf(0) }

@@ -6,7 +6,7 @@
 
 // ---- CarouselSamples.kt ----
 
-@Composable
+@Kompozable
 fun HorizontalMultiBrowseCarouselSample() {
 
     data class CarouselItem(
@@ -49,7 +49,7 @@ fun HorizontalMultiBrowseCarouselSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun HorizontalUncontainedCarouselSample() {
 
     data class CarouselItem(
@@ -83,7 +83,7 @@ fun HorizontalUncontainedCarouselSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun HorizontalCenteredHeroCarouselSample() {
 
     data class CarouselItem(
@@ -125,7 +125,7 @@ fun HorizontalCenteredHeroCarouselSample() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@Kompozable
 fun MultiAspectCarouselRowSample() {
     data class CarouselItem(
         val id: Int,
@@ -194,7 +194,7 @@ fun MultiAspectCarouselRowSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun FadingHorizontalMultiBrowseCarouselSample() {
 
     data class CarouselItem(
@@ -311,7 +311,7 @@ fun FadingHorizontalMultiBrowseCarouselSample() {
     }
 }
 
-@Composable
+@Kompozable
 fun CarouselWithShowAllButtonSample() {
 
     data class CarouselItem(

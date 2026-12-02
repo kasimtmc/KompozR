@@ -26,10 +26,10 @@ kompoz! {
     var nextId = 0
     var medium: CornerBasedShape? = null
 
-    @Composable
+    @Kompozable
     fun counted(): Int = remember { ++nextId }
 
-    @Composable
+    @Kompozable
     fun Themed(choice: ThemeChoice) {
         val base = MaterialTheme.typography
         val type = base.copy(headlineSmall = base.headlineSmall.copy(fontFamily = FontFamily.Serif, fontSize = 30.sp))
@@ -144,7 +144,7 @@ fn surface_samples() {
 // ---- (WP4b: icons) the extended icons through the generator's `Icons.<theme>.<name>` rule --------------------------
 
 kompoz! {
-    @Composable
+    @Kompozable
     fun ExtendedIcons() {
         Column {
             Icon(Icons.Outlined.StarBorder, contentDescription = "yıldız")

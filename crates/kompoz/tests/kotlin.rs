@@ -184,7 +184,7 @@ fn launched_effect_is_a_coroutine() {
 // Kotlin's launch and async as written: dispatched by default, `start = CoroutineStart.UNDISPATCHED` at once,
 // `LAZY` when started; a LaunchedEffect's coroutine itself dispatched (after the frame that composed it).
 kompoz! {
-    @Composable
+    @Kompozable
     fun Starts(log: (String) -> Unit) {
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) {
@@ -213,7 +213,7 @@ fn launch_takes_kotlins_coroutine_start() {
 // `rememberUpdatedState` (Compose's doc sample, LandingScreen): an effect started once calls the callback given
 // last; a state read in composition follows the value it is given.
 kompoz! {
-    @Composable
+    @Kompozable
     fun Landing(onTimeout: () -> Unit, red: Boolean) {
         val currentOnTimeout by rememberUpdatedState(onTimeout)
         val color = rememberUpdatedState(newValue = if (red) Color.Red else Color.Blue)
@@ -349,8 +349,8 @@ kompoz! {
     @Kompozable
     fun Empty() {}
 
-    // (pasted Compose code: @Composable is @Kompozable)
-    @Composable private fun AlsoEmpty() {
+    // (a private one)
+    @Kompozable private fun AlsoEmpty() {
     }
 }
 

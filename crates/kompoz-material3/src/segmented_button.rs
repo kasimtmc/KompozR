@@ -61,7 +61,7 @@ impl MultiChoiceSegmentedButtonRowScope {
     /// Pressed or focused, and checked, it is drawn over its neighbours (its outline whole). Its interactions go to
     /// `interaction_source` (one of its own where none). Composable.
     ///
-    /// Kotlin: `SegmentedButton(checked: Boolean, onCheckedChange: (Boolean) -> Unit, shape: Shape, modifier: Modifier = Modifier, enabled: Boolean = true, colors: SegmentedButtonColors = SegmentedButtonDefaults.colors(), border: BorderStroke = SegmentedButtonDefaults.borderStroke(colors.borderColor(enabled, checked)), contentPadding: PaddingValues = SegmentedButtonDefaults.ContentPadding, interactionSource: MutableInteractionSource? = null, icon: @Composable () -> Unit = { SegmentedButtonDefaults.Icon(checked) }, label: @Composable () -> Unit)`
+    /// Kotlin: `SegmentedButton(checked: Boolean, onCheckedChange: (Boolean) -> Unit, shape: Shape, modifier: Modifier = Modifier, enabled: Boolean = true, colors: SegmentedButtonColors = SegmentedButtonDefaults.colors(), border: BorderStroke = SegmentedButtonDefaults.borderStroke(colors.borderColor(enabled, checked)), contentPadding: PaddingValues = SegmentedButtonDefaults.ContentPadding, interactionSource: MutableInteractionSource? = null, icon: @Kompozable () -> Unit = { SegmentedButtonDefaults.Icon(checked) }, label: @Kompozable () -> Unit)`
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn SegmentedButton(
@@ -154,7 +154,7 @@ impl SingleChoiceSegmentedButtonRowScope {
     /// clicked — and a radio button to accessibility, its `icon` (`None`: Kotlin's default,
     /// [`SegmentedButtonDefaults::Icon`]`(selected)`) and colors by `selected`. Composable.
     ///
-    /// Kotlin: `SegmentedButton(selected: Boolean, onClick: () -> Unit, shape: Shape, modifier: Modifier = Modifier, enabled: Boolean = true, colors: SegmentedButtonColors = SegmentedButtonDefaults.colors(), border: BorderStroke = SegmentedButtonDefaults.borderStroke(colors.borderColor(enabled, selected)), contentPadding: PaddingValues = SegmentedButtonDefaults.ContentPadding, interactionSource: MutableInteractionSource? = null, icon: @Composable () -> Unit = { SegmentedButtonDefaults.Icon(selected) }, label: @Composable () -> Unit)`
+    /// Kotlin: `SegmentedButton(selected: Boolean, onClick: () -> Unit, shape: Shape, modifier: Modifier = Modifier, enabled: Boolean = true, colors: SegmentedButtonColors = SegmentedButtonDefaults.colors(), border: BorderStroke = SegmentedButtonDefaults.borderStroke(colors.borderColor(enabled, selected)), contentPadding: PaddingValues = SegmentedButtonDefaults.ContentPadding, interactionSource: MutableInteractionSource? = null, icon: @Kompozable () -> Unit = { SegmentedButtonDefaults.Icon(selected) }, label: @Kompozable () -> Unit)`
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn SegmentedButton(

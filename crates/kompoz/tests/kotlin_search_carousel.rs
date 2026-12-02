@@ -28,7 +28,7 @@ kompoz! {
     val Cities = listOf("Ankara", "Antalya", "Bursa", "İstanbul", "İzmir")
 
     // The cities starting with `query`, each a 48 dp row; a click picks it.
-    @Composable
+    @Kompozable
     fun CityRows(query: String, onPick: (String) -> Unit) {
         for (city in Cities) {
             if (city.startsWith(query)) {
@@ -38,7 +38,7 @@ kompoz! {
     }
 
     // (the C++'s query and expanded states the test's: hoisted, as Compose's state hoisting has them)
-    @Composable
+    @Kompozable
     fun SearchingCities(query: MutableState<String>, expanded: MutableState<Boolean>, onSearched: (String) -> Unit) {
         Column {
             SearchBar(
@@ -69,7 +69,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun DockedCities(query: MutableState<String>, expanded: MutableState<Boolean>) {
         Column(Modifier.padding(20.dp)) {
             Text("Üstte", Modifier.height(100.dp))
@@ -99,14 +99,14 @@ kompoz! {
     }
 
     // (the state and the text field's handed to the test as Compose tests keep a `lateinit var` of them)
-    @Composable
+    @Kompozable
     fun StateSearch(docked: Boolean, onState: (SearchBarState) -> Unit, onText: (TextFieldState) -> Unit, onSearched: (String) -> Unit) {
         val searchBarState = rememberSearchBarState()
         val textFieldState = rememberTextFieldState()
         val scope = rememberCoroutineScope()
         onState(searchBarState)
         onText(textFieldState)
-        val inputField = @Composable { tag: String ->
+        val inputField = @Kompozable { tag: String ->
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
@@ -138,7 +138,7 @@ kompoz! {
     }
 
     // The bar at 40, 100, 320 x 56; wide: at 16, 10, 368 x 56.
-    @Composable
+    @Kompozable
     fun GrowingSearch(wide: Boolean, onState: (SearchBarState) -> Unit) {
         val searchBarState = rememberSearchBarState()
         val textFieldState = rememberTextFieldState()
@@ -177,7 +177,7 @@ kompoz! {
 
     // (the C++'s top search bar alone in a Scaffold's top bar over a list, a bottom app bar on the caller's state)
     @Suppress("DEPRECATION")
-    @Composable
+    @Kompozable
     fun TopSearch(
         wide: Boolean,
         onBehavior: (SearchBarScrollBehavior) -> Unit,
@@ -219,7 +219,7 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun MailSearch(
         pinned: Boolean,
         onMenu: () -> Unit,
@@ -234,7 +234,7 @@ kompoz! {
         onBehavior(scrollBehavior)
         onState(searchBarState)
         onList(listState)
-        val inputField = @Composable {
+        val inputField = @Kompozable {
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
@@ -942,7 +942,7 @@ fn search_bars_take_compose_named_arguments() {
 kompoz! {
     // A rich tooltip's box: an info icon its anchor, the tooltip a title, a text and an action that dismisses it
     // (`tag` on the tooltip); its state handed to the test (a Compose test's `lateinit var`).
-    @Composable
+    @Kompozable
     fun RichTip(text: String, tag: String, onState: (TooltipState) -> Unit) {
         val state = rememberTooltipState(isPersistent = true)
         onState(state)
@@ -964,15 +964,15 @@ kompoz! {
         }
     }
 
-    @Composable
+    @Kompozable
     fun RichTipAt(top: Dp, text: String, onState: (TooltipState) -> Unit) {
         Column(Modifier.padding(top = top)) {
             RichTip(text, "kart", onState)
         }
     }
 
-    @Composable
-    fun Centered(content: @Composable () -> Unit) {
+    @Kompozable
+    fun Centered(content: @Kompozable () -> Unit) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
     }
 
@@ -1297,7 +1297,7 @@ fn carousel_samples_multi_aspect() {
 
 kompoz! {
     // Each public carousel API by Kotlin's named arguments.
-    @Composable
+    @Kompozable
     fun CarouselsByName(seen: (String) -> Unit) {
         val state = rememberCarouselState(initialItem = 1, itemCount = { 6 })
         Column {

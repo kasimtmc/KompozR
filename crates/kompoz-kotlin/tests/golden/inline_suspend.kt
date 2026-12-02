@@ -8,7 +8,7 @@ suspend fun load(n: Int): Int {
     return n * 2
 }
 
-@Composable
+@Kompozable
 fun Scoped(anim: Animatable<Float, AnimationVector1D>, maybe: Animatable<Float, AnimationVector1D>?, log: (Int) -> Unit) {
     LaunchedEffect(Unit) {
         with(anim) { animateTo(1f) }
@@ -34,7 +34,7 @@ fun Scoped(anim: Animatable<Float, AnimationVector1D>, maybe: Animatable<Float, 
     }
 }
 
-@Composable
+@Kompozable
 fun Collections(anim: Animatable<Float, AnimationVector1D>, log: (Int) -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
@@ -87,7 +87,7 @@ suspend fun countDown(from: Int): Int {
     return left
 }
 
-@Composable
+@Kompozable
 fun NotInPlace(log: (Int) -> Unit) {
     LaunchedEffect(Unit) {
         val sorted = listOf(2, 1).sortedBy { load(it) }
@@ -96,7 +96,7 @@ fun NotInPlace(log: (Int) -> Unit) {
     }
 }
 
-@Composable
+@Kompozable
 fun OutOfTheLambda(log: (Int) -> Unit) {
     LaunchedEffect(Unit) {
         for (i in 0 until 3) {
@@ -114,7 +114,7 @@ inline fun twice(block: () -> Unit) {
     block()
 }
 
-@Composable
+@Kompozable
 fun OwnInline() {
     LaunchedEffect(Unit) { twice { delay(1) } }
 }

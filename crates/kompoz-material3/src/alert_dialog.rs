@@ -34,7 +34,7 @@ use std::sync::Arc;
 /// when they don't fit, one above the other, the confirming one on top. `on_dismiss_request` runs on back or a press
 /// outside it, as `properties` say.
 ///
-/// Kotlin: `AlertDialog(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, modifier: Modifier = Modifier, dismissButton: @Composable (() -> Unit)? = null, icon: @Composable (() -> Unit)? = null, title: @Composable (() -> Unit)? = null, text: @Composable (() -> Unit)? = null, shape: Shape = AlertDialogDefaults.shape, containerColor: Color = AlertDialogDefaults.containerColor, iconContentColor: Color = AlertDialogDefaults.iconContentColor, titleContentColor: Color = AlertDialogDefaults.titleContentColor, textContentColor: Color = AlertDialogDefaults.textContentColor, tonalElevation: Dp = AlertDialogDefaults.TonalElevation, properties: DialogProperties = DialogProperties())`
+/// Kotlin: `AlertDialog(onDismissRequest: () -> Unit, confirmButton: @Kompozable () -> Unit, modifier: Modifier = Modifier, dismissButton: @Kompozable (() -> Unit)? = null, icon: @Kompozable (() -> Unit)? = null, title: @Kompozable (() -> Unit)? = null, text: @Kompozable (() -> Unit)? = null, shape: Shape = AlertDialogDefaults.shape, containerColor: Color = AlertDialogDefaults.containerColor, iconContentColor: Color = AlertDialogDefaults.iconContentColor, titleContentColor: Color = AlertDialogDefaults.titleContentColor, textContentColor: Color = AlertDialogDefaults.textContentColor, tonalElevation: Dp = AlertDialogDefaults.TonalElevation, properties: DialogProperties = DialogProperties())`
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn AlertDialog(
@@ -75,7 +75,7 @@ pub fn AlertDialog(
 /// `on_dismiss_request` on back or a press outside, as `properties` say), at least 280 dp and at most 560 dp wide,
 /// its least size passed on to `content`, a pane titled "Dialog" (in the platform's language) to accessibility.
 ///
-/// Kotlin: `BasicAlertDialog(onDismissRequest: () -> Unit, modifier: Modifier = Modifier, properties: DialogProperties = DialogProperties(), content: @Composable () -> Unit)`
+/// Kotlin: `BasicAlertDialog(onDismissRequest: () -> Unit, modifier: Modifier = Modifier, properties: DialogProperties = DialogProperties(), content: @Kompozable () -> Unit)`
 #[kompozable]
 pub fn BasicAlertDialog(
     on_dismiss_request: impl Fn() + 'static,
@@ -133,7 +133,7 @@ struct BasicAlertDialogArgs {
 /// A dialog of any content (Compose's deprecated experimental `AlertDialog(onDismissRequest, modifier, properties,
 /// content)`, replaced by [`BasicAlertDialog`]): a [`BasicAlertDialog`].
 ///
-/// Kotlin: `AlertDialog(onDismissRequest: () -> Unit, modifier: Modifier = Modifier, properties: DialogProperties = DialogProperties(), content: @Composable () -> Unit)`
+/// Kotlin: `AlertDialog(onDismissRequest: () -> Unit, modifier: Modifier = Modifier, properties: DialogProperties = DialogProperties(), content: @Kompozable () -> Unit)`
 #[deprecated(note = "Use BasicAlertDialog instead")]
 #[kompozable]
 pub fn AlertDialogWithContent(

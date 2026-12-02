@@ -101,7 +101,7 @@ const API_MODULES: &[(&str, &[&str])] = &[("kompoz-platform", &["app::entry"])];
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
     let packages = packages(root)?;
-    let (kotlin, supers) = kotlin_index(&packages)?;
+    let (kotlin, supers) = kotlin_index(root, &packages)?;
     let mut entries = api_entries(root, &packages)?;
     // (the API's supertypes, for the macros: a method call whose receiver's written type has none owning a `#[named]`
     // method of that name keeps its plain call)
@@ -1002,6 +1002,10 @@ struct Scan {
     /// (stage 16 K5) The traits that are `Send` or `Sync` themselves (a supertrait: `Shape: … + Send + Sync`): a
     /// class of the Kotlin syntax implementing one (or one of its subtraits) has a thread-safe object.
     thread_safe: BTreeSet<String>,
+    /// (stage 16 KN) The public types (structs, enums, traits, type aliases) of each crate by Kotlin's name (a doc
+    /// line's first name, `Arrangement` of `Arrangement.Absolute`, else Rust's): (name, crate), what an import of the
+    /// crate's package names besides its free items ([`PACKAGES`](render_packages)).
+    declared: BTreeSet<(String, String)>,
 }
 
 /// The traits of Rust's standard library a bound may name: not what [`Scan::param_bounds`] records (a Kotlin value is
@@ -1098,7 +1102,7 @@ struct KBase {
     assoc: Vec<String>,
 }
 
-fn kotlin_index(packages: &[Package]) -> Result<(String, BTreeSet<(String, String)>), String> {
+fn kotlin_index(root: &Path, packages: &[Package]) -> Result<(String, BTreeSet<(String, String)>), String> {
     let mut scan = Scan::default();
     let mut files = Vec::new();
     let only = |name: &str| API_MODULES.iter().find(|(c, _)| *c == name).map(|(_, m)| *m);
@@ -1132,6 +1136,7 @@ fn kotlin_index(packages: &[Package]) -> Result<(String, BTreeSet<(String, Strin
     let mut text = render_kotlin(&items, &scan.derefs, &scan.types, &scan.generics, &scan.type_aliases, &scan.bases);
     text.push_str(&render_param_bounds(&scan.param_bounds));
     text.push_str(&render_thread_safe(&scan.thread_safe));
+    text.push_str(&render_packages(&items, &scan.declared, &scan.types, root)?);
     let mut supers = scan.derefs;
     supers.extend(scan.alias_supers);
     Ok((text, supers))
@@ -1530,6 +1535,7 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                 scan.items.push(value(cx, &s.ident, &s.ty, "Value", ""));
             }
             Item::Enum(e) if is_pub(&e.vis) && !hidden(&e.attrs) => {
+                declare(cx, &e.attrs, &e.ident, scan);
                 let owner = e.ident.to_string();
                 // (WP7: carousel) an enum's doc line names it as Kotlin does too (`Path.Direction`), as a struct's
                 if let Some(kotlin) = kotlin_doc(&e.attrs).filter(|d| !d.contains('(')) {
@@ -1559,6 +1565,7 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
             // (a type alias's doc line names it as Kotlin does: `type VerticalArrangement = Arrangement<Vertical>` is
             // Kotlin's `Arrangement.Vertical`)
             Item::Type(ty) if is_pub(&ty.vis) && !hidden(&ty.attrs) && ty.generics.params.is_empty() => {
+                declare(cx, &ty.attrs, &ty.ident, scan);
                 if let Some(kotlin) = kotlin_doc(&ty.attrs).filter(|d| !d.contains('(')) {
                     scan.types.insert((kotlin, ty.ident.to_string()));
                 }
@@ -1571,13 +1578,16 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                     }
                 }
             }
+            Item::Type(ty) if is_pub(&ty.vis) && !hidden(&ty.attrs) => declare(cx, &ty.attrs, &ty.ident, scan),
             Item::Struct(s) if is_pub(&s.vis) && !hidden(&s.attrs) => {
+                declare(cx, &s.attrs, &s.ident, scan);
                 if let Some(kotlin) = kotlin_doc(&s.attrs).filter(|d| !d.contains('(')) {
                     scan.types.insert((kotlin, s.ident.to_string()));
                 }
                 properties(cx, s, scan)
             }
             Item::Trait(t) if is_pub(&t.vis) && !hidden(&t.attrs) => {
+                declare(cx, &t.attrs, &t.ident, scan);
                 let via = t.ident.to_string();
                 // (an abstract or open class of the API, Kotlin's base of a user's class: its trait's required
                 // methods are what a subclass gives)
@@ -1678,6 +1688,34 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
             _ => {}
         }
     }
+}
+
+/// (stage 16 KN) A public type of the crate, by Kotlin's name, in [`Scan::declared`]; the kt shims' types
+/// (`kompoz_runtime::kt`: Kotlin's, Java's and Android's own classes) aren't KompozR's package's.
+fn declare(cx: &Cx, attrs: &[Attribute], ident: &syn::Ident, scan: &mut Scan) {
+    if kt_shim(cx.krate, cx.module) {
+        return;
+    }
+    let doc = kotlin_doc(attrs).filter(|d| !d.contains('(') && !d.contains(' '));
+    // (a nested type's name is its outer one's, `Arrangement` of `Arrangement.Absolute`; one named with its package,
+    // `plyg.kompozr.material3.WindowSizeClass` — another crate has a `WindowSizeClass` —, is its last name)
+    let name = doc.as_deref().map_or_else(
+        || unraw(ident),
+        |d| {
+            let d = d.split('<').next().unwrap_or(d);
+            match d.split('.').find(|s| s.starts_with(|c: char| c.is_ascii_uppercase())) {
+                Some(class) => class.to_string(),
+                None => d.rsplit('.').next().unwrap_or(d).to_string(),
+            }
+        },
+    );
+    scan.declared.insert((name, cx.krate.to_string()));
+}
+
+/// (stage 16 KN) Whether a crate's module is `kompoz_runtime::kt`'s: Kotlin's standard library, Java's and Android's
+/// classes (`listOf`, `java.util.Locale`, `android.os.Build`), whose Kotlin packages are their own.
+fn kt_shim(krate: &str, module: &str) -> bool {
+    krate == "kompoz_runtime" && (module == "kt" || module.starts_with("kt::"))
 }
 
 fn base(cx: &Cx, kotlin: &str, rust: &str, kind: &'static str, owner: &str) -> KItem {
@@ -2428,6 +2466,147 @@ fn render_thread_safe(traits: &BTreeSet<String>) -> String {
     }
     out.push_str("];\n");
     out
+}
+
+/// (stage 16 KN) Kotlin's names that are no Rust item of their crate, by crate: the annotations the generator reads
+/// (`@Kompozable` is `#[kompozable]`, kompoz-runtime's; the previews' are kompoz-preview's, a crate the index doesn't
+/// read) and the opt-in markers (`@OptIn(ExperimentalMaterial3Api::class)`: Kotlin's compiler's, nothing here).
+const KOTLIN_ONLY: &[(&str, &str)] = &[
+    ("Kompozable", "kompoz_runtime"),
+    ("ReadOnlyKompozable", "kompoz_runtime"),
+    ("NonRestartableKompozable", "kompoz_runtime"),
+    ("NonSkippableKompozable", "kompoz_runtime"),
+    ("ExplicitGroupsKompozable", "kompoz_runtime"),
+    ("DisallowKompozableCalls", "kompoz_runtime"),
+    ("KompozableTarget", "kompoz_runtime"),
+    ("KompozableOpenTarget", "kompoz_runtime"),
+    ("KompozableInferredTarget", "kompoz_runtime"),
+    ("KompozableTargetMarker", "kompoz_runtime"),
+    ("Stable", "kompoz_runtime"),
+    ("Immutable", "kompoz_runtime"),
+    ("StableMarker", "kompoz_runtime"),
+    ("ExperimentalKompozApi", "kompoz_runtime"),
+    ("ExperimentalKompozRuntimeApi", "kompoz_runtime"),
+    ("InternalKompozApi", "kompoz_runtime"),
+    ("ExperimentalKompozUiApi", "kompoz_ui"),
+    ("InternalKompozUiApi", "kompoz_ui"),
+    ("ExperimentalTextApi", "kompoz_text"),
+    ("ExperimentalAnimationApi", "kompoz_animation"),
+    ("ExperimentalSharedTransitionApi", "kompoz_animation"),
+    ("ExperimentalAnimationGraphicsApi", "kompoz_animation_graphics"),
+    ("ExperimentalFoundationApi", "kompoz_foundation"),
+    ("ExperimentalLayoutApi", "kompoz_foundation"),
+    ("ExperimentalMaterial3Api", "kompoz_material3"),
+    ("ExperimentalMaterial3ExpressiveApi", "kompoz_material3"),
+    ("ExperimentalMaterial3ComponentOverrideApi", "kompoz_material3"),
+    ("ExperimentalMaterial3WindowSizeClassApi", "kompoz_material3"),
+    ("ExperimentalMaterial3AdaptiveApi", "kompoz_material3_adaptive"),
+    ("ExperimentalMaterial3AdaptiveNavigationSuiteApi", "kompoz_material3_adaptive_navigation_suite"),
+    ("ExperimentalResourceApi", "kompoz_resources"),
+    // (Android's resource-id annotations, of the `R` ids `painterResource(id)` takes)
+    ("DrawableRes", "kompoz_resources"),
+    ("StringRes", "kompoz_resources"),
+    ("Preview", "kompoz_preview"),
+    ("PreviewLightDark", "kompoz_preview"),
+    ("PreviewFontScale", "kompoz_preview"),
+    ("PreviewScreenSizes", "kompoz_preview"),
+    ("PreviewDynamicColors", "kompoz_preview"),
+    ("PreviewParameter", "kompoz_preview"),
+    ("PreviewParameterProvider", "kompoz_preview"),
+    // (types a macro of several names makes, `corner_based_shape!`, and Material's icons, which the index doesn't
+    // expand)
+    ("RoundedCornerShape", "kompoz_graphics"),
+    ("CutCornerShape", "kompoz_graphics"),
+    ("AbsoluteRoundedCornerShape", "kompoz_graphics"),
+    ("AbsoluteCutCornerShape", "kompoz_graphics"),
+    ("Icons", "kompoz_material_icons_core"),
+];
+
+/// (stage 16 KN) The importable names of the API by crate, Kotlin's packages (`kompoz-material3` →
+/// `plyg.kompozr.material3`): the free items (functions, values, fun interfaces, extension traits' methods: Kotlin's
+/// top-level functions and extensions), the types ([`Scan::declared`]), the Material icons (each crate's, by name:
+/// Compose imports each, `androidx.compose.material.icons.filled.Add`) and [`KOTLIN_ONLY`]. The kt shims are Kotlin's
+/// own names, but Compose's state-delegate operators (`getValue`, `setValue`: `import …runtime.getValue`).
+fn render_packages(
+    items: &[KItem],
+    declared: &BTreeSet<(String, String)>,
+    types: &BTreeSet<(String, String)>,
+    root: &Path,
+) -> Result<String, String> {
+    let mut names: BTreeSet<(String, String)> = declared.clone();
+    for it in items {
+        let delegate = it.krate == "kompoz_runtime" && matches!(it.kotlin.as_str(), "getValue" | "setValue");
+        if kt_shim(&it.krate, &it.module) && !delegate {
+            continue;
+        }
+        // (a method may be Kotlin's extension, imported by its name: `padding`, NavGraphBuilder's `kompozable`; a
+        // qualified name of a type of another crate is an extension of its companion, `Color.VectorConverter`
+        // imported as `VectorConverter`, of the crate's own type a member, its type the name)
+        let free = (it.owner.is_empty() && it.kind != "Property") || it.kind == "Method";
+        let name = match it.kotlin.split_once('.') {
+            Some((top, _)) if declared.contains(&(top.to_string(), it.krate.clone())) => top,
+            Some(_) => it.kotlin.rsplit('.').next().unwrap_or(&it.kotlin),
+            None if free => &it.kotlin,
+            None => continue,
+        };
+        if name.chars().next().is_some_and(|c| c.is_alphabetic()) {
+            names.insert((name.to_string(), it.krate.clone()));
+        }
+        // (a property's setter is Kotlin's extension property: `paneTitle` of `setPaneTitle`)
+        if it.kind == "Method"
+            && let Some(rest) = it.kotlin.strip_prefix("set")
+            && rest.starts_with(|c: char| c.is_ascii_uppercase())
+        {
+            let mut chars = rest.chars();
+            let first = chars.next().expect("a name").to_ascii_lowercase();
+            names.insert((format!("{first}{}", chars.as_str()), it.krate.clone()));
+        }
+        // (the type of an inherent item is its crate's — an impl is its type's crate's —: a type a macro makes, which
+        // isn't read, is named by its members)
+        if !it.owner.is_empty() && it.via.is_empty() && it.owner.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            let kotlin = types.iter().find(|(_, r)| *r == it.owner).map_or(it.owner.as_str(), |(k, _)| k.as_str());
+            let top = kotlin.split(['.', '<']).next().unwrap_or(kotlin);
+            names.insert((top.to_string(), it.krate.clone()));
+        }
+    }
+    for (krate, dir) in [
+        ("kompoz_material_icons_core", "crates/kompoz-material-icons-core/src/generated"),
+        ("kompoz_material_icons_extended", "crates/kompoz-material-icons-extended/src/generated"),
+    ] {
+        let mut files: Vec<PathBuf> = fs::read_dir(root.join(dir))
+            .map_err(|e| format!("{dir}: {e}"))?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .collect();
+        files.sort();
+        for f in files {
+            // (`icons!`'s lines: `Name start end,`, an attribute before some)
+            for line in read(&f)?.lines() {
+                let words: Vec<&str> = line.trim().trim_end_matches(',').rsplitn(3, ' ').collect();
+                if let [end, start, name] = words[..]
+                    && end.parse::<u32>().is_ok()
+                    && start.parse::<u32>().is_ok()
+                {
+                    let name = name.rsplit(' ').next().unwrap_or(name);
+                    if name.starts_with(|c: char| c.is_ascii_uppercase()) {
+                        names.insert((name.to_string(), krate.to_string()));
+                    }
+                }
+            }
+        }
+    }
+    for (name, krate) in KOTLIN_ONLY {
+        names.insert((name.to_string(), krate.to_string()));
+    }
+    let mut out = String::from(
+        "\n/// (stage 16 KN) The names an import of KompozR's packages names, sorted: (Kotlin's name, the crate whose \
+         package has it; `kompoz_material3` is `plyg.kompozr.material3`).\n",
+    );
+    out.push_str("pub static PACKAGES: &[(&str, &str)] = &[\n");
+    for (name, krate) in &names {
+        let _ = writeln!(out, "    ({name:?}, {krate:?}),");
+    }
+    out.push_str("];\n");
+    Ok(out)
 }
 
 fn render_param(p: &KParam) -> String {

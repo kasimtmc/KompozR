@@ -9,7 +9,7 @@ use super::min_lines_constrainer::same_resolver;
 use super::paragraph_layout_cache::ParagraphLayoutCache;
 use super::text_style_provider::{StylePhase, inherited_text_style};
 use super::{invalidate_for_translate, text_paint_style, with_color};
-use crate::ComposeFoundationFlags;
+use crate::KompozFoundationFlags;
 use kompoz_graphics::{ColorProducer, Constraints, Density};
 use kompoz_text::{AnnotatedString, FontFamilyResolver, TextLayoutResult, TextOverflow, TextStyle};
 use kompoz_ui::draw::{ContentDrawScope, DefaultBlendMode, DrawModifierNode};
@@ -119,7 +119,7 @@ pub(crate) struct TextStringSimpleNode {
     /// changes what they hand out.
     semantics_applied: bool,
     /// The text style the styles above give it, its own specified properties over them (Compose's
-    /// `resolvedInheritedStyle`, with `ComposeFoundationFlags.isInheritedTextStyleEnabled`).
+    /// `resolvedInheritedStyle`, with `KompozFoundationFlags.isInheritedTextStyleEnabled`).
     resolved_inherited_style: Option<TextStyle>,
     handle: Option<NodeHandle>,
 }
@@ -128,7 +128,7 @@ impl TextStringSimpleNode {
     /// Its layout cache, made when first needed (in the inherited style, where it is inherited).
     fn layout_cache(&mut self) -> &mut ParagraphLayoutCache {
         let style = match &self.resolved_inherited_style {
-            Some(inherited) if ComposeFoundationFlags::is_inherited_text_style_enabled() => inherited,
+            Some(inherited) if KompozFoundationFlags::is_inherited_text_style_enabled() => inherited,
             _ => &self.style,
         };
         self.layout_cache.get_or_insert_with(|| {
@@ -147,7 +147,7 @@ impl TextStringSimpleNode {
     /// The cache of what it shows (its substitution's while it shows one), laying out in `density` (Compose's
     /// getLayoutCacheForMeasure).
     fn layout_cache_for_measure(&mut self, density: Density) -> &mut ParagraphLayoutCache {
-        if ComposeFoundationFlags::is_inherited_text_style_enabled() && self.resolve_inherited_style(StylePhase::Layout)
+        if KompozFoundationFlags::is_inherited_text_style_enabled() && self.resolve_inherited_style(StylePhase::Layout)
         {
             let style = self.resolved_inherited_style.clone().unwrap_or_else(|| self.style.clone());
             let (text, resolver) = (self.text.clone(), self.font_family_resolver.clone());
@@ -374,7 +374,7 @@ impl DrawModifierNode for TextStringSimpleNode {
         if self.handle.is_none() {
             return;
         }
-        let style = if ComposeFoundationFlags::is_inherited_text_style_enabled() {
+        let style = if KompozFoundationFlags::is_inherited_text_style_enabled() {
             self.resolve_inherited_style(StylePhase::Draw);
             self.resolved_inherited_style.clone().unwrap_or_else(|| self.style.clone())
         } else {

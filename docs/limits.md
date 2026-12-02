@@ -113,7 +113,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Use a `.kt` file through `kompoz_file!` (no such limits), or write `${'$'}`, `\u{8}`, `\u{41}`.
 - rustc's own errors (a type mismatch) in a `.kt` file point at the `kompoz_file!` call, not at the Kotlin line;
   kompoz-lsp shows them on the Kotlin line.
-- Kotlin's `import` and `package` are not translated: names come from the Rust module's `use`s (the prelude).
+- Kotlin's `import` and `package` are not translated: imports are checked against KompozR's packages (`plyg.kompozr.…`;
+  Compose's `androidx.*` ones are errors), but names come from the Rust module's `use`s (the prelude).
 - Errors on purpose, as KompozR has no place for them: context parameters (`context(…)`), definitely non-null types
   (`T & Any`), callable references on a type with type arguments, collection literals outside annotations.
 - Errors because Kotlin itself refuses them (local extension properties, destructuring without a value, local type

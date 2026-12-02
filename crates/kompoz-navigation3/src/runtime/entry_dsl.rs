@@ -129,7 +129,7 @@ impl<T: NavEntryKey> EntryProviderScope<T> {
     /// both overloads: `metadata` a [`Metadata`] or a lambda of the key). Its content key is
     /// [`default_content_key`]`(key)` unless given. A key given twice panics.
     ///
-    /// Kotlin: `addEntryProvider(key: K, contentKey: Any = defaultContentKey(key), metadata: Map<String, Any> = emptyMap(), content: @Composable (K) -> Unit)`
+    /// Kotlin: `addEntryProvider(key: K, contentKey: Any = defaultContentKey(key), metadata: Map<String, Any> = emptyMap(), content: @Kompozable (K) -> Unit)`
     pub fn add_entry_provider<K: EntryKeyOf<T>>(
         &mut self,
         key: K,
@@ -143,7 +143,7 @@ impl<T: NavEntryKey> EntryProviderScope<T> {
     /// Adds the entry of `key` (Compose's `entry(key, contentKey, metadata, content)`, both overloads): what
     /// [`add_entry_provider`](Self::add_entry_provider) does.
     ///
-    /// Kotlin: `entry(key: K, contentKey: Any = defaultContentKey(key), metadata: Map<String, Any> = emptyMap(), content: @Composable (K) -> Unit)`
+    /// Kotlin: `entry(key: K, contentKey: Any = defaultContentKey(key), metadata: Map<String, Any> = emptyMap(), content: @Kompozable (K) -> Unit)`
     pub fn entry_of_key<K: EntryKeyOf<T>>(
         &mut self,
         key: K,
@@ -158,7 +158,7 @@ impl<T: NavEntryKey> EntryProviderScope<T> {
     /// content)`, both overloads): a key's content key is `clazz_content_key`'s of it ([`default_content_key`] unless
     /// given). A class given twice panics.
     ///
-    /// Kotlin: `addEntryProvider(clazz: KClass<out K>, clazzContentKey: (key: K) -> Any = { defaultContentKey(it) }, metadata: Map<String, Any> = emptyMap(), content: @Composable (K) -> Unit)`
+    /// Kotlin: `addEntryProvider(clazz: KClass<out K>, clazzContentKey: (key: K) -> Any = { defaultContentKey(it) }, metadata: Map<String, Any> = emptyMap(), content: @Kompozable (K) -> Unit)`
     pub fn add_entry_provider_of_class<K: EntryKeyOf<T>>(
         &mut self,
         #[default(None)] clazz_content_key: Option<Rc<dyn Fn(K) -> SlotKey>>,
@@ -171,7 +171,7 @@ impl<T: NavEntryKey> EntryProviderScope<T> {
     /// Adds the entries of the keys of class `K` (Compose's reified `entry<K>(clazzContentKey, metadata, content)`,
     /// both overloads): what [`add_entry_provider_of_class`](Self::add_entry_provider_of_class) does.
     ///
-    /// Kotlin: `entry(clazzContentKey: (key: K) -> Any = { defaultContentKey(it) }, metadata: Map<String, Any> = emptyMap(), content: @Composable (K) -> Unit)`
+    /// Kotlin: `entry(clazzContentKey: (key: K) -> Any = { defaultContentKey(it) }, metadata: Map<String, Any> = emptyMap(), content: @Kompozable (K) -> Unit)`
     pub fn entry<K: EntryKeyOf<T>>(
         &mut self,
         #[default(None)] clazz_content_key: Option<Rc<dyn Fn(K) -> SlotKey>>,

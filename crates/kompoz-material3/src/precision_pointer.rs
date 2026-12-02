@@ -1,9 +1,9 @@
 //! Precision pointer sizing, as Compose's PrecisionPointer.kt: whether components may take their smaller sizes for
-//! a mouse and keyboard (Material's dense desktop sizing), behind [`ComposeMaterial3Flags`]'
+//! a mouse and keyboard (Material's dense desktop sizing), behind [`KompozMaterial3Flags`]'
 //! `is_precision_pointer_component_sizing_enabled`. On the desktop (Compose for desktop's actual) the theme registers
 //! nothing and it stays off; Android's input device listening is the Android platform's (stage 15).
 
-use crate::flags::ComposeMaterial3Flags;
+use crate::flags::KompozMaterial3Flags;
 use kompoz_runtime::{MutableState, kompozable, mutable_state_of};
 use std::sync::OnceLock;
 
@@ -20,6 +20,6 @@ pub(crate) fn should_use_precision_pointer_component_sizing_state() -> MutableSt
 #[kompozable(inline)]
 pub(crate) fn EnsurePrecisionPointerListenersRegistered(content: impl FnOnce()) {
     // (Compose for desktop's actual registers nothing: the flag has no effect there)
-    let _ = ComposeMaterial3Flags::is_precision_pointer_component_sizing_enabled();
+    let _ = KompozMaterial3Flags::is_precision_pointer_component_sizing_enabled();
     content();
 }
