@@ -1345,16 +1345,22 @@ mod on_macos {
                     .and_then(|b| b.window())
                     .map(|w| w.frame())
             };
+            // (wholly: before AppKit lays the menu bar out, an item's window is at (0, -26), its top 4 points over
+            // the first screen)
             let on_a_screen = |mtm, r: objc2_foundation::NSRect| {
                 NSScreen::screens(mtm).iter().any(|s| {
                     let f = s.frame();
-                    r.origin.x < f.origin.x + f.size.width
-                        && f.origin.x < r.origin.x + r.size.width
-                        && r.origin.y < f.origin.y + f.size.height
-                        && f.origin.y < r.origin.y + r.size.height
+                    r.origin.x >= f.origin.x - 1.0
+                        && r.origin.y >= f.origin.y - 1.0
+                        && r.origin.x + r.size.width <= f.origin.x + f.size.width + 1.0
+                        && r.origin.y + r.size.height <= f.origin.y + f.size.height + 1.0
                 })
             };
             let shown = within(Duration::from_secs(10), |mtm| item_frame(mtm).is_some_and(|r| on_a_screen(mtm, r)));
+            println!(
+                "panel: the status item's window at the press {:?} (on the menu bar: {shown})",
+                ax::on_main(item_frame)
+            );
             ax::on_main(|mtm| {
                 let b = status::buttons(mtm).into_iter().find(|b| status::tooltip_is(b, "Panel tepsisi"));
                 status::press(&b.expect("the panel's status item"));

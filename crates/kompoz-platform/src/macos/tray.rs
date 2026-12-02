@@ -169,24 +169,29 @@ impl Trays {
 
 /// Where a status item is, for a panel opened at it (`WindowPopup`'s anchor): the middle of its bottom edge, points
 /// of the desktop's space (from the first screen's top left, down: what `Platform::set_position` takes); none where
-/// its button has no window, or its window is on no screen (an item the menu bar has no room for — a crowded or
-/// notched one, a virtual Mac's — AppKit keeps below the screens: nowhere to open a panel at).
+/// its button has no window, or its window isn't wholly on a screen (an item the menu bar has no room for — a
+/// crowded or notched one, a virtual Mac's — AppKit keeps at the bottom left of the screens, only its top few
+/// points over the first one — (0, -26) for a 30-point bar —, until it lays the menu bar out: nowhere to open a
+/// panel at).
 fn status_item_anchor(shared: &Shared, item: &NSStatusItem) -> Option<IntOffset> {
     let button = item.button(shared.mtm)?;
     let frame = button.window()?.frame();
-    let shown = objc2_app_kit::NSScreen::screens(shared.mtm).iter().any(|s| {
-        let r = s.frame();
-        frame.origin.x < r.origin.x + r.size.width
-            && r.origin.x < frame.origin.x + frame.size.width
-            && frame.origin.y < r.origin.y + r.size.height
-            && r.origin.y < frame.origin.y + frame.size.height
-    });
+    let shown = objc2_app_kit::NSScreen::screens(shared.mtm).iter().any(|s| status_item_on(frame, s.frame()));
     if !shown {
         return None;
     }
     let top = services::primary_screen_height(shared.mtm);
     let x = frame.origin.x + frame.size.width / 2.0;
     Some(IntOffset { x: x.round() as i32, y: (top - frame.origin.y).round() as i32 })
+}
+
+/// Whether a status item's window (`item`) is on the menu bar of the screen whose frame is `screen`: wholly on it
+/// (a point's rounding let through), as AppKit places an item it has laid out.
+fn status_item_on(item: objc2_foundation::NSRect, screen: objc2_foundation::NSRect) -> bool {
+    item.origin.x >= screen.origin.x - 1.0
+        && item.origin.y >= screen.origin.y - 1.0
+        && item.origin.x + item.size.width <= screen.origin.x + screen.size.width + 1.0
+        && item.origin.y + item.size.height <= screen.origin.y + screen.size.height + 1.0
 }
 
 /// The button showing tray icon `tray`: its picture (its tooltip as text where it has none), its tooltip, what

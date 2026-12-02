@@ -440,6 +440,32 @@ mod on_platform {
             named.iter().find(|(c, _)| *c == now).map_or_else(|| format!("{now:?}"), |(_, name)| (*name).to_string())
         }
 
+        /// The app made active and its window key (as a click on it would).
+        fn act_key() {
+            let app = NSApplication::sharedApplication(mtm());
+            #[allow(deprecated)]
+            app.activateIgnoringOtherApps(true);
+            if let Some((window, _)) = window() {
+                window.makeKeyAndOrderFront(None);
+            }
+        }
+
+        /// Whether the app's window is the key window of the active app (where WebKit's page hears the mouse).
+        fn is_key() -> bool {
+            NSApplication::sharedApplication(mtm()).isActive() && window().is_some_and(|(w, _)| w.isKeyWindow())
+        }
+
+        /// The app's activity, its window's and its window's first responder (for the log).
+        fn activity() -> String {
+            let app = NSApplication::sharedApplication(mtm());
+            let (key, responder) = window().map_or((false, "no window".to_string()), |(w, _)| {
+                let responder =
+                    w.firstResponder().map_or("none".to_string(), |r| r.class().name().to_string_lossy().into_owned());
+                (w.isKeyWindow(), responder)
+            });
+            format!("app active {}, window key {key}, first responder {responder}", app.isActive())
+        }
+
         /// A script's result in the scene's page (its JSON), within 20 s.
         async fn evaluated(navigator: &WebViewNavigator, script: &str) -> Option<String> {
             let result: Rc<RefCell<Option<String>>> = Rc::default();
@@ -539,8 +565,17 @@ mod on_platform {
                 (40.0, 125.0, NSCursor::resizeUpDownCursor(), "up-down resize"),
                 (150.0, 140.0, NSCursor::arrowCursor(), "arrow"),
             ];
+            // The page hears the mouse only in the key window of the active app: WebKit gives an inactive page's
+            // moves to its scrollbars alone (WebPage's handleMouseEvent, its focus controller not active), as a Mac
+            // app's background window shows no hover. So the app made active and the window key first; where this
+            // machine doesn't make it so, the page can't hear the mouse — there the app's half is checked: the
+            // page's cursor told of a move of the page's own at the point (a DOM mousemove), shown by the app's view
+            // as the mouse moves over it.
+            act_key();
+            let key = until(10, is_key).await;
+            say(&format!("macos window key in the active app: {key} ({})", activity()));
             for (x, y, cursor, name) in cursors {
-                let shown = until(10, || {
+                let mut shown = until(10, || {
                     move_mouse(&web, x, y);
                     NSCursor::currentCursor() == cursor
                 })
@@ -548,8 +583,33 @@ mod on_platform {
                 // (what the page heard of the mouse: with the engine's log of the page's cursor and the WebView's
                 // hover icon, where it stopped if it did)
                 let moves = evaluated(&h.navigator, "window.moves.slice(-3).join(' ')").await;
-                say(&format!("macos cursor at ({x}, {y}): shows {}, the page's last moves {moves:?}", shown_cursor()));
-                check!(format!("macos cursor {name}"), shown, format!("at ({x}, {y}): {}", shown_cursor()));
+                let heard = moves.as_deref().is_some_and(|m| m.contains(&format!("{x},{y}")));
+                say(&format!(
+                    "macos cursor at ({x}, {y}): shows {}, the page's last moves {moves:?}, {}",
+                    shown_cursor(),
+                    activity()
+                ));
+                if !shown && !heard && !is_key() {
+                    say(&format!("macos cursor at ({x}, {y}): the window isn't key here: the page's own move"));
+                    let script = format!(
+                        "(function () {{ var t = document.elementFromPoint({x}, {y}); \
+                         var e = {{ clientX: {x}, clientY: {y}, bubbles: true }}; \
+                         t.dispatchEvent(new MouseEvent('mousemove', e)); \
+                         return t.nodeName; }})()"
+                    );
+                    let target = evaluated(&h.navigator, &script).await;
+                    shown = until(10, || {
+                        move_mouse(&web, x, y);
+                        NSCursor::currentCursor() == cursor
+                    })
+                    .await;
+                    say(&format!("macos cursor at ({x}, {y}): over {target:?}: shows {}", shown_cursor()));
+                }
+                check!(
+                    format!("macos cursor {name}"),
+                    shown,
+                    format!("at ({x}, {y}): {}, {}", shown_cursor(), activity())
+                );
             }
 
             // Scrolled 150 dp: the WebView from -50 to 250 of the window, its top 50 cut by the container.
@@ -620,9 +680,9 @@ mod on_platform {
             MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT, SendInput,
         };
         use windows::Win32::UI::WindowsAndMessaging::{
-            CURSORINFO, FindWindowW, GetClassNameW, GetCursorInfo, IDC_APPSTARTING, IDC_ARROW, IDC_CROSS, IDC_HAND,
-            IDC_IBEAM, IDC_SIZENS, IDC_SIZEWE, IDC_WAIT, IsChild, LoadCursorW, SetCursorPos, SetForegroundWindow,
-            WindowFromPoint,
+            CURSOR_SUPPRESSED, CURSORINFO, FindWindowW, GetClassNameW, GetCursor, GetCursorInfo, HCURSOR,
+            IDC_APPSTARTING, IDC_ARROW, IDC_CROSS, IDC_HAND, IDC_IBEAM, IDC_SIZENS, IDC_SIZEWE, IDC_WAIT, IsChild,
+            LoadCursorW, SetCursorPos, SetForegroundWindow, WindowFromPoint,
         };
         use windows_core::{PCWSTR, w};
 
@@ -740,23 +800,41 @@ mod on_platform {
             unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
         }
 
-        /// Whether the cursor shown now is the system's `id`.
-        fn cursor_is(id: PCWSTR) -> bool {
+        /// The cursor the screen shows (none: no cursor info), with its flags: `CURSOR_SHOWING`, or
+        /// `CURSOR_SUPPRESSED` — a machine without a mouse (CI's runners): the system draws no cursor, its info's
+        /// cursor is none whatever the windows set.
+        fn screen_cursor() -> Option<CURSORINFO> {
             let mut info = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
-            // SAFETY: the info written (its size told); a system cursor loaded (shared, never freed).
-            unsafe { GetCursorInfo(&mut info).is_ok() && LoadCursorW(None, id).is_ok_and(|c| c == info.hCursor) }
+            // SAFETY: the info written (its size told).
+            unsafe { GetCursorInfo(&mut info) }.is_ok().then_some(info)
         }
 
-        /// The cursor shown now, named where it is one of the system's, whether it shows (its flags: 1 showing, 2
-        /// suppressed — a machine without a mouse), and the window under it: the app's, a child of it (its class),
-        /// or another (for the log).
-        fn shown_cursor() -> String {
-            let mut info = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
-            // SAFETY: as cursor_is.
-            if unsafe { GetCursorInfo(&mut info) }.is_err() {
-                return "no cursor info".into();
+        /// Whether the system draws no cursor here (`CURSOR_SUPPRESSED`).
+        fn suppressed() -> bool {
+            screen_cursor().is_some_and(|i| i.flags.0 & CURSOR_SUPPRESSED.0 != 0)
+        }
+
+        /// The cursor shown: the screen's; where the system suppresses it, the one the app's window set (its
+        /// thread's, `SetCursor`'s in WM_SETCURSOR as the mouse moved: the steps run on the window's thread) — what
+        /// would show with a mouse.
+        fn shown() -> HCURSOR {
+            if suppressed() {
+                // SAFETY: a query of this thread's cursor.
+                unsafe { GetCursor() }
+            } else {
+                screen_cursor().map(|i| i.hCursor).unwrap_or_default()
             }
-            let named = [
+        }
+
+        /// Whether the cursor shown now is the system's `id`.
+        fn cursor_is(id: PCWSTR) -> bool {
+            // SAFETY: a system cursor loaded (shared, never freed).
+            unsafe { LoadCursorW(None, id) }.is_ok_and(|c| c == shown())
+        }
+
+        /// A cursor named where it is one of the system's (for the log).
+        fn cursor_name(cursor: HCURSOR) -> String {
+            [
                 (IDC_ARROW, "arrow"),
                 (IDC_HAND, "hand"),
                 (IDC_IBEAM, "I-beam"),
@@ -767,9 +845,18 @@ mod on_platform {
                 (IDC_APPSTARTING, "app starting"),
             ]
             .into_iter()
-            // SAFETY: as cursor_is.
-            .find(|&(id, _)| unsafe { LoadCursorW(None, id) }.is_ok_and(|c| c == info.hCursor))
-            .map_or_else(|| format!("{:?}", info.hCursor.0), |(_, name)| name.to_string());
+            // SAFETY: a system cursor loaded (shared, never freed).
+            .find(|&(id, _)| unsafe { LoadCursorW(None, id) }.is_ok_and(|c| c == cursor))
+            .map_or_else(|| format!("{:?}", cursor.0), |(_, name)| name.to_string())
+        }
+
+        /// The cursor the screen shows, named, its flags (1 showing, 2 suppressed — a machine without a mouse), the
+        /// one the app's window set (its thread's), and the window under the mouse: the app's, a child of it (its
+        /// class), or another (for the log).
+        fn shown_cursor() -> String {
+            let Some(info) = screen_cursor() else { return "no cursor info".into() };
+            // SAFETY: a query of this thread's cursor.
+            let set = cursor_name(unsafe { GetCursor() });
             // SAFETY: a query of the window at a point, its class name written into the buffer.
             let under = unsafe {
                 let at = WindowFromPoint(info.ptScreenPos);
@@ -783,7 +870,7 @@ mod on_platform {
                     format!("{whose} ({class})")
                 }
             };
-            format!("{named} (flags {}), over {under}", info.flags.0)
+            format!("{} (flags {}), the app's window set {set}, over {under}", cursor_name(info.hCursor), info.flags.0)
         }
 
         /// Who has the keyboard: the app's window itself, one of its child windows (WebView2's input window), or
@@ -867,6 +954,12 @@ mod on_platform {
             };
             let moves = evaluated(&n, "window.moves.slice(-3).join(' ')").await;
             check!("windows hover", heard, format!("the page's last moves {moves:?}"));
+            // The page's cursor, the app's: the screen's where the system draws one; on a machine without a mouse
+            // (CURSOR_SUPPRESSED: no cursor on the screen, whatever is set) the one the app's window set as the mouse
+            // moved over it — what a mouse would show.
+            if suppressed() {
+                say("windows cursor: suppressed (no mouse here): the app's window's own checked");
+            }
             for (x, y, id, name) in
                 [(60, 30, IDC_HAND, "hand"), (30, 120, IDC_IBEAM, "I-beam"), (250, 170, IDC_ARROW, "arrow")]
             {

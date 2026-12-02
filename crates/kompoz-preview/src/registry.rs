@@ -12,18 +12,23 @@
 //!   bounds `section$start$__DATA$__kompozprev` and `section$end$…`, which ld64 defines for any section.
 //! - **PE** (Windows): COFF sections named `.kpzprev$<x>` are merged into `.kpzprev`, sorted by what follows the `$`
 //!   (as the C runtime's own `.CRT$XCA`…`.CRT$XCZ` initializers are): the start marker is the empty array in
-//!   `.kpzprev$a`, the slots are in `.kpzprev$m`, the end marker in `.kpzprev$z`. MSVC's link.exe and lld keep the
-//!   slots (`#[used]` becomes an `/INCLUDE:`); GNU ld's `--gc-sections` doesn't read those, so on `windows-gnu` each
-//!   slot also has a pointer in `.CRT$XCU` — a section the MinGW linker script always keeps — to a function that only
-//!   names the slot (keeping it alive; the C runtime calls it before `main`, and it does nothing). A linker may pad
+//!   `.kpzprev$a`, the slots are in `.kpzprev$m`, the end marker in `.kpzprev$z`. With MSVC's link.exe and lld
+//!   a static in a section named by `link_section` is in no COMDAT (LLVM makes one only for a global that has a
+//!   comdat, which rustc gives no plain static), so `/OPT:REF` — which drops unreferenced COMDATs only — and
+//!   `/OPT:ICF` — which folds COMDATs only: the two empty markers can't become one — leave every object's
+//!   `.kpzprev$m` whole; `#[used]` brings a crate's object into the link even when nothing else of it is used
+//!   (rustc's link names each `#[used]` static of the rlibs it links). GNU ld's `--gc-sections` drops any section
+//!   nothing refers to, so on `windows-gnu` each slot also has a pointer in `.CRT$XCU` — a section the MinGW
+//!   linker script always keeps — to a function that only names the slot (keeping it alive; the C runtime calls it
+//!   before `main`, and it does nothing). A linker may pad
 //!   between the parts with zeros: a slot is an `Option`, a zero is `None`, skipped.
 //! - **wasm** has no sections a module can read itself (`#[link_section]` makes a custom section, outside the
 //!   memory). The explicit fallback: each slot is exported by a name starting `kompoz_preview$` (a wasm global
 //!   holding the slot's address); the page's glue lists the module's exports of that prefix and hands the addresses
 //!   back ([`kompoz_web::exported_addresses`]). The page reads them as data: no Rust runs inside its call.
 //!
-//! The registry has a slot of its own (`None`) in the section, so that it is there, and its bounds defined, in a
-//! program without previews.
+//! On ELF and Mach-O the registry has a slot of its own (`None`) in the section, so that it is there, and the
+//! linker's bounds defined, in a program without previews (PE's bounds are the markers themselves).
 
 use crate::PreviewEntry;
 
@@ -37,8 +42,8 @@ impl Slot {
         Slot(Some(entry))
     }
 
-    /// The registry's own empty slot (where previews have a section: not on the web).
-    #[cfg(not(target_family = "wasm"))]
+    /// The registry's own empty slot (ELF's and Mach-O's section: PE's bounds are markers, the web has none).
+    #[cfg(not(any(windows, target_family = "wasm")))]
     const EMPTY: Slot = Slot(None);
 }
 
@@ -149,9 +154,7 @@ mod bounds {
     #[unsafe(link_section = ".kpzprev$a")]
     static START: [Slot; 0] = [];
 
-    #[used]
-    #[unsafe(link_section = ".kpzprev$m")]
-    static OWN: Slot = Slot::EMPTY;
+    // (No slot of the registry's own: the markers are the bounds, there in any program.)
 
     #[used]
     #[unsafe(link_section = ".kpzprev$z")]
@@ -183,6 +186,26 @@ fn slots() -> &'static [Slot] {
     // SAFETY: the linker put only slots (and zero padding, a `None`) between the bounds: `count` of them from
     // `start`, aligned as a slot is (each part of the section is), alive for the whole program.
     unsafe { std::slice::from_raw_parts(start, count) }
+}
+
+/// The section as the linker laid it out, for a test's log: its bounds' addresses and how many slots are between
+/// them (the registry's own and a linker's padding counted).
+#[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd",
+    target_os = "dragonfly",
+    target_os = "illumos",
+    target_os = "solaris",
+    target_os = "fuchsia",
+    target_vendor = "apple",
+    windows,
+))]
+pub fn layout() -> (usize, usize, usize) {
+    let (start, stop) = bounds::section();
+    (start as usize, stop as usize, slots().len())
 }
 
 /// The entries of the program's `#[preview]`s, in the order the linker laid them out (crate by crate, as it read

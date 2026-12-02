@@ -225,7 +225,8 @@ pub fn at_line(previews: &[Rendered], line: u32) -> Option<&Rendered> {
 /// `kompoz-lsp --preview FILE [LINE]` (Kate's command): `file`'s previews drawn, the one at `line` opened in the
 /// system's image viewer; what to print.
 pub fn open_command(file: &Path, line: Option<u32>) -> Result<String, String> {
-    let file = file.canonicalize().map_err(|e| format!("{}: {e}", file.display()))?;
+    // (absolute, as the editor's are: a plain path, cargo run in its package's directory)
+    let file = crate::doc::plain_path(&file.canonicalize().map_err(|e| format!("{}: {e}", file.display()))?);
     let previews = render(&file, None)?;
     if previews.previews.is_empty() {
         return Err(format!("{}: no previews (#[preview] on a composable, Kotlin's @Preview)", file.display()));

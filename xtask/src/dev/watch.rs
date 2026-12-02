@@ -29,13 +29,41 @@ pub fn ignored_file(name: &str) -> bool {
         || name == "4913" // (vim's probe file)
 }
 
-/// Whether a changed path is one the sources' (none of its components ignored, from `roots`' on).
+/// Whether a changed path is one the sources' (none of its components ignored, from `roots`' on). A path named as
+/// an ignored directory is one only while it is a file (a `target` directory removed — `cargo clean` — is no
+/// change of the sources).
 pub fn relevant(path: &Path, roots: &[PathBuf]) -> bool {
-    let Some(root) = roots.iter().find(|r| path.starts_with(r)) else { return false };
-    let Ok(rest) = path.strip_prefix(root) else { return false };
-    let parts: Vec<String> = rest.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    let Some(parts) = below_root(path, roots) else { return false };
     let Some((file, dirs)) = parts.split_last() else { return false };
-    !dirs.iter().any(|d| ignored_dir(d)) && !ignored_file(file)
+    !dirs.iter().any(|d| ignored_dir(d)) && !ignored_file(file) && (!ignored_dir(file) || path.is_file())
+}
+
+/// `path`'s components from the root it is under; none if it is under none.
+fn below_root(path: &Path, roots: &[PathBuf]) -> Option<Vec<String>> {
+    let root = roots.iter().find(|r| path.starts_with(r))?;
+    let rest = path.strip_prefix(root).ok()?;
+    Some(rest.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect())
+}
+
+/// What a system's event about `path` tells (where its events name directories as well as files: Windows', macOS'):
+/// a file's change, the file; a directory made or moved in (`made`), the files in it — its events don't list what
+/// it brought, and only a file is a change of the sources —; a directory's other events (its times, its entries
+/// changing) nothing: its files' own events say what changed. A path no longer there (removed) as it is. False once
+/// nobody listens.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+fn send_change(path: PathBuf, made: bool, roots: &[PathBuf], changes: &Sender<PathBuf>) -> bool {
+    if path.is_dir() {
+        let watched = below_root(&path, roots).is_some_and(|parts| !parts.iter().any(|d| ignored_dir(d)));
+        if made && watched {
+            for file in snapshot(std::slice::from_ref(&path)).into_keys() {
+                if changes.send(file).is_err() {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+    changes.send(path).is_ok()
 }
 
 /// How the watcher learns of changes.
@@ -275,9 +303,10 @@ mod system {
     use std::sync::mpsc::Sender;
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::Storage::FileSystem::{
-        CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_LIST_DIRECTORY, FILE_NOTIFY_CHANGE_DIR_NAME,
-        FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE, FILE_NOTIFY_CHANGE_SIZE, FILE_NOTIFY_INFORMATION,
-        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING, ReadDirectoryChangesW,
+        CreateFileW, FILE_ACTION_ADDED, FILE_ACTION_RENAMED_NEW_NAME, FILE_FLAG_BACKUP_SEMANTICS, FILE_LIST_DIRECTORY,
+        FILE_NOTIFY_CHANGE_DIR_NAME, FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE,
+        FILE_NOTIFY_CHANGE_SIZE, FILE_NOTIFY_INFORMATION, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        OPEN_EXISTING, ReadDirectoryChangesW,
     };
     use windows::core::HSTRING;
 
@@ -353,9 +382,9 @@ mod system {
                 }
                 return;
             }
-            // (0 written: more changed than the buffer holds; the root itself then, a rebuild anyway)
+            // (0 written: more changed than the buffer holds, which files unknown: all the root's, a rebuild)
             if written == 0 {
-                if changes.send(root.join(".")).is_err() {
+                if !super::send_change(root.clone(), true, std::slice::from_ref(&root), &changes) {
                     return;
                 }
                 continue;
@@ -370,7 +399,10 @@ mod system {
                 let name =
                     unsafe { std::slice::from_raw_parts(info.FileName.as_ptr(), info.FileNameLength as usize / 2) };
                 let path = root.join(String::from_utf16_lossy(name));
-                if changes.send(path).is_err() {
+                // (its subtree's directories reported too: FILE_NOTIFY_CHANGE_DIR_NAME, a directory's entries
+                // written; one made or moved in is its files)
+                let made = info.Action == FILE_ACTION_ADDED || info.Action == FILE_ACTION_RENAMED_NEW_NAME;
+                if !super::send_change(path, made, std::slice::from_ref(&root), &changes) {
                     return;
                 }
                 if info.NextEntryOffset == 0 {
@@ -449,28 +481,41 @@ mod system {
         fn dispatch_queue_create(label: *const c_char, attr: *const c_void) -> DispatchQueue;
     }
 
-    /// The paths of a batch of events (`paths`: C strings, the stream made without kFSEventStreamCreateFlagUseCFTypes).
+    /// An event's flags: the item made, renamed (moved in or out), or the directory's events lost (rescan it).
+    const ITEM_CREATED: u32 = 0x100;
+    const ITEM_RENAMED: u32 = 0x800;
+    const MUST_SCAN_SUB_DIRS: u32 = 0x1;
+
+    /// What the stream's callback is given: where the changes go, and the roots watched.
+    type Context = (Sender<PathBuf>, Vec<PathBuf>);
+
+    /// The paths of a batch of events (`paths`: C strings, the stream made without kFSEventStreamCreateFlagUseCFTypes)
+    /// with their flags: with file events (kFSEventStreamCreateFlagFileEvents) a directory's own are told too.
     extern "C" fn events(
         _: FSEventStreamRef,
         info: *mut c_void,
         count: usize,
         paths: *mut c_void,
-        _: *const u32,
+        flags: *const u32,
         _: *const u64,
     ) {
-        // SAFETY: `info` is the sender the stream was made with (leaked: the stream lives as long as the program);
-        // `paths` holds `count` NUL-terminated paths.
-        let changes = unsafe { &*(info as *const Sender<PathBuf>) };
+        // SAFETY: `info` is the context the stream was made with (leaked: the stream lives as long as the program);
+        // `paths` holds `count` NUL-terminated paths, `flags` `count` flags.
+        let (changes, roots) = unsafe { &*(info as *const Context) };
         let paths = paths as *const *const c_char;
         for i in 0..count {
-            let path = unsafe { CStr::from_ptr(*paths.add(i)) };
-            let _ = changes.send(PathBuf::from(path.to_string_lossy().into_owned()));
+            let (path, flags) = unsafe { (CStr::from_ptr(*paths.add(i)), *flags.add(i)) };
+            let path = PathBuf::from(path.to_string_lossy().into_owned());
+            let made = flags & (ITEM_CREATED | ITEM_RENAMED | MUST_SCAN_SUB_DIRS) != 0;
+            if !super::send_change(path, made, roots, changes) {
+                return;
+            }
         }
     }
 
     pub(super) fn start(roots: &[PathBuf], changes: &Sender<PathBuf>) -> bool {
         // SAFETY: CoreFoundation's and FSEvents' calls as documented; the strings and array kept by the stream (it
-        // retains them), the sender leaked for the stream's callback.
+        // retains them), the context leaked for the stream's callback.
         unsafe {
             let strings: Vec<CFStringRef> = roots
                 .iter()
@@ -494,10 +539,10 @@ mod system {
                 strings.len() as isize,
                 &raw const kCFTypeArrayCallBacks,
             );
-            let sender = Box::into_raw(Box::new(changes.clone()));
+            let context: *mut Context = Box::into_raw(Box::new((changes.clone(), roots.to_vec())));
             let context = FSEventStreamContext {
                 version: 0,
-                info: sender.cast(),
+                info: context.cast(),
                 retain: std::ptr::null(),
                 release: std::ptr::null(),
                 copy_description: std::ptr::null(),
@@ -598,6 +643,36 @@ mod tests {
         assert_eq!(second, [PathBuf::from("/src/later.rs")]);
         sender.join().unwrap();
         assert!(debounced.next(Duration::from_millis(100)).is_err());
+    }
+
+    /// What an event naming a directory tells (Windows' and macOS' events name them): one made, its files; one
+    /// changed, nothing; an ignored one, nothing; a file, itself.
+    #[test]
+    fn a_directory_s_event_is_its_files() {
+        let root = temp("directories");
+        std::fs::create_dir_all(root.join("src/screens")).unwrap();
+        std::fs::write(root.join("src/screens/home.kt"), "").unwrap();
+        std::fs::write(root.join("src/screens/home.kt~"), "").unwrap();
+        std::fs::create_dir_all(root.join("target/debug")).unwrap();
+        std::fs::write(root.join("target/debug/app"), "").unwrap();
+        let roots = vec![root.clone()];
+        let told = |path: PathBuf, made: bool| {
+            let (tx, rx) = mpsc::channel();
+            assert!(send_change(path, made, &roots, &tx));
+            drop(tx);
+            rx.into_iter().collect::<Vec<_>>()
+        };
+        let home = root.join("src").join("screens").join("home.kt");
+        assert_eq!(told(root.join("src").join("screens"), true), vec![home.clone()]);
+        assert_eq!(told(root.join("src"), false), Vec::<PathBuf>::new());
+        assert_eq!(told(root.join("target"), true), Vec::<PathBuf>::new());
+        assert_eq!(told(home.clone(), false), vec![home.clone()]);
+        // (the root itself, a lost batch's: all its files)
+        assert_eq!(told(root.clone(), true), [home]);
+        // A removed directory named as an ignored one: no change of the sources.
+        std::fs::remove_dir_all(root.join("target")).unwrap();
+        assert!(!relevant(&root.join("target"), &roots));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

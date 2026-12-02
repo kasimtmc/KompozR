@@ -72,12 +72,19 @@ fn Several() {
 #[preview_font_scale]
 fn PlainFunction() {}
 
+/// This file's previews (`file!()` is the system's path: `crates\kompoz-preview\tests\previews.rs` on Windows).
 fn ours() -> Vec<&'static PreviewEntry> {
-    previews().into_iter().filter(|p| p.file.ends_with("tests/previews.rs")).collect()
+    previews().into_iter().filter(|p| p.file.replace('\\', "/").ends_with("tests/previews.rs")).collect()
 }
 
 fn entries_of_several_crates_are_found() {
+    // (for the log: where the linker put the section — on Windows, MSVC's link.exe or GNU ld)
+    let (start, stop, slots) = kompoz_preview::registry::layout();
+    println!("registry: {slots} slots from {start:#x} to {stop:#x}");
     let all = previews();
+    // (each preview's slot between the bounds, and on ELF and Mach-O the registry's own; a linker's padding too)
+    let own = usize::from(!cfg!(windows));
+    assert!(slots >= all.len() + own, "{slots} slots for {} previews", all.len());
     let fixture: Vec<String> =
         all.iter().filter(|p| p.module.starts_with("kompoz_preview_fixture")).map(|p| p.id()).collect();
     assert_eq!(

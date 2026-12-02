@@ -120,7 +120,8 @@ pub fn install(exe: &Path) -> Result<String, String> {
         Err(e) => return Err(format!("can't read {}: {e}", settings.display())),
     };
     let exe = std::path::absolute(exe).map_err(|e| format!("can't find {}: {e}", exe.display()))?;
-    let exe = exe.canonicalize().unwrap_or(exe);
+    // (links resolved; on Windows the plain path, as a user would write it in Kate's settings)
+    let exe = exe.canonicalize().map(|p| crate::doc::plain_path(&p)).unwrap_or(exe);
     let exe = exe.to_string_lossy();
     let merged = merge(text.as_deref(), &exe).map_err(|e| format!("{} {e}; left as it is", settings.display()))?;
 

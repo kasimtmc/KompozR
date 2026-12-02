@@ -269,9 +269,26 @@ pub fn uri_to_path(uri: &str) -> Option<PathBuf> {
     Some(PathBuf::from(s))
 }
 
-/// A path's `file:` URI (percent-encoded as editors write them).
+/// `path` without Windows' verbatim prefix (`\\?\C:\…`, `\\?\UNC\server\share\…`: what `canonicalize` gives there)
+/// where the plain path names the same file: as editors and tools name it (cargo, run in a verbatim directory, no
+/// longer finds its package among its workspace's members). Any other path as it is.
+pub fn plain_path(path: &std::path::Path) -> PathBuf {
+    let s = path.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{rest}"))
+    } else if let Some(rest) = s.strip_prefix(r"\\?\")
+        && rest.as_bytes().get(1) == Some(&b':')
+    {
+        PathBuf::from(rest)
+    } else {
+        path.to_path_buf()
+    }
+}
+
+/// A path's `file:` URI (percent-encoded as editors write them; a verbatim path's as its plain path's: an editor's
+/// URI never has the prefix).
 pub fn path_to_uri(path: &std::path::Path) -> String {
-    let s = path.to_string_lossy().replace('\\', "/");
+    let s = plain_path(path).to_string_lossy().replace('\\', "/");
     let mut out = String::from("file://");
     if !s.starts_with('/') {
         out.push('/');
@@ -298,6 +315,13 @@ mod tests {
         assert_eq!(p, PathBuf::from("/home/a b/xç.rs"));
         assert_eq!(path_to_uri(&p), "file:///home/a%20b/x%C3%A7.rs");
         assert_eq!(uri_to_path("untitled:1"), None);
+        // (Windows' verbatim paths, `canonicalize`'s there: the plain path's URI)
+        assert_eq!(path_to_uri(std::path::Path::new(r"\\?\D:\a\b c\x.rs")), "file:///D:/a/b%20c/x.rs");
+        assert_eq!(
+            plain_path(std::path::Path::new(r"\\?\UNC\server\share\x.rs")),
+            PathBuf::from(r"\\server\share\x.rs")
+        );
+        assert_eq!(plain_path(std::path::Path::new(r"\\?\Volume{1}\x.rs")), PathBuf::from(r"\\?\Volume{1}\x.rs"));
     }
 
     #[test]
