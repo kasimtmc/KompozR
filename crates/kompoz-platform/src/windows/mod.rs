@@ -79,6 +79,7 @@ mod keyboard;
 mod manipulation;
 pub mod media_player;
 mod media_proxy;
+mod media_text;
 mod menus;
 mod notification_area;
 mod ole;

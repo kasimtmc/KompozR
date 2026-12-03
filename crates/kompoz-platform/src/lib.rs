@@ -85,6 +85,7 @@ mod windows_tested_here {
     mod frame;
     mod ime;
     mod manipulation;
+    mod media_text;
     mod menus;
     mod notification_area;
     mod pointer;

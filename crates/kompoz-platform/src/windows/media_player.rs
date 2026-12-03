@@ -22,12 +22,15 @@
 //! Pitfalls of the engine handled here (C++ Kompoz's notes and Nucleus's): `Play()` puts the rate back to the
 //! default one, so both the default and the current rate are set; the engine loops by seeking back to 0, a seek none
 //! of ours asked for (reported as a loop); some sources never answer a seek with SEEKED (a seek the engine is no
-//! longer working on is over); a seek to the closest key frame is the engine's approximate seek mode.
+//! longer working on is over); the engine's approximate seek mode lands where it was asked, not on a key frame, so a
+//! seek to the closest key frame finds that key frame itself (a source reader's compressed samples, read by the
+//! render thread) and seeks there exactly — approximately only where no key frame can be found.
 //!
 //! Tracks: the picture (one video track: the engine adapts an adaptive stream's variants by itself), the audio
-//! streams ("a:<stream>"), and the media's own subtitle streams as Media Foundation's source exposes them ("t:<n>":
-//! SubRip, SSA, WebVTT, TTML and timed text), read by a source reader of the session's own once a text track is
-//! chosen and reported as the position reaches them (the engine's IMFTimedText proved unreliable to Nucleus).
+//! streams ("a:<stream>"), and the media's own subtitle tracks ("t:<n>": Matroska's SubRip, SSA and WebVTT, MP4's
+//! timed text and WebVTT), read from the container by [`super::media_text`] on a thread of the session's own — the
+//! tracks at once, the cues once a text track is chosen — and reported as the position reaches them: Media
+//! Foundation's sources don't list subtitle streams (its media engine's IMFTimedText proved unreliable to Nucleus).
 //! HTTP headers go through a loopback proxy ([`super::media_proxy`]): Media Foundation's network source sends none
 //! of an app's. Thumbnails come from a source reader of their own.
 //!
@@ -39,7 +42,7 @@
 
 #![allow(unsafe_code)]
 
-use super::media_proxy;
+use super::{media_proxy, media_text};
 use ::windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_NAME, ERROR_PATH_NOT_FOUND, HMODULE, RECT,
 };
@@ -81,6 +84,8 @@ const SEEK_FRAME_RETRIES: u32 = 3;
 /// The frame containing a target starts at most one frame before it (4 fps and up).
 const SEEK_FRAME_TOLERANCE_MS: i64 = 250;
 const SEEK_DETOUR_MS: i64 = 1_000;
+/// How many compressed samples a key-frame search reads at most (a longer GOP lands on the key frame before).
+const KEY_FRAME_SEARCH: usize = 1000;
 const TICK: Duration = Duration::from_millis(4);
 const IDLE_TICK: Duration = Duration::from_millis(50);
 const ACTIVE: Duration = Duration::from_secs(1);
@@ -427,8 +432,6 @@ fn turned(rgba: Vec<u8>, w: usize, h: usize, degrees: u32) -> (usize, usize, Vec
 
 #[derive(Clone, Debug, PartialEq)]
 struct TextTrack {
-    /// The source reader's stream index.
-    stream: u32,
     language: Option<String>,
     label: Option<String>,
 }
@@ -452,44 +455,117 @@ struct Text {
     reported: Vec<String>,
 }
 
-/// A subtitle sample's text: SSA's dialogue line reduced to its text, 3GPP timed text's length prefix removed,
-/// markup (SubRip's and WebVTT's tags, TTML's elements, SSA's override blocks) dropped.
-fn cue_text(subtype: GUID, bytes: &[u8]) -> String {
-    let mut bytes = bytes;
-    // 3GPP timed text: a 16-bit big-endian length, then the text (then style boxes).
-    if subtype != MFSubtitleFormat_SRT && subtype != MFSubtitleFormat_SSA && bytes.len() >= 2 {
-        let n = u16::from_be_bytes([bytes[0], bytes[1]]) as usize;
-        if n + 2 <= bytes.len() && (n + 2 == bytes.len() || std::str::from_utf8(&bytes[2..2 + n]).is_ok()) {
-            bytes = &bytes[2..2 + n];
+/// The media's bytes as the subtitles' reader reads them: a local file, or an HTTP source read by ranges (through
+/// the header proxy when there are headers), given up once the session is released.
+struct MediaBytes {
+    source: Box<dyn ReadSeek + Send>,
+    running: Arc<Shared>,
+}
+
+trait ReadSeek: std::io::Read + std::io::Seek {}
+impl<T: std::io::Read + std::io::Seek> ReadSeek for T {}
+
+impl MediaBytes {
+    fn open(session: &Arc<Shared>) -> Option<MediaBytes> {
+        let url = &session.url;
+        let source: Box<dyn ReadSeek + Send> = if session.is_file {
+            Box::new(std::fs::File::open(local_path(url)?).ok()?)
+        } else if url.to_ascii_lowercase().starts_with("http") {
+            Box::new(HttpSource { url: url.clone(), pos: 0, open: None })
+        } else {
+            return None;
+        };
+        Some(MediaBytes { source, running: session.clone() })
+    }
+
+    fn check(&self) -> std::io::Result<()> {
+        if self.running.running.load(Ordering::Acquire) { Ok(()) } else { Err(std::io::Error::other("released")) }
+    }
+}
+
+impl std::io::Read for MediaBytes {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        self.check()?;
+        self.source.read(buffer)
+    }
+}
+
+impl std::io::Seek for MediaBytes {
+    fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+        self.check()?;
+        self.source.seek(to)
+    }
+}
+
+/// A file URL's path.
+fn local_path(url: &str) -> Option<std::path::PathBuf> {
+    let rest = url.get(..5).filter(|s| s.eq_ignore_ascii_case("file:")).map(|_| &url[5..])?;
+    Some(percent_decode(rest.trim_start_matches('/')).into())
+}
+
+/// How far ahead a read skips by reading on rather than with a new request.
+const HTTP_SKIP: u64 = 1 << 20;
+
+/// An HTTP resource read by ranges (`Range: bytes=<pos>-`, a new request where a seek goes elsewhere; a server that
+/// ignores ranges is read from its start).
+struct HttpSource {
+    url: String,
+    pos: u64,
+    /// The request being read and the position its body is at.
+    open: Option<(super::http::Request, u64)>,
+}
+
+// SAFETY: WinHTTP's handles may be used from any thread (one at a time: the source is used by one thread).
+unsafe impl Send for HttpSource {}
+
+impl std::io::Read for HttpSource {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let failed = |e: String| std::io::Error::other(e);
+        loop {
+            let pos = self.pos;
+            if matches!(&self.open, Some((_, at)) if *at > pos || pos - *at > HTTP_SKIP) {
+                self.open = None;
+            }
+            if self.open.is_none() {
+                let range = vec![("Range".to_string(), format!("bytes={}-", self.pos))];
+                let request = super::http::request(&self.url, "GET", &range).map_err(failed)?;
+                let at = match request.status {
+                    206 => self.pos,
+                    200 => 0,
+                    416 => return Ok(0),
+                    status => return Err(failed(format!("HTTP {status}"))),
+                };
+                self.open = Some((request, at));
+                continue;
+            }
+            let Some((request, at)) = &mut self.open else { continue };
+            if *at < self.pos {
+                // Read on to the position, dropping what is passed.
+                let mut skipped = vec![0u8; (self.pos - *at).min(64 * 1024) as usize];
+                let n = request.read(&mut skipped).map_err(failed)?;
+                if n == 0 {
+                    return Ok(0);
+                }
+                *at += n as u64;
+                continue;
+            }
+            let n = request.read(buffer).map_err(failed)?;
+            *at += n as u64;
+            self.pos += n as u64;
+            return Ok(n);
         }
     }
-    let mut text = String::from_utf8_lossy(bytes).trim_end_matches('\0').to_string();
-    if subtype == MFSubtitleFormat_SSA {
-        // Matroska's SSA: ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect, Text.
-        if let Some(t) = text.splitn(9, ',').nth(8) {
-            text = t.to_string();
-        }
-        text = text.replace("\\N", "\n").replace("\\n", "\n");
+}
+
+impl std::io::Seek for HttpSource {
+    fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+        self.pos = match to {
+            std::io::SeekFrom::Start(p) => p,
+            std::io::SeekFrom::Current(d) => self.pos.checked_add_signed(d).ok_or(std::io::ErrorKind::InvalidInput)?,
+            std::io::SeekFrom::End(_) => return Err(std::io::ErrorKind::Unsupported.into()),
+        };
+        Ok(self.pos)
     }
-    let mut plain = String::new();
-    let mut skip: Option<char> = None;
-    for c in text.chars() {
-        match (skip, c) {
-            (None, '<') => skip = Some('>'),
-            (None, '{') if subtype == MFSubtitleFormat_SSA => skip = Some('}'),
-            (Some(end), c) if c == end => skip = None,
-            (Some(_), _) => {}
-            (None, c) => plain.push(c),
-        }
-    }
-    plain
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .trim()
-        .to_string()
 }
 
 // ---- Sessions ----
@@ -531,6 +607,13 @@ struct Shared {
     seek_pending: AtomicBool,
     /// The latest seek asked while one was in flight, -1 for none.
     queued_seek_ms: AtomicI64,
+    /// Whether that queued seek is an approximate one (a key-frame seek whose key frame couldn't be found).
+    queued_approximate: AtomicBool,
+    /// A seek to the key frame closest to this target, for the render thread to find and issue; -1 for none.
+    key_seek_ms: AtomicI64,
+    /// The source reader key frames are looked up with (the video stream's compressed samples, never decoded),
+    /// opened by the render thread at its first key-frame seek.
+    key_reader: Mutex<Option<IMFSourceReader>>,
     position_ms: AtomicI64,
     /// Start of the frame last transferred, rounded up; -1 before the first.
     presented_ms: AtomicI64,
@@ -597,19 +680,20 @@ impl Shared {
         lock(&self.engine_ref).clone()
     }
 
-    /// Under the lock. An exact seek lands on the frame containing the target; a closest-sync one on a key frame.
-    fn issue_seek(&self, inner: &mut Inner, ms: i64) {
+    /// Under the lock. An exact seek lands on the frame containing the target (a key-frame seek is an exact one to
+    /// the key frame found); an approximate one wherever the engine finds it quickest (where no key frame could be
+    /// found).
+    fn issue_seek(&self, inner: &mut Inner, ms: i64, approximate: bool) {
         self.seek_pending.store(true, Ordering::Release);
         inner.seek_issued_at = Instant::now();
-        if !self.playing.load(Ordering::Acquire) && !self.audio_only && !inner.closest_sync {
+        if !self.playing.load(Ordering::Acquire) && !self.audio_only && !approximate {
             if inner.frame_wanted_ms != ms {
                 inner.frame_retries = 0;
             }
             inner.frame_wanted_ms = ms;
             inner.frame_wanted_since = None;
         }
-        let mode =
-            if inner.closest_sync { MF_MEDIA_ENGINE_SEEK_MODE_APPROXIMATE } else { MF_MEDIA_ENGINE_SEEK_MODE_NORMAL };
+        let mode = if approximate { MF_MEDIA_ENGINE_SEEK_MODE_APPROXIMATE } else { MF_MEDIA_ENGINE_SEEK_MODE_NORMAL };
         let t = ms.max(0) as f64 / 1000.0;
         // SAFETY: the session's engine, under its lock.
         unsafe {
@@ -620,6 +704,82 @@ impl Shared {
             }
         }
         self.position_ms.store(ms, Ordering::Release);
+    }
+
+    /// Under the lock: `ms` issued now, or queued behind the seek in flight (the engine drops one issued mid-seek).
+    fn seek_or_queue(&self, inner: &mut Inner, ms: i64, approximate: bool) {
+        if self.seek_pending.load(Ordering::Acquire) {
+            // The render thread issues it once the current one landed.
+            self.queued_approximate.store(approximate, Ordering::Release);
+            self.queued_seek_ms.store(ms, Ordering::Release);
+            self.position_ms.store(ms, Ordering::Release);
+        } else {
+            self.issue_seek(inner, ms, approximate);
+        }
+    }
+
+    /// The key frame of the video stream closest to `ms` (its start, in ms), read by the session's key-frame reader:
+    /// the reader is moved to the target — a source starts reading at the key frame at or before it — and its
+    /// compressed samples are read on to the first key frame after it. None where the source can't be read so (no
+    /// video stream, a source a reader can't open).
+    ///
+    /// Media Foundation's own approximate seek mode can't stand in for this: the position it lands on is the target
+    /// itself, wherever decoding started.
+    fn closest_key_frame(&self, ms: i64) -> Option<i64> {
+        let mut slot = lock(&self.key_reader);
+        if slot.is_none() {
+            // SAFETY: a source reader of the session's URL, kept by the session (used under this lock only); only
+            // its first video stream read, in its native (compressed) type.
+            *slot = unsafe {
+                let reader = MFCreateSourceReaderFromURL(&::windows_core::HSTRING::from(self.url.as_str()), None).ok();
+                reader.filter(|r| {
+                    let _ = r.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false);
+                    r.SetStreamSelection(MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32, true).is_ok()
+                })
+            };
+        }
+        let reader = slot.as_ref()?;
+        let video = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+        // 100 ns units.
+        let target = ms.max(0) * 10_000;
+        let (mut before, mut after) = (None, None);
+        // SAFETY: the session's key-frame reader, under its lock; the out values written; each sample's attribute
+        // read.
+        unsafe {
+            reader.SetCurrentPosition(&GUID::zeroed(), &i8_variant(target)).ok()?;
+            for _ in 0..KEY_FRAME_SEARCH {
+                let (mut flags, mut at) = (0u32, 0i64);
+                let mut sample = None;
+                if reader.ReadSample(video, 0, None, Some(&mut flags), Some(&mut at), Some(&mut sample)).is_err() {
+                    break;
+                }
+                if let Some(sample) = sample
+                    && sample.GetUINT32(&MFSampleExtension_CleanPoint).is_ok_and(|c| c != 0)
+                {
+                    if at <= target {
+                        before = Some(at);
+                    } else {
+                        after = Some(at);
+                        break;
+                    }
+                }
+                if flags & (MF_SOURCE_READERF_ENDOFSTREAM.0 | MF_SOURCE_READERF_ERROR.0) as u32 != 0 {
+                    break;
+                }
+            }
+        }
+        media_log(|| format!("key frames around {ms} ms: {before:?}, {after:?} (100 ns)"));
+        let key = match (before, after) {
+            (Some(b), Some(a)) => {
+                if target - b <= a - target {
+                    b
+                } else {
+                    a
+                }
+            }
+            (b, a) => b.or(a)?,
+        };
+        Some((key + 5_000) / 10_000)
     }
 
     // ---- Ready ----
@@ -805,6 +965,20 @@ impl Shared {
     fn render_loop(self: Arc<Self>) {
         let mut buffer = Vec::new();
         while self.running.load(Ordering::Acquire) {
+            // A key-frame seek: its key frame found here (reading the source outside the session's lock: the UI
+            // thread's commands never wait on it), then sought to exactly.
+            let key_seek = self.key_seek_ms.swap(-1, Ordering::AcqRel);
+            if key_seek >= 0 {
+                let key = self.closest_key_frame(key_seek);
+                let mut inner = lock(&self.inner);
+                // (a seek asked meanwhile owns the position)
+                if self.key_seek_ms.load(Ordering::Acquire) < 0 && !self.is_released() {
+                    match key {
+                        Some(key) => self.seek_or_queue(&mut inner, key, false),
+                        None => self.seek_or_queue(&mut inner, key_seek, true),
+                    }
+                }
+            }
             let mut frame: Option<VideoFrame> = None;
             let mut seek_landed = false;
             let mut idle;
@@ -831,7 +1005,8 @@ impl Shared {
                         let queued = self.queued_seek_ms.load(Ordering::Acquire);
                         if queued >= 0 && !self.seek_pending.load(Ordering::Acquire) {
                             self.queued_seek_ms.store(-1, Ordering::Release);
-                            self.issue_seek(&mut inner, queued);
+                            let approximate = self.queued_approximate.load(Ordering::Acquire);
+                            self.issue_seek(&mut inner, queued, approximate);
                         }
                         // A live stream (no finite duration): its seekable window.
                         if !engine.GetDuration().is_finite()
@@ -873,6 +1048,7 @@ impl Shared {
                                         let detour = if wanted >= SEEK_DETOUR_MS { 0 } else { wanted + SEEK_DETOUR_MS };
                                         self.seek_pending.store(true, Ordering::Release);
                                         inner.seek_issued_at = Instant::now();
+                                        self.queued_approximate.store(false, Ordering::Release);
                                         self.queued_seek_ms.store(wanted, Ordering::Release);
                                         inner.frame_wanted_since = None;
                                         let t = detour as f64 / 1000.0;
@@ -1002,31 +1178,20 @@ impl Shared {
 
     // ---- The subtitles' reader ----
 
-    /// The media's subtitle streams listed (reported with the tracks), then, once a text track is chosen, their cues
-    /// read — by a source reader of the session's own, on a thread of its own, until the session is released.
+    /// The media's subtitle tracks listed (reported with the tracks), then, once a text track is chosen, their cues
+    /// read — from the container itself, on a thread of the session's own, until the session is released.
     fn reader_loop(self: Arc<Self>) {
-        // SAFETY: a source reader of the session's URL, used on this thread only, released when it ends.
-        let reader = unsafe { MFCreateSourceReaderFromURL(&::windows_core::HSTRING::from(self.url.as_str()), None) };
-        let Ok(reader) = reader else { return };
-        let mut streams = Vec::new();
-        for i in 0..64u32 {
-            // SAFETY: as above; a stream past the last fails.
-            let Ok(native) = (unsafe { reader.GetNativeMediaType(i, 0) }) else { break };
-            // SAFETY: getters of the stream's native type and its descriptor's attributes.
-            let (major, subtype) = unsafe { (native.GetGUID(&MF_MT_MAJOR_TYPE), native.GetGUID(&MF_MT_SUBTYPE)) };
-            if major.ok() != Some(MFMediaType_Subtitle) {
-                continue;
-            }
-            // SAFETY: as above.
-            let language = with_variant(unsafe { reader.GetPresentationAttribute(i, &MF_SD_LANGUAGE) }, variant_string);
-            // SAFETY: as above.
-            let label = with_variant(unsafe { reader.GetPresentationAttribute(i, &MF_SD_STREAM_NAME) }, variant_string);
-            streams.push((TextTrack { stream: i, language, label }, subtype.unwrap_or_default()));
-        }
-        if streams.is_empty() || !self.running.load(Ordering::Acquire) {
+        let listed = match MediaBytes::open(&self).map(|bytes| media_text::read(bytes, false)) {
+            Some(Ok(listed)) => listed,
+            Some(Err(e)) => return media_log(|| format!("subtitles of {}: {e}", self.uri)),
+            None => return,
+        };
+        if listed.streams.is_empty() || !self.running.load(Ordering::Acquire) {
             return;
         }
-        lock(&self.text).tracks = streams.iter().map(|(t, _)| t.clone()).collect();
+        media_log(|| format!("subtitles of {}: {:?}", self.uri, listed.streams));
+        lock(&self.text).tracks =
+            listed.streams.into_iter().map(|s| TextTrack { language: s.language, label: s.label }).collect();
         self.report_tracks();
         // Waits for a text track to be chosen.
         {
@@ -1035,64 +1200,19 @@ impl Shared {
                 text = self.reader_wake.wait(text).unwrap_or_else(|e| e.into_inner());
             }
         }
-        // SAFETY: as above: only the subtitle streams read.
-        unsafe {
-            let _ = reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false);
-            for (t, _) in &streams {
-                let _ = reader.SetStreamSelection(t.stream, true);
-            }
-        }
-        while self.running.load(Ordering::Acquire) {
-            let (mut actual, mut flags, mut at) = (0u32, 0u32, 0i64);
-            let mut sample = None;
-            // SAFETY: as above; the out values written.
-            let read = unsafe {
-                reader.ReadSample(
-                    MF_SOURCE_READER_ANY_STREAM.0 as u32,
-                    0,
-                    Some(&mut actual),
-                    Some(&mut flags),
-                    Some(&mut at),
-                    Some(&mut sample),
-                )
-            };
-            if read.is_err() || flags & MF_SOURCE_READERF_ERROR.0 as u32 != 0 {
-                break;
-            }
-            if let Some(sample) = sample
-                && let Some(n) = streams.iter().position(|(t, _)| t.stream == actual)
-            {
-                // SAFETY: the sample's own buffer, locked while read.
-                let (bytes, duration) = unsafe {
-                    let duration = sample.GetSampleDuration().unwrap_or(0);
-                    let mut bytes = Vec::new();
-                    if let Ok(buffer) = sample.ConvertToContiguousBuffer() {
-                        let (mut p, mut len) = (std::ptr::null_mut(), 0u32);
-                        if buffer.Lock(&mut p, None, Some(&mut len)).is_ok() {
-                            if !p.is_null() {
-                                bytes = std::slice::from_raw_parts(p, len as usize).to_vec();
-                            }
-                            let _ = buffer.Unlock();
-                        }
-                    }
-                    (bytes, duration)
-                };
-                let text = cue_text(streams[n].1, &bytes);
-                if !text.is_empty() {
-                    let start_ms = at / 10_000;
-                    let end_ms = if duration > 0 { (at + duration) / 10_000 } else { start_ms + 3_000 };
-                    lock(&self.text).cues.push(Cue { track: n, start_ms, end_ms, text });
-                }
-            }
-            if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 && actual == MF_SOURCE_READER_ANY_STREAM.0 as u32 {
-                break;
-            }
-            let all_ended = flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 && streams.len() == 1;
-            if all_ended {
-                break;
-            }
-        }
-        media_log(|| format!("{} cues read from {}", lock(&self.text).cues.len(), self.uri));
+        let read = match MediaBytes::open(&self).map(|bytes| media_text::read(bytes, true)) {
+            Some(Ok(read)) => read,
+            Some(Err(e)) => return media_log(|| format!("subtitles of {}: {e}", self.uri)),
+            None => return,
+        };
+        let cues = read.cues.len();
+        lock(&self.text).cues = read
+            .cues
+            .into_iter()
+            .map(|c| Cue { track: c.stream, start_ms: c.start_ms, end_ms: c.end_ms, text: c.text })
+            .collect();
+        media_log(|| format!("{cues} cues read from {}", self.uri));
+        self.wake();
     }
 }
 
@@ -1230,12 +1350,14 @@ impl PlaybackSession for MfSession {
 
     fn seek_to(&self, position_ms: i64) {
         self.with_engine(|sh, inner, _| {
-            if sh.seek_pending.load(Ordering::Acquire) {
-                // The render thread issues it once the current one landed.
-                sh.queued_seek_ms.store(position_ms, Ordering::Release);
+            if inner.closest_sync && !sh.audio_only {
+                // The render thread finds the key frame (`with_engine` wakes it).
                 sh.position_ms.store(position_ms, Ordering::Release);
+                sh.key_seek_ms.store(position_ms, Ordering::Release);
             } else {
-                sh.issue_seek(inner, position_ms);
+                // (an exact seek replaces a key-frame one not issued yet)
+                sh.key_seek_ms.store(-1, Ordering::Release);
+                sh.seek_or_queue(inner, position_ms, false);
             }
         });
     }
@@ -1408,6 +1530,8 @@ impl PlaybackSession for MfSession {
             inner.device = None;
             *lock(&sh.engine_ref) = None;
         }
+        // (the render thread, its only user, has ended: the file let go of now)
+        *lock(&sh.key_reader) = None;
         if let Some(output) = &sh.output {
             output.clear();
         }
@@ -1468,6 +1592,9 @@ fn open_session(
         looping: AtomicBool::new(false),
         seek_pending: AtomicBool::new(false),
         queued_seek_ms: AtomicI64::new(-1),
+        queued_approximate: AtomicBool::new(false),
+        key_seek_ms: AtomicI64::new(-1),
+        key_reader: Mutex::new(None),
         position_ms: AtomicI64::new(0),
         presented_ms: AtomicI64::new(-1),
         frames_shown: AtomicI64::new(0),
@@ -1729,14 +1856,6 @@ mod tests {
         assert_eq!(classify(MF_MEDIA_ENGINE_ERR_NETWORK.0, 0), SessionErrorKind::Network);
         assert_eq!(classify(MF_MEDIA_ENGINE_ERR_DECODE.0, 0), SessionErrorKind::Codec);
         assert_eq!(classify(0, 0), SessionErrorKind::Unknown);
-    }
-
-    #[test]
-    fn cue_texts_lose_their_markup() {
-        assert_eq!(cue_text(MFSubtitleFormat_SRT, b"<i>Merhaba</i> &amp; d\xc3\xbcnya\r\n"), "Merhaba & dünya");
-        assert_eq!(cue_text(MFSubtitleFormat_SSA, b"0,0,Default,,0,0,0,,{\\i1}Bir\\Niki"), "Bir\niki");
-        // 3GPP timed text: its length first.
-        assert_eq!(cue_text(GUID::zeroed(), b"\x00\x07Merhaba"), "Merhaba");
     }
 
     #[test]
