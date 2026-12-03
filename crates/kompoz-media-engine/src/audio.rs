@@ -268,6 +268,15 @@ pub const SKIP_MIN_SILENCE_MS: i64 = 2 * SKIP_KEPT_MS + SKIP_MIN_JUMP_MS;
 pub const SKIP_KEPT_MS: i64 = 100;
 /// The shortest jump made.
 pub const SKIP_MIN_JUMP_MS: i64 = 250;
+/// How long a silence plays before it is played fast, where it can't be jumped over (see
+/// [`SilenceSkipper::silent_now`]).
+pub const SKIP_FAST_AFTER_MS: i64 = 100;
+/// How much faster than asked a silence plays where it can't be jumped over: ExoPlayer keeps about a fifth of a
+/// silence; above 4× players mute or refuse.
+pub const SKIP_FAST_RATE: f32 = 4.0;
+/// How far behind the position the audio seen may end and still be the silence going on (an engine renders in
+/// slices of some tens of milliseconds, a little behind what its clock says).
+const SKIP_FAST_SLACK_US: i64 = 150_000;
 /// A sample quieter than this is silent: ExoPlayer's silence threshold (1024 of 32767, about -30 dBFS).
 pub const SILENCE_THRESHOLD: f32 = 1024.0 / 32767.0;
 /// The block the audio is judged in: silent when none of its samples reaches the threshold.
@@ -400,6 +409,21 @@ impl SilenceSkipper {
         self.feed(start_us, rate, samples.len() / channels, |r| {
             samples[r.start * channels..r.end * channels].iter().all(|s| s.abs() < SILENCE_THRESHOLD)
         });
+    }
+
+    /// Whether playback at `position_ms` is in a silence that has lasted [`SKIP_FAST_AFTER_MS`] — where the engine
+    /// sees the audio only as it is heard (no lookahead: AVFoundation's tap), so no silence is known ahead to jump
+    /// over: it then plays fast ([`SKIP_FAST_RATE`] times the rate) until the sound comes back. The silence going on
+    /// counts while the audio seen reaches the position, give or take what the engine renders at once.
+    pub fn silent_now(&self, position_ms: i64) -> bool {
+        if !self.is_enabled() {
+            return false;
+        }
+        let state = self.state.lock();
+        let position = position_ms * 1000;
+        let after = SKIP_FAST_AFTER_MS * 1000;
+        let open = state.run_start.zip(state.head).map(|(start, end)| Span { start, end: end + SKIP_FAST_SLACK_US });
+        state.spans.iter().copied().chain(open).any(|s| position >= s.start + after && position < s.end)
     }
 
     /// Where to seek to from `position_ms` when it is inside a silence worth skipping: near its end, or as far as
@@ -587,6 +611,22 @@ mod tests {
             s.feed_f32(3_900_000 + k * 20_000, RATE, 1, &quiet);
         }
         assert_eq!(s.jump_from(3900), Some(4800));
+    }
+
+    #[test]
+    fn without_lookahead_a_silence_is_told_as_it_goes_on() {
+        // The audio seen up to 4.5 s (a silence from 1 s), the position there: nothing to jump over, played fast.
+        let s = fed(&[(1000, true), (3500, false)]);
+        assert_eq!(s.jump_from(4400), None);
+        assert!(!s.silent_now(1050), "the first 100 ms of a silence play as they are");
+        assert!(s.silent_now(1200));
+        assert!(s.silent_now(4600), "a little behind the position still counts");
+        assert!(!s.silent_now(4700));
+        assert!(!s.silent_now(500));
+        // The sound back: the silence is over.
+        let loud: Vec<f32> = (0..960).map(|i| 0.5 * (i as f32 * 0.06).sin()).collect();
+        s.feed_f32(4_500_000, RATE, 1, &loud);
+        assert!(!s.silent_now(4550));
     }
 
     #[test]

@@ -102,7 +102,6 @@ unsafe extern "C" fn tap_init(_: Tap, client: *mut c_void, storage: *mut *mut c_
     // SAFETY: the context `audio_mix` leaked for this tap (one strong count, given to the tap here, dropped by
     // finalize).
     unsafe { *storage = client };
-    media_log(|| "audio tap made".into());
 }
 
 unsafe extern "C" fn tap_finalize(tap: Tap) {
@@ -159,14 +158,6 @@ unsafe extern "C" fn tap_process(
             }
             std::slice::from_raw_parts_mut(b.data as *mut f32, b.size as usize / 4)
         };
-        {
-            static CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-            if CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 40 == 0 {
-                let (start, valid, frames) = (range.start.seconds(), range.start.numeric(), *frames_out);
-                let skipping = context.skipper.is_enabled();
-                media_log(|| format!("tap: {frames} frames at {start} s (numeric {valid}), skipping {skipping}"));
-            }
-        }
         if context.skipper.is_enabled() && range.start.numeric() {
             let start_us = (range.start.seconds() * 1e6) as i64;
             context.skipper.feed(start_us, rate, *frames_out as usize, |r| {
@@ -219,16 +210,14 @@ pub(super) fn audio_mix(
         // input parameters retain the tap (a CF object), our reference released after.
         unsafe {
             let status = MTAudioProcessingTapCreate(std::ptr::null(), &callbacks, POST_EFFECTS, &mut tap);
-            media_log(|| format!("audio tap: {status}"));
+            media_log(|| format!("audio tap made: {status}"));
             if status != 0 || tap.is_null() {
                 drop(Arc::from_raw(client as *const TapContext));
                 continue;
             }
             let params: Retained<AnyObject> =
                 msg_send![class!(AVMutableAudioMixInputParameters), audioMixInputParametersWithTrack: &**track];
-            media_log(|| "audio mix parameters made".into());
             let _: () = msg_send![&*params, setAudioTapProcessor: tap];
-            media_log(|| "audio tap set".into());
             CFRelease(tap as *const c_void);
             parameters.push(params);
         }

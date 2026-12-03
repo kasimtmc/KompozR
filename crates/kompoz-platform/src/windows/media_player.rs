@@ -72,7 +72,7 @@ use ::windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PropVariantC
 use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoIncrementMTAUsage};
 use ::windows::Win32::System::Variant::{VT_CLSID, VT_I8, VT_LPWSTR, VT_UI4, VT_UI8};
 use ::windows_core::{BSTR, GUID, HRESULT, Interface, implement};
-use kompoz_media_engine::audio::{AudioEffects, SilenceSkipper};
+use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FailedSession, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind,
     SessionListener, UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
@@ -670,6 +670,10 @@ struct Shared {
     effect_in: AtomicBool,
     /// A seek over a silence is in flight: its landing isn't reported (the position simply moves on).
     skip_seek: AtomicBool,
+    /// The rate asked (`f32` bits), and whether a silence plays faster than it: where none is known ahead to jump
+    /// over (the effect sees the audio only a little before it is heard).
+    rate_bits: AtomicU32,
+    fast: AtomicBool,
     /// Wakes the render thread (a command), and the reader (a text track chosen, the session released).
     wake: (Mutex<Instant>, Condvar),
     reader_wake: Condvar,
@@ -1116,12 +1120,20 @@ impl Shared {
                             self.position_ms.store(ms, Ordering::Release);
                             // Over the silence playback is in, if one worth it is known (the effect sees the audio
                             // as the engine decodes it, ahead of what is heard).
-                            if self.playing.load(Ordering::Acquire)
-                                && let Some(target) = self.skipper.jump_from(ms)
-                            {
+                            let playing = self.playing.load(Ordering::Acquire);
+                            if playing && let Some(target) = self.skipper.jump_from(ms) {
                                 media_log(|| format!("silence skipped to {target} ms"));
                                 self.skip_seek.store(true, Ordering::Release);
                                 self.issue_seek(&mut inner, target, false);
+                            } else {
+                                // None known ahead: the silence going on plays fast until the sound is back.
+                                let fast = playing && self.skipper.silent_now(ms);
+                                if fast != self.fast.swap(fast, Ordering::AcqRel) {
+                                    let rate = f32::from_bits(self.rate_bits.load(Ordering::Acquire));
+                                    let rate = if fast { rate * SKIP_FAST_RATE } else { rate };
+                                    media_log(|| format!("silence at {ms} ms: fast {fast}"));
+                                    let _ = engine.SetPlaybackRate(rate as f64);
+                                }
                             }
                         }
                         idle &= !seeking;
@@ -1477,6 +1489,8 @@ impl PlaybackSession for MfSession {
             }
             // SAFETY: the session's engine, under its lock.
             let _ = unsafe { engine.Play() };
+            // (Play() puts the default rate back: no silence plays fast from here)
+            sh.fast.store(false, Ordering::Release);
             sh.playing.store(true, Ordering::Release);
         });
     }
@@ -1519,11 +1533,13 @@ impl PlaybackSession for MfSession {
     }
 
     fn set_rate(&self, rate: f32) {
-        self.with_engine(|_, _, engine| {
+        self.with_engine(|sh, _, engine| {
+            sh.rate_bits.store(rate.to_bits(), Ordering::Release);
+            let playing = if sh.fast.load(Ordering::Acquire) { rate * SKIP_FAST_RATE } else { rate };
             // SAFETY: as above. (Play() puts the rate back to the default one: both are set.)
             unsafe {
                 let _ = engine.SetDefaultPlaybackRate(rate as f64);
-                let _ = engine.SetPlaybackRate(rate as f64);
+                let _ = engine.SetPlaybackRate(playing as f64);
             }
         });
     }
@@ -1772,6 +1788,8 @@ fn open_session(
         skipper: SilenceSkipper::new(),
         effect_in: AtomicBool::new(false),
         skip_seek: AtomicBool::new(false),
+        rate_bits: AtomicU32::new(1f32.to_bits()),
+        fast: AtomicBool::new(false),
         wake: (Mutex::new(Instant::now() + ACTIVE), Condvar::new()),
         reader_wake: Condvar::new(),
     });

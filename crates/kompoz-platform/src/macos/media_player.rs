@@ -42,7 +42,7 @@
 use super::exception::catch;
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained, DispatchTime};
-use kompoz_media_engine::audio::{AudioEffects, SilenceSkipper};
+use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
@@ -787,6 +787,8 @@ struct Core {
     next_stats_at: f64,
     /// No jump over a silence before this time (one just issued, or the app's seek, is landing).
     skip_after: f64,
+    /// A silence plays fast (the tap sees the audio as it is heard: none known ahead to jump over).
+    fast: bool,
 }
 
 // SAFETY: the Objective-C objects in it are touched only on the session's serial queue (and released there or after
@@ -1267,20 +1269,57 @@ impl Shared {
         if !core.playing || now() < core.skip_after {
             return;
         }
-        let jump = self.skipper.jump_from(position_ms);
-        if self.skipper.is_enabled() && position_ms % 500 < 8 {
-            media_log(|| format!("skip check at {position_ms} ms: {jump:?}"));
+        if let Some(target) = self.skipper.jump_from(position_ms) {
+            core.skip_after = now() + SKIP_SETTLE_S;
+            self.set_fast(core, false);
+            let Some(player) = self.player(core) else { return };
+            self.position_ms.store(target, Ordering::Relaxed);
+            media_log(|| format!("silence skipped to {target} ms"));
+            // SAFETY: AVPlayer's zero-tolerance seek without completion.
+            unsafe {
+                let at = CMTime::from_ms(target);
+                let _: () =
+                    msg_send![player, seekToTime: at, toleranceBefore: CMTime::ZERO, toleranceAfter: CMTime::ZERO];
+            }
+            return;
         }
-        let Some(target) = jump else { return };
-        core.skip_after = now() + SKIP_SETTLE_S;
-        let Some(player) = self.player(core) else { return };
-        self.position_ms.store(target, Ordering::Relaxed);
-        media_log(|| format!("silence skipped to {target} ms"));
-        // SAFETY: AVPlayer's zero-tolerance seek without completion.
-        unsafe {
-            let at = CMTime::from_ms(target);
-            let _: () = msg_send![player, seekToTime: at, toleranceBefore: CMTime::ZERO, toleranceAfter: CMTime::ZERO];
+        // The tap sees the audio as it is heard (AVFoundation renders it just in time): a silence isn't known ahead,
+        // so it plays fast until the sound comes back.
+        let fast = self.skipper.silent_now(position_ms);
+        if fast != core.fast {
+            media_log(|| format!("silence at {position_ms} ms: fast {fast}"));
+            self.set_fast(core, fast);
         }
+    }
+
+    /// Plays a silence fast, or back at the rate asked.
+    fn set_fast(&self, core: &mut Core, fast: bool) {
+        if core.fast == fast {
+            return;
+        }
+        core.fast = fast;
+        if core.playing
+            && let Some(player) = self.player(core)
+        {
+            let rate = self.playing_rate(core);
+            // SAFETY: AVPlayer's `setRate:`.
+            let _: () = unsafe { msg_send![player, setRate: rate] };
+        }
+    }
+
+    /// The rate the player plays at: the one asked, times SKIP_FAST_RATE through a silence (2 at most where the item
+    /// can't play fast forward).
+    fn playing_rate(&self, core: &Core) -> f32 {
+        if !core.fast {
+            return core.rate;
+        }
+        let fast_forward = core.current.as_ref().is_some_and(|i| {
+            // SAFETY: AVPlayerItem's `canPlayFastForward`.
+            let can: bool = unsafe { msg_send![&*i.item, canPlayFastForward] };
+            can
+        });
+        let rate = core.rate * SKIP_FAST_RATE;
+        if fast_forward { rate } else { rate.min(2.0) }
     }
 
     // ---- Tracks ----
@@ -1600,6 +1639,7 @@ impl Shared {
     fn play(&self, core: &mut Core) {
         self.wake(core);
         core.playing = true;
+        core.fast = false;
         if let Some(player) = self.player(core) {
             // SAFETY: AVPlayer's `setRate:` (a float).
             let _: () = unsafe { msg_send![player, setRate: core.rate] };
@@ -1706,6 +1746,7 @@ impl Shared {
 
     fn set_rate(&self, core: &mut Core, rate: f32) {
         core.rate = rate;
+        let rate = self.playing_rate(core);
         // Setting the rate of a paused AVPlayer starts it: only applied now while playing.
         if core.playing
             && let Some(player) = self.player(core)
@@ -2295,6 +2336,7 @@ impl PlaybackEngine for AvEngine {
                 preserves_pitch: true,
                 next_stats_at: 0.0,
                 skip_after: 0.0,
+                fast: false,
             }),
             released: AtomicBool::new(false),
             position_ms: AtomicI64::new(0),
