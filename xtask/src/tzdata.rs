@@ -199,14 +199,18 @@ fn said(file: &[u8]) -> Result<Said, String> {
     Ok((changes, footer))
 }
 
-/// How two bundles' zones differ in what they say (none: the same time everywhere). A "fat" file lists the changes its
+/// How the committed bundle `a` differs from the system's `b` in what their zones say (none: the same time
+/// everywhere). A "fat" file lists the changes its
 /// footer's rule makes up to 2037 where a "slim" one leaves them to the rule: the changes are compared up to the
 /// earlier of the two files' last.
 fn differences(a: &[u8], b: &[u8]) -> Result<Vec<String>, String> {
     let (a, b) = (zones_of(a)?, zones_of(b)?);
     let names = |z: &[(String, &[u8])]| z.iter().map(|(n, _)| n.clone()).collect::<std::collections::BTreeSet<_>>();
     let (na, nb) = (names(&a), names(&b));
-    let mut out: Vec<String> = na.symmetric_difference(&nb).map(|n| format!("{n} in one only")).collect();
+    // (a zone of the committed bundle the system lacks is fine: Ubuntu puts the old names — Asia/Calcutta, US/…,
+    // CET — in a package of their own, tzdata-legacy, its runners don't install; one the system has and the bundle
+    // lacks is not)
+    let mut out: Vec<String> = nb.difference(&na).map(|n| format!("{n} missing")).collect();
     let b: HashMap<&str, &[u8]> = b.iter().map(|(n, f)| (n.as_str(), *f)).collect();
     for (name, fa) in &a {
         let Some(fb) = b.get(name.as_str()) else { continue };
