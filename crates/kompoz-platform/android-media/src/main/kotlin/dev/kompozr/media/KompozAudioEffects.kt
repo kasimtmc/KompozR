@@ -1,0 +1,72 @@
+package dev.kompozr.media
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * The media player's audio effects in ExoPlayer's audio chain (Nucleus's EffectsAudioProcessor): the loudness gain, the
+ * equalizer's peaking filters and the output level, run by the native session — kompoz-media-engine's `audio`, the
+ * same processing as every other platform's engine, so the level measured is the same everywhere. Each buffer is
+ * copied into the processor's direct output buffer and processed there in place (16-bit or float PCM, interleaved).
+ * The platform's own `Equalizer` would impose the device's bands, and its effects run past any measurement.
+ *
+ * Runs on ExoPlayer's playback thread; the parameters are set by the native session, from the main thread.
+ */
+@OptIn(UnstableApi::class)
+internal class KompozAudioEffects(private val session: Long) : BaseAudioProcessor() {
+    private var float = false
+
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) {
+            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        }
+        float = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+        KompozMediaPlayer.audioFormat(session, inputAudioFormat.channelCount, inputAudioFormat.sampleRate)
+        return inputAudioFormat
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val size = inputBuffer.remaining()
+        if (size == 0) return
+        val out = replaceOutputBuffer(size).order(ByteOrder.nativeOrder())
+        out.put(inputBuffer)
+        out.flip()
+        KompozMediaPlayer.processAudio(session, out, size / if (float) FLOAT_BYTES else SHORT_BYTES, float)
+    }
+
+    override fun onFlush() {
+        KompozMediaPlayer.flushAudio(session)
+    }
+
+    private companion object {
+        const val FLOAT_BYTES = 4
+        const val SHORT_BYTES = 2
+    }
+}
+
+/** ExoPlayer's renderers with [effects] in their audio sink's chain (before its silence skipping and speed). */
+@OptIn(UnstableApi::class)
+internal class KompozRenderersFactory(
+    context: Context,
+    private val effects: KompozAudioEffects,
+) : DefaultRenderersFactory(context) {
+    override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioTrackPlaybackParams: Boolean,
+    ): AudioSink =
+        DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+            .setAudioProcessors(arrayOf(effects))
+            .build()
+}

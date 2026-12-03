@@ -299,6 +299,60 @@ fn speed_is_clamped_to_the_supported_range() {
     });
 }
 
+fn audio_effects_reach_the_engine_clamped_and_only_when_changed() {
+    contract(|c| {
+        let p = &c.player;
+        let s = c.open_ready(PLAY, 10_000);
+        // The first reconcile tells the session the effects as they are (flat), then only their changes.
+        assert_eq!(s.audio_effects_calls(), [(0.0, vec![])]);
+        p.set_loudness_gain_db(30.0);
+        assert_eq!(p.loudness_gain_db(), MAX_LOUDNESS_GAIN_DB);
+        p.set_equalizer(vec![EqualizerBand(60.0, -40.0), EqualizerBand(1000.0, 4.5)]);
+        assert_eq!(p.equalizer(), [EqualizerBand(60.0, -MAX_EQUALIZER_GAIN_DB), EqualizerBand(1000.0, 4.5)]);
+        p.set_loudness_gain_db(-3.0);
+        assert_eq!(p.loudness_gain_db(), 0.0);
+        c.run_current();
+        let bands = vec![EqualizerBand(60.0, -15.0), EqualizerBand(1000.0, 4.5)];
+        assert_eq!(s.audio_effects_calls().last(), Some(&(0.0, bands.clone())));
+        let told = s.audio_effects_calls().len();
+        p.set_equalizer(bands.clone());
+        c.run_current();
+        assert_eq!(s.audio_effects_calls().len(), told, "the same effects aren't told again");
+        // Kept across opens: the next session is told them at once.
+        p.set_loudness_gain_db(6.0);
+        let s2 = c.open_ready(PLAY, 10_000);
+        assert_eq!(s2.audio_effects_calls(), [(6.0, bands)]);
+    });
+}
+
+fn skip_silence_reaches_the_engine_and_is_kept_across_opens() {
+    contract(|c| {
+        let p = &c.player;
+        assert!(!p.skip_silence());
+        let s = c.open_ready(PLAY, 10_000);
+        assert_eq!(s.skip_silence_calls(), [false]);
+        p.set_skip_silence(true);
+        assert!(p.skip_silence());
+        c.run_current();
+        p.set_skip_silence(true);
+        c.run_current();
+        assert_eq!(s.skip_silence_calls(), [false, true]);
+        let s2 = c.open_ready(PLAY, 10_000);
+        assert_eq!(s2.skip_silence_calls(), [true]);
+    });
+}
+
+fn the_output_level_is_the_sessions_measure() {
+    contract(|c| {
+        let p = &c.player;
+        assert_eq!(p.output_level_db(), None, "no session, no level");
+        let s = c.open_ready(PLAY, 10_000);
+        assert_eq!(p.output_level_db(), None, "an engine that can't measure");
+        s.set_output_level_db(Some(-12.5));
+        assert_eq!(p.output_level_db(), Some(-12.5));
+    });
+}
+
 fn seek_moves_the_slider_at_once_and_holds_position_until_the_engine_lands() {
     contract(|c| {
         let p = &c.player;
@@ -1211,6 +1265,15 @@ fn main() {
         ("a_storm_of_calls_collapses_to_the_last_intent", a_storm_of_calls_collapses_to_the_last_intent),
         ("volume_is_clamped_applied_and_kept_across_sources", volume_is_clamped_applied_and_kept_across_sources),
         ("speed_is_clamped_to_the_supported_range", speed_is_clamped_to_the_supported_range),
+        (
+            "audio_effects_reach_the_engine_clamped_and_only_when_changed",
+            audio_effects_reach_the_engine_clamped_and_only_when_changed,
+        ),
+        (
+            "skip_silence_reaches_the_engine_and_is_kept_across_opens",
+            skip_silence_reaches_the_engine_and_is_kept_across_opens,
+        ),
+        ("the_output_level_is_the_sessions_measure", the_output_level_is_the_sessions_measure),
         (
             "seek_moves_the_slider_at_once_and_holds_position_until_the_engine_lands",
             seek_moves_the_slider_at_once_and_holds_position_until_the_engine_lands,

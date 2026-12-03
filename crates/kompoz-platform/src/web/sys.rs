@@ -113,6 +113,8 @@ mod imports {
         pub(super) fn web_media_info(media: u32, what: u32) -> i32;
         pub(super) fn web_media_fast_seek(media: u32) -> u32;
         pub(super) fn web_media_drop(media: u32);
+        pub(super) fn web_media_effects(media: u32, gain_db: f64, bands: *const u8, length: usize);
+        pub(super) fn web_media_level(media: u32) -> f64;
         pub(super) fn web_media_thumbnail(
             id: u32,
             uri: *const u8,
@@ -173,7 +175,22 @@ pub fn media_seek(media: u32, ms: f64, fast: bool) {
     unsafe { imports::web_media_seek(media, ms, fast as u32) }
 }
 
-/// One of the element's settings: 0 the volume, 1 the rate, 2 the loop (0 or 1), 3 the pitch kept (0 or 1).
+/// The element's audio effects: a gain of `gain_db` and a peaking filter per band (`"hz,dB"`, `;` between), in its
+/// WebAudio graph (made when first needed, once the media is ready, unless it may not be: see web.js).
+pub fn media_effects(media: u32, gain_db: f64, bands: &str) {
+    // SAFETY: the import reads the string's bytes at its pointer.
+    unsafe { imports::web_media_effects(media, gain_db, bands.as_ptr(), bands.len()) }
+}
+
+/// The RMS level of the element's sound after its effects, in dBFS; none without a graph.
+pub fn media_level(media: u32) -> Option<f32> {
+    // SAFETY: a number.
+    let level = unsafe { imports::web_media_level(media) };
+    (!level.is_nan()).then_some(level as f32)
+}
+
+/// One of the element's settings: 0 the volume, 1 the rate, 2 the loop (0 or 1), 3 the pitch kept (0 or 1), 4 the
+/// silences skipped (0 or 1).
 pub fn media_set(media: u32, what: u32, value: f64) {
     // SAFETY: numbers.
     unsafe { imports::web_media_set(media, what, value) }

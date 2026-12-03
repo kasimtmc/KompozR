@@ -417,6 +417,77 @@ pub fn released_sessions_stop_at_once(engine: Rc<dyn PlaybackEngine>, x: &Expect
     assert!(started.elapsed() < Duration::from_secs(3), "released in {:?}", started.elapsed());
 }
 
+/// kompoz-media-engine's tone-and-silence WAV (4 s of a tone, 3 s of silence, 1 s of the tone) written into `dir`.
+pub fn silences_wav(dir: &Path) -> PathBuf {
+    let path = dir.join("silences.wav");
+    std::fs::write(&path, kompoz_media_engine::test_engine::tone_and_silence_wav()).expect("the WAV fixture");
+    path
+}
+
+/// The audio effects as they are heard (Nucleus's `loudnessGainDb`, `equalizer`) and measured (`outputLevelDb`): the
+/// tone's level flat, raised by the loudness gain, cut by a band at its frequency; the silence's.
+pub fn audio_effects_change_the_sound_and_its_level(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
+    let wav = silences_wav(dir);
+    let t = Player::new(engine);
+    let p = &t.player;
+    t.open(&wav.display().to_string(), PLAY);
+    assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+    assert_eq!(p.error(), None);
+    let level_in = |what: &str, range: std::ops::Range<f32>| {
+        let ok = t.until(Duration::from_secs(3), |p| p.output_level_db().is_some_and(|l| range.contains(&l)));
+        assert!(ok, "{what}: the level {:?} (at {} s) isn't in {range:?}", p.output_level_db(), p.current_time());
+    };
+    level_in("flat", -16.5..-13.5);
+    p.set_loudness_gain_db(10.0);
+    level_in("10 dB louder", -6.5..-3.5);
+    p.set_loudness_gain_db(0.0);
+    p.set_equalizer(vec![EqualizerBand(440.0, -12.0)]);
+    level_in("the tone's band cut by 12 dB", -29.0..-25.0);
+    p.set_equalizer(vec![EqualizerBand(3000.0, 12.0)]);
+    level_in("a band far from the tone", -16.5..-13.0);
+    p.set_equalizer(Vec::new());
+    assert!(
+        t.until(Duration::from_secs(6), |p| p.output_level_db().is_some_and(|l| l < -60.0)),
+        "the silence's level: {:?}",
+        p.output_level_db()
+    );
+    assert_eq!(p.error(), None);
+}
+
+/// `skipSilence`: the silence of the fixture is jumped over (8 s of media end in less than 6.5), the tone after it
+/// heard.
+pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
+    let wav = silences_wav(dir);
+    let t = Player::new(engine);
+    let p = &t.player;
+    let ended = Rc::new(Cell::new(0));
+    let e = ended.clone();
+    p.set_on_playback_ended(Some(Rc::new(move || e.set(e.get() + 1))));
+    p.set_skip_silence(true);
+    t.open(&wav.display().to_string(), PAUSE);
+    assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+    assert_eq!(p.error(), None);
+    assert!((p.duration() - 8.0).abs() < 0.1, "duration {}", p.duration());
+    let started = Instant::now();
+    p.play();
+    let heard_after = Rc::new(Cell::new(false));
+    let h = heard_after.clone();
+    assert!(
+        t.until(Duration::from_secs(12), |p| {
+            if p.current_time() > 7.1 && p.output_level_db().is_some_and(|l| l > -20.0) {
+                h.set(true);
+            }
+            ended.get() == 1
+        }),
+        "ends"
+    );
+    let took = started.elapsed();
+    assert!(took < Duration::from_millis(6_500), "8 s with 3 s of silence played in {took:?}");
+    assert!(took > Duration::from_millis(4_500), "the tones play: {took:?}");
+    assert!(heard_after.get(), "the tone after the silence is heard");
+    assert_eq!(p.error(), None);
+}
+
 /// Runs `tests` (filtered by the command line's words), printing each one's outcome; exits 1 if one failed.
 pub fn run(tests: Vec<(&str, Box<dyn Fn()>)>) {
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();

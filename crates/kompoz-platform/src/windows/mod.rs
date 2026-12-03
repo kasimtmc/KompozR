@@ -77,6 +77,7 @@ mod imm;
 mod input_method;
 mod keyboard;
 mod manipulation;
+mod media_effect;
 pub mod media_player;
 mod media_proxy;
 mod media_text;

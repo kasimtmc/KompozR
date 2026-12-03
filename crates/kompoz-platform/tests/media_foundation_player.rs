@@ -4,7 +4,7 @@
 //! subtitle track's cues (the Matroska clip's SubRip, read by a source reader), an audio track chosen, the end, a
 //! native loop, the speed, a playlist going on to its next item, errors (a missing file, a file that isn't media, a
 //! 404), headers on HTTP requests (through the loopback header proxy, to a server of the test's own), thumbnails,
-//! release. Skipped where Media Foundation's media engine can't be made (Windows N without its Media Feature Pack,
+//! release, the audio effects and their level, silences skipped (on a WAV made by the test). Skipped where Media Foundation's media engine can't be made (Windows N without its Media Feature Pack,
 //! a server without Media Foundation), unless `KOMPOZ_MEDIA_FOUNDATION_REQUIRED=1`. One thread, in sequence.
 
 #[cfg(windows)]
@@ -74,6 +74,20 @@ fn main() {
             ),
             ("a_turned_picture_shows_upright", Box::new(move || a_turned_picture_shows_upright(e()))),
             ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
+            (
+                "audio_effects_change_the_sound_and_its_level",
+                Box::new({
+                    let dir = dir.clone();
+                    move || audio_effects_change_the_sound_and_its_level(e(), &dir)
+                }),
+            ),
+            (
+                "silences_are_skipped",
+                Box::new({
+                    let dir = dir.clone();
+                    move || silences_are_skipped(e(), &dir)
+                }),
+            ),
             ("errors_fall_in_their_kinds", Box::new(move || errors_fall_in_their_kinds(e(), &dir))),
             ("headers_go_with_http_requests", Box::new(move || headers_go_with_http_requests(e(), &x()))),
             ("a_thumbnail_is_the_frame_at_its_time", Box::new(move || a_thumbnail_is_the_frame_at_its_time(e(), &x()))),

@@ -42,6 +42,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   metadata, live windows, stats, errors in their kinds, HTTP headers with AVFoundation's own requests, thumbnails from
   AVAssetImageGenerator. AVFoundation changes its players' states on the main thread: the headless platform's loop
   runs the main run loop while it waits (`kompoz_platform::macos::run_main_loop`, what a program of its own runs too).
+- Audio effects on every engine (`loudnessGainDb`, `equalizer` with `EqualizerBand`s, `outputLevelDb`): Nucleus's
+  processing (peaking filters, a gain, the RMS level) as KompozR's own `kompoz_media_engine::audio`, run in
+  GStreamer's audio filter, a Media Foundation transform, an AVFoundation audio tap and an ExoPlayer audio processor
+  (the same sound and the same level everywhere); a WebAudio graph on the web. `skipSilence` on every engine:
+  ExoPlayer's own on Android; elsewhere the decoded audio is watched ahead of what is heard and the player jumps over
+  silences of 450 ms and more (the web plays them 4× faster: it can't look ahead). Checked on GStreamer locally,
+  Media Foundation and AVFoundation on CI, the API 34 emulator and headless Chrome and Firefox.
 - Android's engine: Media3's ExoPlayer (1.11) through JNI, from the new `:kompoz-media` Gradle module (the showcase's
   and `cargo xtask new --android`'s projects include it): one player per source, the playlist's next item queued in
   the same player (gapless), native loops, HTTP headers on every request (a refusal not retried), audio, video and

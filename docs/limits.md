@@ -171,7 +171,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   (`AVURLAssetHTTPHeaderFieldsKey`); an HLS stream's video tracks are its variants (choosing one caps the adaptation
   at its size and bit rate, as AVPlayer allows); AVFoundation changes its players' states on the main thread, so a
   program of its own (not a KompozR app, whose AppKit loop or headless loop runs it) runs the main run loop
-  (`kompoz_platform::macos::run_main_loop`). Neither skips silence.
+  (`kompoz_platform::macos::run_main_loop`).
 - Windows' engine is tested on CI's Windows runner (wine's Media Foundation is partial: see the CI job); macOS's on
   CI's macOS runner only.
 - The web's engine is an HTML `<video>` per session: it plays what the browser decodes (Chrome and Firefox: WebM
@@ -195,7 +195,25 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   HLS, DASH and Smooth Streaming come with the media modules (Media3's for them aren't among KompozR's
   dependencies yet). Its engine has run on the API 34 emulator only (`cargo xtask android media-check`), not on a
   phone.
-- The audio effects (`loudnessGainDb`, `equalizer`), the variants of adaptive streams (HLS and DASH video tracks),
+- Audio effects (`loudnessGainDb`, `equalizer`, `outputLevelDb`) are KompozR's own processing on every native
+  engine (Nucleus's: peaking filters of Q 1.41, a gain, the RMS level after them), run where each engine hands out
+  its decoded audio: GStreamer's audio filter, a Media Foundation transform inserted in the engine, an
+  `MTAudioProcessingTap` on the item's audio mix, an ExoPlayer audio processor. macOS: AVFoundation applies an audio
+  mix to files only, so an HLS stream gets no effects and no level there. The web: the element's sound goes through
+  a WebAudio graph (peaking `BiquadFilterNode`s, a gain, an analyser), made once a non-flat effect or the skipping is
+  first asked for; a media of another origin whose server doesn't allow CORS gets none (WebAudio would silence it:
+  it keeps its sound, without effects, level or skipping); the graph's `AudioContext` starts with playback, which a
+  browser may refuse before the user's first gesture (then no sound, as for autoplay). Android's platform
+  `Equalizer`/`LoudnessEnhancer` aren't used: their device bands and their place after any measurement would make
+  the platforms differ.
+- `skipSilence`: ExoPlayer skips silences itself (Android: shortened to a fifth, as Media3 does). Elsewhere KompozR
+  watches the decoded audio (a block is silent below about -30 dBFS, ExoPlayer's threshold) and seeks over a
+  silence of 450 ms or more as playback reaches it, 100 ms kept at each end — shorter pauses play as they are, and
+  each jump is a seek (a video's picture may pause a moment there). How far ahead the silence's end is known depends
+  on the engine's buffering (Linux: 2 s of audio held for it; Windows and macOS: what the engine decodes ahead), so
+  a long silence may take more than one jump. The web can't look ahead: a silence is played 4× faster (above 4×
+  browsers mute) from 100 ms into it until the first sound, which may reach the speakers a few milliseconds fast.
+- The variants of adaptive streams (HLS and DASH video tracks),
   timed metadata (ID3, DASH events; Android reports what ExoPlayer reads), offline downloads (`MediaDownloads`), the system's media controls and
   picture-in-picture aren't there yet: the settings are kept and ignored, the tracks list one video track.
 - On Linux, an audio or subtitle track chosen while paused switches when playback resumes (GStreamer's `playbin3`
@@ -228,5 +246,5 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Planned after 0.1.0
 
-- The video player's audio effects and Nucleus's other media modules (HLS, DASH, Smooth Streaming, downloads,
+- Nucleus's other media modules (HLS, DASH, Smooth Streaming, downloads,
   media sessions, the audio player).

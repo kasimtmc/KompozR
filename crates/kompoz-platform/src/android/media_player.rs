@@ -21,11 +21,12 @@ use super::jni::{Env, Global, JNIEnv, JObject, Local, MethodId, jboolean, jint, 
 use super::media3;
 use super::natives::{env, guard};
 use super::{log_error, log_line};
+use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener, UnavailableEngine,
     VideoOutput, set_playback_engine_factory,
 };
-use kompoz_media_engine::{InterruptionMode, PlaybackStats, SeekMode, TrackType};
+use kompoz_media_engine::{EqualizerBand, InterruptionMode, PlaybackStats, SeekMode, TrackType};
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, c_void};
@@ -72,6 +73,8 @@ static JAVA: OnceLock<Java> = OnceLock::new();
 struct Shared {
     listener: SessionListener,
     output: Option<VideoOutput>,
+    /// The audio effects run on ExoPlayer's playback thread (KompozAudioEffects' natives).
+    audio: Arc<Mutex<EffectsProcessor>>,
 }
 
 /// The sessions open now, by their ids (what KompozMediaPlayer's natives are given).
@@ -172,7 +175,9 @@ impl PlaybackEngine for AndroidEngine {
     ) -> Rc<dyn PlaybackSession> {
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let output = (!self.config.audio_only).then(VideoOutput::new);
-        sessions(|s| s.insert(id, Shared { listener: listener.clone(), output: output.clone() }));
+        let effects = AudioEffects::new();
+        let audio = Arc::new(Mutex::new(effects.processor()));
+        sessions(|s| s.insert(id, Shared { listener: listener.clone(), output: output.clone(), audio }));
         let player = java().and_then(|(env, java)| {
             let u = env.new_bytes(uri.as_bytes());
             let h = env.new_bytes(&media3::headers_bytes(headers));
@@ -205,6 +210,7 @@ impl PlaybackEngine for AndroidEngine {
             rate: Cell::new(1.0),
             preserves_pitch: Cell::new(true),
             released: Cell::new(false),
+            effects,
         })
     }
 
@@ -246,6 +252,8 @@ struct AndroidSession {
     rate: Cell<f32>,
     preserves_pitch: Cell<bool>,
     released: Cell<bool>,
+    /// The loudness and equalizer asked for, and the level measured (KompozAudioEffects runs them).
+    effects: Arc<AudioEffects>,
 }
 
 impl AndroidSession {
@@ -330,6 +338,15 @@ impl PlaybackSession for AndroidSession {
 
     fn skips_silence(&self) -> bool {
         true
+    }
+
+    /// Run by KompozAudioEffects in ExoPlayer's audio chain (from its next buffer).
+    fn set_audio_effects(&self, loudness_gain_db: f32, bands: &[EqualizerBand]) {
+        self.effects.set(loudness_gain_db, bands);
+    }
+
+    fn output_level_db(&self) -> Option<f32> {
+        self.effects.level_db()
     }
 
     /// REPEAT_MODE_ONE: ExoPlayer wraps gaplessly, reported as a position discontinuity within the item.
@@ -435,6 +452,9 @@ fn natives() -> Vec<super::jni::JNINativeMethod> {
         native(c"nativeMetadata", c"(J[BJJ)V", native_metadata as *mut c_void),
         native(c"nativeError", c"(JI[B)V", native_error as *mut c_void),
         native(c"nativeFrame", c"(JLjava/nio/ByteBuffer;III)V", native_frame as *mut c_void),
+        native(c"nativeAudioFormat", c"(JII)V", native_audio_format as *mut c_void),
+        native(c"nativeAudio", c"(JLjava/nio/ByteBuffer;IZ)V", native_audio as *mut c_void),
+        native(c"nativeAudioFlush", c"(J)V", native_audio_flush as *mut c_void),
     ]
 }
 
@@ -568,5 +588,59 @@ extern "system" fn native_frame(
                 output.publish(frame);
             }
         });
+    });
+}
+
+/// Session `id`'s audio effects (while it is open), taken out of the table: run outside its lock.
+fn audio_of(id: jlong) -> Option<Arc<Mutex<EffectsProcessor>>> {
+    sessions(|s| s.get(&id).map(|shared| shared.audio.clone()))
+}
+
+extern "system" fn native_audio_format(_: *mut JNIEnv, _: JObject, id: jlong, channels: jint, rate: jint) {
+    guard("KompozMediaPlayer.nativeAudioFormat", (), || {
+        if let Some(audio) = audio_of(id) {
+            let mut p = audio.lock().unwrap_or_else(|e| e.into_inner());
+            p.set_format(channels.max(0) as usize, rate.max(0) as u32);
+        }
+    });
+}
+
+/// A buffer of ExoPlayer's audio chain (KompozAudioEffects' output buffer), processed in place.
+extern "system" fn native_audio(
+    raw: *mut JNIEnv,
+    _: JObject,
+    id: jlong,
+    samples: JObject,
+    count: jint,
+    float: jboolean,
+) {
+    guard("KompozMediaPlayer.nativeAudio", (), || {
+        // SAFETY: the env of this native call.
+        let env = unsafe { env(raw) };
+        let Some(audio) = audio_of(id) else { return };
+        let mut p = audio.lock().unwrap_or_else(|e| e.into_inner());
+        if !p.is_active() {
+            return;
+        }
+        let count = count.max(0) as usize;
+        // (the buffer: the processor's own direct output buffer, which nothing else touches while queueInput waits for
+        // this call; Java's direct buffers are allocated aligned)
+        if float != 0 {
+            // SAFETY: as above.
+            if let Some(s) = unsafe { env.direct_buffer_mut::<f32>(samples, count) } {
+                p.process_f32(s);
+            }
+        // SAFETY: as above.
+        } else if let Some(s) = unsafe { env.direct_buffer_mut::<i16>(samples, count) } {
+            p.process_i16(s);
+        }
+    });
+}
+
+extern "system" fn native_audio_flush(_: *mut JNIEnv, _: JObject, id: jlong) {
+    guard("KompozMediaPlayer.nativeAudioFlush", (), || {
+        if let Some(audio) = audio_of(id) {
+            audio.lock().unwrap_or_else(|e| e.into_inner()).reset();
+        }
     });
 }
