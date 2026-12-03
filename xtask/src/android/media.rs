@@ -15,6 +15,12 @@
 //! the APK's manifest giving Android Auto's description (aapt2 of the SDK's build tools); after them, the app's
 //! process gone, a play key (`input keyevent KEYCODE_MEDIA_PLAY`, a headset's) resuming playback through Media3's
 //! media button receiver: the session seen playing the item played last (`dumpsys media_session`).
+//!
+//! Adaptive streams and downloads (stage 17 V6a): a second server of this task's own serves kompoz-platform's stream
+//! fixtures (tests/media/streams/: HLS, DASH, Smooth Streaming; made by its make.sh) through `adb reverse` too, with
+//! the same header asked for (the downloads' requests carry it as the players' do), each file answered
+//! [`STREAM_DELAY`] late so that a download runs long enough to be paused; the app's request `GET /__stop` stops it
+//! (examples/showcase/src/media_check/streams_android.rs: then the stored streams play with no server).
 
 use super::{Options, adb, adb_output, quoted};
 use std::io::{BufRead, BufReader, Write};
@@ -34,6 +40,55 @@ const BROWSER_ACTIONS: [&str; 2] =
 const ACTIVITY: &str = "dev.kompozr.showcase/.MainActivity";
 /// The header the server asks for, as the check sends it.
 const HEADER: (&str, &str) = ("x-kompoz-check", "v2");
+/// How late the stream server answers each file.
+const STREAM_DELAY: Duration = Duration::from_millis(120);
+
+/// What a server serves: the fixture at every path, or a folder's files by their paths.
+pub(crate) enum Files {
+    One(Vec<u8>),
+    Folder(PathBuf),
+}
+
+/// A served file's type, by its name (Media3 reads the manifests' by their URIs; the segments' sniffed).
+fn content_type(path: &str) -> &'static str {
+    match path.rsplit_once('.').map(|(_, e)| e) {
+        Some("m3u8") => "application/vnd.apple.mpegurl",
+        Some("mpd") => "application/dash+xml",
+        Some("mp4" | "m4s") => "video/mp4",
+        Some("ts") => "video/mp2t",
+        Some("vtt") => "text/vtt",
+        _ if path.ends_with("/Manifest") => "text/xml",
+        _ => "application/octet-stream",
+    }
+}
+
+/// A request's path (`%XX` decoded) as a file under `root`: none outside it. A first folder named `~…` is a copy of the
+/// root under another URL: Media3's cache is keyed by URL, so the HLS and DASH fixtures (one set of segments) would
+/// share their stored segments, and removing one download would take the other's.
+fn file_of(root: &Path, target: &str) -> Option<PathBuf> {
+    let path = target.split(['?', '#']).next()?.trim_start_matches('/');
+    let path = match path.split_once('/') {
+        Some((copy, rest)) if copy.starts_with('~') => rest,
+        _ => path,
+    };
+    let bytes = path.as_bytes();
+    let (mut decoded, mut i) = (Vec::new(), 0);
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok()?;
+            decoded.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            decoded.push(bytes[i]);
+            i += 1;
+        }
+    }
+    let path = String::from_utf8(decoded).ok()?;
+    if path.is_empty() || path.split('/').any(|part| part.is_empty() || part == "." || part == "..") {
+        return None;
+    }
+    Some(root.join(path))
+}
 
 /// The fixture (see above), made with ffmpeg into `dir` once.
 fn fixture(dir: &Path) -> Result<PathBuf, String> {
@@ -68,7 +123,7 @@ fn fixture(dir: &Path) -> Result<PathBuf, String> {
 
 /// What the server saw: requests served, and refused (no header).
 #[derive(Default)]
-struct Seen {
+pub(crate) struct Seen {
     served: AtomicUsize,
     refused: AtomicUsize,
 }
@@ -82,8 +137,9 @@ fn range(header: &str, len: u64) -> Option<(u64, u64)> {
     (start <= end && end < len).then_some((start, end))
 }
 
-/// One connection: its request read, the fixture's bytes (or the range asked for) sent if it has the header.
-fn serve(mut stream: TcpStream, body: &[u8], seen: &Seen) {
+/// One connection: its request read, the file's bytes (or the range asked for) sent if it has the header; a folder's
+/// server stops on `/__stop`.
+fn serve(mut stream: TcpStream, files: &Files, seen: &Seen, stop: &AtomicBool) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
     let mut reader = BufReader::new(match stream.try_clone() {
         Ok(s) => s,
@@ -94,6 +150,8 @@ fn serve(mut stream: TcpStream, body: &[u8], seen: &Seen) {
         return;
     }
     let head = line.starts_with("HEAD ");
+    let preflight = line.starts_with("OPTIONS ");
+    let target = line.split_whitespace().nth(1).unwrap_or("/").to_string();
     let (mut has_header, mut asked) = (false, None);
     loop {
         let mut h = String::new();
@@ -109,19 +167,56 @@ fn serve(mut stream: TcpStream, body: &[u8], seen: &Seen) {
             }
         }
     }
+    // (the web's check asks from the page's origin: CORS, its header allowed by a preflight, the ranges' answers
+    // readable)
+    if preflight {
+        let _ = stream.write_all(
+            b"HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: *\r\n\
+              Access-Control-Allow-Methods: GET, HEAD\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
+        return;
+    }
     if !has_header {
         seen.refused.fetch_add(1, Ordering::Relaxed);
-        let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        let _ = stream.write_all(
+            b"HTTP/1.1 403 Forbidden\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
         return;
     }
     seen.served.fetch_add(1, Ordering::Relaxed);
+    let empty = b"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    let (body, kind) = match files {
+        Files::One(body) => (std::borrow::Cow::Borrowed(body.as_slice()), "video/x-matroska"),
+        Files::Folder(_) if target == "/__stop" => {
+            stop.store(true, Ordering::Relaxed);
+            let _ = stream.write_all(empty);
+            return;
+        }
+        Files::Folder(root) => match file_of(root, &target).and_then(|f| std::fs::read(f).ok()) {
+            Some(body) => {
+                std::thread::sleep(STREAM_DELAY);
+                (std::borrow::Cow::Owned(body), content_type(&target))
+            }
+            None => {
+                let _ = stream.write_all(
+                    b"HTTP/1.1 404 Not Found\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                );
+                return;
+            }
+        },
+    };
     let len = body.len() as u64;
+    if len == 0 {
+        let _ = stream.write_all(empty);
+        return;
+    }
     let (status, start, end) = match asked.as_deref().and_then(|r| range(r, len)) {
         Some((a, b)) => ("206 Partial Content", a, b),
         None => ("200 OK", 0, len - 1),
     };
     let mut response = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: video/x-matroska\r\nAccept-Ranges: bytes\r\nContent-Length: {}\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nAccept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\n\
+         Access-Control-Expose-Headers: Content-Range, Content-Length\r\nContent-Length: {}\r\n",
         end - start + 1
     );
     if status.starts_with("206") {
@@ -134,19 +229,19 @@ fn serve(mut stream: TcpStream, body: &[u8], seen: &Seen) {
     }
 }
 
-/// The server, on a port of its own on 127.0.0.1, until `stop`; its port.
-fn server(body: Vec<u8>, seen: Arc<Seen>, stop: Arc<AtomicBool>) -> Result<u16, String> {
+/// The server, on a port of its own on 127.0.0.1, until `stop` (its listener closed then: nothing answers); its port.
+pub(crate) fn server(files: Files, seen: Arc<Seen>, stop: Arc<AtomicBool>) -> Result<u16, String> {
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the HTTP server: {e}"))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
-    let body = Arc::new(body);
+    let files = Arc::new(files);
     std::thread::spawn(move || {
         while !stop.load(Ordering::Relaxed) {
             match listener.accept() {
                 Ok((stream, _)) => {
                     let _ = stream.set_nonblocking(false);
-                    let (body, seen) = (body.clone(), seen.clone());
-                    std::thread::spawn(move || serve(stream, &body, &seen));
+                    let (files, seen, stop) = (files.clone(), seen.clone(), stop.clone());
+                    std::thread::spawn(move || serve(stream, &files, &seen, &stop));
                 }
                 Err(_) => std::thread::sleep(Duration::from_millis(20)),
             }
@@ -183,9 +278,16 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     let fixture = fixture(&workspace.join("target/android-media"))?;
     let body = std::fs::read(&fixture).map_err(|e| format!("{}: {e}", fixture.display()))?;
     let (seen, stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
-    let port = server(body, seen.clone(), stop.clone())?;
+    let port = server(Files::One(body), seen.clone(), stop.clone())?;
+    let streams = workspace.join("crates/kompoz-platform/tests/media/streams");
+    if !streams.join("hls-master.m3u8").is_file() {
+        return Err(format!("no stream fixtures in {} (its make.sh makes them)", streams.display()));
+    }
+    let (stream_seen, stream_stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
+    let stream_port = server(Files::Folder(streams), stream_seen.clone(), stream_stop.clone())?;
     let result = (|| {
         adb(o, &["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")])?;
+        adb(o, &["reverse", &format!("tcp:{stream_port}"), &format!("tcp:{stream_port}")])?;
         adb(o, &["install", "-r", "-t", &apk.to_string_lossy()])?;
         adb(o, &["shell", "am", "force-stop", PACKAGE])?;
         browsers_find(o, &apk)?;
@@ -194,7 +296,8 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
             o,
             &format!(
                 "mkdir -p files && cp /data/local/tmp/kompoz-media-fixture.mkv files/ && \
-                 echo http://127.0.0.1:{port} > files/kompoz-media-server && touch files/kompoz-media-check"
+                 echo http://127.0.0.1:{port} > files/kompoz-media-server && \
+                 echo http://127.0.0.1:{stream_port} > files/kompoz-media-streams && touch files/kompoz-media-check"
             ),
         )?;
         adb(o, &["logcat", "-c"])?;
@@ -203,19 +306,26 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         resumed_by_play_key(o)
     })();
     stop.store(true, Ordering::Relaxed);
+    stream_stop.store(true, Ordering::Relaxed);
     println!(
-        "media check: the server served {} requests with the header, refused {} without it",
+        "media check: the server served {} requests with the header, refused {} without it; the stream server {} and {}",
         seen.served.load(Ordering::Relaxed),
-        seen.refused.load(Ordering::Relaxed)
+        seen.refused.load(Ordering::Relaxed),
+        stream_seen.served.load(Ordering::Relaxed),
+        stream_seen.refused.load(Ordering::Relaxed)
     );
     if let Some(out) = &o.out {
         let _ = std::fs::create_dir_all(out);
         let log = adb_output(o, &["logcat", "-d", "-v", "threadtime"], None).unwrap_or_default();
         let _ = std::fs::write(out.join("logcat-media.txt"), log);
     }
-    let _ = run_as(o, "rm -f files/kompoz-media-check files/kompoz-media-server files/kompoz-media-fixture.mkv");
+    let _ = run_as(
+        o,
+        "rm -f files/kompoz-media-check files/kompoz-media-server files/kompoz-media-streams files/kompoz-media-fixture.mkv",
+    );
     let _ = adb(o, &["shell", "rm", "-f", "/data/local/tmp/kompoz-media-fixture.mkv"]);
     let _ = adb(o, &["reverse", "--remove", &format!("tcp:{port}")]);
+    let _ = adb(o, &["reverse", "--remove", &format!("tcp:{stream_port}")]);
     let _ = adb(o, &["shell", "am", "force-stop", PACKAGE]);
     result
 }
@@ -265,7 +375,18 @@ fn resumed_by_play_key(o: &Options) -> Result<(), String> {
     let alive = || adb_output(o, &["shell", "pidof", PACKAGE], None).is_ok_and(|p| !p.trim_ascii().is_empty());
     let started = Instant::now();
     while alive() {
-        adb(o, &["shell", "am", "kill", PACKAGE])?;
+        if started.elapsed() < Duration::from_secs(10) {
+            adb(o, &["shell", "am", "kill", PACKAGE])?;
+        } else {
+            // `am kill` kills only what the system counts as cached ("Not killing cached processes" otherwise, as
+            // seen on CI's emulator after the stream steps): the debuggable app's process killed as itself, as the
+            // system kills one for memory (not force-stopped: its broadcasts still come).
+            let pid = adb_output(o, &["shell", "pidof", PACKAGE], None).unwrap_or_default();
+            let pid = String::from_utf8_lossy(&pid).trim().to_string();
+            if !pid.is_empty() {
+                let _ = run_as(o, &format!("kill -9 {pid}"));
+            }
+        }
         if started.elapsed() > Duration::from_secs(20) {
             return Err("the app's process didn't go".into());
         }
@@ -382,6 +503,45 @@ mod tests {
     }
 
     #[test]
+    fn a_folders_files_are_found_by_their_paths() {
+        let root = Path::new("/s");
+        assert_eq!(file_of(root, "/hls-master.m3u8"), Some(root.join("hls-master.m3u8")));
+        assert_eq!(
+            file_of(root, "/smooth.ism/QualityLevels%28250000%29/Fragments(video=0)?x=1"),
+            Some(root.join("smooth.ism/QualityLevels(250000)/Fragments(video=0)"))
+        );
+        assert_eq!(file_of(root, "/~dash/v120-0.m4s"), Some(root.join("v120-0.m4s")));
+        assert_eq!(file_of(root, "/../outside"), None);
+        assert_eq!(file_of(root, "/a//b"), None);
+        assert_eq!(file_of(root, "/"), None);
+        assert_eq!(content_type("/smooth.ism/Manifest"), "text/xml");
+        assert_eq!(content_type("/dash.mpd"), "application/dash+xml");
+    }
+
+    #[test]
+    fn the_stream_server_serves_its_folder_until_asked_to_stop() {
+        let dir = std::env::temp_dir().join(format!("kompoz-media-streams-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("smooth.ism")).unwrap();
+        std::fs::write(dir.join("smooth.ism/Manifest"), b"<SmoothStreamingMedia/>").unwrap();
+        let (seen, stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
+        let port = server(Files::Folder(dir.clone()), seen.clone(), stop.clone()).unwrap();
+        let get = |path: &str| {
+            let mut s = TcpStream::connect(("127.0.0.1", port))?;
+            write!(s, "GET {path} HTTP/1.1\r\nHost: x\r\nX-Kompoz-Check: v2\r\n\r\n")?;
+            let mut out = Vec::new();
+            s.read_to_end(&mut out)?;
+            Ok::<_, std::io::Error>(out)
+        };
+        let manifest = get("/smooth.ism/Manifest").unwrap();
+        assert!(manifest.starts_with(b"HTTP/1.1 200") && manifest.ends_with(b"<SmoothStreamingMedia/>"));
+        assert!(get("/missing.mpd").unwrap().starts_with(b"HTTP/1.1 404"));
+        assert!(get("/__stop").unwrap().starts_with(b"HTTP/1.1 200"));
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(get("/smooth.ism/Manifest").is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn ranges_are_served_as_asked() {
         assert_eq!(range("bytes=0-", 100), Some((0, 99)));
         assert_eq!(range("bytes=10-19", 100), Some((10, 19)));
@@ -393,7 +553,7 @@ mod tests {
     #[test]
     fn the_server_refuses_a_request_without_the_header() {
         let (seen, stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
-        let port = server((0u8..100).collect(), seen.clone(), stop.clone()).unwrap();
+        let port = server(Files::One((0u8..100).collect()), seen.clone(), stop.clone()).unwrap();
         let get = |extra: &str| {
             let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
             write!(s, "GET /clip.mkv HTTP/1.1\r\nHost: x\r\n{extra}\r\n").unwrap();

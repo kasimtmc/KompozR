@@ -183,7 +183,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   so it doesn't stream; the browser's own headers (Cookie, Referer, User-Agent, Range) can't be set. Audio and video
   tracks are listed only where the browser exposes them (Safari; Chrome and Firefox behind a flag): elsewhere only
   text tracks. Key-frame seeks (`SeekMode.CLOSEST_SYNC`) where the browser has `fastSeek` (Firefox, Safari); Chrome
-  seeks exactly. HLS and DASH play only where the browser plays them itself (Safari). A file FileKit picked, or one
+  seeks exactly. HLS, DASH and Smooth Streaming: see "Adaptive streams and offline downloads". A file FileKit picked, or one
   dropped, is played from a blob copy of its bytes (both in memory). `Res.getUri` gives a bundled file's `blob:` URL
   there.
 - Autoplay: a browser may refuse to start playback with sound before the user's first gesture; the player then
@@ -191,10 +191,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Linux's frames are converted to RGBA and copied once on the CPU before they are drawn (no GPU import of the
   decoder's DMA-BUFs yet): a 4K video costs more than it should. Android's likewise: drawn by GLES into an RGBA
   image, then copied and uploaded (no import of the decoder's hardware buffers into Vulkan yet).
-- Android plays progressive media (MP4, WebM and Matroska, Ogg, MP3, FLAC, WAV, … as the device's decoders do):
-  HLS, DASH and Smooth Streaming come with the media modules (Media3's for them aren't among KompozR's
-  dependencies yet). Its engine has run on the API 34 emulator only (`cargo xtask android media-check`), not on a
-  phone.
+- Android plays what the device's decoders do (MP4, WebM and Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH and Smooth
+  Streaming with their Gradle modules). Its engine has run on the API 34 emulator only (`cargo xtask android
+  media-check`), not on a phone.
 - Audio effects (`loudnessGainDb`, `equalizer`, `outputLevelDb`) are KompozR's own processing on every native
   engine (Nucleus's: peaking filters of Q 1.41, a gain, the RMS level after them), run where each engine hands out
   its decoded audio: GStreamer's audio filter, a Media Foundation transform inserted in the engine, an
@@ -219,12 +218,38 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Windows: CI's runner has no sound device, and a media of sound alone can't play there (the engine says "no sound
   device"): the effects and the silences in playback have not run on Windows; the effect itself (the transform the
   engine is given) is tested as Media Foundation drives it, under wine too.
-- The variants of adaptive streams (HLS and DASH video tracks), timed metadata (ID3, DASH events; Android reports
-  what ExoPlayer reads), offline downloads (`MediaDownloads`) and
-  picture-in-picture aren't there yet: the settings are kept and ignored, the tracks list one video track.
+- Picture-in-picture isn't there yet.
 - On Linux, an audio or subtitle track chosen while paused switches when playback resumes (GStreamer's `playbin3`
   can't switch a paused stream).
 - Fullscreen fills the app's window (a dialog over it), not the screen.
+
+## Adaptive streams and offline downloads
+
+- HLS, MPEG-DASH and Smooth Streaming (Nucleus's media-hls, -dash, -smoothstreaming: `kompoz-media-hls`, `-dash`,
+  `-smoothstreaming`) play on every platform: Linux by GStreamer's demuxers (hlsdemux2, dashdemux2, mssdemux2: in
+  gst-plugins-good and -bad; H.264 streams need gst-libav), Windows by Media Foundation's media engine, Android by
+  Media3's modules (the `:kompoz-media-hls`, `:kompoz-media-dash` and `:kompoz-media-smoothstreaming` Gradle modules:
+  an app's project without one can't play that format, and says so), macOS HLS by AVFoundation and DASH and Smooth
+  Streaming through KompozR's bridge (served as HLS on loopback), the web by KompozR's own player over Media Source
+  Extensions (where there are none the element plays what it can itself: Safari's HLS).
+- Variants are video tracks everywhere; choosing one caps the adaptation. Linux pins the demuxer's bitrate range on it
+  (an HLS variant by its `AVERAGE-BANDWIDTH` when it has one, what hlsdemux2 compares); Windows opens the source again
+  with its manifest served (by the loopback proxy) with that variant alone, and goes back to where it played — a
+  short pause at the switch; Android and the web switch at once (what is buffered past the position of another is
+  dropped); macOS caps AVPlayer's peak bit rate.
+- Subtitles of a stream: WebVTT (HLS's renditions, DASH's files) shows on Linux, Android, macOS and the web; Windows'
+  engine lists no subtitle renditions of HLS. TTML (DASH's and Smooth Streaming's `stpp`) shows on Android only.
+- Timed metadata: a DASH manifest's events everywhere; in-band events and timed ID3 (`emsg`, a transport stream's ID3)
+  on Android and the web.
+- The web's player: transport streams are remuxed into fragmented MP4 (H.264, AAC, MP3; not H.265, which then fails
+  as a codec error); `AES-128` segments are decrypted, `SAMPLE-AES` and any DRM (PlayReady, Widevine, FairPlay,
+  DASH's encrypted adaptation sets) aren't played anywhere by KompozR's own code. It adapts to the throughput it
+  measures (a moving average, 80 % of it), keeps 30 s ahead, and reads a live manifest again as often as it says.
+- Downloads (`MediaDownloads`): a live stream can't be stored. Desktop: in the app's data directory
+  (`KOMPOZ_MEDIA_DOWNLOADS_DIR` instead), a file fetched in 4 MiB ranges, a stream resource by resource, every
+  variant and rendition (no choice of what to store); a stored stream is served to the engine on loopback. The web:
+  Cache Storage, a resource at a time (a paused file starts over), within the browser's quota. Android: Media3's
+  `DownloadManager`, whose cache is keyed by URL: two downloads sharing segments' URLs share them.
 
 ## Media session, media controls and the audio player
 
@@ -299,7 +324,3 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   packages are also checked locally.
 - `scripts/install.ps1` has been reviewed but not run (no PowerShell on the development machine).
 - See Distribution and signing for signing and publishing.
-
-## Planned after 0.1.0
-
-- Nucleus's other media modules (HLS, DASH, Smooth Streaming, downloads).

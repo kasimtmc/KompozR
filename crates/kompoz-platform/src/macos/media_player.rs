@@ -823,6 +823,11 @@ struct Shared {
     skipper: Arc<SilenceSkipper>,
     /// Effects or the skipping were asked for: the current item gets the taps once ready.
     effects_wanted: AtomicBool,
+    /// (stage 17 V6a) The bridge serving a DASH or Smooth Streaming source as HLS (kompoz-media-engine's), if it is
+    /// one: its manifest's events delivered here as playback crosses them.
+    bridge: Option<u64>,
+    /// Where the bridged events were last looked at, ms.
+    events_from: AtomicI64,
 }
 
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
@@ -1969,6 +1974,20 @@ impl Shared {
         });
     }
 
+    /// A bridged DASH manifest's events playback crossed since the last tick, once each (a seek back starts over).
+    fn deliver_bridged_events(&self, position: i64) {
+        let Some(bridge) = self.bridge else { return };
+        let from = self.events_from.swap(position, Ordering::Relaxed);
+        if position < from {
+            return;
+        }
+        for e in kompoz_media_engine::bridge::bridge_events(bridge) {
+            if e.presentation_time_ms > from && e.presentation_time_ms <= position {
+                self.listener.on_timed_metadata(e);
+            }
+        }
+    }
+
     fn tick(&self, core: &mut Core) {
         let Some(player) = core.player.clone() else { return };
         if !core.current.as_ref().is_some_and(|i| i.reported) {
@@ -1982,6 +2001,7 @@ impl Shared {
         if position.numeric() {
             self.position_ms.store(position.ms_down(), Ordering::Relaxed);
             self.skip_silence(core, position.ms_down());
+            self.deliver_bridged_events(position.ms_down());
         }
         self.update_stats(core, position);
         let Some(item) = core.current.as_mut() else { return };
@@ -2284,6 +2304,9 @@ impl PlaybackSession for AvSession {
         if let Some(output) = &self.shared.output {
             output.clear();
         }
+        if let Some(bridge) = self.shared.bridge {
+            kompoz_media_engine::bridge::close_bridge(bridge);
+        }
     }
 }
 
@@ -2314,6 +2337,22 @@ impl PlaybackEngine for AvEngine {
     ) -> Rc<dyn PlaybackSession> {
         let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         let queue = DispatchQueue::new(&format!("plyg.kompozr.media.{id}"), DispatchQueueAttr::SERIAL);
+        // (stage 17 V6a) A stored download plays from the device; DASH and Smooth Streaming (which AVFoundation
+        // doesn't play) through the bridge, as HLS on loopback (it sends the headers).
+        let playable = kompoz_media_engine::downloads::playable_uri(uri);
+        let (uri, headers, bridge) = if kompoz_media_engine::bridge::bridges_uri(&playable) {
+            match kompoz_media_engine::bridge::bridge_url(&playable, headers) {
+                Ok((bridge, url)) => (url, BTreeMap::new(), Some(bridge)),
+                Err(why) => {
+                    listener.on_error(SessionErrorKind::Unknown, why);
+                    return Rc::new(kompoz_media_engine::engine::FailedSession);
+                }
+            }
+        } else {
+            (playable, headers.clone(), None)
+        };
+        let uri = uri.as_str();
+        let headers = &headers;
         let shared = Arc::new(Shared {
             queue,
             listener,
@@ -2355,6 +2394,8 @@ impl PlaybackEngine for AvEngine {
             effects: AudioEffects::new(),
             skipper: SilenceSkipper::new(),
             effects_wanted: AtomicBool::new(false),
+            bridge,
+            events_from: AtomicI64::new(-1),
         });
         let observer = Observer::new(Arc::downgrade(&shared));
         let uri = uri.to_string();
@@ -2441,6 +2482,10 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
 /// side files (subtitles) with the images' HTTP client.
 pub fn install_media_engine() {
     set_media_http_client(Some(crate::image_loader::http_get));
+    // (stage 17 V6a) The adaptive streams' formats (the bridge reads DASH and Smooth Streaming) and the downloads,
+    // fetched with NSURLSession.
+    crate::media_streams::register_streaming_formats();
+    crate::media_streams::install_desktop_downloads(Arc::new(super::media_http::NsHttp));
     set_playback_engine_factory(Some(Rc::new(|config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))

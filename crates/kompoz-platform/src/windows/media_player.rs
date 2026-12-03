@@ -677,6 +677,31 @@ struct Shared {
     /// Wakes the render thread (a command), and the reader (a text track chosen, the session released).
     wake: (Mutex<Instant>, Condvar),
     reader_wake: Condvar,
+    /// (stage 17 V6a) An adaptive stream's manifest as kompoz-media-engine's formats read it (the engine plays it
+    /// itself but tells none of its variants): its video variants are the `v:` tracks, its events (DASH's) delivered
+    /// as playback crosses them.
+    stream: Mutex<Option<StreamFacts>>,
+    /// The variant chosen (an index among the video tracks), -1: the engine's own choice.
+    variant_choice: AtomicI64,
+    /// The source is being opened again (a variant chosen: the manifest served with it alone): the position to go
+    /// back to once it can play, -1 for none; and whether to play then.
+    reload_at: AtomicI64,
+    reload_play: AtomicBool,
+    /// The position to go back to, for the render thread (the notification that tells it can't command the engine).
+    reload_resume: AtomicI64,
+    events_from: AtomicI64,
+    /// The source as opened (a stored download's place, else the item's URI) and its headers.
+    source: String,
+    source_headers: Vec<(String, String)>,
+}
+
+/// What an adaptive stream's manifest tells that the engine doesn't.
+struct StreamFacts {
+    format: std::sync::Arc<dyn kompoz_media_engine::streaming::StreamingFormat>,
+    /// The manifest's URL after redirects (what its variants were resolved against).
+    url: String,
+    videos: Vec<kompoz_media_engine::streaming::StreamTrack>,
+    events: Vec<kompoz_media_engine::TimedMetadata>,
 }
 
 // SAFETY: Media Foundation's media engine and its extensions are free-threaded (every method callable from any
@@ -974,6 +999,28 @@ impl Shared {
         }
     }
 
+    /// The manifest's events playback crossed since it was last looked at, once each (a seek back starts over).
+    fn deliver_events(&self) {
+        let position = self.position_ms.load(Ordering::Acquire);
+        let from = self.events_from.swap(position, Ordering::AcqRel);
+        if position < from || !self.ready.load(Ordering::Acquire) {
+            return;
+        }
+        let due: Vec<kompoz_media_engine::TimedMetadata> = lock(&self.stream)
+            .as_ref()
+            .map(|f| {
+                f.events
+                    .iter()
+                    .filter(|e| e.presentation_time_ms > from && e.presentation_time_ms <= position)
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        for e in due {
+            self.report(|l| l.on_timed_metadata(e));
+        }
+    }
+
     /// The tracks (the picture's, the audio streams, the subtitles), reported.
     fn report_tracks(&self) {
         // (while the default audio track is still to be chosen, the render thread reports once it is)
@@ -988,8 +1035,24 @@ impl Shared {
             // the render thread may hold the lock waiting on the engine)
             let Some(engine) = self.engine_ref() else { return };
             let engine_ex = engine.cast::<IMFMediaEngineEx>().ok();
-            // SAFETY: a getter of the session's engine (free-threaded).
-            if !self.audio_only && unsafe { engine.HasVideo() }.as_bool() {
+            let variants: Vec<(i32, i32, u64)> = lock(&self.stream)
+                .as_ref()
+                .map(|f| f.videos.iter().map(|v| (v.width, v.height, v.bitrate)).collect())
+                .unwrap_or_default();
+            if !self.audio_only && variants.len() > 1 {
+                // An adaptive stream's variants: the chosen one, else the one on screen (by its size).
+                let (w, h) = *lock(&self.reported_size);
+                let choice = self.variant_choice.load(Ordering::Acquire);
+                for (i, &(vw, vh, bitrate)) in variants.iter().enumerate() {
+                    let mut v = MediaTrack::new(format!("v:{i}"), TrackType::VIDEO);
+                    (v.width, v.height, v.bitrate) = (vw, vh, bitrate.min(i32::MAX as u64) as i32);
+                    v.selected = if choice >= 0 { i as i64 == choice } else { (vw, vh) == (w, h) };
+                    tracks.push(v);
+                }
+            } else if !self.audio_only
+                // SAFETY: a getter of the session's engine (free-threaded).
+                && unsafe { engine.HasVideo() }.as_bool()
+            {
                 let (w, h) = *lock(&self.reported_size);
                 let mut v = MediaTrack::new("v:0", TrackType::VIDEO);
                 v.width = w;
@@ -1061,6 +1124,23 @@ impl Shared {
     fn render_loop(self: Arc<Self>) {
         let mut buffer = Vec::new();
         while self.running.load(Ordering::Acquire) {
+            // A source opened again (a variant chosen) can play: back to where it was (not the app's seek), playing
+            // again if it was.
+            let resume = self.reload_resume.swap(-1, Ordering::AcqRel);
+            if resume >= 0 {
+                let mut inner = lock(&self.inner);
+                if let Some(engine) = inner.engine.clone().filter(|_| !self.is_released()) {
+                    self.skip_seek.store(true, Ordering::Release);
+                    self.seek_or_queue(&mut inner, resume, false);
+                    if self.reload_play.load(Ordering::Acquire) {
+                        // SAFETY: the session's engine, under its lock.
+                        let _ = unsafe { engine.Play() };
+                    }
+                }
+                drop(inner);
+                self.report_tracks();
+            }
+            self.deliver_events();
             // A key-frame seek: its key frame found here (reading the source outside the session's lock: the UI
             // thread's commands never wait on it), then sought to exactly.
             let key_seek = self.key_seek_ms.swap(-1, Ordering::AcqRel);
@@ -1388,7 +1468,15 @@ impl IMFMediaEngineNotify_Impl for Notify_Impl {
         let ready = s.ready.load(Ordering::Acquire);
         media_log(|| format!("event {event} ({param1}, {param2})"));
         match event {
-            e if e == MF_MEDIA_ENGINE_EVENT_CANPLAY.0 => s.report_ready(&engine),
+            e if e == MF_MEDIA_ENGINE_EVENT_CANPLAY.0 => {
+                // (opened again for a variant: back where it was, by the render thread)
+                let at = s.reload_at.swap(-1, Ordering::AcqRel);
+                if at >= 0 {
+                    s.reload_resume.store(at, Ordering::Release);
+                    s.wake();
+                }
+                s.report_ready(&engine)
+            }
             e if e == MF_MEDIA_ENGINE_EVENT_WAITING.0 && ready => s.report(|l| l.on_buffering(true)),
             e if e == MF_MEDIA_ENGINE_EVENT_PLAYING.0 && ready => s.report(|l| l.on_buffering(false)),
             e if e == MF_MEDIA_ENGINE_EVENT_SEEKED.0 => {
@@ -1462,6 +1550,39 @@ struct MfSession {
 }
 
 impl MfSession {
+    /// (stage 17 V6a) Plays the variant `index` alone (-1: the engine's own choice again): the source opened again,
+    /// its manifest served by the proxy with that variant its only one, and played on from where it was.
+    fn choose_variant(&self, index: i64) {
+        let sh = &self.shared;
+        let url = {
+            let facts = lock(&sh.stream);
+            let Some(f) = facts.as_ref().filter(|f| f.videos.len() > 1) else { return };
+            if index == sh.variant_choice.load(Ordering::Acquire) || index >= f.videos.len() as i64 {
+                return;
+            }
+            match usize::try_from(index).ok().and_then(|i| f.videos.get(i)) {
+                Some(keep) => {
+                    let (format, base, keep) = (f.format.clone(), f.url.clone(), keep.clone());
+                    let filter: media_proxy::ManifestFilter = std::sync::Arc::new(move |text: &str| {
+                        format.keep_variant(text, &base, &keep).unwrap_or_else(|| text.to_string())
+                    });
+                    media_proxy::uri_filtered(&sh.source, &sh.source_headers, filter)
+                }
+                None => media_proxy::uri_for(&sh.source, &sh.source_headers),
+            }
+        };
+        sh.variant_choice.store(index, Ordering::Release);
+        self.with_engine(|sh, _inner, engine| {
+            sh.reload_at.store(sh.position_ms.load(Ordering::Acquire), Ordering::Release);
+            sh.reload_play.store(sh.playing.load(Ordering::Acquire), Ordering::Release);
+            media_log(|| format!("variant {index}: opened again as {url}"));
+            let source = BSTR::from(url.as_str());
+            // SAFETY: the session's engine under its lock; the BSTR lives through the call.
+            let _ = unsafe { engine.SetSource(&source) };
+        });
+        sh.report_tracks();
+    }
+
     fn with_engine(&self, f: impl FnOnce(&Shared, &mut Inner, &IMFMediaEngine)) {
         let sh = &self.shared;
         let mut inner = lock(&sh.inner);
@@ -1596,7 +1717,7 @@ impl PlaybackSession for MfSession {
                 sh.report_tracks();
                 sh.report_cues(sh.position_ms.load(Ordering::Acquire));
             }
-            // (one video track: the engine adapts an adaptive stream's variants itself)
+            "v" => self.choose_variant(index as i64),
             _ => {}
         }
     }
@@ -1610,7 +1731,7 @@ impl PlaybackSession for MfSession {
                 sh.report_tracks();
                 sh.report_cues(0);
             }
-            TrackType::VIDEO => {}
+            TrackType::VIDEO => self.choose_variant(-1),
         }
     }
 
@@ -1732,7 +1853,9 @@ fn open_session(
     headers: &BTreeMap<String, String>,
     audio_only: bool,
 ) -> Result<MfSession, (SessionListener, SessionErrorKind, String)> {
-    let (url, is_file, missing) = engine_url(uri);
+    // (stage 17 V6a) A stored download plays from the device.
+    let source = kompoz_media_engine::downloads::playable_uri(uri);
+    let (url, is_file, missing) = engine_url(&source);
     if missing {
         return Err((listener, SessionErrorKind::Source, "No such file".into()));
     }
@@ -1797,7 +1920,32 @@ fn open_session(
         fast: AtomicBool::new(false),
         wake: (Mutex::new(Instant::now() + ACTIVE), Condvar::new()),
         reader_wake: Condvar::new(),
+        stream: Mutex::new(None),
+        variant_choice: AtomicI64::new(-1),
+        reload_at: AtomicI64::new(-1),
+        reload_play: AtomicBool::new(false),
+        reload_resume: AtomicI64::new(-1),
+        events_from: AtomicI64::new(-1),
+        source: source.clone(),
+        source_headers: header_list(headers),
     });
+    // (stage 17 V6a) An adaptive stream's manifest read once more, for its variants and events (a thread of its own).
+    if let Some(format) = kompoz_media_engine::streaming::streaming_format_for(&source) {
+        let weak = Arc::downgrade(&shared);
+        let (source, request_headers) = (source.clone(), header_list(headers));
+        let _ = std::thread::Builder::new().name("kompoz-media-manifest".into()).spawn(move || {
+            let now =
+                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+            let read = kompoz_media_engine::http::fetch_text(&source, &request_headers)
+                .and_then(|(text, url)| format.parse(&text, &url, now).map(|p| (p, url)));
+            let Ok((p, url)) = read else { return };
+            let Some(sh) = weak.upgrade() else { return };
+            let videos: Vec<_> =
+                p.tracks_of(TrackType::VIDEO).filter(|t| t.width > 0 && t.height > 0).cloned().collect();
+            *lock(&sh.stream) = Some(StreamFacts { format, url, videos, events: p.events });
+            sh.report_tracks();
+        });
+    }
     let notify: IMFMediaEngineNotify = Notify { session: Arc::downgrade(&shared) }.into();
     let made = (|| -> ::windows_core::Result<IMFMediaEngine> {
         // SAFETY: the engine's factory and attributes made and set before the engine is (each a plain call; the
@@ -2030,6 +2178,9 @@ fn source_facts(url: &str) -> Option<SourceFacts> {
 /// side files (subtitles) with the images' HTTP client.
 pub fn install_media_engine() {
     set_media_http_client(Some(crate::image_loader::http_get));
+    // (stage 17 V6a) The adaptive streams' formats (variants, events) and the downloads, fetched with WinHTTP.
+    crate::media_streams::register_streaming_formats();
+    crate::media_streams::install_desktop_downloads(Arc::new(crate::media_streams::WinHttp));
     set_playback_engine_factory(Some(Rc::new(move |config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))

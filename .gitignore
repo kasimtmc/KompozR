@@ -16,3 +16,6 @@ CLAUDE.md
 # The GPU tests' pictures that differ from their goldens (written to look at, never committed)
 *.actual.png
 *.diff.png
+
+# Gradle's outputs of the Android modules beside the crates (built from an app's Gradle project)
+/crates/kompoz-platform/android*/build/

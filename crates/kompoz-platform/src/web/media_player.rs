@@ -279,10 +279,11 @@ pub(crate) fn kind_number(r#type: TrackType) -> u32 {
 pub(crate) use page::{install, record, tick};
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod page {
+pub(super) mod page {
     use super::{
         MediaRecord, Source, bands_text, header_lines, kind_number, mime_of, parse_range, parse_record, parse_stats,
     };
+    use crate::web::media_stream::Stream;
     use crate::web::{filekit, files, sys};
     use kompoz_media_engine::engine::FailedSession;
     use kompoz_media_engine::{
@@ -322,7 +323,7 @@ mod page {
 
     /// A work of the page's started by `start` (given its id; false: it couldn't start, failed at once): what it
     /// brings, once it is done.
-    async fn job(start: impl FnOnce(u32) -> bool) -> Option<Vec<u8>> {
+    pub(in crate::web) async fn job(start: impl FnOnce(u32) -> bool) -> Option<Vec<u8>> {
         let id = NEXT_JOB.with(|n| {
             let id = n.get();
             n.set(id.wrapping_add(1).max(1));
@@ -469,9 +470,37 @@ mod page {
                     Live { listener: listener.clone(), output: output.clone(), playing: playing.clone() },
                 )
             });
-            let session =
-                Rc::new(WebSession { handle: Cell::new(handle), output, playing, fast_seeks: Cell::new(false) });
+            let session = Rc::new(WebSession {
+                handle: Cell::new(handle),
+                output,
+                playing,
+                fast_seeks: Cell::new(false),
+                stream: RefCell::new(None),
+            });
+            // (stage 17 V6a) A stored download plays from Cache Storage: a stream by KompozR's player, a file by the
+            // element.
+            if let Some((key, is_stream)) = crate::web::media_downloads::stored(uri) {
+                match kompoz_media_engine::streaming::streaming_format_for(uri).filter(|_| is_stream) {
+                    Some(format) => {
+                        let stream = Stream::start(handle, &key, format, "", true, self.audio_only, listener);
+                        *session.stream.borrow_mut() = Some(stream);
+                    }
+                    None => sys::media_cached(handle, &key, mime_of(uri)),
+                }
+                return session;
+            }
             match super::source_of(uri, |p| files::read(p).is_some()) {
+                // (stage 17 V6a) HLS, DASH and Smooth Streaming by KompozR's own player over Media Source Extensions
+                // (where the browser has them: else the element plays what it can, Safari's HLS).
+                Source::Url(url)
+                    if kompoz_media_engine::streaming::streaming_format_for(&url).is_some()
+                        && sys::mse_supported("video/mp4; codecs=\"avc1.42E01E\"") =>
+                {
+                    let format = kompoz_media_engine::streaming::streaming_format_for(&url).expect("just found");
+                    let stream =
+                        Stream::start(handle, &url, format, &header_lines(headers), false, self.audio_only, listener);
+                    *session.stream.borrow_mut() = Some(stream);
+                }
                 Source::Url(url) => sys::media_source(handle, &url, &header_lines(headers)),
                 Source::Picked(uri) => match filekit::picked_bytes(&uri) {
                     Some(bytes) => sys::media_bytes(handle, &bytes, mime_of(&uri)),
@@ -547,6 +576,8 @@ mod page {
         output: Option<VideoOutput>,
         playing: Rc<Cell<bool>>,
         fast_seeks: Cell<bool>,
+        /// (stage 17 V6a) KompozR's player of an adaptive stream feeding the element, if it plays one.
+        stream: RefCell<Option<Stream>>,
     }
 
     impl WebSession {
@@ -623,11 +654,17 @@ mod page {
             }
         }
         fn select_track(&self, id: &str) {
+            if let Some(stream) = self.stream.borrow().as_ref() {
+                return stream.select(id);
+            }
             if let Some(h) = self.element() {
                 sys::media_select(h, id);
             }
         }
         fn clear_track_selection(&self, r#type: TrackType) {
+            if let Some(stream) = self.stream.borrow().as_ref() {
+                return stream.clear(r#type);
+            }
             if let Some(h) = self.element() {
                 sys::media_clear(h, kind_number(r#type));
             }
@@ -650,6 +687,9 @@ mod page {
         }
         fn release(&self) {
             let Some(h) = self.element() else { return };
+            if let Some(stream) = self.stream.borrow_mut().take() {
+                stream.release();
+            }
             self.handle.set(0);
             self.playing.set(false);
             LIVE.with(|l| l.borrow_mut().remove(&h));

@@ -692,8 +692,18 @@ fn media_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), Str
     let (d, out) = (dist.clone(), dir.clone());
     std::thread::spawn(move || serve(listener, d, out, sender));
     std::thread::spawn(move || serve_other_origin(other));
+    // (stage 17 V6a) The adaptive stream fixtures, by the Android check's server (the header asked for on every
+    // request, each answer a little late, `/__stop`), from another origin: KompozR's stream player's requests with CORS.
+    use crate::android::media::{Files, Seen, server};
+    let streams = workspace.join("crates/kompoz-platform/tests/media/streams");
+    let stream_port = server(
+        Files::Folder(streams),
+        std::sync::Arc::new(Seen::default()),
+        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+    )?;
     let url = format!(
-        "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=1&KOMPOZ_WEB_REPORT=1&KOMPOZ_MEDIA_ORIGIN=http://127.0.0.1:{other_port}"
+        "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=1&KOMPOZ_WEB_REPORT=1&KOMPOZ_MEDIA_ORIGIN=http://127.0.0.1:{other_port}\
+         &KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{stream_port}"
     );
     let mut browser = if firefox { open_firefox(&dir, &url)? } else { open_chrome(&dir, &url, false)? };
     println!("web: media check in {}: {url}", if firefox { "Firefox" } else { "Chrome" });

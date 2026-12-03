@@ -166,6 +166,7 @@ The Kotlin syntax uses KompozR's own names, not Compose's.
   | kompoz-webview, kompoz-filekit, kompoz-richtext, kompoz-markdown, … | `plyg.kompozr.webview`, `plyg.kompozr.filekit`, … | |
   | kompoz-media-player, kompoz-media-engine | `plyg.kompozr.media.player`, `plyg.kompozr.media.engine` | `import plyg.kompozr.media.player.VideoPlayerSurface` |
   | kompoz-media-session, kompoz-media-control, kompoz-audio-player | `plyg.kompozr.media.session`, `plyg.kompozr.media.control`, `plyg.kompozr.audio.player` | `import plyg.kompozr.media.session.MediaSessionEffect` |
+  | kompoz-media-hls, kompoz-media-dash, kompoz-media-smoothstreaming | `plyg.kompozr.media.hls`, `plyg.kompozr.media.dash`, `plyg.kompozr.media.smoothstreaming` | `import plyg.kompozr.media.hls.HlsFormat` |
   | kompoz-test | `plyg.kompozr.test` | `import plyg.kompozr.test.createKompozRule` |
 
   A wildcard imports a whole package (`import plyg.kompozr.material3.*`). Kotlin's own packages stay as they are: `kotlin.*`, `kotlinx.*` (`import kotlinx.coroutines.launch`), and the JVM's and Android's classes KompozR provides (`java.util.Locale`, `android.os.Build`); so do your own packages.

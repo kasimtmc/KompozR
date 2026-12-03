@@ -1,8 +1,10 @@
 //! What the media engine on Android (`media_player`: Media3's ExoPlayer through KompozMediaPlayer) decides and reads
 //! in plain Rust, built and tested on every host: ExoPlayer's error codes in the contract's four kinds, a frame-exact
 //! seek's target, and what KompozMediaPlayer's natives pass (the media's description, its tracks, cues and timed
-//! metadata: numbers in a `long[]`, texts as one `byte[]` of NUL-ended UTF-8 texts) turned into the contract's types.
+//! metadata: numbers in a `long[]`, texts as one `byte[]` of NUL-ended UTF-8 texts) turned into the contract's types;
+//! and the downloads KompozMediaDownloads lists (stage 17 V6a), in the same texts.
 
+use kompoz_media_engine::downloads::{DownloadState, MediaDownload};
 use kompoz_media_engine::engine::{MediaInfo, SessionErrorKind, VideoFrame};
 use kompoz_media_engine::{ID3_SCHEME, MediaTrack, TimedMetadata, TrackType};
 use std::collections::BTreeMap;
@@ -108,6 +110,33 @@ pub fn tracks(bytes: &[u8]) -> Vec<MediaTrack> {
                 height: f[5].parse().unwrap_or(0),
                 bitrate: f[6].parse().unwrap_or(0),
                 selected: f[7] == "1",
+            })
+        })
+        .collect()
+}
+
+/// The downloads KompozMediaDownloads lists: five texts each — uri, state (0 queued, 1 downloading, 2 paused,
+/// 3 completed, 4 failed), bytes stored, bytes in all (-1: unknown), error (empty: none).
+pub fn downloads(bytes: &[u8]) -> Vec<MediaDownload> {
+    let fields = texts(bytes);
+    let (chunks, _) = fields.as_chunks::<5>();
+    chunks
+        .iter()
+        .filter_map(|f| {
+            let state = match f[1].as_str() {
+                "0" => DownloadState::QUEUED,
+                "1" => DownloadState::DOWNLOADING,
+                "2" => DownloadState::PAUSED,
+                "3" => DownloadState::COMPLETED,
+                "4" => DownloadState::FAILED,
+                _ => return None,
+            };
+            Some(MediaDownload {
+                uri: f[0].clone(),
+                state,
+                bytes_downloaded: f[2].parse().unwrap_or(0),
+                total_bytes: f[3].parse().unwrap_or(-1),
+                error: (!f[4].is_empty()).then(|| f[4].clone()),
             })
         })
         .collect()
@@ -256,6 +285,27 @@ mod tests {
         assert_eq!(t[1].label.as_deref(), Some("Commentary"));
         assert!(!t[1].selected);
         assert_eq!((t[2].r#type, t[2].width, t[2].height, t[2].bitrate), (TrackType::VIDEO, 480, 270, 0));
+    }
+
+    #[test]
+    fn downloads_come_five_texts_each() {
+        let bytes = b"http://h/a.m3u8\x001\x001200\x00-1\x00\x00\
+                      http://h/b.mpd\x003\x00900\x00900\x00\x00\
+                      http://h/c.ism/Manifest\x002\x0010\x00-1\x00\x00\
+                      http://h/d.m3u8\x004\x000\x00-1\x00HLS needs :kompoz-media-hls\x00\
+                      http://h/e\x009\x000\x000\x00\x00";
+        let d = downloads(bytes);
+        assert_eq!(d.len(), 4);
+        assert_eq!(
+            (d[0].uri.as_str(), d[0].state, d[0].bytes_downloaded, d[0].total_bytes),
+            ("http://h/a.m3u8", DownloadState::DOWNLOADING, 1200, -1)
+        );
+        assert_eq!(d[0].progress(), None);
+        assert_eq!((d[1].state, d[1].progress()), (DownloadState::COMPLETED, Some(1.0)));
+        assert_eq!(d[2].state, DownloadState::PAUSED);
+        assert_eq!((d[3].state, d[3].error.as_deref()), (DownloadState::FAILED, Some("HLS needs :kompoz-media-hls")));
+        assert_eq!(d[0].error, None);
+        assert!(downloads(b"").is_empty());
     }
 
     #[test]

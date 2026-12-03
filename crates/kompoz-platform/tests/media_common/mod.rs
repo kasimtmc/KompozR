@@ -525,3 +525,5 @@ pub fn run(tests: Vec<(&str, Box<dyn Fn()>)>) {
         std::process::exit(1);
     }
 }
+
+pub mod streams;

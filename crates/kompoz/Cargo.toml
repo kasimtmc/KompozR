@@ -82,6 +82,10 @@ kompoz-media-player = { path = "../kompoz-media-player" }
 kompoz-audio-player = { path = "../kompoz-audio-player" }
 kompoz-media-control = { path = "../kompoz-media-control" }
 kompoz-media-session = { path = "../kompoz-media-session" }
+# (stage 17 V6a: Nucleus's media-hls, media-dash and media-smoothstreaming — HLS, MPEG-DASH, Smooth Streaming)
+kompoz-media-dash = { path = "../kompoz-media-dash" }
+kompoz-media-hls = { path = "../kompoz-media-hls" }
+kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming" }
 
 [dev-dependencies]
 # (its own tests use `kompoz::test`)

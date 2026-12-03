@@ -115,6 +115,8 @@ mod libraries {
 }
 mod media {
     use super::*;
+    // (stage 17 V6a: the adaptive streams' row shows where the platform has an engine to play them)
+    use kompoz::media_engine::has_playback_engine;
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/components/media.kt");
 }

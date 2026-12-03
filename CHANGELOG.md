@@ -110,6 +110,33 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `cargo xtask android media-check` checks the service is found by both browser actions and the APK declares Android
   Auto's description.
 
+### Adaptive streams and offline downloads
+
+- `kompoz-media-hls`, `kompoz-media-dash` and `kompoz-media-smoothstreaming`, Nucleus's media-hls, -dash and
+  -smoothstreaming: HLS master and media playlists (variants, audio and subtitle renditions, byte ranges, keys,
+  discontinuities, live windows), MPEG-DASH MPDs (SegmentTemplate by `$Number$`/`$Time$` with or without a
+  SegmentTimeline, SegmentList, SegmentBase and its `sidx`, dynamic MPDs by the clock, several periods,
+  EventStreams) and Smooth Streaming client manifests read into kompoz-media-engine's description of a stream
+  (`streaming`); fragmented MP4 written and read (`mp4`: initialization segments from codec data, fragments,
+  `emsg`, timed ID3).
+- Every platform plays them: GStreamer's demuxers on Linux (their variants and a DASH manifest's events read by
+  KompozR, a variant pinned by the demuxer's bitrate range), Media Foundation on Windows (variants listed by KompozR,
+  a chosen one served alone by the loopback proxy), Media3's HLS, DASH and Smooth Streaming modules on Android (the
+  `:kompoz-media-hls`, `-dash` and `-smoothstreaming` Gradle modules, in the showcase and `cargo xtask new --android`'s
+  project), AVFoundation for HLS on macOS and KompozR's bridge for DASH and Smooth Streaming (served as HLS on
+  loopback), and on the web KompozR's own player over Media Source Extensions (adaptation by measured throughput, a
+  chosen variant capping it, live manifests read again, transport streams remuxed, AES-128 segments decrypted,
+  WebVTT subtitles, DASH events and in-band `emsg` events as timed metadata).
+- Offline downloads: `MediaDownloads` (`downloads`, `download(uri, headers)`, `remove`, and KompozR's `pause` and
+  `resume`), `MediaDownload`, `DownloadState`. Desktop: a downloader of KompozR's into the app's data directory
+  (files by 4 MiB ranges, streams with every variant and rendition, the manifest rewritten to the stored names),
+  a stored stream served on loopback; Android: Media3's `DownloadManager`; the web: Cache Storage. A stored URI plays
+  from the device, network or not; downloads survive the app's restart (one running when it quit is paused).
+- Test fixtures of the test clip in HLS (fMP4 and TS), DASH (template, sidx) and Smooth Streaming
+  (crates/kompoz-platform/tests/media/streams/, made by its `make.sh` with ffmpeg) played and downloaded by each
+  engine's test (GStreamer's here, Media Foundation's and AVFoundation's on CI), `cargo xtask android media-check`
+  and `cargo xtask web media-check [--firefox]`.
+
 ## [0.1.0] - 2026-12-02
 
 The first release: Jetpack Compose's toolkit in Rust, written either in Kotlin's syntax (`kompoz! { }`,

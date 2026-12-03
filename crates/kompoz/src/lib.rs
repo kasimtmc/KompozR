@@ -102,6 +102,11 @@ pub use kompoz_media_player as media_player;
 pub use kompoz_audio_player as audio_player;
 pub use kompoz_media_control as media_control;
 pub use kompoz_media_session as media_session;
+// (stage 17 V6a: Nucleus's streaming modules — HLS, MPEG-DASH, Smooth Streaming: their manifests read, stored for
+// offline playback; the platforms register them with the media engine)
+pub use kompoz_media_dash as media_dash;
+pub use kompoz_media_hls as media_hls;
+pub use kompoz_media_smoothstreaming as media_smoothstreaming;
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
 /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):

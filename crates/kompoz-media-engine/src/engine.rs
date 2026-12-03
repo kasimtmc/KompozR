@@ -502,6 +502,10 @@ pub trait PlaybackEngine {
     fn fetcher(&self) -> Option<Fetcher> {
         None
     }
+    /// Whether it plays anything at all (an [`UnavailableEngine`] doesn't).
+    fn plays(&self) -> bool {
+        true
+    }
 }
 
 /// What an engine is made for (Nucleus's `createMediaPlaybackState`'s parameters).
@@ -533,6 +537,12 @@ pub fn has_playback_engine_factory() -> bool {
     FACTORY.with(|f| f.borrow().is_some())
 }
 
+/// Whether the platform has an engine that plays (its maker set, and its engine not one saying it has none: the
+/// headless platform's, a platform whose engine is turned off): what an app shows its players' extras by.
+pub fn has_playback_engine() -> bool {
+    has_playback_engine_factory() && make_playback_engine(&EngineConfig::default()).plays()
+}
+
 /// An engine of the platform's maker for `config`, or one saying there is none.
 pub fn make_playback_engine(config: &EngineConfig) -> Rc<dyn PlaybackEngine> {
     let factory = FACTORY.with(|f| f.borrow().clone());
@@ -555,6 +565,9 @@ impl UnavailableEngine {
 }
 
 impl PlaybackEngine for UnavailableEngine {
+    fn plays(&self) -> bool {
+        false
+    }
     fn open(&self, _: &str, listener: SessionListener, _: &BTreeMap<String, String>) -> Rc<dyn PlaybackSession> {
         listener.on_error(SessionErrorKind::Unknown, self.reason.clone());
         Rc::new(FailedSession)

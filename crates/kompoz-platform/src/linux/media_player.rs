@@ -22,9 +22,16 @@
 //! it as it leaves the stretcher, and the silences are watched as it enters the queue — up to 2 s ahead of what is
 //! heard — and jumped over when `skipSilence` is on (GStreamer has no such setting; Nucleus's Linux engine ignores it).
 //!
-//! What Nucleus's Linux engine does that this one doesn't yet: frames drawn by the GPU into DMA-BUFs (here they are
-//! copied on the CPU, as the WPE WebView's are), adaptive streams' variants and timed metadata read from their
-//! manifests (V6's HLS and DASH modules).
+//! Adaptive streams (HLS, DASH, Smooth Streaming) are played by GStreamer's own demuxers (hlsdemux2, dashdemux2,
+//! mssdemux2), which don't tell their variants: the manifest is read once more by kompoz-media-engine's formats
+//! (kompoz-media-hls, -dash, -smoothstreaming, as Nucleus's Linux engine reads it), its video variants reported as
+//! the `v:` tracks — one chosen is played by pinning the demuxer's bitrate range to it, what it buffered of another
+//! dropped by a seek to where playback is — and a DASH manifest's events delivered as timed metadata when playback
+//! crosses them. A live stream's window runs to what the demuxer has loaded past its edge. A stored download plays
+//! from the device ([`kompoz_media_engine::downloads::playable_uri`]: its file, or the loopback server's URL).
+//!
+//! What Nucleus's Linux engine does that this one doesn't: frames drawn by the GPU into DMA-BUFs (here they are
+//! copied on the CPU, as the WPE WebView's are).
 //!
 //! The only `unsafe` code of the engine is here, each block saying why it holds.
 
@@ -36,7 +43,7 @@ use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
 };
-use kompoz_media_engine::{EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TrackType};
+use kompoz_media_engine::{EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType};
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_uint, c_ulong, c_void};
 use std::ops::RangeInclusive;
@@ -242,6 +249,7 @@ functions! {
     g_list_free: fn(*mut GList) = c"g_list_free";
     // GObject
     g_object_set: fn(Ptr, *const c_char; ...) = c"g_object_set";
+    g_object_get: fn(Ptr, *const c_char; ...) = c"g_object_get";
     g_object_class_find_property: fn(Ptr, *const c_char) -> Ptr = c"g_object_class_find_property";
     g_signal_connect_data: fn(Ptr, *const c_char, *const c_void, Ptr, Ptr, c_uint) -> c_ulong = c"g_signal_connect_data";
     // GStreamer
@@ -522,6 +530,19 @@ struct State {
     reported_height: i32,
     /// A selection waits for playback (see `send_selection_locked`).
     selection_deferred: bool,
+    /// (stage 17 V6a) An adaptive stream's video variants as its manifest lists them (width, height, bitrate, and the
+    /// bitrate its demuxer compares with its range: HLS's AVERAGE-BANDWIDTH when given): its
+    /// `v:` tracks.
+    variants: Vec<(i32, i32, u64, u64)>,
+    /// The variant chosen, -1: the demuxer's own choice.
+    variant_choice: i32,
+    /// The adaptive demuxer (`GstElement*`, not owned: it lives as long as the pipeline), or 0.
+    demux: usize,
+    /// The manifest's timed events (DASH's `EventStream`s), in time order.
+    events: Vec<TimedMetadata>,
+    /// Where the events were last looked at, in ms: those after it up to the position are due (a seek starts it over
+    /// where it lands).
+    events_from: i64,
 }
 
 /// One session's pipeline and what its threads share.
@@ -618,6 +639,57 @@ impl Shared {
         state
     }
 
+    /// Where a variant's change drops what was buffered from: the frame on screen when paused, else the position.
+    fn variant_seek_position(&self) -> i64 {
+        let playing = lock(&self.state).want_playing;
+        let presented = self.presented_ms.load(Ordering::Acquire);
+        if !playing && presented >= 0 { presented } else { self.query_position() }
+    }
+
+    /// The manifest read again for what GStreamer's demuxers don't tell (on a thread of its own): its video variants
+    /// (two or more: the `v:` tracks) and its events.
+    fn read_manifest(self: &Arc<Self>, manifest_uri: String) {
+        let Some(format) = kompoz_media_engine::streaming::streaming_format_for(&manifest_uri) else { return };
+        let sh = Arc::downgrade(self);
+        let headers: Vec<(String, String)> = self.headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let video = !self.audio_only;
+        let _ = std::thread::Builder::new().name("kompoz-media-manifest".into()).spawn(move || {
+            let read = kompoz_media_engine::http::fetch_text(&manifest_uri, &headers).and_then(|(text, url)| {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_millis() as i64);
+                format.parse(&text, &url, now)
+            });
+            let presentation = match read {
+                Ok(p) => p,
+                Err(why) => {
+                    media_log(|| format!("{manifest_uri}: its manifest wasn't read again ({why})"));
+                    return;
+                }
+            };
+            let mut variants: Vec<(i32, i32, u64, u64)> = presentation
+                .tracks_of(TrackType::VIDEO)
+                .filter(|t| t.width > 0 && t.height > 0)
+                .map(|t| {
+                    // (hlsdemux2 compares its range with a variant's AVERAGE-BANDWIDTH when it has one)
+                    let pinned =
+                        t.attributes.get("AVERAGE-BANDWIDTH").and_then(|a| a.parse().ok()).unwrap_or(t.bitrate);
+                    (t.width, t.height, t.bitrate, pinned)
+                })
+                .collect();
+            variants.dedup();
+            let Some(sh) = sh.upgrade() else { return };
+            {
+                let mut s = lock(&sh.state);
+                if video && variants.len() > 1 {
+                    s.variants = variants;
+                }
+                s.events = presentation.events;
+            }
+            sh.post_application(c"kompoz-tracks");
+        });
+    }
+
     fn query_position(&self) -> i64 {
         let mut position: i64 = 0;
         // SAFETY: as above.
@@ -626,6 +698,72 @@ impl Shared {
             self.last_position_ms.store(ms_down(position as u64), Ordering::Relaxed);
         }
         self.last_position_ms.load(Ordering::Relaxed)
+    }
+
+    /// Pins the adaptive demuxer's bitrate range on the variant chosen (or frees it), then drops what it buffered of
+    /// another with a seek to `at` (not reported: the player asked for none). Lock held.
+    fn apply_variant_locked(&self, s: &mut State, at: i64) {
+        if s.demux == 0 {
+            return;
+        }
+        let bitrate = usize::try_from(s.variant_choice)
+            .ok()
+            .and_then(|i| s.variants.get(i))
+            .map_or(0, |v| v.3.min(u64::from(c_uint::MAX)) as c_uint);
+        let f = self.f();
+        let demux = s.demux as Ptr;
+        // SAFETY: the demuxer is alive as long as the pipeline (the session's); `min-bitrate`, `max-bitrate` and
+        // `start-bitrate` are guint properties.
+        unsafe {
+            (f.g_object_set)(
+                demux,
+                c"min-bitrate".as_ptr(),
+                bitrate,
+                c"max-bitrate".as_ptr(),
+                bitrate,
+                std::ptr::null::<c_char>(),
+            );
+            if has_property(f, demux, c"start-bitrate") {
+                (f.g_object_set)(demux, c"start-bitrate".as_ptr(), bitrate, std::ptr::null::<c_char>());
+            }
+            // hlsdemux2 keeps the variant it plays across a seek unless its bandwidth estimate says otherwise: the
+            // connection's speed given as twice the chosen bitrate (above it by any ratio the demuxer keeps),
+            // automatic again when adaptive.
+            if has_property(f, demux, c"connection-bitrate") {
+                let speed = bitrate.saturating_mul(2);
+                (f.g_object_set)(demux, c"connection-bitrate".as_ptr(), speed, std::ptr::null::<c_char>());
+            }
+        }
+        media_log(|| format!("variant {} pinned at {bitrate} b/s (seek to {at} ms)", s.variant_choice));
+        if s.ready && !s.errored && !s.live && !s.seeking && at >= 0 {
+            s.report_seek = false;
+            self.issue_seek_locked(s, at);
+        }
+    }
+
+    /// Delivers the manifest's events playback crossed since it last looked, once each, in time order. Bus thread.
+    fn deliver_events(&self) {
+        let due: Vec<TimedMetadata> = {
+            let mut s = lock(&self.state);
+            if s.events.is_empty() || !s.ready || s.errored || s.seeking {
+                return;
+            }
+            let position = self.last_position_ms.load(Ordering::Relaxed);
+            let from = s.events_from;
+            s.events_from = position;
+            if position < from {
+                // (back: a loop wrapped)
+                return;
+            }
+            s.events
+                .iter()
+                .filter(|e| e.presentation_time_ms > from && e.presentation_time_ms <= position)
+                .cloned()
+                .collect()
+        };
+        for e in due {
+            self.report(|l| l.on_timed_metadata(e));
+        }
     }
 
     // ---- Seeks (lock held) ----
@@ -638,6 +776,7 @@ impl Shared {
     fn issue_seek_flags_locked(&self, s: &mut State, ms: i64, flags: c_uint) {
         s.seeking = true;
         s.seek_target = ms;
+        s.events_from = ms - 1;
         s.seek_started = Some(Instant::now());
         s.ended = false;
         let f = self.f();
@@ -836,7 +975,20 @@ impl Shared {
             }
             let mut tracks = Vec::new();
             let (w, h) = (self.display_width.load(Ordering::Relaxed), self.display_height.load(Ordering::Relaxed));
-            if !self.audio_only && w > 0 {
+            if !self.audio_only && s.variants.len() > 1 {
+                // An adaptive stream's variants: the chosen one, else the one on screen (by its size).
+                for (i, &(vw, vh, bitrate, _)) in s.variants.iter().enumerate() {
+                    let selected =
+                        if s.variant_choice >= 0 { i as i32 == s.variant_choice } else { (vw, vh) == (w, h) };
+                    tracks.push(MediaTrack {
+                        width: vw,
+                        height: vh,
+                        bitrate: bitrate.min(i32::MAX as u64) as i32,
+                        selected,
+                        ..MediaTrack::new(format!("v:{i}"), TrackType::VIDEO)
+                    });
+                }
+            } else if !self.audio_only && w > 0 {
                 tracks.push(MediaTrack {
                     width: w,
                     height: h,
@@ -1282,6 +1434,7 @@ impl Shared {
             if now >= next_tick {
                 next_tick = now + Duration::from_millis(40);
                 self.report_cues();
+                self.deliver_events();
                 self.skip_silence();
                 // A seek GStreamer never answered (a source that can't seek) is over after 5 s.
                 let stuck = {
@@ -1779,13 +1932,24 @@ unsafe extern "C" fn relink_pitch(_: Ptr, _: *mut ProbeInfo, data: Ptr) -> c_uin
     PROBE_REMOVE
 }
 
-/// Each element made in the pipeline: an HTTP 4xx is final (no retries of a missing segment).
+/// Each element made in the pipeline: an HTTP 4xx is final (no retries of a missing segment); an adaptive demuxer
+/// kept, its bitrate range pinned when a variant was chosen before it was made.
 unsafe extern "C" fn on_element_added(_: Ptr, _: Ptr, element: Ptr, data: Ptr) {
-    // SAFETY: the session's; the element is alive while the signal runs.
+    // SAFETY: the session's; the element is alive while the signal runs (and the demuxer as long as the pipeline).
     unsafe {
-        let f = shared(data).f();
+        let sh = shared(data);
+        let f = sh.f();
         if has_property(f, element, c"max-retries") {
             (f.g_object_set)(element, c"max-retries".as_ptr(), 0 as c_int, std::ptr::null::<c_char>());
+        }
+        let name = factory_name(f, element);
+        let adaptive = name.ends_with("demux2") || matches!(name.as_str(), "hlsdemux" | "dashdemux" | "mssdemux");
+        if adaptive && has_property(f, element, c"max-bitrate") {
+            let mut s = lock(&sh.state);
+            s.demux = element as usize;
+            if s.variant_choice >= 0 {
+                sh.apply_variant_locked(&mut s, -1);
+            }
         }
     }
 }
@@ -1974,7 +2138,12 @@ impl PlaybackSession for GstSession {
     fn select_track(&self, id: &str) {
         let Some((kind, index)) = id.split_once(':') else { return };
         let Ok(index) = index.parse::<i32>() else { return };
+        let at = if kind == "v" { self.shared.variant_seek_position() } else { -1 };
         self.with_state(|sh, s| match kind {
+            "v" if (0..s.variants.len() as i32).contains(&index) => {
+                s.variant_choice = index;
+                sh.apply_variant_locked(s, at);
+            }
             "a" => {
                 s.audio_choice = index;
                 sh.send_selection_locked(s);
@@ -1986,13 +2155,14 @@ impl PlaybackSession for GstSession {
                 s.text_choice = index;
                 sh.send_selection_locked(s);
             }
-            // (one video stream: its only variant; adaptive variants are V6's)
+            // (one video stream: its only variant)
             _ => {}
         });
         self.shared.post_application(c"kompoz-tracks");
     }
 
     fn clear_track_selection(&self, r#type: TrackType) {
+        let at = if r#type == TrackType::VIDEO { self.shared.variant_seek_position() } else { -1 };
         self.with_state(|sh, s| match r#type {
             TrackType::AUDIO => {
                 s.audio_choice = -1;
@@ -2004,7 +2174,12 @@ impl PlaybackSession for GstSession {
                 s.reported_cues.clear();
                 sh.send_selection_locked(s);
             }
-            TrackType::VIDEO => {}
+            TrackType::VIDEO => {
+                if s.variant_choice >= 0 {
+                    s.variant_choice = -1;
+                    sh.apply_variant_locked(s, at);
+                }
+            }
         });
         self.shared.post_application(c"kompoz-tracks");
     }
@@ -2032,6 +2207,29 @@ impl PlaybackSession for GstSession {
                 }
             }
             (f.gst_mini_object_unref)(query);
+            // A live stream's seekable range stops a few target durations before its edge, yet what is loaded past
+            // it plays and seeks exactly: the window runs to the loaded end (Nucleus's, as AVPlayer's).
+            let (live, demux) = {
+                let s = lock(&sh.state);
+                (s.live, s.demux)
+            };
+            if let Some(w) = &window
+                && live
+                && demux != 0
+                && has_property(f, demux as Ptr, c"current-level-time-video")
+            {
+                let mut level: u64 = 0;
+                (f.g_object_get)(
+                    demux as Ptr,
+                    c"current-level-time-video".as_ptr(),
+                    &mut level,
+                    std::ptr::null::<c_char>(),
+                );
+                let loaded = sh.query_position() + ms_down(level);
+                if loaded > *w.end() {
+                    window = Some(*w.start()..=loaded);
+                }
+            }
             window
         }
     }
@@ -2355,6 +2553,11 @@ fn open_session(
                 reported_width: 0,
                 reported_height: 0,
                 selection_deferred: false,
+                variants: Vec::new(),
+                variant_choice: -1,
+                demux: 0,
+                events: Vec::new(),
+                events_from: -1,
             }),
             released: Mutex::new(false),
             presented_ms: AtomicI64::new(-1),
@@ -2471,8 +2674,13 @@ impl PlaybackEngine for GstEngine {
                 return Rc::new(kompoz_media_engine::engine::FailedSession);
             }
         };
-        match open_session(lib, uri, listener, headers, self.audio_only, self.audio_sink.as_deref()) {
-            Ok(session) => Rc::new(session),
+        // (stage 17 V6a) A stored download plays from the device.
+        let playable = kompoz_media_engine::downloads::playable_uri(uri);
+        match open_session(lib, &playable, listener, headers, self.audio_only, self.audio_sink.as_deref()) {
+            Ok(session) => {
+                session.shared.read_manifest(playable);
+                Rc::new(session)
+            }
             Err((listener, why)) => {
                 listener.on_error(SessionErrorKind::Unknown, why);
                 Rc::new(kompoz_media_engine::engine::FailedSession)
@@ -2621,6 +2829,9 @@ pub fn gstreamer_available() -> bool {
 /// modules fetch their side files (subtitles) with the images' HTTP client.
 pub fn install_media_engine() {
     set_media_http_client(Some(crate::image_loader::http_get));
+    // (stage 17 V6a) The adaptive streams' formats (variants, events) and the downloads, fetched with libcurl.
+    crate::media_streams::register_streaming_formats();
+    crate::media_streams::install_desktop_downloads(std::sync::Arc::new(crate::media_streams::CurlHttp));
     let sink = std::env::var("KOMPOZ_MEDIA_AUDIO_SINK").ok().filter(|s| !s.is_empty());
     set_playback_engine_factory(Some(Rc::new(move |config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {

@@ -9,6 +9,7 @@
 pub mod engine;
 pub mod picture;
 pub mod session;
+pub mod streams;
 
 use kompoz::prelude::*;
 

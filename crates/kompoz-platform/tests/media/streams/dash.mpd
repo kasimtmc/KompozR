@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" profiles="urn:mpeg:dash:profile:isoff-live:2011" type="static" mediaPresentationDuration="PT3S" minBufferTime="PT1S">
+  <Period id="0" start="PT0S">
+    <EventStream schemeIdUri="urn:kompozr:test" value="marker" timescale="1000">
+      <Event presentationTime="500" duration="300" id="1">bir</Event>
+      <Event presentationTime="1500" duration="300" id="2">iki</Event>
+      <Event presentationTime="2500" duration="300" id="3">üç</Event>
+    </EventStream>
+    <AdaptationSet id="0" contentType="video" mimeType="video/mp4" segmentAlignment="true" startWithSAP="1" frameRate="30">
+      <SegmentTemplate media="$RepresentationID$-$Number$.m4s" initialization="$RepresentationID$-init.mp4" timescale="1000" duration="1000" startNumber="0"/>
+      <Representation id="v120" codecs="avc1.42c00b" width="160" height="120" bandwidth="180000"/>
+      <Representation id="v240" codecs="avc1.42c00d" width="320" height="240" bandwidth="400000"/>
+    </AdaptationSet>
+    <AdaptationSet id="1" contentType="audio" mimeType="audio/mp4" lang="en" segmentAlignment="true">
+      <Role schemeIdUri="urn:mpeg:dash:role:2011" value="main"/>
+      <Label>English</Label>
+      <SegmentTemplate media="$RepresentationID$-$Number$.m4s" initialization="$RepresentationID$-init.mp4" timescale="48000" startNumber="0">
+        <SegmentTimeline><S t="0" d="48128" r="2"/><S d="1024"/></SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="a-en" codecs="mp4a.40.2" audioSamplingRate="48000" bandwidth="64000"/>
+    </AdaptationSet>
+    <AdaptationSet id="2" contentType="audio" mimeType="audio/mp4" lang="fr" segmentAlignment="true">
+      <Role schemeIdUri="urn:mpeg:dash:role:2011" value="alternate"/>
+      <Label>Français</Label>
+      <SegmentTemplate media="$RepresentationID$-$Number$.m4s" initialization="$RepresentationID$-init.mp4" timescale="48000" startNumber="0">
+        <SegmentTimeline><S t="0" d="48128" r="2"/><S d="1024"/></SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="a-fr" codecs="mp4a.40.2" audioSamplingRate="48000" bandwidth="64000"/>
+    </AdaptationSet>
+    <AdaptationSet id="3" contentType="text" mimeType="text/vtt" lang="tr">
+      <Label>Türkçe</Label>
+      <Representation id="subs-tr" bandwidth="256"><BaseURL>subs-tr.vtt</BaseURL></Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>

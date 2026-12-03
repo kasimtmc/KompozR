@@ -1646,6 +1646,7 @@ class WebPlatform {
     // The element's tracks (a line each: `<v|a|t>:<index>`, label, language, width, height, bitrate, selected),
     // its text tracks' cues watched: the shown one's as cues, the metadata ones' as timed metadata.
     mediaTracks(m, rec) {
+        if (m.streamed) return;
         const v = m.v;
         const clean = (s) => String(s || "").replace(/[\t\n\r]/g, " ");
         const lines = [];
@@ -1781,6 +1782,9 @@ class WebPlatform {
             v.defaultPlaybackRate = value;
             v.playbackRate = m.fast ? value * MEDIA_SILENCE_RATE : value;
         } else if (what === 2) v.loop = !!value;
+        // (the stream player's own move, not the app's seek: a live stream started at its edge, a gap at the start
+        // stepped over; no `seeked` told for it)
+        else if (what === 5) v.currentTime = value / 1000;
         else if (what === 4) {
             m.skip = !!value;
             this.mediaAudio(m);
@@ -1919,6 +1923,181 @@ class WebPlatform {
     }
 
     // Whether the element may show another frame since it was last asked: its size packed (w << 16 | h), or 0.
+    // ---- Adaptive streams over Media Source Extensions: KompozR's own HLS, DASH and Smooth Streaming player
+    // (kompoz-platform's web/media_stream.rs) decides; this opens, feeds and asks the MediaSource it says ------------
+
+    mseOpen(id, handle) {
+        const m = this.media.get(handle);
+        const done = (ok) => {
+            this.mediaJobs.set(id, new Uint8Array([ok ? 1 : 0]));
+            this.record("media", id, "done");
+        };
+        if (!m || typeof MediaSource === "undefined") return done(false);
+        const ms = new MediaSource();
+        m.streamed = true;
+        m.ms = ms;
+        m.sbs = [];
+        ms.addEventListener("sourceopen", () => done(!m.released), { once: true });
+        const url = URL.createObjectURL(ms);
+        m.urls.push(url);
+        m.src = url;
+        m.cors = false;
+        m.v.removeAttribute("crossorigin");
+        m.v.src = url;
+    }
+
+    mseAdd(handle, mime) {
+        const m = this.media.get(handle);
+        if (!m || !m.ms || m.ms.readyState !== "open") return -1;
+        try {
+            const sb = m.ms.addSourceBuffer(mime);
+            m.sbs.push(sb);
+            return m.sbs.length - 1;
+        } catch (e) {
+            this.glue.log(1, `kompoz: the browser takes no ${mime}: ${(e && e.message) || e}`);
+            return -1;
+        }
+    }
+
+    mseChange(handle, index, mime) {
+        const m = this.media.get(handle);
+        const sb = m && m.sbs && m.sbs[index];
+        if (sb && typeof sb.changeType === "function") {
+            try {
+                sb.changeType(mime);
+            } catch {}
+        }
+    }
+
+    // An update of a buffer (append, remove), its job done with one byte: 0 done, 1 full (quota), 2 failed.
+    mseUpdate(id, handle, index, start) {
+        const m = this.media.get(handle);
+        const sb = m && m.sbs && m.sbs[index];
+        const done = (code) => {
+            this.mediaJobs.set(id, new Uint8Array([code]));
+            this.record("media", id, "done");
+        };
+        if (!sb || m.released) return done(2);
+        let over = false;
+        const finish = (code) => {
+            if (over) return;
+            over = true;
+            sb.removeEventListener("updateend", ok);
+            sb.removeEventListener("error", bad);
+            done(code);
+        };
+        const ok = () => finish(0);
+        const bad = () => finish(2);
+        sb.addEventListener("updateend", ok);
+        sb.addEventListener("error", bad);
+        try {
+            start(sb);
+        } catch (e) {
+            finish(e && e.name === "QuotaExceededError" ? 1 : 2);
+        }
+    }
+
+    mseBuffered(handle, index) {
+        const m = this.media.get(handle);
+        const sb = m && m.sbs && m.sbs[index];
+        if (!sb) return this.glue.hold("");
+        const out = [];
+        try {
+            const b = sb.buffered;
+            for (let i = 0; i < b.length; i++) out.push(`${b.start(i) * 1000} ${b.end(i) * 1000}`);
+        } catch {}
+        return this.glue.hold(out.join(";"));
+    }
+
+    mseDuration(handle, ms) {
+        const m = this.media.get(handle);
+        if (!m || !m.ms || m.ms.readyState !== "open" || m.sbs.some((b) => b.updating)) return;
+        try {
+            m.ms.duration = ms < 0 ? Infinity : ms / 1000;
+        } catch {}
+    }
+
+    mseLive(handle, start, end) {
+        const m = this.media.get(handle);
+        if (!m || !m.ms || m.ms.readyState !== "open" || typeof m.ms.setLiveSeekableRange !== "function") return;
+        try {
+            m.ms.setLiveSeekableRange(start / 1000, end / 1000);
+        } catch {}
+    }
+
+    mseEnd(handle) {
+        const m = this.media.get(handle);
+        if (!m || !m.ms || m.ms.readyState !== "open" || m.sbs.some((b) => b.updating)) return;
+        try {
+            m.ms.endOfStream();
+        } catch {}
+    }
+
+    // A stream's manifest or segment: the network's (its headers, a byte range), or a stored download's (Cache
+    // Storage, its key). Its job: status, ms taken, the URL answered and the body (null: nothing answered).
+    streamFetch(id, url, headers, from, to, cached) {
+        const started = performance.now();
+        const done = (status, answered, body) => {
+            if (status === null) {
+                this.mediaJobs.set(id, null);
+            } else {
+                const u = new TextEncoder().encode(answered);
+                const out = new Uint8Array(8 + u.length + body.length);
+                const view = new DataView(out.buffer);
+                view.setUint16(0, status, true);
+                view.setUint32(2, Math.round(performance.now() - started), true);
+                view.setUint16(6, u.length, true);
+                out.set(u, 8);
+                out.set(body, 8 + u.length);
+                this.mediaJobs.set(id, out);
+            }
+            this.record("media", id, "done");
+        };
+        const range = (b) => (from >= 0 ? b.subarray(from, to >= 0 ? to + 1 : b.length) : b);
+        if (cached) {
+            caches
+                .open("kompoz-media-downloads")
+                .then((c) => c.match(url))
+                .then(async (r) => (r ? done(from >= 0 ? 206 : 200, url, range(new Uint8Array(await r.arrayBuffer()))) : done(404, url, new Uint8Array(0))))
+                .catch(() => done(null));
+            return;
+        }
+        const h = {};
+        for (const line of headers.split("\n")) {
+            const tab = line.indexOf("\t");
+            if (tab > 0) h[line.substring(0, tab)] = line.substring(tab + 1);
+        }
+        if (from >= 0) h.Range = `bytes=${from}-${to >= 0 ? to : ""}`;
+        fetch(url, { headers: h, cache: "no-store" })
+            .then(async (r) => done(r.status, r.url || url, new Uint8Array(await r.arrayBuffer())))
+            .catch(() => done(null));
+    }
+
+    // A stored download's file played from Cache Storage.
+    mediaCached(handle, key, mime) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        caches
+            .open("kompoz-media-downloads")
+            .then((c) => c.match(key))
+            .then((r) => (r ? r.blob() : null))
+            .then((b) => {
+                if (m.released) return;
+                if (!b) return this.record("media", handle, "error", 100 + 404, 1, "");
+                const url = URL.createObjectURL(b.type ? b : new Blob([b], { type: mime }));
+                m.urls.push(url);
+                this.mediaAttach(m, url);
+            })
+            .catch(() => this.record("media", handle, "error", 0, 0, ""));
+    }
+
+    storeJob(id, promise) {
+        promise
+            .then((ok) => this.mediaJobs.set(id, new Uint8Array([ok ? 1 : 0])))
+            .catch(() => this.mediaJobs.set(id, new Uint8Array([0])))
+            .then(() => this.record("media", id, "done"));
+    }
+
     mediaFrame(handle) {
         const m = this.media.get(handle);
         if (!m || m.audioOnly) return 0;
@@ -2630,6 +2809,41 @@ class WebPlatform {
                         this.mediaJobs.set(id, b ? new Uint8Array(b) : null);
                         this.record("media", id, "done");
                     });
+            },
+            web_mse_supported: (p, l) =>
+                typeof MediaSource !== "undefined" && MediaSource.isTypeSupported(s(p, l)) ? 1 : 0,
+            web_mse_open: (id, h) => this.mseOpen(id, h),
+            web_mse_add: (h, p, l) => this.mseAdd(h, s(p, l)),
+            web_mse_change: (h, b, p, l) => this.mseChange(h, b, s(p, l)),
+            web_mse_append: (id, h, b, dp, dl) => {
+                const bytes = glue.view(dp, dl).slice();
+                this.mseUpdate(id, h, b, (sb) => sb.appendBuffer(bytes));
+            },
+            web_mse_remove: (id, h, b, start, end) =>
+                this.mseUpdate(id, h, b, (sb) => sb.remove(start / 1000, end < 0 ? Infinity : end / 1000)),
+            web_mse_buffered: (h, b) => this.mseBuffered(h, b),
+            web_mse_duration: (h, ms) => this.mseDuration(h, ms),
+            web_mse_live: (h, a, b) => this.mseLive(h, a, b),
+            web_mse_end: (h) => this.mseEnd(h),
+            web_stream_fetch: (id, up, ul, hp, hl, from, to, cached) =>
+                this.streamFetch(id, s(up, ul), s(hp, hl), from, to, !!cached),
+            web_media_cached: (h, kp, kl, mp, ml) => this.mediaCached(h, s(kp, kl), s(mp, ml)),
+            web_store_put: (id, kp, kl, dp, dl) => {
+                const key = s(kp, kl);
+                const bytes = glue.view(dp, dl).slice();
+                this.storeJob(id, caches.open("kompoz-media-downloads").then((c) => c.put(key, new Response(bytes))).then(() => true));
+            },
+            web_store_has: (id, kp, kl) => {
+                const key = s(kp, kl);
+                this.storeJob(id, caches.open("kompoz-media-downloads").then((c) => c.match(key)).then((r) => !!r));
+            },
+            web_store_delete: (id, pp, pl) => {
+                const prefix = s(pp, pl);
+                this.storeJob(
+                    id,
+                    caches.open("kompoz-media-downloads").then((c) =>
+                        c.keys().then((keys) => Promise.all(keys.filter((k) => k.url.startsWith(prefix)).map((k) => c.delete(k))))).then(() => true),
+                );
             },
             web_media_job_take: (id) => {
                 const bytes = this.mediaJobs.get(id);

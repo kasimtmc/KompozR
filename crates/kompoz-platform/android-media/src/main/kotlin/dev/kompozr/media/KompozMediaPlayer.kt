@@ -39,6 +39,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.metadata.emsg.EventMessage
@@ -72,6 +73,13 @@ internal class KompozMediaPlayer private constructor(
     private val audio = context.getSystemService(AudioManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private var focus: AudioFocusRequest? = null
+    private val appContext: Context = context.applicationContext
+
+    /** The session's HTTP (and file, content, asset) reads, with its headers. */
+    private val upstream: DataSource.Factory
+
+    /** What the session reads a media through that isn't stored: [upstream], through the disk cache when it is on. */
+    private val source: DataSource.Factory
 
     private var released = false
     private var ready = false
@@ -91,11 +99,11 @@ internal class KompozMediaPlayer private constructor(
     init {
         val manageFocus = interruption == INTERRUPTION_DO_NOT_MIX
         // Every HTTP request of the session (the media and what it refers to) carries the headers.
-        val upstream: DataSource.Factory = DefaultDataSource.Factory(
+        upstream = DefaultDataSource.Factory(
             context,
             DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(headers),
         )
-        val source = if (cacheBytes > 0) {
+        source = if (cacheBytes > 0) {
             CacheDataSource.Factory()
                 .setCache(cache(context, cacheBytes))
                 .setUpstreamDataSourceFactory(upstream)
@@ -120,7 +128,6 @@ internal class KompozMediaPlayer private constructor(
                     .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, START_BUFFER_MS, REBUFFER_MS)
                     .build(),
             )
-            .setMediaSourceFactory(DefaultMediaSourceFactory(source).setLoadErrorHandlingPolicy(NoRetryOnRefusal))
             .build()
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             // The stream's default audio plays, as on every platform: not the one in the device's languages.
@@ -152,10 +159,32 @@ internal class KompozMediaPlayer private constructor(
         p.repeatMode = Player.REPEAT_MODE_OFF
         p.addListener(Events())
         frames?.surface?.let(p::setVideoSurface)
-        p.setMediaItem(item(uri))
-        p.playWhenReady = false
-        p.prepare()
         player = p
+        val missing = KompozStreamingModules.missing(uri)
+        if (missing == null) {
+            p.setMediaSource(mediaSource(uri))
+            p.playWhenReady = false
+            p.prepare()
+        } else {
+            // (after open returns: the native session exists when its error comes)
+            main.post { if (!released) nativeError(session, ERROR_MANIFEST_UNSUPPORTED, missing.toByteArray()) }
+        }
+    }
+
+    /**
+     * [uri]'s media source: read from its stored copy when it is downloaded whole (KompozMediaDownloads' cache,
+     * network or not), else through the session's own reads; its format's (progressive, HLS, DASH, Smooth Streaming)
+     * as DefaultMediaSourceFactory finds it. One source an item, so that a queued item is read from where it is too.
+     */
+    private fun mediaSource(uri: String): MediaSource {
+        val stored = if (uri.startsWith("http://") || uri.startsWith("https://")) {
+            KompozMediaDownloads.storedSource(appContext, uri, upstream)
+        } else {
+            null
+        }
+        return DefaultMediaSourceFactory(stored ?: source)
+            .setLoadErrorHandlingPolicy(NoRetryOnRefusal)
+            .createMediaSource(item(uri))
     }
 
     private inner class Events : Player.Listener {
@@ -435,7 +464,9 @@ internal class KompozMediaPlayer private constructor(
     fun queueNext(uri: ByteArray) {
         if (released) return
         clearNext()
-        player.addMediaItem(item(String(uri)))
+        val next = String(uri)
+        // (a format the app has no module for isn't queued: the common code opens it after this one, and says why)
+        if (KompozStreamingModules.missing(next) == null) player.addMediaSource(mediaSource(next))
     }
 
     fun clearNext() {
@@ -552,11 +583,17 @@ internal class KompozMediaPlayer private constructor(
         private const val FRAME_RATE_SCALE = 1000f
         private val HTTP_CLIENT_ERRORS = 400..499
 
+        /** PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED: the source's error (a format the app can't play). */
+        private const val ERROR_MANIFEST_UNSUPPORTED = 3004
+
         /** The application's context (the activity's, given as it is created): the players' and thumbnails'. */
         @Volatile private var context: Context? = null
 
         private var cache: SimpleCache? = null
         private var cacheBytes = 0L
+
+        /** The application's context, once attached (the downloads' too). */
+        internal fun appContext(): Context? = context
 
         /** The context the players are made with (the native side gives the activity as the app is created). */
         @JvmStatic

@@ -65,6 +65,8 @@ mod files;
 #[cfg(target_os = "android")]
 pub mod jni;
 #[cfg(target_os = "android")]
+mod media_downloads;
+#[cfg(target_os = "android")]
 mod media_player;
 #[cfg(target_os = "android")]
 pub mod media_session;

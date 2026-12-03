@@ -28,12 +28,13 @@ jobs:
       # are tested on (KOMPOZ_DBUS_REQUIRED); libcurl (curl's), the images' HTTP client, tested against a server on
       # 127.0.0.1 (KOMPOZ_CURL_REQUIRED); GStreamer, the media player's engine, with gst-launch-1.0 (its test makes
       # its fixtures with it: VP8, Vorbis, subtitles in Matroska) and the fake audio sink it plays into
-      # (KOMPOZ_GSTREAMER_REQUIRED).
+      # (KOMPOZ_GSTREAMER_REQUIRED); gst-libav for the adaptive stream fixtures' H.264 (tests/media/streams/).
       - name: xkbcommon and its data, dbus-daemon, libcurl, GStreamer
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon0 libxkbcommon-x11-0 xkb-data libx11-data dbus \
-            curl gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
+            curl gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+            gstreamer1.0-libav
       - run: cargo fmt --all --check
       # The API index (the macros' api-index.txt, the Kotlin syntax's index/generated.rs) as the sources say.
       - run: cargo xtask kotlin-index --check
@@ -751,7 +752,9 @@ jobs:
         run: cargo test -p kompoz-platform --test chrome_windows
       # (stage 17) The media player on Media Foundation for real, the bundled fixtures (tests/media/): playback, exact
       # and key-frame seeks, a turned picture, tracks and the Matroska clip's subtitle cues, the end, loops, speed, a
-      # playlist, errors in their kinds, HTTP headers through the loopback proxy, thumbnails, release. Required here.
+      # playlist, errors in their kinds, HTTP headers through the loopback proxy, thumbnails, release; (stage 17 V6a)
+      # HLS, DASH and Smooth Streaming of tests/media/streams/ (played, their variants, a live window, DASH events,
+      # downloads stored and played offline). Required here.
       - name: The media player on Media Foundation
         if: success() || failure()
         env:
@@ -908,7 +911,9 @@ jobs:
         run: cargo test -p kompoz-platform --lib macos
       # (stage 17) The media player on AVFoundation for real, the bundled fixtures (tests/media/): playback, exact and
       # key-frame seeks, a turned picture, tracks and subtitle cues, the end, loops, speed, a playlist going on
-      # gaplessly in the queue player, errors in their kinds, HTTP headers, thumbnails, release.
+      # gaplessly in the queue player, errors in their kinds, HTTP headers, thumbnails, release; (stage 17 V6a) HLS
+      # natively, DASH and Smooth Streaming through the bridge (played, variants, subtitles, a live window, DASH
+      # events, downloads stored and played offline).
       - name: The media player on AVFoundation
         if: success() || failure()
         env:
@@ -1038,6 +1043,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
+      # (stage 17 V6a) FFmpeg's libraries: Firefox on Linux decodes H.264 and AAC (the adaptive stream fixtures'
+      # codecs) through the system's libavcodec, as a user's Firefox does with it installed.
+      - name: FFmpeg's libraries (Firefox's H.264)
+        if: matrix.browser == 'firefox'
+        run: sudo apt-get install -y --no-install-recommends ffmpeg
       - name: The GPU tests in ${{ matrix.browser }}
         run: cargo xtask web-gpu-test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       - name: The apps in ${{ matrix.browser }}

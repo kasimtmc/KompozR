@@ -304,6 +304,12 @@ pub fn MediaCheck() {
             Ok(()) => super::session::steps(p.playback()).await,
             failed => failed,
         };
+        // (stage 17 V6a: then adaptive streams, their variants and downloads, by KompozR's own player over Media
+        // Source Extensions, from the xtask's stream server)
+        let result = match result {
+            Ok(()) => super::streams::steps(&p.playback()).await,
+            failed => failed,
+        };
         match result {
             Ok(()) => say("passed"),
             Err(why) => say(&format!("FAILED: {why}")),

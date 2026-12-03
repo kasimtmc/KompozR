@@ -21,10 +21,12 @@ use kompoz::media_engine::{
 use kompoz::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+// (the runtime's clock: std's has none on the web, where the stream steps run too)
+use kompoz::runtime::clock::Instant;
+use std::time::Duration;
 
 /// An option of the check: its variable's value, else its file's (relative: the app's files on Android), if any.
-fn option(variable: &str, file: &str, content: bool) -> Option<String> {
+pub(super) fn option(variable: &str, file: &str, content: bool) -> Option<String> {
     if let Some(v) = kompoz::runtime::environment::var(variable).filter(|v| !v.is_empty()) {
         return Some(v);
     }
@@ -40,7 +42,7 @@ fn option(variable: &str, file: &str, content: bool) -> Option<String> {
 }
 
 /// Until `done`, at most `ms` milliseconds; whether it was done.
-async fn until(ms: u64, done: impl Fn() -> bool) -> bool {
+pub(super) async fn until(ms: u64, done: impl Fn() -> bool) -> bool {
     let start = Instant::now();
     loop {
         if done() {
@@ -78,7 +80,7 @@ pub fn MediaCheck() {
 }
 
 /// Opens `uri` paused (with `headers`), until it is ready or failed.
-async fn open(p: &MediaPlaybackState, uri: &str, headers: Vec<(String, String)>) -> Result<(), String> {
+pub(super) async fn open(p: &MediaPlaybackState, uri: &str, headers: Vec<(String, String)>) -> Result<(), String> {
     p.clear_error();
     kompoz::named_args!(p.open_uri_with_headers(uri, headers, initializeplayer_state = InitialPlayerState::PAUSE));
     until(10_000, || p.error().is_some() || (p.has_media() && !p.is_loading())).await;
@@ -90,7 +92,7 @@ async fn open(p: &MediaPlaybackState, uri: &str, headers: Vec<(String, String)>)
 }
 
 /// Seeks to `ms`, paused, and waits for the seek to finish (the position settled).
-async fn seek(p: &MediaPlaybackState, ms: i64) {
+pub(super) async fn seek(p: &MediaPlaybackState, ms: i64) {
     p.seek_to_millis(ms);
     delay_ms(300).await;
     until(3_000, || !p.is_loading()).await;
@@ -258,6 +260,9 @@ async fn steps(p: &MediaPlaybackState) -> Result<(), String> {
     } else {
         say("no server: HTTP headers not checked");
     }
+
+    // (stage 17 V6a) Adaptive streams, their variants and offline downloads, from the xtask's stream server.
+    super::streams::steps(p).await?;
 
     // The audio effects and the silences, on a tone-and-silence WAV written here: the level flat, louder, a band cut;
     // the silence skipped.

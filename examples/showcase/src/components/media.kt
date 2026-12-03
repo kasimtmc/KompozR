@@ -6,7 +6,9 @@
 // the user's own; the audio effects (the loudness, a five-band equalizer, silences skipped, the output level).
 // The player shows in the system's media controls (Nucleus's media-session: MPRIS on Linux, the media
 // flyout on Windows, Now Playing on macOS, the media notification on Android, the browser's media hub), whose
-// buttons drive it. Then Nucleus's AudioPlayer: a bundled tune (`audioExtension`), looped, its volume and rate,
+// buttons drive it. Adaptive streams (an HLS and a DASH test stream of the network's), their variants as video tracks,
+// and the item playing downloaded for offline playback (Nucleus's media-hls, -dash and MediaDownloads), where the
+// platform has an engine. Then Nucleus's AudioPlayer: a bundled tune (`audioExtension`), looped, its volume and rate,
 // shown in the media controls too, with a library of the bundled media the system's media browsers play from.
 
 // The equalizer's bands, in Hz.
@@ -83,6 +85,59 @@ fun PlayerControls(playerState: VideoPlayerState) {
         }
         IconButton(onClick = { playerState.toggleFullscreen() }) {
             Icon(if (playerState.isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, contentDescription = "Tam ekran")
+        }
+    }
+}
+
+// Two public test streams (Big Buck Bunny, from the network): HLS and MPEG-DASH.
+val streamItems = listOf(
+    MediaItem("https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8", title = "HLS: Big Buck Bunny"),
+    MediaItem("https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd", title = "DASH: Big Buck Bunny"),
+)
+
+// The streams opened, their variants chosen (a chosen one caps the adaptation; "Otomatik": the engine's choice), and
+// the item playing downloaded (MediaDownloads: its progress, paused, resumed, removed; once stored it plays offline).
+@Kompozable
+fun StreamControls(playerState: VideoPlayerState) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Akış:", modifier = Modifier.align(Alignment.CenterVertically))
+        streamItems.forEach { stream ->
+            val title = stream.title ?: stream.uri
+            AssistChip(onClick = { playerState.setPlaylist(listOf(stream), initializeplayerState = InitialPlayerState.PLAY) },
+                       label = { Text(title) })
+        }
+    }
+    val variants = playerState.tracks.filter { it.type == TrackType.VIDEO }
+    if (variants.size > 1) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Görüntü:", modifier = Modifier.align(Alignment.CenterVertically))
+            AssistChip(onClick = { playerState.clearTrackSelection(TrackType.VIDEO) }, label = { Text("Otomatik") })
+            variants.forEach { track ->
+                val height = track.height
+                FilterChip(selected = track.selected, onClick = { playerState.selectTrack(track) },
+                           label = { Text("${height}p") })
+            }
+        }
+    }
+    val downloads = MediaDownloads.downloads.collectAsState()
+    val uri = playerState.playlist.getOrNull(playerState.currentIndex)?.uri ?: ""
+    if (uri.startsWith("http")) {
+        val download = downloads.value.find { it.uri == uri }
+        val state = download?.state
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state == null || state == DownloadState.FAILED) {
+                OutlinedButton(onClick = { MediaDownloads.download(uri) }) { Text("İndir") }
+            } else if (state == DownloadState.PAUSED) {
+                OutlinedButton(onClick = { MediaDownloads.resume(uri) }) { Text("Sürdür") }
+            } else if (state != DownloadState.COMPLETED) {
+                OutlinedButton(onClick = { MediaDownloads.pause(uri) }) { Text("Duraklat") }
+            }
+            if (download != null) {
+                OutlinedButton(onClick = { MediaDownloads.remove(uri) }) { Text("Sil") }
+                val kb = download.bytesDownloaded / 1024
+                Text(if (state == DownloadState.COMPLETED) "Cihazda (${kb} KB)" else "${download.state}: ${kb} KB",
+                     style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
@@ -165,6 +220,10 @@ fun VideoPlayerSection() {
                            onClick = { playerState.clearTrackSelection(TrackType.TEXT); playerState.selectSubtitleTrack(track) },
                            label = { Text(name) })
             }
+        }
+        // (where there is an engine: headless has none)
+        if (hasPlaybackEngine()) {
+            StreamControls(playerState)
         }
         OutlinedButton(onClick = { openVideo.launch() }) { Text("Video aç…") }
         val error = playerState.error

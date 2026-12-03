@@ -53,6 +53,10 @@ dependencies {
     implementation(project(":kompoz"))
     // (the video and audio players' engine; an app that plays no media can drop it and its settings line)
     implementation(project(":kompoz-media"))
+    // (HLS, MPEG-DASH and Smooth Streaming: each format's Media3 module; an app drops those it doesn't play)
+    implementation(project(":kompoz-media-hls"))
+    implementation(project(":kompoz-media-dash"))
+    implementation(project(":kompoz-media-smoothstreaming"))
 }
 
 /**

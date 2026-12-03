@@ -66,6 +66,9 @@ pub mod windows;
 #[cfg(feature = "platform")]
 #[allow(dead_code)] // (each platform uses its part)
 mod webview_overlay;
+// (stage 17 V6a) Adaptive streams' formats registered, the desktop's downloads.
+#[cfg(feature = "platform")]
+pub mod media_streams;
 // (stage 17) The media engine of the platforms whose own isn't there yet (V2–V4 of stage 17 bring them).
 #[cfg(feature = "platform")]
 mod media_pending;

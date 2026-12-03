@@ -99,6 +99,10 @@ const API_CRATES: &[&str] = &[
     "kompoz-media-control",
     "kompoz-media-session",
     "kompoz-audio-player",
+    // (stage 17 V6a: Nucleus's media-hls, media-dash and media-smoothstreaming: the streaming formats)
+    "kompoz-media-hls",
+    "kompoz-media-dash",
+    "kompoz-media-smoothstreaming",
     "kompoz-test",
 ];
 
