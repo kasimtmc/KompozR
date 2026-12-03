@@ -1,9 +1,0 @@
-dev.kompozr.media.kompoz-media-pngs-0 /mnt/Data/Projects/KompozR/.claude/worktrees/agent-a9e75dd86e8a711af/crates/kompoz-platform/android-media/build/generated/res/pngs/debug
-dev.kompozr.media.kompoz-media-updated_navigation_xml-1 /mnt/Data/Projects/KompozR/.claude/worktrees/agent-a9e75dd86e8a711af/crates/kompoz-platform/android-media/build/generated/updated_navigation_xml/debug
-dev.kompozr.media.kompoz-media-mergeDebugResources-2 /mnt/Data/Projects/KompozR/.claude/worktrees/agent-a9e75dd86e8a711af/crates/kompoz-platform/android-media/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
-dev.kompozr.media.kompoz-media-mergeDebugResources-3 /mnt/Data/Projects/KompozR/.claude/worktrees/agent-a9e75dd86e8a711af/crates/kompoz-platform/android-media/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
-dev.kompozr.media.kompoz-media-debug-4 /mnt/Data/Projects/KompozR/.claude/worktrees/agent-a9e75dd86e8a711af/crates/kompoz-platform/android-media/build/intermediates/merged_res/debug/mergeDebugResources
-dev.kompozr.media.kompoz-media-debug-5 /mnt/Data/Projects/KompozR/.claude/worktrees/agent-a9e75dd86e8a711af/crates/kompoz-platform/android-media/build/intermediates/packaged_res/debug/packageDebugResources
-dev.kompozr.media.kompoz-media-debug-6 /mnt/Data/Projects/KompozR/.claude/worktrees/agent-a9e75dd86e8a711af/crates/kompoz-platform/android-media/src/debug/res
-dev.kompozr.media.kompoz-media-main-7 /mnt/Data/Projects/KompozR/.claude/worktrees/agent-a9e75dd86e8a711af/crates/kompoz-platform/android-media/src/main/res
-gradleHome-0 /home/kasim/.gradle
