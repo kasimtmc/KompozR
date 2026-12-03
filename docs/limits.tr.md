@@ -175,12 +175,16 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   AVPlayerItemVideoOutput'un piksel tamponları RGBA'ya çevrilir), GPU'ya doğrudan alınmaz.
 - Windows: ortam motoru bir seferde tek kaynak oynatır, bu yüzden bir çalma listesinin sonraki öğesi sonda yerine
   geçer (önceden açılır ama boşluksuz değildir; macOS'un kuyruk oynatıcısı boşluksuz sürer); başka bir hızda perde
-  motorundur (`preservesPitch` görmezden gelinir); ortamın kendi altyazıları Media Foundation kaynaklarının
-  sunduklarıdır (Matroska'nın SubRip'i ve SSA'sı, Windows'un okuduğu yerde MP4'ün zamanlı metni), bir altyazı izi
-  seçilince okunur; HTTP başlıkları uygulamanın yerel bir vekilinden geçer (Media Foundation bir uygulamanınkileri
-  göndermez); zamanlı üst veri bildirilmez (motor vermez). macOS: başlıklar AVFoundation'ın kendi istekleriyle gider
+  motorundur (`preservesPitch` görmezden gelinir); ortamın kendi altyazılarını KompozR kabın içinden okur (Media
+  Foundation'ın kaynakları hiçbirini listelemez): Matroska'nın SubRip'i, SSA'sı ve WebVTT'si, MP4'ün zamanlı metni ve
+  WebVTT'si; ipuçları bir altyazı izi seçilince okunur (bir HTTP kaynağı aralıklarla yeniden okunur); HTTP başlıkları
+  uygulamanın yerel bir vekilinden geçer (Media Foundation bir uygulamanınkileri göndermez); zamanlı üst veri
+  bildirilmez (motor vermez). macOS: başlıklar AVFoundation'ın kendi istekleriyle gider
   (`AVURLAssetHTTPHeaderFieldsKey`); bir HLS akışının video izleri onun türleridir (biri seçilince uyarlama onun
-  boyutu ve bit hızıyla sınırlanır, AVPlayer'ın izin verdiği gibi). İkisi de sessizliği atlamaz.
+  boyutu ve bit hızıyla sınırlanır, AVPlayer'ın izin verdiği gibi); AVFoundation oynatıcılarının durumlarını ana iş
+  parçacığında değiştirir, bu yüzden kendi programı olan biri (AppKit döngüsü ya da başsız döngüsü bunu çalıştıran bir
+  KompozR uygulaması değil) ana çalışma döngüsünü çalıştırır (`kompoz_platform::macos::run_main_loop`). İkisi de
+  sessizliği atlamaz.
 - Windows'un motoru CI'ın Windows makinesinde sınanır (wine'ın Media Foundation'ı eksiktir: CI işine bakın);
   macOS'unki yalnızca CI'ın macOS makinesinde.
 - Web'in motoru her oturum için bir HTML `<video>`'dur: tarayıcının çözdüğünü oynatır (Chrome ve Firefox: VP8, VP9,
