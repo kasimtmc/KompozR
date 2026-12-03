@@ -13,7 +13,7 @@ use super::sys;
 use crate::accessibility::{Snapshot, Window as A11yWindow};
 use crate::app::{Event, Metrics, Platform, WindowSpec};
 use crate::system::preferred_language;
-use kompoz_gpu::device::{Backend, Surface, WebGpuSurface};
+use kompoz_gpu::device::{Backend, SharedSize, Surface, WebGpuSurface};
 use kompoz_graphics::Rect;
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
@@ -37,7 +37,7 @@ pub(super) struct Shared {
     /// The canvas's size as the app set it (none: the page's).
     fixed: Cell<Option<(f64, f64)>>,
     /// The drawable's size in pixels (the device reads it).
-    drawable: Rc<Cell<(i32, i32)>>,
+    drawable: SharedSize,
     /// px per CSS pixel, as `KOMPOZ_SCALE` says (none: the device pixel ratio).
     scale_override: Option<f64>,
     /// The window drawn into the canvas (the app's main one, or its first `Window`).
@@ -91,7 +91,7 @@ impl Shared {
             gpu,
             page: RefCell::new(PageState::default()),
             fixed: Cell::new(None),
-            drawable: Rc::new(Cell::new((1, 1))),
+            drawable: SharedSize::new((1, 1)),
             scale_override,
             owner: Cell::new(None),
             text_area: RefCell::new(TextArea::default()),

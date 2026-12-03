@@ -20,11 +20,12 @@ mod platform;
 pub mod preview;
 mod profile;
 pub mod regions;
+mod render_thread;
 mod script;
 mod title_bar;
 mod windows;
 
-pub use app_core::{AppCore, DeviceFactory, Next, lifecycle_state_of, paint_image};
+pub use app_core::{AppCore, DeviceFactory, Next, RenderDeviceFactory, lifecycle_state_of, paint_image};
 pub use entry::{application, single_window_application};
 pub use event::{Event, MouseButton};
 pub use kompoz_gpu::device::GpuPriority;

@@ -53,7 +53,7 @@ use crate::app::{
 };
 use crate::linux::transfer::{Payload, X11_TEXT_TYPES};
 use crate::system::{log, preferred_language};
-use kompoz_gpu::device::{Backend, Surface};
+use kompoz_gpu::device::{Backend, SharedSize, Surface};
 use kompoz_graphics::{IntOffset, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::{ClipDataReader, ClipEntry, ClipItem, ClipMetadata, is_plain_text_type};
@@ -740,7 +740,7 @@ struct XWindowData {
     events: VecDeque<Event>,
     title: String,
     /// The window's size, its pixels (what the swapchain is made at).
-    size: Rc<Cell<(i32, i32)>>,
+    size: SharedSize,
     /// Where it is on the screen.
     position: (i32, i32),
     refresh_rate: f32,
@@ -762,7 +762,7 @@ impl XWindowData {
             x: Rc::new(Cell::new(NONE)),
             events: VecDeque::new(),
             title: "KompozR".into(),
-            size: Rc::new(Cell::new((1, 1))),
+            size: SharedSize::new((1, 1)),
             position: (0, 0),
             refresh_rate: 60.0,
             placement: WindowPlacement::Floating,

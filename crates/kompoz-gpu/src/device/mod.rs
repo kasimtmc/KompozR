@@ -551,8 +551,8 @@ pub struct Surface {
     /// asynchronously, before the app starts: a WebGPU device can't be made without it).
     #[cfg(target_family = "wasm")]
     pub webgpu: Option<WebGpuSurface>,
-    /// The drawable's size in pixels.
-    pub drawable_size: Option<Box<dyn Fn() -> (i32, i32)>>,
+    /// The drawable's size in pixels (asked on the thread the device draws on: the render thread's).
+    pub drawable_size: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
     /// A file where the pipelines' compiled shaders are kept between runs, read when the device is made and written
     /// when it has made more (Vulkan's pipeline cache); none to compile them every run.
     pub pipeline_cache: Option<PathBuf>,
@@ -568,8 +568,38 @@ pub struct Surface {
 #[cfg(target_vendor = "apple")]
 pub struct MetalSurface {
     /// The `CAMetalLayer *` (an Objective-C object); the platform keeps a reference to it for as long as the device
-    /// lives (its view's).
+    /// lives (its view's). Sent to the render thread, where the device is made (see `metal`'s `Send`).
     pub layer: std::ptr::NonNull<std::ffi::c_void>,
+}
+
+/// A size two threads share (the platform's window, the render thread's device): px, set by the one, read by the
+/// other — a window's drawable size, as `Surface::drawable_size` reads it.
+#[derive(Clone, Debug)]
+pub struct SharedSize(Arc<std::sync::atomic::AtomicU64>);
+
+impl SharedSize {
+    pub fn new(size: (i32, i32)) -> SharedSize {
+        SharedSize(Arc::new(std::sync::atomic::AtomicU64::new(SharedSize::pack(size))))
+    }
+
+    fn pack((w, h): (i32, i32)) -> u64 {
+        ((w as u32 as u64) << 32) | h as u32 as u64
+    }
+
+    pub fn get(&self) -> (i32, i32) {
+        let v = self.0.load(std::sync::atomic::Ordering::Acquire);
+        ((v >> 32) as u32 as i32, v as u32 as i32)
+    }
+
+    pub fn set(&self, size: (i32, i32)) {
+        self.0.store(SharedSize::pack(size), std::sync::atomic::Ordering::Release);
+    }
+}
+
+impl Default for SharedSize {
+    fn default() -> SharedSize {
+        SharedSize::new((0, 0))
+    }
 }
 
 /// What WebGPU needs from the page, as handles of the web platform's JavaScript glue (its table of the page's
@@ -806,8 +836,23 @@ pub fn create(backend: Backend, surface: Surface) -> Result<Box<dyn Device>, Str
     Err(format!("this build of KompozR has no {} backend", backend.name()))
 }
 
+// (A window's surface goes to the render thread, where its device is made.)
+const _: fn() = || {
+    fn send<T: Send>() {}
+    send::<Surface>();
+};
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_shared_size_is_what_was_set_last() {
+        let size = SharedSize::new((1, 1));
+        let other = size.clone();
+        std::thread::spawn(move || other.set((1920, -3))).join().unwrap();
+        assert_eq!(size.get(), (1920, -3));
+        assert_eq!(SharedSize::default().get(), (0, 0));
+    }
+
     use super::*;
 
     #[test]

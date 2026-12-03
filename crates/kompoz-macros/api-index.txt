@@ -616,7 +616,9 @@ kompoz-navigation3/navigation3 kompozable DialogSample - crates/kompoz-navigatio
 * kompozable DismissibleDrawerSheetWithDrawerState rddddddr crates/kompoz-material3/src/navigation_drawer.rs
 * kompozable DismissibleNavigationDrawer rdddr crates/kompoz-material3/src/navigation_drawer.rs
 kompoz-material3/navigation_drawer kompozable DismissibleNavigationDrawerSample - crates/kompoz-material3/tests/navigation_drawer.rs
+* super DisplayFrame - RecordedFrame
 * super DisplayList - GraphicsContext
+* super DisplayList - RecordedFrame
 * method DisplayModeToggle rrd crates/kompoz-material3/src/time_picker_dialog.rs TimePickerDialogDefaults
 * kompozable DisplayModeToggleButton rrrr crates/kompoz-material3/src/date_picker.rs
 * kompozable DisplaySeparator r crates/kompoz-material3/src/time_picker.rs

@@ -16,7 +16,7 @@ use crate::app::{
     TrayMenuItem, WindowSpec,
 };
 use crate::system::{log, preferred_language};
-use kompoz_gpu::device::{Backend, NATIVE_BACKEND, Surface};
+use kompoz_gpu::device::{Backend, NATIVE_BACKEND, SharedSize, Surface};
 use kompoz_graphics::Rect;
 use kompoz_runtime::clock::Instant;
 use kompoz_ui::KompozHost;
@@ -230,7 +230,7 @@ pub struct HeadlessPlatform {
     shared: Rc<HeadlessShared>,
     window: WindowId,
     /// The window's size: its pixels are its points.
-    size: Rc<Cell<(i32, i32)>>,
+    size: SharedSize,
 }
 
 impl HeadlessPlatform {
@@ -239,13 +239,13 @@ impl HeadlessPlatform {
         HeadlessPlatform {
             shared: Rc::new(HeadlessShared::default()),
             window: WindowId::MAIN,
-            size: Rc::new(Cell::new((1, 1))),
+            size: SharedSize::new((1, 1)),
         }
     }
 
     /// Window `window`'s, sharing this one's loop, clipboard and settings.
     pub fn for_window(&self, window: WindowId) -> HeadlessPlatform {
-        HeadlessPlatform { shared: self.shared.clone(), window, size: Rc::new(Cell::new((1, 1))) }
+        HeadlessPlatform { shared: self.shared.clone(), window, size: SharedSize::new((1, 1)) }
     }
 
     /// `name` set to `value` instead of the environment's (a test's `KOMPOZ_SCRIPT`), for all its windows.

@@ -33,8 +33,9 @@ pub(super) struct ImageTexture {
 }
 
 /// What was drawn into bitmaps while the renderer was busy drawing (a canvas over a bitmap gone in the middle of a
-/// frame's drawing: see [`RendererBitmaps`]), in order, the bitmaps held weakly.
-type Waiting = Rc<RefCell<Vec<(WeakImageBitmap, Picture)>>>;
+/// frame's drawing: see [`RendererBitmaps`]), in order, the bitmaps held weakly; each with the version taken for it
+/// where it was asked for (see `draw_into_bitmap_as`), if any.
+type Waiting = Rc<RefCell<Vec<(WeakImageBitmap, Picture, Option<u64>)>>>;
 
 /// The bitmaps' textures, by their ids, and those replaced this frame.
 #[derive(Debug, Default)]
@@ -47,7 +48,7 @@ pub(super) struct ImageState {
     waiting: Waiting,
     /// The bitmaps (by id) drawn into whose pixels are being read back (asynchronously: WebGPU's), with what was
     /// drawn into them since, to draw once they are back (into `waiting`).
-    reading: Rc<RefCell<HashMap<u64, Vec<Picture>>>>,
+    reading: Rc<RefCell<HashMap<u64, Vec<(Picture, Option<u64>)>>>>,
 }
 
 /// A float as a half float's bits, rounded to the nearest.
@@ -113,23 +114,35 @@ impl Renderer {
         if let Some(source) = image.external_source() {
             return self.external_texture(image, source, version);
         }
+        // Drawn into here after what its CPU copy holds, a draw of the app's handed to the render thread still to
+        // come (its version taken already: see `draw_into_bitmap_as`): this texture is the newest there is.
+        let cpu_version = image.cpu_copy().0;
+        if let Some(t) = self.images.textures.get(&image.id())
+            && t.kept
+            && t.version > cpu_version
+            && (t.mipmapped || !mipmapped)
+        {
+            return Some(t.texture.id());
+        }
         // (Read back here rather than through the bitmap, which would ask the renderer set for it: this one, busy.
         // One another renderer drew into — the app's, set for its bitmaps, as a window of its own draws it — through
         // the bitmap: that one isn't busy.)
         if !image.pixels_current() {
-            if self.images.textures.get(&image.id()).is_some_and(|t| t.version == version) {
+            if self.images.textures.get(&image.id()).is_some_and(|t| t.version > cpu_version) {
                 self.read_back_bitmap(image);
             } else {
                 image.pixels();
             }
         }
+        // (The CPU copy as it is now, and the version it holds: the texture is that version's.)
+        let (version, rgba, floats) = image.cpu_copy();
         let (w, h) = (image.width(), image.height());
         let f16 = image.config() == ImageBitmapConfig::F16;
         let usage = if mipmapped { TextureUsage::SAMPLED | TextureUsage::MIPMAPPED } else { TextureUsage::SAMPLED };
         let texture = self.device.create_texture(w, h, if f16 { Format::Rgba16f } else { Format::Rgba8 }, usage)?;
         let n = w as usize * h as usize * 4;
         if f16 {
-            let straight = image.floats();
+            let straight = floats;
             let mut halves = vec![0u8; n * 2];
             for (i, px) in straight.as_chunks::<4>().0.iter().take(n / 4).enumerate() {
                 for k in 0..4 {
@@ -139,7 +152,7 @@ impl Renderer {
             }
             self.device.upload(texture.id(), IRect::new(0, 0, w, h), &halves, w as usize * 8);
         } else {
-            let mut premultiplied = image.pixels()[..n].to_vec();
+            let mut premultiplied = rgba[..n].to_vec();
             for px in premultiplied.as_chunks_mut::<4>().0 {
                 let a = px[3] as u32;
                 for c in &mut px[..3] {
@@ -218,9 +231,9 @@ impl Renderer {
             if waiting.is_empty() {
                 return;
             }
-            for (bitmap, draws) in waiting {
+            for (bitmap, draws, version) in waiting {
                 if let Some(bitmap) = bitmap.upgrade() {
-                    self.draw_into_bitmap(&bitmap, &draws);
+                    self.draw_into_bitmap_as(&bitmap, &draws, version);
                 }
             }
         }
@@ -316,9 +329,16 @@ impl Renderer {
     /// device can wait for the GPU, else once it has them), kept as its config keeps it. [`flush`](Renderer::flush)
     /// submits the drawing.
     pub fn draw_into_bitmap(&mut self, bitmap: &ImageBitmap, draws: &Picture) {
+        self.draw_into_bitmap_as(bitmap, draws, None);
+    }
+
+    /// The same for a draw whose version was taken where it was asked for (`ImageBitmap::drawn_on_renderer`, as the
+    /// app's thread hands it to the render thread, so that its pixels read meanwhile are read back after it): this
+    /// draw's pixels are that version's, none taken here. None: a new one taken here, as `draw_into_bitmap`.
+    pub fn draw_into_bitmap_as(&mut self, bitmap: &ImageBitmap, draws: &Picture, version: Option<u64>) {
         // (Its pixels being read back still, a draw before this one's: this one drawn over them once they are.)
         if let Some(after) = self.images.reading.borrow_mut().get_mut(&bitmap.id()) {
-            after.push(draws.clone());
+            after.push((draws.clone(), version));
             return;
         }
         let (w, h) = (bitmap.width(), bitmap.height());
@@ -352,14 +372,9 @@ impl Renderer {
         self.end_target();
         self.scale = s0;
         if kept {
-            bitmap.drawn_on_renderer();
-            let entry = ImageTexture {
-                texture: fresh,
-                token: bitmap.downgrade(),
-                mipmapped: false,
-                version: bitmap.version(),
-                kept: true,
-            };
+            let version = version.unwrap_or_else(|| bitmap.drawn_on_renderer());
+            let entry =
+                ImageTexture { texture: fresh, token: bitmap.downgrade(), mipmapped: false, version, kept: true };
             if let Some(before) = self.images.textures.insert(bitmap.id(), entry) {
                 self.images.retired.push(before.texture);
             }
@@ -373,13 +388,14 @@ impl Renderer {
         self.images.reading.borrow_mut().insert(id, Vec::new());
         let (target, reading, waiting) = (bitmap.clone(), self.images.reading.clone(), self.images.waiting.clone());
         let done = move |pixels: Vec<u8>| {
-            if f16 {
-                target.store_floats(&halves_to_floats(&pixels), true);
-            } else {
-                target.store(&pixels, true);
+            match (version, f16) {
+                (Some(v), true) => target.store_floats_version(&halves_to_floats(&pixels), v),
+                (Some(v), false) => target.store_version(&pixels, v),
+                (None, true) => target.store_floats(&halves_to_floats(&pixels), true),
+                (None, false) => target.store(&pixels, true),
             }
             let after = reading.borrow_mut().remove(&id).unwrap_or_default();
-            waiting.borrow_mut().extend(after.into_iter().map(|draws| (target.downgrade(), draws)));
+            waiting.borrow_mut().extend(after.into_iter().map(|(draws, version)| (target.downgrade(), draws, version)));
         };
         self.device.read_pixels_async(fresh.id(), IRect::new(0, 0, w, h), Box::new(done));
         self.images.retired.push(fresh);
@@ -387,26 +403,24 @@ impl Renderer {
 
     /// The pixels of a bitmap only this renderer has, read back into it (flushing what is recorded); what waits to be
     /// drawn into bitmaps drawn first. At once where the device can wait for the GPU; on WebGPU once its buffer is
-    /// mapped (the bitmap's pixels read meanwhile are those it held before), unless it was drawn into since (a later
-    /// read has that).
+    /// mapped (the bitmap's pixels read meanwhile are those it held before). Its CPU copy then holds the version this
+    /// renderer drew (the bitmap's own, unless a draw of it is still on its way to a render thread, or it was drawn
+    /// into again meanwhile: a later read has that).
     pub fn read_back_bitmap(&mut self, bitmap: &ImageBitmap) {
         self.draw_waiting_bitmaps();
         let Some(t) = self.images.textures.get(&bitmap.id()) else { return };
-        let version = bitmap.version();
-        if t.version != version {
-            return;
+        let version = t.version;
+        if version <= bitmap.cpu_copy().0 {
+            return; // (its CPU copy holds as much)
         }
         let texture = t.texture.id();
         self.flush();
         let target = bitmap.clone();
         let done = move |pixels: Vec<u8>| {
-            if target.version() != version {
-                return;
-            }
             if texture.format() == Format::Rgba16f {
-                target.store_floats(&halves_to_floats(&pixels), false);
+                target.store_floats_version(&halves_to_floats(&pixels), version);
             } else {
-                target.store(&pixels, false);
+                target.store_version(&pixels, version);
             }
         };
         self.device.read_pixels_async(texture, IRect::new(0, 0, bitmap.width(), bitmap.height()), Box::new(done));
@@ -484,7 +498,7 @@ impl BitmapRenderer for RendererBitmaps {
             r.draw_into_bitmap(bitmap, draws);
         });
         if !drawn {
-            self.waiting.borrow_mut().push((bitmap.downgrade(), draws.clone()));
+            self.waiting.borrow_mut().push((bitmap.downgrade(), draws.clone(), None));
         }
     }
 
@@ -494,6 +508,21 @@ impl BitmapRenderer for RendererBitmaps {
 
     fn release(&self) {
         self.with_renderer(false, |r| r.release_bitmaps());
+    }
+}
+
+impl RendererBitmaps {
+    /// [`BitmapRenderer::draw`] for a draw whose version was taken where it was asked for (the app's thread, handing
+    /// it to the render thread: see [`Renderer::draw_into_bitmap_as`]).
+    pub fn draw_version(&self, bitmap: &ImageBitmap, draws: &Picture, version: u64) {
+        let drawn = self.with_renderer(true, |r| {
+            r.draw_waiting_bitmaps();
+            r.draw_into_bitmap_as(bitmap, draws, Some(version));
+        });
+        if !drawn {
+            // (Busy — not between the render thread's jobs —: drawn before what is drawn from it, with its version.)
+            self.waiting.borrow_mut().push((bitmap.downgrade(), draws.clone(), Some(version)));
+        }
     }
 }
 

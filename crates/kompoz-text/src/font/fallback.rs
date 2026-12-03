@@ -38,6 +38,7 @@ use crate::shape::{FontInstance, FontRun, FontRunRequest};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct ChoiceKey {
@@ -70,7 +71,7 @@ impl FontFallback {
         let settings = typeface.variation_settings.values(Some(request.density));
         let primary = FontInstance {
             font: typeface.font,
-            coords: primary_face.as_ref().map_or_else(|| Rc::from([]), |f| f.coords(&settings)),
+            coords: primary_face.as_ref().map_or_else(|| Arc::from([]), |f| f.coords(&settings)),
             size: request.size,
             synthesis: typeface.synthesis,
         };
@@ -148,7 +149,7 @@ impl FontFallback {
         match choice {
             Some(face) => {
                 let read = faces.get(face.font);
-                let coords = read.as_ref().map_or_else(|| Rc::from([]), |f| f.coords(&face.variations));
+                let coords = read.as_ref().map_or_else(|| Arc::from([]), |f| f.coords(&face.variations));
                 let synthesis = GlyphSynthesis {
                     embolden: typeface.weight.weight >= 600
                         && typeface.weight.weight as f32 - face.effective_weight() >= 200.0
@@ -169,7 +170,10 @@ impl FontFallback {
                     color: emoji,
                 };
                 let font = super::platform::platform_font(style);
-                (FontInstance { font, coords: Rc::from([]), size: request.size, synthesis: GlyphSynthesis::None }, None)
+                (
+                    FontInstance { font, coords: Arc::from([]), size: request.size, synthesis: GlyphSynthesis::None },
+                    None,
+                )
             }
             None => (primary.clone(), primary_face.cloned()),
         }

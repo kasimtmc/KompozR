@@ -42,7 +42,7 @@ use objc2_metal::{
     MTLBlitCommandEncoder, MTLCommandBuffer, MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice, MTLPixelFormat,
     MTLRenderCommandEncoder, MTLRenderPipelineState, MTLSamplerState,
 };
-use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer};
+use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer, CATransaction};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -61,7 +61,7 @@ pub struct MetalDevice {
     /// The layer presented to (none: drawing only into textures), and the drawable's size it was last given.
     layer: Option<Retained<CAMetalLayer>>,
     layer_size: (i32, i32),
-    drawable_size: Option<Box<dyn Fn() -> (i32, i32)>>,
+    drawable_size: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
     /// This frame's drawable, and its texture's id (a slot of `textures` for the frame).
     drawable: Option<Retained<ProtocolObject<dyn CAMetalDrawable>>>,
     window: Option<TextureId>,
@@ -126,12 +126,14 @@ impl MetalDevice {
                 // (MetalSurface); retained here as well.
                 let layer = unsafe { Retained::retain(surface.layer.as_ptr().cast::<CAMetalLayer>()) }
                     .expect("MetalSurface's layer isn't null");
-                layer.setDevice(Some(&device));
-                layer.setPixelFormat(MTLPixelFormat::BGRA8Unorm);
-                // (The renderer copies from it: blend modes read what is below.)
-                layer.setFramebufferOnly(false);
-                // A transparent window's: composited with its (premultiplied) alpha.
-                layer.setOpaque(!transparent);
+                in_transaction(|| {
+                    layer.setDevice(Some(&device));
+                    layer.setPixelFormat(MTLPixelFormat::BGRA8Unorm);
+                    // (The renderer copies from it: blend modes read what is below.)
+                    layer.setFramebufferOnly(false);
+                    // A transparent window's: composited with its (premultiplied) alpha.
+                    layer.setOpaque(!transparent);
+                });
                 layer
             });
             let errors = Arc::new(AtomicU32::new(0));
@@ -356,3 +358,18 @@ impl Device for MetalDevice {
         }
     }
 }
+
+/// The layer's properties changed in a transaction of this thread's own, committed at once: the device is on the
+/// render thread, which has no run loop to commit Core Animation's implicit one (changes left in it would show late,
+/// with a warning as the thread ends); its actions off (a drawable size doesn't animate).
+pub(super) fn in_transaction(change: impl FnOnce()) {
+    CATransaction::begin();
+    CATransaction::setDisableActions(true);
+    change();
+    CATransaction::commit();
+}
+
+// SAFETY: the layer is only a pointer handed on: the device made from it (on the render thread) uses it from there
+// alone — what a CAMetalLayer allows from any thread (its drawables taken and presented, its properties set inside a
+// transaction of that thread's: `in_transaction`) —, and the platform keeps it alive until that device is gone.
+unsafe impl Send for crate::device::MetalSurface {}

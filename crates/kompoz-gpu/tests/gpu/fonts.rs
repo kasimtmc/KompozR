@@ -181,8 +181,8 @@ pub fn text_at(text: &str, baseline: Offset, font: Font, scale: f32) -> TextDraw
             Size::new(pen, height),
             ink.unwrap_or(Rect::Zero),
             false,
-            Rc::new(style),
-            Rc::from(glyph_runs),
+            std::sync::Arc::new(style),
+            std::sync::Arc::from(glyph_runs),
         )
     })
 }

@@ -19,7 +19,8 @@
 
 use super::menu_bar::MenuBarFrame;
 use super::profile::{DrawCounts, FramePhases, FrameTimes, Profile};
-use super::regions::{ShownChanges, drawn_area, frame_changes};
+use super::regions::drawn_area;
+use super::render_thread::{FrameJob, FrameReport, GpuOptions, Mail, Mailbox, RenderThread, ThreadBitmaps, UiFrame};
 use super::script::{Command, Script, WindowEvent, parse_command};
 use super::title_bar::{WindowActions, WindowFrame};
 use super::windows::menu_item;
@@ -28,17 +29,15 @@ use crate::image_loader::{load_image_async, load_image_file, start_image_disk_ca
 use crate::system::{app_cache_directory, log, read_file};
 use kompoz_coroutines::CoroutineContext;
 use kompoz_gpu::Renderer;
-use kompoz_gpu::device::{self, Backend, ClearColor, Device, Format, IRect, Surface, Texture, TextureUsage};
-use kompoz_gpu::renderer::RendererBitmaps;
-use kompoz_graphics::{
-    Color, Density, Dp, DpSize, ImageBitmap, IntSize, LayoutDirection, Matrix, Offset, Rect, Size, encode_png,
-};
+use kompoz_gpu::device::{self, Backend, Device, IRect, Surface};
+use kompoz_graphics::{Density, Dp, DpSize, ImageBitmap, IntSize, LayoutDirection, Offset, Rect, Size};
 use kompoz_lifecycle::LifecycleState;
 use kompoz_runtime::clock::Instant;
 use kompoz_runtime::{Content, MutableState, RecompositionStats, kompozable_lambda, mutable_state_of};
 use kompoz_ui::clipboard::{ClipEntry, ClipMetadata};
 use kompoz_ui::draganddrop::DragAndDropTransferData;
-use kompoz_ui::graphics_context::{CornerRadii, GraphicsContext, ShadowLight};
+use kompoz_ui::draw::Picture;
+use kompoz_ui::graphics_context::{GraphicsContext, ShadowLight};
 use kompoz_ui::input::{Key, KeyEvent, KeyEventType, PointerButton, PointerButtons, PointerEventType, PointerType};
 use kompoz_ui::platform::{
     HapticFeedbackType, ImageRequestSize, ImeOptions, Insets, PlatformCallbacks, PointerIcon, TextEditState,
@@ -52,8 +51,10 @@ use kompoz_ui::window::{
 };
 use kompoz_ui::{DisplayList, KompozHost};
 use std::cell::{Cell, RefCell};
-use std::rc::{Rc, Weak};
+use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// What the platform's frame loop does after a frame (C++'s Next).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -77,14 +78,32 @@ const POPUP_OPENING_GRACE: u64 = 300_000_000;
 /// platform (or a test, wrapping it) gives its own.
 pub type DeviceFactory = Box<dyn Fn(Backend, Surface) -> Result<Box<dyn Device>, String>>;
 
-/// The renderer and what it draws into.
+/// The same, made on the render thread (where the window's device lives and draws): a device of the platform's or a
+/// test's own whose state can go there.
+pub type RenderDeviceFactory = Arc<dyn Fn(Backend, Surface) -> Result<Box<dyn Device>, String> + Send + Sync>;
+
+/// The window's GPU, as the core reaches it: its renderer, device and kept frame are on the render thread (see
+/// [`render_thread`](super::render_thread)), by the core's number.
+#[derive(Clone)]
+struct GpuLink {
+    thread: RenderThread,
+    id: u64,
+    mail: Arc<Mailbox>,
+}
+
+/// The window's GPU and what the core keeps of it.
 struct Gpu {
-    renderer: Rc<RefCell<Renderer>>,
-    bitmaps: Rc<RendererBitmaps>,
-    /// The kept frame.
-    frame: Option<Texture>,
+    link: GpuLink,
+    /// The kept frame's size the render thread has (none: it makes one at the next frame, all of which is drawn).
+    kept_size: Option<(i32, i32)>,
+    /// The drawable's size, as the platform says it now (asked as each frame is recorded: the render thread's
+    /// device presents that frame at that size).
+    drawable: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
     timed: bool,
 }
+
+/// Each core's number (its window's GPU's on the render thread).
+static NEXT_CORE: AtomicU64 = AtomicU64::new(1);
 
 thread_local! {
     /// On the web: a core's renderer draws the app's bitmaps (see `AppCore::draws_bitmaps`).
@@ -102,15 +121,8 @@ struct Flags {
     keep_check: bool,
     damage_show: bool,
     full_redraw: bool,
-}
-
-/// What a frame drew.
-#[derive(Clone, Copy, Debug, Default)]
-struct Drawn {
-    /// To present.
-    shown: bool,
-    /// Drawn again, of the screen.
-    area: f32,
+    /// `KOMPOZ_RENDER_SYNC`: every frame waited for (drawn on the render thread while the UI thread waits).
+    render_sync: bool,
 }
 
 /// Whether the app's lifecycle follows the app going to the background and back (phones) rather than its window.
@@ -168,12 +180,16 @@ pub struct AppCore<P: Platform> {
     kind: Kind,
     host: Option<KompozHost>,
     gpu: Option<Gpu>,
-    /// The renderer, for the host's callbacks (another as a hidden window is shown again).
-    renderer_slot: Rc<RefCell<Weak<RefCell<Renderer>>>>,
+    /// The core's number (its window's GPU's on the render thread).
+    id: u64,
+    /// Where its GPU work runs (the app's render thread, or inline): chosen as it starts.
+    render: Option<RenderThread>,
+    /// The GPU, for the host's callbacks (another as a hidden window is shown again; none while it is hidden).
+    gpu_slot: Rc<RefCell<Option<GpuLink>>>,
+    /// Offscreen images asked for (`render_image_async`), by their request's number, until they come back.
+    images: Rc<RefCell<HashMap<u64, Box<dyn FnOnce(Option<ImageBitmap>)>>>>,
     /// Its renderer draws the app's bitmaps (see `draws_bitmaps`).
     bitmaps_owner: bool,
-    /// Between the device's begin_frame and end_frame (what is drawn into bitmaps then is drawn in that frame).
-    in_frame: Rc<Cell<bool>>,
     window_open: bool,
     /// When the window was opened (ns, the platform's clock): a popup's focus lost right after is the opening click's.
     opened_at: u64,
@@ -196,8 +212,8 @@ pub struct AppCore<P: Platform> {
     frames: u64,
     /// The frame recorded; only what changed in it is drawn again into the kept frame.
     display: DisplayList,
-    /// What changed in each frame shown (for a swapchain image holding an earlier frame).
-    shown_changes: ShownChanges,
+    /// A frame composed wasn't drawn (the render thread was behind): the next one is.
+    draw_pending: bool,
     /// px per dp, px per window point.
     scale: f32,
     point_to_px: f32,
@@ -256,6 +272,7 @@ pub struct AppCore<P: Platform> {
     keep_wrong: i32,
     traced: RecompositionStats,
     device_factory: Option<DeviceFactory>,
+    render_device_factory: Option<RenderDeviceFactory>,
     /// (stage 16 T1) `KOMPOZ_DEV_CONTROL`: the hot restart tool's requests read (its `quit` ends the app).
     dev_control: bool,
     /// (stage 16 T1) The main window shows what is behind it where nothing is drawn (a preview's PNG).
@@ -276,9 +293,11 @@ impl<P: Platform> AppCore<P> {
             kind: Kind::Main,
             host: None,
             gpu: None,
-            renderer_slot: Rc::new(RefCell::new(Weak::new())),
+            id: NEXT_CORE.fetch_add(1, Ordering::Relaxed),
+            render: None,
+            gpu_slot: Rc::default(),
+            images: Rc::default(),
             bitmaps_owner: false,
-            in_frame: Rc::new(Cell::new(false)),
             window_open: false,
             opened_at: 0,
             shown: true,
@@ -291,7 +310,7 @@ impl<P: Platform> AppCore<P> {
             icon_told: false,
             frames: 0,
             display,
-            shown_changes: ShownChanges::default(),
+            draw_pending: false,
             scale: 1.0,
             point_to_px: 1.0,
             title_bar: mutable_state_of(None),
@@ -330,6 +349,7 @@ impl<P: Platform> AppCore<P> {
             keep_wrong: 0,
             traced: RecompositionStats::default(),
             device_factory: None,
+            render_device_factory: None,
         }
     }
 
@@ -421,6 +441,12 @@ impl<P: Platform> AppCore<P> {
     /// Makes the GPU device with `factory` instead of kompoz-gpu's `device::create` (before `start`).
     pub fn set_device_factory(&mut self, factory: DeviceFactory) {
         self.device_factory = Some(factory);
+    }
+
+    /// The device made by `factory` on the render thread, where the window's frames are drawn (`set_device_factory`'s
+    /// devices, whose state can't go to a thread, are made and drawn with on the UI thread).
+    pub fn set_render_device_factory(&mut self, factory: RenderDeviceFactory) {
+        self.render_device_factory = Some(factory);
     }
 
     pub fn platform(&self) -> &P {
@@ -537,7 +563,17 @@ impl<P: Platform> AppCore<P> {
             keep_check: self.flag("KOMPOZ_KEEP_CHECK"),
             damage_show: self.flag("KOMPOZ_DAMAGE_SHOW"),
             full_redraw: self.flag("KOMPOZ_FULL_REDRAW"),
+            render_sync: self.platform.option("KOMPOZ_RENDER_SYNC").is_some_and(|v| v == "1"),
         };
+        // Where the GPU work runs: the app's render thread (`KOMPOZ_RENDER_THREAD=0`: the UI thread, as it was), or
+        // the calling thread where a device of the app's own is given (a test's: its state can't go to a thread).
+        if self.render.is_none() {
+            self.render = Some(if self.device_factory.is_some() {
+                RenderThread::inline()
+            } else {
+                RenderThread::for_app(self.platform.option("KOMPOZ_RENDER_THREAD").is_none_or(|v| v != "0"))
+            });
+        }
         // (The platform's scale before the window opens: a `Window`'s place is worked out in dp from it.)
         if matches!(self.kind, Kind::Window(_)) {
             let m = self.platform.metrics();
@@ -565,18 +601,14 @@ impl<P: Platform> AppCore<P> {
             }
             return false;
         }
-        let gpu = self.gpu.as_ref().expect("a renderer");
-        // The pipelines it made in earlier runs, made again ahead of the frames that need them.
-        let backend = gpu.renderer.borrow().device().backend();
-        if let Some(dir) = app_cache_directory(&self.config.title)
-            && self.is_root()
-        {
-            gpu.renderer.borrow_mut().warm_pipelines(&dir.join(format!("pipelines-{}.list", backend.name())));
-        }
         if self.draws_bitmaps() {
             // (The app's bitmaps drawn by its root's renderer, which lives as long as the app: a window's draws them
-            // read back from it.)
-            kompoz_ui::draw::set_bitmap_renderer(Some(gpu.bitmaps.clone()));
+            // read back from it. On the render thread, that renderer is set there; the UI thread's draws go to it.)
+            let link = self.gpu.as_ref().expect("a renderer").link.clone();
+            if link.thread.threaded() {
+                let proxy = ThreadBitmaps { thread: link.thread.clone(), window: link.id };
+                kompoz_ui::draw::set_bitmap_renderer(Some(Rc::new(proxy)));
+            }
             self.bitmaps_owner = true;
             WEB_BITMAPS_TAKEN.with(|t| t.set(true));
         }
@@ -627,13 +659,16 @@ impl<P: Platform> AppCore<P> {
         let callbacks = AppCallbacks {
             platform: self.platform.attach(&host),
             reading: self.reading.clone(),
-            renderer: self.renderer_slot.clone(),
-            in_frame: self.in_frame.clone(),
+            gpu: self.gpu_slot.clone(),
+            images: self.images.clone(),
             own_drag: self.own_drag.clone(),
         };
         host.set_callbacks(Rc::new(callbacks));
         host.set_keep_check(self.flags.keep_check);
         *self.exit_wake.borrow_mut() = Some(host.handle());
+        if let Some(gpu) = &self.gpu {
+            gpu.link.mail.set_waker(host.handle()); // (the render thread's mail wakes the loop through the host)
+        }
         if self.is_root() {
             // Deep links: an address given on the command line.
             for arg in self.config.args.iter().skip(1) {
@@ -839,32 +874,43 @@ impl<P: Platform> AppCore<P> {
             }
             surface.pipeline_cache = Some(dir.join(name));
         }
-        let device = match &self.device_factory {
-            Some(factory) => factory(backend, surface),
-            None => device::create(backend, surface),
+        // The pipelines made in earlier runs, made again ahead of the frames that need them (the app's first window's).
+        let warm_list = app_cache_directory(&self.config.title)
+            .filter(|_| self.is_root())
+            .map(|dir| dir.join(format!("pipelines-{}.list", backend.name())));
+        let options = GpuOptions {
+            transparent: spec.transparent,
+            profile: self.flags.profile,
+            warm_list,
+            // (As the core starts — no host yet —; a window shown again doesn't take the app's bitmaps over.)
+            draws_bitmaps: self.draws_bitmaps() && self.host.is_none(),
         };
-        let made = device.and_then(|d| Renderer::new(d).ok_or("no renderer".to_string()));
+        // (The drawable's size stays here, asked as each frame is recorded; the device, made where the frames are
+        // drawn, is given that.)
+        let drawable = surface.drawable_size.take();
+        let size = drawable.as_ref().map_or((0, 0), |d| d());
+        let thread = self.render.clone().expect("the core started");
+        let made = match &self.device_factory {
+            Some(factory) => thread.start_window_with(self.id, |s| factory(backend, s), surface, size, options),
+            None => thread.start_window(self.id, backend, surface, size, options, self.render_device_factory.clone()),
+        };
         match made {
-            Ok(mut renderer) => {
-                if spec.transparent {
-                    renderer.set_frame_background(Color::Transparent);
+            Ok(started) => {
+                self.logf(&format!("kompoz: renderer: KompozR on {} ({})", backend.name(), started.device_name));
+                if self.flags.profile && !started.timed {
+                    self.logf("kompoz: profile: this GPU's time can't be measured here");
                 }
-                self.logf(&format!(
-                    "kompoz: renderer: KompozR on {} ({})",
-                    backend.name(),
-                    renderer.device().device_name()
-                ));
-                let mut timed = false;
-                if self.flags.profile {
-                    timed = renderer.device_mut().set_gpu_timing(true);
-                    if !timed {
-                        self.logf("kompoz: profile: this GPU's time can't be measured here");
-                    }
+                if let Some(tid) = thread.system_id() {
+                    self.platform.render_thread(tid);
                 }
-                let renderer = Rc::new(RefCell::new(renderer));
-                let bitmaps = RendererBitmaps::new(&renderer);
-                *self.renderer_slot.borrow_mut() = Rc::downgrade(&renderer);
-                self.gpu = Some(Gpu { renderer, bitmaps, frame: None, timed });
+                // (Mail woken for on a thread of its own; inline, the core reads it as each call returns.)
+                let mail = Mailbox::new(thread.threaded());
+                if let Some(host) = &self.host {
+                    mail.set_waker(host.handle());
+                }
+                let link = GpuLink { thread, id: self.id, mail };
+                *self.gpu_slot.borrow_mut() = Some(link.clone());
+                self.gpu = Some(Gpu { link, kept_size: None, drawable, timed: started.timed });
                 true
             }
             Err(why) => {
@@ -881,24 +927,20 @@ impl<P: Platform> AppCore<P> {
     /// The GPU device let go (its frames done), then the window (a `Window` hidden; the core going).
     fn release_gpu(&mut self) {
         if let Some(gpu) = self.gpu.take() {
-            let Gpu { renderer, bitmaps, frame, .. } = gpu;
             if self.bitmaps_owner {
                 // What only the renderer has of bitmaps still about: back into them.
                 kompoz_ui::draw::set_bitmap_renderer(None);
                 self.bitmaps_owner = false;
                 WEB_BITMAPS_TAKEN.with(|t| t.set(false));
             }
-            drop(bitmaps);
-            drop(frame);
-            if let Ok(mut r) = renderer.try_borrow_mut() {
-                r.device_mut().wait_idle();
-                // (KOMPOZ_GPU_VALIDATION=1: what the API's validation found, for scripted runs to fail on.)
-                let errors = r.device().validation_errors();
-                if errors > 0 {
-                    self.platform.log(&format!("kompoz: GPU validation: {errors} errors"));
-                }
+            *self.gpu_slot.borrow_mut() = None;
+            // (Its frames done — those posted are drawn first —, the GPU idle, the device gone, before the window.)
+            let errors = gpu.link.thread.release_window(gpu.link.id);
+            self.read_mail(&gpu.link.mail);
+            // (KOMPOZ_GPU_VALIDATION=1: what the API's validation found, for scripted runs to fail on.)
+            if errors > 0 {
+                self.platform.log(&format!("kompoz: GPU validation: {errors} errors"));
             }
-            drop(renderer);
         }
         if self.window_open {
             self.platform.close_window();
@@ -931,7 +973,6 @@ impl<P: Platform> AppCore<P> {
         self.hidden = false;
         self.update_lifecycle();
         self.display.invalidate();
-        self.shown_changes = ShownChanges::default();
         self.show_frame = true;
         self.metrics_changed = true;
         if let Some(host) = &self.host {
@@ -967,7 +1008,7 @@ impl<P: Platform> AppCore<P> {
         };
         self.display.set_light(light);
         if let Some(gpu) = &self.gpu {
-            gpu.renderer.borrow_mut().set_light(light);
+            gpu.link.thread.set_light(gpu.link.id, light);
         }
         self.frame_period_ns = (1e9 / if m.refresh_rate > 0.0 { m.refresh_rate } else { 60.0 }) as i64;
         // A desktop's safe area: taken as the display cutout.
@@ -1153,7 +1194,7 @@ impl<P: Platform> AppCore<P> {
             }
             Event::LowMemory => {
                 if let Some(gpu) = &self.gpu {
-                    gpu.renderer.borrow_mut().trim_memory();
+                    gpu.link.thread.trim_memory(gpu.link.id);
                 }
             }
             Event::SurfaceLost => {
@@ -1411,6 +1452,10 @@ impl<P: Platform> AppCore<P> {
     /// the frame's time where the platform knows it (the vsync it starts on); else the core puts it on the display's
     /// beat.
     pub fn frame(&mut self, display_time: Option<i64>) -> Next {
+        self.read_gpu_mail();
+        if self.holds_script() && self.render_behind() {
+            return Next { busy: true, wake_at: None, quit: false }; // (its next step once the render thread took it)
+        }
         let frame_start = self.now();
         self.frames += 1;
         if let Some(t) = self.virtual_clock {
@@ -1447,14 +1492,12 @@ impl<P: Platform> AppCore<P> {
         let Some(host) = &self.host else { return Next { quit: true, ..Next::default() } };
         let timing = self.timing();
         let t0 = if timing { self.now() } else { 0 };
-        let glyphs_before = self.gpu.as_ref().map_or(0, |g| g.renderer.borrow().glyphs_rasterized());
         let redraw = host.frame(now);
         self.do_window_actions();
         let Some(host) = &self.host else { return Next { quit: true, ..Next::default() } };
         let t1 = if timing { self.now() } else { 0 };
         self.platform.composed(host, redraw, now);
         let told = if timing { self.now() } else { 0 };
-        let (mut t2, mut t3) = (told, told);
         let stats = host.stats();
         if self.flags.trace && stats.recompositions != self.traced.recompositions {
             self.logf(&format!(
@@ -1482,79 +1525,39 @@ impl<P: Platform> AppCore<P> {
             self.display.invalidate();
             self.show_frame = true;
         }
-        let mut drawn = Drawn::default();
-        let mut waited = 0;
-        // (Drawn where there is a window to show it in: not the app's composition's, nor a hidden window's.)
-        if (redraw || shot.is_some() || self.show_frame)
+        // (Drawn where there is a window to show it in: not the app's composition's, nor a hidden window's. While a
+        // frame of ours still waits on the render thread — busy with the one before —, this one is composed but not
+        // drawn: the frame drawn as the render thread takes that one, woken for, has what is latest by then.)
+        let wanted = (redraw || shot.is_some() || self.show_frame || self.draw_pending)
             && self.window_open
-            && let Some(gpu) = self.gpu.as_ref()
-        {
-            let renderer = gpu.renderer.clone();
-            let before = self.now();
-            renderer.borrow_mut().device_mut().begin_frame(); // (waits for the GPU to be done with a frame before)
-            waited = self.now().saturating_sub(before);
-            self.in_frame.set(true);
-            gpu.bitmaps.set_in_frame(true);
-            self.profile.acquire_ns = 0; // (a frame with nothing to show asks for no image)
-            drawn = self.draw_frame(shot.as_deref());
-            let work =
-                self.now().saturating_sub(frame_start).saturating_sub(waited).saturating_sub(self.profile.acquire_ns);
-            self.platform.frame_work(work as i64);
-            t2 = if timing { self.now() } else { 0 };
-            let gpu = self.gpu.as_ref().expect("a renderer");
-            renderer.borrow_mut().device_mut().end_frame(drawn.shown);
-            self.in_frame.set(false);
-            gpu.bitmaps.set_in_frame(false);
-            renderer.borrow_mut().end_frame();
-            self.finish_writes();
-            if drawn.shown && !self.media_probed {
-                self.media_probed = true;
-                self.refresh_media();
+            && self.gpu.is_some();
+        let drawn = wanted && (self.holds_script() || !self.render_behind());
+        let pending = std::mem::replace(&mut self.draw_pending, wanted && !drawn);
+        if drawn {
+            let redraw = redraw || pending;
+            let ui = UiFrame { frame_start, display_time, t0, t1, told, redraw, ..UiFrame::default() };
+            self.hand_off(shot, ui);
+        } else {
+            // (Nothing drawn: its times now.)
+            if self.flags.frame_times {
+                let late = display_time.map(|t| frame_start as i64 - t);
+                let phases = FramePhases {
+                    late_ns: late,
+                    compose_ns: t1.saturating_sub(t0),
+                    told_ns: told.saturating_sub(t1),
+                    ..FramePhases::default()
+                };
+                let line = self.frame_times.frame(frame_start, self.profile.events_ns, phases);
+                self.platform.log(&line);
+                if !self.flags.profile {
+                    (self.profile.events_ns, self.profile.record_ns, self.profile.acquire_ns) = (0, 0, 0);
+                }
             }
-            t3 = if timing { self.now() } else { 0 };
-        }
-        if self.flags.frame_times {
-            let late = display_time.map(|t| frame_start as i64 - t);
-            let phases = FramePhases {
-                late_ns: late,
-                compose_ns: t1.saturating_sub(t0),
-                told_ns: told.saturating_sub(t1),
-                wait_ns: waited,
-                record_ns: self.profile.record_ns,
-                acquire_ns: self.profile.acquire_ns,
-                draw_ns: t2.saturating_sub(told).saturating_sub(waited),
-                present_ns: t3.saturating_sub(t2),
-                shown: drawn.shown,
-                area: drawn.area,
-            };
-            let line = self.frame_times.frame(frame_start, self.profile.events_ns, phases);
-            self.platform.log(&line);
-            if !self.flags.profile {
-                (self.profile.events_ns, self.profile.record_ns, self.profile.acquire_ns) = (0, 0, 0);
+            if self.flags.profile && redraw {
+                let log = |m: &str| self.platform.log(m);
+                let counts = DrawCounts::default();
+                self.profile.frame(&log, self.frame_period_ns as u64, t0, t1, 0, told, told, false, 0.0, counts);
             }
-        }
-        if self.flags.profile && redraw {
-            let counts = self.draw_counts(glyphs_before);
-            let log = |m: &str| self.platform.log(m);
-            self.profile.frame(
-                &log,
-                self.frame_period_ns as u64,
-                t0,
-                t1,
-                waited,
-                t2,
-                t3,
-                drawn.shown,
-                drawn.area,
-                counts,
-            );
-        }
-        if let Some(gpu) = &self.gpu
-            && gpu.timed
-        {
-            let times = gpu.renderer.borrow_mut().device_mut().take_gpu_times();
-            let log = |m: &str| self.platform.log(m);
-            self.profile.gpu(&log, self.frame_period_ns as u64, times);
         }
         // Waiting for the next event when there is nothing to animate or compose, or until the next coroutine
         // delay is due.
@@ -1573,210 +1576,197 @@ impl<P: Platform> AppCore<P> {
         if self.dev_control && super::dev::quit_requested() {
             self.quit = true; // (the hot restart tool's `quit`: ended as its user closing it would)
         }
-        Next { busy, wake_at, quit: self.quit || self.exit.get() }
-    }
-
-    /// The renderer's and the display list's counts of the frame just drawn.
-    fn draw_counts(&self, glyphs_before: usize) -> DrawCounts {
-        let Some(gpu) = &self.gpu else { return DrawCounts::default() };
-        let r = gpu.renderer.borrow();
-        DrawCounts {
-            drawn_nodes: self.display.drawn_nodes(),
-            kept_nodes: self.display.kept_nodes(),
-            layers: r.layer_count,
-            kept_layers: r.kept_layers,
-            paths: r.path_count,
-            kept_paths: r.kept_paths,
-            path_shadows: r.path_shadows,
-            kept_shadows: r.kept_shadows,
-            textures_made: r.textures_made,
-            glyphs: r.glyphs_rasterized() - glyphs_before,
+        let quit = self.quit || self.exit.get();
+        if quit {
+            self.drain_render();
         }
+        Next { busy, wake_at, quit }
     }
 
-    /// Draws the frame (C++'s `drawFrame`, in a frame of the device's begun by the caller): recorded, then what
-    /// changed drawn again into the kept pixels, which are put in the window if anything changed (or for a
-    /// screenshot, or when the window lost them), only what the swapchain image lacks of them copied over.
-    fn draw_frame(&mut self, shot: Option<&str>) -> Drawn {
+    /// Frames are drawn while the UI thread waits (on the render thread, through the same code): a script's (its
+    /// screenshots are those of the very frame, its pixels those of one thread), `KOMPOZ_RENDER_SYNC`'s, and a
+    /// desktop's while it is resized (as Flutter's desktops do: the window never shows a frame of the old size).
+    fn waits_for_frames(&self) -> bool {
+        (self.script.enabled() && !PHONE) || self.flags.render_sync || (!PHONE && self.resize_frames > 0)
+    }
+
+    /// A phone's script: its frames aren't waited for (a phone's UI thread must stay free: the system's input
+    /// deadline), but none is skipped either — the script's next frame isn't begun while one waits on the render
+    /// thread —, so that its frames, and so its shots, are those of a desktop's run, frame for frame.
+    fn holds_script(&self) -> bool {
+        PHONE && self.script.enabled() && self.gpu.as_ref().is_some_and(|g| g.link.thread.threaded())
+    }
+
+    /// Everything handed to the render thread drawn, and what it gave back read (an app ending: its screenshots
+    /// written before it goes).
+    fn drain_render(&mut self) {
+        let Some(link) = self.gpu.as_ref().map(|g| g.link.clone()) else { return };
+        link.thread.call(|_| ());
+        self.read_mail(&link.mail);
+    }
+
+    /// A frame of ours waits on the render thread still (frames are posted one ahead at most): told to wake the
+    /// loop as it is taken.
+    fn render_behind(&self) -> bool {
+        let Some(gpu) = &self.gpu else { return false };
+        if !gpu.link.thread.threaded() || self.waits_for_frames() {
+            return false;
+        }
+        let mail = &gpu.link.mail;
+        if mail.waiting.load(Ordering::Acquire) == 0 {
+            return false;
+        }
+        mail.deferred.store(true, Ordering::Release);
+        mail.waiting.load(Ordering::Acquire) > 0 // (taken meanwhile: on with this frame)
+    }
+
+    /// The frame recorded (C++'s `drawFrame`'s first half) and handed to the render thread, which draws what changed
+    /// in it again into the kept pixels and shows them (see `render_thread::draw_frame`); waited for where
+    /// `waits_for_frames`.
+    fn hand_off(&mut self, shot: Option<String>, mut ui: UiFrame) {
         let (pw, ph) = self.platform.pixel_size();
         let (pw, ph) = (pw.max(1), ph.max(1));
-        let Some(host) = &self.host else { return Drawn::default() };
-        let Some(gpu) = &mut self.gpu else { return Drawn::default() };
-        let renderer = gpu.renderer.clone();
-        let mut r = renderer.borrow_mut();
-        if gpu.frame.as_ref().is_none_or(|f| f.width() != pw || f.height() != ph) {
-            gpu.frame = r.device_mut().create_texture(
-                pw,
-                ph,
-                Format::Rgba8,
-                TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET,
-            );
+        let wait = self.waits_for_frames();
+        let Some(host) = &self.host else { return };
+        let Some(gpu) = &mut self.gpu else { return };
+        if gpu.kept_size != Some((pw, ph)) {
+            // (A kept frame of this size made for it on the render thread: all of it drawn.)
+            gpu.kept_size = Some((pw, ph));
             self.display.invalidate();
             self.show_frame = true;
         }
-        let Some(frame) = gpu.frame.as_ref().map(Texture::id) else {
-            self.platform.log("kompoz: no memory for the kept frame");
-            return Drawn::default();
-        };
-        r.layer_count = 0;
-        r.kept_layers = 0;
-        r.path_count = 0;
-        r.kept_paths = 0;
-        r.textures_made = 0;
-        r.path_shadows = 0;
-        r.kept_shadows = 0;
         let screen = Size::new(pw as f32, ph as f32);
         let recording = Instant::now();
-        // (The renderer isn't borrowed while the host draws: what draws into bitmaps reaches it.)
-        drop(r);
         self.display.begin(screen);
         host.draw(&mut self.display);
         if self.flags.full_redraw {
             self.display.invalidate();
         }
         let damage = self.display.end();
-        self.profile.record_ns = recording.elapsed().as_nanos() as u64;
-        let mut r = renderer.borrow_mut();
-        // (Drawn only where it changed, into the frame before.)
-        let kept_changes = if damage.is_some() { r.draw_frame(frame, &self.display, true) } else { true };
-        if let Some(damage) = damage
-            && self.flags.damage_check
-            && let Some(full) = r.device_mut().create_texture(
-                pw,
-                ph,
-                Format::Rgba8,
-                TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET,
-            )
-        {
-            r.draw_frame(full.id(), &self.display, false);
-            r.flush();
-            // (Both read back, then compared: at once where the device waits for the GPU, a turn later on WebGPU.)
-            let all = IRect::new(0, 0, pw, ph);
-            let pair: Rc<RefCell<(Option<Vec<u8>>, Option<Vec<u8>>)>> = Rc::default();
-            for kept in [true, false] {
-                let (pair, frames, wrong, reading) =
-                    (pair.clone(), self.damage_frames.clone(), self.damage_wrong.clone(), self.reading.clone());
-                reading.set(reading.get() + 1);
-                let texture = if kept { frame } else { full.id() };
-                r.device_mut().read_pixels_async(
-                    texture,
-                    all,
-                    Box::new(move |pixels| {
-                        reading.set(reading.get() - 1);
-                        let mut p = pair.borrow_mut();
-                        if kept {
-                            p.0 = Some(pixels);
-                        } else {
-                            p.1 = Some(pixels);
-                        }
-                        if let (Some(kept), Some(fresh)) = (&p.0, &p.1) {
-                            frames.set(frames.get() + 1);
-                            if let Some(why) = compare_damage(kept, fresh, pw, ph, damage) {
-                                wrong.set(wrong.get() + 1);
-                                log(&why);
-                            }
-                        }
-                    }),
-                );
-            }
+        ui.record_ns = recording.elapsed().as_nanos() as u64;
+        ui.area = drawn_area(self.display.areas(), screen.width, screen.height);
+        ui.drawn_nodes = self.display.drawn_nodes();
+        ui.kept_nodes = self.display.kept_nodes();
+        ui.waited_for = wait;
+        let drawable = gpu.drawable.as_ref().map_or((pw, ph), |size| size());
+        let damage_check = damage.filter(|_| self.flags.damage_check);
+        let job = FrameJob {
+            frame: self.display.frame(),
+            damaged: damage.is_some(),
+            size: (pw, ph),
+            drawable,
+            show_frame: self.show_frame,
+            damage_show: self.flags.damage_show,
+            damage_check,
+            shot: shot.clone(),
+            presents_pixels: self.platform.presents_pixels(),
+            counts: self.flags.profile && ui.redraw,
+            ui,
+        };
+        // (Shown with this frame: the render thread tells if it couldn't be.)
+        self.show_frame = false;
+        // (What it reads back comes later: an app ending waits for its screenshots.)
+        self.reading.set(self.reading.get() + usize::from(shot.is_some()) + usize::from(damage_check.is_some()));
+        let link = gpu.link.clone();
+        let mut job = job;
+        job.ui.work_ns = self.now().saturating_sub(job.ui.frame_start);
+        link.thread.draw(link.id, job, &link.mail, wait);
+        if wait || !link.thread.threaded() {
+            self.read_mail(&link.mail);
         }
-        let area = drawn_area(self.display.areas(), screen.width, screen.height);
-        if damage.is_none() && shot.is_none() && !self.show_frame {
-            r.flush();
-            return Drawn { shown: false, area: 0.0 };
-        }
-        let acquiring = Instant::now();
-        let swapchain = r.device_mut().swapchain_texture();
-        // (A window the platform shows from the frame's pixels: no swapchain image, the kept frame read back.)
-        let pixels_shown = swapchain.is_none() && self.platform.presents_pixels();
-        self.profile.acquire_ns = acquiring.elapsed().as_nanos() as u64;
-        if let Some(target) = swapchain {
-            // What this frame changed in the kept pixels (all of it when the window needs it all, or the outlines
-            // of what was drawn again are shown, which stay in the image).
-            let all = self.show_frame || self.flags.damage_show || !kept_changes;
-            let changed = if all {
-                None
-            } else if damage.is_some() {
-                Some(frame_changes(self.display.areas(), self.display.moves()))
-            } else {
-                Some(Vec::new())
-            };
-            self.shown_changes.shown(changed);
-            // A swapchain image holding the frame `age` frames ago: what changed since copied over.
-            let copied = self.shown_changes.copied(r.device().swapchain_age(), pw, ph);
-            self.show_frame = false;
-            if copied.is_none() {
-                r.device_mut().discard(target); // (all of it copied over: what it held isn't loaded on a tiling GPU)
-            }
-            let turns = r.device().swapchain_turns();
-            r.begin_target(target, None);
-            r.blit(frame, turns, false, copied.as_deref());
-            if damage.is_some() && self.flags.damage_show {
-                // What was drawn again, outlined (only in the window, not the kept pixels), turned as the frame is.
-                let mut turned = Matrix::new();
-                let (cs, sn) = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)][(turns & 3) as usize];
-                turned.set(0, 0, cs);
-                turned.set(0, 1, sn);
-                turned.set(1, 0, -sn);
-                turned.set(1, 1, cs);
-                turned.set(
-                    3,
-                    0,
-                    match turns & 3 {
-                        1 => screen.height,
-                        2 => screen.width,
-                        _ => 0.0,
-                    },
-                );
-                turned.set(
-                    3,
-                    1,
-                    match turns & 3 {
-                        2 => screen.height,
-                        3 => screen.width,
-                        _ => 0.0,
-                    },
-                );
-                r.push_transform(&turned);
-                for &a in self.display.areas() {
-                    r.stroke_round_rect(a, CornerRadii::Zero, 3.0, Color::new(1.0, 0.0, 80.0 / 255.0, 1.0));
+    }
+
+    /// What the render thread handed back since (frames drawn, pixels read back).
+    fn read_gpu_mail(&mut self) {
+        let Some(mail) = self.gpu.as_ref().map(|g| g.link.mail.clone()) else { return };
+        self.read_mail(&mail);
+    }
+
+    fn read_mail(&mut self, mail: &Mailbox) {
+        let mut wrote = false;
+        for m in mail.take() {
+            match m {
+                Mail::Frame(report) => self.frame_done(*report),
+                Mail::Shot { path, png } => {
+                    self.reading.set(self.reading.get().saturating_sub(1));
+                    self.written.borrow_mut().push((path, png));
+                    wrote = true;
                 }
-                r.pop_transform();
+                Mail::Present { width, height, pixels } => self.platform.present_pixels(width, height, &pixels),
+                Mail::Damage(differed) => {
+                    self.reading.set(self.reading.get().saturating_sub(1));
+                    self.damage_frames.set(self.damage_frames.get() + 1);
+                    if let Some(why) = differed {
+                        self.damage_wrong.set(self.damage_wrong.get() + 1);
+                        log(&why);
+                    }
+                }
+                Mail::Image { request, image } => {
+                    let done = self.images.borrow_mut().remove(&request);
+                    if let Some(done) = done {
+                        self.reading.set(self.reading.get().saturating_sub(1));
+                        done(image);
+                    }
+                }
             }
-            r.end_target();
         }
-        r.flush();
-        let presented: Rc<RefCell<Option<Vec<u8>>>> = Rc::default();
-        if pixels_shown {
-            self.show_frame = false;
-            let into = presented.clone();
-            r.device_mut().read_pixels_async(
-                frame,
-                IRect::new(0, 0, pw, ph),
-                Box::new(move |p| *into.borrow_mut() = Some(p)),
-            );
+        if wrote {
+            self.write_shots();
         }
-        if let Some(path) = shot {
-            // (Written once read back: at once where the device waits for the GPU, a turn later on WebGPU.)
-            let (written, reading, path) = (self.written.clone(), self.reading.clone(), path.to_string());
-            reading.set(reading.get() + 1);
-            r.device_mut().read_pixels_async(
-                frame,
-                IRect::new(0, 0, pw, ph),
-                Box::new(move |pixels| {
-                    reading.set(reading.get() - 1);
-                    written.borrow_mut().push((path, encode_png(pw, ph, &pixels)));
-                }),
-            );
+    }
+
+    /// A frame the render thread drew: what it couldn't do redone, its times logged.
+    fn frame_done(&mut self, report: FrameReport) {
+        let ui = report.ui;
+        if report.no_kept_frame {
+            self.platform.log("kompoz: no memory for the kept frame");
+            if let Some(gpu) = &mut self.gpu {
+                gpu.kept_size = None;
+            }
         }
-        drop(r);
-        // (Read back at once: the device waits for the GPU — Vulkan's, the only one a platform presenting pixels has
-        // —, so the pixels are there before this frame ends.)
-        let pixels = presented.borrow_mut().take();
-        if let Some(pixels) = pixels {
-            self.platform.present_pixels(pw, ph, &pixels);
+        if report.show_frame_kept {
+            self.show_frame = true; // (no image to show it in now: at the next frame)
         }
-        Drawn { shown: swapchain.is_some() || pixels_shown, area }
+        // (The frame's own work, the UI thread's and the render thread's, for the system's performance hints.)
+        self.platform.frame_work((ui.work_ns + report.draw_ns) as i64);
+        if report.shown && !self.media_probed {
+            self.media_probed = true;
+            self.refresh_media();
+        }
+        // Its phases as one thread would have had them, one after the other.
+        let waited = report.wait_ns;
+        let t2 = ui.told + waited + ui.record_ns + report.acquire_ns + report.draw_ns;
+        let t3 = t2 + report.present_ns;
+        self.profile.record_ns = ui.record_ns;
+        self.profile.acquire_ns = report.acquire_ns;
+        if self.flags.frame_times {
+            let phases = FramePhases {
+                late_ns: ui.display_time.map(|t| ui.frame_start as i64 - t),
+                compose_ns: ui.t1.saturating_sub(ui.t0),
+                told_ns: ui.told.saturating_sub(ui.t1),
+                wait_ns: waited,
+                record_ns: ui.record_ns,
+                acquire_ns: report.acquire_ns,
+                draw_ns: ui.record_ns + report.acquire_ns + report.draw_ns,
+                present_ns: report.present_ns,
+                shown: report.shown,
+                area: ui.area,
+            };
+            let line = self.frame_times.frame(ui.frame_start, self.profile.events_ns, phases);
+            self.platform.log(&line);
+            if !self.flags.profile {
+                (self.profile.events_ns, self.profile.record_ns, self.profile.acquire_ns) = (0, 0, 0);
+            }
+        }
+        if self.flags.profile && ui.redraw {
+            let log = |m: &str| self.platform.log(m);
+            let period = self.frame_period_ns as u64;
+            self.profile.frame(&log, period, ui.t0, ui.t1, waited, t2, t3, report.shown, ui.area, report.counts);
+        }
+        if self.gpu.as_ref().is_some_and(|g| g.timed) {
+            let log = |m: &str| self.platform.log(m);
+            self.profile.gpu(&log, self.frame_period_ns as u64, report.gpu_times);
+        }
     }
 
     // ---- The script ----
@@ -1985,6 +1975,12 @@ impl<P: Platform> AppCore<P> {
     /// The screenshots read back since written through the platform ([`Platform::write_file`]: a file; the web's
     /// page). A frame does it after drawing; the web's loop also as the GPU hands pixels back between frames.
     pub fn finish_writes(&mut self) {
+        self.read_gpu_mail();
+        self.write_shots();
+    }
+
+    /// The screenshots read back, written.
+    fn write_shots(&mut self) {
         let written = std::mem::take(&mut *self.written.borrow_mut());
         for (path, png) in written {
             let saved = png.is_some_and(|png| self.platform.write_file(&path, &png));
@@ -1994,6 +1990,8 @@ impl<P: Platform> AppCore<P> {
 
     /// Whether pixels read back are still to come or to be written (an app ending waits for its screenshots).
     pub fn writing(&self) -> bool {
+        // (What the render thread is still to hand back is counted in `reading` until it is read: a frame's report
+        // isn't a write — a window shown from no swapchain draws every frame.)
         self.reading.get() > 0 || !self.written.borrow().is_empty()
     }
 
@@ -2001,7 +1999,8 @@ impl<P: Platform> AppCore<P> {
     /// let go of now.
     pub fn surface_changed(&mut self) {
         if let Some(gpu) = &self.gpu {
-            gpu.renderer.borrow_mut().device_mut().surface_changed();
+            // (On the render thread, after the frames posted before: the old surface let go of before this returns.)
+            gpu.link.thread.surface_changed(gpu.link.id);
         }
     }
 
@@ -2011,24 +2010,8 @@ impl<P: Platform> AppCore<P> {
     /// of a long screenshot).
     pub fn read_frame(&mut self, x: i32, y: i32, width: i32, height: i32) -> Option<(i32, i32, Vec<u8>)> {
         let gpu = self.gpu.as_ref()?;
-        let frame = gpu.frame.as_ref()?;
-        let (fw, fh) = (frame.width(), frame.height());
-        let (left, top) = (x.clamp(0, fw), y.clamp(0, fh));
-        let (right, bottom) = (x.saturating_add(width).clamp(left, fw), y.saturating_add(height).clamp(top, fh));
-        let (w, h) = (right - left, bottom - top);
-        if w <= 0 || h <= 0 {
-            return None;
-        }
-        let mut r = gpu.renderer.try_borrow_mut().ok()?;
-        let own = !self.in_frame.get(); // (between frames: a frame of its own)
-        if own {
-            r.device_mut().begin_frame();
-        }
-        let pixels = r.device_mut().read_pixels(frame.id(), IRect::new(left, top, w, h));
-        if own {
-            r.device_mut().end_frame(false);
-        }
-        (pixels.len() == w as usize * h as usize * 4).then_some((w, h, pixels))
+        // (After the frames posted before: the last one's pixels.)
+        gpu.link.thread.read_frame(gpu.link.id, IRect::new(x, y, width, height))
     }
 
     /// Before the platform goes (C++'s `quit`): `KOMPOZ_STATE_FILE` written, as Android keeps an app's state when
@@ -2310,7 +2293,7 @@ impl<P: Platform> Drop for AppCore<P> {
 
 /// `KOMPOZ_DAMAGE_CHECK`: the kept pixels (`kept`), with only what changed drawn again, against all of the frame
 /// drawn afresh (`fresh`), `w` x `h` RGBA; why they differ (stale pixels on the screen), if they do.
-fn compare_damage(kept: &[u8], fresh: &[u8], w: i32, h: i32, damage: Rect) -> Option<String> {
+pub(super) fn compare_damage(kept: &[u8], fresh: &[u8], w: i32, h: i32, damage: Rect) -> Option<String> {
     if kept.len() != fresh.len() || kept.is_empty() {
         return None;
     }
@@ -2342,39 +2325,35 @@ fn compare_damage(kept: &[u8], fresh: &[u8], w: i32, h: i32, damage: Rect) -> Op
     })
 }
 
-/// Pixels read back from a target (RGBA, premultiplied) as an image: the colors divided back out.
-fn unpremultiplied(width: i32, height: i32, mut pixels: Vec<u8>) -> Option<ImageBitmap> {
-    if pixels.len() != width as usize * height as usize * 4 {
-        return None;
-    }
-    for p in pixels.as_chunks_mut::<4>().0 {
-        let a = p[3] as u32;
-        if a > 0 && a < 255 {
-            for c in &mut p[..3] {
-                *c = (*c as u32 * 255 / a).min(255) as u8;
-            }
-        }
-    }
-    ImageBitmap::from_pixels(width, height, pixels)
-}
-
 /// The host's callbacks: images, bitmaps drawn to images and assets the core's own; the rest the platform's (C++'s
 /// AppCore callbacks with the platform's `attach`ed).
 struct AppCallbacks {
     platform: Rc<dyn PlatformCallbacks>,
     /// The core's reads under way (an offscreen image read back later: the core turns until they are done).
     reading: Rc<Cell<usize>>,
-    /// The core's renderer (another as a hidden window is shown again; none while it is hidden).
-    renderer: Rc<RefCell<Weak<RefCell<Renderer>>>>,
-    in_frame: Rc<Cell<bool>>,
+    /// The core's GPU (another as a hidden window is shown again; none while it is hidden).
+    gpu: Rc<RefCell<Option<GpuLink>>>,
+    /// Offscreen images asked for, until they come back (the core hands them over as they do).
+    images: Rc<RefCell<HashMap<u64, Box<dyn FnOnce(Option<ImageBitmap>)>>>>,
     /// The MIME types of the app's own drag the platform took, until it ends (`Event::OwnDragEnded`).
     own_drag: Rc<RefCell<Option<Vec<String>>>>,
 }
 
+/// Offscreen images' request numbers.
+static NEXT_IMAGE: AtomicU64 = AtomicU64::new(1);
+
+/// Where an offscreen image read back goes: to the caller still waiting for it, or later through the mail.
+enum ImageSlot {
+    Waiting,
+    Got(Option<ImageBitmap>),
+    Later,
+}
+
 impl AppCallbacks {
     /// `draw` (px, from 0, 0) into a texture of `size` at the window's density, its pixels to `done` (unpremultiplied)
-    /// as the device reads them back; `at_once`: only where it reads them at once (none given elsewhere). In the
-    /// frame going on, or one of its own between frames; none while the renderer is busy.
+    /// as the device reads them back; `at_once`: only where it reads them at once (none given elsewhere), waiting
+    /// for the render thread. Recorded here, drawn by the window's renderer after what was posted before, in a frame
+    /// of its own; none without a GPU.
     fn render_offscreen(
         &self,
         size: Size,
@@ -2382,43 +2361,39 @@ impl AppCallbacks {
         at_once: bool,
         done: Box<dyn FnOnce(Option<ImageBitmap>)>,
     ) {
-        let Some(renderer) = self.renderer.borrow().upgrade() else { return done(None) };
-        let Ok(mut r) = renderer.try_borrow_mut() else { return done(None) };
+        let Some(link) = self.gpu.borrow().clone() else { return done(None) };
         let (w, h) = ((size.width.ceil() as i32).max(1), (size.height.ceil() as i32).max(1));
-        if w > kompoz_graphics::MAX_IMAGE_DIMENSION
-            || h > kompoz_graphics::MAX_IMAGE_DIMENSION
-            || (at_once && !r.device_mut().reads_pixels_at_once())
-        {
+        if w > kompoz_graphics::MAX_IMAGE_DIMENSION || h > kompoz_graphics::MAX_IMAGE_DIMENSION {
             return done(None);
         }
-        let own = !self.in_frame.get(); // (asked for between frames: a frame of its own)
-        if own {
-            r.device_mut().begin_frame();
-        }
-        let usage = TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET;
-        let target = r.device_mut().create_texture(w, h, Format::Rgba8, usage);
-        match &target {
-            Some(target) => {
-                r.begin_target(target.id(), Some(ClearColor::TRANSPARENT));
-                draw(&mut *r);
-                r.end_target();
-                r.flush();
-                let reading = self.reading.clone();
-                reading.set(reading.get() + 1);
-                // (the copy is submitted as it is asked for: the texture may go after it)
-                r.device_mut().read_pixels_async(
-                    target.id(),
-                    IRect::new(0, 0, w, h),
-                    Box::new(move |pixels| {
-                        reading.set(reading.get() - 1);
-                        done(unpremultiplied(w, h, pixels));
-                    }),
-                );
+        let mut picture = Picture::new();
+        draw(&mut picture);
+        let request = NEXT_IMAGE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let slot = Arc::new(std::sync::Mutex::new(ImageSlot::Waiting));
+        let (into, mail) = (slot.clone(), link.mail.clone());
+        let deliver = move |image: Option<ImageBitmap>| {
+            let mut s = into.lock().unwrap_or_else(|e| e.into_inner());
+            match *s {
+                ImageSlot::Later => mail.send(Mail::Image { request, image }),
+                _ => *s = ImageSlot::Got(image),
             }
-            None => done(None),
-        }
-        if own {
-            r.device_mut().end_frame(false);
+        };
+        link.thread.render_picture(link.id, (w, h), picture, at_once, at_once, deliver);
+        let mut s = slot.lock().unwrap_or_else(|e| e.into_inner());
+        match std::mem::replace(&mut *s, ImageSlot::Later) {
+            ImageSlot::Got(image) => {
+                drop(s);
+                done(image);
+            }
+            _ if at_once => {
+                drop(s);
+                done(None);
+            }
+            _ => {
+                // (Read back later: the core hands it over as it comes, turning until it has.)
+                self.reading.set(self.reading.get() + 1);
+                self.images.borrow_mut().insert(request, done);
+            }
         }
     }
 }

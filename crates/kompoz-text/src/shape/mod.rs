@@ -19,14 +19,14 @@ use crate::intl::{Locale, LocaleList};
 use kompoz_graphics::{Density, Rect};
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// A face at a size: the font, its variation coordinates (normalised, F2Dot14 bits, one per fvar axis), its size
 /// in px and what is faked.
 #[derive(Clone, PartialEq, Debug)]
 pub struct FontInstance {
     pub font: FontId,
-    pub coords: Rc<[i16]>,
+    pub coords: Arc<[i16]>,
     pub size: f32,
     pub synthesis: GlyphSynthesis,
 }

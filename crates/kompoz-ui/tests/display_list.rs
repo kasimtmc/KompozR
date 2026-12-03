@@ -74,7 +74,7 @@ fn stroke(width: f32) -> DrawStyle {
 /// A one-line text shaped by kompoz-text's FakeBackend (C++'s FakeTextMeasurer's numbers) at `baseline`, `size`
 /// px.
 fn text(s: &str, baseline: Offset, size: f32) -> TextDraw {
-    kompoz_text::FakeBackend.text_draw(s, baseline, Rc::new(kompoz_text::TextRunStyle::new(size)), false)
+    kompoz_text::FakeBackend.text_draw(s, baseline, std::sync::Arc::new(kompoz_text::TextRunStyle::new(size)), false)
 }
 
 /// A path's commands as text: "M0,0 L10,0 …", each end to a hundredth.

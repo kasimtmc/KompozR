@@ -2885,16 +2885,19 @@ impl Drop for InputMethod {
 // ---- Vulkan ---------------------------------------------------------------------------------------------------------
 
 /// What presenting to `window` with Vulkan needs (`VK_KHR_xlib_surface`, C++'s `createVulkanSurface`): the surface
-/// made on the display (kept open while the device lives: the surface's maker holds it).
+/// made on the display, on the render thread (where the device lives). Only the display's address goes there (an
+/// `Rc<Display>` can't): the platform keeps the display open until the device is gone (the core lets go of it on the
+/// render thread before the platform's window and display go), and Xlib is XInitThreads'd (the driver's WSI talks to
+/// the server through the display's XCB connection, which is thread-safe).
 pub fn vulkan_surface(display: &Rc<Display>, window: Window) -> VulkanSurface {
-    let display = display.clone();
+    let raw = display.raw as usize;
     VulkanSurface {
         instance_extensions: vec![khr::surface::NAME, khr::xlib_surface::NAME],
         create_surface: Box::new(move |entry, instance| {
             let loader = khr::xlib_surface::Instance::new(entry, instance);
-            let info = vk::XlibSurfaceCreateInfoKHR::default().dpy(display.raw.cast()).window(window);
+            let info = vk::XlibSurfaceCreateInfoKHR::default().dpy(raw as *mut _).window(window);
             // SAFETY: the instance was made with VK_KHR_xlib_surface (these instance_extensions); the display is open
-            // (held by this closure) and the window is its.
+            // (its platform keeps it so while the device lives) and the window is its.
             unsafe { loader.create_xlib_surface(&info, None) }.ok()
         }),
         native_window: None,

@@ -11,6 +11,7 @@ use super::Picture;
 use kompoz_graphics::{ImageBitmap, WeakImageBitmap, set_bitmap_read_back};
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// What draws into bitmaps: the platform's renderer, set on the UI thread while there is one.
 pub trait BitmapRenderer: kompoz_runtime::kt::KtClassOf {
@@ -31,7 +32,7 @@ pub trait BitmapRenderer: kompoz_runtime::kt::KtClassOf {
 thread_local! {
     static RENDERER: RefCell<Option<Rc<dyn BitmapRenderer>>> = const { RefCell::new(None) };
     /// What was drawn into bitmaps while there was no renderer, in order, the bitmaps held weakly.
-    static PENDING: RefCell<Vec<(WeakImageBitmap, Rc<Picture>)>> = const { RefCell::new(Vec::new()) };
+    static PENDING: RefCell<Vec<(WeakImageBitmap, Arc<Picture>)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Sets the renderer (none: there is none); the one it replaces is released (what only it has read back), and what
@@ -64,7 +65,7 @@ fn read_back(bitmap: &ImageBitmap) {
 }
 
 /// `draws` drawn into `bitmap`: by the renderer now, or kept for one to come while the bitmap lives.
-pub fn draw_into_bitmap(bitmap: &ImageBitmap, draws: Rc<Picture>) {
+pub fn draw_into_bitmap(bitmap: &ImageBitmap, draws: Arc<Picture>) {
     let renderer = RENDERER.with(|r| r.borrow().clone());
     match renderer {
         Some(r) => r.draw(bitmap, &draws),
@@ -78,6 +79,6 @@ pub fn draw_into_bitmap(bitmap: &ImageBitmap, draws: Rc<Picture>) {
 
 /// What waits to be drawn into `bitmap` for a renderer to come, in order (what tests read of a bitmap a painter
 /// drew into).
-pub fn pending_draws(bitmap: &ImageBitmap) -> Vec<Rc<Picture>> {
+pub fn pending_draws(bitmap: &ImageBitmap) -> Vec<Arc<Picture>> {
     PENDING.with(|p| p.borrow().iter().filter(|(b, _)| b.is_of(bitmap)).map(|(_, d)| d.clone()).collect())
 }

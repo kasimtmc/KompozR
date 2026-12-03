@@ -10,7 +10,6 @@ use kompoz_text::font::{FontId, FontRegistry};
 use kompoz_text::style::TextMotion;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// A test font registered once (the registry keeps fonts by their memory).
@@ -41,7 +40,7 @@ fn run(font: &str, kind: GlyphColorKind, size: f32, chars: &[(char, f32)]) -> Gl
         .collect();
     GlyphRun {
         font: registered(font),
-        coords: Rc::from([]),
+        coords: Arc::from([]),
         size,
         synthesis: GlyphSynthesis::None,
         scale_x: 1.0,
@@ -53,7 +52,7 @@ fn run(font: &str, kind: GlyphColorKind, size: f32, chars: &[(char, f32)]) -> Gl
 }
 
 fn text(runs: Vec<GlyphRun>, style: TextRunStyle) -> TextDraw {
-    TextDraw::new("text", Offset::Zero, Size::Zero, Rect::Zero, false, Rc::new(style), Rc::from(runs))
+    TextDraw::new("text", Offset::Zero, Size::Zero, Rect::Zero, false, Arc::new(style), Arc::from(runs))
 }
 
 fn layout(cache: &mut GlyphCache, draw: &TextDraw, request: &GlyphRequest) -> Vec<GlyphQuad> {

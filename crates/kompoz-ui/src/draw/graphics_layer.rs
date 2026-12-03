@@ -101,7 +101,7 @@ impl Default for GraphicsLayerProperties {
 }
 
 struct LayerData {
-    picture: Option<Rc<Picture>>,
+    picture: Option<Arc<Picture>>,
     size: IntSize,
     properties: GraphicsLayerProperties,
     platform: Option<PlatformHandle>,
@@ -485,7 +485,7 @@ impl GraphicsLayer {
     }
 
     /// What it recorded last.
-    pub fn picture(&self) -> Option<Rc<Picture>> {
+    pub fn picture(&self) -> Option<Arc<Picture>> {
         self.data.borrow().picture.clone()
     }
 
@@ -530,7 +530,7 @@ impl GraphicsLayer {
 
     fn keep(&self, picture: Picture, size: IntSize) {
         let mut d = self.data.borrow_mut();
-        d.picture = Some(Rc::new(picture));
+        d.picture = Some(Arc::new(picture));
         d.size = size;
         d.released = false;
     }
@@ -574,14 +574,14 @@ impl GraphicsLayer {
     }
 
     /// What it recorded, its size and the platform drawing it (none: nothing, or no platform).
-    fn recording(&self) -> Option<(Rc<Picture>, IntSize, PlatformHandle)> {
+    fn recording(&self) -> Option<(Arc<Picture>, IntSize, PlatformHandle)> {
         let d = self.data.borrow();
         let found = (d.picture.clone()?, d.size, d.platform.clone()?);
         (found.1.width > 0 && found.1.height > 0).then_some(found)
     }
 
     /// What it is drawn through in a scope at `origin`.
-    fn layer_draw(&self, origin: Offset) -> Option<(LayerDraw, Rc<Picture>)> {
+    fn layer_draw(&self, origin: Offset) -> Option<(LayerDraw, Arc<Picture>)> {
         let d = self.data.borrow();
         let picture = d.picture.clone()?;
         if d.released {

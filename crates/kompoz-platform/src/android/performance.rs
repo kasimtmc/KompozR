@@ -60,28 +60,28 @@ fn api() -> &'static Api {
     })
 }
 
-/// An ADPF session for the UI thread (none where the system has none: before Android 13, or a device without
-/// performance hints), closed as it drops.
+/// An ADPF session for the UI thread and the render thread (none where the system has none: before Android 13, or a
+/// device without performance hints), closed as it drops.
 pub struct Hints {
     session: *mut c_void,
     target: i64,
 }
 
 impl Hints {
-    /// A session for this thread, its frames' target `target_ns`.
-    pub fn new(target_ns: i64) -> Option<Hints> {
+    /// A session for this thread and the render thread `render` (its tid), its frames' target `target_ns`.
+    pub fn new(target_ns: i64, render: Option<i32>) -> Option<Hints> {
         let (get_manager, create, ..) = api().hints?;
         if target_ns <= 0 {
             return None;
         }
-        // SAFETY: the NDK's functions; the thread id lives through the call (the session copies it).
+        // SAFETY: the NDK's functions; the thread ids live through the call (the session copies them).
         let session = unsafe {
             let manager = get_manager();
             if manager.is_null() {
                 return None;
             }
-            let tid = libc::gettid();
-            create(manager, &tid, 1, target_ns)
+            let tids = [libc::gettid(), render.unwrap_or(0)];
+            create(manager, tids.as_ptr(), if render.is_some() { 2 } else { 1 }, target_ns)
         };
         (!session.is_null()).then_some(Hints { session, target: target_ns })
     }

@@ -20,6 +20,7 @@ use kompoz_graphics::Rect;
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// Scripts whose letters join or hang from a line, which letter spacing would tear apart (minikin's
 /// isScriptOkForLetterspacing, and Syriac with them as the C++ Kompoz had it).
@@ -64,8 +65,8 @@ impl HarfrustBackend {
 
     /// The normalised coordinates (F2Dot14 bits) a font's axes take at these settings (user units; none for a
     /// font without axes or one that can't be read).
-    pub fn coords(&self, font: FontId, settings: &[([u8; 4], f32)]) -> Rc<[i16]> {
-        self.faces.get(font).map_or_else(|| Rc::from([]), |f| f.coords(settings))
+    pub fn coords(&self, font: FontId, settings: &[([u8; 4], f32)]) -> Arc<[i16]> {
+        self.faces.get(font).map_or_else(|| Arc::from([]), |f| f.coords(settings))
     }
 
     /// Whether a font has a glyph for `c`.

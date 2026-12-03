@@ -774,12 +774,12 @@ fn only_the_drawing_changes_with_the_color() {
     let after = rule.draw();
     assert!(after.colors[a] == Color::Blue && after.colors[b] == Color::Green);
     assert_eq!(laid.get(), 1);
-    assert!(Rc::ptr_eq(&before.text_draws[a].glyphs, &after.text_draws[a].glyphs));
-    assert!(Rc::ptr_eq(&before.text_draws[b].glyphs, &after.text_draws[b].glyphs));
+    assert!(std::sync::Arc::ptr_eq(&before.text_draws[a].glyphs, &after.text_draws[a].glyphs));
+    assert!(std::sync::Arc::ptr_eq(&before.text_draws[b].glyphs, &after.text_draws[b].glyphs));
     size.set(20.0);
     rule.wait_for_idle();
     let resized = rule.draw();
-    assert!(!Rc::ptr_eq(&after.text_draws[b].glyphs, &resized.text_draws[b].glyphs));
+    assert!(!std::sync::Arc::ptr_eq(&after.text_draws[b].glyphs, &resized.text_draws[b].glyphs));
     assert!(near(resized.text_styles[b].font_size, 20.0));
 }
 

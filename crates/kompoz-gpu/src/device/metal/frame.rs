@@ -149,7 +149,7 @@ impl MetalDevice {
             return None; // (minimized)
         }
         if self.layer_size != (w, h) {
-            layer.setDrawableSize(CGSize { width: w as f64, height: h as f64 });
+            super::in_transaction(|| layer.setDrawableSize(CGSize { width: w as f64, height: h as f64 }));
             self.layer_size = (w, h);
         }
         let drawable = layer.nextDrawable()?;

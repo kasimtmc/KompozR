@@ -704,7 +704,7 @@ fn layouts_are_kept_and_their_draw_lists_too() {
     let (TextPaintOp::Text { text: x, .. }, TextPaintOp::Text { text: y, .. }) = (&first[0], &second[0]) else {
         panic!("texts")
     };
-    assert!(Rc::ptr_eq(&x.glyphs, &y.glyphs) && x == y);
+    assert!(std::sync::Arc::ptr_eq(&x.glyphs, &y.glyphs) && x == y);
 }
 
 #[test]

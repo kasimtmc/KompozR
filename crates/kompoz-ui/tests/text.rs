@@ -406,7 +406,7 @@ fn a_text_hands_out_its_layout_through_semantics() {
     assert_eq!(rule.drawn_texts(), ["bir", "iki üç"]);
     // Drawn twice, the same glyph runs (its layout kept).
     let (a, b) = (rule.draw(), rule.draw());
-    assert!(Rc::ptr_eq(&a.text_draws[0].glyphs, &b.text_draws[0].glyphs));
+    assert!(std::sync::Arc::ptr_eq(&a.text_draws[0].glyphs, &b.text_draws[0].glyphs));
 }
 
 fn remembered_measurers_follow_the_composition() {

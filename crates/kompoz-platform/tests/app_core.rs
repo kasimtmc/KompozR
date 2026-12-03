@@ -4,7 +4,9 @@
 //! reach the host as its input (in px: points and notches turned), KompozR's title bar frames the content while the
 //! platform reports one and what it asks reaches the platform, metrics are read once before input, and the
 //! kept frame reaches swapchain images of every age through only what changed (a swapchain faked over the device),
-//! the window's events move the app's lifecycle (CMP's and C++'s mapping) and dropping the core destroys it.
+//! the window's events move the app's lifecycle (CMP's and C++'s mapping) and dropping the core destroys it; frames
+//! are drawn on the render thread, the UI thread going on while one is in flight (a resize, the surface lost and
+//! back, the core ending meanwhile).
 //! One device-holding test after another on this thread; without a device they are skipped, unless
 //! `KOMPOZ_GPU_REQUIRED=1`.
 
@@ -850,6 +852,260 @@ fn the_windows_events_move_the_apps_lifecycle() {
     assert_eq!(taken(&events), ["ON_STOP", "ON_DESTROY"]);
 }
 
+// ---- The render thread: frames handed over while one is in flight -------------------------------------------------
+
+/// A gate the render thread's device waits at as a frame begins (a long GPU frame: the first frame's pipelines
+/// compiled by a software GPU), opened by the test.
+#[derive(Default)]
+struct Gate {
+    open: std::sync::Mutex<bool>,
+    opened: std::sync::Condvar,
+}
+
+impl Gate {
+    fn wait(&self) {
+        let mut open = self.open.lock().unwrap();
+        while !*open {
+            open = self.opened.wait(open).unwrap();
+        }
+    }
+
+    fn set(&self, open: bool) {
+        *self.open.lock().unwrap() = open;
+        self.opened.notify_all();
+    }
+
+    /// Opened from another thread after `ms` (while the UI thread waits for the render thread).
+    fn open_after(self: &Arc<Gate>, ms: u64) -> std::thread::JoinHandle<()> {
+        let gate = self.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            gate.set(true);
+        })
+    }
+}
+
+/// What the device on the render thread did, in order, and on which thread.
+type DeviceLog = Arc<std::sync::Mutex<Vec<String>>>;
+
+/// A device made on the render thread (the core's render device factory) over a real one: its frames begin at the
+/// gate, and what it does is logged (each frame's drawable size, the thread it ran on).
+struct GatedDevice {
+    inner: Box<dyn Device>,
+    drawable: Box<dyn Fn() -> (i32, i32) + Send>,
+    gate: Arc<Gate>,
+    log: DeviceLog,
+}
+
+impl GatedDevice {
+    fn note(&self, what: String) {
+        self.log.lock().unwrap().push(what);
+    }
+}
+
+impl Drop for GatedDevice {
+    fn drop(&mut self) {
+        let thread = std::thread::current().name().unwrap_or("?").to_string();
+        self.note(format!("dropped on {thread}"));
+    }
+}
+
+impl Device for GatedDevice {
+    passed_on! {
+        backend(&self) -> Backend;
+        device_name(&self) -> String;
+        validation_errors(&self) -> u32;
+        clip_y_down(&self) -> bool;
+        pipeline_factory(&self) -> Option<Arc<dyn PipelineFactory>>;
+        swapchain_format(&self) -> Format;
+    }
+    passed_on_mut! {
+        create_texture(&mut self, width: i32, height: i32, format: Format, usage: TextureUsage) -> Option<Texture>;
+        create_pipeline(&mut self, desc: &PipelineDesc<'_>) -> Option<Pipeline>;
+        swapchain_texture(&mut self) -> Option<TextureId>;
+        write_frame_data(&mut self, data: &[u8], alignment: usize) -> Option<BufferRef>;
+        upload(&mut self, texture: TextureId, region: IRect, pixels: &[u8], row_bytes: usize) -> ();
+        begin_pass(&mut self, target: TextureId, clear: Option<ClearColor>, reads: &[TextureId], area: Option<IRect>) -> ();
+        set_pipeline(&mut self, pipeline: PipelineId) -> ();
+        set_scissor(&mut self, rect: IRect) -> ();
+        set_uniforms(&mut self, data: &[u8]) -> ();
+        set_texture(&mut self, slot: usize, texture: TextureId, sampler: Sampler) -> ();
+        draw(&mut self, instances: Option<BufferRef>, vertex_count: u32, instance_count: u32) -> ();
+        end_pass(&mut self) -> ();
+        generate_mipmaps(&mut self, texture: TextureId) -> ();
+        discard(&mut self, texture: TextureId) -> ();
+        copy_texture(&mut self, source: TextureId, region: IRect, destination: TextureId, x: i32, y: i32) -> ();
+        read_pixels(&mut self, texture: TextureId, region: IRect) -> Vec<u8>;
+        set_gpu_timing(&mut self, on: bool) -> bool;
+        take_gpu_times(&mut self) -> Vec<GpuFrameTime>;
+    }
+
+    fn begin_frame(&mut self) {
+        self.gate.wait();
+        let (w, h) = (self.drawable)();
+        let thread = std::thread::current().name().unwrap_or("?").to_string();
+        self.note(format!("begin {w}x{h} on {thread}"));
+        self.inner.begin_frame();
+    }
+
+    fn end_frame(&mut self, present: bool) {
+        self.inner.end_frame(present);
+        self.note("end".to_string());
+    }
+
+    fn surface_changed(&mut self) {
+        self.inner.surface_changed();
+        self.note("surface changed".to_string());
+    }
+
+    fn wait_idle(&mut self) {
+        self.inner.wait_idle();
+        self.note("idle".to_string());
+    }
+}
+
+/// A core on the headless platform drawing the counter on the render thread, through a gated device; the gate and
+/// what the device did.
+fn gated_core(width: f32, height: f32, seen: &Rc<Cell<i32>>) -> (AppCore<TestPlatform>, Arc<Gate>, DeviceLog) {
+    let gate = Arc::new(Gate::default());
+    gate.set(true);
+    let log = DeviceLog::default();
+    let mut core = AppCore::new(TestPlatform::new(&[]), config(width, height), Rc::new(counter(seen)));
+    let (g, l) = (gate.clone(), log.clone());
+    core.set_render_device_factory(Arc::new(move |backend, surface: Surface| {
+        let Surface { drawable_size, pipeline_cache, .. } = surface;
+        let drawable = drawable_size.ok_or("a drawable size")?;
+        let inner = device::create(backend, Surface { pipeline_cache, ..Surface::default() })?;
+        Ok(Box::new(GatedDevice { inner, drawable, gate: g.clone(), log: l.clone() }))
+    }));
+    assert!(core.start(), "the core starts");
+    (core, gate, log)
+}
+
+/// Frames until the core has nothing more to draw and the render thread has drawn all it was handed (`read_frame`
+/// waits for what was posted before it).
+fn settle(core: &mut AppCore<TestPlatform>) {
+    for _ in 0..200 {
+        core.frame(None);
+        core.read_frame(0, 0, 1, 1);
+        core.frame(None); // (what was left to draw while the render thread was behind)
+        core.read_frame(0, 0, 1, 1);
+        if !core.host().unwrap().has_pending_work() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("the core didn't settle");
+}
+
+fn begun(log: &DeviceLog) -> Vec<String> {
+    log.lock().unwrap().iter().filter(|l| l.starts_with("begin")).cloned().collect()
+}
+
+/// The UI thread hands a frame over and goes on while the render thread is held in it (a GPU frame taking seconds):
+/// input is handled and composed meanwhile, the frame after it waits for it instead of blocking the UI thread; a
+/// resize then gives the next frame the new size (drawn while the UI thread waits for it, a desktop's resize), all of
+/// it drawn on the render thread.
+fn a_resize_during_a_frame_draws_the_next_at_its_size() {
+    let seen = Rc::new(Cell::new(-1));
+    let (mut core, gate, log) = gated_core(360.0, 480.0, &seen);
+    settle(&mut core);
+    let start = begun(&log).len();
+    // A frame in flight: the render thread held at its start.
+    gate.set(false);
+    core.host().unwrap().request_redraw();
+    let at = std::time::Instant::now();
+    core.frame(None);
+    // A click meanwhile: composed at once, its frame left for when the render thread takes the last.
+    let none = KeyModifiers::None;
+    core.handle(&Event::MouseMove { x: 70.0, y: 70.0, modifiers: none, time: -1 });
+    core.handle(&Event::MouseDown { x: 70.0, y: 70.0, button: MouseButton::Left, modifiers: none, time: -1 });
+    core.handle(&Event::MouseUp { x: 70.0, y: 70.0, button: MouseButton::Left, modifiers: none, time: -1 });
+    for _ in 0..3 {
+        core.frame(None);
+    }
+    assert!(at.elapsed() < std::time::Duration::from_secs(2), "the UI thread waited for the render thread");
+    assert_eq!(seen.get(), 1, "the click was composed while the render thread was held");
+    assert_eq!(begun(&log).len(), start, "{:?}", begun(&log));
+    // The window resized while the frame is in flight: the resize's frame waits for it, then is drawn at 200x120.
+    core.platform_mut().set_window_size(200, 120);
+    core.handle(&Event::Resized);
+    let opener = gate.open_after(200);
+    core.frame(None);
+    opener.join().unwrap();
+    settle(&mut core);
+    let frames = begun(&log);
+    assert!(frames.iter().all(|f| f.ends_with("on kompoz-render")), "{frames:?}");
+    assert!(frames.last().is_some_and(|f| f.starts_with("begin 200x120")), "{frames:?}");
+    let (w, h, pixels) = core.read_frame(0, 0, 1000, 1000).expect("the kept frame");
+    assert_eq!((w, h), (200, 120));
+    // (The background, and the button under the pointer: its hover over its blue.)
+    assert_eq!(pixels[(5 * 200 + 5) * 4..][..4], [255, 255, 255, 255]);
+    let button = &pixels[(30 * 200 + 30) * 4..][..4];
+    assert!(button[2] > 150 && button[0] < 70 && button[3] == 255, "{button:?}");
+    drop(core);
+}
+
+/// The window's surface lost (Android's surfaceDestroyed) while a frame is in flight: the core returns only once the
+/// device let go of it, after that frame; back, the window is drawn whole again.
+fn the_surface_lost_and_back_waits_for_the_frame_in_flight() {
+    let seen = Rc::new(Cell::new(-1));
+    let (mut core, gate, log) = gated_core(200.0, 160.0, &seen);
+    settle(&mut core);
+    gate.set(false);
+    core.host().unwrap().request_redraw();
+    core.frame(None);
+    log.lock().unwrap().clear();
+    let opener = gate.open_after(200);
+    let at = std::time::Instant::now();
+    core.surface_changed();
+    assert!(at.elapsed() >= std::time::Duration::from_millis(150), "it didn't wait for the frame in flight");
+    opener.join().unwrap();
+    let after: Vec<String> = log.lock().unwrap().clone();
+    let end = after.iter().position(|l| l == "end").expect("the frame in flight ended");
+    let changed = after.iter().position(|l| l == "surface changed").expect("the surface let go of");
+    assert!(end < changed, "{after:?}");
+    // Back: drawn whole, the same pixels.
+    core.handle(&Event::SurfaceLost);
+    core.handle(&Event::Shown);
+    settle(&mut core);
+    let (w, h, pixels) = core.read_frame(0, 0, 200, 160).expect("the kept frame");
+    assert_eq!((w, h), (200, 160));
+    assert_eq!(pixels[(30 * 200 + 30) * 4..][..4], [0x3f, 0x51, 0xb5, 255]);
+    drop(core);
+}
+
+/// The render thread's threads, by their names (Linux tells: /proc).
+fn render_threads() -> usize {
+    let Ok(tasks) = std::fs::read_dir("/proc/self/task") else { return 0 };
+    tasks
+        .flatten()
+        .filter(|t| std::fs::read_to_string(t.path().join("comm")).is_ok_and(|c| c.trim() == "kompoz-render"))
+        .count()
+}
+
+/// The core dropped while a frame is in flight: the frame ends, the GPU goes idle and the device goes on the render
+/// thread, then the thread ends (the app's last core let go of it).
+fn ending_with_a_frame_in_flight_lets_it_finish() {
+    let seen = Rc::new(Cell::new(-1));
+    let (mut core, gate, log) = gated_core(200.0, 160.0, &seen);
+    settle(&mut core);
+    gate.set(false);
+    core.host().unwrap().request_redraw();
+    core.frame(None);
+    log.lock().unwrap().clear();
+    let opener = gate.open_after(200);
+    drop(core);
+    opener.join().unwrap();
+    let after: Vec<String> = log.lock().unwrap().clone();
+    let at = |what: &str| after.iter().position(|l| l.starts_with(what)).unwrap_or_else(|| panic!("{what}: {after:?}"));
+    assert!(at("begin") < at("end") && at("end") < at("idle") && at("idle") < at("dropped"), "{after:?}");
+    assert!(after.iter().any(|l| l == "dropped on kompoz-render"), "{after:?}");
+    if cfg!(target_os = "linux") {
+        assert_eq!(render_threads(), 0, "the render thread ended");
+    }
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -874,6 +1130,12 @@ fn main() {
         ("metrics_are_read_once_before_the_next_input_or_frame", metrics_are_read_once_before_the_next_input_or_frame),
         ("the_kept_frame_reaches_swapchain_images_of_every_age", the_kept_frame_reaches_swapchain_images_of_every_age),
         ("the_windows_events_move_the_apps_lifecycle", the_windows_events_move_the_apps_lifecycle),
+        ("a_resize_during_a_frame_draws_the_next_at_its_size", a_resize_during_a_frame_draws_the_next_at_its_size),
+        (
+            "the_surface_lost_and_back_waits_for_the_frame_in_flight",
+            the_surface_lost_and_back_waits_for_the_frame_in_flight,
+        ),
+        ("ending_with_a_frame_in_flight_lets_it_finish", ending_with_a_frame_in_flight_lets_it_finish),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = 0;

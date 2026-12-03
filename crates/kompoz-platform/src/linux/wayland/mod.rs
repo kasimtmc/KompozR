@@ -65,7 +65,7 @@ use crate::app::{
     TrayMenuItem, WindowAction, WindowSpec,
 };
 use crate::system::{log, preferred_language};
-use kompoz_gpu::device::{Backend, Surface};
+use kompoz_gpu::device::{Backend, SharedSize, Surface};
 use kompoz_graphics::Rect;
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
@@ -525,7 +525,7 @@ pub(crate) struct WindowData {
     edge_x: f64,
     edge_y: f64,
     /// The drawable's size, px (the GPU device reads it).
-    drawable: Rc<Cell<(i32, i32)>>,
+    drawable: SharedSize,
     /// The outputs it is on.
     entered: Vec<ObjectId>,
     /// Its frames: the last one asked for another at once; its frame callback awaited, or come since; when it was
@@ -566,7 +566,7 @@ impl WindowData {
             minimized: false,
             edge_x: 0.0,
             edge_y: 0.0,
-            drawable: Rc::new(Cell::new((1, 1))),
+            drawable: SharedSize::new((1, 1)),
             entered: Vec::new(),
             busy: false,
             awaiting_callback: false,

@@ -48,6 +48,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::hash::{BuildHasherDefault, Hasher};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 // ---- Helpers ---------------------------------------------------------------------------------------------------
@@ -565,6 +566,65 @@ pub struct Move {
     pub by: Offset,
 }
 
+/// A frame a [`DisplayList`] recorded ([`DisplayList::frame`]), its commands shared with the list: what drawing it
+/// needs — the frame's damage (its moves, then its areas) and its commands —, `Send`, so that a render thread draws
+/// it while the UI thread records the next frame (Android's RenderThread drawing the RenderNodes synced to it).
+#[derive(Clone, Default)]
+pub struct DisplayFrame {
+    commands: Arc<Vec<Command>>,
+    viewport: Size,
+    areas: Vec<Rect>,
+    moves: Vec<Move>,
+}
+
+// (Handed to the render thread: it must stay Send, and so must a Picture drawn into a bitmap there.)
+const _: fn() = || {
+    fn send<T: Send>() {}
+    send::<DisplayFrame>();
+    send::<crate::draw::Picture>();
+};
+
+impl DisplayFrame {
+    /// Its damage as separate rects (px, whole pixels), each to be drawn again clipped to itself (after the moves).
+    pub fn areas(&self) -> &[Rect] {
+        &self.areas
+    }
+
+    /// Its moves.
+    pub fn moves(&self) -> &[Move] {
+        &self.moves
+    }
+
+    /// Its size (px).
+    pub fn viewport(&self) -> Size {
+        self.viewport
+    }
+
+    /// Its commands.
+    pub fn len(&self) -> usize {
+        self.commands.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.commands.is_empty()
+    }
+
+    /// Its last command that paints all of `area` (px) opaquely (see [`DisplayList::opaque_cover`]).
+    pub fn opaque_cover(&self, area: Rect) -> Option<usize> {
+        cover_before(&self.commands, self.commands.len(), area, self.viewport)
+    }
+
+    /// Draws it into `canvas`: what touches `area`, or everything.
+    pub fn replay(&self, canvas: &mut dyn GraphicsContext, area: Option<Rect>) {
+        replay_commands(&self.commands, canvas, area, 0);
+    }
+
+    /// The same, what comes before command `hidden` (`opaque_cover`'s) left out but its state.
+    pub fn replay_from(&self, canvas: &mut dyn GraphicsContext, area: Option<Rect>, hidden: usize) {
+        replay_commands(&self.commands, canvas, area, hidden);
+    }
+}
+
 /// What one node drew between its children.
 #[derive(Clone, Copy)]
 struct Segment {
@@ -651,7 +711,9 @@ struct MovedSegment {
 /// changed since the last frame (see the module).
 pub struct DisplayList {
     recording: Vec<Command>,
-    frame: Vec<Command>,
+    /// The last frame's commands, shared with the [`DisplayFrame`]s handed out of it (a render thread drawing it
+    /// while the next frame is recorded): never changed in place, replaced by the next recording.
+    frame: Arc<Vec<Command>>,
     recording_segments: Vec<Segment>,
     frame_segments: Vec<Segment>,
     states: Vec<State>,
@@ -710,7 +772,7 @@ impl DisplayList {
     pub fn new() -> DisplayList {
         let mut list = DisplayList {
             recording: Vec::new(),
-            frame: Vec::new(),
+            frame: Arc::default(),
             recording_segments: Vec::new(),
             frame_segments: Vec::new(),
             states: Vec::new(),
@@ -974,7 +1036,9 @@ impl DisplayList {
         } else {
             self.find_damage(screen);
         }
-        std::mem::swap(&mut self.recording, &mut self.frame);
+        // (The last frame's commands are the next recording's storage where no DisplayFrame holds them any more.)
+        let last = std::mem::replace(&mut self.frame, Arc::new(std::mem::take(&mut self.recording)));
+        self.recording = Arc::try_unwrap(last).unwrap_or_default();
         std::mem::swap(&mut self.recording_segments, &mut self.frame_segments);
         std::mem::swap(self.recording_events.get_mut(), &mut self.frame_events);
         std::mem::swap(&mut self.recording_ranges, &mut self.frame_ranges);
@@ -1401,36 +1465,17 @@ impl DisplayList {
 
     /// The same, what comes before command `hidden` (`opaque_cover`'s) left out but its state.
     pub fn replay_from(&self, canvas: &mut dyn GraphicsContext, area: Option<Rect>, hidden: usize) {
-        let mut whole = 0; // what comes before it is drawn wherever it is (a layer the canvas keeps)
-        let mut i = 0;
-        while i < self.frame.len() {
-            let c = &self.frame[i];
-            let skip = area.is_some_and(|a| i >= whole && !overlaps(c.bounds, a));
-            let end = c.end as usize;
-            if c.kind.is_push() {
-                if (skip || end <= hidden) && end > i {
-                    // nothing inside touches the area, or shows
-                    i = end;
-                    continue;
-                }
-                if c.kind == Kind::PushLayer {
-                    canvas.key_layer(c.layer_key, c.layer_same);
-                }
-                replay_command(canvas, c, Offset::Zero);
-                if c.kind == Kind::PushLayer && end > i {
-                    match canvas.layer_content() {
-                        LayerContent::Kept => {
-                            i = end - 1; // (on to its pop)
-                            continue;
-                        }
-                        LayerContent::DrawAll => whole = whole.max(end),
-                        LayerContent::Draw => {}
-                    }
-                }
-            } else if c.kind.is_pop() || (!skip && i >= hidden) {
-                replay_command(canvas, c, Offset::Zero);
-            }
-            i += 1;
+        replay_commands(&self.frame, canvas, area, hidden);
+    }
+
+    /// The last recorded frame, to draw elsewhere: on another thread (the render thread's renderer) while the next
+    /// frame is recorded. Its commands are shared, not copied; its damage is the last `end()`'s.
+    pub fn frame(&self) -> DisplayFrame {
+        DisplayFrame {
+            commands: self.frame.clone(),
+            viewport: self.frame_viewport,
+            areas: self.areas.clone(),
+            moves: self.moves.clone(),
         }
     }
 
@@ -1677,7 +1722,7 @@ impl DisplayList {
                 return Err(format!("segment {i} differs"));
             }
         }
-        for (i, (a, b)) in self.frame.iter().zip(&other.frame).enumerate() {
+        for (i, (a, b)) in self.frame.iter().zip(other.frame.iter()).enumerate() {
             // The fields that differ, by name.
             let mut fields = String::new();
             let mut check = |same: bool, name: &str| {
@@ -1855,6 +1900,42 @@ fn cover_before(commands: &[Command], limit: usize, area: Rect, screen: Size) ->
         }
     }
     cover
+}
+
+/// `commands` (a frame's) drawn into `canvas`: what touches `area`, or everything; what comes before command `hidden`
+/// (`opaque_cover`'s) left out but its state.
+fn replay_commands(commands: &[Command], canvas: &mut dyn GraphicsContext, area: Option<Rect>, hidden: usize) {
+    let mut whole = 0; // what comes before it is drawn wherever it is (a layer the canvas keeps)
+    let mut i = 0;
+    while i < commands.len() {
+        let c = &commands[i];
+        let skip = area.is_some_and(|a| i >= whole && !overlaps(c.bounds, a));
+        let end = c.end as usize;
+        if c.kind.is_push() {
+            if (skip || end <= hidden) && end > i {
+                // nothing inside touches the area, or shows
+                i = end;
+                continue;
+            }
+            if c.kind == Kind::PushLayer {
+                canvas.key_layer(c.layer_key, c.layer_same);
+            }
+            replay_command(canvas, c, Offset::Zero);
+            if c.kind == Kind::PushLayer && end > i {
+                match canvas.layer_content() {
+                    LayerContent::Kept => {
+                        i = end - 1; // (on to its pop)
+                        continue;
+                    }
+                    LayerContent::DrawAll => whole = whole.max(end),
+                    LayerContent::Draw => {}
+                }
+            }
+        } else if c.kind.is_pop() || (!skip && i >= hidden) {
+            replay_command(canvas, c, Offset::Zero);
+        }
+        i += 1;
+    }
 }
 
 /// `c` drawn into `canvas` moved by `by` (its place, as `same_moved` says it; `replay`'s, `keep`'s).
@@ -2429,5 +2510,44 @@ impl GraphicsContext for DisplayList {
         self.next_origin = Some(origin);
         self.drawn_nodes += 1;
         NodeRecording::Fresh
+    }
+}
+
+/// What drawing a recorded frame takes, of a [`DisplayList`] (its last frame) or of a [`DisplayFrame`] taken from one
+/// (a render thread's): its damage — moves, then areas —, the command covering an area, and its commands replayed.
+pub trait RecordedFrame {
+    fn areas(&self) -> &[Rect];
+    fn moves(&self) -> &[Move];
+    fn opaque_cover(&self, area: Rect) -> Option<usize>;
+    fn replay_from(&self, canvas: &mut dyn GraphicsContext, area: Option<Rect>, hidden: usize);
+}
+
+impl RecordedFrame for DisplayList {
+    fn areas(&self) -> &[Rect] {
+        DisplayList::areas(self)
+    }
+    fn moves(&self) -> &[Move] {
+        DisplayList::moves(self)
+    }
+    fn opaque_cover(&self, area: Rect) -> Option<usize> {
+        DisplayList::opaque_cover(self, area)
+    }
+    fn replay_from(&self, canvas: &mut dyn GraphicsContext, area: Option<Rect>, hidden: usize) {
+        DisplayList::replay_from(self, canvas, area, hidden);
+    }
+}
+
+impl RecordedFrame for DisplayFrame {
+    fn areas(&self) -> &[Rect] {
+        DisplayFrame::areas(self)
+    }
+    fn moves(&self) -> &[Move] {
+        DisplayFrame::moves(self)
+    }
+    fn opaque_cover(&self, area: Rect) -> Option<usize> {
+        DisplayFrame::opaque_cover(self, area)
+    }
+    fn replay_from(&self, canvas: &mut dyn GraphicsContext, area: Option<Rect>, hidden: usize) {
+        DisplayFrame::replay_from(self, canvas, area, hidden);
     }
 }

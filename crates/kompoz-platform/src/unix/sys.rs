@@ -37,6 +37,12 @@ pub fn monotonic_now() -> i64 {
     i64::from(t.tv_sec) * 1_000_000_000 + i64::from(t.tv_nsec)
 }
 
+/// The calling thread's id as the kernel knows it (what Android's performance hints take).
+pub fn thread_id() -> i32 {
+    // SAFETY: gettid has no preconditions and can't fail.
+    unsafe { libc::gettid() }
+}
+
 // ---- eventfd ----------------------------------------------------------------------------------------------------
 
 /// An eventfd (non-blocking, closed on exec): a counter written from anywhere, readable while it isn't 0.
