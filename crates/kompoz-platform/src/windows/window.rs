@@ -2730,9 +2730,10 @@ mod tests {
     fn tray_callback(shared: &Shared, icon: u32, event: u32, x: i32, y: i32) -> Vec<Event> {
         let w = ((y as u16 as usize) << 16) | x as u16 as usize;
         shared.helper.get().send(tray::WM_TRAY, w, ((icon << 16) | event) as isize);
-        // (the activation coming and going as the tests running beside it close their windows: not the tray's)
-        let focus = |e: &Event| matches!(e, Event::FocusGained | Event::FocusLost);
-        events(shared, WindowId::MAIN).into_iter().filter(|e| !focus(e)).collect()
+        // (the activation coming and going as the tests running beside it close their windows, and UI Automation
+        // asking for the window's tree as a client on the machine looks at it: not the tray's)
+        let others = |e: &Event| matches!(e, Event::FocusGained | Event::FocusLost | Event::AccessibilityRequest);
+        events(shared, WindowId::MAIN).into_iter().filter(|e| !others(e)).collect()
     }
 
     /// The tray icons put in the notification area (where the shell has one: Explorer's, wine's), their callbacks as

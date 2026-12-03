@@ -259,17 +259,26 @@ impl WebCookieStore for WebView2Cookies {
     fn remove(&self, url: &str, done: Box<dyn FnOnce() + Send>) {
         let url = url.to_string();
         with_manager(move |manager| match manager {
-            Some(manager) => {
-                let kept = manager.clone();
-                cookies_of(manager, &url, move |cookies| {
-                    for c in &cookies {
-                        // SAFETY: a method of the manager's, the cookie alive through it.
-                        let _ = unsafe { kept.DeleteCookie(c.as_raw()) };
-                    }
-                    done();
-                });
-            }
+            Some(manager) => remove_until_gone(manager.clone(), url, done, 4),
             None => done(),
         });
     }
+}
+
+/// Deletes `url`'s cookies and reads them again, until none is left (or `tries` rounds): WebView2's `DeleteCookie`
+/// returns before the browser process has deleted it, and a read right after can still list one (CI saw "1 left"),
+/// so the removal is done only once a read says so.
+fn remove_until_gone(manager: ICoreWebView2CookieManager, url: String, done: Box<dyn FnOnce() + Send>, tries: u32) {
+    let kept = manager.clone();
+    cookies_of(&manager, &url.clone(), move |cookies| {
+        if cookies.is_empty() || tries == 0 {
+            done();
+            return;
+        }
+        for c in &cookies {
+            // SAFETY: a method of the manager's, the cookie alive through it.
+            let _ = unsafe { kept.DeleteCookie(c.as_raw()) };
+        }
+        remove_until_gone(kept, url, done, tries - 1);
+    });
 }
