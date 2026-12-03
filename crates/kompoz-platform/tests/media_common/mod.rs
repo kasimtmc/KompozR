@@ -75,6 +75,12 @@ impl Player {
             if Instant::now() >= end {
                 return false;
             }
+            // The main thread's run loop runs meanwhile on macOS, as an app's does (AVFoundation changes its players'
+            // states on the main queue).
+            #[cfg(target_os = "macos")]
+            if kompoz_platform::macos::run_main_loop(Duration::from_millis(5)) {
+                continue;
+            }
             std::thread::sleep(Duration::from_millis(5));
         }
     }

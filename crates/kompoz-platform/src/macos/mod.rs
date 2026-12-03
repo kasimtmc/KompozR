@@ -52,6 +52,7 @@ mod view;
 mod webview;
 mod window;
 
+pub use sys::{run_main_loop, wake_main_loop};
 pub use window::MacWindow;
 
 use self::app::Shared;
