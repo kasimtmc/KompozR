@@ -431,10 +431,13 @@ impl SilenceSkipper {
         if fast && let Some(sounds) = state.fast_sounds {
             return state.sounds == sounds;
         }
+        // (the silence going on only: one whose end is known is jumped over, or plays out)
         let position = position_ms * 1000;
         let after = SKIP_FAST_AFTER_MS * 1000;
-        let open = state.run_start.zip(state.head).map(|(start, end)| Span { start, end: end + SKIP_FAST_SLACK_US });
-        let silent = state.spans.iter().copied().chain(open).any(|s| position >= s.start + after && position < s.end);
+        let silent = state
+            .run_start
+            .zip(state.head)
+            .is_some_and(|(start, end)| position >= start + after && position < end + SKIP_FAST_SLACK_US);
         state.fast_sounds = silent.then_some(state.sounds);
         silent
     }
@@ -639,10 +642,11 @@ mod tests {
         s.discontinuity();
         assert!(s.silent_now(5300, true), "whatever the engine renders again meanwhile");
         assert!(!s.silent_now(500, false));
-        // The sound back: the silence is over.
+        // The sound back: the silence is over, and isn't played fast again.
         let loud: Vec<f32> = (0..960).map(|i| 0.5 * (i as f32 * 0.06).sin()).collect();
         s.feed_f32(4_500_000, RATE, 1, &loud);
         assert!(!s.silent_now(4550, true));
+        assert!(!s.silent_now(4400, false));
     }
 
     #[test]

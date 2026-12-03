@@ -467,7 +467,7 @@ pub fn audio_effects_change_the_sound_and_its_level(engine: Rc<dyn PlaybackEngin
     assert_eq!(p.error(), None);
 }
 
-/// `skipSilence`: the silence of the fixture is jumped over (8 s of media end in less than 6.5), the tone after it
+/// `skipSilence`: the silence of the fixture is skipped (8 s of media end in less than 7), the tone after it
 /// heard.
 pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
     let wav = silences_wav(dir);
@@ -498,7 +498,8 @@ pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
         "ends"
     );
     let took = started.elapsed();
-    assert!(took < Duration::from_millis(6_500), "8 s with 3 s of silence played in {took:?}");
+    // (jumped over where the engine sees ahead, played 4× faster where it doesn't: AVFoundation's tap)
+    assert!(took < Duration::from_millis(7_000), "8 s with 3 s of silence played in {took:?}");
     assert!(took > Duration::from_millis(4_500), "the tones play: {took:?}");
     assert!(heard_after.get(), "the tone after the silence is heard");
     assert_eq!(p.error(), None);
