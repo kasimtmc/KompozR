@@ -171,6 +171,13 @@ impl RenderThread {
     /// thread busy with a frame's pipelines, say).
     #[track_caller]
     pub(super) fn call<R: Send + 'static>(&self, job: impl FnOnce(&RenderWorld) -> R + Send + 'static) -> R {
+        self.call_and(job, true)
+    }
+
+    /// The same; a slow wait logged only if `tell` (a frame waited for on purpose — a script's, a resize's — isn't
+    /// news; one still waited for after 2 s is).
+    #[track_caller]
+    fn call_and<R: Send + 'static>(&self, job: impl FnOnce(&RenderWorld) -> R + Send + 'static, tell: bool) -> R {
         if let Runner::Inline(world) = &*self.0 {
             return job(world);
         }
@@ -180,10 +187,20 @@ impl RenderThread {
         self.post(move |world| {
             let _ = send.send(job(world));
         });
-        let result =
-            receive.recv().unwrap_or_else(|_| panic!("kompoz: the render thread stopped (a panic there: see above)"));
+        // (A wait this long is told while it lasts: a UI thread held for good shows where.)
+        let result = match receive.recv_timeout(std::time::Duration::from_secs(2)) {
+            Ok(result) => result,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                device::log(&format!("kompoz: render thread: still waiting after 2 s ({asked})"));
+                receive.recv().ok()
+            }
+            .unwrap_or_else(|| panic!("kompoz: the render thread stopped (a panic there: see above)")),
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                panic!("kompoz: the render thread stopped (a panic there: see above)")
+            }
+        };
         let waited = start.elapsed().as_millis();
-        if waited >= SLOW_CALL_MS {
+        if tell && waited >= SLOW_CALL_MS {
             device::log(&format!("kompoz: render thread: waited for {waited} ms ({asked})"));
         }
         result
@@ -619,10 +636,11 @@ pub(super) struct FrameReport {
 impl RenderThread {
     /// Window `id`'s frame `job`: posted (the UI thread goes on), or (`wait`) drawn before this returns. What it gives
     /// back comes through `mail`.
+    #[track_caller]
     pub(super) fn draw(&self, id: u64, job: FrameJob, mail: &Arc<Mailbox>, wait: bool) {
         let m = mail.clone();
         if wait || !self.threaded() {
-            self.call(move |world| draw_frame(world, id, job, &m));
+            self.call_and(move |world| draw_frame(world, id, job, &m), false);
         } else {
             mail.waiting.fetch_add(1, Ordering::AcqRel);
             self.post(move |world| {

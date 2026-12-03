@@ -689,6 +689,14 @@ mod on_windows {
             .stderr(Stdio::piped())
             .spawn()
             .expect("the app starts");
+        // (Its log read as it comes: a pipe left unread fills, and the app writing to it would wait for good.)
+        let mut stderr = child.stderr.take().expect("its log");
+        let reader = std::thread::spawn(move || {
+            use std::io::Read;
+            let mut log = String::new();
+            let _ = stderr.read_to_string(&mut log);
+            log
+        });
         let deadline = Instant::now() + Duration::from_secs(180);
         let status = loop {
             if let Some(status) = child.try_wait().expect("the app's status") {
@@ -697,15 +705,13 @@ mod on_windows {
             if Instant::now() > deadline {
                 let _ = child.kill();
                 let _ = child.wait();
-                panic!("the app didn't quit within three minutes");
+                // (What it said until then: how far it got.)
+                let log = reader.join().unwrap_or_default();
+                panic!("the app didn't quit within three minutes:\n{log}");
             }
             std::thread::sleep(Duration::from_millis(50));
         };
-        let mut log = String::new();
-        if let Some(mut e) = child.stderr.take() {
-            use std::io::Read;
-            let _ = e.read_to_string(&mut log);
-        }
+        let log = reader.join().unwrap_or_default();
         println!("{log}");
         assert!(status.success() && log.contains("ole: done"), "the drags failed ({status}):\n{log}");
     }
