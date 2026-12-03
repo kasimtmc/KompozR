@@ -1440,8 +1440,9 @@ impl IMFMediaEngineNotify_Impl for Notify_Impl {
                     kind = SessionErrorKind::Source;
                 }
                 let message = if hr == MF_E_NO_AUDIO_PLAYBACK_DEVICE.0 || hr == MF_E_CANNOT_CREATE_SINK.0 {
-                    // (a media of sound alone can't play without a device to play it on; a video plays silent)
-                    "no sound device to play the media on (MF_E_NO_AUDIO_PLAYBACK_DEVICE)".to_string()
+                    // (a media of sound alone can't play without a device to play it on — the engine can't make its
+                    // audio renderer; a video plays silent)
+                    format!("no sound device to play the media on (hr 0x{:08X})", hr as u32)
                 } else {
                     format!("Media Foundation error {code} (hr 0x{:08X})", hr as u32)
                 };
@@ -1835,7 +1836,7 @@ fn open_session(
         inner.engine_ex = engine.cast::<IMFMediaEngineEx>().ok();
         // Our audio effect (loudness, equalizer, level, silences), before the source; optional: a source whose audio
         // can't go through it plays without it.
-        if let Some(ex) = inner.engine_ex.as_ref().filter(|_| std::env::var_os("KOMPOZ_MEDIA_NO_EFFECT").is_none()) {
+        if let Some(ex) = &inner.engine_ex {
             let effect = AudioEffect::transform(&shared.effects, shared.skipper.clone());
             // SAFETY: the new engine (no source yet), given a transform of ours it keeps a reference to.
             let inserted = unsafe { ex.InsertAudioEffect(&effect, true) };
