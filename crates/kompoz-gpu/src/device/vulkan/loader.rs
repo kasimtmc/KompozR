@@ -326,7 +326,8 @@ fn elevated() -> bool {
     }
 }
 
-#[cfg(test)]
+// (not under Miri: every test here makes files in a temporary folder, and Miri's isolation has no file system)
+#[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
 

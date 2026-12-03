@@ -67,7 +67,8 @@ pub(super) fn to_half(v: f32) -> u16 {
     }
     // a = m 2^exp, m in [1, 2).
     let exp = ((a.to_bits() >> 23) & 0xff) as i32 - 127;
-    let m = a / (exp as f32).exp2();
+    // (m read from the bits, exact: `exp2` is a library function whose last bit isn't promised)
+    let m = f32::from_bits((a.to_bits() & 0x7f_ffff) | (127 << 23));
     let mut mantissa = ((m - 1.0) * 1024.0).round() as u32;
     let mut he = (exp + 15) as u32;
     if mantissa == 1024 {
@@ -79,12 +80,14 @@ pub(super) fn to_half(v: f32) -> u16 {
 
 /// A half float's bits as a float.
 pub(super) fn from_half(h: u16) -> f32 {
+    // (2^n built from its bits, exact: `exp2` is a library function whose last bit isn't promised — Miri varies it)
+    let pow2 = |n: i32| f32::from_bits(((n + 127) as u32) << 23);
     let (e, m) = ((h >> 10) & 0x1f, (h & 0x3ff) as f32);
     let v = match e {
-        0 => m * (-24.0f32).exp2(),
+        0 => m * pow2(-24),
         31 if m != 0.0 => f32::NAN,
         31 => f32::INFINITY,
-        _ => (m + 1024.0) * (e as f32 - 25.0).exp2(),
+        _ => (m + 1024.0) * pow2(e as i32 - 25),
     };
     if h & 0x8000 != 0 { -v } else { v }
 }
