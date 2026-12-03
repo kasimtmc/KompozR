@@ -299,6 +299,9 @@ struct SkipState {
     run_start: Option<i64>,
     /// The media time the audio seen ends at (none: nothing seen since the last discontinuity).
     head: Option<i64>,
+    /// How many blocks with sound were seen, and how many when the silence played fast started.
+    sounds: u64,
+    fast_sounds: Option<u64>,
 }
 
 impl SkipState {
@@ -339,8 +342,11 @@ impl SkipState {
                 let known = self.spans.iter().find(|s| s.start <= start && start <= s.end).map(|s| s.start);
                 self.run_start = Some(known.unwrap_or(start));
             }
-        } else if let Some(run) = self.run_start.take() {
-            self.add(Span { start: run, end: start });
+        } else {
+            self.sounds += 1;
+            if let Some(run) = self.run_start.take() {
+                self.add(Span { start: run, end: start });
+            }
         }
         self.head = Some(start + duration);
     }
@@ -416,19 +422,21 @@ impl SilenceSkipper {
     /// over: it then plays fast ([`SKIP_FAST_RATE`] times the rate) until the sound comes back. The silence going on
     /// counts while the audio seen reaches the position, give or take what the engine renders at once; once playing
     /// fast (`fast`), until a sound is seen (the position then runs ahead of the audio seen by the engine's latency
-    /// times the speed).
+    /// times the speed, and the engine may render a stretch again as its speed changes).
     pub fn silent_now(&self, position_ms: i64, fast: bool) -> bool {
         if !self.is_enabled() {
             return false;
         }
-        let state = self.state.lock();
+        let mut state = self.state.lock();
+        if fast && let Some(sounds) = state.fast_sounds {
+            return state.sounds == sounds;
+        }
         let position = position_ms * 1000;
         let after = SKIP_FAST_AFTER_MS * 1000;
-        if fast && state.run_start.is_some_and(|start| position >= start) {
-            return true;
-        }
         let open = state.run_start.zip(state.head).map(|(start, end)| Span { start, end: end + SKIP_FAST_SLACK_US });
-        state.spans.iter().copied().chain(open).any(|s| position >= s.start + after && position < s.end)
+        let silent = state.spans.iter().copied().chain(open).any(|s| position >= s.start + after && position < s.end);
+        state.fast_sounds = silent.then_some(state.sounds);
+        silent
     }
 
     /// Where to seek to from `position_ms` when it is inside a silence worth skipping: near its end, or as far as
@@ -625,9 +633,11 @@ mod tests {
         assert_eq!(s.jump_from(4400), None);
         assert!(!s.silent_now(1050, false), "the first 100 ms of a silence play as they are");
         assert!(s.silent_now(1200, false));
-        assert!(s.silent_now(4600, false), "a little behind the position still counts");
         assert!(!s.silent_now(4700, false));
+        assert!(s.silent_now(4600, false), "a little behind the position still counts");
         assert!(s.silent_now(5200, true), "playing fast, until a sound is seen");
+        s.discontinuity();
+        assert!(s.silent_now(5300, true), "whatever the engine renders again meanwhile");
         assert!(!s.silent_now(500, false));
         // The sound back: the silence is over.
         let loud: Vec<f32> = (0..960).map(|i| 0.5 * (i as f32 * 0.06).sin()).collect();
