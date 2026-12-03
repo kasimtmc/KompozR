@@ -52,6 +52,19 @@ pub struct TextCue {
 pub struct TextTracks {
     pub streams: Vec<TextStream>,
     pub cues: Vec<TextCue>,
+    /// The audio tracks, in the file's order (what Media Foundation's sources get wrong of them: their names, the
+    /// default one).
+    pub audio: Vec<AudioTrack>,
+}
+
+/// An audio track as the container describes it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AudioTrack {
+    pub id: u64,
+    pub language: Option<String>,
+    pub label: Option<String>,
+    /// The track plays by default (Matroska's default flag, MP4's enabled one).
+    pub default: bool,
 }
 
 /// How long a cue without a duration shows when nothing follows it.
@@ -194,6 +207,8 @@ const NAME: u64 = 0x536E;
 const LANGUAGE: u64 = 0x22B59C;
 const LANGUAGE_BCP47: u64 = 0x22B59D;
 const DEFAULT_DURATION: u64 = 0x23E383;
+const FLAG_DEFAULT: u64 = 0x88;
+const FLAG_ENABLED: u64 = 0xB9;
 const CLUSTER: u64 = 0x1F43B675;
 const CLUSTER_TIMESTAMP: u64 = 0xE7;
 const SIMPLE_BLOCK: u64 = 0xA3;
@@ -202,6 +217,7 @@ const BLOCK: u64 = 0xA1;
 const BLOCK_DURATION: u64 = 0x9B;
 /// Matroska's track type of subtitles.
 const SUBTITLE_TRACK: u64 = 0x11;
+const AUDIO_TRACK: u64 = 2;
 /// The masters read into (the rest is skipped whole).
 const MASTERS: [u64; 6] = [SEGMENT, INFO, TRACKS, TRACK_ENTRY, CLUSTER, BLOCK_GROUP];
 
@@ -239,6 +255,9 @@ struct MkvTrack {
     language: Option<String>,
     language_bcp47: Option<String>,
     default_duration_ns: u64,
+    /// Matroska's flags (both on when not written).
+    flag_default: Option<u64>,
+    flag_enabled: Option<u64>,
 }
 
 #[derive(Default)]
@@ -299,7 +318,8 @@ fn matroska<R: Read + Seek>(input: &mut Input<R>, with_cues: bool) -> io::Result
             (Some(INFO), TIMESTAMP_SCALE) => true,
             (
                 Some(TRACK_ENTRY),
-                TRACK_NUMBER | TRACK_TYPE | CODEC_ID | NAME | LANGUAGE | LANGUAGE_BCP47 | DEFAULT_DURATION,
+                TRACK_NUMBER | TRACK_TYPE | CODEC_ID | NAME | LANGUAGE | LANGUAGE_BCP47 | DEFAULT_DURATION
+                | FLAG_DEFAULT | FLAG_ENABLED,
             ) => true,
             (Some(CLUSTER), CLUSTER_TIMESTAMP) => true,
             (Some(CLUSTER), SIMPLE_BLOCK) | (Some(BLOCK_GROUP), BLOCK) => {
@@ -333,6 +353,8 @@ fn matroska<R: Read + Seek>(input: &mut Input<R>, with_cues: bool) -> io::Result
             (_, LANGUAGE) => track.language = Some(string(&bytes)),
             (_, LANGUAGE_BCP47) => track.language_bcp47 = Some(string(&bytes)),
             (_, DEFAULT_DURATION) => track.default_duration_ns = uint(&bytes),
+            (_, FLAG_DEFAULT) => track.flag_default = Some(uint(&bytes)),
+            (_, FLAG_ENABLED) => track.flag_enabled = Some(uint(&bytes)),
             (_, CLUSTER_TIMESTAMP) => cluster_time = uint(&bytes),
             (_, SIMPLE_BLOCK) => {
                 let block = MkvBlock { data: Some(bytes), duration: None };
@@ -362,6 +384,21 @@ fn close(
     match id {
         TRACK_ENTRY => {
             let t = std::mem::take(track);
+            // (Matroska's language when none is written is English)
+            let language = t
+                .language_bcp47
+                .clone()
+                .filter(|l| !l.is_empty())
+                .or_else(|| t.language.clone().or(Some("eng".into())));
+            if t.kind == AUDIO_TRACK {
+                found.audio.push(AudioTrack {
+                    id: t.number,
+                    language: bcp47(language),
+                    label: t.name,
+                    default: t.flag_default.unwrap_or(1) != 0 && t.flag_enabled.unwrap_or(1) != 0,
+                });
+                return;
+            }
             let codec = match t.codec.as_str() {
                 "S_TEXT/UTF8" | "S_TEXT/ASCII" => TextCodec::SubRip,
                 "S_TEXT/SSA" | "S_TEXT/ASS" | "S_SSA" | "S_ASS" => TextCodec::Ssa,
@@ -371,8 +408,6 @@ fn close(
             if t.kind != SUBTITLE_TRACK {
                 return;
             }
-            // (Matroska's language when none is written is English)
-            let language = t.language_bcp47.filter(|l| !l.is_empty()).or_else(|| t.language.or(Some("eng".into())));
             subtitles.push((t.number, t.default_duration_ns));
             found.streams.push(TextStream { id: t.number, codec, language: bcp47(language), label: t.name });
         }
@@ -438,6 +473,8 @@ fn mp4_box<R: Read + Seek>(input: &mut Input<R>, end: u64) -> io::Result<Option<
 #[derive(Default)]
 struct Mp4Track {
     id: u64,
+    /// `tkhd`'s flags (1: enabled).
+    flags: u64,
     handler: [u8; 4],
     codec: Option<TextCodec>,
     timescale: u64,
@@ -488,6 +525,15 @@ fn mp4<R: Read + Seek>(input: &mut Input<R>, with_cues: bool) -> io::Result<Text
         input.seek_to(end)?;
     }
     for track in tracks {
+        if &track.handler == b"soun" {
+            found.audio.push(AudioTrack {
+                id: track.id,
+                language: bcp47(track.language.clone()),
+                label: track.label.clone(),
+                default: track.flags & 1 != 0,
+            });
+            continue;
+        }
         let Some(codec) = track.codec else { continue };
         if !matches!(&track.handler, b"sbtl" | b"text" | b"subt") {
             continue;
@@ -538,7 +584,10 @@ fn mp4_track<R: Read + Seek>(input: &mut Input<R>, end: u64) -> io::Result<Mp4Tr
             }
             let v1 = d.first() == Some(&1);
             match &kind {
-                b"tkhd" => t.id = if v1 { be32(&d, 20) } else { be32(&d, 12) },
+                b"tkhd" => {
+                    t.id = if v1 { be32(&d, 20) } else { be32(&d, 12) };
+                    t.flags = be32(&d, 0) & 0xFF_FFFF;
+                }
                 b"mdhd" => {
                     t.timescale = if v1 { be32(&d, 20) } else { be32(&d, 12) }.max(1);
                     let packed = d
@@ -948,7 +997,12 @@ mod tests {
             .expect("the bundled fixture")
     }
 
-    fn expect_clip(found: &TextTracks, codec: TextCodec) {
+    /// The clip's tracks: its audio's names are the MP4's only (the Matroska clip has none).
+    fn expect_clip(found: &TextTracks, codec: TextCodec, named: bool) {
+        let audio: Vec<_> =
+            found.audio.iter().map(|a| (a.language.as_deref(), a.label.as_deref(), a.default)).collect();
+        let (en, fr) = if named { (Some("English"), Some("Français")) } else { (None, None) };
+        assert_eq!(audio, [(Some("en"), en, true), (Some("fr"), fr, false)]);
         assert_eq!(found.streams.len(), 1, "{found:?}");
         assert_eq!(found.streams[0].codec, codec);
         assert_eq!(found.streams[0].language.as_deref(), Some("tr"));
@@ -962,18 +1016,20 @@ mod tests {
         assert_eq!(tracks.streams.len(), 1);
         assert!(tracks.cues.is_empty(), "no cues asked for");
         assert_eq!(tracks.streams[0].label.as_deref(), Some("Türkçe"));
-        expect_clip(&read(fixture("clip.mkv"), true).expect("read"), TextCodec::SubRip);
+        expect_clip(&read(fixture("clip.mkv"), true).expect("read"), TextCodec::SubRip, false);
     }
 
     #[test]
     fn mp4_timed_text_tracks_and_cues() {
         assert_eq!(read(fixture("clip.mp4"), false).expect("read").streams.len(), 1);
-        expect_clip(&read(fixture("clip.mp4"), true).expect("read"), TextCodec::TimedText);
+        expect_clip(&read(fixture("clip.mp4"), true).expect("read"), TextCodec::TimedText, true);
     }
 
     #[test]
     fn media_without_subtitles_has_none() {
-        assert_eq!(read(fixture("short.mp4"), true).expect("read"), TextTracks::default());
+        let short = read(fixture("short.mp4"), true).expect("read");
+        assert!(short.streams.is_empty() && short.cues.is_empty());
+        assert_eq!(short.audio.len(), 1);
         assert_eq!(
             read(std::io::Cursor::new(b"not media at all".to_vec()), true).expect("read"),
             TextTracks::default()

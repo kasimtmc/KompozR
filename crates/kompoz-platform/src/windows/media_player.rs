@@ -31,6 +31,9 @@
 //! timed text and WebVTT), read from the container by [`super::media_text`] on a thread of the session's own — the
 //! tracks at once, the cues once a text track is chosen — and reported as the position reaches them: Media
 //! Foundation's sources don't list subtitle streams (its media engine's IMFTimedText proved unreliable to Nucleus).
+//! The same read gives the audio tracks' names and the file's default one: Media Foundation's MPEG-4 source reads a
+//! name one character too long and starts the last audio track, so the default (else the first) is selected as the
+//! engine is ready, and the names are the container's.
 //! HTTP headers go through a loopback proxy ([`super::media_proxy`]): Media Foundation's network source sends none
 //! of an app's. Thumbnails come from a source reader of their own.
 //!
@@ -277,6 +280,11 @@ fn stream_count(ex: &IMFMediaEngineEx) -> u32 {
     unsafe { ex.GetNumberOfStreams() }.unwrap_or(0)
 }
 
+/// The engine's audio streams' indices, in order.
+fn audio_streams(ex: &IMFMediaEngineEx) -> Vec<u32> {
+    (0..stream_count(ex)).filter(|&i| is_major(ex, i, &MFMediaType_Audio)).collect()
+}
+
 // ---- Errors ----
 
 const fn win32(code: u32) -> i32 {
@@ -447,6 +455,10 @@ struct Cue {
 #[derive(Default)]
 struct Text {
     tracks: Vec<TextTrack>,
+    /// The audio tracks as the container describes them (their names and the default one: Media Foundation's MPEG-4
+    /// source reads a name one character too long, and selects the last audio track rather than the file's
+    /// default).
+    audio: Vec<media_text::AudioTrack>,
     cues: Vec<Cue>,
     /// The track chosen (an index of `tracks`), -1 for none.
     choice: i32,
@@ -627,6 +639,9 @@ struct Shared {
     default_audio: AtomicU32,
     reported_size: Mutex<(i32, i32)>,
     text: Mutex<Text>,
+    /// The container's audio tracks are known and their default not chosen yet (the render thread chooses it; the
+    /// tracks are reported after).
+    audio_pending: AtomicBool,
     /// One track report at a time: the last delivered is the last read.
     report_tracks_lock: Mutex<()>,
     /// Wakes the render thread (a command), and the reader (a text track chosen, the session released).
@@ -889,11 +904,38 @@ impl Shared {
         self.wake();
     }
 
-    /// The tracks (the picture's, the audio streams, the subtitles), reported.
-    fn report_tracks(&self) {
-        if !self.ready.load(Ordering::Acquire) || self.is_released() {
+    /// Under the lock, once the engine is ready and the container's audio tracks are known: the file's default
+    /// audio track selected (the first one where none is marked), as every engine starts.
+    fn choose_default_audio(&self, inner: &Inner) {
+        let Some(ex) = &inner.engine_ex else { return };
+        let container = lock(&self.text).audio.clone();
+        let audio = audio_streams(ex);
+        if container.len() != audio.len() || audio.is_empty() {
             return;
         }
+        let chosen = audio[container.iter().position(|a| a.default).unwrap_or(0)];
+        self.default_audio.store(chosen, Ordering::Release);
+        // SAFETY: the session's engine, under its lock.
+        unsafe {
+            let selected: Vec<u32> =
+                audio.iter().copied().filter(|&i| ex.GetStreamSelection(i).is_ok_and(|b| b.as_bool())).collect();
+            if selected != [chosen] {
+                media_log(|| format!("audio stream {chosen} chosen (the engine had {selected:?})"));
+                for &i in &audio {
+                    let _ = ex.SetStreamSelection(i, i == chosen);
+                }
+                let _ = ex.ApplyStreamSelections();
+            }
+        }
+    }
+
+    /// The tracks (the picture's, the audio streams, the subtitles), reported.
+    fn report_tracks(&self) {
+        // (while the default audio track is still to be chosen, the render thread reports once it is)
+        if !self.ready.load(Ordering::Acquire) || self.is_released() || self.audio_pending.load(Ordering::Acquire) {
+            return;
+        }
+        let container = lock(&self.text).audio.clone();
         let _order = lock(&self.report_tracks_lock);
         let mut tracks = Vec::new();
         {
@@ -911,13 +953,18 @@ impl Shared {
                 tracks.push(v);
             }
             if let Some(ex) = &engine_ex {
-                for i in 0..stream_count(ex) {
-                    if !is_major(ex, i, &MFMediaType_Audio) {
-                        continue;
-                    }
+                let audio = audio_streams(ex);
+                // The container's description of each, where it lists as many (the engine's streams are its tracks
+                // in order).
+                let described = container.len() == audio.len();
+                for (n, &i) in audio.iter().enumerate() {
                     let mut a = MediaTrack::new(format!("a:{i}"), TrackType::AUDIO);
                     a.label = stream_string(ex, i, &MF_SD_STREAM_NAME);
                     a.language = stream_string(ex, i, &MF_SD_LANGUAGE);
+                    if described {
+                        a.label = container[n].label.clone();
+                        a.language = a.language.or_else(|| container[n].language.clone());
+                    }
                     // SAFETY: as above.
                     a.selected = unsafe { ex.GetStreamSelection(i) }.is_ok_and(|b| b.as_bool());
                     tracks.push(a);
@@ -981,6 +1028,7 @@ impl Shared {
             }
             let mut frame: Option<VideoFrame> = None;
             let mut seek_landed = false;
+            let mut tracks_changed = false;
             let mut idle;
             {
                 let mut inner = lock(&self.inner);
@@ -1023,6 +1071,11 @@ impl Shared {
                             self.position_ms.store(ms, Ordering::Release);
                         }
                         idle &= !seeking;
+                        if self.audio_pending.load(Ordering::Acquire) {
+                            self.choose_default_audio(&inner);
+                            self.audio_pending.store(false, Ordering::Release);
+                            tracks_changed = true;
+                        }
                         if !self.audio_only && engine.HasVideo().as_bool() {
                             frame = self.transfer(&mut inner, &engine, &mut buffer);
                         }
@@ -1068,6 +1121,9 @@ impl Shared {
                 }
             }
             // Reports outside the lock.
+            if tracks_changed {
+                self.report_tracks();
+            }
             if let Some(frame) = frame {
                 self.frames_shown.fetch_add(1, Ordering::AcqRel);
                 if let Some(output) = &self.output
@@ -1186,13 +1242,28 @@ impl Shared {
             Some(Err(e)) => return media_log(|| format!("subtitles of {}: {e}", self.uri)),
             None => return,
         };
-        if listed.streams.is_empty() || !self.running.load(Ordering::Acquire) {
+        if !self.running.load(Ordering::Acquire) {
             return;
         }
-        media_log(|| format!("subtitles of {}: {:?}", self.uri, listed.streams));
-        lock(&self.text).tracks =
-            listed.streams.into_iter().map(|s| TextTrack { language: s.language, label: s.label }).collect();
-        self.report_tracks();
+        media_log(|| format!("tracks of {}: {:?} {:?}", self.uri, listed.audio, listed.streams));
+        let has_text = !listed.streams.is_empty();
+        {
+            let mut text = lock(&self.text);
+            text.tracks =
+                listed.streams.into_iter().map(|s| TextTrack { language: s.language, label: s.label }).collect();
+            text.audio = listed.audio;
+            if !text.audio.is_empty() {
+                self.audio_pending.store(true, Ordering::Release);
+            }
+        }
+        if self.audio_pending.load(Ordering::Acquire) {
+            self.wake();
+        } else {
+            self.report_tracks();
+        }
+        if !has_text {
+            return;
+        }
         // Waits for a text track to be chosen.
         {
             let mut text = lock(&self.text);
@@ -1605,6 +1676,7 @@ fn open_session(
         default_audio: AtomicU32::new(u32::MAX),
         reported_size: Mutex::new((0, 0)),
         text: Mutex::new(Text { choice: -1, ..Text::default() }),
+        audio_pending: AtomicBool::new(false),
         report_tracks_lock: Mutex::new(()),
         wake: (Mutex::new(Instant::now() + ACTIVE), Condvar::new()),
         reader_wake: Condvar::new(),

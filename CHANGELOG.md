@@ -31,9 +31,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   back), Nucleus's seek handling (one seek in flight, the newest queued, a paused seek's missing frame sought again),
   exact seeks and key-frame seeks to the key frame found in the source (Media Foundation's approximate mode lands
   where it was asked), audio streams and the media's own subtitles as tracks (read from the container by KompozR:
-  Matroska's SubRip, SSA and WebVTT, MP4's timed text and WebVTT — Media Foundation's sources list none), native
-  loops, the rate kept across `Play()`, live windows, stats, a turned picture shown upright, errors in their kinds,
-  HTTP headers through a loopback proxy, thumbnails from a source reader.
+  Matroska's SubRip, SSA and WebVTT, MP4's timed text and WebVTT — Media Foundation's sources list none; the audio
+  tracks' names and the file's default one from it too), native loops, the rate kept across `Play()`, live windows,
+  stats, a turned picture shown upright, errors in their kinds, HTTP headers through a loopback proxy, thumbnails from
+  a source reader.
 - macOS's engine: AVFoundation's `AVQueuePlayer` (a playlist's next item queued in it: gapless), frames from
   AVPlayerItemVideoOutput turned as the track says, key-frame seeks from the video track's sample cursors, media
   selection groups (audio, subtitles with their cues from AVPlayerItemLegibleOutput; AVFoundation's made-up
