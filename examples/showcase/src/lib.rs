@@ -115,8 +115,6 @@ mod libraries {
 }
 mod media {
     use super::*;
-    // (the player's RepeatMode: the prelude's is the animations')
-    use kompoz::media_engine::RepeatMode;
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/components/media.kt");
 }

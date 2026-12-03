@@ -1533,6 +1533,13 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
             }
             Item::Const(c) if is_pub(&c.vis) && !hidden(&c.attrs) => {
                 scan.items.push(value(cx, &c.ident, &c.ty, "Value", ""));
+                // ((stage 17 K8) a doc line ``Kotlin: `VideoPlayerState.MAX_PLAYBACK_SPEED` ``: an interface's
+                // companion constant too, which Rust keeps free — a trait's constant would make it no object)
+                if let Some(kotlin) = kotlin_doc(&c.attrs).filter(|d| d.contains('.') && !d.contains(['(', ' '])) {
+                    let mut it = value(cx, &c.ident, &c.ty, "Value", "");
+                    it.kotlin = kotlin;
+                    scan.items.push(it);
+                }
             }
             Item::Static(s) if is_pub(&s.vis) && !hidden(&s.attrs) => {
                 scan.items.push(value(cx, &s.ident, &s.ty, "Value", ""));
@@ -2606,6 +2613,62 @@ fn render_packages(
     );
     out.push_str("pub static PACKAGES: &[(&str, &str)] = &[\n");
     for (name, krate) in &names {
+        let _ = writeln!(out, "    ({name:?}, {krate:?}),");
+    }
+    out.push_str("];\n");
+    out.push_str(&render_prelude_picks(&names, root)?);
+    Ok(out)
+}
+
+/// (stage 17 K8) The names two crates' packages have that the umbrella crate's prelude takes from one of them by
+/// name (`pub use kompoz_animation::RepeatMode;`, the media engine having one too): what a bare name means where the
+/// prelude is used — another crate's is named by its path (`::kompoz::media_engine::RepeatMode`).
+fn render_prelude_picks(names: &BTreeSet<(String, String)>, root: &Path) -> Result<String, String> {
+    let path = root.join("crates/kompoz/src/lib.rs");
+    let text = read(&path)?;
+    let file = syn::parse_file(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut picks: BTreeSet<(String, String)> = BTreeSet::new();
+    fn walk(tree: &syn::UseTree, krate: Option<&str>, out: &mut Vec<(String, String)>) {
+        match tree {
+            syn::UseTree::Path(p) => {
+                let first = p.ident.to_string();
+                walk(&p.tree, Some(krate.unwrap_or(&first)), out);
+            }
+            syn::UseTree::Name(n) => {
+                if let Some(k) = krate {
+                    out.push((n.ident.to_string(), k.to_string()));
+                }
+            }
+            syn::UseTree::Group(g) => g.items.iter().for_each(|t| walk(t, krate, out)),
+            syn::UseTree::Rename(_) | syn::UseTree::Glob(_) => {}
+        }
+    }
+    for item in &file.items {
+        let Item::Mod(m) = item else { continue };
+        if m.ident != "prelude" {
+            continue;
+        }
+        let Some((_, items)) = &m.content else { continue };
+        for it in items {
+            let Item::Use(u) = it else { continue };
+            let mut found = Vec::new();
+            walk(&u.tree, None, &mut found);
+            for (name, krate) in found {
+                let clashes = names.iter().any(|(n, k)| *n == name && *k != krate);
+                let its = names.contains(&(name.clone(), krate.clone()));
+                let type_name = name.starts_with(|c: char| c.is_ascii_uppercase());
+                if krate.starts_with("kompoz_") && type_name && its && clashes {
+                    picks.insert((name, krate));
+                }
+            }
+        }
+    }
+    let mut out = String::from(
+        "\n/// (stage 17 K8) The names of more than one crate's package the umbrella crate's prelude takes from one by \
+         name: (the name, that crate). Another crate's is named by its path where the prelude is the scope.\n",
+    );
+    out.push_str("pub static PRELUDE_PICKS: &[(&str, &str)] = &[\n");
+    for (name, krate) in &picks {
         let _ = writeln!(out, "    ({name:?}, {krate:?}),");
     }
     out.push_str("];\n");

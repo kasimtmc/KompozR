@@ -581,10 +581,13 @@ pub fn AppShellForms(nav: NavController) {
     let destination =
         ::kompoz::runtime::kt::safe!(::kompoz::runtime::kt::KtDelegate::get_value(&entry), |__kz_it5| __kz_it5
             .destination());
-    let in_account = ::kompoz::runtime::kt::safe!(
-        ::kompoz::runtime::kt::safe!(destination.clone(), |__kz_it6| __kz_it6.hierarchy()),
-        |__kz_it7| ::kompoz::runtime::kt::KtList::any_that(&__kz_it7, |it| { it.has_route::<AccountGraph>() })
-    ) == ::core::option::Option::Some(true);
+    let in_account = ::kompoz::runtime::kt::eq_nullable(
+        &::kompoz::runtime::kt::safe!(
+            ::kompoz::runtime::kt::safe!(destination.clone(), |__kz_it6| __kz_it6.hierarchy()),
+            |__kz_it7| ::kompoz::runtime::kt::KtList::any_that(&__kz_it7, |it| { it.has_route::<AccountGraph>() })
+        ),
+        &true,
+    );
     let tabs = nav_options(|this: &mut NavOptionsBuilder| {
         this.pop_up_to_of::<Shell>(|this1| {
             this1.set_save_state(true);
@@ -667,10 +670,11 @@ pub fn AppShellForms(nav: NavController) {
                         move |this1, _| {
                             let _ = &this1;
                             Text(
-                                if ::kompoz::runtime::kt::safe!(destination.clone(), |__kz_it13| __kz_it13
-                                    .has_route::<Shell>())
-                                    == ::core::option::Option::Some(true)
-                                {
+                                if ::kompoz::runtime::kt::eq_nullable(
+                                    &::kompoz::runtime::kt::safe!(destination.clone(), |__kz_it13| __kz_it13
+                                        .has_route::<Shell>()),
+                                    &true,
+                                ) {
                                     ::std::string::String::from("kabuk ekranı")
                                 } else {
                                     ::std::string::String::from("yolda")

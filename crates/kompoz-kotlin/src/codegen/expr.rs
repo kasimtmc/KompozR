@@ -1328,9 +1328,13 @@ impl Gen<'_, '_> {
         let assoc = associated(q, &name.name);
         if let Some(item) = assoc.iter().find(|i| matches!(i.kind, Kind::Constant | Kind::Variant | Kind::Value)) {
             let mi = ident(item.rust, self.span(name.loc));
+            // ((stage 17 K8) a type of another crate than the one its name means here — the player's
+            // `RepeatMode.ALL`, the prelude's `RepeatMode` the animations' —: by its path)
+            let qi = self.crate_qualified(q, item.krate, qspan).unwrap_or(qi);
             return Out::plain(quote_spanned!(span=> #qi::#mi), Ty::from_rust(item.ret));
         }
         if let Some(item) = assoc.iter().find(|i| i.kind == Kind::Function && i.params.is_empty()) {
+            let qi = self.crate_qualified(q, item.krate, qspan).unwrap_or(qi);
             let mi = ident(item.rust, self.span(name.loc));
             // (one lent, `MaterialShapes.Heart`'s `&'static RoundedPolygon`: Kotlin's value is the object, Rust's a
             // clone of it)
@@ -1338,6 +1342,14 @@ impl Gen<'_, '_> {
                 return Out::plain(quote_spanned!(span=> #qi::#mi().clone()), Ty::from_rust(owned));
             }
             return Out::plain(quote_spanned!(span=> #qi::#mi()), Ty::from_rust(item.ret));
+        }
+        // ((stage 17 K8) an interface's companion constant Rust keeps free, `VideoPlayerState.MAX_PLAYBACK_SPEED`
+        // (a trait's constant would make it no object): the free one, a doc line naming it so)
+        if let Some(item) =
+            lookup(&format!("{q}.{}", name.name)).iter().find(|i| i.owner.is_empty() && i.kind == Kind::Value)
+        {
+            let mi = ident(item.rust, self.span(name.loc));
+            return Out::plain(quote_spanned!(span=> #mi), Ty::from_rust(item.ret));
         }
         // (WP4a: bottom app bars) a Kotlin object's property that is a method of a unit struct of its name, the struct
         // its own value: `BottomAppBarDefaults.bottomAppBarFabColor` is `BottomAppBarDefaults.bottom_app_bar_fab_color()`,
@@ -1837,20 +1849,9 @@ impl Gen<'_, '_> {
                 }
                 let (a, b) = self.typed_operands(lhs, rhs, false);
                 // (a value compared with a nullable one, `index == checkedIndex` of an `Int?`: Kotlin's equality of
-                // the two, the value in `Some`; (WP8) a safe call is nullable whatever it reads — `index ==
+                // the two (below, `eq_nullable`); (WP8) a safe call is nullable whatever it reads — `index ==
                 // selectedItem?.index` of a type the index doesn't know —)
                 let (lhs_safe, rhs_safe) = (safe_access(lhs), safe_access(rhs));
-                let some = |o: Out, other: &Ty, other_safe: bool| {
-                    let (ts, ty) = (o.ts, o.ty);
-                    if !(other.is_nullable() || other_safe) || ty.is_nullable() || ty == Ty::Unknown {
-                        return ts;
-                    }
-                    if o.kind == OutKind::StrLit {
-                        quote_spanned!(span=> ::core::option::Option::Some(::std::string::String::from(#ts)))
-                    } else {
-                        quote_spanned!(span=> ::core::option::Option::Some(#ts))
-                    }
-                };
                 let (at, bt) = (a.ty.clone(), b.ty.clone());
                 // ((stage 16 K4) two objects of one interface of other type arguments, one seen through its
                 // variance's adapter: the first's `equals` of the second's object)
@@ -1898,7 +1899,17 @@ impl Gen<'_, '_> {
                     let ts = quote_spanned!(span=> #kt::eq_nullable(&#n, &#o));
                     return Out::plain(if eq { ts } else { quote_spanned!(span=> !#ts) }, Ty::Bool);
                 }
-                let (a, b) = (some(a, &bt, rhs_safe), some(b, &at, lhs_safe));
+                // ((stage 17 K8) the value lent, not moved into a `Some`: `opt == x` leaves `x` usable, as Kotlin
+                // does — the nullable one's value compared with it, null unequal)
+                let wrapped = |ty: &Ty, other: &Ty, other_safe: bool| {
+                    (other.is_nullable() || other_safe) && !ty.is_nullable() && *ty != Ty::Unknown
+                };
+                if wrapped(&at, &bt, rhs_safe) || wrapped(&bt, &at, lhs_safe) {
+                    let (n, o) = if wrapped(&at, &bt, rhs_safe) { (b.ts, a.ts) } else { (a.ts, b.ts) };
+                    let ts = quote_spanned!(span=> #kt::eq_nullable(&#n, &#o));
+                    return Out::plain(if eq { ts } else { quote_spanned!(span=> !#ts) }, Ty::Bool);
+                }
+                let (a, b) = (a.ts, b.ts);
                 let ts = if eq { quote_spanned!(span=> #a == #b) } else { quote_spanned!(span=> #a != #b) };
                 Out::plain(ts, Ty::Bool)
             }

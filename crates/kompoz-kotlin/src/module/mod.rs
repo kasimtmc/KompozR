@@ -18,8 +18,8 @@
 mod rust_items;
 mod scan;
 
-pub use rust_items::rust_items;
-pub use scan::{RustFileKotlin, cached, kotlin_in, pos_in, scan};
+pub use rust_items::{private_items, rust_items};
+pub use scan::{RustFileKotlin, cached, call_file, kotlin_in, pos_in, scan};
 
 use crate::pos::Pos;
 use std::path::PathBuf;
@@ -31,6 +31,9 @@ pub struct ModuleTable {
     pub sources: Vec<ModuleSource>,
     /// The crate's own `pub` Rust items.
     pub rust: Vec<RustItem>,
+    /// (stage 17 K8) Each file's private functions (by the file's canonical path): what the Kotlin of
+    /// that file sees ([`crate::Options::call_file`]).
+    pub private: Vec<(PathBuf, RustItem)>,
     /// The files read (a dependency of whatever uses the table): `.kt` files and the crate's `.rs` files.
     pub files: Vec<PathBuf>,
 }

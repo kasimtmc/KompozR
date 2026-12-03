@@ -161,6 +161,15 @@
 //! { k: Int -> object : Mapper { … } }`, `make(5).map { … }`); a member property's value, and `this.x = v`, made the
 //! property's type (a class's object its interface's, a mutable list a `List`'s).
 //!
+//! (Stage 17 K8) K7's leftovers: a data class with a base class gives the properties its initializers set an empty
+//! cell of the value made first (`__kz_v.set_x(…)`); a nullable compared with a value lends it (`kt::eq_nullable(&o,
+//! &x)`, `x` still the code's); a type name two crates have (`RepeatMode`: the prelude's the animations', the media
+//! engine's too) is named by its crate's path where the item found is the other crate's (`::kompoz::media_engine::
+//! RepeatMode::ALL`), and the file's import of the other makes it a `use` of the file; an interface's companion
+//! constant Rust keeps free is read so (`VideoPlayerState.MAX_PLAYBACK_SPEED`, a doc line naming it); the private
+//! functions of the Rust file the Kotlin is in are known as the crate's `pub` ones (`Options::call_file`), their
+//! `&str` parameters lent Strings.
+//!
 //! Where the Rust differs from Kotlin, on purpose:
 //!
 //! - A data class is a Rust value (`#[derive(Clone, PartialEq)]`, its copies Rust's): `==` compares it as Kotlin's
@@ -246,6 +255,8 @@ pub struct Context<'a> {
     pub keyed_calls: bool,
     /// See `Options::module`.
     pub module: Option<&'a crate::module::ModuleTable>,
+    /// See `Options::call_file`.
+    pub call_file: Option<&'a std::path::Path>,
     /// See `Options::analyze`.
     pub analyze: bool,
 }
@@ -310,10 +321,10 @@ pub fn generate(
         crate::names::check_imports(file, &declared, &packages, diags);
     }
     let mut g = Gen::new(cx, diags);
-    g.overlay = Some(crate::index::overlay::install(rust_overlay(cx.module)));
+    g.overlay = Some(crate::index::overlay::install(rust_overlay(cx.module, cx.call_file)));
     g.collect(file, &own, &module);
     g.protected_uses(file);
-    let mut out = TokenStream::new();
+    let mut out = g.crate_import_uses();
     for decl in &file.decls {
         let before = g.diags.list.len();
         g.decl_range = Some(decl.loc());
@@ -526,6 +537,40 @@ impl<'a, 'd> Gen<'a, 'd> {
 
     pub fn rt(&self) -> &TokenStream {
         &self.cx.paths.runtime
+    }
+
+    /// (stage 17 K8) The crate whose type `name` is where the file is: the one its import names, else the one the
+    /// umbrella crate's prelude takes it from (none: one crate has the name, or the crates aren't the umbrella's).
+    pub(crate) fn crate_in_scope(&self, name: &str) -> Option<&'static str> {
+        self.file.crate_imports.get(name).copied().or_else(|| crate::index::prelude_pick(name))
+    }
+
+    /// (stage 17 K8) `krate`'s type `name` by its path through the umbrella crate (`::kompoz::media_engine::
+    /// RepeatMode`) where the name in scope is another crate's type (the prelude's `RepeatMode` is the animations'),
+    /// else none: the name itself means it.
+    pub(crate) fn crate_qualified(&self, name: &str, krate: &str, span: Span) -> Option<TokenStream> {
+        let umbrella = self.cx.paths.umbrella.as_ref()?;
+        if krate.is_empty() || self.crate_in_scope(name)? == krate {
+            return None;
+        }
+        let module = proc_macro2::Ident::new(krate.strip_prefix("kompoz_")?, span);
+        let i = proc_macro2::Ident::new(name, span);
+        let umbrella = respan(umbrella.clone(), span);
+        Some(quote_spanned!(span=> #umbrella::#module::#i))
+    }
+
+    /// (stage 17 K8) The `use`s of the types the file imports from another crate than the prelude's of their name
+    /// (`use ::kompoz::media_engine::RepeatMode;`): what the file's code names them by, Kotlin's import.
+    pub(crate) fn crate_import_uses(&self) -> TokenStream {
+        let Some(umbrella) = &self.cx.paths.umbrella else { return quote!() };
+        let mut names: Vec<(&String, &&str)> = self.file.crate_imports.iter().collect();
+        names.sort();
+        let uses = names.into_iter().filter_map(|(name, krate)| {
+            let module = proc_macro2::Ident::new(krate.strip_prefix("kompoz_")?, Span::call_site());
+            let i = proc_macro2::Ident::new(name, Span::call_site());
+            Some(quote!(#[allow(unused_imports)] use #umbrella::#module::#i;))
+        });
+        quote!(#(#uses)*)
     }
 
     /// `::…::runtime::kt` at `span`.
@@ -808,6 +853,17 @@ impl<'a, 'd> Gen<'a, 'd> {
             .unwrap_or_default();
         for import in file.imports.iter().filter(|i| !i.star) {
             let segs = &import.path.segments;
+            // ((stage 17 K8) a type of KompozR's package whose name the prelude takes from another crate: the file's
+            // name for it is this one, as Kotlin's explicit import wins over the default ones)
+            if let Some((last, package)) = segs.split_last()
+                && import.alias.is_none()
+                && let Some(pick) = crate::index::prelude_pick(&last.name)
+                && let Some(krate) =
+                    crate::names::crate_of(&package.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join("."))
+                && krate != pick
+            {
+                self.file.crate_imports.insert(last.name.clone(), krate);
+            }
             let Some(class) = segs.iter().position(|s| s.name.starts_with(|c: char| c.is_ascii_uppercase())) else {
                 continue;
             };
@@ -1569,11 +1625,16 @@ impl<'a, 'd> Gen<'a, 'd> {
 /// The overlay of the module table's Rust items: its functions, methods, properties, enum variants and types (a
 /// `const`/`static`/`thread_local!` is read as before, through `kt::top_level!`, which tells them apart), and its
 /// type aliases.
-fn rust_overlay(module: Option<&crate::module::ModuleTable>) -> crate::index::overlay::Overlay {
+fn rust_overlay(
+    module: Option<&crate::module::ModuleTable>,
+    call_file: Option<&std::path::Path>,
+) -> crate::index::overlay::Overlay {
     use crate::index::overlay::{intern, intern_params};
     let mut o = crate::index::overlay::Overlay::default();
     let Some(m) = module else { return o };
-    for r in &m.rust {
+    // ((stage 17 K8) and the private functions of the file the text is in: its code sees them)
+    let private = m.private.iter().filter(|(f, _)| Some(f.as_path()) == call_file).map(|(_, r)| r);
+    for r in m.rust.iter().chain(private) {
         // (a Rust trait that is a base class of Kotlin's: stage 14 WPA)
         if let Some((open, required)) = &r.base {
             o.bases.push(crate::index::Base {

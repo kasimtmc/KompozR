@@ -56,7 +56,8 @@ mod generated;
 pub mod overlay;
 
 pub use generated::{
-    ALIASES, BASES, DEREFS, FN_BOUNDS, GENERICS, ITEMS, PACKAGES, PARAM_BOUNDS, THREAD_SAFE, TWIN_BOUNDS, TYPES,
+    ALIASES, BASES, DEREFS, FN_BOUNDS, GENERICS, ITEMS, PACKAGES, PARAM_BOUNDS, PRELUDE_PICKS, THREAD_SAFE,
+    TWIN_BOUNDS, TYPES,
 };
 
 /// An item of the Rust API.
@@ -347,6 +348,12 @@ pub fn deref_chain(owner: &str) -> Vec<&str> {
 /// `AbsoluteArrangement`).
 pub fn rust_type(kotlin: &str) -> Option<&'static str> {
     overlay::rust_type(kotlin).or_else(|| TYPES.iter().find(|(k, _)| *k == kotlin).map(|(_, r)| *r))
+}
+
+/// (stage 17 K8) The crate whose `name` the umbrella crate's prelude means, where another crate has one too
+/// ([`PRELUDE_PICKS`]: `RepeatMode` is the animations', the media engine's named by its path).
+pub fn prelude_pick(name: &str) -> Option<&'static str> {
+    PRELUDE_PICKS.iter().find(|(n, _)| *n == name).map(|(_, k)| *k)
 }
 
 /// Kotlin's name of a Rust type: what [`TYPES`] says, else the Rust one.

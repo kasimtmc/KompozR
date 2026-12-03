@@ -162,7 +162,16 @@ impl Doc {
 
     /// The translation options of this document's Kotlin.
     pub fn options(&self, table: Option<Arc<ModuleTable>>) -> Options {
-        Options { keyed_calls: self.lang == Lang::Kotlin, module: table, analyze: true, ..Default::default() }
+        // ((stage 17 K8) a `.rs` document's private functions seen by its `kompoz!` blocks, as the macro sees them)
+        let call_file =
+            self.path.as_ref().filter(|p| p.extension().is_some_and(|e| e == "rs")).and_then(|p| p.canonicalize().ok());
+        Options {
+            keyed_calls: self.lang == Lang::Kotlin,
+            module: table,
+            call_file,
+            analyze: true,
+            ..Default::default()
+        }
     }
 
     /// Translates every region with the module table (none outside a crate).

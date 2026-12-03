@@ -70,8 +70,10 @@ pub fn Picker(
                             text = || {
                                 Text(option.clone());
                             },
-                            selected = ::core::option::Option::Some(index)
-                                == ::kompoz::runtime::kt::KtDelegate::get_value(&picked),
+                            selected = ::kompoz::runtime::kt::eq_nullable(
+                                &::kompoz::runtime::kt::KtDelegate::get_value(&picked),
+                                &index,
+                            ),
                             on_click = || {
                                 ::kompoz::runtime::kt::KtMutableDelegate::set_value(
                                     &picked,

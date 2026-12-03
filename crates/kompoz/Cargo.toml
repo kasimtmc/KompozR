@@ -485,3 +485,10 @@ harness = false
 [[test]]
 name = "kotlin_k7"
 harness = false
+
+# (stage 17 K8) Kotlin K7 left as KompozR's errors: a data class of an open class whose `init` blocks give its
+# properties their values; a nullable compared with a value lending it; the media player's `RepeatMode` and
+# `VideoPlayerState`'s companion constants without a Rust `use`; Strings given to a file's private `&str` function.
+[[test]]
+name = "kotlin_k8"
+harness = false

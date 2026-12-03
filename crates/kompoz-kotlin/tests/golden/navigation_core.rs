@@ -4,10 +4,13 @@ pub fn NavForms(nav: NavController) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     let destination = nav.current_destination();
-    let in_account = ::kompoz::runtime::kt::safe!(
-        ::kompoz::runtime::kt::safe!(destination.clone(), |__kz_it1| __kz_it1.hierarchy()),
-        |__kz_it2| ::kompoz::runtime::kt::KtList::any_that(&__kz_it2, |it| { it.has_route::<AccountGraph>() })
-    ) == ::core::option::Option::Some(true);
+    let in_account = ::kompoz::runtime::kt::eq_nullable(
+        &::kompoz::runtime::kt::safe!(
+            ::kompoz::runtime::kt::safe!(destination.clone(), |__kz_it1| __kz_it1.hierarchy()),
+            |__kz_it2| ::kompoz::runtime::kt::KtList::any_that(&__kz_it2, |it| { it.has_route::<AccountGraph>() })
+        ),
+        &true,
+    );
     let tabs = nav_options(|this: &mut NavOptionsBuilder| {
         this.pop_up_to_of::<Shell>(|this1| {
             this1.set_save_state(true);
@@ -27,11 +30,13 @@ pub fn NavForms(nav: NavController) {
         || 0,
     );
     let entry = nav.current_back_stack_entry();
-    let detail = if ::kompoz::runtime::kt::safe!(
-        ::kompoz::runtime::kt::safe!(entry.clone(), |__kz_it5| __kz_it5.destination()),
-        |__kz_it6| __kz_it6.has_route::<Detail>()
-    ) == ::core::option::Option::Some(true)
-    {
+    let detail = if ::kompoz::runtime::kt::eq_nullable(
+        &::kompoz::runtime::kt::safe!(
+            ::kompoz::runtime::kt::safe!(entry.clone(), |__kz_it5| __kz_it5.destination()),
+            |__kz_it6| __kz_it6.has_route::<Detail>()
+        ),
+        &true,
+    ) {
         ::kompoz::runtime::kt::safe!(entry.clone(), |__kz_it7| __kz_it7.to_route::<Detail>())
     } else {
         ::core::option::Option::None

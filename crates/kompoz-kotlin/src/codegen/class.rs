@@ -1547,9 +1547,10 @@ impl Gen<'_, '_> {
                         Some(t) => self.value_type_text(t),
                         None => text,
                     };
-                    // ((stage 17 K7) one declared without a value: set by the initializers (`x = …`), a `val` too)
+                    // ((stage 17 K7) one declared without a value: set by the initializers (`x = …`), a `val` too;
+                    // (K8) a data class's as well — one with a base class keeps it in a cell its initializers set)
                     let deferred = Self::deferred_property(p)
-                        && matches!(c.shape, Shape::Plain | Shape::Object | Shape::Companion);
+                        && matches!(c.shape, Shape::Plain | Shape::Data | Shape::Object | Shape::Companion);
                     if deferred {
                         self.classes.deferred.insert((mowner.clone(), n.name.clone()));
                         if !p.is_var() {
@@ -2526,7 +2527,10 @@ impl Gen<'_, '_> {
         for m in &c.body.members {
             match m {
                 Member::Init(b) => {
+                    // ((stage 17 K8) its initializers: where a `val` declared without a value is given it)
+                    let outer = std::mem::replace(&mut self.control.initializing, true);
                     let s = self.braced(b, super::stmt::Tail::Unit);
+                    self.control.initializing = outer;
                     made.push(quote_spanned!(span=> #s));
                 }
                 Member::Decl(Decl::Property(p)) => {
@@ -2543,6 +2547,30 @@ impl Gen<'_, '_> {
                     let pspan = self.span(p.loc);
                     let i = self.name_ident(&snake(&n.name), n.loc);
                     let fvis = self.member_vis(&p.modifiers, p.loc);
+                    // ((stage 17 K8) with a base class, the value made first: an empty cell of it, which the
+                    // initializers set through `__kz_v` — a `val`'s by a hidden setter initializing it, once)
+                    if after_super
+                        && Self::deferred_property(p)
+                        && let Some(pt) = &p.ty
+                    {
+                        let t = self.rust_type(pt, TypePos::Value);
+                        let cell = if p.is_var() {
+                            quote_spanned!(pspan=> #kt::KtVar)
+                        } else {
+                            quote_spanned!(pspan=> #kt::KtVal)
+                        };
+                        fields.push(quote_spanned!(pspan=> #[doc(hidden)] pub #i: ::std::rc::Rc<#cell<#t>>));
+                        field_values.push(quote_spanned!(pspan=> #i: ::std::rc::Rc::new(#cell::new())));
+                        own_fields = true;
+                        let setter = format_ident!("set_{}", i.to_string().trim_start_matches("r#"), span = pspan);
+                        getters.push(quote_spanned!(pspan=> #fvis fn #i(&self) -> #t { self.#i.get() }));
+                        getters.push(if p.is_var() {
+                            quote_spanned!(pspan=> #fvis fn #setter(&self, value: #t) { self.#i.set(value) })
+                        } else {
+                            quote_spanned!(pspan=> #[doc(hidden)] fn #setter(&self, value: #t) { self.#i.init(value) })
+                        });
+                        continue;
+                    }
                     // ((stage 17 K7) one declared without a value, which the `init` blocks give it: a local of the
                     // constructor they assign (rustc checks it is given before it is read, as Kotlin does), then the
                     // value's field — a `var`'s a cell, as any `var`'s)

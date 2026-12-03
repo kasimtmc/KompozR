@@ -168,6 +168,8 @@ The Kotlin syntax uses KompozR's own names, not Compose's.
   | kompoz-test | `plyg.kompozr.test` | `import plyg.kompozr.test.createKompozRule` |
 
   A wildcard imports a whole package (`import plyg.kompozr.material3.*`). Kotlin's own packages stay as they are: `kotlin.*`, `kotlinx.*` (`import kotlinx.coroutines.launch`), and the JVM's and Android's classes KompozR provides (`java.util.Locale`, `android.os.Build`); so do your own packages.
+
+  A name two packages have is the one the prelude means unless the file imports the other: `RepeatMode` is the animations' (`RepeatMode.Reverse`), and `import plyg.kompozr.media.engine.RepeatMode` makes it the video player's in that file, as Kotlin's explicit import wins. Without the import, a member only the other has still finds it (`playerState.repeatMode = RepeatMode.ALL`).
 - **Kompoz, not Compose.** Annotations and API names that say Compose or Composable in Compose say Kompoz and Kompozable here: `@Kompozable`, `@ReadOnlyKompozable`, `@NonRestartableKompozable`, `createKompozRule()`, `KompozTimeoutException`, a navigation graph's `kompozable<Route> { }`; the resources' folder and macro too, `kompozResources/` and `kompoz_resources!()` ([Resources](09-resources.md)).
 - **Only these names.** An `androidx.*` import, the import of a library a KompozR crate ports (`org.jetbrains.compose.resources.*`, `io.github.vinceglb.filekit.*`, …), a name imported from the wrong package, or `@Composable` is a compile error that names what to write: "`import androidx.compose.ui.graphics.Color` is Compose's package: use `import plyg.kompozr.graphics.Color`", "`@Composable` is Compose's name: use `@Kompozable`". Code pasted from a Compose app becomes KompozR's by following them (kompoz-lsp shows them as you type).
 

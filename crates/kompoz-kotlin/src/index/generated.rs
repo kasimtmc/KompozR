@@ -3846,6 +3846,8 @@ pub static ITEMS: &[Item] = &[
     Item { kotlin: "Video", rust: "Video", kind: Kind::Constant, krate: "kompoz_ui", module: "file_dialog", owner: "FileKitType", via: "", receiver: Receiver::None, params: &[], ret: "FileKitType", flags: flags::REACHABLE },
     Item { kotlin: "Video", rust: "Video", kind: Kind::Variant, krate: "kompoz_ui", module: "file_dialog", owner: "FileKitTypeKind", via: "", receiver: Receiver::None, params: &[], ret: "FileKitTypeKind", flags: flags::REACHABLE },
     Item { kotlin: "VideoMetadata", rust: "VideoMetadata", kind: Kind::Function, krate: "kompoz_media_engine", module: "metadata", owner: "", via: "", receiver: Receiver::None, params: &[Param { rust: "title", kotlin: "title", ty: "Option<String>", default: Default::Rust("None"), vararg: false, lambda: None }, Param { rust: "duration", kotlin: "duration", ty: "Option<i64>", default: Default::Rust("None"), vararg: false, lambda: None }, Param { rust: "width", kotlin: "width", ty: "Option<i32>", default: Default::Rust("None"), vararg: false, lambda: None }, Param { rust: "height", kotlin: "height", ty: "Option<i32>", default: Default::Rust("None"), vararg: false, lambda: None }, Param { rust: "bitrate", kotlin: "bitrate", ty: "Option<i64>", default: Default::Rust("None"), vararg: false, lambda: None }, Param { rust: "frame_rate", kotlin: "frameRate", ty: "Option<f32>", default: Default::Rust("None"), vararg: false, lambda: None }, Param { rust: "mime_type", kotlin: "mimeType", ty: "Option<String>", default: Default::Rust("None"), vararg: false, lambda: None }, Param { rust: "audio_channels", kotlin: "audioChannels", ty: "Option<i32>", default: Default::Rust("None"), vararg: false, lambda: None }, Param { rust: "audio_sample_rate", kotlin: "audioSampleRate", ty: "Option<i32>", default: Default::Rust("None"), vararg: false, lambda: None }], ret: "VideoMetadata", flags: flags::NAMED },
+    Item { kotlin: "VideoPlayerState.MAX_PLAYBACK_SPEED", rust: "MAX_PLAYBACK_SPEED", kind: Kind::Value, krate: "kompoz_media_engine", module: "state", owner: "", via: "", receiver: Receiver::None, params: &[], ret: "f32", flags: 0 },
+    Item { kotlin: "VideoPlayerState.MIN_PLAYBACK_SPEED", rust: "MIN_PLAYBACK_SPEED", kind: Kind::Value, krate: "kompoz_media_engine", module: "state", owner: "", via: "", receiver: Receiver::None, params: &[], ret: "f32", flags: 0 },
     Item { kotlin: "VideoPlayerSurface", rust: "VideoPlayerSurface", kind: Kind::Function, krate: "kompoz_media_player", module: "surface", owner: "", via: "", receiver: Receiver::None, params: &[Param { rust: "player_state", kotlin: "playerState", ty: "Rc<dyn VideoPlayerState>", default: Default::None, vararg: false, lambda: None }, Param { rust: "modifier", kotlin: "modifier", ty: "Modifier", default: Default::Rust("Modifier"), vararg: false, lambda: None }, Param { rust: "content_scale", kotlin: "contentScale", ty: "ContentScale", default: Default::Rust("ContentScale::Fit"), vararg: false, lambda: None }, Param { rust: "overlay", kotlin: "overlay", ty: "impl Fn() + 'static", default: Default::Rust("|| { }"), vararg: false, lambda: Some(Lambda { kind: LambdaKind::Fn, inputs: &[], output: "()", receiver: "", suspend: false, boxed: false }) }], ret: "()", flags: flags::KOMPOZABLE | flags::NAMED },
     Item { kotlin: "VideoSize", rust: "VideoSize", kind: Kind::Variant, krate: "kompoz_media_engine", module: "engine", owner: "SessionEvent", via: "", receiver: Receiver::None, params: &[Param { rust: "0", kotlin: "0", ty: "i32", default: Default::None, vararg: false, lambda: None }, Param { rust: "1", kotlin: "1", ty: "i32", default: Default::None, vararg: false, lambda: None }], ret: "SessionEvent", flags: flags::REACHABLE },
     Item { kotlin: "View", rust: "View", kind: Kind::Variant, krate: "kompoz_shimmer", module: "", owner: "ShimmerBounds", via: "", receiver: Receiver::None, params: &[], ret: "ShimmerBounds", flags: flags::REACHABLE },
@@ -28936,4 +28938,15 @@ pub static PACKAGES: &[(&str, &str)] = &[
     ("zoomTo", "kompoz_zoomable"),
     ("zoomToWith", "kompoz_zoomable"),
     ("zoomable", "kompoz_zoomable"),
+];
+
+/// (stage 17 K8) The names of more than one crate's package the umbrella crate's prelude takes from one by name: (the name, that crate). Another crate's is named by its path where the prelude is the scope.
+pub static PRELUDE_PICKS: &[(&str, &str)] = &[
+    ("Canvas", "kompoz_ui"),
+    ("Group", "kompoz_ui"),
+    ("Key", "kompoz_ui"),
+    ("Path", "kompoz_ui"),
+    ("PreviewParameterProvider", "kompoz_ui"),
+    ("RepeatMode", "kompoz_animation"),
+    ("Window", "kompoz_ui"),
 ];

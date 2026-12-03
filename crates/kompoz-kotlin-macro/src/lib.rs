@@ -38,6 +38,7 @@ pub fn kompoz(input: TokenStream) -> TokenStream {
         text: acquired.source,
         keyed_calls: false,
         module: module_table(),
+        call_file: call_file(),
         analyze: false,
     };
     let t = kompoz_kotlin::translate(&acquired.text, acquired.base, &acquired.spans, &opts);
@@ -77,6 +78,7 @@ pub fn kompoz_file(input: TokenStream) -> TokenStream {
         text: TextSource::Exact,
         keyed_calls: true,
         module: module_table(),
+        call_file: call_file(),
         analyze: false,
     };
     let t = kompoz_kotlin::translate(&text, Pos::start(1, 1), &spans, &opts);
@@ -104,6 +106,14 @@ fn module_table() -> Option<std::sync::Arc<kompoz_kotlin::module::ModuleTable>> 
     let name = std::env::var("CARGO_CRATE_NAME").ok();
     let call_file = proc_macro::Span::call_site().local_file();
     Some(kompoz_kotlin::module::cached(&dir, name.as_deref(), call_file.as_deref()))
+}
+
+/// (stage 17 K8) The file the macro is called from, as the module table names it (its private functions are the
+/// Kotlin's to call).
+fn call_file() -> Option<std::path::PathBuf> {
+    let dir = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR")?);
+    let file = proc_macro::Span::call_site().local_file()?;
+    kompoz_kotlin::module::call_file(&dir, &file)
 }
 
 /// The diagnostics as Rust's: an error is a `compile_error!` at its span; a warning, a deprecated constant used

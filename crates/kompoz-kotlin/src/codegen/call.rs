@@ -952,6 +952,13 @@ impl Gen<'_, '_> {
             // (an interface's companion function, the trait object's own: `TextAutoSize.StepBased(…)` is
             // `<dyn TextAutoSize>::step_based(…)`)
             let (items, companion) = associated_functions(&q, &name.name);
+            // ((stage 17 K8) a type of another crate than the one its name means here: by its path)
+            let qi: TokenStream = match items.first() {
+                Some(i) if items.iter().all(|j| j.krate == i.krate) => {
+                    self.crate_qualified(&q, i.krate, qspan).unwrap_or_else(|| quote!(#qi))
+                }
+                _ => quote!(#qi),
+            };
             let owner = if companion { quote_spanned!(qspan=> <dyn #qi>) } else { quote_spanned!(qspan=> #qi) };
             // ((stage 14 WPD) a free function Kotlin names qualified, a companion's of an interface of associated
             // types: `DeepLinkMatcher.mimeTypeFilter(…)`, `mime_type_filter(…)`)
@@ -3298,8 +3305,14 @@ impl Gen<'_, '_> {
         };
         // (its positions are the default's own text's: its tokens get the call's span)
         let spans = crate::pos::OneSpan(span);
-        let cx =
-            super::Context { spans: &spans, paths: self.cx.paths, keyed_calls: false, module: None, analyze: false };
+        let cx = super::Context {
+            spans: &spans,
+            paths: self.cx.paths,
+            keyed_calls: false,
+            module: None,
+            call_file: None,
+            analyze: false,
+        };
         let mut inner_diags = crate::diag::Diagnostics::default();
         let mut g = Gen::new(&cx, &mut inner_diags);
         g.scopes = vec![Default::default()];

@@ -40,10 +40,16 @@ pub const PRELOAD_MS: i64 = 3_000;
 /// [`MediaPlaybackState::previous`] goes to the previous item within this much of the current one.
 pub const PREVIOUS_RESTARTS_AFTER_MS: i64 = 3_000;
 
-/// Slowest supported [`playback_speed`](MediaPlaybackState::playback_speed).
+/// Slowest supported [`playback_speed`](MediaPlaybackState::playback_speed). The player's interface's companion has
+/// it too (Nucleus's `VideoPlayerState.MIN_PLAYBACK_SPEED`).
+///
+/// Kotlin: `VideoPlayerState.MIN_PLAYBACK_SPEED`
 pub const MIN_PLAYBACK_SPEED: f32 = 0.25;
 
-/// Fastest supported [`playback_speed`](MediaPlaybackState::playback_speed).
+/// Fastest supported [`playback_speed`](MediaPlaybackState::playback_speed). The player's interface's companion has
+/// it too (Nucleus's `VideoPlayerState.MAX_PLAYBACK_SPEED`).
+///
+/// Kotlin: `VideoPlayerState.MAX_PLAYBACK_SPEED`
 pub const MAX_PLAYBACK_SPEED: f32 = 2.0;
 
 const SLIDER_MAX: f32 = 1000.0;

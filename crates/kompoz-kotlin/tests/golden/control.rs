@@ -837,12 +837,15 @@ impl Cents {
             ::core::convert::Into::into(other);
         let _ = (&other,);
         ::kompoz::runtime::named_args!(types(Cents(r)), {
-            ::kompoz::runtime::kt::safe!(
-                (::core::option::Option::and_then(::core::option::Option::as_ref(&other), |__kz_o4| {
-                    ::kompoz::runtime::kt::KtAs::<Cents>::kt_as_safe(&**__kz_o4)
-                })),
-                |__kz_it5| __kz_it5.cents()
-            ) == ::core::option::Option::Some(self.cents())
+            ::kompoz::runtime::kt::eq_nullable(
+                &::kompoz::runtime::kt::safe!(
+                    (::core::option::Option::and_then(::core::option::Option::as_ref(&other), |__kz_o4| {
+                        ::kompoz::runtime::kt::KtAs::<Cents>::kt_as_safe(&**__kz_o4)
+                    })),
+                    |__kz_it5| __kz_it5.cents()
+                ),
+                &self.cents(),
+            )
         })
     }
     pub fn hash_code_kt(&self) -> i32 {

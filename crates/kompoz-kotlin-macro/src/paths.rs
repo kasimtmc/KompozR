@@ -22,6 +22,7 @@ pub(crate) fn resolve() -> Paths {
         ui: path("kompoz-ui"),
         foundation: path("kompoz-foundation"),
         preview: path("kompoz-preview"),
+        umbrella: None,
     }
 }
 

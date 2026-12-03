@@ -252,7 +252,8 @@ pub mod prelude {
     pub use kompoz_filekit::prelude::*;
     // (stage 17: dev.nucleusframework.mediaplayer — rememberVideoPlayerState, VideoPlayerSurface, MediaItem,
     // MediaTrack, SubtitleTrack, createMediaPlaybackState…; its `RepeatMode` is `media_engine::RepeatMode`, the
-    // prelude's the animations' as before)
+    // prelude's the animations' as before — the Kotlin syntax names the player's by its path, or by the file's import
+    // of `plyg.kompozr.media.engine.RepeatMode`: the index's `PRELUDE_PICKS`)
     pub use kompoz_animation::RepeatMode;
     pub use kompoz_media_player::prelude::*;
 

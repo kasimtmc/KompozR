@@ -15,7 +15,7 @@
 //! text verbatim, at its line and column) and the `kompoz_file!("…")` ones; each file's `pub` items are read by
 //! [`rust_items`]. A file is read as rustc reads it: no byte order mark, LF line ends.
 
-use super::{ModuleSource, ModuleTable, rust_items};
+use super::{ModuleSource, ModuleTable, private_items, rust_items};
 use crate::pos::Pos;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -92,6 +92,12 @@ static CACHE: LazyLock<Mutex<HashMap<Key, Entry>>> = LazyLock::new(|| Mutex::new
 
 /// A call's file as a canonical path: rustc names it relative to its working directory (cargo's: the workspace's
 /// root) or absolute; relative to the manifest's directory is tried too.
+/// (stage 17 K8) The file a macro is called from as the table names it (canonical; relative to the working
+/// directory or the crate's): what [`crate::Options::call_file`] is.
+pub fn call_file(manifest_dir: &Path, file: &Path) -> Option<PathBuf> {
+    resolve_call_file(manifest_dir, file)
+}
+
 fn resolve_call_file(manifest_dir: &Path, file: &Path) -> Option<PathBuf> {
     let candidates = if file.is_absolute() {
         vec![file.to_path_buf()]
@@ -308,8 +314,9 @@ impl<'a> Walker<'a> {
         self.stamps.push((path.to_path_buf(), stamp(path)));
         let Some(src) = read_source(path) else { return };
         self.table.files.push(path.to_path_buf());
-        self.canonical.insert(canonical);
         self.table.rust.extend(rust_items(&src, module));
+        self.table.private.extend(private_items(&src, module).into_iter().map(|i| (canonical.clone(), i)));
+        self.canonical.insert(canonical);
         let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let child_dir = if mod_rs {
             dir.clone()

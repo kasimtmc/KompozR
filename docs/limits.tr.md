@@ -210,10 +210,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Linux'ta duraklatılmışken seçilen bir ses ya da altyazı izi oynatma sürünce değişir (GStreamer'ın `playbin3`'ü
   duraklatılmış bir akışı değiştiremez).
 - Tam ekran uygulamanın penceresini kaplar (üstünde bir iletişim kutusu), ekranı değil.
-- Ortam oynatan bir Kotlin dosyası oynatıcının `RepeatMode`'unu Rust modülünde adıyla alır (`use
-  kompoz::media_engine::RepeatMode;`): ön yüklemedeki `RepeatMode` animasyonlarınkidir. `VideoPlayerState`'in
-  eşlik nesnesinin sabitleri paketin `MIN_PLAYBACK_SPEED` ve `MAX_PLAYBACK_SPEED`'idir (Rust'ın bir arayüzünde
-  nesne olarak kullanıldığında sabit olmaz).
 
 ## Dosya pencereleri
 

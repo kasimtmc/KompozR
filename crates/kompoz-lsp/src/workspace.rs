@@ -97,7 +97,12 @@ pub fn with_open(table: &ModuleTable, open: &HashMap<PathBuf, OpenSource>) -> Mo
         return table.clone();
     }
     let files: Vec<PathBuf> = table.files.iter().map(|f| key(f)).collect();
-    let mut out = ModuleTable { sources: Vec::new(), rust: table.rust.clone(), files: table.files.clone() };
+    let mut out = ModuleTable {
+        sources: Vec::new(),
+        rust: table.rust.clone(),
+        private: table.private.clone(),
+        files: table.files.clone(),
+    };
     let mut replaced: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
     for s in &table.sources {
         let k = key(&s.file);

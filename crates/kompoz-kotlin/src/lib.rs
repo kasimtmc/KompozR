@@ -47,6 +47,9 @@ pub struct Paths {
     pub foundation: TokenStream,
     /// kompoz-preview (`@Preview`).
     pub preview: TokenStream,
+    /// (stage 17 K8) The umbrella crate (`::kompoz`), when the crates are named through it: where any crate is
+    /// (`::kompoz::media_engine`), for a name its prelude means another crate's of (`RepeatMode`, the animations').
+    pub umbrella: Option<TokenStream>,
 }
 
 impl Paths {
@@ -60,6 +63,7 @@ impl Paths {
             ui: quote!(::#name::ui),
             foundation: quote!(::#name::foundation),
             preview: quote!(::#name::preview),
+            umbrella: Some(quote!(::#name)),
         }
     }
 }
@@ -75,6 +79,7 @@ impl Default for Paths {
             ui: quote!(::kompoz_ui),
             foundation: quote!(::kompoz_foundation),
             preview: quote!(::kompoz_preview),
+            umbrella: None,
         }
     }
 }
@@ -103,6 +108,9 @@ pub struct Options {
     /// The other sources of the crate (see [`module`]): their declarations seen as the text's own are (Kotlin's
     /// package), the crate's Rust items as the API index's.
     pub module: Option<std::sync::Arc<module::ModuleTable>>,
+    /// (stage 17 K8) The Rust file the text is translated in (its canonical path, [`module::call_file`]): its
+    /// private functions are seen as the crate's `pub` ones are (none: only those).
+    pub call_file: Option<std::path::PathBuf>,
     /// Record what the generator knows of the text ([`analysis::Analysis`]: a language server's).
     pub analyze: bool,
 }
@@ -130,6 +138,7 @@ pub fn translate(text: &str, base: Pos, spans: &dyn SpanMap, opts: &Options) -> 
         paths: &opts.paths,
         keyed_calls: opts.keyed_calls,
         module: opts.module.as_deref(),
+        call_file: opts.call_file.as_deref(),
         analyze: opts.analyze,
     };
     let (tokens, recorded) = codegen::generate(&file, &cx, &mut diags);

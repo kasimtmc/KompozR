@@ -198,10 +198,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - On Linux, an audio or subtitle track chosen while paused switches when playback resumes (GStreamer's `playbin3`
   can't switch a paused stream).
 - Fullscreen fills the app's window (a dialog over it), not the screen.
-- A Kotlin file playing media names the player's `RepeatMode` in its Rust module (`use
-  kompoz::media_engine::RepeatMode;`): the prelude's `RepeatMode` is the animations'. `VideoPlayerState`'s
-  companion constants are the package's `MIN_PLAYBACK_SPEED` and `MAX_PLAYBACK_SPEED` (an interface of Rust's has
-  no constants as an object).
 
 ## File dialogs
 

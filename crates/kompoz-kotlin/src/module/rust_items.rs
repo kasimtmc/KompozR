@@ -23,6 +23,35 @@ pub fn rust_items(text: &str, module: &str) -> Vec<RustItem> {
     out
 }
 
+/// (stage 17 K8) The private free functions of a Rust file's text (in `module`, and in its inline
+/// modules), which code of that file sees: the Kotlin a `kompoz!` or `kompoz_file!` of the file holds calls them
+/// with their signatures known, as the crate's `pub` ones (a `fn shout(text: &str)` given a template lent).
+pub fn private_items(text: &str, module: &str) -> Vec<RustItem> {
+    let Ok(file) = syn::parse_file(text) else { return Vec::new() };
+    let mut out = Vec::new();
+    collect_private(&file.items, module, &mut out);
+    out
+}
+
+fn collect_private(items: &[Item], module: &str, out: &mut Vec<RustItem>) {
+    for item in items {
+        match item {
+            Item::Fn(f) if !visible(&f.vis) => {
+                let named = named_attr(&f.attrs);
+                out.push(function(&f.attrs, &f.sig, "", "", module, named.is_some()));
+            }
+            Item::Mod(m) => {
+                if let Some((_, inner)) = &m.content {
+                    let name = unraw(&m.ident);
+                    let path = if module.is_empty() { name } else { format!("{module}::{name}") };
+                    collect_private(inner, &path, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// The items of one module's body (a file's, an inline `mod`'s).
 fn collect(items: &[Item], module: &str, out: &mut Vec<RustItem>) {
     for item in items {

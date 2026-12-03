@@ -1167,6 +1167,9 @@ pub(crate) struct FileTable {
     pub imports: HashMap<String, (Vec<crate::ast::Ident>, crate::ast::Ident)>,
     /// (stage 16 K3) The file's package (`com.example.app`; empty: none): its classes' qualified names.
     pub package: String,
+    /// (stage 17 K8) The types the file imports from another crate's package than the one the prelude takes their
+    /// name from (`import plyg.kompozr.media.engine.RepeatMode`, the prelude's the animations'): name → crate.
+    pub crate_imports: HashMap<String, &'static str>,
 }
 
 impl FileTable {

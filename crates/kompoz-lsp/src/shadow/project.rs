@@ -112,6 +112,7 @@ fn paths_of(package: &str, deps: &[Json]) -> Paths {
         ui: path("kompoz-ui"),
         foundation: path("kompoz-foundation"),
         preview: path("kompoz-preview"),
+        umbrella: None,
     }
 }
 
@@ -445,7 +446,9 @@ pub fn shadow_source(
         parts.push((start..invocation_end(src, close), Kotlin::File(name.clone())));
     }
     parts.sort_by_key(|(r, _)| r.start);
-    let base = Options { paths: pkg.paths.clone(), module: table, ..Default::default() };
+    // ((stage 17 K8) the file's private functions seen by its Kotlin, as the macros see them)
+    let call_file = rs.path.canonicalize().ok();
+    let base = Options { paths: pkg.paths.clone(), module: table, call_file, ..Default::default() };
     let mut text = String::with_capacity(src.len() * 2);
     let mut blocks = Vec::new();
     let mut origins = vec![rs.clone()];

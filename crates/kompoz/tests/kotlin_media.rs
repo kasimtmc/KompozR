@@ -9,8 +9,6 @@
 mod common;
 
 use kompoz::media_engine::test_engine::TestEngine;
-// (the prelude's RepeatMode is the animations': a module playing media names the player's)
-use kompoz::media_engine::RepeatMode;
 use kompoz::media_engine::{MediaInfo, SessionErrorKind, set_playback_engine_factory};
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;

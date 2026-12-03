@@ -64,7 +64,7 @@ pub fn Compared(
     ::kompoz::runtime::kt::KtList::for_each_indexed(&items, |index, item| {
         Text(
             item.clone(),
-            color = if ::core::option::Option::Some(index) == selected { Color::Red } else { Color::Black },
+            color = if ::kompoz::runtime::kt::eq_nullable(&selected, &index) { Color::Red } else { Color::Black },
         );
     });
 }
@@ -79,9 +79,10 @@ pub fn Picked(
     ::kompoz::runtime::kt::KtList::for_each_indexed(&items, |index, item| {
         Text(
             item.clone(),
-            color = if ::core::option::Option::Some(index)
-                == ::kompoz::runtime::kt::safe!(picked.clone(), |__kz_it1| __kz_it1.index())
-            {
+            color = if ::kompoz::runtime::kt::eq_nullable(
+                &::kompoz::runtime::kt::safe!(picked.clone(), |__kz_it1| __kz_it1.index()),
+                &index,
+            ) {
                 Color::Red
             } else {
                 Color::Black
