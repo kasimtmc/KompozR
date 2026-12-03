@@ -1,0 +1,28 @@
+[package]
+name = "kompoz-media-session"
+description = "KompozR's media session of a player (Nucleus's media-session: a MediaPlaybackState shown in the system's media controls — MPRIS, SMTC and Now Playing through kompoz-media-control on the desktop, Android's MediaSession, the web's navigator.mediaSession — and their commands sent back to it)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../kompoz-coroutines" }
+kompoz-media-control = { path = "../kompoz-media-control" }
+kompoz-media-engine = { path = "../kompoz-media-engine" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+
+[dev-dependencies]
+kompoz-test = { path = "../kompoz-test" }
+kompoz-ui = { path = "../kompoz-ui" }
+
+# Nucleus's media-session behaviour over the scripted test engine and a session of the test's own: what the system's
+# controls are shown (the item, its title's fallbacks, whole seconds, next and previous) as the playback changes,
+# their commands driving it, close; the desktop's session over a media-control backend of the test's (metadata told
+# once per item, the commands mapped); MediaSessionEffect bound while composed.
+[[test]]
+name = "media_session"
+harness = false

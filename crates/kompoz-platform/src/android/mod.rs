@@ -66,6 +66,8 @@ pub mod jni;
 #[cfg(target_os = "android")]
 mod media_player;
 #[cfg(target_os = "android")]
+pub mod media_session;
+#[cfg(target_os = "android")]
 mod natives;
 #[cfg(target_os = "android")]
 mod ndk;

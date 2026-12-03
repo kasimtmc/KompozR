@@ -256,5 +256,7 @@ async fn steps(p: &MediaPlaybackState) -> Result<(), String> {
     } else {
         say("no server: HTTP headers not checked");
     }
-    Ok(())
+
+    // (stage 17 V6b) The system's media session of the same playback.
+    super::session::steps(p.clone()).await
 }

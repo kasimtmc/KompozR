@@ -77,6 +77,11 @@ kompoz-filekit = { path = "../kompoz-filekit" }
 # (stage 17: Nucleus's media-engine and media-player: playback, the video player)
 kompoz-media-engine = { path = "../kompoz-media-engine" }
 kompoz-media-player = { path = "../kompoz-media-player" }
+# (stage 17 V6b: Nucleus's media-control — the desktop's media center —, media-session — a playback in the system's
+# media controls — and audio-player)
+kompoz-audio-player = { path = "../kompoz-audio-player" }
+kompoz-media-control = { path = "../kompoz-media-control" }
+kompoz-media-session = { path = "../kompoz-media-session" }
 
 [dev-dependencies]
 # (its own tests use `kompoz::test`)
@@ -465,6 +470,13 @@ harness = false
 # subtitles, errors), over the media engine's test engine.
 [[test]]
 name = "kotlin_media"
+harness = false
+
+# (stage 17 V6b) Nucleus's audio-player, media-session and media-control in Kotlin's syntax (an audio player's live
+# state, its controls, MediaSessionEffect's commands; MediaControlService configured, told and heard), over the media
+# engine's test engine, a session and a media-control backend of the test's.
+[[test]]
+name = "kotlin_media_session"
 harness = false
 
 [[test]]

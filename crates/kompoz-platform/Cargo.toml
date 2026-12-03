@@ -26,6 +26,8 @@ platform = [
     "dep:kompoz-web",
     "dep:kompoz-webview",
     "dep:kompoz-media-engine",
+    "dep:kompoz-media-control",
+    "dep:kompoz-media-session",
     "dep:kompoz-filekit",
     "dep:libc",
     "dep:windows",
@@ -59,6 +61,11 @@ kompoz-ui = { path = "../kompoz-ui", optional = true }
 kompoz-webview = { path = "../kompoz-webview", optional = true }
 # (stage 17) The media player's engines (GStreamer on Linux; the others' come next), set as the platform starts.
 kompoz-media-engine = { path = "../kompoz-media-engine", optional = true }
+# (stage 17 V6b) The system's media controls (MPRIS, System Media Transport Controls, Now Playing: kompoz-media-control's
+# backends) and the media sessions of Android (the framework's MediaSession) and the web (navigator.mediaSession), set
+# as the platform starts.
+kompoz-media-control = { path = "../kompoz-media-control", optional = true }
+kompoz-media-session = { path = "../kompoz-media-session", optional = true }
 # (stage 16) FileKit's files that aren't paths (Android's content:// URIs, the web's picked files) and the web's
 # downloads, set as the platform starts.
 kompoz-filekit = { path = "../kompoz-filekit", optional = true }
@@ -92,6 +99,15 @@ features = [
     # (stage 17) The media player's engine: Media Foundation's media engine in frame-server mode, its source reader
     # (thumbnails, the media's own subtitles).
     "Win32_Media_MediaFoundation",
+    # (stage 17 V6b) The system's media controls: System Media Transport Controls (Windows.Media) got for a window of
+    # our own, a local cover opened as a StorageFile, the Start Menu shortcut given the app's AppUserModelID (its
+    # property store), whether the app is packaged.
+    "Media",
+    "Storage",
+    "Storage_Streams",
+    "Win32_Storage_EnhancedStorage",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_UI_Shell_PropertiesSystem",
     "Win32_Networking_WinHttp",
     "Win32_Security",
     "Win32_Storage_FileSystem",
@@ -404,6 +420,13 @@ required-features = ["platform"]
 # going on gaplessly, errors, HTTP headers, thumbnails, release. macOS only (skipped elsewhere).
 [[test]]
 name = "avfoundation_player"
+harness = false
+required-features = ["platform"]
+
+# (stage 17 V6b) The system's media controls on macOS for real: Now Playing told a track and its state, read back
+# from MPNowPlayingInfoCenter, the remote commands on while listening and off after stop. macOS only.
+[[test]]
+name = "now_playing"
 harness = false
 required-features = ["platform"]
 

@@ -392,6 +392,11 @@ pub const on_android: bool = cfg!(target_os = "android");
 /// the VP8/Vorbis Matroska ones.
 pub const clip_extension: &str = if cfg!(any(windows, target_os = "macos")) { "mp4" } else { "mkv" };
 
+/// (stage 17 V6b) The bundled tune's container where the app runs (files/audio/ezgi.{ogg,m4a}, made with ffmpeg): AAC
+/// in MP4 on Windows and macOS (no Vorbis there), Vorbis in Ogg elsewhere (GStreamer's base plugins, Android, the
+/// browsers).
+pub const audio_extension: &str = if cfg!(any(windows, target_os = "macos")) { "m4a" } else { "ogg" };
+
 // The showcase on Android: this library built as the app's `libshowcase.so` (a cdylib, by cargo-ndk from the Gradle
 // project in android/: `cargo xtask android`), its activity showing what the desktop program's window does.
 /// The app's title (its window's; its caches' and window class's name).

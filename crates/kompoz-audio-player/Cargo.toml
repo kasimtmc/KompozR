@@ -1,0 +1,25 @@
+[package]
+name = "kompoz-audio-player"
+description = "KompozR's audio player (Nucleus's audio-player: AudioPlayer, its state, playlists, an error listener, rememberAudioPlayerLiveState) over kompoz-media-engine's playback with the sound only"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-media-engine = { path = "../kompoz-media-engine" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+
+[dev-dependencies]
+kompoz-test = { path = "../kompoz-test" }
+kompoz-ui = { path = "../kompoz-ui" }
+
+# Nucleus's AudioPlayer over the scripted test engine: its states (idle, buffering, playing, paused), a URL played
+# with and without loop, a playlist, the controls passed to the playback, volume and rate clamped, the error
+# listener, the engine asked for sound only, rememberAudioPlayerLiveState released with its composition.
+[[test]]
+name = "audio_player"
+harness = false

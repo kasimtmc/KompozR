@@ -76,6 +76,8 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp) -> jint {
         // (The media player's engine: Media3's ExoPlayer through KompozMediaPlayer, `:kompoz-media`'s, found and set
         // here too; an app without that module gets an engine saying so.)
         super::media_player::load(&env);
+        // (The media session: the framework's MediaSession through KompozMediaSession, `:kompoz-media`'s too.)
+        super::media_session::load(&env);
         // (FileKit's dialogs and content:// files: KompozFiles, found and set here too.)
         super::files::load(&env);
         JNI_VERSION_1_6

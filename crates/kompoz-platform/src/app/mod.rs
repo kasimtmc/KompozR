@@ -207,6 +207,8 @@ impl App {
     pub fn run_content(self, content: AppContent) -> ExitCode {
         // (the app's id first: a preview shows as its app does)
         crate::system::set_app_id(self.config.id.as_deref());
+        // (stage 17 V6b: what the system's media controls name the app by default)
+        kompoz_media_control::set_app_identity(crate::system::app_id(), self.config.title.clone());
         // (stage 16 T1) A preview instead of the app (`KOMPOZ_PREVIEW`), or the previews listed or drawn.
         let (config, content) = match preview::intercept(&self.config) {
             Some(Ok((config, preview))) => (config, preview),

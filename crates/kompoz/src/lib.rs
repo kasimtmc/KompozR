@@ -97,6 +97,11 @@ pub use kompoz_filekit as filekit;
 // (stage 17: Nucleus's media-engine — playback without UI, the engine contract — and media-player — the video player)
 pub use kompoz_media_engine as media_engine;
 pub use kompoz_media_player as media_player;
+// (stage 17 V6b: Nucleus's media-control — the desktop's media center: MPRIS, SMTC, Now Playing —, media-session — a
+// playback shown in the system's media controls — and audio-player)
+pub use kompoz_audio_player as audio_player;
+pub use kompoz_media_control as media_control;
+pub use kompoz_media_session as media_session;
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
 /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
@@ -256,6 +261,16 @@ pub mod prelude {
     // of `plyg.kompozr.media.engine.RepeatMode`: the index's `PRELUDE_PICKS`)
     pub use kompoz_animation::RepeatMode;
     pub use kompoz_media_player::prelude::*;
+    // (stage 17 V6b: dev.nucleusframework.mediaplayer.session — MediaSessionEffect, MediaSessionBinding,
+    // platformMediaSession… —, .audio — AudioPlayer, rememberAudioPlayerLiveState… — and
+    // dev.nucleusframework.media.control — MediaControlService, MediaControlEvent, MediaMetadata… —; both media-engine
+    // and media-control have a `MediaPlaybackState`: the prelude's is the playback's, the media center's named by its
+    // path — `kompoz::media_control::MediaPlaybackState`, or the Kotlin syntax's import of
+    // `plyg.kompozr.media.control.MediaPlaybackState`: the index's `PRELUDE_PICKS`)
+    pub use kompoz_audio_player::prelude::*;
+    pub use kompoz_media_control::{MediaControlEvent, MediaControlService, MediaMetadata, MediaPlaybackStatus};
+    pub use kompoz_media_engine::MediaPlaybackState;
+    pub use kompoz_media_session::prelude::*;
 
     // (Material's icons, Compose's `Icons`, and building one's own; Material's names win over the lower crates' where
     // both have one, as in a Compose app's imports)

@@ -1,0 +1,20 @@
+[package]
+name = "kompoz-media-control"
+description = "KompozR's desktop media controls (Nucleus's media-control: the system's media center told what plays — MPRIS on Linux, System Media Transport Controls on Windows, Now Playing on macOS — and its commands heard) over kompoz-platform's backends"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../kompoz-coroutines" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+
+# Nucleus's MediaControlTest (the models, the service's calls without a backend, the MPRIS name's sanitization, a
+# backend's events delivered typed on the UI thread, an invalid name failing open) over a backend of the test's own.
+[[test]]
+name = "media_control"
+harness = false

@@ -8,6 +8,7 @@
 
 pub mod engine;
 pub mod picture;
+pub mod session;
 
 use kompoz::prelude::*;
 
