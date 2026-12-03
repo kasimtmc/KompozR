@@ -53,6 +53,7 @@ impl Refused {
             ::core::option::Option::Some("Refused"),
             ::core::option::Option::Some("Refused"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Refused>();
         let __kz_this = Refused {
             __kz_this: ::std::rc::Rc::new(__KzRefused {
                 code: ::kompoz::runtime::kt::KtVal::new(),
@@ -109,6 +110,13 @@ impl ::core::cmp::Eq for Refused {}
 impl ::core::hash::Hash for Refused {
     fn hash<H: ::core::hash::Hasher>(&self, state: &mut H) {
         ::core::ptr::hash(::std::rc::Rc::as_ptr(&self.__kz_this), state)
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Refused {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -245,6 +253,7 @@ impl Vec2 {
             ::core::option::Option::Some("Vec2"),
             ::core::option::Option::Some("Vec2"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Vec2>();
         ::kompoz::runtime::named_args!(types(Vec2(rr)), { Vec2 { x, y } })
     }
     pub fn x(&self) -> i32 {
@@ -294,6 +303,13 @@ impl ::core::hash::Hash for Vec2 {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Vec2 {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Vec2 {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Vec2 {
@@ -407,6 +423,7 @@ impl Counter {
             ::core::option::Option::Some("Counter"),
             ::core::option::Option::Some("Counter"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Counter>();
         let __kz_this = Counter {
             __kz_this: ::std::rc::Rc::new(__KzCounter {
                 count: ::kompoz::runtime::kt::KtVal::new(),
@@ -486,11 +503,18 @@ impl ::core::hash::Hash for Counter {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Counter {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Counter {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Counter",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -539,6 +563,7 @@ impl Profile {
             ::core::option::Option::Some("Profile"),
             ::core::option::Option::Some("Profile"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Profile>();
         let __kz_this = Profile {
             __kz_this: ::std::rc::Rc::new(__KzProfile {
                 handle: ::kompoz::runtime::kt::KtVal::new(),
@@ -592,11 +617,18 @@ impl ::core::hash::Hash for Profile {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Profile {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Profile {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Profile",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -806,6 +838,7 @@ impl Cents {
             ::core::option::Option::Some("Cents"),
             ::core::option::Option::Some("Cents"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Cents>();
         let __kz_this =
             Cents { __kz_this: ::std::rc::Rc::new(__KzCents { cents: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(cents);
@@ -874,11 +907,18 @@ impl ::core::hash::Hash for Cents {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Cents {
+    fn kt_hash_code(&self) -> i32 {
+        self.hash_code_kt()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Cents {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Cents",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }

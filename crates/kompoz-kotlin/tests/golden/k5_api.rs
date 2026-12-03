@@ -21,6 +21,7 @@ impl Tri {
             ::core::option::Option::Some("Tri"),
             ::core::option::Option::Some("Tri"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Tri>();
         ::kompoz::runtime::named_args!(types(Tri(d)), { Tri { inset } })
     }
     pub fn inset(&self) -> f32 {
@@ -62,6 +63,13 @@ impl ::core::hash::Hash for Tri {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Tri {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Tri {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Tri {
@@ -123,6 +131,7 @@ impl Blob {
             ::core::option::Option::Some("Blob"),
             ::core::option::Option::Some("Blob"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Blob>();
         let __kz_this = Blob {
             __kz_this: ::kompoz::runtime::kt::KtThreadBound::new(::std::rc::Rc::new(__KzBlob {
                 grown: ::kompoz::runtime::kt::KtVar::new(),
@@ -179,11 +188,18 @@ impl ::core::hash::Hash for Blob {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Blob {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Blob {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Blob",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -250,6 +266,7 @@ impl NoIndication {
             ::core::option::Option::Some("NoIndication"),
             ::core::option::Option::Some("NoIndication"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<NoIndication>();
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -305,11 +322,18 @@ impl NoIndication {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for NoIndication {
+    fn kt_hash_code(&self) -> i32 {
+        self.hash_code_kt()
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for NoIndication {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "NoIndication",
-            Self::__kz_state() as *const __KzNoIndication as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }

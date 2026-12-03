@@ -35,6 +35,7 @@ impl Detail {
             ::core::option::Option::Some("Detail"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Detail"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Detail>();
         ::kompoz::runtime::named_args!(types(Detail(rd)), { Detail { id, tab } })
     }
     pub fn id(&self) -> i32 {
@@ -75,6 +76,13 @@ impl ::core::hash::Hash for Detail {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Detail {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Detail {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Detail {
@@ -157,6 +165,7 @@ impl Start {
             ::core::option::Option::Some("Start"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Start"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Start>();
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -166,11 +175,18 @@ impl Start {
 impl Start {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Start {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzStart as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Start {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Start",
-            Self::__kz_state() as *const __KzStart as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -372,6 +388,7 @@ impl Shell {
             ::core::option::Option::Some("Shell"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Shell"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Shell>();
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -381,11 +398,18 @@ impl Shell {
 impl Shell {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Shell {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzShell as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Shell {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Shell",
-            Self::__kz_state() as *const __KzShell as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -457,6 +481,7 @@ impl AccountGraph {
             ::core::option::Option::Some("AccountGraph"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.AccountGraph"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<AccountGraph>();
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -466,11 +491,18 @@ impl AccountGraph {
 impl AccountGraph {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for AccountGraph {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzAccountGraph as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for AccountGraph {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "AccountGraph",
-            Self::__kz_state() as *const __KzAccountGraph as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -519,6 +551,7 @@ impl Member {
             ::core::option::Option::Some("Member"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Member"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Member>();
         ::kompoz::runtime::named_args!(types(Member(r)), { Member { n } })
     }
     pub fn n(&self) -> i32 {
@@ -546,6 +579,13 @@ impl ::core::hash::Hash for Member {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Member {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Member {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Member {
@@ -769,6 +809,7 @@ impl Profile {
             ::core::option::Option::Some("Profile"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Profile"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Profile>();
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::profile());
         })
@@ -783,11 +824,18 @@ impl Profile {
 impl Profile {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Profile {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzProfile as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Profile {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Profile",
-            Self::__kz_state() as *const __KzProfile as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -863,6 +911,7 @@ impl Scrollable {
             ::core::option::Option::Some("Scrollable"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Scrollable"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Scrollable>();
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::scrollable());
         })
@@ -877,11 +926,18 @@ impl Scrollable {
 impl Scrollable {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Scrollable {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzScrollable as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Scrollable {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Scrollable",
-            Self::__kz_state() as *const __KzScrollable as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -957,6 +1013,7 @@ impl Dialog {
             ::core::option::Option::Some("Dialog"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Dialog"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Dialog>();
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::dialog());
         })
@@ -971,11 +1028,18 @@ impl Dialog {
 impl Dialog {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Dialog {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzDialog as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Dialog {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Dialog",
-            Self::__kz_state() as *const __KzDialog as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -1030,6 +1094,7 @@ impl Dashboard {
             ::core::option::Option::Some("Dashboard"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Dashboard"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Dashboard>();
         ::kompoz::runtime::named_args!(types(Dashboard(d)), { Dashboard { user_id } })
     }
     pub fn user_id(&self) -> ::core::option::Option<::std::string::String> {
@@ -1064,6 +1129,13 @@ impl ::core::hash::Hash for Dashboard {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Dashboard {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Dashboard {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Dashboard {
@@ -1139,6 +1211,7 @@ impl DashboardCompanion {
             ::core::option::Option::Some("Companion"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Dashboard.Companion"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<DashboardCompanion>();
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::dashboard());
         })
@@ -1153,11 +1226,18 @@ impl DashboardCompanion {
 impl DashboardCompanion {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for DashboardCompanion {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzDashboardCompanion as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for DashboardCompanion {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Dashboard$Companion",
-            Self::__kz_state() as *const __KzDashboardCompanion as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -1229,6 +1309,7 @@ impl Nested {
             ::core::option::Option::Some("Nested"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Nested"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Nested>();
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -1238,11 +1319,18 @@ impl Nested {
 impl Nested {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Nested {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzNested as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Nested {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Nested",
-            Self::__kz_state() as *const __KzNested as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -1297,6 +1385,7 @@ impl NestedWithArg {
             ::core::option::Option::Some("NestedWithArg"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.NestedWithArg"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<NestedWithArg>();
         ::kompoz::runtime::named_args!(types(NestedWithArg(d)), { NestedWithArg { user_id } })
     }
     pub fn user_id(&self) -> ::core::option::Option<::std::string::String> {
@@ -1329,6 +1418,13 @@ impl ::core::hash::Hash for NestedWithArg {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for NestedWithArg {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for NestedWithArg {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for NestedWithArg {
@@ -1844,6 +1940,7 @@ impl WrappedUUIDNavType {
             ::core::option::Option::Some("WrappedUUIDNavType"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.WrappedUUIDNavType"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<WrappedUUIDNavType>();
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -1896,11 +1993,18 @@ impl WrappedUUIDNavType {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for WrappedUUIDNavType {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzWrappedUUIDNavType as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for WrappedUUIDNavType {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "WrappedUUIDNavType",
-            Self::__kz_state() as *const __KzWrappedUUIDNavType as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -1985,6 +2089,7 @@ impl User {
             ::core::option::Option::Some("User"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.User"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<User>();
         let __kz_this = User { __kz_this: ::std::rc::Rc::new(__KzUser { id: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(id);
         __kz_this
@@ -2024,11 +2129,18 @@ impl ::core::hash::Hash for User {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for User {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for User {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "User",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -2100,6 +2212,7 @@ impl WrappedUUID {
             ::core::option::Option::Some("WrappedUUID"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.WrappedUUID"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<WrappedUUID>();
         let __kz_this = WrappedUUID {
             __kz_this: ::std::rc::Rc::new(__KzWrappedUUID { uuid: ::kompoz::runtime::kt::KtVal::new() }),
         };
@@ -2141,11 +2254,18 @@ impl ::core::hash::Hash for WrappedUUID {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for WrappedUUID {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for WrappedUUID {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "WrappedUUID",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -2249,6 +2369,7 @@ impl UUIDSerializer {
             ::core::option::Option::Some("UUIDSerializer"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.UUIDSerializer"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<UUIDSerializer>();
         ::kompoz::runtime::named_args!({
             Self::__kz_state().descriptor.init(PrimitiveSerialDescriptor("UUID", PrimitiveKind::STRING));
         })
@@ -2278,11 +2399,18 @@ impl UUIDSerializer {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for UUIDSerializer {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzUUIDSerializer as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for UUIDSerializer {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "UUIDSerializer",
-            Self::__kz_state() as *const __KzUUIDSerializer as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }

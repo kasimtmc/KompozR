@@ -35,6 +35,7 @@ impl Note {
             ::core::option::Option::Some("Note"),
             ::core::option::Option::Some("Note"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Note>();
         ::kompoz::runtime::named_args!(types(Note(rrdd)), { Note { id, title, pinned, tags } })
     }
     pub fn id(&self) -> i32 {
@@ -89,6 +90,13 @@ impl ::core::hash::Hash for Note {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Note {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Note {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Note {
@@ -206,6 +214,7 @@ impl Tally {
             ::core::option::Option::Some("Tally"),
             ::core::option::Option::Some("Tally"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Tally>();
         ::kompoz::runtime::named_args!({
             Self::__kz_state().Step.init(2);
             Self::__kz_state().total.set(0);
@@ -248,11 +257,18 @@ impl Tally {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Tally {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzTally as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Tally {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Tally",
-            Self::__kz_state() as *const __KzTally as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -298,6 +314,7 @@ impl Ledger {
             ::core::option::Option::Some("Ledger"),
             ::core::option::Option::Some("Ledger"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Ledger>();
         let __kz_this =
             Ledger { __kz_this: ::std::rc::Rc::new(__KzLedger { id: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(id);
@@ -350,11 +367,18 @@ impl ::core::hash::Hash for Ledger {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Ledger {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Ledger {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Ledger",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -425,6 +449,7 @@ impl LedgerCompanion {
             ::core::option::Option::Some("Companion"),
             ::core::option::Option::Some("Ledger.Companion"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<LedgerCompanion>();
         ::kompoz::runtime::named_args!({
             Self::__kz_state().PREFIX.init(::std::string::String::from("hesap-"));
             Self::__kz_state().made.set(0);
@@ -455,11 +480,18 @@ impl LedgerCompanion {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for LedgerCompanion {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzLedgerCompanion as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for LedgerCompanion {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Ledger$Companion",
-            Self::__kz_state() as *const __KzLedgerCompanion as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -533,6 +565,13 @@ impl Rack {
 #[allow(dead_code)]
 #[::kompoz::runtime::named]
 impl Rack {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Rack {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Rack {
@@ -632,6 +671,13 @@ impl Tier {
 impl Tier {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Tier {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Tier {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         __kz_out.push_str(&self.name());
@@ -703,6 +749,7 @@ impl Catalog {
             ::core::option::Option::Some("Catalog"),
             ::core::option::Option::Some("Catalog"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Catalog>();
         let __kz_this =
             Catalog { __kz_this: ::std::rc::Rc::new(__KzCatalog { items: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init();
@@ -756,11 +803,18 @@ impl ::core::hash::Hash for Catalog {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Catalog {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Catalog {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Catalog",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -806,6 +860,7 @@ impl CatalogEntry {
             ::core::option::Option::Some("Entry"),
             ::core::option::Option::Some("Catalog.Entry"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<CatalogEntry>();
         ::kompoz::runtime::named_args!(types(CatalogEntry(rd)), { CatalogEntry { title, kind } })
     }
     pub fn title(&self) -> ::std::string::String {
@@ -844,6 +899,13 @@ impl ::core::hash::Hash for CatalogEntry {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for CatalogEntry {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for CatalogEntry {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for CatalogEntry {
@@ -930,6 +992,13 @@ impl CatalogKind {
 impl CatalogKind {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for CatalogKind {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for CatalogKind {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         __kz_out.push_str(&self.name());
@@ -1002,6 +1071,7 @@ impl CatalogDefaults {
             ::core::option::Option::Some("Defaults"),
             ::core::option::Option::Some("Catalog.Defaults"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<CatalogDefaults>();
         ::kompoz::runtime::named_args!({
             Self::__kz_state().limit.init(2);
         })
@@ -1016,11 +1086,18 @@ impl CatalogDefaults {
 impl CatalogDefaults {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for CatalogDefaults {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzCatalogDefaults as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for CatalogDefaults {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Catalog.Defaults",
-            Self::__kz_state() as *const __KzCatalogDefaults as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }
@@ -1103,6 +1180,7 @@ impl LocalItemsItem {
             ::core::option::Option::Some("Item"),
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_class::<LocalItemsItem>();
         ::kompoz::runtime::named_args!(types(LocalItemsItem(rd)), { LocalItemsItem { id, label } })
     }
     pub fn id(&self) -> i32 {
@@ -1141,6 +1219,13 @@ impl ::core::hash::Hash for LocalItemsItem {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for LocalItemsItem {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for LocalItemsItem {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for LocalItemsItem {
@@ -1197,6 +1282,7 @@ impl LocalItemsCounter {
             ::core::option::Option::Some("Counter"),
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_class::<LocalItemsCounter>();
         let __kz_this = LocalItemsCounter {
             __kz_this: ::std::rc::Rc::new(__KzLocalItemsCounter { count: ::kompoz::runtime::kt::KtVar::new() }),
         };
@@ -1242,11 +1328,18 @@ impl ::core::hash::Hash for LocalItemsCounter {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for LocalItemsCounter {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for LocalItemsCounter {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Counter",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -1299,6 +1392,7 @@ impl LocalSizesItem {
             ::core::option::Option::Some("Item"),
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_class::<LocalSizesItem>();
         ::kompoz::runtime::named_args!(types(LocalSizesItem(rr)), { LocalSizesItem { id, size } })
     }
     pub fn id(&self) -> i32 {
@@ -1333,6 +1427,13 @@ impl ::core::hash::Hash for LocalSizesItem {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for LocalSizesItem {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for LocalSizesItem {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for LocalSizesItem {
@@ -1384,6 +1485,7 @@ impl Meters {
             ::core::option::Option::Some("Meters"),
             ::core::option::Option::Some("Meters"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Meters>();
         ::kompoz::runtime::named_args!(types(Meters(r)), { Meters { value } })
     }
     pub fn value(&self) -> i32 {
@@ -1411,6 +1513,13 @@ impl ::core::hash::Hash for Meters {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Meters {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Meters {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Meters {

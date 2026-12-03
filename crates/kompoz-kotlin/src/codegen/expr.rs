@@ -2009,8 +2009,20 @@ impl Gen<'_, '_> {
                 } else {
                     a.ty.clone()
                 };
-                let (a, b) = (a.ts, b.ts);
                 let wrap = self.control.wrapping && matches!(ty, Ty::Int | Ty::Long);
+                // ((stage 17 K9) a literal on the left, `100 + super.hashCode()`: of its type, a method of an
+                // integer of no type yet being one Rust can't call)
+                let a = if wrap && a.kind == OutKind::IntLit {
+                    let at = a.ts;
+                    if ty == Ty::Long {
+                        quote_spanned!(span=> (#at as i64))
+                    } else {
+                        quote_spanned!(span=> (#at as i32))
+                    }
+                } else {
+                    a.ts
+                };
+                let b = b.ts;
                 let ts = match op {
                     BinaryOp::Add if wrap => quote_spanned!(span=> (#a).wrapping_add(#b)),
                     BinaryOp::Sub if wrap => quote_spanned!(span=> (#a).wrapping_sub(#b)),

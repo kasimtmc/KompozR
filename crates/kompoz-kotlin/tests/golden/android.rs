@@ -81,6 +81,7 @@ impl MyActivity {
             ::core::option::Option::Some("MyActivity"),
             ::core::option::Option::Some("MyActivity"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<MyActivity>();
         let __kz_this = MyActivity {
             __kz_this: ::std::rc::Rc::new(__KzMyActivity {
                 __kz_super: ::kompoz::runtime::kt::KtVal::new(),
@@ -129,11 +130,18 @@ impl ::core::hash::Hash for MyActivity {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for MyActivity {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for MyActivity {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "MyActivity",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -183,6 +191,7 @@ impl Place {
             ::core::option::Option::Some("Place"),
             ::core::option::Option::Some("Place"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Place>();
         ::kompoz::runtime::named_args!(types(Place(rr)), { Place { name, visits } })
     }
     pub fn name(&self) -> ::std::string::String {
@@ -221,6 +230,13 @@ impl ::core::hash::Hash for Place {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Place {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Place {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Place {
@@ -299,6 +315,7 @@ impl Item {
             ::core::option::Option::Some("Item"),
             ::core::option::Option::Some("Item"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Item>();
         ::kompoz::runtime::named_args!(types(Item(r)), { Item { index } })
     }
     pub fn index(&self) -> i32 {
@@ -352,6 +369,13 @@ impl ::core::hash::Hash for Item {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Item {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Item {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Item {
@@ -443,6 +467,7 @@ impl ItemCREATOR {
             ::core::option::Option::Some("CREATOR"),
             ::core::option::Option::Some("Item.CREATOR"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<ItemCREATOR>();
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -465,11 +490,18 @@ impl ItemCREATOR {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for ItemCREATOR {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzItemCREATOR as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for ItemCREATOR {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Item$Companion",
-            Self::__kz_state() as *const __KzItemCREATOR as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }

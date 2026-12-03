@@ -553,7 +553,7 @@ impl Gen<'_, '_> {
     /// `kompoz_runtime::kt::kt_class_named`), in its `impl`. ((stage 17 K7) A generic class's too — a local class of a
     /// generic function is one, its function's type parameters lifted onto it —: `Self`, each of its types said as it
     /// is first made; its type parameters are `'static`, as every class's are.)
-    pub(crate) fn class_named(&self, d: &ClassDecl, span: Span) -> TokenStream {
+    pub(crate) fn class_named(&mut self, d: &ClassDecl, span: Span) -> TokenStream {
         let generic = !d.info.type_params.is_empty()
             || d.info
                 .inner
@@ -572,7 +572,28 @@ impl Gen<'_, '_> {
             None => quote_spanned!(span=> ::core::option::Option::None),
         };
         let (s, q) = (opt(s), opt(q));
-        quote_spanned!(span=> #kt::kt_class_named::<#ty>(#s, #q);)
+        // ((stage 17 K9) what its objects are as `Any`: their supertypes — `other is Animal` of a `Dog`, an
+        // `equals`'s — through a root trait's `__kz_cast` (its casts, the same in each root); a class not generic, its
+        // `==`, `toString()` and `hashCode()`)
+        let root = self.ancestors(d).into_iter().find(|a| {
+            matches!(a.kind, super::hierarchy::SuperKind::Interface(_) | super::hierarchy::SuperKind::Class(_))
+                && self.ancestor_decl(a).is_some_and(|x| self.is_root(&x))
+        });
+        let casts = match root {
+            Some(r) if d.info.shape != Shape::Enum => {
+                let tr = self.ancestor_trait(&r, true, span);
+                quote_spanned!(span=> #kt::kt_object_casts::<#ty>(|__kz_o, __kz_to| {
+                    ::core::option::Option::and_then(__kz_o.downcast_ref::<#ty>(), |__kz_o| #tr::__kz_cast(__kz_o, __kz_to))
+                });)
+            }
+            _ => quote!(),
+        };
+        let any_class = if generic || d.info.shape == Shape::Enum {
+            quote!()
+        } else {
+            quote_spanned!(span=> #kt::kt_object_class::<#ty>();)
+        };
+        quote_spanned!(span=> #kt::kt_class_named::<#ty>(#s, #q); #casts #any_class)
     }
 
     /// (stage 16 K3) The user's type a type's one-segment name is where the generator is: a local class, a top-level
@@ -2805,8 +2826,13 @@ impl Gen<'_, '_> {
         }
         methods.extend(self.inner_ctors(info));
         let kt_name = &c.name.name;
+        // ((stage 17 K9) a base class's `final override fun toString()`: Kotlin generates none then, that one is it)
+        let inherited_to_string =
+            if own_to_string { None } else { self.inherited_any_member(d, "toString", 0, true, span) };
         let display = if own_to_string {
             quote_spanned!(span=> __kz_out.push_str(&self.to_string_kt());)
+        } else if let Some(h) = inherited_to_string {
+            quote_spanned!(span=> __kz_out.push_str(&#h(self));)
         } else {
             let open = format!("{kt_name}(");
             quote_spanned!(span=> __kz_out.push_str(#open); #(#to_string)* __kz_out.push(')');)
@@ -2840,8 +2866,13 @@ impl Gen<'_, '_> {
         } else {
             quote!()
         };
-        let (eq_body, hash_body) =
-            self.equality_bodies(&c.body.members, quote_spanned!(span=> true #(&& #compares)*), structural_hash, span);
+        let (eq_body, hash_body) = self.equality_bodies(
+            d,
+            &c.body.members,
+            (quote_spanned!(span=> true #(&& #compares)*), structural_hash),
+            true,
+            span,
+        );
         // (the class's type parameters `Hash`/`Eq` where its value is)
         let bound = |tr: TokenStream| -> TokenStream {
             let ps: Vec<proc_macro2::Ident> =
@@ -2864,7 +2895,39 @@ impl Gen<'_, '_> {
                 impl #g_decl ::core::cmp::Eq for #name #g_use #eq_wh {}
             }
         };
-        let overrides_eq = self.overrides_equality(&c.body.members).0;
+        // ((stage 17 K9) its `hashCode()`, `kt::KtHashCode`: its override's, a base class's `final` one, its `Hash`'s
+        // (of its properties), else (a property Rust's `Hash` hasn't) its text's — equal values, equal texts —)
+        let own_hash = self.overrides_equality(&c.body.members).1
+            || self.inherited_any_member(d, "hashCode", 0, true, span).is_some();
+        let kt_hash = if own_hash {
+            let body = self.hash_code_body(d, &c.body.members, quote!(), true, span);
+            quote_spanned! {span=>
+                #allow
+                impl #g_decl #kt::KtHashCode for #name #g_use {
+                    fn kt_hash_code(&self) -> i32 { #body }
+                }
+            }
+        } else if !hash_body.is_empty() && info.type_params.is_empty() {
+            quote_spanned! {span=>
+                #allow
+                impl #g_decl #kt::KtHashCode for #name #g_use {
+                    fn kt_hash_code(&self) -> i32 { #kt::hash_code_of(self) }
+                }
+            }
+        } else {
+            // (a generic one's too: its `Hash` asks its type arguments' (`T: Hash`), what a trait it implements
+            // (`__kz_hash_code`) and Kotlin's `T` don't)
+            quote_spanned! {span=>
+                #allow
+                impl #g_decl #kt::KtHashCode for #name #g_use {
+                    fn kt_hash_code(&self) -> i32 {
+                        #kt::KtHashCode::kt_hash_code(&#kt::KtToString::kt_to_string(self))
+                    }
+                }
+            }
+        };
+        let overrides_eq = self.overrides_equality(&c.body.members).0
+            || self.inherited_any_member(d, "equals", 1, true, span).is_some();
         let (derive_eq, eq) = if own_fields || overrides_eq || bits {
             (
                 quote!(),
@@ -2934,6 +2997,7 @@ impl Gen<'_, '_> {
             }
 
             #eq
+            #kt_hash
 
             #allow
             impl #g_decl #kt::KtToString for #name #g_use {
@@ -3990,7 +4054,12 @@ impl Gen<'_, '_> {
         };
         let companion_const = self.companion_const(info, span);
         let kt_name = &c.name.name;
-        let display = if let Some(x) = &exception {
+        // ((stage 17 K9) one a base class's `toString()` override is inherited by (an exception class's too): that)
+        let inherited_to_string =
+            if overrides_to_string { None } else { self.inherited_any_member(d, "toString", 0, false, span) };
+        let display = if let Some(h) = &inherited_to_string {
+            quote_spanned!(span=> __kz_out.push_str(&#h(self));)
+        } else if let Some(x) = &exception {
             x.display.clone()
         } else if own_to_string {
             quote_spanned!(span=> __kz_out.push_str(&self.to_string_kt());)
@@ -4054,21 +4123,38 @@ impl Gen<'_, '_> {
         let exception_impls = exception.map(|x| x.impls);
         // ((stage 14 WPB) `equals`/`hashCode` overridden: Kotlin's `==` and hash are theirs, else the identity's;
         // (stage 16 K4) an adaptable class's its object's, `__kz_id`)
+        // ((stage 17 K9) or a base class's it inherits)
+        let id = if adaptable {
+            quote_spanned!(span=> self.__kz_id())
+        } else {
+            quote_spanned!(span=> ::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+        };
         let (eq_body, hash_body) = if adaptable {
             self.equality_bodies(
+                d,
                 &c.body.members,
-                quote_spanned!(span=> self.__kz_id() == other.__kz_id()),
-                quote_spanned!(span=> ::core::ptr::hash(self.__kz_id(), state)),
+                (
+                    quote_spanned!(span=> self.__kz_id() == other.__kz_id()),
+                    quote_spanned!(span=> ::core::ptr::hash(self.__kz_id(), state)),
+                ),
+                false,
                 span,
             )
         } else {
             self.equality_bodies(
+                d,
                 &c.body.members,
-                quote_spanned!(span=> ::std::rc::Rc::ptr_eq(&self.__kz_this, &other.__kz_this)),
-                quote_spanned!(span=> ::core::ptr::hash(::std::rc::Rc::as_ptr(&self.__kz_this), state)),
+                (
+                    quote_spanned!(span=> ::std::rc::Rc::ptr_eq(&self.__kz_this, &other.__kz_this)),
+                    quote_spanned!(span=> ::core::ptr::hash(::std::rc::Rc::as_ptr(&self.__kz_this), state)),
+                ),
+                false,
                 span,
             )
         };
+        // ((stage 17 K9) its `hashCode()`: the identity's its address's, as its `Hash` and default text are)
+        let hash_code =
+            self.hash_code_body(d, &c.body.members, quote_spanned!(span=> #kt::identity_hash_code(#id)), false, span);
         // ((stage 16 K4) `__kz_as`: the adapter of its variance, an object of its class viewing this one's state)
         let adapter_methods = if adaptable {
             let base: Vec<TokenStream> =
@@ -4077,8 +4163,10 @@ impl Gen<'_, '_> {
         } else {
             quote!()
         };
-        let display = if adaptable && !own_to_string && exception_impls.is_none() {
-            quote_spanned!(span=> __kz_out.push_str(&#kt::default_to_string(#kt_name, self.__kz_id())))
+        // ((stage 17 K9) Kotlin's `Any.toString()`: the class's name and its `hashCode()` in hex — its own, inherited
+        // or the identity's)
+        let display = if !own_to_string && inherited_to_string.is_none() && exception_impls.is_none() {
+            quote_spanned!(span=> __kz_out.push_str(&#kt::default_to_string_of(#kt_name, #kt::KtHashCode::kt_hash_code(self))))
         } else {
             display
         };
@@ -4140,6 +4228,12 @@ impl Gen<'_, '_> {
             impl #g_decl ::core::hash::Hash for #name #g_use {
                 fn hash<H: ::core::hash::Hasher>(&self, state: &mut H) {
                     #hash_body
+                }
+            }
+            #allow
+            impl #g_decl #kt::KtHashCode for #name #g_use {
+                fn kt_hash_code(&self) -> i32 {
+                    #hash_code
                 }
             }
             #allow
@@ -4394,15 +4488,29 @@ impl Gen<'_, '_> {
         } else {
             info.kotlin.clone()
         };
+        // ((stage 17 K9) a base class's `toString()` override: an object's, a data object's when it is `final`)
+        let inherited_to_string =
+            if own_to_string { None } else { self.inherited_any_member(d, "toString", 0, o.is_data(), span) };
         let display = if own_to_string {
             quote_spanned!(span=> __kz_out.push_str(&self.to_string_kt());)
+        } else if let Some(h) = inherited_to_string {
+            quote_spanned!(span=> __kz_out.push_str(&#h(self));)
         } else if o.is_data() {
             // (a data object's text: its own name)
             let own = shown.rsplit('.').next().unwrap_or(&shown).to_string();
             quote_spanned!(span=> __kz_out.push_str(#own);)
         } else {
-            quote_spanned!(span=> __kz_out.push_str(&#kt::default_to_string(#shown, Self::__kz_state() as *const #fields_ty as *const ()));)
+            quote_spanned!(span=> __kz_out.push_str(&#kt::default_to_string_of(#shown, #kt::KtHashCode::kt_hash_code(self)));)
         };
+        // ((stage 17 K9) its `hashCode()`: its override's, a base class's (a data object's of a `final` one), else the
+        // identity's, its state's address)
+        let hash_code = self.hash_code_body(
+            d,
+            &o.body.members,
+            quote_spanned!(span=> #kt::identity_hash_code(Self::__kz_state() as *const #fields_ty as *const ())),
+            o.is_data(),
+            span,
+        );
         let impls = self.class_impls(d, Place::Object, &quote!(), &quote!());
         let serializer = self.serializer_fn(&route, &vis, quote!(#allow impl #name), span);
         // ((stage 16 K5) read back from a saved state or a route as Kotlin's one object, first referenced so)
@@ -4463,6 +4571,12 @@ impl Gen<'_, '_> {
                 #(#methods)*
             }
 
+            #allow
+            impl #kt::KtHashCode for #name {
+                fn kt_hash_code(&self) -> i32 {
+                    #hash_code
+                }
+            }
             #allow
             impl #kt::KtToString for #name {
                 fn kt_write(&self, __kz_out: &mut ::std::string::String) {
@@ -4902,6 +5016,13 @@ impl Gen<'_, '_> {
                 #(#methods)*
             }
 
+            // ((stage 17 K9) its `hashCode()`, Kotlin's final one of an entry: its `Hash`'s)
+            #allow
+            impl #kt::KtHashCode for #name {
+                fn kt_hash_code(&self) -> i32 {
+                    #kt::hash_code_of(self)
+                }
+            }
             #allow
             impl #kt::KtToString for #name {
                 fn kt_write(&self, __kz_out: &mut ::std::string::String) {

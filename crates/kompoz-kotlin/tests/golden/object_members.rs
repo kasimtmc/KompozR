@@ -14,7 +14,11 @@ pub trait Counter: ::kompoz::runtime::kt::KtObject {
         let name = ::std::any::type_name::<Self>();
         let name = name.split('<').next().unwrap_or(name);
         let name = name.rsplit("::").next().unwrap_or(name);
-        __kz_out.push_str(&::std::format!("{}@{:x}", name, (self as *const Self as *const () as usize) & 0xffff_ffff));
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(name, self as *const Self as *const ()));
+    }
+    #[doc(hidden)]
+    fn __kz_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(self as *const Self as *const ())
     }
     #[doc(hidden)]
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
@@ -42,6 +46,13 @@ impl ::core::cmp::PartialEq for dyn Counter {
 impl ::kompoz::runtime::kt::KtToString for dyn Counter {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Counter::__kz_write(self, __kz_out)
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for dyn Counter {
+    fn kt_hash_code(&self) -> i32 {
+        Counter::__kz_hash_code(self)
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -215,7 +226,11 @@ pub trait PlateOpen: ::kompoz::runtime::kt::KtObject {
         let name = ::std::any::type_name::<Self>();
         let name = name.split('<').next().unwrap_or(name);
         let name = name.rsplit("::").next().unwrap_or(name);
-        __kz_out.push_str(&::std::format!("{}@{:x}", name, (self as *const Self as *const () as usize) & 0xffff_ffff));
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(name, self as *const Self as *const ()));
+    }
+    #[doc(hidden)]
+    fn __kz_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(self as *const Self as *const ())
     }
     #[doc(hidden)]
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
@@ -243,6 +258,13 @@ impl ::core::cmp::PartialEq for dyn PlateOpen {
 impl ::kompoz::runtime::kt::KtToString for dyn PlateOpen {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         PlateOpen::__kz_write(self, __kz_out)
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for dyn PlateOpen {
+    fn kt_hash_code(&self) -> i32 {
+        PlateOpen::__kz_hash_code(self)
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -328,7 +350,11 @@ pub trait Greeter: ::kompoz::runtime::kt::KtObject {
         let name = ::std::any::type_name::<Self>();
         let name = name.split('<').next().unwrap_or(name);
         let name = name.rsplit("::").next().unwrap_or(name);
-        __kz_out.push_str(&::std::format!("{}@{:x}", name, (self as *const Self as *const () as usize) & 0xffff_ffff));
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(name, self as *const Self as *const ()));
+    }
+    #[doc(hidden)]
+    fn __kz_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(self as *const Self as *const ())
     }
     #[doc(hidden)]
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
@@ -356,6 +382,13 @@ impl ::core::cmp::PartialEq for dyn Greeter {
 impl ::kompoz::runtime::kt::KtToString for dyn Greeter {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Greeter::__kz_write(self, __kz_out)
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for dyn Greeter {
+    fn kt_hash_code(&self) -> i32 {
+        Greeter::__kz_hash_code(self)
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -431,7 +464,11 @@ pub trait Loader: ::kompoz::runtime::kt::KtObject {
         let name = ::std::any::type_name::<Self>();
         let name = name.split('<').next().unwrap_or(name);
         let name = name.rsplit("::").next().unwrap_or(name);
-        __kz_out.push_str(&::std::format!("{}@{:x}", name, (self as *const Self as *const () as usize) & 0xffff_ffff));
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(name, self as *const Self as *const ()));
+    }
+    #[doc(hidden)]
+    fn __kz_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(self as *const Self as *const ())
     }
     #[doc(hidden)]
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
@@ -459,6 +496,13 @@ impl ::core::cmp::PartialEq for dyn Loader {
 impl ::kompoz::runtime::kt::KtToString for dyn Loader {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Loader::__kz_write(self, __kz_out)
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for dyn Loader {
+    fn kt_hash_code(&self) -> i32 {
+        Loader::__kz_hash_code(self)
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -562,7 +606,11 @@ pub trait ModeOpen: ::kompoz::runtime::kt::KtObject {
         let name = ::std::any::type_name::<Self>();
         let name = name.split('<').next().unwrap_or(name);
         let name = name.rsplit("::").next().unwrap_or(name);
-        __kz_out.push_str(&::std::format!("{}@{:x}", name, (self as *const Self as *const () as usize) & 0xffff_ffff));
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(name, self as *const Self as *const ()));
+    }
+    #[doc(hidden)]
+    fn __kz_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(self as *const Self as *const ())
     }
     #[doc(hidden)]
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
@@ -621,6 +669,9 @@ impl ModeOpen for Mode {
         let _ = &to;
         match *self {}
     }
+    fn __kz_hash_code(&self) -> i32 {
+        match *self {}
+    }
     fn __kz_mode_init(&self) {}
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -651,6 +702,7 @@ impl Closed {
             ::core::option::Option::Some("Closed"),
             ::core::option::Option::Some("Closed"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Closed>();
         let __kz_this = Closed { __kz_this: ::std::rc::Rc::new(__KzClosed { n: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(n);
         __kz_this
@@ -690,11 +742,18 @@ impl ::core::hash::Hash for Closed {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Closed {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Closed {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Closed",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -724,7 +783,11 @@ pub trait Wrapper: ::kompoz::runtime::kt::KtObject {
         let name = ::std::any::type_name::<Self>();
         let name = name.split('<').next().unwrap_or(name);
         let name = name.rsplit("::").next().unwrap_or(name);
-        __kz_out.push_str(&::std::format!("{}@{:x}", name, (self as *const Self as *const () as usize) & 0xffff_ffff));
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(name, self as *const Self as *const ()));
+    }
+    #[doc(hidden)]
+    fn __kz_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(self as *const Self as *const ())
     }
     #[doc(hidden)]
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
@@ -773,6 +836,13 @@ impl ::core::cmp::PartialEq for dyn Wrapper {
 impl ::kompoz::runtime::kt::KtToString for dyn Wrapper {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Wrapper::__kz_write(self, __kz_out)
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for dyn Wrapper {
+    fn kt_hash_code(&self) -> i32 {
+        Wrapper::__kz_hash_code(self)
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -841,6 +911,12 @@ impl RepeaterObject {
             ::core::option::Option::None,
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_casts::<RepeaterObject>(|__kz_o, __kz_to| {
+            ::core::option::Option::and_then(__kz_o.downcast_ref::<RepeaterObject>(), |__kz_o| {
+                Wrapper::__kz_cast(__kz_o, __kz_to)
+            })
+        });
+        ::kompoz::runtime::kt::kt_object_class::<RepeaterObject>();
         let __kz_this = RepeaterObject {
             __kz_this: ::std::rc::Rc::new(__KzRepeaterObject {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvRepeaterObject>(),
@@ -893,11 +969,18 @@ impl ::core::hash::Hash for RepeaterObject {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for RepeaterObject {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for RepeaterObject {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Object",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -923,6 +1006,9 @@ impl Wrapper for RepeaterObject {
     }
     fn __kz_write(&self, __kz_out: &mut ::std::string::String) {
         ::kompoz::runtime::kt::KtToString::kt_write(self, __kz_out)
+    }
+    fn __kz_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self)
     }
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn Wrapper>>() {

@@ -22,6 +22,7 @@ impl User {
             ::core::option::Option::Some("User"),
             ::core::option::Option::Some("User"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<User>();
         ::kompoz::runtime::named_args!(types(User(r)), { User { name } })
     }
     pub fn name(&self) -> ::std::string::String {
@@ -52,6 +53,13 @@ impl ::core::hash::Hash for User {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for User {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for User {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for User {
@@ -106,6 +114,7 @@ impl UserProvider {
             ::core::option::Option::Some("UserProvider"),
             ::core::option::Option::Some("UserProvider"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<UserProvider>();
         let __kz_this = UserProvider {
             __kz_this: ::std::rc::Rc::new(__KzUserProvider { values: ::kompoz::runtime::kt::KtVal::new() }),
         };
@@ -161,11 +170,18 @@ impl ::core::hash::Hash for UserProvider {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for UserProvider {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for UserProvider {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "UserProvider",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -238,6 +254,7 @@ impl Names {
             ::core::option::Option::Some("Names"),
             ::core::option::Option::Some("Names"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Names>();
         ::kompoz::runtime::named_args!({
             Self::__kz_state().values.init(::kompoz::runtime::kt::list_of([
                 ::std::string::String::from("a"),
@@ -255,11 +272,18 @@ impl Names {
 impl Names {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Names {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzNames as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Names {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Names",
-            Self::__kz_state() as *const __KzNames as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ));
     }
 }

@@ -95,25 +95,68 @@ impl Gen<'_, '_> {
     }
 
     /// The bodies of a class's `PartialEq::eq` and `Hash::hash`: its `equals`/`hashCode` overrides' (Kotlin's `==` of
-    /// it calls `equals`, its hash is `hashCode()`'s), else `eq`/`hash` as given.
+    /// it calls `equals`, its hash is `hashCode()`'s), else (stage 17 K9) those a base class's override the class
+    /// inherits (`inherited_any_member`; `final_only`: a data class's, of a `final` one), else `eq`/`hash` as given.
     pub(crate) fn equality_bodies(
         &self,
+        d: &super::class::ClassDecl,
         members: &[Member],
-        eq: TokenStream,
-        hash: TokenStream,
+        (eq, hash): (TokenStream, TokenStream),
+        final_only: bool,
         span: proc_macro2::Span,
     ) -> (TokenStream, TokenStream) {
         let (equals, hash_code) = self.overrides_equality(members);
+        let kt = self.kt(span);
+        let other = quote_spanned!(span=> ::core::option::Option::Some(
+            ::std::rc::Rc::new(::core::clone::Clone::clone(other)) as ::std::rc::Rc<dyn #kt::KtObject>
+        ));
         let eq = if equals {
-            let kt = self.kt(span);
-            quote_spanned!(span=> self.equals_kt(::core::option::Option::Some(
-                ::std::rc::Rc::new(::core::clone::Clone::clone(other)) as ::std::rc::Rc<dyn #kt::KtObject>
-            )))
+            quote_spanned!(span=> self.equals_kt(#other))
+        } else if let Some(h) = self.inherited_any_member(d, "equals", 1, final_only, span) {
+            quote_spanned!(span=> #h(self, #other))
         } else {
             eq
         };
-        let hash = if hash_code { quote_spanned!(span=> state.write_i32(self.hash_code_kt())) } else { hash };
+        let hash = if hash_code {
+            quote_spanned!(span=> state.write_i32(self.hash_code_kt()))
+        } else if let Some(h) = self.inherited_any_member(d, "hashCode", 0, final_only, span) {
+            quote_spanned!(span=> state.write_i32(#h(self)))
+        } else {
+            hash
+        };
         (eq, hash)
+    }
+
+    /// (stage 17 K9) A class's Kotlin `hashCode()` (its `kt::KtHashCode`, what `x.hashCode()` calls): its override's,
+    /// else the one it inherits (`inherited_any_member`; `final_only`: a data class's), else `otherwise` (the
+    /// identity's, a data class's of its properties).
+    pub(crate) fn hash_code_body(
+        &self,
+        d: &super::class::ClassDecl,
+        members: &[Member],
+        otherwise: TokenStream,
+        final_only: bool,
+        span: proc_macro2::Span,
+    ) -> TokenStream {
+        if self.overrides_equality(members).1 {
+            quote_spanned!(span=> self.hash_code_kt())
+        } else if let Some(h) = self.inherited_any_member(d, "hashCode", 0, final_only, span) {
+            quote_spanned!(span=> #h(self))
+        } else {
+            otherwise
+        }
+    }
+
+    /// (stage 17 K9) Whether a class overrides `equals(other: Any?)` and `hashCode()`, itself or (not a data class,
+    /// whose own Kotlin generates) through a base class (`inherited_any_member`).
+    pub(crate) fn has_equality(&self, d: &super::class::ClassDecl) -> (bool, bool) {
+        let (e, h) = self.overrides_equality(super::hierarchy::members_of_ast(&d.ast));
+        let data = d.info.shape == super::class::Shape::Data;
+        let span = proc_macro2::Span::call_site();
+        (
+            e || self.inherited_any_member(d, "equals", 1, data, span).is_some(),
+            h || self.inherited_any_member(d, "hashCode", 0, data, span).is_some(),
+        )
     }
 
     /// Whether a value of type `ty` has the user's operator function `kotlin` (its class's member, or an extension

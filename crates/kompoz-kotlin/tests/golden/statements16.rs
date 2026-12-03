@@ -26,6 +26,7 @@ impl Cell {
             ::core::option::Option::Some("Cell"),
             ::core::option::Option::Some("Cell"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Cell>();
         let __kz_this = Cell { __kz_this: ::std::rc::Rc::new(__KzCell { n: ::kompoz::runtime::kt::KtVar::new() }) };
         __kz_this.__kz_init(n);
         __kz_this
@@ -68,11 +69,18 @@ impl ::core::hash::Hash for Cell {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Cell {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Cell {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Cell",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -114,6 +122,7 @@ impl Point {
             ::core::option::Option::Some("Point"),
             ::core::option::Option::Some("Point"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Point>();
         ::kompoz::runtime::named_args!(types(Point(rr)), {
             Point { x: ::kompoz::runtime::kt::KtShared::new(x), y: ::kompoz::runtime::kt::KtShared::new(y) }
         })
@@ -156,6 +165,13 @@ impl ::core::hash::Hash for Point {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Point {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Point {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Point {
@@ -311,6 +327,7 @@ impl InLoopTwice {
             ::core::option::Option::Some("Twice"),
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_class::<InLoopTwice>();
         let __kz_this =
             InLoopTwice { __kz_this: ::std::rc::Rc::new(__KzInLoopTwice { v: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(v);
@@ -351,11 +368,18 @@ impl ::core::hash::Hash for InLoopTwice {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for InLoopTwice {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for InLoopTwice {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Twice",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -399,6 +423,7 @@ impl Maker {
             ::core::option::Option::Some("Maker"),
             ::core::option::Option::Some("Maker"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Maker>();
         let __kz_this = Maker { __kz_this: ::std::rc::Rc::new(__KzMaker {}) };
         __kz_this.__kz_init();
         __kz_this
@@ -442,11 +467,18 @@ impl ::core::hash::Hash for Maker {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Maker {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Maker {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Maker",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -492,6 +524,7 @@ impl MakeLocal {
             ::core::option::Option::Some("Local"),
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_class::<MakeLocal>();
         let __kz_this =
             MakeLocal { __kz_this: ::std::rc::Rc::new(__KzMakeLocal { a: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(a);
@@ -532,11 +565,18 @@ impl ::core::hash::Hash for MakeLocal {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for MakeLocal {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for MakeLocal {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Local",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }

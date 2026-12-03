@@ -21,6 +21,7 @@ impl Tri {
             ::core::option::Option::Some("Tri"),
             ::core::option::Option::Some("Tri"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Tri>();
         ::kompoz::runtime::named_args!(types(Tri(d)), { Tri { inset } })
     }
     pub fn inset(&self) -> f32 {
@@ -62,6 +63,13 @@ impl ::core::hash::Hash for Tri {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Tri {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Tri {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Tri {
@@ -149,6 +157,7 @@ impl Home {
             ::core::option::Option::Some("Home"),
             ::core::option::Option::Some("Home"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Home>();
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -156,6 +165,13 @@ impl Home {
 #[allow(dead_code)]
 #[::kompoz::runtime::named]
 impl Home {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Home {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(Self::__kz_state() as *const __KzHome as *const ())
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Home {

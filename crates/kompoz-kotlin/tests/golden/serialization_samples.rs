@@ -32,6 +32,7 @@ impl SnapshotStateViewModelItem {
             ::core::option::Option::Some("Item"),
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelItem>();
         ::kompoz::runtime::named_args!(types(SnapshotStateViewModelItem(rr)), {
             SnapshotStateViewModelItem { id, value }
         })
@@ -59,6 +60,13 @@ impl SnapshotStateViewModelItem {
         # [default (:: core :: clone :: Clone :: clone (& self . value))] value: ::std::string::String,
     ) -> SnapshotStateViewModelItem {
         SnapshotStateViewModelItem::__kz_new(id, value)
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for SnapshotStateViewModelItem {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::KtHashCode::kt_hash_code(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -124,6 +132,7 @@ impl SnapshotStateViewModelSnapshotStateViewModel {
             ::core::option::Option::Some("SnapshotStateViewModel"),
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelSnapshotStateViewModel>();
         let __kz_this = SnapshotStateViewModelSnapshotStateViewModel {
             __kz_this: ::std::rc::Rc::new(__KzSnapshotStateViewModelSnapshotStateViewModel {
                 __kz_super: ::kompoz::runtime::kt::KtVal::new(),
@@ -264,11 +273,18 @@ impl ::core::hash::Hash for SnapshotStateViewModelSnapshotStateViewModel {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for SnapshotStateViewModelSnapshotStateViewModel {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for SnapshotStateViewModelSnapshotStateViewModel {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "SnapshotStateViewModel",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -343,6 +359,7 @@ impl SnapshotStateViewModelWithDelegatesItem {
             ::core::option::Option::Some("Item"),
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelWithDelegatesItem>();
         ::kompoz::runtime::named_args!(types(SnapshotStateViewModelWithDelegatesItem(rr)), {
             SnapshotStateViewModelWithDelegatesItem { id, value }
         })
@@ -370,6 +387,13 @@ impl SnapshotStateViewModelWithDelegatesItem {
         # [default (:: core :: clone :: Clone :: clone (& self . value))] value: ::std::string::String,
     ) -> SnapshotStateViewModelWithDelegatesItem {
         SnapshotStateViewModelWithDelegatesItem::__kz_new(id, value)
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for SnapshotStateViewModelWithDelegatesItem {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::KtHashCode::kt_hash_code(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -441,6 +465,7 @@ impl SnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
             ::core::option::Option::Some("SnapshotStateViewModel"),
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelWithDelegatesSnapshotStateViewModel>();
         let __kz_this = SnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
             __kz_this: ::std::rc::Rc::new(__KzSnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
                 __kz_super: ::kompoz::runtime::kt::KtVal::new(),
@@ -596,11 +621,18 @@ impl ::core::hash::Hash for SnapshotStateViewModelWithDelegatesSnapshotStateView
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for SnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for SnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "SnapshotStateViewModel",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -675,6 +707,7 @@ impl EncodeWithExplicitSerializerUUIDSerializer {
             ::core::option::Option::Some("UUIDSerializer"),
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_class::<EncodeWithExplicitSerializerUUIDSerializer>();
         let __kz_this = EncodeWithExplicitSerializerUUIDSerializer {
             __kz_this: ::std::rc::Rc::new(__KzEncodeWithExplicitSerializerUUIDSerializer {}),
         };
@@ -734,11 +767,18 @@ impl ::core::hash::Hash for EncodeWithExplicitSerializerUUIDSerializer {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for EncodeWithExplicitSerializerUUIDSerializer {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for EncodeWithExplicitSerializerUUIDSerializer {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "UUIDSerializer",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -818,6 +858,7 @@ impl DecodeWithExplicitSerializerUUIDSerializer {
             ::core::option::Option::Some("UUIDSerializer"),
             ::core::option::Option::None,
         );
+        ::kompoz::runtime::kt::kt_object_class::<DecodeWithExplicitSerializerUUIDSerializer>();
         let __kz_this = DecodeWithExplicitSerializerUUIDSerializer {
             __kz_this: ::std::rc::Rc::new(__KzDecodeWithExplicitSerializerUUIDSerializer {}),
         };
@@ -877,11 +918,18 @@ impl ::core::hash::Hash for DecodeWithExplicitSerializerUUIDSerializer {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for DecodeWithExplicitSerializerUUIDSerializer {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for DecodeWithExplicitSerializerUUIDSerializer {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "UUIDSerializer",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }

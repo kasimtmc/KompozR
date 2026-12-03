@@ -39,14 +39,16 @@ impl<T: Any> KtObject for T {
 }
 
 impl dyn KtObject {
-    /// Whether it is a `T` (Kotlin's `x is T`).
+    /// Whether it is a `T` (Kotlin's `x is T`): of the class, or (stage 17 K9) of a class whose object is one
+    /// ([`kt_object_casts`]: a user's class's object as its open class or interface).
     pub fn kt_is<T: Any>(&self) -> bool {
-        self.as_any().is::<T>()
+        self.as_any().is::<T>() || kt_registered_cast(self.as_any(), std::any::TypeId::of::<T>()).is_some()
     }
 
-    /// It as a `T`, if it is one (Kotlin's `x as? T`: a clone of it, Kotlin's reference being the object's).
+    /// It as a `T`, if it is one (Kotlin's `x as? T`: a clone of it, Kotlin's reference being the object's; (stage
+    /// 17 K9) a user's class's object as its open class's or interface's shared object, [`kt_object_casts`]).
     pub fn kt_as<T: Any + Clone>(&self) -> Option<T> {
-        self.as_any().downcast_ref::<T>().cloned()
+        kt_dyn_as::<T>(self.as_any(), || kt_registered_cast(self.as_any(), std::any::TypeId::of::<T>()))
     }
 }
 
@@ -790,6 +792,52 @@ impl<T> Drop for KtThreadBound<T> {
     }
 }
 
+// ---- what a user's class's objects are as `Any` (stage 17 K9) ----
+
+/// How an object of a class is cast to another type (its `__kz_cast`: its open classes' and interfaces' shared
+/// objects): given the object (`&dyn Any` of the class) and the type's id.
+pub type KtObjectCast = fn(&dyn Any, std::any::TypeId) -> Option<Box<dyn Any>>;
+
+thread_local! {
+    static OBJECT_CASTS: RefCell<std::collections::HashMap<std::any::TypeId, KtObjectCast>> =
+        RefCell::new(std::collections::HashMap::new());
+}
+
+/// (stage 17 K9) Says how an object of the user's class `T` held as `Any` (`Rc<dyn KtObject>`, an `equals`'s
+/// `other`) is its supertypes: `other is Animal` of a `Dog` is the dog as an `Animal` (`Rc<dyn AnimalOpen>`), which a
+/// downcast can't give. Said as an object of the class is made, as its names are ([`kt_class_named`]).
+#[doc(hidden)]
+pub fn kt_object_casts<T: Any>(cast: KtObjectCast) {
+    OBJECT_CASTS.with(|c| {
+        c.borrow_mut().entry(std::any::TypeId::of::<T>()).or_insert(cast);
+    });
+}
+
+/// The object `value` as the type of id `to`, by its class's [`kt_object_casts`].
+fn kt_registered_cast(value: &dyn Any, to: std::any::TypeId) -> Option<Box<dyn Any>> {
+    let cast = OBJECT_CASTS.with(|c| c.borrow().get(&value.type_id()).copied())?;
+    cast(value, to)
+}
+
+/// (stage 17 K9) Says what Kotlin's `==`, `toString()` and `hashCode()` of the user's class `T`'s objects are when
+/// they are held as `Any` (`val a: Any = Dog("x")`, `"$a"`): its own — its `equals`, `toString()`, `hashCode()`,
+/// overridden or inherited ([`kt_register_any_class`]; a class's first registration holds).
+#[doc(hidden)]
+pub fn kt_object_class<T: Any + PartialEq + KtToString + KtHashCode>() {
+    fn eq<T: Any + PartialEq>(a: &dyn Any, b: &dyn Any) -> bool {
+        matches!((a.downcast_ref::<T>(), b.downcast_ref::<T>()), (Some(x), Some(y)) if x == y)
+    }
+    fn write<T: Any + KtToString>(a: &dyn Any, out: &mut String) {
+        if let Some(v) = a.downcast_ref::<T>() {
+            v.kt_write(out);
+        }
+    }
+    fn hash<T: Any + KtHashCode>(a: &dyn Any) -> i32 {
+        a.downcast_ref::<T>().map_or(0, KtHashCode::kt_hash_code)
+    }
+    kt_register_any_class(std::any::TypeId::of::<T>(), KtAnyClass { eq: eq::<T>, write: write::<T>, hash: hash::<T> });
+}
+
 // ---- Kotlin's `equals`/`toString()` of the values of a class held as `Any` (stage 16 K4) ----
 
 /// What Kotlin's `==`, `toString()` and `hashCode()` of a value of `Any` are for one class: its `equals` (given
@@ -867,10 +915,26 @@ impl fmt::Debug for dyn KtObject {
     }
 }
 
-/// Kotlin's default `toString()` of an object of class `name` (`Ledger@1b6d3586`): its class's name and an
-/// identity hash (the object's address here).
+/// Kotlin's default `toString()` of an object of class `name` (`Ledger@1b6d3586`): its class's name and its
+/// identity hash code in hex ([`identity_hash_code`] of the object's address: what its `hashCode()` gives when its
+/// class doesn't override it, as Kotlin's `Any.toString()` prints `hashCode()`).
 pub fn default_to_string(name: &str, address: *const ()) -> String {
-    format!("{name}@{:x}", (address as usize as u64) & 0xffff_ffff)
+    default_to_string_of(name, identity_hash_code(address))
+}
+
+/// Kotlin's `Any.toString()` of an object of class `name` whose `hashCode()` is `hash` (a class overriding
+/// `hashCode()` but not `toString()`: `Door@ff`).
+pub fn default_to_string_of(name: &str, hash: i32) -> String {
+    format!("{name}@{:x}", hash as u32)
+}
+
+/// Kotlin's identity hash code of the object at `address` (`System.identityHashCode`, `Any.hashCode()`): its
+/// address, hashed — Rust's `Hash` of the object's pointer, which a user's plain class's `Hash` is, so
+/// `hash_code_of(&object)` gives the same. Two objects alive at once have different addresses; an object made
+/// after another was dropped may reuse its address and so its hash, which Kotlin's contract allows (equal hash codes
+/// of unequal objects).
+pub fn identity_hash_code(address: *const ()) -> i32 {
+    hash_code_of(&address)
 }
 
 #[cfg(test)]

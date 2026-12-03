@@ -25,6 +25,8 @@ pub(crate) struct Uses {
     pub shown: Vec<String>,
     /// Those whose values are compared.
     pub compared: Vec<String>,
+    /// (stage 17 K9) Those whose values' `hashCode()` is asked (`kt::KtHashCode`).
+    pub hashed: Vec<String>,
     /// Every type parameter is shown and compared (a data class's `toString()` and `equals`, a composable's
     /// parameters compared).
     pub all: bool,
@@ -295,6 +297,13 @@ impl Uses {
                     && let Some(t) = param_of(receiver)
                 {
                     self.shown.push(t);
+                }
+                if let ExprKind::Member { receiver, name, .. } = &callee.kind
+                    && name.name == "hashCode"
+                    && args.is_empty()
+                    && let Some(t) = param_of(receiver)
+                {
+                    self.hashed.push(t);
                 }
                 // ((stage 16 K6) `println(value)`, `print(value)`: written as text)
                 if let ExprKind::Name(n) = &callee.kind
@@ -570,6 +579,9 @@ impl Gen<'_, '_> {
             if all || kompozable || uses.compared.contains(name) {
                 bounds.push(quote_spanned!(span=> ::core::cmp::PartialEq));
             }
+            if uses.hashed.contains(name) {
+                bounds.push(quote_spanned!(span=> #kt::KtHashCode));
+            }
             // ((stage 14 FINAL) what the API's generic functions given it need of it)
             for (_, b) in uses.api_bounds.iter().filter(|(q, _)| q == name) {
                 if let Ok(t) = b.parse::<TokenStream>() {
@@ -640,6 +652,9 @@ impl Gen<'_, '_> {
                         }
                         if cu.all || cu.compared.contains(tp) {
                             uses.compared.push(p.clone());
+                        }
+                        if cu.hashed.contains(tp) {
+                            uses.hashed.push(p.clone());
                         }
                     }
                     self.uses_through(ty, params, uses);

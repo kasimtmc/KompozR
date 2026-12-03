@@ -492,3 +492,9 @@ harness = false
 [[test]]
 name = "kotlin_k8"
 harness = false
+
+# (stage 17 K9) An open class's `toString()`, `equals()` and `hashCode()` overrides its subclasses' wherever their
+# objects are seen (a generic `T`, a template, the base's type, a set); `Any.toString()` of a class's `hashCode()`.
+[[test]]
+name = "kotlin_k9"
+harness = false

@@ -24,6 +24,7 @@ impl Todo {
             ::core::option::Option::Some("Todo"),
             ::core::option::Option::Some("Todo"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Todo>();
         ::kompoz::runtime::named_args!(types(Todo(rrd)), { Todo { id, title, done } })
     }
     pub fn id(&self) -> i32 {
@@ -70,6 +71,13 @@ impl ::core::hash::Hash for Todo {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::Eq for Todo {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Todo {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::hash_code_of(self)
+    }
+}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Todo {

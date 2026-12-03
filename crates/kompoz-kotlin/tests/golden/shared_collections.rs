@@ -71,6 +71,7 @@ impl Basket {
             ::core::option::Option::Some("Basket"),
             ::core::option::Option::Some("Basket"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Basket>();
         let __kz_this = Basket {
             __kz_this: ::std::rc::Rc::new(__KzBasket {
                 items: ::kompoz::runtime::kt::KtVal::new(),
@@ -137,11 +138,18 @@ impl ::core::hash::Hash for Basket {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Basket {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Basket {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Basket",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }
@@ -293,6 +301,7 @@ impl Frame {
             ::core::option::Option::Some("Frame"),
             ::core::option::Option::Some("Frame"),
         );
+        ::kompoz::runtime::kt::kt_object_class::<Frame>();
         let __kz_this = Frame {
             __kz_this: ::std::rc::Rc::new(__KzFrame {
                 width: ::kompoz::runtime::kt::KtVal::new(),
@@ -341,11 +350,18 @@ impl ::core::hash::Hash for Frame {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::kompoz::runtime::kt::KtHashCode for Frame {
+    fn kt_hash_code(&self) -> i32 {
+        ::kompoz::runtime::kt::identity_hash_code(::std::rc::Rc::as_ptr(&self.__kz_this) as *const ())
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for Frame {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
-        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string(
+        __kz_out.push_str(&::kompoz::runtime::kt::default_to_string_of(
             "Frame",
-            ::std::rc::Rc::as_ptr(&self.__kz_this) as *const (),
+            ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self),
         ))
     }
 }

@@ -139,22 +139,21 @@ impl Gen<'_, '_> {
         {
             let ty = self.peek_ty(receiver);
             let own = ty.non_null().owner().map(str::to_string).filter(|o| self.user_class_rust(o).is_some());
-            let overridden = own.as_deref().is_some_and(|o| {
-                self.decl_of(o).is_some_and(|d| self.overrides_equality(super::hierarchy::members_of_ast(&d.ast)).1)
+            // ((stage 17 K9) a user's class's: its `KtHashCode` — its override's, one a base class's it inherits, the
+            // identity's —, through an open class's or interface's type the object's class's; a sealed class's value
+            // (an enum of its cases, no `KtHashCode`) its `Hash`)
+            let sealed = own.as_deref().is_some_and(|o| {
+                self.user_class_rust(o).is_some_and(|c| c.inherit == super::hierarchy::Inherit::Sealed)
             });
-            // (a value of a type not told here: the standard types' and the API's — a user's class overriding
-            // `hashCode()` has no `KtHashCode`, rustc says so)
-            if !overridden {
-                let span = self.span(e.loc);
-                let kt = self.kt(span);
-                let v = self.value(receiver);
-                let ts = if own.is_some() {
-                    quote_spanned!(span=> #kt::hash_code_of(&#v))
-                } else {
-                    quote_spanned!(span=> #kt::KtHashCode::kt_hash_code(&#v))
-                };
-                return Out::plain(ts, Ty::Int);
-            }
+            let span = self.span(e.loc);
+            let kt = self.kt(span);
+            let v = self.value(receiver);
+            let ts = if sealed {
+                quote_spanned!(span=> #kt::hash_code_of(&#v))
+            } else {
+                quote_spanned!(span=> #kt::KtHashCode::kt_hash_code(&#v))
+            };
+            return Out::plain(ts, Ty::Int);
         }
         // ((stage 15 closing) `x.equals(y)` of a value whose class has no `equals` of the user's: Kotlin's `x == y` —
         // its class's `equals`, what `==` calls (`metadata[KEY]?.equals(true)` of a value of `Any`, ListDetailNavDisplay))

@@ -613,6 +613,7 @@ impl Gen<'_, '_> {
                 methods.push(quote_spanned! {span=>
                     fn __kz_eq(&self, other: &dyn ::core::any::Any) -> bool { self.inner.__kz_eq(other) }
                     fn __kz_write(&self, __kz_out: &mut ::std::string::String) { self.inner.__kz_write(__kz_out) }
+                    fn __kz_hash_code(&self) -> i32 { self.inner.__kz_hash_code() }
                     fn __kz_cast(&self, to: ::core::any::TypeId)
                         -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> { self.inner.__kz_cast(to) }
                     fn __kz_object(&self) -> &dyn ::core::any::Any { self.inner.__kz_object() }
@@ -1263,9 +1264,7 @@ impl Gen<'_, '_> {
                     && xa != ya
                     && !xa.is_empty()
                     && self.plain_adaptable(&x)
-                    && self
-                        .decl_of(&x)
-                        .is_some_and(|d| !self.overrides_equality(super::hierarchy::members_of_ast(&d.ast)).0)
+                    && self.decl_of(&x).is_some_and(|d| !self.has_equality(&d).0)
             }
             _ => false,
         }

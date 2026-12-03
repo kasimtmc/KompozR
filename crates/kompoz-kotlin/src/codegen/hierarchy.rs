@@ -305,6 +305,42 @@ impl Gen<'_, '_> {
         out
     }
 
+    /// (stage 17 K9) The body of `Any`'s member `kotlin` (`toString`, `equals`, `hashCode`; `params` its parameters)
+    /// a class inherits from its base classes: the nearest one overriding it — its members trait's hidden method, as
+    /// a path the class's object is given to (`AnimalOpen::__kz_animal_open_to_string_kt`) —, as Kotlin's virtual
+    /// call of it on a class that doesn't override it itself gives. None when no base class overrides it (`Any`'s
+    /// then), or the nearest declares it abstract (the class must override it then, as Kotlin says). `final_only`: a
+    /// data class's (or data object's) — Kotlin generates its own unless a base class's is `final`.
+    pub(crate) fn inherited_any_member(
+        &self,
+        d: &ClassDecl,
+        kotlin: &str,
+        params: usize,
+        final_only: bool,
+        span: Span,
+    ) -> Option<TokenStream> {
+        for c in self.class_chain(d) {
+            let found = members_of_ast(&c.ast).iter().find_map(|m| match m {
+                Member::Decl(Decl::Function(f)) if f.name.name == kotlin && f.params.len() == params => Some(f),
+                _ => None,
+            });
+            let Some(f) = found else { continue };
+            if f.body.is_none() || (final_only && !f.modifiers.has(ModifierKind::Final)) {
+                return None;
+            }
+            let t = c.info.members_trait()?;
+            let rust = match kotlin {
+                "toString" => "to_string_kt",
+                "equals" => "equals_kt",
+                _ => "hash_code_kt",
+            };
+            let h = ident(&Self::hidden_name(&t, rust), span);
+            let t = ident(&t, span);
+            return Some(quote_spanned!(span=> #t::#h));
+        }
+        None
+    }
+
     /// An ancestor's trait, as a type (`Feed<i32>`, `PlateOpen`, `ViewModel`), or as a path to call its functions
     /// through (`Feed::<i32>`).
     pub(crate) fn ancestor_trait(&mut self, a: &Ancestor, turbofish: bool, span: Span) -> TokenStream {
@@ -342,7 +378,7 @@ impl Gen<'_, '_> {
     }
 
     /// The user's trait an ancestor is (an interface's, a class's members'), with its declaration.
-    fn ancestor_decl(&self, a: &Ancestor) -> Option<ClassDecl> {
+    pub(crate) fn ancestor_decl(&self, a: &Ancestor) -> Option<ClassDecl> {
         match &a.kind {
             SuperKind::Interface(r) | SuperKind::Class(r) => self.decl_of(r),
             _ => None,
@@ -475,6 +511,7 @@ impl Gen<'_, '_> {
             uses.all |= ou.all;
             uses.shown.extend(ou.shown);
             uses.compared.extend(ou.compared);
+            uses.hashed.extend(ou.hashed);
         }
         // (what its supertypes need of the arguments it gives them: `class X<T> : Holder<T>(…)`)
         let pnames: Vec<String> = all.iter().map(|p| p.name.name.clone()).collect();
@@ -666,6 +703,13 @@ impl Gen<'_, '_> {
             impl #g #kt::KtToString for dyn #name #g_use {
                 fn kt_write(&self, __kz_out: &mut ::std::string::String) {
                     #root::__kz_write(self, __kz_out)
+                }
+            }
+            // ((stage 17 K9) `hashCode()`: the object's class's)
+            #allow
+            impl #g #kt::KtHashCode for dyn #name #g_use {
+                fn kt_hash_code(&self) -> i32 {
+                    #root::__kz_hash_code(self)
                 }
             }
             #allow
@@ -1552,6 +1596,9 @@ impl Gen<'_, '_> {
                             }
                             fn __kz_write(&self, __kz_out: &mut ::std::string::String) {
                                 #kt::KtToString::kt_write(self, __kz_out)
+                            }
+                            fn __kz_hash_code(&self) -> i32 {
+                                #kt::KtHashCode::kt_hash_code(self)
                             }
                             fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
                                 #casts
@@ -3825,7 +3872,14 @@ impl Gen<'_, '_> {
         let Some(d) = d else {
             return super::expr::Out::plain(self.error_ts(loc, "`super` here: no class around it"), Ty::Unknown);
         };
-        let rust = snake(&name.name);
+        // ((stage 17 K9) `Any`'s members a base class overrides, `super.toString()`: by their Rust names beside Rust's
+        // own, `member_rust_name`)
+        let rust = match (name.name.as_str(), args.len()) {
+            ("toString", 0) => "to_string_kt".to_string(),
+            ("equals", 1) => "equals_kt".to_string(),
+            ("hashCode", 0) => "hash_code_kt".to_string(),
+            _ => snake(&name.name),
+        };
         let mut candidates: Vec<Ancestor> = Vec::new();
         if let Some(t) = ty.and_then(|t| t.simple_name())
             && let Some(k) = self.super_kind(&t)
@@ -3846,7 +3900,13 @@ impl Gen<'_, '_> {
                 .iter()
                 .map(|x| self.value_want(&x.value, super::expr::Want { str_ok: false, ..Default::default() }))
                 .collect();
-            let ret = s.ret.as_ref().map(|r| Ty::from_rust(&r.to_string())).unwrap_or(Ty::Unit);
+            // ((stage 17 K9) `Any`'s members: their types, whatever the override writes)
+            let ret = match rust.as_str() {
+                "to_string_kt" => Ty::String,
+                "hash_code_kt" => Ty::Int,
+                "equals_kt" => Ty::Bool,
+                _ => s.ret.as_ref().map(|r| Ty::from_rust(&r.to_string())).unwrap_or(Ty::Unit),
+            };
             let ts = quote_spanned!(span=> #path::#h(#this, #(#vals),*));
             let ts = if s.suspend {
                 let a = self.awaited(Some(&name.name), loc);
@@ -4975,7 +5035,12 @@ fn root_hidden(span: Span, kt: &TokenStream) -> TokenStream {
             let name = ::std::any::type_name::<Self>();
             let name = name.split('<').next().unwrap_or(name);
             let name = name.rsplit("::").next().unwrap_or(name);
-            __kz_out.push_str(&::std::format!("{}@{:x}", name, (self as *const Self as *const () as usize) & 0xffff_ffff));
+            __kz_out.push_str(&#kt::default_to_string(name, self as *const Self as *const ()));
+        }
+        // ((stage 17 K9) Kotlin's `hashCode()` of the object: its class's, `kt::KtHashCode`; the identity's here)
+        #[doc(hidden)]
+        fn __kz_hash_code(&self) -> i32 {
+            #kt::identity_hash_code(self as *const Self as *const ())
         }
         #[doc(hidden)]
         fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
@@ -4996,13 +5061,13 @@ fn root_hidden(span: Span, kt: &TokenStream) -> TokenStream {
 
 /// The root hidden methods as signatures (an enum delegating them).
 fn root_sigs() -> Vec<Sig> {
-    ["__kz_eq", "__kz_write", "__kz_cast"]
+    ["__kz_eq", "__kz_write", "__kz_cast", "__kz_hash_code"]
         .iter()
         .map(|r| Sig {
             kotlin: String::new(),
             rust: r.to_string(),
             params: Vec::new(),
-            ret: None,
+            ret: (*r == "__kz_hash_code").then(|| quote!(i32)),
             suspend: false,
             role: Role::Hidden,
             arity: 0,

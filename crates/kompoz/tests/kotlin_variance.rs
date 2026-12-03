@@ -14,6 +14,7 @@ use kompoz::prelude::*;
 kompoz! {
     open class Animal(val name: String) {
         open fun sound() = "..."
+        override fun toString() = name
     }
 
     class Dog(name: String) : Animal(name) {
@@ -121,7 +122,7 @@ kompoz! {
 }
 
 fn plain_classes_are_seen_as_their_wider_types() {
-    assert_eq!(plain_classes(), "karahav [kara, kara] hav hayvan 2 hayvan/5/2 true false true Crate true true 2 9");
+    assert_eq!(plain_classes(), "karahav [kara, kara] hav hayvan 2 hayvan/5/2 true false true Crate true false 2 9");
 }
 
 fn interfaces_are_seen_as_their_wider_types() {
