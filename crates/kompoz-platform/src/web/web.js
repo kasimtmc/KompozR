@@ -33,6 +33,8 @@ function ariaClickable() {}
 
 const TEXT_TYPES = new Set(["text/plain", "text/html", "text/uri-list"]);
 const APPLE = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "");
+// How much faster than asked a media plays through a silence when skipping silences (see mediaSilence).
+const MEDIA_SILENCE_RATE = 4;
 
 function encoded(s) {
     return encodeURIComponent(s);
@@ -1457,6 +1459,14 @@ class WebPlatform {
             playing: false,
             ownSeeks: 0,
             released: false,
+            // (the audio effects and silences: what was asked, the WebAudio graph once one is made, the rate asked)
+            fx: null,
+            skip: false,
+            graph: null,
+            rate: 1,
+            fast: false,
+            skipTimer: 0,
+            crossOrigin: false,
             // (frames: settling ones after an event, those requestVideoFrameCallback told, the time last looked at)
             dirty: 0,
             frames: 0,
@@ -1491,6 +1501,7 @@ class WebPlatform {
             rec("ready", Number.isFinite(d) && d > 0 ? Math.round(d * 1000) : 0, this.mediaWidth(m), this.mediaHeight(m),
                 sound === null ? "" : sound ? 1 : 0, "");
             this.mediaTracks(m, rec);
+            this.mediaAudio(m);
             settle();
         };
         on(v, "loadeddata", ready);
@@ -1559,6 +1570,7 @@ class WebPlatform {
         } catch {}
         m.src = src;
         m.cors = cors;
+        m.crossOrigin = cors;
         if (cors) m.v.crossOrigin = "anonymous";
         else m.v.removeAttribute("crossorigin");
         m.v.src = src;
@@ -1765,14 +1777,145 @@ class WebPlatform {
         const v = m.v;
         if (what === 0) v.volume = Math.min(1, Math.max(0, value));
         else if (what === 1) {
+            m.rate = value;
             v.defaultPlaybackRate = value;
-            v.playbackRate = value;
+            v.playbackRate = m.fast ? value * MEDIA_SILENCE_RATE : value;
         } else if (what === 2) v.loop = !!value;
+        else if (what === 4) {
+            m.skip = !!value;
+            this.mediaAudio(m);
+        }
         else if (what === 3) {
             v.preservesPitch = !!value;
             if ("mozPreservesPitch" in v) v.mozPreservesPitch = !!value;
             if ("webkitPreservesPitch" in v) v.webkitPreservesPitch = !!value;
         }
+    }
+
+    // ---- The audio effects and silences (Nucleus's WebAudioGraph) ----
+    //
+    // The element's sound through a WebAudio graph: its source, the equalizer's peaking filters, the loudness gain,
+    // an analyser (the output level) before the speakers; and an analyser of the source itself (the silences). Made
+    // once the media is ready, when an effect or the skipping is first asked for: routing an element through WebAudio
+    // silences a media of another origin that the server doesn't allow with CORS (the page may not read it), so such
+    // a media gets no graph — no effects, no level, no skipping — and keeps its sound.
+
+    // The loudness (dB) and the bands ("hz,dB" each, ';' between) asked for.
+    mediaEffects(handle, gainDb, bands) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        m.fx = { gainDb, bands };
+        this.mediaAudio(m);
+    }
+
+    // Makes the graph if it is wanted and may be, then sets its effects and the skipping.
+    mediaAudio(m) {
+        const flat = !m.fx || (m.fx.gainDb === 0 && !m.fx.bands);
+        if (!m.graph && ((flat && !m.skip) || !m.ready || (m.crossOrigin && !m.cors))) return;
+        const g = m.graph || (m.graph = this.mediaGraph(m));
+        if (!g) return;
+        const fx = m.fx || { gainDb: 0, bands: "" };
+        g.source.disconnect();
+        for (const f of g.filters) f.disconnect();
+        g.filters = [];
+        g.source.connect(g.input);
+        let node = g.source;
+        for (const band of fx.bands.split(";")) {
+            if (!band) continue;
+            const [hz, db] = band.split(",").map(Number);
+            if (!(hz > 0) || hz >= g.ctx.sampleRate / 2 || db === 0) continue;
+            const f = g.ctx.createBiquadFilter();
+            f.type = "peaking";
+            f.frequency.value = hz;
+            f.Q.value = 1.41; // about an octave (the native engines' own)
+            f.gain.value = db;
+            node.connect(f);
+            node = f;
+            g.filters.push(f);
+        }
+        node.connect(g.gain);
+        g.gain.gain.value = Math.pow(10, fx.gainDb / 20);
+        if (m.skip && !m.skipTimer) m.skipTimer = setInterval(() => this.mediaSilence(m), 20);
+        if (!m.skip && m.skipTimer) {
+            clearInterval(m.skipTimer);
+            m.skipTimer = 0;
+            this.mediaFast(m, false);
+        }
+    }
+
+    mediaGraph(m) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        try {
+            const ctx = new Ctx();
+            const g = {
+                ctx,
+                source: ctx.createMediaElementSource(m.v),
+                filters: [],
+                gain: ctx.createGain(),
+                output: ctx.createAnalyser(),
+                input: ctx.createAnalyser(),
+                silentSince: -1,
+            };
+            g.output.fftSize = 2048;
+            g.input.fftSize = 512;
+            g.gain.connect(g.output);
+            g.output.connect(ctx.destination);
+            // (made outside a user's gesture, the context starts suspended: playing resumes it)
+            const resume = () => {
+                if (ctx.state !== "running") ctx.resume().catch(() => {});
+            };
+            m.v.addEventListener("play", resume);
+            m.listeners.push([m.v, "play", resume]);
+            if (!m.v.paused) resume();
+            return g;
+        } catch (e) {
+            this.glue.log(1, `kompoz: no WebAudio graph for the media (${e && e.message}): no audio effects`);
+            return null;
+        }
+    }
+
+    // The RMS level of the graph's output now, in dBFS (-100 for silence); NaN without a graph.
+    mediaLevel(handle) {
+        const m = this.media.get(handle);
+        const g = m && m.graph;
+        if (!g || g.ctx.state !== "running") return NaN;
+        const data = new Float32Array(g.output.fftSize);
+        g.output.getFloatTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+        const rms = Math.sqrt(sum / data.length);
+        return rms > 0 ? Math.max(-100, 20 * Math.log10(rms)) : -100;
+    }
+
+    // Skipping silences: the element can't look ahead, so a silence is played fast instead of jumped over — once
+    // the source has been silent (no sample reaching ExoPlayer's threshold, about -30 dBFS) for 100 ms, at
+    // MEDIA_SILENCE_RATE times the rate asked (ExoPlayer keeps a fifth of a silence; above 4× browsers mute), back
+    // to the rate asked at the first sound.
+    mediaSilence(m) {
+        const g = m.graph;
+        if (!g || m.released) return;
+        if (m.v.paused || g.ctx.state !== "running") {
+            g.silentSince = -1;
+            return this.mediaFast(m, false);
+        }
+        const data = new Float32Array(g.input.fftSize);
+        g.input.getFloatTimeDomainData(data);
+        let peak = 0;
+        for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+        const now = performance.now();
+        if (peak >= 1024 / 32767) {
+            g.silentSince = -1;
+            return this.mediaFast(m, false);
+        }
+        if (g.silentSince < 0) g.silentSince = now;
+        if (now - g.silentSince >= 100) this.mediaFast(m, true);
+    }
+
+    mediaFast(m, fast) {
+        if (m.fast === fast) return;
+        m.fast = fast;
+        m.v.playbackRate = fast ? m.rate * MEDIA_SILENCE_RATE : m.rate;
     }
 
     // Whether the element may show another frame since it was last asked: its size packed (w << 16 | h), or 0.
@@ -1813,6 +1956,8 @@ class WebPlatform {
         if (!m) return;
         m.released = true;
         this.media.delete(handle);
+        if (m.skipTimer) clearInterval(m.skipTimer);
+        if (m.graph) m.graph.ctx.close().catch(() => {});
         for (const [target, type, f] of m.listeners) target.removeEventListener(type, f);
         m.listeners = [];
         m.v.pause();
@@ -2467,6 +2612,8 @@ class WebPlatform {
                 return m && typeof m.v.fastSeek === "function" ? 1 : 0;
             },
             web_media_drop: (h) => this.mediaDrop(h),
+            web_media_effects: (h, gain, bp, bl) => this.mediaEffects(h, gain, s(bp, bl)),
+            web_media_level: (h) => this.mediaLevel(h),
             web_media_thumbnail: (id, up, ul, ms, max, hp, hl) =>
                 this.mediaThumbnail(id, s(up, ul), ms / 1000, max, s(hp, hl), null),
             web_media_thumbnail_bytes: (id, dp, dl, mp, ml, ms, max) => {

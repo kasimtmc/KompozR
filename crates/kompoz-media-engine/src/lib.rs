@@ -20,6 +20,7 @@
 
 #![allow(non_snake_case)]
 
+pub mod audio;
 pub mod engine;
 mod metadata;
 mod play_order;

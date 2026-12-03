@@ -17,20 +17,26 @@
 //! released; `release` sets that under the lock, stops the pipeline (every streaming thread stops) and joins the bus
 //! thread, so nothing is reported once it returns, and nothing of the session is touched by GStreamer after.
 //!
+//! The audio goes through a filter of ours (`audioconvert ! F32 ! queue ! [scaletempo] ! audioconvert`): the effects
+//! (loudness, equalizer, the output level: kompoz-media-engine's `audio`, Nucleus's `audio_effects.h` in Rust) run on
+//! it as it leaves the stretcher, and the silences are watched as it enters the queue — up to 2 s ahead of what is
+//! heard — and jumped over when `skipSilence` is on (GStreamer has no such setting; Nucleus's Linux engine ignores it).
+//!
 //! What Nucleus's Linux engine does that this one doesn't yet: frames drawn by the GPU into DMA-BUFs (here they are
-//! copied on the CPU, as the WPE WebView's are), its own audio effects (loudness, equalizer, output level: stage 17's
-//! V5), adaptive streams' variants and timed metadata read from their manifests (V6's HLS and DASH modules).
+//! copied on the CPU, as the WPE WebView's are), adaptive streams' variants and timed metadata read from their
+//! manifests (V6's HLS and DASH modules).
 //!
 //! The only `unsafe` code of the engine is here, each block saying why it holds.
 
 #![allow(unsafe_code)]
 
 use crate::linux::sys::Library;
+use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
 };
-use kompoz_media_engine::{MediaTrack, PlaybackStats, SeekMode, TrackType};
+use kompoz_media_engine::{EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TrackType};
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_uint, c_ulong, c_void};
 use std::ops::RangeInclusive;
@@ -45,6 +51,8 @@ type Gboolean = c_int;
 type ClockTime = u64;
 
 const CLOCK_TIME_NONE: ClockTime = u64::MAX;
+/// How much decoded audio the audio filter's queue holds: how far ahead the silences are seen.
+const AUDIO_LOOKAHEAD: ClockTime = 2 * SECOND;
 const MSECOND: u64 = 1_000_000;
 const SECOND: u64 = 1_000_000_000;
 
@@ -155,6 +163,7 @@ const MESSAGE_QOS: c_uint = 16777216;
 const MESSAGE_STREAM_COLLECTION: c_uint = 2147483652;
 const MESSAGE_STREAMS_SELECTED: c_uint = 2147483653;
 const EVENT_FLUSH_STOP: c_uint = 5127;
+const EVENT_CAPS: c_uint = 12814;
 const EVENT_SEEK: c_uint = 51201;
 const EVENT_SEGMENT: c_uint = 17934;
 const PROBE_BUFFER: c_uint = 16;
@@ -184,6 +193,7 @@ const STREAM_FLAG_SELECT: c_uint = 2;
 const FLOW_OK: c_int = 0;
 const FLOW_FLUSHING: c_int = -2;
 const MAP_READ: c_uint = 1;
+const MAP_WRITE: c_uint = 2;
 const CORE_ERROR_MISSING_PLUGIN: c_int = 12;
 const STREAM_ERROR_FAILED: c_int = 1;
 const STREAM_ERROR_CODEC_NOT_FOUND: c_int = 6;
@@ -248,6 +258,7 @@ functions! {
     gst_object_ref_sink: fn(Ptr) -> Ptr = c"gst_object_ref_sink";
     gst_object_unref: fn(Ptr) = c"gst_object_unref";
     gst_mini_object_unref: fn(Ptr) = c"gst_mini_object_unref";
+    gst_mini_object_make_writable: fn(Ptr) -> Ptr = c"gst_mini_object_make_writable";
     gst_parse_bin_from_description: fn(*const c_char, Gboolean, *mut *mut GError) -> Ptr = c"gst_parse_bin_from_description";
     gst_bin_new: fn(*const c_char) -> Ptr = c"gst_bin_new";
     gst_bin_add: fn(Ptr, Ptr) -> Gboolean = c"gst_bin_add";
@@ -288,6 +299,7 @@ functions! {
     gst_structure_get_fraction: fn(Ptr, *const c_char, *mut c_int, *mut c_int) -> Gboolean = c"gst_structure_get_fraction";
     gst_caps_get_size: fn(Ptr) -> c_uint = c"gst_caps_get_size";
     gst_caps_get_structure: fn(Ptr, c_uint) -> Ptr = c"gst_caps_get_structure";
+    gst_caps_from_string: fn(*const c_char) -> Ptr = c"gst_caps_from_string";
     gst_query_new_seeking: fn(c_uint) -> Ptr = c"gst_query_new_seeking";
     gst_query_parse_seeking: fn(Ptr, *mut c_uint, *mut Gboolean, *mut i64, *mut i64) = c"gst_query_parse_seeking";
     gst_query_new_buffering: fn(c_uint) -> Ptr = c"gst_query_new_buffering";
@@ -298,6 +310,7 @@ functions! {
     gst_event_new_select_streams: fn(*mut GList) -> Ptr = c"gst_event_new_select_streams";
     gst_event_get_seqnum: fn(Ptr) -> u32 = c"gst_event_get_seqnum";
     gst_event_parse_segment: fn(Ptr, *mut Ptr) = c"gst_event_parse_segment";
+    gst_event_parse_caps: fn(Ptr, *mut Ptr) = c"gst_event_parse_caps";
     gst_message_get_seqnum: fn(Ptr) -> u32 = c"gst_message_get_seqnum";
     gst_segment_to_stream_time_full: fn(Ptr, c_uint, u64, *mut u64) -> c_int = c"gst_segment_to_stream_time_full";
     gst_tag_list_get_string: fn(Ptr, *const c_char, *mut *mut c_char) -> Gboolean = c"gst_tag_list_get_string";
@@ -517,10 +530,21 @@ struct Shared {
     pipeline: Ptr,
     /// The app sink frames reach (owned), or null for an audio player.
     video_sink: Ptr,
-    /// The audio filter bin (owned): `audioconvert ! [scaletempo] ! audioconvert`.
+    /// The audio filter bin (owned): `audioconvert ! F32 ! queue ! [scaletempo] ! audioconvert` — the silences
+    /// watched as the audio enters the queue (ahead of what is heard by as much as it holds), the effects run as it
+    /// leaves the stretcher (so a change is heard at once).
     audio_bin: Ptr,
-    /// The bin's converters around the time stretcher, and the stretcher when it is in (owned elements of the bin).
+    /// The elements around the time stretcher (the queue, the output converter) and the stretcher when it is in
+    /// (owned elements of the bin).
     tempo: Mutex<(usize, usize, usize)>,
+    /// The loudness and the equalizer asked for, and the level measured after them.
+    effects: Arc<AudioEffects>,
+    /// Runs them (on the audio streaming thread; locked only there).
+    effects_processor: Mutex<EffectsProcessor>,
+    /// Silences skipped (`skipSilence`: GStreamer has no such setting).
+    skipper: Arc<SilenceSkipper>,
+    /// The channels and rate of the audio the skipper reads (its caps).
+    skip_format: Mutex<(usize, u32)>,
     listener: SessionListener,
     output: Option<VideoOutput>,
     uri: String,
@@ -608,6 +632,10 @@ impl Shared {
 
     fn issue_seek_locked(&self, s: &mut State, ms: i64) {
         let flags = SEEK_FLUSH | if s.closest_sync { SEEK_KEY_UNIT | SEEK_SNAP_NEAREST } else { SEEK_ACCURATE };
+        self.issue_seek_flags_locked(s, ms, flags);
+    }
+
+    fn issue_seek_flags_locked(&self, s: &mut State, ms: i64, flags: c_uint) {
         s.seeking = true;
         s.seek_target = ms;
         s.seek_started = Some(Instant::now());
@@ -1254,6 +1282,7 @@ impl Shared {
             if now >= next_tick {
                 next_tick = now + Duration::from_millis(40);
                 self.report_cues();
+                self.skip_silence();
                 // A seek GStreamer never answered (a source that can't seek) is over after 5 s.
                 let stuck = {
                     let s = lock(&self.state);
@@ -1403,6 +1432,71 @@ impl Shared {
     }
 }
 
+impl Shared {
+    // ---- Silences (the audio streaming thread) ----
+
+    /// A buffer entering the audio filter's queue, given to the skipper at its media time.
+    fn watch_silence(&self, pad: Ptr, buffer: *mut Buffer) {
+        let f = self.f();
+        let (channels, rate) = *self.skip_format.lock().unwrap_or_else(|e| e.into_inner());
+        if buffer.is_null() || channels == 0 {
+            return;
+        }
+        // SAFETY: the probe's buffer, its timestamp read; the pad's sticky segment (a new reference, released)
+        // converting it to the media's time.
+        let start = unsafe {
+            let pts = (*buffer).pts;
+            if pts == CLOCK_TIME_NONE {
+                return;
+            }
+            let mut start = pts;
+            let event = (f.gst_pad_get_sticky_event)(pad, EVENT_SEGMENT, 0);
+            if !event.is_null() {
+                let mut segment: Ptr = std::ptr::null_mut();
+                (f.gst_event_parse_segment)(event, &mut segment);
+                let mut stream: u64 = 0;
+                if !segment.is_null() && (f.gst_segment_to_stream_time_full)(segment, FORMAT_TIME, pts, &mut stream) > 0
+                {
+                    start = stream;
+                }
+                (f.gst_mini_object_unref)(event);
+            }
+            start
+        };
+        // SAFETY: the probe's buffer, alive while the probe runs, only read.
+        if let Some(mut mapped) = unsafe { MappedFloats::new(f, buffer, MAP_READ) } {
+            self.skipper.feed_f32((start / 1000) as i64, rate, channels, mapped.samples());
+        }
+    }
+
+    /// Jumps over the silence playback is in, if any is worth it (the bus thread's tick): a seek of the engine's own,
+    /// exact and not reported (the position simply moves on).
+    fn skip_silence(&self) {
+        if !self.skipper.is_enabled() {
+            return;
+        }
+        {
+            let s = lock(&self.state);
+            if !s.ready || s.errored || s.live || s.seeking || !s.want_playing || s.ended {
+                return;
+            }
+        }
+        if self.current_state() != STATE_PLAYING {
+            return;
+        }
+        let Some(target) = self.skipper.jump_from(self.query_position()) else { return };
+        {
+            let mut s = lock(&self.state);
+            if s.seeking {
+                return;
+            }
+            media_log(|| format!("silence skipped to {target} ms"));
+            self.issue_seek_flags_locked(&mut s, target, SEEK_FLUSH | SEEK_ACCURATE);
+        }
+        self.flush_outbox();
+    }
+}
+
 /// Pango markup to plain text: tags dropped, the five entities decoded, trailing line breaks left out.
 fn plain_text(markup: &str) -> String {
     let mut out = String::with_capacity(markup.len());
@@ -1522,6 +1616,134 @@ unsafe extern "C" fn on_video_event(_: Ptr, info: *mut ProbeInfo, data: Ptr) -> 
 unsafe extern "C" fn on_text(pad: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
     // SAFETY: a buffer probe's info: its data a buffer.
     unsafe { shared(data).store_cue(pad, (*info).data as *mut Buffer) };
+    PROBE_OK
+}
+
+/// The channels and rate of audio `caps` (none: not audio).
+///
+/// # Safety
+/// `caps` is a live `GstCaps`.
+unsafe fn audio_format(f: &Functions, caps: Ptr) -> Option<(usize, u32)> {
+    // SAFETY: the caller's caps, their first structure read.
+    unsafe {
+        if caps.is_null() || (f.gst_caps_get_size)(caps) == 0 {
+            return None;
+        }
+        let st = (f.gst_caps_get_structure)(caps, 0);
+        let (mut channels, mut rate) = (0, 0);
+        ((f.gst_structure_get_int)(st, c"channels".as_ptr(), &mut channels) != 0
+            && (f.gst_structure_get_int)(st, c"rate".as_ptr(), &mut rate) != 0
+            && channels > 0
+            && rate > 0)
+            .then_some((channels as usize, rate as u32))
+    }
+}
+
+/// The caps an event carries when it is a CAPS event.
+///
+/// # Safety
+/// `event` is a live `GstEvent`.
+unsafe fn event_audio_format(f: &Functions, event: Ptr) -> Option<(usize, u32)> {
+    // SAFETY: the caller's event; its caps belong to it.
+    unsafe {
+        if event.is_null() || (*(event as *const Event)).r#type != EVENT_CAPS {
+            return None;
+        }
+        let mut caps: Ptr = std::ptr::null_mut();
+        (f.gst_event_parse_caps)(event, &mut caps);
+        audio_format(f, caps)
+    }
+}
+
+/// A buffer's memory mapped for reading (and writing with `MAP_WRITE`), as floats; unmapped on drop.
+struct MappedFloats {
+    f: &'static Functions,
+    buffer: *mut Buffer,
+    map: MapInfo,
+}
+
+impl MappedFloats {
+    /// # Safety
+    /// `buffer` is a live buffer (writable when `flags` has `MAP_WRITE`) outliving the mapping.
+    unsafe fn new(f: &'static Functions, buffer: *mut Buffer, flags: c_uint) -> Option<MappedFloats> {
+        let mut map = MapInfo {
+            memory: std::ptr::null_mut(),
+            flags: 0,
+            data: std::ptr::null_mut(),
+            size: 0,
+            maxsize: 0,
+            user_data: [std::ptr::null_mut(); 4],
+            reserved: [std::ptr::null_mut(); 4],
+        };
+        // SAFETY: the caller's buffer.
+        if buffer.is_null() || unsafe { (f.gst_buffer_map)(buffer, &mut map, flags) } == 0 {
+            return None;
+        }
+        let mapped = MappedFloats { f, buffer, map };
+        // (GStreamer's memory is allocated aligned; a buffer that isn't, or an empty one, is left alone)
+        (!mapped.map.data.is_null()
+            && mapped.map.size >= 4
+            && (mapped.map.data as usize).is_multiple_of(align_of::<f32>()))
+        .then_some(mapped)
+    }
+
+    fn samples(&mut self) -> &mut [f32] {
+        // SAFETY: mapped memory of `size` bytes, f32-aligned (checked), ours while mapped; written only when mapped
+        // for writing (the caller's flags).
+        unsafe { std::slice::from_raw_parts_mut(self.map.data as *mut f32, self.map.size / 4) }
+    }
+}
+
+impl Drop for MappedFloats {
+    fn drop(&mut self) {
+        // SAFETY: mapped in `new`.
+        unsafe { (self.f.gst_buffer_unmap)(self.buffer, &mut self.map) };
+    }
+}
+
+/// The audio as it enters the filter's queue (decoded, floats): its silences seen, ahead of what is heard.
+unsafe extern "C" fn on_audio_ahead(pad: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
+    // SAFETY: the session's; a probe's info, its data a buffer or an event as its type says.
+    unsafe {
+        let s = shared(data);
+        let f = s.f();
+        let (kind, object) = ((*info).r#type, (*info).data);
+        if kind & PROBE_BUFFER != 0 {
+            if s.skipper.is_enabled() {
+                s.watch_silence(pad, object as *mut Buffer);
+            }
+        } else if let Some(format) = event_audio_format(f, object) {
+            *s.skip_format.lock().unwrap_or_else(|e| e.into_inner()) = format;
+        } else if !object.is_null() && (*(object as *const Event)).r#type == EVENT_FLUSH_STOP {
+            s.skipper.discontinuity();
+        }
+    }
+    PROBE_OK
+}
+
+/// The audio as it leaves the time stretcher: the loudness and the equalizer applied, its level measured.
+unsafe extern "C" fn on_audio_effects(_: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
+    // SAFETY: the session's; a probe's info, its data a buffer or an event as its type says; a buffer made writable
+    // (a copy when shared) replaces the probe's, which the probe hands on.
+    unsafe {
+        let s = shared(data);
+        let f = s.f();
+        let (kind, object) = ((*info).r#type, (*info).data);
+        let mut processor = s.effects_processor.lock().unwrap_or_else(|e| e.into_inner());
+        if kind & PROBE_BUFFER != 0 {
+            if processor.is_active() && !object.is_null() {
+                let buffer = (f.gst_mini_object_make_writable)(object) as *mut Buffer;
+                (*info).data = buffer as Ptr;
+                if let Some(mut mapped) = MappedFloats::new(f, buffer, MAP_READ | MAP_WRITE) {
+                    processor.process_f32(mapped.samples());
+                }
+            }
+        } else if let Some((channels, rate)) = event_audio_format(f, object) {
+            processor.set_format(channels, rate);
+        } else if !object.is_null() && (*(object as *const Event)).r#type == EVENT_FLUSH_STOP {
+            processor.reset();
+        }
+    }
     PROBE_OK
 }
 
@@ -1723,6 +1945,22 @@ impl PlaybackSession for GstSession {
                 (f.gst_object_unref)(pad);
             }
         }
+    }
+
+    fn set_skip_silence(&self, skip: bool) {
+        self.shared.skipper.set_enabled(skip);
+    }
+
+    fn skips_silence(&self) -> bool {
+        !self.shared.audio_bin.is_null()
+    }
+
+    fn set_audio_effects(&self, loudness_gain_db: f32, bands: &[EqualizerBand]) {
+        self.shared.effects.set(loudness_gain_db, bands);
+    }
+
+    fn output_level_db(&self) -> Option<f32> {
+        self.shared.effects.level_db()
     }
 
     fn loops_natively(&self) -> bool {
@@ -2007,22 +2245,43 @@ fn open_session(
             }
         }
         (f.g_object_set)(pipeline, c"flags".as_ptr(), flags, std::ptr::null::<c_char>());
-        // The audio filter: `audioconvert ! scaletempo ! audioconvert` (the stretcher taken out when the pitch
-        // follows the rate).
+        // The audio filter: `audioconvert ! audio/x-raw,format=F32LE,layout=interleaved ! queue ! scaletempo !
+        // audioconvert` (the stretcher taken out when the pitch follows the rate). The effects work on the floats
+        // leaving the stretcher; the queue holds up to 2 s of decoded audio, so the silences are seen that far ahead
+        // of what is heard.
         let audio_bin = (f.gst_bin_new)(std::ptr::null());
         let input = (f.gst_element_factory_make)(c"audioconvert".as_ptr(), std::ptr::null());
+        let caps_filter = (f.gst_element_factory_make)(c"capsfilter".as_ptr(), std::ptr::null());
+        let queue = (f.gst_element_factory_make)(c"queue".as_ptr(), std::ptr::null());
         let output = (f.gst_element_factory_make)(c"audioconvert".as_ptr(), std::ptr::null());
         let tempo = (f.gst_element_factory_make)(c"scaletempo".as_ptr(), std::ptr::null());
         let mut tempo_parts = (0usize, 0usize, 0usize);
-        if !audio_bin.is_null() && !input.is_null() && !output.is_null() {
+        let parts = [input, caps_filter, queue, output];
+        if !audio_bin.is_null() && parts.iter().all(|p| !p.is_null()) {
             (f.gst_object_ref_sink)(audio_bin);
-            (f.gst_bin_add)(audio_bin, input);
-            (f.gst_bin_add)(audio_bin, output);
+            for p in parts {
+                (f.gst_bin_add)(audio_bin, p);
+            }
+            let floats = (f.gst_caps_from_string)(c"audio/x-raw,format=F32LE,layout=interleaved".as_ptr());
+            (f.g_object_set)(caps_filter, c"caps".as_ptr(), floats, std::ptr::null::<c_char>());
+            (f.gst_mini_object_unref)(floats);
+            (f.g_object_set)(
+                queue,
+                c"max-size-time".as_ptr(),
+                AUDIO_LOOKAHEAD,
+                c"max-size-buffers".as_ptr(),
+                0 as c_uint,
+                c"max-size-bytes".as_ptr(),
+                0 as c_uint,
+                std::ptr::null::<c_char>(),
+            );
+            (f.gst_element_link)(input, caps_filter);
+            (f.gst_element_link)(caps_filter, queue);
             if tempo.is_null() {
-                (f.gst_element_link)(input, output);
+                (f.gst_element_link)(queue, output);
             } else {
                 (f.gst_bin_add)(audio_bin, tempo);
-                (f.gst_element_link)(input, tempo);
+                (f.gst_element_link)(queue, tempo);
                 (f.gst_element_link)(tempo, output);
             }
             let (sink, src) = (
@@ -2034,7 +2293,7 @@ fn open_session(
             (f.gst_object_unref)(sink);
             (f.gst_object_unref)(src);
             (f.g_object_set)(pipeline, c"audio-filter".as_ptr(), audio_bin, std::ptr::null::<c_char>());
-            tempo_parts = (input as usize, tempo as usize, output as usize);
+            tempo_parts = (queue as usize, tempo as usize, output as usize);
         }
         if let Some(sink) = audio_sink.and_then(|s| CString::new(s).ok()) {
             let sink = (f.gst_element_factory_make)(sink.as_ptr(), std::ptr::null());
@@ -2047,12 +2306,17 @@ fn open_session(
         }
         let c_uri = CString::new(gst_uri.as_str()).unwrap_or_default();
         (f.g_object_set)(pipeline, c"uri".as_ptr(), c_uri.as_ptr(), std::ptr::null::<c_char>());
+        let effects = AudioEffects::new();
         let shared = Arc::new(Shared {
             lib,
             pipeline,
             video_sink,
-            audio_bin: if audio_bin.is_null() || input.is_null() { std::ptr::null_mut() } else { audio_bin },
+            audio_bin: if tempo_parts.0 == 0 { std::ptr::null_mut() } else { audio_bin },
             tempo: Mutex::new(tempo_parts),
+            effects: effects.clone(),
+            effects_processor: Mutex::new(effects.processor()),
+            skipper: SilenceSkipper::new(),
+            skip_format: Mutex::new((0, 0)),
             listener,
             output: (!audio_only).then(VideoOutput::new),
             uri: gst_uri,
@@ -2124,6 +2388,21 @@ fn open_session(
             );
             (f.gst_object_unref)(pad);
             (f.g_object_set)(pipeline, c"video-sink".as_ptr(), video_bin, std::ptr::null::<c_char>());
+        }
+        if tempo_parts.0 != 0 {
+            let probes: [(usize, ProbeCallback); 2] =
+                [(tempo_parts.0, on_audio_ahead), (tempo_parts.2, on_audio_effects)];
+            for (element, probe) in probes {
+                let pad = (f.gst_element_get_static_pad)(element as Ptr, c"sink".as_ptr());
+                (f.gst_pad_add_probe)(
+                    pad,
+                    PROBE_BUFFER | PROBE_EVENT_DOWNSTREAM | PROBE_EVENT_FLUSH,
+                    probe,
+                    data,
+                    std::ptr::null_mut(),
+                );
+                (f.gst_object_unref)(pad);
+            }
         }
         if !text_sink.is_null() {
             let pad = (f.gst_element_get_static_pad)(text_sink, c"sink".as_ptr());

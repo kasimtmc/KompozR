@@ -184,7 +184,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   uyarlama onun boyutu ve bit hızıyla sınırlanır, AVPlayer'ın izin verdiği gibi); AVFoundation oynatıcılarının
   durumlarını ana iş parçacığında değiştirir, bu yüzden kendi programı olan biri (AppKit döngüsü ya da başsız döngüsü
   bunu çalıştıran bir KompozR uygulaması değil) ana çalışma döngüsünü çalıştırır
-  (`kompoz_platform::macos::run_main_loop`). İkisi de sessizliği atlamaz.
+  (`kompoz_platform::macos::run_main_loop`).
 - Windows'un motoru CI'ın Windows makinesinde sınanır (wine'ın Media Foundation'ı eksiktir: CI işine bakın);
   macOS'unki yalnızca CI'ın macOS makinesinde.
 - Web'in motoru her oturum için bir HTML `<video>`'dur: tarayıcının çözdüğünü oynatır (Chrome ve Firefox: VP8, VP9,
@@ -208,8 +208,33 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   oynattığı gibi): HLS, DASH ve Smooth Streaming ortam modülleriyle gelir (Media3'ün onlar için olanları henüz
   KompozR'ın bağımlılıkları arasında değil). Motoru yalnızca API 34 öykünücüsünde çalıştı (`cargo xtask android
   media-check`), bir telefonda değil.
-- Ses efektleri (`loudnessGainDb`, `equalizer`), uyarlanabilir akışların türleri (HLS ve DASH video izleri), zamanlı
-  üst veri (ID3, DASH olayları; Android ExoPlayer'ın okuduklarını bildirir), çevrimdışı indirmeler (`MediaDownloads`) ve
+- Ses efektleri (`loudnessGainDb`, `equalizer`, `outputLevelDb`) her yerel motorda KompozR'ın kendi işlemesidir
+  (Nucleus'unki: Q 1.41'lik tepe süzgeçleri, bir kazanç, onlardan sonraki RMS düzeyi) ve her motorun çözülmüş sesi
+  verdiği yerde çalışır: GStreamer'ın ses süzgeci, motora eklenen bir Media Foundation dönüştürücüsü, ögenin ses
+  karışımındaki bir `MTAudioProcessingTap`, bir ExoPlayer ses işleyicisi. macOS: AVFoundation ses karışımını yalnızca
+  dosyalara uygular, bu yüzden orada bir HLS akışı efekt de düzey de almaz. Web: ögenin sesi bir WebAudio çizgesinden
+  geçer (tepe `BiquadFilterNode`'ları, bir kazanç, bir çözümleyici); çizge düz olmayan bir efekt ya da atlama ilk
+  istendiğinde kurulur; sunucusu CORS'a izin vermeyen başka kökenli bir ortam çizge almaz (WebAudio onu susturur:
+  sesini korur, efektsiz, düzeysiz, atlamasız); çizgenin `AudioContext`'i oynatmayla başlar ve tarayıcı bunu
+  kullanıcının ilk dokunuşundan önce reddedebilir (o zaman ses yoktur, kendiliğinden oynatmadaki gibi). Android'in
+  `Equalizer`/`LoudnessEnhancer`'ı kullanılmaz: aygıtın bantları ve her ölçümden sonraki yerleri platformları
+  birbirinden ayırırdı.
+- `skipSilence`: ExoPlayer sessizlikleri kendisi atlar (Android: Media3'ün yaptığı gibi beşte birine kısaltır).
+  Başka yerlerde KompozR çözülmüş sesi izler (bir blok yaklaşık -30 dBFS'nin altındaysa sessizdir, ExoPlayer'ın
+  eşiği) ve 450 ms ya da daha uzun bir sessizliğin üstünden oynatma oraya varınca atlar, iki ucundan 100 ms
+  bırakarak — daha kısa duraklar olduğu gibi çalar ve her atlama bir konum değiştirmedir (bir videonun resmi orada
+  bir an durabilir). Sessizliğin sonunun ne kadar önceden bilindiği motorun ara belleğine bağlıdır (Linux: bunun için
+  2 sn ses tutulur; Windows: motorun önceden çözdüğü kadar), bu yüzden uzun bir sessizlik birden çok atlamada
+  geçilebilir. Önceden hiçbir şeyin görülmediği yerde — webin ögesi, macOS'un dinleyicisi (AVFoundation sesi ona tam
+  çalınırken verir) — bir sessizlik, içine 100 ms girildikten ilk sese kadar 4 kat hızlı çalınır (4 katın üstünde
+  oynatıcılar sesi kapatır) ve ilk ses hoparlöre biraz hızlı ulaşabilir; Windows da efektinin konumdan ötesini
+  görmediği yerde aynısını yapar. 3 sn sessizlikli 8 sn Linux, Android ve webde yaklaşık 5,8 sn'de, macOS'ta 6,2
+  sn'de çalar.
+- Windows: CI'ın makinesinde ses aygıtı yoktur ve yalnızca sesten oluşan bir ortam orada çalınamaz (motor "ses
+  aygıtı yok" der): oynatmada efektler ve sessizlikler Windows'ta çalışmadı; efektin kendisi (motora verilen
+  dönüştürücü) Media Foundation'ın sürdüğü gibi sınanır, wine altında da.
+- Uyarlanabilir akışların türleri (HLS ve DASH video izleri), zamanlı üst veri (ID3, DASH olayları; Android
+  ExoPlayer'ın okuduklarını bildirir), çevrimdışı indirmeler (`MediaDownloads`) ve
   resim içinde resim henüz yok: ayarlar saklanır ve görmezden gelinir, izlerde tek bir video izi listelenir.
 - Linux'ta duraklatılmışken seçilen bir ses ya da altyazı izi oynatma sürünce değişir (GStreamer'ın `playbin3`'ü
   duraklatılmış bir akışı değiştiremez).
@@ -272,4 +297,4 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## 0.1.0'dan sonrası için planlanan
 
-- Video oynatıcının ses efektleri ve Nucleus'un öteki ortam modülleri (HLS, DASH, Smooth Streaming, indirmeler).
+- Nucleus'un öteki ortam modülleri (HLS, DASH, Smooth Streaming, indirmeler).

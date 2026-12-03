@@ -29,8 +29,12 @@
 //! Nucleus runs a loopback proxy (its JVM has no way into AVFoundation's options), the system's own way here keeps
 //! the requests AVFoundation's (its connection reuse, its HTTP/2, its proxies) and needs no server of ours.
 //!
-//! What this engine leaves out: audio effects (loudness, equalizer, the output level: stage 17's V5) and skipping
-//! silence (AVFoundation has no such thing).
+//! Audio: an audio mix of ours on a file's item ([`super::media_tap`]: Nucleus's tap, on each of its audio tracks)
+//! runs the effects (the loudness, the equalizer, the output level) and watches the silences as the audio is played:
+//! AVFoundation hands the tap its audio just in time, so no silence is known ahead to jump over — when `skipSilence`
+//! is on (AVFoundation has no such setting), the queue's tick plays the silence going on 4× faster until a sound is
+//! seen (and jumps over one known ahead by a seek of its own, not reported). An HLS stream's item takes no audio mix
+//! (AVFoundation applies one to file-based assets only): no effects there.
 //!
 //! The only `unsafe` code of the engine is here, each block saying why it holds.
 
@@ -39,11 +43,12 @@
 use super::exception::catch;
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained, DispatchTime};
+use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
 };
-use kompoz_media_engine::{ID3_SCHEME, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType};
+use kompoz_media_engine::{EqualizerBand, ID3_SCHEME, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType};
 use objc2::encode::{Encode, Encoding, RefEncode};
 use objc2::rc::{Allocated, Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, Bool, NSObject};
@@ -68,7 +73,7 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 /// `CMTime` (CoreMedia's, an anonymous struct: its type encoding's name is `?`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct CMTime {
+pub(super) struct CMTime {
     value: i64,
     timescale: i32,
     flags: u32,
@@ -91,13 +96,13 @@ const TIME_INDEFINITE: u32 = 16;
 
 impl CMTime {
     const ZERO: CMTime = CMTime { value: 0, timescale: 1, flags: TIME_VALID, epoch: 0 };
-    const INVALID: CMTime = CMTime { value: 0, timescale: 0, flags: 0, epoch: 0 };
+    pub(super) const INVALID: CMTime = CMTime { value: 0, timescale: 0, flags: 0, epoch: 0 };
 
     fn from_ms(ms: i64) -> CMTime {
         CMTime { value: ms, timescale: 1000, flags: TIME_VALID, epoch: 0 }
     }
 
-    fn numeric(self) -> bool {
+    pub(super) fn numeric(self) -> bool {
         self.flags & (TIME_VALID | TIME_NOT_NUMERIC) == TIME_VALID && self.timescale > 0
     }
 
@@ -125,7 +130,7 @@ impl CMTime {
         (if n % d != 0 { q + n.signum() } else { q }) as i64
     }
 
-    fn seconds(self) -> f64 {
+    pub(super) fn seconds(self) -> f64 {
         if self.numeric() { self.value as f64 / self.timescale as f64 } else { f64::NAN }
     }
 }
@@ -133,9 +138,9 @@ impl CMTime {
 /// `CMTimeRange` (anonymous too).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
-struct CMTimeRange {
-    start: CMTime,
-    duration: CMTime,
+pub(super) struct CMTimeRange {
+    pub(super) start: CMTime,
+    pub(super) duration: CMTime,
 }
 
 // SAFETY: the C struct's layout and encoding.
@@ -192,15 +197,15 @@ unsafe impl Encode for SyncInfo {
 /// `AudioStreamBasicDescription` (what is read of a track's audio format).
 #[repr(C)]
 #[allow(dead_code)] // (the C struct's fields, read through a pointer CoreMedia gives)
-struct AudioStreamBasicDescription {
-    sample_rate: f64,
-    format_id: u32,
-    format_flags: u32,
+pub(super) struct AudioStreamBasicDescription {
+    pub(super) sample_rate: f64,
+    pub(super) format_id: u32,
+    pub(super) format_flags: u32,
     bytes_per_packet: u32,
     frames_per_packet: u32,
     bytes_per_frame: u32,
-    channels_per_frame: u32,
-    bits_per_channel: u32,
+    pub(super) channels_per_frame: u32,
+    pub(super) bits_per_channel: u32,
     reserved: u32,
 }
 
@@ -297,6 +302,9 @@ const TICK_NS: i64 = 4_000_000;
 const IDLE_TICK_NS: i64 = 50_000_000;
 const ACTIVE_S: f64 = 1.0;
 const STATS_INTERVAL_S: f64 = 0.1;
+/// How long after a seek (the app's, or one over a silence) no silence is jumped over: the position read meanwhile
+/// may still be the old one.
+const SKIP_SETTLE_S: f64 = 0.3;
 /// How many samples a key-frame search walks each way (a longer GOP seeks exactly).
 const KEY_FRAME_SEARCH: usize = 1000;
 
@@ -309,7 +317,7 @@ fn kvo_context(of: &'static u8) -> *mut c_void {
     of as *const u8 as *mut c_void
 }
 
-fn media_log(what: impl FnOnce() -> String) {
+pub(super) fn media_log(what: impl FnOnce() -> String) {
     if std::env::var_os("KOMPOZ_MEDIA_TRACE").is_some_and(|v| v == "1") {
         crate::system::log(&format!("kompoz: media: {}", what()));
     }
@@ -751,6 +759,8 @@ struct Item {
     variant: isize,
     reported_tracks: Option<Vec<MediaTrack>>,
     reported_cues: Option<Vec<String>>,
+    /// Its audio mix (the effects' taps) is set.
+    effects_installed: bool,
 }
 
 /// What the session's queue works with.
@@ -776,6 +786,10 @@ struct Core {
     closest_sync: bool,
     preserves_pitch: bool,
     next_stats_at: f64,
+    /// No jump over a silence before this time (one just issued, or the app's seek, is landing).
+    skip_after: f64,
+    /// A silence plays fast (the tap sees the audio as it is heard: none known ahead to jump over).
+    fast: bool,
 }
 
 // SAFETY: the Objective-C objects in it are touched only on the session's serial queue (and released there or after
@@ -803,6 +817,12 @@ struct Shared {
     /// The current item is a local file (all of it is "buffered").
     is_file: AtomicBool,
     duration_ms: AtomicI64,
+    /// The loudness and equalizer asked for, and the level the taps measure.
+    effects: Arc<AudioEffects>,
+    /// Silences skipped (fed by the taps).
+    skipper: Arc<SilenceSkipper>,
+    /// Effects or the skipping were asked for: the current item gets the taps once ready.
+    effects_wanted: AtomicBool,
 }
 
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
@@ -928,6 +948,7 @@ impl Shared {
                 variant: -1,
                 reported_tracks: None,
                 reported_cues: None,
+                effects_installed: false,
             })
         }
     }
@@ -1215,6 +1236,94 @@ impl Shared {
             }
         }
         self.prepare_tracks(core);
+        self.install_effects(core);
+    }
+
+    // ---- Audio effects and silences ----
+
+    /// The current item's audio mix (the taps), once: when effects or the skipping were asked for and the item is
+    /// a file's (AVFoundation applies an audio mix to file-based assets only: not to an HLS stream's variants).
+    fn install_effects(&self, core: &mut Core) {
+        if !self.effects_wanted.load(Ordering::Acquire) {
+            return;
+        }
+        let Some(item) = core.current.as_mut() else { return };
+        if item.effects_installed || !item.reported || item.audio_track.is_none() || !item.variants.is_empty() {
+            return;
+        }
+        item.effects_installed = true;
+        // SAFETY: AVAsset's audio tracks (deprecated getter, still answered), and the item's `setAudioMix:`.
+        unsafe {
+            let audio_type = AVMediaTypeAudio;
+            let list: Retained<AnyObject> = msg_send![&*item.asset, tracksWithMediaType: audio_type];
+            let tracks = items(Some(&list));
+            if let Some(mix) = super::media_tap::audio_mix(&tracks, &self.effects, &self.skipper) {
+                let _: () = msg_send![&*item.item, setAudioMix: &*mix];
+                media_log(|| format!("audio effects on {} audio tracks", tracks.len()));
+            }
+        }
+    }
+
+    /// From the tick: over the silence playback is in, if one worth it is known — a zero-tolerance seek of the
+    /// session's own, answered by no one (the position simply moves on).
+    fn skip_silence(&self, core: &mut Core, position_ms: i64) {
+        if !core.playing || now() < core.skip_after {
+            return;
+        }
+        // (a silence playing fast goes on fast: a jump would bring the rate back to the one asked for a while)
+        if !core.fast
+            && let Some(target) = self.skipper.jump_from(position_ms)
+        {
+            core.skip_after = now() + SKIP_SETTLE_S;
+            self.set_fast(core, false);
+            let Some(player) = self.player(core) else { return };
+            self.position_ms.store(target, Ordering::Relaxed);
+            media_log(|| format!("silence skipped to {target} ms"));
+            // SAFETY: AVPlayer's zero-tolerance seek without completion.
+            unsafe {
+                let at = CMTime::from_ms(target);
+                let _: () =
+                    msg_send![player, seekToTime: at, toleranceBefore: CMTime::ZERO, toleranceAfter: CMTime::ZERO];
+            }
+            return;
+        }
+        // The tap sees the audio as it is heard (AVFoundation renders it just in time): a silence isn't known ahead,
+        // so it plays fast until the sound comes back.
+        let fast = self.skipper.silent_now(position_ms, core.fast);
+        if fast != core.fast {
+            media_log(|| format!("silence at {position_ms} ms: fast {fast}"));
+            self.set_fast(core, fast);
+        }
+    }
+
+    /// Plays a silence fast, or back at the rate asked.
+    fn set_fast(&self, core: &mut Core, fast: bool) {
+        if core.fast == fast {
+            return;
+        }
+        core.fast = fast;
+        if core.playing
+            && let Some(player) = self.player(core)
+        {
+            let rate = self.playing_rate(core);
+            // SAFETY: AVPlayer's `setRate:`.
+            let _: () = unsafe { msg_send![player, setRate: rate] };
+        }
+    }
+
+    /// The rate the player plays at: the one asked, times SKIP_FAST_RATE through a silence (2 at most where the item
+    /// can't play fast forward).
+    fn playing_rate(&self, core: &Core) -> f32 {
+        if !core.fast {
+            return core.rate;
+        }
+        let fast_forward = core.current.as_ref().is_some_and(|i| {
+            // SAFETY: AVPlayerItem's `canPlayFastForward`.
+            let can: bool = unsafe { msg_send![&*i.item, canPlayFastForward] };
+            can
+        });
+        let rate = core.rate * SKIP_FAST_RATE;
+        if fast_forward { rate } else { rate.min(2.0) }
     }
 
     // ---- Tracks ----
@@ -1534,6 +1643,7 @@ impl Shared {
     fn play(&self, core: &mut Core) {
         self.wake(core);
         core.playing = true;
+        core.fast = false;
         if let Some(player) = self.player(core) {
             // SAFETY: AVPlayer's `setRate:` (a float).
             let _: () = unsafe { msg_send![player, setRate: core.rate] };
@@ -1600,6 +1710,7 @@ impl Shared {
 
     fn seek(self: &Arc<Self>, core: &mut Core, mut ms: i64) {
         self.wake(core);
+        core.skip_after = now() + SKIP_SETTLE_S;
         core.seek_token += 1;
         let token = core.seek_token;
         let Some(item) = core.current.as_ref() else { return };
@@ -1639,6 +1750,7 @@ impl Shared {
 
     fn set_rate(&self, core: &mut Core, rate: f32) {
         core.rate = rate;
+        let rate = self.playing_rate(core);
         // Setting the rate of a paused AVPlayer starts it: only applied now while playing.
         if core.playing
             && let Some(player) = self.player(core)
@@ -1737,6 +1849,7 @@ impl Shared {
             core.buffering = false;
             self.apply_action_at_end(core);
             self.observe_current(core);
+            self.install_effects(core);
             self.wake(core);
             media_log(|| "went on into the next item".into());
         } else if current.is_none() && core.next.is_some() {
@@ -1868,6 +1981,7 @@ impl Shared {
         let position: CMTime = unsafe { msg_send![&*player, currentTime] };
         if position.numeric() {
             self.position_ms.store(position.ms_down(), Ordering::Relaxed);
+            self.skip_silence(core, position.ms_down());
         }
         self.update_stats(core, position);
         let Some(item) = core.current.as_mut() else { return };
@@ -2068,6 +2182,29 @@ impl PlaybackSession for AvSession {
         self.shared.on_queue(move |s, core| s.set_preserves_pitch(core, preserves));
     }
 
+    fn set_skip_silence(&self, skip: bool) {
+        self.shared.skipper.set_enabled(skip);
+        if skip {
+            self.shared.effects_wanted.store(true, Ordering::Release);
+            self.shared.on_queue(|s, core| s.install_effects(core));
+        }
+    }
+
+    fn skips_silence(&self) -> bool {
+        true
+    }
+
+    /// Taken by the taps from their next buffer on, wherever the queue is.
+    fn set_audio_effects(&self, loudness_gain_db: f32, bands: &[EqualizerBand]) {
+        self.shared.effects.set(loudness_gain_db, bands);
+        self.shared.effects_wanted.store(true, Ordering::Release);
+        self.shared.on_queue(|s, core| s.install_effects(core));
+    }
+
+    fn output_level_db(&self) -> Option<f32> {
+        self.shared.effects.level_db()
+    }
+
     fn loops_natively(&self) -> bool {
         true
     }
@@ -2202,6 +2339,8 @@ impl PlaybackEngine for AvEngine {
                 closest_sync: false,
                 preserves_pitch: true,
                 next_stats_at: 0.0,
+                skip_after: 0.0,
+                fast: false,
             }),
             released: AtomicBool::new(false),
             position_ms: AtomicI64::new(0),
@@ -2213,6 +2352,9 @@ impl PlaybackEngine for AvEngine {
             seekable_end: AtomicI64::new(-1),
             is_file: AtomicBool::new(false),
             duration_ms: AtomicI64::new(0),
+            effects: AudioEffects::new(),
+            skipper: SilenceSkipper::new(),
+            effects_wanted: AtomicBool::new(false),
         });
         let observer = Observer::new(Arc::downgrade(&shared));
         let uri = uri.to_string();

@@ -6,15 +6,17 @@
 //! connection); with a fixture (`KOMPOZ_MEDIA_FIXTURE` or a file `kompoz-media-fixture.mkv`: VP8 with a key frame
 //! every 500 ms and Turkish SubRip subtitles, as the xtask makes it with ffmpeg) its subtitle cues and a key-frame
 //! seek; with a server (`KOMPOZ_MEDIA_SERVER` or a file `kompoz-media-server`: its URL, the xtask's, which refuses
-//! any request without the header `X-Kompoz-Check: v2`) the headers on every HTTP request. Each step logged
+//! any request without the header `X-Kompoz-Check: v2`) the headers on every HTTP request; the audio effects (the
+//! output level of a tone flat, louder, a band cut) and silences skipped, on a WAV written then. Each step logged
 //! ("kompoz: media check: …"), then "passed" or "FAILED", and the app quits.
 
 use super::say;
 use crate::Res;
 use kompoz::coroutines::delay_ms;
+use kompoz::media_engine::test_engine::{self, TONE_WAV_LEVEL_DB};
 use kompoz::media_engine::{
-    InitialPlayerState, MediaItem, MediaPlaybackState, RepeatMode, SeekMode, TrackType, VideoPlayerError,
-    create_media_playback_state,
+    EqualizerBand, InitialPlayerState, MediaItem, MediaPlaybackState, RepeatMode, SeekMode, TrackType,
+    VideoPlayerError, create_media_playback_state,
 };
 use kompoz::prelude::*;
 use std::cell::Cell;
@@ -257,6 +259,37 @@ async fn steps(p: &MediaPlaybackState) -> Result<(), String> {
         say("no server: HTTP headers not checked");
     }
 
+    // The audio effects and the silences, on a tone-and-silence WAV written here: the level flat, louder, a band cut;
+    // the silence skipped.
+    let wav = kompoz::runtime::environment::temp_dir().join("kompoz-media-check-tone.wav");
+    std::fs::write(&wav, test_engine::tone_and_silence_wav()).map_err(|e| format!("the WAV: {e}"))?;
+    let wav = wav.to_string_lossy().into_owned();
+    open(p, &wav, Vec::new()).await?;
+    p.play();
+    let level_in = |range: std::ops::Range<f32>| {
+        let p = p.clone();
+        async move { until(3_000, || p.output_level_db().is_some_and(|l| range.contains(&l))).await }
+    };
+    let flat = TONE_WAV_LEVEL_DB;
+    ensure!(level_in(flat - 1.5..flat + 1.5).await, "the tone's level: {:?} dBFS", p.output_level_db());
+    say(&format!("the output level: {:.1} dBFS", p.output_level_db().unwrap_or(f32::NAN)));
+    p.set_loudness_gain_db(10.0);
+    ensure!(level_in(flat + 8.5..flat + 11.5).await, "10 dB louder: {:?} dBFS", p.output_level_db());
+    p.set_loudness_gain_db(0.0);
+    p.set_equalizer(vec![EqualizerBand(440.0, -12.0)]);
+    ensure!(level_in(flat - 14.0..flat - 10.0).await, "the tone's band cut: {:?} dBFS", p.output_level_db());
+    p.set_equalizer(Vec::new());
+    p.pause();
+    say("audio effects: 10 dB of loudness, a band cut by 12 dB");
+    p.set_skip_silence(true);
+    seek(p, 0).await;
+    let (start, ends) = (Instant::now(), ended.get());
+    p.play();
+    ensure!(until(12_000, || ended.get() > ends).await, "the WAV didn't end");
+    let took = start.elapsed().as_millis();
+    p.set_skip_silence(false);
+    ensure!((4_500..6_500).contains(&took), "8 s with 3 s of silence played in {took} ms");
+    say(&format!("silences skipped: 8 s played in {took} ms"));
     // (stage 17 V6b) The system's media session of the same playback.
     super::session::steps(p.clone()).await
 }

@@ -21,6 +21,10 @@
 //! - **Seeks**: exact, or to the key frame nearest ([`SeekMode::CLOSEST_SYNC`]) where the browser has
 //!   `HTMLMediaElement.fastSeek` (Firefox, Safari). A live stream's window is the element's seekable ranges.
 //! - **Rate** with the pitch kept or not (`preservesPitch`), volume, a gapless loop (the element's own).
+//! - **Audio effects** (Nucleus's WebAudio graph): the element's sound through peaking `BiquadFilterNode`s (the
+//!   equalizer), a `GainNode` (the loudness) and an `AnalyserNode` (the output level); **silences skipped** by playing
+//!   them 4× faster (the element can't look ahead to jump over them), told by an analyser of the source. Not for a
+//!   media of another origin its server doesn't allow with CORS (WebAudio would silence it): it keeps its sound.
 //! - **Stats**: `getVideoPlaybackQuality`'s frames, the buffered range ahead of the position; the frame on screen
 //!   (`requestVideoFrameCallback`'s media time) where the browser tells it.
 //! - **Errors** by the element's `MediaError` codes: network, decode (a codec), source not supported — which the
@@ -33,7 +37,7 @@
 //! What an element does comes back as the page's `media` records (web.js's), handed here by the loop
 //! ([`record`]); the loop asks for new frames at each animation frame ([`tick`]).
 
-use kompoz_media_engine::{MediaInfo, MediaTrack, SessionErrorKind, TimedMetadata, TrackType};
+use kompoz_media_engine::{EqualizerBand, MediaInfo, MediaTrack, SessionErrorKind, TimedMetadata, TrackType};
 
 /// What a `media` record told (web.js's, for the element of a handle).
 #[derive(Clone, Debug, PartialEq)]
@@ -257,6 +261,11 @@ pub(crate) fn header_lines(headers: &std::collections::BTreeMap<String, String>)
     headers.iter().map(|(n, v)| format!("{}\t{}", clean(n), clean(v))).collect::<Vec<_>>().join("\n")
 }
 
+/// Equalizer bands as web.js reads them: `hz,dB` each, `;` between.
+pub(crate) fn bands_text(bands: &[EqualizerBand]) -> String {
+    bands.iter().map(|b| format!("{},{}", b.frequency_hz, b.gain_db)).collect::<Vec<_>>().join(";")
+}
+
 /// The id web.js's lists have for a kind of track (0 video, 1 audio, 2 text).
 pub(crate) fn kind_number(r#type: TrackType) -> u32 {
     match r#type {
@@ -271,12 +280,15 @@ pub(crate) use page::{install, record, tick};
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod page {
-    use super::{MediaRecord, Source, header_lines, kind_number, mime_of, parse_range, parse_record, parse_stats};
+    use super::{
+        MediaRecord, Source, bands_text, header_lines, kind_number, mime_of, parse_range, parse_record, parse_stats,
+    };
     use crate::web::{filekit, files, sys};
     use kompoz_media_engine::engine::FailedSession;
     use kompoz_media_engine::{
-        EngineConfig, ExternalFrame, Fetcher, FrameLoader, PlaybackEngine, PlaybackSession, PlaybackStats, SeekMode,
-        SessionErrorKind, SessionListener, TrackType, VideoFrame, VideoOutput, set_playback_engine_factory,
+        EngineConfig, EqualizerBand, ExternalFrame, Fetcher, FrameLoader, PlaybackEngine, PlaybackSession,
+        PlaybackStats, SeekMode, SessionErrorKind, SessionListener, TrackType, VideoFrame, VideoOutput,
+        set_playback_engine_factory,
     };
     use std::cell::{Cell, RefCell};
     use std::collections::{BTreeMap, HashMap};
@@ -585,6 +597,23 @@ mod page {
                 sys::media_set(h, 3, preserves as u32 as f64);
             }
         }
+        /// Played fast (4×) rather than jumped over: the element can't look ahead (see web.js's `mediaSilence`).
+        fn set_skip_silence(&self, skip: bool) {
+            if let Some(h) = self.element() {
+                sys::media_set(h, 4, skip as u32 as f64);
+            }
+        }
+        fn skips_silence(&self) -> bool {
+            true
+        }
+        fn set_audio_effects(&self, loudness_gain_db: f32, bands: &[EqualizerBand]) {
+            if let Some(h) = self.element() {
+                sys::media_effects(h, loudness_gain_db as f64, &bands_text(bands));
+            }
+        }
+        fn output_level_db(&self) -> Option<f32> {
+            sys::media_level(self.element()?)
+        }
         fn loops_natively(&self) -> bool {
             true
         }
@@ -745,5 +774,13 @@ mod tests {
         h.insert("X-Bad".to_string(), "a\tb\nc".to_string());
         assert_eq!(header_lines(&h), "Authorization\tBearer x\nX-Bad\ta b c");
         assert_eq!(kind_number(TrackType::TEXT), 2);
+    }
+
+    #[test]
+    fn bands_go_as_hertz_and_decibels() {
+        let bands =
+            [EqualizerBand { frequency_hz: 60.0, gain_db: -3.5 }, EqualizerBand { frequency_hz: 1000.0, gain_db: 6.0 }];
+        assert_eq!(bands_text(&bands), "60,-3.5;1000,6");
+        assert_eq!(bands_text(&[]), "");
     }
 }

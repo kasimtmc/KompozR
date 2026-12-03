@@ -11,7 +11,7 @@ use crate::engine::{
     ExternalFrame, FrameDecoder, FrameLoader, MediaInfo, PlaybackEngine, PlaybackSession, SessionListener, VideoFrame,
     VideoOutput, set_playback_engine_factory,
 };
-use crate::types::{PlaybackStats, SeekMode, TrackType};
+use crate::types::{EqualizerBand, PlaybackStats, SeekMode, TrackType};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
@@ -113,6 +113,10 @@ impl PlaybackEngine for TestEngine {
             seeks_to_key_frames: Cell::new(false),
             stats: Cell::new(PlaybackStats::default()),
             output: self.frames.then(VideoOutput::new),
+            skip_silence: RefCell::new(Vec::new()),
+            effects: RefCell::new(Vec::new()),
+            skips_silence: Cell::new(false),
+            output_level_db: Cell::new(None),
         });
         self.sessions.borrow_mut().push(session.clone());
         session
@@ -151,6 +155,11 @@ pub struct TestSession {
     seeks_to_key_frames: Cell<bool>,
     stats: Cell<PlaybackStats>,
     output: Option<VideoOutput>,
+    // The audio settings, apart from the command log (told at every open: Nucleus's logs leave them out).
+    skip_silence: RefCell<Vec<bool>>,
+    effects: RefCell<Vec<(f32, Vec<EqualizerBand>)>>,
+    skips_silence: Cell<bool>,
+    output_level_db: Cell<Option<f32>>,
 }
 
 /// A float as Kotlin writes it (`1.0`, `0.25`): what Nucleus's command logs read.
@@ -225,6 +234,23 @@ impl TestSession {
         }
     }
 
+    /// Each `set_skip_silence` it was told, in order.
+    pub fn skip_silence_calls(&self) -> Vec<bool> {
+        self.skip_silence.borrow().clone()
+    }
+    /// Each `set_audio_effects` it was told (loudness, bands), in order.
+    pub fn audio_effects_calls(&self) -> Vec<(f32, Vec<EqualizerBand>)> {
+        self.effects.borrow().clone()
+    }
+    /// Whether it says it skips silences.
+    pub fn set_skips_silence(&self, skips: bool) {
+        self.skips_silence.set(skips);
+    }
+    /// The output level it measures (none: it can't).
+    pub fn set_output_level_db(&self, level: Option<f32>) {
+        self.output_level_db.set(level);
+    }
+
     /// Whether it was told something after its release (what the contract forbids; Nucleus's FakeSession throws).
     pub fn used_after_release(&self) -> bool {
         self.misused.get()
@@ -264,6 +290,24 @@ impl PlaybackSession for TestSession {
     }
     fn set_rate(&self, rate: f32) {
         self.record(format!("rate:{}", kotlin_float(rate)));
+    }
+    fn set_skip_silence(&self, skip: bool) {
+        if self.released.get() {
+            self.misused.set(true);
+        }
+        self.skip_silence.borrow_mut().push(skip);
+    }
+    fn skips_silence(&self) -> bool {
+        self.skips_silence.get()
+    }
+    fn set_audio_effects(&self, loudness_gain_db: f32, bands: &[EqualizerBand]) {
+        if self.released.get() {
+            self.misused.set(true);
+        }
+        self.effects.borrow_mut().push((loudness_gain_db, bands.to_vec()));
+    }
+    fn output_level_db(&self) -> Option<f32> {
+        self.output_level_db.get()
     }
     fn loops_natively(&self) -> bool {
         self.loops_natively.get()
@@ -307,6 +351,41 @@ impl PlaybackSession for TestSession {
             output.clear();
         }
     }
+}
+
+/// The sample rate of [`tone_and_silence_wav`].
+pub const TONE_WAV_RATE: u32 = 22_050;
+/// The level of [`tone_and_silence_wav`]'s tone, in dBFS RMS (an amplitude of 0.25).
+pub const TONE_WAV_LEVEL_DB: f32 = -15.05;
+
+/// A WAV file's bytes for the audio effects' and the silences' checks on real engines (16-bit mono PCM at
+/// [`TONE_WAV_RATE`]: every platform's engine plays it): 4 s of a 440 Hz tone at [`TONE_WAV_LEVEL_DB`], 3 s of digital
+/// silence, 1 s of the tone again — 8 s in all.
+pub fn tone_and_silence_wav() -> Vec<u8> {
+    let rate = TONE_WAV_RATE;
+    let tone = |seconds: f64| {
+        (0..(seconds * rate as f64) as usize)
+            .map(move |i| (0.25 * 32767.0 * (2.0 * std::f64::consts::PI * 440.0 * i as f64 / rate as f64).sin()) as i16)
+    };
+    let samples: Vec<i16> = tone(4.0).chain(std::iter::repeat_n(0, 3 * rate as usize)).chain(tone(1.0)).collect();
+    let data_len = (samples.len() * 2) as u32;
+    let mut wav = Vec::with_capacity(44 + data_len as usize);
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + data_len).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    wav.extend_from_slice(&1u16.to_le_bytes()); // one channel
+    wav.extend_from_slice(&rate.to_le_bytes());
+    wav.extend_from_slice(&(rate * 2).to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&data_len.to_le_bytes());
+    for s in samples {
+        wav.extend_from_slice(&s.to_le_bytes());
+    }
+    wav
 }
 
 /// A frame decoder for tests: every frame `width` × `height` of one color, the position in its red.

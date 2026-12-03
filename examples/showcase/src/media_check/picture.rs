@@ -180,6 +180,10 @@ async fn steps(p: Rc<dyn VideoPlayerState>, layer: GraphicsLayer) -> Result<(), 
     }
     say("errors by kind: a missing file the source's, a server not there the network's");
 
+    // The audio effects and the silences (the element's WebAudio graph), on a tone-and-silence WAV given as a data
+    // URL: the tone's level flat, louder, its band cut; the silence played through fast.
+    audio(&p).await?;
+
     // What the web check's server adds (the page's own origin at /media/, another one at KOMPOZ_MEDIA_ORIGIN).
     let Some(other) = kompoz::runtime::environment::var("KOMPOZ_MEDIA_ORIGIN") else {
         say("(no server of the check's: the headers and CORS steps skipped)");
@@ -210,6 +214,80 @@ async fn steps(p: Rc<dyn VideoPlayerState>, layer: GraphicsLayer) -> Result<(), 
     );
     until("another origin's clip without CORS", 20, || p.has_media() && p.duration() > 3.9).await?;
     say("another origin's clip without CORS: it plays (its picture the browser's alone)");
+    Ok(())
+}
+
+/// `bytes` as base64 (a data URL's).
+fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = chunk.iter().enumerate().fold(0u32, |n, (i, b)| n | (*b as u32) << (16 - 8 * i));
+        for i in 0..4 {
+            out.push(if i <= chunk.len() { ALPHABET[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+        }
+    }
+    out
+}
+
+async fn audio(p: &Rc<dyn VideoPlayerState>) -> Result<(), String> {
+    use kompoz::media_engine::EqualizerBand;
+    use kompoz::media_engine::test_engine::{TONE_WAV_LEVEL_DB, tone_and_silence_wav};
+    let wav = format!("data:audio/wav;base64,{}", base64(&tone_and_silence_wav()));
+    let playback = p.playback();
+    let ended = Rc::new(std::cell::Cell::new(false));
+    let e = ended.clone();
+    p.set_on_playback_ended(Some(Rc::new(move || e.set(true))));
+    kompoz::named_args!(p.open_uri(wav.clone(), initializeplayer_state = InitialPlayerState::PAUSE));
+    until("the WAV", 20, || p.has_media() || p.error().is_some()).await?;
+    if let Some(error) = p.error() {
+        return Err(format!("the WAV: {error:?}"));
+    }
+    p.play();
+    // (a browser without a sound device may never play a media that has only sound: Firefox on a machine without
+    // one, CI's — said, and the audio steps left out there)
+    if until("the WAV playing", 10, || p.current_time() > 0.3).await.is_err() {
+        say(&format!(
+            "the WAV doesn't play here (no sound device?: playing {}, at {} s): audio effects and silences not checked",
+            p.is_playing(),
+            p.current_time()
+        ));
+        p.set_on_playback_ended(None);
+        return Ok(());
+    }
+    let level_in = |what: &'static str, range: std::ops::Range<f32>| {
+        let playback = playback.clone();
+        async move {
+            until(what, 3, || playback.output_level_db().is_some_and(|l| range.contains(&l)))
+                .await
+                .map_err(|e| format!("{e}: the level is {:?} dBFS", playback.output_level_db()))
+        }
+    };
+    let flat = TONE_WAV_LEVEL_DB;
+    // (flat effects make no graph, as Nucleus's: a band far from the tone makes one, the level then measured)
+    playback.set_equalizer(vec![EqualizerBand(8000.0, 1.0)]);
+    level_in("the tone's level", flat - 1.5..flat + 1.5).await?;
+    playback.set_loudness_gain_db(10.0);
+    level_in("the tone 10 dB louder", flat + 8.5..flat + 11.5).await?;
+    playback.set_loudness_gain_db(0.0);
+    playback.set_equalizer(vec![EqualizerBand(440.0, -12.0)]);
+    level_in("the tone's band cut by 12 dB", flat - 14.0..flat - 10.0).await?;
+    playback.set_equalizer(Vec::new());
+    p.pause();
+    say("audio effects: the output level of a tone, 10 dB of loudness, a band cut by 12 dB");
+    playback.set_skip_silence(true);
+    p.seek_to(0.0);
+    until("the WAV's start", 10, || p.current_time() < 0.1).await?;
+    let start = kompoz::runtime::clock::Instant::now();
+    p.play();
+    until("the WAV's end", 15, || ended.get()).await?;
+    let took = start.elapsed().as_millis();
+    playback.set_skip_silence(false);
+    p.set_on_playback_ended(None);
+    if !(4_500..7_000).contains(&took) {
+        return Err(format!("8 s with 3 s of silence played in {took} ms"));
+    }
+    say(&format!("silences played through fast: 8 s in {took} ms"));
     Ok(())
 }
 

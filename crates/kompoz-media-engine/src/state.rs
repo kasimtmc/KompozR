@@ -457,8 +457,9 @@ impl MediaPlaybackState {
         self.0.preserves_pitch.set(value);
         self.0.request_reconcile();
     }
-    /// Whether silent passages are skipped (podcasts, lectures): off by default, kept across opens; ExoPlayer's
-    /// alone, ignored elsewhere.
+    /// Whether silent passages are skipped (podcasts, lectures): off by default, kept across opens. ExoPlayer's own on
+    /// Android; elsewhere the position jumps over silences of 450 ms and more (played fast where none is seen ahead:
+    /// the web, macOS) — see docs/limits.md.
     pub fn skip_silence(&self) -> bool {
         self.0.skip_silence.get()
     }
@@ -467,7 +468,8 @@ impl MediaPlaybackState {
         self.0.request_reconcile();
     }
     /// A gain added after decoding, in dB (0, the default, to [`MAX_LOUDNESS_GAIN_DB`]): quiet media made louder,
-    /// beyond the volume's 1. Kept across opens.
+    /// beyond the volume's 1. Kept across opens. Every engine's own processing (kompoz-media-engine's `audio`; a
+    /// WebAudio `GainNode` on the web, where a media of another origin needs CORS).
     pub fn loudness_gain_db(&self) -> f32 {
         self.0.loudness.get()
     }

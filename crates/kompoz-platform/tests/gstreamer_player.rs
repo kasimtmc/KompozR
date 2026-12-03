@@ -2,10 +2,15 @@
 //! test picture, two Vorbis tones in English and French, Turkish subtitles, in Matroska — nothing downloaded) played
 //! by a `MediaPlaybackState` over `GstEngine` (sound into a fake sink: no sound device needed), its clock the real one
 //! — readiness and metadata, frames, the position moving and holding, exact seeks, the tracks, a subtitle track's
-//! cues, an audio track chosen, the end, a native loop, the speed, a playlist going on to its next item, errors
+//! cues, an audio track chosen, the end, a native loop, the speed, a playlist going on to its next item, the audio
+//! effects and their level, silences skipped (media_common's checks, on a WAV made there), errors
 //! (a missing file, a file that isn't media), headers on HTTP requests (a server of the test's own), a thumbnail,
 //! release. The checks of Nucleus's desktop conformance suite this engine can run headless. Skipped where GStreamer
 //! (with playbin3 and gst-launch-1.0) isn't installed, unless `KOMPOZ_GSTREAMER_REQUIRED=1`. One thread, in sequence.
+
+#[cfg(target_os = "linux")]
+#[path = "media_common/mod.rs"]
+mod common;
 
 #[cfg(target_os = "linux")]
 mod linux {
@@ -377,6 +382,11 @@ fn main() {
             return skip("gst-launch-1.0 couldn't make the fixtures (gst-plugins-base and -good: vp8enc, vorbisenc)");
         };
         let dir = clip.parent().unwrap().to_path_buf();
+        // (the sound into a fake sink that keeps time, as a device would)
+        let fake_sound = || {
+            std::rc::Rc::new(kompoz_platform::linux::media_player::GstEngine::new(false, Some("fakeaudiosink")))
+                as std::rc::Rc<dyn kompoz_media_engine::engine::PlaybackEngine>
+        };
         let tests: Vec<(&str, Box<dyn Fn()>)> = vec![
             (
                 "a_media_plays_seeks_and_shows_its_tracks",
@@ -392,7 +402,13 @@ fn main() {
                     move || linux::a_playlist_goes_on_to_its_next_item(&clip, &short)
                 }),
             ),
-            ("errors_fall_in_their_kinds", Box::new(move || linux::errors_fall_in_their_kinds(&dir))),
+            (
+                "errors_fall_in_their_kinds",
+                Box::new({
+                    let dir = dir.clone();
+                    move || linux::errors_fall_in_their_kinds(&dir)
+                }),
+            ),
             (
                 "headers_go_with_http_requests",
                 Box::new({
@@ -408,6 +424,14 @@ fn main() {
                 }),
             ),
             ("released_sessions_stop_at_once", Box::new(move || linux::released_sessions_stop_at_once(&clip))),
+            (
+                "audio_effects_change_the_sound_and_its_level",
+                Box::new({
+                    let dir = dir.clone();
+                    move || common::audio_effects_change_the_sound_and_its_level(fake_sound(), &dir)
+                }),
+            ),
+            ("silences_are_skipped", Box::new(move || common::silences_are_skipped(fake_sound(), &dir))),
         ];
         let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
         let mut failed = 0;

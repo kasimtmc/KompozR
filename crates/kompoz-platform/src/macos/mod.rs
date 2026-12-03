@@ -43,6 +43,7 @@ pub mod file_dialog;
 mod keyboard;
 pub mod media_control;
 pub mod media_player;
+mod media_tap;
 mod notifications;
 mod services;
 mod sys;

@@ -3,9 +3,53 @@
 // with GStreamer's test sources; VP8/Vorbis Matroska, and H.264/AAC MP4 copies made with ffmpeg for Windows and
 // macOS: `clipExtension`), previous / play / next, repeat and shuffle, the seek slider and the times, the speed, the
 // audio and subtitle tracks a clip carries, an external WebVTT file drawn over the picture, fullscreen, a video of
-// the user's own. The player shows in the system's media controls (Nucleus's media-session: MPRIS on Linux, the media
+// the user's own; the audio effects (the loudness, a five-band equalizer, silences skipped, the output level).
+// The player shows in the system's media controls (Nucleus's media-session: MPRIS on Linux, the media
 // flyout on Windows, Now Playing on macOS, the media notification on Android, the browser's media hub), whose
 // buttons drive it. Then Nucleus's AudioPlayer: a bundled tune (`audioExtension`), looped, its volume and rate.
+
+// The equalizer's bands, in Hz.
+val equalizerBands = listOf(60f, 250f, 1000f, 4000f, 12000f)
+
+// The audio effects: the MediaPlaybackState settings the player's own API doesn't mirror (Nucleus's
+// `playbackState`): the loudness gain, the equalizer's bands, skipping silences, and the output level as a meter
+// (read as the position ticks: the level is the engine's, not a state).
+@Kompozable
+fun AudioEffectsControls(playerState: VideoPlayerState) {
+    val playback = playerState.playback
+    Text("Ses efektleri", style = MaterialTheme.typography.titleSmall)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Yükseltme ${playback.loudnessGainDb.toInt()} dB", modifier = Modifier.width(150.dp))
+        Slider(value = playback.loudnessGainDb, onValueChange = { playback.loudnessGainDb = it },
+               modifier = Modifier.weight(1f), valueRange = 0f..20f)
+    }
+    val bands = playback.equalizer
+    equalizerBands.forEach { hz ->
+        val gain = bands.find { it.frequencyHz == hz }?.gainDb ?: 0f
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (hz >= 1000f) "${(hz / 1000f).toInt()} kHz ${gain.toInt()} dB" else "${hz.toInt()} Hz ${gain.toInt()} dB",
+                 modifier = Modifier.width(150.dp))
+            Slider(value = gain,
+                   onValueChange = { value ->
+                       playback.equalizer = equalizerBands.map { f ->
+                           EqualizerBand(f, if (f == hz) value else (playback.equalizer.find { it.frequencyHz == f }?.gainDb ?: 0f))
+                       }
+                   },
+                   modifier = Modifier.weight(1f), valueRange = -15f..15f)
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = playback.skipSilence, onClick = { playback.skipSilence = !playback.skipSilence },
+                   label = { Text("Sessizliği atla") })
+        OutlinedButton(onClick = { playback.loudnessGainDb = 0f; playback.equalizer = listOf() }) { Text("Sıfırla") }
+    }
+    // (the position read: the meter follows its ticks)
+    val ticks = playerState.positionText
+    val level = playback.outputLevelDb
+    val db = level ?: -100f
+    Text(if (level == null) "Çıkış düzeyi: —" else "Çıkış düzeyi: ${db.toInt()} dBFS", style = MaterialTheme.typography.bodySmall)
+    LinearProgressIndicator(progress = { if (ticks.isEmpty()) 0f else (db + 60f) / 60f }, modifier = Modifier.fillMaxWidth())
+}
 
 // The transport: previous, play / pause, next, repeat (off → all → one), shuffle, fullscreen.
 @Kompozable
@@ -92,6 +136,7 @@ fun VideoPlayerSection() {
                            label = { Text("${speed}x") })
             }
         }
+        AudioEffectsControls(playerState)
         val audioTracks = playerState.tracks.filter { it.type == TrackType.AUDIO }
         if (audioTracks.size > 1) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

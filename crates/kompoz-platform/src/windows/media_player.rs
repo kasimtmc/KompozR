@@ -38,14 +38,20 @@
 //! HTTP headers go through a loopback proxy ([`super::media_proxy`]): Media Foundation's network source sends none
 //! of an app's. Thumbnails come from a source reader of their own.
 //!
-//! What this engine leaves out: audio effects (loudness, equalizer, the output level: stage 17's V5), the pitch kept
-//! or not at another speed (the engine decides), skipping silence, gapless playlists (the engine plays one source:
-//! the player swaps in the next one's session at the end) and timed metadata (the engine reports none).
+//! The audio goes through an effect of ours ([`super::media_effect`], inserted in every engine as Nucleus's is): the
+//! loudness, the equalizer and the output level, and the silences watched as the engine decodes ahead of what is
+//! heard — the render thread then seeks over a silence playback is in when `skipSilence` is on (a seek of its own,
+//! not reported: Media Foundation has no such setting), or plays it 4× faster where none is known ahead.
+//!
+//! What this engine leaves out: the pitch kept or not at another speed (the engine decides), gapless playlists (the
+//! engine plays one source: the player swaps in the next one's session at the end) and timed metadata (the engine
+//! reports none).
 //!
 //! The only `unsafe` code of the engine is here, each block saying why it holds.
 
 #![allow(unsafe_code)]
 
+use super::media_effect::AudioEffect;
 use super::{media_proxy, media_text};
 use ::windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_NAME, ERROR_PATH_NOT_FOUND, HMODULE, RECT,
@@ -66,11 +72,12 @@ use ::windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PropVariantC
 use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoIncrementMTAUsage};
 use ::windows::Win32::System::Variant::{VT_CLSID, VT_I8, VT_LPWSTR, VT_UI4, VT_UI8};
 use ::windows_core::{BSTR, GUID, HRESULT, Interface, implement};
+use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FailedSession, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind,
     SessionListener, UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
 };
-use kompoz_media_engine::{MediaTrack, PlaybackStats, SeekMode, TrackType};
+use kompoz_media_engine::{EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TrackType};
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
@@ -655,6 +662,18 @@ struct Shared {
     audio_wanted: AtomicU32,
     /// One track report at a time: the last delivered is the last read.
     report_tracks_lock: Mutex<()>,
+    /// The loudness and equalizer asked for, and the level measured (by the audio effect, when it is in).
+    effects: Arc<AudioEffects>,
+    /// Silences skipped (fed by the audio effect).
+    skipper: Arc<SilenceSkipper>,
+    /// Whether the engine took the audio effect (a source whose audio can't go through it plays without).
+    effect_in: AtomicBool,
+    /// A seek over a silence is in flight: its landing isn't reported (the position simply moves on).
+    skip_seek: AtomicBool,
+    /// The rate asked (`f32` bits), and whether a silence plays faster than it: where none is known ahead to jump
+    /// over (the effect sees the audio only a little before it is heard).
+    rate_bits: AtomicU32,
+    fast: AtomicBool,
     /// Wakes the render thread (a command), and the reader (a text track chosen, the session released).
     wake: (Mutex<Instant>, Condvar),
     reader_wake: Condvar,
@@ -1099,6 +1118,27 @@ impl Shared {
                             || self.queued_seek_ms.load(Ordering::Acquire) >= 0;
                         if !seeking && let Some(ms) = seconds_to_ms(engine.GetCurrentTime()) {
                             self.position_ms.store(ms, Ordering::Release);
+                            // Over the silence playback is in, if one worth it is known (the effect sees the audio
+                            // as the engine decodes it, ahead of what is heard).
+                            let playing = self.playing.load(Ordering::Acquire);
+                            let fast_now = self.fast.load(Ordering::Acquire);
+                            if playing
+                                && !fast_now
+                                && let Some(target) = self.skipper.jump_from(ms)
+                            {
+                                media_log(|| format!("silence skipped to {target} ms"));
+                                self.skip_seek.store(true, Ordering::Release);
+                                self.issue_seek(&mut inner, target, false);
+                            } else {
+                                // None known ahead: the silence going on plays fast until the sound is back.
+                                let fast = playing && self.skipper.silent_now(ms, fast_now);
+                                if fast != self.fast.swap(fast, Ordering::AcqRel) {
+                                    let rate = f32::from_bits(self.rate_bits.load(Ordering::Acquire));
+                                    let rate = if fast { rate * SKIP_FAST_RATE } else { rate };
+                                    media_log(|| format!("silence at {ms} ms: fast {fast}"));
+                                    let _ = engine.SetPlaybackRate(rate as f64);
+                                }
+                            }
                         }
                         idle &= !seeking;
                         // The audio stream asked for while playing, once the asks have settled and no seek is in
@@ -1184,7 +1224,7 @@ impl Shared {
                     }
                 }
             }
-            if seek_landed {
+            if seek_landed && !self.skip_seek.swap(false, Ordering::AcqRel) {
                 let at = self.position_ms.load(Ordering::Acquire);
                 self.report(|l| l.on_seek_completed(at));
             }
@@ -1362,7 +1402,9 @@ impl IMFMediaEngineNotify_Impl for Notify_Impl {
                     // SAFETY: a getter of the notification's own engine reference.
                     let ms = seconds_to_ms(unsafe { engine.GetCurrentTime() }).unwrap_or(0);
                     s.position_ms.store(ms, Ordering::Release);
-                    if !ours && s.looping.load(Ordering::Acquire) {
+                    if ours && s.skip_seek.swap(false, Ordering::AcqRel) {
+                        // (a silence jumped over: not the app's seek)
+                    } else if !ours && s.looping.load(Ordering::Acquire) {
                         s.report(|l| l.on_looped());
                     } else {
                         s.report(|l| l.on_seek_completed(ms));
@@ -1397,7 +1439,14 @@ impl IMFMediaEngineNotify_Impl for Notify_Impl {
                 if kind == SessionErrorKind::Unknown && !ready {
                     kind = SessionErrorKind::Source;
                 }
-                s.fail(kind, format!("Media Foundation error {code} (hr 0x{:08X})", hr as u32));
+                let message = if hr == MF_E_NO_AUDIO_PLAYBACK_DEVICE.0 || hr == MF_E_CANNOT_CREATE_SINK.0 {
+                    // (a media of sound alone can't play without a device to play it on — the engine can't make its
+                    // audio renderer; a video plays silent)
+                    format!("no sound device to play the media on (hr 0x{:08X})", hr as u32)
+                } else {
+                    format!("Media Foundation error {code} (hr 0x{:08X})", hr as u32)
+                };
+                s.fail(kind, message);
             }
             _ => {}
         }
@@ -1445,6 +1494,8 @@ impl PlaybackSession for MfSession {
             }
             // SAFETY: the session's engine, under its lock.
             let _ = unsafe { engine.Play() };
+            // (Play() puts the default rate back: no silence plays fast from here)
+            sh.fast.store(false, Ordering::Release);
             sh.playing.store(true, Ordering::Release);
         });
     }
@@ -1459,6 +1510,8 @@ impl PlaybackSession for MfSession {
 
     fn seek_to(&self, position_ms: i64) {
         self.with_engine(|sh, inner, _| {
+            // (the app's seek is reported, even if it lands where a jump over a silence was going)
+            sh.skip_seek.store(false, Ordering::Release);
             if inner.closest_sync && !sh.audio_only {
                 // The render thread finds the key frame (`with_engine` wakes it).
                 sh.position_ms.store(position_ms, Ordering::Release);
@@ -1485,13 +1538,31 @@ impl PlaybackSession for MfSession {
     }
 
     fn set_rate(&self, rate: f32) {
-        self.with_engine(|_, _, engine| {
+        self.with_engine(|sh, _, engine| {
+            sh.rate_bits.store(rate.to_bits(), Ordering::Release);
+            let playing = if sh.fast.load(Ordering::Acquire) { rate * SKIP_FAST_RATE } else { rate };
             // SAFETY: as above. (Play() puts the rate back to the default one: both are set.)
             unsafe {
                 let _ = engine.SetDefaultPlaybackRate(rate as f64);
-                let _ = engine.SetPlaybackRate(rate as f64);
+                let _ = engine.SetPlaybackRate(playing as f64);
             }
         });
+    }
+
+    fn set_skip_silence(&self, skip: bool) {
+        self.shared.skipper.set_enabled(skip);
+    }
+
+    fn skips_silence(&self) -> bool {
+        self.shared.effect_in.load(Ordering::Acquire)
+    }
+
+    fn set_audio_effects(&self, loudness_gain_db: f32, bands: &[EqualizerBand]) {
+        self.shared.effects.set(loudness_gain_db, bands);
+    }
+
+    fn output_level_db(&self) -> Option<f32> {
+        self.shared.effect_in.load(Ordering::Acquire).then(|| self.shared.effects.level_db()).flatten()
     }
 
     fn loops_natively(&self) -> bool {
@@ -1718,6 +1789,12 @@ fn open_session(
         audio_pending: AtomicBool::new(false),
         audio_wanted: AtomicU32::new(u32::MAX),
         report_tracks_lock: Mutex::new(()),
+        effects: AudioEffects::new(),
+        skipper: SilenceSkipper::new(),
+        effect_in: AtomicBool::new(false),
+        skip_seek: AtomicBool::new(false),
+        rate_bits: AtomicU32::new(1f32.to_bits()),
+        fast: AtomicBool::new(false),
         wake: (Mutex::new(Instant::now() + ACTIVE), Condvar::new()),
         reader_wake: Condvar::new(),
     });
@@ -1757,6 +1834,14 @@ fn open_session(
     {
         let mut inner = lock(&shared.inner);
         inner.engine_ex = engine.cast::<IMFMediaEngineEx>().ok();
+        // Our audio effect (loudness, equalizer, level, silences), before the source; optional: a source whose audio
+        // can't go through it plays without it.
+        if let Some(ex) = &inner.engine_ex {
+            let effect = AudioEffect::transform(&shared.effects, shared.skipper.clone());
+            // SAFETY: the new engine (no source yet), given a transform of ours it keeps a reference to.
+            let inserted = unsafe { ex.InsertAudioEffect(&effect, true) };
+            shared.effect_in.store(inserted.is_ok(), Ordering::Release);
+        }
         inner.engine = Some(engine.clone());
     }
     *lock(&shared.engine_ref) = Some(engine.clone());

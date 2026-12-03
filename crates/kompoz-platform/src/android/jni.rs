@@ -562,6 +562,32 @@ impl<'a> Env<'a> {
 
     /// A direct `ByteBuffer`'s memory (none for null, or a buffer that isn't direct), valid while the buffer is
     /// (the native call it was passed to, as the caller holds it).
+    /// A direct buffer's memory to write in place (`elements` of `T`, which it must hold), or none.
+    ///
+    /// # Safety
+    /// No other reference to the buffer's memory is used meanwhile (the Java side waits for this native call), and
+    /// its address is aligned for `T` (Java's direct buffers are allocated aligned).
+    pub unsafe fn direct_buffer_mut<T: Copy>(&self, buffer: JObject, elements: usize) -> Option<&'a mut [T]> {
+        if buffer.is_null() {
+            return None;
+        }
+        // SAFETY: as `direct_buffer`; the caller's promises make the memory ours to write, `elements` checked
+        // against its capacity and the alignment against `T`'s.
+        unsafe {
+            let address: unsafe extern "system" fn(*mut JNIEnv, jobject) -> *mut c_void =
+                self.f(slot::GET_DIRECT_BUFFER_ADDRESS);
+            let capacity: unsafe extern "system" fn(*mut JNIEnv, jobject) -> jlong =
+                self.f(slot::GET_DIRECT_BUFFER_CAPACITY);
+            let p = address(self.raw, buffer.0);
+            let n = capacity(self.raw, buffer.0);
+            (!p.is_null()
+                && n >= 0
+                && (n as usize) >= elements * size_of::<T>()
+                && (p as usize).is_multiple_of(align_of::<T>()))
+            .then(|| std::slice::from_raw_parts_mut(p.cast::<T>(), elements))
+        }
+    }
+
     pub fn direct_buffer(&self, buffer: JObject) -> Option<&'a [u8]> {
         if buffer.is_null() {
             return None;

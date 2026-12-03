@@ -35,7 +35,6 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -105,7 +104,8 @@ internal class KompozMediaPlayer private constructor(
             upstream
         }
         val p = ExoPlayer.Builder(context)
-            .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+            // (the audio effects in the audio chain: KompozAudioEffects)
+            .setRenderersFactory(KompozRenderersFactory(context, KompozAudioEffects(session)).setEnableDecoderFallback(true))
             .setHandleAudioBecomingNoisy(manageFocus)
             .setWakeMode(if (manageFocus) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NONE)
             .setAudioAttributes(
@@ -716,5 +716,15 @@ internal class KompozMediaPlayer private constructor(
         @JvmStatic private external fun nativeMetadata(session: Long, fields: ByteArray, presentationMs: Long, durationMs: Long)
         @JvmStatic private external fun nativeError(session: Long, code: Int, message: ByteArray)
         @JvmStatic private external fun nativeFrame(session: Long, pixels: ByteBuffer, width: Int, height: Int, rowStride: Int)
+
+        /** The audio effects' format, samples and flushes, from ExoPlayer's playback thread ([KompozAudioEffects]). */
+        internal fun audioFormat(session: Long, channels: Int, rate: Int) = nativeAudioFormat(session, channels, rate)
+        internal fun processAudio(session: Long, samples: ByteBuffer, count: Int, float: Boolean) =
+            nativeAudio(session, samples, count, float)
+        internal fun flushAudio(session: Long) = nativeAudioFlush(session)
+
+        @JvmStatic private external fun nativeAudioFormat(session: Long, channels: Int, rate: Int)
+        @JvmStatic private external fun nativeAudio(session: Long, samples: ByteBuffer, count: Int, float: Boolean)
+        @JvmStatic private external fun nativeAudioFlush(session: Long)
     }
 }

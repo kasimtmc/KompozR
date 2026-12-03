@@ -4,6 +4,7 @@
 //! subtitle track's cues (3GPP timed text through AVPlayerItemLegibleOutput), an audio track chosen, the end, a native
 //! loop, the speed, a playlist going on gaplessly into its next item in the same AVQueuePlayer, errors (a missing
 //! file, a file that isn't media, a 404), headers on HTTP requests (a server of the test's own), thumbnails, release.
+//! The audio effects and their level, silences skipped (on a WAV made by the test).
 //! macOS always has AVFoundation: nothing is skipped there. One thread, in sequence.
 
 #[cfg(target_os = "macos")]
@@ -81,6 +82,20 @@ fn main() {
             ("a_turned_picture_shows_upright", Box::new(move || a_turned_picture_shows_upright(e()))),
             ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
             ("a_playlist_goes_on_gaplessly", Box::new(macos::a_playlist_goes_on_gaplessly)),
+            (
+                "audio_effects_change_the_sound_and_its_level",
+                Box::new({
+                    let dir = dir.clone();
+                    move || audio_effects_change_the_sound_and_its_level(e(), &dir)
+                }),
+            ),
+            (
+                "silences_are_skipped",
+                Box::new({
+                    let dir = dir.clone();
+                    move || silences_are_skipped(e(), &dir)
+                }),
+            ),
             ("errors_fall_in_their_kinds", Box::new(move || errors_fall_in_their_kinds(e(), &dir))),
             ("headers_go_with_http_requests", Box::new(move || headers_go_with_http_requests(e(), &x()))),
             ("a_thumbnail_is_the_frame_at_its_time", Box::new(move || a_thumbnail_is_the_frame_at_its_time(e(), &x()))),
