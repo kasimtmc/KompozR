@@ -48,8 +48,9 @@ struct AudioBufferList {
 
 type Tap = *mut OpaqueTap;
 
-/// `MTAudioProcessingTapCallbacks` (version 0).
-#[repr(C)]
+/// `MTAudioProcessingTapCallbacks` (version 0). MediaToolbox's headers pack their structs to 4 bytes
+/// (`#pragma pack(push, 4)`): the client's pointer follows the version at 4, not at 8.
+#[repr(C, packed(4))]
 struct Callbacks {
     version: i32,
     client_info: *mut c_void,
