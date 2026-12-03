@@ -96,8 +96,8 @@ async fn seek(p: &MediaPlaybackState, ms: i64) {
 }
 
 async fn steps(p: &MediaPlaybackState) -> Result<(), String> {
-    let clip1 = Res::get_uri("files/video/ornek-1.mkv");
-    let clip2 = Res::get_uri("files/video/ornek-2.mkv");
+    let clip1 = Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension));
+    let clip2 = Res::get_uri(format!("files/video/ornek-2.{}", crate::clip_extension));
     let ended = Rc::new(Cell::new(0));
     let changed = Rc::new(Cell::new(-1));
     let (e, c) = (ended.clone(), changed.clone());

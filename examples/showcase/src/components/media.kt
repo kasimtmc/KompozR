@@ -1,8 +1,9 @@
-// The video player (Nucleus's media-player over each platform's own engine: GStreamer on Linux, a <video> on the
-// web; on the others, until their engines come, the error saying so): a playlist of two bundled clips (made with
-// GStreamer's test sources), previous / play / next, repeat and shuffle, the seek slider and the times, the speed,
-// the audio and subtitle tracks a clip carries, an external WebVTT file drawn over the picture, fullscreen, a video
-// of the user's own.
+// The video player (Nucleus's media-player over each platform's own engine: GStreamer on Linux, Media3 on Android,
+// Media Foundation on Windows, AVFoundation on macOS, a <video> on the web): a playlist of two bundled clips (made
+// with GStreamer's test sources; VP8/Vorbis Matroska, and H.264/AAC MP4 copies made with ffmpeg for Windows and
+// macOS: `clipExtension`), previous / play / next, repeat and shuffle, the seek slider and the times, the speed, the
+// audio and subtitle tracks a clip carries, an external WebVTT file drawn over the picture, fullscreen, a video of
+// the user's own.
 
 // The transport: previous, play / pause, next, repeat (off → all → one), shuffle, fullscreen.
 @Kompozable
@@ -44,8 +45,8 @@ fun VideoPlayerSection() {
     val playerState = rememberVideoPlayerState()
     val playlist = remember {
         listOf(
-            MediaItem(Res.getUri("files/video/ornek-1.mkv"), title = "Renk çubukları"),
-            MediaItem(Res.getUri("files/video/ornek-2.mkv"), title = "Top"),
+            MediaItem(Res.getUri("files/video/ornek-1.$clipExtension"), title = "Renk çubukları"),
+            MediaItem(Res.getUri("files/video/ornek-2.$clipExtension"), title = "Top"),
         )
     }
     val webVtt = remember { SubtitleTrack(label = "English (WebVTT)", language = "en", src = Res.getUri("files/video/ornek-2.en.vtt")) }

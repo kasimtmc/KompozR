@@ -64,6 +64,9 @@ struct Prepared {
     /// Queued in the current session (it [queues](PlaybackSession::queues_next)) rather than a session of its own.
     queued: bool,
     info: Option<MediaInfo>,
+    /// The tracks it reported while it waited (an engine tells them once, as the media opens: Nucleus drops them
+    /// here, and its item came up with none until the engine told them again, which GStreamer's doesn't).
+    tracks: Option<Vec<MediaTrack>>,
 }
 
 type Callback0 = Option<Rc<dyn Fn()>>;
@@ -1081,6 +1084,7 @@ impl Inner {
                 listener: self.session_listener.get(),
                 queued: true,
                 info: None,
+                tracks: None,
             });
             return;
         }
@@ -1092,7 +1096,7 @@ impl Inner {
         match opened {
             Ok(session) => {
                 *self.prepared.borrow_mut() =
-                    Some(Prepared { index: next, session, listener: id, queued: false, info: None });
+                    Some(Prepared { index: next, session, listener: id, queued: false, info: None, tracks: None });
             }
             Err(panic) => LOG.w(|| format!("preparing item {next} panicked: {}", panic_message(&panic))),
         }
@@ -1126,6 +1130,9 @@ impl Inner {
                 *self.session.borrow_mut() = Some(p.session);
                 self.session_listener.set(p.listener);
                 self.start_ticker();
+                // (the previous item's tracks and cues aren't this one's)
+                self.tracks.set(p.tracks.unwrap_or_default());
+                self.cues.set(Vec::new());
                 match p.info {
                     Some(info) => {
                         self.metadata.clear();
@@ -1293,6 +1300,11 @@ impl Inner {
                 }
                 if self.is_current(listener, generation) {
                     self.fail(kind, message);
+                }
+            }
+            SessionEvent::Tracks(tracks) if self.is_prepared(listener, generation) => {
+                if let Some(p) = self.prepared.borrow_mut().as_mut() {
+                    p.tracks = Some(tracks);
                 }
             }
             _ if !self.is_current(listener, generation) => {}

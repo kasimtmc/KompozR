@@ -736,28 +736,31 @@ pub(crate) fn expand(options: Options) -> Result<Ts, String> {
                 #(#id_mods)*
             }
 
+            /// (The path is any string — Kotlin's `String`: a literal, a variable, a template's `format!` — as
+            /// CMP's take theirs.)
+            ///
             /// A file's bytes by its path in this directory (CMP's `Res.readBytes("files/key.bin")`); panics if
             /// there is none (Kotlin's MissingResourceException; `try_read_bytes` gives it as an error).
-            pub async fn read_bytes(path: &str) -> ::std::vec::Vec<u8> {
+            pub async fn read_bytes(path: impl ::std::convert::AsRef<str>) -> ::std::vec::Vec<u8> {
                 try_read_bytes(path).await.unwrap_or_else(|e| ::std::panic!("{e}"))
             }
 
             /// The same, a missing file an error.
-            pub async fn try_read_bytes(path: &str) -> ::std::result::Result<::std::vec::Vec<u8>, #r::MissingResourceException> {
+            pub async fn try_read_bytes(path: impl ::std::convert::AsRef<str>) -> ::std::result::Result<::std::vec::Vec<u8>, #r::MissingResourceException> {
                 register();
-                #r::read_resource_bytes(&::std::format!("{}{}", MD, path)).await
+                #r::read_resource_bytes(&::std::format!("{}{}", MD, path.as_ref())).await
             }
 
             /// A file's URI by its path in this directory (CMP's `Res.getUri("files/key.bin")`); panics if there is
             /// none (Kotlin's MissingResourceException; `try_get_uri` gives it as an error).
-            pub fn get_uri(path: &str) -> ::std::string::String {
+            pub fn get_uri(path: impl ::std::convert::AsRef<str>) -> ::std::string::String {
                 try_get_uri(path).unwrap_or_else(|e| ::std::panic!("{e}"))
             }
 
             /// The same, a missing file an error.
-            pub fn try_get_uri(path: &str) -> ::std::result::Result<::std::string::String, #r::MissingResourceException> {
+            pub fn try_get_uri(path: impl ::std::convert::AsRef<str>) -> ::std::result::Result<::std::string::String, #r::MissingResourceException> {
                 register();
-                #r::get_resource_uri(&::std::format!("{}{}", MD, path))
+                #r::get_resource_uri(&::std::format!("{}{}", MD, path.as_ref()))
             }
 
             #(#accessor_mods)*

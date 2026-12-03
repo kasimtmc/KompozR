@@ -835,6 +835,36 @@ fn the_next_item_is_prepared_ahead_and_swapped_in_without_loading() {
     });
 }
 
+/// The tracks a prepared item told while it waited are its own once it plays, and the previous item's go (an engine
+/// tells them once, as the media opens: GStreamer's doesn't tell them again when its session comes in).
+fn a_swapped_in_item_has_its_own_tracks() {
+    contract(|c| {
+        let p = &c.player;
+        playlist(p, items(), 0, PLAY);
+        c.run_current();
+        let a = c.last();
+        a.ready_default();
+        let two = vec![
+            MediaTrack { language: Some("en".into()), selected: true, ..MediaTrack::new("a:0", TrackType::AUDIO) },
+            MediaTrack { language: Some("fr".into()), ..MediaTrack::new("a:1", TrackType::AUDIO) },
+        ];
+        a.listener().on_tracks(two.clone());
+        c.run_current();
+        assert_eq!(p.tracks(), two);
+        c.near_end(&a, 10_000);
+        let b = c.last();
+        let one = vec![MediaTrack { selected: true, ..MediaTrack::new("a:0", TrackType::AUDIO) }];
+        b.listener().on_tracks(one.clone());
+        b.ready(4_000, 320, 240);
+        c.run_current();
+        assert_eq!(p.tracks(), two, "the prepared item's tracks wait for its turn");
+        a.listener().on_ended();
+        c.run_current();
+        assert_eq!(p.current_index(), 1);
+        assert_eq!(p.tracks(), one);
+    });
+}
+
 fn an_unprepared_next_item_opens_at_the_end() {
     traced(|c| {
         let p = &c.player;
@@ -1226,6 +1256,7 @@ fn main() {
             "the_next_item_is_prepared_ahead_and_swapped_in_without_loading",
             the_next_item_is_prepared_ahead_and_swapped_in_without_loading,
         ),
+        ("a_swapped_in_item_has_its_own_tracks", a_swapped_in_item_has_its_own_tracks),
         ("an_unprepared_next_item_opens_at_the_end", an_unprepared_next_item_opens_at_the_end),
         ("the_end_of_the_last_item_ends_the_playlist_once", the_end_of_the_last_item_ends_the_playlist_once),
         ("repeat_all_goes_back_to_the_first_item", repeat_all_goes_back_to_the_first_item),

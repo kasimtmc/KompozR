@@ -5,7 +5,7 @@
 //! KompozR brings with their Compose originals' APIs), the Material screen (material/) and the places screen
 //! (places/) — in Kotlin's syntax: `.kt` files read by `kompoz_file!`, a module each.
 //!
-//! Rust here: `onAndroid`, the program's title and window size, the window's and the phone's entries
+//! Rust here: `onAndroid`, `clipExtension` (the bundled clips' container on this platform), the program's title and window size, the window's and the phone's entries
 //! ([`ShowcaseWindow`], [`ShowcaseOnPhone`]), the media engine's check ([`media_check`]), and what Kotlin's syntax
 //! doesn't translate yet (each says why).
 
@@ -387,6 +387,12 @@ impl SharedVelocityTracker {
 
 /// Where the app runs, for what differs (a phone has no hardware keyboard, nor a mouse to right-click with).
 pub const on_android: bool = cfg!(target_os = "android");
+
+/// The bundled clips' container where the app runs (files/video/ornek-*.{mkv,mp4}): Windows' Media Foundation (without
+/// the Web Media Extensions) can't decode VP8/Vorbis and macOS's AVFoundation can't open Matroska, so they play the
+/// H.264/AAC MP4 copies; Linux's GStreamer (base and good plugins alone have no H.264), Android and the browsers play
+/// the VP8/Vorbis Matroska ones.
+pub const clip_extension: &str = if cfg!(any(windows, target_os = "macos")) { "mp4" } else { "mkv" };
 
 // The showcase on Android: this library built as the app's `libshowcase.so` (a cdylib, by cargo-ndk from the Gradle
 // project in android/: `cargo xtask android`), its activity showing what the desktop program's window does.
