@@ -316,7 +316,7 @@ fn kvo_context(of: &'static u8) -> *mut c_void {
     of as *const u8 as *mut c_void
 }
 
-fn media_log(what: impl FnOnce() -> String) {
+pub(super) fn media_log(what: impl FnOnce() -> String) {
     if std::env::var_os("KOMPOZ_MEDIA_TRACE").is_some_and(|v| v == "1") {
         crate::system::log(&format!("kompoz: media: {}", what()));
     }

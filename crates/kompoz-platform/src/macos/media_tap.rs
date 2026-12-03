@@ -11,7 +11,7 @@
 
 #![allow(unsafe_code)]
 
-use super::media_player::{AudioStreamBasicDescription, CMTime, CMTimeRange};
+use super::media_player::{AudioStreamBasicDescription, CMTime, CMTimeRange, media_log};
 use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor, SILENCE_THRESHOLD, SilenceSkipper};
 use objc2::encode::{Encoding, RefEncode};
 use objc2::rc::Retained;
@@ -101,6 +101,7 @@ unsafe extern "C" fn tap_init(_: Tap, client: *mut c_void, storage: *mut *mut c_
     // SAFETY: the context `audio_mix` leaked for this tap (one strong count, given to the tap here, dropped by
     // finalize).
     unsafe { *storage = client };
+    media_log(|| "audio tap made".into());
 }
 
 unsafe extern "C" fn tap_finalize(tap: Tap) {
@@ -117,6 +118,7 @@ unsafe extern "C" fn tap_prepare(tap: Tap, _: isize, format: *const AudioStreamB
         let mut state = context.state.lock().unwrap_or_else(|e| e.into_inner());
         let (channels, rate) =
             if float { (f.channels_per_frame as usize, f.sample_rate.round() as u32) } else { (0, 0) };
+        media_log(|| format!("audio tap prepared: {channels} channels at {rate} Hz (float: {float})"));
         state.0.set_format(channels, rate);
         state.0.reset();
         state.1 = channels;
@@ -207,13 +209,17 @@ pub(super) fn audio_mix(
         // SAFETY: a new tap (init runs within, taking the leaked strong count); a failure gives it back here. The
         // input parameters retain the tap (a CF object), our reference released after.
         unsafe {
-            if MTAudioProcessingTapCreate(std::ptr::null(), &callbacks, POST_EFFECTS, &mut tap) != 0 || tap.is_null() {
+            let status = MTAudioProcessingTapCreate(std::ptr::null(), &callbacks, POST_EFFECTS, &mut tap);
+            media_log(|| format!("audio tap: {status}"));
+            if status != 0 || tap.is_null() {
                 drop(Arc::from_raw(client as *const TapContext));
                 continue;
             }
             let params: Retained<AnyObject> =
                 msg_send![class!(AVMutableAudioMixInputParameters), audioMixInputParametersWithTrack: &**track];
+            media_log(|| "audio mix parameters made".into());
             let _: () = msg_send![&*params, setAudioTapProcessor: tap];
+            media_log(|| "audio tap set".into());
             CFRelease(tap as *const c_void);
             parameters.push(params);
         }
@@ -223,11 +229,9 @@ pub(super) fn audio_mix(
     }
     // SAFETY: an AVMutableAudioMix given its input parameters (an NSArray of them, copied).
     unsafe {
-        let array: Retained<AnyObject> = msg_send![
-            class!(NSArray),
-            arrayWithObjects: parameters.as_ptr() as *const *const AnyObject,
-            count: parameters.len()
-        ];
+        let objects: Vec<*const AnyObject> = parameters.iter().map(Retained::as_ptr).collect();
+        let array: Retained<AnyObject> =
+            msg_send![class!(NSArray), arrayWithObjects: objects.as_ptr(), count: objects.len()];
         let mix: Retained<AnyObject> = msg_send![class!(AVMutableAudioMix), audioMix];
         let _: () = msg_send![&*mix, setInputParameters: &*array];
         Some(mix)
