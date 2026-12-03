@@ -143,6 +143,13 @@ pub enum Record {
         what: String,
         fields: Vec<String>,
     },
+    /// The browser's media controls asked for something (web/media_session.rs reads it): the action
+    /// (`play`, `pause`, `stop`, `nexttrack`, `previoustrack`, `seekto`, `seekforward`, `seekbackward`), its seek time
+    /// or offset in seconds (0: none given).
+    MediaSession {
+        action: String,
+        value: f64,
+    },
     /// A file dialog answered (web/filekit.rs reads it): its id, the transfer of what was picked (0: nothing), why
     /// it failed (empty: it didn't).
     FilePick {
@@ -278,6 +285,7 @@ pub fn parse(line: &str) -> Option<Record> {
             what: f.get(2)?.to_string(),
             fields: f[3..].iter().map(|v| decoded(v)).collect(),
         },
+        "mediasession" => Record::MediaSession { action: f.get(1)?.to_string(), value: num(2).unwrap_or(0.0) },
         "webview" => Record::WebView {
             id: int(1)?.try_into().ok()?,
             what: f.get(2)?.to_string(),

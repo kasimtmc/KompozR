@@ -112,6 +112,7 @@ kompoz-material3/containers kompozable AssistChipSample - crates/kompoz-material
 * super AsyncImagePainter - Painter
 * kompozable AsyncImageWith rrrddddddddd crates/kompoz-coil/src/compose.rs
 * fn AudioMode dd crates/kompoz-media-engine/src/types.rs
+* fn AudioPlayer dd crates/kompoz-audio-player/src/lib.rs
 * super AutoCloseable - KtClassOf
 * super AutoSizeStepBased - TextAutoSize
 * kompozable AutoUpdatingSubtitleDisplay rrrddd crates/kompoz-media-player/src/subtitle.rs
@@ -583,6 +584,7 @@ kompoz-material3/date_picker kompozable DateRangePickerSample - crates/kompoz-ma
 * super DerivedSizeElement - ModifierNodeElement
 * super DerivedState - StateSource
 kompoz-platform/desktop_windows kompozable Desktop - crates/kompoz-platform/tests/desktop_windows.rs
+* super DesktopMediaSession - PlatformMediaSession
 * super DestinationBuilder - KtClassOf
 kompoz-material3-adaptive/samples kompozable DetailPaneContent rrrdddr crates/kompoz-material3-adaptive/tests/samples.rs
 * kompozable DetectClickFromInteractionSource rr crates/kompoz-material3/src/search_bar.rs
@@ -1421,6 +1423,10 @@ guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/
 * kompozable MediaCheck - examples/showcase/src/media_check/mod.rs
 * kompozable MediaCheck - examples/showcase/src/media_check/picture.rs
 * fn MediaItem rdddd crates/kompoz-media-engine/src/types.rs
+* fn MediaMetadata ddddd crates/kompoz-media-control/src/model.rs
+* fn MediaPlaybackState rd crates/kompoz-media-control/src/model.rs
+* fn MediaSessionBinding rd crates/kompoz-media-session/src/binding.rs
+* kompozable MediaSessionEffect r crates/kompoz-media-session/src/binding.rs
 * fn MediaTrack rrdddddd crates/kompoz-media-engine/src/types.rs
 * kompozable MediumExtendedFloatingActionButton rddddddr crates/kompoz-material3/src/floating_action_button.rs
 * kompozable MediumFlexibleTopAppBar rdddddddddd crates/kompoz-material3/src/app_bar.rs
@@ -2198,6 +2204,7 @@ kompoz-material3/tabs kompozable SelectedText r crates/kompoz-material3/tests/ta
 * super SemanticsModifierNode - KtClassOf
 * super SensitiveContentElement - ModifierNodeElement
 * super SensitiveContentNode - ModifierNode
+* fn SessionState rrrrrrrr crates/kompoz-media-session/src/session.rs
 * super Set - ArgOr
 * super Set - ImplArg
 * super Set - Required
@@ -3497,6 +3504,8 @@ kompoz-runtime/macros method padding_sides dddd crates/kompoz-runtime/tests/macr
 * method placeholder rddddd crates/kompoz-placeholder/src/lib.rs Modifier as PlaceholderModifiers
 * kompozable placeholder_opacity rr crates/kompoz-material3/src/internal/text_field_impl.rs
 * kompozable platform_window_bounds_calculator - crates/kompoz-material3/src/exposed_dropdown_menu_desktop.rs
+* method play_items rd crates/kompoz-audio-player/src/lib.rs AudioPlayer
+* method play_url rd crates/kompoz-audio-player/src/lib.rs AudioPlayer
 * kompozable plural_string_resource rr crates/kompoz-resources/src/strings.rs
 * kompozable plural_string_resource_formatted rrr crates/kompoz-resources/src/strings.rs
 * kompozable plural_string_resource_of_id rr crates/kompoz-resources/src/ids.rs
@@ -3528,6 +3537,7 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_app_bar_overflow_state - crates/kompoz-material3/src/app_bar_dsl.rs
 * kompozable remember_async_image_painter rdddddddd crates/kompoz-coil/src/compose.rs
 * kompozable remember_async_image_painter_with rrdddd crates/kompoz-coil/src/compose.rs
+* kompozable remember_audio_player_live_state dd crates/kompoz-audio-player/src/lib.rs
 * kompozable remember_back_stack_aware_lifecycle_nav_entry_decorator r crates/kompoz-navigation3/src/scene/state.rs
 * kompozable remember_basic_tooltip_state ddd crates/kompoz-foundation/src/basic_tooltip.rs
 * kompozable remember_basic_tooltip_state ddd crates/kompoz-material3/src/internal/basic_tooltip.rs

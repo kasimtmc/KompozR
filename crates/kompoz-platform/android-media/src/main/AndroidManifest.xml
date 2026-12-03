@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- KompozR's media engine (Media3's ExoPlayer): no components of its own; HTTP media needs the app's INTERNET
-     permission, as every network read does. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<!-- KompozR's media engine (Media3's ExoPlayer) and media session (the framework's MediaSession): HTTP media needs
+     the app's INTERNET permission, as every network read does. The playback service (the media notification, playback
+     going on in the background while a session plays) is declared here, merged into the app's manifest with the
+     foreground service permissions it needs (normal permissions: nothing is asked of the user). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <application>
+        <service
+            android:name="dev.kompozr.media.KompozPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+    </application>
+</manifest>

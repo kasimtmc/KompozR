@@ -209,11 +209,40 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   KompozR'ın bağımlılıkları arasında değil). Motoru yalnızca API 34 öykünücüsünde çalıştı (`cargo xtask android
   media-check`), bir telefonda değil.
 - Ses efektleri (`loudnessGainDb`, `equalizer`), uyarlanabilir akışların türleri (HLS ve DASH video izleri), zamanlı
-  üst veri (ID3, DASH olayları; Android ExoPlayer'ın okuduklarını bildirir), çevrimdışı indirmeler (`MediaDownloads`), sistemin ortam denetimleri ve
+  üst veri (ID3, DASH olayları; Android ExoPlayer'ın okuduklarını bildirir), çevrimdışı indirmeler (`MediaDownloads`) ve
   resim içinde resim henüz yok: ayarlar saklanır ve görmezden gelinir, izlerde tek bir video izi listelenir.
 - Linux'ta duraklatılmışken seçilen bir ses ya da altyazı izi oynatma sürünce değişir (GStreamer'ın `playbin3`'ü
   duraklatılmış bir akışı değiştiremez).
 - Tam ekran uygulamanın penceresini kaplar (üstünde bir iletişim kutusu), ekranı değil.
+
+## Ortam oturumu, ortam denetimleri ve ses oynatıcı
+
+- Sistemin ortam denetimleri (kompoz-media-session, kompoz-media-control) Nucleus'unkiler gibi uygulama başına
+  birdir: en son `MediaSessionBinding` (ya da `MediaSessionEffect`) kendi oynatıcısını gösterir, herhangi bir bağın
+  bırakılması uygulamanın denetimlerinin kaydını siler (aynı anda gösterilen iki oynatıcı sırayla görünür).
+- Linux: oturum veri yolunda bir MPRIS oynatıcısı (KompozR'ın kendi D-Bus istemcisi); testlerin kendi veri yolunda
+  ve vitrinin ortam denetiminde sanal bir kwin üstünde denendi, KDE'nin ve GNOME'un ortam uygulamacıklarının kendisine
+  bakılmadı. `DesktopEntry` değeri uygulamanın kimliğidir (KompozR paketlerinin kurduğu masaüstü dosyası), hızı
+  yalnızca 1'dir (ortam merkezinin ayarladığı `Rate` Nucleus'taki gibi kabul edilip görmezden gelinir).
+- Windows: KompozR'ın kendi gizli bir penceresinin System Media Transport Controls'ü; yalnızca sürekli
+  tümleştirmenin Windows çalıştırıcısında denendi (wine'da SMTC yok: orada denetimler kapalıdır). Ortam açılır
+  penceresi uygulamayı Başlat menüsü kısayolundan adlandırır (klasik bir kurucunun kısayoluna uygulamanın
+  AppUserModelID'si yazılır); ileri ve geri sarma 10 sn atlar; SMTC'de uygulamaya ait ses düzeyi yoktur.
+- macOS: Now Playing ve uzak komut merkezi; yalnızca sürekli tümleştirmenin macOS çalıştırıcısında denendi
+  (`tests/now_playing.rs`); uygulamanın adı ve simgesi paketininkidir (paket dışında çalışan bir program kendi
+  çalıştırılabilir dosyası olarak görünür); uygulamaya ait ses düzeyi yoktur.
+- Android: çerçevenin `MediaSession`'ı (Media3'ün oturum modülü kullanılmaz: Gradle önbelleğindeki, oynatıcınınkinden
+  başka bir Media3 sürümüdür) ile KompozR'ın kendi ortam bildirimi ve ön plan hizmeti (`:kompoz-media`'nın
+  bildirgesinden); Android Auto'nun gezinmesi (bir MediaBrowserService) yok. Hizmetin arka plandan başlatılmasını
+  Android reddedebilir (oturumun denetimleri bildirimsiz de çalışır). Yalnızca API 34 öykünücüsünde denendi
+  (`cargo xtask android media-check`).
+- Web: `navigator.mediaSession` (tarayıcının gösterdiği tarayıcıya ve işletim sistemine bağlıdır); `cargo xtask web
+  media-check` ile başsız Chrome ve Firefox'ta denetlendi.
+- iOS KompozR'ın platformlarından biri değil: Nucleus'un iOS oturumunun karşılığı yok.
+- Ses oynatıcı ve oturumlar, KompozR'ın her durumu gibi arayüz iş parçacığında yaşar (Nucleus'un `AudioPlayer`'ı
+  her iş parçacığından çağrılabilir).
+- `MediaControlService` olaylarını türleriyle (`MediaControlEvent`) iletir, Nucleus'un yerel köprülerinin JNI'dan
+  geçirdiği JSON olarak değil.
 
 ## Dosya pencereleri
 
@@ -243,5 +272,4 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## 0.1.0'dan sonrası için planlanan
 
-- Video oynatıcının ses efektleri ve Nucleus'un öteki ortam modülleri (HLS, DASH, Smooth Streaming, indirmeler, ortam
-  oturumları, ses oynatıcı).
+- Video oynatıcının ses efektleri ve Nucleus'un öteki ortam modülleri (HLS, DASH, Smooth Streaming, indirmeler).

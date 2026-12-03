@@ -3,7 +3,9 @@
 // with GStreamer's test sources; VP8/Vorbis Matroska, and H.264/AAC MP4 copies made with ffmpeg for Windows and
 // macOS: `clipExtension`), previous / play / next, repeat and shuffle, the seek slider and the times, the speed, the
 // audio and subtitle tracks a clip carries, an external WebVTT file drawn over the picture, fullscreen, a video of
-// the user's own.
+// the user's own. The player shows in the system's media controls (Nucleus's media-session: MPRIS on Linux, the media
+// flyout on Windows, Now Playing on macOS, the media notification on Android, the browser's media hub), whose
+// buttons drive it. Then Nucleus's AudioPlayer: a bundled tune (`audioExtension`), looped, its volume and rate.
 
 // The transport: previous, play / pause, next, repeat (off → all → one), shuffle, fullscreen.
 @Kompozable
@@ -54,6 +56,8 @@ fun VideoPlayerSection() {
         playerState.availableSubtitleTracks.add(webVtt)
         playerState.setPlaylist(playlist, initializeplayerState = InitialPlayerState.PAUSE)
     }
+    // (the system's media controls show this player while the section is composed)
+    MediaSessionEffect(playerState.playback)
     val openVideo = rememberFilePickerLauncher(type = FileKitType.Video) { file ->
         if (file != null) playerState.openFile(file)
     }
@@ -129,6 +133,45 @@ fun VideoPlayerSection() {
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
             )
+        }
+    }
+}
+
+// Nucleus's AudioPlayer: a bundled tune of three seconds (C, E, G and C again), played looped, paused, stopped; its
+// state, position and duration as the live state reads them; its volume and its rate.
+@Kompozable
+fun AudioPlayerSection() {
+    val live = rememberAudioPlayerLiveState()
+    val player = live.player
+    val tune = remember { Res.getUri("files/audio/ezgi.$audioExtension") }
+    Section("Ses oynatıcı (Nucleus audio-player)") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = {
+                when (live.state) {
+                    AudioPlayerState.PLAYING -> player.pause()
+                    AudioPlayerState.IDLE -> player.play(tune, loop = true)
+                    else -> player.play()
+                }
+            }) {
+                Icon(if (live.state == AudioPlayerState.PLAYING) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                     contentDescription = if (live.state == AudioPlayerState.PLAYING) "Duraklat" else "Çal")
+            }
+            IconButton(onClick = { player.stop() }) {
+                Icon(Icons.Filled.Stop, contentDescription = "Durdur")
+            }
+            Text("Ezgi · ${live.state} · ${live.position / 1000} / ${live.duration / 1000} sn",
+                 style = MaterialTheme.typography.bodyMedium)
+        }
+        Text("Ses: ${(live.volume * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+        Slider(value = live.volume, onValueChange = { player.setVolume(it) })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.5f, 1f, 2f).forEach { rate ->
+                FilterChip(selected = player.rate == rate, onClick = { player.setRate(rate) }, label = { Text("${rate}x") })
+            }
+        }
+        val error = player.error
+        if (error != null) {
+            Text("Çalınamadı: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

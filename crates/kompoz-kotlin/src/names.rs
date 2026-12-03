@@ -34,6 +34,10 @@ const ORIGINAL_ROOTS: &[(&str, &str)] = &[
     ("org.jetbrains.jewel", "kompoz_jewel"),
     ("io.github.vinceglb.filekit", "kompoz_filekit"),
     ("com.multiplatform.webview", "kompoz_webview"),
+    // (stage 17 V6b: Nucleus's media-session and audio-player packages, under media-player's; media-control's)
+    ("dev.nucleusframework.mediaplayer.session", "kompoz_media_session"),
+    ("dev.nucleusframework.mediaplayer.audio", "kompoz_audio_player"),
+    ("dev.nucleusframework.media.control", "kompoz_media_control"),
     // (stage 17: Nucleus's media-player and media-engine share one package; its player's names are the player's)
     ("dev.nucleusframework.mediaplayer", "kompoz_media_player"),
     ("coil3", "kompoz_coil"),

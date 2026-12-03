@@ -196,11 +196,39 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   dependencies yet). Its engine has run on the API 34 emulator only (`cargo xtask android media-check`), not on a
   phone.
 - The audio effects (`loudnessGainDb`, `equalizer`), the variants of adaptive streams (HLS and DASH video tracks),
-  timed metadata (ID3, DASH events; Android reports what ExoPlayer reads), offline downloads (`MediaDownloads`), the system's media controls and
+  timed metadata (ID3, DASH events; Android reports what ExoPlayer reads), offline downloads (`MediaDownloads`) and
   picture-in-picture aren't there yet: the settings are kept and ignored, the tracks list one video track.
 - On Linux, an audio or subtitle track chosen while paused switches when playback resumes (GStreamer's `playbin3`
   can't switch a paused stream).
 - Fullscreen fills the app's window (a dialog over it), not the screen.
+
+## Media session, media controls and the audio player
+
+- The system's media controls (kompoz-media-session, kompoz-media-control) are one per app, as Nucleus's: the latest
+  `MediaSessionBinding` (or `MediaSessionEffect`) shows its player, and releasing any binding unregisters the app's
+  controls (two players shown at once take turns).
+- Linux: an MPRIS player on the session bus (KompozR's own D-Bus client), checked on a bus of the tests' own and in
+  the showcase's media check on a virtual kwin; KDE's and GNOME's media applets themselves haven't been looked at.
+  Its `DesktopEntry` is the app's id (the desktop file KompozR's packages install), its rate 1 only (`Rate` set by the
+  media center is accepted and ignored, as Nucleus's).
+- Windows: System Media Transport Controls of a hidden window of KompozR's own, tested on CI's Windows runner only
+  (wine has no SMTC: there the controls are off). The media flyout names the app by its Start Menu shortcut (a
+  classic installer's is given the app's AppUserModelID); fast forward and rewind seek by 10 s; SMTC has no app's
+  volume.
+- macOS: Now Playing and the remote command center, tested on CI's macOS runner only (`tests/now_playing.rs`); the
+  app's name and icon are its bundle's (a program run outside a bundle shows as its executable); no app's volume.
+- Android: the framework's `MediaSession` (Media3's session module isn't used: the one in the Gradle cache is of another
+  Media3 version than the player's) with KompozR's own media notification and foreground service (from
+  `:kompoz-media`'s manifest); Android Auto's browsing (a MediaBrowserService) isn't there. Starting the service from
+  the background can be refused by Android (the session's controls still work, without the notification). Tested on
+  the API 34 emulator only (`cargo xtask android media-check`).
+- The web: `navigator.mediaSession` (what the browser shows depends on the browser and the OS), checked headless in
+  Chrome and Firefox by `cargo xtask web media-check`.
+- iOS isn't one of KompozR's platforms: Nucleus's iOS session has no counterpart.
+- The audio player and the sessions live on the UI thread, as every KompozR state (Nucleus's `AudioPlayer` may be
+  called from any thread).
+- `MediaControlService` delivers its events typed (`MediaControlEvent`), not as the JSON Nucleus's native bridges pass
+  across JNI.
 
 ## File dialogs
 
@@ -228,5 +256,4 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Planned after 0.1.0
 
-- The video player's audio effects and Nucleus's other media modules (HLS, DASH, Smooth Streaming, downloads,
-  media sessions, the audio player).
+- The video player's audio effects and Nucleus's other media modules (HLS, DASH, Smooth Streaming, downloads).

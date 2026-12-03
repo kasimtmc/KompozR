@@ -220,7 +220,13 @@ pub fn MediaCheck() {
     let layer = remember_graphics_layer();
     let (p, l) = (player.clone(), layer.clone());
     LaunchedEffect((), async move {
-        match steps(p, l).await {
+        let result = steps(p.clone(), l).await;
+        // (stage 17 V6b: then the browser's media session, on the same playback)
+        let result = match result {
+            Ok(()) => super::session::steps(p.playback()).await,
+            failed => failed,
+        };
+        match result {
             Ok(()) => say("passed"),
             Err(why) => say(&format!("FAILED: {why}")),
         }

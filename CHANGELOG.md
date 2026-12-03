@@ -54,6 +54,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Kotlin's syntax: `plyg.kompozr.media.engine`, `plyg.kompozr.media.player`; Nucleus's `dev.nucleusframework`
   imports name them. The showcase has a video section.
 
+### Media session, media controls, audio player
+
+- `kompoz-media-session`, Nucleus's media-session: `MediaSessionEffect(playback)` and `MediaSessionBinding` show a
+  `MediaPlaybackState` in the system's media controls (the item's title — else the media's, else the URI's name —,
+  artist and artwork, playing or not, the position in seconds, the duration, next and previous) and send their
+  commands back (`SessionCommand`: play, pause, toggle, stop, next, previous, seek to, seek by);
+  `PlatformMediaSession`, `platformMediaSession()`, `SessionState`.
+- `kompoz-media-control`, Nucleus's media-control: `MediaControlService` (`configure`, `setMetadata`,
+  `setPlaybackState`, `setVolume`, `attach`, `detach`, `isAvailable`), `MediaMetadata`, `MediaPlaybackState`,
+  `MediaPlaybackStatus`, `MediaControlEvent`; events delivered typed on the UI thread. The desktop's backends, each
+  KompozR's own: Linux's MPRIS player on the session bus (KompozR's D-Bus client; the position going on between
+  updates, `Seeked` for discontinuities and after the media center's seeks, track ids kept by a late duration or
+  cover, the bus name owned within 10 s or skipped; an invalid name doesn't block), Windows' System Media Transport
+  Controls (the `windows` crate's WinRT bindings, a hidden window of their own, the Start Menu shortcut given the
+  app's AppUserModelID, local covers opened as StorageFiles), macOS's Now Playing and remote command center (objc2
+  over the MediaPlayer framework, covers loaded off the main thread, the rate told so Control Center moves on).
+- Android's session: the framework's `MediaSession` through `:kompoz-media` with KompozR's media notification
+  (MediaStyle, its buttons through the session) and a `mediaPlayback` foreground service while playing, declared by
+  the module's manifest (nothing to add to an app). The web's: `navigator.mediaSession` (metadata, playback and
+  position state, the action handlers).
+- `kompoz-audio-player`, Nucleus's audio-player: `AudioPlayer` (`play(url, loop)`, `play(items, startIndex)`, `play`,
+  `pause`, `stop`, `seekTo`, `setVolume`, `setRate`, playlists, repeat, shuffle, tracks, `setOnErrorListener`, …),
+  `AudioPlayerState`, `rememberAudioPlayerLiveState`: the same engines as the video player's, asked for the sound
+  only.
+- Kotlin's syntax: `plyg.kompozr.media.session`, `plyg.kompozr.media.control`, `plyg.kompozr.audio.player`
+  (`dev.nucleusframework.mediaplayer.session`, `.audio` and `dev.nucleusframework.media.control` imports name them).
+  The showcase's video player shows in the system's media controls, and an audio player section plays a bundled tune.
+- Tests: Nucleus's media-control, MPRIS position and metadata tests; an MPRIS player on a test bus; SMTC (CI's
+  Windows), Now Playing (CI's macOS); the showcase's media check drives the session through MPRIS (Linux), the
+  system's media session service (Android) and `navigator.mediaSession`'s handlers (the web).
+
 ## [0.1.0] - 2026-12-02
 
 The first release: Jetpack Compose's toolkit in Rust, written either in Kotlin's syntax (`kompoz! { }`,

@@ -52,6 +52,8 @@ mod filekit;
 mod ime;
 mod keys;
 mod media_player;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub mod media_session;
 mod page;
 pub mod text;
 

@@ -758,6 +758,14 @@ jobs:
           KOMPOZ_MEDIA_FOUNDATION_REQUIRED: "1"
           KOMPOZ_MEDIA_TRACE: "1"
         run: cargo test -p kompoz-platform --test media_foundation_player
+      # (stage 17 V6b) The system's media controls: System Media Transport Controls of a hidden window of KompozR's,
+      # told metadata, the playing state and the volume, its buttons' handlers registered and removed (Nucleus's
+      # WindowsMediaControlNativeTest). Required here (wine has no SMTC).
+      - name: The system's media controls on SMTC
+        if: success() || failure()
+        env:
+          KOMPOZ_SMTC_REQUIRED: "1"
+        run: cargo test -p kompoz-platform --lib windows::media_control
       # (The WebView on WebView2, the runner's preinstalled Evergreen runtime found through EdgeUpdate's registry by our
       # own loader: HTML and its title, a script's result, the JS bridge both ways, the console, the history, cookies,
       # the interceptor rejecting and modifying navigations — its controller laid over the app's window.)
@@ -906,6 +914,11 @@ jobs:
         env:
           KOMPOZ_MEDIA_TRACE: "1"
         run: cargo test -p kompoz-platform --test avfoundation_player
+      # (stage 17 V6b) The system's media controls on macOS: Now Playing told a track and its state, read back from
+      # MPNowPlayingInfoCenter, the remote commands on while listening and off after stop.
+      - name: The system's media controls on Now Playing
+        if: success() || failure()
+        run: cargo test -p kompoz-platform --test now_playing
       # The macOS platform (AppKit) in real windows on the runner's display: the Counter by CI's script, the app's
       # windows, a transparent borderless one with a native menu bar, the Counter read and pressed through
       # NSAccessibility from inside the app (its elements, roles, values, a text field's selection); the windows'

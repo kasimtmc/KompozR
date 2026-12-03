@@ -41,6 +41,7 @@ mod display_link;
 pub mod exception;
 pub mod file_dialog;
 mod keyboard;
+pub mod media_control;
 pub mod media_player;
 mod notifications;
 mod services;
@@ -105,6 +106,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     webview::install();
     // (The media player's engine: AVFoundation's AVQueuePlayer.)
     media_player::install_media_engine();
+    // (stage 17 V6b: the system's media controls: Now Playing and the remote command center.)
+    media_control::install_media_control();
     // (The fields' Control-Command-Space: AppKit's character palette, as Compose Desktop's showCharacterPalette.)
     kompoz_ui::platform::set_character_palette(Some(character_palette));
     let root = content.core(MacWindow::new(&shared, app_id), config);

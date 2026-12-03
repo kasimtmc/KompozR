@@ -95,6 +95,10 @@ const API_CRATES: &[&str] = &[
     // (stage 17: Nucleus's media-engine and media-player: playback, the video player)
     "kompoz-media-engine",
     "kompoz-media-player",
+    // (stage 17 V6b: Nucleus's media-control, media-session and audio-player)
+    "kompoz-media-control",
+    "kompoz-media-session",
+    "kompoz-audio-player",
     "kompoz-test",
 ];
 

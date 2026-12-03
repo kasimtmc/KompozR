@@ -59,6 +59,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     super::webview::install();
     // (The media player's engine: a <video> element per session.)
     super::media_player::install();
+    // (The media session: navigator.mediaSession.)
+    super::media_session::install();
     // (FileKit's picked files and downloads: the page's.)
     super::filekit::install();
     let canvas = kompoz_web::page_object("kompoz.canvas");
@@ -345,6 +347,11 @@ impl Loop {
             Record::Media { handle, what, fields } => {
                 super::media_player::record(handle, &what, &fields);
                 // (what the player was told changes its state, wakes its coroutines: a frame looks)
+                self.need_frame = true;
+            }
+            Record::MediaSession { action, value } => {
+                super::media_session::record(&action, value);
+                // (the playback was told: its state changed, a frame looks)
                 self.need_frame = true;
             }
             Record::WebView { id, what, fields } => {

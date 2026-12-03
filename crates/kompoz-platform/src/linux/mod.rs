@@ -13,6 +13,7 @@ pub mod desktop;
 pub mod event_loop;
 pub mod file_chooser;
 pub mod media;
+pub mod media_control;
 pub mod media_player;
 pub mod portal;
 pub mod status_notifier;
