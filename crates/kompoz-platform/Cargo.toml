@@ -26,6 +26,9 @@ platform = [
     "dep:kompoz-web",
     "dep:kompoz-webview",
     "dep:kompoz-media-engine",
+    "dep:kompoz-media-hls",
+    "dep:kompoz-media-dash",
+    "dep:kompoz-media-smoothstreaming",
     "dep:kompoz-media-control",
     "dep:kompoz-media-session",
     "dep:kompoz-filekit",
@@ -61,6 +64,11 @@ kompoz-ui = { path = "../kompoz-ui", optional = true }
 kompoz-webview = { path = "../kompoz-webview", optional = true }
 # (stage 17) The media player's engines (GStreamer on Linux; the others' come next), set as the platform starts.
 kompoz-media-engine = { path = "../kompoz-media-engine", optional = true }
+# (stage 17 V6a) HLS, MPEG-DASH and Smooth Streaming (Nucleus's media-hls, -dash, -smoothstreaming): registered as the
+# platform starts — the web's player, Linux's variants, macOS's bridge and the downloads read them.
+kompoz-media-hls = { path = "../kompoz-media-hls", optional = true }
+kompoz-media-dash = { path = "../kompoz-media-dash", optional = true }
+kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming", optional = true }
 # (stage 17 V6b) The system's media controls (MPRIS, System Media Transport Controls, Now Playing: kompoz-media-control's
 # backends) and the media sessions of Android (the framework's MediaSession) and the web (navigator.mediaSession), set
 # as the platform starts.

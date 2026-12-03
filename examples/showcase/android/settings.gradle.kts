@@ -26,3 +26,11 @@ project(":kompoz").projectDir = file("../../../crates/kompoz-platform/android")
 // can leave it out (opening a media then says so).
 include(":kompoz-media")
 project(":kompoz-media").projectDir = file("../../../crates/kompoz-platform/android-media")
+// HLS, MPEG-DASH and Smooth Streaming (Media3's modules for them: kompoz-media-hls, -dash, -smoothstreaming's Android
+// halves), each its own so that an app plays only the formats it includes.
+include(":kompoz-media-hls")
+project(":kompoz-media-hls").projectDir = file("../../../crates/kompoz-platform/android-media-hls")
+include(":kompoz-media-dash")
+project(":kompoz-media-dash").projectDir = file("../../../crates/kompoz-platform/android-media-dash")
+include(":kompoz-media-smoothstreaming")
+project(":kompoz-media-smoothstreaming").projectDir = file("../../../crates/kompoz-platform/android-media-smoothstreaming")

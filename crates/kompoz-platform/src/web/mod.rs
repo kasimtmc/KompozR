@@ -51,9 +51,11 @@ pub mod files;
 mod filekit;
 mod ime;
 mod keys;
+mod media_downloads;
 mod media_player;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub mod media_session;
+mod media_stream;
 mod page;
 pub mod text;
 

@@ -30,6 +30,13 @@ const OPT_FOLLOWLOCATION: c_int = OPT_LONG + 52;
 const OPT_XFERINFODATA: c_int = OPT_POINTER + 57;
 const OPT_NOSIGNAL: c_int = OPT_LONG + 99;
 const OPT_XFERINFOFUNCTION: c_int = OPT_FUNCTION + 219;
+const OPT_RANGE: c_int = OPT_POINTER + 7;
+const OPT_HTTPHEADER: c_int = OPT_POINTER + 23;
+const OPT_HEADERDATA: c_int = OPT_POINTER + 29;
+const OPT_HEADERFUNCTION: c_int = OPT_FUNCTION + 79;
+const OPT_CONNECTTIMEOUT: c_int = OPT_LONG + 78;
+/// `CURLINFO_EFFECTIVE_URL` (`CURLINFO_STRING + 1`).
+const INFO_EFFECTIVE_URL: c_int = 0x0010_0000 + 1;
 /// `CURLINFO_RESPONSE_CODE` (`CURLINFO_LONG + 2`).
 const INFO_RESPONSE_CODE: c_int = 0x0020_0000 + 2;
 
@@ -47,6 +54,8 @@ struct Functions {
     easy_getinfo: unsafe extern "C" fn(Ptr, c_int, ...) -> c_int,
     easy_cleanup: unsafe extern "C" fn(Ptr),
     easy_strerror: unsafe extern "C" fn(c_int) -> *const c_char,
+    slist_append: unsafe extern "C" fn(Ptr, *const c_char) -> Ptr,
+    slist_free_all: unsafe extern "C" fn(Ptr),
 }
 
 /// The library, loaded and initialized, and its functions. Kept for the process's life (as linking it would be):
@@ -82,6 +91,8 @@ impl Lib {
                 easy_getinfo: function(l, c"curl_easy_getinfo")?,
                 easy_cleanup: function(l, c"curl_easy_cleanup")?,
                 easy_strerror: function(l, c"curl_easy_strerror")?,
+                slist_append: function(l, c"curl_slist_append")?,
+                slist_free_all: function(l, c"curl_slist_free_all")?,
             }
         };
         // Once for the process, before any transfer (C++'s std::call_once): the OnceLock this runs in makes it once.
@@ -217,4 +228,132 @@ pub(super) fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String
     #[allow(clippy::useless_conversion)]
     let status = i64::from(status);
     Ok(Response { status, body: sink.body })
+}
+
+/// What a request came to: the last response's status, its headers (names lowercase) and body, and the URL it
+/// answered for (redirects followed).
+pub struct FullResponse {
+    pub status: i64,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+    pub url: String,
+}
+
+/// `CURLOPT_HEADERFUNCTION`: each response header line, kept (a status line starts them over: a redirect's).
+extern "C" fn header(data: *const c_char, size: usize, count: usize, lines: Ptr) -> usize {
+    let n = size.saturating_mul(count);
+    if n == 0 || data.is_null() {
+        return n;
+    }
+    // SAFETY: `lines` is the `Vec` given as CURLOPT_HEADERDATA, alive and only used here while curl_easy_perform runs
+    // on this thread.
+    let lines = unsafe { &mut *lines.cast::<Vec<(String, String)>>() };
+    // SAFETY: libcurl hands `size * count` readable bytes at `data` for the call.
+    let line = String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(data.cast::<u8>(), n) }).into_owned();
+    if line.starts_with("HTTP/") {
+        lines.clear();
+    } else if let Some((k, v)) = line.split_once(':') {
+        lines.push((k.trim().to_ascii_lowercase(), v.trim().to_string()));
+    }
+    n
+}
+
+/// A curl string list (request headers), freed when dropped.
+struct HeaderList<'a> {
+    lib: &'a Lib,
+    raw: Ptr,
+}
+
+impl Drop for HeaderList<'_> {
+    fn drop(&mut self) {
+        if !self.raw.is_null() {
+            // SAFETY: the list curl_slist_append made, freed once (after the handle using it is cleaned up).
+            unsafe { (self.lib.f.slist_free_all)(self.raw) };
+        }
+    }
+}
+
+/// A GET of `url` with `headers` (`Name: value` each), `range` (`a-b`, or `a-`) of it when given: redirects followed,
+/// 15 seconds to connect, `timeout` seconds in all, no signals, given up when `cancelled` says so.
+pub(super) fn request(
+    url: &str,
+    headers: &[(String, String)],
+    range: Option<&str>,
+    timeout: c_long,
+    cancelled: fn() -> bool,
+) -> Result<FullResponse, String> {
+    let lib = lib()?;
+    let url_c = CString::new(url).map_err(|_| "a NUL in the URL".to_string())?;
+    let mut names = HeaderList { lib, raw: std::ptr::null_mut() };
+    for (name, value) in headers {
+        let line = CString::new(format!("{name}: {value}")).map_err(|_| "a NUL in a header".to_string())?;
+        // SAFETY: curl_slist_append copies the string; the list (null at first) is the one it returned before.
+        let next = unsafe { (lib.f.slist_append)(names.raw, line.as_ptr()) };
+        if next.is_null() {
+            return Err("curl_slist_append failed".into());
+        }
+        names.raw = next;
+    }
+    // SAFETY: a plain call; libcurl is initialized (lib()).
+    let raw = unsafe { (lib.f.easy_init)() };
+    if raw.is_null() {
+        return Err("curl_easy_init failed".into());
+    }
+    let easy = Easy { lib, raw };
+    let range_c = range.map(CString::new).transpose().map_err(|_| "a NUL in the range".to_string())?;
+    let mut sink = Sink { body: Vec::new(), cancelled };
+    let sink_ptr: Ptr = (&raw mut sink).cast();
+    let mut lines: Vec<(String, String)> = Vec::new();
+    let lines_ptr: Ptr = (&raw mut lines).cast();
+    // SAFETY: the handle is valid; string options take C strings, which libcurl copies (and they outlive the
+    // transfer anyway); CURLOPT_HTTPHEADER takes the list, alive until the handle is cleaned up (`names` is dropped
+    // after `easy`, which is declared after it).
+    unsafe {
+        easy.check((lib.f.easy_setopt)(raw, OPT_URL, url_c.as_ptr()))?;
+        if !names.raw.is_null() {
+            easy.check((lib.f.easy_setopt)(raw, OPT_HTTPHEADER, names.raw))?;
+        }
+        if let Some(r) = &range_c {
+            easy.check((lib.f.easy_setopt)(raw, OPT_RANGE, r.as_ptr()))?;
+        }
+    }
+    easy.long(OPT_FOLLOWLOCATION, 1)?;
+    easy.long(OPT_TIMEOUT, timeout)?;
+    easy.long(OPT_CONNECTTIMEOUT, 15)?;
+    easy.long(OPT_NOSIGNAL, 1)?;
+    // SAFETY: the callbacks are curl's types (write, header, xferinfo), each handed a pointer to what it fills, all
+    // alive until the transfer is over and touched by nothing else while it runs.
+    unsafe {
+        easy.check((lib.f.easy_setopt)(raw, OPT_WRITEFUNCTION, write as WriteFn))?;
+        easy.check((lib.f.easy_setopt)(raw, OPT_WRITEDATA, sink_ptr))?;
+        easy.check((lib.f.easy_setopt)(raw, OPT_HEADERFUNCTION, header as WriteFn))?;
+        easy.check((lib.f.easy_setopt)(raw, OPT_HEADERDATA, lines_ptr))?;
+    }
+    easy.long(OPT_NOPROGRESS, 0)?;
+    // SAFETY: as above.
+    unsafe {
+        easy.check((lib.f.easy_setopt)(raw, OPT_XFERINFOFUNCTION, progress as XferInfoFn))?;
+        easy.check((lib.f.easy_setopt)(raw, OPT_XFERINFODATA, sink_ptr))?;
+    }
+    // SAFETY: the handle is set up; the callbacks' data are alive and untouched here until it returns.
+    easy.check(unsafe { (lib.f.easy_perform)(raw) })?;
+    let mut status: c_long = 0;
+    // SAFETY: CURLINFO_RESPONSE_CODE writes a `long` through the pointer, which points at `status`.
+    easy.check(unsafe { (lib.f.easy_getinfo)(raw, INFO_RESPONSE_CODE, &raw mut status) })?;
+    let mut effective: *const c_char = std::ptr::null();
+    // SAFETY: CURLINFO_EFFECTIVE_URL writes a `char *` owned by the handle, valid until it's cleaned up (read here,
+    // before `easy` drops).
+    let final_url = match unsafe { (lib.f.easy_getinfo)(raw, INFO_EFFECTIVE_URL, &raw mut effective) } {
+        OK if !effective.is_null() => {
+            // SAFETY: not null: a NUL-terminated string of the handle's.
+            unsafe { CStr::from_ptr(effective) }.to_string_lossy().into_owned()
+        }
+        _ => url.to_string(),
+    };
+    drop(easy);
+    drop(names);
+    // (`long` is 32 bits on 32-bit targets: the conversion is a no-op only on 64-bit ones.)
+    #[allow(clippy::useless_conversion)]
+    let status = i64::from(status);
+    Ok(FullResponse { status, headers: lines, body: sink.body, url: final_url })
 }

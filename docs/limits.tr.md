@@ -196,17 +196,16 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   akış olarak gelmez; tarayıcının kendi başlıkları (Cookie, Referer, User-Agent, Range) ayarlanamaz. Ses ve video
   izleri yalnızca tarayıcının gösterdiği yerde listelenir (Safari; Chrome ve Firefox'ta bir bayrağın ardında):
   ötekilerde yalnızca metin izleri. Anahtar kareye arama (`SeekMode.CLOSEST_SYNC`) tarayıcının `fastSeek`'i olan
-  yerde (Firefox, Safari); Chrome tam arar. HLS ve DASH yalnızca tarayıcının kendisinin oynattığı yerde oynar
-  (Safari). FileKit'in seçtiği ya da bırakılan bir dosya baytlarının blob kopyasından oynatılır (ikisi de bellekte).
+  yerde (Firefox, Safari); Chrome tam arar. HLS, DASH ve Smooth Streaming: "Uyarlanabilir akışlar ve
+  çevrimdışı indirmeler"e bakın. FileKit'in seçtiği ya da bırakılan bir dosya baytlarının blob kopyasından oynatılır (ikisi de bellekte).
   `Res.getUri` orada paketlenmiş bir dosyanın `blob:` URL'sini verir.
 - Kendiliğinden oynatma: bir tarayıcı kullanıcının ilk hareketinden önce sesli oynatmayı başlatmayı reddedebilir;
   oynatıcı o zaman kendini duraklatılmış bildirir (`isPlaying` false), sistem duraklattığında olduğu gibi.
 - Linux'ta kareler çizilmeden önce RGBA'ya çevrilir ve işlemcide bir kez kopyalanır (çözücünün DMA-BUF'ları henüz
   doğrudan GPU'ya alınmıyor): 4K bir video gerektiğinden pahalıdır. Android'de de öyle: GLES ile bir RGBA resme
   çizilir, sonra kopyalanıp yüklenir (çözücünün donanım tamponları henüz Vulkan'a doğrudan alınmıyor).
-- Android aşamalı ortamları oynatır (MP4, WebM ve Matroska, Ogg, MP3, FLAC, WAV, … aygıtın çözücülerinin
-  oynattığı gibi): HLS, DASH ve Smooth Streaming ortam modülleriyle gelir (Media3'ün onlar için olanları henüz
-  KompozR'ın bağımlılıkları arasında değil). Motoru yalnızca API 34 öykünücüsünde çalıştı (`cargo xtask android
+- Android aygıtın çözücülerinin oynattığını oynatır (MP4, WebM ve Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH ve
+  Smooth Streaming Gradle modülleriyle). Motoru yalnızca API 34 öykünücüsünde çalıştı (`cargo xtask android
   media-check`), bir telefonda değil.
 - Ses efektleri (`loudnessGainDb`, `equalizer`, `outputLevelDb`) her yerel motorda KompozR'ın kendi işlemesidir
   (Nucleus'unki: Q 1.41'lik tepe süzgeçleri, bir kazanç, onlardan sonraki RMS düzeyi) ve her motorun çözülmüş sesi
@@ -233,12 +232,40 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Windows: CI'ın makinesinde ses aygıtı yoktur ve yalnızca sesten oluşan bir ortam orada çalınamaz (motor "ses
   aygıtı yok" der): oynatmada efektler ve sessizlikler Windows'ta çalışmadı; efektin kendisi (motora verilen
   dönüştürücü) Media Foundation'ın sürdüğü gibi sınanır, wine altında da.
-- Uyarlanabilir akışların türleri (HLS ve DASH video izleri), zamanlı üst veri (ID3, DASH olayları; Android
-  ExoPlayer'ın okuduklarını bildirir), çevrimdışı indirmeler (`MediaDownloads`) ve
-  resim içinde resim henüz yok: ayarlar saklanır ve görmezden gelinir, izlerde tek bir video izi listelenir.
+- Resim içinde resim henüz yok.
 - Linux'ta duraklatılmışken seçilen bir ses ya da altyazı izi oynatma sürünce değişir (GStreamer'ın `playbin3`'ü
   duraklatılmış bir akışı değiştiremez).
 - Tam ekran uygulamanın penceresini kaplar (üstünde bir iletişim kutusu), ekranı değil.
+
+## Uyarlanabilir akışlar ve çevrimdışı indirmeler
+
+- HLS, MPEG-DASH ve Smooth Streaming (Nucleus'un media-hls, -dash, -smoothstreaming'i: `kompoz-media-hls`, `-dash`,
+  `-smoothstreaming`) her platformda oynar: Linux'ta GStreamer'ın ayırıcılarıyla (hlsdemux2, dashdemux2, mssdemux2:
+  gst-plugins-good ve -bad'de; H.264 akışlar gst-libav ister), Windows'ta Media Foundation'ın ortam motoruyla,
+  Android'de Media3'ün modülleriyle (`:kompoz-media-hls`, `:kompoz-media-dash` ve `:kompoz-media-smoothstreaming`
+  Gradle modülleri: birini içermeyen bir uygulama projesi o biçimi oynatamaz ve bunu söyler), macOS'ta HLS
+  AVFoundation'la, DASH ve Smooth Streaming KompozR'ın köprüsüyle (loopback'te HLS olarak sunulur), web'de KompozR'ın
+  Media Source Extensions üstündeki kendi oynatıcısıyla (olmadığı yerde öge oynatabildiğini kendisi oynatır:
+  Safari'nin HLS'i).
+- Türler her yerde video izleridir; biri seçilince uyarlama onunla sınırlanır. Linux ayırıcının bit hızı aralığını
+  ona sabitler (bir HLS türü varsa `AVERAGE-BANDWIDTH`'iyle: hlsdemux2 onu karşılaştırır); Windows kaynağı, bildirimi
+  (loopback vekiliyle) yalnızca o türle sunularak yeniden açar ve oynadığı yere döner — geçişte kısa bir duraklama;
+  Android ve web hemen geçer (konumun ötesinde başka türden tamponlanmış olan atılır); macOS AVPlayer'ın en yüksek bit
+  hızını sınırlar.
+- Bir akışın altyazıları: WebVTT (HLS'in sunumları, DASH'in dosyaları) Linux'ta, Android'de, macOS'ta ve web'de
+  görünür; Windows'un motoru HLS'in altyazı sunumlarını listelemez. TTML (DASH'in ve Smooth Streaming'in `stpp`'si)
+  yalnızca Android'de görünür.
+- Zamanlı üst veri: bir DASH bildiriminin olayları her yerde; bant içi olaylar ve zamanlı ID3 (`emsg`, bir taşıma
+  akışının ID3'ü) Android'de ve web'de.
+- Web'in oynatıcısı: taşıma akışları parçalı MP4'e yeniden paketlenir (H.264, AAC, MP3; H.265 değil, o zaman bir
+  çözücü hatasıyla düşer); `AES-128` bölütlerinin şifresi çözülür, `SAMPLE-AES` ve hiçbir DRM (PlayReady, Widevine,
+  FairPlay, DASH'in şifreli uyarlama kümeleri) KompozR'ın kendi koduyla hiçbir yerde oynatılmaz. Ölçtüğü veri hızına
+  uyar (kayan bir ortalamanın %80'i), 30 sn ilerisini tutar ve canlı bir bildirimi onun dediği sıklıkta yeniden okur.
+- İndirmeler (`MediaDownloads`): canlı bir akış saklanamaz. Masaüstü: uygulamanın veri dizininde (yerine
+  `KOMPOZ_MEDIA_DOWNLOADS_DIR`), bir dosya 4 MiB'lık aralıklarla, bir akış kaynak kaynak, her türü ve sunumuyla
+  (neyin saklanacağı seçilmez) alınır; saklanmış bir akış motora loopback'te sunulur. Web: Cache Storage, bir seferde
+  bir kaynak (duraklatılan bir dosya baştan başlar), tarayıcının kotası içinde. Android: Media3'ün
+  `DownloadManager`'ı; önbelleği URL'ye göredir: bölütlerinin URL'leri ortak iki indirme onları paylaşır.
 
 ## Ortam oturumu, ortam denetimleri ve ses oynatıcı
 
@@ -319,7 +346,3 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   Linux ve web paketleri yerelde de denetlendi.
 - `scripts/install.ps1` gözden geçirildi ama çalıştırılmadı (geliştirme makinesinde PowerShell yok).
 - İmzalama ve yayımlama için "Dağıtım ve imzalama" bölümüne bakın.
-
-## 0.1.0'dan sonrası için planlanan
-
-- Nucleus'un öteki ortam modülleri (HLS, DASH, Smooth Streaming, indirmeler).

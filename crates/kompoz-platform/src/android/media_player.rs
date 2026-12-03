@@ -10,7 +10,9 @@
 //! (KompozVideoFrames), each image's RGBA rows copied here into the output (as the WebView's frames are). The
 //! decisions and the wire format are `media3`'s (plain Rust, tested on every host).
 //!
-//! Without `:kompoz-media` in the app (its Gradle project doesn't include it) opening a media fails, saying so.
+//! Without `:kompoz-media` in the app (its Gradle project doesn't include it) opening a media fails, saying so; without
+//! a format's module (`:kompoz-media-hls`, `-dash`, `-smoothstreaming`) opening a media of that format fails, naming
+//! it. A media downloaded whole (media_downloads) is read from its stored copy, network or not.
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
 
@@ -89,6 +91,8 @@ fn sessions<R>(f: impl FnOnce(&mut HashMap<jlong, Shared>) -> R) -> R {
 /// KompozMediaPlayer found and its natives registered (JNI_OnLoad, on the UI thread, where the app's classes are),
 /// the engine maker set; without it (an app whose Gradle project leaves `:kompoz-media` out) an engine saying so.
 pub(super) fn load(env: &Env<'_>) {
+    // (HLS, DASH and Smooth Streaming known to the common code, as on every platform; Media3's own modules play them)
+    crate::media_streams::register_streaming_formats();
     let found = (|| {
         let class = env.find_class(c"dev/kompozr/media/KompozMediaPlayer")?;
         let m = |name: &CStr, signature: &CStr| env.method(&class, name, signature);
@@ -131,6 +135,8 @@ pub(super) fn load(env: &Env<'_>) {
         return;
     };
     let _ = JAVA.set(java);
+    // (the offline downloads: Media3's DownloadManager, KompozMediaDownloads of the same module)
+    super::media_downloads::load(env);
     set_playback_engine_factory(Some(Rc::new(|config: &EngineConfig| {
         Rc::new(AndroidEngine { config: *config }) as Rc<dyn PlaybackEngine>
     })));

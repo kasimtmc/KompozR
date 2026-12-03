@@ -382,6 +382,17 @@ fn main() {
             return skip("gst-launch-1.0 couldn't make the fixtures (gst-plugins-base and -good: vp8enc, vorbisenc)");
         };
         let dir = clip.parent().unwrap().to_path_buf();
+        // (stage 17 V6a) The formats, and libcurl for the manifests read again and the downloads.
+        kompoz_platform::media_streams::register_streaming_formats();
+        kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(kompoz_platform::media_streams::CurlHttp)));
+        let stream_expect = || common::streams::StreamExpect {
+            engine: "GStreamer",
+            manifests: vec!["hls-master.m3u8", "hls-ts.m3u8", "dash.mpd", "dash-sidx.mpd", "smooth.ism/Manifest"],
+            variants: true,
+            dash_events: true,
+            text: true,
+        };
+        use common::streams;
         // (the sound into a fake sink that keeps time, as a device would)
         let fake_sound = || {
             std::rc::Rc::new(kompoz_platform::linux::media_player::GstEngine::new(false, Some("fakeaudiosink")))
@@ -432,6 +443,38 @@ fn main() {
                 }),
             ),
             ("silences_are_skipped", Box::new(move || common::silences_are_skipped(fake_sound(), &dir))),
+            // (stage 17 V6a) Adaptive streams (the fixtures of tests/media/streams/, served by the test): GStreamer's
+            // demuxers play them; the variants, events and live window are KompozR's; the downloads stored and played
+            // offline.
+            ("adaptive_streams_play", Box::new(move || streams::adaptive_streams_play(fake_sound(), &stream_expect()))),
+            (
+                "hls_variants_are_video_tracks",
+                Box::new(move || streams::variants_are_video_tracks(fake_sound(), &stream_expect(), "hls-master.m3u8")),
+            ),
+            (
+                "dash_variants_are_video_tracks",
+                Box::new(move || streams::variants_are_video_tracks(fake_sound(), &stream_expect(), "dash.mpd")),
+            ),
+            (
+                "hls_subtitles_show",
+                Box::new(move || streams::stream_subtitles_show(fake_sound(), &stream_expect(), "hls-master.m3u8")),
+            ),
+            ("dash_events_arrive", Box::new(move || streams::dash_events_arrive(fake_sound(), &stream_expect()))),
+            (
+                "a_live_stream_has_a_window",
+                Box::new(move || streams::a_live_stream_has_a_window(fake_sound(), &stream_expect())),
+            ),
+            (
+                "downloads_store_and_play_offline",
+                Box::new(move || {
+                    streams::downloads_store_and_play_offline(
+                        fake_sound(),
+                        &|root| std::sync::Arc::new(kompoz_media_engine::offline::FileDownloads::new(root)),
+                        &["hls-master.m3u8", "dash.mpd", "smooth.ism/Manifest"],
+                        "dash-sidx.mp4",
+                    )
+                }),
+            ),
         ];
         let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
         let mut failed = 0;

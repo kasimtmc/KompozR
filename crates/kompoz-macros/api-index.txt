@@ -482,6 +482,7 @@ kompoz-material3/top_app_bars kompozable CustomTwoRowsTopAppBar - crates/kompoz-
 * super CustomWindowInsets - KtClassOf
 * kompozable CustomizedLookaheadAnimationVisualDebugging rr crates/kompoz-animation/src/lookahead_debug.rs
 * kompozable CutoutTextFieldLayout rrrrrrrrrrrrrrrrrr crates/kompoz-material3/src/internal/text_field_impl.rs
+* super DashFormat - StreamingFormat
 * method Dashed dd crates/kompoz-kotstep/src/lib.rs LineType
 * fn DataColumn ddddr crates/kompoz-datatable/src/lib.rs
 * kompozable DataSnackbar rdddddddd crates/kompoz-material3/src/snackbar.rs
@@ -824,6 +825,7 @@ kompoz-material3/top_app_bars kompozable FavoriteButton - crates/kompoz-material
 * super FieldEditorState - TextEditorState
 * super FieldTextManager - TextManager
 * super FieldTextToolbarHandler - TextToolbarHandler
+* super FileDownloads - DownloadsBackend
 * kompozable FileKitApp - examples/filekit/src/lib.rs
 * fn FileKitDialogSettings dd crates/kompoz-filekit/src/mode.rs
 * super FileKitModeMultiple - PickerMode
@@ -995,6 +997,7 @@ guide-examples/text_input kompozable Headline rr docs/guide/examples/rs/text_inp
 * super HeightInLinesNode - ModifierNode
 * super HeightInLinesNode - ObserverModifierNode
 kompoz-runtime/macros kompozable Held r crates/kompoz-runtime/tests/macros.rs
+* super HlsFormat - StreamingFormat
 * super HorizontalAlignElement - ModifierNodeElement
 * super HorizontalAlignNode - ModifierNode
 * super HorizontalAlignNode - ParentDataModifierNode
@@ -1423,6 +1426,7 @@ guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/
 * kompozable MediaCheck - examples/showcase/src/media_check/engine.rs
 * kompozable MediaCheck - examples/showcase/src/media_check/mod.rs
 * kompozable MediaCheck - examples/showcase/src/media_check/picture.rs
+* fn MediaDownload rrddd crates/kompoz-media-engine/src/downloads.rs
 * fn MediaItem rdddd crates/kompoz-media-engine/src/types.rs
 * fn MediaLibraryBinding rrd crates/kompoz-media-session/src/library.rs
 * kompozable MediaLibraryEffect rr crates/kompoz-media-session/src/library.rs
@@ -2326,6 +2330,7 @@ kompoz-material3/slider kompozable SlotSlider rrddddddddd crates/kompoz-material
 kompoz-runtime/macros kompozable Slotted rdd crates/kompoz-runtime/tests/macros.rs
 * kompozable SmallExtendedFloatingActionButton rddddddr crates/kompoz-material3/src/floating_action_button.rs
 * kompozable SmallFloatingActionButton rddddddr crates/kompoz-material3/src/floating_action_button.rs
+* super SmoothFormat - StreamingFormat
 * kompozable Snackbar dddddddddr crates/kompoz-material3/src/snackbar.rs
 * super SnackbarData - KtClassOf
 * super SnackbarDataImpl - SnackbarData

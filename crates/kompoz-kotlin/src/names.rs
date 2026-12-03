@@ -38,6 +38,10 @@ const ORIGINAL_ROOTS: &[(&str, &str)] = &[
     ("dev.nucleusframework.mediaplayer.session", "kompoz_media_session"),
     ("dev.nucleusframework.mediaplayer.audio", "kompoz_audio_player"),
     ("dev.nucleusframework.media.control", "kompoz_media_control"),
+    // (stage 17 V6a: Nucleus's streaming modules, under media-player's package)
+    ("dev.nucleusframework.mediaplayer.hls", "kompoz_media_hls"),
+    ("dev.nucleusframework.mediaplayer.dash", "kompoz_media_dash"),
+    ("dev.nucleusframework.mediaplayer.smoothstreaming", "kompoz_media_smoothstreaming"),
     // (stage 17: Nucleus's media-player and media-engine share one package; its player's names are the player's)
     ("dev.nucleusframework.mediaplayer", "kompoz_media_player"),
     ("coil3", "kompoz_coil"),

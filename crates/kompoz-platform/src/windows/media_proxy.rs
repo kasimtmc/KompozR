@@ -6,6 +6,9 @@
 //! range, the status, the body and the headers describing it pass through untouched; the origin is reached with
 //! WinHTTP ([`super::http::request`]: the system's proxy settings, redirects followed).
 //!
+//! (stage 17 V6a) An adaptive stream's manifest can be served rewritten ([`uri_filtered`]): with the video variant
+//! the app chose its only one, which the engine (adapting by itself, with no way to be told a variant) then keeps to.
+//!
 //! One listening thread on 127.0.0.1 (an ephemeral port, started with the first source that needs it), a thread per
 //! connection, one request per connection (answered `Connection: close`).
 
@@ -14,13 +17,18 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// What rewrites a manifest's text as it is served.
+pub(crate) type ManifestFilter = Arc<dyn Fn(&str) -> String + Send + Sync>;
 
 /// Where a prefix's requests go and what they carry.
 struct Route {
     /// `scheme://host[:port]`.
     origin: String,
     headers: Vec<(String, String)>,
+    /// The manifest's path (and query) under the route, and how it is rewritten.
+    manifest: Option<(String, ManifestFilter)>,
 }
 
 struct Proxy {
@@ -51,8 +59,21 @@ fn proxy() -> Option<&'static Proxy> {
 
 /// `uri` itself without headers or when it isn't HTTP(S); otherwise its URL through the proxy.
 pub(crate) fn uri_for(uri: &str, headers: &[(String, String)]) -> String {
+    if headers.is_empty() {
+        return uri.to_string();
+    }
+    route(uri, headers, None)
+}
+
+/// `uri` (an HTTP(S) manifest) through the proxy, its text served as `filter` rewrites it, its other requests passed
+/// through with `headers`; `uri` itself when it isn't HTTP(S).
+pub(crate) fn uri_filtered(uri: &str, headers: &[(String, String)], filter: ManifestFilter) -> String {
+    route(uri, headers, Some(filter))
+}
+
+fn route(uri: &str, headers: &[(String, String)], filter: Option<ManifestFilter>) -> String {
     let lower = uri.to_ascii_lowercase();
-    if headers.is_empty() || !(lower.starts_with("http://") || lower.starts_with("https://")) {
+    if !(lower.starts_with("http://") || lower.starts_with("https://")) {
         return uri.to_string();
     }
     let Some(proxy) = proxy() else { return uri.to_string() };
@@ -63,11 +84,12 @@ pub(crate) fn uri_for(uri: &str, headers: &[(String, String)]) -> String {
     let rest = if rest.starts_with('?') { format!("/{rest}") } else { rest.to_string() };
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let key = format!("r{}", NEXT.fetch_add(1, Ordering::Relaxed));
+    let manifest = filter.map(|f| (rest.trim_start_matches('/').to_string(), f));
     proxy
         .routes
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .insert(key.clone(), Route { origin, headers: headers.to_vec() });
+        .insert(key.clone(), Route { origin, headers: headers.to_vec(), manifest });
     format!("http://127.0.0.1:{}/{key}{}", proxy.port, if rest.is_empty() { "/" } else { &rest })
 }
 
@@ -103,13 +125,37 @@ fn forward(mut client: TcpStream) {
     let (key, rest) = path.split_once('/').unwrap_or((path, ""));
     let route = proxy().and_then(|p| {
         let routes = p.routes.lock().unwrap_or_else(|e| e.into_inner());
-        routes.get(key).map(|r| (r.origin.clone(), r.headers.clone()))
+        routes.get(key).map(|r| (r.origin.clone(), r.headers.clone(), r.manifest.clone()))
     });
-    let Some((origin, mut headers)) = route else {
+    let Some((origin, mut headers, manifest)) = route else {
         let _ = client.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         return;
     };
     let url = format!("{origin}/{rest}");
+    // The manifest, whole and rewritten.
+    if let Some((_, filter)) = manifest.filter(|(path, _)| path == rest) {
+        let Ok(request) = http::request(&url, "GET", &headers) else { return };
+        let mut body = Vec::new();
+        let mut part = vec![0u8; 64 * 1024];
+        while let Ok(n) = request.read(&mut part) {
+            if n == 0 {
+                break;
+            }
+            body.extend_from_slice(&part[..n]);
+        }
+        let text = filter(&String::from_utf8_lossy(&body));
+        let kind = request.header(PASSED[0].1).unwrap_or_else(|| "application/octet-stream".into());
+        let answer = format!(
+            "HTTP/1.1 {} Proxied\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            request.status,
+            text.len()
+        );
+        let _ = client.write_all(answer.as_bytes());
+        if !method.eq_ignore_ascii_case("HEAD") {
+            let _ = client.write_all(text.as_bytes());
+        }
+        return;
+    }
     if let Some(range) = range {
         headers.retain(|(k, _)| !k.eq_ignore_ascii_case("range"));
         headers.push(("Range".into(), range));

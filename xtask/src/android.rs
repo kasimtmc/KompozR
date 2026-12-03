@@ -59,7 +59,7 @@
 
 mod ci;
 mod filekit;
-mod media;
+pub(crate) mod media;
 mod phone;
 mod webview;
 

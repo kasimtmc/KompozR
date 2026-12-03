@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SmoothStreamingMedia MajorVersion="2" MinorVersion="0" Duration="30213333">
+<StreamIndex Type="video" QualityLevels="1" Chunks="3" Url="QualityLevels({bitrate})/Fragments(video={start time})">
+<QualityLevel Index="0" Bitrate="250000" FourCC="H264" MaxWidth="320" MaxHeight="240" CodecPrivateData="000000016742c00dda0507ec05a810102a000003000200000300781e2855400000000168ce3c80" />
+<c n="0" t="213333" d="10000000" />
+<c n="1" d="10000000" />
+<c n="2" d="10000000" />
+</StreamIndex>
+<StreamIndex Type="audio" QualityLevels="1" Chunks="3" Url="QualityLevels({bitrate})/Fragments(audio={start time})">
+<QualityLevel Index="0" Bitrate="64000" FourCC="AACL" SamplingRate="48000" Channels="2" BitsPerSample="16" PacketSize="4" AudioTag="255" CodecPrivateData="119056e500" />
+<c n="0" d="10239999" />
+<c n="1" d="10026667" />
+<c n="2" d="9946667" />
+</StreamIndex>
+</SmoothStreamingMedia>

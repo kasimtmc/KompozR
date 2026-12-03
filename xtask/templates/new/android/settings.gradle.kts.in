@@ -42,3 +42,11 @@ project(":kompoz").projectDir = kompozPlatform.resolve("android")
 // the app's `implementation(project(":kompoz-media"))`.
 include(":kompoz-media")
 project(":kompoz-media").projectDir = kompozPlatform.resolve("android-media")
+// HLS, MPEG-DASH and Smooth Streaming (Media3's module for each): an app drops the formats it doesn't play, here and
+// in the app's dependencies (opening one then fails, naming the module).
+include(":kompoz-media-hls")
+project(":kompoz-media-hls").projectDir = kompozPlatform.resolve("android-media-hls")
+include(":kompoz-media-dash")
+project(":kompoz-media-dash").projectDir = kompozPlatform.resolve("android-media-dash")
+include(":kompoz-media-smoothstreaming")
+project(":kompoz-media-smoothstreaming").projectDir = kompozPlatform.resolve("android-media-smoothstreaming")

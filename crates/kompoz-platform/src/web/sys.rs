@@ -135,6 +135,30 @@ mod imports {
         );
         pub(super) fn web_media_fetch(id: u32, url: *const u8, length: usize);
         pub(super) fn web_media_job_take(id: u32) -> i32;
+        pub(super) fn web_mse_supported(mime: *const u8, length: usize) -> u32;
+        pub(super) fn web_mse_open(id: u32, media: u32);
+        pub(super) fn web_mse_add(media: u32, mime: *const u8, length: usize) -> i32;
+        pub(super) fn web_mse_change(media: u32, buffer: u32, mime: *const u8, length: usize);
+        pub(super) fn web_mse_append(id: u32, media: u32, buffer: u32, data: *const u8, length: usize);
+        pub(super) fn web_mse_remove(id: u32, media: u32, buffer: u32, start: f64, end: f64);
+        pub(super) fn web_mse_buffered(media: u32, buffer: u32) -> i32;
+        pub(super) fn web_mse_duration(media: u32, ms: f64);
+        pub(super) fn web_mse_live(media: u32, start: f64, end: f64);
+        pub(super) fn web_mse_end(media: u32);
+        pub(super) fn web_stream_fetch(
+            id: u32,
+            url: *const u8,
+            url_length: usize,
+            headers: *const u8,
+            headers_length: usize,
+            from: f64,
+            to: f64,
+            cached: u32,
+        );
+        pub(super) fn web_media_cached(media: u32, key: *const u8, key_length: usize, mime: *const u8, length: usize);
+        pub(super) fn web_store_put(id: u32, key: *const u8, key_length: usize, data: *const u8, length: usize);
+        pub(super) fn web_store_has(id: u32, key: *const u8, key_length: usize);
+        pub(super) fn web_store_delete(id: u32, prefix: *const u8, length: usize);
         #[allow(clippy::too_many_arguments)]
         pub(super) fn web_session_show(
             title: *const u8,
@@ -339,6 +363,110 @@ pub fn media_fetch(id: u32, url: &str) {
 pub fn media_job_take(id: u32) -> Option<Vec<u8>> {
     // SAFETY: the import holds the bytes as the result and returns their length.
     take_result(unsafe { imports::web_media_job_take(id) })
+}
+
+// ---- Adaptive streams over Media Source Extensions (web/media_stream.rs), the downloads' Cache Storage ------------
+
+/// Whether the browser's Media Source Extensions take `mime` (`video/mp4; codecs="avc1.42c00d"`).
+pub fn mse_supported(mime: &str) -> bool {
+    // SAFETY: the import reads the string's bytes at its pointer.
+    unsafe { imports::web_mse_supported(mime.as_ptr(), mime.len()) != 0 }
+}
+
+/// A `MediaSource` made the element's source; a `done` record of the job `id` once it is open.
+pub fn mse_open(id: u32, media: u32) {
+    // SAFETY: numbers.
+    unsafe { imports::web_mse_open(id, media) }
+}
+
+/// A `SourceBuffer` of `mime` added to the element's open `MediaSource`: its index, none if the browser refused.
+pub fn mse_add(media: u32, mime: &str) -> Option<u32> {
+    // SAFETY: the import reads the string's bytes at its pointer.
+    let index = unsafe { imports::web_mse_add(media, mime.as_ptr(), mime.len()) };
+    u32::try_from(index).ok()
+}
+
+/// The buffer `buffer` takes `mime` from now on (`changeType`: another codec of the same kind).
+pub fn mse_change(media: u32, buffer: u32, mime: &str) {
+    // SAFETY: the import reads the string's bytes at its pointer.
+    unsafe { imports::web_mse_change(media, buffer, mime.as_ptr(), mime.len()) }
+}
+
+/// `data` appended to the buffer; the job `id` done with one byte: 0 appended, 1 the buffer is full (quota), 2 failed.
+pub fn mse_append(id: u32, media: u32, buffer: u32, data: &[u8]) {
+    // SAFETY: the import copies the slice's range.
+    unsafe { imports::web_mse_append(id, media, buffer, data.as_ptr(), data.len()) }
+}
+
+/// The buffer's media from `start` to `end` ms (negative: to its end) removed; the job `id` done once it is.
+pub fn mse_remove(id: u32, media: u32, buffer: u32, start: f64, end: f64) {
+    // SAFETY: numbers.
+    unsafe { imports::web_mse_remove(id, media, buffer, start, end) }
+}
+
+/// The buffer's buffered ranges, ms: `start end` pairs.
+pub fn mse_buffered(media: u32, buffer: u32) -> Vec<(f64, f64)> {
+    // SAFETY: the import holds the text as the result and returns its length.
+    let text = take_string(unsafe { imports::web_mse_buffered(media, buffer) }).unwrap_or_default();
+    text.split(';')
+        .filter_map(|r| {
+            let (a, b) = r.split_once(' ')?;
+            Some((a.parse().ok()?, b.parse().ok()?))
+        })
+        .collect()
+}
+
+/// The `MediaSource`'s duration, ms; negative: unbounded (live).
+pub fn mse_duration(media: u32, ms: f64) {
+    // SAFETY: numbers.
+    unsafe { imports::web_mse_duration(media, ms) }
+}
+
+/// A live stream's seekable range, ms.
+pub fn mse_live(media: u32, start: f64, end: f64) {
+    // SAFETY: numbers.
+    unsafe { imports::web_mse_live(media, start, end) }
+}
+
+/// The stream has no more to append (`endOfStream`).
+pub fn mse_end(media: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_mse_end(media) }
+}
+
+/// `url` fetched with `headers` (lines `name<TAB>value`), bytes `from..=to` of it when `from` isn't negative (`to`
+/// negative: to the end), from Cache Storage when `cached` (a stored download: `url` its key); the job `id` done
+/// with its status (2 bytes), the milliseconds it took (4), the URL answered (its length, 2 bytes, and it), then the
+/// body — none when nothing answered (all little-endian).
+pub fn stream_fetch(id: u32, url: &str, headers: &str, from: f64, to: f64, cached: bool) {
+    // SAFETY: the import reads each string's bytes at its pointer; numbers.
+    unsafe {
+        imports::web_stream_fetch(id, url.as_ptr(), url.len(), headers.as_ptr(), headers.len(), from, to, cached as u32)
+    }
+}
+
+/// The element plays the file stored in Cache Storage under `key` (a stored download), typed `mime`.
+pub fn media_cached(media: u32, key: &str, mime: &str) {
+    // SAFETY: the import reads each string's bytes at its pointer.
+    unsafe { imports::web_media_cached(media, key.as_ptr(), key.len(), mime.as_ptr(), mime.len()) }
+}
+
+/// `data` stored in the downloads' Cache Storage under `key`; the job `id` done (one byte: 1 stored, 0 failed).
+pub fn store_put(id: u32, key: &str, data: &[u8]) {
+    // SAFETY: the import reads the string's bytes and copies the slice's range.
+    unsafe { imports::web_store_put(id, key.as_ptr(), key.len(), data.as_ptr(), data.len()) }
+}
+
+/// Whether the downloads' Cache Storage holds `key`: the job `id` done with one byte (1 yes).
+pub fn store_has(id: u32, key: &str) {
+    // SAFETY: the import reads the string's bytes at its pointer.
+    unsafe { imports::web_store_has(id, key.as_ptr(), key.len()) }
+}
+
+/// Every key of the downloads' Cache Storage starting with `prefix` deleted; the job `id` done.
+pub fn store_delete(id: u32, prefix: &str) {
+    // SAFETY: the import reads the string's bytes at its pointer.
+    unsafe { imports::web_store_delete(id, prefix.as_ptr(), prefix.len()) }
 }
 
 // ---- WebViews' iframes ----------------------------------------------------------------------------------------------

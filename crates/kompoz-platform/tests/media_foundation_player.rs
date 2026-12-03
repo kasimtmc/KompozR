@@ -53,6 +53,17 @@ fn main() {
             Some(path) => Expect { clip: path.into(), mime: "video/mp4", engine: "Media Foundation" },
             None => Expect { clip: fixtures().join("clip.mkv"), mime: "video/x-matroska", engine: "Media Foundation" },
         };
+        let sx = || streams::StreamExpect {
+            engine: "Media Foundation",
+            manifests: vec!["hls-master.m3u8", "hls-ts.m3u8", "dash.mpd", "dash-sidx.mpd", "smooth.ism/Manifest"],
+            variants: true,
+            dash_events: true,
+            text: false,
+        };
+        // (the formats and the platform's HTTP client, as the platform installs them: what the variants, the events
+        // and the bridge are read with)
+        kompoz_platform::media_streams::register_streaming_formats();
+        kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(kompoz_platform::media_streams::WinHttp)));
         let mp4 = || Expect { clip: fixtures().join("clip.mp4"), mime: "video/mp4", engine: "Media Foundation (MP4)" };
         run(vec![
             (
@@ -92,6 +103,35 @@ fn main() {
             ("headers_go_with_http_requests", Box::new(move || headers_go_with_http_requests(e(), &x()))),
             ("a_thumbnail_is_the_frame_at_its_time", Box::new(move || a_thumbnail_is_the_frame_at_its_time(e(), &x()))),
             ("released_sessions_stop_at_once", Box::new(move || released_sessions_stop_at_once(e(), &x()))),
+            // (stage 17 V6a) Adaptive streams (tests/media/streams/, served by the test): played, their variants as
+            // video tracks (a chosen one plays), a DASH manifest's events, a live window; the downloads stored and
+            // played offline.
+            ("adaptive_streams_play", Box::new(move || streams::adaptive_streams_play(e(), &sx()))),
+            (
+                "hls_variants_are_video_tracks",
+                Box::new(move || streams::variants_are_video_tracks(e(), &sx(), "hls-master.m3u8")),
+            ),
+            (
+                "dash_variants_are_video_tracks",
+                Box::new(move || streams::variants_are_video_tracks(e(), &sx(), "dash.mpd")),
+            ),
+            ("dash_events_arrive", Box::new(move || streams::dash_events_arrive(e(), &sx()))),
+            ("a_live_stream_has_a_window", Box::new(move || streams::a_live_stream_has_a_window(e(), &sx()))),
+            (
+                "downloads_store_and_play_offline",
+                Box::new(move || {
+                    kompoz_platform::media_streams::register_streaming_formats();
+                    kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(
+                        kompoz_platform::media_streams::WinHttp,
+                    )));
+                    streams::downloads_store_and_play_offline(
+                        e(),
+                        &|root| std::sync::Arc::new(kompoz_media_engine::offline::FileDownloads::new(root)),
+                        &["hls-master.m3u8", "dash.mpd", "smooth.ism/Manifest"],
+                        "dash-sidx.mp4",
+                    )
+                }),
+            ),
         ]);
     }
     #[cfg(not(windows))]

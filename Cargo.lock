@@ -595,9 +595,12 @@ dependencies = [
  "kompoz-material3-adaptive-navigation-suite",
  "kompoz-material3-ripple",
  "kompoz-media-control",
+ "kompoz-media-dash",
  "kompoz-media-engine",
+ "kompoz-media-hls",
  "kompoz-media-player",
  "kompoz-media-session",
+ "kompoz-media-smoothstreaming",
  "kompoz-navigation",
  "kompoz-navigation3",
  "kompoz-navigationevent",
@@ -1000,6 +1003,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-media-dash"
+version = "0.1.0"
+dependencies = [
+ "kompoz-media-engine",
+ "roxmltree",
+]
+
+[[package]]
 name = "kompoz-media-engine"
 version = "0.1.0"
 dependencies = [
@@ -1007,6 +1018,13 @@ dependencies = [
  "kompoz-filekit",
  "kompoz-runtime",
  "parking_lot",
+]
+
+[[package]]
+name = "kompoz-media-hls"
+version = "0.1.0"
+dependencies = [
+ "kompoz-media-engine",
 ]
 
 [[package]]
@@ -1034,6 +1052,14 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-media-smoothstreaming"
+version = "0.1.0"
+dependencies = [
+ "kompoz-media-engine",
+ "roxmltree",
 ]
 
 [[package]]
@@ -1107,8 +1133,11 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-lifecycle",
  "kompoz-media-control",
+ "kompoz-media-dash",
  "kompoz-media-engine",
+ "kompoz-media-hls",
  "kompoz-media-session",
+ "kompoz-media-smoothstreaming",
  "kompoz-preview",
  "kompoz-runtime",
  "kompoz-test",

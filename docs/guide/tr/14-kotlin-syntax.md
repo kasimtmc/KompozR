@@ -166,6 +166,7 @@ Kotlin yazımı Compose'un değil, KompozR'ın kendi adlarını kullanır.
   | kompoz-webview, kompoz-filekit, kompoz-richtext, kompoz-markdown, … | `plyg.kompozr.webview`, `plyg.kompozr.filekit`, … | |
   | kompoz-media-player, kompoz-media-engine | `plyg.kompozr.media.player`, `plyg.kompozr.media.engine` | `import plyg.kompozr.media.player.VideoPlayerSurface` |
   | kompoz-media-session, kompoz-media-control, kompoz-audio-player | `plyg.kompozr.media.session`, `plyg.kompozr.media.control`, `plyg.kompozr.audio.player` | `import plyg.kompozr.media.session.MediaSessionEffect` |
+  | kompoz-media-hls, kompoz-media-dash, kompoz-media-smoothstreaming | `plyg.kompozr.media.hls`, `plyg.kompozr.media.dash`, `plyg.kompozr.media.smoothstreaming` | `import plyg.kompozr.media.hls.HlsFormat` |
   | kompoz-test | `plyg.kompozr.test` | `import plyg.kompozr.test.createKompozRule` |
 
   Joker (`import plyg.kompozr.material3.*`) bütün bir paketi alır. Kotlin'in kendi paketleri olduğu gibi kalır: `kotlin.*`, `kotlinx.*` (`import kotlinx.coroutines.launch`) ve KompozR'ın sağladığı JVM ve Android sınıfları (`java.util.Locale`, `android.os.Build`); sizin paketleriniz de öyle.

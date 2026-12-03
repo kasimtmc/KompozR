@@ -21,19 +21,30 @@
 #![allow(non_snake_case)]
 
 pub mod audio;
+#[cfg(not(target_family = "wasm"))]
+pub mod bridge;
+pub mod downloads;
 pub mod engine;
+pub mod http;
+#[cfg(not(target_family = "wasm"))]
+pub mod loopback;
 mod metadata;
+pub mod mp4;
+#[cfg(not(target_family = "wasm"))]
+pub mod offline;
 mod play_order;
 mod state;
+pub mod streaming;
 pub mod test_engine;
 mod types;
 mod util;
 
+pub use downloads::{DownloadState, MediaDownload, MediaDownloads};
 pub use engine::{
     EngineConfig, ExternalFrame, Fetcher, FrameDecoder, FrameLoader, MediaInfo, OutputChange, PlaybackEngine,
     PlaybackEngineFactory, PlaybackSession, SessionErrorKind, SessionListener, UnavailableEngine, VideoFrame,
-    VideoOutput, has_playback_engine_factory, make_playback_engine, media_http_client, set_media_http_client,
-    set_playback_engine_factory,
+    VideoOutput, has_playback_engine, has_playback_engine_factory, make_playback_engine, media_http_client,
+    set_media_http_client, set_playback_engine_factory,
 };
 pub use metadata::VideoMetadata;
 pub use state::{
@@ -54,8 +65,9 @@ pub use util::{
 /// What an app writes with (the engine contract left out).
 pub mod prelude {
     pub use crate::{
-        AudioMode, CacheConfig, EqualizerBand, InitialPlayerState, InterruptionMode, MAX_PLAYBACK_SPEED,
-        MIN_PLAYBACK_SPEED, MediaItem, MediaPlaybackState, MediaTrack, PlatformFileUri, PlaybackStats, RepeatMode,
-        SeekMode, TimedMetadata, TrackType, VideoMetadata, VideoPlayerError, create_media_playback_state,
+        AudioMode, CacheConfig, DownloadState, EqualizerBand, InitialPlayerState, InterruptionMode, MAX_PLAYBACK_SPEED,
+        MIN_PLAYBACK_SPEED, MediaDownload, MediaDownloads, MediaItem, MediaPlaybackState, MediaTrack, PlatformFileUri,
+        PlaybackStats, RepeatMode, SeekMode, TimedMetadata, TrackType, VideoMetadata, VideoPlayerError,
+        create_media_playback_state,
     };
 }
