@@ -41,7 +41,7 @@
 //! The audio goes through an effect of ours ([`super::media_effect`], inserted in every engine as Nucleus's is): the
 //! loudness, the equalizer and the output level, and the silences watched as the engine decodes ahead of what is
 //! heard — the render thread then seeks over a silence playback is in when `skipSilence` is on (a seek of its own,
-//! not reported: Media Foundation has no such setting).
+//! not reported: Media Foundation has no such setting), or plays it 4× faster where none is known ahead.
 //!
 //! What this engine leaves out: the pitch kept or not at another speed (the engine decides), gapless playlists (the
 //! engine plays one source: the player swaps in the next one's session at the end) and timed metadata (the engine

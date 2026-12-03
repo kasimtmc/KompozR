@@ -458,8 +458,8 @@ impl MediaPlaybackState {
         self.0.request_reconcile();
     }
     /// Whether silent passages are skipped (podcasts, lectures): off by default, kept across opens. ExoPlayer's own on
-    /// Android; elsewhere the position jumps over silences of 450 ms and more (the web plays them fast) — see
-    /// docs/limits.md.
+    /// Android; elsewhere the position jumps over silences of 450 ms and more (played fast where none is seen ahead:
+    /// the web, macOS) — see docs/limits.md.
     pub fn skip_silence(&self) -> bool {
         self.0.skip_silence.get()
     }

@@ -224,9 +224,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   eşiği) ve 450 ms ya da daha uzun bir sessizliğin üstünden oynatma oraya varınca atlar, iki ucundan 100 ms
   bırakarak — daha kısa duraklar olduğu gibi çalar ve her atlama bir konum değiştirmedir (bir videonun resmi orada
   bir an durabilir). Sessizliğin sonunun ne kadar önceden bilindiği motorun ara belleğine bağlıdır (Linux: bunun için
-  2 sn ses tutulur; Windows ve macOS: motorun önceden çözdüğü kadar), bu yüzden uzun bir sessizlik birden çok
-  atlamada geçilebilir. Web önceden bakamaz: bir sessizlik, içine 100 ms girildikten ilk sese kadar 4 kat hızlı
-  çalınır (4 katın üstünde tarayıcılar sesi kapatır) ve ilk ses hoparlöre birkaç milisaniye hızlı ulaşabilir.
+  2 sn ses tutulur; Windows: motorun önceden çözdüğü kadar), bu yüzden uzun bir sessizlik birden çok atlamada
+  geçilebilir. Önceden hiçbir şeyin görülmediği yerde — webin ögesi, macOS'un dinleyicisi (AVFoundation sesi ona tam
+  çalınırken verir) — bir sessizlik, içine 100 ms girildikten ilk sese kadar 4 kat hızlı çalınır (4 katın üstünde
+  oynatıcılar sesi kapatır) ve ilk ses hoparlöre biraz hızlı ulaşabilir; Windows da efektinin konumdan ötesini
+  görmediği yerde aynısını yapar. 3 sn sessizlikli 8 sn Linux, Android ve webde yaklaşık 5,8 sn'de, macOS'ta 6,2
+  sn'de çalar.
+- Windows: CI'ın makinesinde ses aygıtı yoktur ve yalnızca sesten oluşan bir ortam orada çalınamaz (motor "ses
+  aygıtı yok" der): oynatmada efektler ve sessizlikler Windows'ta çalışmadı; efektin kendisi (motora verilen
+  dönüştürücü) Media Foundation'ın sürdüğü gibi sınanır, wine altında da.
 - Uyarlanabilir akışların türleri (HLS ve DASH video izleri), zamanlı
   üst veri (ID3, DASH olayları; Android ExoPlayer'ın okuduklarını bildirir), çevrimdışı indirmeler (`MediaDownloads`), sistemin ortam denetimleri ve
   resim içinde resim henüz yok: ayarlar saklanır ve görmezden gelinir, izlerde tek bir video izi listelenir.

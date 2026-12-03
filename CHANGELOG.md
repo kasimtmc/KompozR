@@ -47,7 +47,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   GStreamer's audio filter, a Media Foundation transform, an AVFoundation audio tap and an ExoPlayer audio processor
   (the same sound and the same level everywhere); a WebAudio graph on the web. `skipSilence` on every engine:
   ExoPlayer's own on Android; elsewhere the decoded audio is watched ahead of what is heard and the player jumps over
-  silences of 450 ms and more (the web plays them 4× faster: it can't look ahead). Checked on GStreamer locally,
+  silences of 450 ms and more (where nothing is seen ahead — the web, AVFoundation's tap — they play 4× faster). Checked on GStreamer locally,
   Media Foundation and AVFoundation on CI, the API 34 emulator and headless Chrome and Firefox.
 - Android's engine: Media3's ExoPlayer (1.11) through JNI, from the new `:kompoz-media` Gradle module (the showcase's
   and `cargo xtask new --android`'s projects include it): one player per source, the playlist's next item queued in

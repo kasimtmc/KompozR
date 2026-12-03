@@ -210,9 +210,15 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   watches the decoded audio (a block is silent below about -30 dBFS, ExoPlayer's threshold) and seeks over a
   silence of 450 ms or more as playback reaches it, 100 ms kept at each end — shorter pauses play as they are, and
   each jump is a seek (a video's picture may pause a moment there). How far ahead the silence's end is known depends
-  on the engine's buffering (Linux: 2 s of audio held for it; Windows and macOS: what the engine decodes ahead), so
-  a long silence may take more than one jump. The web can't look ahead: a silence is played 4× faster (above 4×
-  browsers mute) from 100 ms into it until the first sound, which may reach the speakers a few milliseconds fast.
+  on the engine's buffering (Linux: 2 s of audio held for it; Windows: what the engine decodes ahead), so a long
+  silence may take more than one jump. Where nothing is seen ahead — the web's element, macOS's tap (AVFoundation
+  hands it the audio just as it is played) — a silence is played 4× faster (above 4× players mute) from 100 ms into
+  it until the first sound, which may reach the speakers a little fast; Windows does the same where its effect sees
+  no further than the position. 8 s with 3 s of silence play in about 5.8 s on Linux, Android and the web, 6.2 s on
+  macOS.
+- Windows: CI's runner has no sound device, and a media of sound alone can't play there (the engine says "no sound
+  device"): the effects and the silences in playback have not run on Windows; the effect itself (the transform the
+  engine is given) is tested as Media Foundation drives it, under wine too.
 - The variants of adaptive streams (HLS and DASH video tracks),
   timed metadata (ID3, DASH events; Android reports what ExoPlayer reads), offline downloads (`MediaDownloads`), the system's media controls and
   picture-in-picture aren't there yet: the settings are kept and ignored, the tracks list one video track.

@@ -1,58 +1,1139 @@
 name: CI
 
-# TEMPORARY (stage 17 V5 iteration): the media steps only. The real ci.yml is restored before the final commit.
 on:
+  push:
+    branches: [main]
+  pull_request:
+  # (by hand: the JetBrains plugin's build too, which downloads the IDEs it is built and verified against)
   workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
+  # Line tables only (a panic's backtrace keeps its files and lines): the workspace's tests built with whole debug
+  # info filled the runner's disk (the linux job's `cargo test --workspace` ran out of space).
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      # The platform's keyboards: libxkbcommon, xkeyboard-config's keymaps, libX11's compose tables (its tests need
+      # them: KOMPOZ_XKB_REQUIRED); dbus-daemon, the private bus our D-Bus client, the portal and the AT-SPI bridge
+      # are tested on (KOMPOZ_DBUS_REQUIRED); libcurl (curl's), the images' HTTP client, tested against a server on
+      # 127.0.0.1 (KOMPOZ_CURL_REQUIRED); GStreamer, the media player's engine, with gst-launch-1.0 (its test makes
+      # its fixtures with it: VP8, Vorbis, subtitles in Matroska) and the fake audio sink it plays into
+      # (KOMPOZ_GSTREAMER_REQUIRED).
+      - name: xkbcommon and its data, dbus-daemon, libcurl, GStreamer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon0 libxkbcommon-x11-0 xkb-data libx11-data dbus \
+            curl gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
+      - run: cargo fmt --all --check
+      # The API index (the macros' api-index.txt, the Kotlin syntax's index/generated.rs) as the sources say.
+      - run: cargo xtask kotlin-index --check
+      # The docs as the code says: the guide's and the READMEs' quoted examples the same as docs/guide/examples
+      # (which `cargo test --workspace` below compiles and runs, both syntaxes), each in both languages' pages; the
+      # components list (docs/components.md, .tr.md) the API index's.
+      - run: cargo xtask docs --check
+      - run: cargo xtask components-list --check
+      # (the web's time zone database against the runner's zoneinfo: skipped where its version is another)
+      - run: cargo xtask tzdata --check
+      - run: cargo clippy --workspace --all-targets
+      - run: cargo test --workspace
+        env:
+          KOMPOZ_XKB_REQUIRED: "1"
+          KOMPOZ_DBUS_REQUIRED: "1"
+          KOMPOZ_CURL_REQUIRED: "1"
+          KOMPOZ_GSTREAMER_REQUIRED: "1"
+
+  # The WebView's engine on Linux, WPE WebKit with its WPE Platform API, for real (kompoz-platform's wpe_webview test:
+  # pages from a server of the test's own, their frames, title, scripts, the JS bridge and the console, history,
+  # cookies, the interceptor, KompozR's input method typing into a field). Ubuntu ships no WPE WebKit 2.x (its
+  # wpewebkit was removed in 2022), so it runs in an Arch Linux container, whose wpewebkit is the current one (as
+  # the machine it was written on).
+  linux-wpe:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: WPE WebKit, a toolchain, git
+        run: pacman -Syu --noconfirm --needed wpewebkit rustup gcc git
+      - uses: actions/checkout@v7
+      - run: rustup default stable
+      - run: cargo test -p kompoz-platform --test wpe_webview
+        env:
+          KOMPOZ_WPE_REQUIRED: "1"
+          # (a container has no user namespaces for WebKit's bubblewrap sandbox; the pages are the test's own)
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
+
+  # The Linux platforms on display servers, on lavapipe with the validation layers (an error they report fails the
+  # run, so does their absence): the Counter clicked and resized by a script on Weston's headless backend (Wayland:
+  # lavapipe's WSI presents through wl_shm, which needs no GPU) and on Xvfb (X11), its shots compared and kept; then
+  # the display tests (KOMPOZ_DISPLAY_TESTS=1): the Wayland platform's on a Weston of their own, the X11 platform's
+  # and the Counter's on Xvfb, and the app's own drags out to another client on Xvfb driven through XTEST (Weston's
+  # headless backend has no input a client can make: the Wayland drags run on kwin, locally). The wallpaper isn't looked for (the same shots everywhere), nor the desktop's services
+  # (no session bus).
+  linux-display:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      KOMPOZ_GPU_VALIDATION: "1"
+      KOMPOZ_NO_WALLPAPER_COLORS: "1"
+      KOMPOZ_SCALE: "1"
+      DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Weston, Xvfb, dbus, Vulkan on lavapipe with the validation layers, the platforms' libraries, a font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends weston xvfb xauth dbus mesa-vulkan-drivers libvulkan1 \
+            vulkan-validationlayers libwayland-client0 libwayland-cursor0 libxkbcommon0 libxkbcommon-x11-0 xkb-data \
+            libx11-6 libxi6 libxcursor1 libxrandr2 libx11-xcb1 libxext6 libxtst6 fonts-dejavu-core
+      # Lavapipe for every run; a runtime directory of the job's own (Weston's socket goes there); what checks a run.
+      - name: Lavapipe, a runtime directory, the runs' checks
+        run: |
+          echo "VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)" >> "$GITHUB_ENV"
+          mkdir -p -m 0700 "$RUNNER_TEMP/runtime"
+          echo "XDG_RUNTIME_DIR=$RUNNER_TEMP/runtime" >> "$GITHUB_ENV"
+          cat > "$RUNNER_TEMP/check-shots.sh" <<'EOF'
+          # A run's directory checked: drawn with Vulkan, its three shots there, the click and the resize seen in them
+          # (the resized one 500x400), no validation errors (nor validation missing) in its log.
+          set -euo pipefail
+          dir=$1
+          grep -q "kompoz: renderer: KompozR on vulkan" "$dir/counter.log" || { echo "no renderer"; exit 1; }
+          size() { local hex; hex=$(od -An -j16 -N8 -tx1 "$1" | tr -d ' \n'); echo "$((16#${hex:0:8}))x$((16#${hex:8:8}))"; }
+          for shot in before after resized; do
+            test -s "$dir/$shot.png" || { echo "no $shot.png"; exit 1; }
+          done
+          if cmp -s "$dir/before.png" "$dir/after.png"; then echo "the click changed nothing"; exit 1; fi
+          test "$(size "$dir/before.png")" = 360x480 || { echo "before.png is $(size "$dir/before.png")"; exit 1; }
+          test "$(size "$dir/resized.png")" = 500x400 || { echo "resized.png is $(size "$dir/resized.png")"; exit 1; }
+          if grep -E "kompoz: GPU validation:|there is no VK_LAYER_KHRONOS_validation" "$dir/counter.log"; then exit 1; fi
+          EOF
+          echo 'KOMPOZ_CI_SCRIPT=wait 30;shot SHOTS/before.png;click 70 70;wait 30;shot SHOTS/after.png;resize 500 400;sleep 1500;wait 10;shot SHOTS/resized.png;quit' >> "$GITHUB_ENV"
+      - run: cargo build -p counter
+      - name: The Counter on Weston (headless backend), clicked and resized by a script
+        run: |
+          mkdir -p shots/wayland
+          weston --backend=headless --renderer=pixman --width=800 --height=600 --idle-time=0 --no-config \
+            --socket=kompoz-ci > shots/wayland/weston.log 2>&1 &
+          weston=$!
+          trap 'kill "$weston" 2>/dev/null || true' EXIT
+          for i in $(seq 100); do test -S "$XDG_RUNTIME_DIR/kompoz-ci" && break; sleep 0.1; done
+          test -S "$XDG_RUNTIME_DIR/kompoz-ci" || { cat shots/wayland/weston.log; exit 1; }
+          WAYLAND_DISPLAY=kompoz-ci KOMPOZ_SCRIPT="${KOMPOZ_CI_SCRIPT//SHOTS/$PWD/shots/wayland}" \
+            target/debug/counter 2>&1 | tee shots/wayland/counter.log
+          bash "$RUNNER_TEMP/check-shots.sh" shots/wayland
+      - name: The Counter on Xvfb (X11), clicked and resized by a script
+        run: |
+          mkdir -p shots/x11
+          KOMPOZ_PLATFORM=x11 KOMPOZ_SCRIPT="${KOMPOZ_CI_SCRIPT//SHOTS/$PWD/shots/x11}" \
+            xvfb-run -a -s "-screen 0 1280x1024x24" target/debug/counter 2>&1 | tee shots/x11/counter.log
+          bash "$RUNNER_TEMP/check-shots.sh" shots/x11
+      - name: The Counter's shots on Weston and Xvfb
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: display-shots
+          path: shots/
+          if-no-files-found: ignore
+      - name: The display tests (Wayland on Weston; X11 and the Counter's on Xvfb)
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_TEST_COMPOSITOR: weston
+          KOMPOZ_XKB_REQUIRED: "1"
+        run: |
+          cargo test -p kompoz-platform --test wayland_display
+          xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p kompoz-platform --lib display_tests
+          xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p kompoz-platform --test x11_windows
+          KOMPOZ_X11_XTEST=1 xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p kompoz-platform --test drag_display
+          xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p counter --test x11
+      - name: The Wayland display tests' runs that failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wayland-display-test-runs
+          path: |
+            /tmp/kompoz-wayland-test-*/
+            /tmp/kompoz-drag-test-*/
+          if-no-files-found: ignore
+
+  # The GPU renderer's tests on Vulkan on lavapipe (Mesa's, on the CPU), with the validation layers: no device is a
+  # failure, so is an error the layers report; the scenes against tests/golden (lavapipe's pictures).
+  gpu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Vulkan (the loader, Mesa's lavapipe, the validation layers)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers vulkan-validationlayers \
+            fonts-dejavu-core libfontconfig1
+      - name: kompoz-gpu's tests (Vulkan on lavapipe, validated, against tests/golden)
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+        run: |
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
+          cargo test -p kompoz-gpu
+      # The app core on the headless platform: scripts, the state file, frames, events, the kept frame through a
+      # swapchain's images.
+      - name: kompoz-platform's app core tests (Vulkan on lavapipe, validated)
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+        run: |
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
+          cargo test -p kompoz-platform --test app_core
+      # The Counter run headless with C++'s CI script, a click changing its shot: drawing only into its kept frame,
+      # then presenting to a Vulkan headless surface (VK_EXT_headless_surface) as a window would.
+      - name: The Counter, headless, clicked by a script
+        env:
+          KOMPOZ_GPU_VALIDATION: "1"
+          KOMPOZ_HEADLESS: "1"
+        run: |
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
+          cargo build -p counter
+          for swapchain in 0 1; do
+            rm -f before.png shot.png
+            KOMPOZ_HEADLESS_SWAPCHAIN=$swapchain \
+              KOMPOZ_SCRIPT="wait 30;shot before.png;click 70 70;wait 30;shot shot.png;quit" \
+              target/debug/counter 2>&1 | tee counter.log
+            test -s before.png && test -s shot.png
+            if cmp -s before.png shot.png; then echo "the click changed nothing"; exit 1; fi
+            if grep -q "GPU validation" counter.log; then exit 1; fi
+          done
+      # The Kotlin Counter (examples/counter-kotlin: its UI a .kt file) run headless by the same script: its shots,
+      # before the click and after, the Rust Counter's pixels.
+      - name: The Kotlin Counter, headless, drawing the Rust Counter's pixels
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+        run: |
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
+          cargo test -p counter-kotlin --test headless
+      # The showcase (examples/showcase: KompozR's components in an app, its UI .kt files): each section composed,
+      # its shell, deep links and menu bar driven; run headless through its screens page by page (light and dark,
+      # scales 1 and 2), its parts against its approved pictures (examples/showcase/reference) outside the listed
+      # regions.
+      - name: The showcase, headless, against its approved pictures
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+        run: |
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
+          cargo test -p showcase --test headless
+      - name: The Counter's shots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: counter-shots
+          path: |
+            before.png
+            shot.png
+          if-no-files-found: ignore
+      - name: The pictures that differ from their goldens
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-golden-differences
+          path: |
+            crates/kompoz-gpu/tests/golden/*.actual.png
+            crates/kompoz-gpu/tests/golden/*.diff.png
+            target/tmp/showcase-shots/*/*.png
+          if-no-files-found: ignore
+
+  # The shaders' generated SPIR-V, MSL and WGSL are what the .slang sources compile to (cargo xtask shaders --check),
+  # with Slang's pinned release (the same as C++ Kompoz's scripts/shaders.py: its URL and SHA-256), cached, and
+  # SPIRV-Tools' spirv-val.
+  shaders:
+    runs-on: ubuntu-latest
+    env:
+      SLANG_VERSION: "2026.20"
+      SLANG_SHA256: e863e568c204810d6e8bc31852f056aef6763c55ea9925db2db7affa060347c9
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: SPIRV-Tools (spirv-val)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends spirv-tools
+      - name: Slang, cached
+        id: slang
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/slang-${{ env.SLANG_VERSION }}
+          key: slang-${{ env.SLANG_VERSION }}-${{ env.SLANG_SHA256 }}
+      - name: Slang's release (pinned, its checksum checked)
+        if: steps.slang.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/slang.tar.gz" \
+            "https://github.com/shader-slang/slang/releases/download/v${SLANG_VERSION}/slang-${SLANG_VERSION}-linux-x86_64.tar.gz"
+          echo "${SLANG_SHA256}  $RUNNER_TEMP/slang.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.cache/slang-${SLANG_VERSION}"
+          tar -xzf "$RUNNER_TEMP/slang.tar.gz" -C "$HOME/.cache/slang-${SLANG_VERSION}"
+      - name: cargo xtask shaders --check
+        run: |
+          export KOMPOZ_SLANGC="$HOME/.cache/slang-${SLANG_VERSION}/bin/slangc"
+          cargo xtask shaders --check
+
+  miri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@v2
+      - name: The runtime's unsafe code under Miri
+        run: cargo miri test -p kompoz-runtime --lib --test runtime --test macros
+
+  # The language server with its tools (KOMPOZ_RUST_ANALYZER_REQUIRED, KOMPOZ_KATE_REQUIRED: a missing one fails
+  # the run instead of skipping): the toolchain's rust-analyzer behind it and behind the shadow project (rustc's
+  # errors on Kotlin lines), KSyntaxHighlighting's command line highlighter for Kate's KompozR.
+  lsp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rust-analyzer, rust-src
+      - uses: Swatinem/rust-cache@v2
+      - name: ksyntaxhighlighter6
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libkf6syntaxhighlighting-tools libvulkan1 mesa-vulkan-drivers
+      # (the shadow project's test checks a crate offline: the workspace's dependencies fetched first)
+      - run: cargo fetch
+      # (lavapipe installed: the previews' tests must draw here, not be skipped)
+      - run: cargo test -p kompoz-lsp
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_RUST_ANALYZER_REQUIRED: "1"
+          KOMPOZ_KATE_REQUIRED: "1"
+
+  # The workspace for the other platforms' targets, checked from Linux (no SDK, no linker: what is checked doesn't
+  # link): Windows (gnu), Android (both ABIs the apk has), Apple's (arm64, Intel), with clippy as the linux job's. The
+  # Linux platforms and their tests are Linux's own (cfg), Vulkan isn't built for Apple's systems (Metal is theirs).
+  # (Android's clippy thinks `thread_local!`s already `const` could be: its lint is off there.)
+  cross:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: x86_64-pc-windows-gnu, aarch64-linux-android, x86_64-linux-android, aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      # (The examples' Windows resources are compiled by their build scripts: MinGW-w64's windres.)
+      - name: MinGW-w64's binutils (windres)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-mingw-w64-x86-64
+      - name: Windows (x86_64-pc-windows-gnu)
+        run: cargo clippy --workspace --all-targets --target x86_64-pc-windows-gnu
+      - name: Android (aarch64-linux-android)
+        run: cargo clippy --workspace --all-targets --target aarch64-linux-android -- -A clippy::missing_const_for_thread_local
+      - name: macOS (aarch64-apple-darwin)
+        run: cargo clippy --workspace --all-targets --target aarch64-apple-darwin
+      # The other ABIs: the crates whose code differs by them (C's types, the platform's own modules).
+      - name: Android (x86_64-linux-android) and macOS (x86_64-apple-darwin), the system-facing crates
+        run: |
+          for target in x86_64-linux-android x86_64-apple-darwin; do
+            cargo clippy -p kompoz-runtime -p kompoz-text -p kompoz-gpu -p kompoz-platform --target "$target" \
+              -- -A clippy::missing_const_for_thread_local
+          done
+
+  # Android (stage 15 A0): clippy for both of the app's targets, strict; then the showcase's APK as an app builds it
+  # (examples/showcase/android: Gradle with AGP 9.5.1 and Kotlin 2.4.21, its caches kept between runs; KompozR's
+  # Kotlin side, the `:kompoz` module; the showcase's library for arm64-v8a and x86_64 by cargo-ndk from the app's
+  # build, in the `android` profile), kept as an artifact. Running it on an emulator is the android-emulator job's
+  # (A4).
+  android:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: "29.0.14206865"
+      CARGO_NDK_VERSION: "4.1.2"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: aarch64-linux-android, x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy (aarch64-linux-android, x86_64-linux-android)
+        run: |
+          for target in aarch64-linux-android x86_64-linux-android; do
+            cargo clippy --workspace --all-targets --target "$target" -- -D warnings -A clippy::missing_const_for_thread_local
+          done
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        id: ndk
+        with:
+          # (the runner's ANDROID_HOME: the env context has only the workflow's own variables)
+          path: /usr/local/lib/android/sdk/ndk/${{ env.NDK_VERSION }}
+          key: android-ndk-${{ env.NDK_VERSION }}
+      - name: The NDK (the app's ndkVersion), the SDK's platform 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          packages=("platforms;android-36")
+          [ -d "$ANDROID_HOME/ndk/$NDK_VERSION" ] || packages+=("ndk;$NDK_VERSION")
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${packages[@]}" > /dev/null
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+      - name: The showcase's APK (both ABIs)
+        working-directory: examples/showcase/android
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Its library's natives registered by name (JNI_OnLoad exported, the Kotlin classes' natives in it)
+        run: |
+          for abi in arm64-v8a x86_64; do
+            so=examples/showcase/android/app/build/rustJniLibs/$abi/libshowcase.so
+            "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only "$so" \
+              | grep -q ' T JNI_OnLoad$' || { echo "$so: no JNI_OnLoad"; exit 1; }
+          done
+          unzip -l examples/showcase/android/app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/(arm64-v8a|x86_64)/libshowcase.so'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kompozr-showcase-android
+          path: examples/showcase/android/app/build/outputs/apk/debug/app-debug.apk
+      # (examples/webview's app, the WebView's engine checked on the emulator: the same project, another crate's
+      # library; x86_64 only, the emulator's)
+      - name: The WebView check's APK (x86_64)
+        working-directory: examples/showcase/android
+        run: |
+          ./gradlew --no-daemon assembleDebug -Pkompozr.crate=webview -Pkompozr.abis=x86_64
+          mkdir -p ../../../webview-apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../../webview-apk/webview-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kompozr-webview-android
+          path: webview-apk/webview-debug.apk
+      # (examples/filekit's app, FileKit's dialogs checked on the emulator: the same project, another crate's library)
+      - name: The FileKit check's APK (x86_64)
+        working-directory: examples/showcase/android
+        run: |
+          ./gradlew --no-daemon assembleDebug -Pkompozr.crate=filekit -Pkompozr.abis=x86_64
+          mkdir -p ../../../filekit-apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../../filekit-apk/filekit-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kompozr-filekit-android
+          path: filekit-apk/filekit-debug.apk
+
+  # Android on an emulator (stage 15 A4): the android job's APK on an API 34 x86_64 emulator (google_apis; KVM; its
+  # GPU the host's software renderer, `-gpu swiftshader_indirect`: GLES on SwiftShader, Vulkan 1.1 through gfxstream
+  # on the emulator's own lavapipe, `-feature ForceLavapipeForSoftwareRendering`. On SwiftShader's Vulkan the first
+  # app process presents, but once one has died every later one's presents time out ("Timeout when waiting for the
+  # Qsri fence"): black frames, seconds each; lavapipe hasn't that. SwiftShader takes the shaders too, as their
+  # SPIR-V carries no OpSource, which it refuses for Slang's. The emulator's build pinned: the one the steps were run
+  # on locally, with that feature), checked by `cargo xtask android ci-emulator` as a local run is
+  # (xtask/src/android/ci.rs): the app's scripted shots against the showcase's headless run on the emulator (pixel
+  # for pixel), the accessibility tree (the debug build's probe and `uiautomator dump`), text typed through the IME,
+  # the deep link (cold and to the running app), process death (HOME, `am kill`, relaunch: state restored),
+  # rotation (the landscape layout's shots against the headless run's). Then the WebView's, FileKit's and the media
+  # player's engines checked by their apps (their logs' verdicts). Logcat and the shots kept as an artifact.
+  # On main and by hand only (about 20 minutes); the system image and the AVD (with its booted snapshot) cached.
+  android-emulator:
+    if: github.event_name != 'pull_request'
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: "29.0.14206865"
+      CARGO_NDK_VERSION: "4.1.2"
+      EMULATOR_BUILD: "16740729" # 37.2.13
+      EMULATOR_OPTIONS: >-
+        -no-window -gpu swiftshader_indirect -feature ForceLavapipeForSoftwareRendering -noaudio -no-boot-anim
+        -camera-back none
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: kompozr-showcase-android
+          path: android-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: kompozr-webview-android
+          path: webview-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: kompozr-filekit-android
+          path: filekit-apk
+      - uses: actions/cache@v4
+        id: ndk
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ env.NDK_VERSION }}
+          key: android-ndk-${{ env.NDK_VERSION }}
+      - name: The NDK (the headless program's)
+        if: steps.ndk.outputs.cache-hit != 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+      # (Built before the emulator runs, as the xtask builds them: there they are up to date.)
+      - name: xtask and the showcase's headless program for x86_64
+        run: |
+          cargo build -p xtask
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" \
+            cargo ndk -t x86_64 --platform 29 build -p showcase --bin showcase --profile android
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The system image and the AVD, cached
+        uses: actions/cache@v4
+        id: avd
+        with:
+          path: |
+            /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: android-avd-34-google_apis-x86_64-${{ env.EMULATOR_BUILD }}-lavapipe
+      - name: The AVD and its booted snapshot (a first run)
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: echo "The AVD's snapshot made for the cache."
+      # (The animations left on: the app follows the animator's scale and the headless run has none; the xtask sets
+      # them to 1. The runner's script runs line by line: one command.)
+      - name: cargo xtask android ci-emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android ci-emulator --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
+      # (the WebView's engine, android.webkit.WebView through KompozWebView: examples/webview's check, its log's verdict)
+      - name: cargo xtask android webview-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android webview-check --serial emulator-5554 --apk webview-apk/webview-debug.apk --out android-ci
+      # (FileKit's dialogs, the system's document picker through KompozFiles: examples/filekit's check, the pickers it
+      # shows answered through UI Automator, its log's verdict)
+      - name: cargo xtask android filekit-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android filekit-check --serial emulator-5554 --apk filekit-apk/filekit-debug.apk --out android-ci
+      # (the media player's engine, Media3's ExoPlayer through KompozMediaPlayer: the showcase's media check, its bundled
+      # clips played, a fixture made with ffmpeg and an HTTP server of the xtask's own beside them, its log's verdict)
+      - name: ffmpeg (the media check's fixture)
+        if: success() || failure()
+        run: command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+      - name: cargo xtask android media-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android media-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
+      - name: The emulator run's logcat and shots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator
+          path: android-ci/
+          if-no-files-found: ignore
+
+  # The Windows platform on windows-latest (MSVC, the runner's own target): clippy for Windows' cfg; then on Mesa's
+  # lavapipe as mesa-dist-win builds it for Windows (cached; registered as the system's Vulkan driver: the runner is
+  # elevated, so the loader ignores VK_DRIVER_FILES; the runner's own driver has no surfaces) the workspace's tests
+  # (the showcase's against its approved pictures too: its text in the showcase's fonts alone, KOMPOZ_FONTS),
+  # and in real windows: the Counter and the Kotlin Counter (their shots the headless Counter's, pixel for pixel), the
+  # showcase (its window's shots its headless run's), the app's several windows, and the Counter by CI's script as
+  # the Linux display job runs it (its shots checked and kept). Everything on lavapipe runs with Vulkan's validation
+  # layer as on Linux (KOMPOZ_GPU_VALIDATION=1: LunarG's SDK, pinned, its SHA-256 checked, the layer and the loader
+  # kept in a cache; the layer registered in HKLM, as the elevated loader reads no VK_LAYER_PATH), the Windows WSI path
+  # with it. Then the showcase packaged as an app ships (`cargo xtask windows-dist`: release, the C runtime linked in,
+  # mesa-dist-win's lavapipe and the SDK's vulkan-1.dll beside it, the licenses) and run from its folder on the
+  # lavapipe it ships (KOMPOZ_GPU_SOFTWARE=1; the runner is elevated, so it is handed to the loader directly through
+  # VK_LUNARG_direct_driver_loading), its folder kept as an artifact.
   windows:
     runs-on: windows-latest
     defaults:
       run:
         shell: bash
     env:
+      MESA_DIST_WIN: "26.2.4"
+      VULKAN_SDK: "1.4.341.1"
+      # (Vulkan's validation layer on everything drawn: what it finds fails the tests, as on Linux.)
+      KOMPOZ_GPU_VALIDATION: "1"
+      # (The main thread's stack as Linux's, 8 MiB: .cargo/config.toml's, which the workflow's RUSTFLAGS replaces.)
       RUSTFLAGS: -D warnings -Clink-arg=/STACK:8388608
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - uses: Swatinem/rust-cache@v2
+      - name: Clippy (Windows' cfg)
+        run: cargo clippy --workspace --all-targets
+      - uses: actions/cache@v4
+        id: mesa
+        with:
+          path: mesa
+          key: mesa-dist-win-${{ env.MESA_DIST_WIN }}
+      - name: Mesa's lavapipe for Windows (mesa-dist-win)
+        if: steps.mesa.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA_DIST_WIN/mesa3d-$MESA_DIST_WIN-release-msvc.7z"
+          7z x -omesa mesa.7z > /dev/null
+      - name: Lavapipe registered as the system's Vulkan driver
+        run: |
+          icd="$(find "$PWD/mesa" -path '*x64*' -name 'lvp_icd*.json' | head -n 1)"
+          [ -n "$icd" ] || { echo "no lavapipe in mesa-dist-win's archive:"; find mesa -maxdepth 2 | head -n 40; exit 1; }
+          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v "$(cygpath -w "$icd")" /t REG_DWORD /d 0 /f
+      # LunarG's SDK installed once (its own installer, silently), what is wanted of it kept: the validation layer
+      # (its manifest and library), the loader the packaged app ships (the SDK's Vulkan runtime puts it in System32)
+      # and the SDK's license files.
+      - uses: actions/cache@v4
+        id: vulkan-sdk
+        with:
+          path: vulkan-sdk
+          key: vulkan-sdk-${{ env.VULKAN_SDK }}
+      - name: LunarG's Vulkan SDK (the validation layer, the loader to ship)
+        if: steps.vulkan-sdk.outputs.cache-hit != 'true'
+        run: |
+          name="vulkansdk-windows-X64-$VULKAN_SDK.exe"
+          curl -fsSL -o vulkan-sdk.exe "https://sdk.lunarg.com/sdk/download/$VULKAN_SDK/windows/$name"
+          sha="$(curl -fsSL "https://sdk.lunarg.com/sdk/sha/$VULKAN_SDK/windows/$name.json" | grep -o '[0-9a-fA-F]\{64\}' | head -n 1)"
+          [ -n "$sha" ] || { echo "no SHA-256 published for $name"; exit 1; }
+          echo "$sha  vulkan-sdk.exe" | sha256sum -c -
+          root="C:\\VulkanSDK\\$VULKAN_SDK"
+          ./vulkan-sdk.exe --root "$root" --accept-licenses --default-answer --confirm-command install
+          sdk="$(cygpath -u "$root")"
+          mkdir -p vulkan-sdk/layers vulkan-sdk/runtime vulkan-sdk/licenses
+          layer="$(find "$sdk" -iname 'VkLayer_khronos_validation.json' | head -n 1)"
+          [ -n "$layer" ] || { echo "no validation layer in the SDK:"; find "$sdk" -maxdepth 2 | head -n 60; exit 1; }
+          cp "$layer" "$(dirname "$layer")/VkLayer_khronos_validation.dll" vulkan-sdk/layers/
+          # (the manifest names its library beside it, wherever the SDK put it)
+          sed -i 's|"library_path": *"[^"]*"|"library_path": ".\\\\VkLayer_khronos_validation.dll"|' \
+            vulkan-sdk/layers/VkLayer_khronos_validation.json
+          loader="$(find "$sdk" -iname vulkan-1.dll -ipath '*x64*' | head -n 1)"
+          [ -n "$loader" ] || loader=/c/Windows/System32/vulkan-1.dll
+          cp "$loader" vulkan-sdk/runtime/vulkan-1.dll
+          find "$sdk" -maxdepth 1 -type f -iname '*licen*' -exec cp {} vulkan-sdk/licenses/ \;
+          ls -lR vulkan-sdk
+      - name: The validation layer registered as the system's (an elevated loader reads only the registry)
+        run: |
+          json="$(cygpath -w "$PWD/vulkan-sdk/layers/VkLayer_khronos_validation.json")"
+          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\ExplicitLayers' /v "$json" /t REG_DWORD /d 0 /f
+      # (stage 17) Media Foundation on the runner (Windows Server ships it as a feature, not always installed): what
+      # the media player's engine needs. Its state is logged either way.
       - name: Media Foundation (Server-Media-Foundation)
         shell: pwsh
         run: |
           $feature = Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue
           if ($feature -and $feature.InstallState -ne 'Installed') { Install-WindowsFeature Server-Media-Foundation | Format-List }
-      - name: Sound devices (diagnostic)
-        shell: pwsh
+          Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue | Format-List Name, InstallState
+          Get-ChildItem C:\Windows\System32\mfmediaengine.dll, C:\Windows\System32\mfplat.dll | Format-List Name, Length
+      - name: The workspace's tests (GPU tests on lavapipe)
+        if: success() || failure()
         run: |
-          Get-CimInstance Win32_SoundDevice | Format-List Name, Status
-          Get-Service audiosrv, AudioEndpointBuilder | Format-List Name, Status
-      - name: The WAV without our effect (diagnostic)
+          cargo test --workspace --no-fail-fast --exclude showcase
+          cargo test -p showcase --lib
+          cargo test -p showcase --test headless
+      - name: The Counters, the showcase and the app's windows in real windows (lavapipe)
         if: success() || failure()
         env:
-          KOMPOZ_MEDIA_NO_EFFECT: "1"
-          KOMPOZ_MEDIA_TRACE: "1"
-        run: cargo test -p kompoz-platform --test media_foundation_player -- audio_effects
-      - name: The audio effect as a transform
-        run: cargo test -p kompoz-platform --lib media_effect
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: |
+          cargo test -p counter --test windows
+          cargo test -p counter-kotlin --test windows
+          cargo test -p showcase --test windows
+          cargo test -p kompoz-platform --test win32_windows
+      # (The UI Automation bridge's own test, a client in-process against a window of its own, runs with the
+      # workspace's tests; this one drives the app in its window as Narrator would: everything required here.)
+      - name: UI Automation's client driving the app in its window (lavapipe)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: cargo test -p kompoz-platform --test uia_windows
+      # (Drops through the window's registered drop target as a source makes them, the effect the app's answer; the
+      # app's drag out by DoDragDrop to a window of the test's.)
+      - name: OLE drag and drop both ways with the app in its window (lavapipe)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: cargo test -p kompoz-platform --test ole_windows
+      # (The runner has no touch screen nor pen: a synthetic digitizer's fingers and pen, InjectSyntheticPointerInput,
+      # as WM_POINTER messages to the app's window: a tap clicks once, a pen presses with its pressure and leaves.)
+      - name: Fingers and a pen injected into the app in its window (lavapipe)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: cargo test -p kompoz-platform --test pointer_windows
+      # (The desktop's services: the app in its window following the apps' theme, DWM's accent and the text size
+      # written to the registry and the wallpaper set, each put back after; the lib's own test, with the workspace's,
+      # follows the animations, the mouse's settings, "intl" and the time too.)
+      - name: The desktop's settings followed by the app in its window (lavapipe)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: cargo test -p kompoz-platform --test desktop_windows
+      # (The frames through the app core: Windows' menu bar, a layered transparent window's frames, KompozR's own
+      # title bar with KOMPOZ_DECORATIONS=kompoz. The lib's tests, with the workspace's, check WM_NCCALCSIZE,
+      # WM_NCHITTEST — snap layouts' HTMAXBUTTON —, the accelerators and UpdateLayeredWindow on a real DWM.)
+      - name: The windows' frames, menu bars and transparent windows (lavapipe)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: cargo test -p kompoz-platform --test chrome_windows
+      # (stage 17) The media player on Media Foundation for real, the bundled fixtures (tests/media/): playback, exact
+      # and key-frame seeks, a turned picture, tracks and the Matroska clip's subtitle cues, the end, loops, speed, a
+      # playlist, errors in their kinds, HTTP headers through the loopback proxy, thumbnails, release. Required here.
       - name: The media player on Media Foundation
         if: success() || failure()
         env:
           KOMPOZ_MEDIA_FOUNDATION_REQUIRED: "1"
           KOMPOZ_MEDIA_TRACE: "1"
         run: cargo test -p kompoz-platform --test media_foundation_player
+      # (The WebView on WebView2, the runner's preinstalled Evergreen runtime found through EdgeUpdate's registry by our
+      # own loader: HTML and its title, a script's result, the JS bridge both ways, the console, the history, cookies,
+      # the interceptor rejecting and modifying navigations — its controller laid over the app's window.)
+      - name: The WebView on WebView2 in the app's window (lavapipe)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: cargo test -p kompoz-platform --test webview_display
+      # (Windows' file dialogs, the common item dialogs on a thread of their own, owned by a window of the test's:
+      # a name typed into a save dialog and saved, a file opened through the type box's filter, a folder picker
+      # cancelled.)
+      - name: The file dialogs
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+        run: cargo test -p kompoz-platform --test file_dialog_display
+      - name: The Counter in a window by CI's script, clicked and resized (lavapipe)
+        if: success() || failure()
+        env:
+          KOMPOZ_SCALE: "1"
+        run: |
+          cargo build -p counter
+          mkdir -p shots
+          KOMPOZ_SCRIPT="wait 30;shot shots/before.png;click 70 70;wait 30;shot shots/after.png;resize 500 400;sleep 1500;wait 10;shot shots/resized.png;quit" \
+            target/debug/counter.exe 2>&1 | tee shots/counter.log
+          grep -q "kompoz: renderer: KompozR on vulkan" shots/counter.log || { echo "no renderer"; exit 1; }
+          if grep -q "there is no VK_LAYER_KHRONOS_validation" shots/counter.log; then echo "no validation layer"; exit 1; fi
+          if grep -q -e "GPU validation" -e "kompoz: vulkan:" shots/counter.log; then echo "validation's messages"; exit 1; fi
+          size() { local hex; hex=$(od -An -j16 -N8 -tx1 "$1" | tr -d ' \n'); echo "$((16#${hex:0:8}))x$((16#${hex:8:8}))"; }
+          for shot in before after resized; do test -s "shots/$shot.png" || { echo "no $shot.png"; exit 1; }; done
+          if cmp -s shots/before.png shots/after.png; then echo "the click changed nothing"; exit 1; fi
+          test "$(size shots/before.png)" = 360x480 || { echo "before.png is $(size shots/before.png)"; exit 1; }
+          test "$(size shots/resized.png)" = 500x400 || { echo "resized.png is $(size shots/resized.png)"; exit 1; }
+      # The showcase as an app ships it, run from its folder on the lavapipe it ships: the shot it takes, the log
+      # telling where the driver came from (handed to the loader directly: the runner's process is elevated).
+      - name: The showcase packaged for Windows and run from its folder on its own lavapipe
+        if: success() || failure()
+        env:
+          KOMPOZ_LAVAPIPE: mesa
+          KOMPOZ_VULKAN_LOADER: vulkan-sdk/runtime/vulkan-1.dll
+        run: |
+          cargo xtask windows-dist showcase --license fonts/OFL.txt --out dist/showcase
+          for f in showcase.exe vulkan_lvp.dll lvp_icd.x86_64.json vulkan-1.dll NOTICE.txt README.txt \
+            licenses/KompozR/LICENSE.txt licenses/lavapipe/mesa.txt licenses/vulkan-loader/Apache-2.0.txt \
+            licenses/THIRD-PARTY.txt licenses/showcase/OFL.txt; do
+            test -s "dist/showcase/$f" || { echo "no $f in the folder"; ls -R dist/showcase | head -n 60; exit 1; }
+          done
+          cp vulkan-sdk/licenses/* dist/showcase/licenses/vulkan-loader/ 2>/dev/null || true
+          mkdir -p shots/dist
+          (cd dist/showcase && KOMPOZ_GPU_SOFTWARE=1 KOMPOZ_SCALE=1 \
+            KOMPOZ_SCRIPT="wait 60;shot ../../shots/dist/showcase.png;quit" ./showcase.exe 2>&1) | tee shots/dist/showcase.log
+          grep -q "lavapipe (Mesa's, on the CPU) from" shots/dist/showcase.log || { echo "not the shipped lavapipe"; exit 1; }
+          grep -q "kompoz: renderer: KompozR on vulkan" shots/dist/showcase.log || { echo "no renderer"; exit 1; }
+          if grep -q -e "refused lavapipe" -e "couldn't be loaded" -e "can't be used" -e "GPU validation" \
+            -e "kompoz: vulkan:" -e "there is no VK_LAYER_KHRONOS_validation" shots/dist/showcase.log; then exit 1; fi
+          test -s shots/dist/showcase.png || { echo "no shot"; exit 1; }
+      - name: The packaged showcase
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: showcase-windows-x86_64
+          path: dist/showcase/
+          if-no-files-found: ignore
+      - name: The Counter's shots, the windows' test shots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-shots
+          path: |
+            shots/
+            target/tmp/counter-windows-*/
+            target/tmp/counter-kotlin-windows-*/
+            target/tmp/showcase-windows-*/
+            target/tmp/win32-windows/
+            target/tmp/showcase-shots/*/*.png
+          if-no-files-found: ignore
+
+  # macOS on Apple silicon (the runner's paravirtual Apple GPU), Metal: kompoz-gpu's tests against the same goldens
+  # as lavapipe's, strictly (the renderer's y-up clip space runs here), Metal's API validation on (MTL_DEBUG_LAYER=1:
+  # an error it finds aborts the run; KOMPOZ_GPU_VALIDATION=1 counts what Metal reports to the device), then the app
+  # core and the Counters and the showcase on the headless platform (Metal drawing only into the kept frame, as C++'s
+  # headless Metal step; the showcase's sections and its pictures against the C++ one's, its text in the showcase's
+  # fonts alone through KOMPOZ_FONTS, as CoreText's aren't narrowed), then the macOS platform in real windows on
+  # the runner's display (its own tests, the Counter's and the showcase's window shots against their headless runs',
+  # the Counter by CI's script), then the workspace's tests. Each step runs
+  # whether those before failed or not (each tells something of its own); the pictures that differ are kept.
   macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - run: cargo build --workspace --all-targets
+      - name: kompoz-gpu's tests (Metal, validated, against tests/golden)
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: cargo test -p kompoz-gpu
+      - name: kompoz-platform's app core tests (Metal, validated)
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: cargo test -p kompoz-platform --test app_core
+      - name: The Counter, headless, clicked by a script
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+          KOMPOZ_HEADLESS: "1"
+        run: |
+          rm -f before.png shot.png
+          KOMPOZ_SCRIPT="wait 30;shot before.png;click 70 70;wait 30;shot shot.png;quit" target/debug/counter 2>&1 \
+            | tee counter.log
+          test -s before.png && test -s shot.png
+          if cmp -s before.png shot.png; then echo "the click changed nothing"; exit 1; fi
+          if grep -qE "GPU validation|Metal: " counter.log; then exit 1; fi
+      - name: The Kotlin Counter, headless, drawing the Rust Counter's pixels
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: cargo test -p counter-kotlin --test headless
+      - name: The showcase, headless
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: cargo test -p showcase --test headless
+      # The macOS platform's own unit tests: its keys, its input methods' replacement ranges, what NSAccessibility
+      # says of the semantics tree (roles, values, actions, notifications) and that its names are AppKit's constants',
+      # what a tray icon's click does, a notification's AppleScript.
+      - name: The macOS platform's unit tests (NSAccessibility's names against AppKit's)
+        if: success() || failure()
+        run: cargo test -p kompoz-platform --lib macos
+      # (stage 17) The media player on AVFoundation for real, the bundled fixtures (tests/media/): playback, exact and
+      # key-frame seeks, a turned picture, tracks and subtitle cues, the end, loops, speed, a playlist going on
+      # gaplessly in the queue player, errors in their kinds, HTTP headers, thumbnails, release.
       - name: The media player on AVFoundation
+        if: success() || failure()
         env:
           KOMPOZ_MEDIA_TRACE: "1"
-          RUST_BACKTRACE: "1"
         run: cargo test -p kompoz-platform --test avfoundation_player
+      # The macOS platform (AppKit) in real windows on the runner's display: the Counter by CI's script, the app's
+      # windows, a transparent borderless one with a native menu bar, the Counter read and pressed through
+      # NSAccessibility from inside the app (its elements, roles, values, a text field's selection); the windows'
+      # states followed both ways (moved, resized, zoomed, minimized, full screen, focused, closed by AppKit and by
+      # their states), tray icons in the status bar (their buttons and menus, a menu item chosen, an action), a
+      # notification from the bare program (osascript) and from an app bundle made of it (UNUserNotificationCenter);
+      # the Counter's and the showcase's window shots their headless runs', pixel for pixel.
+      - name: The macOS platform in real windows (Metal, validated)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: |
+          cargo test -p kompoz-platform --test macos_display
+          cargo test -p counter --test macos
+          cargo test -p showcase --test macos
+      # The WebView on WKWebView laid over the app's view: HTML and its title, a script's result, the JS bridge both
+      # ways, the console, the history, the default data store's cookies, the interceptor rejecting and modifying
+      # navigations.
+      - name: The WebView on WKWebView in the app's window (Metal, validated)
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: cargo test -p kompoz-platform --test webview_display
+      # (macOS's file panels, free-standing: a save panel with its suggested name and folder ok-ed, an open panel for
+      # images — UTType's public.image — cancelled.)
+      - name: The file panels
+        if: success() || failure()
+        env:
+          KOMPOZ_DISPLAY_TESTS: "1"
+        run: cargo test -p kompoz-platform --test file_dialog_display
+      - name: The Counter in a window by CI's script, clicked and resized
+        if: success() || failure()
+        env:
+          KOMPOZ_SCALE: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: |
+          mkdir -p shots
+          KOMPOZ_SCRIPT="wait 30;shot shots/before.png;click 70 70;wait 30;shot shots/after.png;resize 500 400;sleep 1500;wait 10;shot shots/resized.png;quit" \
+            target/debug/counter 2>&1 | tee shots/counter.log
+          grep -q "kompoz: renderer: KompozR on metal" shots/counter.log || { echo "no renderer"; exit 1; }
+          if grep -q "GPU validation" shots/counter.log; then exit 1; fi
+          for shot in before after resized; do test -s "shots/$shot.png" || { echo "no $shot.png"; exit 1; }; done
+          if cmp -s shots/before.png shots/after.png; then echo "the click changed nothing"; exit 1; fi
+          test "$(sips -g pixelWidth -g pixelHeight shots/before.png | awk '/pixel/ {print $2}' | paste -sd x -)" = 360x480
+          test "$(sips -g pixelWidth -g pixelHeight shots/resized.png | awk '/pixel/ {print $2}' | paste -sd x -)" = 500x400
+      - name: The workspace's tests
+        if: success() || failure()
+        run: cargo test --workspace --no-fail-fast
+      - name: The Counter's shots, and the pictures that differ from their goldens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-shots
+          path: |
+            before.png
+            shot.png
+            crates/kompoz-gpu/tests/golden/*.actual.png
+            crates/kompoz-gpu/tests/golden/*.diff.png
+            target/tmp/showcase-shots/*/*.png
+            shots/
+            target/tmp/macos-display/
+            target/tmp/counter-macos-*/
+            target/tmp/showcase-macos-*/
+          if-no-files-found: ignore
+
+  # The web's workspace (wasm32-unknown-unknown) as its build makes it: the pinned nightly (the web's only toolchain:
+  # unwinding on wasm needs std rebuilt with panic=unwind, which only nightly's -Zbuild-std does; the Kotlin syntax's
+  # exceptions and jumps unwind), with the standard exception-handling instructions. The same pin and flags are the
+  # `cargo check-web` alias's (.cargo/config.toml).
+  web-check:
+    runs-on: ubuntu-latest
+    env:
+      WEB_NIGHTLY: nightly-2026-11-13
+      RUSTFLAGS: -D warnings -Cpanic=unwind -Cllvm-args=-wasm-use-legacy-eh=false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.WEB_NIGHTLY }}
+          components: rust-src, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --target wasm32-unknown-unknown -Zbuild-std=std,panic_unwind
+
+  # kompoz-gpu's GPU tests in browsers, on WebGPU (`cargo xtask web-gpu-test`): built for the web on its pinned
+  # nightly (std rebuilt with unwinding), served from 127.0.0.1 and run headless; every test and all of tests/golden
+  # strict, as natively (WebGPU always validates: any error fails the run). Chrome on SwiftShader (its CPU WebGPU, as
+  # lavapipe is natively); Firefox on Mesa's lavapipe through its own WebGPU (wgpu on Vulkan). The browsers are the
+  # runner image's. What differs is kept: the pictures (`<name>.actual.png`, `<name>.diff.png`) and the browser's log.
+  # Then the web platform (`cargo xtask web test`): the Counter and the showcase in the browser, run by scripts, their
+  # shots against their headless runs' on lavapipe (the same scripts, fonts and environment), within the goldens' three.
+  web-gpu:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+    env:
+      KOMPOZ_WEB_TOOLCHAIN: nightly-2026-11-13
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.KOMPOZ_WEB_TOOLCHAIN }}
+          components: rust-src
+      # (xtask itself on stable, the default after this)
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # (Firefox's WebGPU, and the apps' native runs the web's shots are compared with)
+      - name: Vulkan (the loader, Mesa's lavapipe)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
+      - name: The GPU tests in ${{ matrix.browser }}
+        run: cargo xtask web-gpu-test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+      - name: The apps in ${{ matrix.browser }}
+        run: cargo xtask web test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+      # (the WebView's engine on the web, an iframe over the canvas: examples/webview's check, its log's verdict)
+      - name: The WebView's iframe in ${{ matrix.browser }}
+        if: success() || failure()
+        run: cargo xtask web webview-check ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+      # (the media player's engine on the web, a <video> per session: the showcase's check, its log's verdict)
+      - name: The media player's <video> in ${{ matrix.browser }}
+        if: success() || failure()
+        run: cargo xtask web media-check ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-gpu-${{ matrix.browser }}
+          path: |
+            target/web-gpu-test/*.png
+            target/web-gpu-test/browser.log
+            target/web-test/*/*.png
+            target/web-test/*/web/browser.log
+            target/web-test/webview-check/browser.log
+            target/web-test/media-check/browser.log
+          if-no-files-found: ignore
+
+  # The showcase's Linux packages on every run (`cargo xtask package linux --check`: the .tar.gz, the AppImage and
+  # the Flatpak made, then each run headless by a script as a user gets it; the desktop entry and AppStream metadata
+  # validated), and `cargo xtask new` for real: a Kotlin-syntax app and a Rust one made outside the workspace, built,
+  # run headless (a click changing the shot) and packaged from their own manifest.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Vulkan on lavapipe, fonts, Flatpak's tools, the desktop files' validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers fonts-dejavu-core \
+            libfontconfig1 flatpak flatpak-builder elfutils desktop-file-utils appstream
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      # (org.freedesktop.Platform and its SDK, installed for the user by flatpak-builder: a gigabyte, kept)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/flatpak
+          key: flatpak-freedesktop-26.08
+      - name: cargo xtask package linux --flatpak --check
+        run: cargo xtask package linux --flatpak --check --out dist
+      - name: cargo xtask new, built, run and packaged
+        env:
+          KOMPOZ_NEW_APP_TEST: "1"
+        run: cargo test -p xtask --test new_app -- --nocapture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: showcase-linux-packages
+          path: |
+            dist/*.tar.gz
+            dist/*.AppImage
+            dist/*.flatpak
+          if-no-files-found: error
+
+  # The other platforms' packages (Windows, macOS, Android, the web) by hand: the release workflow's jobs as a dry
+  # run (its packages kept as artifacts; a release only ever from a pushed tag).
+  packages:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/release.yml
+    # (what the called workflow's jobs may ask for, its release job's included: a called workflow can't be given
+    # less than it declares; that job runs only on a pushed tag, never from here)
+    permissions:
+      contents: write
+
+  # The VS Code extension: its unit and grammar tests, and its package (kept as an artifact; publishing is by hand).
+  vscode:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/vscode-kompozr
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editors/vscode-kompozr/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kompozr-vscode
+          path: editors/vscode-kompozr/*.vsix
+
+  # The JetBrains plugin (CLion, RustRover): built, tested and verified against the IDEs it downloads (several GB:
+  # by hand only).
+  jetbrains:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/jetbrains-kompozr
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --no-daemon buildPlugin test verifyPlugin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kompozr-jetbrains
+          path: editors/jetbrains-kompozr/build/distributions/*.zip

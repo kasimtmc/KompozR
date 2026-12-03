@@ -30,10 +30,11 @@
 //! the requests AVFoundation's (its connection reuse, its HTTP/2, its proxies) and needs no server of ours.
 //!
 //! Audio: an audio mix of ours on a file's item ([`super::media_tap`]: Nucleus's tap, on each of its audio tracks)
-//! runs the effects (the loudness, the equalizer, the output level) and watches the silences as AVFoundation decodes
-//! ahead of what is heard; the queue's tick then seeks over a silence playback is in when `skipSilence` is on (a seek
-//! of its own, not reported: AVFoundation has no such setting). An HLS stream's item takes no audio mix (AVFoundation
-//! applies one to file-based assets only): no effects there.
+//! runs the effects (the loudness, the equalizer, the output level) and watches the silences as the audio is played:
+//! AVFoundation hands the tap its audio just in time, so no silence is known ahead to jump over — when `skipSilence`
+//! is on (AVFoundation has no such setting), the queue's tick plays the silence going on 4× faster until a sound is
+//! seen (and jumps over one known ahead by a seek of its own, not reported). An HLS stream's item takes no audio mix
+//! (AVFoundation applies one to file-based assets only): no effects there.
 //!
 //! The only `unsafe` code of the engine is here, each block saying why it holds.
 
