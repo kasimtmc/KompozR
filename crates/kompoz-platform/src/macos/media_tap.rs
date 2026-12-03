@@ -160,7 +160,12 @@ unsafe extern "C" fn tap_process(
         };
         if context.skipper.is_enabled() && range.start.numeric() {
             let start_us = (range.start.seconds() * 1e6) as i64;
-            context.skipper.feed(start_us, rate, *frames_out as usize, |r| {
+            // (the media time the frames cover: at another speed, after AVFoundation's time stretching, more or less
+            // than the frames at the stream's rate)
+            let covered = range.duration.seconds();
+            let media_rate =
+                if covered.is_finite() && covered > 0.0 { (*frames_out as f64 / covered).round() as u32 } else { rate };
+            context.skipper.feed(start_us, media_rate.max(1), *frames_out as usize, |r| {
                 buffers.iter().all(|b| {
                     let stride = b.channels.max(1) as usize;
                     let data = slice(b);
