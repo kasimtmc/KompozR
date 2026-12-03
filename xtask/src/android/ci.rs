@@ -13,7 +13,7 @@
 //! - `ime`: a field clicked and focused (the probe), the IME ready (`dumpsys input_method`: the keyboard shown, served
 //!   to the app's view; `dumpsys window`: the app's window focused), `adb shell input text` typed
 //!   into it through the IME a key at a time (each once the field shows the one before), and the text there (the
-//!   probe's `await`);
+//!   probe's `await`); run again once, saying so, where the system said an app wasn't responding meanwhile;
 //! - `deep-link`: `kompoz://places` opening its screen, cold and in the running app (onNewIntent);
 //! - `process-death`: a tab chosen, HOME, `am kill` (the process gone), the app relaunched: the tab still chosen
 //!   (its saved state restored);
@@ -252,7 +252,59 @@ fn wait_for_text(o: &Options, text: &str, timeout: Duration) -> Result<UiNode, S
 /// system dialog over it would take the keys) — and the text typed; the probe waits for the field to say it. A
 /// failure says how the IME and the windows were, their dumps kept, with the screen when the keys didn't show
 /// (`ime-screen.png`) and the probe's tree then (in `ime-probe.txt`).
+///
+/// An emulator's system can say an app isn't responding while the check runs (the launcher, as the emulator's runner
+/// pressed a key into it before it had a window; or the app, its first frame on the software GPU longer than the
+/// five seconds the system waits for its window's focus to be taken): its dialog takes the keyboard's focus, the
+/// keys typed then go to it, and once answered "Wait" (the probe answers it, `anrwait`) the focus can be left
+/// without a window for a while — another dialog five seconds later, and so on. When the check failed with such a
+/// dialog shown during it, it is answered and the check run again, once, saying so; its first try's logcat kept
+/// (`logcat-ime-first.txt`). A failure without one is the check's failure.
 fn ime(o: &Options, out: &Path) -> Result<(), String> {
+    let first = ime_once(o, out);
+    let Err(first) = first else { return Ok(()) };
+    let logcat =
+        String::from_utf8_lossy(&adb_output(o, &["logcat", "-d", "-v", "threadtime"], None).unwrap_or_default())
+            .into_owned();
+    let not_responding = anr_dialogs(&logcat);
+    if not_responding.is_empty() {
+        return Err(first);
+    }
+    let _ = fs::write(out.join("logcat-ime-first.txt"), &logcat);
+    println!(
+        "ime: the system said these weren't responding during the check: {not_responding:?}; its dialog answered \
+         \"Wait\" and the check run again. The first try:\n{first}"
+    );
+    let _ = dump_ui(o); // (a dialog still shown answered)
+    ime_once(o, out).map_err(|again| format!("{again}\n(the second try; the first, with {not_responding:?}:\n{first})"))
+}
+
+/// The apps the system said weren't responding in `logcat`: its dialogs' windows (`Application Not Responding:
+/// <package>`), ActivityManager's `ANR in <package>` and the probe's answers (`kompoz-probe: anr: <title>: Wait`),
+/// each once.
+fn anr_dialogs(logcat: &str) -> Vec<String> {
+    let mut apps: Vec<String> = Vec::new();
+    for line in logcat.lines() {
+        let app = if let Some((_, rest)) = line.split_once("Application Not Responding: ") {
+            rest.split(|c: char| c.is_whitespace() || c == '}').next()
+        } else if let Some((_, rest)) = line.split_once("ANR in ") {
+            rest.split_whitespace().next()
+        } else if let Some((_, rest)) = line.split_once("kompoz-probe: anr: ") {
+            rest.rsplit_once(": Wait").map(|(title, _)| title.trim_start_matches("Application Not Responding: "))
+        } else {
+            None
+        };
+        if let Some(app) = app.filter(|a| !a.is_empty())
+            && !apps.iter().any(|a| a == app)
+        {
+            apps.push(app.to_string());
+        }
+    }
+    apps
+}
+
+/// One try of the IME check ([`ime`]).
+fn ime_once(o: &Options, out: &Path) -> Result<(), String> {
     adb(o, &["shell", "am", "force-stop", PACKAGE])?;
     adb(o, &["logcat", "-c"])?;
     let steps =
@@ -327,12 +379,8 @@ fn ime(o: &Options, out: &Path) -> Result<(), String> {
     let _ = fs::write(out.join("ime-input-method.txt"), &ime.input_method);
     let _ = fs::write(out.join("ime-windows.txt"), &ime.windows);
     let logcat = adb_output(o, &["logcat", "-d", "-v", "threadtime"], None).unwrap_or_default();
-    let anrs: Vec<String> = String::from_utf8_lossy(&logcat)
-        .lines()
-        .filter(|l| l.contains("ANR in "))
-        .map(|l| l.trim().to_string())
-        .collect();
-    problems.push(format!("when typed: {}; ANRs: {anrs:?}", ime.summary()));
+    let anrs = anr_dialogs(&String::from_utf8_lossy(&logcat));
+    problems.push(format!("when typed: {}; not responding: {anrs:?}", ime.summary()));
     Err(problems.join("\n"))
 }
 
@@ -493,7 +541,31 @@ fn rotation(workspace: &Path, o: &Options, device: &Device, out: &Path) -> Resul
 
 #[cfg(test)]
 mod tests {
-    use super::{Ime, density, focused_window, keyboard_shown, last_field_text, script, served_view};
+    use super::{Ime, anr_dialogs, density, focused_window, keyboard_shown, last_field_text, script, served_view};
+
+    /// As CI's API 34 emulator logged them (cut): the dialog's window, ActivityManager's line, the probe's answer.
+    #[test]
+    fn the_apps_not_responding_are_read_from_the_log() {
+        let log = "12-03 14:14:51.240   516   536 D CoreBackPreview: Window{b4d07b0 u0 Application Not Responding: \
+            dev.kompozr.showcase}: Setting back callback OnBackInvokedCallbackInfo{mCallback=…}\n\
+            12-03 05:59:05.657   522   546 W InputManager-JNI: Input channel object '21284a6 Application Not \
+            Responding: com.google.android.apps.nexuslauncher (client)' was disposed\n\
+            12-03 14:14:57.389   516   536 D CoreBackPreview: Window{b4d07b0 u0 Application Not Responding: \
+            dev.kompozr.showcase}: Setting back callback null\n\
+            12-03 14:15:02.100   516   540 E ActivityManager: ANR in com.android.systemui\n\
+            12-03 14:15:03.000  5296  5321 I kompoz-probe: anr: Showcase isn't responding: Wait\n\
+            12-03 14:15:04.000  5296  5321 I kompoz-probe: field: k\n";
+        assert_eq!(
+            anr_dialogs(log),
+            [
+                "dev.kompozr.showcase",
+                "com.google.android.apps.nexuslauncher",
+                "com.android.systemui",
+                "Showcase isn't responding"
+            ]
+        );
+        assert!(anr_dialogs("12-03 14:15:04.000  5296  5321 I kompoz-probe: field: k\n").is_empty());
+    }
 
     #[test]
     fn densities_and_the_keyboard_are_read_from_their_dumps() {

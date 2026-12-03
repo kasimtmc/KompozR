@@ -99,10 +99,14 @@ class A11yProbe : Instrumentation() {
         return null
     }
 
-    /** The system's "isn't responding" dialog answered "Wait", if one is shown (`anrwait`). */
+    /**
+     * The system's "isn't responding" dialog answered "Wait", if one is shown (`anrwait`), and logged (`anr: <the
+     * dialog's title>`): keys typed meanwhile went to the dialog, which the driver reads in the log.
+     */
     private fun answerWait() {
         for (w in uiAutomation.windows) {
             val wait = w.root?.findAccessibilityNodeInfosByViewId("android:id/aerr_wait")?.firstOrNull() ?: continue
+            android.util.Log.i("kompoz-probe", "anr: ${w.title ?: "a window"}: Wait")
             wait.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         }
     }
