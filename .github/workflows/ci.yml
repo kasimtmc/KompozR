@@ -26,6 +26,17 @@ jobs:
         run: |
           $feature = Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue
           if ($feature -and $feature.InstallState -ne 'Installed') { Install-WindowsFeature Server-Media-Foundation | Format-List }
+      - name: Sound devices (diagnostic)
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_SoundDevice | Format-List Name, Status
+          Get-Service audiosrv, AudioEndpointBuilder | Format-List Name, Status
+      - name: The WAV without our effect (diagnostic)
+        if: success() || failure()
+        env:
+          KOMPOZ_MEDIA_NO_EFFECT: "1"
+          KOMPOZ_MEDIA_TRACE: "1"
+        run: cargo test -p kompoz-platform --test media_foundation_player -- audio_effects
       - name: The audio effect as a transform
         run: cargo test -p kompoz-platform --lib media_effect
       - name: The media player on Media Foundation

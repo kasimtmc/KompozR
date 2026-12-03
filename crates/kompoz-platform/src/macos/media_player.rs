@@ -1269,7 +1269,10 @@ impl Shared {
         if !core.playing || now() < core.skip_after {
             return;
         }
-        if let Some(target) = self.skipper.jump_from(position_ms) {
+        // (a silence playing fast goes on fast: a jump would bring the rate back to the one asked for a while)
+        if !core.fast
+            && let Some(target) = self.skipper.jump_from(position_ms)
+        {
             core.skip_after = now() + SKIP_SETTLE_S;
             self.set_fast(core, false);
             let Some(player) = self.player(core) else { return };

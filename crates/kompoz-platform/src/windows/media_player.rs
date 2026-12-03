@@ -1121,13 +1121,17 @@ impl Shared {
                             // Over the silence playback is in, if one worth it is known (the effect sees the audio
                             // as the engine decodes it, ahead of what is heard).
                             let playing = self.playing.load(Ordering::Acquire);
-                            if playing && let Some(target) = self.skipper.jump_from(ms) {
+                            let fast_now = self.fast.load(Ordering::Acquire);
+                            if playing
+                                && !fast_now
+                                && let Some(target) = self.skipper.jump_from(ms)
+                            {
                                 media_log(|| format!("silence skipped to {target} ms"));
                                 self.skip_seek.store(true, Ordering::Release);
                                 self.issue_seek(&mut inner, target, false);
                             } else {
                                 // None known ahead: the silence going on plays fast until the sound is back.
-                                let fast = playing && self.skipper.silent_now(ms, self.fast.load(Ordering::Acquire));
+                                let fast = playing && self.skipper.silent_now(ms, fast_now);
                                 if fast != self.fast.swap(fast, Ordering::AcqRel) {
                                     let rate = f32::from_bits(self.rate_bits.load(Ordering::Acquire));
                                     let rate = if fast { rate * SKIP_FAST_RATE } else { rate };
@@ -1435,7 +1439,7 @@ impl IMFMediaEngineNotify_Impl for Notify_Impl {
                 if kind == SessionErrorKind::Unknown && !ready {
                     kind = SessionErrorKind::Source;
                 }
-                let message = if hr == MF_E_NO_AUDIO_PLAYBACK_DEVICE.0 {
+                let message = if hr == MF_E_NO_AUDIO_PLAYBACK_DEVICE.0 || hr == MF_E_CANNOT_CREATE_SINK.0 {
                     // (a media of sound alone can't play without a device to play it on; a video plays silent)
                     "no sound device to play the media on (MF_E_NO_AUDIO_PLAYBACK_DEVICE)".to_string()
                 } else {
@@ -1831,7 +1835,7 @@ fn open_session(
         inner.engine_ex = engine.cast::<IMFMediaEngineEx>().ok();
         // Our audio effect (loudness, equalizer, level, silences), before the source; optional: a source whose audio
         // can't go through it plays without it.
-        if let Some(ex) = &inner.engine_ex {
+        if let Some(ex) = inner.engine_ex.as_ref().filter(|_| std::env::var_os("KOMPOZ_MEDIA_NO_EFFECT").is_none()) {
             let effect = AudioEffect::transform(&shared.effects, shared.skipper.clone());
             // SAFETY: the new engine (no source yet), given a transform of ours it keeps a reference to.
             let inserted = unsafe { ex.InsertAudioEffect(&effect, true) };
