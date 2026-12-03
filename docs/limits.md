@@ -163,12 +163,14 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   CPU; macOS: AVPlayerItemVideoOutput's pixel buffers converted to RGBA), not imported by the GPU.
 - Windows: the media engine plays one source at a time, so a playlist's next item is swapped in at the end (opened
   ahead, but not gapless; macOS's queue player goes on without a gap); the pitch at another speed is the engine's
-  (`preservesPitch` is ignored); the media's own subtitles are those Media Foundation's sources expose (Matroska's
-  SubRip and SSA, MP4's timed text where Windows reads it), read once a subtitle track is chosen; HTTP headers go
-  through a loopback proxy of the app's (Media Foundation sends none of an app's); timed metadata isn't reported (the
-  engine gives none). macOS: headers go with AVFoundation's own requests (`AVURLAssetHTTPHeaderFieldsKey`); an HLS
-  stream's video tracks are its variants (choosing one caps the adaptation at its size and bit rate, as AVPlayer
-  allows). Neither skips silence.
+  (`preservesPitch` is ignored); the media's own subtitles are read from the container by KompozR (Media Foundation's
+  sources list none): Matroska's SubRip, SSA and WebVTT, MP4's timed text and WebVTT, their cues once a subtitle track
+  is chosen (an HTTP source read again by ranges); HTTP headers go through a loopback proxy of the app's (Media
+  Foundation sends none of an app's); timed metadata isn't reported (the engine gives none). macOS: headers go with
+  AVFoundation's own requests (`AVURLAssetHTTPHeaderFieldsKey`); an HLS stream's video tracks are its variants
+  (choosing one caps the adaptation at its size and bit rate, as AVPlayer allows); AVFoundation changes its players'
+  states on the main thread, so a program of its own (not a KompozR app, whose AppKit loop or headless loop runs it)
+  runs the main run loop (`kompoz_platform::macos::run_main_loop`). Neither skips silence.
 - Windows' engine is tested on CI's Windows runner (wine's Media Foundation is partial: see the CI job); macOS's on
   CI's macOS runner only.
 - The web's engine is an HTML `<video>` per session: it plays what the browser decodes (Chrome and Firefox: WebM

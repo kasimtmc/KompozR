@@ -29,14 +29,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   media-check [--firefox]` checks it in headless Chrome and Firefox on the showcase's clips (CI's web-gpu job).
 - Windows' engine: Media Foundation's media engine in frame-server mode (frames through a Direct3D 11 texture read
   back), Nucleus's seek handling (one seek in flight, the newest queued, a paused seek's missing frame sought again),
-  exact and key-frame seeks, audio streams and the media's own subtitles as tracks, native loops, the rate kept
-  across `Play()`, live windows, stats, a turned picture shown upright, errors in their kinds, HTTP headers through a
-  loopback proxy, thumbnails from a source reader.
+  exact seeks and key-frame seeks to the key frame found in the source (Media Foundation's approximate mode lands
+  where it was asked), audio streams and the media's own subtitles as tracks (read from the container by KompozR:
+  Matroska's SubRip, SSA and WebVTT, MP4's timed text and WebVTT — Media Foundation's sources list none), native
+  loops, the rate kept across `Play()`, live windows, stats, a turned picture shown upright, errors in their kinds,
+  HTTP headers through a loopback proxy, thumbnails from a source reader.
 - macOS's engine: AVFoundation's `AVQueuePlayer` (a playlist's next item queued in it: gapless), frames from
   AVPlayerItemVideoOutput turned as the track says, key-frame seeks from the video track's sample cursors, media
-  selection groups (audio, subtitles with their cues from AVPlayerItemLegibleOutput), HLS variants capped, the
-  pitch kept or not (spectral or varispeed), timed ID3 metadata, live windows, stats, errors in their kinds, HTTP
-  headers with AVFoundation's own requests, thumbnails from AVAssetImageGenerator.
+  selection groups (audio, subtitles with their cues from AVPlayerItemLegibleOutput; AVFoundation's made-up
+  forced-only options left out), HLS variants capped, the pitch kept or not (spectral or varispeed), timed ID3
+  metadata, live windows, stats, errors in their kinds, HTTP headers with AVFoundation's own requests, thumbnails from
+  AVAssetImageGenerator. AVFoundation changes its players' states on the main thread: the headless platform's loop
+  runs the main run loop while it waits (`kompoz_platform::macos::run_main_loop`, what a program of its own runs too).
 - Android's engine: Media3's ExoPlayer (1.11) through JNI, from the new `:kompoz-media` Gradle module (the showcase's
   and `cargo xtask new --android`'s projects include it): one player per source, the playlist's next item queued in
   the same player (gapless), native loops, HTTP headers on every request (a refusal not retried), audio, video and
