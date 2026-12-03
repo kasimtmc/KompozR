@@ -384,9 +384,105 @@ fn the_desktop_session_is_the_media_center() {
     set_media_control_backend(None);
 }
 
+/// A library that records what it is shown and keeps its play callback (the test acts as the system's browsers).
+#[derive(Default)]
+struct FakeLibrary {
+    shown: RefCell<Vec<LibraryItem>>,
+    on_play: RefCell<Option<Rc<dyn Fn(LibraryPlayRequest)>>>,
+    releases: RefCell<i32>,
+}
+
+impl PlatformMediaLibrary for FakeLibrary {
+    fn show(&self, root: &LibraryItem) {
+        self.shown.borrow_mut().push(root.clone());
+    }
+    fn start(&self, on_play: Rc<dyn Fn(LibraryPlayRequest)>) {
+        *self.on_play.borrow_mut() = Some(on_play);
+    }
+    fn release(&self) {
+        *self.releases.borrow_mut() += 1;
+        *self.on_play.borrow_mut() = None;
+    }
+}
+
+fn albums(second: &str) -> LibraryItem {
+    LibraryItem {
+        browsable_style: Some(LibraryContentStyle::GRID),
+        ..LibraryItem::folder(
+            "kök",
+            "Müzik",
+            vec![LibraryItem::folder(
+                "albüm",
+                "Albüm",
+                vec![LibraryItem::playable("bir", "Bir", "bir.ogg"), LibraryItem::playable("iki", second, "iki.ogg")],
+            )],
+        )
+    }
+}
+
+fn the_library_effect_shows_the_tree_while_composed() {
+    let library = Rc::new(FakeLibrary::default());
+    let l = library.clone();
+    set_platform_media_library_factory(Some(Rc::new(move || l.clone() as Rc<dyn PlatformMediaLibrary>)));
+    let composed = mutable_state_of(true);
+    let second = mutable_state_of("İki".to_string());
+    let played: Rc<RefCell<Vec<(String, i32)>>> = Rc::default();
+    let (c, s, p) = (composed.clone(), second.clone(), played.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if c.get() {
+            // (a new callback at every composition: the one given last gets the requests)
+            let (p, tag) = (p.clone(), s.get());
+            MediaLibraryEffect(albums(&s.get()), move |r: LibraryPlayRequest| {
+                p.borrow_mut().push((format!("{tag}:{}", r.item().unwrap().id), r.start_index))
+            });
+        }
+    }));
+    rule.wait_for_idle();
+    assert_eq!(*library.shown.borrow(), [albums("İki")], "shown once as it enters");
+
+    let on_play = library.on_play.borrow().clone().expect("started");
+    on_play(albums("İki").play_request("iki").unwrap());
+    assert_eq!(*played.borrow(), [("İki:iki".to_string(), 1)]);
+
+    // (a new tree: shown again, not started again; the newer callback heard)
+    second.set("Üç".into());
+    rule.wait_for_idle();
+    assert_eq!(library.shown.borrow().len(), 2);
+    assert_eq!(library.shown.borrow()[1], albums("Üç"));
+    assert_eq!(*library.releases.borrow(), 0);
+    on_play(albums("Üç").play_request("bir").unwrap());
+    assert_eq!(played.borrow()[1], ("Üç:bir".to_string(), 0));
+    assert_eq!(albums("Üç").play_request("bir").unwrap().media_items()[1].title.as_deref(), Some("Üç"));
+
+    composed.set(false);
+    rule.wait_for_idle();
+    assert_eq!(*library.releases.borrow(), 1, "released as it leaves");
+    assert!(library.on_play.borrow().is_none());
+    drop(rule);
+    set_platform_media_library_factory(None);
+}
+
+fn a_library_binding_shows_each_tree_once() {
+    let library = Rc::new(FakeLibrary::default());
+    let binding = MediaLibraryBinding::new(albums("İki"), Rc::new(|_| {}), library.clone());
+    binding.update(albums("İki"));
+    binding.update(albums("Üç"));
+    assert_eq!(library.shown.borrow().len(), 2);
+    binding.close();
+    binding.close();
+    binding.update(albums("Dört"));
+    assert_eq!((library.shown.borrow().len(), *library.releases.borrow()), (2, 1));
+    // (nothing browses an app's media where the platform has no library)
+    let none = platform_media_library();
+    none.show(&albums("İki"));
+    none.release();
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
+        ("the_library_effect_shows_the_tree_while_composed", the_library_effect_shows_the_tree_while_composed),
+        ("a_library_binding_shows_each_tree_once", a_library_binding_shows_each_tree_once),
         ("the_controls_are_shown_what_plays", the_controls_are_shown_what_plays),
         ("the_controls_commands_drive_the_playback", the_controls_commands_drive_the_playback),
         ("the_effect_binds_while_composed", the_effect_binds_while_composed),

@@ -77,20 +77,38 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   Controls (the `windows` crate's WinRT bindings, a hidden window of their own, the Start Menu shortcut given the
   app's AppUserModelID, local covers opened as StorageFiles), macOS's Now Playing and remote command center (objc2
   over the MediaPlayer framework, covers loaded off the main thread, the rate told so Control Center moves on).
-- Android's session: the framework's `MediaSession` through `:kompoz-media` with KompozR's media notification
-  (MediaStyle, its buttons through the session) and a `mediaPlayback` foreground service while playing, declared by
-  the module's manifest (nothing to add to an app). The web's: `navigator.mediaSession` (metadata, playback and
-  position state, the action handlers).
+- Android's session: Media3's (media3-session 1.11.1, the player's version), as Nucleus's, in a `MediaLibraryService`
+  of `:kompoz-media`'s declared by its manifest (nothing to add to an app): the app's player shown through an adapter
+  player, Media3's media notification and `mediaPlayback` foreground service while it plays, the lock screen,
+  headsets and Bluetooth through the session (a play key with the app's process gone resumes the library item
+  played last, through Media3's `MediaButtonReceiver`); two players bound at once: the latest shown, the one before shown again
+  as it goes. The web's: `navigator.mediaSession` (metadata, playback and position state, the action handlers).
+- A browsable media library for Android Auto (and Android Automotive, Wear OS, the system's playback resumption):
+  `MediaLibraryEffect(root) { request -> … }` and `MediaLibraryBinding` show a tree of `LibraryItem`s (folders,
+  playable items with artist, album, artwork, duration; `LibraryContentStyle` hints for a folder's browsable and
+  playable children, group titles) through Media3's `MediaLibrarySession` callbacks (root, children with pages, item,
+  search, recent root); an item a browser plays comes to the app as a `LibraryPlayRequest` (its folder's playable
+  items from it on: `mediaItems()`, `startIndex`). The service is exported with the framework's and Media3's browser
+  actions; an app opts into Android Auto with one meta-data line naming `@xml/kompoz_automotive_app_desc` (the
+  showcase does). The tree is kept on disk: with the app not running, a browser browses it and the service's own
+  ExoPlayer plays it (playback resumption too). Artwork goes to other apps through a read-only `content:` provider
+  serving only what the app made artwork. `PlatformMediaLibrary`, `platformMediaLibrary()`; elsewhere
+  `NoMediaLibrary` (no system browses an app's media there).
 - `kompoz-audio-player`, Nucleus's audio-player: `AudioPlayer` (`play(url, loop)`, `play(items, startIndex)`, `play`,
   `pause`, `stop`, `seekTo`, `setVolume`, `setRate`, playlists, repeat, shuffle, tracks, `setOnErrorListener`, …),
   `AudioPlayerState`, `rememberAudioPlayerLiveState`: the same engines as the video player's, asked for the sound
   only.
 - Kotlin's syntax: `plyg.kompozr.media.session`, `plyg.kompozr.media.control`, `plyg.kompozr.audio.player`
   (`dev.nucleusframework.mediaplayer.session`, `.audio` and `dev.nucleusframework.media.control` imports name them).
-  The showcase's video player shows in the system's media controls, and an audio player section plays a bundled tune.
+  The showcase's video player shows in the system's media controls, and an audio player section plays a bundled tune
+  (on Android shown in the media controls too, with a library of the bundled media).
 - Tests: Nucleus's media-control, MPRIS position and metadata tests; an MPRIS player on a test bus; SMTC (CI's
   Windows), Now Playing (CI's macOS); the showcase's media check drives the session through MPRIS (Linux), the
-  system's media session service (Android) and `navigator.mediaSession`'s handlers (the web).
+  system's media session service (Android) and `navigator.mediaSession`'s handlers (the web); on Android it browses
+  the library with the framework's and Media3's browsers bound to the service (every folder, artwork read back, a
+  search), plays an item from it through the app and, without the app's library, with the service's own player, and
+  `cargo xtask android media-check` checks the service is found by both browser actions and the APK declares Android
+  Auto's description.
 
 ## [0.1.0] - 2026-12-02
 

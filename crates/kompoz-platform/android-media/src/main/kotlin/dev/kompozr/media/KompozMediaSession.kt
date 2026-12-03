@@ -1,84 +1,45 @@
 package dev.kompozr.media
 
-import android.content.ContentResolver
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.media.MediaMetadata
-import android.media.session.MediaSession
-import android.media.session.PlaybackState
+import android.media.session.MediaController
 import android.net.Uri
-import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
-import java.net.HttpURLConnection
-import java.net.URL
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.util.UnstableApi
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import androidx.media3.common.MediaMetadata as Media3Metadata
 
 /**
  * The system's media session of one KompozR player on Android (kompoz-platform's android/media_session.rs,
- * kompoz-media-session's platform session; Nucleus's AndroidMediaSession): a framework [MediaSession] — what the
- * media notification, the lock screen, headsets, Bluetooth and the quick settings' media controls see — showing the
- * common state, its callbacks sent back as this class's native with the session's id, on the main looper (KompozR's
- * UI thread).
- *
- * The framework's session rather than Media3's: Media3's session module wraps this very class, and the one in the
- * Gradle cache is of another Media3 version than the player's (Media3's modules must share one version). The media
- * notification and the playback going on in the background are [KompozPlaybackService]'s (declared by this module's
- * manifest, merged into the app's).
+ * kompoz-media-session's platform session; Nucleus's AndroidMediaSession): the player's state shown by the app's
+ * Media3 session ([KompozMediaLibrary]'s, through [KompozSessionPlayer]) — what the media notification, the lock
+ * screen, headsets, Bluetooth, Android Auto and the quick settings' media controls see —, its commands sent back as
+ * this class's native with the session's id, on the main looper (KompozR's UI thread). One binding shown at a time:
+ * the latest one's, as Nucleus's.
  *
  * Text crosses as UTF-8 `byte[]` (null: none).
  */
+@OptIn(UnstableApi::class)
 internal class KompozMediaSession private constructor(
     private val id: Long,
-    context: Context,
+    private val context: Context,
 ) {
-    private val context = context.applicationContext
-    private val main = Handler(Looper.getMainLooper())
-    val session = MediaSession(this.context, "kompoz-media-session")
     private var released = false
 
-    /** What is shown (the notification reads it). */
-    var title: String? = null
-        private set
-    var artist: String? = null
-        private set
-    var artwork: Bitmap? = null
-        private set
-    var playing = false
-        private set
-    var hasNext = false
-        private set
-    var hasPrevious = false
-        private set
-    private var artworkUri: String? = null
-    private var duration = 0L
+    /** What it showed last (shown again when a later binding goes). */
+    var shown: KompozSessionPlayer.Shown? = null
 
     init {
-        session.setCallback(
-            object : MediaSession.Callback() {
-                override fun onPlay() = command(PLAY, 0)
-
-                override fun onPause() = command(PAUSE, 0)
-
-                override fun onStop() = command(STOP, 0)
-
-                override fun onSkipToNext() = command(NEXT, 0)
-
-                override fun onSkipToPrevious() = command(PREVIOUS, 0)
-
-                override fun onSeekTo(pos: Long) = command(SEEK_TO, pos.coerceAtLeast(0))
-
-                override fun onFastForward() = command(SEEK_BY, SKIP_MS)
-
-                override fun onRewind() = command(SEEK_BY, -SKIP_MS)
-            },
-            main,
-        )
-        session.isActive = true
-        current = this
+        KompozMediaLibrary.bind(this)
     }
 
-    private fun command(
+    fun command(
         command: Int,
         value: Long,
     ) {
@@ -98,104 +59,39 @@ internal class KompozMediaSession private constructor(
         hasPrevious: Boolean,
     ) {
         if (released) return
-        this.title = title?.toString(Charsets.UTF_8)
-        this.artist = artist?.toString(Charsets.UTF_8)
-        this.playing = playing
-        this.hasNext = hasNext
-        this.hasPrevious = hasPrevious
-        val uri = artwork?.toString(Charsets.UTF_8)
-        if (uri != artworkUri) {
-            artworkUri = uri
-            this.artwork = null
-            if (uri != null) loadArtwork(uri)
-        }
-        duration = durationMs
-        publishMetadata()
-        var actions =
-            PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
-                PlaybackState.ACTION_STOP or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND or
-                // (the previous item, or the start of this one: always there, as Nucleus's)
-                PlaybackState.ACTION_SKIP_TO_PREVIOUS
-        if (durationMs > 0) actions = actions or PlaybackState.ACTION_SEEK_TO
-        if (hasNext) actions = actions or PlaybackState.ACTION_SKIP_TO_NEXT
-        session.setPlaybackState(
-            PlaybackState
-                .Builder()
-                .setActions(actions)
-                .setState(
-                    if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
-                    positionMs,
-                    if (playing) 1f else 0f,
-                    SystemClock.elapsedRealtime(),
-                ).build(),
-        )
-        KompozPlaybackService.update(context)
+        val state =
+            KompozSessionPlayer.Shown(
+                title = title?.toString(Charsets.UTF_8),
+                artist = artist?.toString(Charsets.UTF_8),
+                artwork = artwork?.toString(Charsets.UTF_8)?.let { KompozArtworkProvider.uriOf(context, it).toString() },
+                playing = playing,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                hasNext = hasNext,
+                hasPrevious = hasPrevious,
+            )
+        KompozMediaLibrary.show(this, state)
     }
 
-    private fun publishMetadata() {
-        val builder =
-            MediaMetadata
-                .Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-                .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-                .putLong(MediaMetadata.METADATA_KEY_DURATION, if (duration > 0) duration else -1)
-        artworkUri?.let { builder.putString(MediaMetadata.METADATA_KEY_ART_URI, it) }
-        artwork?.let { builder.putBitmap(MediaMetadata.METADATA_KEY_ART, it) }
-        session.setMetadata(builder.build())
-    }
-
-    /** The artwork's picture, read on a thread of its own (a URL, a file, a content:// URI), shown when it comes. */
-    private fun loadArtwork(uri: String) {
-        Thread({
-            val bitmap = runCatching { readBitmap(uri) }.getOrNull()
-            main.post {
-                if (!released && artworkUri == uri && bitmap != null) {
-                    artwork = bitmap
-                    publishMetadata()
-                    KompozPlaybackService.update(context)
-                }
-            }
-        }, "kompoz-media-artwork").start()
-    }
-
-    private fun readBitmap(uri: String): Bitmap? {
-        val parsed = Uri.parse(uri)
-        val options = BitmapFactory.Options().apply { inSampleSize = 1 }
-        return when (parsed.scheme) {
-            "http", "https" -> {
-                val connection = URL(uri).openConnection() as HttpURLConnection
-                connection.connectTimeout = NETWORK_TIMEOUT_MS
-                connection.readTimeout = NETWORK_TIMEOUT_MS
-                try {
-                    connection.inputStream.use { BitmapFactory.decodeStream(it, null, options) }
-                } finally {
-                    connection.disconnect()
-                }
-            }
-            ContentResolver.SCHEME_CONTENT, ContentResolver.SCHEME_FILE, ContentResolver.SCHEME_ANDROID_RESOURCE ->
-                context.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, options) }
-            else -> BitmapFactory.decodeFile(uri, options)
-        }
-    }
-
-    /** Unregisters the session; nothing is sent afterwards. */
+    /** No longer shown; nothing is sent afterwards. */
     fun release() {
         if (released) return
         released = true
-        session.isActive = false
-        session.release()
-        if (current === this) current = null
-        KompozPlaybackService.update(context)
+        KompozMediaLibrary.unbind(this)
     }
 
     /**
-     * Acts as the system's controls would, through the session's controller (a check's: the showcase's media check),
-     * the command going through the system's media session service and back to the callbacks; what the system's side
-     * sees then: "title\tartist\tstate\tposition\tduration\tactions", UTF-8.
+     * Acts as the system's controls would (a check's: the showcase's media check): through a framework
+     * [MediaController] of the session's platform token — the system's media session service, Media3's session and
+     * back to the callbacks —, then what the system's side sees: "title\tartist\tstate\tposition\tduration\tactions",
+     * UTF-8 (PlaybackState's state and actions).
      */
-    fun control(command: Int, value: Long): ByteArray {
-        val controls = session.controller.transportControls
+    fun control(
+        command: Int,
+        value: Long,
+    ): ByteArray {
+        val controller = MediaController(context, KompozMediaLibrary.ensureSession().platformToken)
+        val controls = controller.transportControls
         when (command) {
             PLAY -> controls.play()
             PAUSE -> controls.pause()
@@ -205,8 +101,8 @@ internal class KompozMediaSession private constructor(
             SEEK_TO -> controls.seekTo(value)
             SEEK_BY -> if (value >= 0) controls.fastForward() else controls.rewind()
         }
-        val metadata = session.controller.metadata
-        val state = session.controller.playbackState
+        val metadata = controller.metadata
+        val state = controller.playbackState
         return listOf(
             metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
             metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
@@ -227,27 +123,16 @@ internal class KompozMediaSession private constructor(
         const val SEEK_TO = 5
         const val SEEK_BY = 6
         const val NO_COMMAND = -1
-        private const val SKIP_MS = 10_000L
-        private const val NETWORK_TIMEOUT_MS = 10_000
-
-        /** The application's context (the activity's, given as it is created). */
-        @Volatile private var context: Context? = null
-
-        /** The session the playback service shows (the latest one's: one per app, as Nucleus's). */
-        @Volatile
-        var current: KompozMediaSession? = null
-            private set
 
         /** The context the sessions are made with (the native side gives the activity as the app is created). */
         @JvmStatic
         fun attach(activity: Context) {
-            context = activity.applicationContext
-            KompozPlaybackService.createChannel(activity.applicationContext)
+            KompozMediaLibrary.attach(activity)
         }
 
         /** A session for the native session `id`; null without a context. */
         @JvmStatic
-        fun create(id: Long): KompozMediaSession? = context?.let { KompozMediaSession(id, it) }
+        fun create(id: Long): KompozMediaSession? = KompozMediaLibrary.context?.let { KompozMediaSession(id, it) }
 
         @JvmStatic
         external fun nativeCommand(
@@ -255,5 +140,207 @@ internal class KompozMediaSession private constructor(
             command: Int,
             value: Long,
         )
+    }
+}
+
+/**
+ * The player Media3's session sees while the app is there (Nucleus's SessionPlayer): the bound playback's state as a
+ * playlist of three items at most (previous, current, next: the controls show next and previous only when there is
+ * one), its commands sent to the binding; the items a browser asks to play sent to the app ([requested]), shown as
+ * loading until the app's playback shows them.
+ */
+@OptIn(UnstableApi::class)
+internal class KompozSessionPlayer(
+    private val requested: (List<MediaItem>, Int) -> MediaItem?,
+    private val seekMs: Long,
+) : SimpleBasePlayer(Looper.getMainLooper()) {
+    /** What the bound playback shows (kompoz-media-session's SessionState). */
+    data class Shown(
+        val title: String?,
+        val artist: String?,
+        val artwork: String?,
+        val playing: Boolean,
+        val positionMs: Long,
+        val durationMs: Long,
+        val hasNext: Boolean,
+        val hasPrevious: Boolean,
+    )
+
+    private var shown: Shown? = null
+
+    /** A browser's item, asked of the app, not shown by it yet. */
+    private var pending: MediaItem? = null
+
+    /** The library's id of the item shown (a browser's item as it plays: Android Auto marks it). */
+    private var shownId: String? = null
+
+    fun show(state: Shown) {
+        val pending = pending
+        if (pending != null && state.title != null) {
+            // (the app shows what it was asked: the browser's item it is)
+            shownId = pending.mediaId.takeIf { state.title == pending.mediaMetadata.title?.toString() }
+            this.pending = null
+        } else if (shownId != null && state.title != shown?.title) {
+            shownId = null
+        }
+        shown = state
+        invalidateState()
+    }
+
+    /** Nothing bound: nothing shown. */
+    fun clear() {
+        shown = null
+        pending = null
+        shownId = null
+        invalidateState()
+    }
+
+    private val currentIndex: Int get() = if (shown?.hasPrevious == true) 1 else 0
+
+    private fun command(
+        command: Int,
+        value: Long = 0,
+    ) {
+        KompozMediaLibrary.binding?.command(command, value)
+    }
+
+    override fun getState(): State {
+        val s = shown
+        val commands =
+            Player.Commands
+                .Builder()
+                .addAll(
+                    COMMAND_PLAY_PAUSE,
+                    COMMAND_PREPARE,
+                    COMMAND_STOP,
+                    COMMAND_SET_MEDIA_ITEM,
+                    COMMAND_CHANGE_MEDIA_ITEMS,
+                    COMMAND_GET_CURRENT_MEDIA_ITEM,
+                    COMMAND_GET_METADATA,
+                    COMMAND_GET_TIMELINE,
+                    COMMAND_RELEASE,
+                )
+        val builder = State.Builder().setSeekBackIncrementMs(seekMs).setSeekForwardIncrementMs(seekMs)
+        val pending = pending
+        if (s == null || (pending != null && s.title == null)) {
+            if (pending == null) {
+                return builder.setAvailableCommands(commands.build()).setPlaybackState(STATE_IDLE).build()
+            }
+            return builder
+                .setAvailableCommands(commands.build())
+                .setPlaylist(listOf(MediaItemData.Builder(pending.mediaId).setMediaItem(pending).build()))
+                .setPlaybackState(STATE_BUFFERING)
+                .setPlayWhenReady(true, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                .build()
+        }
+        commands.addAll(
+            COMMAND_SEEK_BACK,
+            COMMAND_SEEK_FORWARD,
+            // (the previous item, or the start of this one: always there, as Nucleus's)
+            COMMAND_SEEK_TO_PREVIOUS,
+            COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+        )
+        if (s.durationMs > 0) commands.add(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+        if (s.hasNext) commands.addAll(COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+        val items = mutableListOf<MediaItemData>()
+        if (s.hasPrevious) items += placeholder("@kompoz/previous")
+        val id = shownId ?: "@kompoz/current"
+        val metadata =
+            Media3Metadata
+                .Builder()
+                .setTitle(s.title)
+                .setArtist(s.artist)
+                .apply { s.artwork?.let { setArtworkUri(Uri.parse(it)) } }
+                .build()
+        items +=
+            MediaItemData
+                .Builder(id)
+                .setMediaItem(MediaItem.Builder().setMediaId(id).setMediaMetadata(metadata).build())
+                .setDurationUs(if (s.durationMs > 0) s.durationMs * US_PER_MS else C.TIME_UNSET)
+                .setIsSeekable(s.durationMs > 0)
+                .build()
+        if (s.hasNext) items += placeholder("@kompoz/next")
+        return builder
+            .setAvailableCommands(commands.build())
+            .setPlaylist(items)
+            .setCurrentMediaItemIndex(currentIndex)
+            .setPlaybackState(STATE_READY)
+            .setPlayWhenReady(s.playing, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            // (moving on by itself between the app's updates, as the playback does)
+            .setContentPositionMs(PositionSupplier.getExtrapolating(s.positionMs, if (s.playing) 1f else 0f))
+            .build()
+    }
+
+    private fun placeholder(id: String): MediaItemData =
+        MediaItemData.Builder(id).setMediaItem(MediaItem.Builder().setMediaId(id).build()).build()
+
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        command(if (playWhenReady) KompozMediaSession.PLAY else KompozMediaSession.PAUSE)
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handlePrepare(): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    override fun handleStop(): ListenableFuture<*> {
+        command(KompozMediaSession.STOP)
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSeek(
+        mediaItemIndex: Int,
+        positionMs: Long,
+        seekCommand: Int,
+    ): ListenableFuture<*> {
+        when {
+            seekCommand == COMMAND_SEEK_BACK -> command(KompozMediaSession.SEEK_BY, -seekMs)
+            seekCommand == COMMAND_SEEK_FORWARD -> command(KompozMediaSession.SEEK_BY, seekMs)
+            mediaItemIndex > currentIndex -> command(KompozMediaSession.NEXT)
+            mediaItemIndex < currentIndex -> command(KompozMediaSession.PREVIOUS)
+            seekCommand == COMMAND_SEEK_TO_PREVIOUS -> command(KompozMediaSession.PREVIOUS)
+            else -> command(KompozMediaSession.SEEK_TO, positionMs.coerceAtLeast(0))
+        }
+        return Futures.immediateVoidFuture()
+    }
+
+    /** A browser's items (the library's, resolved by the session's callback): asked of the app. */
+    override fun handleSetMediaItems(
+        mediaItems: MutableList<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+    ): ListenableFuture<*> {
+        val start = if (startIndex == C.INDEX_UNSET) 0 else startIndex
+        pending = requested(mediaItems, start)
+        invalidateState()
+        return Futures.immediateVoidFuture()
+    }
+
+    // (the app's playlist is the app's: a controller's edits of it aren't taken, the state shown stays the app's)
+
+    override fun handleAddMediaItems(
+        index: Int,
+        mediaItems: MutableList<MediaItem>,
+    ): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    override fun handleRemoveMediaItems(
+        fromIndex: Int,
+        toIndex: Int,
+    ): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    override fun handleMoveMediaItems(
+        fromIndex: Int,
+        toIndex: Int,
+        newIndex: Int,
+    ): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    override fun handleReplaceMediaItems(
+        fromIndex: Int,
+        toIndex: Int,
+        mediaItems: MutableList<MediaItem>,
+    ): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    override fun handleRelease(): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    private companion object {
+        const val US_PER_MS = 1_000L
     }
 }

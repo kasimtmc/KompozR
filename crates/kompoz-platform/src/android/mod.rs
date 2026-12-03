@@ -51,6 +51,7 @@ pub mod ime;
 pub mod input;
 pub mod insets;
 pub mod media3;
+pub mod media_library;
 mod saved_state;
 pub mod semantics;
 pub mod system;

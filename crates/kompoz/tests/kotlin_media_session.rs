@@ -1,8 +1,9 @@
 //! (stage 17 V6b) Nucleus's audio-player, media-session and media-control in Kotlin's syntax, as an app writes them:
 //! a remembered audio player's live state read, a URL played looped, a playlist from an item, pause, its volume and
 //! rate, the player shown in the system's media controls (MediaSessionEffect) whose commands drive it; the desktop's
-//! media center configured, told a track and a state, its events heard — over the media engine's scripted test
-//! engine, a session and a media-control backend of the test's own.
+//! media center configured, told a track and a state, its events heard; a library of the player's media shown
+//! (MediaLibraryEffect) and played from — over the media engine's scripted test engine, a session, a library and a
+//! media-control backend of the test's own.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -14,7 +15,10 @@ use kompoz::media_control::{
 use kompoz::media_engine::engine::{EngineConfig, PlaybackEngine};
 use kompoz::media_engine::set_playback_engine_factory;
 use kompoz::media_engine::test_engine::TestEngine;
-use kompoz::media_session::{SessionState, set_platform_media_session_factory};
+use kompoz::media_session::{
+    LibraryContentStyle, LibraryItem, LibraryPlayRequest, PlatformMediaLibrary, SessionState,
+    set_platform_media_library_factory, set_platform_media_session_factory,
+};
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 use std::cell::RefCell;
@@ -49,6 +53,22 @@ kompoz! {
                 Text("Ayarla")
             }
         }
+    }
+
+    @Kompozable
+    fun LibraryScreen() {
+        val player = rememberAudioPlayerLiveState().player
+        val library = remember {
+            LibraryItem("kök", "Müzik", browsableStyle = LibraryContentStyle.GRID, children = listOf(
+                LibraryItem("albüm", "Albüm", artworkUri = "kapak.png", playableStyle = LibraryContentStyle.LIST, children = listOf(
+                    LibraryItem("bir", "Bir", artist = "Sanatçı", uri = "bir.ogg"),
+                    LibraryItem("iki", "İki", uri = "iki.ogg", durationMs = 2000L, groupTitle = "Yeni"),
+                )),
+            ))
+        }
+        MediaLibraryEffect(library) { request -> player.play(request.mediaItems(), startIndex = request.startIndex) }
+        Text("${player.currentIndex} ${library.children[0].isBrowsable} ${library.children[0].children[1].isPlayable}",
+             modifier = Modifier.testTag("sıra"))
     }
 
     fun mediaCenter() {
@@ -131,6 +151,54 @@ fn audio_player_shown_in_the_media_controls() {
     set_playback_engine_factory(None);
 }
 
+/// A library recording the trees it is shown, keeping its play callback.
+#[derive(Default)]
+struct Library {
+    shown: RefCell<Vec<LibraryItem>>,
+    on_play: RefCell<Option<Rc<dyn Fn(LibraryPlayRequest)>>>,
+}
+
+impl PlatformMediaLibrary for Library {
+    fn show(&self, root: &LibraryItem) {
+        self.shown.borrow_mut().push(root.clone());
+    }
+    fn start(&self, on_play: Rc<dyn Fn(LibraryPlayRequest)>) {
+        *self.on_play.borrow_mut() = Some(on_play);
+    }
+    fn release(&self) {
+        *self.on_play.borrow_mut() = None;
+    }
+}
+
+fn a_library_played_from_as_kotlin_writes_it() {
+    let engine = TestEngine::new();
+    let e = engine.clone();
+    set_playback_engine_factory(Some(Rc::new(move |_: &EngineConfig| e.clone() as Rc<dyn PlaybackEngine>)));
+    let library = Rc::new(Library::default());
+    let l = library.clone();
+    set_platform_media_library_factory(Some(Rc::new(move || l.clone() as Rc<dyn PlatformMediaLibrary>)));
+    let rule = KompozTestRule::new(kompozable_lambda!(|| LibraryScreen()));
+    rule.on_node_with_tag("sıra").assert_text_equals(&["-1 true true"]);
+    let root = library.shown.borrow()[0].clone();
+    assert_eq!((root.id.as_str(), root.browsable_style), ("kök", Some(LibraryContentStyle::GRID)));
+    let album = &root.children[0];
+    assert_eq!(
+        (album.artwork_uri.as_deref(), album.playable_style),
+        (Some("kapak.png"), Some(LibraryContentStyle::LIST))
+    );
+    assert_eq!((album.children[1].duration_ms, album.children[1].group_title.as_deref()), (2_000, Some("Yeni")));
+
+    // (a browser plays "iki": the album from it on)
+    let on_play = library.on_play.borrow().clone().unwrap();
+    on_play(root.play_request("iki").unwrap());
+    rule.wait_for_idle();
+    assert_eq!(engine.last().uri(), "iki.ogg");
+    rule.on_node_with_tag("sıra").assert_text_equals(&["1 true true"]);
+    drop(rule);
+    set_platform_media_library_factory(None);
+    set_playback_engine_factory(None);
+}
+
 struct Backend(Mutex<(Vec<String>, Option<EventSink>)>);
 
 impl MediaControlBackend for Backend {
@@ -189,5 +257,6 @@ fn main() {
     common::run(&[
         ("audio_player_shown_in_the_media_controls", audio_player_shown_in_the_media_controls),
         ("media_center_as_kotlin_writes_it", media_center_as_kotlin_writes_it),
+        ("a_library_played_from_as_kotlin_writes_it", a_library_played_from_as_kotlin_writes_it),
     ]);
 }

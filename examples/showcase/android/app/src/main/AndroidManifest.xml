@@ -21,6 +21,12 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/KompozTheme">
 
+        <!-- Android Auto lists the showcase as a media app: its library (the audio player's MediaLibraryEffect),
+             browsed and played through :kompoz-media's playback service. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/kompoz_automotive_app_desc" />
+
         <!-- configChanges keeps the activity (and the app in it) across rotation, the window's size, the density,
              dark mode, the language, the text size and the keyboard: KompozR lays out again. -->
         <activity

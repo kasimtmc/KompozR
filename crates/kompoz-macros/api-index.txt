@@ -1312,6 +1312,7 @@ kompoz-runtime/runtime kompozable LeavesItsBox rrr crates/kompoz-runtime/tests/r
 * kompozable LegacyOneRowSnackbar rrrrrr crates/kompoz-material3/src/snackbar.rs
 * super LegacyPlatformTextInputServiceAdapter - PlatformTextInputService
 * kompozable LevitatedPaneScrim ddd crates/kompoz-material3-adaptive/src/layout/levitated_pane_scrim.rs
+* fn LibraryItem rrddddddddd crates/kompoz-media-session/src/library.rs
 * super LifecycleCoroutineScope - CoroutineScope
 * kompozable LifecycleEventEffect rdr crates/kompoz-lifecycle/src/compose/effect.rs
 * super LifecycleEventObserver - LifecycleObserver
@@ -1423,6 +1424,8 @@ guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/
 * kompozable MediaCheck - examples/showcase/src/media_check/mod.rs
 * kompozable MediaCheck - examples/showcase/src/media_check/picture.rs
 * fn MediaItem rdddd crates/kompoz-media-engine/src/types.rs
+* fn MediaLibraryBinding rrd crates/kompoz-media-session/src/library.rs
+* kompozable MediaLibraryEffect rr crates/kompoz-media-session/src/library.rs
 * fn MediaMetadata ddddd crates/kompoz-media-control/src/model.rs
 * fn MediaPlaybackState rd crates/kompoz-media-control/src/model.rs
 * fn MediaSessionBinding rd crates/kompoz-media-session/src/binding.rs
@@ -1601,6 +1604,7 @@ kompoz-material3/navigation_bar kompozable NavigationBarSample - crates/kompoz-m
 * super NewScrollbarAdapterAsOld - OldScrollbarAdapter
 * super NoApproach - SnapLayoutInfoProvider
 * super NoConfig - VectorConfig
+* super NoMediaLibrary - PlatformMediaLibrary
 * super NoOpDecayAnimationSpec - FloatDecayAnimationSpec
 * super NoOpNavigator - Navigator
 * super NoOpOverscrollEffect - OverscrollEffect

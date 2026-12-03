@@ -243,8 +243,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 ## Ortam oturumu, ortam denetimleri ve ses oynatıcı
 
 - Sistemin ortam denetimleri (kompoz-media-session, kompoz-media-control) Nucleus'unkiler gibi uygulama başına
-  birdir: en son `MediaSessionBinding` (ya da `MediaSessionEffect`) kendi oynatıcısını gösterir, herhangi bir bağın
-  bırakılması uygulamanın denetimlerinin kaydını siler (aynı anda gösterilen iki oynatıcı sırayla görünür).
+  birdir: en son `MediaSessionBinding` (ya da `MediaSessionEffect`) kendi oynatıcısını gösterir. Masaüstünde ve webde
+  herhangi bir bağın bırakılması uygulamanın denetimlerinin kaydını siler (aynı anda gösterilen iki oynatıcı sırayla
+  görünür); Android'de ondan önceki bağ yeniden gösterilir.
 - Linux: oturum veri yolunda bir MPRIS oynatıcısı (KompozR'ın kendi D-Bus istemcisi); testlerin kendi veri yolunda
   ve vitrinin ortam denetiminde sanal bir kwin üstünde denendi, KDE'nin ve GNOME'un ortam uygulamacıklarının kendisine
   bakılmadı. `DesktopEntry` değeri uygulamanın kimliğidir (KompozR paketlerinin kurduğu masaüstü dosyası), hızı
@@ -256,11 +257,35 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - macOS: Now Playing ve uzak komut merkezi; yalnızca sürekli tümleştirmenin macOS çalıştırıcısında denendi
   (`tests/now_playing.rs`); uygulamanın adı ve simgesi paketininkidir (paket dışında çalışan bir program kendi
   çalıştırılabilir dosyası olarak görünür); uygulamaya ait ses düzeyi yoktur.
-- Android: çerçevenin `MediaSession`'ı (Media3'ün oturum modülü kullanılmaz: Gradle önbelleğindeki, oynatıcınınkinden
-  başka bir Media3 sürümüdür) ile KompozR'ın kendi ortam bildirimi ve ön plan hizmeti (`:kompoz-media`'nın
-  bildirgesinden); Android Auto'nun gezinmesi (bir MediaBrowserService) yok. Hizmetin arka plandan başlatılmasını
-  Android reddedebilir (oturumun denetimleri bildirimsiz de çalışır). Yalnızca API 34 öykünücüsünde denendi
-  (`cargo xtask android media-check`).
+- Android: Nucleus'taki gibi `:kompoz-media`'nın bir `MediaLibraryService`'inde Media3'ün oturumu (media3-session
+  1.11.1, oynatıcının sürümü): Media3'ün kendi ortam bildirimi (küçük simgesi Media3'ünkü, kanalının adı Media3'ün
+  metinlerinden) ve oturum ilk çaldığında başlatılan ön plan hizmeti; hizmetin arka plandan başlatılmasını Android
+  reddedebilir (oturumun denetimleri bildirimsiz de çalışır). Uygulamanın süreci yokken bir kulaklığın ya da
+  arabanın çalma tuşu, Media3'ün `MediaButtonReceiver`'ı (modülün bildirgesinde) üzerinden çalmayı sürdürür:
+  hizmetin kendi oynatıcısı en son çalınan kitaplık ögesini, klasörüyle ondan başlayarak çalar (hiçbir kitaplık
+  ögesi çalınmadıysa hiçbir şey: uygulamanın kendi açtığı bir oynatıcı sürdürülmez). Bir denetleyicinin çalma
+  listesinde yaptığı değişiklikler (öge ekleme, taşıma, silme) alınmaz: çalma listesi uygulamanındır. Yalnızca API
+  34 öykünücüsünde denendi (`cargo xtask android media-check`, çalma tuşuna `adb shell input keyevent` ile
+  basılarak).
+- Ortam kitaplığı (`MediaLibraryEffect`, `MediaLibraryBinding`: `LibraryItem`'lardan bir ağaç) yalnızca Android'de
+  gezilir — Android Auto, Android Automotive, Wear OS ve sistemin çalmayı sürdürmesi, aynı hizmet üzerinden
+  (dışa açık, çerçevenin ve Media3'ün tarayıcı eylemleriyle); masaüstünde ve webde bir uygulamanın ortamını gezen bir
+  sistem tarayıcısı yoktur (orada hiçbir yerde gösterilmez). Uygulama başına bir kitaplık, en son bağınki. Android
+  Auto bir uygulamayı ancak bildirgesi böyle dediğinde listeler; uygulamanın kendi bildirgesinde bir satır (kitaplığı
+  olmayan bir uygulama arabada görünmemeli):
+  `<meta-data android:name="com.google.android.gms.car.application"`
+  `android:resource="@xml/kompoz_automotive_app_desc" />`
+  (vitrinde var). Ağaç uygulamanın dosyalarında saklanır: uygulama çalışmazken bağlanan bir tarayıcı (süreci hizmet
+  için başlatılmış) onu gezer ve hizmetin kendi ExoPlayer'ıyla çalar; uygulamanın `MediaLibraryEffect`'i bileşimden
+  çıktığında da öyle olur. Uygulama kitaplığını gösterirken bir tarayıcıdan çalınan öge uygulamanın `onPlay`'ine
+  gider (klasörünün çalınabilir ögeleri, ondan başlayarak: Android Auto'nun yolu) ve tarayıcının çalarken gördüğü,
+  oturumda gösterilen (`MediaSessionEffect`) uygulamanın oynatıcısıdır. Arama (Android Auto'nun arama kutusu ve
+  sesli komutu) çalınabilir ögeleri, sorgunun her sözcüğü başlıklarında, sanatçılarında ya da albümlerinde geçenler
+  olarak bulur. Kapak resimleri diğer uygulamalara `:kompoz-media`'nın salt okunur sağlayıcısının `content:`
+  adresleri olarak verilir (yalnızca uygulamanın kapak yaptığı adresler; bir URL'nin resmi uygulamanın önbelleğine bir
+  kez indirilir). Ögeler HTTP üst bilgisi almaz (uygulamanın `onPlay`'i ekleyebilir; hizmetin kendi oynatıcısı
+  onlarsız çalar). Vitrinin ortam denetiminde hizmete bağlanan çerçevenin ve Media3'ün tarayıcılarıyla API 34
+  öykünücüsünde denetlendi; bir arabada ya da Desktop Head Unit'te değil.
 - Web: `navigator.mediaSession` (tarayıcının gösterdiği tarayıcıya ve işletim sistemine bağlıdır); `cargo xtask web
   media-check` ile başsız Chrome ve Firefox'ta denetlendi.
 - iOS KompozR'ın platformlarından biri değil: Nucleus'un iOS oturumunun karşılığı yok.

@@ -229,8 +229,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 ## Media session, media controls and the audio player
 
 - The system's media controls (kompoz-media-session, kompoz-media-control) are one per app, as Nucleus's: the latest
-  `MediaSessionBinding` (or `MediaSessionEffect`) shows its player, and releasing any binding unregisters the app's
-  controls (two players shown at once take turns).
+  `MediaSessionBinding` (or `MediaSessionEffect`) shows its player. On the desktop and the web releasing any binding
+  unregisters the app's controls (two players shown at once take turns); on Android the binding before it is shown
+  again.
 - Linux: an MPRIS player on the session bus (KompozR's own D-Bus client), checked on a bus of the tests' own and in
   the showcase's media check on a virtual kwin; KDE's and GNOME's media applets themselves haven't been looked at.
   Its `DesktopEntry` is the app's id (the desktop file KompozR's packages install), its rate 1 only (`Rate` set by the
@@ -241,11 +242,32 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   volume.
 - macOS: Now Playing and the remote command center, tested on CI's macOS runner only (`tests/now_playing.rs`); the
   app's name and icon are its bundle's (a program run outside a bundle shows as its executable); no app's volume.
-- Android: the framework's `MediaSession` (Media3's session module isn't used: the one in the Gradle cache is of another
-  Media3 version than the player's) with KompozR's own media notification and foreground service (from
-  `:kompoz-media`'s manifest); Android Auto's browsing (a MediaBrowserService) isn't there. Starting the service from
-  the background can be refused by Android (the session's controls still work, without the notification). Tested on
-  the API 34 emulator only (`cargo xtask android media-check`).
+- Android: Media3's session (media3-session 1.11.1, the player's version) in a `MediaLibraryService` of
+  `:kompoz-media`'s, as Nucleus's: Media3's own media notification (its small icon Media3's, its channel named by
+  Media3's strings) and foreground service, started as the session first plays; starting it from the background can
+  be refused by Android (the session's controls still work, without the notification). A headset's or a car's play
+  key with the app's process gone resumes playback through Media3's `MediaButtonReceiver` (declared by the module):
+  the service's own player plays the library item played last, its folder from it on (nothing when no library item
+  was played: a player the app opened by itself isn't resumed). A controller's edits of the playlist (adding,
+  moving, removing items) are not taken: the playlist is the app's. Tested on the API 34 emulator only (`cargo
+  xtask android media-check`, the play key pressed with `adb shell input keyevent`).
+- The media library (`MediaLibraryEffect`, `MediaLibraryBinding`: a tree of `LibraryItem`s) is browsed on Android
+  alone — Android Auto, Android Automotive, Wear OS and the system's playback resumption, through the same service
+  (exported, with the framework's and Media3's browser actions); the desktop and the web have no system browser of an
+  app's media (there it is shown nowhere). One library per app, the latest binding's. Android Auto lists an app once
+  its manifest says so, one line of its own (an app without a library mustn't show in the car):
+  `<meta-data android:name="com.google.android.gms.car.application"`
+  `android:resource="@xml/kompoz_automotive_app_desc" />`
+  (the showcase has it). The tree is kept in the app's files: a browser connecting while the app isn't running (its
+  process started for the service) browses it and plays it with an ExoPlayer of the service's own, as it does once
+  the app's `MediaLibraryEffect` leaves the composition; while the app shows its library, an item played from a browser
+  goes to the app's `onPlay` (its folder's playable items from it on, Android Auto's way), and the app's player shown
+  in the session (`MediaSessionEffect`) is what the browser sees play. Searching (Android Auto's search box and voice)
+  finds playable items by every word of the query in their title, artist or album. Artwork is handed to other apps as
+  `content:` URIs of `:kompoz-media`'s read-only provider (only the URIs the app made artwork; a URL's picture
+  downloaded once into the app's cache). Items take no HTTP headers (an app's `onPlay` can add them; the service's own
+  player plays without them). Checked with the framework's and Media3's browsers bound to the service in the
+  showcase's media check on the API 34 emulator, not in a car or the Desktop Head Unit.
 - The web: `navigator.mediaSession` (what the browser shows depends on the browser and the OS), checked headless in
   Chrome and Firefox by `cargo xtask web media-check`.
 - iOS isn't one of KompozR's platforms: Nucleus's iOS session has no counterpart.

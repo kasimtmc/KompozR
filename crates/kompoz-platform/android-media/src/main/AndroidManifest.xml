@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- KompozR's media engine (Media3's ExoPlayer) and media session (the framework's MediaSession): HTTP media needs
-     the app's INTERNET permission, as every network read does. The playback service (the media notification, playback
-     going on in the background while a session plays) is declared here, merged into the app's manifest with the
-     foreground service permissions it needs (normal permissions: nothing is asked of the user). -->
+<!-- KompozR's media engine (Media3's ExoPlayer) and media session (Media3's, with the app's browsable library): HTTP
+     media needs the app's INTERNET permission, as every network read does. Merged into the app's manifest:
+     - the playback service (Media3's MediaLibraryService: the media notification, playback going on in the
+       background while the session plays, the library for the system's media browsers), with the foreground
+       service permissions it needs (normal permissions: nothing is asked of the user). Exported with Media3's and
+       the framework's browser actions: Android Auto, Wear OS and the system's playback resumption find it and
+       connect to it so (each sees only what the app shows them);
+     - Media3's media button receiver: a play key resumes playback while the app isn't running;
+     - the artwork provider: the library's and the session's pictures for those browsers, read-only, only those the
+       app made artwork.
+     Android Auto lists the app once its own manifest says so (com.google.android.gms.car.application:
+     res/xml/kompoz_automotive_app_desc.xml, docs/limits.md). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -11,7 +19,28 @@
     <application>
         <service
             android:name="dev.kompozr.media.KompozPlaybackService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- A headset's or a car's play key with the app's process gone: Media3's receiver starts the service, whose
+             session plays the item played last (its folder from it on: the library's playback resumption). -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name="dev.kompozr.media.KompozArtworkProvider"
+            android:authorities="${applicationId}.kompozr.artwork"
+            android:exported="true" />
     </application>
 </manifest>

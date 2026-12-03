@@ -7,6 +7,14 @@
 //! task's own serving it through `adb reverse` (127.0.0.1 on the device, cleartext the showcase allows for it alone),
 //! refusing any request without the header `X-Kompoz-Check: v2` (the headers on every request: the media's and each
 //! range the player reads).
+//!
+//! The media session and library (stage 17 V6b, V6c): the app's own steps drive its Media3 session through the
+//! system's media session service and browse and play its library through a browser bound to its playback service
+//! (examples/showcase/src/media_check/session.rs); here, before them, what browsers in other apps find — the service
+//! listed by the device for the framework's and Media3's browser actions (as Android Auto looks for media apps), and
+//! the APK's manifest giving Android Auto's description (aapt2 of the SDK's build tools); after them, the app's
+//! process gone, a play key (`input keyevent KEYCODE_MEDIA_PLAY`, a headset's) resuming playback through Media3's
+//! media button receiver: the session seen playing the item played last (`dumpsys media_session`).
 
 use super::{Options, adb, adb_output, quoted};
 use std::io::{BufRead, BufReader, Write};
@@ -18,6 +26,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 const PACKAGE: &str = "dev.kompozr.showcase";
+/// The playback service (`:kompoz-media`'s), as the device names it.
+const SERVICE: &str = "dev.kompozr.showcase/dev.kompozr.media.KompozPlaybackService";
+/// The browsers' actions it answers.
+const BROWSER_ACTIONS: [&str; 2] =
+    ["android.media.browse.MediaBrowserService", "androidx.media3.session.MediaLibraryService"];
 const ACTIVITY: &str = "dev.kompozr.showcase/.MainActivity";
 /// The header the server asks for, as the check sends it.
 const HEADER: (&str, &str) = ("x-kompoz-check", "v2");
@@ -175,6 +188,7 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         adb(o, &["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")])?;
         adb(o, &["install", "-r", "-t", &apk.to_string_lossy()])?;
         adb(o, &["shell", "am", "force-stop", PACKAGE])?;
+        browsers_find(o, &apk)?;
         adb(o, &["push", &fixture.to_string_lossy(), "/data/local/tmp/kompoz-media-fixture.mkv"])?;
         run_as(
             o,
@@ -185,7 +199,8 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         )?;
         adb(o, &["logcat", "-c"])?;
         adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])?;
-        follow(o)
+        follow(o)?;
+        resumed_by_play_key(o)
     })();
     stop.store(true, Ordering::Relaxed);
     println!(
@@ -203,6 +218,103 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     let _ = adb(o, &["reverse", "--remove", &format!("tcp:{port}")]);
     let _ = adb(o, &["shell", "am", "force-stop", PACKAGE]);
     result
+}
+
+/// What media browsers in other apps find of the installed app: its playback service for each browser action, and
+/// Android Auto's description in its manifest (the meta-data naming `@xml/kompoz_automotive_app_desc`, whose
+/// `<uses name="media">` says a media app).
+fn browsers_find(o: &Options, apk: &Path) -> Result<(), String> {
+    for action in BROWSER_ACTIONS {
+        let found = adb_output(o, &["shell", "cmd", "package", "query-services", "--components", "-a", action], None)?;
+        if !lists(&String::from_utf8_lossy(&found), SERVICE) {
+            return Err(format!("no {SERVICE} for {action}: {}", String::from_utf8_lossy(&found)));
+        }
+    }
+    let Some(tools) = super::newest_build_tools(&super::sdk().join("build-tools")) else {
+        println!("media check: no Android build tools: Android Auto's description in the manifest not checked");
+        return Ok(());
+    };
+    let dump = |file: &str| -> Result<String, String> {
+        let out = Command::new(tools.join("aapt2"))
+            .args(["dump", "xmltree", "--file", file])
+            .arg(apk)
+            .output()
+            .map_err(|e| format!("aapt2: {e}"))?;
+        if !out.status.success() {
+            return Err(format!("aapt2 dump {file}: {}", String::from_utf8_lossy(&out.stderr)));
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let manifest = dump("AndroidManifest.xml")?;
+    let description = dump("res/xml/kompoz_automotive_app_desc.xml")?;
+    if !manifest.contains("com.google.android.gms.car.application") || !description.contains("\"media\"") {
+        return Err(format!("Android Auto's description isn't in the manifest:\n{manifest}\n{description}"));
+    }
+    println!(
+        "media check: browsers find {SERVICE} ({}), Android Auto's description in the manifest",
+        BROWSER_ACTIONS.join(", ")
+    );
+    Ok(())
+}
+
+/// The app's process gone (the app sent home, then killed: not force-stopped, which would keep broadcasts from it),
+/// a play key pressed: Media3's receiver starts the playback service, whose session plays the item the check played
+/// last (the library's playback resumption), until the system's media session service sees it play; paused again.
+fn resumed_by_play_key(o: &Options) -> Result<(), String> {
+    adb(o, &["shell", "input", "keyevent", "KEYCODE_HOME"])?;
+    let alive = || adb_output(o, &["shell", "pidof", PACKAGE], None).is_ok_and(|p| !p.trim_ascii().is_empty());
+    let started = Instant::now();
+    while alive() {
+        adb(o, &["shell", "am", "kill", PACKAGE])?;
+        if started.elapsed() > Duration::from_secs(20) {
+            return Err("the app's process didn't go".into());
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    adb(o, &["shell", "input", "keyevent", "KEYCODE_MEDIA_PLAY"])?;
+    let started = Instant::now();
+    loop {
+        let dump = String::from_utf8_lossy(&adb_output(o, &["shell", "dumpsys", "media_session"], None)?).into_owned();
+        if let Some(what) = playing(&dump, PACKAGE) {
+            println!("media check: a play key with the app's process gone resumed playback: {what}");
+            let _ = adb(o, &["shell", "input", "keyevent", "KEYCODE_MEDIA_PAUSE"]);
+            return if what.contains("Ezgi") {
+                Ok(())
+            } else {
+                Err(format!("resumed {what}, not the item played last"))
+            };
+        }
+        if started.elapsed() > Duration::from_secs(30) {
+            return Err(format!("the play key resumed nothing; the media sessions:\n{dump}"));
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+/// `dumpsys media_session`'s session of `package`, if one plays or has played (its position moved: the showcase's
+/// tune is 3 s, over between two looks): its metadata's description. (The app's process was gone before the key:
+/// a session of it now is one the key made.)
+fn playing(dump: &str, package: &str) -> Option<String> {
+    // (the sessions' stack, after the media button receiver's and session's lines, which name the package too)
+    let header = format!(" {package}/");
+    let mut lines =
+        dump.lines().skip_while(|l| !l.trim_start().starts_with("Sessions Stack")).skip_while(|l| !l.contains(&header));
+    let first = lines.next()?;
+    let indent = first.len() - first.trim_start().len();
+    let block: Vec<&str> =
+        lines.take_while(|l| l.trim().is_empty() || l.len() - l.trim_start().len() > indent).collect();
+    let plays = block.iter().any(|l| {
+        let Some(state) = l.trim().strip_prefix("state=PlaybackState {state=") else { return false };
+        let position = state.split_once("position=").and_then(|(_, p)| p.split(',').next()?.parse::<i64>().ok());
+        state.starts_with("PLAYING(3)") || state.starts_with("3,") || position.is_some_and(|p| p > 0)
+    });
+    let description = block.iter().find_map(|l| l.trim().split_once("description=").map(|(_, d)| d.to_string()));
+    plays.then(|| description.unwrap_or_default())
+}
+
+/// Whether `query-services --components`'s output lists `component`.
+fn lists(output: &str, component: &str) -> bool {
+    output.lines().any(|l| l.trim() == component)
 }
 
 /// The app's log followed to the check's verdict (or the app's end without one, or the timeout).
@@ -234,6 +346,33 @@ fn follow(o: &Options) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::io::Read;
+
+    #[test]
+    fn a_playing_session_is_read_from_dumpsys() {
+        let dump = "  Last MediaButtonReceiver: MBR {componentName=ComponentInfo{dev.kompozr.showcase/x.Receiver}}\n  \
+                    Media button session is dev.kompozr.showcase/androidx.media3.session.id.kompoz-media (userId=0)\n\
+                    Sessions Stack - have 2 sessions:\n  \
+                    kompoz-media dev.kompozr.showcase/androidx.media3.session.id.kompoz-media (userId=0)\n    \
+                    package=dev.kompozr.showcase\n    active=true\n    \
+                    state=PlaybackState {state=PLAYING(3), position=12, buffered position=0, speed=1.0}\n    \
+                    metadata: size=6, description=Ezgi, KompozR, null\n  \
+                    other com.example/x (userId=0)\n    state=PlaybackState {state=PLAYING(3), position=0}\n";
+        assert_eq!(playing(dump, PACKAGE).as_deref(), Some("Ezgi, KompozR, null"));
+        // (over: stopped where it ended)
+        let ended = dump.replacen("state=PLAYING(3), position=12", "state=STOPPED(1), position=3022", 1);
+        assert_eq!(playing(&ended, PACKAGE).as_deref(), Some("Ezgi, KompozR, null"));
+        let not_yet = dump.replacen("state=PLAYING(3), position=12", "state=BUFFERING(6), position=0", 1);
+        assert_eq!(playing(&not_yet, PACKAGE), None);
+        assert_eq!(playing("Sessions Stack - have 0 sessions:\n", PACKAGE), None);
+    }
+
+    #[test]
+    fn the_service_is_found_by_its_component() {
+        let output = "dev.kompozr.other/.Player\ndev.kompozr.showcase/dev.kompozr.media.KompozPlaybackService\n";
+        assert!(lists(output, SERVICE));
+        assert!(!lists("No services found\n", SERVICE));
+        assert!(!lists("dev.kompozr.showcase/dev.kompozr.media.KompozPlaybackServiceX\n", SERVICE));
+    }
 
     #[test]
     fn the_checks_log_says_how_it_went() {

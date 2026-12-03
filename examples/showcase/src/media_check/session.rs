@@ -4,7 +4,8 @@
 //! driving the playback; unbound, nothing shown or handled.
 //!
 //! - The web: the browser's `navigator.mediaSession`, its handlers called as the browser calls them.
-//! - Android: the framework's MediaSession, through its controller (the system's media session service and back).
+//! - Android: Media3's session, through a framework controller of it (the system's media session service and back);
+//!   then the app's media library as Android Auto browses and plays it ([`library`]).
 //! - Linux: the MPRIS player on the session bus, read and driven as a desktop's media applet does (KompozR's own
 //!   D-Bus client): `cargo xtask`'s runs give it a bus of its own.
 //! - Windows and macOS: the session is bound, but what SMTC and Now Playing show isn't read back here (their tests do:
@@ -49,9 +50,17 @@ pub async fn steps(p: MediaPlaybackState) -> Result<(), String> {
     );
     until("the session's first item", 20, || p.has_media() && p.duration_ms() > 3_900).await?;
     let result = platform_steps(&p).await;
+    #[cfg(target_os = "android")]
+    let result = match result {
+        Ok(()) => library::steps(&p).await,
+        failed => failed,
+    };
     binding.close();
     result?;
-    unbound().await
+    unbound().await?;
+    #[cfg(target_os = "android")]
+    library::own_player().await?;
+    Ok(())
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -277,4 +286,165 @@ async fn platform_steps(_: &MediaPlaybackState) -> Result<(), String> {
 #[cfg(any(windows, target_os = "macos"))]
 async fn unbound() -> Result<(), String> {
     Ok(())
+}
+
+/// The media library on Android (stage 17 V6c): a tree of the bundled media shown (kompoz-media-session's
+/// MediaLibraryBinding), browsed and played through a browser bound to the app's playback service — the way Android
+/// Auto does — by `:kompoz-media`'s check (KompozMediaLibraryCheck): every folder's children with their flags, titles,
+/// artwork (read back through the artwork provider, an unknown key refused) and style hints; a Media3 browser's root
+/// and a search; an item played by id, which the app is asked to play (its folder from it on) and plays. Then, the
+/// app's library and session gone, the service's own player plays from the tree it kept on disk.
+#[cfg(target_os = "android")]
+mod library {
+    use super::{say, until};
+    use crate::Res;
+    use kompoz::media_session::{LibraryContentStyle, LibraryItem, LibraryPlayRequest};
+    use kompoz::platform::android::media_session::{library_check, library_check_result};
+    use kompoz::prelude::*;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    fn tree() -> LibraryItem {
+        let clip = |n: u8| Res::get_uri(format!("files/video/ornek-{n}.{}", crate::clip_extension));
+        let cover = Res::get_uri("drawable/landscape.png");
+        LibraryItem {
+            browsable_style: Some(LibraryContentStyle::GRID),
+            ..LibraryItem::folder(
+                "kompoz",
+                "KompozR",
+                vec![
+                    LibraryItem {
+                        playable_style: Some(LibraryContentStyle::LIST),
+                        artwork_uri: Some(cover.clone()),
+                        ..LibraryItem::folder(
+                            "klipler",
+                            "Klipler",
+                            vec![
+                                LibraryItem {
+                                    artist: Some("KompozR".into()),
+                                    artwork_uri: Some(cover),
+                                    group_title: Some("Örnekler".into()),
+                                    ..LibraryItem::playable("ornek-1", "Renk çubukları", clip(1))
+                                },
+                                LibraryItem::playable("ornek-2", "Top", clip(2)),
+                            ],
+                        )
+                    },
+                    LibraryItem {
+                        artist: Some("KompozR".into()),
+                        ..LibraryItem::playable(
+                            "ezgi",
+                            "Ezgi",
+                            Res::get_uri(format!("files/audio/ezgi.{}", crate::audio_extension)),
+                        )
+                    },
+                ],
+            )
+        }
+    }
+
+    /// The check's lines once it is done (its own timeout is 30 s).
+    async fn checked(own: bool, play: &str, search: &str) -> Result<Vec<Vec<String>>, String> {
+        if !library_check(own, play, search) {
+            return Err("the library check couldn't start".into());
+        }
+        let mut lines = None;
+        for _ in 0..40 * 20 {
+            if let Some(l) = library_check_result() {
+                lines = Some(l);
+                break;
+            }
+            delay_ms(50).await;
+        }
+        let lines = lines.ok_or("the library check didn't end")?;
+        for line in lines.lines() {
+            say(&format!("library: {}", line.replace('\t', " | ")));
+        }
+        let lines: Vec<Vec<String>> = lines.lines().map(|l| l.split('\t').map(String::from).collect()).collect();
+        if let Some(failed) = lines.iter().find(|l| l[0] == "failed") {
+            return Err(format!("the library check failed: {failed:?}"));
+        }
+        Ok(lines)
+    }
+
+    /// The first line of `kind` (whose third field is `key`, when given).
+    fn line<'a>(lines: &'a [Vec<String>], kind: &str, key: Option<&str>) -> Result<&'a [String], String> {
+        lines
+            .iter()
+            .find(|l| l[0] == kind && key.is_none_or(|k| l.get(2).is_some_and(|x| x == k)))
+            .map(Vec::as_slice)
+            .ok_or_else(|| format!("no {kind} {key:?} line in {lines:?}"))
+    }
+
+    pub async fn steps(p: &MediaPlaybackState) -> Result<(), String> {
+        let requests: Rc<RefCell<Vec<LibraryPlayRequest>>> = Rc::default();
+        let (asked, playback) = (requests.clone(), p.clone());
+        let binding = MediaLibraryBinding::new(
+            tree(),
+            Rc::new(move |request: LibraryPlayRequest| {
+                asked.borrow_mut().push(request.clone());
+                kompoz::named_args!(playback.set_playlist(request.media_items(), start_index = request.start_index));
+            }),
+            platform_media_library(),
+        );
+        let result = browse(p, &requests).await;
+        binding.close();
+        result
+    }
+
+    async fn browse(p: &MediaPlaybackState, requests: &RefCell<Vec<LibraryPlayRequest>>) -> Result<(), String> {
+        let lines = checked(false, "ornek-2", "top").await?;
+        // (the root: its browsable children shown as a grid (2), search supported)
+        let root = &lines[0];
+        if root[..] != ["root", "kompoz", "2", "0", "true"] {
+            return Err(format!("the browser's root: {root:?}"));
+        }
+        // (flags: 1 browsable, 2 playable; the artwork as a content: URI; the folder's playable children as a list
+        // (1); the group title)
+        let folder = line(&lines, "item", Some("klipler"))?;
+        let first = line(&lines, "item", Some("ornek-1"))?;
+        if folder[1..] != ["kompoz", "klipler", "1", "Klipler", "", "content", "1", ""]
+            || first[1..] != ["klipler", "ornek-1", "2", "Renk çubukları", "KompozR", "content", "0", "Örnekler"]
+            || line(&lines, "item", Some("ezgi"))?[3] != "2"
+            || line(&lines, "item", Some("ornek-2"))?[3] != "2"
+        {
+            return Err(format!("the browser's tree: {lines:?}"));
+        }
+        let art = line(&lines, "art", None)?;
+        if art[1].parse::<i64>().unwrap_or(0) <= 0 || art[2] != "true" {
+            return Err(format!("the artwork read back: {art:?}"));
+        }
+        say("the library browsed as Android Auto does: its folders, items, flags, artwork and style hints");
+        if line(&lines, "media3", None)?[1..] != ["kompoz", "klipler,ezgi"]
+            || line(&lines, "search", None)?[1] != "ornek-2"
+        {
+            return Err(format!("Media3's browser: {lines:?}"));
+        }
+        say("Media3's browser: the root's children and a search");
+        let playing = line(&lines, "playing", None)?;
+        let asked = requests.borrow().clone();
+        let ids = |r: &LibraryPlayRequest| r.items.iter().map(|i| i.id.clone()).collect::<Vec<_>>();
+        if playing[1] != "Top"
+            || asked.len() != 1
+            || ids(&asked[0]) != ["ornek-1", "ornek-2"]
+            || asked[0].start_index != 1
+        {
+            return Err(format!("played from the browser: {playing:?}, the app was asked {asked:?}"));
+        }
+        until("the browser's item playing", 10, || p.is_playing() && p.current_index() == 1).await?;
+        p.pause();
+        say("an item played from the browser: the app asked for its folder from it on, and plays it");
+        Ok(())
+    }
+
+    /// The service's own player: the app's library and session gone, the tree on disk played.
+    pub async fn own_player() -> Result<(), String> {
+        let lines = checked(true, "ezgi", "ezgi").await?;
+        let playing = line(&lines, "playing", None)?;
+        if playing[1] != "Ezgi" || line(&lines, "paused", None).is_err() || line(&lines, "stopped", None).is_err() {
+            return Err(format!("the service's own player: {lines:?}"));
+        }
+        say("without the app's library, the service's own player plays the tree kept on disk");
+        Ok(())
+    }
 }

@@ -6,7 +6,8 @@
 // the user's own; the audio effects (the loudness, a five-band equalizer, silences skipped, the output level).
 // The player shows in the system's media controls (Nucleus's media-session: MPRIS on Linux, the media
 // flyout on Windows, Now Playing on macOS, the media notification on Android, the browser's media hub), whose
-// buttons drive it. Then Nucleus's AudioPlayer: a bundled tune (`audioExtension`), looped, its volume and rate.
+// buttons drive it. Then Nucleus's AudioPlayer: a bundled tune (`audioExtension`), looped, its volume and rate,
+// shown in the media controls too, with a library of the bundled media the system's media browsers play from.
 
 // The equalizer's bands, in Hz.
 val equalizerBands = listOf(60f, 250f, 1000f, 4000f, 12000f)
@@ -189,6 +190,26 @@ fun AudioPlayerSection() {
     val live = rememberAudioPlayerLiveState()
     val player = live.player
     val tune = remember { Res.getUri("files/audio/ezgi.$audioExtension") }
+    // The player's library for the system's media browsers (Android Auto, Wear OS, the system's resumption; on
+    // Android alone): the tune and the two clips' sound under a cover, what a browser picks played here, from it on.
+    val library = remember {
+        val cover = Res.getUri("drawable/landscape.png")
+        LibraryItem("kompoz", "KompozR", browsableStyle = LibraryContentStyle.GRID, children = listOf(
+            LibraryItem("ezgiler", "Ezgiler", artworkUri = cover, playableStyle = LibraryContentStyle.LIST, children = listOf(
+                LibraryItem("ezgi", "Ezgi", artist = "KompozR", artworkUri = cover, uri = tune),
+                LibraryItem("ornek-1", "Renk çubukları", artist = "KompozR", groupTitle = "Klipler",
+                            uri = Res.getUri("files/video/ornek-1.$clipExtension")),
+                LibraryItem("ornek-2", "Top", artist = "KompozR", groupTitle = "Klipler",
+                            uri = Res.getUri("files/video/ornek-2.$clipExtension")),
+            )),
+        ))
+    }
+    // (Android alone: there the library's items play here, shown in the session; on the desktop the media center
+    // is one per app and stays the video player's)
+    if (onAndroid) {
+        MediaSessionEffect(player.playback)
+        MediaLibraryEffect(library) { request -> player.play(request.mediaItems(), startIndex = request.startIndex) }
+    }
     Section("Ses oynatıcı (Nucleus audio-player)") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
