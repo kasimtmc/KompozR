@@ -1127,7 +1127,7 @@ impl Shared {
                                 self.issue_seek(&mut inner, target, false);
                             } else {
                                 // None known ahead: the silence going on plays fast until the sound is back.
-                                let fast = playing && self.skipper.silent_now(ms);
+                                let fast = playing && self.skipper.silent_now(ms, self.fast.load(Ordering::Acquire));
                                 if fast != self.fast.swap(fast, Ordering::AcqRel) {
                                     let rate = f32::from_bits(self.rate_bits.load(Ordering::Acquire));
                                     let rate = if fast { rate * SKIP_FAST_RATE } else { rate };

@@ -414,14 +414,19 @@ impl SilenceSkipper {
     /// Whether playback at `position_ms` is in a silence that has lasted [`SKIP_FAST_AFTER_MS`] — where the engine
     /// sees the audio only as it is heard (no lookahead: AVFoundation's tap), so no silence is known ahead to jump
     /// over: it then plays fast ([`SKIP_FAST_RATE`] times the rate) until the sound comes back. The silence going on
-    /// counts while the audio seen reaches the position, give or take what the engine renders at once.
-    pub fn silent_now(&self, position_ms: i64) -> bool {
+    /// counts while the audio seen reaches the position, give or take what the engine renders at once; once playing
+    /// fast (`fast`), until a sound is seen (the position then runs ahead of the audio seen by the engine's latency
+    /// times the speed).
+    pub fn silent_now(&self, position_ms: i64, fast: bool) -> bool {
         if !self.is_enabled() {
             return false;
         }
         let state = self.state.lock();
         let position = position_ms * 1000;
         let after = SKIP_FAST_AFTER_MS * 1000;
+        if fast && state.run_start.is_some_and(|start| position >= start) {
+            return true;
+        }
         let open = state.run_start.zip(state.head).map(|(start, end)| Span { start, end: end + SKIP_FAST_SLACK_US });
         state.spans.iter().copied().chain(open).any(|s| position >= s.start + after && position < s.end)
     }
@@ -618,15 +623,16 @@ mod tests {
         // The audio seen up to 4.5 s (a silence from 1 s), the position there: nothing to jump over, played fast.
         let s = fed(&[(1000, true), (3500, false)]);
         assert_eq!(s.jump_from(4400), None);
-        assert!(!s.silent_now(1050), "the first 100 ms of a silence play as they are");
-        assert!(s.silent_now(1200));
-        assert!(s.silent_now(4600), "a little behind the position still counts");
-        assert!(!s.silent_now(4700));
-        assert!(!s.silent_now(500));
+        assert!(!s.silent_now(1050, false), "the first 100 ms of a silence play as they are");
+        assert!(s.silent_now(1200, false));
+        assert!(s.silent_now(4600, false), "a little behind the position still counts");
+        assert!(!s.silent_now(4700, false));
+        assert!(s.silent_now(5200, true), "playing fast, until a sound is seen");
+        assert!(!s.silent_now(500, false));
         // The sound back: the silence is over.
         let loud: Vec<f32> = (0..960).map(|i| 0.5 * (i as f32 * 0.06).sin()).collect();
         s.feed_f32(4_500_000, RATE, 1, &loud);
-        assert!(!s.silent_now(4550));
+        assert!(!s.silent_now(4550, true));
     }
 
     #[test]

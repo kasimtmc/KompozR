@@ -1285,7 +1285,7 @@ impl Shared {
         }
         // The tap sees the audio as it is heard (AVFoundation renders it just in time): a silence isn't known ahead,
         // so it plays fast until the sound comes back.
-        let fast = self.skipper.silent_now(position_ms);
+        let fast = self.skipper.silent_now(position_ms, core.fast);
         if fast != core.fast {
             media_log(|| format!("silence at {position_ms} ms: fast {fast}"));
             self.set_fast(core, fast);
