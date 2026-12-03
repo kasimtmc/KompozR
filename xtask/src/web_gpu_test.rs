@@ -218,7 +218,9 @@ pub(crate) fn open_chrome(out: &Path, url: &str, gpu: bool) -> Result<Child, Str
         .args(["--no-first-run", "--no-default-browser-check", "--disable-extensions", "--no-sandbox"])
         // (Room for an app's window, its pixels the CSS pixels.)
         .args(["--window-size=1000,1000", "--force-device-scale-factor=1"])
-        .args(["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--disable-gpu-watchdog"]);
+        .args(["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--disable-gpu-watchdog"])
+        // (a video playing with its sound without a user's gesture: the media check's)
+        .arg("--autoplay-policy=no-user-gesture-required");
     // (A canvas WebGPU presents to is shared with the compositor: only a compositor on Vulkan too (ANGLE's) shares
     // it in headless Chrome; on GL its device is lost as the canvas is first configured.)
     chrome.arg("--use-angle=vulkan");
@@ -248,6 +250,9 @@ pub(crate) fn open_firefox(out: &Path, url: &str) -> Result<Child, String> {
         ("gfx.webgpu.force-enabled", "true"),
         ("javascript.options.wasm_js_promise_integration", "true"),
         ("javascript.options.wasm_exnref", "true"),
+        // (a video playing with its sound without a user's gesture: the media check's)
+        ("media.autoplay.default", "0"),
+        ("media.autoplay.blocking_policy", "0"),
         ("browser.shell.checkDefaultBrowser", "false"),
         ("browser.aboutwelcome.enabled", "false"),
         ("datareporting.policy.dataSubmissionEnabled", "false"),

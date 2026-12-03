@@ -154,12 +154,46 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 - The engine of Linux is GStreamer (1.22 or later, with `playbin3`; gst-plugins-base and -good for the common
   formats, gst-libav or -bad for H.264 and the rest), loaded at run time: without it, opening a media fails with an
-  error saying so. Android (Media3), Windows (Media Foundation), macOS (AVFoundation) and the web (`<video>`) engines
-  aren't there yet: on them, opening a media fails with an error naming what is coming.
+  error saying so. Android's is Media3's ExoPlayer (1.11), from KompozR's `:kompoz-media` Gradle module: an app's
+  Android project without it (the showcase's and `cargo xtask new --android`'s include it) can't play media, and
+  says so. Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature
+  Pack, Windows Server its Media Foundation feature), macOS's AVFoundation's `AVQueuePlayer`, the web's an HTML
+  `<video>` per session.
+- Windows' and macOS's frames are read back into memory too (Windows: the engine's Direct3D 11 texture copied to the
+  CPU; macOS: AVPlayerItemVideoOutput's pixel buffers converted to RGBA), not imported by the GPU.
+- Windows: the media engine plays one source at a time, so a playlist's next item is swapped in at the end (opened
+  ahead, but not gapless; macOS's queue player goes on without a gap); the pitch at another speed is the engine's
+  (`preservesPitch` is ignored); the media's own subtitles are those Media Foundation's sources expose (Matroska's
+  SubRip and SSA, MP4's timed text where Windows reads it), read once a subtitle track is chosen; HTTP headers go
+  through a loopback proxy of the app's (Media Foundation sends none of an app's); timed metadata isn't reported (the
+  engine gives none). macOS: headers go with AVFoundation's own requests (`AVURLAssetHTTPHeaderFieldsKey`); an HLS
+  stream's video tracks are its variants (choosing one caps the adaptation at its size and bit rate, as AVPlayer
+  allows). Neither skips silence.
+- Windows' engine is tested on CI's Windows runner (wine's Media Foundation is partial: see the CI job); macOS's on
+  CI's macOS runner only.
+- The web's engine is an HTML `<video>` per session: it plays what the browser decodes (Chrome and Firefox: WebM
+  and Matroska with VP8, VP9, AV1, Vorbis, Opus; MP4 with H.264 and AAC where the system has them), its frames
+  copied into the WebGPU content on the GPU (Firefox, whose copy takes no `<video>`, through a 2D canvas). A media
+  of another origin is drawn only if its server allows CORS; without it, it plays its sound and shows no picture
+  (the browser forbids the page to read it). An element sends none of the app's headers: a media with
+  `MediaItem.headers` is fetched whole first (a CORS request the server must allow), then played from a blob URL,
+  so it doesn't stream; the browser's own headers (Cookie, Referer, User-Agent, Range) can't be set. Audio and video
+  tracks are listed only where the browser exposes them (Safari; Chrome and Firefox behind a flag): elsewhere only
+  text tracks. Key-frame seeks (`SeekMode.CLOSEST_SYNC`) where the browser has `fastSeek` (Firefox, Safari); Chrome
+  seeks exactly. HLS and DASH play only where the browser plays them itself (Safari). A file FileKit picked, or one
+  dropped, is played from a blob copy of its bytes (both in memory). `Res.getUri` gives a bundled file's `blob:` URL
+  there.
+- Autoplay: a browser may refuse to start playback with sound before the user's first gesture; the player then
+  reports itself paused (`isPlaying` false), as when the system pauses it.
 - Linux's frames are converted to RGBA and copied once on the CPU before they are drawn (no GPU import of the
-  decoder's DMA-BUFs yet): a 4K video costs more than it should.
+  decoder's DMA-BUFs yet): a 4K video costs more than it should. Android's likewise: drawn by GLES into an RGBA
+  image, then copied and uploaded (no import of the decoder's hardware buffers into Vulkan yet).
+- Android plays progressive media (MP4, WebM and Matroska, Ogg, MP3, FLAC, WAV, … as the device's decoders do):
+  HLS, DASH and Smooth Streaming come with the media modules (Media3's for them aren't among KompozR's
+  dependencies yet). Its engine has run on the API 34 emulator only (`cargo xtask android media-check`), not on a
+  phone.
 - The audio effects (`loudnessGainDb`, `equalizer`), the variants of adaptive streams (HLS and DASH video tracks),
-  timed metadata (ID3, DASH events), offline downloads (`MediaDownloads`), the system's media controls and
+  timed metadata (ID3, DASH events; Android reports what ExoPlayer reads), offline downloads (`MediaDownloads`), the system's media controls and
   picture-in-picture aren't there yet: the settings are kept and ignored, the tracks list one video track.
 - On Linux, an audio or subtitle track chosen while paused switches when playback resumes (GStreamer's `playbin3`
   can't switch a paused stream).
@@ -195,6 +229,5 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Planned after 0.1.0
 
-- The video player's other engines (Media3 on Android, Media Foundation on Windows, AVFoundation on macOS,
-  `<video>` on the web), its audio effects, and Nucleus's other media modules (HLS, DASH, Smooth Streaming, downloads,
+- The video player's audio effects and Nucleus's other media modules (HLS, DASH, Smooth Streaming, downloads,
   media sessions, the audio player).

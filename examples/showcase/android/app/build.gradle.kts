@@ -51,6 +51,8 @@ android {
 
 dependencies {
     implementation(project(":kompoz"))
+    // (the video and audio players' engine; an app that plays no media can drop it and its settings line)
+    implementation(project(":kompoz-media"))
 }
 
 /**

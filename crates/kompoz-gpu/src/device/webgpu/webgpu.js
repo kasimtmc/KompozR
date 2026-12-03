@@ -409,6 +409,72 @@ export function gpuImports(glue) {
             const context = contexts.get(get(canvas));
             return context ? glue.add({ texture: context.getCurrentTexture(), views: new Map() }) : 0;
         },
+
+        // A frame of the page's (a <video> playing: the web platform's media engine) copied into a texture on the
+        // queue: the decoder's picture never leaves the GPU where the browser copies from the element itself;
+        // where it takes no <video> (Firefox), it is drawn into a 2D canvas of the element's first and copied from
+        // that. A video of another origin without CORS can't be read by the page at all (the browser's rule): 0.
+        gpu_copy_external: (device, source, texture, width, height) => {
+            const from = get(source);
+            const record = get(texture);
+            if (!from || !record) return 0;
+            const video = typeof HTMLVideoElement === "function" && from instanceof HTMLVideoElement;
+            if (video && (from.readyState < 2 || !from.videoWidth || !from.videoHeight)) return 0;
+            const w = Math.min(width, video ? from.videoWidth : from.width);
+            const h = Math.min(height, video ? from.videoHeight : from.height);
+            if (!(w > 0 && h > 0)) return 0;
+            const queue = get(device).queue;
+            const copy = (image) =>
+                queue.copyExternalImageToTexture(
+                    { source: image },
+                    { texture: record.texture, premultipliedAlpha: true },
+                    [w, h],
+                );
+            try {
+                if (video && external.videos === false) {
+                    copy(external.canvasOf(from, w, h));
+                } else {
+                    copy(from);
+                }
+                return 1;
+            } catch (e) {
+                if (video && e instanceof TypeError && external.videos !== false) {
+                    // (this browser's copy takes no <video>: through a canvas from now on)
+                    external.videos = false;
+                    try {
+                        copy(external.canvasOf(from, w, h));
+                        return 1;
+                    } catch (again) {
+                        e = again;
+                    }
+                }
+                if (!external.told.has(from)) {
+                    external.told.add(from);
+                    glue.log(1, `kompoz: a video's picture can't be drawn: ${(e && e.message) || e}`);
+                }
+                return 0;
+            }
+        },
+    };
+    // (What gpu_copy_external learned: whether the copy takes a <video> (unknown until tried), each element's 2D
+    // canvas where it doesn't, and the sources whose failure was logged.)
+    const external = {
+        videos: undefined,
+        canvases: new WeakMap(),
+        told: new WeakSet(),
+        canvasOf(video, w, h) {
+            let canvas = this.canvases.get(video);
+            if (!canvas) {
+                canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(w, h) : document.createElement("canvas");
+                this.canvases.set(video, canvas);
+            }
+            if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+            }
+            canvas.getContext("2d").drawImage(video, 0, 0, w, h);
+            return canvas;
+        },
     };
 
     // What a call throws is logged and counted, and the call returns 0 (none).

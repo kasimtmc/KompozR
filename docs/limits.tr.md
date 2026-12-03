@@ -166,12 +166,46 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 - Linux'un motoru GStreamer'dır (`playbin3` ile 1.22 ya da sonrası; yaygın biçimler için gst-plugins-base ve -good,
   H.264 ve ötekiler için gst-libav ya da -bad), çalışırken yüklenir: yoksa bir ortam açmak bunu söyleyen bir hatayla
-  biter. Android (Media3), Windows (Media Foundation), macOS (AVFoundation) ve web (`<video>`) motorları henüz yok:
-  onlarda bir ortam açmak, gelecek olanı adıyla anan bir hatayla biter.
+  biter. Android'inki Media3'ün ExoPlayer'ıdır (1.11), KompozR'ın `:kompoz-media` Gradle modülünden: onu içermeyen
+  bir uygulamanın Android projesi (vitrininki ve `cargo xtask new --android`'inki içerir) ortam oynatamaz ve bunu
+  söyler. Windows'unki Media Foundation'ın ortam motorudur (kare sunucusu kipinde; Windows N'de Media Feature Pack,
+  Windows Server'da Media Foundation özelliği gerekir), macOS'unki AVFoundation'ın `AVQueuePlayer`'ı, web'inki her
+  oturum için bir HTML `<video>`.
+- Windows'un ve macOS'un kareleri de belleğe okunur (Windows: motorun Direct3D 11 dokusu CPU'ya kopyalanır; macOS:
+  AVPlayerItemVideoOutput'un piksel tamponları RGBA'ya çevrilir), GPU'ya doğrudan alınmaz.
+- Windows: ortam motoru bir seferde tek kaynak oynatır, bu yüzden bir çalma listesinin sonraki öğesi sonda yerine
+  geçer (önceden açılır ama boşluksuz değildir; macOS'un kuyruk oynatıcısı boşluksuz sürer); başka bir hızda perde
+  motorundur (`preservesPitch` görmezden gelinir); ortamın kendi altyazıları Media Foundation kaynaklarının
+  sunduklarıdır (Matroska'nın SubRip'i ve SSA'sı, Windows'un okuduğu yerde MP4'ün zamanlı metni), bir altyazı izi
+  seçilince okunur; HTTP başlıkları uygulamanın yerel bir vekilinden geçer (Media Foundation bir uygulamanınkileri
+  göndermez); zamanlı üst veri bildirilmez (motor vermez). macOS: başlıklar AVFoundation'ın kendi istekleriyle gider
+  (`AVURLAssetHTTPHeaderFieldsKey`); bir HLS akışının video izleri onun türleridir (biri seçilince uyarlama onun
+  boyutu ve bit hızıyla sınırlanır, AVPlayer'ın izin verdiği gibi). İkisi de sessizliği atlamaz.
+- Windows'un motoru CI'ın Windows makinesinde sınanır (wine'ın Media Foundation'ı eksiktir: CI işine bakın);
+  macOS'unki yalnızca CI'ın macOS makinesinde.
+- Web'in motoru her oturum için bir HTML `<video>`'dur: tarayıcının çözdüğünü oynatır (Chrome ve Firefox: VP8, VP9,
+  AV1, Vorbis, Opus ile WebM ve Matroska; sistemde varsa H.264 ve AAC ile MP4), kareleri WebGPU içeriğine GPU'da
+  kopyalanır (kopyası `<video>` almayan Firefox'ta bir 2D tuval üzerinden). Başka bir kökenin ortamı yalnızca
+  sunucusu CORS'a izin veriyorsa çizilir; izin yoksa sesi çalar, görüntüsü gösterilmez (tarayıcı sayfanın onu
+  okumasını yasaklar). Öğe uygulamanın başlıklarını göndermez: `MediaItem.headers` olan bir ortam önce bütünüyle
+  onlarla indirilir (sunucunun izin vermesi gereken bir CORS isteği), sonra bir blob URL'sinden oynatılır, yani
+  akış olarak gelmez; tarayıcının kendi başlıkları (Cookie, Referer, User-Agent, Range) ayarlanamaz. Ses ve video
+  izleri yalnızca tarayıcının gösterdiği yerde listelenir (Safari; Chrome ve Firefox'ta bir bayrağın ardında):
+  ötekilerde yalnızca metin izleri. Anahtar kareye arama (`SeekMode.CLOSEST_SYNC`) tarayıcının `fastSeek`'i olan
+  yerde (Firefox, Safari); Chrome tam arar. HLS ve DASH yalnızca tarayıcının kendisinin oynattığı yerde oynar
+  (Safari). FileKit'in seçtiği ya da bırakılan bir dosya baytlarının blob kopyasından oynatılır (ikisi de bellekte).
+  `Res.getUri` orada paketlenmiş bir dosyanın `blob:` URL'sini verir.
+- Kendiliğinden oynatma: bir tarayıcı kullanıcının ilk hareketinden önce sesli oynatmayı başlatmayı reddedebilir;
+  oynatıcı o zaman kendini duraklatılmış bildirir (`isPlaying` false), sistem duraklattığında olduğu gibi.
 - Linux'ta kareler çizilmeden önce RGBA'ya çevrilir ve işlemcide bir kez kopyalanır (çözücünün DMA-BUF'ları henüz
-  doğrudan GPU'ya alınmıyor): 4K bir video gerektiğinden pahalıdır.
+  doğrudan GPU'ya alınmıyor): 4K bir video gerektiğinden pahalıdır. Android'de de öyle: GLES ile bir RGBA resme
+  çizilir, sonra kopyalanıp yüklenir (çözücünün donanım tamponları henüz Vulkan'a doğrudan alınmıyor).
+- Android aşamalı ortamları oynatır (MP4, WebM ve Matroska, Ogg, MP3, FLAC, WAV, … aygıtın çözücülerinin
+  oynattığı gibi): HLS, DASH ve Smooth Streaming ortam modülleriyle gelir (Media3'ün onlar için olanları henüz
+  KompozR'ın bağımlılıkları arasında değil). Motoru yalnızca API 34 öykünücüsünde çalıştı (`cargo xtask android
+  media-check`), bir telefonda değil.
 - Ses efektleri (`loudnessGainDb`, `equalizer`), uyarlanabilir akışların türleri (HLS ve DASH video izleri), zamanlı
-  üst veri (ID3, DASH olayları), çevrimdışı indirmeler (`MediaDownloads`), sistemin ortam denetimleri ve
+  üst veri (ID3, DASH olayları; Android ExoPlayer'ın okuduklarını bildirir), çevrimdışı indirmeler (`MediaDownloads`), sistemin ortam denetimleri ve
   resim içinde resim henüz yok: ayarlar saklanır ve görmezden gelinir, izlerde tek bir video izi listelenir.
 - Linux'ta duraklatılmışken seçilen bir ses ya da altyazı izi oynatma sürünce değişir (GStreamer'ın `playbin3`'ü
   duraklatılmış bir akışı değiştiremez).
@@ -209,6 +243,5 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## 0.1.0'dan sonrası için planlanan
 
-- Video oynatıcının öteki motorları (Android'de Media3, Windows'ta Media Foundation, macOS'ta AVFoundation, web'de
-  `<video>`), ses efektleri ve Nucleus'un öteki ortam modülleri (HLS, DASH, Smooth Streaming, indirmeler, ortam
+- Video oynatıcının ses efektleri ve Nucleus'un öteki ortam modülleri (HLS, DASH, Smooth Streaming, indirmeler, ortam
   oturumları, ses oynatıcı).

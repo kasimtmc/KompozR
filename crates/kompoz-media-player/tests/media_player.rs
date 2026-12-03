@@ -155,6 +155,86 @@ fn the_surface_draws_its_frames_scaled_with_the_overlay_over_them() {
     }
 }
 
+fn a_frame_the_renderer_copies_from_the_page_is_drawn_as_one_decoded() {
+    // (the web's: the session hands its <video>'s handle, the renderer copies what it shows on the GPU)
+    let engine = TestEngine::with_video();
+    let (rule, slot) = player_rule(&engine, ContentScale::Fit);
+    let p = state_of(&slot);
+    open(&p, "a.mp4");
+    rule.wait_for_idle();
+    let session = engine.last();
+    session.ready(10_000, 4, 2);
+    assert!(wait_until(&rule, || p.has_media()));
+    session.publish_external_frame(4, 2, 9);
+    assert!(wait_until(&rule, || !rule.draw().drawn_images.is_empty()), "the frame is drawn");
+    let canvas = rule.draw();
+    let image = canvas.drawn_images[0].clone();
+    assert_eq!((image.width(), image.height(), image.external_source()), (4, 2, Some(9)));
+    assert_eq!(canvas.image_destinations[0], Rect::new(0.0, 0.0, 200.0, 100.0));
+    // Each new frame: the same bitmap, a new version (copied again as it is drawn).
+    let version = image.version();
+    session.publish_external_frame(4, 2, 9);
+    assert!(wait_until(&rule, || rule.draw().drawn_images.first().is_some_and(|i| i.version() > version)));
+    assert_eq!(rule.draw().drawn_images[0].id(), image.id());
+    // Another size: another bitmap of it.
+    session.publish_external_frame(8, 2, 9);
+    assert!(wait_until(&rule, || rule.draw().drawn_images.first().is_some_and(|i| i.width() == 8)));
+    // Another media, another session: its element's frames.
+    open(&p, "b.mp4");
+    rule.wait_for_idle();
+    let next = engine.last();
+    next.ready(10_000, 8, 2);
+    next.publish_external_frame(8, 2, 11);
+    assert!(wait_until(&rule, || rule.draw().drawn_images.first().is_some_and(|i| i.external_source() == Some(11))));
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+fn a_thumbnail_comes_from_the_engines_loader_where_it_has_one() {
+    let engine = TestEngine::new();
+    // (the decoder, off the UI thread, is the loader's fallback: the loader is asked first)
+    engine.set_frame_decoder(Some(solid_frame_decoder(640, 360)));
+    let asked: Rc<RefCell<Vec<(String, i64, i32)>>> = Rc::default();
+    let a = asked.clone();
+    engine.set_frame_loader(Some(Rc::new(
+        move |uri: &str, position_ms, max_size, _: &std::collections::BTreeMap<String, String>| {
+            a.borrow_mut().push((uri.to_string(), position_ms, max_size));
+            let fail = uri == "kayıp.mp4";
+            Box::pin(async move {
+                // (already fitted, as the web's canvas draws it)
+                (!fail).then(|| kompoz_media_engine::VideoFrame {
+                    width: 2,
+                    height: 1,
+                    rgba: vec![0, 200, 0, 255, 0, 200, 0, 255],
+                })
+            })
+        },
+    )));
+    engine.install();
+    let got: Rc<RefCell<Vec<Option<ImageBitmap>>>> = Rc::default();
+    let g = got.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let g = g.clone();
+        LaunchedEffect((), async move {
+            let found = load_video_thumbnail("a.webm", -5, max_size = 64).await;
+            let missing = load_video_thumbnail("kayıp.mp4", 1_000).await;
+            g.borrow_mut().extend([found, missing]);
+        });
+    }));
+    assert!(wait_until(&rule, || got.borrow().len() == 2));
+    let got = got.borrow();
+    let bitmap = got[0].clone().expect("a thumbnail");
+    assert_eq!((bitmap.width(), bitmap.height()), (2, 1));
+    assert_eq!(bitmap.pixels()[..4], [0, 200, 0, 255]);
+    assert!(got[1].is_none(), "a media that can't be read: none");
+    assert_eq!(
+        *asked.borrow(),
+        [("a.webm".to_string(), 0, 64), ("kayıp.mp4".to_string(), 1_000, DEFAULT_THUMBNAIL_SIZE)]
+    );
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
 fn the_medias_cues_and_an_external_track_are_drawn_over_the_picture() {
     let engine = TestEngine::with_video();
     let (rule, slot) = player_rule(&engine, ContentScale::Fit);
@@ -341,6 +421,14 @@ fn main() {
         ("the_state_goes_with_its_composition", the_state_goes_with_its_composition),
         ("a_preview_shows_a_placeholder", a_preview_shows_a_placeholder),
         ("a_thumbnail_is_a_frame_fitted", a_thumbnail_is_a_frame_fitted),
+        (
+            "a_thumbnail_comes_from_the_engines_loader_where_it_has_one",
+            a_thumbnail_comes_from_the_engines_loader_where_it_has_one,
+        ),
+        (
+            "a_frame_the_renderer_copies_from_the_page_is_drawn_as_one_decoded",
+            a_frame_the_renderer_copies_from_the_page_is_drawn_as_one_decoded,
+        ),
         ("srt_files_are_read", srt_files_are_read),
         ("webvtt_files_are_read_with_their_cue_settings", webvtt_files_are_read_with_their_cue_settings),
         ("subtitle_tracks_are_values", subtitle_tracks_are_values),

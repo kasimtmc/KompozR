@@ -1,0 +1,572 @@
+//! The media player's engine on Android (Nucleus's AndroidPlaybackEngine): Media3's ExoPlayer, one player per opened
+//! source, through KompozMediaPlayer — a Kotlin class of kompoz-platform's `android-media` Gradle module (`:kompoz-media`,
+//! its own so that an app without media carries no ExoPlayer). The engine contract's session calls its methods on the
+//! UI thread (Java's main thread, ExoPlayer's application looper: no posting); what the player does comes back as its
+//! natives, by the session's id, into the session's [`SessionListener`] (from the main thread) and its
+//! [`VideoOutput`] (frames, from the session's GL thread). A session released is out of the sessions' table before
+//! its player goes: what Java reports for it afterwards finds nothing.
+//!
+//! Frames: ExoPlayer decodes into a SurfaceTexture drawn by GLES into an ImageReader of the picture's displayed size
+//! (KompozVideoFrames), each image's RGBA rows copied here into the output (as the WebView's frames are). The
+//! decisions and the wire format are `media3`'s (plain Rust, tested on every host).
+//!
+//! Without `:kompoz-media` in the app (its Gradle project doesn't include it) opening a media fails, saying so.
+//!
+//! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
+
+#![allow(unsafe_code)]
+
+use super::app::VM;
+use super::jni::{Env, Global, JNIEnv, JObject, Local, MethodId, jboolean, jint, jlong, jvalue, native};
+use super::media3;
+use super::natives::{env, guard};
+use super::{log_error, log_line};
+use kompoz_media_engine::engine::{
+    EngineConfig, FrameDecoder, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener, UnavailableEngine,
+    VideoOutput, set_playback_engine_factory,
+};
+use kompoz_media_engine::{InterruptionMode, PlaybackStats, SeekMode, TrackType};
+use std::cell::Cell;
+use std::collections::{BTreeMap, HashMap};
+use std::ffi::{CStr, c_void};
+use std::ops::RangeInclusive;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// KompozMediaPlayer's class and its methods.
+struct Java {
+    class: Global,
+    attach: MethodId,
+    open: MethodId,
+    clear_cache: MethodId,
+    thumbnail: MethodId,
+    play: MethodId,
+    pause: MethodId,
+    seek_to: MethodId,
+    set_seek_mode: MethodId,
+    frame_rate: MethodId,
+    set_volume: MethodId,
+    set_playback: MethodId,
+    set_skip_silence: MethodId,
+    set_looping: MethodId,
+    queue_next: MethodId,
+    clear_next: MethodId,
+    select_track: MethodId,
+    clear_track_selection: MethodId,
+    position: MethodId,
+    snapshot: MethodId,
+    release: MethodId,
+}
+
+// SAFETY: a global reference is valid on every thread (JNI's "global references ... can be used across threads"),
+// this one the process's for good (a static, never dropped); the method ids are plain identifiers. The UI thread
+// calls the instance methods; the thumbnails' worker threads the static `thumbnail`, through their own envs.
+unsafe impl Send for Java {}
+// SAFETY: as above.
+unsafe impl Sync for Java {}
+
+static JAVA: OnceLock<Java> = OnceLock::new();
+
+/// What a session's natives reach: its listener and its frames' output. Shared with the threads Java reports on.
+struct Shared {
+    listener: SessionListener,
+    output: Option<VideoOutput>,
+}
+
+/// The sessions open now, by their ids (what KompozMediaPlayer's natives are given).
+static SESSIONS: Mutex<Option<HashMap<jlong, Shared>>> = Mutex::new(None);
+static NEXT: AtomicI64 = AtomicI64::new(1);
+
+fn sessions<R>(f: impl FnOnce(&mut HashMap<jlong, Shared>) -> R) -> R {
+    let mut s = SESSIONS.lock().unwrap_or_else(|e| e.into_inner());
+    f(s.get_or_insert_with(HashMap::new))
+}
+
+/// KompozMediaPlayer found and its natives registered (JNI_OnLoad, on the UI thread, where the app's classes are),
+/// the engine maker set; without it (an app whose Gradle project leaves `:kompoz-media` out) an engine saying so.
+pub(super) fn load(env: &Env<'_>) {
+    let found = (|| {
+        let class = env.find_class(c"dev/kompozr/media/KompozMediaPlayer")?;
+        let m = |name: &CStr, signature: &CStr| env.method(&class, name, signature);
+        let s = |name: &CStr, signature: &CStr| env.static_method(&class, name, signature);
+        let java = Java {
+            attach: s(c"attach", c"(Landroid/content/Context;)V")?,
+            open: s(c"open", c"(J[B[BZIJ)Ldev/kompozr/media/KompozMediaPlayer;")?,
+            clear_cache: s(c"clearCache", c"(J)V")?,
+            thumbnail: s(c"thumbnail", c"([BJ[B)[I")?,
+            play: m(c"play", c"()V")?,
+            pause: m(c"pause", c"()V")?,
+            seek_to: m(c"seekTo", c"(J)V")?,
+            set_seek_mode: m(c"setSeekMode", c"(Z)V")?,
+            frame_rate: m(c"frameRate", c"()F")?,
+            set_volume: m(c"setVolume", c"(F)V")?,
+            set_playback: m(c"setPlayback", c"(FF)V")?,
+            set_skip_silence: m(c"setSkipSilence", c"(Z)V")?,
+            set_looping: m(c"setLooping", c"(Z)V")?,
+            queue_next: m(c"queueNext", c"([B)V")?,
+            clear_next: m(c"clearNext", c"()V")?,
+            select_track: m(c"selectTrack", c"(II)V")?,
+            clear_track_selection: m(c"clearTrackSelection", c"(I)V")?,
+            position: m(c"position", c"()J")?,
+            snapshot: m(c"snapshot", c"()[J")?,
+            release: m(c"release", c"()V")?,
+            class: env.new_global(class.object())?,
+        };
+        env.register_natives(&class, &natives()).then_some(java)
+    })();
+    let Some(java) = found else {
+        log_line(
+            "kompoz: no KompozMediaPlayer (the app's Gradle project doesn't include :kompoz-media): media can't be played",
+        );
+        set_playback_engine_factory(Some(Rc::new(|_| {
+            Rc::new(UnavailableEngine::new(format!(
+                "{} (the app's Android project doesn't include KompozR's :kompoz-media module)",
+                crate::system::app_strings().video_player_unavailable
+            ))) as Rc<dyn PlaybackEngine>
+        })));
+        return;
+    };
+    let _ = JAVA.set(java);
+    set_playback_engine_factory(Some(Rc::new(|config: &EngineConfig| {
+        Rc::new(AndroidEngine { config: *config }) as Rc<dyn PlaybackEngine>
+    })));
+}
+
+/// The players' context: the activity's application (as each activity's app is made).
+pub(super) fn attach(env: &Env<'_>, activity: JObject) {
+    if let Some(java) = JAVA.get() {
+        env.call_static_void(java.class.object(), java.attach, &[activity.into()]);
+    }
+}
+
+/// The UI thread's env and KompozMediaPlayer.
+fn java() -> Option<(Env<'static>, &'static Java)> {
+    Some((VM.get()?.env()?, JAVA.get()?))
+}
+
+/// An optional local as an argument (null for none).
+fn object(local: &Option<Local<'_>>) -> jvalue {
+    local.as_ref().map_or(JObject::null(), |l| l.object()).into()
+}
+
+/// The engine for one configuration (Nucleus's AndroidPlaybackEngine).
+struct AndroidEngine {
+    config: EngineConfig,
+}
+
+impl AndroidEngine {
+    /// The disk cache's size, 0 when off.
+    fn cache_bytes(&self) -> jlong {
+        let c = self.config.cache_config;
+        if c.enabled { c.max_cache_size_bytes.max(1) } else { 0 }
+    }
+}
+
+impl PlaybackEngine for AndroidEngine {
+    fn open(
+        &self,
+        uri: &str,
+        listener: SessionListener,
+        headers: &BTreeMap<String, String>,
+    ) -> Rc<dyn PlaybackSession> {
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let output = (!self.config.audio_only).then(VideoOutput::new);
+        sessions(|s| s.insert(id, Shared { listener: listener.clone(), output: output.clone() }));
+        let player = java().and_then(|(env, java)| {
+            let u = env.new_bytes(uri.as_bytes());
+            let h = env.new_bytes(&media3::headers_bytes(headers));
+            let interruption: jint = match self.config.audio_mode.interruption_mode {
+                InterruptionMode::DoNotMix => 0,
+                InterruptionMode::MixWithOthers => 1,
+                InterruptionMode::DuckOthers => 2,
+            };
+            let args = [
+                jvalue::from(id),
+                object(&u),
+                object(&h),
+                self.config.audio_only.into(),
+                interruption.into(),
+                self.cache_bytes().into(),
+            ];
+            let made = env.call_static_object(java.class.object(), java.open, &args)?;
+            env.new_global(made.object())
+        });
+        let Some(player) = player else {
+            sessions(|s| s.remove(&id));
+            listener.on_error(SessionErrorKind::Unknown, "ExoPlayer couldn't be made (no application context)");
+            return Rc::new(kompoz_media_engine::engine::FailedSession);
+        };
+        Rc::new(AndroidSession {
+            id,
+            player,
+            output,
+            seek_mode: Cell::new(SeekMode::EXACT),
+            rate: Cell::new(1.0),
+            preserves_pitch: Cell::new(true),
+            released: Cell::new(false),
+        })
+    }
+
+    /// The APK's assets, as Media3 reads them.
+    fn asset_uri(&self, file_name: &str) -> Option<String> {
+        Some(format!("asset:///{}", file_name.trim_start_matches('/')))
+    }
+
+    fn clear_cache(&self) {
+        if !self.config.cache_config.enabled {
+            return;
+        }
+        if let Some((env, java)) = java() {
+            env.call_static_void(java.class.object(), java.clear_cache, &[self.cache_bytes().into()]);
+        }
+    }
+
+    /// MediaMetadataRetriever's frame at the position (the frame containing it: aimed at its middle).
+    fn frame_decoder(&self) -> Option<FrameDecoder> {
+        JAVA.get()?;
+        Some(Arc::new(|uri: &str, position_ms: i64, headers: &BTreeMap<String, String>| {
+            let java = JAVA.get()?;
+            let env = super::network::thread_env()?;
+            let u = env.new_bytes(uri.as_bytes())?;
+            let h = env.new_bytes(&media3::headers_bytes(headers))?;
+            let args = [jvalue::from(u.object()), position_ms.into(), jvalue::from(h.object())];
+            let ints = env.call_static_object(java.class.object(), java.thumbnail, &args)?;
+            media3::frame_of_argb(&env.ints(ints.object()))
+        }))
+    }
+}
+
+/// One opened source: a KompozMediaPlayer.
+struct AndroidSession {
+    id: jlong,
+    player: Global,
+    output: Option<VideoOutput>,
+    seek_mode: Cell<SeekMode>,
+    rate: Cell<f32>,
+    preserves_pitch: Cell<bool>,
+    released: Cell<bool>,
+}
+
+impl AndroidSession {
+    /// `player.method(args)` (nothing once released).
+    fn call(&self, method: impl FnOnce(&Java) -> MethodId, args: &[jvalue]) {
+        if self.released.get() {
+            return;
+        }
+        if let Some((env, java)) = java() {
+            env.call_void(self.player.object(), method(java), args);
+        }
+    }
+
+    /// `[rendered, dropped, bufferedAhead, displayedFrame, seekableStart, seekableEnd]` (none once released).
+    fn snapshot(&self) -> Option<Vec<i64>> {
+        if self.released.get() {
+            return None;
+        }
+        let (env, java) = java()?;
+        let longs = env.call_object(self.player.object(), java.snapshot, &[])?;
+        let v = env.longs(longs.object());
+        (v.len() == 6).then_some(v)
+    }
+
+    fn apply_playback(&self) {
+        let rate = self.rate.get();
+        let pitch = media3::pitch(rate, self.preserves_pitch.get());
+        self.call(|j| j.set_playback, &[rate.into(), pitch.into()]);
+    }
+}
+
+impl PlaybackSession for AndroidSession {
+    fn play(&self) {
+        self.call(|j| j.play, &[]);
+    }
+
+    fn pause(&self) {
+        self.call(|j| j.pause, &[]);
+    }
+
+    /// Key frames: ExoPlayer's CLOSEST_SYNC (the key frame's position comes back as the seek's adjustment). Exact:
+    /// aimed just before the start of the frame containing the position (ExoPlayer shows the first at or after).
+    fn seek_to(&self, position_ms: i64) {
+        let target = if self.seek_mode.get() == SeekMode::CLOSEST_SYNC {
+            position_ms
+        } else {
+            let fps = java()
+                .filter(|_| !self.released.get())
+                .and_then(|(env, java)| env.call_float(self.player.object(), java.frame_rate, &[]))
+                .unwrap_or(0.0);
+            media3::frame_aligned_target(position_ms, fps)
+        };
+        self.call(|j| j.seek_to, &[target.into()]);
+    }
+
+    fn set_seek_mode(&self, mode: SeekMode) {
+        self.seek_mode.set(mode);
+        self.call(|j| j.set_seek_mode, &[(mode == SeekMode::CLOSEST_SYNC).into()]);
+    }
+
+    fn seeks_to_key_frames(&self) -> bool {
+        true
+    }
+
+    fn set_volume(&self, volume: f32) {
+        self.call(|j| j.set_volume, &[volume.into()]);
+    }
+
+    fn set_rate(&self, rate: f32) {
+        self.rate.set(rate);
+        self.apply_playback();
+    }
+
+    fn set_preserves_pitch(&self, preserves: bool) {
+        self.preserves_pitch.set(preserves);
+        self.apply_playback();
+    }
+
+    fn set_skip_silence(&self, skip: bool) {
+        self.call(|j| j.set_skip_silence, &[skip.into()]);
+    }
+
+    fn skips_silence(&self) -> bool {
+        true
+    }
+
+    /// REPEAT_MODE_ONE: ExoPlayer wraps gaplessly, reported as a position discontinuity within the item.
+    fn loops_natively(&self) -> bool {
+        true
+    }
+
+    fn set_looping(&self, looping: bool) {
+        self.call(|j| j.set_looping, &[looping.into()]);
+    }
+
+    /// The next item in the same player's list: ExoPlayer goes on into it gaplessly.
+    fn queues_next(&self) -> bool {
+        true
+    }
+
+    fn queue_next(&self, uri: &str) {
+        let Some((env, _)) = java() else { return };
+        let u = env.new_bytes(uri.as_bytes());
+        self.call(|j| j.queue_next, &[object(&u)]);
+    }
+
+    fn clear_next(&self) {
+        self.call(|j| j.clear_next, &[]);
+    }
+
+    /// An override of ExoPlayer's track selection for the track's group (its type enabled again).
+    fn select_track(&self, id: &str) {
+        if let Some((group, track)) = media3::track_indices(id) {
+            self.call(|j| j.select_track, &[group.into(), track.into()]);
+        }
+    }
+
+    fn clear_track_selection(&self, r#type: TrackType) {
+        self.call(|j| j.clear_track_selection, &[media3::track_type_code(r#type).into()]);
+    }
+
+    fn position_ms(&self) -> i64 {
+        if self.released.get() {
+            return 0;
+        }
+        java().and_then(|(env, java)| env.call_long(self.player.object(), java.position, &[])).unwrap_or(0)
+    }
+
+    fn seekable_ms(&self) -> Option<RangeInclusive<i64>> {
+        let s = self.snapshot()?;
+        (s[4] >= 0 && s[5] > s[4]).then(|| s[4]..=s[5])
+    }
+
+    fn displayed_frame_ms(&self) -> Option<i64> {
+        self.snapshot().and_then(|s| (s[3] >= 0).then_some(s[3]))
+    }
+
+    fn stats(&self) -> PlaybackStats {
+        self.snapshot().map_or_else(PlaybackStats::default, |s| PlaybackStats {
+            rendered_frames: s[0],
+            dropped_frames: s[1],
+            buffered_ahead_ms: s[2].max(0),
+        })
+    }
+
+    fn video_output(&self) -> Option<VideoOutput> {
+        self.output.clone()
+    }
+
+    fn release(&self) {
+        if self.released.get() {
+            return;
+        }
+        // (out of the table first: what Java reports from now on finds nothing)
+        sessions(|s| s.remove(&self.id));
+        if let Some((env, java)) = java() {
+            env.call_void(self.player.object(), java.release, &[]);
+        }
+        self.released.set(true);
+        if let Some(output) = &self.output {
+            output.clear();
+        }
+    }
+}
+
+impl Drop for AndroidSession {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+// ---- KompozMediaPlayer's natives ---------------------------------------------------------------------------------
+
+/// Each native method, by name and JNI signature (KompozMediaPlayer.kt's `external fun`s).
+fn natives() -> Vec<super::jni::JNINativeMethod> {
+    vec![
+        native(c"nativeReady", c"(J[J[B[B)V", native_ready as *mut c_void),
+        native(c"nativeItemTransition", c"(J[J[B[B)V", native_item_transition as *mut c_void),
+        native(c"nativeBuffering", c"(JZ)V", native_buffering as *mut c_void),
+        native(c"nativeSeekCompleted", c"(JJ)V", native_seek_completed as *mut c_void),
+        native(c"nativeEnded", c"(J)V", native_ended as *mut c_void),
+        native(c"nativeLooped", c"(J)V", native_looped as *mut c_void),
+        native(c"nativePausedByEngine", c"(J)V", native_paused_by_engine as *mut c_void),
+        native(c"nativeVideoSize", c"(JII)V", native_video_size as *mut c_void),
+        native(c"nativeTracks", c"(J[B)V", native_tracks as *mut c_void),
+        native(c"nativeCues", c"(J[B)V", native_cues as *mut c_void),
+        native(c"nativeMetadata", c"(J[BJJ)V", native_metadata as *mut c_void),
+        native(c"nativeError", c"(JI[B)V", native_error as *mut c_void),
+        native(c"nativeFrame", c"(JLjava/nio/ByteBuffer;III)V", native_frame as *mut c_void),
+    ]
+}
+
+/// `f` with session `id`'s listener (while it is open).
+fn with_listener(id: jlong, f: impl FnOnce(&SessionListener)) {
+    sessions(|s| {
+        if let Some(shared) = s.get(&id) {
+            f(&shared.listener);
+        }
+    });
+}
+
+/// The media's description a native was given.
+fn info_of(env: &Env<'_>, numbers: JObject, title: JObject, mime: JObject) -> kompoz_media_engine::MediaInfo {
+    media3::media_info(&env.longs(numbers), env.utf8(title), env.utf8(mime))
+}
+
+extern "system" fn native_ready(raw: *mut JNIEnv, _: JObject, id: jlong, info: JObject, title: JObject, mime: JObject) {
+    guard("KompozMediaPlayer.nativeReady", (), || {
+        // SAFETY: the env of this native call.
+        let env = unsafe { env(raw) };
+        let info = info_of(&env, info, title, mime);
+        with_listener(id, |l| l.on_ready(info));
+    });
+}
+
+extern "system" fn native_item_transition(
+    raw: *mut JNIEnv,
+    _: JObject,
+    id: jlong,
+    info: JObject,
+    title: JObject,
+    mime: JObject,
+) {
+    guard("KompozMediaPlayer.nativeItemTransition", (), || {
+        // SAFETY: the env of this native call.
+        let env = unsafe { env(raw) };
+        let info = info_of(&env, info, title, mime);
+        with_listener(id, |l| l.on_item_transition(info));
+    });
+}
+
+extern "system" fn native_buffering(_: *mut JNIEnv, _: JObject, id: jlong, buffering: jboolean) {
+    guard("KompozMediaPlayer.nativeBuffering", (), || with_listener(id, |l| l.on_buffering(buffering != 0)));
+}
+
+extern "system" fn native_seek_completed(_: *mut JNIEnv, _: JObject, id: jlong, position: jlong) {
+    guard("KompozMediaPlayer.nativeSeekCompleted", (), || with_listener(id, |l| l.on_seek_completed(position)));
+}
+
+extern "system" fn native_ended(_: *mut JNIEnv, _: JObject, id: jlong) {
+    guard("KompozMediaPlayer.nativeEnded", (), || with_listener(id, |l| l.on_ended()));
+}
+
+extern "system" fn native_looped(_: *mut JNIEnv, _: JObject, id: jlong) {
+    guard("KompozMediaPlayer.nativeLooped", (), || with_listener(id, |l| l.on_looped()));
+}
+
+extern "system" fn native_paused_by_engine(_: *mut JNIEnv, _: JObject, id: jlong) {
+    guard("KompozMediaPlayer.nativePausedByEngine", (), || with_listener(id, |l| l.on_paused_by_engine()));
+}
+
+extern "system" fn native_video_size(_: *mut JNIEnv, _: JObject, id: jlong, width: jint, height: jint) {
+    guard("KompozMediaPlayer.nativeVideoSize", (), || with_listener(id, |l| l.on_video_size(width, height)));
+}
+
+extern "system" fn native_tracks(raw: *mut JNIEnv, _: JObject, id: jlong, tracks: JObject) {
+    guard("KompozMediaPlayer.nativeTracks", (), || {
+        // SAFETY: the env of this native call.
+        let env = unsafe { env(raw) };
+        let tracks = media3::tracks(&env.bytes(tracks).unwrap_or_default());
+        with_listener(id, |l| l.on_tracks(tracks));
+    });
+}
+
+extern "system" fn native_cues(raw: *mut JNIEnv, _: JObject, id: jlong, cues: JObject) {
+    guard("KompozMediaPlayer.nativeCues", (), || {
+        // SAFETY: the env of this native call.
+        let env = unsafe { env(raw) };
+        let cues = media3::texts(&env.bytes(cues).unwrap_or_default());
+        with_listener(id, |l| l.on_cues(cues));
+    });
+}
+
+extern "system" fn native_metadata(
+    raw: *mut JNIEnv,
+    _: JObject,
+    id: jlong,
+    fields: JObject,
+    presentation_ms: jlong,
+    duration_ms: jlong,
+) {
+    guard("KompozMediaPlayer.nativeMetadata", (), || {
+        // SAFETY: the env of this native call.
+        let env = unsafe { env(raw) };
+        let fields = env.bytes(fields).unwrap_or_default();
+        if let Some(metadata) = media3::timed_metadata(&fields, presentation_ms, duration_ms) {
+            with_listener(id, |l| l.on_timed_metadata(metadata));
+        }
+    });
+}
+
+extern "system" fn native_error(raw: *mut JNIEnv, _: JObject, id: jlong, code: jint, message: JObject) {
+    guard("KompozMediaPlayer.nativeError", (), || {
+        // SAFETY: the env of this native call.
+        let env = unsafe { env(raw) };
+        let message = env.utf8(message).unwrap_or_default();
+        log_error(&format!("kompoz: media player: {message}"));
+        with_listener(id, |l| l.on_error(media3::classify(code), message));
+    });
+}
+
+/// A frame from the session's GL thread: its rows copied out of the image's buffer (the image is closed once this
+/// returns), then handed to the output if the session is still open (under the table's lock: never after release).
+extern "system" fn native_frame(
+    raw: *mut JNIEnv,
+    _: JObject,
+    id: jlong,
+    pixels: JObject,
+    width: jint,
+    height: jint,
+    stride: jint,
+) {
+    guard("KompozMediaPlayer.nativeFrame", (), || {
+        // SAFETY: the env of this native call.
+        let env = unsafe { env(raw) };
+        let Some(data) = env.direct_buffer(pixels) else { return };
+        let Some(frame) = media3::frame_of_rows(data, width, height, stride) else { return };
+        sessions(|s| {
+            if let Some(output) = s.get(&id).and_then(|shared| shared.output.as_ref()) {
+                output.publish(frame);
+            }
+        });
+    });
+}

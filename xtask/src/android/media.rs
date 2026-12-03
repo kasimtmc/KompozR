@@ -1,0 +1,273 @@
+//! `cargo xtask android media-check`: the media player's engine on Android (Media3's ExoPlayer through
+//! KompozMediaPlayer) checked on a device or an emulator: the showcase's app installed and started with its media
+//! check asked for (a file `kompoz-media-check` in its files: examples/showcase/src/media_check.rs), its bundled clips
+//! played, its log followed until the check says "passed" or "FAILED". Beside them, a fixture made here with ffmpeg
+//! (3 s of VP8 with a key frame every 500 ms, two Vorbis tones in English and French, Turkish SubRip subtitles, in
+//! Matroska: nothing downloaded) pushed into its files (subtitle cues, a key-frame seek), and an HTTP server of this
+//! task's own serving it through `adb reverse` (127.0.0.1 on the device, cleartext the showcase allows for it alone),
+//! refusing any request without the header `X-Kompoz-Check: v2` (the headers on every request: the media's and each
+//! range the player reads).
+
+use super::{Options, adb, adb_output, quoted};
+use std::io::{BufRead, BufReader, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+
+const PACKAGE: &str = "dev.kompozr.showcase";
+const ACTIVITY: &str = "dev.kompozr.showcase/.MainActivity";
+/// The header the server asks for, as the check sends it.
+const HEADER: (&str, &str) = ("x-kompoz-check", "v2");
+
+/// The fixture (see above), made with ffmpeg into `dir` once.
+fn fixture(dir: &Path) -> Result<PathBuf, String> {
+    let out = dir.join("kompoz-media-fixture.mkv");
+    if out.is_file() {
+        return Ok(out);
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let srt = dir.join("kompoz-media-fixture.srt");
+    std::fs::write(&srt, "1\n00:00:00,500 --> 00:00:01,500\nMerhaba\n\n2\n00:00:02,000 --> 00:00:02,800\nDünya\n")
+        .map_err(|e| format!("{}: {e}", srt.display()))?;
+    let made = Command::new("ffmpeg")
+        .args(["-y", "-loglevel", "error"])
+        .args(["-f", "lavfi", "-i", "smptebars=size=320x240:rate=30:duration=3"])
+        .args(["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3"])
+        .args(["-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=3"])
+        .arg("-i")
+        .arg(&srt)
+        .args(["-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s"])
+        .args(["-c:v", "libvpx", "-g", "15", "-keyint_min", "15", "-b:v", "300k"])
+        .args(["-c:a", "libvorbis", "-ac", "2", "-c:s", "srt"])
+        .args(["-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=fra", "-metadata:s:s:0", "language=tur"])
+        .arg(&out)
+        .status()
+        .map_err(|e| format!("ffmpeg (the fixture's maker): {e}"))?;
+    if !made.success() {
+        let _ = std::fs::remove_file(&out);
+        return Err(format!("ffmpeg: {made}"));
+    }
+    Ok(out)
+}
+
+/// What the server saw: requests served, and refused (no header).
+#[derive(Default)]
+struct Seen {
+    served: AtomicUsize,
+    refused: AtomicUsize,
+}
+
+/// A request's range (`bytes=a-` or `bytes=a-b`) within `len` bytes: its first and last byte.
+fn range(header: &str, len: u64) -> Option<(u64, u64)> {
+    let spec = header.trim().strip_prefix("bytes=")?;
+    let (a, b) = spec.split_once('-')?;
+    let start: u64 = a.trim().parse().ok()?;
+    let end = if b.trim().is_empty() { len.checked_sub(1)? } else { b.trim().parse::<u64>().ok()?.min(len - 1) };
+    (start <= end && end < len).then_some((start, end))
+}
+
+/// One connection: its request read, the fixture's bytes (or the range asked for) sent if it has the header.
+fn serve(mut stream: TcpStream, body: &[u8], seen: &Seen) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+    let mut reader = BufReader::new(match stream.try_clone() {
+        Ok(s) => s,
+        Err(_) => return,
+    });
+    let mut line = String::new();
+    if reader.read_line(&mut line).is_err() || line.is_empty() {
+        return;
+    }
+    let head = line.starts_with("HEAD ");
+    let (mut has_header, mut asked) = (false, None);
+    loop {
+        let mut h = String::new();
+        if reader.read_line(&mut h).is_err() || h.trim().is_empty() {
+            break;
+        }
+        if let Some((name, value)) = h.split_once(':') {
+            let name = name.trim().to_ascii_lowercase();
+            if name == HEADER.0 && value.trim() == HEADER.1 {
+                has_header = true;
+            } else if name == "range" {
+                asked = Some(value.trim().to_string());
+            }
+        }
+    }
+    if !has_header {
+        seen.refused.fetch_add(1, Ordering::Relaxed);
+        let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        return;
+    }
+    seen.served.fetch_add(1, Ordering::Relaxed);
+    let len = body.len() as u64;
+    let (status, start, end) = match asked.as_deref().and_then(|r| range(r, len)) {
+        Some((a, b)) => ("206 Partial Content", a, b),
+        None => ("200 OK", 0, len - 1),
+    };
+    let mut response = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: video/x-matroska\r\nAccept-Ranges: bytes\r\nContent-Length: {}\r\n",
+        end - start + 1
+    );
+    if status.starts_with("206") {
+        response.push_str(&format!("Content-Range: bytes {start}-{end}/{len}\r\n"));
+    }
+    response.push_str("Connection: close\r\n\r\n");
+    let _ = stream.write_all(response.as_bytes());
+    if !head {
+        let _ = stream.write_all(&body[start as usize..=end as usize]);
+    }
+}
+
+/// The server, on a port of its own on 127.0.0.1, until `stop`; its port.
+fn server(body: Vec<u8>, seen: Arc<Seen>, stop: Arc<AtomicBool>) -> Result<u16, String> {
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the HTTP server: {e}"))?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    let body = Arc::new(body);
+    std::thread::spawn(move || {
+        while !stop.load(Ordering::Relaxed) {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    let _ = stream.set_nonblocking(false);
+                    let (body, seen) = (body.clone(), seen.clone());
+                    std::thread::spawn(move || serve(stream, &body, &seen));
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(20)),
+            }
+        }
+    });
+    Ok(port)
+}
+
+/// `command` run by `sh` as the showcase app, its output.
+fn run_as(o: &Options, command: &str) -> Result<Vec<u8>, String> {
+    adb_output(o, &["shell", "run-as", PACKAGE, "sh", "-c", &quoted(command)], None)
+}
+
+/// The check's result in the app's log, if it has one.
+fn verdict(log: &str) -> Option<Result<(), String>> {
+    if log.contains("kompoz: media check: passed") {
+        Some(Ok(()))
+    } else if log.contains("kompoz: media check: FAILED") || log.contains("kompoz: a panic in") {
+        Some(Err("the check failed".into()))
+    } else {
+        None
+    }
+}
+
+pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
+    super::ci::boot(o)?;
+    super::ci::prepare(o)?;
+    let abi =
+        String::from_utf8_lossy(&adb_output(o, &["shell", "getprop ro.product.cpu.abi"], None)?).trim().to_string();
+    let apk = match &o.apk {
+        Some(apk) => apk.clone(),
+        None => super::build(workspace, &Options { abis: vec![abi], ..o.clone() })?,
+    };
+    let fixture = fixture(&workspace.join("target/android-media"))?;
+    let body = std::fs::read(&fixture).map_err(|e| format!("{}: {e}", fixture.display()))?;
+    let (seen, stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
+    let port = server(body, seen.clone(), stop.clone())?;
+    let result = (|| {
+        adb(o, &["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")])?;
+        adb(o, &["install", "-r", "-t", &apk.to_string_lossy()])?;
+        adb(o, &["shell", "am", "force-stop", PACKAGE])?;
+        adb(o, &["push", &fixture.to_string_lossy(), "/data/local/tmp/kompoz-media-fixture.mkv"])?;
+        run_as(
+            o,
+            &format!(
+                "mkdir -p files && cp /data/local/tmp/kompoz-media-fixture.mkv files/ && \
+                 echo http://127.0.0.1:{port} > files/kompoz-media-server && touch files/kompoz-media-check"
+            ),
+        )?;
+        adb(o, &["logcat", "-c"])?;
+        adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])?;
+        follow(o)
+    })();
+    stop.store(true, Ordering::Relaxed);
+    println!(
+        "media check: the server served {} requests with the header, refused {} without it",
+        seen.served.load(Ordering::Relaxed),
+        seen.refused.load(Ordering::Relaxed)
+    );
+    if let Some(out) = &o.out {
+        let _ = std::fs::create_dir_all(out);
+        let log = adb_output(o, &["logcat", "-d", "-v", "threadtime"], None).unwrap_or_default();
+        let _ = std::fs::write(out.join("logcat-media.txt"), log);
+    }
+    let _ = run_as(o, "rm -f files/kompoz-media-check files/kompoz-media-server files/kompoz-media-fixture.mkv");
+    let _ = adb(o, &["shell", "rm", "-f", "/data/local/tmp/kompoz-media-fixture.mkv"]);
+    let _ = adb(o, &["reverse", "--remove", &format!("tcp:{port}")]);
+    let _ = adb(o, &["shell", "am", "force-stop", PACKAGE]);
+    result
+}
+
+/// The app's log followed to the check's verdict (or the app's end without one, or the timeout).
+fn follow(o: &Options) -> Result<(), String> {
+    let started = Instant::now();
+    let timeout = o.timeout.min(Duration::from_secs(300));
+    loop {
+        let log = String::from_utf8_lossy(&adb_output(o, &["logcat", "-d", "-s", "kompoz:*"], None)?).into_owned();
+        if let Some(result) = verdict(&log) {
+            for line in log.lines().filter(|l| l.contains("media check") || l.contains("media player")) {
+                println!("{line}");
+            }
+            return result.map_err(|e| format!("{e}; its log:\n{log}"));
+        }
+        let alive = adb_output(o, &["shell", "pidof", PACKAGE], None).is_ok_and(|p| !p.trim_ascii().is_empty());
+        if !alive && started.elapsed() > Duration::from_secs(5) {
+            let all = adb_output(o, &["logcat", "-d", "-v", "threadtime", "-s", "AndroidRuntime:E", "kompoz:*"], None)
+                .unwrap_or_default();
+            return Err(format!("the app ended without a verdict; its log:\n{}", String::from_utf8_lossy(&all)));
+        }
+        if started.elapsed() > timeout {
+            return Err(format!("no verdict in {timeout:?}; its log:\n{log}"));
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+
+    #[test]
+    fn the_checks_log_says_how_it_went() {
+        assert_eq!(verdict("I kompoz: media check: ready: 4010 ms\n"), None);
+        assert_eq!(verdict("I kompoz: media check: passed\n"), Some(Ok(())));
+        assert!(verdict("E kompoz: media check: FAILED: no frame\n").is_some_and(|r| r.is_err()));
+    }
+
+    #[test]
+    fn ranges_are_served_as_asked() {
+        assert_eq!(range("bytes=0-", 100), Some((0, 99)));
+        assert_eq!(range("bytes=10-19", 100), Some((10, 19)));
+        assert_eq!(range("bytes=90-200", 100), Some((90, 99)));
+        assert_eq!(range("bytes=100-", 100), None);
+        assert_eq!(range("items=0-1", 100), None);
+    }
+
+    #[test]
+    fn the_server_refuses_a_request_without_the_header() {
+        let (seen, stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
+        let port = server((0u8..100).collect(), seen.clone(), stop.clone()).unwrap();
+        let get = |extra: &str| {
+            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(s, "GET /clip.mkv HTTP/1.1\r\nHost: x\r\n{extra}\r\n").unwrap();
+            let mut out = Vec::new();
+            s.read_to_end(&mut out).unwrap();
+            out
+        };
+        let refused = get("");
+        assert!(refused.starts_with(b"HTTP/1.1 403"));
+        let part = get("X-Kompoz-Check: v2\r\nRange: bytes=10-12\r\n");
+        assert!(part.starts_with(b"HTTP/1.1 206"));
+        assert!(part.ends_with(&[10, 11, 12]));
+        stop.store(true, Ordering::Relaxed);
+        assert_eq!((seen.served.load(Ordering::Relaxed), seen.refused.load(Ordering::Relaxed)), (1, 1));
+    }
+}

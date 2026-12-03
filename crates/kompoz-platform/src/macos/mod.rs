@@ -41,6 +41,7 @@ mod display_link;
 pub mod exception;
 pub mod file_dialog;
 mod keyboard;
+pub mod media_player;
 mod notifications;
 mod services;
 mod sys;
@@ -101,8 +102,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     let shared = Shared::connect(mtm, app_id, &config.title);
     // (The WebView's engine: WKWebView, over this thread's windows.)
     webview::install();
-    // (The media player's engine: AVFoundation's comes with stage 17's V3; until then opening says so.)
-    crate::media_pending::install();
+    // (The media player's engine: AVFoundation's AVQueuePlayer.)
+    media_player::install_media_engine();
     // (The fields' Control-Command-Space: AppKit's character palette, as Compose Desktop's showCharacterPalette.)
     kompoz_ui::platform::set_character_palette(Some(character_palette));
     let root = content.core(MacWindow::new(&shared, app_id), config);

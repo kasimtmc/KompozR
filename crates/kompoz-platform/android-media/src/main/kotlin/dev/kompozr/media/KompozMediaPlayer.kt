@@ -1,0 +1,720 @@
+package dev.kompozr.media
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.AudioAttributes as SystemAudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Metadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.text.CueGroup
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.extractor.metadata.emsg.EventMessage
+import androidx.media3.extractor.metadata.id3.TextInformationFrame
+import androidx.media3.extractor.metadata.id3.UrlLinkFrame
+import java.io.File
+import java.nio.ByteBuffer
+import kotlin.math.floor
+
+/**
+ * One opened source of KompozR's media player on Android (kompoz-platform's android/media_player.rs, the engine
+ * contract's session; Nucleus's AndroidPlaybackSession): a Media3 ExoPlayer of its own, on the main looper — KompozR's
+ * UI thread, where the native session calls it. What the player does comes back as this class's natives, with the
+ * session's id: the main thread's events, the GL thread's frames ([KompozVideoFrames]). The common code (Rust's
+ * MediaPlaybackState) holds every policy: this only plays, and reports.
+ *
+ * Text crosses as UTF-8 `byte[]`; a list of texts as one, each ended by a NUL (the tracks: eight fields a track).
+ */
+@OptIn(UnstableApi::class)
+internal class KompozMediaPlayer private constructor(
+    private val session: Long,
+    context: Context,
+    uri: String,
+    headers: Map<String, String>,
+    private val audioOnly: Boolean,
+    private val interruption: Int,
+    cacheBytes: Long,
+) {
+    private val player: ExoPlayer
+    private val frames: KompozVideoFrames? = if (audioOnly) null else KompozVideoFrames(session)
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private val main = Handler(Looper.getMainLooper())
+    private var focus: AudioFocusRequest? = null
+
+    private var released = false
+    private var ready = false
+    private var buffering = false
+    private var commandedPlaying = false
+    private var ended = false
+
+    // Written by the playback thread (frames) and the main thread (drops), read on the main thread.
+    @Volatile private var renderedFrames = 0L
+    @Volatile private var droppedFrames = 0L
+    @Volatile private var presentedMs = -1L
+    @Volatile private var frameRate = 0f
+
+    /** The previous frame handed to the surface (µs), to learn an unknown frame rate from playback. */
+    private var lastPresentedUs = -1L
+
+    init {
+        val manageFocus = interruption == INTERRUPTION_DO_NOT_MIX
+        // Every HTTP request of the session (the media and what it refers to) carries the headers.
+        val upstream: DataSource.Factory = DefaultDataSource.Factory(
+            context,
+            DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(headers),
+        )
+        val source = if (cacheBytes > 0) {
+            CacheDataSource.Factory()
+                .setCache(cache(context, cacheBytes))
+                .setUpstreamDataSourceFactory(upstream)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        } else {
+            upstream
+        }
+        val p = ExoPlayer.Builder(context)
+            .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+            .setHandleAudioBecomingNoisy(manageFocus)
+            .setWakeMode(if (manageFocus) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NONE)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                manageFocus,
+            )
+            .setPauseAtEndOfMediaItems(false)
+            // Start as soon as a little is buffered (ExoPlayer waits for 2.5 s by default), and never retry a
+            // request the server refused: an HTTP 4xx is the source's error.
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, START_BUFFER_MS, REBUFFER_MS)
+                    .build(),
+            )
+            .setMediaSourceFactory(DefaultMediaSourceFactory(source).setLoadErrorHandlingPolicy(NoRetryOnRefusal))
+            .build()
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            // The stream's default audio plays, as on every platform: not the one in the device's languages.
+            .setPreferredAudioLanguages()
+            // An audio player: the video renderer off, the picture never decoded.
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly)
+            .build()
+        // The frame handed to the surface: the paused position's (the engine contract's displayed frame).
+        p.setVideoFrameMetadataListener { presentationTimeUs, _, format, _ ->
+            renderedFrames++
+            presentedMs = (presentationTimeUs + US_PER_MS - 1) / US_PER_MS
+            if (format.frameRate > 0f) {
+                frameRate = format.frameRate
+            } else {
+                // (fMP4 carries no frame rate: the shortest step between two frames shown tells it; a seek only
+                // ever skips more than one)
+                val delta = presentationTimeUs - lastPresentedUs
+                if (lastPresentedUs >= 0 && delta in 1..MAX_FRAME_INTERVAL_US && US_PER_S / delta > frameRate) {
+                    frameRate = US_PER_S / delta
+                }
+            }
+            lastPresentedUs = presentationTimeUs
+        }
+        p.addAnalyticsListener(object : AnalyticsListener {
+            override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                this@KompozMediaPlayer.droppedFrames += droppedFrames
+            }
+        })
+        p.repeatMode = Player.REPEAT_MODE_OFF
+        p.addListener(Events())
+        frames?.surface?.let(p::setVideoSurface)
+        p.setMediaItem(item(uri))
+        p.playWhenReady = false
+        p.prepare()
+        player = p
+    }
+
+    private inner class Events : Player.Listener {
+        override fun onPlaybackStateChanged(state: Int) {
+            if (released) return
+            when (state) {
+                Player.STATE_READY -> {
+                    ended = false
+                    if (!ready) {
+                        ready = true
+                        player.videoSize.let { if (it.width > 0 && it.height > 0) resizeFrames(it) }
+                        nativeReady(session, info(), title(), mime())
+                        nativeTracks(session, tracks(player.currentTracks))
+                    } else if (buffering) {
+                        buffering = false
+                        nativeBuffering(session, false)
+                    }
+                }
+                Player.STATE_BUFFERING -> if (ready && !buffering) {
+                    buffering = true
+                    nativeBuffering(session, true)
+                }
+                Player.STATE_ENDED -> {
+                    ended = true
+                    if (buffering) {
+                        buffering = false
+                        nativeBuffering(session, false)
+                    }
+                    abandonFocus()
+                    nativeEnded(session)
+                }
+                else -> Unit
+            }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // Only the engine's own pauses (audio focus lost, headphones unplugged): ours cleared commandedPlaying.
+            if (!released && !playWhenReady && commandedPlaying &&
+                reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST &&
+                reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
+            ) {
+                commandedPlaying = false
+                abandonFocus()
+                nativePausedByEngine(session)
+            }
+        }
+
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (released) return
+            if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
+                nativeSeekCompleted(session, newPosition.positionMs)
+            } else if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
+                if (newPosition.mediaItemIndex == oldPosition.mediaItemIndex) {
+                    // REPEAT_MODE_ONE wrapped, gaplessly.
+                    nativeLooped(session)
+                } else {
+                    // The queued item started, gaplessly: the one played is dropped from the player's list.
+                    frameRate = 0f
+                    lastPresentedUs = -1L
+                    nativeItemTransition(session, info(), title(), mime())
+                    player.videoSize.let { if (it.width > 0 && it.height > 0) resizeFrames(it) }
+                    // (after the listeners: the player's list isn't changed while it reports)
+                    main.post { if (!released && player.currentMediaItemIndex > 0) player.removeMediaItems(0, player.currentMediaItemIndex) }
+                }
+            }
+        }
+
+        // A DASH EventStream event, or an ID3 frame (timed ID3 in HLS, emsg-wrapped in fMP4): at its time. (An ID3
+        // frame's scheme left empty: the native side names it, with the common code's ID3 scheme.)
+        override fun onMetadata(metadata: Metadata) {
+            if (released) return
+            val now = player.currentPosition
+            for (i in 0 until metadata.length()) {
+                when (val entry = metadata.get(i)) {
+                    is EventMessage -> nativeMetadata(
+                        session,
+                        texts(listOf(entry.schemeIdUri, entry.value, entry.id.toString(), entry.messageData.decodeToString())),
+                        now,
+                        entry.durationMs.takeIf { it != C.TIME_UNSET } ?: 0L,
+                    )
+                    is TextInformationFrame -> nativeMetadata(
+                        session,
+                        texts(listOf("", entry.id, entry.description.orEmpty(), entry.values.joinToString("\n"))),
+                        now,
+                        0L,
+                    )
+                    is UrlLinkFrame -> nativeMetadata(
+                        session,
+                        texts(listOf("", entry.id, entry.description.orEmpty(), entry.url)),
+                        now,
+                        0L,
+                    )
+                    else -> Unit
+                }
+            }
+        }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            if (released || videoSize.width <= 0 || videoSize.height <= 0) return
+            resizeFrames(videoSize)
+            if (!ready) return
+            nativeTracks(session, tracks(player.currentTracks))
+            nativeVideoSize(session, displayedWidth(videoSize), videoSize.height)
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            if (!released && ready) nativeTracks(session, tracks(tracks))
+        }
+
+        override fun onCues(cueGroup: CueGroup) {
+            if (!released) nativeCues(session, texts(cueGroup.cues.mapNotNull { it.text?.toString()?.takeIf(String::isNotBlank) }))
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            if (released) return
+            abandonFocus()
+            nativeError(session, error.errorCode, "${error.errorCodeName}: ${error.message}".toByteArray())
+        }
+    }
+
+    /** The frames' reader at the displayed size (ExoPlayer's video size is after rotation; the pixel aspect too). */
+    private fun resizeFrames(v: VideoSize) {
+        frames?.resize(displayedWidth(v), v.height)
+    }
+
+    /**
+     * What the media is (the engine contract's MediaInfo): `[duration, width, height, hasVideo, hasAudio, bitrate,
+     * channels, sampleRate, frameRate × 1000]`, -1 for what isn't known; the title and the MIME type apart.
+     */
+    private fun info(): LongArray {
+        var width = 0
+        var height = 0
+        var rate = -1f
+        var bitrate = -1L
+        var channels = -1L
+        var sampleRate = -1L
+        var hasVideo = false
+        var hasAudio = false
+        for (group in player.currentTracks.groups) {
+            for (i in 0 until group.length) {
+                val f = group.getTrackFormat(i)
+                when (group.type) {
+                    C.TRACK_TYPE_VIDEO -> {
+                        hasVideo = true
+                        if (width <= 0) width = f.width
+                        if (height <= 0) height = f.height
+                        if (f.frameRate > 0) rate = f.frameRate
+                        if (f.bitrate > 0) bitrate = f.bitrate.toLong()
+                    }
+                    C.TRACK_TYPE_AUDIO -> {
+                        hasAudio = true
+                        if (f.channelCount > 0) channels = f.channelCount.toLong()
+                        if (f.sampleRate > 0) sampleRate = f.sampleRate.toLong()
+                    }
+                }
+            }
+        }
+        val v = player.videoSize
+        if (v.width > 0 && v.height > 0) {
+            width = displayedWidth(v)
+            height = v.height
+        } else {
+            val rotation = player.videoFormat?.rotationDegrees ?: 0
+            if (rotation == QUARTER_TURN || rotation == THREE_QUARTER_TURN) width = height.also { height = width }
+        }
+        if (audioOnly) hasVideo = false
+        // A live stream is unbounded: its window's duration is no duration (the contract's 0).
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 && !player.isCurrentMediaItemLive } ?: 0L
+        return longArrayOf(
+            duration,
+            if (hasVideo) width.toLong() else 0L,
+            if (hasVideo) height.toLong() else 0L,
+            if (hasVideo) 1L else 0L,
+            if (hasAudio) 1L else 0L,
+            bitrate,
+            channels,
+            sampleRate,
+            if (rate > 0) (rate * FRAME_RATE_SCALE).toLong() else -1L,
+        )
+    }
+
+    private fun title(): ByteArray? = player.mediaMetadata.title?.toString()?.toByteArray()
+
+    private fun mime(): ByteArray? {
+        for (group in player.currentTracks.groups) {
+            if (group.type != C.TRACK_TYPE_VIDEO && group.type != C.TRACK_TYPE_AUDIO) continue
+            for (i in 0 until group.length) {
+                val f = group.getTrackFormat(i)
+                (f.containerMimeType ?: f.sampleMimeType)?.let { return it.toByteArray() }
+            }
+        }
+        return null
+    }
+
+    /**
+     * The tracks the common code knows (audio, video, text; the supported ones), eight texts each: id
+     * ("group:track"), type (0 audio, 1 video, 2 text), label, language, width, height, bitrate, selected (1/0). An
+     * adaptive video group selects all its variants: the selected one is the variant on screen.
+     */
+    private fun tracks(tracks: Tracks): ByteArray {
+        val playing: Format? = player.videoFormat
+        val out = ArrayList<String>()
+        tracks.groups.forEachIndexed { gi, group ->
+            val type = when (group.type) {
+                C.TRACK_TYPE_AUDIO -> 0
+                C.TRACK_TYPE_VIDEO -> 1
+                C.TRACK_TYPE_TEXT -> 2
+                else -> return@forEachIndexed
+            }
+            for (ti in 0 until group.length) {
+                if (!group.isTrackSupported(ti)) continue
+                val f = group.getTrackFormat(ti)
+                val selected = group.isTrackSelected(ti) &&
+                    (type != 1 || playing == null || (f.width == playing.width && f.height == playing.height))
+                out += listOf(
+                    "$gi:$ti",
+                    type.toString(),
+                    f.label.orEmpty(),
+                    f.language.orEmpty(),
+                    f.width.coerceAtLeast(0).toString(),
+                    f.height.coerceAtLeast(0).toString(),
+                    (f.bitrate.takeIf { it > 0 } ?: f.peakBitrate.coerceAtLeast(0)).toString(),
+                    if (selected) "1" else "0",
+                )
+            }
+        }
+        return texts(out)
+    }
+
+    // ---- What the native session calls (on the main thread) --------------------------------------------------
+
+    fun play() {
+        if (released) return
+        commandedPlaying = true
+        requestFocus()
+        // (at the end, ExoPlayer stays ended until a seek: the common code seeks back before it plays again)
+        player.play()
+    }
+
+    fun pause() {
+        if (released) return
+        commandedPlaying = false
+        player.pause()
+        abandonFocus()
+    }
+
+    /** A seek to [positionMs], already where the contract wants it (the native side aims frame-exact seeks). */
+    fun seekTo(positionMs: Long) {
+        if (released) return
+        ended = false
+        player.seekTo(positionMs)
+    }
+
+    fun setSeekMode(closestSync: Boolean) {
+        if (!released) player.setSeekParameters(if (closestSync) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
+    }
+
+    /** The frame rate of the video (its format's, else what playback showed); 0 when unknown. */
+    fun frameRate(): Float = frameRate.takeIf { it > 0f } ?: player.videoFormat?.frameRate?.takeIf { it > 0f } ?: 0f
+
+    fun setVolume(volume: Float) {
+        if (!released) player.volume = volume
+    }
+
+    fun setPlayback(rate: Float, pitch: Float) {
+        if (!released) player.playbackParameters = PlaybackParameters(rate, pitch)
+    }
+
+    fun setSkipSilence(skip: Boolean) {
+        if (!released) player.skipSilenceEnabled = skip
+    }
+
+    fun setLooping(looping: Boolean) {
+        if (!released) player.repeatMode = if (looping) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+
+    fun queueNext(uri: ByteArray) {
+        if (released) return
+        clearNext()
+        player.addMediaItem(item(String(uri)))
+    }
+
+    fun clearNext() {
+        if (released) return
+        val after = player.currentMediaItemIndex + 1
+        if (player.mediaItemCount > after) player.removeMediaItems(after, player.mediaItemCount)
+    }
+
+    fun selectTrack(groupIndex: Int, trackIndex: Int) {
+        if (released) return
+        val group = player.currentTracks.groups.getOrNull(groupIndex) ?: return
+        if (trackIndex !in 0 until group.length) return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(group.type, false)
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, trackIndex))
+            .build()
+    }
+
+    /** Back to ExoPlayer's own choice for type (0 audio, 1 video, 2 text: none). */
+    fun clearTrackSelection(type: Int) {
+        if (released) return
+        val c = when (type) {
+            0 -> C.TRACK_TYPE_AUDIO
+            1 -> C.TRACK_TYPE_VIDEO
+            else -> C.TRACK_TYPE_TEXT
+        }
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(c)
+            .setTrackTypeDisabled(c, c == C.TRACK_TYPE_TEXT || (c == C.TRACK_TYPE_VIDEO && audioOnly))
+            .build()
+        if (c == C.TRACK_TYPE_TEXT) nativeCues(session, ByteArray(0))
+    }
+
+    /** The position (at the end: the duration, where ExoPlayer may stop a little short of it). */
+    fun position(): Long {
+        if (released) return 0L
+        if (ended) return player.duration.takeIf { it != C.TIME_UNSET } ?: player.currentPosition
+        return player.currentPosition
+    }
+
+    /** `[rendered, dropped, bufferedAhead, displayedFrame (-1: none), seekableStart, seekableEnd (-1: no window)]`. */
+    fun snapshot(): LongArray {
+        if (released) return longArrayOf(0, 0, 0, -1, -1, -1)
+        var start = -1L
+        var end = -1L
+        if (player.isCurrentMediaItemLive && player.isCurrentMediaItemSeekable && !player.currentTimeline.isEmpty) {
+            val window = player.currentTimeline.getWindow(player.currentMediaItemIndex, Timeline.Window())
+            if (window.durationMs != C.TIME_UNSET && window.durationMs > 0) {
+                start = 0L
+                end = window.durationMs
+            }
+        }
+        return longArrayOf(renderedFrames, droppedFrames, player.totalBufferedDuration, presentedMs, start, end)
+    }
+
+    fun release() {
+        if (released) return
+        released = true
+        main.removeCallbacksAndMessages(null)
+        abandonFocus()
+        player.clearVideoSurface()
+        player.release()
+        frames?.release()
+    }
+
+    // ---- Audio focus beyond ExoPlayer's -------------------------------------------------------------------------
+
+    /**
+     * Ducking others (InterruptionMode.DuckOthers): ExoPlayer's own focus handling asks only for the full focus, so
+     * this one asks for a transient focus that lets the others play lower, while it plays.
+     */
+    private fun requestFocus() {
+        if (interruption != INTERRUPTION_DUCK_OTHERS || focus != null || audio == null) return
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(
+                SystemAudioAttributes.Builder()
+                    .setUsage(SystemAudioAttributes.USAGE_MEDIA)
+                    .setContentType(SystemAudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build(),
+            )
+            .setOnAudioFocusChangeListener { }
+            .build()
+        if (audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = request
+    }
+
+    private fun abandonFocus() {
+        focus?.let { audio?.abandonAudioFocusRequest(it) }
+        focus = null
+    }
+
+    /** The default policy, except that an HTTP 4xx answer is final instead of being retried. */
+    private object NoRetryOnRefusal : DefaultLoadErrorHandlingPolicy() {
+        override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+            val e = info.exception
+            if (e is HttpDataSource.InvalidResponseCodeException && e.responseCode in HTTP_CLIENT_ERRORS) {
+                return C.TIME_UNSET
+            }
+            return super.getRetryDelayMsFor(info)
+        }
+    }
+
+    companion object {
+        const val INTERRUPTION_DO_NOT_MIX = 0
+        const val INTERRUPTION_DUCK_OTHERS = 2
+        private const val MIN_BUFFER_MS = 15_000
+        private const val MAX_BUFFER_MS = 50_000
+        private const val START_BUFFER_MS = 250
+        private const val REBUFFER_MS = 1_000
+        private const val QUARTER_TURN = 90
+        private const val THREE_QUARTER_TURN = 270
+        private const val US_PER_MS = 1_000L
+        private const val US_PER_S = 1_000_000f
+        private const val MAX_FRAME_INTERVAL_US = 100_000L
+        private const val FRAME_RATE_SCALE = 1000f
+        private val HTTP_CLIENT_ERRORS = 400..499
+
+        /** The application's context (the activity's, given as it is created): the players' and thumbnails'. */
+        @Volatile private var context: Context? = null
+
+        private var cache: SimpleCache? = null
+        private var cacheBytes = 0L
+
+        /** The context the players are made with (the native side gives the activity as the app is created). */
+        @JvmStatic
+        fun attach(activity: Context) {
+            context = activity.applicationContext
+        }
+
+        /**
+         * A session for the native session `session` playing [uri]: `headers` as NUL-ended texts, name then value;
+         * `interruption` InterruptionMode's ordinal; `cacheBytes` the disk cache's size (0: none). Null without a
+         * context (the native side reports the error).
+         */
+        @JvmStatic
+        fun open(session: Long, uri: ByteArray, headers: ByteArray, audioOnly: Boolean, interruption: Int, cacheBytes: Long): KompozMediaPlayer? {
+            val c = context ?: return null
+            val fields = String(headers).split('\u0000').dropLast(1)
+            val map = LinkedHashMap<String, String>()
+            for (i in 0 until fields.size / 2) map[fields[2 * i]] = fields[2 * i + 1]
+            return KompozMediaPlayer(session, c, String(uri), map, audioOnly, interruption, cacheBytes)
+        }
+
+        /** The players' disk cache, shared by them all (made again with another size). */
+        @Synchronized
+        private fun cache(context: Context, bytes: Long): SimpleCache {
+            cache?.takeIf { cacheBytes == bytes }?.let { return it }
+            cache?.release()
+            val made = SimpleCache(
+                File(context.cacheDir, "kompoz-media-cache"),
+                LeastRecentlyUsedCacheEvictor(bytes),
+                StandaloneDatabaseProvider(context),
+            )
+            cache = made
+            cacheBytes = bytes
+            return made
+        }
+
+        /** The disk cache emptied (its files, whatever size it was made with). */
+        @JvmStatic
+        @Synchronized
+        fun clearCache(bytes: Long) {
+            val c = context ?: return
+            val made = cache(c, bytes)
+            made.keys.toList().forEach(made::removeResource)
+        }
+
+        /**
+         * The frame of [uri] containing [positionMs], as `[width, height, ARGB…]` (null: unreadable), decoded apart
+         * from any player (MediaMetadataRetriever, on the calling worker thread), `headers` as in [open].
+         */
+        @JvmStatic
+        fun thumbnail(uri: ByteArray, positionMs: Long, headers: ByteArray): IntArray? {
+            val text = String(uri)
+            val fields = String(headers).split('\u0000').dropLast(1)
+            val map = LinkedHashMap<String, String>()
+            for (i in 0 until fields.size / 2) map[fields[2 * i]] = fields[2 * i + 1]
+            val retriever = MediaMetadataRetriever()
+            return try {
+                when {
+                    text.startsWith("http://") || text.startsWith("https://") -> retriever.setDataSource(text, map)
+                    text.startsWith("/") -> retriever.setDataSource(text)
+                    text.startsWith("file://") -> retriever.setDataSource(Uri.parse(text).path)
+                    text.startsWith("asset:///") -> {
+                        val c = context ?: return null
+                        c.assets.openFd(text.removePrefix("asset:///")).use {
+                            retriever.setDataSource(it.fileDescriptor, it.startOffset, it.length)
+                        }
+                    }
+                    else -> retriever.setDataSource(context ?: return null, Uri.parse(text))
+                }
+                val timeUs = frameMiddleUs(text, map, positionMs.coerceAtLeast(0))
+                val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST) ?: return null
+                val argb = if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                val out = IntArray(2 + argb.width * argb.height)
+                out[0] = argb.width
+                out[1] = argb.height
+                argb.getPixels(out, 2, argb.width, 0, 0, argb.width, argb.height)
+                out
+            } catch (e: Exception) {
+                null // unreadable media: no thumbnail, as documented
+            } finally {
+                retriever.release()
+            }
+        }
+
+        /**
+         * OPTION_CLOSEST takes the frame nearest a time, the contract the frame containing it: aimed at the middle of
+         * that frame, the nearest is the one containing [positionMs]. The frame rate is the video track's (the
+         * container's duration includes the audio); without one, [positionMs] itself.
+         */
+        private fun frameMiddleUs(uri: String, headers: Map<String, String>, positionMs: Long): Long {
+            val fps = videoFrameRate(uri, headers) ?: return positionMs * US_PER_MS
+            val frame = floor(positionMs * fps / 1000.0 + 1e-6)
+            return ((frame + 0.5) / fps * 1_000_000.0).toLong()
+        }
+
+        private fun videoFrameRate(uri: String, headers: Map<String, String>): Double? {
+            val extractor = MediaExtractor()
+            return try {
+                when {
+                    uri.startsWith("http://") || uri.startsWith("https://") -> extractor.setDataSource(uri, headers)
+                    uri.startsWith("/") -> extractor.setDataSource(uri)
+                    uri.startsWith("file://") -> extractor.setDataSource(Uri.parse(uri).path!!)
+                    uri.startsWith("asset:///") -> {
+                        val c = context ?: return null
+                        c.assets.openFd(uri.removePrefix("asset:///")).use { extractor.setDataSource(it) }
+                    }
+                    else -> extractor.setDataSource(context ?: return null, Uri.parse(uri), headers)
+                }
+                (0 until extractor.trackCount)
+                    .map { extractor.getTrackFormat(it) }
+                    .firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+                    ?.takeIf { it.containsKey(MediaFormat.KEY_FRAME_RATE) }
+                    ?.let { format ->
+                        runCatching { format.getFloat(MediaFormat.KEY_FRAME_RATE).toDouble() }
+                            .getOrElse { format.getInteger(MediaFormat.KEY_FRAME_RATE).toDouble() }
+                    }?.takeIf { it > 0 }
+            } catch (e: Exception) {
+                null // no frame rate: the position itself is aimed at
+            } finally {
+                extractor.release()
+            }
+        }
+
+        /** A source as ExoPlayer takes it: a path as a file's URI (its `%` and `#` its own), else the URI. */
+        private fun item(uri: String): MediaItem =
+            MediaItem.fromUri(if (uri.startsWith("/")) Uri.fromFile(File(uri)) else Uri.parse(uri))
+
+        /** Texts as one `byte[]`, each ended by a NUL. */
+        private fun texts(list: List<String>): ByteArray {
+            val out = StringBuilder()
+            for (t in list) out.append(t.replace('\u0000', ' ')).append('\u0000')
+            return out.toString().toByteArray()
+        }
+
+        /** The displayed width: the stored one stretched by the pixel aspect ratio (anamorphic video). */
+        private fun displayedWidth(v: VideoSize): Int =
+            if (v.pixelWidthHeightRatio > 0f && v.pixelWidthHeightRatio != 1f) {
+                Math.round(v.width * v.pixelWidthHeightRatio)
+            } else {
+                v.width
+            }
+
+        /** A frame from the GL thread ([KompozVideoFrames]). */
+        internal fun frame(session: Long, pixels: ByteBuffer, width: Int, height: Int, rowStride: Int) =
+            nativeFrame(session, pixels, width, height, rowStride)
+
+        @JvmStatic private external fun nativeReady(session: Long, info: LongArray, title: ByteArray?, mime: ByteArray?)
+        @JvmStatic private external fun nativeItemTransition(session: Long, info: LongArray, title: ByteArray?, mime: ByteArray?)
+        @JvmStatic private external fun nativeBuffering(session: Long, buffering: Boolean)
+        @JvmStatic private external fun nativeSeekCompleted(session: Long, positionMs: Long)
+        @JvmStatic private external fun nativeEnded(session: Long)
+        @JvmStatic private external fun nativeLooped(session: Long)
+        @JvmStatic private external fun nativePausedByEngine(session: Long)
+        @JvmStatic private external fun nativeVideoSize(session: Long, width: Int, height: Int)
+        @JvmStatic private external fun nativeTracks(session: Long, tracks: ByteArray)
+        @JvmStatic private external fun nativeCues(session: Long, cues: ByteArray)
+        @JvmStatic private external fun nativeMetadata(session: Long, fields: ByteArray, presentationMs: Long, durationMs: Long)
+        @JvmStatic private external fun nativeError(session: Long, code: Int, message: ByteArray)
+        @JvmStatic private external fun nativeFrame(session: Long, pixels: ByteBuffer, width: Int, height: Int, rowStride: Int)
+    }
+}

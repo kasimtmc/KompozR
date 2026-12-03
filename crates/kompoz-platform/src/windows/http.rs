@@ -9,10 +9,11 @@
 
 use super::sys::wide;
 use ::windows::Win32::Networking::WinHttp::{
-    URL_COMPONENTS, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_FLAG_SECURE,
-    WINHTTP_INTERNET_SCHEME_HTTPS, WINHTTP_OPEN_REQUEST_FLAGS, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
-    WinHttpCloseHandle, WinHttpConnect, WinHttpCrackUrl, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryDataAvailable,
-    WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
+    URL_COMPONENTS, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_ADDREQ_FLAG_ADD,
+    WINHTTP_ADDREQ_FLAG_REPLACE, WINHTTP_FLAG_SECURE, WINHTTP_INTERNET_SCHEME_HTTPS, WINHTTP_OPEN_REQUEST_FLAGS,
+    WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE, WinHttpAddRequestHeaders, WinHttpCloseHandle, WinHttpConnect,
+    WinHttpCrackUrl, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData,
+    WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
 };
 use ::windows::core::PCWSTR;
 use std::ffi::c_void;
@@ -46,10 +47,18 @@ impl Drop for Internet {
 const TOTAL: Duration = Duration::from_secs(30);
 const PHASE_MS: i32 = 10_000;
 
-/// A GET of `url` (redirects followed, 30 seconds at most in all), given up when `cancelled` says so (asked between
-/// the body's parts): the last response's status and body, whatever the status; why not if the transfer failed.
-pub fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String> {
-    let deadline = Instant::now() + TOTAL;
+/// A request in flight (its handles, closed in reverse order when it goes): its response's status and headers, then
+/// its body read in parts ([`read`](Self::read)) — what the media player's header proxy streams through.
+pub struct Request {
+    request: Internet,
+    _connection: Internet,
+    _session: Internet,
+    pub status: u32,
+}
+
+/// Sends `method` to `url` with `headers` (a `User-Agent` among them is the request's agent), redirects followed:
+/// the request once its response's headers came.
+pub fn request(url: &str, method: &str, headers: &[(String, String)]) -> Result<Request, String> {
     let url_w: Vec<u16> = url.encode_utf16().collect();
     // The URL's parts (pointers into `url_w`: their lengths asked for as non-zero).
     let mut parts = URL_COMPONENTS {
@@ -84,7 +93,10 @@ pub fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String> {
     if host.is_empty() {
         return Err("no host".into());
     }
-    let agent = wide("KompozR");
+    let agent = headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("user-agent"))
+        .map_or_else(|| wide("KompozR"), |(_, v)| wide(v));
     // (Each call below: the wide strings live through the calls; the handles are alive, held by `Internet`s,
     // closed in reverse order.)
     let session = Internet::made(
@@ -117,7 +129,7 @@ pub fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String> {
         Internet::made(unsafe { WinHttpConnect(session.0, PCWSTR(host.as_ptr()), parts.nPort, 0) }, "WinHttpConnect")?;
     let secure = parts.nScheme == WINHTTP_INTERNET_SCHEME_HTTPS;
     let flags = if secure { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) };
-    let verb = wide("GET");
+    let verb = wide(method);
     let request = Internet::made(
         // SAFETY: see above (no version: HTTP/1.1; no referrer; any type accepted).
         unsafe {
@@ -133,7 +145,18 @@ pub fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String> {
         },
         "WinHttpOpenRequest",
     )?;
-    // SAFETY: see above (no headers, no body).
+    let extra: String = headers
+        .iter()
+        .filter(|(k, _)| !k.eq_ignore_ascii_case("user-agent"))
+        .map(|(k, v)| format!("{k}: {v}\r\n"))
+        .collect();
+    if !extra.is_empty() {
+        let extra: Vec<u16> = extra.encode_utf16().collect();
+        // SAFETY: see above; the headers' text is read during the call.
+        unsafe { WinHttpAddRequestHeaders(request.0, &extra, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE) }
+            .map_err(|e| format!("headers refused ({e})"))?;
+    }
+    // SAFETY: see above (no body).
     unsafe { WinHttpSendRequest(request.0, None, None, 0, 0, 0) }.map_err(|e| format!("send failed ({e})"))?;
     // SAFETY: see above.
     unsafe { WinHttpReceiveResponse(request.0, std::ptr::null_mut()) }.map_err(|e| format!("no response ({e})"))?;
@@ -152,7 +175,56 @@ pub fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String> {
         )
     }
     .map_err(|e| format!("no status ({e})"))?;
+    Ok(Request { request, _connection: connection, _session: session, status })
+}
+
+impl Request {
+    /// The response's header `info` (a `WINHTTP_QUERY_*`), if it has one.
+    pub fn header(&self, info: u32) -> Option<String> {
+        let mut buffer = vec![0u16; 1024];
+        let mut size = (buffer.len() * 2) as u32;
+        let mut index = 0u32;
+        // SAFETY: the request is alive; `buffer` has room for `size` bytes, written as text.
+        unsafe {
+            WinHttpQueryHeaders(
+                self.request.0,
+                info,
+                PCWSTR::null(),
+                Some(buffer.as_mut_ptr() as *mut c_void),
+                &mut size,
+                &mut index,
+            )
+        }
+        .ok()?;
+        buffer.truncate(size as usize / 2);
+        Some(String::from_utf16_lossy(&buffer))
+    }
+
+    /// The body's next part into `buffer` (some of it): how much was read, 0 at its end.
+    pub fn read(&self, buffer: &mut [u8]) -> Result<usize, String> {
+        let mut available = 0u32;
+        // SAFETY: the request is alive; `available` is written.
+        unsafe { WinHttpQueryDataAvailable(self.request.0, &mut available) }
+            .map_err(|e| format!("read failed ({e})"))?;
+        if available == 0 {
+            return Ok(0);
+        }
+        let want = (available as usize).min(buffer.len()) as u32;
+        let mut read = 0u32;
+        // SAFETY: as above; the buffer has room for `want` bytes; `read` is written.
+        unsafe { WinHttpReadData(self.request.0, buffer.as_mut_ptr() as *mut c_void, want, &mut read) }
+            .map_err(|e| format!("read failed ({e})"))?;
+        Ok(read as usize)
+    }
+}
+
+/// A GET of `url` (redirects followed, 30 seconds at most in all), given up when `cancelled` says so (asked between
+/// the body's parts): the last response's status and body, whatever the status; why not if the transfer failed.
+pub fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String> {
+    let deadline = Instant::now() + TOTAL;
+    let request = request(url, "GET", &[])?;
     let mut body = Vec::new();
+    let mut part = vec![0u8; 64 * 1024];
     loop {
         if cancelled() {
             return Err("given up".into());
@@ -160,27 +232,13 @@ pub fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String> {
         if Instant::now() > deadline {
             return Err("timed out".into());
         }
-        let mut available = 0u32;
-        // SAFETY: see above; `available` is written.
-        unsafe { WinHttpQueryDataAvailable(request.0, &mut available) }.map_err(|e| format!("read failed ({e})"))?;
-        if available == 0 {
+        let n = request.read(&mut part)?;
+        if n == 0 {
             break;
         }
-        let start = body.len();
-        body.resize(start + available as usize, 0);
-        let mut read = 0u32;
-        // SAFETY: see above; the buffer has room for `available` bytes from `start`; `read` is written.
-        unsafe { WinHttpReadData(request.0, body[start..].as_mut_ptr() as *mut c_void, available, &mut read) }
-            .map_err(|e| format!("read failed ({e})"))?;
-        body.truncate(start + read as usize);
-        if read == 0 {
-            break;
-        }
+        body.extend_from_slice(&part[..n]);
     }
-    drop(request);
-    drop(connection);
-    drop(session);
-    Ok(Response { status: status as i64, body })
+    Ok(Response { status: request.status as i64, body })
 }
 
 /// The image loader's HTTP client: the body of a 2xx response to a GET of `url`, given up as the app quits

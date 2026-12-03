@@ -89,6 +89,9 @@ features = [
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
+    # (stage 17) The media player's engine: Media Foundation's media engine in frame-server mode, its source reader
+    # (thumbnails, the media's own subtitles).
+    "Win32_Media_MediaFoundation",
     "Win32_Networking_WinHttp",
     "Win32_Security",
     "Win32_Storage_FileSystem",
@@ -148,7 +151,7 @@ block2 = { version = "0.6.2", optional = true }
 dispatch2 = { version = "0.3.1", optional = true }
 objc2 = { version = "0.6.5", optional = true }
 objc2-core-foundation = { version = "0.3.2", optional = true }
-objc2-core-video = { version = "0.3.2", optional = true, default-features = false, features = ["std", "CVBase", "CVDisplayLink", "CVReturn"] }
+objc2-core-video = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2", "bitflags", "CVBase", "CVBuffer", "CVDisplayLink", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
 objc2-foundation = { version = "0.3.2", optional = true }
 objc2-quartz-core = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CADisplayLink", "CALayer", "CAMetalLayer", "CAShapeLayer"] }
 # (stage 16) The WKWebView's clip masked to the parts of the page the app doesn't draw over: a shape layer's path.
@@ -393,5 +396,22 @@ required-features = ["platform"]
 # thumbnail, release (skipped without GStreamer unless KOMPOZ_GSTREAMER_REQUIRED=1).
 [[test]]
 name = "gstreamer_player"
+harness = false
+required-features = ["platform"]
+
+# (stage 17 V3) The media player on macOS's engine, AVFoundation, for real (the bundled fixtures, tests/media/):
+# playback, seeks (exact and key frames), a turned picture, tracks, subtitles, the end, loops, speed, a playlist
+# going on gaplessly, errors, HTTP headers, thumbnails, release. macOS only (skipped elsewhere).
+[[test]]
+name = "avfoundation_player"
+harness = false
+required-features = ["platform"]
+
+# (stage 17 V3) The media player on Windows' engine, Media Foundation, for real (the bundled fixtures, tests/media/):
+# playback, seeks (exact and key frames), a turned picture, tracks, subtitles, the end, loops, speed, a playlist,
+# errors, HTTP headers through the header proxy, thumbnails, release (skipped without Media Foundation's media engine
+# unless KOMPOZ_MEDIA_FOUNDATION_REQUIRED=1; Windows only).
+[[test]]
+name = "media_foundation_player"
 harness = false
 required-features = ["platform"]

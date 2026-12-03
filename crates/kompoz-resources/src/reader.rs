@@ -186,7 +186,8 @@ impl DefaultResourceReader {
     }
 
     /// Its URI: the file it was embedded from (while it is there) or found on disk, as a `file:` URI; else, an
-    /// embedded file no longer on disk, written to the temporary directory once and that file's.
+    /// embedded file no longer on disk, written to the temporary directory once and that file's (the platform's:
+    /// Android's the app's cache directory). On the web (no files), an embedded file's `blob:` URL of its bytes.
     pub fn uri_now(path: &str) -> Result<String, MissingResourceException> {
         let uri = |p: &std::path::Path| {
             let absolute = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
@@ -201,25 +202,75 @@ impl DefaultResourceReader {
             format!("file://{}", percent_encode_path(&path))
         };
         if let Some(f) = embedded_file(path) {
-            let source = std::path::Path::new(f.source);
-            if source.is_file() {
-                return Ok(uri(source));
+            // (the web has no files: a blob URL of its bytes, which the page loads — a <video>, an <iframe>, a
+            // fetch —, made once)
+            #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+            {
+                return web_blob_uri(path, f.bytes);
             }
-            // (the web has no files to write it out to)
-            if cfg!(all(target_family = "wasm", target_os = "unknown")) {
-                return Err(MissingResourceException::with_message(path, "No file for a URI on the web"));
-            }
-            let out = std::env::temp_dir().join(format!("kompoz-resources-{}", std::process::id())).join(path);
-            if !out.is_file() {
-                let written = out.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok())
-                    && std::fs::write(&out, f.bytes).is_ok();
-                if !written {
-                    return Err(MissingResourceException::with_message(path, "Can't write it out for a URI"));
+            #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+            {
+                let source = std::path::Path::new(f.source);
+                if source.is_file() {
+                    return Ok(uri(source));
                 }
+                let out = kompoz_runtime::environment::temp_dir()
+                    .join(format!("kompoz-resources-{}", std::process::id()))
+                    .join(path);
+                if !out.is_file() {
+                    let written = out.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok())
+                        && std::fs::write(&out, f.bytes).is_ok();
+                    if !written {
+                        return Err(MissingResourceException::with_message(path, "Can't write it out for a URI"));
+                    }
+                }
+                return Ok(uri(&out));
             }
-            return Ok(uri(&out));
         }
         file_on_disk(path).map(|p| uri(&p)).ok_or_else(|| MissingResourceException::new(path))
+    }
+}
+
+/// An embedded file's `blob:` URL on the web (its type by its extension), made once a path.
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+fn web_blob_uri(path: &str, bytes: &'static [u8]) -> Result<String, MissingResourceException> {
+    thread_local! {
+        static URIS: std::cell::RefCell<std::collections::HashMap<String, String>> = Default::default();
+    }
+    if let Some(uri) = URIS.with(|u| u.borrow().get(path).cloned()) {
+        return Ok(uri);
+    }
+    let uri = kompoz_web::blob_url(bytes, mime_of(path))
+        .ok_or_else(|| MissingResourceException::with_message(path, "The page can't make a URL of it"))?;
+    URIS.with(|u| u.borrow_mut().insert(path.to_string(), uri.clone()));
+    Ok(uri)
+}
+
+/// A file's MIME type by its extension (what a web page's URL of it is typed as: a blob's; empty: unknown).
+#[cfg_attr(not(all(target_family = "wasm", target_os = "unknown")), allow(dead_code))]
+fn mime_of(path: &str) -> &'static str {
+    match path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).as_deref() {
+        Some("mp4" | "m4v") => "video/mp4",
+        Some("webm") => "video/webm",
+        Some("mkv") => "video/x-matroska",
+        Some("ogv") => "video/ogg",
+        Some("mp3") => "audio/mpeg",
+        Some("m4a") => "audio/mp4",
+        Some("ogg" | "oga" | "opus") => "audio/ogg",
+        Some("wav") => "audio/wav",
+        Some("flac") => "audio/flac",
+        Some("vtt") => "text/vtt",
+        Some("srt") => "application/x-subrip",
+        Some("html" | "htm") => "text/html",
+        Some("txt") => "text/plain",
+        Some("json") => "application/json",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
+        Some("svg") => "image/svg+xml",
+        Some("pdf") => "application/pdf",
+        _ => "",
     }
 }
 

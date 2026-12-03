@@ -77,6 +77,8 @@ mod imm;
 mod input_method;
 mod keyboard;
 mod manipulation;
+pub mod media_player;
+mod media_proxy;
 mod menus;
 mod notification_area;
 mod ole;
@@ -155,8 +157,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     };
     // (The WebView's engine: WebView2, over this thread's windows.)
     webview::install();
-    // (The media player's engine: Media Foundation's comes with stage 17's V3; until then opening says so.)
-    crate::media_pending::install();
+    // (The media player's engine: Media Foundation's media engine.)
+    media_player::install_media_engine();
     let root = content.core(Win32Window::new(&shared, app_id), config);
     let make = {
         let shared = shared.clone();

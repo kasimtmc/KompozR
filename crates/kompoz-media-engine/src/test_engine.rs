@@ -8,8 +8,8 @@
 //! `remember_video_player_state`).
 
 use crate::engine::{
-    FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionListener, VideoFrame, VideoOutput,
-    set_playback_engine_factory,
+    ExternalFrame, FrameDecoder, FrameLoader, MediaInfo, PlaybackEngine, PlaybackSession, SessionListener, VideoFrame,
+    VideoOutput, set_playback_engine_factory,
 };
 use crate::types::{PlaybackStats, SeekMode, TrackType};
 use std::cell::{Cell, RefCell};
@@ -27,6 +27,7 @@ pub struct TestEngine {
     cache_cleared: Cell<i32>,
     frames: bool,
     decoder: RefCell<Option<FrameDecoder>>,
+    loader: RefCell<Option<FrameLoader>>,
 }
 
 impl TestEngine {
@@ -80,6 +81,11 @@ impl TestEngine {
     pub fn set_frame_decoder(&self, decoder: Option<FrameDecoder>) {
         *self.decoder.borrow_mut() = decoder;
     }
+
+    /// Decodes thumbnails asynchronously with `loader` (as the web's engine), ahead of a decoder.
+    pub fn set_frame_loader(&self, loader: Option<FrameLoader>) {
+        *self.loader.borrow_mut() = loader;
+    }
 }
 
 impl PlaybackEngine for TestEngine {
@@ -122,6 +128,10 @@ impl PlaybackEngine for TestEngine {
 
     fn frame_decoder(&self) -> Option<FrameDecoder> {
         self.decoder.borrow().clone()
+    }
+
+    fn frame_loader(&self) -> Option<FrameLoader> {
+        self.loader.borrow().clone()
     }
 }
 
@@ -204,6 +214,14 @@ impl TestSession {
         if let Some(output) = &self.output {
             let pixels = rgba.repeat((width * height) as usize);
             output.publish(VideoFrame { width, height, rgba: pixels });
+        }
+    }
+
+    /// Shows a frame the renderer copies from the page's `source` (a session of [`TestEngine::with_video`]; the
+    /// web's way).
+    pub fn publish_external_frame(&self, width: i32, height: i32, source: u32) {
+        if let Some(output) = &self.output {
+            output.publish_external(ExternalFrame { width, height, source });
         }
     }
 

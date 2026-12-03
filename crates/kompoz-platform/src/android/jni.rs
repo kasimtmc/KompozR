@@ -112,6 +112,7 @@ mod slot {
     pub const CALL_OBJECT_METHOD_A: usize = 36;
     pub const CALL_BOOLEAN_METHOD_A: usize = 39;
     pub const CALL_INT_METHOD_A: usize = 51;
+    pub const CALL_LONG_METHOD_A: usize = 54;
     pub const CALL_FLOAT_METHOD_A: usize = 57;
     pub const CALL_VOID_METHOD_A: usize = 63;
     pub const GET_STATIC_METHOD_ID: usize = 113;
@@ -453,6 +454,20 @@ impl<'a> Env<'a> {
         let result = unsafe {
             let call: unsafe extern "system" fn(*mut JNIEnv, jobject, jmethodID, *const jvalue) -> jint =
                 self.f(slot::CALL_INT_METHOD_A);
+            call(self.raw, object.0, method.0, args.as_ptr())
+        };
+        (!self.check()).then_some(result)
+    }
+
+    /// `object.method(args)` of a method returning a long (none if it threw).
+    pub fn call_long(&self, object: JObject, method: MethodId, args: &[jvalue]) -> Option<jlong> {
+        if object.is_null() {
+            return None;
+        }
+        // SAFETY: as call_void's, of a method returning a long.
+        let result = unsafe {
+            let call: unsafe extern "system" fn(*mut JNIEnv, jobject, jmethodID, *const jvalue) -> jlong =
+                self.f(slot::CALL_LONG_METHOD_A);
             call(self.raw, object.0, method.0, args.as_ptr())
         };
         (!self.check()).then_some(result)

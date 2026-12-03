@@ -22,3 +22,7 @@ rootProject.name = "kompozr-showcase"
 include(":app")
 include(":kompoz")
 project(":kompoz").projectDir = file("../../../crates/kompoz-platform/android")
+// The media engine (Media3's ExoPlayer: kompoz-platform's android-media module), its own so that an app without media
+// can leave it out (opening a media then says so).
+include(":kompoz-media")
+project(":kompoz-media").projectDir = file("../../../crates/kompoz-platform/android-media")

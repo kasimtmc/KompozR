@@ -1,0 +1,2334 @@
+//! The media player's engine on macOS (kompoz-media-engine's `PlaybackEngine`): AVFoundation's AVQueuePlayer, one
+//! per session — Nucleus's macOS engine (`nucleus_mediaplayer_macos.m`) in Rust, through objc2 and declarations of
+//! our own (AVFoundation's classes are reached by name, CoreMedia's times are C structs declared here).
+//!
+//! Each session has a serial dispatch queue of its own: every AVFoundation call, every report and every frame runs
+//! on it. Key-value observing (the item's status, the player's time control status and current item), the
+//! notifications (the end, a failure, an error log entry, a media selection changed) and seek completions arrive on
+//! whatever thread AVFoundation picks and only hop onto the queue; the legible and metadata outputs deliver on the
+//! queue itself. `release` runs synchronously on the queue and marks the session released there, so nothing is
+//! reported once it returns.
+//!
+//! Frames: an AVPlayerItemVideoOutput gives BGRA pixel buffers, polled by the queue every 4 ms while something may
+//! change (50 ms once a paused player has been idle a second); each new one is copied once into straight RGBA,
+//! turned as the video track's preferred transform says (quarter turns and mirrors), and handed to the session's
+//! [`VideoOutput`] under its lock — KompozR's frames are pixels in memory on every desktop (as GStreamer's on Linux),
+//! not the IOSurface drawn by Metal that Nucleus hands to its texture view.
+//!
+//! Playlists go on gaplessly where AVFoundation can: the next item is queued in the same AVQueuePlayer (its own
+//! outputs made as it is queued) and played on without a gap, reported as an item transition.
+//!
+//! Headers: an asset's `AVURLAssetHTTPHeaderFieldsKey` option (and `AVURLAssetHTTPUserAgentKey` from macOS 13)
+//! sends them with every request AVFoundation makes for it, the segments and keys of an HLS stream too — where
+//! Nucleus runs a loopback proxy (its JVM has no way into AVFoundation's options), the system's own way here keeps
+//! the requests AVFoundation's (its connection reuse, its HTTP/2, its proxies) and needs no server of ours.
+//!
+//! What this engine leaves out: audio effects (loudness, equalizer, the output level: stage 17's V5) and skipping
+//! silence (AVFoundation has no such thing).
+//!
+//! The only `unsafe` code of the engine is here, each block saying why it holds.
+
+#![allow(unsafe_code)]
+
+use super::exception::catch;
+use block2::RcBlock;
+use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained, DispatchTime};
+use kompoz_media_engine::engine::{
+    EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
+    UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
+};
+use kompoz_media_engine::{ID3_SCHEME, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType};
+use objc2::encode::{Encode, Encoding, RefEncode};
+use objc2::rc::{Allocated, Retained, autoreleasepool};
+use objc2::runtime::{AnyObject, Bool, NSObject};
+use objc2::{AnyThread, DefinedClass, Message, class, define_class, msg_send, sel};
+use objc2_core_foundation::{CFRetained, CFString};
+use objc2_core_video::{
+    CVPixelBuffer, CVPixelBufferGetBaseAddress, CVPixelBufferGetBytesPerRow, CVPixelBufferGetHeight,
+    CVPixelBufferGetWidth, CVPixelBufferLockBaseAddress, CVPixelBufferLockFlags, CVPixelBufferUnlockBaseAddress,
+    kCVPixelBufferPixelFormatTypeKey, kCVPixelFormatType_32BGRA,
+};
+use objc2_foundation::{NSDictionary, NSNumber, NSOperatingSystemVersion, NSProcessInfo, NSSize, NSString};
+use std::collections::BTreeMap;
+use std::ffi::c_void;
+use std::ops::RangeInclusive;
+use std::ptr::NonNull;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
+
+// ---- CoreMedia's times -----------------------------------------------------------------------------------------
+
+/// `CMTime` (CoreMedia's, an anonymous struct: its type encoding's name is `?`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct CMTime {
+    value: i64,
+    timescale: i32,
+    flags: u32,
+    epoch: i64,
+}
+
+// SAFETY: the C struct's layout and encoding (`{?=qiIq}`).
+unsafe impl Encode for CMTime {
+    const ENCODING: Encoding = Encoding::Struct("?", &[i64::ENCODING, i32::ENCODING, u32::ENCODING, i64::ENCODING]);
+}
+// SAFETY: as above.
+unsafe impl RefEncode for CMTime {
+    const ENCODING_REF: Encoding = Encoding::Pointer(&Self::ENCODING);
+}
+
+const TIME_VALID: u32 = 1;
+/// The positive and negative infinities and the indefinite time: not a number of seconds.
+const TIME_NOT_NUMERIC: u32 = 4 | 8 | 16;
+const TIME_INDEFINITE: u32 = 16;
+
+impl CMTime {
+    const ZERO: CMTime = CMTime { value: 0, timescale: 1, flags: TIME_VALID, epoch: 0 };
+    const INVALID: CMTime = CMTime { value: 0, timescale: 0, flags: 0, epoch: 0 };
+
+    fn from_ms(ms: i64) -> CMTime {
+        CMTime { value: ms, timescale: 1000, flags: TIME_VALID, epoch: 0 }
+    }
+
+    fn numeric(self) -> bool {
+        self.flags & (TIME_VALID | TIME_NOT_NUMERIC) == TIME_VALID && self.timescale > 0
+    }
+
+    fn indefinite(self) -> bool {
+        self.flags & TIME_VALID != 0 && self.flags & TIME_INDEFINITE != 0
+    }
+
+    /// In milliseconds, rounded toward zero; 0 when not a number.
+    fn ms_down(self) -> i64 {
+        if !self.numeric() {
+            return 0;
+        }
+        (self.value as i128 * 1000 / self.timescale as i128) as i64
+    }
+
+    /// In milliseconds, rounded away from zero (the frame containing that millisecond is the frame starting there);
+    /// -1 when not a number.
+    fn ms_up(self) -> i64 {
+        if !self.numeric() {
+            return -1;
+        }
+        let n = self.value as i128 * 1000;
+        let d = self.timescale as i128;
+        let q = n / d;
+        (if n % d != 0 { q + n.signum() } else { q }) as i64
+    }
+
+    fn seconds(self) -> f64 {
+        if self.numeric() { self.value as f64 / self.timescale as f64 } else { f64::NAN }
+    }
+}
+
+/// `CMTimeRange` (anonymous too).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+struct CMTimeRange {
+    start: CMTime,
+    duration: CMTime,
+}
+
+// SAFETY: the C struct's layout and encoding.
+unsafe impl Encode for CMTimeRange {
+    const ENCODING: Encoding = Encoding::Struct("?", &[CMTime::ENCODING, CMTime::ENCODING]);
+}
+// SAFETY: as above.
+unsafe impl RefEncode for CMTimeRange {
+    const ENCODING_REF: Encoding = Encoding::Pointer(&Self::ENCODING);
+}
+
+impl CMTimeRange {
+    fn end_seconds(&self) -> f64 {
+        self.start.seconds() + self.duration.seconds()
+    }
+}
+
+/// `CGAffineTransform` (CGFloat is a double on every 64-bit Mac).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct CGAffineTransform {
+    a: f64,
+    b: f64,
+    c: f64,
+    d: f64,
+    tx: f64,
+    ty: f64,
+}
+
+// SAFETY: the C struct's layout and encoding (`{CGAffineTransform=dddddd}`).
+unsafe impl Encode for CGAffineTransform {
+    const ENCODING: Encoding = Encoding::Struct("CGAffineTransform", &[f64::ENCODING; 6]);
+}
+// SAFETY: as above.
+unsafe impl RefEncode for CGAffineTransform {
+    const ENCODING_REF: Encoding = Encoding::Pointer(&Self::ENCODING);
+}
+
+/// `AVSampleCursorSyncInfo` (anonymous: three BOOLs).
+#[repr(C)]
+#[allow(dead_code)] // (the C struct's fields: only the first is asked)
+#[derive(Clone, Copy, Debug)]
+struct SyncInfo {
+    full_sync: Bool,
+    partial_sync: Bool,
+    droppable: Bool,
+}
+
+// SAFETY: the C struct's layout and encoding.
+unsafe impl Encode for SyncInfo {
+    const ENCODING: Encoding = Encoding::Struct("?", &[Bool::ENCODING, Bool::ENCODING, Bool::ENCODING]);
+}
+
+/// `AudioStreamBasicDescription` (what is read of a track's audio format).
+#[repr(C)]
+#[allow(dead_code)] // (the C struct's fields, read through a pointer CoreMedia gives)
+struct AudioStreamBasicDescription {
+    sample_rate: f64,
+    format_id: u32,
+    format_flags: u32,
+    bytes_per_packet: u32,
+    frames_per_packet: u32,
+    bytes_per_frame: u32,
+    channels_per_frame: u32,
+    bits_per_channel: u32,
+    reserved: u32,
+}
+
+/// `CGImage`, opaque (what `copyCGImageAtTime:…` returns).
+#[repr(C)]
+struct CGImage {
+    _opaque: [u8; 0],
+}
+
+// SAFETY: a pointer to it is CoreGraphics' `CGImageRef` (`^{CGImage=}`).
+unsafe impl RefEncode for CGImage {
+    const ENCODING_REF: Encoding = Encoding::Pointer(&Encoding::Struct("CGImage", &[]));
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct CGRect {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+#[link(name = "CoreMedia", kind = "framework")]
+unsafe extern "C" {
+    fn CMAudioFormatDescriptionGetStreamBasicDescription(desc: *const c_void) -> *const AudioStreamBasicDescription;
+}
+
+#[link(name = "QuartzCore", kind = "framework")]
+unsafe extern "C" {
+    fn CACurrentMediaTime() -> f64;
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGImageGetWidth(image: *mut CGImage) -> usize;
+    fn CGImageGetHeight(image: *mut CGImage) -> usize;
+    fn CGImageRelease(image: *mut CGImage);
+    fn CGColorSpaceCreateDeviceRGB() -> *mut c_void;
+    fn CGColorSpaceRelease(space: *mut c_void);
+    fn CGBitmapContextCreate(
+        data: *mut c_void,
+        width: usize,
+        height: usize,
+        bits_per_component: usize,
+        bytes_per_row: usize,
+        space: *mut c_void,
+        bitmap_info: u32,
+    ) -> *mut c_void;
+    fn CGContextDrawImage(context: *mut c_void, rect: CGRect, image: *mut CGImage);
+    fn CGContextRelease(context: *mut c_void);
+}
+
+/// `kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big`: R, G, B, A bytes in memory.
+const RGBA_BITMAP: u32 = 1 | (4 << 12);
+
+// AVFoundation's constants, each there since macOS 10.12 at the latest (the oldest system Rust builds for).
+#[link(name = "AVFoundation", kind = "framework")]
+unsafe extern "C" {
+    static AVMediaTypeVideo: &'static NSString;
+    static AVMediaTypeAudio: &'static NSString;
+    static AVMediaCharacteristicAudible: &'static NSString;
+    static AVMediaCharacteristicLegible: &'static NSString;
+    static AVPlayerItemDidPlayToEndTimeNotification: &'static NSString;
+    static AVPlayerItemFailedToPlayToEndTimeNotification: &'static NSString;
+    static AVPlayerItemFailedToPlayToEndTimeErrorKey: &'static NSString;
+    static AVPlayerItemNewErrorLogEntryNotification: &'static NSString;
+    static AVURLAssetPreferPreciseDurationAndTimingKey: &'static NSString;
+    static AVAudioTimePitchAlgorithmSpectral: &'static NSString;
+    static AVAudioTimePitchAlgorithmVarispeed: &'static NSString;
+    static AVMetadataExtraAttributeInfoKey: &'static NSString;
+    static AVPlayerWaitingWithNoItemToPlayReason: &'static NSString;
+}
+
+/// Constants newer than the oldest system Rust builds for, by their values (a symbol missing from an older
+/// AVFoundation would keep the program from starting there).
+const MEDIA_SELECTION_CHANGED: &str = "AVPlayerItemMediaSelectionDidChangeNotification";
+const HTTP_HEADER_FIELDS_KEY: &str = "AVURLAssetHTTPHeaderFieldsKey";
+const HTTP_USER_AGENT_KEY: &str = "AVURLAssetHTTPUserAgentKey";
+
+// AVPlayerItemStatus, AVPlayerTimeControlStatus, AVPlayerActionAtItemEnd.
+const ITEM_READY: isize = 1;
+const ITEM_FAILED: isize = 2;
+const WAITING_TO_PLAY: isize = 1;
+const AT_END_ADVANCE: isize = 0;
+const AT_END_PAUSE: isize = 1;
+const AT_END_NONE: isize = 2;
+/// NSKeyValueObservingOptionInitial.
+const KVO_INITIAL: usize = 4;
+
+/// How often a session looks for a new frame (well under a 60 fps frame), and once a paused session has had
+/// nothing to do for `ACTIVE_S`.
+const TICK_NS: i64 = 4_000_000;
+const IDLE_TICK_NS: i64 = 50_000_000;
+const ACTIVE_S: f64 = 1.0;
+const STATS_INTERVAL_S: f64 = 0.1;
+/// How many samples a key-frame search walks each way (a longer GOP seeks exactly).
+const KEY_FRAME_SEARCH: usize = 1000;
+
+// The KVO contexts: which registration a change is for.
+static STATUS_CONTEXT: u8 = 0;
+static CONTROL_CONTEXT: u8 = 0;
+static CURRENT_ITEM_CONTEXT: u8 = 0;
+
+fn kvo_context(of: &'static u8) -> *mut c_void {
+    of as *const u8 as *mut c_void
+}
+
+fn media_log(what: impl FnOnce() -> String) {
+    if std::env::var_os("KOMPOZ_MEDIA_TRACE").is_some_and(|v| v == "1") {
+        crate::system::log(&format!("kompoz: media: {}", what()));
+    }
+}
+
+// ---- Small Objective-C helpers ---------------------------------------------------------------------------------
+
+/// The objects of an NSArray (none for nil).
+///
+/// # Safety
+/// `array` is nil or an NSArray.
+unsafe fn items(array: Option<&AnyObject>) -> Vec<Retained<AnyObject>> {
+    let Some(array) = array else { return Vec::new() };
+    // SAFETY: NSArray's `count` and `objectAtIndex:` within it.
+    unsafe {
+        let n: usize = msg_send![array, count];
+        (0..n).map(|i| msg_send![array, objectAtIndex: i]).collect()
+    }
+}
+
+/// An NSString's text (empty for nil).
+fn text(s: Option<Retained<NSString>>) -> String {
+    s.map(|s| s.to_string()).unwrap_or_default()
+}
+
+/// Whether `object` answers `selector` (a method newer than the oldest system).
+fn answers(object: &AnyObject, selector: objc2::runtime::Sel) -> bool {
+    // SAFETY: NSObject's `respondsToSelector:`.
+    unsafe { msg_send![object, respondsToSelector: selector] }
+}
+
+/// An asset track's language: its BCP 47 tag, else its ISO 639-2 code.
+fn track_language(track: &AnyObject) -> String {
+    // SAFETY: AVAssetTrack's `extendedLanguageTag` and `languageCode` (nullable NSStrings).
+    unsafe {
+        let tag = text(msg_send![track, extendedLanguageTag]);
+        if tag.is_empty() { text(msg_send![track, languageCode]) } else { tag }
+    }
+}
+
+fn ptr_of(object: &AnyObject) -> usize {
+    object as *const AnyObject as usize
+}
+
+/// The URL `uri` names: a path, or anything with a scheme; why not when it can't be one.
+fn url_of(uri: &str) -> Result<Retained<AnyObject>, String> {
+    let s = NSString::from_str(uri);
+    // SAFETY: NSURL's constructors, each given a string (nil back when it isn't a URL).
+    let url: Option<Retained<AnyObject>> = unsafe {
+        if uri.starts_with('/') {
+            msg_send![class!(NSURL), fileURLWithPath: &*s]
+        } else {
+            msg_send![class!(NSURL), URLWithString: &*s]
+        }
+    };
+    url.ok_or_else(|| format!("Not a URL or a path: {uri}"))
+}
+
+/// A file URL's path, when the URL is one.
+fn file_path(url: &AnyObject) -> Option<String> {
+    // SAFETY: NSURL's `isFileURL` and `path`.
+    unsafe {
+        let is_file: bool = msg_send![url, isFileURL];
+        if !is_file {
+            return None;
+        }
+        let path: Option<Retained<NSString>> = msg_send![url, path];
+        path.map(|p| p.to_string())
+    }
+}
+
+/// The asset of `url`, exact in its timing, `headers` sent with each of its requests.
+fn asset_of(url: &AnyObject, headers: &BTreeMap<String, String>) -> Retained<AnyObject> {
+    let precise = NSNumber::new_bool(true);
+    let mut header_fields = None;
+    let mut agent = None;
+    if !headers.is_empty() {
+        let names: Vec<Retained<NSString>> = headers.keys().map(|k| NSString::from_str(k)).collect();
+        let fields: Vec<Retained<NSString>> = headers.values().map(|v| NSString::from_str(v)).collect();
+        let name_refs: Vec<&NSString> = names.iter().map(|n| &**n).collect();
+        let field_refs: Vec<&NSString> = fields.iter().map(|f| &**f).collect();
+        header_fields = Some(NSDictionary::<NSString, NSString>::from_slices(&name_refs, &field_refs));
+        let at_least_13 = NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(NSOperatingSystemVersion {
+            majorVersion: 13,
+            minorVersion: 0,
+            patchVersion: 0,
+        });
+        if at_least_13 {
+            agent =
+                headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("user-agent")).map(|(_, v)| NSString::from_str(v));
+        }
+    }
+    let (fields_key, agent_key) = (NSString::from_str(HTTP_HEADER_FIELDS_KEY), NSString::from_str(HTTP_USER_AGENT_KEY));
+    // SAFETY: a constant of AVFoundation's.
+    let mut keys: Vec<&NSString> = vec![unsafe { AVURLAssetPreferPreciseDurationAndTimingKey }];
+    let mut values: Vec<&AnyObject> = vec![&precise];
+    if let Some(fields) = &header_fields {
+        keys.push(&fields_key);
+        values.push(fields);
+    }
+    if let Some(agent) = &agent {
+        keys.push(&agent_key);
+        values.push(agent);
+    }
+    let options = NSDictionary::<NSString, AnyObject>::from_slices(&keys, &values);
+    // SAFETY: AVURLAsset's constructor, a URL and an options dictionary.
+    unsafe { msg_send![class!(AVURLAsset), URLAssetWithURL: url, options: &*options] }
+}
+
+/// The MIME type of a URL's extension.
+fn mime_for(url: &AnyObject) -> Option<String> {
+    // SAFETY: NSURL's `pathExtension`.
+    let ext = text(unsafe { msg_send![url, pathExtension] }).to_ascii_lowercase();
+    let known = match ext.as_str() {
+        "mp4" | "m4v" => Some("video/mp4"),
+        "mov" | "qt" => Some("video/quicktime"),
+        "m4a" => Some("audio/mp4"),
+        "mp3" => Some("audio/mpeg"),
+        "aac" => Some("audio/aac"),
+        "wav" => Some("audio/vnd.wave"),
+        "aif" | "aiff" => Some("audio/aiff"),
+        "flac" => Some("audio/flac"),
+        "m3u8" => Some("application/vnd.apple.mpegurl"),
+        "ts" => Some("video/mp2t"),
+        "3gp" => Some("video/3gpp"),
+        "mkv" => Some("video/x-matroska"),
+        "webm" => Some("video/webm"),
+        _ => None,
+    };
+    if let Some(mime) = known {
+        return Some(mime.into());
+    }
+    if ext.is_empty() {
+        return None;
+    }
+    // UniformTypeIdentifiers' answer (macOS 11, where its class is there).
+    let class = objc2::runtime::AnyClass::get(c"UTType")?;
+    // SAFETY: UTType's `typeWithFilenameExtension:` and `preferredMIMEType`, both nullable.
+    unsafe {
+        let ty: Option<Retained<AnyObject>> = msg_send![class, typeWithFilenameExtension: &*NSString::from_str(&ext)];
+        let mime: Option<Retained<NSString>> = msg_send![&*ty?, preferredMIMEType];
+        mime.map(|m| m.to_string())
+    }
+}
+
+// ---- Errors ----------------------------------------------------------------------------------------------------
+
+/// The kind of an NSError (Nucleus's `classify`): its own domain and code, then its underlying errors'.
+fn classify(error: Option<&AnyObject>) -> SessionErrorKind {
+    let mut next = error.map(|e| e.retain());
+    while let Some(e) = next {
+        // SAFETY: NSError's `domain` and `code`.
+        let (domain, code): (String, isize) = unsafe { (text(msg_send![&*e, domain]), msg_send![&*e, code]) };
+        match domain.as_str() {
+            "NSURLErrorDomain" => {
+                return match code {
+                    // The server answered (a 404 is "file does not exist" here) or the URL is unusable.
+                    -1100 | -1011 | -1002 | -1000 | -1102 | -1008 | -1013 | -1101 => SessionErrorKind::Source,
+                    _ => SessionErrorKind::Network,
+                };
+            }
+            "AVFoundationErrorDomain" => match code {
+                // Not recognized, failed to parse (twice), no data, unavailable, not authorized, invalid source.
+                -11828 | -11829 | -11853 | -11805 | -11863 | -11835 | -11822 => return SessionErrorKind::Source,
+                // Decode failed, no decoder, decoder unavailable, format unsupported, undecodable data.
+                -11821 | -11833 | -11839 | -11864 | -11855 => return SessionErrorKind::Codec,
+                _ => {}
+            },
+            // CoreMedia's HTTP statuses (-12938 is a 404 under an NSURL error).
+            "NSOSStatusErrorDomain" | "CoreMediaErrorDomain" if (-12949..=-12930).contains(&code) => {
+                return SessionErrorKind::Source;
+            }
+            _ => {}
+        }
+        next = underlying(&e);
+    }
+    SessionErrorKind::Unknown
+}
+
+fn underlying(error: &AnyObject) -> Option<Retained<AnyObject>> {
+    // SAFETY: NSError's `userInfo` (a dictionary) and its NSUnderlyingErrorKey's value ("NSUnderlyingError").
+    unsafe {
+        let info: Option<Retained<AnyObject>> = msg_send![error, userInfo];
+        let key = NSString::from_str("NSUnderlyingError");
+        let under: Option<Retained<AnyObject>> = msg_send![&*info?, objectForKey: &*key];
+        under
+    }
+}
+
+/// An error and its underlying ones, as text.
+fn describe(error: Option<&AnyObject>) -> String {
+    let mut out = Vec::new();
+    let mut next = error.map(|e| e.retain());
+    while let Some(e) = next {
+        // SAFETY: NSError's `domain`, `code` and `localizedDescription`.
+        let (domain, code, description): (String, isize, String) =
+            unsafe { (text(msg_send![&*e, domain]), msg_send![&*e, code], text(msg_send![&*e, localizedDescription])) };
+        out.push(format!("{domain} {code}: {description}"));
+        next = underlying(&e);
+    }
+    if out.is_empty() { "AVFoundation failed with no error".into() } else { out.join(" / ") }
+}
+
+// ---- Pictures --------------------------------------------------------------------------------------------------
+
+/// A track's preferred transform reduced to its quarter turns and mirrors: `[a, b, c, d]` with displayed = M stored
+/// (centred coordinates, y down), M = [[a, c], [b, d]]; the identity when it is something else.
+fn quarter_turns(t: &CGAffineTransform) -> [i32; 4] {
+    let sign = |v: f64| -> i32 {
+        if v > 0.5 {
+            1
+        } else if v < -0.5 {
+            -1
+        } else {
+            0
+        }
+    };
+    let m = [sign(t.a), sign(t.b), sign(t.c), sign(t.d)];
+    if (m[0] * m[3] - m[1] * m[2]).abs() == 1 { m } else { [1, 0, 0, 1] }
+}
+
+/// The displayed size of a `width` × `height` picture turned by `m`.
+fn turned_size(width: i32, height: i32, m: [i32; 4]) -> (i32, i32) {
+    if m[0] == 0 { (height, width) } else { (width, height) }
+}
+
+/// `bgra` (rows of `stride` bytes, `width` × `height`) as straight RGBA turned by `m`, opaque.
+fn turned_rgba(bgra: &[u8], stride: usize, width: usize, height: usize, m: [i32; 4]) -> (usize, usize, Vec<u8>) {
+    let (dw, dh) = if m[0] == 0 { (height, width) } else { (width, height) };
+    let mut out = vec![0u8; dw * dh * 4];
+    let identity = m == [1, 0, 0, 1];
+    for y in 0..dh {
+        let row = &mut out[y * dw * 4..(y + 1) * dw * 4];
+        if identity {
+            let src = &bgra[y * stride..y * stride + width * 4];
+            for (d, s) in row.as_chunks_mut::<4>().0.iter_mut().zip(src.as_chunks::<4>().0) {
+                d.copy_from_slice(&[s[2], s[1], s[0], 255]);
+            }
+            continue;
+        }
+        for x in 0..dw {
+            // Twice the centred displayed coordinates, through M's inverse (its transpose), back to stored pixels.
+            let (dx, dy) = (2 * x as i64 + 1 - dw as i64, 2 * y as i64 + 1 - dh as i64);
+            let sx2 = m[0] as i64 * dx + m[1] as i64 * dy;
+            let sy2 = m[2] as i64 * dx + m[3] as i64 * dy;
+            let sx = ((sx2 + width as i64 - 1) / 2).clamp(0, width as i64 - 1) as usize;
+            let sy = ((sy2 + height as i64 - 1) / 2).clamp(0, height as i64 - 1) as usize;
+            let s = &bgra[sy * stride + sx * 4..sy * stride + sx * 4 + 4];
+            row[x * 4..x * 4 + 4].copy_from_slice(&[s[2], s[1], s[0], 255]);
+        }
+    }
+    (dw, dh, out)
+}
+
+// ---- The observer ----------------------------------------------------------------------------------------------
+
+/// What the observer reaches its session by.
+pub struct ObserverIvars {
+    shared: Weak<Shared>,
+}
+
+/// An object handed to AVFoundation across threads (AVFoundation's objects may be used from any thread; what is
+/// handed over is only touched on the session's queue).
+struct Handed(Option<Retained<AnyObject>>);
+// SAFETY: as above.
+unsafe impl Send for Handed {}
+
+define_class!(
+    // SAFETY: NSObject's subclassing rules are kept: nothing of NSObject's is overridden but KVO's
+    // `observeValueForKeyPath:…`, which calls nothing of super's (it observes only what it registered for); its
+    // methods hop onto the session's queue (the output delegates' are called there already).
+    #[unsafe(super(NSObject))]
+    #[name = "KompozMediaObserver"]
+    #[ivars = ObserverIvars]
+    struct Observer;
+
+    impl Observer {
+        #[unsafe(method(observeValueForKeyPath:ofObject:change:context:))]
+        fn observe(
+            &self,
+            _key_path: Option<&NSString>,
+            _object: Option<&AnyObject>,
+            _change: Option<&AnyObject>,
+            context: *mut c_void,
+        ) {
+            let Some(shared) = self.ivars().shared.upgrade() else { return };
+            if context == kvo_context(&STATUS_CONTEXT) {
+                shared.on_queue(|s, core| s.status_changed(core));
+            } else if context == kvo_context(&CONTROL_CONTEXT) {
+                shared.on_queue(|s, core| s.control_changed(core));
+            } else if context == kvo_context(&CURRENT_ITEM_CONTEXT) {
+                shared.on_queue(|s, core| s.current_item_changed(core));
+            }
+        }
+
+        #[unsafe(method(itemEnded:))]
+        fn item_ended(&self, note: &AnyObject) {
+            let Some(shared) = self.ivars().shared.upgrade() else { return };
+            // SAFETY: NSNotification's `object` (the item).
+            let item: Option<Retained<AnyObject>> = unsafe { msg_send![note, object] };
+            let item = item.map(|i| ptr_of(&i)).unwrap_or(0);
+            shared.on_queue(move |s, core| s.ended(core, item));
+        }
+
+        #[unsafe(method(itemFailed:))]
+        fn item_failed(&self, note: &AnyObject) {
+            let Some(shared) = self.ivars().shared.upgrade() else { return };
+            // SAFETY: NSNotification's `userInfo` and the error under its key (AVFoundation's constant).
+            let error: Option<Retained<AnyObject>> = unsafe {
+                let info: Option<Retained<AnyObject>> = msg_send![note, userInfo];
+                match info {
+                    Some(info) => msg_send![&*info, objectForKey: AVPlayerItemFailedToPlayToEndTimeErrorKey],
+                    None => None,
+                }
+            };
+            let error = Handed(error);
+            shared.on_queue(move |s, core| {
+                let error = error;
+                s.fail_with_error(core, error.0.as_deref());
+            });
+        }
+
+        #[unsafe(method(errorLogged:))]
+        fn error_logged(&self, _note: &AnyObject) {
+            if let Some(shared) = self.ivars().shared.upgrade() {
+                shared.on_queue(|s, core| s.error_logged(core));
+            }
+        }
+
+        #[unsafe(method(selectionChanged:))]
+        fn selection_changed(&self, _note: &AnyObject) {
+            if let Some(shared) = self.ivars().shared.upgrade() {
+                shared.on_queue(|s, core| s.report_tracks(core));
+            }
+        }
+
+        /// AVPlayerItemLegibleOutputPushDelegate, on the session's queue: the cues showing now (none between cues).
+        #[unsafe(method(legibleOutput:didOutputAttributedStrings:nativeSampleBuffers:forItemTime:))]
+        fn legible(&self, _output: &AnyObject, strings: &AnyObject, _native: Option<&AnyObject>, _time: CMTime) {
+            let Some(shared) = self.ivars().shared.upgrade() else { return };
+            // SAFETY: an array of NSAttributedStrings, each's `string`.
+            let cues: Vec<String> = unsafe { items(Some(strings)) }
+                .iter()
+                // SAFETY: as above.
+                .map(|s| text(unsafe { msg_send![&**s, string] }).trim().to_string())
+                .filter(|t| !t.is_empty())
+                .collect();
+            shared.on_queue_now(|s, core| s.legible_cues(core, cues));
+        }
+
+        /// AVPlayerItemMetadataOutputPushDelegate, on the session's queue: timed ID3 frames as playback reaches them.
+        #[unsafe(method(metadataOutput:didOutputTimedMetadataGroups:fromPlayerItemTrack:))]
+        fn metadata(&self, _output: &AnyObject, groups: &AnyObject, _track: Option<&AnyObject>) {
+            let Some(shared) = self.ivars().shared.upgrade() else { return };
+            let mut found = Vec::new();
+            // SAFETY: an array of AVTimedMetadataGroups: each's `timeRange` and `items` (AVMetadataItems: their
+            // `identifier`, `extraAttributes` and `stringValue`, each nullable).
+            unsafe {
+                for group in items(Some(groups)) {
+                    let range: CMTimeRange = msg_send![&*group, timeRange];
+                    let at = range.start.ms_down();
+                    let list: Option<Retained<AnyObject>> = msg_send![&*group, items];
+                    for item in items(list.as_deref()) {
+                        let identifier = text(msg_send![&*item, identifier]);
+                        // ID3 frames only ("id3/TXXX"): the other key spaces carry no event of the stream.
+                        let Some(frame) = identifier.strip_prefix("id3/") else { continue };
+                        let extra: Option<Retained<AnyObject>> = msg_send![&*item, extraAttributes];
+                        let info: Option<Retained<AnyObject>> = match extra {
+                            Some(extra) => msg_send![&*extra, objectForKey: AVMetadataExtraAttributeInfoKey],
+                            None => None,
+                        };
+                        let description =
+                            info.and_then(|i| i.downcast::<NSString>().ok()).map(|s| s.to_string()).unwrap_or_default();
+                        let data = text(msg_send![&*item, stringValue]);
+                        found.push(TimedMetadata {
+                            scheme_id_uri: ID3_SCHEME.into(),
+                            value: frame.to_string(),
+                            id: description,
+                            data,
+                            presentation_time_ms: at,
+                            duration_ms: 0,
+                        });
+                    }
+                }
+            }
+            shared.on_queue_now(|s, core| {
+                if core.errored {
+                    return;
+                }
+                for m in found {
+                    media_log(|| format!("metadata {} {} at {}ms", m.value, m.data, m.presentation_time_ms));
+                    s.listener.on_timed_metadata(m);
+                }
+            });
+        }
+    }
+);
+
+impl Observer {
+    fn new(shared: Weak<Shared>) -> Retained<Observer> {
+        let this = Observer::alloc().set_ivars(ObserverIvars { shared });
+        // SAFETY: NSObject's `init`.
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+// ---- Sessions --------------------------------------------------------------------------------------------------
+
+/// One AVPlayerItem of a session (the current one, or the next one queued) and what is known of it.
+struct Item {
+    item: Retained<AnyObject>,
+    asset: Retained<AnyObject>,
+    url: Retained<AnyObject>,
+    /// Its video output (none for an audio player).
+    output: Option<Retained<AnyObject>>,
+    metadata: Retained<AnyObject>,
+    legible: Option<Retained<AnyObject>>,
+    is_file: bool,
+    /// Observed (KVO and notifications) while it is the current one.
+    observed: bool,
+    /// Its status reached ready, its asset's properties asked for.
+    loading: bool,
+    /// Reported (ready, or the transition to it).
+    reported: bool,
+    /// Started by the player going on into it: reported as a transition.
+    transition: bool,
+    live: bool,
+    duration_ms: i64,
+    video_track: Option<Retained<AnyObject>>,
+    audio_track: Option<Retained<AnyObject>>,
+    matrix: [i32; 4],
+    display: (i32, i32),
+    variants: Vec<Retained<AnyObject>>,
+    audio_group: Option<Retained<AnyObject>>,
+    audio_options: Vec<Retained<AnyObject>>,
+    text_group: Option<Retained<AnyObject>>,
+    text_options: Vec<Retained<AnyObject>>,
+    /// The variant asked for, -1 for adaptive.
+    variant: isize,
+    reported_tracks: Option<Vec<MediaTrack>>,
+    reported_cues: Option<Vec<String>>,
+}
+
+/// What the session's queue works with.
+struct Core {
+    observer: Option<Retained<Observer>>,
+    /// The AVQueuePlayer.
+    player: Option<Retained<AnyObject>>,
+    player_observed: bool,
+    current: Option<Item>,
+    /// The next item queued in the player.
+    next: Option<Item>,
+    /// Why the next item asked for couldn't be queued: reported when the current one ends.
+    next_failure: Option<(SessionErrorKind, String)>,
+    errored: bool,
+    buffering: bool,
+    looping: bool,
+    playing: bool,
+    idle: bool,
+    ticking: bool,
+    active_until: f64,
+    rate: f32,
+    seek_token: u64,
+    closest_sync: bool,
+    preserves_pitch: bool,
+    next_stats_at: f64,
+}
+
+// SAFETY: the Objective-C objects in it are touched only on the session's serial queue (and released there or after
+// the queue's last job, which AVFoundation's objects allow on any thread).
+unsafe impl Send for Core {}
+
+/// A session's state, shared by its queue's jobs, the observer and the UI thread's calls.
+struct Shared {
+    queue: DispatchRetained<DispatchQueue>,
+    listener: SessionListener,
+    output: Option<VideoOutput>,
+    audio_only: bool,
+    headers: BTreeMap<String, String>,
+    core: Mutex<Core>,
+    /// Set on the queue by `release`: nothing is reported afterwards.
+    released: AtomicBool,
+    position_ms: AtomicI64,
+    /// Start of the frame last shown, rounded up; -1 before the first.
+    presented_ms: AtomicI64,
+    rendered: AtomicI64,
+    dropped: AtomicI64,
+    buffered_ahead: AtomicI64,
+    seekable_start: AtomicI64,
+    seekable_end: AtomicI64,
+    /// The current item is a local file (all of it is "buffered").
+    is_file: AtomicBool,
+    duration_ms: AtomicI64,
+}
+
+static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
+
+fn lock(m: &Mutex<Core>) -> MutexGuard<'_, Core> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn now() -> f64 {
+    // SAFETY: QuartzCore's clock.
+    unsafe { CACurrentMediaTime() }
+}
+
+impl Shared {
+    /// Runs `job` on the queue, later, unless released by then (an Objective-C exception thrown by it fails the
+    /// session with its text).
+    fn on_queue(self: &Arc<Self>, job: impl FnOnce(&Arc<Shared>, &mut Core) + Send + 'static) {
+        let shared = self.clone();
+        self.queue.exec_async(move || shared.on_queue_now(job));
+    }
+
+    /// Runs `job` now (on the queue).
+    fn on_queue_now(self: &Arc<Self>, job: impl FnOnce(&Arc<Shared>, &mut Core)) {
+        autoreleasepool(|_| {
+            if self.released.load(Ordering::Acquire) {
+                return;
+            }
+            let mut core = lock(&self.core);
+            let thrown = catch(|| job(self, &mut core)).err();
+            if let Some(e) = thrown {
+                self.fail(&mut core, SessionErrorKind::Unknown, format!("AVFoundation threw {e}"));
+            }
+        });
+    }
+
+    fn player<'a>(&self, core: &'a Core) -> Option<&'a AnyObject> {
+        core.player.as_deref()
+    }
+
+    fn fail(&self, core: &mut Core, kind: SessionErrorKind, message: String) {
+        if self.released.load(Ordering::Acquire) || core.errored {
+            return;
+        }
+        core.errored = true;
+        media_log(|| format!("error {kind:?} {message}"));
+        self.listener.on_error(kind, message);
+    }
+
+    fn fail_with_error(&self, core: &mut Core, error: Option<&AnyObject>) {
+        let mut kind = classify(error);
+        // A source that never became playable, for no reason AVFoundation names (its "unknown" error over a
+        // format reader's status): the source is what couldn't be opened.
+        if kind == SessionErrorKind::Unknown && !core.current.as_ref().is_some_and(|i| i.reported) {
+            kind = SessionErrorKind::Source;
+        }
+        self.fail(core, kind, describe(error));
+    }
+
+    // ---- Opening ----
+
+    /// A player item of `uri`, its outputs made, its time-pitch algorithm set.
+    fn make_item(&self, core: &Core, uri: &str) -> Result<Item, (SessionErrorKind, String)> {
+        let url = url_of(uri).map_err(|why| (SessionErrorKind::Source, why))?;
+        let path = file_path(&url);
+        // AVFoundation reports a missing file as an unspecific AVErrorUnknown: say what it is.
+        if let Some(path) = &path
+            && !std::path::Path::new(path).exists()
+        {
+            return Err((SessionErrorKind::Source, format!("No such file: {path}")));
+        }
+        let asset = asset_of(&url, &self.headers);
+        let observer = core.observer.as_deref().ok_or((SessionErrorKind::Unknown, "released".to_string()))?;
+        // SAFETY: AVFoundation's constructors and setters, each with objects of the types they take; the outputs'
+        // delegate is our observer, called on our queue.
+        unsafe {
+            let item: Retained<AnyObject> = msg_send![class!(AVPlayerItem), playerItemWithAsset: &*asset];
+            let output = if self.audio_only {
+                None
+            } else {
+                // SAFETY (bridging): CFString is toll-free bridged to NSString.
+                let key = &*(kCVPixelBufferPixelFormatTypeKey as *const CFString as *const NSString);
+                let format = NSNumber::new_u32(kCVPixelFormatType_32BGRA);
+                let attributes = NSDictionary::<NSString, NSNumber>::from_slices(&[key], &[&*format]);
+                let allocated: Allocated<AnyObject> = msg_send![class!(AVPlayerItemVideoOutput), alloc];
+                let output: Retained<AnyObject> = msg_send![allocated, initWithPixelBufferAttributes: &*attributes];
+                let _: () = msg_send![&*item, addOutput: &*output];
+                Some(output)
+            };
+            // Timed ID3 of an HLS stream, delivered as playback reaches it.
+            let allocated: Allocated<AnyObject> = msg_send![class!(AVPlayerItemMetadataOutput), alloc];
+            let metadata: Retained<AnyObject> = msg_send![allocated, initWithIdentifiers: Option::<&AnyObject>::None];
+            let _: () = msg_send![&*metadata, setDelegate: observer, queue: &*self.queue];
+            let _: () = msg_send![&*item, addOutput: &*metadata];
+            let algorithm = if core.preserves_pitch {
+                AVAudioTimePitchAlgorithmSpectral
+            } else {
+                AVAudioTimePitchAlgorithmVarispeed
+            };
+            let _: () = msg_send![&*item, setAudioTimePitchAlgorithm: algorithm];
+            Ok(Item {
+                item,
+                asset,
+                url,
+                output,
+                metadata,
+                legible: None,
+                is_file: path.is_some(),
+                observed: false,
+                loading: false,
+                reported: false,
+                transition: false,
+                live: false,
+                duration_ms: 0,
+                video_track: None,
+                audio_track: None,
+                matrix: [1, 0, 0, 1],
+                display: (0, 0),
+                variants: Vec::new(),
+                audio_group: None,
+                audio_options: Vec::new(),
+                text_group: None,
+                text_options: Vec::new(),
+                variant: -1,
+                reported_tracks: None,
+                reported_cues: None,
+            })
+        }
+    }
+
+    fn open(self: &Arc<Self>, core: &mut Core, uri: &str) {
+        let item = match self.make_item(core, uri) {
+            Ok(item) => item,
+            Err((kind, why)) => return self.fail(core, kind, why),
+        };
+        // SAFETY: AVQueuePlayer's constructor with an array of the item; its setters (those newer than the oldest
+        // system asked first); KVO registrations removed in `release`.
+        unsafe {
+            let list = objc2_foundation::NSArray::<AnyObject>::from_slice(&[&*item.item]);
+            let player: Retained<AnyObject> = msg_send![class!(AVQueuePlayer), queuePlayerWithItems: &*list];
+            // Looping and going on to a next item are the session's (setLooping, queueNext).
+            let _: () = msg_send![&*player, setActionAtItemEnd: AT_END_PAUSE];
+            if answers(&player, sel!(setPreventsDisplaySleepDuringVideoPlayback:)) {
+                // (The app decides: KompozR's keep-screen-on.)
+                let _: () = msg_send![&*player, setPreventsDisplaySleepDuringVideoPlayback: false];
+            }
+            // The stream's default audio and no subtitles, as on every platform: not the system's languages (nor
+            // its machine-made subtitles).
+            let _: () = msg_send![&*player, setAppliesMediaSelectionCriteriaAutomatically: false];
+            let observer = core.observer.clone().expect("an open session has its observer");
+            let _: () = msg_send![
+                &*player,
+                addObserver: &*observer,
+                forKeyPath: &*NSString::from_str("timeControlStatus"),
+                options: 0usize,
+                context: kvo_context(&CONTROL_CONTEXT)
+            ];
+            let _: () = msg_send![
+                &*player,
+                addObserver: &*observer,
+                forKeyPath: &*NSString::from_str("currentItem"),
+                options: 0usize,
+                context: kvo_context(&CURRENT_ITEM_CONTEXT)
+            ];
+            core.player_observed = true;
+            core.player = Some(player);
+        }
+        self.is_file.store(item.is_file, Ordering::Relaxed);
+        core.current = Some(item);
+        self.observe_current(core);
+        if !core.ticking {
+            core.ticking = true;
+            self.schedule_tick(TICK_NS);
+        }
+    }
+
+    /// Observes the current item: its status (the initial one too), its end, its failures, its error log, its
+    /// media selection.
+    fn observe_current(&self, core: &mut Core) {
+        let Some(observer) = core.observer.clone() else { return };
+        let Some(item) = core.current.as_mut() else { return };
+        if item.observed {
+            return;
+        }
+        item.observed = true;
+        // SAFETY: KVO and the notification center's registrations, each removed in `unobserve` (the item stops
+        // being current or the session is released).
+        unsafe {
+            let center: Retained<AnyObject> = msg_send![class!(NSNotificationCenter), defaultCenter];
+            let add = |selector, name: &NSString| {
+                let _: () =
+                    msg_send![&*center, addObserver: &*observer, selector: selector, name: name, object: &*item.item];
+            };
+            add(sel!(itemEnded:), AVPlayerItemDidPlayToEndTimeNotification);
+            add(sel!(itemFailed:), AVPlayerItemFailedToPlayToEndTimeNotification);
+            // HLS: a segment the server refuses is only an error log entry; AVPlayer would retry it and stall (or
+            // skip it) without ever failing the item.
+            add(sel!(errorLogged:), AVPlayerItemNewErrorLogEntryNotification);
+            add(sel!(selectionChanged:), &NSString::from_str(MEDIA_SELECTION_CHANGED));
+            let _: () = msg_send![
+                &*item.item,
+                addObserver: &*observer,
+                forKeyPath: &*NSString::from_str("status"),
+                options: KVO_INITIAL,
+                context: kvo_context(&STATUS_CONTEXT)
+            ];
+        }
+    }
+
+    fn unobserve(observer: &Observer, item: &mut Item) {
+        if !item.observed {
+            return;
+        }
+        item.observed = false;
+        // SAFETY: the registrations `observe_current` made, removed once; the outputs' delegates let go of.
+        unsafe {
+            let _: () = msg_send![
+                &*item.item,
+                removeObserver: observer,
+                forKeyPath: &*NSString::from_str("status"),
+                context: kvo_context(&STATUS_CONTEXT)
+            ];
+            let center: Retained<AnyObject> = msg_send![class!(NSNotificationCenter), defaultCenter];
+            let _: () = msg_send![
+                &*center,
+                removeObserver: observer,
+                name: Option::<&NSString>::None,
+                object: &*item.item
+            ];
+        }
+    }
+
+    fn detach_outputs(item: &mut Item) {
+        // SAFETY: the outputs' delegates let go of (nil, nil), and the item's outputs removed.
+        unsafe {
+            if let Some(legible) = item.legible.take() {
+                let _: () =
+                    msg_send![&*legible, setDelegate: Option::<&AnyObject>::None, queue: Option::<&AnyObject>::None];
+                let _: () = msg_send![&*item.item, removeOutput: &*legible];
+            }
+            let _: () = msg_send![
+                &*item.metadata,
+                setDelegate: Option::<&AnyObject>::None,
+                queue: Option::<&AnyObject>::None
+            ];
+            if let Some(output) = &item.output {
+                let _: () = msg_send![&*item.item, removeOutput: &**output];
+            }
+        }
+    }
+
+    // ---- Readiness ----
+
+    fn status_changed(self: &Arc<Self>, core: &mut Core) {
+        if core.errored {
+            return;
+        }
+        let Some(item) = core.current.as_mut() else { return };
+        // SAFETY: AVPlayerItem's `status` and `error`.
+        let status: isize = unsafe { msg_send![&*item.item, status] };
+        if status == ITEM_FAILED {
+            // SAFETY: as above.
+            let error: Option<Retained<AnyObject>> = unsafe { msg_send![&*item.item, error] };
+            return self.fail_with_error(core, error.as_deref());
+        }
+        if status != ITEM_READY || item.loading {
+            return;
+        }
+        item.loading = true;
+        // The tracks' properties are read below: load them first, then report on the queue.
+        let shared = self.clone();
+        let target = ptr_of(&item.item);
+        let done = RcBlock::new(move || shared.on_queue(move |s, core| s.report_ready(core, target)));
+        let keys: Vec<Retained<NSString>> =
+            ["tracks", "duration", "availableMediaCharacteristicsWithMediaSelectionOptions", "variants"]
+                .iter()
+                .map(|k| NSString::from_str(k))
+                .collect();
+        let key_refs: Vec<&NSString> = keys.iter().map(|k| &**k).collect();
+        let keys = objc2_foundation::NSArray::<NSString>::from_slice(&key_refs);
+        // SAFETY: AVAsset's `loadValuesAsynchronouslyForKeys:completionHandler:` (a block of no arguments, copied by
+        // AVFoundation; an unknown key — `variants` before macOS 12 — only fails that key).
+        unsafe {
+            let _: () = msg_send![&*item.asset, loadValuesAsynchronouslyForKeys: &*keys, completionHandler: &*done];
+        }
+    }
+
+    fn report_ready(self: &Arc<Self>, core: &mut Core, target: usize) {
+        if core.errored {
+            return;
+        }
+        let audio_only = self.audio_only;
+        let Some(item) = core.current.as_mut() else { return };
+        if ptr_of(&item.item) != target || item.reported {
+            return;
+        }
+        item.reported = true;
+        // SAFETY: AVAsset's and AVPlayerItem's getters (tracks by media type — deprecated, still answered —,
+        // durations, sizes, transforms, rates and formats), each of the types they return.
+        let info = unsafe {
+            let video_type = AVMediaTypeVideo;
+            let audio_type = AVMediaTypeAudio;
+            let videos_list: Retained<AnyObject> = msg_send![&*item.asset, tracksWithMediaType: video_type];
+            let audios_list: Retained<AnyObject> = msg_send![&*item.asset, tracksWithMediaType: audio_type];
+            let mut videos = items(Some(&videos_list));
+            let mut audios = items(Some(&audios_list));
+            let mut duration: CMTime = msg_send![&*item.asset, duration];
+            // HLS: the asset has no tracks; the item has those of the variant being played, and the duration
+            // (indefinite for a live playlist).
+            if videos.is_empty() && audios.is_empty() {
+                let list: Option<Retained<AnyObject>> = msg_send![&*item.item, tracks];
+                for track in items(list.as_deref()) {
+                    let asset_track: Option<Retained<AnyObject>> = msg_send![&*track, assetTrack];
+                    let Some(t) = asset_track else { continue };
+                    let kind = text(msg_send![&*t, mediaType]);
+                    if kind == video_type.to_string() {
+                        videos.push(t);
+                    } else if kind == audio_type.to_string() {
+                        audios.push(t);
+                    }
+                }
+                duration = msg_send![&*item.item, duration];
+            }
+            item.live = duration.indefinite();
+            item.duration_ms = if duration.numeric() { duration.ms_down() } else { 0 };
+            item.audio_track = audios.first().cloned();
+            if audio_only {
+                // The picture is never decoded: the item's video tracks are off.
+                let list: Option<Retained<AnyObject>> = msg_send![&*item.item, tracks];
+                for track in items(list.as_deref()) {
+                    let asset_track: Option<Retained<AnyObject>> = msg_send![&*track, assetTrack];
+                    let is_video =
+                        asset_track.is_some_and(|t| text(msg_send![&*t, mediaType]) == video_type.to_string());
+                    if is_video {
+                        let _: () = msg_send![&*track, setEnabled: false];
+                    }
+                }
+                videos.clear();
+            }
+            item.video_track = videos.first().cloned();
+            let (mut width, mut height, mut fps) = (0, 0, None);
+            if let Some(video) = &item.video_track {
+                // Displayed size: the stored size through the track's turn (a "rotate 90" landscape track is a
+                // portrait video).
+                let mut natural: NSSize = msg_send![&**video, naturalSize];
+                // An HLS track may not know its size yet: the item's presentation size does.
+                if natural.width <= 0.0 || natural.height <= 0.0 {
+                    natural = msg_send![&*item.item, presentationSize];
+                }
+                let transform: CGAffineTransform = msg_send![&**video, preferredTransform];
+                item.matrix = quarter_turns(&transform);
+                (width, height) = turned_size(natural.width.round() as i32, natural.height.round() as i32, item.matrix);
+                let rate: f32 = msg_send![&**video, nominalFrameRate];
+                if rate > 0.0 {
+                    fps = Some(rate);
+                }
+            }
+            item.display = (width, height);
+            let (mut channels, mut sample_rate) = (None, None);
+            if let Some(audio) = &item.audio_track {
+                let formats: Option<Retained<AnyObject>> = msg_send![&**audio, formatDescriptions];
+                if let Some(format) = items(formats.as_deref()).first() {
+                    let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(
+                        &**format as *const AnyObject as *const c_void,
+                    );
+                    if !asbd.is_null() {
+                        channels = Some((*asbd).channels_per_frame as i32).filter(|&c| c > 0);
+                        sample_rate = Some((*asbd).sample_rate.round() as i32).filter(|&r| r > 0);
+                    }
+                }
+            }
+            let mut bitrate = 0i64;
+            for track in item.video_track.iter().chain(item.audio_track.iter()) {
+                let rate: f32 = msg_send![&**track, estimatedDataRate];
+                if rate > 0.0 {
+                    bitrate += rate as i64;
+                }
+            }
+            MediaInfo {
+                duration_ms: item.duration_ms,
+                width,
+                height,
+                has_video: item.video_track.is_some(),
+                has_audio: item.audio_track.is_some(),
+                title: None,
+                mime_type: mime_for(&item.url),
+                bitrate: Some(bitrate).filter(|&b| b > 0),
+                frame_rate: fps,
+                audio_channels: channels,
+                audio_sample_rate: sample_rate,
+            }
+        };
+        self.duration_ms.store(item.duration_ms, Ordering::Relaxed);
+        media_log(|| format!("ready {info:?}"));
+        if item.transition {
+            self.listener.on_item_transition(info);
+        } else {
+            self.listener.on_ready(info);
+        }
+        self.wake(core);
+        // A paused player's video output gets no picture until something moves it: a seek where it is, exact, gives
+        // it the frame there (answered by no one).
+        if !core.playing
+            && let Some(player) = self.player(core)
+        {
+            let at = CMTime::from_ms(self.position_ms.load(Ordering::Relaxed).max(0));
+            // SAFETY: AVPlayer's zero-tolerance seek without completion.
+            unsafe {
+                let _: () =
+                    msg_send![player, seekToTime: at, toleranceBefore: CMTime::ZERO, toleranceAfter: CMTime::ZERO];
+            }
+        }
+        self.prepare_tracks(core);
+    }
+
+    // ---- Tracks ----
+
+    fn prepare_tracks(&self, core: &mut Core) {
+        let Some(observer) = core.observer.clone() else { return };
+        let Some(item) = core.current.as_mut() else { return };
+        // SAFETY: AVURLAsset's `variants` (asked first: macOS 12), AVAsset's media selection groups, the item's
+        // selection and a legible output whose delegate is our observer, called on our queue.
+        unsafe {
+            if answers(&item.asset, sel!(variants)) {
+                let list: Option<Retained<AnyObject>> = msg_send![&*item.asset, variants];
+                item.variants = items(list.as_deref())
+                    .into_iter()
+                    .filter(|v| {
+                        let attributes: Option<Retained<AnyObject>> = msg_send![&**v, videoAttributes];
+                        attributes.is_some_and(|a| {
+                            let size: NSSize = msg_send![&*a, presentationSize];
+                            size.width > 0.0
+                        })
+                    })
+                    .collect();
+            }
+            let offered = |group: &Option<Retained<AnyObject>>| -> Vec<Retained<AnyObject>> {
+                let Some(group) = group else { return Vec::new() };
+                let options: Option<Retained<AnyObject>> = msg_send![&**group, options];
+                let machine = NSString::from_str("public.machine-generated");
+                items(options.as_deref())
+                    .into_iter()
+                    .filter(|o| {
+                        let generated: bool = msg_send![&**o, hasMediaCharacteristic: &*machine];
+                        !generated
+                    })
+                    .collect()
+            };
+            item.audio_group =
+                msg_send![&*item.asset, mediaSelectionGroupForMediaCharacteristic: AVMediaCharacteristicAudible];
+            item.audio_options = offered(&item.audio_group);
+            item.text_group =
+                msg_send![&*item.asset, mediaSelectionGroupForMediaCharacteristic: AVMediaCharacteristicLegible];
+            item.text_options = offered(&item.text_group);
+            if let Some(group) = &item.audio_group {
+                let default: Option<Retained<AnyObject>> = msg_send![&**group, defaultOption];
+                if let Some(default) = default {
+                    let _: () = msg_send![&*item.item, selectMediaOption: &*default, inMediaSelectionGroup: &**group];
+                }
+            }
+            if let Some(group) = &item.text_group {
+                let _: () = msg_send![
+                    &*item.item,
+                    selectMediaOption: Option::<&AnyObject>::None,
+                    inMediaSelectionGroup: &**group
+                ];
+                let legible: Retained<AnyObject> = msg_send![class!(AVPlayerItemLegibleOutput), new];
+                // Our cues are drawn by the surface; the player draws none.
+                let _: () = msg_send![&*legible, setSuppressesPlayerRendering: true];
+                let _: () = msg_send![&*legible, setDelegate: &*observer, queue: &*self.queue];
+                let _: () = msg_send![&*item.item, addOutput: &*legible];
+                item.legible = Some(legible);
+            }
+        }
+        self.report_tracks(core);
+    }
+
+    /// The option of `group` the item's current selection holds.
+    fn chosen(item: &Item, group: &Option<Retained<AnyObject>>) -> Option<Retained<AnyObject>> {
+        let group = group.as_ref()?;
+        // SAFETY: AVPlayerItem's `currentMediaSelection` and its selected option in the group (nullable).
+        unsafe {
+            let selection: Option<Retained<AnyObject>> = msg_send![&*item.item, currentMediaSelection];
+            msg_send![&*selection?, selectedMediaOptionInMediaSelectionGroup: &**group]
+        }
+    }
+
+    fn report_tracks(&self, core: &mut Core) {
+        if core.errored {
+            return;
+        }
+        let audio_only = self.audio_only;
+        let Some(item) = core.current.as_mut() else { return };
+        if !item.reported {
+            return;
+        }
+        let mut tracks = Vec::new();
+        let same = |a: &Option<Retained<AnyObject>>, b: &AnyObject| a.as_deref().is_some_and(|a| std::ptr::eq(a, b));
+        // SAFETY: the variants', options' and tracks' getters, each of the type it returns.
+        unsafe {
+            // Video: the stream's variants (the one on screen selected while adaptive), or the file's track.
+            if !audio_only {
+                if !item.variants.is_empty() {
+                    for (i, v) in item.variants.iter().enumerate() {
+                        let attributes: Option<Retained<AnyObject>> = msg_send![&**v, videoAttributes];
+                        let size: NSSize = match &attributes {
+                            Some(a) => msg_send![&**a, presentationSize],
+                            None => NSSize::new(0.0, 0.0),
+                        };
+                        let (w, h) = (size.width.round() as i32, size.height.round() as i32);
+                        let peak: f64 = msg_send![&**v, peakBitRate];
+                        let selected =
+                            if item.variant >= 0 { i as isize == item.variant } else { (w, h) == item.display };
+                        tracks.push(MediaTrack {
+                            id: format!("v:{i}"),
+                            r#type: TrackType::VIDEO,
+                            label: None,
+                            language: None,
+                            width: w,
+                            height: h,
+                            bitrate: peak as i32,
+                            selected,
+                        });
+                    }
+                } else if let Some(video) = &item.video_track {
+                    let language = track_language(video);
+                    let rate: f32 = msg_send![&**video, estimatedDataRate];
+                    tracks.push(MediaTrack {
+                        id: "v:0".into(),
+                        r#type: TrackType::VIDEO,
+                        label: None,
+                        language: Some(language).filter(|l| !l.is_empty()),
+                        width: item.display.0,
+                        height: item.display.1,
+                        bitrate: rate as i32,
+                        selected: true,
+                    });
+                }
+            }
+            let option_track = |id: String, r#type: TrackType, o: &AnyObject, selected: bool| {
+                let label = text(msg_send![o, displayName]);
+                let mut language = text(msg_send![o, extendedLanguageTag]);
+                if language.is_empty() {
+                    // (a track with only its ISO 639-2 code: the option's locale names it in BCP 47)
+                    let locale: Option<Retained<AnyObject>> = msg_send![o, locale];
+                    if let Some(locale) = locale {
+                        language = text(msg_send![&*locale, localeIdentifier]);
+                    }
+                }
+                MediaTrack {
+                    id,
+                    r#type,
+                    label: Some(label).filter(|l| !l.is_empty()),
+                    language: Some(language).filter(|l| !l.is_empty()),
+                    width: 0,
+                    height: 0,
+                    bitrate: 0,
+                    selected,
+                }
+            };
+            if !item.audio_options.is_empty() {
+                let chosen = Self::chosen(item, &item.audio_group);
+                for (i, o) in item.audio_options.iter().enumerate() {
+                    tracks.push(option_track(format!("a:{i}"), TrackType::AUDIO, o, same(&chosen, o)));
+                }
+            } else if let Some(audio) = &item.audio_track {
+                let language = track_language(audio);
+                let rate: f32 = msg_send![&**audio, estimatedDataRate];
+                tracks.push(MediaTrack {
+                    id: "a:0".into(),
+                    r#type: TrackType::AUDIO,
+                    label: None,
+                    language: Some(language).filter(|l| !l.is_empty()),
+                    width: 0,
+                    height: 0,
+                    bitrate: rate as i32,
+                    selected: true,
+                });
+            }
+            if !item.text_options.is_empty() {
+                let chosen = Self::chosen(item, &item.text_group);
+                for (i, o) in item.text_options.iter().enumerate() {
+                    tracks.push(option_track(format!("t:{i}"), TrackType::TEXT, o, same(&chosen, o)));
+                }
+            }
+        }
+        if item.reported_tracks.as_ref() == Some(&tracks) {
+            return;
+        }
+        item.reported_tracks = Some(tracks.clone());
+        if !self.released.load(Ordering::Acquire) {
+            self.listener.on_tracks(tracks);
+        }
+    }
+
+    fn select_track(&self, core: &mut Core, id: &str) {
+        let Some((kind, index)) = id.split_once(':') else { return };
+        let Ok(index) = index.parse::<usize>() else { return };
+        let Some(item) = core.current.as_mut() else { return };
+        // SAFETY: the item's selection setters with an option of the group it belongs to; the variant's caps.
+        unsafe {
+            match kind {
+                "v" => {
+                    let Some(v) = item.variants.get(index) else { return };
+                    item.variant = index as isize;
+                    // AVPlayer only lets an app cap its adaptation: at this variant's size and bit rate.
+                    let attributes: Option<Retained<AnyObject>> = msg_send![&**v, videoAttributes];
+                    if let Some(a) = attributes
+                        && answers(&item.item, sel!(setPreferredMaximumResolution:))
+                    {
+                        let size: NSSize = msg_send![&*a, presentationSize];
+                        let _: () = msg_send![&*item.item, setPreferredMaximumResolution: size];
+                    }
+                    let peak: f64 = msg_send![&**v, peakBitRate];
+                    let _: () = msg_send![&*item.item, setPreferredPeakBitRate: peak];
+                }
+                "a" => {
+                    let (Some(o), Some(group)) = (item.audio_options.get(index), &item.audio_group) else { return };
+                    let _: () = msg_send![&*item.item, selectMediaOption: &**o, inMediaSelectionGroup: &**group];
+                }
+                "t" => {
+                    let (Some(o), Some(group)) = (item.text_options.get(index), &item.text_group) else { return };
+                    let _: () = msg_send![&*item.item, selectMediaOption: &**o, inMediaSelectionGroup: &**group];
+                    self.refresh_cues(core);
+                }
+                _ => return,
+            }
+        }
+        self.report_tracks(core);
+    }
+
+    fn clear_track_selection(&self, core: &mut Core, r#type: TrackType) {
+        let Some(item) = core.current.as_mut() else { return };
+        // SAFETY: as in `select_track`.
+        unsafe {
+            match r#type {
+                TrackType::AUDIO => {
+                    if let Some(group) = &item.audio_group {
+                        let default: Option<Retained<AnyObject>> = msg_send![&**group, defaultOption];
+                        if let Some(default) = default {
+                            let _: () =
+                                msg_send![&*item.item, selectMediaOption: &*default, inMediaSelectionGroup: &**group];
+                        }
+                    }
+                }
+                TrackType::VIDEO => {
+                    item.variant = -1;
+                    if answers(&item.item, sel!(setPreferredMaximumResolution:)) {
+                        let _: () = msg_send![&*item.item, setPreferredMaximumResolution: NSSize::new(0.0, 0.0)];
+                    }
+                    let _: () = msg_send![&*item.item, setPreferredPeakBitRate: 0.0f64];
+                }
+                TrackType::TEXT => {
+                    if let Some(group) = &item.text_group {
+                        let _: () = msg_send![
+                            &*item.item,
+                            selectMediaOption: Option::<&AnyObject>::None,
+                            inMediaSelectionGroup: &**group
+                        ];
+                    }
+                    self.report_cues(core, Vec::new());
+                }
+            }
+        }
+        self.report_tracks(core);
+    }
+
+    /// Whether a subtitle option is selected.
+    fn text_selected(item: &Item) -> bool {
+        Self::chosen(item, &item.text_group).is_some()
+    }
+
+    /// A legible output delivers a cue once: after a seek back into one it already delivered, it says nothing. A new
+    /// output delivers the cues at the current time again.
+    fn refresh_cues(&self, core: &mut Core) {
+        let Some(observer) = core.observer.clone() else { return };
+        let Some(item) = core.current.as_mut() else { return };
+        if !Self::text_selected(item) {
+            return;
+        }
+        let Some(old) = item.legible.take() else { return };
+        // SAFETY: the old output let go of and removed, a new one added with our observer as its delegate.
+        unsafe {
+            let _: () = msg_send![&*old, setDelegate: Option::<&AnyObject>::None, queue: Option::<&AnyObject>::None];
+            let _: () = msg_send![&*item.item, removeOutput: &*old];
+            let legible: Retained<AnyObject> = msg_send![class!(AVPlayerItemLegibleOutput), new];
+            let _: () = msg_send![&*legible, setSuppressesPlayerRendering: true];
+            let _: () = msg_send![&*legible, setDelegate: &*observer, queue: &*self.queue];
+            let _: () = msg_send![&*item.item, addOutput: &*legible];
+            item.legible = Some(legible);
+        }
+    }
+
+    fn legible_cues(&self, core: &mut Core, cues: Vec<String>) {
+        if core.errored {
+            return;
+        }
+        let Some(item) = core.current.as_ref() else { return };
+        let cues = if Self::text_selected(item) { cues } else { Vec::new() };
+        self.report_cues(core, cues);
+    }
+
+    fn report_cues(&self, core: &mut Core, cues: Vec<String>) {
+        let Some(item) = core.current.as_mut() else { return };
+        if item.reported_cues.as_ref() == Some(&cues) {
+            return;
+        }
+        item.reported_cues = Some(cues.clone());
+        if !self.released.load(Ordering::Acquire) {
+            self.listener.on_cues(cues);
+        }
+    }
+
+    // ---- Transport ----
+
+    /// Back to the fast poll: a command may bring a new frame (a seek, a play, the first frame).
+    fn wake(&self, core: &mut Core) {
+        core.active_until = now() + ACTIVE_S;
+        core.idle = false;
+    }
+
+    fn play(&self, core: &mut Core) {
+        self.wake(core);
+        core.playing = true;
+        if let Some(player) = self.player(core) {
+            // SAFETY: AVPlayer's `setRate:` (a float).
+            let _: () = unsafe { msg_send![player, setRate: core.rate] };
+        }
+    }
+
+    fn pause(&self, core: &mut Core) {
+        self.wake(core); // the frame the player stops on
+        core.playing = false;
+        if let Some(player) = self.player(core) {
+            // SAFETY: AVPlayer's `pause`.
+            let _: () = unsafe { msg_send![player, pause] };
+        }
+    }
+
+    /// The key frame closest to `target` on the video track, or none when the track can't tell (an HLS stream).
+    fn closest_key_frame(item: &Item, target: CMTime) -> Option<CMTime> {
+        let track = item.video_track.as_ref()?;
+        // SAFETY: AVAssetTrack's sample cursors (macOS 10.10), copied to walk each way; their sync info and
+        // presentation times.
+        unsafe {
+            let can: bool = msg_send![&**track, canProvideSampleCursors];
+            if !can {
+                return None;
+            }
+            let at: Option<Retained<AnyObject>> =
+                msg_send![&**track, makeSampleCursorWithPresentationTimeStamp: target];
+            let at = at?;
+            let mut before: Option<CMTime> = None;
+            let c: Retained<AnyObject> = msg_send![&*at, copy];
+            for _ in 0..KEY_FRAME_SEARCH {
+                let sync: SyncInfo = msg_send![&*c, currentSampleSyncInfo];
+                if sync.full_sync.as_bool() {
+                    before = Some(msg_send![&*c, presentationTimeStamp]);
+                    break;
+                }
+                let stepped: i64 = msg_send![&*c, stepInDecodeOrderByCount: -1i64];
+                if stepped != -1 {
+                    break;
+                }
+            }
+            let mut after: Option<CMTime> = None;
+            let c: Retained<AnyObject> = msg_send![&*at, copy];
+            for _ in 0..KEY_FRAME_SEARCH {
+                let stepped: i64 = msg_send![&*c, stepInDecodeOrderByCount: 1i64];
+                if stepped != 1 {
+                    break;
+                }
+                let sync: SyncInfo = msg_send![&*c, currentSampleSyncInfo];
+                if sync.full_sync.as_bool() {
+                    after = Some(msg_send![&*c, presentationTimeStamp]);
+                    break;
+                }
+            }
+            match (before.filter(|t| t.numeric()), after.filter(|t| t.numeric())) {
+                (Some(b), Some(a)) => {
+                    let t = target.seconds();
+                    Some(if t - b.seconds() <= a.seconds() - t { b } else { a })
+                }
+                (b, a) => b.or(a),
+            }
+        }
+    }
+
+    fn seek(self: &Arc<Self>, core: &mut Core, mut ms: i64) {
+        self.wake(core);
+        core.seek_token += 1;
+        let token = core.seek_token;
+        let Some(item) = core.current.as_ref() else { return };
+        if core.closest_sync
+            && let Some(key) = Self::closest_key_frame(item, CMTime::from_ms(ms))
+        {
+            // The key frame's own time, to the millisecond: that is the position once landed.
+            ms = (key.seconds() * 1000.0).round() as i64;
+        }
+        self.position_ms.store(ms, Ordering::Relaxed);
+        let shared = self.clone();
+        let done = RcBlock::new(move |finished: Bool| {
+            // A newer seek cancels this one (finished = NO): only the latest is answered.
+            if !finished.as_bool() {
+                return;
+            }
+            shared.on_queue(move |s, core| {
+                if token == core.seek_token {
+                    s.refresh_cues(core);
+                    s.listener.on_seek_completed(ms);
+                }
+            });
+        });
+        let Some(player) = self.player(core) else { return };
+        // SAFETY: AVPlayer's zero-tolerance seek (the frame containing the target, or the key frame chosen above)
+        // with a completion block of a BOOL, copied by AVFoundation.
+        unsafe {
+            let _: () = msg_send![
+                player,
+                seekToTime: CMTime::from_ms(ms),
+                toleranceBefore: CMTime::ZERO,
+                toleranceAfter: CMTime::ZERO,
+                completionHandler: &*done
+            ];
+        }
+    }
+
+    fn set_rate(&self, core: &mut Core, rate: f32) {
+        core.rate = rate;
+        // Setting the rate of a paused AVPlayer starts it: only applied now while playing.
+        if core.playing
+            && let Some(player) = self.player(core)
+        {
+            // SAFETY: AVPlayer's `setRate:`.
+            let _: () = unsafe { msg_send![player, setRate: rate] };
+        }
+    }
+
+    fn set_preserves_pitch(&self, core: &mut Core, preserves: bool) {
+        core.preserves_pitch = preserves;
+        // SAFETY: two constants of AVFoundation's.
+        let algorithm =
+            unsafe { if preserves { AVAudioTimePitchAlgorithmSpectral } else { AVAudioTimePitchAlgorithmVarispeed } };
+        for item in core.current.iter().chain(core.next.iter()) {
+            // SAFETY: AVPlayerItem's `setAudioTimePitchAlgorithm:`.
+            let _: () = unsafe { msg_send![&*item.item, setAudioTimePitchAlgorithm: algorithm] };
+        }
+    }
+
+    /// What the player does at an item's end: nothing while looping (the session seeks back), go on into the next
+    /// item queued, else pause.
+    fn apply_action_at_end(&self, core: &Core) {
+        let action = if core.looping {
+            AT_END_NONE
+        } else if core.next.is_some() {
+            AT_END_ADVANCE
+        } else {
+            AT_END_PAUSE
+        };
+        if let Some(player) = self.player(core) {
+            // SAFETY: AVPlayer's `setActionAtItemEnd:` (an NSInteger).
+            let _: () = unsafe { msg_send![player, setActionAtItemEnd: action] };
+        }
+    }
+
+    fn ended(&self, core: &mut Core, item_ptr: usize) {
+        if core.errored {
+            return;
+        }
+        let Some(item) = core.current.as_ref() else { return };
+        if ptr_of(&item.item) != item_ptr || !item.reported {
+            return;
+        }
+        self.wake(core); // the last frame, or the first one again
+        if core.looping {
+            // Gapless as AVFoundation allows: rewound here.
+            core.seek_token += 1;
+            if let Some(player) = self.player(core) {
+                // SAFETY: AVPlayer's zero-tolerance seek without completion, and `setRate:`.
+                unsafe {
+                    let _: () = msg_send![
+                        player,
+                        seekToTime: CMTime::ZERO,
+                        toleranceBefore: CMTime::ZERO,
+                        toleranceAfter: CMTime::ZERO
+                    ];
+                    if core.playing {
+                        let _: () = msg_send![player, setRate: core.rate];
+                    }
+                }
+            }
+            self.position_ms.store(0, Ordering::Relaxed);
+            self.listener.on_looped();
+        } else if core.next.is_some() {
+            // The player goes on into the next item: its transition is reported when it is the current one.
+        } else if let Some((kind, why)) = core.next_failure.take() {
+            self.fail(core, kind, why);
+        } else {
+            core.playing = false;
+            self.listener.on_ended();
+        }
+    }
+
+    fn current_item_changed(self: &Arc<Self>, core: &mut Core) {
+        if core.errored {
+            return;
+        }
+        let Some(player) = core.player.clone() else { return };
+        // SAFETY: AVPlayer's `currentItem` (nullable).
+        let current: Option<Retained<AnyObject>> = unsafe { msg_send![&*player, currentItem] };
+        let current = current.map(|c| ptr_of(&c));
+        let is_next = core.next.as_ref().is_some_and(|n| Some(ptr_of(&n.item)) == current);
+        if is_next {
+            let observer = core.observer.clone();
+            if let (Some(mut old), Some(observer)) = (core.current.take(), observer) {
+                Self::unobserve(&observer, &mut old);
+                Self::detach_outputs(&mut old);
+            }
+            let mut next = core.next.take().expect("checked above");
+            next.transition = true;
+            self.is_file.store(next.is_file, Ordering::Relaxed);
+            self.seekable_start.store(-1, Ordering::Relaxed);
+            self.seekable_end.store(-1, Ordering::Relaxed);
+            core.current = Some(next);
+            core.buffering = false;
+            self.apply_action_at_end(core);
+            self.observe_current(core);
+            self.wake(core);
+            media_log(|| "went on into the next item".into());
+        } else if current.is_none() && core.next.is_some() {
+            // The queued item couldn't play: the player dropped it.
+            let next = core.next.take().expect("checked above");
+            // SAFETY: AVPlayerItem's `error` (nullable).
+            let error: Option<Retained<AnyObject>> = unsafe { msg_send![&*next.item, error] };
+            self.fail_with_error(core, error.as_deref());
+        }
+    }
+
+    fn queue_next(&self, core: &mut Core, uri: &str) {
+        self.clear_next(core);
+        match self.make_item(core, uri) {
+            Ok(next) => {
+                let Some(player) = core.player.clone() else { return };
+                // SAFETY: AVQueuePlayer's `canInsertItem:afterItem:` and `insertItem:afterItem:` (nil: at the end).
+                let inserted = unsafe {
+                    let can: bool =
+                        msg_send![&*player, canInsertItem: &*next.item, afterItem: Option::<&AnyObject>::None];
+                    if can {
+                        let _: () = msg_send![&*player, insertItem: &*next.item, afterItem: Option::<&AnyObject>::None];
+                    }
+                    can
+                };
+                if inserted {
+                    core.next = Some(next);
+                } else {
+                    core.next_failure = Some((SessionErrorKind::Unknown, format!("AVFoundation can't queue {uri}")));
+                }
+            }
+            Err(failure) => core.next_failure = Some(failure),
+        }
+        self.apply_action_at_end(core);
+    }
+
+    fn clear_next(&self, core: &mut Core) {
+        core.next_failure = None;
+        if let Some(mut next) = core.next.take() {
+            Self::detach_outputs(&mut next);
+            if let Some(player) = self.player(core) {
+                // SAFETY: AVQueuePlayer's `removeItem:` (an item of its queue).
+                let _: () = unsafe { msg_send![player, removeItem: &*next.item] };
+            }
+        }
+        self.apply_action_at_end(core);
+    }
+
+    fn control_changed(&self, core: &mut Core) {
+        if core.errored || !core.current.as_ref().is_some_and(|i| i.reported) {
+            return;
+        }
+        let Some(player) = self.player(core) else { return };
+        // SAFETY: AVPlayer's `timeControlStatus` (NSInteger) and `reasonForWaitingToPlay` (nullable NSString).
+        let waiting = unsafe {
+            let status: isize = msg_send![player, timeControlStatus];
+            let reason: Option<Retained<NSString>> = msg_send![player, reasonForWaitingToPlay];
+            status == WAITING_TO_PLAY
+                && !reason.is_some_and(|r| r.isEqualToString(AVPlayerWaitingWithNoItemToPlayReason))
+        };
+        if waiting != core.buffering {
+            core.buffering = waiting;
+            self.listener.on_buffering(waiting);
+        }
+    }
+
+    fn error_logged(&self, core: &mut Core) {
+        if core.errored {
+            return;
+        }
+        let Some(item) = core.current.as_ref() else { return };
+        // SAFETY: AVPlayerItem's `errorLog` and its last event's status, domain, comment and URI.
+        let (status, comment, uri) = unsafe {
+            let log: Option<Retained<AnyObject>> = msg_send![&*item.item, errorLog];
+            let events: Option<Retained<AnyObject>> = match log {
+                Some(log) => msg_send![&*log, events],
+                None => None,
+            };
+            let Some(event) = items(events.as_deref()).pop() else { return };
+            let status: isize = msg_send![&*event, errorStatusCode];
+            let comment = text(msg_send![&*event, errorComment]);
+            let uri = text(msg_send![&*event, URI]);
+            (status, comment, uri)
+        };
+        media_log(|| format!("error log {status} {comment} {uri}"));
+        // An HTTP 4xx (as itself, or CoreMedia's -12938 "404" / -12939 / -12940): never retried.
+        let refused = (400..500).contains(&status) || (-12940..=-12938).contains(&status);
+        if !refused {
+            return;
+        }
+        self.fail(core, SessionErrorKind::Source, format!("HTTP {status}: {comment} ({uri})"));
+        if let Some(player) = self.player(core) {
+            // SAFETY: AVPlayer's `pause`.
+            let _: () = unsafe { msg_send![player, pause] };
+        }
+    }
+
+    // ---- Frames, stats (the queue's tick) ----
+
+    fn schedule_tick(self: &Arc<Self>, delay_ns: i64) {
+        let shared = self.clone();
+        let when = DispatchTime::NOW.time(delay_ns);
+        let _ = self.queue.after(when, move || {
+            let mut next = None;
+            shared.on_queue_now(|s, core| {
+                if core.errored {
+                    core.ticking = false;
+                    return;
+                }
+                s.tick(core);
+                next = Some(if core.idle { IDLE_TICK_NS } else { TICK_NS });
+            });
+            match next {
+                Some(delay) if !shared.released.load(Ordering::Acquire) => shared.schedule_tick(delay),
+                _ => {}
+            }
+        });
+    }
+
+    fn tick(&self, core: &mut Core) {
+        let Some(player) = core.player.clone() else { return };
+        if !core.current.as_ref().is_some_and(|i| i.reported) {
+            return;
+        }
+        if !core.playing && !core.idle && now() > core.active_until {
+            core.idle = true;
+        }
+        // SAFETY: AVPlayer's `currentTime`.
+        let position: CMTime = unsafe { msg_send![&*player, currentTime] };
+        if position.numeric() {
+            self.position_ms.store(position.ms_down(), Ordering::Relaxed);
+        }
+        self.update_stats(core, position);
+        let Some(item) = core.current.as_mut() else { return };
+        let Some(output) = item.output.clone() else { return };
+        let Some(sink) = &self.output else { return };
+        // SAFETY: AVPlayerItemVideoOutput's item time for now and its new pixel buffer (a +1 CVPixelBuffer, released
+        // by the CFRetained), read locked.
+        unsafe {
+            let at: CMTime = msg_send![&*output, itemTimeForHostTime: now()];
+            let fresh: bool = msg_send![&*output, hasNewPixelBufferForItemTime: at];
+            if !fresh {
+                return;
+            }
+            let mut shown = CMTime::INVALID;
+            let buffer: *mut CVPixelBuffer =
+                msg_send![&*output, copyPixelBufferForItemTime: at, itemTimeForDisplay: &mut shown];
+            let Some(buffer) = NonNull::new(buffer) else { return };
+            let buffer = CFRetained::from_raw(buffer);
+            let (bw, bh) = (CVPixelBufferGetWidth(&buffer), CVPixelBufferGetHeight(&buffer));
+            if CVPixelBufferLockBaseAddress(&buffer, CVPixelBufferLockFlags::ReadOnly) != 0 {
+                return;
+            }
+            let base = CVPixelBufferGetBaseAddress(&buffer) as *const u8;
+            let stride = CVPixelBufferGetBytesPerRow(&buffer);
+            let frame = if base.is_null() || bw == 0 || bh == 0 || stride < bw * 4 {
+                None
+            } else {
+                let bytes = std::slice::from_raw_parts(base, stride * (bh - 1) + bw * 4);
+                Some(turned_rgba(bytes, stride, bw, bh, item.matrix))
+            };
+            CVPixelBufferUnlockBaseAddress(&buffer, CVPixelBufferLockFlags::ReadOnly);
+            let Some((w, h, rgba)) = frame else { return };
+            let (w, h) = (w as i32, h as i32);
+            if (w, h) != item.display {
+                // An adaptive stream switched its resolution.
+                item.display = (w, h);
+                self.listener.on_video_size(w, h);
+            }
+            if shown.numeric() {
+                self.presented_ms.store(shown.ms_up().max(0), Ordering::Release);
+            }
+            self.rendered.fetch_add(1, Ordering::Relaxed);
+            sink.publish(VideoFrame { width: w, height: h, rgba });
+        }
+    }
+
+    fn update_stats(&self, core: &mut Core, position: CMTime) {
+        let t = now();
+        if t < core.next_stats_at || !position.numeric() {
+            return;
+        }
+        core.next_stats_at = t + STATS_INTERVAL_S;
+        let Some(item) = core.current.as_ref() else { return };
+        let at = position.seconds();
+        // SAFETY: AVPlayerItem's time ranges (NSValues of CMTimeRanges) and access log (events' dropped frames).
+        unsafe {
+            let loaded: Option<Retained<AnyObject>> = msg_send![&*item.item, loadedTimeRanges];
+            let loaded: Vec<CMTimeRange> =
+                items(loaded.as_deref()).iter().map(|v| msg_send![&**v, CMTimeRangeValue]).collect();
+            // Buffered ahead: the loaded range holding the position.
+            let mut ahead = 0i64;
+            for r in &loaded {
+                if r.start.seconds() <= at + 0.001 && at <= r.end_seconds() {
+                    ahead = ((r.end_seconds() - at) * 1000.0) as i64;
+                }
+            }
+            // A local file is all there: what remains of it is ahead.
+            let duration = self.duration_ms.load(Ordering::Relaxed);
+            let position_ms = position.ms_down();
+            if ahead <= 0 && item.is_file && duration > position_ms {
+                ahead = duration - position_ms;
+            }
+            self.buffered_ahead.store(ahead, Ordering::Relaxed);
+            let log: Option<Retained<AnyObject>> = msg_send![&*item.item, accessLog];
+            let events: Option<Retained<AnyObject>> = match log {
+                Some(log) => msg_send![&*log, events],
+                None => None,
+            };
+            let mut dropped = 0i64;
+            for event in items(events.as_deref()) {
+                let n: isize = msg_send![&*event, numberOfDroppedVideoFrames];
+                if n > 0 {
+                    dropped += n as i64;
+                }
+            }
+            self.dropped.store(dropped, Ordering::Relaxed);
+            if item.live {
+                // The DVR window: from the first seekable range's start to the last one's end. AVPlayer's seekable
+                // ranges stop three target durations before the live edge, yet it seeks exactly into what it has
+                // loaded past them: the window reaches the end of that too.
+                let seekable: Option<Retained<AnyObject>> = msg_send![&*item.item, seekableTimeRanges];
+                let seekable: Vec<CMTimeRange> =
+                    items(seekable.as_deref()).iter().map(|v| msg_send![&**v, CMTimeRangeValue]).collect();
+                if let (Some(first), Some(last)) = (seekable.first(), seekable.last()) {
+                    let mut end = (last.end_seconds() * 1000.0) as i64;
+                    for r in &loaded {
+                        end = end.max((r.end_seconds() * 1000.0) as i64);
+                    }
+                    self.seekable_start.store(first.start.ms_up(), Ordering::Relaxed);
+                    self.seekable_end.store(end, Ordering::Relaxed);
+                }
+            }
+        }
+    }
+
+    // ---- Release ----
+
+    fn teardown(&self, core: &mut Core) {
+        let Some(observer) = core.observer.take() else { return };
+        // SAFETY: the player's KVO registrations removed (made in `open`), the items' (`unobserve`), the outputs'
+        // delegates let go of; the player paused, its seeks and loads cancelled and its queue emptied.
+        unsafe {
+            if let Some(player) = core.player.take() {
+                if core.player_observed {
+                    for (key, ctx) in [("timeControlStatus", &CONTROL_CONTEXT), ("currentItem", &CURRENT_ITEM_CONTEXT)]
+                    {
+                        let _: () = msg_send![
+                            &*player,
+                            removeObserver: &*observer,
+                            forKeyPath: &*NSString::from_str(key),
+                            context: kvo_context(ctx)
+                        ];
+                    }
+                    core.player_observed = false;
+                }
+                let _: () = msg_send![&*player, pause];
+                for item in core.current.iter().chain(core.next.iter()) {
+                    let _: () = msg_send![&*item.item, cancelPendingSeeks];
+                    let _: () = msg_send![&*item.asset, cancelLoading];
+                }
+                let _: () = msg_send![&*player, removeAllItems];
+            }
+            for mut item in core.current.take().into_iter().chain(core.next.take()) {
+                Self::unobserve(&observer, &mut item);
+                Self::detach_outputs(&mut item);
+            }
+            let center: Retained<AnyObject> = msg_send![class!(NSNotificationCenter), defaultCenter];
+            let _: () = msg_send![&*center, removeObserver: &*observer];
+        }
+    }
+}
+
+/// One opened source.
+struct AvSession {
+    shared: Arc<Shared>,
+}
+
+impl PlaybackSession for AvSession {
+    fn play(&self) {
+        self.shared.on_queue(|s, core| {
+            if !core.errored {
+                s.play(core);
+            }
+        });
+    }
+
+    fn pause(&self) {
+        self.shared.on_queue(|s, core| {
+            if !core.errored {
+                s.pause(core);
+            }
+        });
+    }
+
+    fn seek_to(&self, position_ms: i64) {
+        // The position reads the target from the call on, before the queue gets to it.
+        self.shared.position_ms.store(position_ms, Ordering::Relaxed);
+        self.shared.on_queue(move |s, core| {
+            if !core.errored {
+                s.seek(core, position_ms);
+            }
+        });
+    }
+
+    fn set_seek_mode(&self, mode: SeekMode) {
+        let closest = mode == SeekMode::CLOSEST_SYNC;
+        self.shared.on_queue(move |_, core| core.closest_sync = closest);
+    }
+
+    fn seeks_to_key_frames(&self) -> bool {
+        true
+    }
+
+    fn set_volume(&self, volume: f32) {
+        self.shared.on_queue(move |s, core| {
+            if let Some(player) = s.player(core) {
+                // SAFETY: AVPlayer's `setVolume:` (a float).
+                let _: () = unsafe { msg_send![player, setVolume: volume] };
+            }
+        });
+    }
+
+    fn set_rate(&self, rate: f32) {
+        self.shared.on_queue(move |s, core| s.set_rate(core, rate));
+    }
+
+    fn set_preserves_pitch(&self, preserves: bool) {
+        self.shared.on_queue(move |s, core| s.set_preserves_pitch(core, preserves));
+    }
+
+    fn loops_natively(&self) -> bool {
+        true
+    }
+
+    fn set_looping(&self, looping: bool) {
+        self.shared.on_queue(move |s, core| {
+            core.looping = looping;
+            s.apply_action_at_end(core);
+        });
+    }
+
+    fn queues_next(&self) -> bool {
+        true
+    }
+
+    fn queue_next(&self, uri: &str) {
+        let uri = uri.to_string();
+        self.shared.on_queue(move |s, core| s.queue_next(core, &uri));
+    }
+
+    fn clear_next(&self) {
+        self.shared.on_queue(|s, core| s.clear_next(core));
+    }
+
+    fn select_track(&self, id: &str) {
+        let id = id.to_string();
+        self.shared.on_queue(move |s, core| s.select_track(core, &id));
+    }
+
+    fn clear_track_selection(&self, r#type: TrackType) {
+        self.shared.on_queue(move |s, core| s.clear_track_selection(core, r#type));
+    }
+
+    fn position_ms(&self) -> i64 {
+        // The queue's cached value: a getter never waits on AVFoundation.
+        self.shared.position_ms.load(Ordering::Relaxed)
+    }
+
+    fn seekable_ms(&self) -> Option<RangeInclusive<i64>> {
+        let start = self.shared.seekable_start.load(Ordering::Relaxed);
+        let end = self.shared.seekable_end.load(Ordering::Relaxed);
+        (start >= 0 && end > start).then_some(start..=end)
+    }
+
+    fn displayed_frame_ms(&self) -> Option<i64> {
+        let shown = self.shared.presented_ms.load(Ordering::Acquire);
+        (shown >= 0).then_some(shown)
+    }
+
+    fn stats(&self) -> PlaybackStats {
+        let s = &self.shared;
+        PlaybackStats {
+            rendered_frames: s.rendered.load(Ordering::Relaxed),
+            dropped_frames: s.dropped.load(Ordering::Relaxed),
+            buffered_ahead_ms: s.buffered_ahead.load(Ordering::Relaxed),
+        }
+    }
+
+    fn video_output(&self) -> Option<VideoOutput> {
+        self.shared.output.clone()
+    }
+
+    fn release(&self) {
+        let shared = self.shared.clone();
+        // Synchronous on the queue: a job in flight finishes first, none reports afterwards.
+        self.shared.queue.exec_sync(move || {
+            autoreleasepool(|_| {
+                if shared.released.swap(true, Ordering::AcqRel) {
+                    return;
+                }
+                let mut core = lock(&shared.core);
+                if let Err(e) = catch(|| shared.teardown(&mut core)) {
+                    media_log(|| format!("release threw {e}"));
+                }
+            });
+        });
+        if let Some(output) = &self.shared.output {
+            output.clear();
+        }
+    }
+}
+
+impl Drop for AvSession {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+/// macOS's engine: AVFoundation's AVQueuePlayer for each session (an audio player's without a picture).
+pub struct AvEngine {
+    audio_only: bool,
+}
+
+impl AvEngine {
+    /// An engine whose sessions play without their picture when `audio_only`.
+    pub fn new(audio_only: bool) -> AvEngine {
+        AvEngine { audio_only }
+    }
+}
+
+impl PlaybackEngine for AvEngine {
+    fn open(
+        &self,
+        uri: &str,
+        listener: SessionListener,
+        headers: &BTreeMap<String, String>,
+    ) -> Rc<dyn PlaybackSession> {
+        let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
+        let queue = DispatchQueue::new(&format!("plyg.kompozr.media.{id}"), DispatchQueueAttr::SERIAL);
+        let shared = Arc::new(Shared {
+            queue,
+            listener,
+            output: (!self.audio_only).then(VideoOutput::new),
+            audio_only: self.audio_only,
+            headers: headers.clone(),
+            core: Mutex::new(Core {
+                observer: None,
+                player: None,
+                player_observed: false,
+                current: None,
+                next: None,
+                next_failure: None,
+                errored: false,
+                buffering: false,
+                looping: false,
+                playing: false,
+                idle: false,
+                ticking: false,
+                active_until: 0.0,
+                rate: 1.0,
+                seek_token: 0,
+                closest_sync: false,
+                preserves_pitch: true,
+                next_stats_at: 0.0,
+            }),
+            released: AtomicBool::new(false),
+            position_ms: AtomicI64::new(0),
+            presented_ms: AtomicI64::new(-1),
+            rendered: AtomicI64::new(0),
+            dropped: AtomicI64::new(0),
+            buffered_ahead: AtomicI64::new(0),
+            seekable_start: AtomicI64::new(-1),
+            seekable_end: AtomicI64::new(-1),
+            is_file: AtomicBool::new(false),
+            duration_ms: AtomicI64::new(0),
+        });
+        let observer = Observer::new(Arc::downgrade(&shared));
+        let uri = uri.to_string();
+        media_log(|| format!("open {uri} audio_only={}", self.audio_only));
+        let handed = HandedObserver(observer);
+        shared.on_queue(move |s, core| {
+            let handed = handed;
+            core.observer = Some(handed.0);
+            s.open(core, &uri);
+        });
+        Rc::new(AvSession { shared })
+    }
+
+    fn frame_decoder(&self) -> Option<FrameDecoder> {
+        Some(Arc::new(decode_frame))
+    }
+}
+
+/// The observer handed to the queue that keeps it.
+struct HandedObserver(Retained<Observer>);
+// SAFETY: an NSObject subclass whose ivars (a Weak of a Send + Sync value) may be used from any thread; it is only
+// touched on the queue from here on.
+unsafe impl Send for HandedObserver {}
+
+/// The frame of `uri` containing `position_ms`, turned as displayed (an image generator of its own, zero
+/// tolerance: the frame containing the time, not the nearest key frame).
+fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+    autoreleasepool(|_| {
+        let url = url_of(uri).ok()?;
+        if let Some(path) = file_path(&url)
+            && !std::path::Path::new(&path).exists()
+        {
+            return None;
+        }
+        let asset = asset_of(&url, headers);
+        let decoded = catch(|| {
+            // SAFETY: AVAssetImageGenerator's constructor, setters (BOOL, CMTimes) and its synchronous copy (a +1
+            // CGImage or null, the error left autoreleased); the image drawn into a bitmap context of ours over
+            // `pixels`, which outlives it, then released.
+            unsafe {
+                let generator: Retained<AnyObject> =
+                    msg_send![class!(AVAssetImageGenerator), assetImageGeneratorWithAsset: &*asset];
+                let _: () = msg_send![&*generator, setAppliesPreferredTrackTransform: true];
+                let _: () = msg_send![&*generator, setRequestedTimeToleranceBefore: CMTime::ZERO];
+                let _: () = msg_send![&*generator, setRequestedTimeToleranceAfter: CMTime::ZERO];
+                let mut actual = CMTime::INVALID;
+                let mut error: *mut AnyObject = std::ptr::null_mut();
+                let image: *mut CGImage = msg_send![
+                    &*generator,
+                    copyCGImageAtTime: CMTime::from_ms(position_ms.max(0)),
+                    actualTime: &mut actual,
+                    error: &mut error
+                ];
+                if image.is_null() {
+                    return None;
+                }
+                let (w, h) = (CGImageGetWidth(image), CGImageGetHeight(image));
+                let mut pixels = vec![0u8; w * h * 4];
+                let space = CGColorSpaceCreateDeviceRGB();
+                let context = CGBitmapContextCreate(pixels.as_mut_ptr().cast(), w, h, 8, w * 4, space, RGBA_BITMAP);
+                CGColorSpaceRelease(space);
+                let drawn = !context.is_null();
+                if drawn {
+                    CGContextDrawImage(context, CGRect { x: 0.0, y: 0.0, width: w as f64, height: h as f64 }, image);
+                    CGContextRelease(context);
+                }
+                CGImageRelease(image);
+                if !drawn || w == 0 || h == 0 {
+                    return None;
+                }
+                // (an opaque video frame: premultiplied is straight)
+                for px in pixels.as_chunks_mut::<4>().0 {
+                    px[3] = 255;
+                }
+                Some(VideoFrame { width: w as i32, height: h as i32, rgba: pixels })
+            }
+        });
+        decoded.ok().flatten()
+    })
+}
+
+/// macOS's media engine, set as the platform starts (on the main thread): AVFoundation, always there;
+/// `KOMPOZ_MEDIA=0` turns playback off (every open failing with an error saying so). The media modules fetch their
+/// side files (subtitles) with the images' HTTP client.
+pub fn install_media_engine() {
+    set_media_http_client(Some(crate::image_loader::http_get));
+    set_playback_engine_factory(Some(Rc::new(|config: &EngineConfig| {
+        if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
+            return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
+                as Rc<dyn PlaybackEngine>;
+        }
+        Rc::new(AvEngine::new(config.audio_only)) as Rc<dyn PlaybackEngine>
+    })));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn times_round_as_frames_are_named() {
+        let t = CMTime { value: 1001, timescale: 30000, flags: TIME_VALID, epoch: 0 };
+        assert_eq!(t.ms_down(), 33);
+        assert_eq!(t.ms_up(), 34);
+        assert_eq!(CMTime::INVALID.ms_up(), -1);
+        assert_eq!(CMTime::from_ms(2_000).ms_down(), 2_000);
+        let indefinite = CMTime { value: 0, timescale: 0, flags: TIME_VALID | TIME_INDEFINITE, epoch: 0 };
+        assert!(indefinite.indefinite() && !indefinite.numeric());
+    }
+
+    #[test]
+    fn quarter_turns_turn_the_picture() {
+        // A 2 × 1 picture (blue, then red as BGRA) turned a quarter clockwise: 1 × 2, blue on top.
+        let bgra = [255, 0, 0, 255, 0, 0, 255, 255];
+        let quarter = quarter_turns(&CGAffineTransform { a: 0.0, b: 1.0, c: -1.0, d: 0.0, tx: 1.0, ty: 0.0 });
+        assert_eq!(turned_size(2, 1, quarter), (1, 2));
+        let (w, h, rgba) = turned_rgba(&bgra, 8, 2, 1, quarter);
+        assert_eq!((w, h), (1, 2));
+        assert_eq!(rgba, [0, 0, 255, 255, 255, 0, 0, 255]);
+        // The identity swaps the channels only.
+        let (w, h, rgba) = turned_rgba(&bgra, 8, 2, 1, [1, 0, 0, 1]);
+        assert_eq!((w, h), (2, 1));
+        assert_eq!(rgba, [0, 0, 255, 255, 255, 0, 0, 255]);
+        // A half turn: red first.
+        let (_, _, rgba) = turned_rgba(&bgra, 8, 2, 1, [-1, 0, 0, -1]);
+        assert_eq!(rgba, [255, 0, 0, 255, 0, 0, 255, 255]);
+        // Not a quarter turn: the identity.
+        assert_eq!(
+            quarter_turns(&CGAffineTransform { a: 0.7, b: 0.7, c: -0.7, d: 0.7, tx: 0.0, ty: 0.0 }),
+            [1, 0, 0, 1]
+        );
+    }
+}

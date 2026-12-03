@@ -12,11 +12,13 @@
     <!-- AsyncImage loads images from the network when asked to. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Back's callbacks (KompozBack) on Android 13+, its predictive gesture on 14+. -->
+    <!-- Back's callbacks (KompozBack) on Android 13+, its predictive gesture on 14+. Cleartext HTTP to the loopback
+         address alone (the media check's server: res/xml/network_security_config.xml). -->
     <application
         android:enableOnBackInvokedCallback="true"
         android:icon="@drawable/ic_launcher"
         android:label="${kompozrLabel}"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/KompozTheme">
 
         <!-- configChanges keeps the activity (and the app in it) across rotation, the window's size, the density,

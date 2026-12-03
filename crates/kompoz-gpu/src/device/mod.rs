@@ -741,6 +741,14 @@ pub trait Device {
     fn discard(&mut self, texture: TextureId) {
         let _ = texture;
     }
+    /// The frame the page shows in `source` — a handle of the web glue's table (kompoz-web): a `<video>` — copied
+    /// into `texture` (RGBA8, a render target, the source's size), premultiplied, now: ahead of what the frame
+    /// recorded so far; outside passes. Only WebGPU can (`copyExternalImageToTexture`): false elsewhere, and where
+    /// the source has no frame to give.
+    fn copy_external_image(&mut self, source: u32, texture: TextureId) -> bool {
+        let _ = (source, texture);
+        false
+    }
     /// Part of one texture into another of the same format, at (x, y); outside passes.
     fn copy_texture(&mut self, source: TextureId, region: IRect, destination: TextureId, x: i32, y: i32);
     /// A texture's pixels (RGBA8 for `Rgba8` and `Bgra8`, else its own format's texels: half floats for `Rgba16f`;

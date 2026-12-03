@@ -18,6 +18,7 @@ unsafe extern "C" {
     fn page_time_zone() -> i32;
     fn page_find(name: *const u8, length: usize) -> u32;
     fn exports_with_prefix(prefix: *const u8, length: usize) -> i32;
+    fn page_blob_url(data: *const u8, length: usize, mime: *const u8, mime_length: usize) -> i32;
 }
 
 /// A JavaScript object of the glue's table that this value owns: dropped, the table lets go of it (the page's
@@ -140,6 +141,15 @@ pub fn exported_addresses(prefix: &str) -> Vec<u32> {
     // (4 bytes each, little-endian) as the result and returns their length.
     let bytes = take_result(unsafe { exports_with_prefix(prefix.as_ptr(), prefix.len()) }).unwrap_or_default();
     bytes.as_chunks::<4>().0.iter().map(|b| u32::from_le_bytes(*b)).collect()
+}
+
+/// A `blob:` URL of these bytes (of type `mime`, empty: none), valid in the page for as long as it lives (never
+/// revoked: the bytes the app embeds, which are its own for good): what the page loads where it wants a URL of the
+/// app's own file (a `<video>`, an `<iframe>`, a fetch). None where the page can't make one.
+pub fn blob_url(data: &[u8], mime: &str) -> Option<String> {
+    // SAFETY: the import copies the slice's range and reads the string's bytes, then holds the URL as the result
+    // and returns its length.
+    take_string(unsafe { page_blob_url(data.as_ptr(), data.len(), mime.as_ptr(), mime.len()) })
 }
 
 /// Now on the page's monotonic clock (`performance.now()`), in ns: the clock its events' times are on.

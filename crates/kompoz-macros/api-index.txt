@@ -1417,6 +1417,9 @@ guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/
 * super Measurable - IntrinsicMeasurable
 * super MeasurePolicy - KtClassOf
 * super MeasureScope - Density
+* kompozable MediaCheck - examples/showcase/src/media_check/engine.rs
+* kompozable MediaCheck - examples/showcase/src/media_check/mod.rs
+* kompozable MediaCheck - examples/showcase/src/media_check/picture.rs
 * fn MediaItem rdddd crates/kompoz-media-engine/src/types.rs
 * fn MediaTrack rrdddddd crates/kompoz-media-engine/src/types.rs
 * kompozable MediumExtendedFloatingActionButton rddddddr crates/kompoz-material3/src/floating_action_button.rs

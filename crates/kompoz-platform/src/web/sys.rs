@@ -92,7 +92,173 @@ mod imports {
         pub(super) fn web_frame_option(id: u32, name: *const u8, name_length: usize, value: *const u8, length: usize);
         pub(super) fn web_cookies() -> i32;
         pub(super) fn web_cookie_set(cookie: *const u8, length: usize);
+        pub(super) fn web_media_new(audio_only: u32) -> u32;
+        pub(super) fn web_media_source(
+            media: u32,
+            uri: *const u8,
+            uri_length: usize,
+            headers: *const u8,
+            headers_length: usize,
+        );
+        pub(super) fn web_media_bytes(media: u32, data: *const u8, length: usize, mime: *const u8, mime_length: usize);
+        pub(super) fn web_media_play(media: u32);
+        pub(super) fn web_media_pause(media: u32);
+        pub(super) fn web_media_seek(media: u32, ms: f64, fast: u32);
+        pub(super) fn web_media_set(media: u32, what: u32, value: f64);
+        pub(super) fn web_media_select(media: u32, id: *const u8, length: usize);
+        pub(super) fn web_media_clear(media: u32, kind: u32);
+        pub(super) fn web_media_time(media: u32) -> f64;
+        pub(super) fn web_media_displayed(media: u32) -> f64;
+        pub(super) fn web_media_frame(media: u32) -> u32;
+        pub(super) fn web_media_info(media: u32, what: u32) -> i32;
+        pub(super) fn web_media_fast_seek(media: u32) -> u32;
+        pub(super) fn web_media_drop(media: u32);
+        pub(super) fn web_media_thumbnail(
+            id: u32,
+            uri: *const u8,
+            uri_length: usize,
+            ms: f64,
+            max_size: u32,
+            headers: *const u8,
+            headers_length: usize,
+        );
+        pub(super) fn web_media_thumbnail_bytes(
+            id: u32,
+            data: *const u8,
+            length: usize,
+            mime: *const u8,
+            mime_length: usize,
+            ms: f64,
+            max_size: u32,
+        );
+        pub(super) fn web_media_fetch(id: u32, url: *const u8, length: usize);
+        pub(super) fn web_media_job_take(id: u32) -> i32;
     }
+}
+
+// ---- The media player's elements -------------------------------------------------------------------------------------
+
+/// A `<video>` (an `<audio>` if `audio_only`) of the page's, never in it, for a session: its handle in the glue's
+/// table (what the WebGPU device copies its frames from, and its `media` records name); 0 if none could be made.
+pub fn media_new(audio_only: bool) -> u32 {
+    // SAFETY: a number.
+    unsafe { imports::web_media_new(audio_only as u32) }
+}
+
+/// The element plays `uri` (fetched first with `headers`, `name\tvalue` lines, when there are any).
+pub fn media_source(media: u32, uri: &str, headers: &str) {
+    // SAFETY: the import reads each string's bytes at its pointer.
+    unsafe { imports::web_media_source(media, uri.as_ptr(), uri.len(), headers.as_ptr(), headers.len()) }
+}
+
+/// The element plays these bytes (a blob of `mime`: a file the app holds).
+pub fn media_bytes(media: u32, data: &[u8], mime: &str) {
+    // SAFETY: the import copies the slice's range and reads the string's bytes.
+    unsafe { imports::web_media_bytes(media, data.as_ptr(), data.len(), mime.as_ptr(), mime.len()) }
+}
+
+pub fn media_play(media: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_media_play(media) }
+}
+
+pub fn media_pause(media: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_media_pause(media) }
+}
+
+/// Seeks to `ms` (`fast`: to the key frame nearest, where the browser has `fastSeek`).
+pub fn media_seek(media: u32, ms: f64, fast: bool) {
+    // SAFETY: numbers.
+    unsafe { imports::web_media_seek(media, ms, fast as u32) }
+}
+
+/// One of the element's settings: 0 the volume, 1 the rate, 2 the loop (0 or 1), 3 the pitch kept (0 or 1).
+pub fn media_set(media: u32, what: u32, value: f64) {
+    // SAFETY: numbers.
+    unsafe { imports::web_media_set(media, what, value) }
+}
+
+/// Plays the track `id` (`t:<i>`, `a:<i>`, `v:<i>` of the element's lists).
+pub fn media_select(media: u32, id: &str) {
+    // SAFETY: the import reads the string's bytes at its pointer.
+    unsafe { imports::web_media_select(media, id.as_ptr(), id.len()) }
+}
+
+/// Back to the element's own choice of a kind's tracks (0 video, 1 audio, 2 text: none shown).
+pub fn media_clear(media: u32, kind: u32) {
+    // SAFETY: numbers.
+    unsafe { imports::web_media_clear(media, kind) }
+}
+
+/// The position, in milliseconds.
+pub fn media_time(media: u32) -> f64 {
+    // SAFETY: a number.
+    unsafe { imports::web_media_time(media) }
+}
+
+/// The media time of the frame shown last (requestVideoFrameCallback's) since the last seek, in milliseconds;
+/// negative when the browser hasn't told one.
+pub fn media_displayed(media: u32) -> f64 {
+    // SAFETY: a number.
+    unsafe { imports::web_media_displayed(media) }
+}
+
+/// Whether the element may show another frame since it was last asked (played on, sought, loaded, resized): its
+/// picture's size then (width × height, each under 65536); none otherwise, or while it has no frame.
+pub fn media_frame(media: u32) -> Option<(i32, i32)> {
+    // SAFETY: a number.
+    let packed = unsafe { imports::web_media_frame(media) };
+    (packed != 0).then_some(((packed >> 16) as i32, (packed & 0xffff) as i32))
+}
+
+/// Something the element knows, as text: 0 its frames shown and dropped and what is buffered ahead (`total dropped
+/// ms`), 1 the range it can seek in (`start end`, ms; empty: none).
+pub fn media_info(media: u32, what: u32) -> String {
+    // SAFETY: the import holds the text as the result and returns its length.
+    take_string(unsafe { imports::web_media_info(media, what) }).unwrap_or_default()
+}
+
+/// Whether the browser seeks to key frames (HTMLMediaElement.fastSeek: Firefox's, Safari's).
+pub fn media_fast_seek(media: u32) -> bool {
+    // SAFETY: a number.
+    unsafe { imports::web_media_fast_seek(media) != 0 }
+}
+
+/// The element gone: stopped, its source detached (the browser drops the connection and the decoder), its blob URLs
+/// revoked, its handle let go of.
+pub fn media_drop(media: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_media_drop(media) }
+}
+
+/// The frame of `uri` at `ms` decoded in an element of its own, drawn into a canvas fitted to `max_size`; a
+/// `media` record `done` with `id` once it is (taken with [`media_job_take`]).
+pub fn media_thumbnail(id: u32, uri: &str, ms: f64, max_size: u32, headers: &str) {
+    // SAFETY: the import reads each string's bytes at its pointer; numbers.
+    unsafe { imports::web_media_thumbnail(id, uri.as_ptr(), uri.len(), ms, max_size, headers.as_ptr(), headers.len()) }
+}
+
+/// The same of these bytes (a blob of `mime`: a file the app holds).
+pub fn media_thumbnail_bytes(id: u32, data: &[u8], mime: &str, ms: f64, max_size: u32) {
+    // SAFETY: the import copies the slice's range and reads the string's bytes; numbers.
+    unsafe {
+        imports::web_media_thumbnail_bytes(id, data.as_ptr(), data.len(), mime.as_ptr(), mime.len(), ms, max_size)
+    }
+}
+
+/// `url` fetched by the page (a subtitle file): its body, a `media` record `done` with `id` once it is there (taken
+/// with [`media_job_take`]).
+pub fn media_fetch(id: u32, url: &str) {
+    // SAFETY: the import reads the string's bytes at its pointer.
+    unsafe { imports::web_media_fetch(id, url.as_ptr(), url.len()) }
+}
+
+/// What the work `id` brought (a thumbnail's: its width and height, 4 bytes each, little-endian, then RGBA; a
+/// fetch's body), none if it failed.
+pub fn media_job_take(id: u32) -> Option<Vec<u8>> {
+    // SAFETY: the import holds the bytes as the result and returns their length.
+    take_result(unsafe { imports::web_media_job_take(id) })
 }
 
 // ---- WebViews' iframes ----------------------------------------------------------------------------------------------

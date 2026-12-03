@@ -5,6 +5,7 @@
 //! ```text
 //! cargo run -p showcase
 //! KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 10; shot shot.png; quit" cargo run -p showcase
+//! KOMPOZ_MEDIA_CHECK=1 cargo run -p showcase   # the media engine's check (media_check.rs)
 //! ```
 
 use kompoz::platform::app::single_window_content;
@@ -46,8 +47,17 @@ fn main() -> ExitCode {
         Rc::new(|_: &KeyEvent| false),
         Rc::new(|window: &SingleWindowApplicationScope| {
             let frame = (**window).clone();
+            // (KOMPOZ_MEDIA_CHECK=1: the media engine's check on the bundled clips, logged, in the window; see
+            // media_check.rs. Asked here, where the environment is the app's: the web's is the page's query, read as
+            // the platform starts.)
             kompoz::kompozable_block!({
-                ShowcaseWindow(frame.clone());
+                let check = showcase::media_check::asked();
+                if check {
+                    showcase::media_check::MediaCheck();
+                }
+                if !check {
+                    ShowcaseWindow(frame.clone());
+                }
             });
         }),
     ))

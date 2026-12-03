@@ -1,0 +1,1761 @@
+//! The media player's engine on Windows (kompoz-media-engine's `PlaybackEngine`): Media Foundation's media engine
+//! (`IMFMediaEngine`) in frame-server mode, one per session — Nucleus's Windows engine (`mediaplayer_windows.cpp`)
+//! in Rust, through the `windows` crate's bindings.
+//!
+//! Each session has a render thread of its own. It polls the engine every 4 ms while something may change (50 ms
+//! once a paused player has been idle a second; a command wakes it at once): the position (cached, so a getter never
+//! waits on the engine), a seek that never said it landed, the seek queued behind the one in flight (the engine drops
+//! one issued mid-seek), a paused seek whose frame never came (issued again through a detour: an adaptive source
+//! sometimes never hands a paused engine its frame), a live stream's seekable window, the subtitle cues showing, and
+//! the frames: when the engine has a new one (`OnVideoStreamTick`), `TransferVideoFrame` writes it into an RGBA
+//! Direct3D 11 texture of the session's (the engine decodes on the GPU through a DXGI device manager: hardware, else
+//! WARP), which is copied into a staging texture and read back once into the session's [`VideoOutput`], turned as the
+//! stream's rotation says — KompozR's frames are pixels in memory on every desktop (as GStreamer's on Linux), not
+//! the shared texture Nucleus hands to its texture view.
+//!
+//! The engine's own events (`IMFMediaEngineNotify`, on Media Foundation's worker threads) only read and report:
+//! every engine command runs under the session's lock, from the UI thread or the render thread, never inside a
+//! notification. Every report goes through the listener while the session's report lock is held and the session
+//! isn't released; `release` sets that under the lock, stops the render thread and shuts the engine down, so nothing
+//! is reported once it returns.
+//!
+//! Pitfalls of the engine handled here (C++ Kompoz's notes and Nucleus's): `Play()` puts the rate back to the
+//! default one, so both the default and the current rate are set; the engine loops by seeking back to 0, a seek none
+//! of ours asked for (reported as a loop); some sources never answer a seek with SEEKED (a seek the engine is no
+//! longer working on is over); a seek to the closest key frame is the engine's approximate seek mode.
+//!
+//! Tracks: the picture (one video track: the engine adapts an adaptive stream's variants by itself), the audio
+//! streams ("a:<stream>"), and the media's own subtitle streams as Media Foundation's source exposes them ("t:<n>":
+//! SubRip, SSA, WebVTT, TTML and timed text), read by a source reader of the session's own once a text track is
+//! chosen and reported as the position reaches them (the engine's IMFTimedText proved unreliable to Nucleus).
+//! HTTP headers go through a loopback proxy ([`super::media_proxy`]): Media Foundation's network source sends none
+//! of an app's. Thumbnails come from a source reader of their own.
+//!
+//! What this engine leaves out: audio effects (loudness, equalizer, the output level: stage 17's V5), the pitch kept
+//! or not at another speed (the engine decides), skipping silence, gapless playlists (the engine plays one source:
+//! the player swaps in the next one's session at the end) and timed metadata (the engine reports none).
+//!
+//! The only `unsafe` code of the engine is here, each block saying why it holds.
+
+#![allow(unsafe_code)]
+
+use super::media_proxy;
+use ::windows::Win32::Foundation::{
+    ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_NAME, ERROR_PATH_NOT_FOUND, HMODULE, RECT,
+};
+use ::windows::Win32::Graphics::Direct3D::{
+    D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL, D3D_FEATURE_LEVEL_10_0, D3D_FEATURE_LEVEL_10_1,
+    D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1,
+};
+use ::windows::Win32::Graphics::Direct3D11::{
+    D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+    D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION,
+    D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device,
+    ID3D11DeviceContext, ID3D11Multithread, ID3D11Texture2D,
+};
+use ::windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_SAMPLE_DESC};
+use ::windows::Win32::Media::MediaFoundation::*;
+use ::windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PropVariantClear};
+use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoIncrementMTAUsage};
+use ::windows::Win32::System::Variant::{VT_CLSID, VT_I8, VT_LPWSTR, VT_UI4, VT_UI8};
+use ::windows_core::{BSTR, GUID, HRESULT, Interface, implement};
+use kompoz_media_engine::engine::{
+    EngineConfig, FailedSession, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind,
+    SessionListener, UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
+};
+use kompoz_media_engine::{MediaTrack, PlaybackStats, SeekMode, TrackType};
+use std::collections::BTreeMap;
+use std::ops::RangeInclusive;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, Weak};
+use std::time::{Duration, Instant};
+
+// ---- Timing (Nucleus's) ----
+
+/// A seek the engine stopped working on this long ago is over, SEEKED or not.
+const SEEK_SETTLE: Duration = Duration::from_millis(250);
+/// A paused seek that landed without its frame is issued again after this long, at most this often.
+const SEEK_FRAME_RETRY: Duration = Duration::from_millis(300);
+const SEEK_FRAME_RETRIES: u32 = 3;
+/// The frame containing a target starts at most one frame before it (4 fps and up).
+const SEEK_FRAME_TOLERANCE_MS: i64 = 250;
+const SEEK_DETOUR_MS: i64 = 1_000;
+const TICK: Duration = Duration::from_millis(4);
+const IDLE_TICK: Duration = Duration::from_millis(50);
+const ACTIVE: Duration = Duration::from_secs(1);
+
+fn media_log(what: impl FnOnce() -> String) {
+    static ON: OnceLock<bool> = OnceLock::new();
+    if *ON.get_or_init(|| std::env::var_os("KOMPOZ_MEDIA_TRACE").is_some_and(|v| v == "1")) {
+        crate::system::log(&format!("kompoz: media: {}", what()));
+    }
+}
+
+// ---- Media Foundation, started once ----
+
+/// Media Foundation started (and every thread without COM of its own in the process's multithreaded apartment: the
+/// engine's callbacks, the render and reader threads, a test's main thread), or why not.
+fn media_foundation() -> Result<(), &'static str> {
+    static STARTED: OnceLock<Result<(), String>> = OnceLock::new();
+    let started = STARTED.get_or_init(|| {
+        // SAFETY: plain calls; the MTA's usage cookie is kept for the process's life (never decremented).
+        unsafe {
+            CoIncrementMTAUsage().map_err(|e| format!("no COM ({e})"))?;
+            MFStartup(MF_VERSION, MFSTARTUP_FULL).map_err(|e| format!("Media Foundation didn't start ({e})"))
+        }
+    });
+    match started {
+        Ok(()) => Ok(()),
+        Err(why) => {
+            static TOLD: AtomicBool = AtomicBool::new(false);
+            if !TOLD.swap(true, Ordering::Relaxed) {
+                crate::system::log(&format!("kompoz: media: {why}: players can't play"));
+            }
+            Err(why)
+        }
+    }
+}
+
+/// Whether Media Foundation's media engine can be made here (Windows N without its Media Feature Pack, a server
+/// without Media Foundation installed: no).
+pub fn media_foundation_available() -> bool {
+    media_foundation().is_ok()
+        // SAFETY: a plain creation, released at once.
+        && unsafe {
+            CoCreateInstance::<_, IMFMediaEngineClassFactory>(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)
+        }
+        .is_ok()
+}
+
+// ---- The Direct3D 11 device every session shares ----
+
+struct Device {
+    device: ID3D11Device,
+    context: ID3D11DeviceContext,
+    manager: IMFDXGIDeviceManager,
+}
+
+// SAFETY: the device is made multithread-protected (its immediate context locks around each call) and the DXGI device
+// manager is free-threaded: both are used from the engine's threads and each session's render thread.
+unsafe impl Send for Device {}
+// SAFETY: as above.
+unsafe impl Sync for Device {}
+
+fn acquire_device() -> Result<Arc<Device>, String> {
+    static DEVICE: Mutex<Weak<Device>> = Mutex::new(Weak::new());
+    let mut held = DEVICE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(d) = held.upgrade() {
+        // A removed device (a driver reset) is replaced for the sessions opened from now on.
+        // SAFETY: a plain getter of a live device.
+        if unsafe { d.device.GetDeviceRemovedReason() }.is_ok() {
+            return Ok(d);
+        }
+    }
+    let levels: [D3D_FEATURE_LEVEL; 4] =
+        [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0];
+    let mut last = String::new();
+    // No hardware device (a remote session, the basic display driver): WARP decodes on the CPU.
+    for driver in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
+        let (mut device, mut context) = (None, None);
+        // SAFETY: out pointers written by the call.
+        let made = unsafe {
+            D3D11CreateDevice(
+                None,
+                driver,
+                HMODULE::default(),
+                D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                Some(&levels),
+                D3D11_SDK_VERSION,
+                Some(&mut device),
+                None,
+                Some(&mut context),
+            )
+        };
+        let (Some(device), Some(context)) = (device, context) else {
+            last = made.err().map(|e| e.to_string()).unwrap_or_default();
+            continue;
+        };
+        // The engine's worker threads and the render threads share it.
+        if let Ok(mt) = device.cast::<ID3D11Multithread>() {
+            // SAFETY: a plain setter.
+            let _ = unsafe { mt.SetMultithreadProtected(true) };
+        }
+        let mut token = 0u32;
+        let mut manager = None;
+        // SAFETY: out pointers written by the call; the device handed to the manager (which references it).
+        let manager = unsafe {
+            MFCreateDXGIDeviceManager(&mut token, &mut manager)
+                .and_then(|()| manager.ok_or_else(|| ::windows_core::Error::from(HRESULT(-1))))
+                .and_then(|m| m.ResetDevice(&device, token).map(|()| m))
+        };
+        match manager {
+            Ok(manager) => {
+                let d = Arc::new(Device { device, context, manager });
+                *held = Arc::downgrade(&d);
+                return Ok(d);
+            }
+            Err(e) => last = e.to_string(),
+        }
+    }
+    Err(format!("no Direct3D 11 device ({last})"))
+}
+
+// ---- PROPVARIANTs ----
+
+/// A PROPVARIANT's value read by `read`, the variant cleared after.
+fn with_variant<T>(v: ::windows_core::Result<PROPVARIANT>, read: impl FnOnce(&PROPVARIANT) -> Option<T>) -> Option<T> {
+    let mut v = v.ok()?;
+    let out = read(&v);
+    // SAFETY: a variant the call gave us, cleared once.
+    let _ = unsafe { PropVariantClear(&mut v) };
+    out
+}
+
+fn variant_u64(v: &PROPVARIANT) -> Option<u64> {
+    // SAFETY: the union read as its type says.
+    unsafe {
+        let a = &v.Anonymous.Anonymous;
+        match a.vt {
+            VT_UI8 => Some(a.Anonymous.uhVal),
+            VT_UI4 => Some(a.Anonymous.ulVal as u64),
+            VT_I8 => Some(a.Anonymous.hVal as u64),
+            _ => None,
+        }
+    }
+}
+
+fn variant_string(v: &PROPVARIANT) -> Option<String> {
+    // SAFETY: the union read as its type says; the string is the variant's, alive until it is cleared.
+    unsafe {
+        let a = &v.Anonymous.Anonymous;
+        (a.vt == VT_LPWSTR && !a.Anonymous.pwszVal.is_null()).then(|| a.Anonymous.pwszVal.to_string().ok())?
+    }
+    .filter(|s| !s.is_empty())
+}
+
+fn variant_guid(v: &PROPVARIANT) -> Option<GUID> {
+    // SAFETY: the union read as its type says; the GUID is the variant's.
+    unsafe {
+        let a = &v.Anonymous.Anonymous;
+        (a.vt == VT_CLSID && !a.Anonymous.puuid.is_null()).then(|| *a.Anonymous.puuid)
+    }
+}
+
+fn i8_variant(value: i64) -> PROPVARIANT {
+    let mut v = PROPVARIANT::default();
+    // SAFETY: a zeroed variant made a VT_I8 one (nothing to free).
+    unsafe {
+        (*v.Anonymous.Anonymous).vt = VT_I8;
+        (*v.Anonymous.Anonymous).Anonymous.hVal = value;
+    }
+    v
+}
+
+fn stream_u64(ex: &IMFMediaEngineEx, stream: u32, key: &GUID) -> Option<u64> {
+    // SAFETY: a getter of a live engine.
+    with_variant(unsafe { ex.GetStreamAttribute(stream, key) }, variant_u64)
+}
+
+fn stream_string(ex: &IMFMediaEngineEx, stream: u32, key: &GUID) -> Option<String> {
+    // SAFETY: as above.
+    with_variant(unsafe { ex.GetStreamAttribute(stream, key) }, variant_string)
+}
+
+fn is_major(ex: &IMFMediaEngineEx, stream: u32, major: &GUID) -> bool {
+    // SAFETY: as above.
+    with_variant(unsafe { ex.GetStreamAttribute(stream, &MF_MT_MAJOR_TYPE) }, variant_guid).as_ref() == Some(major)
+}
+
+fn stream_count(ex: &IMFMediaEngineEx) -> u32 {
+    // SAFETY: as above.
+    unsafe { ex.GetNumberOfStreams() }.unwrap_or(0)
+}
+
+// ---- Errors ----
+
+const fn win32(code: u32) -> i32 {
+    // HRESULT_FROM_WIN32.
+    ((code & 0xFFFF) | 0x8007_0000) as i32
+}
+
+/// Media Foundation's error code and extended HRESULT as one of the contract's kinds (Nucleus's `classify`).
+fn classify(code: i32, hr: i32) -> SessionErrorKind {
+    let source = [
+        win32(ERROR_FILE_NOT_FOUND.0),
+        win32(ERROR_PATH_NOT_FOUND.0),
+        win32(ERROR_ACCESS_DENIED.0),
+        win32(ERROR_INVALID_NAME.0),
+        MF_E_UNSUPPORTED_SCHEME.0,
+        MF_E_UNSUPPORTED_BYTESTREAM_TYPE.0,
+        MF_E_INVALID_FILE_FORMAT.0,
+    ];
+    if source.contains(&hr) {
+        return SessionErrorKind::Source;
+    }
+    let codec = [
+        MF_E_TOPO_CODEC_NOT_FOUND.0,
+        MF_E_UNSUPPORTED_FORMAT.0,
+        MF_E_INVALIDMEDIATYPE.0,
+        MF_E_TRANSFORM_NOT_POSSIBLE_FOR_CURRENT_MEDIATYPE_COMBINATION.0,
+    ];
+    if codec.contains(&hr) {
+        return SessionErrorKind::Codec;
+    }
+    let hu = hr as u32;
+    // NS_E_SERVER_NOT_FOUND: what the network source reports, after its retries, for a host that refuses or doesn't
+    // answer.
+    if hu == 0xC00D_0035 {
+        return SessionErrorKind::Network;
+    }
+    // HTTP_E_STATUS_* (0x8019xxxx): the server answered, the resource is the problem.
+    if hu & 0xFFFF_0000 == 0x8019_0000 {
+        return SessionErrorKind::Source;
+    }
+    // WinINet / WinHTTP transport errors: the connection is.
+    if hu & 0xFFFF_F000 == 0x8007_2000 || hr == MF_E_NET_TIMEOUT.0 || hr == MF_E_NETWORK_RESOURCE_FAILURE.0 {
+        return SessionErrorKind::Network;
+    }
+    match code {
+        c if c == MF_MEDIA_ENGINE_ERR_NETWORK.0 => SessionErrorKind::Network,
+        c if c == MF_MEDIA_ENGINE_ERR_DECODE.0 => SessionErrorKind::Codec,
+        c if c == MF_MEDIA_ENGINE_ERR_SRC_NOT_SUPPORTED.0 => SessionErrorKind::Source,
+        _ => SessionErrorKind::Unknown,
+    }
+}
+
+// ---- Sources ----
+
+/// What `uri` is opened as: the engine's URL (a path made a `file:` URL), whether it is a local file, whether that
+/// file is missing.
+fn engine_url(uri: &str) -> (String, bool, bool) {
+    let lower = uri.to_ascii_lowercase();
+    if lower.starts_with("file:") {
+        let path = percent_decode(uri.trim_start_matches("file:").trim_start_matches('/'));
+        let missing = !std::path::Path::new(&path).is_file() && !std::path::Path::new(&format!("/{path}")).is_file();
+        return (uri.to_string(), true, missing);
+    }
+    if uri.contains("://") {
+        return (uri.to_string(), false, false);
+    }
+    let path = std::path::absolute(uri).unwrap_or_else(|_| uri.into());
+    let missing = !path.is_file();
+    let text = path.display().to_string().replace('\\', "/");
+    let mut url = String::from("file:///");
+    for b in text.trim_start_matches('/').bytes() {
+        if b.is_ascii_alphanumeric() || b"/:-._~".contains(&b) {
+            url.push(b as char);
+        } else {
+            url.push_str(&format!("%{b:02X}"));
+        }
+    }
+    (url, true, missing)
+}
+
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(v) = u8::from_str_radix(std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or(""), 16)
+        {
+            out.push(v);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The MIME type of a source by its extension (when the source says none).
+fn mime_for(uri: &str) -> Option<&'static str> {
+    let path = uri.split(['?', '#']).next().unwrap_or(uri).to_ascii_lowercase();
+    let ext = path.rsplit_once('.').map(|(_, e)| e)?;
+    Some(match ext {
+        "mp4" | "m4v" => "video/mp4",
+        "mkv" => "video/x-matroska",
+        "webm" => "video/webm",
+        "mov" => "video/quicktime",
+        "avi" => "video/x-msvideo",
+        "wmv" => "video/x-ms-wmv",
+        "ts" => "video/mp2t",
+        "m4a" => "audio/mp4",
+        "mp3" => "audio/mpeg",
+        "aac" => "audio/aac",
+        "wav" => "audio/wav",
+        "flac" => "audio/flac",
+        "wma" => "audio/x-ms-wma",
+        "m3u8" => "application/vnd.apple.mpegurl",
+        "mpd" => "application/dash+xml",
+        _ => return None,
+    })
+}
+
+/// The headers as the proxy takes them.
+fn header_list(headers: &BTreeMap<String, String>) -> Vec<(String, String)> {
+    headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+}
+
+// ---- Pictures ----
+
+/// `rgba` (`w` × `h`) turned clockwise by `degrees` (0, 90, 180, 270): the turned picture and its size.
+fn turned(rgba: Vec<u8>, w: usize, h: usize, degrees: u32) -> (usize, usize, Vec<u8>) {
+    if degrees.is_multiple_of(360) || w == 0 || h == 0 {
+        return (w, h, rgba);
+    }
+    let (ow, oh) = if degrees % 180 == 90 { (h, w) } else { (w, h) };
+    let mut out = vec![0u8; rgba.len()];
+    for y in 0..h {
+        for x in 0..w {
+            let (tx, ty) = match degrees % 360 {
+                90 => (h - 1 - y, x),
+                180 => (w - 1 - x, h - 1 - y),
+                _ => (y, w - 1 - x),
+            };
+            let (s, d) = ((y * w + x) * 4, (ty * ow + tx) * 4);
+            out[d..d + 4].copy_from_slice(&rgba[s..s + 4]);
+        }
+    }
+    (ow, oh, out)
+}
+
+// ---- Subtitles ----
+
+#[derive(Clone, Debug, PartialEq)]
+struct TextTrack {
+    /// The source reader's stream index.
+    stream: u32,
+    language: Option<String>,
+    label: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Cue {
+    track: usize,
+    start_ms: i64,
+    end_ms: i64,
+    text: String,
+}
+
+#[derive(Default)]
+struct Text {
+    tracks: Vec<TextTrack>,
+    cues: Vec<Cue>,
+    /// The track chosen (an index of `tracks`), -1 for none.
+    choice: i32,
+    /// Its cues are being read (asked once a track was chosen).
+    read_asked: bool,
+    reported: Vec<String>,
+}
+
+/// A subtitle sample's text: SSA's dialogue line reduced to its text, 3GPP timed text's length prefix removed,
+/// markup (SubRip's and WebVTT's tags, TTML's elements, SSA's override blocks) dropped.
+fn cue_text(subtype: GUID, bytes: &[u8]) -> String {
+    let mut bytes = bytes;
+    // 3GPP timed text: a 16-bit big-endian length, then the text (then style boxes).
+    if subtype != MFSubtitleFormat_SRT && subtype != MFSubtitleFormat_SSA && bytes.len() >= 2 {
+        let n = u16::from_be_bytes([bytes[0], bytes[1]]) as usize;
+        if n + 2 <= bytes.len() && (n + 2 == bytes.len() || std::str::from_utf8(&bytes[2..2 + n]).is_ok()) {
+            bytes = &bytes[2..2 + n];
+        }
+    }
+    let mut text = String::from_utf8_lossy(bytes).trim_end_matches('\0').to_string();
+    if subtype == MFSubtitleFormat_SSA {
+        // Matroska's SSA: ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect, Text.
+        if let Some(t) = text.splitn(9, ',').nth(8) {
+            text = t.to_string();
+        }
+        text = text.replace("\\N", "\n").replace("\\n", "\n");
+    }
+    let mut plain = String::new();
+    let mut skip: Option<char> = None;
+    for c in text.chars() {
+        match (skip, c) {
+            (None, '<') => skip = Some('>'),
+            (None, '{') if subtype == MFSubtitleFormat_SSA => skip = Some('}'),
+            (Some(end), c) if c == end => skip = None,
+            (Some(_), _) => {}
+            (None, c) => plain.push(c),
+        }
+    }
+    plain
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .trim()
+        .to_string()
+}
+
+// ---- Sessions ----
+
+/// What engine commands and the render thread share under the session's lock.
+struct Inner {
+    engine: Option<IMFMediaEngine>,
+    engine_ex: Option<IMFMediaEngineEx>,
+    device: Option<Arc<Device>>,
+    /// The texture frames are transferred into and its staging copy, at their size.
+    target: Option<(ID3D11Texture2D, ID3D11Texture2D, u32, u32)>,
+    seek_issued_at: Instant,
+    /// A paused exact seek's target, until a frame follows it.
+    frame_wanted_ms: i64,
+    frame_wanted_since: Option<Instant>,
+    frame_retries: u32,
+    closest_sync: bool,
+}
+
+/// One session's engine and what its threads share.
+struct Shared {
+    listener: SessionListener,
+    /// Held while reporting; true once released (nothing is reported then).
+    released: Mutex<bool>,
+    inner: Mutex<Inner>,
+    /// The engine itself, for the notifications' reads (released may drop the session's while one runs).
+    engine_ref: Mutex<Option<IMFMediaEngine>>,
+    output: Option<VideoOutput>,
+    uri: String,
+    /// The URL the engine and the readers open (through the header proxy when there are headers).
+    url: String,
+    is_file: bool,
+    audio_only: bool,
+    running: AtomicBool,
+    ready: AtomicBool,
+    errored: AtomicBool,
+    playing: AtomicBool,
+    looping: AtomicBool,
+    seek_pending: AtomicBool,
+    /// The latest seek asked while one was in flight, -1 for none.
+    queued_seek_ms: AtomicI64,
+    position_ms: AtomicI64,
+    /// Start of the frame last transferred, rounded up; -1 before the first.
+    presented_ms: AtomicI64,
+    frames_shown: AtomicI64,
+    seekable_start: AtomicI64,
+    seekable_end: AtomicI64,
+    duration_ms: AtomicI64,
+    /// Clockwise degrees each frame is turned by here (0 when the engine turns them itself).
+    turn: AtomicU32,
+    /// The audio stream selected when it opened (`u32::MAX`: none yet).
+    default_audio: AtomicU32,
+    reported_size: Mutex<(i32, i32)>,
+    text: Mutex<Text>,
+    /// One track report at a time: the last delivered is the last read.
+    report_tracks_lock: Mutex<()>,
+    /// Wakes the render thread (a command), and the reader (a text track chosen, the session released).
+    wake: (Mutex<Instant>, Condvar),
+    reader_wake: Condvar,
+}
+
+// SAFETY: Media Foundation's media engine and its extensions are free-threaded (every method callable from any
+// thread, as its documentation says), as are the device and the textures (see `Device`); what changes in `Shared`
+// itself is behind its mutexes and atomics.
+unsafe impl Send for Shared {}
+// SAFETY: as above.
+unsafe impl Sync for Shared {}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn seconds_to_ms(t: f64) -> Option<i64> {
+    t.is_finite().then(|| (t * 1000.0).round() as i64)
+}
+
+impl Shared {
+    /// Reports through the listener unless released (the report lock held meanwhile).
+    fn report(&self, what: impl FnOnce(&SessionListener)) {
+        let released = lock(&self.released);
+        if !*released {
+            what(&self.listener);
+        }
+    }
+
+    fn is_released(&self) -> bool {
+        *lock(&self.released)
+    }
+
+    fn fail(&self, kind: SessionErrorKind, message: String) {
+        if self.errored.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        media_log(|| format!("error {kind:?}: {message} ({})", self.uri));
+        self.report(|l| l.on_error(kind, message));
+    }
+
+    /// Wakes the render thread at once, and keeps it polling fast for a while.
+    fn wake(&self) {
+        *lock(&self.wake.0) = Instant::now() + ACTIVE;
+        self.wake.1.notify_all();
+    }
+
+    fn engine_ref(&self) -> Option<IMFMediaEngine> {
+        lock(&self.engine_ref).clone()
+    }
+
+    /// Under the lock. An exact seek lands on the frame containing the target; a closest-sync one on a key frame.
+    fn issue_seek(&self, inner: &mut Inner, ms: i64) {
+        self.seek_pending.store(true, Ordering::Release);
+        inner.seek_issued_at = Instant::now();
+        if !self.playing.load(Ordering::Acquire) && !self.audio_only && !inner.closest_sync {
+            if inner.frame_wanted_ms != ms {
+                inner.frame_retries = 0;
+            }
+            inner.frame_wanted_ms = ms;
+            inner.frame_wanted_since = None;
+        }
+        let mode =
+            if inner.closest_sync { MF_MEDIA_ENGINE_SEEK_MODE_APPROXIMATE } else { MF_MEDIA_ENGINE_SEEK_MODE_NORMAL };
+        let t = ms.max(0) as f64 / 1000.0;
+        // SAFETY: the session's engine, under its lock.
+        unsafe {
+            if let Some(ex) = &inner.engine_ex {
+                let _ = ex.SetCurrentTimeEx(t, mode);
+            } else if let Some(e) = &inner.engine {
+                let _ = e.SetCurrentTime(t);
+            }
+        }
+        self.position_ms.store(ms, Ordering::Release);
+    }
+
+    // ---- Ready ----
+
+    fn report_ready(&self, engine: &IMFMediaEngine) {
+        if self.ready.load(Ordering::Acquire) || self.is_released() {
+            return;
+        }
+        let ex = engine.cast::<IMFMediaEngineEx>().ok();
+        // SAFETY: getters of a live engine (the notification's own reference).
+        let (duration, has_video, has_audio) = unsafe {
+            (engine.GetDuration(), !self.audio_only && engine.HasVideo().as_bool(), engine.HasAudio().as_bool())
+        };
+        let duration_ms = if duration.is_finite() && duration > 0.0 { (duration * 1000.0) as i64 } else { 0 };
+        let (mut w, mut h) = (0u32, 0u32);
+        if has_video {
+            // SAFETY: as above, the sizes written.
+            let _ = unsafe { engine.GetNativeVideoSize(Some(&mut w), Some(&mut h)) };
+        }
+        let mut mime = None;
+        let mut bitrate = 0i64;
+        let mut fps = 0f32;
+        let (mut channels, mut rate) = (0i32, 0i32);
+        let mut turn = 0u32;
+        let mut default_audio = None;
+        // (the engine's stream attributes, else — where it doesn't give them — a local file's own types as a source
+        // reader reads them)
+        let read_once = std::cell::OnceCell::new();
+        let read = || read_once.get_or_init(|| if self.is_file { source_facts(&self.url) } else { None }).clone();
+        let mut stored = None;
+        if let Some(ex) = &ex {
+            // SAFETY: as above.
+            mime = with_variant(unsafe { ex.GetPresentationAttribute(&MF_PD_MIME_TYPE) }, variant_string);
+            for key in [&MF_PD_AUDIO_ENCODING_BITRATE, &MF_PD_VIDEO_ENCODING_BITRATE] {
+                // SAFETY: as above.
+                bitrate += with_variant(unsafe { ex.GetPresentationAttribute(key) }, variant_u64).unwrap_or(0) as i64;
+            }
+            for i in 0..stream_count(ex) {
+                if is_major(ex, i, &MFMediaType_Video) {
+                    if let Some(r) = stream_u64(ex, i, &MF_MT_FRAME_RATE) {
+                        fps = ratio(r);
+                    }
+                    if let Some(r) = stream_u64(ex, i, &MF_MT_VIDEO_ROTATION) {
+                        turn = r as u32 % 360;
+                    }
+                    stored = stream_u64(ex, i, &MF_MT_FRAME_SIZE).map(|s| ((s >> 32) as u32, s as u32));
+                } else if is_major(ex, i, &MFMediaType_Audio) {
+                    // SAFETY: as above.
+                    let selected = unsafe { ex.GetStreamSelection(i) }.is_ok_and(|b| b.as_bool());
+                    if selected && default_audio.is_none() {
+                        default_audio = Some(i);
+                        channels = stream_u64(ex, i, &MF_MT_AUDIO_NUM_CHANNELS).unwrap_or(0) as i32;
+                        rate = stream_u64(ex, i, &MF_MT_AUDIO_SAMPLES_PER_SECOND).unwrap_or(0) as i32;
+                    }
+                }
+            }
+        }
+        if has_video
+            && (stored.is_none() || fps == 0.0)
+            && let Some(f) = read()
+        {
+            stored = stored.or(f.stored);
+            if turn == 0 {
+                turn = f.rotation % 360;
+            }
+            if fps == 0.0 {
+                fps = f.fps;
+            }
+        }
+        if has_audio
+            && channels == 0
+            && let Some(f) = read()
+        {
+            (channels, rate) = (f.channels, f.sample_rate);
+        }
+        // The engine may turn the frames itself: its native size is then the turned one.
+        if turn % 180 == 90 && stored.is_some_and(|(sw, sh)| sw != sh && (w, h) == (sh, sw)) {
+            turn = 0;
+        }
+        self.default_audio.store(default_audio.unwrap_or(u32::MAX), Ordering::Release);
+        self.turn.store(turn, Ordering::Release);
+        let (dw, dh) = if turn % 180 == 90 { (h as i32, w as i32) } else { (w as i32, h as i32) };
+        *lock(&self.reported_size) = (dw, dh);
+        self.duration_ms.store(duration_ms, Ordering::Release);
+        let info = MediaInfo {
+            duration_ms,
+            width: dw,
+            height: dh,
+            has_video,
+            has_audio,
+            title: None,
+            mime_type: mime.or_else(|| mime_for(&self.uri).map(str::to_string)),
+            bitrate: (bitrate > 0).then_some(bitrate),
+            frame_rate: (fps > 0.0).then_some(fps),
+            audio_channels: (channels > 0).then_some(channels),
+            audio_sample_rate: (rate > 0).then_some(rate),
+        };
+        media_log(|| format!("ready {}: {info:?} turn {turn}", self.uri));
+        {
+            let released = lock(&self.released);
+            if *released || self.ready.swap(true, Ordering::AcqRel) {
+                return;
+            }
+            self.listener.on_ready(info);
+        }
+        self.report_tracks();
+        self.wake();
+    }
+
+    /// The tracks (the picture's, the audio streams, the subtitles), reported.
+    fn report_tracks(&self) {
+        if !self.ready.load(Ordering::Acquire) || self.is_released() {
+            return;
+        }
+        let _order = lock(&self.report_tracks_lock);
+        let mut tracks = Vec::new();
+        {
+            // (the engine's own reference, not under the session's lock: this runs inside notifications too, while
+            // the render thread may hold the lock waiting on the engine)
+            let Some(engine) = self.engine_ref() else { return };
+            let engine_ex = engine.cast::<IMFMediaEngineEx>().ok();
+            // SAFETY: a getter of the session's engine (free-threaded).
+            if !self.audio_only && unsafe { engine.HasVideo() }.as_bool() {
+                let (w, h) = *lock(&self.reported_size);
+                let mut v = MediaTrack::new("v:0", TrackType::VIDEO);
+                v.width = w;
+                v.height = h;
+                v.selected = true;
+                tracks.push(v);
+            }
+            if let Some(ex) = &engine_ex {
+                for i in 0..stream_count(ex) {
+                    if !is_major(ex, i, &MFMediaType_Audio) {
+                        continue;
+                    }
+                    let mut a = MediaTrack::new(format!("a:{i}"), TrackType::AUDIO);
+                    a.label = stream_string(ex, i, &MF_SD_STREAM_NAME);
+                    a.language = stream_string(ex, i, &MF_SD_LANGUAGE);
+                    // SAFETY: as above.
+                    a.selected = unsafe { ex.GetStreamSelection(i) }.is_ok_and(|b| b.as_bool());
+                    tracks.push(a);
+                }
+            }
+        }
+        {
+            let text = lock(&self.text);
+            for (n, t) in text.tracks.iter().enumerate() {
+                let mut track = MediaTrack::new(format!("t:{n}"), TrackType::TEXT);
+                track.label = t.label.clone();
+                track.language = t.language.clone();
+                track.selected = text.choice == n as i32;
+                tracks.push(track);
+            }
+        }
+        self.report(|l| l.on_tracks(tracks));
+    }
+
+    /// The cues of the chosen track containing the position, reported when they changed.
+    fn report_cues(&self, position_ms: i64) {
+        let cues = {
+            let mut text = lock(&self.text);
+            let choice = text.choice;
+            let now: Vec<String> = if choice < 0 {
+                Vec::new()
+            } else {
+                text.cues
+                    .iter()
+                    .filter(|c| c.track as i32 == choice && c.start_ms <= position_ms && position_ms < c.end_ms)
+                    .map(|c| c.text.clone())
+                    .collect()
+            };
+            if now == text.reported {
+                return;
+            }
+            text.reported = now.clone();
+            now
+        };
+        self.report(|l| l.on_cues(cues));
+    }
+
+    // ---- The render thread ----
+
+    fn render_loop(self: Arc<Self>) {
+        let mut buffer = Vec::new();
+        while self.running.load(Ordering::Acquire) {
+            let mut frame: Option<VideoFrame> = None;
+            let mut seek_landed = false;
+            let mut idle;
+            {
+                let mut inner = lock(&self.inner);
+                if !self.running.load(Ordering::Acquire) {
+                    break;
+                }
+                idle = !self.playing.load(Ordering::Acquire);
+                if let Some(engine) = inner.engine.clone().filter(|_| self.ready.load(Ordering::Acquire)) {
+                    // SAFETY: the session's engine (and device), under its lock; the textures are the session's.
+                    unsafe {
+                        // Some sources (ASF) don't always answer a seek with SEEKED: once the engine is no longer
+                        // seeking, the seek is over whatever it said.
+                        if self.seek_pending.load(Ordering::Acquire)
+                            && !engine.IsSeeking().as_bool()
+                            && inner.seek_issued_at.elapsed() > SEEK_SETTLE
+                        {
+                            self.seek_pending.store(false, Ordering::Release);
+                            if self.queued_seek_ms.load(Ordering::Acquire) < 0 {
+                                seek_landed = true;
+                            }
+                        }
+                        let queued = self.queued_seek_ms.load(Ordering::Acquire);
+                        if queued >= 0 && !self.seek_pending.load(Ordering::Acquire) {
+                            self.queued_seek_ms.store(-1, Ordering::Release);
+                            self.issue_seek(&mut inner, queued);
+                        }
+                        // A live stream (no finite duration): its seekable window.
+                        if !engine.GetDuration().is_finite()
+                            && let Ok(range) = engine.GetSeekable()
+                            && range.GetLength() > 0
+                            && let (Ok(a), Ok(b)) = (range.GetStart(0), range.GetEnd(range.GetLength() - 1))
+                        {
+                            self.seekable_start.store((a * 1000.0) as i64, Ordering::Release);
+                            self.seekable_end.store((b * 1000.0) as i64, Ordering::Release);
+                        }
+                        let seeking = self.seek_pending.load(Ordering::Acquire)
+                            || self.queued_seek_ms.load(Ordering::Acquire) >= 0;
+                        if !seeking && let Some(ms) = seconds_to_ms(engine.GetCurrentTime()) {
+                            self.position_ms.store(ms, Ordering::Release);
+                        }
+                        idle &= !seeking;
+                        if !self.audio_only && engine.HasVideo().as_bool() {
+                            frame = self.transfer(&mut inner, &engine, &mut buffer);
+                        }
+                        // A paused exact seek is over when the frame at its target is transferred; if none comes
+                        // once it landed, it is issued again.
+                        let wanted = inner.frame_wanted_ms;
+                        let presented = self.presented_ms.load(Ordering::Acquire);
+                        if wanted >= 0
+                            && (self.playing.load(Ordering::Acquire)
+                                || (frame.is_some() && (presented - wanted).abs() <= SEEK_FRAME_TOLERANCE_MS))
+                        {
+                            inner.frame_wanted_ms = -1;
+                        } else if wanted >= 0 && !seeking {
+                            idle = false;
+                            match inner.frame_wanted_since {
+                                None => inner.frame_wanted_since = Some(Instant::now()),
+                                Some(since) if since.elapsed() > SEEK_FRAME_RETRY => {
+                                    inner.frame_retries += 1;
+                                    if inner.frame_retries <= SEEK_FRAME_RETRIES {
+                                        // Seeking to the same time again does nothing: through another position first
+                                        // (its SEEKED a superseded one's, not reported), then back.
+                                        media_log(|| format!("seek to {wanted} again: no frame"));
+                                        let detour = if wanted >= SEEK_DETOUR_MS { 0 } else { wanted + SEEK_DETOUR_MS };
+                                        self.seek_pending.store(true, Ordering::Release);
+                                        inner.seek_issued_at = Instant::now();
+                                        self.queued_seek_ms.store(wanted, Ordering::Release);
+                                        inner.frame_wanted_since = None;
+                                        let t = detour as f64 / 1000.0;
+                                        if let Some(ex) = &inner.engine_ex {
+                                            let _ = ex.SetCurrentTimeEx(t, MF_MEDIA_ENGINE_SEEK_MODE_NORMAL);
+                                        } else {
+                                            let _ = engine.SetCurrentTime(t);
+                                        }
+                                    } else {
+                                        inner.frame_wanted_ms = -1;
+                                    }
+                                }
+                                Some(_) => {}
+                            }
+                        }
+                    }
+                }
+            }
+            // Reports outside the lock.
+            if let Some(frame) = frame {
+                self.frames_shown.fetch_add(1, Ordering::AcqRel);
+                if let Some(output) = &self.output
+                    && !self.is_released()
+                {
+                    let size = (frame.width, frame.height);
+                    output.publish(frame);
+                    let changed = {
+                        let mut reported = lock(&self.reported_size);
+                        std::mem::replace(&mut *reported, size) != size
+                    };
+                    if changed {
+                        // An adaptive stream switched its resolution.
+                        self.report(|l| l.on_video_size(size.0, size.1));
+                        self.report_tracks();
+                    }
+                }
+            }
+            if seek_landed {
+                let at = self.position_ms.load(Ordering::Acquire);
+                self.report(|l| l.on_seek_completed(at));
+            }
+            if self.ready.load(Ordering::Acquire) {
+                self.report_cues(self.position_ms.load(Ordering::Acquire));
+            }
+            let guard = lock(&self.wake.0);
+            let active = Instant::now() < *guard;
+            let tick = if idle && !active { IDLE_TICK } else { TICK };
+            let _ = self.wake.1.wait_timeout(guard, tick);
+        }
+    }
+
+    /// The engine's new frame, if it has one, read back as displayed. Under the lock.
+    ///
+    /// # Safety
+    /// `engine` is the session's, `inner` its locked state.
+    unsafe fn transfer(&self, inner: &mut Inner, engine: &IMFMediaEngine, buffer: &mut Vec<u8>) -> Option<VideoFrame> {
+        let mut pts = 0i64;
+        // SAFETY: the raw call (S_FALSE, no new frame, is a success the binding wouldn't tell apart).
+        let hr = unsafe { (Interface::vtable(engine).OnVideoStreamTick)(Interface::as_raw(engine), &mut pts) };
+        if hr != HRESULT(0) {
+            return None;
+        }
+        let (mut w, mut h) = (0u32, 0u32);
+        // SAFETY: a getter, the sizes written.
+        unsafe { engine.GetNativeVideoSize(Some(&mut w), Some(&mut h)) }.ok()?;
+        if w == 0 || h == 0 {
+            return None;
+        }
+        let device = inner.device.clone()?;
+        if inner.target.as_ref().is_none_or(|t| (t.2, t.3) != (w, h)) {
+            let mut desc = D3D11_TEXTURE2D_DESC {
+                Width: w,
+                Height: h,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_R8G8B8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                Usage: D3D11_USAGE_DEFAULT,
+                BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
+                CPUAccessFlags: 0,
+                MiscFlags: 0,
+            };
+            let (mut texture, mut staging) = (None, None);
+            // SAFETY: textures made on the shared device, out pointers written.
+            unsafe { device.device.CreateTexture2D(&desc, None, Some(&mut texture)) }.ok()?;
+            desc.Usage = D3D11_USAGE_STAGING;
+            desc.BindFlags = 0;
+            desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+            // SAFETY: as above.
+            unsafe { device.device.CreateTexture2D(&desc, None, Some(&mut staging)) }.ok()?;
+            inner.target = Some((texture?, staging?, w, h));
+        }
+        let (texture, staging, _, _) = inner.target.as_ref()?;
+        let src = MFVideoNormalizedRect { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 };
+        let dst = RECT { left: 0, top: 0, right: w as i32, bottom: h as i32 };
+        let black = MFARGB { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbAlpha: 255 };
+        // SAFETY: the engine writes its frame into our texture (a render target of its device's).
+        unsafe { engine.TransferVideoFrame(texture, Some(&src), &dst, Some(&black)) }.ok()?;
+        // pts is in 100 ns units; rounded up so the frame containing it is this one.
+        if pts >= 0 {
+            self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
+        }
+        let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+        // SAFETY: the shared device's immediate context (multithread-protected): the copy, then the staging texture
+        // mapped to read (its rows `RowPitch` apart), unmapped after.
+        unsafe {
+            device.context.CopyResource(staging, texture);
+            device.context.Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).ok()?;
+        }
+        let (wu, hu, pitch) = (w as usize, h as usize, mapped.RowPitch as usize);
+        buffer.clear();
+        buffer.resize(wu * hu * 4, 0);
+        // SAFETY: the mapped rows, read while mapped.
+        let data = unsafe { std::slice::from_raw_parts(mapped.pData as *const u8, pitch * (hu - 1) + wu * 4) };
+        for y in 0..hu {
+            let out = &mut buffer[y * wu * 4..(y + 1) * wu * 4];
+            out.copy_from_slice(&data[y * pitch..y * pitch + wu * 4]);
+            for px in out.as_chunks_mut::<4>().0 {
+                px[3] = 255;
+            }
+        }
+        // SAFETY: as above.
+        unsafe { device.context.Unmap(staging, 0) };
+        let (ow, oh, rgba) = turned(buffer.clone(), wu, hu, self.turn.load(Ordering::Acquire));
+        Some(VideoFrame { width: ow as i32, height: oh as i32, rgba })
+    }
+
+    // ---- The subtitles' reader ----
+
+    /// The media's subtitle streams listed (reported with the tracks), then, once a text track is chosen, their cues
+    /// read — by a source reader of the session's own, on a thread of its own, until the session is released.
+    fn reader_loop(self: Arc<Self>) {
+        // SAFETY: a source reader of the session's URL, used on this thread only, released when it ends.
+        let reader = unsafe { MFCreateSourceReaderFromURL(&::windows_core::HSTRING::from(self.url.as_str()), None) };
+        let Ok(reader) = reader else { return };
+        let mut streams = Vec::new();
+        for i in 0..64u32 {
+            // SAFETY: as above; a stream past the last fails.
+            let Ok(native) = (unsafe { reader.GetNativeMediaType(i, 0) }) else { break };
+            // SAFETY: getters of the stream's native type and its descriptor's attributes.
+            let (major, subtype) = unsafe { (native.GetGUID(&MF_MT_MAJOR_TYPE), native.GetGUID(&MF_MT_SUBTYPE)) };
+            if major.ok() != Some(MFMediaType_Subtitle) {
+                continue;
+            }
+            // SAFETY: as above.
+            let language = with_variant(unsafe { reader.GetPresentationAttribute(i, &MF_SD_LANGUAGE) }, variant_string);
+            // SAFETY: as above.
+            let label = with_variant(unsafe { reader.GetPresentationAttribute(i, &MF_SD_STREAM_NAME) }, variant_string);
+            streams.push((TextTrack { stream: i, language, label }, subtype.unwrap_or_default()));
+        }
+        if streams.is_empty() || !self.running.load(Ordering::Acquire) {
+            return;
+        }
+        lock(&self.text).tracks = streams.iter().map(|(t, _)| t.clone()).collect();
+        self.report_tracks();
+        // Waits for a text track to be chosen.
+        {
+            let mut text = lock(&self.text);
+            while !text.read_asked && self.running.load(Ordering::Acquire) {
+                text = self.reader_wake.wait(text).unwrap_or_else(|e| e.into_inner());
+            }
+        }
+        // SAFETY: as above: only the subtitle streams read.
+        unsafe {
+            let _ = reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false);
+            for (t, _) in &streams {
+                let _ = reader.SetStreamSelection(t.stream, true);
+            }
+        }
+        while self.running.load(Ordering::Acquire) {
+            let (mut actual, mut flags, mut at) = (0u32, 0u32, 0i64);
+            let mut sample = None;
+            // SAFETY: as above; the out values written.
+            let read = unsafe {
+                reader.ReadSample(
+                    MF_SOURCE_READER_ANY_STREAM.0 as u32,
+                    0,
+                    Some(&mut actual),
+                    Some(&mut flags),
+                    Some(&mut at),
+                    Some(&mut sample),
+                )
+            };
+            if read.is_err() || flags & MF_SOURCE_READERF_ERROR.0 as u32 != 0 {
+                break;
+            }
+            if let Some(sample) = sample
+                && let Some(n) = streams.iter().position(|(t, _)| t.stream == actual)
+            {
+                // SAFETY: the sample's own buffer, locked while read.
+                let (bytes, duration) = unsafe {
+                    let duration = sample.GetSampleDuration().unwrap_or(0);
+                    let mut bytes = Vec::new();
+                    if let Ok(buffer) = sample.ConvertToContiguousBuffer() {
+                        let (mut p, mut len) = (std::ptr::null_mut(), 0u32);
+                        if buffer.Lock(&mut p, None, Some(&mut len)).is_ok() {
+                            if !p.is_null() {
+                                bytes = std::slice::from_raw_parts(p, len as usize).to_vec();
+                            }
+                            let _ = buffer.Unlock();
+                        }
+                    }
+                    (bytes, duration)
+                };
+                let text = cue_text(streams[n].1, &bytes);
+                if !text.is_empty() {
+                    let start_ms = at / 10_000;
+                    let end_ms = if duration > 0 { (at + duration) / 10_000 } else { start_ms + 3_000 };
+                    lock(&self.text).cues.push(Cue { track: n, start_ms, end_ms, text });
+                }
+            }
+            if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 && actual == MF_SOURCE_READER_ANY_STREAM.0 as u32 {
+                break;
+            }
+            let all_ended = flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 && streams.len() == 1;
+            if all_ended {
+                break;
+            }
+        }
+        media_log(|| format!("{} cues read from {}", lock(&self.text).cues.len(), self.uri));
+    }
+}
+
+// ---- The engine's notifications ----
+
+#[implement(IMFMediaEngineNotify)]
+struct Notify {
+    session: Weak<Shared>,
+}
+
+impl IMFMediaEngineNotify_Impl for Notify_Impl {
+    /// A Media Foundation worker thread. Reads and reports only: no session lock, no engine command.
+    fn EventNotify(&self, event: u32, param1: usize, param2: u32) -> ::windows_core::Result<()> {
+        let Some(s) = self.session.upgrade() else { return Ok(()) };
+        if s.is_released() {
+            return Ok(());
+        }
+        let Some(engine) = s.engine_ref() else { return Ok(()) };
+        let event = event as i32;
+        let ready = s.ready.load(Ordering::Acquire);
+        media_log(|| format!("event {event} ({param1}, {param2})"));
+        match event {
+            e if e == MF_MEDIA_ENGINE_EVENT_CANPLAY.0 => s.report_ready(&engine),
+            e if e == MF_MEDIA_ENGINE_EVENT_WAITING.0 && ready => s.report(|l| l.on_buffering(true)),
+            e if e == MF_MEDIA_ENGINE_EVENT_PLAYING.0 && ready => s.report(|l| l.on_buffering(false)),
+            e if e == MF_MEDIA_ENGINE_EVENT_SEEKED.0 => {
+                // The engine's own loop wraps by seeking back to 0: a seek none of ours asked for.
+                let ours = s.seek_pending.swap(false, Ordering::AcqRel);
+                // A newer seek waits for this one: the render thread issues it; only its SEEKED counts.
+                if ours && s.queued_seek_ms.load(Ordering::Acquire) >= 0 {
+                    return Ok(());
+                }
+                if ready {
+                    // SAFETY: a getter of the notification's own engine reference.
+                    let ms = seconds_to_ms(unsafe { engine.GetCurrentTime() }).unwrap_or(0);
+                    s.position_ms.store(ms, Ordering::Release);
+                    if !ours && s.looping.load(Ordering::Acquire) {
+                        s.report(|l| l.on_looped());
+                    } else {
+                        s.report(|l| l.on_seek_completed(ms));
+                    }
+                }
+                s.wake();
+            }
+            e if e == MF_MEDIA_ENGINE_EVENT_TRACKSCHANGE.0 && ready => s.report_tracks(),
+            e if e == MF_MEDIA_ENGINE_EVENT_ENDED.0 && ready => {
+                if !s.looping.load(Ordering::Acquire) {
+                    s.playing.store(false, Ordering::Release);
+                    s.report(|l| l.on_ended());
+                }
+            }
+            e if e == MF_MEDIA_ENGINE_EVENT_FORMATCHANGE.0 && ready => s.wake(),
+            e if e == MF_MEDIA_ENGINE_EVENT_ERROR.0 => {
+                let (mut code, mut hr) = (param1 as i32, param2 as i32);
+                // SAFETY: as above.
+                if let Ok(error) = unsafe { engine.GetError() } {
+                    // SAFETY: getters of the engine's error.
+                    unsafe {
+                        code = error.GetErrorCode() as i32;
+                        hr = match error.GetExtendedErrorCode() {
+                            Ok(()) => 0,
+                            Err(e) => e.code().0,
+                        };
+                    }
+                }
+                let mut kind = classify(code, hr);
+                // A source that never became playable, for no reason Media Foundation names: the source is what
+                // couldn't be opened (Nucleus's contract: an unrecognised source is a source error).
+                if kind == SessionErrorKind::Unknown && !ready {
+                    kind = SessionErrorKind::Source;
+                }
+                s.fail(kind, format!("Media Foundation error {code} (hr 0x{:08X})", hr as u32));
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
+// ---- The session the player holds ----
+
+struct MfSession {
+    shared: Arc<Shared>,
+    render: Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+impl MfSession {
+    fn with_engine(&self, f: impl FnOnce(&Shared, &mut Inner, &IMFMediaEngine)) {
+        let sh = &self.shared;
+        let mut inner = lock(&sh.inner);
+        if let Some(engine) = inner.engine.clone()
+            && !sh.is_released()
+        {
+            f(sh, &mut inner, &engine);
+        }
+        drop(inner);
+        sh.wake();
+    }
+
+    fn select_audio(&self, stream: Option<u32>) {
+        self.with_engine(|sh, inner, _| {
+            let Some(ex) = inner.engine_ex.clone() else { return };
+            let default = Some(sh.default_audio.load(Ordering::Acquire)).filter(|&a| a != u32::MAX);
+            let Some(chosen) = stream.or(default) else { return };
+            // SAFETY: the session's engine, under its lock.
+            unsafe {
+                for i in 0..stream_count(&ex) {
+                    if is_major(&ex, i, &MFMediaType_Audio) {
+                        let _ = ex.SetStreamSelection(i, i == chosen);
+                    }
+                }
+                let _ = ex.ApplyStreamSelections();
+            }
+        });
+        self.shared.report_tracks();
+    }
+}
+
+impl PlaybackSession for MfSession {
+    fn play(&self) {
+        self.with_engine(|sh, _, engine| {
+            // SAFETY: the session's engine, under its lock.
+            let _ = unsafe { engine.Play() };
+            sh.playing.store(true, Ordering::Release);
+        });
+    }
+
+    fn pause(&self) {
+        self.with_engine(|sh, _, engine| {
+            // SAFETY: as above.
+            let _ = unsafe { engine.Pause() };
+            sh.playing.store(false, Ordering::Release);
+        });
+    }
+
+    fn seek_to(&self, position_ms: i64) {
+        self.with_engine(|sh, inner, _| {
+            if sh.seek_pending.load(Ordering::Acquire) {
+                // The render thread issues it once the current one landed.
+                sh.queued_seek_ms.store(position_ms, Ordering::Release);
+                sh.position_ms.store(position_ms, Ordering::Release);
+            } else {
+                sh.issue_seek(inner, position_ms);
+            }
+        });
+    }
+
+    fn set_seek_mode(&self, mode: SeekMode) {
+        lock(&self.shared.inner).closest_sync = mode == SeekMode::CLOSEST_SYNC;
+    }
+
+    fn seeks_to_key_frames(&self) -> bool {
+        true
+    }
+
+    fn set_volume(&self, volume: f32) {
+        // SAFETY: as above.
+        self.with_engine(|_, _, engine| drop(unsafe { engine.SetVolume(volume as f64) }));
+    }
+
+    fn set_rate(&self, rate: f32) {
+        self.with_engine(|_, _, engine| {
+            // SAFETY: as above. (Play() puts the rate back to the default one: both are set.)
+            unsafe {
+                let _ = engine.SetDefaultPlaybackRate(rate as f64);
+                let _ = engine.SetPlaybackRate(rate as f64);
+            }
+        });
+    }
+
+    fn loops_natively(&self) -> bool {
+        true
+    }
+
+    fn set_looping(&self, looping: bool) {
+        self.with_engine(|sh, _, engine| {
+            sh.looping.store(looping, Ordering::Release);
+            // SAFETY: as above (the engine wraps gaplessly).
+            let _ = unsafe { engine.SetLoop(looping) };
+        });
+    }
+
+    fn select_track(&self, id: &str) {
+        let Some((kind, index)) = id.split_once(':') else { return };
+        let Ok(index) = index.parse::<u32>() else { return };
+        match kind {
+            "a" => self.select_audio(Some(index)),
+            "t" => {
+                let sh = &self.shared;
+                {
+                    let mut text = lock(&sh.text);
+                    if index as usize >= text.tracks.len() {
+                        return;
+                    }
+                    text.choice = index as i32;
+                    text.read_asked = true;
+                }
+                sh.reader_wake.notify_all();
+                sh.report_tracks();
+                sh.report_cues(sh.position_ms.load(Ordering::Acquire));
+            }
+            // (one video track: the engine adapts an adaptive stream's variants itself)
+            _ => {}
+        }
+    }
+
+    fn clear_track_selection(&self, r#type: TrackType) {
+        match r#type {
+            TrackType::AUDIO => self.select_audio(None),
+            TrackType::TEXT => {
+                let sh = &self.shared;
+                lock(&sh.text).choice = -1;
+                sh.report_tracks();
+                sh.report_cues(0);
+            }
+            TrackType::VIDEO => {}
+        }
+    }
+
+    fn position_ms(&self) -> i64 {
+        // The render thread's cached value: a getter never waits on the engine.
+        self.shared.position_ms.load(Ordering::Acquire)
+    }
+
+    fn seekable_ms(&self) -> Option<RangeInclusive<i64>> {
+        let (start, end) =
+            (self.shared.seekable_start.load(Ordering::Acquire), self.shared.seekable_end.load(Ordering::Acquire));
+        (start >= 0 && end > start).then_some(start..=end)
+    }
+
+    fn displayed_frame_ms(&self) -> Option<i64> {
+        let shown = self.shared.presented_ms.load(Ordering::Acquire);
+        (shown >= 0).then_some(shown)
+    }
+
+    fn stats(&self) -> PlaybackStats {
+        let sh = &self.shared;
+        let mut stats = PlaybackStats {
+            rendered_frames: sh.frames_shown.load(Ordering::Acquire),
+            dropped_frames: 0,
+            buffered_ahead_ms: 0,
+        };
+        let inner = lock(&sh.inner);
+        if let Some(engine) = &inner.engine
+            && sh.ready.load(Ordering::Acquire)
+        {
+            if let Some(ex) = &inner.engine_ex {
+                stats.dropped_frames =
+                    // SAFETY: a getter of the session's engine, under its lock.
+                    with_variant(unsafe { ex.GetStatistics(MF_MEDIA_ENGINE_STATISTIC_FRAMES_DROPPED) }, variant_u64)
+                        .unwrap_or(0) as i64;
+            }
+            // The buffered range holding the position: how far it reaches past it.
+            // SAFETY: as above.
+            let now = unsafe { engine.GetCurrentTime() };
+            if now.is_finite()
+                // SAFETY: as above.
+                && let Ok(ranges) = unsafe { engine.GetBuffered() }
+            {
+                // SAFETY: as above.
+                unsafe {
+                    for i in 0..ranges.GetLength() {
+                        if let (Ok(a), Ok(b)) = (ranges.GetStart(i), ranges.GetEnd(i))
+                            && a <= now + 0.001
+                            && now <= b
+                        {
+                            stats.buffered_ahead_ms = ((b - now) * 1000.0) as i64;
+                        }
+                    }
+                }
+            }
+        }
+        drop(inner);
+        // A local file is all there: what remains of it is ahead.
+        let (position, duration) = (sh.position_ms.load(Ordering::Acquire), sh.duration_ms.load(Ordering::Acquire));
+        if stats.buffered_ahead_ms <= 0 && sh.is_file && duration > position {
+            stats.buffered_ahead_ms = duration - position;
+        }
+        stats
+    }
+
+    fn video_output(&self) -> Option<VideoOutput> {
+        self.shared.output.clone()
+    }
+
+    fn release(&self) {
+        let sh = &self.shared;
+        {
+            let mut released = lock(&sh.released);
+            if *released {
+                return;
+            }
+            // From here on nothing is reported: a report in flight finishes first (the lock), the next see this.
+            *released = true;
+        }
+        sh.running.store(false, Ordering::Release);
+        sh.wake();
+        {
+            let _text = lock(&sh.text);
+            sh.reader_wake.notify_all();
+        }
+        if let Some(t) = lock(&self.render).take() {
+            let _ = t.join();
+        }
+        {
+            let mut inner = lock(&sh.inner);
+            if let Some(engine) = inner.engine.take() {
+                // SAFETY: the session's engine, shut down once, under its lock; no thread of ours uses it after.
+                let _ = unsafe { engine.Shutdown() };
+            }
+            inner.engine_ex = None;
+            inner.target = None;
+            inner.device = None;
+            *lock(&sh.engine_ref) = None;
+        }
+        if let Some(output) = &sh.output {
+            output.clear();
+        }
+        media_log(|| format!("released {}", sh.uri));
+    }
+}
+
+impl Drop for MfSession {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+/// Opens `uri` in a new media engine: its session, the outcome reported to `listener`.
+fn open_session(
+    uri: &str,
+    listener: SessionListener,
+    headers: &BTreeMap<String, String>,
+    audio_only: bool,
+) -> Result<MfSession, (SessionListener, SessionErrorKind, String)> {
+    let (url, is_file, missing) = engine_url(uri);
+    if missing {
+        return Err((listener, SessionErrorKind::Source, "No such file".into()));
+    }
+    let url = media_proxy::uri_for(&url, &header_list(headers));
+    let device = if audio_only {
+        None
+    } else {
+        match acquire_device() {
+            Ok(d) => Some(d),
+            Err(why) => return Err((listener, SessionErrorKind::Unknown, why)),
+        }
+    };
+    let shared = Arc::new(Shared {
+        listener,
+        released: Mutex::new(false),
+        inner: Mutex::new(Inner {
+            engine: None,
+            engine_ex: None,
+            device: device.clone(),
+            target: None,
+            seek_issued_at: Instant::now(),
+            frame_wanted_ms: -1,
+            frame_wanted_since: None,
+            frame_retries: 0,
+            closest_sync: false,
+        }),
+        engine_ref: Mutex::new(None),
+        output: (!audio_only).then(VideoOutput::new),
+        uri: uri.to_string(),
+        url: url.clone(),
+        is_file,
+        audio_only,
+        running: AtomicBool::new(true),
+        ready: AtomicBool::new(false),
+        errored: AtomicBool::new(false),
+        playing: AtomicBool::new(false),
+        looping: AtomicBool::new(false),
+        seek_pending: AtomicBool::new(false),
+        queued_seek_ms: AtomicI64::new(-1),
+        position_ms: AtomicI64::new(0),
+        presented_ms: AtomicI64::new(-1),
+        frames_shown: AtomicI64::new(0),
+        seekable_start: AtomicI64::new(-1),
+        seekable_end: AtomicI64::new(-1),
+        duration_ms: AtomicI64::new(0),
+        turn: AtomicU32::new(0),
+        default_audio: AtomicU32::new(u32::MAX),
+        reported_size: Mutex::new((0, 0)),
+        text: Mutex::new(Text { choice: -1, ..Text::default() }),
+        report_tracks_lock: Mutex::new(()),
+        wake: (Mutex::new(Instant::now() + ACTIVE), Condvar::new()),
+        reader_wake: Condvar::new(),
+    });
+    let notify: IMFMediaEngineNotify = Notify { session: Arc::downgrade(&shared) }.into();
+    let made = (|| -> ::windows_core::Result<IMFMediaEngine> {
+        // SAFETY: the engine's factory and attributes made and set before the engine is (each a plain call; the
+        // attributes reference the manager and the callback).
+        unsafe {
+            let factory: IMFMediaEngineClassFactory =
+                CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)?;
+            let mut attributes = None;
+            MFCreateAttributes(&mut attributes, 3)?;
+            let attributes = attributes.ok_or_else(|| ::windows_core::Error::from(HRESULT(-1)))?;
+            attributes.SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)?;
+            if let Some(d) = &device {
+                attributes.SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &d.manager)?;
+                attributes.SetUINT32(&MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, DXGI_FORMAT_R8G8B8A8_UNORM.0 as u32)?;
+            }
+            // An audio player: the engine renders the audio streams only, a video stream is never decoded.
+            let flags = if audio_only { MF_MEDIA_ENGINE_AUDIOONLY.0 as u32 } else { 0 };
+            factory.CreateInstance(flags, &attributes)
+        }
+    })();
+    let engine = match made {
+        Ok(e) => e,
+        Err(e) => {
+            let listener = shared.listener.clone();
+            return Err((listener, SessionErrorKind::Unknown, format!("no Media Foundation media engine ({e})")));
+        }
+    };
+    // SAFETY: setters of the new engine (no source yet: nothing runs).
+    unsafe {
+        let _ = engine.SetAutoPlay(false);
+        let _ = engine.SetLoop(false);
+        let _ = engine.SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC);
+    }
+    {
+        let mut inner = lock(&shared.inner);
+        inner.engine_ex = engine.cast::<IMFMediaEngineEx>().ok();
+        inner.engine = Some(engine.clone());
+    }
+    *lock(&shared.engine_ref) = Some(engine.clone());
+    let render = std::thread::Builder::new().name("kompoz-media-render".into()).spawn({
+        let shared = shared.clone();
+        move || shared.render_loop()
+    });
+    let session = MfSession { shared: shared.clone(), render: Mutex::new(render.ok()) };
+    let _ = std::thread::Builder::new().name("kompoz-media-subtitles".into()).spawn({
+        let shared = shared.clone();
+        move || shared.reader_loop()
+    });
+    let source = BSTR::from(url.as_str());
+    // SAFETY: the engine under its lock; the BSTR lives through the call.
+    let set = unsafe {
+        let _inner = lock(&shared.inner);
+        engine.SetSource(&source)
+    };
+    if let Err(e) = set {
+        let hr = e.code().0;
+        shared.fail(
+            classify(MF_MEDIA_ENGINE_ERR_SRC_NOT_SUPPORTED.0, hr),
+            format!("can't open the source (hr 0x{:08X})", hr as u32),
+        );
+    }
+    media_log(|| format!("open {uri} audio_only={audio_only}"));
+    Ok(session)
+}
+
+/// Windows' engine: Media Foundation's media engine for each session (an audio player's without a picture).
+pub struct MfEngine {
+    audio_only: bool,
+}
+
+impl MfEngine {
+    /// An engine whose sessions play without their picture when `audio_only`.
+    pub fn new(audio_only: bool) -> MfEngine {
+        MfEngine { audio_only }
+    }
+}
+
+impl PlaybackEngine for MfEngine {
+    fn open(
+        &self,
+        uri: &str,
+        listener: SessionListener,
+        headers: &BTreeMap<String, String>,
+    ) -> Rc<dyn PlaybackSession> {
+        if let Err(why) = media_foundation() {
+            listener.on_error(SessionErrorKind::Unknown, format!("Media Foundation isn't available: {why}"));
+            return Rc::new(FailedSession);
+        }
+        match open_session(uri, listener, headers, self.audio_only) {
+            Ok(session) => Rc::new(session),
+            Err((listener, kind, why)) => {
+                listener.on_error(kind, why);
+                Rc::new(FailedSession)
+            }
+        }
+    }
+
+    fn frame_decoder(&self) -> Option<FrameDecoder> {
+        media_foundation().ok()?;
+        Some(Arc::new(decode_frame))
+    }
+}
+
+/// The frame of `uri` containing `position_ms`, decoded by a source reader of its own (no engine, no texture),
+/// turned as displayed.
+fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+    media_foundation().ok()?;
+    let (url, _, missing) = engine_url(uri);
+    if missing {
+        return None;
+    }
+    let url = media_proxy::uri_for(&url, &header_list(headers));
+    // SAFETY: a source reader of its own, used and released here; the sample's buffer locked while read.
+    unsafe {
+        let mut attributes = None;
+        MFCreateAttributes(&mut attributes, 1).ok()?;
+        let attributes = attributes?;
+        // Any decoder's output converted to RGB32.
+        attributes.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1).ok()?;
+        let reader = MFCreateSourceReaderFromURL(&::windows_core::HSTRING::from(url.as_str()), &attributes).ok()?;
+        let video = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+        let _ = reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false);
+        reader.SetStreamSelection(video, true).ok()?;
+        let rotation =
+            reader.GetNativeMediaType(video, 0).ok().and_then(|t| t.GetUINT32(&MF_MT_VIDEO_ROTATION).ok()).unwrap_or(0)
+                % 360;
+        let wanted = MFCreateMediaType().ok()?;
+        wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).ok()?;
+        wanted.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32).ok()?;
+        reader.SetCurrentMediaType(video, None, &wanted).ok()?;
+        let actual = reader.GetCurrentMediaType(video).ok()?;
+        let size = actual.GetUINT64(&MF_MT_FRAME_SIZE).ok()?;
+        let (w, h) = ((size >> 32) as usize, (size & 0xFFFF_FFFF) as usize);
+        if w == 0 || h == 0 {
+            return None;
+        }
+        let stride = actual.GetUINT32(&MF_MT_DEFAULT_STRIDE).map(|s| s as i32 as isize).unwrap_or((w * 4) as isize);
+        // 100 ns units. The frame containing the target is the last one starting at or before it.
+        let target = position_ms.max(0) * 10_000;
+        let _ = reader.SetCurrentPosition(&GUID::zeroed(), &i8_variant(target));
+        let mut best = None;
+        for _ in 0..1000 {
+            let (mut flags, mut at) = (0u32, 0i64);
+            let mut sample = None;
+            if reader.ReadSample(video, 0, None, Some(&mut flags), Some(&mut at), Some(&mut sample)).is_err() {
+                break;
+            }
+            if let Some(sample) = sample {
+                if at > target {
+                    if best.is_none() {
+                        best = Some(sample);
+                    }
+                    break;
+                }
+                best = Some(sample);
+            }
+            if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                break;
+            }
+        }
+        let buffer = best?.ConvertToContiguousBuffer().ok()?;
+        let (mut data, mut length) = (std::ptr::null_mut(), 0u32);
+        buffer.Lock(&mut data, None, Some(&mut length)).ok()?;
+        let abs = stride.unsigned_abs();
+        let mut rgba = None;
+        if !data.is_null() && abs >= w * 4 && abs * h <= length as usize {
+            let bytes = std::slice::from_raw_parts(data, length as usize);
+            let mut out = vec![0u8; w * h * 4];
+            for y in 0..h {
+                // A negative stride is a bottom-up image: its first row in memory is the last one.
+                let row = if stride < 0 { h - 1 - y } else { y } * abs;
+                for x in 0..w {
+                    let (s, d) = (row + x * 4, (y * w + x) * 4);
+                    out[d..d + 4].copy_from_slice(&[bytes[s + 2], bytes[s + 1], bytes[s], 255]);
+                }
+            }
+            rgba = Some(out);
+        }
+        let _ = buffer.Unlock();
+        let (ow, oh, rgba) = turned(rgba?, w, h, rotation);
+        Some(VideoFrame { width: ow as i32, height: oh as i32, rgba })
+    }
+}
+
+/// What a source reader reads of a source's first video and audio streams' native types.
+#[derive(Clone, Debug, Default)]
+struct SourceFacts {
+    /// Clockwise degrees.
+    rotation: u32,
+    stored: Option<(u32, u32)>,
+    fps: f32,
+    channels: i32,
+    sample_rate: i32,
+}
+
+/// A packed ratio (MF_MT_FRAME_RATE's numerator and denominator) as a number.
+fn ratio(packed: u64) -> f32 {
+    let (num, den) = ((packed >> 32) as u32, packed as u32);
+    if den == 0 { 0.0 } else { num as f32 / den as f32 }
+}
+
+fn source_facts(url: &str) -> Option<SourceFacts> {
+    // SAFETY: a source reader of its own, used and released here; getters of its streams' native types.
+    unsafe {
+        let reader = MFCreateSourceReaderFromURL(&::windows_core::HSTRING::from(url), None).ok()?;
+        let mut facts = SourceFacts::default();
+        if let Ok(video) = reader.GetNativeMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32, 0) {
+            facts.rotation = video.GetUINT32(&MF_MT_VIDEO_ROTATION).unwrap_or(0);
+            facts.stored = video.GetUINT64(&MF_MT_FRAME_SIZE).ok().map(|s| ((s >> 32) as u32, s as u32));
+            facts.fps = video.GetUINT64(&MF_MT_FRAME_RATE).map(ratio).unwrap_or(0.0);
+        }
+        if let Ok(audio) = reader.GetNativeMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32, 0) {
+            facts.channels = audio.GetUINT32(&MF_MT_AUDIO_NUM_CHANNELS).unwrap_or(0) as i32;
+            facts.sample_rate = audio.GetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND).unwrap_or(0) as i32;
+        }
+        Some(facts)
+    }
+}
+
+/// Windows' media engine, set as the platform starts (on the UI thread): Media Foundation's, every open failing with
+/// an error saying so where it isn't installed; `KOMPOZ_MEDIA=0` turns playback off. The media modules fetch their
+/// side files (subtitles) with the images' HTTP client.
+pub fn install_media_engine() {
+    set_media_http_client(Some(crate::image_loader::http_get));
+    set_playback_engine_factory(Some(Rc::new(move |config: &EngineConfig| {
+        if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
+            return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
+                as Rc<dyn PlaybackEngine>;
+        }
+        Rc::new(MfEngine::new(config.audio_only)) as Rc<dyn PlaybackEngine>
+    })));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn errors_fall_in_their_kinds() {
+        assert_eq!(classify(0, win32(ERROR_FILE_NOT_FOUND.0)), SessionErrorKind::Source);
+        assert_eq!(classify(0, MF_E_UNSUPPORTED_BYTESTREAM_TYPE.0), SessionErrorKind::Source);
+        assert_eq!(classify(0, MF_E_TOPO_CODEC_NOT_FOUND.0), SessionErrorKind::Codec);
+        assert_eq!(classify(0, 0x8019_0194u32 as i32), SessionErrorKind::Source, "HTTP 404");
+        assert_eq!(classify(0, 0x8007_2EFDu32 as i32), SessionErrorKind::Network, "connection refused");
+        assert_eq!(classify(MF_MEDIA_ENGINE_ERR_NETWORK.0, 0), SessionErrorKind::Network);
+        assert_eq!(classify(MF_MEDIA_ENGINE_ERR_DECODE.0, 0), SessionErrorKind::Codec);
+        assert_eq!(classify(0, 0), SessionErrorKind::Unknown);
+    }
+
+    #[test]
+    fn cue_texts_lose_their_markup() {
+        assert_eq!(cue_text(MFSubtitleFormat_SRT, b"<i>Merhaba</i> &amp; d\xc3\xbcnya\r\n"), "Merhaba & dünya");
+        assert_eq!(cue_text(MFSubtitleFormat_SSA, b"0,0,Default,,0,0,0,,{\\i1}Bir\\Niki"), "Bir\niki");
+        // 3GPP timed text: its length first.
+        assert_eq!(cue_text(GUID::zeroed(), b"\x00\x07Merhaba"), "Merhaba");
+    }
+
+    #[test]
+    fn pictures_turn_clockwise() {
+        // A 2 × 1 picture (red, blue) turned a quarter clockwise: 1 × 2, red on top.
+        let rgba = vec![255, 0, 0, 255, 0, 0, 255, 255];
+        assert_eq!(turned(rgba.clone(), 2, 1, 90), (1, 2, rgba.clone()));
+        assert_eq!(turned(rgba.clone(), 2, 1, 270), (1, 2, vec![0, 0, 255, 255, 255, 0, 0, 255]));
+        assert_eq!(turned(rgba.clone(), 2, 1, 180), (2, 1, vec![0, 0, 255, 255, 255, 0, 0, 255]));
+        assert_eq!(turned(rgba.clone(), 2, 1, 0), (2, 1, rgba));
+    }
+
+    #[test]
+    fn paths_become_file_urls() {
+        let (url, is_file, _) = engine_url("C:\\Videos\\a b.mp4");
+        assert!(is_file);
+        assert!(url.starts_with("file:///") && url.ends_with("/Videos/a%20b.mp4"), "{url}");
+        assert_eq!(engine_url("https://e.org/v.m3u8").0, "https://e.org/v.m3u8");
+        assert_eq!(mime_for("https://e.org/a.MKV?x=1"), Some("video/x-matroska"));
+        assert_eq!(percent_decode("a%20b%C3%BC"), "a bü");
+    }
+}

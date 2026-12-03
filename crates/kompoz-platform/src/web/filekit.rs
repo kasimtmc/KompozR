@@ -200,6 +200,14 @@ mod page {
         STORE.get_or_init(Store::default)
     }
 
+    /// A picked file's bytes, shared (the media player plays one from them, through a blob URL).
+    pub(crate) fn picked_bytes(uri: &str) -> Option<Arc<[u8]>> {
+        match store().lock().unwrap_or_else(|e| e.into_inner()).get(uri) {
+            Some(super::Entry::File(bytes)) => Some(bytes.clone()),
+            _ => None,
+        }
+    }
+
     thread_local! {
         /// The dialogs shown and not answered yet: what they do, where their answer goes.
         static PENDING: RefCell<HashMap<u32, (u32, FileDialogDone)>> = RefCell::new(HashMap::new());
@@ -263,7 +271,7 @@ mod page {
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub(crate) use page::{install, picked, show};
+pub(crate) use page::{install, picked, picked_bytes, show};
 
 #[cfg(test)]
 mod tests {

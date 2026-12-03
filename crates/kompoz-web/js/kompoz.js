@@ -123,6 +123,16 @@ export function coreImports(glue) {
             }
         },
         page_find: (pointer, length) => glue.add(glue.page.get(glue.string(pointer, length))),
+        // (the app's own bytes — a resource it embeds — as a URL the page loads: a <video>'s, an <iframe>'s)
+        page_blob_url: (pointer, length, mimePointer, mimeLength) => {
+            try {
+                const type = glue.string(mimePointer, mimeLength);
+                const blob = new Blob([glue.view(pointer, length).slice()], type ? { type } : {});
+                return glue.hold(URL.createObjectURL(blob));
+            } catch {
+                return glue.hold(null);
+            }
+        },
         // The addresses the module's exported globals of a prefix hold (glue.rs's exported_addresses: a registry of
         // statics by name, as kompoz-preview's on the web), 4 bytes each, little-endian; read, not called.
         exports_with_prefix: (pointer, length) => {

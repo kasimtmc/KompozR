@@ -31,6 +31,9 @@
 //!   the browser ([`images`]), the app's own by its decoders; files dropped or pasted, and assets the app embeds,
 //!   read from memory ([`files`]).
 //!
+//! - **Media** ([`media_player`]): the media player's engine, an HTML `<video>` per session, its frames copied into
+//!   the app's WebGPU content on the GPU.
+//!
 //! - **Screen readers** ([`aria`]): the semantics tree mirrored as the page's elements over the canvas, with ARIA's
 //!   roles, names and states, kept as the tree changes; what a screen reader does there (activating, the focus, a
 //!   slider's keys, a scroll, a custom action, a selection in a field) the nodes' semantics actions; the text area
@@ -48,6 +51,7 @@ pub mod files;
 mod filekit;
 mod ime;
 mod keys;
+mod media_player;
 mod page;
 pub mod text;
 

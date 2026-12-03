@@ -50,7 +50,8 @@ fn scaled(frame: &VideoFrame, width: i32, height: i32) -> Vec<u8> {
 /// The frame of `uri` containing `position_ms` (the frame a paused player would show there), scaled to fit
 /// `max_size` × `max_size` with its aspect ratio, decoded apart from any player; `headers` go with its HTTP requests
 /// (Nucleus's `loadVideoThumbnail`; the headers Kotlin's map). None when the media can't be read, or where the
-/// platform's engine can't decode frames yet. Linux: a GStreamer pipeline of its own, paused at the position.
+/// platform's engine can't decode frames yet. Linux: a GStreamer pipeline of its own, paused at the position; the
+/// web: a `<video>` of its own, sought there and drawn into a canvas (a media of another origin needs CORS).
 ///
 /// Kotlin: `suspend fun loadVideoThumbnail(uri: String, positionMs: Long, maxSize: Int = DEFAULT_THUMBNAIL_SIZE, headers: Map<String, String> = emptyMap()): ImageBitmap?`
 #[kompoz_runtime::named]
@@ -60,10 +61,17 @@ pub async fn load_video_thumbnail(
     #[default(DEFAULT_THUMBNAIL_SIZE)] max_size: i32,
     #[default(KtMap::new())] headers: KtMap<String, String>,
 ) -> Option<ImageBitmap> {
-    let decoder = make_playback_engine(&EngineConfig::default()).frame_decoder()?;
+    let engine = make_playback_engine(&EngineConfig::default());
     let uri = uri.into();
     let headers: BTreeMap<String, String> = headers.into_iter().collect();
-    let frame = with_background(move || decoder(&uri, position_ms.max(0), &headers)).await?;
+    let frame = match engine.frame_loader() {
+        // (the web's: no thread to block, the browser decodes)
+        Some(loader) => loader(&uri, position_ms.max(0), max_size, &headers).await?,
+        None => {
+            let decoder = engine.frame_decoder()?;
+            with_background(move || decoder(&uri, position_ms.max(0), &headers)).await?
+        }
+    };
     if frame.width <= 0 || frame.height <= 0 || frame.rgba.len() < (frame.width * frame.height * 4) as usize {
         return None;
     }

@@ -7,7 +7,7 @@
 use kompoz_coroutines::{Dispatcher, LaunchedEffect, delay_ms, with_background};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{Color, CornerSize, Dp, RoundedCornerShape, UnitExt};
-use kompoz_media_engine::media_http_client;
+use kompoz_media_engine::{EngineConfig, make_playback_engine, media_http_client};
 use kompoz_runtime::{KotlinProperties, kompozable, mutable_confined_state_of, remember};
 use kompoz_text::{FontWeight, TextAlign, TextStyle};
 use kompoz_ui::{Alignment, Modifier};
@@ -217,6 +217,13 @@ impl WebVttParser {
 /// The text of a subtitle file (Nucleus's `loadSubtitleContent`), read off the UI thread: an http(s) URL through
 /// the platform's HTTP client, a `file://` URI, a path; empty when it can't be read.
 pub(crate) async fn load_subtitle_content(src: &str) -> String {
+    // (the web's: fetched by the page, no thread to block)
+    if let Some(fetch) = make_playback_engine(&EngineConfig::default()).fetcher() {
+        let bytes = fetch(src).await;
+        return bytes
+            .map(|b| String::from_utf8_lossy(&b).trim_start_matches('\u{feff}').to_string())
+            .unwrap_or_default();
+    }
     let src = src.to_string();
     with_background(move || read_subtitle_content(&src)).await
 }

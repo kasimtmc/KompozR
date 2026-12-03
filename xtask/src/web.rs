@@ -17,6 +17,10 @@
 //!   must, and the Counter's button activated through it as a screen reader does (its shot as natively the second
 //!   click's).
 //!
+//! - `webview-check [--firefox]`: the WebView's engine checked by examples/webview's check; `media-check
+//!   [--firefox]`: the media player's engine (a `<video>` per session) checked by the showcase's check on its bundled
+//!   clips, with a header and another origin's CORS served for it.
+//!
 //! The environment: KOMPOZ_CHROME, KOMPOZ_FIREFOX, KOMPOZ_WEB_TOOLCHAIN, KOMPOZ_WEB_TIMEOUT as `web-gpu-test` reads
 //! them. Nothing is downloaded: the browsers are the machine's.
 
@@ -79,8 +83,9 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
         }
         Some("test") => test(workspace, args, &plain[1..], release),
         Some("webview-check") => webview_check(workspace, args.contains(&"--firefox"), release),
+        Some("media-check") => media_check(workspace, args.contains(&"--firefox"), release),
         _ => Err("web: build <app> | serve <app> [--port <n>] | test [--firefox] [--gpu] [--release] [apps…] | \
-                  webview-check [--firefox] [--release]"
+                  webview-check [--firefox] [--release] | media-check [--firefox] [--release]"
             .into()),
     }
 }
@@ -264,15 +269,18 @@ fn answer(
     let mut request = String::new();
     reader.read_line(&mut request)?;
     let mut length = 0usize;
+    let mut token = String::new();
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header)? == 0 || header.trim().is_empty() {
             break;
         }
-        if let Some((name, value)) = header.split_once(':')
-            && name.eq_ignore_ascii_case("content-length")
-        {
-            length = value.trim().parse().unwrap_or(0);
+        if let Some((name, value)) = header.split_once(':') {
+            if name.eq_ignore_ascii_case("content-length") {
+                length = value.trim().parse().unwrap_or(0);
+            } else if name.eq_ignore_ascii_case("x-kompoz-token") {
+                token = value.trim().to_string();
+            }
         }
     }
     let mut body = vec![0; length];
@@ -307,6 +315,18 @@ fn answer(
             );
             respond(&mut stream, "200 OK", "application/json", body.as_bytes())
         }
+        // (the media check's clip, only for a request with its header: `media-check`)
+        "GET" | "HEAD" if path.starts_with("/media/auth/") && MEDIA_FIXTURES.get().is_some() => {
+            match media_fixture(&path["/media/auth/".len()..]) {
+                Some(_) if token != "media-check" => respond(&mut stream, "403 Forbidden", "text/plain", b"no token"),
+                Some((bytes, kind)) => {
+                    respond(&mut stream, "200 OK", kind, if method == "HEAD" { &[] } else { &bytes })
+                }
+                None => respond(&mut stream, "404 Not Found", "text/plain", b"not here"),
+            }
+        }
+        // (a probe of a URL's: the media player's, telling a server that answers from one that doesn't)
+        "HEAD" => respond(&mut stream, "200 OK", "text/plain", b""),
         "GET" => {
             let name = if path == "/" { "index.html" } else { path.trim_start_matches('/') };
             // (Only the page's own files, by name.)
@@ -649,6 +669,120 @@ fn watch_page(
         return Err(format!("web test: {name}: WebGPU reported errors (above)"));
     }
     Ok(())
+}
+
+/// `media-check`: the media player's engine on the web (a `<video>` per session, its frames copied into the WebGPU
+/// content) checked by the showcase's check (`KOMPOZ_MEDIA_CHECK=1`, its src/media_check.rs: the bundled clips) in a
+/// headless browser, its log followed to its verdict and its end. The page's server also serves the clip at
+/// `/media/auth/` only to a request with the check's header, and a server of another origin (another port) serves
+/// it at `/media/cors/` with CORS and at `/media/plain/` without.
+fn media_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), String> {
+    let app = app_of("showcase");
+    let dist = build_dist(workspace, &app, release)?;
+    let dir = workspace.join("target/web-test/media-check");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let clips = workspace.join("examples/showcase/kompozResources/files/video");
+    let _ = MEDIA_FIXTURES.set(clips);
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the server: {e}"))?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let other = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the other origin's server: {e}"))?;
+    let other_port = other.local_addr().map_err(|e| e.to_string())?.port();
+    let (sender, messages) = mpsc::channel();
+    let (d, out) = (dist.clone(), dir.clone());
+    std::thread::spawn(move || serve(listener, d, out, sender));
+    std::thread::spawn(move || serve_other_origin(other));
+    let url = format!(
+        "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=1&KOMPOZ_WEB_REPORT=1&KOMPOZ_MEDIA_ORIGIN=http://127.0.0.1:{other_port}"
+    );
+    let mut browser = if firefox { open_firefox(&dir, &url)? } else { open_chrome(&dir, &url, false)? };
+    println!("web: media check in {}: {url}", if firefox { "Firefox" } else { "Chrome" });
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let mut passed = false;
+    let result = loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break Err("web: the media check didn't end in 300 s".to_string());
+        }
+        match messages.recv_timeout(left.min(Duration::from_secs(1))) {
+            Ok(Message::Line(line)) => {
+                passed |= line.contains("kompoz: media check: passed");
+                println!("  {line}");
+            }
+            Ok(Message::Done(_)) => {
+                break if passed { Ok(()) } else { Err("web: the media check didn't pass (above)".to_string()) };
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if let Ok(Some(status)) = browser.try_wait() {
+                    break Err(format!("web: the browser exited ({status})"));
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => break Err("web: the server stopped".into()),
+        }
+    };
+    let _ = browser.kill();
+    let _ = browser.wait();
+    result
+}
+
+/// Where the media check's clips are (served at `/media/auth/<name>` by the page's server once set).
+static MEDIA_FIXTURES: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// A clip of the media check's by its name (no other path), with its type.
+fn media_fixture(name: &str) -> Option<(Vec<u8>, &'static str)> {
+    if name.is_empty() || name.contains('/') || name.contains("..") {
+        return None;
+    }
+    let bytes = std::fs::read(MEDIA_FIXTURES.get()?.join(name)).ok()?;
+    let kind = match name.rsplit('.').next() {
+        Some("mkv") => "video/x-matroska",
+        Some("webm") => "video/webm",
+        Some("vtt") => "text/vtt",
+        _ => "application/octet-stream",
+    };
+    Some((bytes, kind))
+}
+
+/// An HTTP response with extra header lines (each ending in CRLF).
+fn respond_with(stream: &mut TcpStream, status: &str, kind: &str, extra: &str, content: &[u8]) -> std::io::Result<()> {
+    write!(
+        stream,
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n{extra}\
+         Connection: close\r\n\r\n",
+        content.len()
+    )?;
+    stream.write_all(content)
+}
+
+/// The media check's other origin: the clips at `/media/cors/<name>` with CORS (any origin), at `/media/plain/<name>`
+/// without.
+fn serve_other_origin(listener: TcpListener) {
+    for stream in listener.incoming() {
+        let Ok(mut stream) = stream else { continue };
+        let Ok(read) = stream.try_clone() else { continue };
+        let mut reader = BufReader::new(read);
+        let mut request = String::new();
+        if reader.read_line(&mut request).is_err() {
+            continue;
+        }
+        loop {
+            let mut header = String::new();
+            if reader.read_line(&mut header).map_or(true, |n| n == 0) || header.trim().is_empty() {
+                break;
+            }
+        }
+        let mut parts = request.split_whitespace();
+        let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or("/"));
+        let path = path.split('?').next().unwrap_or(path);
+        let found = |prefix: &str| path.strip_prefix(prefix).and_then(media_fixture);
+        let cors = "Access-Control-Allow-Origin: *\r\n";
+        let body = |bytes: Vec<u8>| if method == "HEAD" { Vec::new() } else { bytes };
+        let _ = match (found("/media/cors/"), found("/media/plain/")) {
+            (Some((bytes, kind)), _) => respond_with(&mut stream, "200 OK", kind, cors, &body(bytes)),
+            (_, Some((bytes, kind))) => respond_with(&mut stream, "200 OK", kind, "", &body(bytes)),
+            _ => respond_with(&mut stream, "404 Not Found", "text/plain", cors, b"not here"),
+        };
+    }
 }
 
 /// `webview-check`: the WebView's engine on the web (an iframe over the canvas) checked by examples/webview's check

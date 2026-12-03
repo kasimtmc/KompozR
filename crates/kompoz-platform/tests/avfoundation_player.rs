@@ -1,0 +1,92 @@
+//! The media player on macOS's engine, AVFoundation, for real: the bundled fixtures (tests/media/, made with FFmpeg:
+//! see media_common) played by a `MediaPlaybackState` over `AvEngine`, its clock the real one — readiness and
+//! metadata, frames, the position moving and holding, exact and key-frame seeks, a turned picture, the tracks, a
+//! subtitle track's cues (3GPP timed text through AVPlayerItemLegibleOutput), an audio track chosen, the end, a native
+//! loop, the speed, a playlist going on gaplessly into its next item in the same AVQueuePlayer, errors (a missing
+//! file, a file that isn't media, a 404), headers on HTTP requests (a server of the test's own), thumbnails, release.
+//! macOS always has AVFoundation: nothing is skipped there. One thread, in sequence.
+
+#[cfg(target_os = "macos")]
+#[path = "media_common/mod.rs"]
+mod common;
+
+#[cfg(target_os = "macos")]
+mod macos {
+    use super::common::*;
+    use kompoz_media_engine::engine::PlaybackEngine;
+    use kompoz_media_engine::*;
+    use kompoz_platform::macos::media_player::AvEngine;
+    use std::cell::Cell;
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    pub fn engine() -> Rc<dyn PlaybackEngine> {
+        Rc::new(AvEngine::new(false))
+    }
+
+    pub fn expect() -> Expect {
+        Expect { clip: fixtures().join("clip.mp4"), mime: "video/mp4", engine: "AVFoundation" }
+    }
+
+    /// The playlist's next item is queued in the player itself: the same session (its video output) plays it,
+    /// without loading in between.
+    pub fn a_playlist_goes_on_gaplessly() {
+        let t = Player::new(engine());
+        let p = &t.player;
+        let short = fixtures().join("short.mp4").display().to_string();
+        let clip = fixtures().join("clip.mp4").display().to_string();
+        kompoz_runtime::named_args!(p.set_playlist(
+            vec![MediaItem::new(short), MediaItem::new(clip)],
+            start_index = 0,
+            initializeplayer_state = PLAY
+        ));
+        assert!(t.until(Duration::from_secs(20), |p| p.has_media() && p.is_playing()), "the first item plays");
+        let output = p.video_output().expect("a video output");
+        let loaded_again = Rc::new(Cell::new(false));
+        let seen = loaded_again.clone();
+        assert!(
+            t.until(Duration::from_secs(15), move |p| {
+                if p.current_index() == 0 && p.is_loading() && p.current_time() > 0.5 {
+                    seen.set(true);
+                }
+                p.current_index() == 1 && (p.video_width(), p.video_height()) == (320, 240)
+            }),
+            "the second item plays"
+        );
+        assert!(!loaded_again.get(), "no loading between the items");
+        assert_eq!(p.video_output().as_ref(), Some(&output), "the same session went on into it");
+        assert!(p.is_playing());
+        assert_eq!(p.error(), None);
+    }
+}
+
+fn main() {
+    #[cfg(target_os = "macos")]
+    {
+        use common::*;
+        kompoz_runtime::set_ui_thread();
+        let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("kompoz-avfoundation");
+        std::fs::create_dir_all(&dir).expect("the test's folder");
+        let x = macos::expect;
+        let e = macos::engine;
+        run(vec![
+            (
+                "a_media_plays_seeks_and_shows_its_tracks",
+                Box::new(move || a_media_plays_seeks_and_shows_its_tracks(e(), &x())),
+            ),
+            (
+                "closest_sync_seeks_land_on_key_frames",
+                Box::new(move || closest_sync_seeks_land_on_key_frames(e(), &x())),
+            ),
+            ("a_turned_picture_shows_upright", Box::new(move || a_turned_picture_shows_upright(e()))),
+            ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
+            ("a_playlist_goes_on_gaplessly", Box::new(macos::a_playlist_goes_on_gaplessly)),
+            ("errors_fall_in_their_kinds", Box::new(move || errors_fall_in_their_kinds(e(), &dir))),
+            ("headers_go_with_http_requests", Box::new(move || headers_go_with_http_requests(e(), &x()))),
+            ("a_thumbnail_is_the_frame_at_its_time", Box::new(move || a_thumbnail_is_the_frame_at_its_time(e(), &x()))),
+            ("released_sessions_stop_at_once", Box::new(move || released_sessions_stop_at_once(e(), &x()))),
+        ]);
+    }
+    #[cfg(not(target_os = "macos"))]
+    println!("skipped: AVFoundation's engine is macOS's");
+}

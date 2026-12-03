@@ -1,0 +1,260 @@
+//! A check of the platform's media engine (`KOMPOZ_MEDIA_CHECK=1`, or a file `kompoz-media-check` in the app's files
+//! on Android: `cargo xtask android media-check`), the showcase's bundled clips played by a `MediaPlaybackState` as
+//! an app's would be — ready with their size and length, a frame of the picture, the audio tracks and one chosen,
+//! the position moving, an exact seek landing on its frame, the speed with the pitch, a native loop, a playlist going
+//! on gaplessly into its next clip, the end, a thumbnail, the statistics, errors by kind (a missing file, a refused
+//! connection); with a fixture (`KOMPOZ_MEDIA_FIXTURE` or a file `kompoz-media-fixture.mkv`: VP8 with a key frame
+//! every 500 ms and Turkish SubRip subtitles, as the xtask makes it with ffmpeg) its subtitle cues and a key-frame
+//! seek; with a server (`KOMPOZ_MEDIA_SERVER` or a file `kompoz-media-server`: its URL, the xtask's, which refuses
+//! any request without the header `X-Kompoz-Check: v2`) the headers on every HTTP request. Each step logged
+//! ("kompoz: media check: …"), then "passed" or "FAILED", and the app quits.
+
+use super::say;
+use crate::Res;
+use kompoz::coroutines::delay_ms;
+use kompoz::media_engine::{
+    InitialPlayerState, MediaItem, MediaPlaybackState, RepeatMode, SeekMode, TrackType, VideoPlayerError,
+    create_media_playback_state,
+};
+use kompoz::prelude::*;
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+/// An option of the check: its variable's value, else its file's (relative: the app's files on Android), if any.
+fn option(variable: &str, file: &str, content: bool) -> Option<String> {
+    if let Some(v) = kompoz::runtime::environment::var(variable).filter(|v| !v.is_empty()) {
+        return Some(v);
+    }
+    let path = std::path::Path::new(file);
+    if !path.exists() {
+        return None;
+    }
+    if content {
+        std::fs::read_to_string(path).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    } else {
+        std::fs::canonicalize(path).ok().map(|p| p.to_string_lossy().into_owned())
+    }
+}
+
+/// Until `done`, at most `ms` milliseconds; whether it was done.
+async fn until(ms: u64, done: impl Fn() -> bool) -> bool {
+    let start = Instant::now();
+    loop {
+        if done() {
+            return true;
+        }
+        if start.elapsed() > Duration::from_millis(ms) {
+            return false;
+        }
+        delay_ms(20).await;
+    }
+}
+
+macro_rules! ensure {
+    ($cond:expr, $($why:tt)+) => {
+        if !$cond {
+            return Err(format!($($why)+));
+        }
+    };
+}
+
+/// The check: the engine's steps, then the verdict and the app's end.
+#[kompozable]
+pub fn MediaCheck() {
+    let player = remember(|| Rc::new(create_media_playback_state()));
+    let p = player.clone();
+    LaunchedEffect((), async move {
+        match steps(&p).await {
+            Ok(()) => say("passed"),
+            Err(why) => say(&format!("FAILED: {why}")),
+        }
+        p.dispose();
+        exit_application();
+    });
+    Text("KompozR media check");
+}
+
+/// Opens `uri` paused (with `headers`), until it is ready or failed.
+async fn open(p: &MediaPlaybackState, uri: &str, headers: Vec<(String, String)>) -> Result<(), String> {
+    p.clear_error();
+    kompoz::named_args!(p.open_uri_with_headers(uri, headers, initializeplayer_state = InitialPlayerState::PAUSE));
+    until(10_000, || p.error().is_some() || (p.has_media() && !p.is_loading())).await;
+    match p.error() {
+        Some(e) => Err(format!("{uri}: {e:?}")),
+        None if p.has_media() => Ok(()),
+        None => Err(format!("{uri}: not ready in 10 s")),
+    }
+}
+
+/// Seeks to `ms`, paused, and waits for the seek to finish (the position settled).
+async fn seek(p: &MediaPlaybackState, ms: i64) {
+    p.seek_to_millis(ms);
+    delay_ms(300).await;
+    until(3_000, || !p.is_loading()).await;
+    delay_ms(300).await;
+}
+
+async fn steps(p: &MediaPlaybackState) -> Result<(), String> {
+    let clip1 = Res::get_uri("files/video/ornek-1.mkv");
+    let clip2 = Res::get_uri("files/video/ornek-2.mkv");
+    let ended = Rc::new(Cell::new(0));
+    let changed = Rc::new(Cell::new(-1));
+    let (e, c) = (ended.clone(), changed.clone());
+    p.set_on_playback_ended(Some(Rc::new(move || e.set(e.get() + 1))));
+    p.set_on_item_changed(Some(Rc::new(move |index| c.set(index))));
+
+    // Ready: its length and its picture's size.
+    open(p, &clip1, Vec::new()).await?;
+    ensure!((3900..=4100).contains(&p.duration_ms()), "the first clip's length: {} ms", p.duration_ms());
+    ensure!((p.video_width(), p.video_height()) == (480, 270), "its size: {}x{}", p.video_width(), p.video_height());
+    say(&format!("ready: {} ms, {}x{}", p.duration_ms(), p.video_width(), p.video_height()));
+
+    // A frame of the picture (the paused player's first): the colour bars, of its size.
+    let output = p.video_output().ok_or("no video output")?;
+    ensure!(until(5_000, || output.generation() > 0).await, "no frame in 5 s");
+    let frame = output.take_frame().ok_or("a frame published, then gone")?;
+    ensure!((frame.width, frame.height) == (480, 270), "the frame's size: {}x{}", frame.width, frame.height);
+    let row = &frame.rgba[(frame.height as usize / 2) * frame.width as usize * 4..][..frame.width as usize * 4];
+    let mut colours: Vec<&[u8]> = row.as_chunks::<4>().0.iter().map(|px| &px[..3]).collect();
+    colours.sort();
+    colours.dedup_by(|a, b| a.iter().zip(b.iter()).all(|(x, y)| x.abs_diff(*y) < 24));
+    ensure!(colours.len() >= 5, "the frame isn't the colour bars: {} colours in its middle row", colours.len());
+    say(&format!("a frame: {}x{}, {} colours in its middle row", frame.width, frame.height, colours.len()));
+
+    // The audio tracks (English and French), the French one chosen.
+    let audio = |p: &MediaPlaybackState| -> Vec<_> {
+        p.tracks().into_iter().filter(|t| t.r#type == TrackType::AUDIO).collect()
+    };
+    ensure!(until(3_000, || audio(p).len() == 2).await, "audio tracks: {:?}", p.tracks());
+    let french = audio(p).into_iter().find(|t| t.language.as_deref() == Some("fr")).ok_or("no French track")?;
+    p.select_track(&french);
+    let chosen = until(3_000, || audio(p).iter().any(|t| t.language.as_deref() == Some("fr") && t.selected)).await;
+    ensure!(chosen, "the French track wasn't chosen: {:?}", audio(p));
+    say("the French audio track chosen");
+
+    // Playing: the position moves, frames are shown.
+    p.play();
+    ensure!(until(5_000, || p.position_ms() > 700).await, "the position didn't move: {} ms", p.position_ms());
+    ensure!(p.is_playing(), "not playing");
+    p.pause();
+    let stats = p.stats();
+    ensure!(stats.rendered_frames > 5, "frames shown: {stats:?}");
+    say(&format!("playing: {stats:?}"));
+
+    // An exact seek: the frame containing the position, the position the one asked for.
+    p.set_seek_mode(SeekMode::EXACT);
+    seek(p, 2000).await;
+    ensure!((1999..=2034).contains(&p.position_ms()), "an exact seek to 2000 ms is at {} ms", p.position_ms());
+    say(&format!("an exact seek: {} ms", p.position_ms()));
+
+    // The speed, the pitch with it: twice as fast.
+    p.set_preserves_pitch(false);
+    p.set_playback_speed(2.0);
+    seek(p, 500).await;
+    let (from, start) = (p.position_ms(), Instant::now());
+    p.play();
+    delay_ms(1200).await;
+    let (moved, took) = (p.position_ms() - from, start.elapsed().as_millis() as i64);
+    p.pause();
+    p.set_playback_speed(1.0);
+    p.set_preserves_pitch(true);
+    ensure!(moved * 10 > took * 15, "at 2×, {moved} ms of media in {took} ms");
+    say(&format!("at 2×: {moved} ms of media in {took} ms"));
+
+    // A native loop: past the end, back to the start, still playing, never ended.
+    p.set_repeat_mode(RepeatMode::ONE);
+    seek(p, 3300).await;
+    p.play();
+    let near_end = Rc::new(Cell::new(false));
+    let n = near_end.clone();
+    let looped = until(6_000, || {
+        let at = p.position_ms();
+        if at > 3500 {
+            n.set(true);
+        }
+        n.get() && at < 1500 && p.is_playing()
+    })
+    .await;
+    p.pause();
+    p.set_repeat_mode(RepeatMode::OFF);
+    ensure!(looped && ended.get() == 0, "no loop (near the end: {}, ended {})", near_end.get(), ended.get());
+    say("looped");
+
+    // A playlist: the second clip gaplessly after the first, then the end.
+    kompoz::named_args!(p.set_playlist(
+        vec![MediaItem::new(clip1.clone()), MediaItem::new(clip2.clone())],
+        start_index = 0,
+        initializeplayer_state = InitialPlayerState::PAUSE
+    ));
+    ensure!(until(10_000, || p.has_media() && !p.is_loading()).await, "the playlist isn't ready");
+    seek(p, 3300).await;
+    p.play();
+    ensure!(until(6_000, || changed.get() == 1 && p.current_index() == 1).await, "no next item: {}", changed.get());
+    ensure!(until(3_000, || audio(p).len() == 1).await, "the second clip's tracks: {:?}", p.tracks());
+    say(&format!("the playlist's next item: {} ms", p.duration_ms()));
+    ensure!(until(7_000, || ended.get() > 0).await, "no end");
+    ensure!(!p.is_playing(), "playing after the end");
+    say("ended");
+
+    // A thumbnail, apart from the player.
+    let thumbnail = kompoz::named_args!(kompoz::media_player::load_video_thumbnail(clip1.clone(), 1000)).await;
+    let thumbnail = thumbnail.ok_or("no thumbnail")?;
+    ensure!(
+        (thumbnail.width(), thumbnail.height()) == (320, 180),
+        "the thumbnail: {}x{}",
+        thumbnail.width(),
+        thumbnail.height()
+    );
+    say("a thumbnail: 320x180");
+
+    // Errors by kind.
+    let missing = open(p, "/kompoz-media-check/missing.mkv", Vec::new()).await;
+    ensure!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "a missing file: {missing:?}");
+    let refused = open(p, "http://127.0.0.1:9/clip.mkv", Vec::new()).await;
+    ensure!(matches!(p.error(), Some(VideoPlayerError::NetworkError { .. })), "a refused connection: {refused:?}");
+    say("errors: a missing file is the source's, a refused connection the network's");
+
+    // The fixture: subtitle cues, a key-frame seek.
+    if let Some(fixture) = option("KOMPOZ_MEDIA_FIXTURE", "kompoz-media-fixture.mkv", false) {
+        open(p, &fixture, Vec::new()).await?;
+        let text = |p: &MediaPlaybackState| p.tracks().into_iter().find(|t| t.r#type == TrackType::TEXT);
+        ensure!(until(3_000, || text(p).is_some()).await, "no subtitle track: {:?}", p.tracks());
+        let subtitles = text(p).ok_or("no subtitle track")?;
+        ensure!(subtitles.language.as_deref() == Some("tr"), "the subtitles' language: {subtitles:?}");
+        p.select_track(&subtitles);
+        seek(p, 300).await;
+        p.play();
+        let shown = until(4_000, || p.cues().iter().any(|c| c.contains("Merhaba"))).await;
+        p.pause();
+        ensure!(shown, "no cue: {:?}", p.cues());
+        p.clear_track_selection(TrackType::TEXT);
+        ensure!(until(2_000, || p.cues().is_empty()).await, "cues after the subtitles were turned off");
+        say("subtitle cues");
+        p.set_seek_mode(SeekMode::CLOSEST_SYNC);
+        seek(p, 1300).await;
+        let at = p.position_ms();
+        p.set_seek_mode(SeekMode::EXACT);
+        ensure!(at % 500 <= 34 || at % 500 >= 466, "a key-frame seek to 1300 ms is at {at} ms");
+        say(&format!("a key-frame seek: {at} ms"));
+    } else {
+        say("no fixture: subtitle cues and key-frame seeks not checked");
+    }
+
+    // The server: the headers on every request (it refuses a request without them).
+    if let Some(server) = option("KOMPOZ_MEDIA_SERVER", "kompoz-media-server", true) {
+        let url = format!("{server}/clip.mkv");
+        open(p, &url, vec![("X-Kompoz-Check".into(), "v2".into())]).await?;
+        p.play();
+        ensure!(until(5_000, || p.position_ms() > 1000).await, "over HTTP the position didn't move");
+        seek(p, 2500).await;
+        p.pause();
+        ensure!(p.error().is_none(), "over HTTP: {:?}", p.error());
+        let refused = open(p, &url, Vec::new()).await;
+        ensure!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "without the header: {refused:?}");
+        say("headers on every HTTP request");
+    } else {
+        say("no server: HTTP headers not checked");
+    }
+    Ok(())
+}

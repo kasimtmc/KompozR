@@ -107,6 +107,9 @@ impl Renderer {
         {
             return Some(t.texture.id());
         }
+        if let Some(source) = image.external_source() {
+            return self.external_texture(image, source, version);
+        }
         // (Read back here rather than through the bitmap, which would ask the renderer set for it: this one, busy.
         // One another renderer drew into — the app's, set for its bitmaps, as a window of its own draws it — through
         // the bitmap: that one isn't busy.)
@@ -150,6 +153,56 @@ impl Renderer {
         let entry = ImageTexture { texture, token: image.downgrade(), mipmapped, version, kept: false };
         if let Some(before) = self.images.textures.insert(image.id(), entry) {
             self.images.retired.push(before.texture);
+        }
+        Some(id)
+    }
+
+    /// The texture of a bitmap holding a frame of the page's (a `<video>`'s: [`ImageBitmap::show_external`]), the
+    /// frame copied into it on the GPU: into the one it had while that is of its size (a frame a video's tens a
+    /// second: no texture made for each; the copy goes ahead of this frame's commands, after those of the frames
+    /// before, which sampled what it held), else a new one. Kept as a bitmap drawn into is (its pixels read back
+    /// from it when read). None where the device can't copy from the page, or the source has no frame yet (and it
+    /// had none before): nothing is drawn of it then.
+    fn external_texture(&mut self, image: &ImageBitmap, source: u32, version: u64) -> Option<TextureId> {
+        let (w, h) = (image.width(), image.height());
+        let reused = self
+            .images
+            .textures
+            .get(&image.id())
+            .filter(|t| t.kept && !t.mipmapped && t.texture.width() == w && t.texture.height() == h);
+        // (Copied already — sampled with mipmaps asked for, which a frame of the page's goes without.)
+        if let Some(t) = reused
+            && t.version == version
+        {
+            return Some(t.texture.id());
+        }
+        let reused = reused.map(|t| t.texture.id());
+        let fresh = match reused {
+            Some(_) => None,
+            None => Some(self.device.create_texture(
+                w,
+                h,
+                Format::Rgba8,
+                TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET,
+            )?),
+        };
+        let id = reused.or(fresh.as_ref().map(Texture::id))?;
+        if !self.device.copy_external_image(source, id) {
+            // (No frame to give now — a seek under way —: the one it had, if any, tried again at the next draw.)
+            return reused;
+        }
+        match fresh {
+            Some(texture) => {
+                let entry = ImageTexture { texture, token: image.downgrade(), mipmapped: false, version, kept: true };
+                if let Some(before) = self.images.textures.insert(image.id(), entry) {
+                    self.images.retired.push(before.texture);
+                }
+            }
+            None => {
+                if let Some(t) = self.images.textures.get_mut(&image.id()) {
+                    t.version = version;
+                }
+            }
         }
         Some(id)
     }

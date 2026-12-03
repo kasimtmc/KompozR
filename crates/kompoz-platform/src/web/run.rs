@@ -57,8 +57,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     }
     // (The WebView's engine: an iframe over the canvas.)
     super::webview::install();
-    // (The media player's engine: a <video> element's comes with stage 17's V4; until then opening says so.)
-    crate::media_pending::install();
+    // (The media player's engine: a <video> element per session.)
+    super::media_player::install();
     // (FileKit's picked files and downloads: the page's.)
     super::filekit::install();
     let canvas = kompoz_web::page_object("kompoz.canvas");
@@ -156,6 +156,10 @@ impl Loop {
         self.handle_records();
         if self.quitting {
             return self.try_end();
+        }
+        // (A video playing: its frames handed to its surface, and a turn at each animation frame while it plays.)
+        if super::media_player::tick() {
+            self.need_frame = true;
         }
         self.windows.sync();
         let mut next_wake: Option<i64> = None;
@@ -337,6 +341,11 @@ impl Loop {
             Record::FilePick { id, transfer, error } => {
                 super::filekit::picked(id, transfer, &error);
                 self.need_frame = true; // (a coroutine waiting for it, a launcher's block: a frame looks)
+            }
+            Record::Media { handle, what, fields } => {
+                super::media_player::record(handle, &what, &fields);
+                // (what the player was told changes its state, wakes its coroutines: a frame looks)
+                self.need_frame = true;
             }
             Record::WebView { id, what, fields } => {
                 super::webview::record(id, &what, &fields);

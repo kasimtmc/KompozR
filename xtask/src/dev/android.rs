@@ -177,8 +177,15 @@ pub(super) fn session(workspace: &Path, o: &Options) -> Result<(), String> {
     if abi_triple(&abi).is_none() {
         return Err(format!("dev: the device's ABI {abi:?} has no Rust target"));
     }
-    let changes =
-        start_watching(workspace, o, &[project(workspace), workspace.join("crates/kompoz-platform/android")])?;
+    let changes = start_watching(
+        workspace,
+        o,
+        &[
+            project(workspace),
+            workspace.join("crates/kompoz-platform/android"),
+            workspace.join("crates/kompoz-platform/android-media"),
+        ],
+    )?;
     let mut installed = false;
     let mut pending = Some(Rebuild::Install);
     loop {

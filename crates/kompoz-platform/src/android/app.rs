@@ -126,6 +126,10 @@ impl Running {
             })));
         }
         set_cache_directory(Some(c.cache_dir.clone()));
+        // (temporary files in the app's cache: a resource written out for its URI, a video's)
+        kompoz_runtime::environment::set_temp_dir(Some(c.cache_dir.clone()));
+        // (the media players' context: the activity's application)
+        super::media_player::attach(&env, c.activity);
         let _ = std::fs::create_dir_all(&c.files_dir);
         let _ = std::env::set_current_dir(&c.files_dir);
         // Work from other threads and a coroutine's delay wake the UI thread's looper.

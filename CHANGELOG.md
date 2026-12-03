@@ -20,7 +20,32 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (`isLive`, `seekableStartMs`/`EndMs`), `stats`, `preservesPitch`, `onError`, `metadata`, `loadVideoThumbnail`,
   `PreviewableVideoPlayerState`.
 - Linux's engine: GStreamer's `playbin3` through our own FFI, loaded at run time; frames drawn as ordinary content,
-  audio and subtitle tracks, native loops, HTTP headers, thumbnails. The other platforms say their engine is coming.
+  audio and subtitle tracks, native loops, HTTP headers, thumbnails.
+- The web's engine: an HTML `<video>` per session, its frames copied into the WebGPU content on the GPU
+  (`copyExternalImageToTexture`; through a 2D canvas in Firefox), the app's files through blob URLs (`Res.getUri` on
+  the web is one), CORS for other origins, headers through a fetch, text tracks and their cues, timed metadata, key-
+  frame seeks where the browser has `fastSeek`, seekable ranges, `preservesPitch`, `getVideoPlaybackQuality`'s
+  stats, errors by `MediaError` code, thumbnails, side files (subtitles) fetched by the page. `cargo xtask web
+  media-check [--firefox]` checks it in headless Chrome and Firefox on the showcase's clips (CI's web-gpu job).
+- Windows' engine: Media Foundation's media engine in frame-server mode (frames through a Direct3D 11 texture read
+  back), Nucleus's seek handling (one seek in flight, the newest queued, a paused seek's missing frame sought again),
+  exact and key-frame seeks, audio streams and the media's own subtitles as tracks, native loops, the rate kept
+  across `Play()`, live windows, stats, a turned picture shown upright, errors in their kinds, HTTP headers through a
+  loopback proxy, thumbnails from a source reader.
+- macOS's engine: AVFoundation's `AVQueuePlayer` (a playlist's next item queued in it: gapless), frames from
+  AVPlayerItemVideoOutput turned as the track says, key-frame seeks from the video track's sample cursors, media
+  selection groups (audio, subtitles with their cues from AVPlayerItemLegibleOutput), HLS variants capped, the
+  pitch kept or not (spectral or varispeed), timed ID3 metadata, live windows, stats, errors in their kinds, HTTP
+  headers with AVFoundation's own requests, thumbnails from AVAssetImageGenerator.
+- Android's engine: Media3's ExoPlayer (1.11) through JNI, from the new `:kompoz-media` Gradle module (the showcase's
+  and `cargo xtask new --android`'s projects include it): one player per source, the playlist's next item queued in
+  the same player (gapless), native loops, HTTP headers on every request (a refusal not retried), audio, video and
+  subtitle tracks through ExoPlayer's overrides with their cues, exact and key-frame seeks, live windows, the speed
+  with or without the pitch, skipped silence, statistics, timed metadata, errors in four kinds, audio focus (ducking
+  others too), the disk cache (`CacheConfig`), `openAsset` from the APK's assets and thumbnails
+  (MediaMetadataRetriever). Frames are drawn by GLES into RGBA on a thread of the player's own. `cargo xtask android
+  media-check` plays the showcase's clips on a device or an emulator (CI's emulator job runs it).
+- `Res.getUri` on Android writes a bundled file out into the app's cache (it tried the shell's `/data/local/tmp`).
 - Kotlin's syntax: `plyg.kompozr.media.engine`, `plyg.kompozr.media.player`; Nucleus's `dev.nucleusframework`
   imports name them. The showcase has a video section.
 

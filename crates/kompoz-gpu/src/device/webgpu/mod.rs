@@ -984,6 +984,17 @@ impl Device for WebGpuDevice {
         );
     }
 
+    /// (On the queue at once, ahead of the frame's commands recorded so far, which are submitted at its end: what
+    /// the frame draws from the texture is the copy.)
+    fn copy_external_image(&mut self, source: u32, texture: TextureId) -> bool {
+        self.expect_outside_passes("copy_external_image");
+        let target = self.texture(texture);
+        if source == 0 || target == 0 {
+            return false;
+        }
+        sys::gpu_copy_external(self.raw(), source, target, texture.width() as u32, texture.height() as u32) != 0
+    }
+
     /// (WebGPU can't wait for the GPU: none, as [`Device::read_pixels`] says; [`Device::read_pixels_async`] reads.)
     fn read_pixels(&mut self, texture: TextureId, region: IRect) -> Vec<u8> {
         self.expect_outside_passes("read_pixels");

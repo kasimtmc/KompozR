@@ -446,7 +446,8 @@ jobs:
   # (xtask/src/android/ci.rs): the app's scripted shots against the showcase's headless run on the emulator (pixel
   # for pixel), the accessibility tree (the debug build's probe and `uiautomator dump`), text typed through the IME,
   # the deep link (cold and to the running app), process death (HOME, `am kill`, relaunch: state restored),
-  # rotation (the landscape layout's shots against the headless run's). Logcat and the shots kept as an artifact.
+  # rotation (the landscape layout's shots against the headless run's). Then the WebView's, FileKit's and the media
+  # player's engines checked by their apps (their logs' verdicts). Logcat and the shots kept as an artifact.
   # On main and by hand only (about 20 minutes); the system image and the AVD (with its booted snapshot) cached.
   android-emulator:
     if: github.event_name != 'pull_request'
@@ -571,6 +572,25 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: cargo xtask android filekit-check --serial emulator-5554 --apk filekit-apk/filekit-debug.apk --out android-ci
+      # (the media player's engine, Media3's ExoPlayer through KompozMediaPlayer: the showcase's media check, its bundled
+      # clips played, a fixture made with ffmpeg and an HTTP server of the xtask's own beside them, its log's verdict)
+      - name: ffmpeg (the media check's fixture)
+        if: success() || failure()
+        run: command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+      - name: cargo xtask android media-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android media-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
       - name: The emulator run's logcat and shots
         if: always()
         uses: actions/upload-artifact@v4
@@ -662,6 +682,15 @@ jobs:
         run: |
           json="$(cygpath -w "$PWD/vulkan-sdk/layers/VkLayer_khronos_validation.json")"
           MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\ExplicitLayers' /v "$json" /t REG_DWORD /d 0 /f
+      # (stage 17) Media Foundation on the runner (Windows Server ships it as a feature, not always installed): what
+      # the media player's engine needs. Its state is logged either way.
+      - name: Media Foundation (Server-Media-Foundation)
+        shell: pwsh
+        run: |
+          $feature = Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue
+          if ($feature -and $feature.InstallState -ne 'Installed') { Install-WindowsFeature Server-Media-Foundation | Format-List }
+          Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue | Format-List Name, InstallState
+          Get-ChildItem C:\Windows\System32\mfmediaengine.dll, C:\Windows\System32\mfplat.dll | Format-List Name, Length
       - name: The workspace's tests (GPU tests on lavapipe)
         if: success() || failure()
         run: |
@@ -720,6 +749,15 @@ jobs:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_GPU_REQUIRED: "1"
         run: cargo test -p kompoz-platform --test chrome_windows
+      # (stage 17) The media player on Media Foundation for real, the bundled fixtures (tests/media/): playback, exact
+      # and key-frame seeks, a turned picture, tracks and the Matroska clip's subtitle cues, the end, loops, speed, a
+      # playlist, errors in their kinds, HTTP headers through the loopback proxy, thumbnails, release. Required here.
+      - name: The media player on Media Foundation
+        if: success() || failure()
+        env:
+          KOMPOZ_MEDIA_FOUNDATION_REQUIRED: "1"
+          KOMPOZ_MEDIA_TRACE: "1"
+        run: cargo test -p kompoz-platform --test media_foundation_player
       # (The WebView on WebView2, the runner's preinstalled Evergreen runtime found through EdgeUpdate's registry by our
       # own loader: HTML and its title, a script's result, the JS bridge both ways, the console, the history, cookies,
       # the interceptor rejecting and modifying navigations — its controller laid over the app's window.)
@@ -860,6 +898,14 @@ jobs:
       - name: The macOS platform's unit tests (NSAccessibility's names against AppKit's)
         if: success() || failure()
         run: cargo test -p kompoz-platform --lib macos
+      # (stage 17) The media player on AVFoundation for real, the bundled fixtures (tests/media/): playback, exact and
+      # key-frame seeks, a turned picture, tracks and subtitle cues, the end, loops, speed, a playlist going on
+      # gaplessly in the queue player, errors in their kinds, HTTP headers, thumbnails, release.
+      - name: The media player on AVFoundation
+        if: success() || failure()
+        env:
+          KOMPOZ_MEDIA_TRACE: "1"
+        run: cargo test -p kompoz-platform --test avfoundation_player
       # The macOS platform (AppKit) in real windows on the runner's display: the Counter by CI's script, the app's
       # windows, a transparent borderless one with a native menu bar, the Counter read and pressed through
       # NSAccessibility from inside the app (its elements, roles, values, a text field's selection); the windows'
@@ -987,6 +1033,10 @@ jobs:
       - name: The WebView's iframe in ${{ matrix.browser }}
         if: success() || failure()
         run: cargo xtask web webview-check ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+      # (the media player's engine on the web, a <video> per session: the showcase's check, its log's verdict)
+      - name: The media player's <video> in ${{ matrix.browser }}
+        if: success() || failure()
+        run: cargo xtask web media-check ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -997,6 +1047,7 @@ jobs:
             target/web-test/*/*.png
             target/web-test/*/web/browser.log
             target/web-test/webview-check/browser.log
+            target/web-test/media-check/browser.log
           if-no-files-found: ignore
 
   # The showcase's Linux packages on every run (`cargo xtask package linux --check`: the .tar.gz, the AppImage and

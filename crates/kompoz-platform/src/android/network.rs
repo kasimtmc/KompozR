@@ -69,19 +69,23 @@ thread_local! {
     static ATTACHED: std::cell::RefCell<Option<Attached>> = const { std::cell::RefCell::new(None) };
 }
 
-/// `f` with this thread's env (attached first if it isn't: a worker's) and KompozContent.
-fn with_java<R>(f: impl FnOnce(&Env<'static>, &Content) -> Option<R>) -> Option<R> {
-    let content = CONTENT.get()?;
+/// This thread's env, attached first if it isn't (a worker's: detached as the thread ends).
+pub(super) fn thread_env() -> Option<Env<'static>> {
     let vm = VM.get()?;
-    let env = match vm.env() {
-        Some(env) => env,
+    match vm.env() {
+        Some(env) => Some(env),
         None => {
             let env = vm.attach()?;
             ATTACHED.with(|a| *a.borrow_mut() = Some(Attached));
-            env
+            Some(env)
         }
-    };
-    f(&env, content)
+    }
+}
+
+/// `f` with this thread's env (attached first if it isn't: a worker's) and KompozContent.
+fn with_java<R>(f: impl FnOnce(&Env<'static>, &Content) -> Option<R>) -> Option<R> {
+    let content = CONTENT.get()?;
+    f(&thread_env()?, content)
 }
 
 /// `KompozContent.<method>(bytes)`'s byte array.

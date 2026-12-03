@@ -50,6 +50,7 @@ pub mod handwriting;
 pub mod ime;
 pub mod input;
 pub mod insets;
+pub mod media3;
 mod saved_state;
 pub mod semantics;
 pub mod system;
@@ -62,6 +63,8 @@ mod delegate;
 mod files;
 #[cfg(target_os = "android")]
 pub mod jni;
+#[cfg(target_os = "android")]
+mod media_player;
 #[cfg(target_os = "android")]
 mod natives;
 #[cfg(target_os = "android")]

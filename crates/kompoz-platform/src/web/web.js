@@ -73,6 +73,10 @@ class WebPlatform {
         this.ownDrag = false;
         this.images = new Map();
         this.nextImage = 1;
+        // (the media player's elements by their handles; what its work brought — a thumbnail's frame, a file
+        // fetched — by the work's id, until the module takes it)
+        this.media = new Map();
+        this.mediaJobs = new Map();
         this.devices = { microphone: false, camera: false };
         this.wakeLock = null;
         this.wantAwake = false;
@@ -1422,6 +1426,488 @@ class WebPlatform {
         }
     }
 
+    // ---- Media: a <video> each, never in the page (kompoz-platform's web/media_player.rs) ------------------------
+    //
+    // A session's element is a handle of the glue's table: the WebGPU device copies its frames from it (webgpu.js's
+    // gpu_copy_external). What it does comes back as `media` records (the handle, what, the rest): ready, buffering,
+    // seeked (a seek of the app's done), looped (the element's own loop wrapped), ended, resize, paused (by the
+    // browser: an autoplay policy, the system), error (a MediaError's code, whether the server answered, the
+    // message), tracks, cues, metadata; and done (the work of an id — a thumbnail, a fetch — done: its bytes kept
+    // until the module takes them).
+
+    mediaNew(audioOnly) {
+        const v = document.createElement(audioOnly ? "audio" : "video");
+        v.controls = false;
+        v.autoplay = false;
+        v.loop = false;
+        v.preload = "auto";
+        v.setAttribute("playsinline", "");
+        v.setAttribute("webkit-playsinline", "");
+        const handle = this.glue.add(v);
+        const m = {
+            v,
+            audioOnly: !!audioOnly,
+            listeners: [],
+            urls: [],
+            src: "",
+            cors: false,
+            retried: false,
+            ready: false,
+            buffering: false,
+            playing: false,
+            ownSeeks: 0,
+            released: false,
+            // (frames: settling ones after an event, those requestVideoFrameCallback told, the time last looked at)
+            dirty: 0,
+            frames: 0,
+            seenFrames: 0,
+            lastTime: -1,
+            mediaTime: -1,
+            reported: new WeakSet(),
+        };
+        this.media.set(handle, m);
+        const rec = (what, ...fields) => {
+            if (!m.released) this.record("media", handle, what, ...fields);
+        };
+        const on = (target, type, f) => {
+            target.addEventListener(type, f);
+            m.listeners.push([target, type, f]);
+        };
+        // (a decoder may hand the frame a moment after the event: looked at a few turns after it)
+        const settle = () => {
+            m.dirty = 3;
+            this.schedule();
+        };
+        const buffering = (on) => {
+            if (!m.ready || m.buffering === on) return;
+            m.buffering = on;
+            rec("buffering", on ? 1 : 0);
+        };
+        const ready = () => {
+            if (m.ready) return;
+            m.ready = true;
+            const d = v.duration;
+            const sound = v.mozHasAudio !== undefined ? v.mozHasAudio : v.audioTracks ? v.audioTracks.length > 0 : null;
+            rec("ready", Number.isFinite(d) && d > 0 ? Math.round(d * 1000) : 0, this.mediaWidth(m), this.mediaHeight(m),
+                sound === null ? "" : sound ? 1 : 0, "");
+            this.mediaTracks(m, rec);
+            settle();
+        };
+        on(v, "loadeddata", ready);
+        on(v, "canplay", () => {
+            ready();
+            buffering(false);
+        });
+        on(v, "waiting", () => buffering(true));
+        on(v, "playing", () => buffering(false));
+        on(v, "seeked", () => {
+            settle();
+            if (!m.ready) return;
+            // (a burst of seeks ends with one: it answers them all)
+            if (m.ownSeeks > 0) {
+                m.ownSeeks = 0;
+                rec("seeked", Math.round(v.currentTime * 1000));
+            } else if (v.loop) {
+                rec("looped");
+            }
+        });
+        on(v, "ended", () => {
+            if (m.ready) rec("ended");
+        });
+        on(v, "resize", () => {
+            settle();
+            if (m.ready && this.mediaWidth(m) > 0) rec("resize", this.mediaWidth(m), this.mediaHeight(m));
+        });
+        on(v, "pause", () => {
+            // (a pause of the app's set `playing` first; the media's end is told as its end)
+            if (m.ready && m.playing && !v.ended) {
+                m.playing = false;
+                rec("paused");
+            }
+        });
+        on(v, "error", () => this.mediaError(m, rec));
+        for (const list of [v.textTracks, v.audioTracks, v.videoTracks]) {
+            if (!list) continue;
+            for (const type of ["addtrack", "removetrack", "change"]) on(list, type, () => this.mediaTracks(m, rec));
+        }
+        if (!audioOnly && typeof v.requestVideoFrameCallback === "function") {
+            const each = (now, meta) => {
+                if (m.released) return;
+                m.frames++;
+                m.mediaTime = meta && typeof meta.mediaTime === "number" ? meta.mediaTime : -1;
+                v.requestVideoFrameCallback(each);
+            };
+            v.requestVideoFrameCallback(each);
+        }
+        return handle;
+    }
+
+    mediaWidth(m) {
+        return m.audioOnly ? 0 : m.v.videoWidth || 0;
+    }
+
+    mediaHeight(m) {
+        return m.audioOnly ? 0 : m.v.videoHeight || 0;
+    }
+
+    // Plays `src`: with CORS where it is another origin's (so that its picture can be drawn).
+    mediaAttach(m, src) {
+        let cors = false;
+        try {
+            const url = new URL(src, location.href);
+            cors = (url.protocol === "http:" || url.protocol === "https:") && url.origin !== location.origin;
+        } catch {}
+        m.src = src;
+        m.cors = cors;
+        if (cors) m.v.crossOrigin = "anonymous";
+        else m.v.removeAttribute("crossorigin");
+        m.v.src = src;
+        m.v.load();
+    }
+
+    mediaSource(handle, uri, headers) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        if (!headers) return this.mediaAttach(m, uri);
+        // An element sends no headers of the app's: the file fetched whole with them, then played from a blob.
+        const h = {};
+        for (const line of headers.split("\n")) {
+            const tab = line.indexOf("\t");
+            if (tab > 0) h[line.substring(0, tab)] = line.substring(tab + 1);
+        }
+        fetch(uri, { headers: h, cache: "no-store" })
+            .then(async (r) => {
+                if (m.released) return;
+                if (!r.ok) {
+                    this.record("media", handle, "error", 100 + r.status, 1, "");
+                    return;
+                }
+                const url = URL.createObjectURL(await r.blob());
+                if (m.released) return URL.revokeObjectURL(url);
+                m.urls.push(url);
+                this.mediaAttach(m, url);
+            })
+            .catch((e) => {
+                if (!m.released) this.record("media", handle, "error", 0, 0, encoded(String((e && e.message) || e)));
+            });
+    }
+
+    mediaBytes(handle, bytes, mime) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        const url = URL.createObjectURL(new Blob([bytes], mime ? { type: mime } : {}));
+        m.urls.push(url);
+        this.mediaAttach(m, url);
+    }
+
+    mediaError(m, rec) {
+        const v = m.v;
+        const code = v.error ? v.error.code : 0;
+        const message = (v.error && v.error.message) || "";
+        // A media of another origin asked for with CORS that the server doesn't allow: once more without (it plays;
+        // the browser forbids the page its picture).
+        // (A server that doesn't answer at all is told as the network's failure, not tried again.)
+        if (m.cors && !m.retried && (code === 2 || code === 4)) {
+            m.retried = true;
+            fetch(m.src, { method: "HEAD", mode: "no-cors", cache: "no-store" }).then(
+                () => {
+                    if (m.released) return;
+                    m.cors = false;
+                    this.glue.log(1, `kompoz: ${m.src} can't be read with CORS: played without, its picture can't be drawn`);
+                    v.removeAttribute("crossorigin");
+                    v.src = m.src;
+                    v.load();
+                },
+                () => rec("error", code === 4 ? 4 : 2, 0, encoded(message)),
+            );
+            return;
+        }
+        if (code !== 4) return rec("error", code, 1, encoded(message));
+        // (The spec folds every failure before the metadata into code 4: a refused connection, an HTTP error, an
+        // unknown container. A probe of the URL tells them apart: answered, the source; not, the network.)
+        fetch(m.src, { method: "HEAD", mode: "no-cors", cache: "no-store" }).then(
+            () => rec("error", 4, 1, encoded(message)),
+            () => rec("error", 4, 0, encoded(message)),
+        );
+    }
+
+    // The element's tracks (a line each: `<v|a|t>:<index>`, label, language, width, height, bitrate, selected),
+    // its text tracks' cues watched: the shown one's as cues, the metadata ones' as timed metadata.
+    mediaTracks(m, rec) {
+        const v = m.v;
+        const clean = (s) => String(s || "").replace(/[\t\n\r]/g, " ");
+        const lines = [];
+        const text = v.textTracks;
+        for (let i = 0; text && i < text.length; i++) {
+            const t = text[i];
+            if (!t._kzWatched) {
+                t._kzWatched = true;
+                t.addEventListener("cuechange", () => this.mediaCues(m, t, rec));
+            }
+            if (t.kind === "metadata") {
+                // (always read: its cues are timed metadata, not subtitles)
+                if (t.mode === "disabled") t.mode = "hidden";
+                continue;
+            }
+            lines.push(`t:${i}\t${clean(t.label)}\t${clean(t.language)}\t0\t0\t0\t${t.mode !== "disabled" ? 1 : 0}`);
+        }
+        const audio = v.audioTracks;
+        for (let i = 0; audio && i < audio.length; i++) {
+            const t = audio[i];
+            lines.push(`a:${i}\t${clean(t.label)}\t${clean(t.language)}\t0\t0\t0\t${t.enabled ? 1 : 0}`);
+        }
+        const video = v.videoTracks;
+        for (let i = 0; video && i < video.length; i++) {
+            const t = video[i];
+            const [w, h] = t.selected ? [v.videoWidth, v.videoHeight] : [0, 0];
+            lines.push(`v:${i}\t${clean(t.label)}\t${clean(t.language)}\t${w}\t${h}\t0\t${t.selected ? 1 : 0}`);
+        }
+        const tracks = lines.join("\n");
+        if (m.ready && tracks !== m.tracks) {
+            m.tracks = tracks;
+            rec("tracks", encoded(tracks));
+        }
+    }
+
+    mediaCues(m, track, rec) {
+        const cues = track.activeCues ? Array.from(track.activeCues) : [];
+        if (track.kind === "metadata") {
+            for (const cue of cues) {
+                if (m.reported.has(cue)) continue;
+                m.reported.add(cue);
+                // (WebKit's DataCue: an ID3 frame's key and data; a VTTCue's text)
+                const value = cue.value && typeof cue.value === "object" ? cue.value : null;
+                const data = value ? (typeof value.data === "string" ? value.data : value.info || "") : cue.text || "";
+                const start = Math.round(cue.startTime * 1000);
+                const end = Number.isFinite(cue.endTime) ? Math.round(cue.endTime * 1000) : start;
+                rec("metadata", encoded(cue.type || track.inBandMetadataTrackDispatchType || track.label || ""),
+                    encoded((value && value.key) || ""), encoded(cue.id || ""), encoded(String(data)), start, end - start);
+            }
+            return;
+        }
+        if (track.mode === "disabled") return;
+        rec("cues", encoded(cues.map((c) => c.text || "").join("\u0001")));
+    }
+
+    mediaSelect(handle, id) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        const [kind, index] = [id.split(":")[0], Number(id.split(":")[1])];
+        const v = m.v;
+        if (kind === "t" && v.textTracks) {
+            // (shown by the app: "hidden", its cues read, nothing drawn by the browser)
+            for (let i = 0; i < v.textTracks.length; i++) {
+                const t = v.textTracks[i];
+                if (t.kind !== "metadata") t.mode = i === index ? "hidden" : "disabled";
+            }
+        } else if (kind === "a" && v.audioTracks) {
+            for (let i = 0; i < v.audioTracks.length; i++) v.audioTracks[i].enabled = i === index;
+        } else if (kind === "v" && v.videoTracks && v.videoTracks[index]) {
+            v.videoTracks[index].selected = true;
+        }
+        this.mediaTracks(m, (...f) => this.record("media", handle, ...f));
+    }
+
+    mediaClear(handle, kind) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        const v = m.v;
+        const rec = (...f) => this.record("media", handle, ...f);
+        if (kind === 2 && v.textTracks) {
+            for (let i = 0; i < v.textTracks.length; i++) {
+                if (v.textTracks[i].kind !== "metadata") v.textTracks[i].mode = "disabled";
+            }
+            rec("cues", "");
+        } else if (kind === 1 && v.audioTracks) {
+            // (the default: the first, as the element starts)
+            for (let i = 0; i < v.audioTracks.length; i++) v.audioTracks[i].enabled = i === 0;
+        } else if (kind === 0 && v.videoTracks && v.videoTracks.length) {
+            v.videoTracks[0].selected = true;
+        }
+        this.mediaTracks(m, rec);
+    }
+
+    mediaPlay(handle) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        m.playing = true;
+        const p = m.v.play();
+        // (an autoplay policy refusing it fires no event: its promise says so)
+        if (p && p.catch) {
+            p.catch((e) => {
+                if (!m.released && m.playing && e && e.name === "NotAllowedError") {
+                    m.playing = false;
+                    this.record("media", handle, "paused");
+                }
+            });
+        }
+    }
+
+    mediaPause(handle) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        m.playing = false;
+        m.v.pause();
+    }
+
+    mediaSeek(handle, ms, fast) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        m.ownSeeks++;
+        m.mediaTime = -1; // (the frame shown is told again once one of the new place is)
+        if (fast && typeof m.v.fastSeek === "function") m.v.fastSeek(ms / 1000);
+        else m.v.currentTime = ms / 1000;
+    }
+
+    mediaSet(handle, what, value) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        const v = m.v;
+        if (what === 0) v.volume = Math.min(1, Math.max(0, value));
+        else if (what === 1) {
+            v.defaultPlaybackRate = value;
+            v.playbackRate = value;
+        } else if (what === 2) v.loop = !!value;
+        else if (what === 3) {
+            v.preservesPitch = !!value;
+            if ("mozPreservesPitch" in v) v.mozPreservesPitch = !!value;
+            if ("webkitPreservesPitch" in v) v.webkitPreservesPitch = !!value;
+        }
+    }
+
+    // Whether the element may show another frame since it was last asked: its size packed (w << 16 | h), or 0.
+    mediaFrame(handle) {
+        const m = this.media.get(handle);
+        if (!m || m.audioOnly) return 0;
+        const v = m.v;
+        if (v.readyState < 2 || !v.videoWidth || !v.videoHeight) return 0;
+        const fresh = m.dirty > 0 || m.frames !== m.seenFrames || v.currentTime !== m.lastTime;
+        if (m.dirty > 0) m.dirty--;
+        m.seenFrames = m.frames;
+        m.lastTime = v.currentTime;
+        return fresh ? ((Math.min(v.videoWidth, 0xffff) << 16) | Math.min(v.videoHeight, 0xffff)) >>> 0 : 0;
+    }
+
+    // 0: frames shown and dropped, ms buffered ahead; 1: the seekable range (ms), empty for none.
+    mediaInfo(handle, what) {
+        const m = this.media.get(handle);
+        if (!m) return this.glue.hold("");
+        const v = m.v;
+        if (what === 1) {
+            const s = v.seekable;
+            if (!s || !s.length) return this.glue.hold("");
+            return this.glue.hold(`${s.start(0) * 1000} ${s.end(s.length - 1) * 1000}`);
+        }
+        const q = !m.audioOnly && v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+        let ahead = 0;
+        const t = v.currentTime;
+        const b = v.buffered;
+        for (let i = 0; b && i < b.length; i++) {
+            if (b.start(i) <= t + 0.001 && t <= b.end(i)) ahead = b.end(i) - t;
+        }
+        return this.glue.hold(`${q ? q.totalVideoFrames : 0} ${q ? q.droppedVideoFrames : 0} ${ahead * 1000}`);
+    }
+
+    mediaDrop(handle) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        m.released = true;
+        this.media.delete(handle);
+        for (const [target, type, f] of m.listeners) target.removeEventListener(type, f);
+        m.listeners = [];
+        m.v.pause();
+        // (detaching the source is what makes the browser drop the connection and the decoder)
+        m.v.removeAttribute("src");
+        m.v.load();
+        for (const url of m.urls) URL.revokeObjectURL(url);
+        this.glue.release(handle);
+    }
+
+    // A thumbnail (Nucleus's grabFrame): `url` decoded in an element of its own, sought to `seconds`, the frame
+    // drawn into a canvas fitted to `max`; its bytes (width, height, RGBA) kept for the module, a `thumbnail`
+    // record told. `headers` fetch the file first; `blob` (a file the app holds) is played as it is.
+    mediaThumbnail(id, url, seconds, max, headers, blob) {
+        const v = document.createElement("video");
+        v.muted = true;
+        v.preload = "auto";
+        v.crossOrigin = "anonymous";
+        const urls = [];
+        let finished = false;
+        const finish = (bytes) => {
+            if (finished) return;
+            finished = true;
+            v.removeAttribute("src");
+            v.load();
+            for (const u of urls) URL.revokeObjectURL(u);
+            this.mediaJobs.set(id, bytes);
+            this.record("media", id, "done");
+        };
+        v.addEventListener("error", () => finish(null));
+        v.addEventListener(
+            "loadeddata",
+            () => {
+                v.addEventListener(
+                    "seeked",
+                    () => {
+                        const [vw, vh] = [v.videoWidth, v.videoHeight];
+                        if (!vw || !vh) return finish(null);
+                        const k = Math.min(1, max / Math.max(vw, vh));
+                        const [w, h] = [Math.max(1, Math.round(vw * k)), Math.max(1, Math.round(vh * k))];
+                        const c = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(w, h) : document.createElement("canvas");
+                        c.width = w;
+                        c.height = h;
+                        const g = c.getContext("2d", { willReadFrequently: true });
+                        try {
+                            g.drawImage(v, 0, 0, w, h);
+                            const pixels = g.getImageData(0, 0, w, h).data;
+                            const bytes = new Uint8Array(8 + pixels.length);
+                            const head = new DataView(bytes.buffer);
+                            head.setUint32(0, w, true);
+                            head.setUint32(4, h, true);
+                            bytes.set(pixels, 8);
+                            finish(bytes);
+                        } catch (e) {
+                            this.glue.log(1, `kompoz: a thumbnail of ${url} can't be read: ${(e && e.message) || e}`);
+                            finish(null);
+                        }
+                    },
+                    { once: true },
+                );
+                const d = v.duration;
+                v.currentTime = Number.isFinite(d) ? Math.min(seconds, Math.max(0, d - 0.001)) : seconds;
+            },
+            { once: true },
+        );
+        const play = (u) => {
+            v.src = u;
+            v.load();
+        };
+        if (blob) {
+            const u = URL.createObjectURL(blob);
+            urls.push(u);
+            return play(u);
+        }
+        if (!headers) return play(url);
+        const h = {};
+        for (const line of headers.split("\n")) {
+            const tab = line.indexOf("\t");
+            if (tab > 0) h[line.substring(0, tab)] = line.substring(tab + 1);
+        }
+        fetch(url, { headers: h })
+            .then((r) => {
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                return r.blob();
+            })
+            .then(
+                (b) => {
+                    const u = URL.createObjectURL(b);
+                    urls.push(u);
+                    play(u);
+                },
+                () => finish(null),
+            );
+    }
+
     // ---- WebViews: an <iframe> each, laid over the canvas (kompoz-platform's web/webview.rs) ----------------------
     //
     // What a page of another origin keeps to itself (the browser's same-origin policy): its scripts (a result, the JS
@@ -1867,6 +2353,52 @@ class WebPlatform {
             web_frame_go: (id, what) => this.frameGo(id, what),
             web_frame_eval: (id, p, l, callback) => this.frameEval(id, s(p, l), callback),
             web_frame_option: (id, np, nl, vp, vl) => this.frameOption(id, s(np, nl), s(vp, vl)),
+            web_media_new: (audioOnly) => this.mediaNew(audioOnly),
+            web_media_source: (h, up, ul, hp, hl) => this.mediaSource(h, s(up, ul), s(hp, hl)),
+            web_media_bytes: (h, dp, dl, mp, ml) => this.mediaBytes(h, glue.view(dp, dl).slice(), s(mp, ml)),
+            web_media_play: (h) => this.mediaPlay(h),
+            web_media_pause: (h) => this.mediaPause(h),
+            web_media_seek: (h, ms, fast) => this.mediaSeek(h, ms, fast),
+            web_media_set: (h, what, value) => this.mediaSet(h, what, value),
+            web_media_select: (h, p, l) => this.mediaSelect(h, s(p, l)),
+            web_media_clear: (h, kind) => this.mediaClear(h, kind),
+            web_media_time: (h) => {
+                const m = this.media.get(h);
+                return m ? m.v.currentTime * 1000 : 0;
+            },
+            web_media_displayed: (h) => {
+                const m = this.media.get(h);
+                return m && m.mediaTime >= 0 ? m.mediaTime * 1000 : -1;
+            },
+            web_media_frame: (h) => this.mediaFrame(h),
+            web_media_info: (h, what) => this.mediaInfo(h, what),
+            web_media_fast_seek: (h) => {
+                const m = this.media.get(h);
+                return m && typeof m.v.fastSeek === "function" ? 1 : 0;
+            },
+            web_media_drop: (h) => this.mediaDrop(h),
+            web_media_thumbnail: (id, up, ul, ms, max, hp, hl) =>
+                this.mediaThumbnail(id, s(up, ul), ms / 1000, max, s(hp, hl), null),
+            web_media_thumbnail_bytes: (id, dp, dl, mp, ml, ms, max) => {
+                const mime = s(mp, ml);
+                const blob = new Blob([glue.view(dp, dl).slice()], mime ? { type: mime } : {});
+                this.mediaThumbnail(id, "", ms / 1000, max, "", blob);
+            },
+            web_media_fetch: (id, p, l) => {
+                // (a subtitle file, any URL the page can fetch: a blob's, a relative one, another origin's with CORS)
+                fetch(s(p, l))
+                    .then((r) => (r.ok ? r.arrayBuffer() : null))
+                    .catch(() => null)
+                    .then((b) => {
+                        this.mediaJobs.set(id, b ? new Uint8Array(b) : null);
+                        this.record("media", id, "done");
+                    });
+            },
+            web_media_job_take: (id) => {
+                const bytes = this.mediaJobs.get(id);
+                this.mediaJobs.delete(id);
+                return glue.hold(bytes || null);
+            },
             web_cookies: () => glue.hold(this.cookies()),
             web_cookie_set: (p, l) => {
                 document.cookie = s(p, l);

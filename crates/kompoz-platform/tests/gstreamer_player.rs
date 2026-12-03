@@ -263,11 +263,8 @@ mod linux {
         std::fs::write(&garbage, b"this is no video at all, only words".repeat(100)).unwrap();
         t.open(&garbage.display().to_string(), PLAY);
         assert!(t.until(Duration::from_secs(10), |p| p.error().is_some()), "an error");
-        assert!(
-            matches!(p.error(), Some(VideoPlayerError::SourceError { .. } | VideoPlayerError::CodecError { .. })),
-            "{:?}",
-            p.error()
-        );
+        // (an unrecognised source is the source's fault, not a codec's: Nucleus's contract)
+        assert!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "text, not media: {:?}", p.error());
     }
 
     /// A tiny HTTP/1.1 server on 127.0.0.1 serving `file` (ranges answered), the headers of its requests kept.

@@ -15,6 +15,7 @@
 
 use std::borrow::Cow;
 use std::ffi::OsString;
+use std::path::PathBuf;
 use std::sync::RwLock;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -59,6 +60,32 @@ pub fn set_vars(vars: impl IntoIterator<Item = (String, String)>) {
         all.push((name, value));
     }
     *VARS.write().unwrap_or_else(|e| e.into_inner()) = all;
+}
+
+// ---- Temporary files ----------------------------------------------------------------------------------------
+
+static TEMP_DIR: RwLock<Option<PathBuf>> = RwLock::new(None);
+
+/// The directory for temporary files (a resource written out for its URI): the platform's where it knows better
+/// (Android's app's cache directory: std's `/data/local/tmp` there is the shell's, not an app's to write), else the
+/// system's (`std::env::temp_dir`). The web has none: an empty path, where nothing can be written.
+pub fn temp_dir() -> PathBuf {
+    if let Some(dir) = TEMP_DIR.read().unwrap_or_else(|e| e.into_inner()).clone() {
+        return dir;
+    }
+    #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+    {
+        PathBuf::new()
+    }
+    #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+    {
+        std::env::temp_dir()
+    }
+}
+
+/// The platform's directory for temporary files from now on (none: the system's again).
+pub fn set_temp_dir(dir: Option<PathBuf>) {
+    *TEMP_DIR.write().unwrap_or_else(|e| e.into_inner()) = dir;
 }
 
 // ---- Languages ------------------------------------------------------------------------------------------------
@@ -157,6 +184,16 @@ mod own {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_platform_says_where_temporary_files_go() {
+        // (nothing else in this crate's tests reads it)
+        assert_eq!(temp_dir(), std::env::temp_dir());
+        set_temp_dir(Some(PathBuf::from("/data/user/0/app/cache")));
+        assert_eq!(temp_dir(), PathBuf::from("/data/user/0/app/cache"));
+        set_temp_dir(None);
+        assert_eq!(temp_dir(), std::env::temp_dir());
+    }
 
     #[test]
     fn the_platform_says_the_languages() {

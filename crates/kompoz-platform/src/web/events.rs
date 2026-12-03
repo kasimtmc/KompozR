@@ -135,6 +135,14 @@ pub enum Record {
         what: String,
         fields: Vec<String>,
     },
+    /// A media element told something (web/media_player.rs reads it): its handle (a thumbnail's id for
+    /// `thumbnail`), what (`ready`, `buffering`, `seeked`, `looped`, `ended`, `resize`, `paused`, `error`, `tracks`,
+    /// `cues`, `metadata`, `thumbnail`), the rest.
+    Media {
+        handle: u32,
+        what: String,
+        fields: Vec<String>,
+    },
     /// A file dialog answered (web/filekit.rs reads it): its id, the transfer of what was picked (0: nothing), why
     /// it failed (empty: it didn't).
     FilePick {
@@ -264,6 +272,11 @@ pub fn parse(line: &str) -> Option<Record> {
             id: int(1)?.try_into().ok()?,
             transfer: int(2)?.try_into().ok()?,
             error: f.get(3).map(|v| decoded(v)).unwrap_or_default(),
+        },
+        "media" => Record::Media {
+            handle: int(1)?.try_into().ok()?,
+            what: f.get(2)?.to_string(),
+            fields: f[3..].iter().map(|v| decoded(v)).collect(),
         },
         "webview" => Record::WebView {
             id: int(1)?.try_into().ok()?,

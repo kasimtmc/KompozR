@@ -1,0 +1,433 @@
+//! What the tests of the platforms' own media engines share (Media Foundation's on Windows, AVFoundation's on
+//! macOS): a `MediaPlaybackState` over the engine, its dispatcher driven by the real clock, the bundled fixtures, an
+//! HTTP server of the test's own, and the checks of Nucleus's desktop conformance suite each engine runs for real.
+//!
+//! The fixtures (tests/media/, nothing downloaded) were made with FFmpeg 9.1:
+//! - `clip.mp4`: 3 s of SMPTE bars, 320 × 240 at 30 fps (H.264, a key frame every 15), two AAC tones (440 Hz
+//!   "eng" titled English, the default; 880 Hz "fra"), Turkish subtitles (3GPP timed text) "Merhaba" 0.5–1.5 s and
+//!   "Dünya" 2.0–2.8 s;
+//!   `ffmpeg -f lavfi -i smptebars=size=320x240:rate=30:duration=3 -f lavfi -i sine=frequency=440:sample_rate=48000:duration=3
+//!   -f lavfi -i sine=frequency=880:sample_rate=48000:duration=3 -i subs.srt -map 0:v -map 1:a -map 2:a -map 3:s
+//!   -c:v libx264 -profile:v baseline -pix_fmt yuv420p -g 15 -keyint_min 15 -sc_threshold 0 -crf 30 -c:a aac -ac 2
+//!   -b:a 48k -c:s mov_text -metadata:s:a:0 language=eng … -movflags +faststart clip.mp4`;
+//! - `clip.mkv`: the same streams in Matroska, the subtitles as SubRip (what Windows' Matroska source reads);
+//! - `short.mp4`: 1 s of a 160 × 120 test picture and a 660 Hz tone (a playlist's other item);
+//! - `rotated.mp4`: 1 s of 64 × 48 bars stored with a display matrix turning them a quarter (shown 48 × 64).
+
+#![allow(dead_code)]
+
+use kompoz_coroutines::Dispatcher;
+use kompoz_media_engine::engine::PlaybackEngine;
+use kompoz_media_engine::*;
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+pub const PLAY: InitialPlayerState = InitialPlayerState::PLAY;
+pub const PAUSE: InitialPlayerState = InitialPlayerState::PAUSE;
+
+/// The bundled fixtures' folder.
+pub fn fixtures() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("media")
+}
+
+/// What an engine's media is expected to show of the fixtures.
+pub struct Expect {
+    /// The clip played (with subtitles the engine reads).
+    pub clip: PathBuf,
+    /// Its MIME type as the engine reports it.
+    pub mime: &'static str,
+    /// The engine's name, for messages.
+    pub engine: &'static str,
+}
+
+/// A player over an engine, its dispatcher driven by the real clock.
+pub struct Player {
+    pub dispatcher: Dispatcher,
+    start: Instant,
+    pub player: MediaPlaybackState,
+}
+
+impl Player {
+    pub fn new(engine: Rc<dyn PlaybackEngine>) -> Player {
+        let dispatcher = Dispatcher::new();
+        let player = MediaPlaybackState::with_engine(engine, &dispatcher);
+        Player { dispatcher, start: Instant::now(), player }
+    }
+
+    /// Runs the dispatcher on the real clock until `done` or `timeout`; whether it was done.
+    pub fn until(&self, timeout: Duration, done: impl Fn(&MediaPlaybackState) -> bool) -> bool {
+        let end = Instant::now() + timeout;
+        loop {
+            let now = self.start.elapsed().as_nanos() as i64;
+            while let Some(due) = self.dispatcher.next_deadline().filter(|&d| d <= now) {
+                self.dispatcher.run_timers(due);
+            }
+            self.dispatcher.run_timers(now);
+            if done(&self.player) {
+                return true;
+            }
+            if Instant::now() >= end {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    pub fn wait(&self, time: Duration) {
+        self.until(time, |_| false);
+    }
+
+    pub fn open(&self, uri: &str, initial: InitialPlayerState) {
+        let p = &self.player;
+        kompoz_runtime::named_args!(p.open_uri(uri, initializeplayer_state = initial));
+    }
+}
+
+impl Drop for Player {
+    fn drop(&mut self) {
+        self.player.dispose();
+        self.dispatcher.run_ready();
+    }
+}
+
+pub fn track(p: &MediaPlaybackState, id: &str) -> Option<MediaTrack> {
+    p.tracks().into_iter().find(|t| t.id == id)
+}
+
+fn tracks_of(p: &MediaPlaybackState, r#type: TrackType) -> Vec<MediaTrack> {
+    p.tracks().into_iter().filter(|t| t.r#type == r#type).collect()
+}
+
+/// Readiness and metadata, a paused first frame, the position moving and holding, exact seeks, the tracks, a
+/// subtitle track's cues, another audio track, the end once, a native loop, twice the speed.
+pub fn a_media_plays_seeks_and_shows_its_tracks(engine: Rc<dyn PlaybackEngine>, x: &Expect) {
+    let t = Player::new(engine);
+    let p = &t.player;
+    t.open(&x.clip.display().to_string(), PAUSE);
+    assert!(p.is_loading());
+    assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+    assert_eq!(p.error(), None);
+    assert!((p.duration() - 3.0).abs() < 0.1, "duration {}", p.duration());
+    assert_eq!((p.video_width(), p.video_height()), (320, 240));
+    assert_eq!(p.metadata().mime_type().as_deref(), Some(x.mime));
+    assert_eq!(p.metadata().audio_channels(), Some(2));
+    assert_eq!(p.metadata().audio_sample_rate(), Some(48_000));
+    assert!(!p.is_playing(), "opened paused");
+    assert!(t.until(Duration::from_secs(10), |p| p.tracks().len() >= 4), "{}: tracks {:?}", x.engine, p.tracks());
+    let audio = tracks_of(p, TrackType::AUDIO);
+    assert_eq!(audio.len(), 2, "two audio tracks: {audio:?}");
+    let (en, fr) = (audio[0].clone(), audio[1].clone());
+    assert!(en.language.as_deref().is_some_and(|l| l.starts_with("en")), "{en:?}");
+    assert!(fr.language.as_deref().is_some_and(|l| l.starts_with("fr")), "{fr:?}");
+    assert!(en.selected && !fr.selected, "the default plays: {audio:?}");
+    let text = tracks_of(p, TrackType::TEXT);
+    assert_eq!(text.len(), 1, "the subtitles: {text:?}");
+    let subtitles = text[0].clone();
+    assert!(subtitles.language.as_deref().is_some_and(|l| l.starts_with("tr")), "{subtitles:?}");
+    assert!(!subtitles.selected, "no subtitles until chosen");
+    assert!(tracks_of(p, TrackType::VIDEO).iter().any(|v| v.width == 320 && v.height == 240 && v.selected));
+
+    // A frame is shown while paused: the first, the bars' (light at the top left).
+    let output = p.video_output().expect("a video output");
+    assert!(t.until(Duration::from_secs(5), |_| output.generation() > 0), "a frame");
+    let frame = output.take_frame().expect("the frame");
+    assert_eq!((frame.width, frame.height, frame.rgba.len()), (320, 240, 320 * 240 * 4));
+    assert!(frame.rgba.chunks(4).take(10).all(|px| px[0] > 150 && px[3] == 255), "a light bar at the top left");
+
+    // Playing moves the position; pausing holds it.
+    p.play();
+    assert!(p.is_playing());
+    assert!(t.until(Duration::from_secs(5), |p| p.current_time() > 0.4), "plays ({})", p.current_time());
+    p.pause();
+    t.wait(Duration::from_millis(400));
+    let held = p.current_time();
+    t.wait(Duration::from_millis(400));
+    assert!((p.current_time() - held).abs() < 0.001, "paused holds ({held} → {})", p.current_time());
+    assert!(p.stats().rendered_frames > 0);
+    assert!(p.stats().buffered_ahead_ms > 0, "a local file is buffered ahead: {:?}", p.stats());
+
+    // An exact seek lands where it was asked; the frame there shows.
+    p.seek_to_millis(2_000);
+    assert_eq!(p.position_ms(), 2_000);
+    t.wait(Duration::from_millis(800));
+    assert_eq!(p.position_ms(), 2_000, "the position after a seek is the one asked for");
+    assert!(t.until(Duration::from_secs(3), |_| output.take_frame().is_some()), "the frame at 2 s shows");
+
+    // The subtitles: none until their track is chosen, then the cue showing at the position as it plays; paused,
+    // the cue of the frame on screen.
+    assert!(p.cues().is_empty());
+    p.select_track(&subtitles);
+    p.seek_to_millis(0);
+    p.play();
+    assert!(t.until(Duration::from_secs(5), |p| p.cues() == ["Merhaba"]), "a cue from 0.5 s: {:?}", p.cues());
+    assert!(t.until(Duration::from_secs(5), |p| p.cues() == ["Dünya"]), "a cue from 2 s: {:?}", p.cues());
+    p.pause();
+    p.seek_to_millis(1_000);
+    assert!(t.until(Duration::from_secs(5), |p| p.cues() == ["Merhaba"]), "paused at 1 s: {:?}", p.cues());
+    let text_id = subtitles.id.clone();
+    assert!(t.until(Duration::from_secs(3), |p| track(p, &text_id).is_some_and(|t| t.selected)));
+    p.clear_track_selection(TrackType::TEXT);
+    assert!(p.cues().is_empty());
+
+    // Another audio track.
+    p.select_track(&fr);
+    let fr_id = fr.id.clone();
+    assert!(
+        t.until(Duration::from_secs(5), |p| track(p, &fr_id).is_some_and(|t| t.selected)),
+        "French selected: {:?}",
+        p.tracks()
+    );
+    p.clear_track_selection(TrackType::AUDIO);
+    let en_id = en.id.clone();
+    assert!(t.until(Duration::from_secs(5), |p| track(p, &en_id).is_some_and(|t| t.selected)), "back to English");
+
+    // To the end, once.
+    let ended = Rc::new(Cell::new(0));
+    let e = ended.clone();
+    p.set_on_playback_ended(Some(Rc::new(move || e.set(e.get() + 1))));
+    p.seek_to_millis(2_500);
+    p.play();
+    assert!(t.until(Duration::from_secs(6), |_| ended.get() == 1), "ends");
+    assert!(!p.is_playing());
+    assert_eq!(p.slider_pos(), 1000.0);
+    t.wait(Duration::from_millis(300));
+    assert_eq!(ended.get(), 1, "once");
+
+    // A native loop: restarts without ending, still playing.
+    let restarts = Rc::new(Cell::new(0));
+    let r = restarts.clone();
+    p.set_on_restart(Some(Rc::new(move || r.set(r.get() + 1))));
+    p.set_loop(true);
+    p.seek_to_millis(2_600);
+    p.play();
+    assert!(t.until(Duration::from_secs(6), |_| restarts.get() >= 1), "loops");
+    assert!(p.is_playing());
+    assert_eq!(ended.get(), 1, "a loop isn't an end");
+    assert!(t.until(Duration::from_secs(3), |p| p.current_time() > 0.2 && p.current_time() < 2.0));
+    p.set_loop(false);
+
+    // Twice the speed: the position moves about twice as fast (the rate kept across a play: Media Foundation's
+    // Play() would put it back to 1 otherwise).
+    p.seek_to_millis(0);
+    p.set_playback_speed(2.0);
+    p.pause();
+    p.play();
+    t.wait(Duration::from_millis(400));
+    let from = p.current_time();
+    t.wait(Duration::from_millis(500));
+    let moved = p.current_time() - from;
+    assert!(moved > 0.7, "twice the speed moved {moved} s in 0.5 s");
+    assert_eq!(p.error(), None);
+}
+
+/// Seeks to the closest key frame land on one (a key frame every 0.5 s in the clip).
+pub fn closest_sync_seeks_land_on_key_frames(engine: Rc<dyn PlaybackEngine>, x: &Expect) {
+    let t = Player::new(engine);
+    let p = &t.player;
+    t.open(&x.clip.display().to_string(), PAUSE);
+    assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+    assert_eq!(p.error(), None);
+    p.set_seek_mode(SeekMode::CLOSEST_SYNC);
+    p.seek_to_millis(1_100);
+    t.wait(Duration::from_millis(1_000));
+    let landed = p.position_ms();
+    assert!(landed == 1_000 || landed == 1_500, "a key frame near 1.1 s: {landed}");
+    p.set_seek_mode(SeekMode::EXACT);
+    p.seek_to_millis(1_100);
+    t.wait(Duration::from_millis(1_000));
+    assert_eq!(p.position_ms(), 1_100);
+}
+
+/// A picture stored turned is shown turned as its display matrix says.
+pub fn a_turned_picture_shows_upright(engine: Rc<dyn PlaybackEngine>) {
+    let t = Player::new(engine);
+    let p = &t.player;
+    t.open(&fixtures().join("rotated.mp4").display().to_string(), PAUSE);
+    assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+    assert_eq!(p.error(), None);
+    assert_eq!((p.video_width(), p.video_height()), (48, 64), "shown a quarter turned");
+    let output = p.video_output().expect("a video output");
+    assert!(t.until(Duration::from_secs(5), |_| output.generation() > 0), "a frame");
+    let frame = output.take_frame().expect("the frame");
+    assert_eq!((frame.width, frame.height), (48, 64));
+}
+
+pub fn a_playlist_goes_on_to_its_next_item(engine: Rc<dyn PlaybackEngine>, x: &Expect) {
+    let t = Player::new(engine);
+    let p = &t.player;
+    let changed = Rc::new(RefCell::new(Vec::new()));
+    let c = changed.clone();
+    p.set_on_item_changed(Some(Rc::new(move |i| c.borrow_mut().push(i))));
+    let short = fixtures().join("short.mp4");
+    let items = vec![MediaItem::new(short.display().to_string()), MediaItem::new(x.clip.display().to_string())];
+    kompoz_runtime::named_args!(p.set_playlist(items, start_index = 0, initializeplayer_state = PLAY));
+    assert!(t.until(Duration::from_secs(20), |p| p.has_media()), "the first item opens");
+    assert_eq!((p.video_width(), p.video_height()), (160, 120));
+    assert!(t.until(Duration::from_secs(15), |p| p.current_index() == 1 && p.has_media()), "the second plays");
+    assert_eq!(*changed.borrow(), [1]);
+    assert_eq!((p.video_width(), p.video_height()), (320, 240));
+    assert!(p.is_playing());
+    p.previous();
+    assert!(t.until(Duration::from_secs(15), |p| p.current_index() == 0 && p.has_media()));
+}
+
+pub fn errors_fall_in_their_kinds(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
+    let t = Player::new(engine);
+    let p = &t.player;
+    let missing = dir.join("no-such-file.mp4");
+    t.open(&missing.display().to_string(), PLAY);
+    assert!(t.until(Duration::from_secs(10), |p| p.error().is_some()), "an error");
+    assert!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "{:?}", p.error());
+    assert!(!p.has_media() && !p.is_loading());
+    let garbage = dir.join("garbage.mp4");
+    std::fs::write(&garbage, b"this is no video at all, only words".repeat(100)).unwrap();
+    t.open(&garbage.display().to_string(), PLAY);
+    assert!(t.until(Duration::from_secs(15), |p| p.error().is_some()), "an error");
+    // (an unrecognised source is the source's fault, not a codec's: Nucleus's contract)
+    assert!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "text, not media: {:?}", p.error());
+    // A server answering 404: the source's fault, not the network's.
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let url = serve(dir.join("nothing-here.mp4"), seen);
+    t.open(&url, PLAY);
+    assert!(t.until(Duration::from_secs(30), |p| p.error().is_some()), "an error");
+    assert!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "404: {:?}", p.error());
+}
+
+/// A tiny HTTP/1.1 server on 127.0.0.1 serving `file` (ranges answered; 404 when it doesn't exist), the headers of
+/// its requests kept.
+pub fn serve(file: PathBuf, seen: Arc<Mutex<Vec<String>>>) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let name = file.file_name().unwrap().to_string_lossy().to_string();
+    let base = format!("http://127.0.0.1:{}/{name}", listener.local_addr().unwrap().port());
+    let mime = if name.ends_with(".mkv") { "video/x-matroska" } else { "video/mp4" };
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let (file, seen) = (file.clone(), seen.clone());
+            std::thread::spawn(move || {
+                // (keep-alive: several requests on one connection, as AVFoundation and Media Foundation send them)
+                loop {
+                    let mut request = Vec::new();
+                    let mut buf = [0u8; 1];
+                    while !request.ends_with(b"\r\n\r\n") {
+                        match stream.read(&mut buf) {
+                            Ok(0) | Err(_) => return,
+                            Ok(_) => request.push(buf[0]),
+                        }
+                    }
+                    let text = String::from_utf8_lossy(&request).to_string();
+                    seen.lock().unwrap().push(text.clone());
+                    let head_only = text.starts_with("HEAD ");
+                    let Ok(body) = std::fs::read(&file) else {
+                        let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+                        continue;
+                    };
+                    let range = text.lines().find_map(|l| {
+                        let l = l.to_ascii_lowercase();
+                        let r = l.strip_prefix("range: bytes=")?.to_string();
+                        let (a, b) = r.split_once('-')?;
+                        let from = a.trim().parse::<usize>().ok()?;
+                        let to = b.trim().parse::<usize>().ok().unwrap_or(usize::MAX);
+                        Some((from, to))
+                    });
+                    let (from, to) = match range {
+                        Some((a, b)) => (a.min(body.len()), b.min(body.len().saturating_sub(1))),
+                        None => (0, body.len().saturating_sub(1)),
+                    };
+                    let length = (to + 1).saturating_sub(from);
+                    let head = if range.is_some() {
+                        format!(
+                            "HTTP/1.1 206 Partial Content\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\n\
+                             Content-Range: bytes {from}-{to}/{}\r\nContent-Length: {length}\r\n\r\n",
+                            body.len()
+                        )
+                    } else {
+                        format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\n\
+                             Content-Length: {length}\r\n\r\n"
+                        )
+                    };
+                    if stream.write_all(head.as_bytes()).is_err() {
+                        return;
+                    }
+                    if !head_only && stream.write_all(&body[from..from + length]).is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    base
+}
+
+pub fn headers_go_with_http_requests(engine: Rc<dyn PlaybackEngine>, x: &Expect) {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let url = serve(x.clip.clone(), seen.clone());
+    let t = Player::new(engine);
+    let p = &t.player;
+    let headers: BTreeMap<String, String> =
+        [("X-Kompoz".to_string(), "evet".to_string()), ("User-Agent".to_string(), "KompozR-test".to_string())].into();
+    kompoz_runtime::named_args!(p.open_uri_with_headers(url, headers, initializeplayer_state = PAUSE));
+    assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens over HTTP");
+    assert_eq!(p.error(), None);
+    assert!((p.duration() - 3.0).abs() < 0.1, "duration {}", p.duration());
+    let requests = seen.lock().unwrap().clone();
+    assert!(!requests.is_empty());
+    for r in &requests {
+        let lower = r.to_ascii_lowercase();
+        assert!(lower.contains("x-kompoz: evet"), "the header on every request: {r}");
+        assert!(lower.contains("user-agent: kompozr-test"), "the user agent: {r}");
+    }
+}
+
+pub fn a_thumbnail_is_the_frame_at_its_time(engine: Rc<dyn PlaybackEngine>, x: &Expect) {
+    let decoder = engine.frame_decoder().expect("frames decoded");
+    let frame = decoder(&x.clip.display().to_string(), 1_500, &BTreeMap::new()).expect("a frame");
+    assert_eq!((frame.width, frame.height), (320, 240));
+    assert_eq!(frame.rgba.len(), 320 * 240 * 4);
+    assert!(frame.rgba.chunks(4).take(10).all(|px| px[0] > 150 && px[3] == 255), "a light bar at the top left");
+    let turned = decoder(&fixtures().join("rotated.mp4").display().to_string(), 0, &BTreeMap::new()).expect("a frame");
+    assert_eq!((turned.width, turned.height), (48, 64), "turned as shown");
+    assert!(decoder(&fixtures().join("no-such-file.mp4").display().to_string(), 0, &BTreeMap::new()).is_none());
+}
+
+pub fn released_sessions_stop_at_once(engine: Rc<dyn PlaybackEngine>, x: &Expect) {
+    // (many opens in a row: each previous session released as the next opens, and the last disposed of)
+    let t = Player::new(engine);
+    for _ in 0..5 {
+        t.open(&x.clip.display().to_string(), PLAY);
+        t.wait(Duration::from_millis(60));
+    }
+    assert!(t.until(Duration::from_secs(15), |p| p.has_media() && p.is_playing()), "the last plays");
+    let started = Instant::now();
+    t.player.dispose();
+    t.dispatcher.run_ready();
+    assert!(started.elapsed() < Duration::from_secs(3), "released in {:?}", started.elapsed());
+}
+
+/// Runs `tests` (filtered by the command line's words), printing each one's outcome; exits 1 if one failed.
+pub fn run(tests: Vec<(&str, Box<dyn Fn()>)>) {
+    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
+    let mut failed = 0;
+    for (name, test) in &tests {
+        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
+            continue;
+        }
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(test)).is_err() {
+            failed += 1;
+            println!("FAILED {name}");
+        } else {
+            println!("ok     {name}");
+        }
+    }
+    println!("\n{failed} failed");
+    if failed > 0 {
+        std::process::exit(1);
+    }
+}

@@ -1,0 +1,58 @@
+//! The media player on Windows' engine, Media Foundation, for real: the bundled fixtures (tests/media/, made with
+//! FFmpeg: see media_common) played by a `MediaPlaybackState` over `MfEngine`, its clock the real one — readiness and
+//! metadata, frames, the position moving and holding, exact and key-frame seeks, a turned picture, the tracks, a
+//! subtitle track's cues (the Matroska clip's SubRip, read by a source reader), an audio track chosen, the end, a
+//! native loop, the speed, a playlist going on to its next item, errors (a missing file, a file that isn't media, a
+//! 404), headers on HTTP requests (through the loopback header proxy, to a server of the test's own), thumbnails,
+//! release. Skipped where Media Foundation's media engine can't be made (Windows N without its Media Feature Pack,
+//! a server without Media Foundation), unless `KOMPOZ_MEDIA_FOUNDATION_REQUIRED=1`. One thread, in sequence.
+
+#[cfg(windows)]
+#[path = "media_common/mod.rs"]
+mod common;
+
+fn main() {
+    #[cfg(windows)]
+    {
+        use common::*;
+        use kompoz_media_engine::engine::PlaybackEngine;
+        use kompoz_platform::windows::media_player::{MfEngine, media_foundation_available};
+        use std::rc::Rc;
+        kompoz_runtime::set_ui_thread();
+        if !media_foundation_available() {
+            if std::env::var("KOMPOZ_MEDIA_FOUNDATION_REQUIRED").is_ok_and(|v| v == "1") {
+                eprintln!("Media Foundation is required (KOMPOZ_MEDIA_FOUNDATION_REQUIRED=1): its media engine isn't");
+                std::process::exit(1);
+            }
+            println!("skipped: no Media Foundation media engine");
+            return;
+        }
+        let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("kompoz-media-foundation");
+        std::fs::create_dir_all(&dir).expect("the test's folder");
+        let e = || Rc::new(MfEngine::new(false)) as Rc<dyn PlaybackEngine>;
+        // (KOMPOZ_MEDIA_TEST_CLIP: another clip, an MP4 file of the same picture and length — where Media Foundation
+        // can't read the Matroska one: wine's, whose sources take only plain files)
+        let x = || match std::env::var("KOMPOZ_MEDIA_TEST_CLIP").ok().filter(|v| !v.is_empty()) {
+            Some(path) => Expect { clip: path.into(), mime: "video/mp4", engine: "Media Foundation" },
+            None => Expect { clip: fixtures().join("clip.mkv"), mime: "video/x-matroska", engine: "Media Foundation" },
+        };
+        run(vec![
+            (
+                "a_media_plays_seeks_and_shows_its_tracks",
+                Box::new(move || a_media_plays_seeks_and_shows_its_tracks(e(), &x())),
+            ),
+            (
+                "closest_sync_seeks_land_on_key_frames",
+                Box::new(move || closest_sync_seeks_land_on_key_frames(e(), &x())),
+            ),
+            ("a_turned_picture_shows_upright", Box::new(move || a_turned_picture_shows_upright(e()))),
+            ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
+            ("errors_fall_in_their_kinds", Box::new(move || errors_fall_in_their_kinds(e(), &dir))),
+            ("headers_go_with_http_requests", Box::new(move || headers_go_with_http_requests(e(), &x()))),
+            ("a_thumbnail_is_the_frame_at_its_time", Box::new(move || a_thumbnail_is_the_frame_at_its_time(e(), &x()))),
+            ("released_sessions_stop_at_once", Box::new(move || released_sessions_stop_at_once(e(), &x()))),
+        ]);
+    }
+    #[cfg(not(windows))]
+    println!("skipped: Media Foundation's engine is Windows'");
+}

@@ -6,13 +6,15 @@
 //! (places/) — in Kotlin's syntax: `.kt` files read by `kompoz_file!`, a module each.
 //!
 //! Rust here: `onAndroid`, the program's title and window size, the window's and the phone's entries
-//! ([`ShowcaseWindow`], [`ShowcaseOnPhone`]), and what Kotlin's syntax doesn't translate yet (each says why).
+//! ([`ShowcaseWindow`], [`ShowcaseOnPhone`]), the media engine's check ([`media_check`]), and what Kotlin's syntax
+//! doesn't translate yet (each says why).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
 use kompoz::foundation::interaction::{
     DragInteraction, FocusInteraction, HoverInteraction, InteractionSource, PressInteraction,
 };
+pub mod media_check;
 pub mod shots;
 
 // The showcase's images and vectors (kompozResources/), as Compose Multiplatform's `Res`.
@@ -397,13 +399,23 @@ pub const WINDOW_HEIGHT: f32 = 900.0;
 /// The showcase in a desktop window (`singleWindowApplication`'s content): its menu bar the window's.
 #[kompoz::kompozable]
 pub fn ShowcaseWindow(window: kompoz::ui::window::FrameWindowScope) {
-    ShowcaseApp(window = Some(window));
+    // (`KOMPOZ_MEDIA_CHECK=1`: the media engine's check instead, media_check.rs)
+    if media_check::asked() {
+        media_check::MediaCheck();
+    } else {
+        ShowcaseApp(window = Some(window));
+    }
 }
 
 /// The showcase where the app is the screen's (a phone: no window of its own, no menu bar).
 #[kompoz::kompozable]
 pub fn ShowcaseOnPhone() {
-    ShowcaseApp();
+    // (a file `kompoz-media-check` in the app's files: the media engine's check instead, media_check.rs)
+    if media_check::asked() {
+        media_check::MediaCheck();
+    } else {
+        ShowcaseApp();
+    }
 }
 
 kompoz::android_app!(kompoz::platform::App::new(TITLE), ShowcaseOnPhone);

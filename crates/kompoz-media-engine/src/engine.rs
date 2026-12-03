@@ -24,7 +24,9 @@ use crate::types::{
 use parking_lot::Mutex;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
+use std::future::Future;
 use std::ops::RangeInclusive;
+use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
@@ -241,9 +243,31 @@ impl std::fmt::Debug for VideoFrame {
     }
 }
 
+/// A frame a renderer copies from the platform on the GPU itself, never in the app's memory: the web's `<video>`
+/// (WebGPU's `copyExternalImageToTexture`), its picture `width` × `height` as displayed, `source` a handle of the web
+/// glue's table (kompoz-web) for the element. A surface shows it through kompoz-graphics's
+/// `ImageBitmap::show_external`: the renderer copies what the element shows when it draws the bitmap.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExternalFrame {
+    pub width: i32,
+    pub height: i32,
+    pub source: u32,
+}
+
+/// What an output was handed since it was last looked at ([`VideoOutput::take_change`]).
+#[derive(Clone, Debug, PartialEq)]
+pub enum OutputChange {
+    /// A decoded picture, its pixels.
+    Frame(VideoFrame),
+    /// A frame the renderer copies from the platform (the web's).
+    External(ExternalFrame),
+    /// No picture any more (the session released).
+    Cleared,
+}
+
 #[derive(Default)]
 struct OutputSlot {
-    frame: Option<VideoFrame>,
+    change: Option<OutputChange>,
     /// Bumped with each frame (and when the picture goes): what a surface compares with what it showed.
     generation: u64,
     waker: Option<Waker>,
@@ -273,22 +297,24 @@ impl VideoOutput {
 
     /// Shows `frame` next (any thread): a frame not taken yet is replaced, only the latest counts.
     pub fn publish(&self, frame: VideoFrame) {
-        let waker = {
-            let mut s = self.0.lock();
-            s.frame = Some(frame);
-            s.generation += 1;
-            s.waker.take()
-        };
-        if let Some(w) = waker {
-            w.wake();
-        }
+        self.hand(OutputChange::Frame(frame));
+    }
+
+    /// Shows the frame the platform's `frame.source` shows now, copied by the renderer as it draws it (the web's);
+    /// published again for each new one.
+    pub fn publish_external(&self, frame: ExternalFrame) {
+        self.hand(OutputChange::External(frame));
     }
 
     /// No picture any more (a session released).
     pub fn clear(&self) {
+        self.hand(OutputChange::Cleared);
+    }
+
+    fn hand(&self, change: OutputChange) {
         let waker = {
             let mut s = self.0.lock();
-            s.frame = None;
+            s.change = Some(change);
             s.generation += 1;
             s.waker.take()
         };
@@ -313,9 +339,21 @@ impl VideoOutput {
         }
     }
 
-    /// The frame published last that wasn't taken yet.
+    /// The frame published last that wasn't taken yet (its pixels; not one the renderer copies).
     pub fn take_frame(&self) -> Option<VideoFrame> {
-        self.0.lock().frame.take()
+        let mut s = self.0.lock();
+        match s.change.take() {
+            Some(OutputChange::Frame(frame)) => Some(frame),
+            other => {
+                s.change = other;
+                None
+            }
+        }
+    }
+
+    /// What it was handed last and wasn't taken yet: a frame, one the renderer copies, or no picture any more.
+    pub fn take_change(&self) -> Option<OutputChange> {
+        self.0.lock().change.take()
     }
 }
 
@@ -323,6 +361,18 @@ impl VideoOutput {
 /// headers)` to the frame containing the position, as displayed; none when the media can't be read. Run off the
 /// UI thread (it blocks while it decodes).
 pub type FrameDecoder = Arc<dyn Fn(&str, i64, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>;
+
+/// What decodes the frame of a media at a time where the platform has no thread to block on it (the web: its own
+/// `<video>`, sought, drawn into a canvas), on the UI thread: `(uri, position_ms, max_size, headers)` to the frame
+/// containing the position, as displayed, already scaled to fit `max_size` × `max_size` or not; none when the media
+/// can't be read.
+pub type FrameLoader =
+    Rc<dyn Fn(&str, i64, i32, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = Option<VideoFrame>>>>>;
+
+/// What fetches a side file of a media (an external subtitle track's) where the platform has no blocking HTTP
+/// client to run off the UI thread (the web: the page's `fetch`), on the UI thread: a URL (or a file the app holds)
+/// to a future of its body, none when it can't be read.
+pub type Fetcher = Rc<dyn Fn(&str) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>>>>>;
 
 /// One opened source (Nucleus's `PlaybackSession`): the engine's calls, made by the state on the UI thread.
 pub trait PlaybackSession {
@@ -438,8 +488,18 @@ pub trait PlaybackEngine {
     }
     /// Empties the platform's media cache, where it has one.
     fn clear_cache(&self) {}
-    /// What decodes single frames for thumbnails, where the engine can.
+    /// What decodes single frames for thumbnails, where the engine can, off the UI thread.
     fn frame_decoder(&self) -> Option<FrameDecoder> {
+        None
+    }
+    /// The same where the engine decodes them asynchronously on the UI thread (the web's), preferred to
+    /// [`frame_decoder`](Self::frame_decoder) when there is one.
+    fn frame_loader(&self) -> Option<FrameLoader> {
+        None
+    }
+    /// What fetches side files where the platform fetches asynchronously on the UI thread (the web's), preferred to
+    /// the HTTP client ([`media_http_client`]) and the file system when there is one.
+    fn fetcher(&self) -> Option<Fetcher> {
         None
     }
 }

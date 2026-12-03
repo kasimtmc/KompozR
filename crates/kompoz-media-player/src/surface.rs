@@ -13,7 +13,7 @@ use kompoz_graphics::colorspace::ColorSpaces;
 use kompoz_graphics::{
     Color, ContentScale, FilterQuality, ImageBitmap, ImageBitmapConfig, IntOffset, IntSize, Size, UnitExt,
 };
-use kompoz_media_engine::VideoOutput;
+use kompoz_media_engine::{ExternalFrame, OutputChange, VideoOutput};
 use kompoz_runtime::{MutableState, kompozable, mutable_state_of, remember};
 use kompoz_text::{TextAlign, TextStyle};
 use kompoz_ui::platform::LocalInspectionMode;
@@ -137,8 +137,15 @@ fn VideoFrames(output: Option<VideoOutput>, content_scale: ContentScale) {
                 let seen = frames.seen.get();
                 let generation = std::future::poll_fn(|cx| output.poll_change(seen, cx.waker())).await;
                 frames.seen.set(generation);
-                if let Some(frame) = output.take_frame() {
-                    show_frame(&frames, frame.width, frame.height, frame.rgba);
+                match output.take_change() {
+                    Some(OutputChange::Frame(frame)) => show_frame(&frames, frame.width, frame.height, frame.rgba),
+                    Some(OutputChange::External(frame)) => show_external(&frames, frame),
+                    // (the session released: its picture gone — a page's element no longer there to copy from)
+                    Some(OutputChange::Cleared) => {
+                        frames.bitmap.replace(None);
+                        frames.tick.set(frames.tick.peek().wrapping_add(1));
+                    }
+                    None => {}
                 }
             }
         });
@@ -177,6 +184,21 @@ fn show_frame(frames: &Frames, width: i32, height: i32, rgba: Vec<u8>) {
     }
     if let Some(bitmap) = slot.as_ref() {
         bitmap.replace_pixels(rgba);
+    }
+    drop(slot);
+    frames.tick.set(frames.tick.peek().wrapping_add(1));
+}
+
+/// Puts a frame the renderer copies from the page into the bitmap (a new one when its size changed: the copy is of
+/// the bitmap's size) and asks for it to be drawn: the decoder's picture never comes into the app's memory.
+fn show_external(frames: &Frames, frame: ExternalFrame) {
+    let mut slot = frames.bitmap.borrow_mut();
+    let fits = slot.as_ref().is_some_and(|b| b.width() == frame.width && b.height() == frame.height);
+    if !fits {
+        *slot = ImageBitmap::try_new(frame.width, frame.height, ImageBitmapConfig::Argb8888, false, &ColorSpaces::Srgb);
+    }
+    if let Some(bitmap) = slot.as_ref() {
+        bitmap.show_external(frame.source);
     }
     drop(slot);
     frames.tick.set(frames.tick.peek().wrapping_add(1));
