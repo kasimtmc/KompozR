@@ -32,8 +32,9 @@
 //! tracks at once, the cues once a text track is chosen — and reported as the position reaches them: Media
 //! Foundation's sources don't list subtitle streams (its media engine's IMFTimedText proved unreliable to Nucleus).
 //! The same read gives the audio tracks' names and the file's default one: Media Foundation's MPEG-4 source reads a
-//! name one character too long and starts the last audio track, so the default (else the first) is selected as the
-//! engine is ready, and the names are the container's.
+//! name one character too long and starts the last audio track, so the default (else the first) is the stream
+//! wanted from the start, and the names are the container's. An audio stream asked for is switched to as playback
+//! starts, or while playing once the asks settle (see `audio_wanted`).
 //! HTTP headers go through a loopback proxy ([`super::media_proxy`]): Media Foundation's network source sends none
 //! of an app's. Thumbnails come from a source reader of their own.
 //!
@@ -89,6 +90,8 @@ const SEEK_FRAME_TOLERANCE_MS: i64 = 250;
 const SEEK_DETOUR_MS: i64 = 1_000;
 /// How many compressed samples a key-frame search reads at most (a longer GOP lands on the key frame before).
 const KEY_FRAME_SEARCH: usize = 1000;
+/// How long the audio stream asked for stays the same before the playing engine is switched to it.
+const AUDIO_SETTLE: Duration = Duration::from_millis(100);
 const TICK: Duration = Duration::from_millis(4);
 const IDLE_TICK: Duration = Duration::from_millis(50);
 const ACTIVE: Duration = Duration::from_secs(1);
@@ -594,6 +597,8 @@ struct Inner {
     frame_wanted_ms: i64,
     frame_wanted_since: Option<Instant>,
     frame_retries: u32,
+    /// When the audio stream wanted was last asked for.
+    audio_asked_at: Instant,
     closest_sync: bool,
 }
 
@@ -642,6 +647,12 @@ struct Shared {
     /// The container's audio tracks are known and their default not chosen yet (the render thread chooses it; the
     /// tracks are reported after).
     audio_pending: AtomicBool,
+    /// The audio stream asked for and not switched to yet (`u32::MAX`: none). Media Foundation's switch reconfigures
+    /// the engine for seconds, and a paused engine whose streams were reselected leaves its next seek unfinished
+    /// until it plays: the stream is switched to as playback starts, or while playing once the asks have settled
+    /// and no seek is in flight (a choice taken back meanwhile costs nothing). It is reported as selected from the
+    /// ask on (nothing is heard of it before).
+    audio_wanted: AtomicU32,
     /// One track report at a time: the last delivered is the last read.
     report_tracks_lock: Mutex<()>,
     /// Wakes the render thread (a command), and the reader (a text track chosen, the session released).
@@ -907,25 +918,40 @@ impl Shared {
     /// Under the lock, once the engine is ready and the container's audio tracks are known: the file's default
     /// audio track selected (the first one where none is marked), as every engine starts.
     fn choose_default_audio(&self, inner: &Inner) {
-        let Some(ex) = &inner.engine_ex else { return };
+        let Some(ex) = inner.engine_ex.clone() else { return };
         let container = lock(&self.text).audio.clone();
-        let audio = audio_streams(ex);
+        let audio = audio_streams(&ex);
         if container.len() != audio.len() || audio.is_empty() {
             return;
         }
         let chosen = audio[container.iter().position(|a| a.default).unwrap_or(0)];
         self.default_audio.store(chosen, Ordering::Release);
         // SAFETY: the session's engine, under its lock.
+        let selected: Vec<u32> =
+            audio.iter().copied().filter(|&i| unsafe { ex.GetStreamSelection(i) }.is_ok_and(|b| b.as_bool())).collect();
+        if selected != [chosen] {
+            media_log(|| format!("audio stream {chosen} is the default (the engine had {selected:?})"));
+            self.audio_wanted.store(chosen, Ordering::Release);
+        }
+    }
+
+    /// Under the lock: `chosen` the one audio stream playing, unless it already is.
+    fn select_audio_stream(&self, inner: &Inner, chosen: u32) {
+        let Some(ex) = inner.engine_ex.clone() else { return };
+        let audio = audio_streams(&ex);
+        // SAFETY: the session's engine, under its lock.
+        let selected: Vec<u32> =
+            audio.iter().copied().filter(|&i| unsafe { ex.GetStreamSelection(i) }.is_ok_and(|b| b.as_bool())).collect();
+        if selected == [chosen] {
+            return;
+        }
+        media_log(|| format!("audio stream {chosen} selected (the engine had {selected:?})"));
+        // SAFETY: as above.
         unsafe {
-            let selected: Vec<u32> =
-                audio.iter().copied().filter(|&i| ex.GetStreamSelection(i).is_ok_and(|b| b.as_bool())).collect();
-            if selected != [chosen] {
-                media_log(|| format!("audio stream {chosen} chosen (the engine had {selected:?})"));
-                for &i in &audio {
-                    let _ = ex.SetStreamSelection(i, i == chosen);
-                }
-                let _ = ex.ApplyStreamSelections();
+            for &i in &audio {
+                let _ = ex.SetStreamSelection(i, i == chosen);
             }
+            let _ = ex.ApplyStreamSelections();
         }
     }
 
@@ -965,8 +991,12 @@ impl Shared {
                         a.label = container[n].label.clone();
                         a.language = a.language.or_else(|| container[n].language.clone());
                     }
-                    // SAFETY: as above.
-                    a.selected = unsafe { ex.GetStreamSelection(i) }.is_ok_and(|b| b.as_bool());
+                    a.selected = match self.audio_wanted.load(Ordering::Acquire) {
+                        // SAFETY: as above.
+                        u32::MAX => unsafe { ex.GetStreamSelection(i) }.is_ok_and(|b| b.as_bool()),
+                        // (the default, switched to as it plays)
+                        chosen => i == chosen,
+                    };
                     tracks.push(a);
                 }
             }
@@ -1071,6 +1101,18 @@ impl Shared {
                             self.position_ms.store(ms, Ordering::Release);
                         }
                         idle &= !seeking;
+                        // The audio stream asked for while playing, once the asks have settled and no seek is in
+                        // flight.
+                        let wanted = self.audio_wanted.load(Ordering::Acquire);
+                        if wanted != u32::MAX && self.playing.load(Ordering::Acquire) && !seeking {
+                            if inner.audio_asked_at.elapsed() >= AUDIO_SETTLE {
+                                self.audio_wanted.store(u32::MAX, Ordering::Release);
+                                self.select_audio_stream(&inner, wanted);
+                                tracks_changed = true;
+                            } else {
+                                idle = false;
+                            }
+                        }
                         if self.audio_pending.load(Ordering::Acquire) {
                             self.choose_default_audio(&inner);
                             self.audio_pending.store(false, Ordering::Release);
@@ -1385,18 +1427,10 @@ impl MfSession {
 
     fn select_audio(&self, stream: Option<u32>) {
         self.with_engine(|sh, inner, _| {
-            let Some(ex) = inner.engine_ex.clone() else { return };
             let default = Some(sh.default_audio.load(Ordering::Acquire)).filter(|&a| a != u32::MAX);
             let Some(chosen) = stream.or(default) else { return };
-            // SAFETY: the session's engine, under its lock.
-            unsafe {
-                for i in 0..stream_count(&ex) {
-                    if is_major(&ex, i, &MFMediaType_Audio) {
-                        let _ = ex.SetStreamSelection(i, i == chosen);
-                    }
-                }
-                let _ = ex.ApplyStreamSelections();
-            }
+            sh.audio_wanted.store(chosen, Ordering::Release);
+            inner.audio_asked_at = Instant::now();
         });
         self.shared.report_tracks();
     }
@@ -1404,7 +1438,11 @@ impl MfSession {
 
 impl PlaybackSession for MfSession {
     fn play(&self) {
-        self.with_engine(|sh, _, engine| {
+        self.with_engine(|sh, inner, engine| {
+            let chosen = sh.audio_wanted.swap(u32::MAX, Ordering::AcqRel);
+            if chosen != u32::MAX {
+                sh.select_audio_stream(inner, chosen);
+            }
             // SAFETY: the session's engine, under its lock.
             let _ = unsafe { engine.Play() };
             sh.playing.store(true, Ordering::Release);
@@ -1648,6 +1686,7 @@ fn open_session(
             frame_wanted_ms: -1,
             frame_wanted_since: None,
             frame_retries: 0,
+            audio_asked_at: Instant::now(),
             closest_sync: false,
         }),
         engine_ref: Mutex::new(None),
@@ -1677,6 +1716,7 @@ fn open_session(
         reported_size: Mutex::new((0, 0)),
         text: Mutex::new(Text { choice: -1, ..Text::default() }),
         audio_pending: AtomicBool::new(false),
+        audio_wanted: AtomicU32::new(u32::MAX),
         report_tracks_lock: Mutex::new(()),
         wake: (Mutex::new(Instant::now() + ACTIVE), Condvar::new()),
         reader_wake: Condvar::new(),
