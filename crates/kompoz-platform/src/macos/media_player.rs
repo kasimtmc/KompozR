@@ -1267,7 +1267,11 @@ impl Shared {
         if !core.playing || now() < core.skip_after {
             return;
         }
-        let Some(target) = self.skipper.jump_from(position_ms) else { return };
+        let jump = self.skipper.jump_from(position_ms);
+        if self.skipper.is_enabled() && position_ms % 500 < 8 {
+            media_log(|| format!("skip check at {position_ms} ms: {jump:?}"));
+        }
+        let Some(target) = jump else { return };
         core.skip_after = now() + SKIP_SETTLE_S;
         let Some(player) = self.player(core) else { return };
         self.position_ms.store(target, Ordering::Relaxed);

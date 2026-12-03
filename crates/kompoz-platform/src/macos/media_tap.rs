@@ -159,6 +159,14 @@ unsafe extern "C" fn tap_process(
             }
             std::slice::from_raw_parts_mut(b.data as *mut f32, b.size as usize / 4)
         };
+        {
+            static CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            if CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 40 == 0 {
+                let (start, valid, frames) = (range.start.seconds(), range.start.numeric(), *frames_out);
+                let skipping = context.skipper.is_enabled();
+                media_log(|| format!("tap: {frames} frames at {start} s (numeric {valid}), skipping {skipping}"));
+            }
+        }
         if context.skipper.is_enabled() && range.start.numeric() {
             let start_us = (range.start.seconds() * 1e6) as i64;
             context.skipper.feed(start_us, rate, *frames_out as usize, |r| {
