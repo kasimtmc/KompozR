@@ -80,7 +80,12 @@ fn zones(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
                 continue;
             }
             let Ok(bytes) = std::fs::read(&path) else { continue };
-            if bytes.starts_with(b"TZif") && name.len() < 40 && name != "posixrules" && name != "Factory" {
+            if bytes.starts_with(b"TZif")
+                && name.len() < 40
+                && name != "posixrules"
+                && name != "Factory"
+                && name != "localtime"
+            {
                 out.push((name, bytes));
             }
         }
@@ -199,8 +204,8 @@ fn said(file: &[u8]) -> Result<Said, String> {
     Ok((changes, footer))
 }
 
-/// How the committed bundle `a` differs from the system's `b` in what their zones say (none: the same time
-/// everywhere). A "fat" file lists the changes its
+/// How the committed bundle `a` differs from the system's `b` in what their zones say since 1970 (none: the same
+/// time everywhere). A "fat" file lists the changes its
 /// footer's rule makes up to 2037 where a "slim" one leaves them to the rule: the changes are compared up to the
 /// earlier of the two files' last.
 fn differences(a: &[u8], b: &[u8]) -> Result<Vec<String>, String> {
@@ -216,7 +221,10 @@ fn differences(a: &[u8], b: &[u8]) -> Result<Vec<String>, String> {
         let Some(fb) = b.get(name.as_str()) else { continue };
         let ((ca, footer_a), (cb, footer_b)) = (said(fa)?, said(fb)?);
         let until = ca.last().map_or(i64::MIN, |c| c.0).min(cb.last().map_or(i64::MIN, |c| c.0));
-        let upto = |c: &[(i64, i32, bool, String)]| c.iter().filter(|x| x.0 <= until).cloned().collect::<Vec<_>>();
+        // (from 1970 on: before it, a system built with IANA's backzone — Ubuntu's — keeps the old history of zones
+        // the main data has merged, Africa/Accra's as Abidjan's; the database promises the same time since 1970 only)
+        let upto =
+            |c: &[(i64, i32, bool, String)]| c.iter().filter(|x| x.0 >= 0 && x.0 <= until).cloned().collect::<Vec<_>>();
         if upto(&ca) != upto(&cb) || footer_a != footer_b {
             out.push(format!("{name} says otherwise"));
         }
