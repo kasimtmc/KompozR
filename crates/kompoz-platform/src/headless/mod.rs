@@ -60,6 +60,8 @@ impl EventQueue {
     pub fn post_to(&self, window: WindowId, event: Event) {
         self.events.lock().unwrap_or_else(|e| e.into_inner()).push_back((window, event));
         self.posted.notify_one();
+        #[cfg(target_os = "macos")]
+        crate::macos::wake_main_loop();
     }
 
     /// What was posted, taken.
@@ -85,6 +87,23 @@ impl EventQueue {
 
     #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
     fn wait_for_post(&self, wake_at: Option<i64>) {
+        // On macOS the main thread's run loop runs meanwhile, as an app's AppKit loop does: what the system hands the
+        // main queue runs (AVFoundation changes its players' states there). A post wakes it.
+        #[cfg(target_os = "macos")]
+        loop {
+            if !self.events.lock().unwrap_or_else(|e| e.into_inner()).is_empty() {
+                return;
+            }
+            let timeout = match wake_at {
+                Some(at) if at <= now() => return,
+                Some(at) => Duration::from_nanos((at - now()) as u64),
+                None => Duration::from_secs(3600),
+            };
+            if !crate::macos::run_main_loop(timeout) {
+                // (not the main thread: the condition variable below)
+                break;
+            }
+        }
         let events = self.events.lock().unwrap_or_else(|e| e.into_inner());
         let ready = |q: &mut VecDeque<(WindowId, Event)>| q.is_empty();
         match wake_at {

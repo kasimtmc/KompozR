@@ -1,7 +1,7 @@
 //! What the macOS platform calls below AppKit, as C functions of the system's own (no binding crate has them):
 //! the unified log (`os_log`, as clang's `os_log` macro calls it), the power manager's assertion that keeps the
 //! display awake (IOKit), and the quit signals turned into the main queue's work (Grand Central Dispatch's signal
-//! sources, through dispatch2).
+//! sources, through dispatch2); the main run loop run by a program without an AppKit loop of its own (CoreFoundation).
 
 #![allow(unsafe_code)]
 
@@ -178,4 +178,91 @@ unsafe impl Sync for SendSource {}
 /// Whether a quit signal came since last asked.
 pub fn take_quit_signal() -> bool {
     QUIT_SIGNAL.swap(false, Ordering::SeqCst)
+}
+
+// ---- The main thread's run loop, for a program that has no AppKit loop of its own ----
+
+/// `CFRunLoopSourceContext` (version 0): only `perform` given.
+#[repr(C)]
+struct SourceContext {
+    version: isize,
+    info: *mut c_void,
+    retain: Option<extern "C" fn(*const c_void) -> *const c_void>,
+    release: Option<extern "C" fn(*const c_void)>,
+    copy_description: Option<extern "C" fn(*const c_void) -> *const c_void>,
+    equal: Option<extern "C" fn(*const c_void, *const c_void) -> u8>,
+    hash: Option<extern "C" fn(*const c_void) -> usize>,
+    schedule: Option<extern "C" fn(*mut c_void, *mut c_void, *const c_void)>,
+    cancel: Option<extern "C" fn(*mut c_void, *mut c_void, *const c_void)>,
+    perform: Option<extern "C" fn(*mut c_void)>,
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    static kCFRunLoopDefaultMode: *const c_void;
+    static kCFRunLoopCommonModes: *const c_void;
+    fn CFRunLoopGetMain() -> *mut c_void;
+    fn CFRunLoopGetCurrent() -> *mut c_void;
+    fn CFRunLoopRunInMode(mode: *const c_void, seconds: f64, return_after_source_handled: u8) -> i32;
+    fn CFRunLoopSourceCreate(allocator: *const c_void, order: isize, context: *mut SourceContext) -> *mut c_void;
+    fn CFRunLoopAddSource(rl: *mut c_void, source: *mut c_void, mode: *const c_void);
+    fn CFRunLoopSourceSignal(source: *mut c_void);
+    fn CFRunLoopWakeUp(rl: *mut c_void);
+}
+
+extern "C" fn woken(_info: *mut c_void) {}
+
+/// The source [`wake_main_loop`] signals, on the main run loop (made once, kept for the process's life).
+fn wake_source() -> *mut c_void {
+    static SOURCE: OnceLock<usize> = OnceLock::new();
+    *SOURCE.get_or_init(|| {
+        let mut context = SourceContext {
+            version: 0,
+            info: std::ptr::null_mut(),
+            retain: None,
+            release: None,
+            copy_description: None,
+            equal: None,
+            hash: None,
+            schedule: None,
+            cancel: None,
+            perform: Some(woken),
+        };
+        // SAFETY: a version-0 source of a context CoreFoundation copies, added to the main run loop in its common
+        // modes (thread-safe); never released.
+        unsafe {
+            let source = CFRunLoopSourceCreate(std::ptr::null(), 0, &mut context);
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, kCFRunLoopCommonModes);
+            source as usize
+        }
+    }) as *mut c_void
+}
+
+/// Whether the calling thread is the main thread (the one whose run loop is the main one).
+pub fn on_main_thread() -> bool {
+    // SAFETY: plain getters of the run loops (never null).
+    unsafe { CFRunLoopGetCurrent() == CFRunLoopGetMain() }
+}
+
+/// Runs the main run loop, on the main thread, for up to `timeout` or until it handled something (a wake by
+/// [`wake_main_loop`] among them); false (nothing run) elsewhere. What the main queue was given runs then:
+/// AVFoundation posts its players' changes there.
+pub fn run_main_loop(timeout: std::time::Duration) -> bool {
+    if !on_main_thread() {
+        return false;
+    }
+    wake_source();
+    // SAFETY: the main thread's own run loop, run in its default mode (CoreFoundation's constant).
+    unsafe { CFRunLoopRunInMode(kCFRunLoopDefaultMode, timeout.as_secs_f64(), 1) };
+    true
+}
+
+/// Ends [`run_main_loop`]'s run, from any thread: a source signalled, so a wake while it isn't running ends its next
+/// run at once (none is lost between a check and the run).
+pub fn wake_main_loop() {
+    // SAFETY: the main run loop's wake source signalled and the loop woken (both thread-safe).
+    unsafe {
+        CFRunLoopSourceSignal(wake_source());
+        CFRunLoopWakeUp(CFRunLoopGetMain());
+    }
 }

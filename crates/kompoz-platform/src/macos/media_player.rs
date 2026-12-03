@@ -9,6 +9,12 @@
 //! queue itself. `release` runs synchronously on the queue and marks the session released there, so nothing is
 //! reported once it returns.
 //!
+//! AVFoundation changes its players' and items' states on the main thread (their status, the time control status,
+//! the current item; seek completions come there too): nothing loads unless the main thread's run loop runs. An
+//! app's does (AppKit's loop); the headless platform's loop runs it while it waits, and a program of its own (a test)
+//! runs it with [`run_main_loop`](super::run_main_loop) — the main queue never served, an item stays "unknown"
+//! for ever, its status read on any thread included.
+//!
 //! Frames: an AVPlayerItemVideoOutput gives BGRA pixel buffers, polled by the queue every 4 ms while something may
 //! change (50 ms once a paused player has been idle a second); each new one is copied once into straight RGBA,
 //! turned as the video track's preferred transform says (quarter turns and mirrors), and handed to the session's
@@ -1235,12 +1241,20 @@ impl Shared {
             let offered = |group: &Option<Retained<AnyObject>>| -> Vec<Retained<AnyObject>> {
                 let Some(group) = group else { return Vec::new() };
                 let options: Option<Retained<AnyObject>> = msg_send![&**group, options];
-                let machine = NSString::from_str("public.machine-generated");
+                // Neither the system's machine-made subtitles nor forced-only options: AVFoundation makes up a
+                // "Forced" option beside each subtitle track (the parts shown whatever is chosen, which its own
+                // players apply by themselves and never list), so a stream's one subtitle track would be two.
+                let hidden = [
+                    NSString::from_str("public.machine-generated"),
+                    NSString::from_str("public.subtitles.forced-only"),
+                ];
                 items(options.as_deref())
                     .into_iter()
                     .filter(|o| {
-                        let generated: bool = msg_send![&**o, hasMediaCharacteristic: &*machine];
-                        !generated
+                        hidden.iter().all(|c| {
+                            let has: bool = msg_send![&**o, hasMediaCharacteristic: &**c];
+                            !has
+                        })
                     })
                     .collect()
             };
