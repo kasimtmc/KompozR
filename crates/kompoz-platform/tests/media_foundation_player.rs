@@ -11,6 +11,22 @@
 #[path = "media_common/mod.rs"]
 mod common;
 
+/// The MP4 clip's audio tracks named as the file names them (`udta/name`, UTF-8: Media Foundation's MPEG-4 source
+/// reads one character too many of "Français"), the default one (English, the enabled track) playing.
+#[cfg(windows)]
+fn an_mp4_s_tracks_have_its_own_names(engine: std::rc::Rc<dyn kompoz_media_engine::engine::PlaybackEngine>) {
+    use common::*;
+    use kompoz_media_engine::TrackType;
+    use std::time::Duration;
+    let t = Player::new(engine);
+    let p = &t.player;
+    t.open(&fixtures().join("clip.mp4").display().to_string(), PAUSE);
+    assert!(t.until(Duration::from_secs(20), |p| p.tracks().len() >= 4), "tracks {:?}", p.tracks());
+    let audio: Vec<_> =
+        p.tracks().into_iter().filter(|t| t.r#type == TrackType::AUDIO).map(|t| (t.label, t.selected)).collect();
+    assert_eq!(audio, [(Some("English".to_string()), true), (Some("Français".to_string()), false)]);
+}
+
 fn main() {
     #[cfg(windows)]
     {
@@ -30,20 +46,31 @@ fn main() {
         let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("kompoz-media-foundation");
         std::fs::create_dir_all(&dir).expect("the test's folder");
         let e = || Rc::new(MfEngine::new(false)) as Rc<dyn PlaybackEngine>;
-        // (KOMPOZ_MEDIA_TEST_CLIP: another clip, an MP4 file of the same picture and length — where Media Foundation
-        // can't read the Matroska one: wine's, whose sources take only plain files)
+        // Both clips: the Matroska one (SubRip) and the MP4 one (timed text; the showcase's clips on Windows are MP4).
+        // (KOMPOZ_MEDIA_TEST_CLIP: another clip instead, an MP4 file of the same picture and length — where Media
+        // Foundation can't read the bundled ones: wine's, whose sources take only plain files)
         let x = || match std::env::var("KOMPOZ_MEDIA_TEST_CLIP").ok().filter(|v| !v.is_empty()) {
             Some(path) => Expect { clip: path.into(), mime: "video/mp4", engine: "Media Foundation" },
             None => Expect { clip: fixtures().join("clip.mkv"), mime: "video/x-matroska", engine: "Media Foundation" },
         };
+        let mp4 = || Expect { clip: fixtures().join("clip.mp4"), mime: "video/mp4", engine: "Media Foundation (MP4)" };
         run(vec![
             (
                 "a_media_plays_seeks_and_shows_its_tracks",
                 Box::new(move || a_media_plays_seeks_and_shows_its_tracks(e(), &x())),
             ),
             (
+                "an_mp4_plays_seeks_and_shows_its_tracks",
+                Box::new(move || a_media_plays_seeks_and_shows_its_tracks(e(), &mp4())),
+            ),
+            ("an_mp4_s_tracks_have_its_own_names", Box::new(move || an_mp4_s_tracks_have_its_own_names(e()))),
+            (
                 "closest_sync_seeks_land_on_key_frames",
                 Box::new(move || closest_sync_seeks_land_on_key_frames(e(), &x())),
+            ),
+            (
+                "closest_sync_seeks_land_on_mp4_key_frames",
+                Box::new(move || closest_sync_seeks_land_on_key_frames(e(), &mp4())),
             ),
             ("a_turned_picture_shows_upright", Box::new(move || a_turned_picture_shows_upright(e()))),
             ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
