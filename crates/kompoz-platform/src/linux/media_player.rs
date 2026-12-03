@@ -1680,8 +1680,11 @@ impl MappedFloats {
             return None;
         }
         let mapped = MappedFloats { f, buffer, map };
-        // (GStreamer's memory is allocated aligned; a buffer that isn't is left alone)
-        (mapped.map.data as usize).is_multiple_of(align_of::<f32>()).then_some(mapped)
+        // (GStreamer's memory is allocated aligned; a buffer that isn't, or an empty one, is left alone)
+        (!mapped.map.data.is_null()
+            && mapped.map.size >= 4
+            && (mapped.map.data as usize).is_multiple_of(align_of::<f32>()))
+        .then_some(mapped)
     }
 
     fn samples(&mut self) -> &mut [f32] {

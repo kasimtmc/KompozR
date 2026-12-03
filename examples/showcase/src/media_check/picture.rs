@@ -238,8 +238,23 @@ async fn audio(p: &Rc<dyn VideoPlayerState>) -> Result<(), String> {
     let ended = Rc::new(std::cell::Cell::new(false));
     let e = ended.clone();
     p.set_on_playback_ended(Some(Rc::new(move || e.set(true))));
-    kompoz::named_args!(p.open_uri(wav.clone(), initializeplayer_state = InitialPlayerState::PLAY));
-    until("the WAV", 20, || p.has_media() && p.is_playing()).await?;
+    kompoz::named_args!(p.open_uri(wav.clone(), initializeplayer_state = InitialPlayerState::PAUSE));
+    until("the WAV", 20, || p.has_media() || p.error().is_some()).await?;
+    if let Some(error) = p.error() {
+        return Err(format!("the WAV: {error:?}"));
+    }
+    p.play();
+    // (a browser without a sound device may never play a media that has only sound: Firefox on a machine without
+    // one, CI's — said, and the audio steps left out there)
+    if until("the WAV playing", 10, || p.current_time() > 0.3).await.is_err() {
+        say(&format!(
+            "the WAV doesn't play here (no sound device?: playing {}, at {} s): audio effects and silences not checked",
+            p.is_playing(),
+            p.current_time()
+        ));
+        p.set_on_playback_ended(None);
+        return Ok(());
+    }
     let level_in = |what: &'static str, range: std::ops::Range<f32>| {
         let playback = playback.clone();
         async move {

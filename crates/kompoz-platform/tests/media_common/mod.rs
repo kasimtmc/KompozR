@@ -424,6 +424,16 @@ pub fn silences_wav(dir: &Path) -> PathBuf {
     path
 }
 
+/// Whether the engine said there is no sound device to play a media of sound alone on (CI's Windows runner has
+/// none): said, and the check left there (the engine's own effect is checked apart from playback where it can be).
+fn no_sound_device(p: &MediaPlaybackState) -> bool {
+    let none = p.error().is_some_and(|e| format!("{e:?}").contains("no sound device"));
+    if none {
+        println!("(no sound device here: a media of sound alone can't play; the check left out)");
+    }
+    none
+}
+
 /// The audio effects as they are heard (Nucleus's `loudnessGainDb`, `equalizer`) and measured (`outputLevelDb`): the
 /// tone's level flat, raised by the loudness gain, cut by a band at its frequency; the silence's.
 pub fn audio_effects_change_the_sound_and_its_level(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
@@ -432,6 +442,9 @@ pub fn audio_effects_change_the_sound_and_its_level(engine: Rc<dyn PlaybackEngin
     let p = &t.player;
     t.open(&wav.display().to_string(), PLAY);
     assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+    if no_sound_device(p) {
+        return;
+    }
     assert_eq!(p.error(), None);
     let level_in = |what: &str, range: std::ops::Range<f32>| {
         let ok = t.until(Duration::from_secs(3), |p| p.output_level_db().is_some_and(|l| range.contains(&l)));
@@ -466,6 +479,9 @@ pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
     p.set_skip_silence(true);
     t.open(&wav.display().to_string(), PAUSE);
     assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+    if no_sound_device(p) {
+        return;
+    }
     assert_eq!(p.error(), None);
     assert!((p.duration() - 8.0).abs() < 0.1, "duration {}", p.duration());
     let started = Instant::now();

@@ -1423,7 +1423,13 @@ impl IMFMediaEngineNotify_Impl for Notify_Impl {
                 if kind == SessionErrorKind::Unknown && !ready {
                     kind = SessionErrorKind::Source;
                 }
-                s.fail(kind, format!("Media Foundation error {code} (hr 0x{:08X})", hr as u32));
+                let message = if hr == MF_E_NO_AUDIO_PLAYBACK_DEVICE.0 {
+                    // (a media of sound alone can't play without a device to play it on; a video plays silent)
+                    "no sound device to play the media on (MF_E_NO_AUDIO_PLAYBACK_DEVICE)".to_string()
+                } else {
+                    format!("Media Foundation error {code} (hr 0x{:08X})", hr as u32)
+                };
+                s.fail(kind, message);
             }
             _ => {}
         }
