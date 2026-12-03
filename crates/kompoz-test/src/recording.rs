@@ -11,7 +11,7 @@ use kompoz_ui::graphics_context::{
     ClipOp, CornerRadii, ElevationShadow, GraphicsContext, LayerContent, LayerTransform, Shadow, ShadowLight, TextDraw,
     TextRunStyle, default_draw_shape_shadow,
 };
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// A `draw_shadow` call (drop_shadow, inner_shadow): where, its corners, the shadow, and the blend mode it was drawn
 /// with.
@@ -99,7 +99,7 @@ pub struct RecordingCanvas {
     pub text_draws: Vec<TextDraw>,
     /// The style each text was drawn in (C++'s `fonts`): its family, weight, style, size, letter spacing, line
     /// height, features, draw style, geometric transform.
-    pub text_styles: Vec<Rc<TextRunStyle>>,
+    pub text_styles: Vec<Arc<TextRunStyle>>,
     pub colors: Vec<Color>,
     /// Where each text starts.
     pub baselines: Vec<Offset>,

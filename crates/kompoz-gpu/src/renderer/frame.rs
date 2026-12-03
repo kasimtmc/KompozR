@@ -7,7 +7,7 @@ use super::{Inputs, Pass, PassCopy, Renderer, clip, intersect};
 use crate::device::{Filter, IRect, Sampler, TextureId};
 use crate::shaders::{FILL, IMAGE, Prim};
 use kompoz_graphics::{Color, Rect};
-use kompoz_ui::DisplayList;
+use kompoz_ui::display_list::RecordedFrame;
 use kompoz_ui::graphics_context::GraphicsContext;
 
 impl Renderer {
@@ -106,10 +106,10 @@ impl Renderer {
         true
     }
 
-    /// Draws the frame `list` recorded last (DisplayList::end) into `target`: all of it, or with `changes` only that,
-    /// into the frame before it (its moves made first, then each of its areas drawn again clipped to itself). True
-    /// if only the changes were drawn.
-    pub fn draw_frame(&mut self, target: TextureId, list: &DisplayList, changes: bool) -> bool {
+    /// Draws the frame `list` recorded last (DisplayList::end; or a DisplayFrame taken from it, on a render thread)
+    /// into `target`: all of it, or with `changes` only that, into the frame before it (its moves made first, then
+    /// each of its areas drawn again clipped to itself). True if only the changes were drawn.
+    pub fn draw_frame(&mut self, target: TextureId, list: &dyn RecordedFrame, changes: bool) -> bool {
         self.begin_target(target, None);
         let mut changes = changes;
         let s = self.scale;

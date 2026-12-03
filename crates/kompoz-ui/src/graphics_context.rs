@@ -8,7 +8,7 @@ use kompoz_graphics::{
     LayoutDirection, Matrix, Offset, Outline, Path, PathCommand, PathDirection, PathStroke, Rect, RenderEffect,
     RoundRect, Shape, Size, SolidColor, StretchEffect, StrokeJoin, TileMode, Vertices,
 };
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::draw::Picture;
 
@@ -601,7 +601,7 @@ pub trait GraphicsContext {
     /// Draws what `picture` recorded (a node's recording made earlier). The default replays it call by call; a
     /// recording keeps the picture whole, as a RenderNode's display list holds a child's RenderNode, so a layer
     /// recorded again each frame (a stretched overscroll's) copies nothing of what didn't change.
-    fn draw_picture(&mut self, picture: &Rc<Picture>) {
+    fn draw_picture(&mut self, picture: &Arc<Picture>) {
         picture.replay(self);
     }
     /// The next layer pushed is the one known as `key`; `same`: what is drawn in it is what was drawn in it last

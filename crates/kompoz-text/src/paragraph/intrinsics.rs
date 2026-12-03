@@ -27,6 +27,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// A placeholder's room, px (Compose's PlaceholderSpan: its width and height rounded up to whole pixels), where it
 /// sits, and its index among the paragraph's placeholders.
@@ -44,7 +45,7 @@ pub(crate) struct PlaceholderRoom {
 /// own don't replace), its background, the room it takes instead of its text if it is a placeholder, its face as
 /// a font at its size and that face's metrics.
 pub(crate) struct RunStyle {
-    pub(crate) drawn: Rc<TextRunStyle>,
+    pub(crate) drawn: Arc<TextRunStyle>,
     pub(crate) typeface: Typeface,
     pub(crate) features: Rc<[FontFeature]>,
     pub(crate) locales: LocaleList,
@@ -822,7 +823,7 @@ impl StyleBuilder<'_> {
             align: p.placeholder_vertical_align,
         });
         RunStyle {
-            drawn: Rc::new(drawn),
+            drawn: Arc::new(drawn),
             typeface,
             features,
             locales,
@@ -912,7 +913,7 @@ fn primary_instance(
     let runs = backend.font_runs(&FontRunRequest { text: " ", range: 0..1, typeface, size, density, locales });
     runs.into_iter().map(|r| r.font).find(|f| f.font == typeface.font).unwrap_or_else(|| FontInstance {
         font: typeface.font,
-        coords: Rc::from([]),
+        coords: Arc::from([]),
         size,
         synthesis: typeface.synthesis,
     })

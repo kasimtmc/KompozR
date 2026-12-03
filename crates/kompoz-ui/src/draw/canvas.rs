@@ -12,7 +12,7 @@ use kompoz_graphics::{
     ShaderBrush, Size, SolidColor, StrokeCap, StrokeJoin, Vertices,
 };
 use kompoz_runtime::{KotlinProperties, named};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// How a paint paints a shape (Compose's PaintingStyle): filled, or outlined.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
@@ -753,7 +753,7 @@ impl Drop for Canvas<'_> {
         if let Target::Bitmap { picture, image } = &mut self.target
             && !picture.is_empty()
         {
-            draw_into_bitmap(image, Rc::new(std::mem::take(picture)));
+            draw_into_bitmap(image, Arc::new(std::mem::take(picture)));
         }
     }
 }

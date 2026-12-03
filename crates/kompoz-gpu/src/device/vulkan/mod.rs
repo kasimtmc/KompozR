@@ -45,11 +45,11 @@ pub struct VulkanSurface {
     /// The instance extensions presenting needs (`VK_KHR_surface` and the window system's own).
     pub instance_extensions: Vec<&'static CStr>,
     /// The surface (a `VkSurfaceKHR`) made for an instance; none if it can't be.
-    pub create_surface: Box<dyn Fn(&ash::Entry, &ash::Instance) -> Option<vk::SurfaceKHR>>,
+    pub create_surface: Box<dyn Fn(&ash::Entry, &ash::Instance) -> Option<vk::SurfaceKHR> + Send>,
     /// The native window that surface is made for, where the system can give the window another (Android's
     /// `ANativeWindow`, a new one each time the app comes back from the background; 0 while it is away): the surface
     /// made again for a new one. None: the same for good.
-    pub native_window: Option<Box<dyn Fn() -> usize>>,
+    pub native_window: Option<Box<dyn Fn() -> usize + Send>>,
     /// The surface's size is the drawable's, whatever the surface's `currentExtent` says: Android's, where the
     /// loader reports the size of the window's buffers as the last swapchain set them (its
     /// `native_window_set_buffers_dimensions`), not the view's new size — a SurfaceView the keyboard or a split
@@ -105,7 +105,7 @@ pub struct VulkanDevice {
     /// The cache's data's size when it was made (with the file's) or kept.
     cache_size: usize,
     retired: Arc<RetiredQueue>,
-    drawable_size: Option<Box<dyn Fn() -> (i32, i32)>>,
+    drawable_size: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
     /// Said so by an acquire or a present (a new native window at the old one's address).
     surface_lost: bool,
 

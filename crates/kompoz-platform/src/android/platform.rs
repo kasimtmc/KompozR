@@ -25,7 +25,7 @@ use super::text_input::TextInput;
 use super::vulkan;
 use crate::app::{Event, Metrics, Platform, WindowSpec};
 use crate::unix::waker::Waker;
-use kompoz_gpu::device::{Backend, Surface};
+use kompoz_gpu::device::{Backend, SharedSize, Surface};
 use kompoz_graphics::{IntRect, Rect};
 use kompoz_text::font::FontFamilyResolver;
 use kompoz_ui::KompozHost;
@@ -41,13 +41,15 @@ use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// What the platform and the natives share.
 pub(super) struct Shared {
-    /// The view's native window now (its address; 0: none, the app in the background).
-    pub window: Rc<Cell<usize>>,
+    /// The view's native window now (its address; 0: none, the app in the background): read on the render thread too
+    /// (the GPU device follows it there).
+    pub window: Arc<AtomicUsize>,
     /// Its size in pixels, as the view's surface last said.
-    pub size: Cell<(i32, i32)>,
+    pub size: SharedSize,
     pub configuration: RefCell<Configuration>,
     /// The app's files (`Context.getFilesDir`) and external files (`getExternalFilesDir(null)`; empty: none).
     pub files_dir: PathBuf,
@@ -114,6 +116,8 @@ struct Told {
     /// The weight adjustment the host's fonts have, and the resolver it was put over.
     font: Option<(i32, Rc<dyn FontFamilyResolver>)>,
     hints: Option<Hints>,
+    /// The render thread's tid, in the hints' session with the UI thread's.
+    render_thread: Option<i32>,
 }
 
 /// The platform (one: Android gives an app one window, so a `Window` gets none).
@@ -306,10 +310,10 @@ impl Platform for AndroidPlatform {
         if backend != Backend::Vulkan {
             return Err(format!("no {} on Android", backend.name()));
         }
-        let shared = self.shared.clone();
+        let size = self.shared.size.clone();
         Ok(Surface {
             vulkan: Some(vulkan::surface(self.shared.window.clone())),
-            drawable_size: Some(Box::new(move || shared.size.get())),
+            drawable_size: Some(Box::new(move || size.get())),
             ..Surface::default()
         })
     }
@@ -423,11 +427,16 @@ impl Platform for AndroidPlatform {
         let target = self.shared.configuration.borrow().frame_period_ns();
         match &mut self.told.hints {
             Some(hints) => hints.set_target(target),
-            None => self.told.hints = Hints::new(target),
+            None => self.told.hints = Hints::new(target, self.told.render_thread),
         }
         if let Some(hints) = &self.told.hints {
             hints.report(ns);
         }
+    }
+
+    fn render_thread(&mut self, tid: i32) {
+        self.told.render_thread = Some(tid);
+        self.told.hints = None; // (made again with it at the next frame)
     }
 
     /// Back nothing in the app took: the system's (the activity finished, or its task moved back).
@@ -506,7 +515,7 @@ impl AndroidPlatform {
             told.sensitive = Some(sensitive);
             s.content_sensitive(sensitive);
         }
-        let window = self.shared.window.get();
+        let window = self.shared.window.load(Ordering::Acquire);
         if window != told.voted_window {
             told.voted_window = window;
             told.voter.reset();

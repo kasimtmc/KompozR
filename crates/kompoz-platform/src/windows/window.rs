@@ -38,7 +38,7 @@ use crate::app::{
 };
 use crate::system::{log, preferred_language};
 use ::windows::Win32::UI::WindowsAndMessaging as wm;
-use kompoz_gpu::device::{Backend, Surface};
+use kompoz_gpu::device::{Backend, SharedSize, Surface};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_graphics::{Color, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
@@ -468,7 +468,7 @@ pub struct WindowState {
     /// Its input method: the focused field's composition and requests (IMM32's or TSF's).
     ime: Rc<InputMethod>,
     /// The client area's size, its pixels (what the swapchain is made at; kept as it was while minimized).
-    size: Rc<Cell<(i32, i32)>>,
+    size: SharedSize,
     dpi: Cell<u32>,
     refresh_rate: Cell<f32>,
     /// How it is placed, as Windows last said (full screen: the app's own).
@@ -542,7 +542,7 @@ impl WindowState {
             hwnd: Cell::new(Hwnd::NONE),
             ime: InputMethod::new(events.clone()),
             events,
-            size: Rc::new(Cell::new((1, 1))),
+            size: SharedSize::new((1, 1)),
             dpi: Cell::new(sys::system_dpi()),
             refresh_rate: Cell::new(60.0),
             placement: Cell::new(WindowPlacement::Floating),

@@ -8,6 +8,7 @@ use harfrust::ShapePlan;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// A cache keeping about the `capacity` entries used last (two generations: what is looked up moves to the
 /// young one; when it fills, the old one is dropped and the young one becomes it), O(1) a lookup.
@@ -81,7 +82,7 @@ pub(crate) struct RunKey {
     pub(crate) begins_text: bool,
     pub(crate) ends_text: bool,
     pub(crate) font: FontId,
-    pub(crate) coords: Rc<[i16]>,
+    pub(crate) coords: Arc<[i16]>,
     pub(crate) rtl: bool,
     pub(crate) script: Option<[u8; 4]>,
     pub(crate) language: Option<Box<str>>,
@@ -110,7 +111,7 @@ pub(crate) struct RawRun {
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub(crate) struct PlanKey {
     pub(crate) font: FontId,
-    pub(crate) coords: Rc<[i16]>,
+    pub(crate) coords: Arc<[i16]>,
     pub(crate) rtl: bool,
     pub(crate) script: Option<[u8; 4]>,
     pub(crate) language: Option<Box<str>>,

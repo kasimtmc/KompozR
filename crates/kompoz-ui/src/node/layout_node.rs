@@ -110,7 +110,7 @@ pub struct LayoutNode {
     /// What it drew the last time it was drawn into a recording (a graphics layer's), from its place in its parent
     /// (its position left out), for the next recording to hold whole while nothing it and those in it draw from
     /// changed (`recording_dirty`): hwui's RenderNode of a view, whose display list a parent's holds.
-    pub(crate) recording: RefCell<Option<Rc<crate::draw::Picture>>>,
+    pub(crate) recording: RefCell<Option<std::sync::Arc<crate::draw::Picture>>>,
     /// Its recording is stale: marked as `draw_dirty` is, cleared as it is recorded.
     pub(crate) recording_dirty: Cell<bool>,
     pub(crate) semantics_configuration: RefCell<Option<SemanticsConfiguration>>,

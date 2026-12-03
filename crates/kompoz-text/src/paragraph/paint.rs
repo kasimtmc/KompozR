@@ -16,7 +16,7 @@ use crate::span_style::TextForegroundStyle;
 use crate::style::{TextDecoration, TextOverflow};
 use kompoz_graphics::{Brush, Color, DrawStyle, Offset, Rect, Shadow, Size};
 use std::ops::Range;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// A drawn run of a paragraph: what it draws, its style run (what its spans paint it with), where its
 /// background goes, and where its decorations go (its face's underline and strikeout, from its baseline, and how
@@ -91,7 +91,7 @@ impl Paragraph {
                 && let Some(d) = &paint.draw_style
                 && *d != draw.style.draw_style
             {
-                draw.style = Rc::new(TextRunStyle { draw_style: d.clone(), ..(*draw.style).clone() });
+                draw.style = Arc::new(TextRunStyle { draw_style: d.clone(), ..(*draw.style).clone() });
             }
             if run.background.alpha() > 0.0 {
                 ops.push(TextPaintOp::Background { rect: item.background.translate(moved), color: run.background });
@@ -356,7 +356,7 @@ impl Paragraph {
             ink,
             rtl,
             style.drawn.clone(),
-            Rc::from(runs),
+            Arc::from(runs),
         );
         let m = &style.metrics;
         DrawItem {

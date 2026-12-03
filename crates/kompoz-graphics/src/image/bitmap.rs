@@ -43,6 +43,14 @@ struct Pixels {
     external: Option<u32>,
 }
 
+/// What pixels stored are: what it holds now, a new version drawn, or what it held as of a version.
+#[derive(Clone, Copy)]
+enum Stored {
+    Current,
+    Drawn,
+    At(u64),
+}
+
 struct BitmapData {
     width: i32,
     height: i32,
@@ -241,7 +249,36 @@ impl ImageBitmap {
         if premultiplied.len() < self.width() as usize * self.height() as usize * 4 {
             return;
         }
-        self.keep(|i, c| premultiplied[i * 4 + c] as f32 / 255.0, drawn);
+        self.keep(|i, c| premultiplied[i * 4 + c] as f32 / 255.0, if drawn { Stored::Drawn } else { Stored::Current });
+    }
+
+    /// For renderers on another thread (the render thread): what was drawn into it as of `version` — the version
+    /// [`drawn_on_renderer`](ImageBitmap::drawn_on_renderer) gave when the draw was handed over —, premultiplied, kept
+    /// as [`store`](ImageBitmap::store) keeps it; its CPU copy holds that version from now (unless it holds a later
+    /// one already), whatever was drawn into it since. Too few pixels: nothing.
+    #[doc(hidden)]
+    pub fn store_version(&self, premultiplied: &[u8], version: u64) {
+        if premultiplied.len() < self.width() as usize * self.height() as usize * 4 {
+            return;
+        }
+        self.keep(|i, c| premultiplied[i * 4 + c] as f32 / 255.0, Stored::At(version));
+    }
+
+    /// The same from floats.
+    #[doc(hidden)]
+    pub fn store_floats_version(&self, premultiplied: &[f32], version: u64) {
+        if premultiplied.len() < self.width() as usize * self.height() as usize * 4 {
+            return;
+        }
+        self.keep(|i, c| premultiplied[i * 4 + c], Stored::At(version));
+    }
+
+    /// For renderers: its CPU copy as it is, without reading anything back — the version it holds, its RGBA, its
+    /// F16 floats —: what a render thread uploads while a draw handed to it still has the newest pixels.
+    #[doc(hidden)]
+    pub fn cpu_copy(&self) -> (u64, Arc<Vec<u8>>, Arc<Vec<f32>>) {
+        let p = self.lock();
+        (p.cpu_version, p.rgba.clone(), p.floats.clone())
     }
 
     /// The same from floats (premultiplied RGBA, 0..1 and past it: an F16 one keeps what is past).
@@ -249,7 +286,7 @@ impl ImageBitmap {
         if premultiplied.len() < self.width() as usize * self.height() as usize * 4 {
             return;
         }
-        self.keep(|i, c| premultiplied[i * 4 + c], drawn);
+        self.keep(|i, c| premultiplied[i * 4 + c], if drawn { Stored::Drawn } else { Stored::Current });
     }
 
     /// For frame sources (a video's decoded frames, stage 17): its pixels replaced by `rgba` — straight RGBA, 8 bits
@@ -296,15 +333,17 @@ impl ImageBitmap {
         self.lock().external
     }
 
-    /// For renderers: drawn into where only the renderer has its pixels (a new version, the CPU copy behind it).
-    pub fn drawn_on_renderer(&self) {
+    /// For renderers: drawn into where only the renderer has its pixels (a new version, the CPU copy behind it);
+    /// that version.
+    pub fn drawn_on_renderer(&self) -> u64 {
         let mut p = self.lock();
         p.version += 1;
         p.external = None;
+        p.version
     }
 
-    /// Premultiplied RGBA (`at(i, channel)`) kept as its config keeps it.
-    fn keep(&self, at: impl Fn(usize, usize) -> f32, drawn: bool) {
+    /// Premultiplied RGBA (`at(i, channel)`) kept as its config keeps it, as `how` says.
+    fn keep(&self, at: impl Fn(usize, usize) -> f32, how: Stored) {
         let n = self.width() as usize * self.height() as usize;
         let config = self.config();
         let f16 = config == ImageBitmapConfig::F16;
@@ -357,15 +396,22 @@ impl ImageBitmap {
             }
         }
         let mut p = self.lock();
+        let version = match how {
+            Stored::Current => p.version,
+            Stored::Drawn => {
+                p.version += 1;
+                p.external = None;
+                p.version
+            }
+            // (A later version's pixels kept already: these are older.)
+            Stored::At(v) if v < p.cpu_version => return,
+            Stored::At(v) => v,
+        };
         p.rgba = Arc::new(rgba);
         if f16 {
             p.floats = Arc::new(floats);
         }
-        if drawn {
-            p.version += 1;
-            p.external = None;
-        }
-        p.cpu_version = p.version;
+        p.cpu_version = version;
     }
 }
 

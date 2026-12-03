@@ -154,8 +154,8 @@ impl Running {
         super::delegate::attach(&env, c.view);
         MOTION.with(|m| *m.borrow_mut() = MotionDecoder::default());
         let shared = Rc::new(Shared {
-            window: Rc::new(Cell::new(0)),
-            size: Cell::new((0, 0)),
+            window: Arc::new(AtomicUsize::new(0)),
+            size: kompoz_gpu::device::SharedSize::new((0, 0)),
             configuration: RefCell::new(Configuration::default()),
             files_dir: c.files_dir,
             external_files_dir: c.external_files_dir,
@@ -270,7 +270,7 @@ impl Running {
             }
             return;
         }
-        self.shared.window.set(now.as_ref().map_or(0, NativeWindow::address));
+        self.shared.window.store(now.as_ref().map_or(0, NativeWindow::address), Ordering::Release);
         if self.started {
             // (The device lets go of the old window's surface — and makes the new one's — before it is released:
             // Android may hand its buffers to another the moment surfaceDestroyed returns.)

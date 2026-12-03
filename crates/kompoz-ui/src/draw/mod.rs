@@ -49,6 +49,7 @@ use kompoz_graphics::{Density, LayoutDirection, Offset, Size};
 use layer_draw::DRAW_PART;
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// A node that draws (Compose's DrawModifierNode): what it draws around `scope.draw_content()`, which draws what is
 /// below it (the next draw nodes, the layout's content).
@@ -266,7 +267,7 @@ impl LayoutNode {
                     None => outer.draw_in_place(&mut picture),
                 }
                 KEPT_PASS.set(outer_pass);
-                let picture = Rc::new(picture);
+                let picture = Arc::new(picture);
                 *self.recording.borrow_mut() = Some(picture.clone());
                 self.recording_dirty.set(false);
                 picture

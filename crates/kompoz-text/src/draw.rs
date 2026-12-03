@@ -11,7 +11,7 @@ use crate::text_style::TextStyle;
 use kompoz_graphics::{Density, DrawStyle, Offset, Rect, Size, TextUnit};
 use std::fmt;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// What a renderer fakes for a face that lacks the weight or style asked for: outlines emboldened, slanted by
 /// `skew` (a point y above the baseline moves y · -skew to the right: -0.25 is Skia's synthetic italic; 0 none).
@@ -64,7 +64,7 @@ pub struct Glyph {
 #[derive(Clone, PartialEq, Debug)]
 pub struct GlyphRun {
     pub font: FontId,
-    pub coords: Rc<[i16]>,
+    pub coords: Arc<[i16]>,
     /// Px.
     pub size: f32,
     pub synthesis: GlyphSynthesis,
@@ -213,30 +213,30 @@ impl Default for TextRunStyle {
 /// width and line height; how far its glyphs' ink reaches from the baseline origin (for what a display list
 /// redraws: stroke and synthesis included, blur not); whether it goes right to left (its glyphs are in visual
 /// order either way); the style it was asked for; its glyph runs, and a key of their content. Equal when it shows
-/// the same: the same text, place, size, ink and direction, an equal style, and the same glyph runs (the same `Rc`,
+/// the same: the same text, place, size, ink and direction, an equal style, and the same glyph runs (the same `Arc`,
 /// or the same content key).
 #[derive(Clone)]
 pub struct TextDraw {
-    pub text: Rc<str>,
+    pub text: Arc<str>,
     pub baseline: Offset,
     pub size: Size,
     pub ink_bounds: Rect,
     pub rtl: bool,
-    pub style: Rc<TextRunStyle>,
-    pub glyphs: Rc<[GlyphRun]>,
+    pub style: Arc<TextRunStyle>,
+    pub glyphs: Arc<[GlyphRun]>,
     pub content_key: u64,
 }
 
 impl TextDraw {
     /// A run of text to draw, its content key worked out from its glyph runs.
     pub fn new(
-        text: impl Into<Rc<str>>,
+        text: impl Into<Arc<str>>,
         baseline: Offset,
         size: Size,
         ink_bounds: Rect,
         rtl: bool,
-        style: Rc<TextRunStyle>,
-        glyphs: Rc<[GlyphRun]>,
+        style: Arc<TextRunStyle>,
+        glyphs: Arc<[GlyphRun]>,
     ) -> TextDraw {
         let content_key = TextDraw::content_key_of(&glyphs);
         TextDraw { text: text.into(), baseline, size, ink_bounds, rtl, style, glyphs, content_key }
@@ -276,8 +276,8 @@ impl PartialEq for TextDraw {
             && self.size == o.size
             && self.ink_bounds == o.ink_bounds
             && self.rtl == o.rtl
-            && (Rc::ptr_eq(&self.style, &o.style) || *self.style == *o.style)
-            && (Rc::ptr_eq(&self.glyphs, &o.glyphs) || self.content_key == o.content_key)
+            && (Arc::ptr_eq(&self.style, &o.style) || *self.style == *o.style)
+            && (Arc::ptr_eq(&self.glyphs, &o.glyphs) || self.content_key == o.content_key)
     }
 }
 

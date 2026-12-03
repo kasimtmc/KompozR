@@ -38,7 +38,7 @@ impl FakeBackend {
 
     /// The face at `size` px.
     pub fn instance(size: f32) -> FontInstance {
-        FontInstance { font: FakeBackend::font_id(), coords: Rc::from([]), size, synthesis: GlyphSynthesis::None }
+        FontInstance { font: FakeBackend::font_id(), coords: Arc::from([]), size, synthesis: GlyphSynthesis::None }
     }
 
     /// How wide `text` is at `size` px (C++'s measureWidth), as still text (TextMotion.Static) is spaced.
@@ -49,7 +49,7 @@ impl FakeBackend {
 
     /// One line of `text` drawn in `style` from `baseline`, shaped as one run (left to right unless `rtl`, its
     /// glyphs in visual order either way): what a test's Text draws.
-    pub fn text_draw(&self, text: &str, baseline: Offset, style: Rc<TextRunStyle>, rtl: bool) -> TextDraw {
+    pub fn text_draw(&self, text: &str, baseline: Offset, style: Arc<TextRunStyle>, rtl: bool) -> TextDraw {
         let font = FakeBackend::instance(style.font_size);
         let shaped = self.shape(&ShapeRequest {
             text,
@@ -94,7 +94,7 @@ impl FakeBackend {
             ink.unwrap_or(Rect::new(0.0, -metrics.ascent, 0.0, metrics.descent)),
             rtl,
             style,
-            Rc::from([run]),
+            Arc::from([run]),
         )
     }
 }
@@ -103,7 +103,7 @@ impl FontBackend for FakeBackend {
     fn font_runs(&self, request: &FontRunRequest<'_>) -> Vec<FontRun> {
         let font = FontInstance {
             font: FakeBackend::font_id(),
-            coords: Rc::from([]),
+            coords: Arc::from([]),
             size: request.size,
             synthesis: request.typeface.synthesis,
         };

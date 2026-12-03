@@ -50,7 +50,7 @@ pub mod window;
 pub use alignment::{
     AbsoluteAlignment, Alignment, BiasAbsoluteAlignment, BiasAlignment, HorizontalAlignment, VerticalAlignment,
 };
-pub use display_list::DisplayList;
+pub use display_list::{DisplayFrame, DisplayList};
 pub use host::{HostHandle, KompozHost};
 pub use idle::{IdleScope, IdleWorkQueue, LocalIdleWorkQueue};
 pub use infinite_animation_policy::InfiniteAnimationPolicy;

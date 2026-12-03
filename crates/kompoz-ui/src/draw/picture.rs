@@ -9,7 +9,7 @@
 //! in it are kept or drawn as theirs; and it works out screen bounds for each call, which a recording replayed
 //! elsewhere never uses.)
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::graphics_context::{
     ClipOp, CornerRadii, ElevationShadow, GraphicsContext, LayerTransform, Shadow, ShadowLight, TextDraw,
@@ -62,7 +62,7 @@ enum Op {
     EndNode,
     /// Another recording, held whole (a node's, kept from an earlier draw: what a RenderNode's display list holds
     /// of a child's RenderNode).
-    Picture(Rc<Picture>),
+    Picture(Arc<Picture>),
 }
 
 /// What was drawn into it, in order; replayed into any context ([`replay`](Picture::replay)), whose light,
@@ -326,7 +326,7 @@ impl GraphicsContext for Picture {
     fn reuses_node_recordings(&self) -> bool {
         true
     }
-    fn draw_picture(&mut self, picture: &Rc<Picture>) {
+    fn draw_picture(&mut self, picture: &Arc<Picture>) {
         self.ops.push(Op::Picture(picture.clone()));
     }
 }

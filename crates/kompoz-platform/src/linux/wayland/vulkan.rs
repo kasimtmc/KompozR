@@ -10,15 +10,16 @@ use kompoz_gpu::device::vulkan::VulkanSurface;
 use kompoz_gpu::device::vulkan::ash::{self, vk};
 
 /// What the GPU device presents to the window with. The display and the surface must outlive the device (the app
-/// core lets the device go before it closes the window).
+/// core lets the device go before it closes the window). Their addresses go to the render thread, where the device
+/// is made and presents: libwayland is thread-safe, and the driver's WSI reads its own events on a queue of its own.
 pub(super) fn surface(connection: &Connection, surface: &WlSurface) -> VulkanSurface {
-    let display = connection.as_ptr();
-    let surface = surface.proxy().as_ptr();
+    let display = connection.as_ptr() as usize;
+    let surface = surface.proxy().as_ptr() as usize;
     VulkanSurface {
         instance_extensions: vec![ash::khr::surface::NAME, ash::khr::wayland_surface::NAME],
         create_surface: Box::new(move |entry, instance| {
             let loader = ash::khr::wayland_surface::Instance::new(entry, instance);
-            let info = vk::WaylandSurfaceCreateInfoKHR::default().display(display.cast()).surface(surface.cast());
+            let info = vk::WaylandSurfaceCreateInfoKHR::default().display(display as *mut _).surface(surface as *mut _);
             // SAFETY: the instance was made with VK_KHR_wayland_surface (this surface's instance_extensions); the
             // display and the surface are libwayland's live objects, kept until the device is gone.
             unsafe { loader.create_wayland_surface(&info, None) }.ok()

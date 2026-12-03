@@ -21,7 +21,7 @@ use super::{StepKind, now};
 use crate::app::{Event, Metrics, MouseButton, Platform, TrayIcon, TrayImage, TrayMenuItem, WindowAction, WindowSpec};
 use crate::system::{log, preferred_language};
 use crate::transfer::Payload;
-use kompoz_gpu::device::{Backend, MetalSurface, Surface};
+use kompoz_gpu::device::{Backend, MetalSurface, SharedSize, Surface};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_graphics::{IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
@@ -89,7 +89,7 @@ pub struct WindowState {
     view: RefCell<Option<Retained<KompozView>>>,
     events: RefCell<VecDeque<Event>>,
     /// The drawable's size, px (kept as it was while minimized).
-    size: Rc<Cell<(i32, i32)>>,
+    size: SharedSize,
     /// The view's size, points.
     points: Cell<(f64, f64)>,
     /// px per point: the backing scale, or `KOMPOZ_SCALE`.
@@ -144,7 +144,7 @@ impl WindowState {
             window: RefCell::new(None),
             view: RefCell::new(None),
             events: RefCell::new(VecDeque::new()),
-            size: Rc::new(Cell::new((1, 1))),
+            size: SharedSize::new((1, 1)),
             points: Cell::new((1.0, 1.0)),
             px_per_point: Cell::new(scale_option.unwrap_or(1.0)),
             scale_option,

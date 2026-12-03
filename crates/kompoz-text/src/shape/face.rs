@@ -10,6 +10,7 @@ use skrifa::{Font, GlyphId, Tag};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// What a fake bold adds to a glyph's strokes, as a share of the size (Skia's: 1/24 at 9 px down to 1/32 at 36 px
 /// and up, linearly between): a renderer strokes the outline this wide, so the ink grows by half of it each way.
@@ -26,8 +27,8 @@ pub(crate) struct Face {
     /// The weight and italics of its design (at its default location).
     pub(crate) weight: f32,
     pub(crate) italic: bool,
-    instances: RefCell<HashMap<Rc<[i16]>, Font>>,
-    coords: RefCell<HashMap<Vec<([u8; 4], u32)>, Rc<[i16]>>>,
+    instances: RefCell<HashMap<Arc<[i16]>, Font>>,
+    coords: RefCell<HashMap<Vec<([u8; 4], u32)>, Arc<[i16]>>>,
 }
 
 impl Face {
@@ -75,25 +76,25 @@ impl Face {
 
     /// The normalised coordinates (F2Dot14 bits, one per axis) of its axes set to `values` (user units; axes it
     /// lacks are left out, values are clamped to their axes): none for a font with no axes or none set.
-    pub(crate) fn coords(&self, values: &[([u8; 4], f32)]) -> Rc<[i16]> {
+    pub(crate) fn coords(&self, values: &[([u8; 4], f32)]) -> Arc<[i16]> {
         let key: Vec<([u8; 4], u32)> = values.iter().map(|(t, v)| (*t, v.to_bits())).collect();
         if let Some(c) = self.coords.borrow().get(&key) {
             return c.clone();
         }
-        let coords: Rc<[i16]> = if self.font.axes().is_empty() || values.is_empty() {
-            Rc::from([])
+        let coords: Arc<[i16]> = if self.font.axes().is_empty() || values.is_empty() {
+            Arc::from([])
         } else {
             let variations = values.iter().map(|(t, v)| (Tag::new(t), *v));
             let instance = self.font.instance_builder().variations(variations).build();
             let c: Vec<i16> = instance.normalized_coords().iter().map(|c| c.to_bits()).collect();
-            if c.iter().all(|&v| v == 0) { Rc::from([]) } else { Rc::from(c) }
+            if c.iter().all(|&v| v == 0) { Arc::from([]) } else { Arc::from(c) }
         };
         self.coords.borrow_mut().insert(key, coords.clone());
         coords
     }
 
     /// The font at `coords`.
-    pub(crate) fn instance(&self, coords: &Rc<[i16]>) -> Font {
+    pub(crate) fn instance(&self, coords: &Arc<[i16]>) -> Font {
         if coords.is_empty() {
             return self.font.clone();
         }
@@ -109,7 +110,7 @@ impl Face {
     /// else the typographic one, else the clipping one (no gap); how far its glyphs reach (its head table's box); the underline from `post` and the strikeout from
     /// OS/2 (Skia's defaults where it has none: an underline a ninth of the size below, a strikeout six
     /// twenty-firsts above, an eighteenth thick), its x-height and cap height (from OS/2, else its `x` and `H`).
-    pub(crate) fn metrics(&self, coords: &Rc<[i16]>, size: f32) -> FontMetrics {
+    pub(crate) fn metrics(&self, coords: &Arc<[i16]>, size: f32) -> FontMetrics {
         let font = self.instance(coords);
         let metrics = font.metrics().scaled_f32(size);
         let (ascent, descent, leading) = match metrics.h_line() {
@@ -161,7 +162,7 @@ impl Face {
     /// Where a glyph's ink reaches from its origin at `coords` and `size` px, y down: its outline's bounds, its
     /// color glyph's clip box, its bitmap's extents in the strike for the size; grown by a fake bold's stroke,
     /// slanted by a fake italic. Empty for an empty glyph or one it hasn't.
-    pub(crate) fn glyph_bounds(&self, coords: &Rc<[i16]>, size: f32, glyph: u32, synthesis: GlyphSynthesis) -> Rect {
+    pub(crate) fn glyph_bounds(&self, coords: &Arc<[i16]>, size: f32, glyph: u32, synthesis: GlyphSynthesis) -> Rect {
         let font = self.instance(coords);
         let Some(e) = font.glyph_metrics().scaled_f32(size).extents(GlyphId::new(glyph)) else {
             return Rect::Zero;

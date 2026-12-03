@@ -253,7 +253,7 @@ pub struct WebGpuDevice {
     /// The canvas composited with its alpha, premultiplied (a transparent window's), else opaque.
     transparent: bool,
     configured: (i32, i32),
-    drawable_size: Option<Box<dyn Fn() -> (i32, i32)>>,
+    drawable_size: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
     retired: Arc<RetiredQueue>,
 
     slots: Vec<Option<Slot>>,

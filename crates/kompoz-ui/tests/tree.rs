@@ -475,7 +475,7 @@ impl ModifierNode for LabelNode {
 impl DrawModifierNode for LabelNode {
     fn draw(&mut self, scope: &mut ContentDrawScope) {
         scope.draw_content();
-        let style = std::rc::Rc::new(kompoz_text::TextRunStyle::new(10.0));
+        let style = std::sync::Arc::new(kompoz_text::TextRunStyle::new(10.0));
         let text = kompoz_text::FakeBackend.text_draw(&self.0.get(), Offset::new(1.0, 2.0), style, false);
         scope.context().draw_text(&text, Color::Black);
     }

@@ -27,7 +27,7 @@ use std::sync::Arc;
 /// One line of text shaped by kompoz-text's FakeBackend (C++'s FakeTextMeasurer's numbers) at `baseline`, `size`
 /// px.
 fn fake_text(s: &str, baseline: Offset, size: f32) -> TextDraw {
-    kompoz_text::FakeBackend.text_draw(s, baseline, std::rc::Rc::new(kompoz_text::TextRunStyle::new(size)), false)
+    kompoz_text::FakeBackend.text_draw(s, baseline, std::sync::Arc::new(kompoz_text::TextRunStyle::new(size)), false)
 }
 
 fn near(a: f32, b: f32) -> bool {

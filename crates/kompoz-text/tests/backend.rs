@@ -3,7 +3,7 @@
 
 use kompoz_text::shape::{FontRunRequest, ShapeRequest};
 use kompoz_text::*;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use kompoz_graphics::{Density, Offset, Rect, Size};
 
@@ -124,7 +124,7 @@ fn the_fake_shapes_everything_in_its_one_face() {
 
 #[test]
 fn a_run_of_text_is_drawn_from_its_glyphs() {
-    let style = Rc::new(TextRunStyle { letter_spacing: 2.0, ..TextRunStyle::new(10.0) });
+    let style = Arc::new(TextRunStyle { letter_spacing: 2.0, ..TextRunStyle::new(10.0) });
     let t = FakeBackend.text_draw("abc", Offset::new(5.0, 8.0), style.clone(), false);
     // Advance and line height as C++'s, the glyphs half the letter spacing in, their ink the boxes.
     assert_eq!(t.size, Size::new(21.0, 12.5));
@@ -139,13 +139,13 @@ fn a_run_of_text_is_drawn_from_its_glyphs() {
     let tall = FakeBackend.text_draw(
         "a",
         Offset::Zero,
-        Rc::new(TextRunStyle { line_height: Some(30.0), ..TextRunStyle::new(10.0) }),
+        Arc::new(TextRunStyle { line_height: Some(30.0), ..TextRunStyle::new(10.0) }),
         false,
     );
     assert_eq!(tall.size.height, 30.0);
     // Equal while it shows the same: the same glyph runs, or runs of the same content.
     let again = FakeBackend.text_draw("abc", Offset::new(5.0, 8.0), style.clone(), false);
-    assert!(!Rc::ptr_eq(&t.glyphs, &again.glyphs) && t.content_key == again.content_key && t == again);
+    assert!(!Arc::ptr_eq(&t.glyphs, &again.glyphs) && t.content_key == again.content_key && t == again);
     assert_ne!(t, t.at(Offset::new(6.0, 8.0)));
     let rtl = FakeBackend.text_draw("abc", Offset::new(5.0, 8.0), style.clone(), true);
     assert!(rtl != t && rtl.content_key != t.content_key);
@@ -154,7 +154,7 @@ fn a_run_of_text_is_drawn_from_its_glyphs() {
     let other = TextDraw::new(t.text.clone(), t.baseline, t.size, t.ink_bounds, false, style.clone(), runs.into());
     assert_ne!(t, other);
     let restyled =
-        TextDraw { style: Rc::new(TextRunStyle { font_style: FontStyle::Italic, ..(*style).clone() }), ..t.clone() };
+        TextDraw { style: Arc::new(TextRunStyle { font_style: FontStyle::Italic, ..(*style).clone() }), ..t.clone() };
     assert_ne!(t, restyled);
     assert_eq!(TextDraw::content_key_of(&t.glyphs), t.content_key);
     assert_ne!(TextDraw::content_key_of(&[]), t.content_key);

@@ -303,9 +303,15 @@ pub trait Platform {
     fn wants_frames(&self) -> bool {
         false
     }
-    /// A frame's own work (its waits left out), for a system that wants it (Android's ADPF).
+    /// A frame's own work (its waits left out), for a system that wants it (Android's ADPF): the UI thread's and
+    /// the render thread's.
     fn frame_work(&mut self, ns: i64) {
         let _ = ns;
+    }
+    /// The render thread's id (the system's: Linux's and Android's tid), where the frames' work is done besides the
+    /// UI thread (Android's performance hints are for both, as HWUI's session has its RenderThread).
+    fn render_thread(&mut self, tid: i32) {
+        let _ = tid;
     }
     /// Back went unused: the system's own (Android leaves the app).
     fn leave_app(&mut self) {}

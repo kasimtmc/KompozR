@@ -10,7 +10,7 @@ use kompoz_graphics::Rect;
 use kompoz_text::font::{FontCollection, FontFamilyResolverImpl};
 use kompoz_text::shape::{FontInstance, FontRun, ShapeRequest, ShapedRun};
 use kompoz_text::*;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// The fake's run of the same text, for comparing.
 fn fake(text: &str, size: f32, rtl: bool, letter_spacing: f32, scale_x: f32) -> ShapedRun {
@@ -344,7 +344,7 @@ fn metrics_come_from_the_fonts() {
     let c = r.collection();
     let instance = |family: &str, size: f32| {
         let face = c.face_by_name(family, FontWeight::Normal, FontStyle::Normal).expect(family);
-        FontInstance { font: face.font, coords: Rc::from([]), size, synthesis: GlyphSynthesis::None }
+        FontInstance { font: face.font, coords: Arc::from([]), size, synthesis: GlyphSynthesis::None }
     };
     // Kompoz Test: 800 / -200 / 250 of 1000 (USE_TYPO_METRICS), its underline 100 below to the stroke's top and
     // 50 thick, its strikeout 300 above and 50 thick, x-height 500, cap height 700.
@@ -365,7 +365,7 @@ fn metrics_come_from_the_fonts() {
     let face = cantarell.collection().face_by_name("Cantarell", FontWeight::Normal, FontStyle::Normal).unwrap();
     let m = cantarell.harfrust_backend().metrics(&FontInstance {
         font: face.font,
-        coords: Rc::from([]),
+        coords: Arc::from([]),
         size: 10.0,
         synthesis: GlyphSynthesis::None,
     });
@@ -385,7 +385,7 @@ fn color_kinds_and_glyph_bounds_come_from_the_fonts() {
     assert_eq!(b.color_kind(id("Noto Color Emoji")), GlyphColorKind::Bitmap);
     // A COLR v1 glyph's ink is its clip box (100..900 by 0..800 of 1000).
     let colr =
-        FontInstance { font: id("Kompoz COLRv1"), coords: Rc::from([]), size: 10.0, synthesis: GlyphSynthesis::None };
+        FontInstance { font: id("Kompoz COLRv1"), coords: Arc::from([]), size: 10.0, synthesis: GlyphSynthesis::None };
     let run = FontRun { range: 0..3, font: colr.clone() };
     let glyph = shape_run(&*b, "\u{E000}", &run, false).glyphs[0].id;
     assert_eq!(b.glyph_bounds(&colr, glyph), Rect::new(1.0, -8.0, 9.0, 0.0));
@@ -403,7 +403,7 @@ fn color_kinds_and_glyph_bounds_come_from_the_fonts() {
     assert!(e.right - e.left > 15.0 && e.right - e.left < 30.0 && e.top < 0.0, "{e:?}");
     // A space has no ink.
     let kt =
-        FontInstance { font: id("Kompoz Test"), coords: Rc::from([]), size: 10.0, synthesis: GlyphSynthesis::None };
+        FontInstance { font: id("Kompoz Test"), coords: Arc::from([]), size: 10.0, synthesis: GlyphSynthesis::None };
     let space = shape_run(&*b, " ", &FontRun { range: 0..1, font: kt.clone() }, false).glyphs[0].id;
     // (Kompoz Test's space is a box too, as the fake's.)
     assert_eq!(b.glyph_bounds(&kt, space), Rect::new(0.0, -8.0, 5.0, 2.0));
