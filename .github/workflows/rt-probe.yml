@@ -1,0 +1,78 @@
+# TEMPORARY (stage 17, RT): only on the probe branch, never merged. ole_windows and win32_windows run again and
+# again on Windows with the render thread on and off (KOMPOZ_RENDER_THREAD), to tell whether the drag's stall and
+# the focus failures come with the render thread. Each run's outcome, time and whether its drag needed a nudge
+# are summed up at the end of the job.
+name: RT probe
+
+on:
+  push:
+    branches: [stage17-rt-probe]
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        render_thread: ["1", "0"]
+    name: windows (render thread ${{ matrix.render_thread }})
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      MESA_DIST_WIN: "26.2.4"
+      KOMPOZ_GPU_VALIDATION: "0"
+      RUSTFLAGS: -D warnings -Clink-arg=/STACK:8388608
+      KOMPOZ_RENDER_THREAD: ${{ matrix.render_thread }}
+      KOMPOZ_DISPLAY_TESTS: "1"
+      KOMPOZ_GPU_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        id: mesa
+        with:
+          path: mesa
+          key: mesa-dist-win-${{ env.MESA_DIST_WIN }}
+      - name: Mesa's lavapipe for Windows (mesa-dist-win)
+        if: steps.mesa.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA_DIST_WIN/mesa3d-$MESA_DIST_WIN-release-msvc.7z"
+          7z x -omesa mesa.7z > /dev/null
+      - name: Lavapipe registered as the system's Vulkan driver
+        run: |
+          icd="$(find "$PWD/mesa" -path '*x64*' -name 'lvp_icd*.json' | head -n 1)"
+          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v "$(cygpath -w "$icd")" /t REG_DWORD /d 0 /f
+      - name: Build the two tests
+        run: cargo test -p kompoz-platform --test ole_windows --test win32_windows --no-run
+      - name: ole_windows eight times, win32_windows four times
+        run: |
+          mkdir -p probe
+          for i in 1 2 3 4 5 6 7 8; do
+            start=$(date +%s)
+            if cargo test -q -p kompoz-platform --test ole_windows > "probe/ole-$i.log" 2>&1; then r=ok; else r=FAILED; fi
+            took=$(( $(date +%s) - start ))
+            nudged=$(grep -c 'ole: (watch) nudge' "probe/ole-$i.log" || true)
+            ran=$(grep -o 'the app ran [0-9]* ms' "probe/ole-$i.log" || true)
+            echo "ole $i: $r in ${took}s, nudges $nudged, $ran" | tee -a probe/summary.txt
+          done
+          for i in 1 2 3 4; do
+            if cargo test -q -p kompoz-platform --test win32_windows > "probe/win32-$i.log" 2>&1; then r=ok; else r=FAILED; fi
+            failed=$(grep -o '^FAILED [a-z_]*' "probe/win32-$i.log" | tr '\n' ' ' || true)
+            echo "win32 $i: $r $failed" | tee -a probe/summary.txt
+          done
+      - name: Summary
+        if: always()
+        run: |
+          echo "render thread ${KOMPOZ_RENDER_THREAD}:"
+          cat probe/summary.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rt-probe-${{ matrix.render_thread }}
+          path: probe
