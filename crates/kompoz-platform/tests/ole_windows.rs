@@ -672,12 +672,16 @@ mod on_windows {
     /// The driver's timer's calls, and the stage it was at.
     static TICKS: AtomicU32 = AtomicU32::new(0);
     static STAGE: AtomicU32 = AtomicU32::new(0);
+    /// The counting hooks Windows took (of two).
+    static HOOKS: AtomicU32 = AtomicU32::new(0);
     /// The messages the app's thread took (posted, as its loops take them: 0) or was sent (1), by message and window.
     static MESSAGES: Mutex<BTreeMap<(u8, u32, isize), u64>> = Mutex::new(BTreeMap::new());
 
     fn count(kind: u8, message: u32, hwnd: HWND) {
         *MESSAGES.lock().unwrap_or_else(|e| e.into_inner()).entry((kind, message, hwnd.0 as isize)).or_default() += 1;
     }
+
+    type HookProcedure = unsafe extern "system" fn(i32, WPARAM, LPARAM) -> LRESULT;
 
     unsafe extern "system" fn taken(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
         // (WH_GETMESSAGE: the message the thread's GetMessage or PeekMessage takes off its queue; PM_REMOVE's only.)
@@ -753,10 +757,13 @@ mod on_windows {
                     .filter(|(_, n)| *n > 0)
                     .collect();
                 since.sort_by_key(|a| std::cmp::Reverse(a.1));
+                let total: u64 = now.values().sum();
                 eprintln!(
-                    "ole: (watch) no tick for {} s, at stage {} after {ticks} ticks; the app's thread meanwhile:",
+                    "ole: (watch) no tick for {} s, at stage {} after {ticks} ticks ({} hooks, {total} messages counted \
+                     in all); the app's thread meanwhile:",
                     last.1.elapsed().as_secs(),
-                    STAGE.load(Ordering::SeqCst)
+                    STAGE.load(Ordering::SeqCst),
+                    HOOKS.load(Ordering::SeqCst),
                 );
                 for ((kind, message, hwnd), n) in since.iter().take(16) {
                     let how = if *kind == 0 { "took" } else { "was sent" };
@@ -784,8 +791,11 @@ mod on_windows {
         unsafe {
             SetTimer(None, 0, 100, Some(tick));
             let thread = windows::Win32::System::Threading::GetCurrentThreadId();
-            let _ = SetWindowsHookExW(WH_GETMESSAGE, Some(taken), None, thread);
-            let _ = SetWindowsHookExW(WH_CALLWNDPROC, Some(sent), None, thread);
+            for (kind, hook) in [(WH_GETMESSAGE, taken as HookProcedure), (WH_CALLWNDPROC, sent)] {
+                if SetWindowsHookExW(kind, Some(hook), None, thread).is_ok() {
+                    HOOKS.fetch_add(1, Ordering::SeqCst);
+                }
+            }
         }
         watch_ticks();
         kompoz_platform::App::new(TITLE).size(400.dp(), 300.dp()).run(Screen)
@@ -947,12 +957,25 @@ mod on_windows {
             .stderr(Stdio::piped())
             .spawn()
             .expect("the app starts");
-        // (Its log read as it comes: a pipe left unread fills, and the app writing to it would wait for good.)
-        let mut stderr = child.stderr.take().expect("its log");
+        // (Its log read as it comes: a pipe left unread fills, and the app writing to it would wait for good. As its
+        // watch says the driver's ticks stopped, where each of its threads is, read from here — from outside: a thread
+        // of its own suspending the others could stop on a lock one of them holds —, the first three times.)
+        let stderr = child.stderr.take().expect("its log");
+        let pid = child.id();
         let reader = std::thread::spawn(move || {
-            use std::io::Read;
+            use std::io::BufRead;
             let mut log = String::new();
-            let _ = stderr.read_to_string(&mut log);
+            let mut dumps = 0;
+            for line in std::io::BufReader::new(stderr).lines() {
+                let Ok(line) = line else { break };
+                let stalled = line.starts_with("ole: (watch) no tick");
+                log.push_str(&line);
+                log.push('\n');
+                if stalled && dumps < 3 {
+                    dumps += 1;
+                    log.push_str(&format!("its threads then:\n{}", thread_stacks(pid)));
+                }
+            }
             log
         });
         let deadline = Instant::now() + Duration::from_secs(180);
