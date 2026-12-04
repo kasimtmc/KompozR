@@ -674,7 +674,8 @@ mod on_windows {
     static STAGE: AtomicU32 = AtomicU32::new(0);
     /// The counting hooks Windows took (of two).
     static HOOKS: AtomicU32 = AtomicU32::new(0);
-    /// The messages the app's thread took (posted, as its loops take them: 0) or was sent (1), by message and window.
+    /// The messages the app's thread took (posted, as its loops take them: 0), was sent (1) or looked at without
+    /// taking them (2), by message and window.
     static MESSAGES: Mutex<BTreeMap<(u8, u32, isize), u64>> = Mutex::new(BTreeMap::new());
 
     fn count(kind: u8, message: u32, hwnd: HWND) {
@@ -684,11 +685,12 @@ mod on_windows {
     type HookProcedure = unsafe extern "system" fn(i32, WPARAM, LPARAM) -> LRESULT;
 
     unsafe extern "system" fn taken(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
-        // (WH_GETMESSAGE: the message the thread's GetMessage or PeekMessage takes off its queue; PM_REMOVE's only.)
-        if code >= 0 && w.0 == PM_REMOVE.0 as usize {
-            // SAFETY: the hook's lparam is the message taken.
+        // (WH_GETMESSAGE: the message the thread's GetMessage or PeekMessage takes off its queue — or, PM_NOREMOVE,
+        // only looks at: a modal loop peeking at what comes before it takes it.)
+        if code >= 0 {
+            // SAFETY: the hook's lparam is the message taken or looked at.
             let m = unsafe { &*(l.0 as *const MSG) };
-            count(0, m.message, m.hwnd);
+            count(if w.0 == PM_REMOVE.0 as usize { 0 } else { 2 }, m.message, m.hwnd);
         }
         // SAFETY: the next hook called as a hook must.
         unsafe { CallNextHookEx(None, code, w, l) }
@@ -738,13 +740,37 @@ mod on_windows {
             let mut last = (TICKS.load(Ordering::SeqCst), Instant::now());
             let mut before = BTreeMap::new();
             let mut told = Instant::now();
+            let mut nudges = 0;
             loop {
                 std::thread::sleep(Duration::from_secs(1));
                 let ticks = TICKS.load(Ordering::SeqCst);
                 if ticks != last.0 {
+                    if nudges > 0 {
+                        eprintln!("ole: (watch) the ticks came back after nudge {nudges}");
+                        nudges = 0;
+                    }
                     last = (ticks, Instant::now());
                     before = MESSAGES.lock().unwrap_or_else(|e| e.into_inner()).clone();
                     continue;
+                }
+                // (The experiment: DoDragDrop's loop goes on as input comes — a hand on the mouse moves it —; the
+                // driver's ticks gave it the cursor's moves. Stalled in the drag 20 s, the cursor moved by a pixel and
+                // back from here, a few times, said: if the drag then ends, its loop was waiting for input.)
+                let stage = STAGE.load(Ordering::SeqCst);
+                if last.1.elapsed() >= Duration::from_secs(20) && (4..=5).contains(&stage) && nudges < 3 {
+                    nudges += 1;
+                    let mut p = POINT::default();
+                    // SAFETY: the cursor's position read and set (the desktop's: any thread may).
+                    unsafe {
+                        let _ = GetCursorPos(&mut p);
+                        let _ = SetCursorPos(p.x + 1, p.y);
+                        std::thread::sleep(Duration::from_millis(50));
+                        let _ = SetCursorPos(p.x, p.y);
+                    }
+                    eprintln!(
+                        "ole: (watch) nudge {nudges}: the cursor moved by a pixel and back after {} s without a tick",
+                        last.1.elapsed().as_secs()
+                    );
                 }
                 if last.1.elapsed() < Duration::from_secs(15) || told.elapsed() < Duration::from_secs(15) {
                     continue;
@@ -766,7 +792,11 @@ mod on_windows {
                     HOOKS.load(Ordering::SeqCst),
                 );
                 for ((kind, message, hwnd), n) in since.iter().take(16) {
-                    let how = if *kind == 0 { "took" } else { "was sent" };
+                    let how = match kind {
+                        0 => "took",
+                        1 => "was sent",
+                        _ => "looked at",
+                    };
                     eprintln!("ole: (watch)   {how} {} for {}: {n}", message_name(*message), class_of(*hwnd));
                 }
                 before = now;
@@ -947,6 +977,7 @@ mod on_windows {
     }
 
     pub fn ole_drags_both_ways() {
+        let started = Instant::now();
         let mut child = Command::new(std::env::current_exe().unwrap())
             .env(CHILD, "1")
             .env("KOMPOZ_SCALE", "1")
@@ -995,6 +1026,7 @@ mod on_windows {
         };
         let log = reader.join().unwrap_or_default();
         println!("{log}");
+        println!("the app ran {} ms", started.elapsed().as_millis());
         assert!(status.success() && log.contains("ole: done"), "the drags failed ({status}):\n{log}");
     }
 }
