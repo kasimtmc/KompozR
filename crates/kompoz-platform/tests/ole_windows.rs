@@ -25,6 +25,7 @@ mod on_windows {
         drag_and_drop_transfer_data,
     };
     use std::cell::RefCell;
+    use std::ffi::c_void;
     use std::process::{Command, Stdio};
     use std::rc::Rc;
     use std::time::{Duration, Instant};
@@ -678,6 +679,151 @@ mod on_windows {
         kompoz_platform::App::new(TITLE).size(400.dp(), 300.dp()).run(Screen)
     }
 
+    // ---- A hung app's threads -------------------------------------------------------------------------------------
+
+    /// CONTEXT as GetThreadContext wants it: 16-byte aligned (the binding's struct isn't).
+    #[repr(C, align(16))]
+    struct AlignedContext(windows::Win32::System::Diagnostics::Debug::CONTEXT);
+
+    unsafe extern "system" fn function_table(process: windows::Win32::Foundation::HANDLE, base: u64) -> *mut c_void {
+        // SAFETY: dbghelp's own lookup, called back by StackWalk64 with its arguments.
+        unsafe { windows::Win32::System::Diagnostics::Debug::SymFunctionTableAccess64(process, base) }
+    }
+
+    unsafe extern "system" fn module_base(process: windows::Win32::Foundation::HANDLE, address: u64) -> u64 {
+        // SAFETY: as above.
+        unsafe { windows::Win32::System::Diagnostics::Debug::SymGetModuleBase64(process, address) }
+    }
+
+    /// The function at `pc` in `process` and its file and line, from the app's debug info (its address alone without).
+    fn symbol(process: windows::Win32::Foundation::HANDLE, pc: u64, symbols: bool) -> String {
+        use windows::Win32::System::Diagnostics::Debug::*;
+        if !symbols {
+            return format!("{pc:#x}");
+        }
+        const MAX: usize = 256;
+        #[repr(C)]
+        struct Info {
+            info: SYMBOL_INFOW,
+            more: [u16; MAX],
+        }
+        // SAFETY: plain data, zero a valid value; dbghelp writes the name into the room after the struct (MaxNameLen
+        // units), read back through a pointer of the whole buffer's.
+        unsafe {
+            let mut s: Info = std::mem::zeroed();
+            s.info.SizeOfStruct = std::mem::size_of::<SYMBOL_INFOW>() as u32;
+            s.info.MaxNameLen = MAX as u32;
+            let mut displacement = 0u64;
+            let name = if SymFromAddrW(process, pc, Some(&raw mut displacement), &mut s.info).is_ok() {
+                let len = (s.info.NameLen as usize).min(MAX);
+                let at = (&raw const s).cast::<u8>().add(std::mem::offset_of!(SYMBOL_INFOW, Name)).cast::<u16>();
+                String::from_utf16_lossy(std::slice::from_raw_parts(at, len))
+            } else {
+                format!("{pc:#x}")
+            };
+            let mut line =
+                IMAGEHLP_LINEW64 { SizeOfStruct: std::mem::size_of::<IMAGEHLP_LINEW64>() as u32, ..Default::default() };
+            let mut column = 0u32;
+            if SymGetLineFromAddrW64(process, pc, &mut column, &mut line).is_ok() {
+                format!("{name} ({}:{})", line.FileName.to_string().unwrap_or_default(), line.LineNumber)
+            } else {
+                name
+            }
+        }
+    }
+
+    /// Thread `tid` of `process`: its name and its stack, frame by frame (suspended while walked).
+    fn thread_stack(process: windows::Win32::Foundation::HANDLE, tid: u32, symbols: bool) -> String {
+        use windows::Win32::Foundation::{CloseHandle, HLOCAL, LocalFree};
+        use windows::Win32::System::Diagnostics::Debug::*;
+        use windows::Win32::System::SystemInformation::IMAGE_FILE_MACHINE_AMD64;
+        use windows::Win32::System::Threading::*;
+        let access = THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_LIMITED_INFORMATION;
+        // SAFETY: a thread of the app's process opened, suspended while its registers are read and its stack walked
+        // (dbghelp reads the process's memory), resumed and closed; its name's buffer freed as the system says.
+        unsafe {
+            let Ok(thread) = OpenThread(access, false, tid) else { return format!("thread {tid}: not opened\n") };
+            let name = match GetThreadDescription(thread) {
+                Ok(p) => {
+                    let name = p.to_string().unwrap_or_default();
+                    let _ = LocalFree(Some(HLOCAL(p.0 as *mut c_void)));
+                    name
+                }
+                Err(_) => String::new(),
+            };
+            let mut out = format!("thread {tid} \"{name}\":\n");
+            SuspendThread(thread);
+            let mut context = AlignedContext(std::mem::zeroed());
+            context.0.ContextFlags = CONTEXT_FULL_AMD64;
+            if GetThreadContext(thread, &mut context.0).is_ok() {
+                let flat = |offset| ADDRESS64 { Offset: offset, Mode: AddrModeFlat, ..Default::default() };
+                let mut frame = STACKFRAME64 {
+                    AddrPC: flat(context.0.Rip),
+                    AddrFrame: flat(context.0.Rbp),
+                    AddrStack: flat(context.0.Rsp),
+                    ..Default::default()
+                };
+                for _ in 0..48 {
+                    let walked = StackWalk64(
+                        u32::from(IMAGE_FILE_MACHINE_AMD64.0),
+                        process,
+                        thread,
+                        &mut frame,
+                        (&raw mut context.0).cast(),
+                        None,
+                        Some(function_table),
+                        Some(module_base),
+                        None,
+                    );
+                    if !walked.as_bool() || frame.AddrPC.Offset == 0 {
+                        break;
+                    }
+                    out.push_str(&format!("    {}\n", symbol(process, frame.AddrPC.Offset, symbols)));
+                }
+            } else {
+                out.push_str("    (its registers couldn't be read)\n");
+            }
+            ResumeThread(thread);
+            let _ = CloseHandle(thread);
+            out
+        }
+    }
+
+    /// Where each thread of process `pid` (the app, hung) is: how a run that timed out says why.
+    fn thread_stacks(pid: u32) -> String {
+        use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::System::Diagnostics::Debug::*;
+        use windows::Win32::System::Diagnostics::ToolHelp::*;
+        use windows::Win32::System::Threading::*;
+        let mut out = String::new();
+        // SAFETY: the app's process opened to read its memory and symbols (its modules' debug info loaded by
+        // dbghelp), its threads listed from a snapshot; every handle closed.
+        unsafe {
+            let Ok(process) = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, false, pid) else {
+                return "(the app's process couldn't be opened)\n".into();
+            };
+            SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
+            let symbols = SymInitializeW(process, PCWSTR::null(), true).is_ok();
+            if let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) {
+                let mut entry =
+                    THREADENTRY32 { dwSize: std::mem::size_of::<THREADENTRY32>() as u32, ..Default::default() };
+                let mut more = Thread32First(snapshot, &mut entry).is_ok();
+                while more {
+                    if entry.th32OwnerProcessID == pid {
+                        out.push_str(&thread_stack(process, entry.th32ThreadID, symbols));
+                    }
+                    more = Thread32Next(snapshot, &mut entry).is_ok();
+                }
+                let _ = CloseHandle(snapshot);
+            }
+            if symbols {
+                let _ = SymCleanup(process);
+            }
+            let _ = CloseHandle(process);
+        }
+        out
+    }
+
     pub fn ole_drags_both_ways() {
         let mut child = Command::new(std::env::current_exe().unwrap())
             .env(CHILD, "1")
@@ -703,11 +849,12 @@ mod on_windows {
                 break status;
             }
             if Instant::now() > deadline {
+                // (Where each of its threads is, then what it said until then: how far it got, and why not further.)
+                let stacks = thread_stacks(child.id());
                 let _ = child.kill();
                 let _ = child.wait();
-                // (What it said until then: how far it got.)
                 let log = reader.join().unwrap_or_default();
-                panic!("the app didn't quit within three minutes:\n{log}");
+                panic!("the app didn't quit within three minutes:\n{log}\nits threads:\n{stacks}");
             }
             std::thread::sleep(Duration::from_millis(50));
         };

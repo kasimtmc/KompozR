@@ -248,6 +248,17 @@ cc = "1.11"
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
 
+# (ole_windows, when the app it runs hangs, says where each of its threads is: their registers, their stacks walked
+# by dbghelp, the threads listed by a Tool Help snapshot.)
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Kernel",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
+
 # (macos_display reads the app's accessibility from inside it, as AppKit's assistive technologies do: the view's
 # NSAccessibility elements, on the main thread through its dispatch queue; its windows moved, resized, zoomed,
 # minimized and closed by AppKit, and its status items' buttons and menus, the same way.)
