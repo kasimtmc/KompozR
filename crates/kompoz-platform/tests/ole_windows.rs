@@ -9,8 +9,9 @@
 //!   wants the drag (a move with Shift), none where no target wants it or where the target under it refuses the drop.
 //! - Drags out: a drag in the app (the mouse's messages posted to its window) taken past the window's edge goes to
 //!   OLE (DoDragDrop) and is dropped on a window of the test's beside it (a popup with a drop target of its own, on
-//!   top, the cursor put on it: DoDragDrop finds its target there); the target reads its text through the app's data
-//!   object, and the app's source hears the action it took.
+//!   top, the cursor held on it by a thread of the test's as a hand holds the mouse: DoDragDrop's loop goes on as input
+//!   comes, and finds its target there); the target reads its text through the app's data object, and the app's
+//!   source hears the action it took.
 
 #![allow(non_snake_case)]
 
@@ -25,12 +26,10 @@ mod on_windows {
         drag_and_drop_transfer_data,
     };
     use std::cell::RefCell;
-    use std::collections::BTreeMap;
     use std::ffi::c_void;
     use std::process::{Command, Stdio};
     use std::rc::Rc;
-    use std::sync::Mutex;
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
     use windows::Win32::Foundation::{
         DV_E_FORMATETC, DV_E_TYMED, E_NOTIMPL, HGLOBAL, HWND, LPARAM, LRESULT, OLE_E_ADVISENOTSUPPORTED, POINT, POINTL,
@@ -610,6 +609,7 @@ mod on_windows {
                         return self.finish(Err("no popup under the cursor".into()));
                     };
                     self.popup = Some(p);
+                    hand_on_the_mouse(target_point(self.hwnd.unwrap()));
                     post(self.hwnd.unwrap(), WM_MOUSEMOVE, 0, SOURCE);
                     self.stage = 3;
                 }
@@ -656,150 +656,37 @@ mod on_windows {
     }
 
     unsafe extern "system" fn tick(_: HWND, _: u32, _: usize, _: u32) {
-        TICKS.fetch_add(1, Ordering::SeqCst);
         DRIVER.with(|d| {
             if let Ok(mut d) = d.try_borrow_mut()
                 && let Some(d) = d.as_mut()
             {
                 d.tick();
-                STAGE.store(d.stage, Ordering::SeqCst);
+                // (From the press on, the drag may go to OLE at any of the app's steps.)
+                HAND.store((4..=5).contains(&d.stage), Ordering::SeqCst);
             }
         });
     }
 
-    // ---- What the app's thread was busy with, if the driver's ticks stop ------------------------------------------
+    /// Whether the hand is on the mouse: the drag out under way (the driver's stages 4 and 5).
+    static HAND: AtomicBool = AtomicBool::new(false);
 
-    /// The driver's timer's calls, and the stage it was at.
-    static TICKS: AtomicU32 = AtomicU32::new(0);
-    static STAGE: AtomicU32 = AtomicU32::new(0);
-    /// The counting hooks Windows took (of two).
-    static HOOKS: AtomicU32 = AtomicU32::new(0);
-    /// The messages the app's thread took (posted, as its loops take them: 0), was sent (1) or looked at without
-    /// taking them (2), by message and window.
-    static MESSAGES: Mutex<BTreeMap<(u8, u32, isize), u64>> = Mutex::new(BTreeMap::new());
-
-    fn count(kind: u8, message: u32, hwnd: HWND) {
-        *MESSAGES.lock().unwrap_or_else(|e| e.into_inner()).entry((kind, message, hwnd.0 as isize)).or_default() += 1;
-    }
-
-    type HookProcedure = unsafe extern "system" fn(i32, WPARAM, LPARAM) -> LRESULT;
-
-    unsafe extern "system" fn taken(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
-        // (WH_GETMESSAGE: the message the thread's GetMessage or PeekMessage takes off its queue — or, PM_NOREMOVE,
-        // only looks at: a modal loop peeking at what comes before it takes it.)
-        if code >= 0 {
-            // SAFETY: the hook's lparam is the message taken or looked at.
-            let m = unsafe { &*(l.0 as *const MSG) };
-            count(if w.0 == PM_REMOVE.0 as usize { 0 } else { 2 }, m.message, m.hwnd);
-        }
-        // SAFETY: the next hook called as a hook must.
-        unsafe { CallNextHookEx(None, code, w, l) }
-    }
-
-    unsafe extern "system" fn sent(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
-        if code >= 0 {
-            // SAFETY: WH_CALLWNDPROC's lparam is the message sent.
-            let m = unsafe { &*(l.0 as *const CWPSTRUCT) };
-            count(1, m.message, m.hwnd);
-        }
-        // SAFETY: as above.
-        unsafe { CallNextHookEx(None, code, w, l) }
-    }
-
-    fn message_name(message: u32) -> String {
-        let name = match message {
-            WM_TIMER => "WM_TIMER",
-            WM_PAINT => "WM_PAINT",
-            WM_MOUSEMOVE => "WM_MOUSEMOVE",
-            WM_NCHITTEST => "WM_NCHITTEST",
-            WM_SETCURSOR => "WM_SETCURSOR",
-            WM_CAPTURECHANGED => "WM_CAPTURECHANGED",
-            WM_WINDOWPOSCHANGING => "WM_WINDOWPOSCHANGING",
-            WM_WINDOWPOSCHANGED => "WM_WINDOWPOSCHANGED",
-            WM_ERASEBKGND => "WM_ERASEBKGND",
-            WM_GETOBJECT => "WM_GETOBJECT",
-            _ => return format!("{message:#06x}"),
-        };
-        name.to_string()
-    }
-
-    fn class_of(hwnd: isize) -> String {
-        if hwnd == 0 {
-            return "the thread".into();
-        }
-        let mut name = [0u16; 128];
-        // SAFETY: a query on a window handle (one gone answers 0); the name written into the buffer.
-        let n = unsafe { GetClassNameW(HWND(hwnd as *mut c_void), &mut name) };
-        format!("{} {hwnd:#x}", String::from_utf16_lossy(&name[..n.max(0) as usize]))
-    }
-
-    /// A thread watching the driver's ticks: once they stop for 15 s, what the app's thread took and was sent in
-    /// that while, by message and window, logged (again every 15 s while they don't come back).
-    fn watch_ticks() {
-        std::thread::spawn(|| {
-            let mut last = (TICKS.load(Ordering::SeqCst), Instant::now());
-            let mut before = BTreeMap::new();
-            let mut told = Instant::now();
-            let mut nudges = 0;
+    /// The hand on the mouse while the app drags out. DoDragDrop's modal loop goes on as input comes — the pointer
+    /// moving, its buttons — and waits for it in between: it doesn't run the thread's timers, so the driver, ticked by
+    /// one, can't feed it once it has the drag (the posted mouse messages before were the app's, not input), and a drag
+    /// that started between two ticks waited until something moved the real pointer (2.6 s or 23 s, the render thread
+    /// on or off alike: CI's probe). From another thread, as a hand would, the cursor is held on the test's target,
+    /// moving by a pixel and back every 50 ms: the loop sees the pointer over the target and the button up, and drops.
+    fn hand_on_the_mouse(target: POINT) {
+        std::thread::spawn(move || {
+            let mut odd = false;
             loop {
-                std::thread::sleep(Duration::from_secs(1));
-                let ticks = TICKS.load(Ordering::SeqCst);
-                if ticks != last.0 {
-                    if nudges > 0 {
-                        eprintln!("ole: (watch) the ticks came back after nudge {nudges}");
-                        nudges = 0;
-                    }
-                    last = (ticks, Instant::now());
-                    before = MESSAGES.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                std::thread::sleep(Duration::from_millis(50));
+                if !HAND.load(Ordering::SeqCst) {
                     continue;
                 }
-                // (The experiment: DoDragDrop's loop goes on as input comes — a hand on the mouse moves it —; the
-                // driver's ticks gave it the cursor's moves. Stalled in the drag 20 s, the cursor moved by a pixel and
-                // back from here, a few times, said: if the drag then ends, its loop was waiting for input.)
-                let stage = STAGE.load(Ordering::SeqCst);
-                if last.1.elapsed() >= Duration::from_secs(20) && (4..=5).contains(&stage) && nudges < 3 {
-                    nudges += 1;
-                    let mut p = POINT::default();
-                    // SAFETY: the cursor's position read and set (the desktop's: any thread may).
-                    unsafe {
-                        let _ = GetCursorPos(&mut p);
-                        let _ = SetCursorPos(p.x + 1, p.y);
-                        std::thread::sleep(Duration::from_millis(50));
-                        let _ = SetCursorPos(p.x, p.y);
-                    }
-                    eprintln!(
-                        "ole: (watch) nudge {nudges}: the cursor moved by a pixel and back after {} s without a tick",
-                        last.1.elapsed().as_secs()
-                    );
-                }
-                if last.1.elapsed() < Duration::from_secs(15) || told.elapsed() < Duration::from_secs(15) {
-                    continue;
-                }
-                told = Instant::now();
-                let now = MESSAGES.lock().unwrap_or_else(|e| e.into_inner()).clone();
-                let mut since: Vec<((u8, u32, isize), u64)> = now
-                    .iter()
-                    .map(|(k, n)| (*k, n - before.get(k).copied().unwrap_or(0)))
-                    .filter(|(_, n)| *n > 0)
-                    .collect();
-                since.sort_by_key(|a| std::cmp::Reverse(a.1));
-                let total: u64 = now.values().sum();
-                eprintln!(
-                    "ole: (watch) no tick for {} s, at stage {} after {ticks} ticks ({} hooks, {total} messages counted \
-                     in all); the app's thread meanwhile:",
-                    last.1.elapsed().as_secs(),
-                    STAGE.load(Ordering::SeqCst),
-                    HOOKS.load(Ordering::SeqCst),
-                );
-                for ((kind, message, hwnd), n) in since.iter().take(16) {
-                    let how = match kind {
-                        0 => "took",
-                        1 => "was sent",
-                        _ => "looked at",
-                    };
-                    eprintln!("ole: (watch)   {how} {} for {}: {n}", message_name(*message), class_of(*hwnd));
-                }
-                before = now;
+                odd = !odd;
+                // SAFETY: the cursor's position (the desktop's: any thread may set it).
+                let _ = unsafe { SetCursorPos(target.x + i32::from(odd), target.y) };
             }
         });
     }
@@ -816,18 +703,8 @@ mod on_windows {
                 waited: 0,
             })
         });
-        // SAFETY: a thread timer: its callback runs on this (the app's UI) thread as the loop dispatches it. The
-        // hooks count what this thread takes and is sent, for the watch (on this thread, kept for its life).
-        unsafe {
-            SetTimer(None, 0, 100, Some(tick));
-            let thread = windows::Win32::System::Threading::GetCurrentThreadId();
-            for (kind, hook) in [(WH_GETMESSAGE, taken as HookProcedure), (WH_CALLWNDPROC, sent)] {
-                if SetWindowsHookExW(kind, Some(hook), None, thread).is_ok() {
-                    HOOKS.fetch_add(1, Ordering::SeqCst);
-                }
-            }
-        }
-        watch_ticks();
+        // SAFETY: a thread timer: its callback runs on this (the app's UI) thread as the loop dispatches it.
+        unsafe { SetTimer(None, 0, 100, Some(tick)) };
         kompoz_platform::App::new(TITLE).size(400.dp(), 300.dp()).run(Screen)
     }
 
@@ -988,25 +865,12 @@ mod on_windows {
             .stderr(Stdio::piped())
             .spawn()
             .expect("the app starts");
-        // (Its log read as it comes: a pipe left unread fills, and the app writing to it would wait for good. As its
-        // watch says the driver's ticks stopped, where each of its threads is, read from here — from outside: a thread
-        // of its own suspending the others could stop on a lock one of them holds —, the first three times.)
-        let stderr = child.stderr.take().expect("its log");
-        let pid = child.id();
+        // (Its log read as it comes: a pipe left unread fills, and the app writing to it would wait for good.)
+        let mut stderr = child.stderr.take().expect("its log");
         let reader = std::thread::spawn(move || {
-            use std::io::BufRead;
+            use std::io::Read;
             let mut log = String::new();
-            let mut dumps = 0;
-            for line in std::io::BufReader::new(stderr).lines() {
-                let Ok(line) = line else { break };
-                let stalled = line.starts_with("ole: (watch) no tick");
-                log.push_str(&line);
-                log.push('\n');
-                if stalled && dumps < 3 {
-                    dumps += 1;
-                    log.push_str(&format!("its threads then:\n{}", thread_stacks(pid)));
-                }
-            }
+            let _ = stderr.read_to_string(&mut log);
             log
         });
         let deadline = Instant::now() + Duration::from_secs(180);
