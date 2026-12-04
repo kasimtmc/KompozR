@@ -25,9 +25,12 @@ mod on_windows {
         drag_and_drop_transfer_data,
     };
     use std::cell::RefCell;
+    use std::collections::BTreeMap;
     use std::ffi::c_void;
     use std::process::{Command, Stdio};
     use std::rc::Rc;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::{Duration, Instant};
     use windows::Win32::Foundation::{
         DV_E_FORMATETC, DV_E_TYMED, E_NOTIMPL, HGLOBAL, HWND, LPARAM, LRESULT, OLE_E_ADVISENOTSUPPORTED, POINT, POINTL,
@@ -653,11 +656,113 @@ mod on_windows {
     }
 
     unsafe extern "system" fn tick(_: HWND, _: u32, _: usize, _: u32) {
+        TICKS.fetch_add(1, Ordering::SeqCst);
         DRIVER.with(|d| {
             if let Ok(mut d) = d.try_borrow_mut()
                 && let Some(d) = d.as_mut()
             {
                 d.tick();
+                STAGE.store(d.stage, Ordering::SeqCst);
+            }
+        });
+    }
+
+    // ---- What the app's thread was busy with, if the driver's ticks stop ------------------------------------------
+
+    /// The driver's timer's calls, and the stage it was at.
+    static TICKS: AtomicU32 = AtomicU32::new(0);
+    static STAGE: AtomicU32 = AtomicU32::new(0);
+    /// The messages the app's thread took (posted, as its loops take them: 0) or was sent (1), by message and window.
+    static MESSAGES: Mutex<BTreeMap<(u8, u32, isize), u64>> = Mutex::new(BTreeMap::new());
+
+    fn count(kind: u8, message: u32, hwnd: HWND) {
+        *MESSAGES.lock().unwrap_or_else(|e| e.into_inner()).entry((kind, message, hwnd.0 as isize)).or_default() += 1;
+    }
+
+    unsafe extern "system" fn taken(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+        // (WH_GETMESSAGE: the message the thread's GetMessage or PeekMessage takes off its queue; PM_REMOVE's only.)
+        if code >= 0 && w.0 == PM_REMOVE.0 as usize {
+            // SAFETY: the hook's lparam is the message taken.
+            let m = unsafe { &*(l.0 as *const MSG) };
+            count(0, m.message, m.hwnd);
+        }
+        // SAFETY: the next hook called as a hook must.
+        unsafe { CallNextHookEx(None, code, w, l) }
+    }
+
+    unsafe extern "system" fn sent(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+        if code >= 0 {
+            // SAFETY: WH_CALLWNDPROC's lparam is the message sent.
+            let m = unsafe { &*(l.0 as *const CWPSTRUCT) };
+            count(1, m.message, m.hwnd);
+        }
+        // SAFETY: as above.
+        unsafe { CallNextHookEx(None, code, w, l) }
+    }
+
+    fn message_name(message: u32) -> String {
+        let name = match message {
+            WM_TIMER => "WM_TIMER",
+            WM_PAINT => "WM_PAINT",
+            WM_MOUSEMOVE => "WM_MOUSEMOVE",
+            WM_NCHITTEST => "WM_NCHITTEST",
+            WM_SETCURSOR => "WM_SETCURSOR",
+            WM_CAPTURECHANGED => "WM_CAPTURECHANGED",
+            WM_WINDOWPOSCHANGING => "WM_WINDOWPOSCHANGING",
+            WM_WINDOWPOSCHANGED => "WM_WINDOWPOSCHANGED",
+            WM_ERASEBKGND => "WM_ERASEBKGND",
+            WM_GETOBJECT => "WM_GETOBJECT",
+            _ => return format!("{message:#06x}"),
+        };
+        name.to_string()
+    }
+
+    fn class_of(hwnd: isize) -> String {
+        if hwnd == 0 {
+            return "the thread".into();
+        }
+        let mut name = [0u16; 128];
+        // SAFETY: a query on a window handle (one gone answers 0); the name written into the buffer.
+        let n = unsafe { GetClassNameW(HWND(hwnd as *mut c_void), &mut name) };
+        format!("{} {hwnd:#x}", String::from_utf16_lossy(&name[..n.max(0) as usize]))
+    }
+
+    /// A thread watching the driver's ticks: once they stop for 15 s, what the app's thread took and was sent in
+    /// that while, by message and window, logged (again every 15 s while they don't come back).
+    fn watch_ticks() {
+        std::thread::spawn(|| {
+            let mut last = (TICKS.load(Ordering::SeqCst), Instant::now());
+            let mut before = BTreeMap::new();
+            let mut told = Instant::now();
+            loop {
+                std::thread::sleep(Duration::from_secs(1));
+                let ticks = TICKS.load(Ordering::SeqCst);
+                if ticks != last.0 {
+                    last = (ticks, Instant::now());
+                    before = MESSAGES.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                    continue;
+                }
+                if last.1.elapsed() < Duration::from_secs(15) || told.elapsed() < Duration::from_secs(15) {
+                    continue;
+                }
+                told = Instant::now();
+                let now = MESSAGES.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let mut since: Vec<((u8, u32, isize), u64)> = now
+                    .iter()
+                    .map(|(k, n)| (*k, n - before.get(k).copied().unwrap_or(0)))
+                    .filter(|(_, n)| *n > 0)
+                    .collect();
+                since.sort_by_key(|a| std::cmp::Reverse(a.1));
+                eprintln!(
+                    "ole: (watch) no tick for {} s, at stage {} after {ticks} ticks; the app's thread meanwhile:",
+                    last.1.elapsed().as_secs(),
+                    STAGE.load(Ordering::SeqCst)
+                );
+                for ((kind, message, hwnd), n) in since.iter().take(16) {
+                    let how = if *kind == 0 { "took" } else { "was sent" };
+                    eprintln!("ole: (watch)   {how} {} for {}: {n}", message_name(*message), class_of(*hwnd));
+                }
+                before = now;
             }
         });
     }
@@ -674,8 +779,15 @@ mod on_windows {
                 waited: 0,
             })
         });
-        // SAFETY: a thread timer: its callback runs on this (the app's UI) thread as the loop dispatches it.
-        unsafe { SetTimer(None, 0, 100, Some(tick)) };
+        // SAFETY: a thread timer: its callback runs on this (the app's UI) thread as the loop dispatches it. The
+        // hooks count what this thread takes and is sent, for the watch (on this thread, kept for its life).
+        unsafe {
+            SetTimer(None, 0, 100, Some(tick));
+            let thread = windows::Win32::System::Threading::GetCurrentThreadId();
+            let _ = SetWindowsHookExW(WH_GETMESSAGE, Some(taken), None, thread);
+            let _ = SetWindowsHookExW(WH_CALLWNDPROC, Some(sent), None, thread);
+        }
+        watch_ticks();
         kompoz_platform::App::new(TITLE).size(400.dp(), 300.dp()).run(Screen)
     }
 
