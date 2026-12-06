@@ -1,0 +1,315 @@
+//! A decoder's frame made RGBA on the CPU, as the GPU makes it (shaders/video.slang's `fs`, step for step): the
+//! fallback where no renderer draws it (thumbnails of frames in memory, headless tests), and the model the GPU's is
+//! checked against. Only frames in memory ([`VideoBuffer::Planes`]): a hardware buffer is the GPU's to read.
+
+use super::{ColorPrimaries, ColorTransfer, GpuVideoFrame, VideoBuffer, VideoPixelFormat};
+
+/// What the frame is made for: an SDR target whose white is `sdr_white_nits` (HDR content tone mapped to it).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct SdrTarget {
+    pub sdr_white_nits: f32,
+}
+
+impl Default for SdrTarget {
+    fn default() -> SdrTarget {
+        SdrTarget { sdr_white_nits: 203.0 }
+    }
+}
+
+const PQ_M1: f32 = 2610.0 / 16384.0;
+const PQ_M2: f32 = 2523.0 / 4096.0 * 128.0;
+const PQ_C1: f32 = 3424.0 / 4096.0;
+const PQ_C2: f32 = 2413.0 / 4096.0 * 32.0;
+const PQ_C3: f32 = 2392.0 / 4096.0 * 32.0;
+
+/// SMPTE ST 2084: a PQ value to cd/m².
+pub fn pq_to_nits(e: f32) -> f32 {
+    let p = e.clamp(0.0, 1.0).powf(1.0 / PQ_M2);
+    10000.0 * ((p - PQ_C1).max(0.0) / (PQ_C2 - PQ_C3 * p)).powf(1.0 / PQ_M1)
+}
+
+/// cd/m² to a PQ value.
+pub fn nits_to_pq(nits: f32) -> f32 {
+    let y = (nits / 10000.0).clamp(0.0, 1.0).powf(PQ_M1);
+    ((PQ_C1 + PQ_C2 * y) / (1.0 + PQ_C3 * y)).powf(PQ_M2)
+}
+
+/// ARIB STD-B67's inverse OETF: an HLG value to scene light (0..1).
+pub fn hlg_to_scene(e: f32) -> f32 {
+    let (a, b, c) = (0.178_832_77, 0.284_668_92, 0.559_910_7);
+    let e = e.max(0.0);
+    if e <= 0.5 { e * e / 3.0 } else { (((e - c) / a).exp() + b) / 12.0 }
+}
+
+/// sRGB's curve, extended past 0..1 with its sign kept.
+pub fn srgb_encode(v: f32) -> f32 {
+    let a = v.abs();
+    let e = if a <= 0.003_130_8 { a * 12.92 } else { 1.055 * a.powf(1.0 / 2.4) - 0.055 };
+    if v < 0.0 { -e } else { e }
+}
+
+/// ITU-R BT.2390's EETF: cd/m² of content peaking at `peak` brought under `target`.
+pub fn eetf(nits: f32, peak: f32, target: f32) -> f32 {
+    if peak <= target {
+        return nits.min(target);
+    }
+    let pq_peak = nits_to_pq(peak);
+    let e1 = nits_to_pq(nits) / pq_peak;
+    let max_lum = nits_to_pq(target) / pq_peak;
+    let ks = 1.5 * max_lum - 0.5;
+    let e2 = if e1 > ks {
+        let t = (e1 - ks) / (1.0 - ks);
+        let (t2, t3) = (t * t, t * t * t);
+        (2.0 * t3 - 3.0 * t2 + 1.0) * ks + (t3 - 2.0 * t2 + t) * (1.0 - ks) + (-2.0 * t3 + 3.0 * t2) * max_lum
+    } else {
+        e1
+    };
+    pq_to_nits(e2.min(1.0) * pq_peak)
+}
+
+/// Linear light in `primaries` made BT.709's (the matrices video.slang has).
+pub fn to_bt709(c: [f32; 3], primaries: ColorPrimaries) -> [f32; 3] {
+    let m: [[f32; 3]; 3] = match primaries {
+        ColorPrimaries::Bt709 => return c,
+        ColorPrimaries::Bt2020 => [
+            [1.660_491, -0.587_641_1, -0.072_849_9],
+            [-0.124_550_5, 1.132_899_9, -0.008_349_4],
+            [-0.018_150_8, -0.100_578_9, 1.118_729_7],
+        ],
+        ColorPrimaries::DisplayP3 => {
+            [[1.224_940_2, -0.224_940_2, 0.0], [-0.042_057, 1.042_057, 0.0], [-0.019_637_6, -0.078_636, 1.098_273_6]]
+        }
+        ColorPrimaries::Bt601_525 => [
+            [0.939_542_1, 0.050_181_4, 0.010_276_6],
+            [0.017_772_2, 0.965_792_9, 0.016_434_9],
+            [-0.001_621_6, -0.004_369_7, 1.005_991_3],
+        ],
+        ColorPrimaries::Bt601_625 => {
+            [[1.044_043_2, -0.044_043_2, 0.0], [0.0, 1.0, 0.0], [0.0, 0.011_793_4, 0.988_206_6]]
+        }
+    };
+    std::array::from_fn(|i| m[i][0] * c[0] + m[i][1] * c[1] + m[i][2] * c[2])
+}
+
+/// Where in the upright source (0..1) a point `q` of a destination turned clockwise by `turns` shows, mirrored left
+/// to right (before turning) if `mirrored`.
+fn unturn(q: (f32, f32), turns: i32, mirrored: bool) -> (f32, f32) {
+    let mut s = match turns & 3 {
+        1 => (q.1, 1.0 - q.0),
+        2 => (1.0 - q.0, 1.0 - q.1),
+        3 => (1.0 - q.1, q.0),
+        _ => q,
+    };
+    if mirrored {
+        s.0 = 1.0 - s.0;
+    }
+    s
+}
+
+/// A plane read as the GPU samples it: values 0..1 of its container, bilinearly between texels' middles, clamped
+/// to its edges.
+struct Plane<'a> {
+    data: &'a [u8],
+    offset: usize,
+    stride: usize,
+    width: usize,
+    height: usize,
+    channels: usize,
+    /// Bytes a value takes (1, 2) or how it is kept (RGB formats: their own reading).
+    format: VideoPixelFormat,
+}
+
+impl Plane<'_> {
+    fn texel(&self, x: usize, y: usize) -> [f32; 4] {
+        let row = &self.data[self.offset + y * self.stride..];
+        match self.format {
+            VideoPixelFormat::Rgb10a2 => {
+                let i = x * 4;
+                let v = u32::from_le_bytes([row[i], row[i + 1], row[i + 2], row[i + 3]]);
+                let c = |s: u32| ((v >> s) & 0x3ff) as f32 / 1023.0;
+                [c(0), c(10), c(20), (v >> 30) as f32 / 3.0]
+            }
+            VideoPixelFormat::Rgba16f => {
+                let i = x * 8;
+                std::array::from_fn(|k| half(u16::from_le_bytes([row[i + 2 * k], row[i + 2 * k + 1]])))
+            }
+            _ => {
+                let bytes = self.format.sample_bytes().min(2);
+                let n = if self.format.is_ycbcr() { self.channels } else { 4 };
+                let mut out = [0.0, 0.0, 0.0, 1.0];
+                for (k, o) in out.iter_mut().enumerate().take(n) {
+                    let i = (x * n + k) * bytes;
+                    *o = if bytes == 2 {
+                        u16::from_le_bytes([row[i], row[i + 1]]) as f32 / 65535.0
+                    } else {
+                        row[i] as f32 / 255.0
+                    };
+                }
+                out
+            }
+        }
+    }
+
+    fn sample(&self, u: f32, v: f32) -> [f32; 4] {
+        let x = (u * self.width as f32 - 0.5).clamp(0.0, (self.width - 1) as f32);
+        let y = (v * self.height as f32 - 0.5).clamp(0.0, (self.height - 1) as f32);
+        let (x0, y0) = (x.floor() as usize, y.floor() as usize);
+        let (x1, y1) = ((x0 + 1).min(self.width - 1), (y0 + 1).min(self.height - 1));
+        let (fx, fy) = (x - x0 as f32, y - y0 as f32);
+        let (a, b, c, d) = (self.texel(x0, y0), self.texel(x1, y0), self.texel(x0, y1), self.texel(x1, y1));
+        std::array::from_fn(|k| {
+            let top = a[k] + (b[k] - a[k]) * fx;
+            let bottom = c[k] + (d[k] - c[k]) * fx;
+            top + (bottom - top) * fy
+        })
+    }
+}
+
+fn half(h: u16) -> f32 {
+    let (e, m) = ((h >> 10) & 0x1f, (h & 0x3ff) as f32);
+    let v = match e {
+        0 => m / 16_777_216.0,
+        31 => f32::INFINITY,
+        _ => (m + 1024.0) * f32::from_bits(((e as i32 - 25 + 127) as u32) << 23),
+    };
+    if h & 0x8000 != 0 { -v } else { v }
+}
+
+/// `frame` made straight RGBA (8 bits a channel, the top row first) at its display size for an SDR `target`, as
+/// the GPU makes it; none for a frame not in memory (or whose planes don't fit it).
+pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Vec<u8>)> {
+    let VideoBuffer::Planes { data, planes } = &frame.buffer else { return None };
+    if !frame.planes_fit() {
+        return None;
+    }
+    let data: &[u8] = (**data).as_ref();
+    let format = frame.format;
+    let planes: Vec<Plane> = planes
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let (w, h) = format.plane_size(i, frame.width, frame.height);
+            Plane {
+                data,
+                offset: p.offset,
+                stride: p.stride,
+                width: w as usize,
+                height: h as usize,
+                channels: format.plane_channels(i),
+                format,
+            }
+        })
+        .collect();
+    let (tw, th) = (frame.width as f32, frame.height as f32);
+    let (vx, vy, vw, vh) = frame.visible;
+    let rows = frame.color.ycbcr_to_rgb(format);
+    let siting = frame.color.chroma_siting;
+    let (cx, cy) = if format.is_ycbcr() {
+        (if siting.horizontal_center { 0.0 } else { 0.5 / tw }, if siting.vertical_top { 0.5 / th } else { 0.0 })
+    } else {
+        (0.0, 0.0)
+    };
+    let c = &frame.color;
+    let white = target.sdr_white_nits.max(1.0);
+    let peak = match c.transfer {
+        ColorTransfer::Pq => c.hdr.map_or(1000.0, |h| h.content_peak(1000.0)),
+        _ => 1000.0,
+    };
+    let (dw, dh) = frame.display_size;
+    if dw <= 0 || dh <= 0 {
+        return None;
+    }
+    let mut out = vec![0u8; dw as usize * dh as usize * 4];
+    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    for y in 0..dh {
+        for x in 0..dw {
+            let q = ((x as f32 + 0.5) / dw as f32, (y as f32 + 0.5) / dh as f32);
+            let s = unturn(q, frame.quarter_turns, frame.mirrored);
+            let (u, v) = ((vx as f32 + s.0 * vw as f32) / tw, (vy as f32 + s.1 * vh as f32) / th);
+            let (sample, alpha) = match planes.len() {
+                1 => {
+                    let t = planes[0].sample(u, v);
+                    ([t[0], t[1], t[2]], t[3])
+                }
+                2 => {
+                    let cbcr = planes[1].sample(u + cx, v + cy);
+                    ([planes[0].sample(u, v)[0], cbcr[0], cbcr[1]], 1.0)
+                }
+                _ => {
+                    let (cb, cr) = (planes[1].sample(u + cx, v + cy)[0], planes[2].sample(u + cx, v + cy)[0]);
+                    ([planes[0].sample(u, v)[0], cb, cr], 1.0)
+                }
+            };
+            let rgb: [f32; 3] = std::array::from_fn(|i| {
+                rows[i][0] * sample[0] + rows[i][1] * sample[1] + rows[i][2] * sample[2] + rows[i][3]
+            });
+            let pixel: [f32; 3] = match c.transfer {
+                ColorTransfer::Sdr if c.primaries == ColorPrimaries::Bt709 => rgb,
+                ColorTransfer::Sdr => {
+                    let light = to_bt709(rgb.map(|v| v.clamp(0.0, 1.0).powf(2.4)), c.primaries);
+                    light.map(|v| v.clamp(0.0, 1.0).powf(1.0 / 2.4))
+                }
+                transfer => {
+                    let light = match transfer {
+                        ColorTransfer::Pq => rgb.map(|v| pq_to_nits(v.clamp(0.0, 1.0)) / white),
+                        ColorTransfer::Hlg => {
+                            let scene = rgb.map(|v| hlg_to_scene(v.clamp(0.0, 1.0)));
+                            let ys = 0.2627 * scene[0] + 0.6780 * scene[1] + 0.0593 * scene[2];
+                            let k = 1000.0 * ys.max(1e-6).powf(0.2) / white;
+                            scene.map(|v| v * k)
+                        }
+                        _ => rgb.map(|v| v * 80.0 / white),
+                    };
+                    let light = to_bt709(light, c.primaries);
+                    let mut positive = light.map(|v| v.max(0.0));
+                    let m = positive.iter().cloned().fold(0.0, f32::max) * white;
+                    let content_peak = if transfer == ColorTransfer::Hlg { 1000.0 } else { peak };
+                    if m > 0.0 && content_peak > white {
+                        let k = eetf(m, content_peak, white) / m;
+                        positive = positive.map(|v| v * k);
+                    } else {
+                        positive = positive.map(|v| v.min(1.0));
+                    }
+                    positive.map(srgb_encode)
+                }
+            };
+            let i = (y as usize * dw as usize + x as usize) * 4;
+            out[i] = byte(pixel[0]);
+            out[i + 1] = byte(pixel[1]);
+            out[i + 2] = byte(pixel[2]);
+            out[i + 3] = byte(alpha);
+        }
+    }
+    Some((dw, dh, out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::video::{PlaneLayout, VideoColor};
+
+    #[test]
+    fn a_frame_in_memory_comes_out_as_its_colors() {
+        // 2 x 2 NV12, BT.709 full range: Y 128, neutral chroma: mid gray.
+        let color = VideoColor { range: crate::video::ColorRange::Full, ..VideoColor::BT709 };
+        let frame = GpuVideoFrame::from_planes(
+            2,
+            2,
+            VideoPixelFormat::Nv12,
+            color,
+            vec![128, 128, 128, 128, 128, 128],
+            vec![PlaneLayout { offset: 0, stride: 2 }, PlaneLayout { offset: 4, stride: 2 }],
+        );
+        let (w, h, rgba) = to_rgba(&frame, SdrTarget::default()).expect("in memory");
+        assert_eq!((w, h), (2, 2));
+        assert!(rgba.chunks(4).all(|p| p == [128, 128, 128, 255]), "{rgba:?}");
+    }
+
+    #[test]
+    fn pq_gray_is_tone_mapped_under_sdr_white() {
+        assert!((pq_to_nits(nits_to_pq(203.0)) - 203.0).abs() < 0.1);
+        // 1000 cd/m² content: its peak comes to SDR white, what is under the knee stays.
+        assert!((eetf(1000.0, 1000.0, 203.0) - 203.0).abs() < 0.5);
+        assert!((eetf(20.0, 1000.0, 203.0) - 20.0).abs() < 0.01);
+    }
+}

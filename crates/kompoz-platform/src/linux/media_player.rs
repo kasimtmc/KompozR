@@ -4,12 +4,16 @@
 //! engine (`nucleus_mediaplayer_linux.c`) in Rust, through FFI of our own.
 //!
 //! Each session has a bus thread of its own, which handles every pipeline message (readiness, seeks landing, the
-//! end, errors, tracks) and the periodic work (the subtitle cues showing). Frames are converted to RGBA by
-//! `videoconvert` (turned first as the stream's orientation tag says, by `videoflip`) and taken on GStreamer's video
-//! streaming thread at their presentation time (the app sink syncs on the clock): each is copied once out of its
-//! buffer and handed to the session's [`VideoOutput`] under its lock, so the UI thread that takes it sees all of
-//! what the streaming thread wrote (the lock's release and acquire: what C++ Kompoz's TSan run found missing when a
-//! frame was handed over without them). Subtitles carried by the media are read as their buffers reach a fake sink
+//! end, errors, tracks) and the periodic work (the subtitle cues showing). Frames are taken on GStreamer's video
+//! streaming thread at their presentation time (the app sink syncs on the clock) as the decoder gave them (stage 17
+//! V7): a VA-API decoder's dmabufs where the renderer's GPU is the decoder's (the app sink's caps ask for the DRM
+//! formats and modifiers it imports), else the planes in memory (4:2:0 YCbCr at 8 to 16 bits, or RGB; other formats
+//! converted by `videoconvert`, which passes these through), with their colorimetry, chroma site and HDR metadata,
+//! turned as the stream's orientation tag says; the buffer is held (not copied) until the renderer, which converts it
+//! on the GPU, is done with it. Each is handed to the session's [`VideoOutput`] under its lock, so the UI thread that
+//! takes it sees all of what the streaming thread wrote (the lock's release and acquire: what C++ Kompoz's TSan run
+//! found missing when a frame was handed over without them). Thumbnails ([`decode_frame`]) are still RGBA on the
+//! CPU (`videoflip ! videoconvert`). Subtitles carried by the media are read as their buffers reach a fake sink
 //! (an app sink there stalls playbin3's preroll) and kept with their times; those containing the position are
 //! reported. HTTP headers go to the source element as it is made (souphttpsrc's `extra-headers`, `user-agent`).
 //!
@@ -30,20 +34,21 @@
 //! crosses them. A live stream's window runs to what the demuxer has loaded past its edge. A stored download plays
 //! from the device ([`kompoz_media_engine::downloads::playable_uri`]: its file, or the loopback server's URL).
 //!
-//! What Nucleus's Linux engine does that this one doesn't: frames drawn by the GPU into DMA-BUFs (here they are
-//! copied on the CPU, as the WPE WebView's are).
-//!
 //! The only `unsafe` code of the engine is here, each block saying why it holds.
 
 #![allow(unsafe_code)]
 
 use crate::linux::sys::Library;
+use kompoz_graphics::video::{DmaBufPlane, PlaneLayout, drm};
 use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,
 };
-use kompoz_media_engine::{EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType};
+use kompoz_media_engine::{
+    ChromaSiting, EqualizerBand, GpuVideoFrame, HdrMetadata, MediaTrack, PlaybackStats, SeekMode, TimedMetadata,
+    TrackType, VideoBuffer, VideoColor, VideoPixelFormat,
+};
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_uint, c_ulong, c_void};
 use std::ops::RangeInclusive;
@@ -153,7 +158,7 @@ struct AppSinkCallbacks {
     new_preroll: Option<SinkCallback>,
     new_sample: Option<SinkCallback>,
     new_event: Ptr,
-    propose_allocation: Ptr,
+    propose_allocation: Option<unsafe extern "C" fn(Ptr, Ptr, Ptr) -> Gboolean>,
     reserved: [Ptr; 2],
 }
 
@@ -170,6 +175,7 @@ const MESSAGE_QOS: c_uint = 16777216;
 const MESSAGE_STREAM_COLLECTION: c_uint = 2147483652;
 const MESSAGE_STREAMS_SELECTED: c_uint = 2147483653;
 const EVENT_FLUSH_STOP: c_uint = 5127;
+const EVENT_TAG: c_uint = 20510;
 const EVENT_CAPS: c_uint = 12814;
 const EVENT_TAG: c_uint = 20510;
 const EVENT_SEEK: c_uint = 51201;
@@ -336,6 +342,11 @@ functions! {
     gst_sample_get_caps: fn(Ptr) -> Ptr = c"gst_sample_get_caps";
     gst_sample_get_segment: fn(Ptr) -> Ptr = c"gst_sample_get_segment";
     gst_buffer_map: fn(*mut Buffer, *mut MapInfo, c_uint) -> Gboolean = c"gst_buffer_map";
+    gst_buffer_find_memory: fn(*mut Buffer, usize, usize, *mut c_uint, *mut c_uint, *mut usize) -> Gboolean = c"gst_buffer_find_memory";
+    gst_buffer_peek_memory: fn(*mut Buffer, c_uint) -> Ptr = c"gst_buffer_peek_memory";
+    gst_mini_object_ref: fn(Ptr) -> Ptr = c"gst_mini_object_ref";
+    gst_structure_get_string: fn(Ptr, *const c_char) -> *const c_char = c"gst_structure_get_string";
+    gst_event_parse_tag: fn(Ptr, *mut Ptr) = c"gst_event_parse_tag";
     gst_buffer_unmap: fn(*mut Buffer, *mut MapInfo) = c"gst_buffer_unmap";
     // The app library
     gst_app_sink_set_callbacks: fn(Ptr, *mut AppSinkCallbacks, Ptr, Ptr) = c"gst_app_sink_set_callbacks";
@@ -344,6 +355,19 @@ functions! {
     gst_app_sink_try_pull_preroll: fn(Ptr, ClockTime) -> Ptr = c"gst_app_sink_try_pull_preroll";
     // pbutils
     gst_is_missing_plugin_message: fn(Ptr) -> Gboolean = c"gst_is_missing_plugin_message";
+    // The video library (stage 17 V7: frames for the GPU)
+    gst_buffer_get_video_meta: fn(*mut Buffer) -> Ptr = c"gst_buffer_get_video_meta";
+    gst_video_meta_api_get_type: fn() -> GType = c"gst_video_meta_api_get_type";
+    gst_query_add_allocation_meta: fn(Ptr, GType, Ptr) = c"gst_query_add_allocation_meta";
+    gst_video_colorimetry_from_string: fn(*mut Colorimetry, *const c_char) -> Gboolean = c"gst_video_colorimetry_from_string";
+    gst_video_color_matrix_to_iso: fn(c_int) -> c_uint = c"gst_video_color_matrix_to_iso";
+    gst_video_transfer_function_to_iso: fn(c_int) -> c_uint = c"gst_video_transfer_function_to_iso";
+    gst_video_color_primaries_to_iso: fn(c_int) -> c_uint = c"gst_video_color_primaries_to_iso";
+    gst_video_mastering_display_info_from_caps: fn(*mut MasteringDisplayInfo, Ptr) -> Gboolean = c"gst_video_mastering_display_info_from_caps";
+    gst_video_content_light_level_from_caps: fn(*mut ContentLightLevel, Ptr) -> Gboolean = c"gst_video_content_light_level_from_caps";
+    // The allocators library
+    gst_is_dmabuf_memory: fn(Ptr) -> Gboolean = c"gst_is_dmabuf_memory";
+    gst_dmabuf_memory_get_fd: fn(Ptr) -> c_int = c"gst_dmabuf_memory_get_fd";
 }
 
 /// The libraries and their functions.
@@ -365,7 +389,9 @@ impl Lib {
         let pbutils = Library::open(&["libgstpbutils-1.0.so.0", "libgstpbutils-1.0.so"])?;
         let glib = Library::open(&["libglib-2.0.so.0"])?;
         let gobject = Library::open(&["libgobject-2.0.so.0"])?;
-        let f = Functions::load(&[&gst, &app, &pbutils, &glib, &gobject])?;
+        let video = Library::open(&["libgstvideo-1.0.so.0", "libgstvideo-1.0.so"])?;
+        let allocators = Library::open(&["libgstallocators-1.0.so.0", "libgstallocators-1.0.so"])?;
+        let f = Functions::load(&[&gst, &app, &pbutils, &glib, &gobject, &video, &allocators])?;
         let mut error: *mut GError = std::ptr::null_mut();
         // SAFETY: GStreamer's initialization, without arguments; idempotent if the process initialized it already.
         let ok = unsafe { (f.gst_init_check)(std::ptr::null_mut(), std::ptr::null_mut(), &mut error) };
@@ -381,7 +407,7 @@ impl Lib {
         }
         // SAFETY: the reference the lookup gave.
         unsafe { (f.gst_object_unref)(playbin) };
-        Ok(Lib { f, _libraries: vec![gst, app, pbutils, glib, gobject] })
+        Ok(Lib { f, _libraries: vec![gst, app, pbutils, glib, gobject, video, allocators] })
     }
 }
 
@@ -493,6 +519,8 @@ struct Cue {
 
 /// What the session's threads share under its lock.
 struct State {
+    /// The stream's `image-orientation` tag (empty: upright), what the frames are turned by.
+    orientation: String,
     ready: bool,
     errored: bool,
     missing_codec: bool,
@@ -1128,6 +1156,10 @@ impl Shared {
                 (f.gst_object_unref)(pad);
             }
         }
+        // (Shown turned as the stream's orientation tag says: the renderer turns its frames.)
+        if orientation_of(&lock(&self.state).orientation).0 & 1 == 1 {
+            std::mem::swap(&mut width, &mut height);
+        }
         if !self.audio_bin.is_null() {
             // SAFETY: as above, the audio bin's.
             unsafe {
@@ -1479,44 +1511,22 @@ impl Shared {
             return;
         }
         let (mut w, mut h) = (0, 0);
-        // SAFETY: the caps' first structure, its size and pixels' shape read.
-        let par = unsafe {
+        // SAFETY: the caps' first structure, its size read.
+        unsafe {
             let st = (f.gst_caps_get_structure)(caps, 0);
             (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut w);
             (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut h);
-            pixel_aspect_ratio(f, st)
-        };
+        }
         if w <= 0 || h <= 0 {
             return;
         }
-        let mut map = MapInfo {
-            memory: std::ptr::null_mut(),
-            flags: 0,
-            data: std::ptr::null_mut(),
-            size: 0,
-            maxsize: 0,
-            user_data: [std::ptr::null_mut(); 4],
-            reserved: [std::ptr::null_mut(); 4],
-        };
-        // SAFETY: the buffer mapped for reading (unmapped below); its data `size` bytes long.
-        if unsafe { (f.gst_buffer_map)(buffer, &mut map, MAP_READ) } == 0 {
-            return;
-        }
-        let row = w as usize * 4;
-        let n = row * h as usize;
-        // (RGBA from videoconvert: rows of `width * 4` bytes, no padding — a buffer of another layout is skipped)
-        let frame = (map.size >= n).then(|| {
-            // SAFETY: as above: `n` bytes of the mapped data.
-            unsafe { std::slice::from_raw_parts(map.data, n) }.to_vec()
-        });
-        // SAFETY: mapped above.
-        unsafe { (f.gst_buffer_unmap)(buffer, &mut map) };
-        let Some(rgba) = frame else { return };
+        // (its size as shown from here on — its pixels' aspect ratio applied, turned —: what is reported, and
+        // compared with the variants')
+        let Some(frame) = self.gpu_frame(buffer, caps, w, h) else { return };
+        let (w, h) = frame.display_size;
         if let Some(output) = &self.output {
-            output.publish(VideoFrame { width: w, height: h, rgba, pixel_aspect_ratio: par });
+            output.publish_video(Arc::new(frame));
         }
-        // (its size as shown from here on: what is reported, and compared with the variants')
-        let w = display_width(w, par);
         // The start of this frame in the stream's timeline (a seek's segment starts at its target: the frame
         // containing it starts before).
         // SAFETY: the buffer's presentation time, a plain field of its struct.
@@ -1744,6 +1754,409 @@ fn media_log(what: impl FnOnce() -> String) {
     }
 }
 
+// ---- Frames for the GPU (stage 17 V7) ----
+
+/// `GstMemory` (gstreamer's ABI: stable within 1.x): what is read of it — where its bytes start in what it was
+/// allocated from (a dmabuf's offset).
+#[repr(C)]
+struct Memory {
+    mini: MiniObject,
+    allocator: Ptr,
+    parent: Ptr,
+    maxsize: usize,
+    align: usize,
+    offset: usize,
+    size: usize,
+}
+
+/// `GstVideoMeta` (gst-plugins-base's ABI): a video buffer's planes, where they are in it and their rows' strides.
+#[repr(C)]
+struct VideoMeta {
+    meta_flags: c_uint,
+    meta_info: Ptr,
+    buffer: Ptr,
+    flags: c_uint,
+    format: c_uint,
+    id: c_int,
+    width: c_uint,
+    height: c_uint,
+    n_planes: c_uint,
+    offset: [usize; 4],
+    stride: [c_int; 4],
+}
+
+/// `GstVideoColorimetry`.
+#[repr(C)]
+#[derive(Default)]
+struct Colorimetry {
+    range: c_int,
+    matrix: c_int,
+    transfer: c_int,
+    primaries: c_int,
+}
+
+/// `GstVideoMasteringDisplayInfo`: chromaticities in 0.00002 steps, luminances in 0.0001 cd/m².
+#[repr(C)]
+#[derive(Default)]
+struct MasteringDisplayInfo {
+    primaries: [[u16; 2]; 3],
+    white_point: [u16; 2],
+    max_luminance: u32,
+    min_luminance: u32,
+}
+
+/// `GstVideoContentLightLevel`, cd/m².
+#[repr(C)]
+#[derive(Default)]
+struct ContentLightLevel {
+    max_content_light_level: u16,
+    max_frame_average_light_level: u16,
+}
+
+/// GStreamer's raw video formats the GPU takes as they are (the app sink's caps after the dmabufs'): 4:2:0 YCbCr in
+/// two or three planes at 8 to 16 bits, and RGB. Others are converted by `videoconvert` into one of these (on the
+/// CPU: the decoders that give them are software ones).
+const GPU_FORMATS: &[(&str, VideoPixelFormat)] = &[
+    ("NV12", VideoPixelFormat::Nv12),
+    ("P010_10LE", VideoPixelFormat::P010),
+    ("P012_LE", VideoPixelFormat::P012),
+    ("P016_LE", VideoPixelFormat::P016),
+    ("I420", VideoPixelFormat::I420),
+    ("YV12", VideoPixelFormat::I420),
+    ("I420_10LE", VideoPixelFormat::I010),
+    ("BGRA", VideoPixelFormat::Bgra8),
+    ("RGBA", VideoPixelFormat::Rgba8),
+];
+
+/// The app sink's caps: the dmabufs the renderer's GPU imports — where the VA-API decoders are on that GPU (a buffer
+/// of another GPU's isn't read where it is: some drivers can't read it at all) —, then frames in memory in
+/// [`GPU_FORMATS`].
+fn frame_caps(f: &Functions) -> CString {
+    let imports = kompoz_graphics::video::video_imports();
+    let mut caps = String::new();
+    if !imports.dmabuf_formats.is_empty()
+        && imports.drm_render_node.is_some()
+        && va_render_node(f) == imports.drm_render_node
+    {
+        let formats: Vec<String> = imports
+            .dmabuf_formats
+            .iter()
+            .map(|&(code, modifier)| {
+                let name: String = code.to_le_bytes().iter().map(|&b| b as char).collect();
+                format!("{name}:0x{modifier:016x}")
+            })
+            .collect();
+        caps.push_str(&format!(
+            "video/x-raw(memory:DMABuf), format=(string)DMA_DRM, drm-format=(string){{ {} }}; ",
+            formats.join(", ")
+        ));
+    }
+    let names: Vec<&str> = GPU_FORMATS.iter().map(|(n, _)| *n).collect();
+    caps.push_str(&format!("video/x-raw, format=(string){{ {} }}", names.join(", ")));
+    media_log(|| format!("video caps: {caps}"));
+    CString::new(caps).unwrap_or_default()
+}
+
+/// The DRM render node (major, minor) of the VA-API decoders playbin3 picks (the default VA device's: its elements
+/// rank above other devices'), if GStreamer has them.
+fn va_render_node(f: &Functions) -> Option<(i64, i64)> {
+    static NODE: OnceLock<Option<(i64, i64)>> = OnceLock::new();
+    *NODE.get_or_init(|| {
+        for name in [c"vah264dec", c"vah265dec", c"vavp9dec", c"vaav1dec"] {
+            // SAFETY: an element made by name (floating: sunk, then unreferenced), its string property read and
+            // freed.
+            let path = unsafe {
+                let element = (f.gst_element_factory_make)(name.as_ptr(), std::ptr::null());
+                if element.is_null() {
+                    continue;
+                }
+                (f.gst_object_ref_sink)(element);
+                let mut path: *mut c_char = std::ptr::null_mut();
+                if has_property(f, element, c"device-path") {
+                    (f.g_object_get)(element, c"device-path".as_ptr(), &mut path, std::ptr::null::<c_char>());
+                }
+                (f.gst_object_unref)(element);
+                take_string(f, path)
+            };
+            let Some(path) = path else { continue };
+            use std::os::unix::fs::MetadataExt;
+            let rdev = std::fs::metadata(&path).ok()?.rdev();
+            // (glibc's gnu_dev_major / gnu_dev_minor.)
+            let major = ((rdev >> 8) & 0xfff) | ((rdev >> 32) & !0xfff);
+            let minor = (rdev & 0xff) | ((rdev >> 12) & !0xff);
+            return Some((major as i64, minor as i64));
+        }
+        None
+    })
+}
+
+/// A dmabuf format said as GStreamer's `drm-format` (`NV12:0x0100000000000002`, or `NV12` for linear): its fourcc,
+/// modifier and pixel format.
+fn parse_drm_format(s: &str) -> Option<(u32, u64, VideoPixelFormat)> {
+    let (name, modifier) = s.split_once(':').unwrap_or((s, "0x0"));
+    let bytes = name.as_bytes();
+    if bytes.len() != 4 {
+        return None;
+    }
+    let code = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    let modifier = u64::from_str_radix(modifier.trim_start_matches("0x"), 16).ok()?;
+    let format = [
+        VideoPixelFormat::Nv12,
+        VideoPixelFormat::P010,
+        VideoPixelFormat::P012,
+        VideoPixelFormat::P016,
+        VideoPixelFormat::I420,
+        VideoPixelFormat::Bgra8,
+        VideoPixelFormat::Rgba8,
+        VideoPixelFormat::Rgb10a2,
+    ]
+    .into_iter()
+    .find(|&f| drm::fits(code, f))?;
+    Some((code, modifier, format))
+}
+
+/// GStreamer's chroma site (`chroma-site` in caps: `mpeg2`, `jpeg`, `cosited`, `v-cosited`, `h-cosited`, or flags
+/// joined with `+`) as a siting.
+fn chroma_siting(site: Option<&str>) -> Option<ChromaSiting> {
+    let site = site?;
+    let has = |flag: &str| site.split('+').any(|s| s == flag);
+    Some(match site {
+        "jpeg" => ChromaSiting::CENTER,
+        "mpeg2" => ChromaSiting::LEFT,
+        "cosited" | "dv" => ChromaSiting::TOP_LEFT,
+        _ => ChromaSiting { horizontal_center: !has("h-cosited"), vertical_top: has("v-cosited") },
+    })
+}
+
+/// What says how a frame's values are colors, from its caps (GStreamer's colorimetry as H.273's code points, the
+/// chroma site, the HDR static metadata), the picture `height` for what the stream leaves unsaid.
+///
+/// # Safety
+/// `caps` is a live `GstCaps`, `st` its first structure.
+unsafe fn caps_color(f: &Functions, caps: Ptr, st: Ptr, height: i32) -> VideoColor {
+    // SAFETY: the caller's caps and structure; strings borrowed from the structure, structs written by GStreamer.
+    unsafe {
+        let mut color = VideoColor::from_h273(2, 2, 2, false, height);
+        let colorimetry = (f.gst_structure_get_string)(st, c"colorimetry".as_ptr());
+        let mut c = Colorimetry::default();
+        if !colorimetry.is_null() && (f.gst_video_colorimetry_from_string)(&mut c, colorimetry) != 0 {
+            let primaries = (f.gst_video_color_primaries_to_iso)(c.primaries) as u8;
+            let transfer = (f.gst_video_transfer_function_to_iso)(c.transfer) as u8;
+            let matrix = (f.gst_video_color_matrix_to_iso)(c.matrix) as u8;
+            // (GST_VIDEO_COLOR_RANGE_0_255 = 1.)
+            color = VideoColor::from_h273(primaries, transfer, matrix, c.range == 1, height);
+        }
+        let site = (f.gst_structure_get_string)(st, c"chroma-site".as_ptr());
+        let site = (!site.is_null()).then(|| CStr::from_ptr(site).to_str().unwrap_or_default());
+        if let Some(siting) = chroma_siting(site) {
+            color.chroma_siting = siting;
+        }
+        let mut mastering = MasteringDisplayInfo::default();
+        let mut light = ContentLightLevel::default();
+        let has_mastering = (f.gst_video_mastering_display_info_from_caps)(&mut mastering, caps) != 0;
+        let has_light = (f.gst_video_content_light_level_from_caps)(&mut light, caps) != 0;
+        if has_mastering || has_light {
+            let xy = |v: [u16; 2]| (v[0] as f32 * 0.00002, v[1] as f32 * 0.00002);
+            color.hdr = Some(HdrMetadata {
+                // (GStreamer keeps them as the stream does: red, green, blue.)
+                red: xy(mastering.primaries[0]),
+                green: xy(mastering.primaries[1]),
+                blue: xy(mastering.primaries[2]),
+                white: xy(mastering.white_point),
+                max_mastering_luminance: mastering.max_luminance as f32 * 0.0001,
+                min_mastering_luminance: mastering.min_luminance as f32 * 0.0001,
+                max_content_light_level: light.max_content_light_level as f32,
+                max_frame_average_light_level: light.max_frame_average_light_level as f32,
+            });
+        }
+        color
+    }
+}
+
+/// A buffer held for a frame: referenced while the frame lives (given back to its pool — the decoder's — when it is
+/// dropped), and mapped for reading when its planes are in memory.
+struct HeldBuffer {
+    f: &'static Functions,
+    buffer: *mut Buffer,
+    map: Option<MapInfo>,
+}
+
+// SAFETY: a GstBuffer reference (GStreamer's mini objects are refcounted atomically: let go of from any thread) and
+// its read-only mapping, nothing of it written.
+unsafe impl Send for HeldBuffer {}
+// SAFETY: as above: read only.
+unsafe impl Sync for HeldBuffer {}
+
+impl AsRef<[u8]> for HeldBuffer {
+    fn as_ref(&self) -> &[u8] {
+        match &self.map {
+            // SAFETY: the mapping's `size` bytes, readable while it is mapped (until drop).
+            Some(map) => unsafe { std::slice::from_raw_parts(map.data, map.size) },
+            None => &[],
+        }
+    }
+}
+
+impl Drop for HeldBuffer {
+    fn drop(&mut self) {
+        // SAFETY: mapped and referenced by `hold`, unmapped and let go of once.
+        unsafe {
+            if let Some(map) = &mut self.map {
+                (self.f.gst_buffer_unmap)(self.buffer, map);
+            }
+            (self.f.gst_mini_object_unref)(self.buffer as Ptr);
+        }
+    }
+}
+
+impl HeldBuffer {
+    /// `buffer` referenced (and mapped for reading if `map`); none if it can't be mapped.
+    ///
+    /// # Safety
+    /// `buffer` is a live `GstBuffer`.
+    unsafe fn hold(f: &'static Functions, buffer: *mut Buffer, map: bool) -> Option<HeldBuffer> {
+        // SAFETY: the caller's buffer, referenced here (let go of by drop).
+        unsafe {
+            (f.gst_mini_object_ref)(buffer as Ptr);
+            let mut held = HeldBuffer { f, buffer, map: None };
+            if map {
+                let mut info = MapInfo {
+                    memory: std::ptr::null_mut(),
+                    flags: 0,
+                    data: std::ptr::null_mut(),
+                    size: 0,
+                    maxsize: 0,
+                    user_data: [std::ptr::null_mut(); 4],
+                    reserved: [std::ptr::null_mut(); 4],
+                };
+                if (f.gst_buffer_map)(buffer, &mut info, MAP_READ) == 0 {
+                    return None; // (dropped: let go of)
+                }
+                held.map = Some(info);
+            }
+            Some(held)
+        }
+    }
+}
+
+/// GStreamer's default layout of a frame in memory without a video meta (gst_video_info_set_format's: rows padded
+/// to 4 bytes, planes one after the other): each plane's offset and stride.
+fn default_planes(format: VideoPixelFormat, width: i32, height: i32) -> Vec<PlaneLayout> {
+    let up4 = |n: usize| n.div_ceil(4) * 4;
+    let (w, h) = (width as usize, height as usize);
+    let (w2, h2) = (w.div_ceil(2) * 2, h.div_ceil(2) * 2);
+    let s = format.sample_bytes();
+    match format.planes() {
+        2 => {
+            let stride = up4(w * s);
+            vec![PlaneLayout { offset: 0, stride }, PlaneLayout { offset: stride * h2, stride }]
+        }
+        3 => {
+            let (y, c) = (up4(w * s), up4(w2 / 2 * s));
+            let first = y * h2;
+            vec![
+                PlaneLayout { offset: 0, stride: y },
+                PlaneLayout { offset: first, stride: c },
+                PlaneLayout { offset: first + c * (h2 / 2), stride: c },
+            ]
+        }
+        _ => vec![PlaneLayout { offset: 0, stride: w * s }],
+    }
+}
+
+/// How a stream's `image-orientation` tag turns its picture: quarter turns clockwise, and mirrored (left to right,
+/// before turning).
+fn orientation_of(tag: &str) -> (i32, bool) {
+    match tag {
+        "rotate-90" => (1, false),
+        "rotate-180" => (2, false),
+        "rotate-270" => (3, false),
+        "flip-rotate-0" => (0, true),
+        "flip-rotate-90" => (1, true),
+        "flip-rotate-180" => (2, true),
+        "flip-rotate-270" => (3, true),
+        _ => (0, false),
+    }
+}
+
+impl Shared {
+    /// The frame a sample holds, for the GPU: its dmabuf where the decoder gave one (imported by the renderer where
+    /// it is), else its planes in memory (the buffer mapped, uploaded by the renderer); the buffer held until the
+    /// renderer is done with it. `(w, h)`: the caps' size.
+    fn gpu_frame(&self, buffer: *mut Buffer, caps: Ptr, w: i32, h: i32) -> Option<GpuVideoFrame> {
+        let f = self.f();
+        // SAFETY: the sample's buffer and caps (alive while it is), their structure, memories and meta read.
+        unsafe {
+            let st = (f.gst_caps_get_structure)(caps, 0);
+            let format = (f.gst_structure_get_string)(st, c"format".as_ptr());
+            if format.is_null() {
+                return None;
+            }
+            let format = CStr::from_ptr(format).to_str().ok()?;
+            let color = caps_color(f, caps, st, h);
+            let meta = (f.gst_buffer_get_video_meta)(buffer) as *const VideoMeta;
+            let (orientation, mirrored) = orientation_of(&lock(&self.state).orientation);
+            let mut frame = if format == "DMA_DRM" {
+                let drm_format = (f.gst_structure_get_string)(st, c"drm-format".as_ptr());
+                if drm_format.is_null() || meta.is_null() {
+                    return None;
+                }
+                let (code, modifier, pixel) = parse_drm_format(CStr::from_ptr(drm_format).to_str().ok()?)?;
+                let n = ((*meta).n_planes as usize).min(4);
+                let mut planes = Vec::new();
+                for i in 0..n {
+                    let (mut index, mut length, mut skip) = (0u32, 0u32, 0usize);
+                    if (f.gst_buffer_find_memory)(buffer, (*meta).offset[i], 1, &mut index, &mut length, &mut skip) == 0
+                    {
+                        return None;
+                    }
+                    let memory = (f.gst_buffer_peek_memory)(buffer, index);
+                    if memory.is_null() || (f.gst_is_dmabuf_memory)(memory) == 0 {
+                        return None;
+                    }
+                    let fd = (f.gst_dmabuf_memory_get_fd)(memory);
+                    let offset = (*(memory as *const Memory)).offset + skip;
+                    planes.push(DmaBufPlane { fd, offset: offset as u64, stride: (*meta).stride[i] as u64 });
+                }
+                let held = HeldBuffer::hold(f, buffer, false)?;
+                GpuVideoFrame::new(
+                    w,
+                    h,
+                    pixel,
+                    color,
+                    VideoBuffer::DmaBuf { planes, fourcc: code, modifier },
+                    Some(Box::new(move || drop(held))),
+                )
+            } else {
+                let &(name, pixel) = GPU_FORMATS.iter().find(|(n, _)| *n == format)?;
+                let mut planes = if meta.is_null() {
+                    default_planes(pixel, w, h)
+                } else {
+                    let n = ((*meta).n_planes as usize).min(4);
+                    (0..n)
+                        .map(|i| PlaneLayout { offset: (*meta).offset[i], stride: (*meta).stride[i].max(0) as usize })
+                        .collect()
+                };
+                if name == "YV12" && planes.len() == 3 {
+                    planes.swap(1, 2); // (Cr before Cb)
+                }
+                let held = HeldBuffer::hold(f, buffer, true)?;
+                let frame =
+                    GpuVideoFrame::new(w, h, pixel, color, VideoBuffer::Planes { data: Box::new(held), planes }, None);
+                if !frame.planes_fit() {
+                    return None;
+                }
+                frame
+            };
+            frame.quarter_turns = orientation;
+            frame.mirrored = mirrored;
+            let shown_w = display_width(w, pixel_aspect_ratio(f, st));
+            frame.display_size = if orientation & 1 == 1 { (h, shown_w) } else { (shown_w, h) };
+            Some(frame)
+        }
+    }
+}
+
 // ---- GStreamer's callbacks (their user data a `Shared`, alive while the pipeline runs: `release` stops it first) ----
 
 /// # Safety
@@ -1766,6 +2179,18 @@ unsafe extern "C" fn on_video_preroll(sink: Ptr, data: Ptr) -> c_int {
     FLOW_OK
 }
 
+/// The app sink's allocation query (appsink's `propose_allocation`, GStreamer 1.24): it takes video metas — what a
+/// decoder must be told before it hands over dmabufs (their planes' offsets and strides are in the meta), and what
+/// lets frames in memory keep their padded rows (no copy into packed ones).
+unsafe extern "C" fn on_video_allocation(_: Ptr, query: Ptr, data: Ptr) -> Gboolean {
+    // SAFETY: the query the sink is asked (writable for the duration of the callback); the session's functions.
+    unsafe {
+        let f = shared(data).f();
+        (f.gst_query_add_allocation_meta)(query, (f.gst_video_meta_api_get_type)(), std::ptr::null_mut());
+    }
+    1
+}
+
 unsafe extern "C" fn on_video_sample(sink: Ptr, data: Ptr) -> c_int {
     // SAFETY: as above.
     unsafe {
@@ -1784,8 +2209,25 @@ unsafe extern "C" fn on_video_event(_: Ptr, info: *mut ProbeInfo, data: Ptr) -> 
     // SAFETY: an event probe's info: its data an event, its type read.
     unsafe {
         let event = (*info).data;
-        if !event.is_null() && (*(event as *const Event)).r#type == EVENT_FLUSH_STOP {
-            shared(data).seek_flushed.store(true, Ordering::Release);
+        if event.is_null() {
+            return PROBE_OK;
+        }
+        let s = shared(data);
+        match (*(event as *const Event)).r#type {
+            EVENT_FLUSH_STOP => s.seek_flushed.store(true, Ordering::Release),
+            // The stream's orientation (what `videoflip video-direction=auto` read): the renderer turns the frames.
+            EVENT_TAG => {
+                let mut tags: Ptr = std::ptr::null_mut();
+                (s.f().gst_event_parse_tag)(event, &mut tags);
+                let mut value: *mut c_char = std::ptr::null_mut();
+                if !tags.is_null()
+                    && (s.f().gst_tag_list_get_string)(tags, c"image-orientation".as_ptr(), &mut value) != 0
+                    && let Some(orientation) = take_string(s.f(), value)
+                {
+                    lock(&s.state).orientation = orientation;
+                }
+            }
+            _ => {}
         }
         // A stream's tags: its bitrate (an adaptive stream's variant's, from its container), in order with the frames:
         // what tells which of two variants of one size the frames after it are of.
@@ -2469,12 +2911,15 @@ fn open_session(
         let mut text_sink: Ptr = std::ptr::null_mut();
         if !audio_only {
             flags |= PLAY_VIDEO | PLAY_TEXT | PLAY_NATIVE_VIDEO;
-            video_bin = parse_bin(
-                f,
-                c"videoflip video-direction=auto ! videoconvert ! video/x-raw,format=RGBA ! appsink name=frames",
-            );
+            video_bin = parse_bin(f, c"videoconvert ! appsink name=frames");
             if !video_bin.is_null() {
                 video_sink = (f.gst_bin_get_by_name)(video_bin, c"frames".as_ptr());
+                // (The frames the GPU takes as they are: the decoder's dmabufs, or planes in memory.)
+                let caps = (f.gst_caps_from_string)(frame_caps(f).as_ptr());
+                if !caps.is_null() {
+                    (f.g_object_set)(video_sink, c"caps".as_ptr(), caps, std::ptr::null::<c_char>());
+                    (f.gst_mini_object_unref)(caps);
+                }
                 (f.g_object_set)(
                     video_sink,
                     c"sync".as_ptr(),
@@ -2584,6 +3029,7 @@ fn open_session(
             audio_only,
             headers: headers.clone(),
             state: Mutex::new(State {
+                orientation: String::new(),
                 ready: false,
                 errored: false,
                 missing_codec: false,
@@ -2640,7 +3086,7 @@ fn open_session(
                 new_preroll: Some(on_video_preroll),
                 new_sample: Some(on_video_sample),
                 new_event: std::ptr::null_mut(),
-                propose_allocation: std::ptr::null_mut(),
+                propose_allocation: Some(on_video_allocation),
                 reserved: [std::ptr::null_mut(); 2],
             };
             // (no reference to the session: the pipeline stops before it can go)

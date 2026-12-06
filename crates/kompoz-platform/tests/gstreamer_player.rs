@@ -157,9 +157,9 @@ mod linux {
         // A frame is shown while paused: the first, the test picture's (SMPTE bars: not black).
         let output = p.video_output().expect("a video output");
         assert!(t.until(Duration::from_secs(5), |_| output.generation() > 0), "a frame");
-        let frame = output.take_frame().expect("the frame");
-        assert_eq!((frame.width, frame.height, frame.rgba.len()), (320, 240, 320 * 240 * 4));
-        assert!(frame.rgba.chunks(4).take(10).all(|px| px[0] > 150 && px[3] == 255), "a light bar at the top left");
+        let (w, h, rgba) = crate::common::take_picture(&output).expect("the frame");
+        assert_eq!((w, h, rgba.len()), (320, 240, 320 * 240 * 4));
+        assert!(rgba.chunks(4).take(10).all(|px| px[0] > 150 && px[3] == 255), "a light bar at the top left");
 
         // Playing moves the position; pausing holds it.
         p.play();
@@ -177,7 +177,10 @@ mod linux {
         assert_eq!(p.position_ms(), 2_000);
         t.wait(Duration::from_millis(600));
         assert_eq!(p.position_ms(), 2_000, "the position after a seek is the one asked for");
-        assert!(t.until(Duration::from_secs(3), |_| output.take_frame().is_some()), "the frame at 2 s shows");
+        assert!(
+            t.until(Duration::from_secs(3), |_| crate::common::take_gpu_frame(&output).is_some()),
+            "the frame at 2 s shows"
+        );
 
         // The subtitles: none until their track is chosen, then the cue showing at the position as it plays; paused,
         // the cue of the frame on screen.
@@ -444,6 +447,32 @@ fn main() {
                 }),
             ),
             ("silences_are_skipped", Box::new(move || common::silences_are_skipped(fake_sound(), &dir))),
+            // (stage 17 V7) The stream's orientation tag turns its frames on the GPU (no videoflip any more).
+            ("a_turned_picture_shows_upright", Box::new(move || common::a_turned_picture_shows_upright(fake_sound()))),
+            // (stage 17 V7) HDR media to the GPU: a VA-API decoder's dmabufs where the renderer's GPU is the
+            // decoder's, else the software decoders' planes in memory; never RGBA.
+            (
+                "hdr_media_comes_to_the_gpu_as_decoded",
+                Box::new(move || {
+                    common::hdr_media_comes_to_the_gpu_as_decoded(
+                        fake_sound(),
+                        &common::HdrExpect {
+                            clips: vec!["hdr10.mp4", "hlg.mp4", "vp9-hdr10.webm", "av1-hdr10.mkv"],
+                            buffer: |frame| match frame.buffer {
+                                kompoz_media_engine::VideoBuffer::DmaBuf { .. } => true,
+                                // (Frames in memory: where VA-API isn't on the renderer's GPU, or can't decode it.)
+                                kompoz_media_engine::VideoBuffer::Planes { .. } => {
+                                    let imports = kompoz_graphics::video::video_imports();
+                                    println!("  (in memory: the renderer's GPU {:?})", imports.drm_render_node);
+                                    true
+                                }
+                                _ => false,
+                            },
+                            engine: "GStreamer",
+                        },
+                    )
+                }),
+            ),
             // (stage 17 V6a) Adaptive streams (the fixtures of tests/media/streams/, served by the test): GStreamer's
             // demuxers play them; the variants, events and live window are KompozR's; the downloads stored and played
             // offline.

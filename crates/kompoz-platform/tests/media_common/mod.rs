@@ -12,7 +12,9 @@
 //!   -b:a 48k -c:s mov_text -metadata:s:a:0 language=eng … -movflags +faststart clip.mp4`;
 //! - `clip.mkv`: the same streams in Matroska, the subtitles as SubRip (what Windows' Matroska source reads);
 //! - `short.mp4`: 1 s of a 160 × 120 test picture and a 660 Hz tone (a playlist's other item);
-//! - `rotated.mp4`: 1 s of 64 × 48 bars stored with a display matrix turning them a quarter (shown 48 × 64).
+//! - `rotated.mp4`: 1 s of 64 × 48 bars stored with a display matrix turning them a quarter (shown 48 × 64);
+//! - (stage 17 V7) `hdr10.mp4`, `hlg.mp4`, `vp9-hdr10.webm`, `av1-hdr10.mkv`: 10-bit HDR quadrants of exact codes
+//!   (tests/media/make-hdr.sh says how they were made, and what they are).
 
 #![allow(dead_code)]
 
@@ -142,9 +144,9 @@ pub fn a_media_plays_seeks_and_shows_its_tracks(engine: Rc<dyn PlaybackEngine>, 
     // A frame is shown while paused: the first, the bars' (light at the top left).
     let output = p.video_output().expect("a video output");
     assert!(t.until(Duration::from_secs(5), |_| output.generation() > 0), "a frame");
-    let frame = output.take_frame().expect("the frame");
-    assert_eq!((frame.width, frame.height, frame.rgba.len()), (320, 240, 320 * 240 * 4));
-    assert!(frame.rgba.chunks(4).take(10).all(|px| px[0] > 150 && px[3] == 255), "a light bar at the top left");
+    let (w, h, rgba) = take_picture(&output).expect("the frame");
+    assert_eq!((w, h, rgba.len()), (320, 240, 320 * 240 * 4));
+    assert!(rgba.chunks(4).take(10).all(|px| px[0] > 150 && px[3] == 255), "a light bar at the top left");
 
     // Playing moves the position; pausing holds it.
     p.play();
@@ -163,7 +165,7 @@ pub fn a_media_plays_seeks_and_shows_its_tracks(engine: Rc<dyn PlaybackEngine>, 
     assert_eq!(p.position_ms(), 2_000);
     t.wait(Duration::from_millis(800));
     assert_eq!(p.position_ms(), 2_000, "the position after a seek is the one asked for");
-    assert!(t.until(Duration::from_secs(3), |_| output.take_frame().is_some()), "the frame at 2 s shows");
+    assert!(t.until(Duration::from_secs(3), |_| take_gpu_frame(&output).is_some()), "the frame at 2 s shows");
 
     // The subtitles: none until their track is chosen, then the cue showing at the position as it plays; paused,
     // the cue of the frame on screen.
@@ -260,8 +262,8 @@ pub fn a_turned_picture_shows_upright(engine: Rc<dyn PlaybackEngine>) {
     assert_eq!((p.video_width(), p.video_height()), (48, 64), "shown a quarter turned");
     let output = p.video_output().expect("a video output");
     assert!(t.until(Duration::from_secs(5), |_| output.generation() > 0), "a frame");
-    let frame = output.take_frame().expect("the frame");
-    assert_eq!((frame.width, frame.height), (48, 64));
+    let (w, h, _) = take_picture(&output).expect("the frame");
+    assert_eq!((w, h), (48, 64));
 }
 
 /// What a frame of the picture-shape fixtures (one colour edge to edge) shows.
@@ -605,3 +607,178 @@ pub fn run(tests: Vec<(&str, Box<dyn Fn()>)>) {
 }
 
 pub mod streams;
+
+// ---- Frames on the GPU (stage 17 V7) -----------------------------------------------------------------------------
+
+/// A GPU on this machine (the platform's own backend, drawing only into textures) and a renderer on it, made once:
+/// what reads a decoder's frame that isn't in memory; it says what it imports (`set_video_imports`), as a window's
+/// renderer does, so the engines ask their decoders for those buffers. None where there is no GPU.
+fn gpu() -> Option<Rc<RefCell<kompoz_gpu::Renderer>>> {
+    thread_local! {
+        static GPU: Option<Rc<RefCell<kompoz_gpu::Renderer>>> = {
+            let device = kompoz_gpu::device::create(kompoz_gpu::device::NATIVE_BACKEND, Default::default()).ok();
+            device.and_then(kompoz_gpu::Renderer::new).map(|r| {
+                kompoz_graphics::video::set_video_imports(kompoz_graphics::video::VideoImports {
+                    dmabuf_formats: r.device().dmabuf_formats(),
+                    drm_render_node: r.device().drm_render_node(),
+                });
+                Rc::new(RefCell::new(r))
+            })
+        };
+    }
+    GPU.with(|g| g.clone())
+}
+
+/// What the renderer's GPU imports said to the engines (before a session opens: what its decoders are asked for).
+pub fn start_gpu() -> bool {
+    gpu().is_some()
+}
+
+/// A frame as RGBA at its display size, for an SDR target: in memory on the CPU (as the GPU makes it); else drawn by
+/// the GPU (its buffer imported) and read back.
+pub fn picture_of(frame: &Arc<GpuVideoFrame>) -> Option<(i32, i32, Vec<u8>)> {
+    use kompoz_graphics::video::cpu;
+    if let Some(p) = cpu::to_rgba(frame, cpu::SdrTarget::default()) {
+        return Some(p);
+    }
+    let renderer = gpu()?;
+    let mut r = renderer.borrow_mut();
+    let (w, h) = frame.display_size;
+    let bitmap = kompoz_graphics::ImageBitmap::new(
+        w,
+        h,
+        kompoz_graphics::ImageBitmapConfig::Argb8888,
+        false,
+        &kompoz_graphics::colorspace::ColorSpaces::Srgb,
+    );
+    bitmap.show_video_frame(frame.clone());
+    use kompoz_gpu::device::{ClearColor, Format, IRect, TextureUsage};
+    use kompoz_ui::graphics_context::GraphicsContext;
+    r.device_mut().begin_frame();
+    let target =
+        r.device_mut().create_texture(w, h, Format::Rgba8, TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET)?;
+    r.begin_target(target.id(), Some(ClearColor::new(0.0, 0.0, 0.0, 1.0)));
+    let all = kompoz_graphics::Rect::new(0.0, 0.0, w as f32, h as f32);
+    r.draw_image(&bitmap, all, all, 1.0, kompoz_graphics::FilterQuality::None);
+    r.end_target();
+    r.flush();
+    let rgba = r.device_mut().read_pixels(target.id(), IRect::new(0, 0, w, h));
+    r.device_mut().end_frame(false);
+    r.end_frame();
+    Some((w, h, rgba))
+}
+
+/// The decoder's frame the output was handed last (none yet, or no picture), taken.
+pub fn take_gpu_frame(output: &VideoOutput) -> Option<Arc<GpuVideoFrame>> {
+    match output.take_change()? {
+        OutputChange::Video(frame) => Some(frame),
+        OutputChange::Frame(_) => panic!("a frame copied to RGBA in memory: the engine's frames are the GPU's"),
+        OutputChange::Cleared => None,
+    }
+}
+
+/// The picture of the frame the output was handed last, as [`picture_of`] reads it.
+pub fn take_picture(output: &VideoOutput) -> Option<(i32, i32, Vec<u8>)> {
+    let frame = take_gpu_frame(output)?;
+    Some(picture_of(&frame).expect("the frame read (in memory, or by this machine's GPU)"))
+}
+
+/// What a 128 x 96 HDR fixture's quadrants (tests/media/make-hdr.sh) look like on an SDR display: its exact codes as
+/// a frame in memory, made RGBA as the GPU makes it — what the decoded frame must show.
+fn expected_quadrants(codes: [[u16; 3]; 4], color: VideoColor) -> Vec<[u8; 4]> {
+    let (w, h) = (128usize, 96usize);
+    let mut data = vec![0u8; w * h * 2 + w * (h / 2) * 2];
+    for y in 0..h {
+        for x in 0..w {
+            let q = usize::from(x >= 64) + 2 * usize::from(y >= 48);
+            data[(y * w + x) * 2..][..2].copy_from_slice(&(codes[q][0] << 6).to_le_bytes());
+        }
+    }
+    for y in 0..h / 2 {
+        for x in 0..w / 2 {
+            let q = usize::from(x >= 32) + 2 * usize::from(y >= 24);
+            let at = w * h * 2 + y * w * 2 + x * 4;
+            data[at..at + 2].copy_from_slice(&(codes[q][1] << 6).to_le_bytes());
+            data[at + 2..at + 4].copy_from_slice(&(codes[q][2] << 6).to_le_bytes());
+        }
+    }
+    let planes = vec![
+        kompoz_graphics::video::PlaneLayout { offset: 0, stride: w * 2 },
+        kompoz_graphics::video::PlaneLayout { offset: w * h * 2, stride: w * 2 },
+    ];
+    let frame = GpuVideoFrame::from_planes(w as i32, h as i32, VideoPixelFormat::P010, color, data, planes);
+    let (_, _, rgba) =
+        kompoz_graphics::video::cpu::to_rgba(&frame, kompoz_graphics::video::cpu::SdrTarget::default()).unwrap();
+    [(32, 24), (96, 24), (32, 72), (96, 72)]
+        .iter()
+        .map(|&(x, y)| {
+            let i = (y * w + x) * 4;
+            [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
+        })
+        .collect()
+}
+
+/// What an engine is expected to do with the HDR fixtures.
+pub struct HdrExpect {
+    /// The fixtures it plays (of tests/media/make-hdr.sh's: hdr10.mp4, hlg.mp4, vp9-hdr10.webm, av1-hdr10.mkv).
+    pub clips: Vec<&'static str>,
+    /// The buffer its frames come in (the zero-copy path), named as `VideoBuffer`'s Debug says it ("DmaBuf",
+    /// "IoSurface", "D3D11Texture", "AHardwareBuffer"); "Planes" where the decoder gives them in memory.
+    pub buffer: fn(&GpuVideoFrame) -> bool,
+    pub engine: &'static str,
+}
+
+/// HDR media comes to the renderer as the decoder gave it — the engine's zero-copy buffer (never RGBA in memory),
+/// 10 bits, its transfer (PQ, HLG), BT.2020 and HDR10's metadata told — and shows its picture: each quadrant's color
+/// tone mapped for an SDR display as the specifications say (BT.2100's PQ and HLG, BT.2390's EETF, BT.2020 made
+/// BT.709's).
+pub fn hdr_media_comes_to_the_gpu_as_decoded(engine: Rc<dyn PlaybackEngine>, x: &HdrExpect) {
+    start_gpu();
+    let pq_codes = [[509, 512, 512], [573, 512, 512], [723, 512, 512], [567, 477, 537]];
+    let hlg_codes = [[283, 512, 512], [502, 512, 512], [721, 512, 512], [706, 438, 566]];
+    for clip in &x.clips {
+        let t = Player::new(engine.clone());
+        let p = &t.player;
+        t.open(&fixtures().join(clip).display().to_string(), PAUSE);
+        assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "{clip}: opens");
+        if let Some(VideoPlayerError::CodecError { message }) = p.error() {
+            // (The system has no decoder of this codec — GStreamer without an AV1 one of rank — : nothing to show.)
+            println!("  ({}: no decoder for {clip} here: {message})", x.engine);
+            continue;
+        }
+        assert_eq!(p.error(), None, "{clip}");
+        let output = p.video_output().expect("a video output");
+        let frame = RefCell::new(None);
+        assert!(
+            t.until(Duration::from_secs(5), |_| {
+                let mut f = frame.borrow_mut();
+                *f = f.take().or_else(|| take_gpu_frame(&output));
+                f.is_some()
+            }),
+            "{}: {clip}: a frame for the GPU",
+            x.engine
+        );
+        let frame: Arc<GpuVideoFrame> = frame.into_inner().unwrap();
+        println!("  {clip}: {frame:?} {:?}", frame.color);
+        assert!((x.buffer)(&frame), "{}: {clip}: its frames come as {:?}", x.engine, frame.buffer);
+        assert_eq!(frame.display_size, (128, 96), "{clip}");
+        let hlg = clip.starts_with("hlg");
+        assert_eq!(frame.color.transfer, if hlg { ColorTransfer::Hlg } else { ColorTransfer::Pq }, "{clip}");
+        assert_eq!((frame.color.primaries, frame.color.matrix), (ColorPrimaries::Bt2020, YCbCrMatrix::Bt2020));
+        if *clip == "hdr10.mp4" {
+            let hdr = frame.color.hdr.expect("HDR10's metadata");
+            assert_eq!(hdr.max_content_light_level, 1000.0, "MaxCLL");
+            assert!((hdr.max_mastering_luminance - 1000.0).abs() < 1.0, "mastering peak: {hdr:?}");
+        }
+        let (w, h, rgba) = picture_of(&frame).expect("the frame read");
+        assert_eq!((w, h), (128, 96));
+        let color = VideoColor { hdr: frame.color.hdr, ..frame.color };
+        let want = expected_quadrants(if hlg { hlg_codes } else { pq_codes }, color);
+        for (q, &(px, py)) in [(32, 24), (96, 24), (32, 72), (96, 72)].iter().enumerate() {
+            let i = (py * 128 + px) * 4;
+            let got = &rgba[i..i + 3];
+            let off = (0..3).map(|c| (got[c] as i32 - want[q][c] as i32).abs()).max().unwrap();
+            assert!(off <= 3, "{}: {clip}: quadrant {q} shows {got:?}, want {:?}", x.engine, &want[q][..3]);
+        }
+    }
+}

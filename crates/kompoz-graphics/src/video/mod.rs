@@ -9,6 +9,8 @@
 //! A frame's buffer goes back to its decoder when the frame is dropped ([`GpuVideoFrame::new`]'s `release`): a
 //! renderer keeps the frame (an `Arc`) until the GPU is done with what it sampled of it.
 
+pub mod cpu;
+
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
@@ -275,9 +277,8 @@ impl VideoColor {
             _ => YCbCrMatrix::Bt709,
         };
         let range = if full_range { ColorRange::Full } else { ColorRange::Limited };
-        let chroma_siting =
-            if primaries == ColorPrimaries::Bt2020 { ChromaSiting::TOP_LEFT } else { ChromaSiting::LEFT };
-        VideoColor { matrix, range, transfer, primaries, chroma_siting, hdr: None }
+        // (H.273's chroma_sample_loc_type when the stream doesn't say: 0, left.)
+        VideoColor { matrix, range, transfer, primaries, chroma_siting: ChromaSiting::LEFT, hdr: None }
     }
 
     /// Whether it is HDR (PQ or HLG).
@@ -647,7 +648,7 @@ mod tests {
             (hdr10.primaries, hdr10.transfer, hdr10.matrix, hdr10.range),
             (ColorPrimaries::Bt2020, ColorTransfer::Pq, YCbCrMatrix::Bt2020, ColorRange::Limited)
         );
-        assert!(hdr10.is_hdr() && hdr10.chroma_siting == ChromaSiting::TOP_LEFT);
+        assert!(hdr10.is_hdr() && hdr10.chroma_siting == ChromaSiting::LEFT);
         assert_eq!(VideoColor::from_h273(9, 18, 2, true, 1080).matrix, YCbCrMatrix::Bt2020);
         // Unspecified: SD is BT.601, HD BT.709.
         assert_eq!(VideoColor::from_h273(2, 2, 2, false, 480).matrix, YCbCrMatrix::Bt601);
