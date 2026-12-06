@@ -763,6 +763,7 @@ pub fn hdr_media_comes_to_the_gpu_as_decoded(engine: Rc<dyn PlaybackEngine>, x: 
         println!("  {clip}: {frame:?} {:?}", frame.color);
         assert!((x.buffer)(&frame), "{}: {clip}: its frames come as {:?}", x.engine, frame.buffer);
         assert_eq!(frame.display_size, (128, 96), "{clip}");
+        assert!(output.is_hdr(), "{clip}: the output says the video is HDR");
         let hlg = clip.starts_with("hlg");
         if frame.color.transfer == ColorTransfer::Linear {
             // (Windows' engine: scRGB half floats, the decoder's video processor having made the light.)

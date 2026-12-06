@@ -1003,6 +1003,7 @@ impl<P: Platform> AppCore<P> {
         self.scale = scale;
         self.point_to_px = if m.point_to_px > 0.0 { m.point_to_px } else { 1.0 };
         host.set_density(Density::new(scale, m.font_scale));
+        host.set_hdr_capabilities(self.platform.hdr_capabilities());
         host.set_viewport_size(IntSize::new(m.pixel_width.max(1), m.pixel_height.max(1)));
         // Elevation shadows' light: above the window's top middle, as Android's (its theme's values, in px).
         let light = ShadowLight {

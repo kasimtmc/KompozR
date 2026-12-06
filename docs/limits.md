@@ -159,8 +159,27 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   says so. Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature
   Pack, Windows Server its Media Foundation feature), macOS's AVFoundation's `AVQueuePlayer`, the web's an HTML
   `<video>` per session.
-- Windows' and macOS's frames are read back into memory too (Windows: the engine's Direct3D 11 texture copied to the
-  CPU; macOS: AVPlayerItemVideoOutput's pixel buffers converted to RGBA), not imported by the GPU.
+- Frames go to the GPU as the decoder gave them (stage 17 V7): YCbCr (4:2:0, 8 to 16 bits) made RGB by the renderer
+  with the stream's matrix, range, chroma siting and transfer. Linux: a VA-API decoder's dmabufs imported where they
+  are when the renderer's GPU is the decoder's (else, and for software decoders, the planes in memory, uploaded:
+  one copy, no conversion on the CPU); NVIDIA's own decoders give frames in memory (NVDEC's CUDA memory isn't
+  imported). macOS: the pixel buffers' IOSurfaces, sampled where they are. Windows: the engine's Direct3D 11 textures
+  shared with Vulkan where both are on the same adapter (else read back into memory: a software Vulkan such as
+  lavapipe, CI's). Thumbnails are RGBA in memory. The shared-texture and dmabuf paths are tested where there is a
+  GPU (the dmabuf one on this machine's Intel GPU; the Direct3D 11 one has no GPU on CI: its import isn't run
+  there).
+- HDR (PQ, HLG; Windows' scRGB): tone mapped to SDR white (BT.2390's EETF, BT.2020 made BT.709) on an SDR display;
+  shown as HDR where the display is (`LocalHdrCapabilities`: macOS's EDR headroom, Windows' HDR on its monitor;
+  Linux with `KOMPOZ_HDR=1`, where the compositor manages HDR and says nothing to apps): the window then turns to an
+  HDR color space while an HDR video shows (Vulkan HDR10 or scRGB swapchains with the content's metadata, Metal's
+  EDR) and back 2 s after; `KOMPOZ_HDR=0` keeps it SDR. SDR white is taken as BT.2408's 203 cd/m² (Windows' "SDR
+  content brightness" isn't read). No HDR display was at hand: the HDR swapchains are untested on a real one; the
+  encodings and tone mapping are pixel-checked on lavapipe. Windows: HDR media come as the engine's scRGB (its own
+  conversion), and its HEVC, VP9 and AV1 need the system's extensions (absent on CI's server: the HDR test skips
+  them there). Android: frames still go through GLES into RGBA (no import of the decoder's hardware buffers into
+  Vulkan yet), HDR tone mapped by the system; the web: what the browser gives (`copyExternalImageToTexture`), SDR.
+- The video surface draws frames as content (media3's `TextureView` way: clipped, under effects); a surface of the
+  system's own under the window (media3's `SurfaceView`) isn't offered yet.
 - Windows: the media engine plays one source at a time, so a playlist's next item is swapped in at the end (opened
   ahead, but not gapless; macOS's queue player goes on without a gap); the pitch at another speed is the engine's
   (`preservesPitch` is ignored); the media's own subtitles are read from the container by KompozR (Media Foundation's
@@ -188,9 +207,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   there.
 - Autoplay: a browser may refuse to start playback with sound before the user's first gesture; the player then
   reports itself paused (`isPlaying` false), as when the system pauses it.
-- Linux's frames are converted to RGBA and copied once on the CPU before they are drawn (no GPU import of the
-  decoder's DMA-BUFs yet): a 4K video costs more than it should. Android's likewise: drawn by GLES into an RGBA
-  image, then copied and uploaded (no import of the decoder's hardware buffers into Vulkan yet).
 - Android plays what the device's decoders do (MP4, WebM and Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH and Smooth
   Streaming with their Gradle modules). Its engine has run on the API 34 emulator only (`cargo xtask android
   media-check`), not on a phone.

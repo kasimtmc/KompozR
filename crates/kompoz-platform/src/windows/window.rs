@@ -1724,6 +1724,21 @@ impl Platform for Win32Window {
         sys::message_box(owner, &self.state.title.borrow(), message);
     }
 
+    /// (stage 17 V7) The window's monitor's advanced color: HDR where its DXGI output is in HDR10's color space
+    /// (Windows' HDR on), its peak and black as the display says; SDR white taken as BT.2408's 203 cd/m².
+    fn hdr_capabilities(&self) -> kompoz_ui::platform::HdrCapabilities {
+        if self.option("KOMPOZ_HDR").as_deref() == Some("1") {
+            return kompoz_ui::platform::HdrCapabilities::hdr(1000.0, 203.0);
+        }
+        super::sys::monitor_hdr(self.state.hwnd.get()).map_or_else(
+            kompoz_ui::platform::HdrCapabilities::default,
+            |(peak, black)| kompoz_ui::platform::HdrCapabilities {
+                desired_min_luminance: black,
+                ..kompoz_ui::platform::HdrCapabilities::hdr(peak, 203.0)
+            },
+        )
+    }
+
     /// Points are the window's pixels; the scale its monitor's DPI / 96, the font scale the system's text size, the
     /// theme the apps' (`desktop`); `KOMPOZ_SCALE` and `KOMPOZ_FONT_SCALE` stand in for them.
     fn metrics(&self) -> Metrics {

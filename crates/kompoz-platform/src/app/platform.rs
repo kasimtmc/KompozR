@@ -327,6 +327,16 @@ pub trait Platform {
     fn presents_pixels(&self) -> bool {
         false
     }
+    /// (stage 17 V7) What HDR the window's display shows (LocalHdrCapabilities; HDR video shown as HDR there): read
+    /// with the metrics. By default SDR, or with `KOMPOZ_HDR=1` an HDR display of 1000 cd/m² with SDR white at
+    /// BT.2408's 203 (where the compositor manages HDR and says nothing: a Wayland compositor's HDR output).
+    fn hdr_capabilities(&self) -> kompoz_ui::platform::HdrCapabilities {
+        if self.option("KOMPOZ_HDR").as_deref() == Some("1") {
+            kompoz_ui::platform::HdrCapabilities::hdr(1000.0, 203.0)
+        } else {
+            kompoz_ui::platform::HdrCapabilities::default()
+        }
+    }
     /// A frame shown: `width` by `height` pixels, RGBA premultiplied (a transparent window's alpha), the top row
     /// first — the kept frame, read back after a frame that changed it.
     fn present_pixels(&mut self, width: i32, height: i32, rgba: &[u8]) {

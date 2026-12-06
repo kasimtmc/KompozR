@@ -171,8 +171,25 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   söyler. Windows'unki Media Foundation'ın ortam motorudur (kare sunucusu kipinde; Windows N'de Media Feature Pack,
   Windows Server'da Media Foundation özelliği gerekir), macOS'unki AVFoundation'ın `AVQueuePlayer`'ı, web'inki her
   oturum için bir HTML `<video>`.
-- Windows'un ve macOS'un kareleri de belleğe okunur (Windows: motorun Direct3D 11 dokusu CPU'ya kopyalanır; macOS:
-  AVPlayerItemVideoOutput'un piksel tamponları RGBA'ya çevrilir), GPU'ya doğrudan alınmaz.
+- Kareler GPU'ya çözücünün verdiği gibi gider (aşama 17 V7): YCbCr (4:2:0, 8-16 bit) çizici tarafından akışın
+  matrisi, aralığı, renk örneği konumu ve aktarımıyla RGB'ye çevrilir. Linux: çizicinin GPU'su çözücününkiyse VA-API
+  çözücünün dmabuf'ları yerinde alınır (yoksa ve yazılım çözücülerde düzlemler bellekte, yüklenir: tek kopya, işlemcide
+  çevirme yok); NVIDIA'nın kendi çözücüleri kareleri bellekte verir. macOS: piksel tamponlarının IOSurface'ları
+  yerinde örneklenir. Windows: motorun Direct3D 11 dokuları ikisi aynı bağdaştırıcıdaysa Vulkan'la paylaşılır (yoksa
+  belleğe okunur: CI'daki lavapipe gibi yazılım Vulkan'da). Küçük resimler bellekte RGBA'dır. Paylaşılan doku ve
+  dmabuf yolları GPU olan yerde sınanır (dmabuf bu makinenin Intel GPU'sunda; Direct3D 11 içe alımı CI'da GPU
+  olmadığından orada çalışmaz).
+- HDR (PQ, HLG; Windows'ta scRGB): SDR ekranda SDR beyazına ton eşlenir (BT.2390 EETF, BT.2020 BT.709'a); ekran HDR
+  ise HDR gösterilir (`LocalHdrCapabilities`: macOS'ta EDR payı, Windows'ta monitörde HDR açık; Linux'ta
+  `KOMPOZ_HDR=1` ile): HDR video gösterilirken pencere HDR renk uzayına geçer (Vulkan HDR10 ya da scRGB takas zinciri
+  ve içeriğin üst verisi, Metal EDR), 2 sn sonra geri döner; `KOMPOZ_HDR=0` SDR'de tutar. SDR beyazı BT.2408'in 203
+  cd/m²'si sayılır. Elde HDR ekran yoktu: HDR takas zincirleri gerçek bir ekranda sınanmadı; kodlamalar ve ton eşleme
+  lavapipe'te piksel piksel sınandı. Windows: HDR ortam motorun scRGB'si olarak gelir, HEVC/VP9/AV1 sistemin
+  eklentilerini ister (CI sunucusunda yok: HDR sınaması orada onları atlar). Android: kareler hâlâ GLES ile RGBA'ya
+  çizilir (çözücünün donanım tamponları henüz Vulkan'a alınmıyor), HDR'yi sistem ton eşler; web: tarayıcının verdiği,
+  SDR.
+- Video yüzeyi kareleri içerik olarak çizer (media3'ün `TextureView` yolu: kırpılır, etkilerin altında); pencerenin
+  altında sistemin kendi yüzeyi (media3'ün `SurfaceView`'ı) henüz yok.
 - Windows: ortam motoru bir seferde tek kaynak oynatır, bu yüzden bir çalma listesinin sonraki öğesi sonda yerine
   geçer (önceden açılır ama boşluksuz değildir; macOS'un kuyruk oynatıcısı boşluksuz sürer); başka bir hızda perde
   motorundur (`preservesPitch` görmezden gelinir); ortamın kendi altyazılarını KompozR kabın içinden okur (Media
@@ -201,9 +218,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   `Res.getUri` orada paketlenmiş bir dosyanın `blob:` URL'sini verir.
 - Kendiliğinden oynatma: bir tarayıcı kullanıcının ilk hareketinden önce sesli oynatmayı başlatmayı reddedebilir;
   oynatıcı o zaman kendini duraklatılmış bildirir (`isPlaying` false), sistem duraklattığında olduğu gibi.
-- Linux'ta kareler çizilmeden önce RGBA'ya çevrilir ve işlemcide bir kez kopyalanır (çözücünün DMA-BUF'ları henüz
-  doğrudan GPU'ya alınmıyor): 4K bir video gerektiğinden pahalıdır. Android'de de öyle: GLES ile bir RGBA resme
-  çizilir, sonra kopyalanıp yüklenir (çözücünün donanım tamponları henüz Vulkan'a doğrudan alınmıyor).
 - Android aygıtın çözücülerinin oynattığını oynatır (MP4, WebM ve Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH ve
   Smooth Streaming Gradle modülleriyle). Motoru yalnızca API 34 öykünücüsünde çalıştı (`cargo xtask android
   media-check`), bir telefonda değil.

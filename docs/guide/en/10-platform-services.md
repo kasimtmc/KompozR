@@ -531,3 +531,15 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
 ```
 
 These are Android's: elsewhere the surfaces lay out and show nothing, picture-in-picture isn't entered and the window controls do nothing (a desktop's full screen is `WindowState.placement`). See docs/limits.md.
+
+## Video and HDR
+
+`VideoPlayerSurface` draws the decoder's frames on the GPU as they come: the decoder's own buffers where the platform
+gives them (a VA-API dmabuf on Linux, an IOSurface on macOS, a shared Direct3D 11 texture on Windows), converted from
+YCbCr there with the stream's colors. An HDR video (HDR10, HLG) is tone mapped to the display's SDR white, or shown as
+HDR where the display is: `LocalHdrCapabilities.current` says what the window's display shows (its HDR types, peak and
+SDR white luminances, `is_hdr()`, `headroom()`), as Android's `Display.getHdrCapabilities()` does, and the window
+turns to an HDR color space on its own while an HDR video shows. A player's `VideoOutput::video_color()` (and
+`is_hdr()`) tells the video's colors, as media3's `Format.colorInfo`. `KOMPOZ_HDR=0` keeps windows SDR;
+`KOMPOZ_HDR=1` takes the display as HDR where the system doesn't say (a Wayland compositor managing HDR).
+See [the limits](../../limits.md#video-player) for each platform.

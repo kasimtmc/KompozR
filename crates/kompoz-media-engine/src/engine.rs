@@ -293,6 +293,8 @@ pub enum OutputChange {
 #[derive(Default)]
 struct OutputSlot {
     change: Option<OutputChange>,
+    /// The colors of the decoder's frame published last (stage 17 V7: media3's `Format.colorInfo`).
+    color: Option<kompoz_graphics::video::VideoColor>,
     /// Bumped with each frame (and when the picture goes): what a surface compares with what it showed.
     generation: u64,
     waker: Option<Waker>,
@@ -328,7 +330,19 @@ impl VideoOutput {
     /// Shows a decoder's frame next (any thread), converted by the renderer on the GPU as it draws it; its buffer
     /// goes back to the decoder once no renderer needs it (a frame not taken yet is replaced: dropped at once).
     pub fn publish_video(&self, frame: Arc<GpuVideoFrame>) {
+        self.0.lock().color = Some(frame.color);
         self.hand(OutputChange::Video(frame));
+    }
+
+    /// What the video's colors are, as its last decoder's frame said (media3's `Format.colorInfo`: matrix, range,
+    /// transfer, primaries, HDR metadata); none before one came (or for frames in memory, SDR's).
+    pub fn video_color(&self) -> Option<kompoz_graphics::video::VideoColor> {
+        self.0.lock().color
+    }
+
+    /// Whether the video is HDR (PQ, HLG, scRGB), as its last frame said.
+    pub fn is_hdr(&self) -> bool {
+        self.video_color().is_some_and(|c| c.is_hdr())
     }
 
     /// No picture any more (a session released).

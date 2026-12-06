@@ -2054,3 +2054,33 @@ pub fn primary_monitor_dpi() -> u32 {
     };
     if ok.is_ok() && x > 0 { x } else { system_dpi() }
 }
+
+/// (stage 17 V7) The HDR of the monitor `hwnd` is on (its peak and black, cd/m²), where Windows' HDR is on there (its
+/// DXGI output in HDR10's color space); none on an SDR one.
+pub fn monitor_hdr(hwnd: Hwnd) -> Option<(f32, f32)> {
+    use ::windows::Win32::Graphics::Dxgi::Common::DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+    use ::windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput6};
+    use ::windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
+    use ::windows_core::Interface;
+    // SAFETY: the monitor the window is on; DXGI's factory, adapters and outputs enumerated, their descriptions read.
+    unsafe {
+        let monitor = MonitorFromWindow(hwnd.raw(), MONITOR_DEFAULTTONEAREST);
+        let factory: IDXGIFactory1 = CreateDXGIFactory1().ok()?;
+        let mut a = 0;
+        while let Ok(adapter) = factory.EnumAdapters1(a) {
+            let mut o = 0;
+            while let Ok(output) = adapter.EnumOutputs(o) {
+                if let Ok(output) = output.cast::<IDXGIOutput6>()
+                    && let Ok(desc) = output.GetDesc1()
+                    && desc.Monitor == monitor
+                {
+                    return (desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020)
+                        .then_some((desc.MaxLuminance.max(203.0), desc.MinLuminance.max(0.0)));
+                }
+                o += 1;
+            }
+            a += 1;
+        }
+        None
+    }
+}

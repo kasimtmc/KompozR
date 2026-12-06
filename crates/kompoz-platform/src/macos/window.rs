@@ -1200,6 +1200,22 @@ impl Platform for MacWindow {
         services::show_error(self.shared.mtm, &self.state.title.borrow(), message);
     }
 
+    /// (stage 17 V7) The window's screen's EDR: HDR where its potential headroom passes 1 (an XDR or HDR display;
+    /// Apple's EDR maps SDR white to 1.0, the peak to the headroom), SDR white taken as BT.2408's 203 cd/m².
+    fn hdr_capabilities(&self) -> kompoz_ui::platform::HdrCapabilities {
+        let mtm = self.shared.mtm;
+        let screen = self.window().and_then(|w| w.screen()).or_else(|| NSScreen::mainScreen(mtm));
+        // SAFETY: NSScreen's EDR getter (macOS 10.15), a plain CGFloat.
+        let headroom: f64 = screen
+            .map_or(1.0, |s| unsafe { objc2::msg_send![&*s, maximumPotentialExtendedDynamicRangeColorComponentValue] });
+        if headroom > 1.0 || self.option("KOMPOZ_HDR").as_deref() == Some("1") {
+            let peak = if headroom > 1.0 { 203.0 * headroom as f32 } else { 1000.0 };
+            kompoz_ui::platform::HdrCapabilities::hdr(peak, 203.0)
+        } else {
+            kompoz_ui::platform::HdrCapabilities::default()
+        }
+    }
+
     /// Points are the view's; the scale (px per dp, px per point) the backing scale or `KOMPOZ_SCALE`; the safe area
     /// what a full-screen window leaves around a camera housing.
     fn metrics(&self) -> Metrics {
