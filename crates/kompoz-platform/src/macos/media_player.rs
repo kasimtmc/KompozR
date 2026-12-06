@@ -50,6 +50,9 @@ use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,
 };
+use kompoz_media_engine::{
+    ChromaSiting, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, VideoBuffer, VideoColor, VideoPixelFormat,
+};
 use kompoz_media_engine::{EqualizerBand, ID3_SCHEME, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType};
 use objc2::encode::{Encode, Encoding, RefEncode};
 use objc2::rc::{Allocated, Retained, autoreleasepool};
@@ -64,9 +67,6 @@ use objc2_core_video::{
     kCVImageBufferMasteringDisplayColorVolumeKey, kCVImageBufferPixelAspectRatioHorizontalSpacingKey,
     kCVImageBufferPixelAspectRatioKey, kCVImageBufferPixelAspectRatioVerticalSpacingKey, kCVImageBufferTransferFunctionKey, kCVImageBufferYCbCrMatrixKey,
     kCVPixelBufferIOSurfacePropertiesKey, kCVPixelBufferMetalCompatibilityKey, kCVPixelBufferPixelFormatTypeKey,
-};
-use kompoz_media_engine::{
-    ChromaSiting, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, VideoBuffer, VideoColor, VideoPixelFormat,
 };
 use objc2_foundation::{NSDictionary, NSNumber, NSOperatingSystemVersion, NSProcessInfo, NSSize, NSString};
 use std::collections::BTreeMap;
@@ -1067,10 +1067,11 @@ impl Shared {
                 // The decoder's own formats (10 and 8-bit 4:2:0, then BGRA), in IOSurfaces Metal samples where they
                 // are (stage 17 V7).
                 let key = |k: &CFString| &*(k as *const CFString as *const NSString);
-                let formats: Vec<Retained<NSNumber>> = [0x7834_3230u32, 0x7866_3230, 0x3432_3076, 0x3432_3066, 0x4247_5241]
-                    .iter()
-                    .map(|&f| NSNumber::new_u32(f))
-                    .collect();
+                let formats: Vec<Retained<NSNumber>> =
+                    [0x7834_3230u32, 0x7866_3230, 0x3432_3076, 0x3432_3066, 0x4247_5241]
+                        .iter()
+                        .map(|&f| NSNumber::new_u32(f))
+                        .collect();
                 let formats = objc2_foundation::NSArray::from_retained_slice(&formats);
                 let yes = NSNumber::new_bool(true);
                 let surface_properties = NSDictionary::<NSString, AnyObject>::new();

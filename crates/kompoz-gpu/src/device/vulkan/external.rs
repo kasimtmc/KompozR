@@ -12,19 +12,21 @@
 //! waited for through the dmabuf's own fences (a sync file exported from it, imported as a semaphore the frame's
 //! submission waits on) where the kernel and the device can, else as the decoder synchronizes before handing it over.
 
-// (Until Android's and Windows' imports come in, only Linux's dmabuf import uses the cache's machinery.)
-#![cfg_attr(not(all(unix, not(target_os = "android"))), allow(dead_code, unused_imports))]
+// (Until Android's import comes in, only Linux's and Windows' use the cache's machinery.)
+#![cfg_attr(not(any(windows, all(unix, not(target_os = "android")))), allow(dead_code, unused_imports))]
 
 use super::VulkanDevice;
 use super::frame::Deletion;
 use super::texture::VkTexture;
-#[cfg(all(unix, not(target_os = "android")))]
+#[cfg(any(windows, all(unix, not(target_os = "android"))))]
 use crate::device::log;
 use crate::device::{Format, TextureId, TextureUsage};
 use ash::vk;
-use kompoz_graphics::video::{GpuVideoFrame, VideoPixelFormat};
+#[cfg(any(windows, all(unix, not(target_os = "android"))))]
+use kompoz_graphics::video::VideoBuffer;
 #[cfg(all(unix, not(target_os = "android")))]
-use kompoz_graphics::video::{VideoBuffer, drm as fourcc};
+use kompoz_graphics::video::drm as fourcc;
+use kompoz_graphics::video::{GpuVideoFrame, VideoPixelFormat};
 use std::collections::HashMap;
 
 /// Frames an import is kept without its buffer coming back (a decoder's pool comes round in a few).
@@ -33,9 +35,14 @@ pub(super) const STALE_FRAMES: u64 = 120;
 /// What the device can import (its extensions, enabled when it has them).
 #[derive(Default, Clone, Copy, Debug)]
 pub(super) struct ExternalSupport {
+    #[cfg_attr(not(all(unix, not(target_os = "android"))), allow(dead_code))]
     pub dma_buf: bool,
+    #[cfg_attr(windows, allow(dead_code))] // (Direct3D's textures come from this device's other API: EXTERNAL)
     pub foreign_queue: bool,
+    #[cfg_attr(not(all(unix, not(target_os = "android"))), allow(dead_code))]
     pub sync_fd: bool,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub win32: bool,
     pub ycbcr: bool,
 }
 
@@ -46,13 +53,17 @@ pub(super) struct Imported {
     pub memories: Vec<vk::DeviceMemory>,
     pub planes: Vec<TextureId>,
     /// What it was made for: its format, size and modifier (another frame of the same id but other: made again).
-    #[cfg_attr(not(all(unix, not(target_os = "android"))), allow(dead_code))] // (read by the dmabuf import)
+    #[cfg_attr(not(any(windows, all(unix, not(target_os = "android")))), allow(dead_code))]
+    // (read by the imports)
     pub key: (VideoPixelFormat, i32, i32, u64),
     pub used: u64,
     /// Taken from the decoder's queue this frame (handed back at its end).
     pub acquired: bool,
     /// A sampler YCbCr conversion it is sampled through (Android's external formats), if any.
     pub conversion: vk::SamplerYcbcrConversion,
+    /// The queue family it is taken from and handed back to (FOREIGN: another device's or driver's, EXTERNAL:
+    /// another API's on this device, Direct3D's).
+    pub queue: u32,
 }
 
 /// The imports, by buffer.
@@ -166,18 +177,128 @@ impl VulkanDevice {
                 self.wait_for_dmabuf(planes.first()?.fd);
                 self.use_import(key)
             }
+            #[cfg(windows)]
+            VideoBuffer::D3D11Texture { handle } => {
+                if !self.external_support.win32 {
+                    return None;
+                }
+                let key = frame.buffer_id.unwrap_or(handle.0 as u64);
+                let shape = (frame.format, frame.width, frame.height, 0);
+                if !self.external.entries.get(&key).is_some_and(|e| e.key == shape) {
+                    self.drop_import(key);
+                    let imported = self.import_d3d11(frame, handle.0)?;
+                    self.external.entries.insert(key, imported);
+                }
+                self.use_import(key)
+            }
             _ => None,
         }
+    }
+
+    /// Its adapter's LUID (VkPhysicalDeviceIDProperties), if the driver says it.
+    #[cfg(windows)]
+    pub(super) fn adapter_luid(&self) -> Option<[u8; 8]> {
+        if !self.external_support.win32 {
+            return None;
+        }
+        let mut id = vk::PhysicalDeviceIDProperties::default();
+        let mut props = vk::PhysicalDeviceProperties2::default().push_next(&mut id);
+        // SAFETY: a query of the instance's physical device (Vulkan 1.1: core).
+        unsafe { self.instance.instance.get_physical_device_properties2(self.choice.physical, &mut props) };
+        (id.device_luid_valid == vk::TRUE).then_some(id.device_luid)
+    }
+
+    /// A shared Direct3D 11 texture (its NT handle: the decoder's, open while the frame lives) imported where it is
+    /// (VK_KHR_external_memory_win32, D3D11_TEXTURE: a dedicated allocation of the texture's own memory), one RGB
+    /// plane; the decoder flushed and waited for its writes before handing the frame over.
+    #[cfg(windows)]
+    fn import_d3d11(&mut self, frame: &GpuVideoFrame, handle: usize) -> Option<Imported> {
+        let (format, views) = plane_formats(frame.format)?;
+        if views.len() != 1 {
+            return None;
+        }
+        let win32 = self.external_memory_win32.as_ref()?;
+        let handle_type = vk::ExternalMemoryHandleTypeFlags::D3D11_TEXTURE;
+        let mut external = vk::ExternalMemoryImageCreateInfo::default().handle_types(handle_type);
+        let info = vk::ImageCreateInfo::default()
+            .image_type(vk::ImageType::TYPE_2D)
+            .format(format)
+            .extent(vk::Extent3D { width: frame.width as u32, height: frame.height as u32, depth: 1 })
+            .mip_levels(1)
+            .array_layers(1)
+            .samples(vk::SampleCountFlags::TYPE_1)
+            .tiling(vk::ImageTiling::OPTIMAL)
+            .usage(vk::ImageUsageFlags::SAMPLED)
+            .sharing_mode(vk::SharingMode::EXCLUSIVE)
+            .initial_layout(vk::ImageLayout::UNDEFINED)
+            .push_next(&mut external);
+        // SAFETY: a valid info for the device (VK_KHR_external_memory_win32 enabled).
+        let image = unsafe { self.device.create_image(&info, None) }.ok()?;
+        let mut handle_props = vk::MemoryWin32HandlePropertiesKHR::default();
+        // SAFETY: the handle is the frame's shared texture's, open; the handle type the extension's.
+        let got =
+            unsafe { win32.get_memory_win32_handle_properties(handle_type, handle as vk::HANDLE, &mut handle_props) };
+        // SAFETY: the image is the device's.
+        let requirements = unsafe { self.device.get_image_memory_requirements(image) };
+        let bits = if got.is_ok() {
+            handle_props.memory_type_bits & requirements.memory_type_bits
+        } else {
+            requirements.memory_type_bits
+        };
+        let memory = self.memory_type(bits).and_then(|type_index| {
+            let mut import =
+                vk::ImportMemoryWin32HandleInfoKHR::default().handle_type(handle_type).handle(handle as vk::HANDLE);
+            let mut dedicated = vk::MemoryDedicatedAllocateInfo::default().image(image);
+            let alloc = vk::MemoryAllocateInfo::default()
+                .allocation_size(requirements.size)
+                .memory_type_index(type_index)
+                .push_next(&mut import)
+                .push_next(&mut dedicated);
+            // SAFETY: a valid allocation importing the texture's memory (an NT handle: not taken, the decoder's).
+            let memory = unsafe { self.device.allocate_memory(&alloc, None) }.ok()?;
+            // SAFETY: the memory was imported for this image, bound once.
+            if unsafe { self.device.bind_image_memory(image, memory, 0) }.is_err() {
+                // SAFETY: nothing uses it.
+                unsafe { self.device.free_memory(memory, None) };
+                return None;
+            }
+            Some(memory)
+        });
+        let view = memory.and_then(|_| {
+            self.plane_view(image, views[0].0, vk::ImageAspectFlags::COLOR, vk::SamplerYcbcrConversion::null())
+        });
+        let (Some(memory), Some(view)) = (memory, view) else {
+            // SAFETY: nothing uses them.
+            unsafe {
+                if let Some(m) = memory {
+                    self.device.free_memory(m, None);
+                }
+                self.device.destroy_image(image, None);
+            }
+            log(&format!("kompoz: video: a shared Direct3D 11 texture ({:?}) can't be imported", frame.format));
+            return None;
+        };
+        let planes = self.register_planes(vec![(view, views[0].1, frame.width, frame.height)]);
+        Some(Imported {
+            images: vec![(image, vk::ImageAspectFlags::COLOR)],
+            memories: vec![memory],
+            planes,
+            key: (frame.format, frame.width, frame.height, 0),
+            used: self.external.frame,
+            acquired: false,
+            conversion: vk::SamplerYcbcrConversion::null(),
+            queue: vk::QUEUE_FAMILY_EXTERNAL,
+        })
     }
 
     /// The import of `key` taken from the decoder's queue for this frame (once a frame), its planes.
     pub(super) fn use_import(&mut self, key: u64) -> Option<Vec<TextureId>> {
         let frame = self.external.frame;
-        let foreign = self.external_support.foreign_queue;
         let family = self.choice.queue_family;
         let (device, cmd) = (&self.device, self.cmd);
         let e = self.external.entries.get_mut(&key)?;
         e.used = frame;
+        let queue = e.queue;
         if !e.acquired {
             e.acquired = true;
             let barriers: Vec<vk::ImageMemoryBarrier> = e
@@ -189,11 +310,7 @@ impl VulkanDevice {
                         .dst_access_mask(vk::AccessFlags::SHADER_READ)
                         .old_layout(vk::ImageLayout::GENERAL)
                         .new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
-                        .src_queue_family_index(if foreign {
-                            vk::QUEUE_FAMILY_FOREIGN_EXT
-                        } else {
-                            vk::QUEUE_FAMILY_EXTERNAL
-                        })
+                        .src_queue_family_index(queue)
                         .dst_queue_family_index(family)
                         .image(image)
                         .subresource_range(
@@ -221,7 +338,6 @@ impl VulkanDevice {
     /// The imports used this frame handed back to their decoders' queues (at the frame's end, before it is
     /// submitted); those unused for long let go of.
     pub(super) fn release_imports(&mut self) {
-        let foreign = self.external_support.foreign_queue;
         let family = self.choice.queue_family;
         let mut barriers = Vec::new();
         for e in self.external.entries.values_mut().filter(|e| e.acquired) {
@@ -233,11 +349,7 @@ impl VulkanDevice {
                     .old_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
                     .new_layout(vk::ImageLayout::GENERAL)
                     .src_queue_family_index(family)
-                    .dst_queue_family_index(if foreign {
-                        vk::QUEUE_FAMILY_FOREIGN_EXT
-                    } else {
-                        vk::QUEUE_FAMILY_EXTERNAL
-                    })
+                    .dst_queue_family_index(e.queue)
                     .image(image)
                     .subresource_range(
                         vk::ImageSubresourceRange::default().aspect_mask(aspects).level_count(1).layer_count(1),
@@ -713,6 +825,11 @@ impl VulkanDevice {
             used: self.external.frame,
             acquired: false,
             conversion: vk::SamplerYcbcrConversion::null(),
+            queue: if self.external_support.foreign_queue {
+                vk::QUEUE_FAMILY_FOREIGN_EXT
+            } else {
+                vk::QUEUE_FAMILY_EXTERNAL
+            },
         })
     }
 

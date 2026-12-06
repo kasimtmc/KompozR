@@ -212,7 +212,7 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
     let c = &frame.color;
     let white = target.sdr_white_nits.max(1.0);
     let peak = match c.transfer {
-        ColorTransfer::Pq => c.hdr.map_or(1000.0, |h| h.content_peak(1000.0)),
+        ColorTransfer::Pq | ColorTransfer::Linear => c.hdr.map_or(1000.0, |h| h.content_peak(1000.0)),
         _ => 1000.0,
     };
     let (dw, dh) = frame.display_size;

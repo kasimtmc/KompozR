@@ -85,6 +85,30 @@ fn main() {
                 Box::new(move || closest_sync_seeks_land_on_key_frames(e(), &mp4())),
             ),
             ("a_turned_picture_shows_upright", Box::new(move || a_turned_picture_shows_upright(e()))),
+            // (stage 17 V7) HDR media to the GPU: shared Direct3D 11 textures (scRGB half floats) where the renderer
+            // imports them, else read back into memory; never RGBA copied on the CPU's own (HEVC, VP9 and AV1 where
+            // the system has their decoders: a server's may not).
+            (
+                "hdr_media_comes_to_the_gpu_as_decoded",
+                Box::new(move || {
+                    hdr_media_comes_to_the_gpu_as_decoded(
+                        e(),
+                        &HdrExpect {
+                            clips: vec!["hdr10.mp4", "vp9-hdr10.webm", "av1-hdr10.mkv"],
+                            buffer: |f| match f.buffer {
+                                kompoz_media_engine::VideoBuffer::D3D11Texture { .. } => true,
+                                kompoz_media_engine::VideoBuffer::Planes { .. } => {
+                                    let imports = kompoz_graphics::video::video_imports();
+                                    println!("  (read back: the renderer's adapter {:?})", imports.d3d11_adapter_luid);
+                                    imports.d3d11_adapter_luid.is_none()
+                                }
+                                _ => false,
+                            },
+                            engine: "Media Foundation",
+                        },
+                    )
+                }),
+            ),
             ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
             (
                 "audio_effects_change_the_sound_and_its_level",

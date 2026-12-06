@@ -621,6 +621,7 @@ fn gpu() -> Option<Rc<RefCell<kompoz_gpu::Renderer>>> {
                 kompoz_graphics::video::set_video_imports(kompoz_graphics::video::VideoImports {
                     dmabuf_formats: r.device().dmabuf_formats(),
                     drm_render_node: r.device().drm_render_node(),
+                    d3d11_adapter_luid: r.device().d3d11_adapter_luid(),
                 });
                 Rc::new(RefCell::new(r))
             })
@@ -763,16 +764,22 @@ pub fn hdr_media_comes_to_the_gpu_as_decoded(engine: Rc<dyn PlaybackEngine>, x: 
         assert!((x.buffer)(&frame), "{}: {clip}: its frames come as {:?}", x.engine, frame.buffer);
         assert_eq!(frame.display_size, (128, 96), "{clip}");
         let hlg = clip.starts_with("hlg");
-        assert_eq!(frame.color.transfer, if hlg { ColorTransfer::Hlg } else { ColorTransfer::Pq }, "{clip}");
-        assert_eq!((frame.color.primaries, frame.color.matrix), (ColorPrimaries::Bt2020, YCbCrMatrix::Bt2020));
-        if *clip == "hdr10.mp4" {
-            let hdr = frame.color.hdr.expect("HDR10's metadata");
-            assert_eq!(hdr.max_content_light_level, 1000.0, "MaxCLL");
-            assert!((hdr.max_mastering_luminance - 1000.0).abs() < 1.0, "mastering peak: {hdr:?}");
+        if frame.color.transfer == ColorTransfer::Linear {
+            // (Windows' engine: scRGB half floats, the decoder's video processor having made the light.)
+            assert_eq!((frame.format, frame.color.primaries), (VideoPixelFormat::Rgba16f, ColorPrimaries::Bt709));
+        } else {
+            assert_eq!(frame.color.transfer, if hlg { ColorTransfer::Hlg } else { ColorTransfer::Pq }, "{clip}");
+            assert_eq!((frame.color.primaries, frame.color.matrix), (ColorPrimaries::Bt2020, YCbCrMatrix::Bt2020));
+            if *clip == "hdr10.mp4" {
+                let hdr = frame.color.hdr.expect("HDR10's metadata");
+                assert_eq!(hdr.max_content_light_level, 1000.0, "MaxCLL");
+                assert!((hdr.max_mastering_luminance - 1000.0).abs() < 1.0, "mastering peak: {hdr:?}");
+            }
         }
         let (w, h, rgba) = picture_of(&frame).expect("the frame read");
         assert_eq!((w, h), (128, 96));
-        let color = VideoColor { hdr: frame.color.hdr, ..frame.color };
+        let color = VideoColor::from_h273(9, if hlg { 18 } else { 16 }, 9, false, 96);
+        let color = VideoColor { hdr: frame.color.hdr, ..color };
         let want = expected_quadrants(if hlg { hlg_codes } else { pq_codes }, color);
         for (q, &(px, py)) in [(32, 24), (96, 24), (32, 72), (96, 72)].iter().enumerate() {
             let i = (py * 128 + px) * 4;

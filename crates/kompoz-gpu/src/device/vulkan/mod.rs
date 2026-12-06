@@ -140,10 +140,13 @@ pub struct VulkanDevice {
     textures_dirty: bool,
 
     /// (stage 17 V7) What it can import of decoders' buffers, the imports, and the extensions' functions.
+    #[cfg_attr(target_os = "android", allow(dead_code))] // (until Android's hardware buffers are imported)
     external_support: external::ExternalSupport,
     external: external::ExternalImports,
     /// (stage 17 V7) VK_EXT_hdr_metadata's, where the device has it (and presents).
     hdr_metadata_fn: Option<ash::ext::hdr_metadata::Device>,
+    #[cfg(windows)]
+    external_memory_win32: Option<ash::khr::external_memory_win32::Device>,
     #[cfg(all(unix, not(target_os = "android")))]
     external_memory_fd: Option<ash::khr::external_memory_fd::Device>,
     #[cfg(all(unix, not(target_os = "android")))]
@@ -200,6 +203,8 @@ impl VulkanDevice {
             ],
             #[cfg(all(unix, not(target_os = "android")))]
             &[ash::khr::external_semaphore_fd::NAME],
+            #[cfg(windows)]
+            &[ash::khr::external_memory_win32::NAME],
         ];
         let enabled: Vec<bool> = groups
             .iter()
@@ -216,6 +221,10 @@ impl VulkanDevice {
             })
             .collect();
         let mut support = external::ExternalSupport { foreign_queue: enabled[0], ..Default::default() };
+        #[cfg(windows)]
+        {
+            support.win32 = enabled[1];
+        }
         #[cfg(all(unix, not(target_os = "android")))]
         {
             support.dma_buf = enabled[1];
@@ -238,6 +247,9 @@ impl VulkanDevice {
         let device = unsafe { instance.instance.create_device(choice.physical, &info, None) }
             .map_err(|e| format!("vkCreateDevice failed ({})", e.as_raw()))?;
         let hdr_metadata_fn = hdr_metadata.then(|| ash::ext::hdr_metadata::Device::new(&instance.instance, &device));
+        #[cfg(windows)]
+        let external_memory_win32 =
+            support.win32.then(|| ash::khr::external_memory_win32::Device::new(&instance.instance, &device));
         #[cfg(all(unix, not(target_os = "android")))]
         let external_memory_fd =
             support.dma_buf.then(|| ash::khr::external_memory_fd::Device::new(&instance.instance, &device));
@@ -325,6 +337,8 @@ impl VulkanDevice {
             external_memory_fd,
             #[cfg(all(unix, not(target_os = "android")))]
             external_semaphore_fd,
+            #[cfg(windows)]
+            external_memory_win32,
             instance,
         };
         // (What the driver took of the file.)
@@ -555,6 +569,13 @@ impl Device for VulkanDevice {
         return self.importable_dmabufs();
         #[cfg(not(all(unix, not(target_os = "android"))))]
         Vec::new()
+    }
+
+    fn d3d11_adapter_luid(&self) -> Option<[u8; 8]> {
+        #[cfg(windows)]
+        return self.adapter_luid();
+        #[cfg(not(windows))]
+        None
     }
 
     fn drm_render_node(&self) -> Option<(i64, i64)> {

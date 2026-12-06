@@ -256,6 +256,9 @@ macro_rules! passed_on {
         fn drm_render_node(&self) -> Option<(i64, i64)> {
             self.$($field).+.borrow().drm_render_node()
         }
+        fn d3d11_adapter_luid(&self) -> Option<[u8; 8]> {
+            self.$($field).+.borrow().d3d11_adapter_luid()
+        }
         fn keep_until_done(&mut self, object: Box<dyn std::any::Any>) {
             self.$($field).+.borrow_mut().keep_until_done(object)
         }

@@ -142,7 +142,7 @@ pub(super) fn convert_uniforms(
     // HLG's nominal peak: the display's (BT.2100), within what HLG is made for; 1000 cd/m² when tone mapped to SDR.
     let hlg_peak = if out_hdr { target_peak.clamp(400.0, 1000.0) } else { 1000.0 };
     let content_peak = match c.transfer {
-        ColorTransfer::Pq => c.hdr.map_or(1000.0, |h| h.content_peak(1000.0)),
+        ColorTransfer::Pq | ColorTransfer::Linear => c.hdr.map_or(1000.0, |h| h.content_peak(1000.0)),
         ColorTransfer::Hlg => hlg_peak,
         _ => white,
     };

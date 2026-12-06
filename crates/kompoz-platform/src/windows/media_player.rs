@@ -7,11 +7,14 @@
 //! waits on the engine), a seek that never said it landed, the seek queued behind the one in flight (the engine drops
 //! one issued mid-seek), a paused seek whose frame never came (issued again through a detour: an adaptive source
 //! sometimes never hands a paused engine its frame), a live stream's seekable window, the subtitle cues showing, and
-//! the frames: when the engine has a new one (`OnVideoStreamTick`), `TransferVideoFrame` writes it into an RGBA
-//! Direct3D 11 texture of the session's (the engine decodes on the GPU through a DXGI device manager: hardware, else
-//! WARP), which is copied into a staging texture and read back once into the session's [`VideoOutput`], turned as the
-//! stream's rotation says — KompozR's frames are pixels in memory on every desktop (as GStreamer's on Linux), not
-//! the shared texture Nucleus hands to its texture view.
+//! the frames: when the engine has a new one (`OnVideoStreamTick`), `TransferVideoFrame` writes it into a Direct3D 11
+//! texture of the session's (the engine decodes on the GPU through a DXGI device manager: hardware, else WARP) — RGBA,
+//! or half floats in scRGB for HDR media (its range kept: 1.0 is 80 cd/m²) —, a ring of them shared (NT handles)
+//! where the renderer's Vulkan device is on the same adapter and imports them (stage 17 V7): the frame handed to the
+//! session's [`VideoOutput`] is the texture itself, written and waited for, sampled where it is, and the texture is
+//! written again only once the renderer let go of it. Where the renderer can't import it (another adapter, a software
+//! Vulkan), the texture is read back into memory (the renderer uploads it). Frames are turned by the renderer as the
+//! stream's rotation says.
 //!
 //! The engine's own events (`IMFMediaEngineNotify`, on Media Foundation's worker threads) only read and report:
 //! every engine command runs under the session's lock, from the UI thread or the render thread, never inside a
@@ -62,11 +65,15 @@ use ::windows::Win32::Graphics::Direct3D::{
 };
 use ::windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-    D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION,
-    D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device,
-    ID3D11DeviceContext, ID3D11Multithread, ID3D11Texture2D,
+    D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_QUERY_DESC, D3D11_QUERY_EVENT,
+    D3D11_RESOURCE_MISC_SHARED, D3D11_RESOURCE_MISC_SHARED_NTHANDLE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC,
+    D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Multithread,
+    ID3D11Query, ID3D11Texture2D,
 };
-use ::windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_SAMPLE_DESC};
+use ::windows::Win32::Graphics::Dxgi::Common::{
+    DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_SAMPLE_DESC,
+};
+use ::windows::Win32::Graphics::Dxgi::{DXGI_SHARED_RESOURCE_READ, IDXGIDevice, IDXGIResource1};
 use ::windows::Win32::Media::MediaFoundation::*;
 use ::windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PropVariantClear};
 use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoIncrementMTAUsage};
@@ -76,6 +83,10 @@ use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FailedSession, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind,
     SessionListener, UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
+};
+use kompoz_media_engine::{
+    ColorPrimaries, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, PlaneLayout, VideoBuffer, VideoColor,
+    VideoPixelFormat,
 };
 use kompoz_media_engine::{EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TrackType};
 use std::collections::BTreeMap;
@@ -152,6 +163,8 @@ struct Device {
     device: ID3D11Device,
     context: ID3D11DeviceContext,
     manager: IMFDXGIDeviceManager,
+    /// Its adapter's LUID (what tells whether the renderer's Vulkan device is on the same GPU: frames shared).
+    luid: Option<[u8; 8]>,
 }
 
 // SAFETY: the device is made multithread-protected (its immediate context locks around each call) and the DXGI device
@@ -209,7 +222,17 @@ fn acquire_device() -> Result<Arc<Device>, String> {
         };
         match manager {
             Ok(manager) => {
-                let d = Arc::new(Device { device, context, manager });
+                // SAFETY: getters of the device's DXGI adapter.
+                let luid = unsafe {
+                    device.cast::<IDXGIDevice>().ok().and_then(|d| d.GetAdapter().ok()).and_then(|a| a.GetDesc().ok())
+                }
+                .map(|desc| {
+                    let mut b = [0u8; 8];
+                    b[..4].copy_from_slice(&desc.AdapterLuid.LowPart.to_le_bytes());
+                    b[4..].copy_from_slice(&desc.AdapterLuid.HighPart.to_le_bytes());
+                    b
+                });
+                let d = Arc::new(Device { device, context, manager, luid });
                 *held = Arc::downgrade(&d);
                 return Ok(d);
             }
@@ -637,13 +660,100 @@ impl std::io::Seek for HttpSource {
 
 // ---- Sessions ----
 
+/// A texture frames are transferred into (stage 17 V7): shared with the renderer (an NT handle; `busy` while a frame
+/// of it is the renderer's), or read back through its staging copy.
+struct Target {
+    texture: ID3D11Texture2D,
+    staging: Option<ID3D11Texture2D>,
+    handle: ::windows::Win32::Foundation::HANDLE,
+    /// The engine's writes, waited for before a shared frame is handed over.
+    done: ID3D11Query,
+    busy: Arc<AtomicBool>,
+    /// What it was made for: size, HDR (half floats), shared.
+    shape: (u32, u32, bool, bool),
+    /// What the renderer keeps its import by.
+    id: u64,
+}
+
+impl Target {
+    fn new(device: &Device, shape: (u32, u32, bool, bool)) -> Option<Target> {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let (w, h, hdr, shared) = shape;
+        let mut desc = D3D11_TEXTURE2D_DESC {
+            Width: w,
+            Height: h,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: if hdr { DXGI_FORMAT_R16G16B16A16_FLOAT } else { DXGI_FORMAT_R8G8B8A8_UNORM },
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_DEFAULT,
+            BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
+            CPUAccessFlags: 0,
+            MiscFlags: if shared {
+                (D3D11_RESOURCE_MISC_SHARED.0 | D3D11_RESOURCE_MISC_SHARED_NTHANDLE.0) as u32
+            } else {
+                0
+            },
+        };
+        let (mut texture, mut staging, mut done) = (None, None, None);
+        // SAFETY: a texture and a query made on the shared device, out pointers written.
+        unsafe {
+            device.device.CreateTexture2D(&desc, None, Some(&mut texture)).ok()?;
+            device
+                .device
+                .CreateQuery(&D3D11_QUERY_DESC { Query: D3D11_QUERY_EVENT, MiscFlags: 0 }, Some(&mut done))
+                .ok()?;
+        }
+        let texture = texture?;
+        let mut handle = ::windows::Win32::Foundation::HANDLE::default();
+        if shared {
+            // SAFETY: the texture was made shared with an NT handle; the handle is ours (closed by drop).
+            handle = unsafe {
+                texture
+                    .cast::<IDXGIResource1>()
+                    .ok()?
+                    .CreateSharedHandle(None, DXGI_SHARED_RESOURCE_READ.0, None)
+                    .ok()?
+            };
+        } else {
+            desc.Usage = D3D11_USAGE_STAGING;
+            desc.BindFlags = 0;
+            desc.MiscFlags = 0;
+            desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+            // SAFETY: as above.
+            unsafe { device.device.CreateTexture2D(&desc, None, Some(&mut staging)) }.ok()?;
+        }
+        Some(Target {
+            texture,
+            staging,
+            handle,
+            done: done?,
+            busy: Arc::new(AtomicBool::new(false)),
+            shape,
+            id: NEXT.fetch_add(1, Ordering::Relaxed) << 8,
+        })
+    }
+}
+
+impl Drop for Target {
+    fn drop(&mut self) {
+        if !self.handle.is_invalid() && !self.handle.0.is_null() {
+            // SAFETY: the texture's shared handle, ours, closed once (an import made of it keeps the memory).
+            let _ = unsafe { ::windows::Win32::Foundation::CloseHandle(self.handle) };
+        }
+    }
+}
+
+// SAFETY: as the device's: Direct3D 11 objects of a multithread-protected device, used under the session's lock.
+unsafe impl Send for Target {}
+
 /// What engine commands and the render thread share under the session's lock.
 struct Inner {
     engine: Option<IMFMediaEngine>,
     engine_ex: Option<IMFMediaEngineEx>,
     device: Option<Arc<Device>>,
-    /// The texture frames are transferred into and its staging copy, at their size.
-    target: Option<(ID3D11Texture2D, ID3D11Texture2D, u32, u32)>,
+    /// The textures frames are transferred into (a ring: one is written while the renderer reads others).
+    targets: Vec<Target>,
     seek_issued_at: Instant,
     /// A paused exact seek's target, until a frame follows it.
     frame_wanted_ms: i64,
@@ -692,6 +802,8 @@ struct Shared {
     duration_ms: AtomicI64,
     /// Clockwise degrees each frame is turned by here (0 when the engine turns them itself).
     turn: AtomicU32,
+    /// (stage 17 V7) The media is HDR, and its metadata: frames in scRGB.
+    hdr: Mutex<Option<HdrMetadata>>,
     /// The audio stream selected when it opened (`u32::MAX`: none yet).
     default_audio: AtomicU32,
     reported_size: Mutex<(i32, i32)>,
@@ -943,6 +1055,19 @@ impl Shared {
                         turn = r as u32 % 360;
                     }
                     stored = stream_u64(ex, i, &MF_MT_FRAME_SIZE).map(|s| ((s >> 32) as u32, s as u32));
+                    // (stage 17 V7) HDR (PQ: MFVideoTransFunc_2084 = 15, HLG = 16): its frames in scRGB half floats.
+                    let transfer = stream_u64(ex, i, &MF_MT_TRANSFER_FUNCTION).unwrap_or(0);
+                    if transfer == 15 || transfer == 16 {
+                        let level = |key| stream_u64(ex, i, key).map_or(0.0, |v| v as f32);
+                        let hdr = HdrMetadata {
+                            max_mastering_luminance: level(&MF_MT_MAX_MASTERING_LUMINANCE),
+                            min_mastering_luminance: level(&MF_MT_MIN_MASTERING_LUMINANCE) * 0.0001,
+                            max_content_light_level: level(&MF_MT_MAX_LUMINANCE_LEVEL),
+                            max_frame_average_light_level: level(&MF_MT_MAX_FRAME_AVERAGE_LUMINANCE_LEVEL),
+                            ..HdrMetadata::default()
+                        };
+                        *lock(&self.hdr) = Some(hdr);
+                    }
                 } else if is_major(ex, i, &MFMediaType_Audio) {
                     // SAFETY: as above.
                     let selected = unsafe { ex.GetStreamSelection(i) }.is_ok_and(|b| b.as_bool());
@@ -1174,7 +1299,6 @@ impl Shared {
     // ---- The render thread ----
 
     fn render_loop(self: Arc<Self>) {
-        let mut buffer = Vec::new();
         while self.running.load(Ordering::Acquire) {
             // A source opened again (a variant chosen) can play: back to where it was (not the app's seek), playing
             // again if it was.
@@ -1207,7 +1331,7 @@ impl Shared {
                     }
                 }
             }
-            let mut frame: Option<VideoFrame> = None;
+            let mut frame: Option<Arc<GpuVideoFrame>> = None;
             let mut seek_landed = false;
             let mut tracks_changed = false;
             let mut idle;
@@ -1291,7 +1415,7 @@ impl Shared {
                             tracks_changed = true;
                         }
                         if !self.audio_only && engine.HasVideo().as_bool() {
-                            frame = self.transfer(&mut inner, &engine, &mut buffer);
+                            frame = self.transfer(&mut inner, &engine);
                         }
                         // A paused exact seek is over when the frame at its target is transferred; if none comes
                         // once it landed, it is issued again.
@@ -1343,8 +1467,8 @@ impl Shared {
                 if let Some(output) = &self.output
                     && !self.is_released()
                 {
-                    let size = (frame.width, frame.height);
-                    output.publish(frame);
+                    let size = frame.display_size;
+                    output.publish_video(frame);
                     let changed = {
                         let mut reported = lock(&self.reported_size);
                         std::mem::replace(&mut *reported, size) != size
@@ -1370,11 +1494,12 @@ impl Shared {
         }
     }
 
-    /// The engine's new frame, if it has one, read back as displayed. Under the lock.
+    /// The engine's new frame, if it has one, for the GPU: a shared texture the renderer imports, or (where it
+    /// can't) read back into memory. Under the lock.
     ///
     /// # Safety
     /// `engine` is the session's, `inner` its locked state.
-    unsafe fn transfer(&self, inner: &mut Inner, engine: &IMFMediaEngine, buffer: &mut Vec<u8>) -> Option<VideoFrame> {
+    unsafe fn transfer(&self, inner: &mut Inner, engine: &IMFMediaEngine) -> Option<Arc<GpuVideoFrame>> {
         let mut pts = 0i64;
         // SAFETY: the raw call (S_FALSE, no new frame, is a success the binding wouldn't tell apart).
         let hr = unsafe { (Interface::vtable(engine).OnVideoStreamTick)(Interface::as_raw(engine), &mut pts) };
@@ -1388,7 +1513,12 @@ impl Shared {
             return None;
         }
         let device = inner.device.clone()?;
-        if inner.target.as_ref().is_none_or(|t| (t.2, t.3) != (w, h)) {
+        let hdr = *lock(&self.hdr);
+        let imports = kompoz_graphics::video::video_imports();
+        let shared = device.luid.is_some() && imports.d3d11_adapter_luid == device.luid;
+        let shape = (w, h, hdr.is_some(), shared);
+        if inner.targets.first().is_none_or(|t| t.shape != shape) {
+            // (GetNativeVideoSize is the shown size: its pixels' aspect ratio applied — CI's facts, V6d.)
             media_log(|| {
                 let (mut ax, mut ay) = (0u32, 0u32);
                 // SAFETY: a getter, the ratio written.
@@ -1405,61 +1535,111 @@ impl Shared {
                 });
                 format!("frames of {}: native {w}x{h}, aspect {ax}:{ay}, {streams:?}", self.uri)
             });
-            let mut desc = D3D11_TEXTURE2D_DESC {
-                Width: w,
-                Height: h,
-                MipLevels: 1,
-                ArraySize: 1,
-                Format: DXGI_FORMAT_R8G8B8A8_UNORM,
-                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
-                Usage: D3D11_USAGE_DEFAULT,
-                BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
-                CPUAccessFlags: 0,
-                MiscFlags: 0,
-            };
-            let (mut texture, mut staging) = (None, None);
-            // SAFETY: textures made on the shared device, out pointers written.
-            unsafe { device.device.CreateTexture2D(&desc, None, Some(&mut texture)) }.ok()?;
-            desc.Usage = D3D11_USAGE_STAGING;
-            desc.BindFlags = 0;
-            desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
-            // SAFETY: as above.
-            unsafe { device.device.CreateTexture2D(&desc, None, Some(&mut staging)) }.ok()?;
-            inner.target = Some((texture?, staging?, w, h));
         }
-        let (texture, staging, _, _) = inner.target.as_ref()?;
+        inner.targets.retain(|t| t.shape == shape);
+        // A texture the renderer is done with (or a new one: at most four in flight).
+        let index = match inner.targets.iter().position(|t| !t.busy.load(Ordering::Acquire)) {
+            Some(i) => i,
+            None if inner.targets.len() < 4 => {
+                inner.targets.push(Target::new(&device, shape)?);
+                inner.targets.len() - 1
+            }
+            None => return None,
+        };
+        let target = &mut inner.targets[index];
         let src = MFVideoNormalizedRect { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 };
         let dst = RECT { left: 0, top: 0, right: w as i32, bottom: h as i32 };
         let black = MFARGB { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbAlpha: 255 };
         // SAFETY: the engine writes its frame into our texture (a render target of its device's).
-        unsafe { engine.TransferVideoFrame(texture, Some(&src), &dst, Some(&black)) }.ok()?;
+        unsafe { engine.TransferVideoFrame(&target.texture, Some(&src), &dst, Some(&black)) }.ok()?;
         // pts is in 100 ns units; rounded up so the frame containing it is this one.
         if pts >= 0 {
             self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
         }
-        let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-        // SAFETY: the shared device's immediate context (multithread-protected): the copy, then the staging texture
-        // mapped to read (its rows `RowPitch` apart), unmapped after.
-        unsafe {
-            device.context.CopyResource(staging, texture);
-            device.context.Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).ok()?;
-        }
-        let (wu, hu, pitch) = (w as usize, h as usize, mapped.RowPitch as usize);
-        buffer.clear();
-        buffer.resize(wu * hu * 4, 0);
-        // SAFETY: the mapped rows, read while mapped.
-        let data = unsafe { std::slice::from_raw_parts(mapped.pData as *const u8, pitch * (hu - 1) + wu * 4) };
-        for y in 0..hu {
-            let out = &mut buffer[y * wu * 4..(y + 1) * wu * 4];
-            out.copy_from_slice(&data[y * pitch..y * pitch + wu * 4]);
-            for px in out.as_chunks_mut::<4>().0 {
-                px[3] = 255;
+        let format = if hdr.is_some() { VideoPixelFormat::Rgba16f } else { VideoPixelFormat::Rgba8 };
+        let color = match hdr {
+            // (scRGB: linear BT.709, 1.0 = 80 cd/m², past 1 the HDR range.)
+            Some(metadata) => VideoColor {
+                transfer: ColorTransfer::Linear,
+                primaries: ColorPrimaries::Bt709,
+                range: ColorRange::Full,
+                hdr: Some(metadata),
+                ..VideoColor::BT709
+            },
+            None => VideoColor { range: ColorRange::Full, ..VideoColor::BT709 },
+        };
+        let mut frame = if shared {
+            // The writes waited for (the renderer reads the texture on another API's queue), then handed over.
+            // SAFETY: the shared device's immediate context (multithread-protected); the query its own.
+            unsafe {
+                device.context.End(&target.done);
+                device.context.Flush();
+                let deadline = Instant::now() + Duration::from_millis(250);
+                let context = &device.context;
+                // (The raw call: S_FALSE, not done yet, is a success the binding wouldn't tell apart.)
+                let pending = || {
+                    (Interface::vtable(context).GetData)(
+                        Interface::as_raw(context),
+                        Interface::as_raw(&target.done),
+                        std::ptr::null_mut(),
+                        0,
+                        0,
+                    ) != HRESULT(0)
+                };
+                while pending() && Instant::now() < deadline {
+                    std::thread::yield_now();
+                }
             }
-        }
-        // SAFETY: as above.
-        unsafe { device.context.Unmap(staging, 0) };
-        let (ow, oh, rgba) = turned(buffer.clone(), wu, hu, self.turn.load(Ordering::Acquire));
-        Some(VideoFrame::new(ow as i32, oh as i32, rgba))
+            target.busy.store(true, Ordering::Release);
+            let busy = target.busy.clone();
+            let mut frame = GpuVideoFrame::new(
+                w as i32,
+                h as i32,
+                format,
+                color,
+                VideoBuffer::D3D11Texture { handle: kompoz_media_engine::NativeHandle(target.handle.0 as usize) },
+                Some(Box::new(move || busy.store(false, Ordering::Release))),
+            );
+            frame.buffer_id = Some(target.id);
+            frame
+        } else {
+            let staging = target.staging.as_ref()?;
+            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+            // SAFETY: the shared device's immediate context (multithread-protected): the copy, then the staging
+            // texture mapped to read (its rows `RowPitch` apart), unmapped after.
+            unsafe {
+                device.context.CopyResource(staging, &target.texture);
+                device.context.Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).ok()?;
+            }
+            let texel = if hdr.is_some() { 8 } else { 4 };
+            let (wu, hu, pitch) = (w as usize, h as usize, mapped.RowPitch as usize);
+            // SAFETY: the mapped rows, read while mapped.
+            let data = unsafe { std::slice::from_raw_parts(mapped.pData as *const u8, pitch * (hu - 1) + wu * texel) }
+                .to_vec();
+            // SAFETY: as above.
+            unsafe { device.context.Unmap(staging, 0) };
+            let mut data = data;
+            if hdr.is_none() {
+                // (The engine leaves the alpha as it was: opaque.)
+                for y in 0..hu {
+                    for px in data[y * pitch..y * pitch + wu * 4].as_chunks_mut::<4>().0 {
+                        px[3] = 255;
+                    }
+                }
+            }
+            GpuVideoFrame::from_planes(
+                w as i32,
+                h as i32,
+                format,
+                color,
+                data,
+                vec![PlaneLayout { offset: 0, stride: pitch }],
+            )
+        };
+        let turn = self.turn.load(Ordering::Acquire);
+        frame.quarter_turns = (turn / 90) as i32 % 4;
+        frame.display_size = if turn % 180 == 90 { (h as i32, w as i32) } else { (w as i32, h as i32) };
+        Some(Arc::new(frame))
     }
 
     // ---- The subtitles' reader ----
@@ -1898,7 +2078,7 @@ impl PlaybackSession for MfSession {
                 let _ = unsafe { engine.Shutdown() };
             }
             inner.engine_ex = None;
-            inner.target = None;
+            inner.targets.clear();
             inner.device = None;
             *lock(&sh.engine_ref) = None;
         }
@@ -1950,7 +2130,7 @@ fn open_session(
             engine: None,
             engine_ex: None,
             device: device.clone(),
-            target: None,
+            targets: Vec::new(),
             seek_issued_at: Instant::now(),
             frame_wanted_ms: -1,
             frame_wanted_since: None,
@@ -1981,6 +2161,7 @@ fn open_session(
         seekable_end: AtomicI64::new(-1),
         duration_ms: AtomicI64::new(0),
         turn: AtomicU32::new(0),
+        hdr: Mutex::new(None),
         default_audio: AtomicU32::new(u32::MAX),
         reported_size: Mutex::new((0, 0)),
         text: Mutex::new(Text { choice: -1, ..Text::default() }),

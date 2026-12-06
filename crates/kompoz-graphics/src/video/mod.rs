@@ -143,9 +143,9 @@ pub enum ColorTransfer {
 }
 
 impl ColorTransfer {
-    /// Whether it is HDR (PQ or HLG).
+    /// Whether it is HDR (PQ, HLG, or linear: scRGB's values past SDR white).
     pub const fn is_hdr(self) -> bool {
-        matches!(self, ColorTransfer::Pq | ColorTransfer::Hlg)
+        matches!(self, ColorTransfer::Pq | ColorTransfer::Hlg | ColorTransfer::Linear)
     }
 }
 
@@ -577,6 +577,9 @@ pub struct VideoImports {
     pub dmabuf_formats: Vec<(u32, u64)>,
     /// The GPU's DRM render node (major, minor).
     pub drm_render_node: Option<(i64, i64)>,
+    /// The GPU's adapter LUID (Windows: a decoder's Direct3D 11 device on that adapter shares its textures with
+    /// it), where the renderer imports shared Direct3D 11 textures.
+    pub d3d11_adapter_luid: Option<[u8; 8]>,
 }
 
 static IMPORTS: std::sync::RwLock<Option<VideoImports>> = std::sync::RwLock::new(None);

@@ -344,6 +344,7 @@ fn add_window(
     kompoz_graphics::video::set_video_imports(kompoz_graphics::video::VideoImports {
         dmabuf_formats: renderer.borrow().device().dmabuf_formats(),
         drm_render_node: renderer.borrow().device().drm_render_node(),
+        d3d11_adapter_luid: renderer.borrow().device().d3d11_adapter_luid(),
     });
     let state = GpuState {
         frame: None,

@@ -848,6 +848,11 @@ pub trait Device {
     fn drm_render_node(&self) -> Option<(i64, i64)> {
         None
     }
+    /// Its GPU's adapter LUID where it imports shared Direct3D 11 textures (Windows): a decoder's device on that
+    /// adapter shares its frames with it.
+    fn d3d11_adapter_luid(&self) -> Option<[u8; 8]> {
+        None
+    }
     /// Keeps `object` until the GPU is done with what was recorded so far, then drops it (a video frame the frame
     /// sampled: its buffer goes back to its decoder then, not before).
     fn keep_until_done(&mut self, object: Box<dyn std::any::Any>);
