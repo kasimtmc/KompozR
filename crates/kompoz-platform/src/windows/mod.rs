@@ -256,6 +256,11 @@ impl Loop {
                     continue;
                 }
                 sys::dispatch(&message);
+                // (A move took the app's drag out of its window: stepped now, what came after it left queued for
+                // OLE's loop.)
+                if shared.take_step_first() {
+                    break;
+                }
             }
             sys::resume_panic();
             if self.done.get() {

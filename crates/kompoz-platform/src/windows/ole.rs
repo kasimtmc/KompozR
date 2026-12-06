@@ -20,9 +20,11 @@
 //! stepped meanwhile by the window's modal timer). Its data object offers what the drag carries in the clipboard's
 //! formats (the same mapping, [`Formats::offered`]), each made only when a target asks for it (delayed rendering);
 //! what targets and the shell set on it kept (the drag image's formats, "Performed DropEffect" of a target that moved
-//! files itself). Its image is the decoration the app draws under the pointer, through IDragSourceHelper; its source
-//! (IDropSource) drops it as the buttons that started it are let go, calls it off with Escape or another button; the
-//! effect the target took ends the app's drag (`OwnDragEnded`). Back over its own window, it is the app's own
+//! files itself). Its image is the decoration the app draws under the pointer (drawn as the drag within the app
+//! began), through IDragSourceHelper; its source (IDropSource) drops it as the buttons that started it are let go,
+//! calls it off with Escape or another button (OLE's loop looks at them as input comes: DoDragDrop is called with
+//! the input after the move that left the window still queued); the effect the target took ends the app's drag
+//! (`OwnDragEnded`). Back over its own window, it is the app's own
 //! (`DropOwn`: nothing read, the host has what it carries; moved by default, as within the app).
 //!
 //! An FFI module: each `unsafe` block says why it holds. Everything here is the UI thread's (OLE's objects are its
@@ -60,6 +62,7 @@ use ::windows::Win32::UI::Shell::{
     CLSID_DragDropHelper, IDragSourceHelper, IDropTargetHelper, SHCreateStdEnumFmtEtc, SHDRAGIMAGE,
 };
 use ::windows_core::{BOOL, ComObject, HRESULT, IUnknown, Interface, PCWSTR, Ref, Result, implement};
+use kompoz_graphics::ImageBitmap;
 use kompoz_ui::clipboard::{ClipDataReader, ClipEntry, ClipItem, ClipMetadata};
 use kompoz_ui::draganddrop::{DragAndDropTransferAction, PlatformDragAndDrop};
 use std::cell::{Cell, RefCell};
@@ -746,8 +749,12 @@ fn held_buttons() -> u32 {
 /// pointer over every window, as Explorer's drags show): a 32-bit top-down bitmap of premultiplied pixels, the
 /// pointer where it is in the decoration. The helper (kept while the drag runs), or none where nothing draws the
 /// decoration or the shell has no helper (wine).
-fn drag_image(object: &IDataObject, drag: &PlatformDragAndDrop) -> Option<IDragSourceHelper> {
-    let image = drag.render_icon(1.0)?;
+fn drag_image(
+    object: &IDataObject,
+    drag: &PlatformDragAndDrop,
+    image: Option<ImageBitmap>,
+) -> Option<IDragSourceHelper> {
+    let image = image?;
     let (w, h) = (image.width(), image.height());
     if w <= 0 || h <= 0 {
         return None;
@@ -791,13 +798,15 @@ fn drag_image(object: &IDataObject, drag: &PlatformDragAndDrop) -> Option<IDragS
     }
 }
 
-/// The app's drag `drag` out of its window through OLE: its data object and source made, its image given, then
+/// The app's drag `drag` out of its window through OLE: its data object and source made, its image given (`icon`,
+/// the decoration drawn: [`PlatformDragAndDrop::render_icon`]), then
 /// DoDragDrop — Windows' modal loop until it is dropped or called off (the window's timer steps the app meanwhile;
 /// `started` is told the drag first, so that the window knows it back over itself). The action the target took (a
 /// target that moved files itself answers none but says so on the data object: a move); none: not taken.
 pub fn drag(
     formats: Formats,
     drag: &PlatformDragAndDrop,
+    icon: Option<ImageBitmap>,
     started: impl FnOnce(OwnDrag),
 ) -> Option<DragAndDropTransferAction> {
     let payload = Rc::new(Payload::new(&drag.transfer_data));
@@ -806,7 +815,7 @@ pub fn drag(
     let data = ComObject::new(DataObject { payload: payload.clone(), formats, offered, set: RefCell::default() });
     let object: IDataObject = data.to_interface();
     let source: IDropSource = DropSource { buttons: held_buttons() }.into();
-    let _helper = drag_image(&object, drag);
+    let _helper = drag_image(&object, drag, icon);
     started(OwnDrag { object: object.clone(), payload });
     let mut effect = DROPEFFECT(DROPEFFECT_NONE);
     // SAFETY: our data object and source, alive through the call; OLE's modal loop runs on this thread.

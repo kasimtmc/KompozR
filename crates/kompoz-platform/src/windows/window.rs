@@ -40,7 +40,7 @@ use crate::system::{log, preferred_language};
 use ::windows::Win32::UI::WindowsAndMessaging as wm;
 use kompoz_gpu::device::{Backend, SharedSize, Surface};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
-use kompoz_graphics::{Color, IntRect, IntSize, Rect};
+use kompoz_graphics::{Color, ImageBitmap, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
@@ -107,6 +107,16 @@ pub struct Shared {
     drag_request: RefCell<Option<(Rc<WindowState>, PlatformDragAndDrop)>>,
     /// The app's own drag running (OLE's modal loop), and the window it is from.
     outgoing: RefCell<Option<(WindowId, OwnDrag)>>,
+    /// A drag within the app runs (`in_app_drag_started`, until the mouse's buttons are let go or it went to OLE):
+    /// a move that takes it out of its window has the loop step before it takes another message
+    /// (`step_first`), so that OLE's loop finds the input that came after that move still queued.
+    in_app_drag: Cell<bool>,
+    step_first: Cell<bool>,
+    /// The icon of the drag within the app, drawn as it began (`Some(None)`: nothing to show) for OLE's drag image
+    /// if it leaves the window; `drag_icon_for` counts the drags, so that an icon read back late isn't taken for
+    /// a later drag's.
+    drag_icon: RefCell<Option<Option<ImageBitmap>>>,
+    drag_icon_for: Cell<u64>,
     windows: RefCell<Vec<Rc<WindowState>>>,
     routed: RefCell<VecDeque<(Route, Event)>>,
     stepper: RefCell<Option<Rc<dyn Fn(StepKind)>>>,
@@ -139,6 +149,10 @@ impl Shared {
             ole: Cell::new(ole::initialize()),
             drag_request: RefCell::new(None),
             outgoing: RefCell::new(None),
+            in_app_drag: Cell::new(false),
+            step_first: Cell::new(false),
+            drag_icon: RefCell::new(None),
+            drag_icon_for: Cell::new(0),
             windows: RefCell::new(Vec::new()),
             routed: RefCell::new(VecDeque::new()),
             stepper: RefCell::new(None),
@@ -172,6 +186,7 @@ impl Shared {
             helper.destroy();
         }
         self.drag_request.borrow_mut().take();
+        self.drag_icon.borrow_mut().take();
         if self.ole.replace(false) {
             ole::uninitialize();
         }
@@ -211,9 +226,13 @@ impl Shared {
     /// The app's drag a window's host handed to the platform (it left the window) run through OLE, the step that
     /// queued it over (C++ had none): Windows' modal loop until it is dropped or called off, the app's frames stepped
     /// meanwhile by the window's modal timer; then the window's core told the mouse's release (OLE's loop took it)
-    /// and how the drag ended. Whether one ran.
+    /// and how the drag ended. Its image is the icon drawn as the drag began (drawn now if it isn't read back yet).
+    /// Whether one ran.
     pub(super) fn run_drag(&self) -> bool {
         let Some((state, drag)) = self.drag_request.borrow_mut().take() else { return false };
+        self.in_app_drag.set(false);
+        let icon = self.drag_icon.borrow_mut().take().unwrap_or_else(|| drag.render_icon(1.0));
+        self.drag_icon_for.set(self.drag_icon_for.get() + 1);
         let hwnd = state.hwnd.get();
         if hwnd.is_none() {
             state.push(Event::OwnDragEnded { action: None });
@@ -224,7 +243,8 @@ impl Shared {
             hwnd.set_timer(MODAL_TIMER, MODAL_TIMER_MS);
         }
         let id = state.id;
-        let action = ole::drag(self.clipboard.formats, &drag, |own| *self.outgoing.borrow_mut() = Some((id, own)));
+        let action =
+            ole::drag(self.clipboard.formats, &drag, icon, |own| *self.outgoing.borrow_mut() = Some((id, own)));
         self.outgoing.borrow_mut().take();
         if !was_modal {
             state.modal.set(false);
@@ -240,6 +260,14 @@ impl Shared {
         }
         state.push(Event::OwnDragEnded { action });
         true
+    }
+
+    /// Whether a move just took the drag within the app out of its window: the loop steps now, before it takes
+    /// another message (what came after the move is OLE's loop's: Win32's DragDetect order, DoDragDrop called as
+    /// the move that starts it comes). Taken from the queue first, a release would leave OLE's loop — which looks
+    /// at the buttons only as input comes — waiting for input that may never come.
+    pub(super) fn take_step_first(&self) -> bool {
+        self.step_first.replace(false)
     }
 
     /// The events gathered since, each for its window.
@@ -828,6 +856,15 @@ impl WindowState {
                     hwnd.set_foreground();
                 }
             }
+            // (A drag within the app taken out of the window by this move: the loop steps before the next message.)
+            let (width, height) = self.size.get();
+            if self.buttons.get() > 0
+                && (x < 0.0 || y < 0.0 || x >= width as f32 || y >= height as f32)
+                && let Some(shared) = self.shared.upgrade()
+                && shared.in_app_drag.get()
+            {
+                shared.step_first.set(true);
+            }
             self.push(Event::MouseMove { x, y, modifiers, time });
             return 0;
         }
@@ -853,6 +890,9 @@ impl WindowState {
         }
         if !down && held == 0 {
             sys::release_capture();
+            if let Some(shared) = self.shared.upgrade() {
+                shared.in_app_drag.set(false);
+            }
         }
         self.push(if down {
             Event::MouseDown { x, y, button, modifiers, time }
@@ -1455,6 +1495,32 @@ impl PlatformCallbacks for Win32Callbacks {
 
     fn set_clip_entry(&self, entry: Option<ClipEntry>) {
         self.shared.clipboard.set(self.shared.helper.get(), entry);
+    }
+
+    /// A drag within the app began: its icon drawn now, off the UI thread where the renderer is on the render
+    /// thread (read back as it comes), for OLE's drag image if it leaves the window — as Android draws a drag's shadow
+    /// as it starts and the web its `setDragImage`'s — so that the drag out doesn't wait for the renderer between
+    /// the move that leaves the window and DoDragDrop; and the moves are watched for the one that leaves it.
+    fn in_app_drag_started(&self, drag: &PlatformDragAndDrop) {
+        let s = &self.shared;
+        if !s.ole.get() {
+            return;
+        }
+        s.in_app_drag.set(true);
+        let this = s.drag_icon_for.get() + 1;
+        s.drag_icon_for.set(this);
+        s.drag_icon.borrow_mut().take();
+        let shared = Rc::downgrade(s);
+        drag.render_icon_async(
+            1.0,
+            Box::new(move |icon| {
+                if let Some(s) = shared.upgrade()
+                    && s.drag_icon_for.get() == this
+                {
+                    *s.drag_icon.borrow_mut() = Some(icon);
+                }
+            }),
+        );
     }
 
     /// The app's drag that left the window taken by OLE: queued, run once the step that asked is over
