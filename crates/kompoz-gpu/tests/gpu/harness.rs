@@ -259,6 +259,9 @@ macro_rules! passed_on {
         fn d3d11_adapter_luid(&self) -> Option<[u8; 8]> {
             self.$($field).+.borrow().d3d11_adapter_luid()
         }
+        fn supports_format(&self, format: Format) -> bool {
+            self.$($field).+.borrow().supports_format(format)
+        }
         fn keep_until_done(&mut self, object: Box<dyn std::any::Any>) {
             self.$($field).+.borrow_mut().keep_until_done(object)
         }

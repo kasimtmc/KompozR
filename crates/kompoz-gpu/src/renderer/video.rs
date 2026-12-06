@@ -253,7 +253,17 @@ impl Renderer {
         if !frame.planes_fit() {
             return None;
         }
-        let (formats, swapped) = plane_formats(frame.format);
+        let (wanted, swapped) = plane_formats(frame.format);
+        // (16-bit planes where the device has no 16-bit normalized textures — WebGPU's core —: half floats, each
+        // value converted as it is uploaded; luma alone, chroma's two in an RGBA one.)
+        let formats: Vec<Format> = wanted
+            .iter()
+            .map(|&f| match f {
+                Format::R16 if !self.device.supports_format(f) => Format::R16f,
+                Format::Rg16 if !self.device.supports_format(f) => Format::Rgba16f,
+                f => f,
+            })
+            .collect();
         let sizes: Vec<(i32, i32)> =
             (0..formats.len()).map(|i| frame.format.plane_size(i, frame.width, frame.height)).collect();
         let fits = self.video.planes.get(&bitmap).is_some_and(|kept| {
@@ -273,7 +283,27 @@ impl Renderer {
         let ids: Vec<TextureId> = self.video.planes[&bitmap].iter().map(Texture::id).collect();
         for (i, (&id, &PlaneLayout { offset, stride })) in ids.iter().zip(planes).enumerate() {
             let (w, h) = sizes[i];
-            self.device.upload(id, IRect::new(0, 0, w, h), &data[offset..], stride);
+            if formats[i] == wanted[i] {
+                self.device.upload(id, IRect::new(0, 0, w, h), &data[offset..], stride);
+                continue;
+            }
+            let (channels, out_channels) = if wanted[i] == Format::Rg16 { (2, 4) } else { (1, 1) };
+            let mut halves = Vec::with_capacity(w as usize * h as usize * out_channels * 2);
+            for y in 0..h as usize {
+                let row = &data[offset + y * stride..];
+                for x in 0..w as usize {
+                    for c in 0..out_channels {
+                        let v = if c < channels {
+                            let at = (x * channels + c) * 2;
+                            u16::from_le_bytes([row[at], row[at + 1]]) as f32 / 65535.0
+                        } else {
+                            1.0 // (blue, alpha: unread)
+                        };
+                        halves.extend_from_slice(&super::image::to_half(v).to_ne_bytes());
+                    }
+                }
+            }
+            self.device.upload(id, IRect::new(0, 0, w, h), &halves, w as usize * out_channels * 2);
         }
         Some((ids, swapped))
     }

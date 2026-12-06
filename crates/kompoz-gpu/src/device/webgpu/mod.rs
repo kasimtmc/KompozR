@@ -975,6 +975,11 @@ impl Device for WebGpuDevice {
         }
     }
 
+    fn supports_format(&self, format: Format) -> bool {
+        // (r16unorm and rg16unorm need the "texture-formats-tier1" feature, which the page's device isn't asked for.)
+        !matches!(format, Format::R16 | Format::Rg16)
+    }
+
     fn keep_until_done(&mut self, object: Box<dyn std::any::Any>) {
         self.kept.push(object);
     }

@@ -573,6 +573,12 @@ pub fn dmabuf_frames_are_imported(g: &mut Gpu) {
         println!("  (NVIDIA: dmabufs of udmabuf not tried)");
         return;
     }
+    if formats.is_empty() {
+        // (A driver without VK_EXT_external_memory_dma_buf and VK_EXT_image_drm_format_modifier: CI's older
+        // lavapipe. The engines then ask for frames in memory.)
+        println!("  (this device imports no dmabufs)");
+        return;
+    }
     for format in [VideoPixelFormat::Nv12, VideoPixelFormat::P010] {
         let code = drm::of(format).expect("a fourcc");
         check!(formats.contains(&(code, drm::MOD_LINEAR)), "  {format:?} linear isn't taken: {formats:x?}");

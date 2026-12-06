@@ -821,6 +821,12 @@ pub trait Device {
         let _ = frame;
         None
     }
+    /// Whether textures of `format` can be made and sampled here (all of them but where the API makes some optional:
+    /// WebGPU's 16-bit normalized ones).
+    fn supports_format(&self, format: Format) -> bool {
+        let _ = format;
+        true
+    }
     /// (stage 17 V7) The HDR encodings the window's surface offers (Vulkan's swapchain color spaces, Metal's EDR,
     /// the web's extended canvas), best first; none where it has none (or there is no window).
     fn hdr_encodings(&self) -> HdrEncodings {
