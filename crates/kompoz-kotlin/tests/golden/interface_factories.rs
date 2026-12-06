@@ -40,6 +40,16 @@ impl ::core::cmp::PartialEq for dyn Greeter {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Greeter {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Greeter {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Greeter::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn Greeter {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Greeter::__kz_write(self, __kz_out)
@@ -158,6 +168,16 @@ pub trait Repeated<T>: ::kompoz::runtime::kt::KtObject {
 impl<T: ::core::clone::Clone + 'static> ::core::cmp::PartialEq for dyn Repeated<T> {
     fn eq(&self, other: &Self) -> bool {
         Repeated::<T>::__kz_eq(self, Repeated::<T>::__kz_object(other))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::cmp::Eq for dyn Repeated<T> {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::hash::Hash for dyn Repeated<T> {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Repeated::<T>::__kz_hash_code(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -336,6 +356,11 @@ impl<T: ::core::clone::Clone + 'static> Repeated<T> for Times<T> {
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn Repeated<T>>>() {
             let o: ::std::rc::Rc<dyn Repeated<T>> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None

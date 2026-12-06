@@ -29,7 +29,7 @@ impl Cart {
             ::core::option::Option::Some("Cart"),
             ::core::option::Option::Some("Cart"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Cart>();
+        ::kompoz::runtime::kt::kt_object_class::<Cart>(::core::option::Option::None);
         let __kz_this = Cart {
             __kz_this: ::std::rc::Rc::new(__KzCart {
                 __kz_super: ::kompoz::runtime::kt::KtVal::new(),
@@ -183,7 +183,7 @@ impl Task {
             ::core::option::Option::Some("Task"),
             ::core::option::Option::Some("Task"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Task>();
+        ::kompoz::runtime::kt::kt_object_class::<Task>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Task(rd)), { Task { title, done } })
     }
     pub fn title(&self) -> ::std::string::String {
@@ -519,7 +519,9 @@ impl FilterAll {
                 FilterOpenMembers::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<FilterAll>();
+        ::kompoz::runtime::kt::kt_object_class::<FilterAll>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<FilterAll>().is_some_and(|__kz_a| FilterOpenMembers::__kz_eq(__kz_a, __kz_b))
+        }));
         ::kompoz::runtime::named_args!({
             Self::__kz_state().label.init(::std::string::String::from("all"));
         })
@@ -584,6 +586,11 @@ impl FilterOpenMembers for FilterAll {
                 <Filter as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -638,7 +645,9 @@ impl FilterOpen {
                 FilterOpenMembers::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<FilterOpen>();
+        ::kompoz::runtime::kt::kt_object_class::<FilterOpen>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<FilterOpen>().is_some_and(|__kz_a| FilterOpenMembers::__kz_eq(__kz_a, __kz_b))
+        }));
         ::kompoz::runtime::named_args!({
             Self::__kz_state().label.init(::std::string::String::from("open"));
         })
@@ -703,6 +712,11 @@ impl FilterOpenMembers for FilterOpen {
                 <Filter as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -736,7 +750,9 @@ impl FilterSearch {
                 FilterOpenMembers::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<FilterSearch>();
+        ::kompoz::runtime::kt::kt_object_class::<FilterSearch>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<FilterSearch>().is_some_and(|__kz_a| FilterOpenMembers::__kz_eq(__kz_a, __kz_b))
+        }));
         ::kompoz::runtime::named_args!(types(FilterSearch(r)), {
             let label: ::std::string::String = ::kompoz::runtime::kt::template!("search ", text);
             FilterSearch { text, label }
@@ -833,6 +849,11 @@ impl FilterOpenMembers for FilterSearch {
             return ::core::option::Option::Some(::std::boxed::Box::new(
                 <Filter as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None
     }
@@ -1050,6 +1071,16 @@ pub trait Source<T>: ::kompoz::runtime::kt::KtObject {
 impl<T: ::core::clone::Clone + 'static> ::core::cmp::PartialEq for dyn Source<T> {
     fn eq(&self, other: &Self) -> bool {
         Source::<T>::__kz_eq(self, Source::<T>::__kz_object(other))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::cmp::Eq for dyn Source<T> {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::hash::Hash for dyn Source<T> {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Source::<T>::__kz_hash_code(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -1434,6 +1465,11 @@ impl<T: ::core::clone::Clone + 'static> Source<T> for LocalHolderHolder<T> {
             let o: ::std::rc::Rc<dyn Source<T>> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -1618,6 +1654,11 @@ impl<T: ::core::clone::Clone + 'static + ::core::cmp::PartialOrd> Source<T> for 
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn Source<T>>>() {
             let o: ::std::rc::Rc<dyn Source<T>> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None
@@ -1818,7 +1859,7 @@ impl Labelled {
             ::core::option::Option::Some("Labelled"),
             ::core::option::Option::Some("Labelled"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Labelled>();
+        ::kompoz::runtime::kt::kt_object_class::<Labelled>(::core::option::Option::None);
         let __kz_this =
             Labelled { __kz_this: ::std::rc::Rc::new(__KzLabelled { label: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(label);

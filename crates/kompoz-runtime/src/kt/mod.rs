@@ -132,7 +132,7 @@ pub use object::{KtDyn, KtStateRc, KtThreadBound};
 // (stage 16 K4) Kotlin's `equals`/`toString()` of a class's values held as `Any`.
 pub use object::{KtAnyClass, kt_any_class, kt_any_class_of, kt_register_any_class};
 #[doc(hidden)]
-pub use object::{KtObjectCast, kt_object_casts, kt_object_class};
+pub use object::{KtObjectCast, kt_object_casts, kt_object_class, kt_object_rc};
 pub use random::{KtShuffle, Random};
 pub use range::{
     IndexedValue, KtClosedRange, KtContains, KtProgression, KtProgressionIter, KtRangeBound, KtStep, down_to,

@@ -81,7 +81,7 @@ impl MyActivity {
             ::core::option::Option::Some("MyActivity"),
             ::core::option::Option::Some("MyActivity"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<MyActivity>();
+        ::kompoz::runtime::kt::kt_object_class::<MyActivity>(::core::option::Option::None);
         let __kz_this = MyActivity {
             __kz_this: ::std::rc::Rc::new(__KzMyActivity {
                 __kz_super: ::kompoz::runtime::kt::KtVal::new(),
@@ -191,7 +191,7 @@ impl Place {
             ::core::option::Option::Some("Place"),
             ::core::option::Option::Some("Place"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Place>();
+        ::kompoz::runtime::kt::kt_object_class::<Place>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Place(rr)), { Place { name, visits } })
     }
     pub fn name(&self) -> ::std::string::String {
@@ -315,7 +315,7 @@ impl Item {
             ::core::option::Option::Some("Item"),
             ::core::option::Option::Some("Item"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Item>();
+        ::kompoz::runtime::kt::kt_object_class::<Item>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Item(r)), { Item { index } })
     }
     pub fn index(&self) -> i32 {
@@ -467,7 +467,7 @@ impl ItemCREATOR {
             ::core::option::Option::Some("CREATOR"),
             ::core::option::Option::Some("Item.CREATOR"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<ItemCREATOR>();
+        ::kompoz::runtime::kt::kt_object_class::<ItemCREATOR>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({})
     }
 }

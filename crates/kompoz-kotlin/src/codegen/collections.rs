@@ -204,12 +204,19 @@ impl Gen<'_, '_> {
             "linkedMapOf" => "linked_map_of",
             _ => return None,
         };
-        if !type_args.is_empty() || self.file.function(&n.name).is_some() || self.local(&n.name).is_some() {
+        if self.file.function(&n.name).is_some() || self.local(&n.name).is_some() {
             return None;
         }
-        let target = to.non_null();
-        let (k, v) = match target.read_only().unwrap_or(target) {
-            Ty::Map(k, v) => (*k, *v),
+        // ((stage 17 K10) the types written, `mapOf<Animal, Int>(…)`; else the place's)
+        let (k, v) = match type_args.as_slice() {
+            [TypeArg::Type { ty: k, .. }, TypeArg::Type { ty: v, .. }] => (self.ty_of(k), self.ty_of(v)),
+            [] => {
+                let target = to.non_null();
+                match target.read_only().unwrap_or(target) {
+                    Ty::Map(k, v) => (*k, *v),
+                    _ => return None,
+                }
+            }
             _ => return None,
         };
         let wants = |g: &Self, t: &Ty| super::hierarchy::is_any(&t.non_null()) || g.takes_coerced(t);

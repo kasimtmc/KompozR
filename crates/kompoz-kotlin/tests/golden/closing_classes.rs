@@ -91,6 +91,16 @@ impl ::core::cmp::PartialEq for dyn AppFaultOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn AppFaultOpen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn AppFaultOpen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(AppFaultOpen::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn AppFaultOpen {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         AppFaultOpen::__kz_write(self, __kz_out)
@@ -187,7 +197,9 @@ impl AppFault {
                 AppFaultOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<AppFault>();
+        ::kompoz::runtime::kt::kt_object_class::<AppFault>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<AppFault>().is_some_and(|__kz_a| AppFaultOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this =
             AppFault { __kz_this: ::std::rc::Rc::new(__KzAppFault { __kz_super: AppFaultBase::__kz_empty() }) };
         __kz_this.__kz_init(message);
@@ -276,6 +288,11 @@ impl AppFaultOpen for AppFault {
             let o: ::std::rc::Rc<dyn AppFaultOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -360,7 +377,9 @@ impl DiskFault {
                 AppFaultOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<DiskFault>();
+        ::kompoz::runtime::kt::kt_object_class::<DiskFault>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<DiskFault>().is_some_and(|__kz_a| AppFaultOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this =
             DiskFault { __kz_this: ::std::rc::Rc::new(__KzDiskFault { __kz_super: AppFaultBase::__kz_empty() }) };
         __kz_this.__kz_init();
@@ -447,6 +466,11 @@ impl AppFaultOpen for DiskFault {
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn AppFaultOpen>>() {
             let o: ::std::rc::Rc<dyn AppFaultOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None
@@ -817,7 +841,9 @@ impl TroubleNotFound {
                 TroubleOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<TroubleNotFound>();
+        ::kompoz::runtime::kt::kt_object_class::<TroubleNotFound>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<TroubleNotFound>().is_some_and(|__kz_a| TroubleOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = TroubleNotFound {
             __kz_this: ::std::rc::Rc::new(__KzTroubleNotFound { __kz_super: TroubleBase::__kz_empty() }),
         };
@@ -908,6 +934,11 @@ impl TroubleOpen for TroubleNotFound {
                 <Trouble as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -973,7 +1004,9 @@ impl TroubleSnapped {
                 TroubleOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<TroubleSnapped>();
+        ::kompoz::runtime::kt::kt_object_class::<TroubleSnapped>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<TroubleSnapped>().is_some_and(|__kz_a| TroubleOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = TroubleSnapped {
             __kz_this: ::std::rc::Rc::new(__KzTroubleSnapped {
                 __kz_super: TroubleBase::__kz_empty(),
@@ -1070,6 +1103,11 @@ impl TroubleOpen for TroubleSnapped {
             return ::core::option::Option::Some(::std::boxed::Box::new(
                 <Trouble as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None
     }
@@ -1303,7 +1341,7 @@ impl Coin {
             ::core::option::Option::Some("Coin"),
             ::core::option::Option::Some("Coin"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Coin>();
+        ::kompoz::runtime::kt::kt_object_class::<Coin>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Coin(r)), { Coin { amount } })
     }
     pub fn amount(&self) -> i32 {
@@ -1407,7 +1445,7 @@ impl Speckle {
             ::core::option::Option::Some("Speckle"),
             ::core::option::Option::Some("Speckle"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Speckle>();
+        ::kompoz::runtime::kt::kt_object_class::<Speckle>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Speckle(rr)), { Speckle { x, y } })
     }
     pub fn x(&self) -> i32 {
@@ -1537,7 +1575,7 @@ impl KtVec {
             ::core::option::Option::Some("Vec"),
             ::core::option::Option::Some("Vec"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<KtVec>();
+        ::kompoz::runtime::kt::kt_object_class::<KtVec>(::core::option::Option::None);
         let __kz_this = KtVec { __kz_this: ::std::rc::Rc::new(__KzKtVec { x: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(x);
         __kz_this
@@ -1686,6 +1724,16 @@ impl ::core::cmp::PartialEq for dyn CreatureOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn CreatureOpen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn CreatureOpen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(CreatureOpen::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn CreatureOpen {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         CreatureOpen::__kz_write(self, __kz_out)
@@ -1756,7 +1804,9 @@ impl Creature {
                 CreatureOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Creature>();
+        ::kompoz::runtime::kt::kt_object_class::<Creature>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Creature>().is_some_and(|__kz_a| CreatureOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this =
             Creature { __kz_this: ::std::rc::Rc::new(__KzCreature { __kz_super: CreatureBase::__kz_empty() }) };
         __kz_this.__kz_init(name);
@@ -1843,6 +1893,11 @@ impl CreatureOpen for Creature {
             let o: ::std::rc::Rc<dyn CreatureOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -1902,7 +1957,9 @@ impl Hound {
                 CreatureOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Hound>();
+        ::kompoz::runtime::kt::kt_object_class::<Hound>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Hound>().is_some_and(|__kz_a| CreatureOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = Hound { __kz_this: ::std::rc::Rc::new(__KzHound { __kz_super: CreatureBase::__kz_empty() }) };
         __kz_this.__kz_init(name);
         __kz_this
@@ -1986,6 +2043,11 @@ impl CreatureOpen for Hound {
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn CreatureOpen>>() {
             let o: ::std::rc::Rc<dyn CreatureOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None
@@ -2494,6 +2556,11 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
                 <Lookup<T> as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -2668,6 +2735,11 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
                 <Lookup<T> as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -2723,7 +2795,11 @@ impl LookupMissing {
                 LookupOpen::<::kompoz::runtime::kt::KtNothing>::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<LookupMissing>();
+        ::kompoz::runtime::kt::kt_object_class::<LookupMissing>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a
+                .downcast_ref::<LookupMissing>()
+                .is_some_and(|__kz_a| LookupOpen::<::kompoz::runtime::kt::KtNothing>::__kz_eq(__kz_a, __kz_b))
+        }));
         ::kompoz::runtime::named_args!({
             LookupOpen::<::kompoz::runtime::kt::KtNothing>::__kz_lookup_init(self);
         })
@@ -2780,7 +2856,11 @@ impl<__KzN0: ::core::clone::Clone + 'static> LookupOpen<__KzN0> for LookupMissin
         ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self)
     }
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
-        let _ = to;
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -3435,6 +3515,11 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
                 <Keeping<T> as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -3593,6 +3678,11 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
             return ::core::option::Option::Some(::std::boxed::Box::new(
                 <Keeping<T> as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None
     }
@@ -3917,7 +4007,9 @@ impl PolygonRegular {
                 PolygonOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<PolygonRegular>();
+        ::kompoz::runtime::kt::kt_object_class::<PolygonRegular>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<PolygonRegular>().is_some_and(|__kz_a| PolygonOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         ::kompoz::runtime::named_args!(types(PolygonRegular(r)), {
             let __kz_v = PolygonRegular {
                 n: ::core::clone::Clone::clone(&n),
@@ -4020,6 +4112,11 @@ impl PolygonOpen for PolygonRegular {
                 <Polygon as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -4054,7 +4151,9 @@ impl PolygonNamed {
                 PolygonOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<PolygonNamed>();
+        ::kompoz::runtime::kt::kt_object_class::<PolygonNamed>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<PolygonNamed>().is_some_and(|__kz_a| PolygonOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         ::kompoz::runtime::named_args!(types(PolygonNamed(r)), {
             let __kz_v = PolygonNamed {
                 label: ::core::clone::Clone::clone(&label),
@@ -4153,6 +4252,11 @@ impl PolygonOpen for PolygonNamed {
                 <Polygon as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -4191,7 +4295,9 @@ impl PolygonPlain {
                 PolygonOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<PolygonPlain>();
+        ::kompoz::runtime::kt::kt_object_class::<PolygonPlain>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<PolygonPlain>().is_some_and(|__kz_a| PolygonOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = PolygonPlain {
             __kz_this: ::std::rc::Rc::new(__KzPolygonPlain {
                 __kz_super: PolygonBase::__kz_empty(),
@@ -4293,6 +4399,11 @@ impl PolygonOpen for PolygonPlain {
             return ::core::option::Option::Some(::std::boxed::Box::new(
                 <Polygon as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None
     }
@@ -4589,7 +4700,11 @@ impl QuietOff {
                 QuietOpen::<::kompoz::runtime::kt::KtNothing>::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<QuietOff>();
+        ::kompoz::runtime::kt::kt_object_class::<QuietOff>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a
+                .downcast_ref::<QuietOff>()
+                .is_some_and(|__kz_a| QuietOpen::<::kompoz::runtime::kt::KtNothing>::__kz_eq(__kz_a, __kz_b))
+        }));
         ::kompoz::runtime::named_args!({
             QuietOpen::<::kompoz::runtime::kt::KtNothing>::__kz_quiet_init(self);
         })
@@ -4646,7 +4761,11 @@ impl<__KzN0: ::core::clone::Clone + 'static> QuietOpen<__KzN0> for QuietOff {
         ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self)
     }
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
-        let _ = to;
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -4681,7 +4800,11 @@ impl QuietNote {
                 QuietOpen::<::kompoz::runtime::kt::KtNothing>::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<QuietNote>();
+        ::kompoz::runtime::kt::kt_object_class::<QuietNote>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a
+                .downcast_ref::<QuietNote>()
+                .is_some_and(|__kz_a| QuietOpen::<::kompoz::runtime::kt::KtNothing>::__kz_eq(__kz_a, __kz_b))
+        }));
         ::kompoz::runtime::named_args!(types(QuietNote(r)), {
             let __kz_v = QuietNote {
                 text: ::core::clone::Clone::clone(&text),
@@ -4775,7 +4898,11 @@ impl<__KzN0: ::core::clone::Clone + 'static> QuietOpen<__KzN0> for QuietNote {
         ::kompoz::runtime::kt::KtHashCode::kt_hash_code(self)
     }
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
-        let _ = to;
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -4882,6 +5009,16 @@ pub trait TockerOpen: ::kompoz::runtime::kt::KtObject {
 impl ::core::cmp::PartialEq for dyn TockerOpen {
     fn eq(&self, other: &Self) -> bool {
         TockerOpen::__kz_eq(self, TockerOpen::__kz_object(other))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::cmp::Eq for dyn TockerOpen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn TockerOpen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(TockerOpen::__kz_hash_code(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -5010,6 +5147,16 @@ pub trait Drip: ::kompoz::runtime::kt::KtObject {
 impl ::core::cmp::PartialEq for dyn Drip {
     fn eq(&self, other: &Self) -> bool {
         Drip::__kz_eq(self, Drip::__kz_object(other))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Drip {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Drip {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Drip::__kz_hash_code(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -5164,7 +5311,7 @@ impl Spot2 {
             ::core::option::Option::Some("Spot2"),
             ::core::option::Option::Some("Spot2"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Spot2>();
+        ::kompoz::runtime::kt::kt_object_class::<Spot2>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Spot2(rr)), { Spot2 { x, y } })
     }
     pub fn x(&self) -> i32 {
@@ -5410,7 +5557,7 @@ impl BackLog {
             ::core::option::Option::Some("BackLog"),
             ::core::option::Option::Some("BackLog"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<BackLog>();
+        ::kompoz::runtime::kt::kt_object_class::<BackLog>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({
             Self::__kz_state().log.set(::std::string::String::from(""));
         })
@@ -5626,6 +5773,16 @@ impl ::core::cmp::PartialEq for dyn WrapperOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn WrapperOpen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn WrapperOpen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(WrapperOpen::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn WrapperOpen {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         WrapperOpen::__kz_write(self, __kz_out)
@@ -5695,7 +5852,9 @@ impl Wrapper {
                 WrapperOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Wrapper>();
+        ::kompoz::runtime::kt::kt_object_class::<Wrapper>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Wrapper>().is_some_and(|__kz_a| WrapperOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this =
             Wrapper { __kz_this: ::std::rc::Rc::new(__KzWrapper { __kz_super: WrapperBase::__kz_empty() }) };
         __kz_this.__kz_init();
@@ -5782,6 +5941,11 @@ impl WrapperOpen for Wrapper {
             let o: ::std::rc::Rc<dyn WrapperOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -5840,7 +6004,9 @@ impl TwinWrapper {
                 WrapperOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<TwinWrapper>();
+        ::kompoz::runtime::kt::kt_object_class::<TwinWrapper>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<TwinWrapper>().is_some_and(|__kz_a| WrapperOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this =
             TwinWrapper { __kz_this: ::std::rc::Rc::new(__KzTwinWrapper { __kz_super: WrapperBase::__kz_empty() }) };
         __kz_this.__kz_init();
@@ -5934,6 +6100,11 @@ impl WrapperOpen for TwinWrapper {
             let o: ::std::rc::Rc<dyn WrapperOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -6003,7 +6174,9 @@ impl WrapperObject {
                 WrapperOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<WrapperObject>();
+        ::kompoz::runtime::kt::kt_object_class::<WrapperObject>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<WrapperObject>().is_some_and(|__kz_a| WrapperOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = WrapperObject {
             __kz_this: ::std::rc::Rc::new(__KzWrapperObject { __kz_super: WrapperBase::__kz_empty() }),
         };
@@ -6096,6 +6269,11 @@ impl WrapperOpen for WrapperObject {
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn WrapperOpen>>() {
             let o: ::std::rc::Rc<dyn WrapperOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None
@@ -6212,6 +6390,16 @@ impl ::core::cmp::PartialEq for dyn DoublerOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn DoublerOpen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn DoublerOpen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(DoublerOpen::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn DoublerOpen {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         DoublerOpen::__kz_write(self, __kz_out)
@@ -6292,7 +6480,9 @@ impl DoublerObject {
                 DoublerOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<DoublerObject>();
+        ::kompoz::runtime::kt::kt_object_class::<DoublerObject>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<DoublerObject>().is_some_and(|__kz_a| DoublerOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = DoublerObject {
             __kz_this: ::std::rc::Rc::new(__KzDoublerObject { __kz_super: DoublerBase::__kz_empty() }),
         };
@@ -6387,6 +6577,11 @@ impl DoublerOpen for DoublerObject {
             let o: ::std::rc::Rc<dyn DoublerOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -6457,7 +6652,7 @@ impl Brick {
             ::core::option::Option::Some("Brick"),
             ::core::option::Option::Some("Brick"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Brick>();
+        ::kompoz::runtime::kt::kt_object_class::<Brick>(::core::option::Option::None);
         let __kz_this =
             Brick { __kz_this: ::std::rc::Rc::new(__KzBrick { side: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(side);

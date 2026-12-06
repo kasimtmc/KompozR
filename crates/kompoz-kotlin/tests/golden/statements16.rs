@@ -26,7 +26,7 @@ impl Cell {
             ::core::option::Option::Some("Cell"),
             ::core::option::Option::Some("Cell"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Cell>();
+        ::kompoz::runtime::kt::kt_object_class::<Cell>(::core::option::Option::None);
         let __kz_this = Cell { __kz_this: ::std::rc::Rc::new(__KzCell { n: ::kompoz::runtime::kt::KtVar::new() }) };
         __kz_this.__kz_init(n);
         __kz_this
@@ -122,7 +122,7 @@ impl Point {
             ::core::option::Option::Some("Point"),
             ::core::option::Option::Some("Point"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Point>();
+        ::kompoz::runtime::kt::kt_object_class::<Point>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Point(rr)), {
             Point { x: ::kompoz::runtime::kt::KtShared::new(x), y: ::kompoz::runtime::kt::KtShared::new(y) }
         })
@@ -327,7 +327,7 @@ impl InLoopTwice {
             ::core::option::Option::Some("Twice"),
             ::core::option::Option::None,
         );
-        ::kompoz::runtime::kt::kt_object_class::<InLoopTwice>();
+        ::kompoz::runtime::kt::kt_object_class::<InLoopTwice>(::core::option::Option::None);
         let __kz_this =
             InLoopTwice { __kz_this: ::std::rc::Rc::new(__KzInLoopTwice { v: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(v);
@@ -423,7 +423,7 @@ impl Maker {
             ::core::option::Option::Some("Maker"),
             ::core::option::Option::Some("Maker"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Maker>();
+        ::kompoz::runtime::kt::kt_object_class::<Maker>(::core::option::Option::None);
         let __kz_this = Maker { __kz_this: ::std::rc::Rc::new(__KzMaker {}) };
         __kz_this.__kz_init();
         __kz_this
@@ -524,7 +524,7 @@ impl MakeLocal {
             ::core::option::Option::Some("Local"),
             ::core::option::Option::None,
         );
-        ::kompoz::runtime::kt::kt_object_class::<MakeLocal>();
+        ::kompoz::runtime::kt::kt_object_class::<MakeLocal>(::core::option::Option::None);
         let __kz_this =
             MakeLocal { __kz_this: ::std::rc::Rc::new(__KzMakeLocal { a: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(a);

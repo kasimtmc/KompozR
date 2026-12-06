@@ -665,6 +665,16 @@ impl ::core::cmp::PartialEq for dyn BaseOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn BaseOpen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn BaseOpen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(BaseOpen::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn BaseOpen {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         BaseOpen::__kz_write(self, __kz_out)
@@ -734,7 +744,9 @@ impl Base {
                 BaseOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Base>();
+        ::kompoz::runtime::kt::kt_object_class::<Base>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Base>().is_some_and(|__kz_a| BaseOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = Base { __kz_this: ::std::rc::Rc::new(__KzBase { __kz_super: BaseBase::__kz_empty() }) };
         __kz_this.__kz_init();
         __kz_this
@@ -818,6 +830,11 @@ impl BaseOpen for Base {
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn BaseOpen>>() {
             let o: ::std::rc::Rc<dyn BaseOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None

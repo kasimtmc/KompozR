@@ -34,8 +34,59 @@ pub struct ModuleTable {
     /// (stage 17 K8) Each file's private functions (by the file's canonical path): what the Kotlin of
     /// that file sees ([`crate::Options::call_file`]).
     pub private: Vec<(PathBuf, RustItem)>,
+    /// (stage 17 K10) The crate's `kompoz!` and `kompoz_file!` calls, in file order: which Rust module each is in
+    /// (an inline `mod`'s too), so that the Kotlin it translates sees the private functions of that module only, as
+    /// Rust's own code there does ([`ModuleTable::call_module`]).
+    pub calls: Vec<MacroCall>,
     /// The files read (a dependency of whatever uses the table): `.kt` files and the crate's `.rs` files.
     pub files: Vec<PathBuf>,
+}
+
+/// (stage 17 K10) A `kompoz!` or `kompoz_file!` call of the crate.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MacroCall {
+    /// The `.rs` file it is in (canonical).
+    pub file: PathBuf,
+    /// The line of its name (`kompoz_file`) in that file.
+    pub line: u32,
+    /// The Rust module it is in, `::`-separated from the crate's root (empty at the root).
+    pub module: String,
+    /// The `.kt` file a `kompoz_file!` reads (canonical).
+    pub kt: Option<PathBuf>,
+}
+
+impl ModuleTable {
+    /// (stage 17 K10) The call of `file` (canonical) at `line` (the last one starting there or before; none known:
+    /// none).
+    pub fn call_at(&self, file: &std::path::Path, line: u32) -> Option<&MacroCall> {
+        self.calls.iter().filter(|c| c.file == file && c.line <= line).max_by_key(|c| c.line)
+    }
+
+    /// (stage 17 K10) The Rust module the macro call of `file` at `line` is in (see [`ModuleTable::call_at`]).
+    pub fn call_module(&self, file: &std::path::Path, line: u32) -> Option<&str> {
+        self.call_at(file, line).map(|c| c.module.as_str())
+    }
+
+    /// (stage 17 K8, K10) The private functions the Kotlin translated by the call of `file` at `line` sees: those of
+    /// the Rust module the call is in, as Rust's own code there sees them by name (a sibling inline module's are
+    /// another module's, reached only through a path Kotlin doesn't write; no line or no call known there: the
+    /// file's).
+    pub fn private_seen<'a>(
+        &'a self,
+        file: Option<&'a std::path::Path>,
+        line: Option<u32>,
+    ) -> impl Iterator<Item = &'a RustItem> + 'a {
+        let module = file.zip(line).and_then(|(f, line)| self.call_module(f, line));
+        self.private
+            .iter()
+            .filter(move |(f, r)| Some(f.as_path()) == file && module.is_none_or(|m| r.module == m))
+            .map(|(_, r)| r)
+    }
+
+    /// (stage 17 K10) The first `kompoz_file!` call reading `kt` (canonical): where its Kotlin is translated.
+    pub fn kt_call(&self, kt: &std::path::Path) -> Option<&MacroCall> {
+        self.calls.iter().find(|c| c.kt.as_deref() == Some(kt))
+    }
 }
 
 /// One Kotlin source of the crate.

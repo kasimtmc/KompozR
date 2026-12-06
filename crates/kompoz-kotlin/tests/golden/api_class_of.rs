@@ -21,7 +21,7 @@ impl Tri {
             ::core::option::Option::Some("Tri"),
             ::core::option::Option::Some("Tri"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Tri>();
+        ::kompoz::runtime::kt::kt_object_class::<Tri>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Tri(d)), { Tri { inset } })
     }
     pub fn inset(&self) -> f32 {
@@ -157,7 +157,7 @@ impl Home {
             ::core::option::Option::Some("Home"),
             ::core::option::Option::Some("Home"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Home>();
+        ::kompoz::runtime::kt::kt_object_class::<Home>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({})
     }
 }

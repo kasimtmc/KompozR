@@ -579,9 +579,15 @@ impl Gen<'_, '_> {
             matches!(a.kind, super::hierarchy::SuperKind::Interface(_) | super::hierarchy::SuperKind::Class(_))
                 && self.ancestor_decl(a).is_some_and(|x| self.is_root(&x))
         });
+        let mut eq = quote_spanned!(span=> ::core::option::Option::None);
         let casts = match root {
             Some(r) if d.info.shape != Shape::Enum => {
                 let tr = self.ancestor_trait(&r, true, span);
+                // ((stage 17 K10) its `equals` of an object of any class held as `Any`: the root's `__kz_eq`, which
+                // asks the class's own or inherited `equals`)
+                eq = quote_spanned!(span=> ::core::option::Option::Some(|__kz_a, __kz_b| {
+                    __kz_a.downcast_ref::<#ty>().is_some_and(|__kz_a| #tr::__kz_eq(__kz_a, __kz_b))
+                }));
                 quote_spanned!(span=> #kt::kt_object_casts::<#ty>(|__kz_o, __kz_to| {
                     ::core::option::Option::and_then(__kz_o.downcast_ref::<#ty>(), |__kz_o| #tr::__kz_cast(__kz_o, __kz_to))
                 });)
@@ -591,7 +597,7 @@ impl Gen<'_, '_> {
         let any_class = if generic || d.info.shape == Shape::Enum {
             quote!()
         } else {
-            quote_spanned!(span=> #kt::kt_object_class::<#ty>();)
+            quote_spanned!(span=> #kt::kt_object_class::<#ty>(#eq);)
         };
         quote_spanned!(span=> #kt::kt_class_named::<#ty>(#s, #q); #casts #any_class)
     }

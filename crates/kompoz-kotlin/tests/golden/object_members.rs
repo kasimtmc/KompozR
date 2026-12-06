@@ -43,6 +43,16 @@ impl ::core::cmp::PartialEq for dyn Counter {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Counter {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Counter {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Counter::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn Counter {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Counter::__kz_write(self, __kz_out)
@@ -255,6 +265,16 @@ impl ::core::cmp::PartialEq for dyn PlateOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn PlateOpen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn PlateOpen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(PlateOpen::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn PlateOpen {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         PlateOpen::__kz_write(self, __kz_out)
@@ -379,6 +399,16 @@ impl ::core::cmp::PartialEq for dyn Greeter {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Greeter {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Greeter {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Greeter::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn Greeter {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Greeter::__kz_write(self, __kz_out)
@@ -489,6 +519,16 @@ pub trait Loader: ::kompoz::runtime::kt::KtObject {
 impl ::core::cmp::PartialEq for dyn Loader {
     fn eq(&self, other: &Self) -> bool {
         Loader::__kz_eq(self, Loader::__kz_object(other))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Loader {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Loader {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Loader::__kz_hash_code(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -702,7 +742,7 @@ impl Closed {
             ::core::option::Option::Some("Closed"),
             ::core::option::Option::Some("Closed"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Closed>();
+        ::kompoz::runtime::kt::kt_object_class::<Closed>(::core::option::Option::None);
         let __kz_this = Closed { __kz_this: ::std::rc::Rc::new(__KzClosed { n: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(n);
         __kz_this
@@ -833,6 +873,16 @@ impl ::core::cmp::PartialEq for dyn Wrapper {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Wrapper {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Wrapper {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Wrapper::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn Wrapper {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Wrapper::__kz_write(self, __kz_out)
@@ -916,7 +966,9 @@ impl RepeaterObject {
                 Wrapper::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<RepeaterObject>();
+        ::kompoz::runtime::kt::kt_object_class::<RepeaterObject>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<RepeaterObject>().is_some_and(|__kz_a| Wrapper::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = RepeaterObject {
             __kz_this: ::std::rc::Rc::new(__KzRepeaterObject {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvRepeaterObject>(),
@@ -1013,6 +1065,11 @@ impl Wrapper for RepeaterObject {
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn Wrapper>>() {
             let o: ::std::rc::Rc<dyn Wrapper> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None

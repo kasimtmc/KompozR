@@ -99,9 +99,10 @@ impl<'a, 'b> PartialEq<dyn KtObject + 'b> for dyn KtObject + 'a {
             )*};
         }
         same!(String, &'static str, i32, i64, f32, f64, bool, char, u8, u16, u32, u64, i8, i16, usize);
-        if a.type_id() == b.type_id()
-            && let Some(c) = kt_any_class(a.type_id())
-        {
+        // (a registered class's `equals` of the other, whatever its class: (stage 17 K10) a user's class's asks it as
+        // Kotlin does — `Dog("x") == Animal("x")` held as `Any`, the dog's `equals` of the animal —; the others' are of
+        // their own class's values only)
+        if let Some(c) = kt_any_class(a.type_id()) {
             return (c.eq)(a, b);
         }
         false
@@ -819,12 +820,24 @@ fn kt_registered_cast(value: &dyn Any, to: std::any::TypeId) -> Option<Box<dyn A
     cast(value, to)
 }
 
+/// The object `value` (`&dyn Any` of a user's class) as Kotlin's `Any`, its shared object (a clone of it: Kotlin's
+/// reference to it), when its class said how ([`kt_object_casts`]: (stage 17 K10) `Rc<dyn KtObject>` is one of its
+/// types): what an `equals(other: Any?)` is given of an object seen as `&dyn Any` (`Dog("x") == Animal("x")`
+/// through their base's `==`).
+#[doc(hidden)]
+pub fn kt_object_rc(value: &dyn Any) -> Option<Rc<dyn KtObject>> {
+    let made = kt_registered_cast(value, std::any::TypeId::of::<Rc<dyn KtObject>>())?;
+    made.downcast::<Rc<dyn KtObject>>().ok().map(|b| *b)
+}
+
 /// (stage 17 K9) Says what Kotlin's `==`, `toString()` and `hashCode()` of the user's class `T`'s objects are when
 /// they are held as `Any` (`val a: Any = Dog("x")`, `"$a"`): its own — its `equals`, `toString()`, `hashCode()`,
-/// overridden or inherited ([`kt_register_any_class`]; a class's first registration holds).
+/// overridden or inherited ([`kt_register_any_class`]; a class's first registration holds). (stage 17 K10) `eq`: its
+/// `equals` of another object of any class (`a` its own), where it has one of a base class's trait (Kotlin's `==` of
+/// a dog and an animal held as `Any`: the dog's `equals`); none: equal to its own class's equal values only.
 #[doc(hidden)]
-pub fn kt_object_class<T: Any + PartialEq + KtToString + KtHashCode>() {
-    fn eq<T: Any + PartialEq>(a: &dyn Any, b: &dyn Any) -> bool {
+pub fn kt_object_class<T: Any + PartialEq + KtToString + KtHashCode>(eq: Option<fn(&dyn Any, &dyn Any) -> bool>) {
+    fn same<T: Any + PartialEq>(a: &dyn Any, b: &dyn Any) -> bool {
         matches!((a.downcast_ref::<T>(), b.downcast_ref::<T>()), (Some(x), Some(y)) if x == y)
     }
     fn write<T: Any + KtToString>(a: &dyn Any, out: &mut String) {
@@ -835,7 +848,8 @@ pub fn kt_object_class<T: Any + PartialEq + KtToString + KtHashCode>() {
     fn hash<T: Any + KtHashCode>(a: &dyn Any) -> i32 {
         a.downcast_ref::<T>().map_or(0, KtHashCode::kt_hash_code)
     }
-    kt_register_any_class(std::any::TypeId::of::<T>(), KtAnyClass { eq: eq::<T>, write: write::<T>, hash: hash::<T> });
+    let eq = eq.unwrap_or(same::<T>);
+    kt_register_any_class(std::any::TypeId::of::<T>(), KtAnyClass { eq, write: write::<T>, hash: hash::<T> });
 }
 
 // ---- Kotlin's `equals`/`toString()` of the values of a class held as `Any` (stage 16 K4) ----

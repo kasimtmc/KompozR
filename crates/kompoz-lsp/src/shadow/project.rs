@@ -446,7 +446,7 @@ pub fn shadow_source(
         parts.push((start..invocation_end(src, close), Kotlin::File(name.clone())));
     }
     parts.sort_by_key(|(r, _)| r.start);
-    // ((stage 17 K8) the file's private functions seen by its Kotlin, as the macros see them)
+    // ((stage 17 K8) the file's private functions seen by its Kotlin, as the macros see them: (K10) by each call's line)
     let call_file = rs.path.canonicalize().ok();
     let base = Options { paths: pkg.paths.clone(), module: table, call_file, ..Default::default() };
     let mut text = String::with_capacity(src.len() * 2);
@@ -458,9 +458,11 @@ pub fn shadow_source(
             continue;
         }
         text.push_str(&src[at..range.start]);
+        // ((stage 17 K10) the call's line: the private functions of the Rust module it is in)
+        let call_line = Some(module::pos_in(src, range.start).line);
         let (printed, failed, origin, kotlin_start) = match kotlin {
             Kotlin::Block(b) => {
-                let opts = Options { text: TextSource::Exact, keyed_calls: false, ..base.clone() };
+                let opts = Options { text: TextSource::Exact, keyed_calls: false, call_line, ..base.clone() };
                 let (p, f) = generate(&src[b.clone()], module::pos_in(src, b.start), &opts);
                 (p, f, 0, b.start)
             }
@@ -473,7 +475,7 @@ pub fn shadow_source(
                     continue;
                 };
                 let o = Arc::new(Origin::new(&path, original));
-                let opts = Options { text: TextSource::Exact, keyed_calls: true, ..base.clone() };
+                let opts = Options { text: TextSource::Exact, keyed_calls: true, call_line, ..base.clone() };
                 let (p, f) = generate(&o.norm.text, Pos::start(1, 1), &opts);
                 origins.push(o);
                 (p, f, origins.len() - 1, 0)

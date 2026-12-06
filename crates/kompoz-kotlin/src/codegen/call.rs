@@ -232,6 +232,16 @@ impl Gen<'_, '_> {
             })
             .collect();
         self.call_type_tys.push(tys);
+        // ((stage 17 K10) `mapOf<Animal, Int>(Dog("k") to 1)`: its keys and values made what the type arguments say —
+        // an open class's shared objects —, as a map literal's of a declared type are)
+        if type_args.len() == 2
+            && let Some(ts) = self.map_literal(e, &Ty::Unknown)
+        {
+            self.call_type_args.pop();
+            self.call_type_tys.pop();
+            let out = Out::plain(ts, self.peek_ty(e));
+            return self.typed_call(out, callee, type_args, span);
+        }
         let out = match &callee.kind {
             ExprKind::Name(n) => {
                 let outer = self.callee_loc.replace(n.loc);
@@ -1234,6 +1244,11 @@ impl Gen<'_, '_> {
                     Ty::Named(_, a) if a.len() == 1 => Some((a[0].clone(), recv.ty.through_shared().clone())),
                     // ((stage 16 K5) a user's class of several: its arguments, which its members' types name)
                     Ty::Named(n, a) if !a.is_empty() && self.user_class_rust(n).is_some() => {
+                        Some((Ty::Unknown, recv.ty.through_shared().clone()))
+                    }
+                    // ((stage 17 K10) a generic type of several of the kt shims', `MutableMap<K, V>`: its arguments by
+                    // its parameters' names, its key's and value's parameters given what it holds)
+                    Ty::Named(n, a) if crate::index::generics(n).is_some_and(|g| g.len() == a.len()) => {
                         Some((Ty::Unknown, recv.ty.through_shared().clone()))
                     }
                     _ => None,
@@ -2523,7 +2538,7 @@ impl Gen<'_, '_> {
         // List<List<ImageVector?>> = listOf(listOf(null, null), listOf(a, b))`)
         let collection = matches!(
             self.call_labels.last().map(String::as_str),
-            Some("listOf" | "mutableListOf" | "arrayListOf" | "setOf" | "mutableSetOf")
+            Some("listOf" | "mutableListOf" | "arrayListOf" | "setOf" | "mutableSetOf" | "hashSetOf" | "linkedSetOf")
         );
         let expected = self.expected_elem.take();
         // (Kotlin's values of an interface — a vararg's `NavKey`s, a list's `SceneStrategy`s —: each concrete one made the
@@ -2661,6 +2676,20 @@ impl Gen<'_, '_> {
             let rt = super::respan(self.rt().clone(), span);
             let kz_types = self.types_arg(span);
             return quote_spanned!(span=> #rt::kompozable_lambda!(#kz_types #v));
+        }
+        // ((stage 17 K10) a collection's element, key or value parameter (`T`, `K`, `Self::Item`, `Self::K`, …) where
+        // it holds an open class's or interface's shared objects, given a value of a class of it — `set.add(Dog("a"))`,
+        // `map[Animal("k")]` —: its shared object)
+        if let ArgValue::Expr(e) = &a.value
+            && let Some(to) = self.held_param_ty(&p.ty)
+            && matches!(to.non_null(), Ty::Named(ref n, _) if self.user_dyn_trait(n))
+        {
+            let from = self.peek_ty(e);
+            if self.coerces(&from, &to) {
+                let v = self.value(e);
+                let v = self.coerce(v, &from, &to, span);
+                return if p.ty.trim_start().starts_with('&') { quote_spanned!(span=> &#v) } else { v };
+            }
         }
         // ((stage 14 M3NODE) a parameter of the receiver's type parameter, a shared trait object there —
         // `LocalIndication provides NoIndication`, `T` an `Rc<dyn Indication>` —, given a value of a class of the
@@ -3310,6 +3339,7 @@ impl Gen<'_, '_> {
             keyed_calls: false,
             module: None,
             call_file: None,
+            call_line: None,
             analyze: false,
         };
         let mut inner_diags = crate::diag::Diagnostics::default();
@@ -3466,6 +3496,29 @@ fn int_literal(e: &Expr) -> Option<&Number> {
         ExprKind::Number(n) if n.kind == NumberKind::Int && n.radix == 10 => Some(n),
         ExprKind::Prefix { op: PrefixOp::Minus, operand } => int_literal(operand),
         _ => None,
+    }
+}
+
+impl Gen<'_, '_> {
+    /// (stage 17 K10) The type a parameter of a generic collection's method takes as its receiver holds it: its
+    /// element's (`T`, `Self::Item`), key's or value's (`K`/`Self::K`, `V`/`Self::V`), by the receiver's type
+    /// arguments (`elem_hint`); none for another parameter or a receiver not known.
+    fn held_param_ty(&self, text: &str) -> Option<Ty> {
+        let bare = text.trim();
+        let bare = bare.strip_prefix('&').unwrap_or(bare).trim();
+        let (elem, recv) = self.elem_hint.as_ref()?;
+        let (key, value) = match recv.read_only().unwrap_or_else(|| recv.clone()) {
+            Ty::Map(k, v) => (Some(*k), Some(*v)),
+            Ty::Named(_, a) if a.len() == 2 => (Some(a[0].clone()), Some(a[1].clone())),
+            _ => (None, None),
+        };
+        let t = match bare {
+            "Self::Item" | "T" if *elem != Ty::Unknown => elem.clone(),
+            "Self::K" | "K" => key?,
+            "Self::V" | "V" => value?,
+            _ => return None,
+        };
+        Some(self.dyn_norm(&t))
     }
 }
 

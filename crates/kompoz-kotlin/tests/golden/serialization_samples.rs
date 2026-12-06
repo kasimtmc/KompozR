@@ -32,7 +32,7 @@ impl SnapshotStateViewModelItem {
             ::core::option::Option::Some("Item"),
             ::core::option::Option::None,
         );
-        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelItem>();
+        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelItem>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(SnapshotStateViewModelItem(rr)), {
             SnapshotStateViewModelItem { id, value }
         })
@@ -132,7 +132,9 @@ impl SnapshotStateViewModelSnapshotStateViewModel {
             ::core::option::Option::Some("SnapshotStateViewModel"),
             ::core::option::Option::None,
         );
-        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelSnapshotStateViewModel>();
+        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelSnapshotStateViewModel>(
+            ::core::option::Option::None,
+        );
         let __kz_this = SnapshotStateViewModelSnapshotStateViewModel {
             __kz_this: ::std::rc::Rc::new(__KzSnapshotStateViewModelSnapshotStateViewModel {
                 __kz_super: ::kompoz::runtime::kt::KtVal::new(),
@@ -359,7 +361,7 @@ impl SnapshotStateViewModelWithDelegatesItem {
             ::core::option::Option::Some("Item"),
             ::core::option::Option::None,
         );
-        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelWithDelegatesItem>();
+        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelWithDelegatesItem>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(SnapshotStateViewModelWithDelegatesItem(rr)), {
             SnapshotStateViewModelWithDelegatesItem { id, value }
         })
@@ -465,7 +467,9 @@ impl SnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
             ::core::option::Option::Some("SnapshotStateViewModel"),
             ::core::option::Option::None,
         );
-        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelWithDelegatesSnapshotStateViewModel>();
+        ::kompoz::runtime::kt::kt_object_class::<SnapshotStateViewModelWithDelegatesSnapshotStateViewModel>(
+            ::core::option::Option::None,
+        );
         let __kz_this = SnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
             __kz_this: ::std::rc::Rc::new(__KzSnapshotStateViewModelWithDelegatesSnapshotStateViewModel {
                 __kz_super: ::kompoz::runtime::kt::KtVal::new(),
@@ -707,7 +711,9 @@ impl EncodeWithExplicitSerializerUUIDSerializer {
             ::core::option::Option::Some("UUIDSerializer"),
             ::core::option::Option::None,
         );
-        ::kompoz::runtime::kt::kt_object_class::<EncodeWithExplicitSerializerUUIDSerializer>();
+        ::kompoz::runtime::kt::kt_object_class::<EncodeWithExplicitSerializerUUIDSerializer>(
+            ::core::option::Option::None,
+        );
         let __kz_this = EncodeWithExplicitSerializerUUIDSerializer {
             __kz_this: ::std::rc::Rc::new(__KzEncodeWithExplicitSerializerUUIDSerializer {}),
         };
@@ -858,7 +864,9 @@ impl DecodeWithExplicitSerializerUUIDSerializer {
             ::core::option::Option::Some("UUIDSerializer"),
             ::core::option::Option::None,
         );
-        ::kompoz::runtime::kt::kt_object_class::<DecodeWithExplicitSerializerUUIDSerializer>();
+        ::kompoz::runtime::kt::kt_object_class::<DecodeWithExplicitSerializerUUIDSerializer>(
+            ::core::option::Option::None,
+        );
         let __kz_this = DecodeWithExplicitSerializerUUIDSerializer {
             __kz_this: ::std::rc::Rc::new(__KzDecodeWithExplicitSerializerUUIDSerializer {}),
         };

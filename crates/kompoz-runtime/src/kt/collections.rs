@@ -436,9 +436,12 @@ impl<T: PartialEq> KtSet<T> {
     pub fn new() -> KtSet<T> {
         KtSet { items: Vec::new() }
     }
-    /// Adds it unless it is there: whether it was added.
+    /// Adds it unless it is there: whether it was added. ((stage 17 K10) "there" as Kotlin's sets ask it: the new
+    /// element's `equals` of each — an `equals` of its own of another class's object isn't symmetric —)
+    // (not `contains`, which asks each element's `equals` of the new one)
+    #[allow(clippy::manual_contains)]
     pub fn add(&mut self, element: T) -> bool {
-        if <[_]>::contains(&self.items, &element) {
+        if self.items.iter().any(|e| element == *e) {
             return false;
         }
         self.items.push(element);
@@ -446,7 +449,7 @@ impl<T: PartialEq> KtSet<T> {
     }
     /// Whether it was there.
     pub fn remove(&mut self, element: T) -> bool {
-        match self.items.iter().position(|e| *e == element) {
+        match self.items.iter().position(|e| element == *e) {
             Some(i) => {
                 self.items.remove(i);
                 true
@@ -454,8 +457,10 @@ impl<T: PartialEq> KtSet<T> {
             None => false,
         }
     }
+    // (the element asked's `equals` of each, as Kotlin's sets ask it: not slices' `contains`, the other way round)
+    #[allow(clippy::manual_contains)]
     pub fn contains(&self, element: T) -> bool {
-        <[_]>::contains(&self.items, &element)
+        self.items.iter().any(|e| element == *e)
     }
 }
 
@@ -553,8 +558,9 @@ impl<K: PartialEq, V> KtMap<K, V> {
     pub fn new() -> KtMap<K, V> {
         KtMap { entries: Vec::new() }
     }
+    /// ((stage 17 K10) the key asked's `equals` of each, as Kotlin's maps ask it)
     fn position(&self, key: &K) -> Option<usize> {
-        self.entries.iter().position(|(k, _)| k == key)
+        self.entries.iter().position(|(k, _)| key == k)
     }
     /// Sets the key's value (keeping its place if it has one): the value it had.
     pub fn put(&mut self, key: K, value: V) -> Option<V> {
@@ -1412,6 +1418,14 @@ pub trait KtList: KtIterable {
     /// A new [`MutableSet`] of its elements.
     /// Kotlin: `toMutableSet(): MutableSet<T>`
     fn to_mutable_set(&self) -> MutableSet<Self::Item>
+    where
+        Self::Item: PartialEq,
+    {
+        MutableSet::of(self.kt_iter().collect())
+    }
+    /// A new [`MutableSet`] of its elements (Kotlin's `HashSet`: `hashSetOf`'s).
+    /// Kotlin: `toHashSet(): HashSet<T>`
+    fn to_hash_set(&self) -> MutableSet<Self::Item>
     where
         Self::Item: PartialEq,
     {

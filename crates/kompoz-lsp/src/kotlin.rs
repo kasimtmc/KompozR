@@ -778,7 +778,8 @@ fn settled(doc: &Doc, region: usize, spot: &Spot, k: usize, table: Option<Arc<Mo
     changed.push_str(&text[..from]);
     changed.push_str(filler);
     changed.push_str(&text[k..]);
-    let t = kompoz_kotlin::translate(&changed, doc.regions[region].base, &OneSpan::default(), &doc.options(table));
+    let t =
+        kompoz_kotlin::translate(&changed, doc.regions[region].base, &OneSpan::default(), &doc.options(table, region));
     t.analysis.unwrap_or_default()
 }
 
@@ -843,7 +844,7 @@ pub fn completion(doc: &Doc, offset: usize, table: Option<Arc<ModuleTable>>, sni
             if snippets {
                 snippet_items(&importer, &mut items);
             }
-            names(doc, &a, current, s.start, table.as_deref(), &importer, &mut items)
+            names(doc, region, &a, current, s.start, table.as_deref(), &importer, &mut items)
         }
     }
     Json::object([("isIncomplete", items.incomplete.into()), ("items", Json::Array(items.list))])
@@ -981,8 +982,10 @@ fn members(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn names(
     doc: &Doc,
+    region: usize,
     a: &Analysis,
     current: Option<&Analysis>,
     at: usize,
@@ -1032,9 +1035,11 @@ fn names(
             items.add(&m.decl.kotlin, decl_item_kind(m.decl.kind, false), &m.decl.detail, Some(file), "1");
         }
     }
-    // (the crate's Rust items, as the API index's)
+    // (the crate's Rust items, as the API index's; (stage 17 K10) and the private functions of the Rust module the
+    // Kotlin is translated in, as the generator sees them)
     if let Some(t) = table {
-        for r in &t.rust {
+        let (call_file, call_line) = doc.call_site(Some(t), region);
+        for r in t.rust.iter().chain(t.private_seen(call_file.as_deref(), call_line)) {
             if r.owner.is_empty() || r.owner == r.rust {
                 let kind = match r.kind {
                     Kind::Function => item_kind::FUNCTION,

@@ -514,3 +514,10 @@ harness = false
 [[test]]
 name = "kotlin_k9"
 harness = false
+
+# (stage 17 K10) A data class of an open class given its properties by `init` blocks; a nullable compared with a value
+# used after; the API's enums' Kotlin text; the calling Rust module's functions only; `==` through a base type (the
+# left one's `equals`); an open class's objects in sets and as maps' keys.
+[[test]]
+name = "kotlin_k10"
+harness = false

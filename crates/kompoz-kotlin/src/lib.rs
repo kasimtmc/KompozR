@@ -111,6 +111,10 @@ pub struct Options {
     /// (stage 17 K8) The Rust file the text is translated in (its canonical path, [`module::call_file`]): its
     /// private functions are seen as the crate's `pub` ones are (none: only those).
     pub call_file: Option<std::path::PathBuf>,
+    /// (stage 17 K10) The line of the macro call in [`Options::call_file`] (its `kompoz!`/`kompoz_file!`, or a line
+    /// of its text: the last call starting there or before is it): the Rust module it is in, whose private functions
+    /// are the ones seen ([`module::ModuleTable::call_module`]). None: the file's functions of its own module.
+    pub call_line: Option<u32>,
     /// Record what the generator knows of the text ([`analysis::Analysis`]: a language server's).
     pub analyze: bool,
 }
@@ -139,6 +143,7 @@ pub fn translate(text: &str, base: Pos, spans: &dyn SpanMap, opts: &Options) -> 
         keyed_calls: opts.keyed_calls,
         module: opts.module.as_deref(),
         call_file: opts.call_file.as_deref(),
+        call_line: opts.call_line,
         analyze: opts.analyze,
     };
     let (tokens, recorded) = codegen::generate(&file, &cx, &mut diags);

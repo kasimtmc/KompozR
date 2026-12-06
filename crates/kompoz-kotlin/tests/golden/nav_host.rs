@@ -35,7 +35,7 @@ impl Detail {
             ::core::option::Option::Some("Detail"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Detail"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Detail>();
+        ::kompoz::runtime::kt::kt_object_class::<Detail>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Detail(rd)), { Detail { id, tab } })
     }
     pub fn id(&self) -> i32 {
@@ -165,7 +165,7 @@ impl Start {
             ::core::option::Option::Some("Start"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Start"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Start>();
+        ::kompoz::runtime::kt::kt_object_class::<Start>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -388,7 +388,7 @@ impl Shell {
             ::core::option::Option::Some("Shell"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Shell"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Shell>();
+        ::kompoz::runtime::kt::kt_object_class::<Shell>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -481,7 +481,7 @@ impl AccountGraph {
             ::core::option::Option::Some("AccountGraph"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.AccountGraph"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<AccountGraph>();
+        ::kompoz::runtime::kt::kt_object_class::<AccountGraph>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -551,7 +551,7 @@ impl Member {
             ::core::option::Option::Some("Member"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Member"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Member>();
+        ::kompoz::runtime::kt::kt_object_class::<Member>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Member(r)), { Member { n } })
     }
     pub fn n(&self) -> i32 {
@@ -809,7 +809,7 @@ impl Profile {
             ::core::option::Option::Some("Profile"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Profile"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Profile>();
+        ::kompoz::runtime::kt::kt_object_class::<Profile>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::profile());
         })
@@ -911,7 +911,7 @@ impl Scrollable {
             ::core::option::Option::Some("Scrollable"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Scrollable"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Scrollable>();
+        ::kompoz::runtime::kt::kt_object_class::<Scrollable>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::scrollable());
         })
@@ -1013,7 +1013,7 @@ impl Dialog {
             ::core::option::Option::Some("Dialog"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Dialog"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Dialog>();
+        ::kompoz::runtime::kt::kt_object_class::<Dialog>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::dialog());
         })
@@ -1094,7 +1094,7 @@ impl Dashboard {
             ::core::option::Option::Some("Dashboard"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Dashboard"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Dashboard>();
+        ::kompoz::runtime::kt::kt_object_class::<Dashboard>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Dashboard(d)), { Dashboard { user_id } })
     }
     pub fn user_id(&self) -> ::core::option::Option<::std::string::String> {
@@ -1211,7 +1211,7 @@ impl DashboardCompanion {
             ::core::option::Option::Some("Companion"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Dashboard.Companion"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<DashboardCompanion>();
+        ::kompoz::runtime::kt::kt_object_class::<DashboardCompanion>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({
             Self::__kz_state().resource_id.init(Res::id::string::dashboard());
         })
@@ -1309,7 +1309,7 @@ impl Nested {
             ::core::option::Option::Some("Nested"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.Nested"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Nested>();
+        ::kompoz::runtime::kt::kt_object_class::<Nested>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -1385,7 +1385,7 @@ impl NestedWithArg {
             ::core::option::Option::Some("NestedWithArg"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.NestedWithArg"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<NestedWithArg>();
+        ::kompoz::runtime::kt::kt_object_class::<NestedWithArg>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(NestedWithArg(d)), { NestedWithArg { user_id } })
     }
     pub fn user_id(&self) -> ::core::option::Option<::std::string::String> {
@@ -1940,7 +1940,7 @@ impl WrappedUUIDNavType {
             ::core::option::Option::Some("WrappedUUIDNavType"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.WrappedUUIDNavType"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<WrappedUUIDNavType>();
+        ::kompoz::runtime::kt::kt_object_class::<WrappedUUIDNavType>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -2089,7 +2089,7 @@ impl User {
             ::core::option::Option::Some("User"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.User"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<User>();
+        ::kompoz::runtime::kt::kt_object_class::<User>(::core::option::Option::None);
         let __kz_this = User { __kz_this: ::std::rc::Rc::new(__KzUser { id: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(id);
         __kz_this
@@ -2212,7 +2212,7 @@ impl WrappedUUID {
             ::core::option::Option::Some("WrappedUUID"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.WrappedUUID"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<WrappedUUID>();
+        ::kompoz::runtime::kt::kt_object_class::<WrappedUUID>(::core::option::Option::None);
         let __kz_this = WrappedUUID {
             __kz_this: ::std::rc::Rc::new(__KzWrappedUUID { uuid: ::kompoz::runtime::kt::KtVal::new() }),
         };
@@ -2369,7 +2369,7 @@ impl UUIDSerializer {
             ::core::option::Option::Some("UUIDSerializer"),
             ::core::option::Option::Some("com.example.navigation.compose.samples.UUIDSerializer"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<UUIDSerializer>();
+        ::kompoz::runtime::kt::kt_object_class::<UUIDSerializer>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({
             Self::__kz_state().descriptor.init(PrimitiveSerialDescriptor("UUID", PrimitiveKind::STRING));
         })

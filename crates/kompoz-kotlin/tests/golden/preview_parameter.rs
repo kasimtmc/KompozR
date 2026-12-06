@@ -22,7 +22,7 @@ impl User {
             ::core::option::Option::Some("User"),
             ::core::option::Option::Some("User"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<User>();
+        ::kompoz::runtime::kt::kt_object_class::<User>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(User(r)), { User { name } })
     }
     pub fn name(&self) -> ::std::string::String {
@@ -114,7 +114,7 @@ impl UserProvider {
             ::core::option::Option::Some("UserProvider"),
             ::core::option::Option::Some("UserProvider"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<UserProvider>();
+        ::kompoz::runtime::kt::kt_object_class::<UserProvider>(::core::option::Option::None);
         let __kz_this = UserProvider {
             __kz_this: ::std::rc::Rc::new(__KzUserProvider { values: ::kompoz::runtime::kt::KtVal::new() }),
         };
@@ -254,7 +254,7 @@ impl Names {
             ::core::option::Option::Some("Names"),
             ::core::option::Option::Some("Names"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Names>();
+        ::kompoz::runtime::kt::kt_object_class::<Names>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({
             Self::__kz_state().values.init(::kompoz::runtime::kt::list_of([
                 ::std::string::String::from("a"),

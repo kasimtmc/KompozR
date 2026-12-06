@@ -1050,7 +1050,9 @@ impl Gen<'_, '_> {
             ExprKind::Index { receiver, indices } => {
                 let ty = self.peek_ty(receiver);
                 let r = self.expr(receiver).ts;
-                let idx: Vec<TokenStream> = indices.iter().map(|i| self.value(i)).collect();
+                // ((stage 17 K10) a map's key of a class where it holds its open class's shared objects: that object)
+                let key = self.map_key_ty(&ty);
+                let idx: Vec<TokenStream> = indices.iter().map(|i| self.held_value(i, key.clone())).collect();
                 let read_ty = ty.element();
                 let read = if op == AssignOp::Assign { quote!() } else { self.expr(target).ts };
                 let v = combined(self, read, &read_ty);

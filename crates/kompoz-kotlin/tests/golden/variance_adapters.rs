@@ -74,6 +74,16 @@ impl ::core::cmp::PartialEq for dyn AnimalOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn AnimalOpen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn AnimalOpen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(AnimalOpen::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn AnimalOpen {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         AnimalOpen::__kz_write(self, __kz_out)
@@ -144,7 +154,9 @@ impl Animal {
                 AnimalOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Animal>();
+        ::kompoz::runtime::kt::kt_object_class::<Animal>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Animal>().is_some_and(|__kz_a| AnimalOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = Animal { __kz_this: ::std::rc::Rc::new(__KzAnimal { __kz_super: AnimalBase::__kz_empty() }) };
         __kz_this.__kz_init(name);
         __kz_this
@@ -230,6 +242,11 @@ impl AnimalOpen for Animal {
             let o: ::std::rc::Rc<dyn AnimalOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -288,7 +305,9 @@ impl Dog {
                 AnimalOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Dog>();
+        ::kompoz::runtime::kt::kt_object_class::<Dog>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Dog>().is_some_and(|__kz_a| AnimalOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = Dog { __kz_this: ::std::rc::Rc::new(__KzDog { __kz_super: AnimalBase::__kz_empty() }) };
         __kz_this.__kz_init();
         __kz_this
@@ -383,6 +402,11 @@ impl AnimalOpen for Dog {
             let o: ::std::rc::Rc<dyn AnimalOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -445,6 +469,16 @@ pub trait Named: ::kompoz::runtime::kt::KtObject {
 impl ::core::cmp::PartialEq for dyn Named {
     fn eq(&self, other: &Self) -> bool {
         Named::__kz_eq(self, Named::__kz_object(other))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Named {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Named {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Named::__kz_hash_code(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -514,6 +548,16 @@ pub trait Source<T>: Named {
 impl<T: ::core::clone::Clone + 'static> ::core::cmp::PartialEq for dyn Source<T> {
     fn eq(&self, other: &Self) -> bool {
         Named::__kz_eq(self, Named::__kz_object(other))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::cmp::Eq for dyn Source<T> {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::hash::Hash for dyn Source<T> {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Named::__kz_hash_code(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -691,6 +735,16 @@ impl<T: ::core::clone::Clone + 'static> ::core::cmp::PartialEq for dyn Sink<T> {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::cmp::Eq for dyn Sink<T> {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::hash::Hash for dyn Sink<T> {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Sink::<T>::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl<T: ::core::clone::Clone + 'static> ::kompoz::runtime::kt::KtToString for dyn Sink<T> {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Sink::<T>::__kz_write(self, __kz_out)
@@ -807,7 +861,9 @@ impl DogSource {
                 Named::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<DogSource>();
+        ::kompoz::runtime::kt::kt_object_class::<DogSource>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<DogSource>().is_some_and(|__kz_a| Named::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = DogSource {
             __kz_this: ::std::rc::Rc::new(__KzDogSource {
                 label: ::kompoz::runtime::kt::KtVal::new(),
@@ -965,6 +1021,11 @@ impl Named for DogSource {
         }
         if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn Named>>() {
             let o: ::std::rc::Rc<dyn Named> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None

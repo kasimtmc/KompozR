@@ -127,6 +127,23 @@ impl Gen<'_, '_> {
         (eq, hash)
     }
 
+    /// (stage 17 K10) A call of a class's Kotlin `equals(other: Any?)` (its override's, else the one it inherits of a
+    /// base class; a data class's own Kotlin generates: none), `other` its argument (an `Option<Rc<dyn KtObject>>`);
+    /// none when it has neither (Kotlin's `Any.equals`, the identity).
+    pub(crate) fn equals_call(
+        &self,
+        d: &super::class::ClassDecl,
+        other: TokenStream,
+        span: proc_macro2::Span,
+    ) -> Option<TokenStream> {
+        let data = d.info.shape == super::class::Shape::Data;
+        if self.overrides_equality(super::hierarchy::members_of_ast(&d.ast)).0 {
+            Some(quote_spanned!(span=> self.equals_kt(#other)))
+        } else {
+            self.inherited_any_member(d, "equals", 1, data, span).map(|h| quote_spanned!(span=> #h(self, #other)))
+        }
+    }
+
     /// (stage 17 K9) A class's Kotlin `hashCode()` (its `kt::KtHashCode`, what `x.hashCode()` calls): its override's,
     /// else the one it inherits (`inherited_any_member`; `final_only`: a data class's), else `otherwise` (the
     /// identity's, a data class's of its properties).

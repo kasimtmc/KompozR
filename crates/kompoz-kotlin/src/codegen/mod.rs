@@ -170,6 +170,17 @@
 //! functions of the Rust file the Kotlin is in are known as the crate's `pub` ones (`Options::call_file`), their
 //! `&str` parameters lent Strings.
 //!
+//! (Stage 17 K10) Kotlin's `private` is the file's, Rust's the module's: of the calling file's private functions the
+//! Kotlin sees those of the Rust module its call is in (`Options::call_line`, the module table's calls), not a
+//! sibling inline module's. `==` is the left object's `equals` whatever the right one's class: a class's `__kz_eq`
+//! gives its `equals` (its own or a base class's) the other object as `Any` (`kt::kt_object_rc`, its class's casts
+//! answering `Rc<dyn KtObject>`), two objects of classes of one base are compared as its shared objects
+//! (`Dog("x") == Animal("x")`), objects held as `Any` through their class's registration; an open class's or an
+//! interface's shared objects are `Eq` and `Hash` (their classes' `hashCode()`), and a value of a class given where a
+//! collection holds them (`set.add(Dog("a"))`, `map[Animal("k")]`, `x in set`, `mapOf<Animal, Int>(…)`) is made one.
+//! The API's enums' Kotlin text is their entries' names (`kotlin_names.rs` of each crate, from `cargo xtask
+//! kotlin-index`).
+//!
 //! Where the Rust differs from Kotlin, on purpose:
 //!
 //! - A data class is a Rust value (`#[derive(Clone, PartialEq)]`, its copies Rust's): `==` compares it as Kotlin's
@@ -257,6 +268,8 @@ pub struct Context<'a> {
     pub module: Option<&'a crate::module::ModuleTable>,
     /// See `Options::call_file`.
     pub call_file: Option<&'a std::path::Path>,
+    /// See `Options::call_line`.
+    pub call_line: Option<u32>,
     /// See `Options::analyze`.
     pub analyze: bool,
 }
@@ -321,7 +334,7 @@ pub fn generate(
         crate::names::check_imports(file, &declared, &packages, diags);
     }
     let mut g = Gen::new(cx, diags);
-    g.overlay = Some(crate::index::overlay::install(rust_overlay(cx.module, cx.call_file)));
+    g.overlay = Some(crate::index::overlay::install(rust_overlay(cx.module, cx.call_file, cx.call_line)));
     g.collect(file, &own, &module);
     g.protected_uses(file);
     let mut out = g.crate_import_uses();
@@ -1628,12 +1641,14 @@ impl<'a, 'd> Gen<'a, 'd> {
 fn rust_overlay(
     module: Option<&crate::module::ModuleTable>,
     call_file: Option<&std::path::Path>,
+    call_line: Option<u32>,
 ) -> crate::index::overlay::Overlay {
     use crate::index::overlay::{intern, intern_params};
     let mut o = crate::index::overlay::Overlay::default();
     let Some(m) = module else { return o };
-    // ((stage 17 K8) and the private functions of the file the text is in: its code sees them)
-    let private = m.private.iter().filter(|(f, _)| Some(f.as_path()) == call_file).map(|(_, r)| r);
+    // ((stage 17 K8) and the private functions of the file the text is in: its code sees them — (K10) of the Rust
+    // module the call is in)
+    let private = m.private_seen(call_file, call_line);
     for r in m.rust.iter().chain(private) {
         // (a Rust trait that is a base class of Kotlin's: stage 14 WPA)
         if let Some((open, required)) = &r.base {

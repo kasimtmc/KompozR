@@ -32,6 +32,18 @@ pub fn helper(n: i32) -> i32 {
     n + 1
 }
 
+/// Doubles: the file's own, its Kotlin's to call.
+fn secret(n: i32) -> i32 {
+    n * 2
+}
+
+mod other {
+    // (another module's: not the Kotlin's)
+    fn secret_twin(n: i32) -> i32 {
+        n
+    }
+}
+
 kompoz! {
     data class Sticker(val label: String, val count: Int = 0)
 
@@ -53,7 +65,7 @@ pub fn twice(n: i32) -> i32 {
 }
 "##;
 
-const KT: &str = "import plyg.kompozr.material3.Text\n\nval Shout = \"!\"\n\n@Kompozable\nfun Greeting(name: String) {\n    val shown = name + Shout\n    Text(shown)\n}\n";
+const KT: &str = "import plyg.kompozr.material3.Text\n\nval Shout = \"!\"\n\nfun doubled(n: Int) = secret(n)\n\n@Kompozable\nfun Greeting(name: String) {\n    val shown = name + Shout\n    Text(shown)\n}\n";
 
 /// The fixture crate, removed after.
 struct Fixture(PathBuf);
@@ -387,6 +399,18 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     );
     let h = hover(client, &kt, "val shown", 5);
     client.check(&format!("hover in the .kt file: a local ({h:?})"), h.contains("val shown: String"));
+    // ((stage 17 K10) the calling file's private function, as the macro's Kotlin sees it)
+    let h = hover(client, &kt, "secret(n)", 2);
+    client.check(
+        &format!("hover in the .kt file: the calling file's private fn ({h:?})"),
+        h.contains("secret") && h.contains("`Int`"),
+    );
+    let r = client.request("textDocument/completion", kt.params(kt.at("secret(n)", 3)));
+    let got = r["items"].array().iter().map(|i| i["label"].str().to_string()).collect::<Vec<_>>();
+    client.check(
+        &format!("completion in the .kt file: the calling file's private fn, not another module's ({got:?})"),
+        got.contains(&"secret".to_string()) && !got.contains(&"secretTwin".to_string()),
+    );
 
     // Completion: members after a dot, names in scope (locals, the crate's Kotlin, the API's).
     let labels = |r: &Json| r["items"].array().iter().map(|i| i["label"].str().to_string()).collect::<Vec<_>>();
@@ -535,7 +559,7 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     }
     let s = client.request("textDocument/documentSymbol", Json::object([("textDocument", kt.doc())]));
     let names: Vec<&str> = s.array().iter().map(|x| x["name"].str()).collect();
-    client.check(&format!("the .kt file's symbols ({names:?})"), names == ["Shout", "Greeting"]);
+    client.check(&format!("the .kt file's symbols ({names:?})"), names == ["Shout", "doubled", "Greeting"]);
 
     // Formatting: never of the Kotlin.
     let options = Json::object([("tabSize", 4.into()), ("insertSpaces", true.into())]);

@@ -417,6 +417,7 @@ impl<'a> Walker<'a> {
                             && matches!(kind(i + 2), Some(TokKind::Open(_))) =>
                     {
                         let c = close[i + 2];
+                        self.call(path, src, toks[i].start, &ctx.module, None);
                         if let Some(end) = toks.get(c).filter(|_| c < to) {
                             let start = toks[i + 2].end;
                             self.table.sources.push(ModuleSource {
@@ -435,11 +436,14 @@ impl<'a> Walker<'a> {
                             && matches!(kind(i + 2), Some(TokKind::Open(_))) =>
                     {
                         let c = close[i + 2];
+                        let mut kt = None;
                         if c == i + 4
                             && let Some(TokKind::Str(name)) = kind(i + 3)
                         {
                             self.kt_file(name);
+                            kt = self.manifest_dir.join(name).canonicalize().ok();
                         }
+                        self.call(path, src, toks[i].start, &ctx.module, kt);
                         i = c.saturating_add(1);
                         path_attr = None;
                         continue;
@@ -474,6 +478,13 @@ impl<'a> Walker<'a> {
     }
 
     /// A `kompoz_file!("…")`'s `.kt` file, relative to the manifest's directory.
+    /// (stage 17 K10) A macro call at `offset` of the file `path`, in `module`.
+    fn call(&mut self, path: &Path, src: &str, offset: usize, module: &str, kt: Option<PathBuf>) {
+        let file = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let line = pos_at(src, offset).line;
+        self.table.calls.push(crate::module::MacroCall { file, line, module: module.to_string(), kt });
+    }
+
     fn kt_file(&mut self, name: &str) {
         let path = self.manifest_dir.join(name);
         self.stamps.push((path.clone(), stamp(&path)));
@@ -1004,5 +1015,48 @@ mod tests {
         c.write("src/n/mod.rs", "pub const N: u8 = 1;");
         let added = cached(&c.0, Some("demo_app"), None);
         assert!(added.rust.iter().any(|i| i.rust == "N" && i.kind == Kind::Value && i.module == "n"));
+    }
+
+    /// (stage 17 K10) Kotlin's `private` is the file's, Rust's the module's: the Kotlin a call translates sees the
+    /// private functions of the Rust module the call is in, not a sibling inline module's (another module's, named
+    /// only through a path Kotlin doesn't write); a `.kt` file's call is found by the file.
+    #[test]
+    fn private_functions_of_the_calls_module() {
+        let lib = "fn at_root(text: &str) -> String { text.into() }\n\
+                   kompoz! { fun a() = 1 }\n\
+                   mod sibling {\n    fn in_sibling(text: &str) -> String { text.into() }\n}\n\
+                   mod screen {\n    fn in_screen(text: &str) -> String { text.into() }\n    kompoz_file!(\"ui.kt\");\n}\n";
+        let c = TempCrate::new(&[("Cargo.toml", MANIFEST), ("src/lib.rs", lib), ("ui.kt", "fun b() = 2\n")]);
+        let t = scan(&c.0, Some("demo_app"), None);
+        let file = c.0.join("src/lib.rs").canonicalize().unwrap();
+        let kt = c.0.join("ui.kt").canonicalize().unwrap();
+        let calls: Vec<(u32, &str, bool)> =
+            t.calls.iter().map(|c| (c.line, c.module.as_str(), c.kt.is_some())).collect();
+        assert_eq!(calls, [(2, "", false), (8, "screen", true)]);
+        assert_eq!(t.kt_call(&kt).map(|c| c.line), Some(8));
+        let seen = |line: Option<u32>| -> Vec<String> {
+            let mut v: Vec<String> = t.private_seen(Some(&file), line).map(|r| r.rust.clone()).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(seen(Some(2)), ["at_root"]);
+        assert_eq!(seen(Some(8)), ["in_screen"]);
+        assert_eq!(seen(None), ["at_root", "in_screen", "in_sibling"]);
+        // (translated there: a String lent to the module's own function taking `&str`; a sibling's is unknown, the
+        // String given as it is)
+        let opts = |line: u32| crate::Options {
+            module: Some(Arc::new(t.clone())),
+            call_file: Some(file.clone()),
+            call_line: Some(line),
+            ..Default::default()
+        };
+        let text = "fun c(s: String) = inScreen(s) + inSibling(s) + atRoot(s)\n";
+        let rust = |line: u32| crate::translate(text, Pos::start(1, 1), &crate::OneSpan::default(), &opts(line));
+        let in_screen = rust(8).tokens.to_string().replace(' ', "");
+        assert!(in_screen.contains("in_screen(&"), "{in_screen}");
+        assert!(!in_screen.contains("in_sibling(&") && !in_screen.contains("at_root(&"), "{in_screen}");
+        let at_root = rust(2).tokens.to_string().replace(' ', "");
+        assert!(at_root.contains("at_root(&"), "{at_root}");
+        assert!(!at_root.contains("in_screen(&") && !at_root.contains("in_sibling(&"), "{at_root}");
     }
 }

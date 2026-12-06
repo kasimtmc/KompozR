@@ -71,7 +71,7 @@ impl Basket {
             ::core::option::Option::Some("Basket"),
             ::core::option::Option::Some("Basket"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Basket>();
+        ::kompoz::runtime::kt::kt_object_class::<Basket>(::core::option::Option::None);
         let __kz_this = Basket {
             __kz_this: ::std::rc::Rc::new(__KzBasket {
                 items: ::kompoz::runtime::kt::KtVal::new(),
@@ -301,7 +301,7 @@ impl Frame {
             ::core::option::Option::Some("Frame"),
             ::core::option::Option::Some("Frame"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Frame>();
+        ::kompoz::runtime::kt::kt_object_class::<Frame>(::core::option::Option::None);
         let __kz_this = Frame {
             __kz_this: ::std::rc::Rc::new(__KzFrame {
                 width: ::kompoz::runtime::kt::KtVal::new(),

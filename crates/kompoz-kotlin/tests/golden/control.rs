@@ -53,7 +53,7 @@ impl Refused {
             ::core::option::Option::Some("Refused"),
             ::core::option::Option::Some("Refused"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Refused>();
+        ::kompoz::runtime::kt::kt_object_class::<Refused>(::core::option::Option::None);
         let __kz_this = Refused {
             __kz_this: ::std::rc::Rc::new(__KzRefused {
                 code: ::kompoz::runtime::kt::KtVal::new(),
@@ -253,7 +253,7 @@ impl Vec2 {
             ::core::option::Option::Some("Vec2"),
             ::core::option::Option::Some("Vec2"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Vec2>();
+        ::kompoz::runtime::kt::kt_object_class::<Vec2>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Vec2(rr)), { Vec2 { x, y } })
     }
     pub fn x(&self) -> i32 {
@@ -423,7 +423,7 @@ impl Counter {
             ::core::option::Option::Some("Counter"),
             ::core::option::Option::Some("Counter"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Counter>();
+        ::kompoz::runtime::kt::kt_object_class::<Counter>(::core::option::Option::None);
         let __kz_this = Counter {
             __kz_this: ::std::rc::Rc::new(__KzCounter {
                 count: ::kompoz::runtime::kt::KtVal::new(),
@@ -563,7 +563,7 @@ impl Profile {
             ::core::option::Option::Some("Profile"),
             ::core::option::Option::Some("Profile"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Profile>();
+        ::kompoz::runtime::kt::kt_object_class::<Profile>(::core::option::Option::None);
         let __kz_this = Profile {
             __kz_this: ::std::rc::Rc::new(__KzProfile {
                 handle: ::kompoz::runtime::kt::KtVal::new(),
@@ -838,7 +838,7 @@ impl Cents {
             ::core::option::Option::Some("Cents"),
             ::core::option::Option::Some("Cents"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Cents>();
+        ::kompoz::runtime::kt::kt_object_class::<Cents>(::core::option::Option::None);
         let __kz_this =
             Cents { __kz_this: ::std::rc::Rc::new(__KzCents { cents: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(cents);

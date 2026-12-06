@@ -831,9 +831,18 @@ impl Server {
             }
             "textDocument/definition" | "textDocument/declaration" if ours => {
                 let table = self.table_for(&uri);
-                let rust_items = table.as_ref().map_or(&[][..], |t| &t.rust[..]);
                 let docs = &self.docs;
                 let Some(doc) = docs.get(&uri) else { return };
+                // (the crate's Rust items; (stage 17 K10) and the private functions the Kotlin there sees)
+                let rust_items: Vec<kompoz_kotlin::module::RustItem> = match &table {
+                    Some(t) => {
+                        let region = doc.region_at(at.unwrap_or(0)).map_or(0, |(r, _)| r);
+                        let (file, line) = doc.call_site(Some(t), region);
+                        t.rust.iter().chain(t.private_seen(file.as_deref(), line)).cloned().collect()
+                    }
+                    None => Vec::new(),
+                };
+                let rust_items = &rust_items[..];
                 let text_of = |p: &Path| -> Option<String> {
                     let key = workspace::key(p);
                     docs.values()

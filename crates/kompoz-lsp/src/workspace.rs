@@ -101,6 +101,7 @@ pub fn with_open(table: &ModuleTable, open: &HashMap<PathBuf, OpenSource>) -> Mo
         sources: Vec::new(),
         rust: table.rust.clone(),
         private: table.private.clone(),
+        calls: table.calls.clone(),
         files: table.files.clone(),
     };
     let mut replaced: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();

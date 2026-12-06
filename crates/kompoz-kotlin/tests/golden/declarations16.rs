@@ -128,6 +128,16 @@ impl ::core::cmp::PartialEq for dyn MeterOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn MeterOpen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn MeterOpen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(MeterOpen::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn MeterOpen {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         MeterOpen::__kz_write(self, __kz_out)
@@ -197,7 +207,9 @@ impl Meter {
                 MeterOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Meter>();
+        ::kompoz::runtime::kt::kt_object_class::<Meter>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Meter>().is_some_and(|__kz_a| MeterOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = Meter { __kz_this: ::std::rc::Rc::new(__KzMeter { __kz_super: MeterBase::__kz_empty() }) };
         __kz_this.__kz_init();
         __kz_this
@@ -283,6 +295,11 @@ impl MeterOpen for Meter {
             let o: ::std::rc::Rc<dyn MeterOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -365,6 +382,16 @@ pub trait Formatter: ::kompoz::runtime::kt::KtObject {
 impl ::core::cmp::PartialEq for dyn Formatter {
     fn eq(&self, other: &Self) -> bool {
         Formatter::__kz_eq(self, Formatter::__kz_object(other))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Formatter {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Formatter {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Formatter::__kz_hash_code(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -454,6 +481,16 @@ pub trait Screen: ::kompoz::runtime::kt::KtObject {
 impl ::core::cmp::PartialEq for dyn Screen {
     fn eq(&self, other: &Self) -> bool {
         Screen::__kz_eq(self, Screen::__kz_object(other))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Screen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Screen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Screen::__kz_hash_code(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -569,6 +606,16 @@ impl ::core::cmp::PartialEq for dyn ShapeOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn ShapeOpen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn ShapeOpen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(ShapeOpen::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn ShapeOpen {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         ShapeOpen::__kz_write(self, __kz_out)
@@ -639,7 +686,9 @@ impl Shape {
                 ShapeOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Shape>();
+        ::kompoz::runtime::kt::kt_object_class::<Shape>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Shape>().is_some_and(|__kz_a| ShapeOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = Shape { __kz_this: ::std::rc::Rc::new(__KzShape { __kz_super: ShapeBase::__kz_empty() }) };
         __kz_this.__kz_init(tag);
         __kz_this
@@ -725,6 +774,11 @@ impl ShapeOpen for Shape {
             let o: ::std::rc::Rc<dyn ShapeOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -777,7 +831,9 @@ impl Circle {
                 ShapeOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Circle>();
+        ::kompoz::runtime::kt::kt_object_class::<Circle>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Circle>().is_some_and(|__kz_a| ShapeOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = Circle { __kz_this: ::std::rc::Rc::new(__KzCircle { __kz_super: ShapeBase::__kz_empty() }) };
         __kz_this.__kz_init();
         __kz_this
@@ -793,7 +849,9 @@ impl Circle {
                 ShapeOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Circle>();
+        ::kompoz::runtime::kt::kt_object_class::<Circle>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Circle>().is_some_and(|__kz_a| ShapeOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = Circle { __kz_this: ::std::rc::Rc::new(__KzCircle { __kz_super: ShapeBase::__kz_empty() }) };
         made(&__kz_this);
         __kz_this.__kz_init();
@@ -899,6 +957,11 @@ impl ShapeOpen for Circle {
             let o: ::std::rc::Rc<dyn ShapeOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -983,6 +1046,16 @@ pub trait OutcomeOpen<T>: ::kompoz::runtime::kt::KtObject {
 impl<T: ::core::clone::Clone + 'static> ::core::cmp::PartialEq for dyn OutcomeOpen<T> {
     fn eq(&self, other: &Self) -> bool {
         OutcomeOpen::<T>::__kz_eq(self, OutcomeOpen::<T>::__kz_object(other))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::cmp::Eq for dyn OutcomeOpen<T> {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::hash::Hash for dyn OutcomeOpen<T> {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(OutcomeOpen::<T>::__kz_hash_code(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -1310,6 +1383,11 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
             return ::core::option::Option::Some(::std::boxed::Box::new(
                 <Outcome<::std::vec::Vec<T>> as ::core::convert::From<Self>>::from(::core::clone::Clone::clone(self)),
             ));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None
     }

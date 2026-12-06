@@ -21,7 +21,7 @@ impl Tri {
             ::core::option::Option::Some("Tri"),
             ::core::option::Option::Some("Tri"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Tri>();
+        ::kompoz::runtime::kt::kt_object_class::<Tri>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Tri(d)), { Tri { inset } })
     }
     pub fn inset(&self) -> f32 {
@@ -131,7 +131,7 @@ impl Blob {
             ::core::option::Option::Some("Blob"),
             ::core::option::Option::Some("Blob"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Blob>();
+        ::kompoz::runtime::kt::kt_object_class::<Blob>(::core::option::Option::None);
         let __kz_this = Blob {
             __kz_this: ::kompoz::runtime::kt::KtThreadBound::new(::std::rc::Rc::new(__KzBlob {
                 grown: ::kompoz::runtime::kt::KtVar::new(),
@@ -266,7 +266,7 @@ impl NoIndication {
             ::core::option::Option::Some("NoIndication"),
             ::core::option::Option::Some("NoIndication"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<NoIndication>();
+        ::kompoz::runtime::kt::kt_object_class::<NoIndication>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({})
     }
 }

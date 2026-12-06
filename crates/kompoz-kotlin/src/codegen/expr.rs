@@ -1417,7 +1417,9 @@ impl Gen<'_, '_> {
         }
         let recv = self.expr(receiver);
         let r = recv.ts;
-        let args: Vec<TokenStream> = indices.iter().map(|i| self.value(i)).collect();
+        // ((stage 17 K10) a map's key of a class where it holds its open class's shared objects: that object)
+        let key = self.map_key_ty(&recv.ty);
+        let args: Vec<TokenStream> = indices.iter().map(|i| self.held_value(i, key.clone())).collect();
         match &recv.ty {
             Ty::Map(_, v) => {
                 let v = (**v).clone();
@@ -1437,6 +1439,37 @@ impl Gen<'_, '_> {
                 let el = t.element();
                 Out::plain(quote_spanned!(span=> #kt::KtList::get(&#r, #(#args),*)), el)
             }
+        }
+    }
+
+    /// (stage 17 K10) The key type of a map's value (`Map<K, V>`, `MutableMap<K, V>`, …), none for another.
+    pub(crate) fn map_key_ty(&self, t: &Ty) -> Option<Ty> {
+        let t = t.non_null();
+        match t.read_only().unwrap_or_else(|| t.clone()) {
+            Ty::Map(k, _) => Some(*k),
+            Ty::Named(n, a) if a.len() == 2 && matches!(n.as_str(), "MutableMap" | "MapView" | "SnapshotStateMap") => {
+                Some(a[0].clone())
+            }
+            _ => None,
+        }
+    }
+
+    /// (stage 17 K10) `e`'s value where a collection holds values of type `held` (its element, a map's key): a
+    /// value of a class there made the shared object of the open class or interface the collection holds
+    /// (`Animal("x") in set`, `map[Dog("k")]`); as it is otherwise.
+    pub(crate) fn held_value(&mut self, e: &Expr, held: Option<Ty>) -> TokenStream {
+        let held = held.map(|t| self.dyn_norm(&t));
+        let from = self.peek_ty(e);
+        match held {
+            Some(to)
+                if matches!(to.non_null(), Ty::Named(ref n, _) if self.user_dyn_trait(n))
+                    && self.coerces(&from, &to) =>
+            {
+                let span = self.span(e.loc);
+                let v = self.value(e);
+                self.coerce(v, &from, &to, span)
+            }
+            _ => self.value(e),
         }
     }
 
@@ -1865,6 +1898,15 @@ impl Gen<'_, '_> {
                     let ts = quote_spanned!(span=> (*#x).__kz_eq((*#y).__kz_object()));
                     return Out::plain(if eq { ts } else { quote_spanned!(span=> !#ts) }, Ty::Bool);
                 }
+                // ((stage 17 K10) objects of two classes of one base, `Dog("x") == Animal("x")`: both its shared
+                // objects, whose `==` is the left one's `equals` (its class's own or inherited) of the right one)
+                if let Some(common) = self.common_open_ty(&at, &bt) {
+                    let (a_ts, b_ts) = (&a.ts, &b.ts);
+                    let x = self.coerce(quote_spanned!(span=> ::core::clone::Clone::clone(&#a_ts)), &at, &common, span);
+                    let y = self.coerce(quote_spanned!(span=> ::core::clone::Clone::clone(&#b_ts)), &bt, &common, span);
+                    let ts = quote_spanned!(span=> (#x == #y));
+                    return Out::plain(if eq { ts } else { quote_spanned!(span=> !#ts) }, Ty::Bool);
+                }
                 // ((stage 14 FINAL-T) a value compared with one of `Any`/`Any?`, `Money(5) == m`: Kotlin's `equals`
                 // of the value's class — the other a value of it equal to it —, null equal to null)
                 let any = |t: &Ty| super::hierarchy::is_any(&t.non_null());
@@ -1925,7 +1967,11 @@ impl Gen<'_, '_> {
                 Out::plain(ts, Ty::Bool)
             }
             BinaryOp::In | BinaryOp::NotIn => {
-                let a = self.value(lhs);
+                // ((stage 17 K10) a value of a class in a collection of its open class's or interface's shared
+                // objects (`Animal("x") in set`, a map's keys): its shared object)
+                let rt = self.peek_ty(rhs);
+                let held = self.map_key_ty(&rt).unwrap_or_else(|| rt.non_null().element());
+                let a = self.held_value(lhs, Some(held));
                 let b = self.expr(rhs).ts;
                 let ts = quote_spanned!(span=> #kt::is_in(&#a, &#b));
                 Out::plain(if op == BinaryOp::In { ts } else { quote_spanned!(span=> !#ts) }, Ty::Bool)

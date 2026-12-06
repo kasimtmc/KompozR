@@ -40,6 +40,16 @@ impl<T: ::core::clone::Clone + 'static> ::core::cmp::PartialEq for dyn Source<T>
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::cmp::Eq for dyn Source<T> {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl<T: ::core::clone::Clone + 'static> ::core::hash::Hash for dyn Source<T> {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Source::<T>::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl<T: ::core::clone::Clone + 'static> ::kompoz::runtime::kt::KtToString for dyn Source<T> {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Source::<T>::__kz_write(self, __kz_out)
@@ -444,6 +454,16 @@ impl ::core::cmp::PartialEq for dyn Mapper {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Mapper {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Mapper {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Mapper::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn Mapper {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Mapper::__kz_write(self, __kz_out)
@@ -529,6 +549,16 @@ impl ::core::cmp::PartialEq for dyn Shower {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Shower {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Shower {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Shower::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn Shower {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Shower::__kz_write(self, __kz_out)
@@ -592,7 +622,7 @@ impl Maker {
             ::core::option::Option::Some("Maker"),
             ::core::option::Option::Some("Maker"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Maker>();
+        ::kompoz::runtime::kt::kt_object_class::<Maker>(::core::option::Option::None);
         let __kz_this =
             Maker { __kz_this: ::std::rc::Rc::new(__KzMaker { base: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(base);
@@ -726,7 +756,9 @@ impl MapperObject {
                 Mapper::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<MapperObject>();
+        ::kompoz::runtime::kt::kt_object_class::<MapperObject>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<MapperObject>().is_some_and(|__kz_a| Mapper::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = MapperObject {
             __kz_this: ::std::rc::Rc::new(__KzMapperObject {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvMapperObject>(),
@@ -840,6 +872,11 @@ impl Mapper for MapperObject {
             let o: ::std::rc::Rc<dyn Mapper> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -940,7 +977,11 @@ impl MappedInLambdaObject {
                 Mapper::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<MappedInLambdaObject>();
+        ::kompoz::runtime::kt::kt_object_class::<MappedInLambdaObject>(::core::option::Option::Some(
+            |__kz_a, __kz_b| {
+                __kz_a.downcast_ref::<MappedInLambdaObject>().is_some_and(|__kz_a| Mapper::__kz_eq(__kz_a, __kz_b))
+            },
+        ));
         let __kz_this = MappedInLambdaObject {
             __kz_this: ::std::rc::Rc::new(__KzMappedInLambdaObject {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvMappedInLambdaObject>(),
@@ -1037,6 +1078,11 @@ impl Mapper for MappedInLambdaObject {
             let o: ::std::rc::Rc<dyn Mapper> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -1119,7 +1165,9 @@ impl ShownWithVarObject {
                 Shower::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<ShownWithVarObject>();
+        ::kompoz::runtime::kt::kt_object_class::<ShownWithVarObject>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<ShownWithVarObject>().is_some_and(|__kz_a| Shower::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = ShownWithVarObject {
             __kz_this: ::std::rc::Rc::new(__KzShownWithVarObject {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvShownWithVarObject>(),
@@ -1220,6 +1268,11 @@ impl Shower for ShownWithVarObject {
             let o: ::std::rc::Rc<dyn Shower> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -1293,6 +1346,16 @@ impl ::core::cmp::PartialEq for dyn Counter {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Counter {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Counter {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Counter::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn Counter {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         Counter::__kz_write(self, __kz_out)
@@ -1356,7 +1419,7 @@ impl Steps {
             ::core::option::Option::Some("Steps"),
             ::core::option::Option::Some("Steps"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Steps>();
+        ::kompoz::runtime::kt::kt_object_class::<Steps>(::core::option::Option::None);
         let __kz_this = Steps { __kz_this: ::std::rc::Rc::new(__KzSteps { by: ::kompoz::runtime::kt::KtVal::new() }) };
         __kz_this.__kz_init(by);
         __kz_this
@@ -1475,7 +1538,9 @@ impl CounterObject {
                 Counter::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<CounterObject>();
+        ::kompoz::runtime::kt::kt_object_class::<CounterObject>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<CounterObject>().is_some_and(|__kz_a| Counter::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = CounterObject {
             __kz_this: ::std::rc::Rc::new(__KzCounterObject {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvCounterObject>(),
@@ -1590,6 +1655,11 @@ impl Counter for CounterObject {
             let o: ::std::rc::Rc<dyn Counter> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -1645,7 +1715,7 @@ impl CounterObjectStep {
             ::core::option::Option::Some("Step"),
             ::core::option::Option::None,
         );
-        ::kompoz::runtime::kt::kt_object_class::<CounterObjectStep>();
+        ::kompoz::runtime::kt::kt_object_class::<CounterObjectStep>(::core::option::Option::None);
         let __kz_this = CounterObjectStep {
             __kz_this: ::std::rc::Rc::new(__KzCounterObjectStep {
                 __kz_outer,
@@ -1781,7 +1851,9 @@ impl TopMapperObject {
                 Mapper::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<TopMapperObject>();
+        ::kompoz::runtime::kt::kt_object_class::<TopMapperObject>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<TopMapperObject>().is_some_and(|__kz_a| Mapper::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = TopMapperObject { __kz_this: ::std::rc::Rc::new(__KzTopMapperObject {}) };
         __kz_this.__kz_init();
         __kz_this
@@ -1870,6 +1942,11 @@ impl Mapper for TopMapperObject {
             let o: ::std::rc::Rc<dyn Mapper> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -1923,7 +2000,7 @@ impl Initialized {
             ::core::option::Option::Some("Initialized"),
             ::core::option::Option::Some("Initialized"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Initialized>();
+        ::kompoz::runtime::kt::kt_object_class::<Initialized>(::core::option::Option::None);
         let __kz_this = Initialized {
             __kz_this: ::std::rc::Rc::new(__KzInitialized {
                 k: ::kompoz::runtime::kt::KtVal::new(),
@@ -2062,7 +2139,7 @@ impl InitializedCompanion {
             ::core::option::Option::Some("Companion"),
             ::core::option::Option::Some("Initialized.Companion"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<InitializedCompanion>();
+        ::kompoz::runtime::kt::kt_object_class::<InitializedCompanion>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({})
     }
 }
@@ -2146,7 +2223,9 @@ impl MObject {
                 Mapper::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<MObject>();
+        ::kompoz::runtime::kt::kt_object_class::<MObject>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<MObject>().is_some_and(|__kz_a| Mapper::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = MObject {
             __kz_this: ::std::rc::Rc::new(__KzMObject {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvMObject>(),
@@ -2250,6 +2329,11 @@ impl Mapper for MObject {
             let o: ::std::rc::Rc<dyn Mapper> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -2313,7 +2397,9 @@ impl MakeObject {
                 Mapper::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<MakeObject>();
+        ::kompoz::runtime::kt::kt_object_class::<MakeObject>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<MakeObject>().is_some_and(|__kz_a| Mapper::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = MakeObject {
             __kz_this: ::std::rc::Rc::new(__KzMakeObject {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvMakeObject>(),
@@ -2410,6 +2496,11 @@ impl Mapper for MakeObject {
             let o: ::std::rc::Rc<dyn Mapper> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -2486,7 +2577,7 @@ impl Registry {
             ::core::option::Option::Some("Registry"),
             ::core::option::Option::Some("Registry"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Registry>();
+        ::kompoz::runtime::kt::kt_object_class::<Registry>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({
             Self::__kz_state().base.set(3);
         })
@@ -2582,7 +2673,9 @@ impl Mapper2Object {
                 Mapper::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Mapper2Object>();
+        ::kompoz::runtime::kt::kt_object_class::<Mapper2Object>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Mapper2Object>().is_some_and(|__kz_a| Mapper::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = Mapper2Object {
             __kz_this: ::std::rc::Rc::new(__KzMapper2Object {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvMapper2Object>(),
@@ -2679,6 +2772,11 @@ impl Mapper for Mapper2Object {
             let o: ::std::rc::Rc<dyn Mapper> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -2762,7 +2860,9 @@ impl ExtMapperObject {
                 Mapper::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<ExtMapperObject>();
+        ::kompoz::runtime::kt::kt_object_class::<ExtMapperObject>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<ExtMapperObject>().is_some_and(|__kz_a| Mapper::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = ExtMapperObject {
             __kz_this: ::std::rc::Rc::new(__KzExtMapperObject {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvExtMapperObject>(),
@@ -2859,6 +2959,11 @@ impl Mapper for ExtMapperObject {
             let o: ::std::rc::Rc<dyn Mapper> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -2953,7 +3058,9 @@ impl InLocalFunObject {
                 Mapper::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<InLocalFunObject>();
+        ::kompoz::runtime::kt::kt_object_class::<InLocalFunObject>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<InLocalFunObject>().is_some_and(|__kz_a| Mapper::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = InLocalFunObject {
             __kz_this: ::std::rc::Rc::new(__KzInLocalFunObject {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvInLocalFunObject>(),
@@ -3050,6 +3157,11 @@ impl Mapper for InLocalFunObject {
             let o: ::std::rc::Rc<dyn Mapper> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -3128,6 +3240,16 @@ pub trait Teller: ::kompoz::runtime::kt::KtObject {
 impl ::core::cmp::PartialEq for dyn Teller {
     fn eq(&self, other: &Self) -> bool {
         Teller::__kz_eq(self, Teller::__kz_object(other))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::cmp::Eq for dyn Teller {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn Teller {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(Teller::__kz_hash_code(self))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -3217,7 +3339,11 @@ impl ExtensionPropertiesObject {
                 Teller::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<ExtensionPropertiesObject>();
+        ::kompoz::runtime::kt::kt_object_class::<ExtensionPropertiesObject>(::core::option::Option::Some(
+            |__kz_a, __kz_b| {
+                __kz_a.downcast_ref::<ExtensionPropertiesObject>().is_some_and(|__kz_a| Teller::__kz_eq(__kz_a, __kz_b))
+            },
+        ));
         let __kz_this = ExtensionPropertiesObject {
             __kz_this: ::std::rc::Rc::new(__KzExtensionPropertiesObject {
                 __kz_env: ::kompoz::runtime::kt::captured::<__KzEnvExtensionPropertiesObject>(),
@@ -3326,6 +3452,11 @@ impl Teller for ExtensionPropertiesObject {
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn Teller>>() {
             let o: ::std::rc::Rc<dyn Teller> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None
@@ -3437,7 +3568,7 @@ impl Deferred {
             ::core::option::Option::Some("Deferred"),
             ::core::option::Option::Some("Deferred"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Deferred>();
+        ::kompoz::runtime::kt::kt_object_class::<Deferred>(::core::option::Option::None);
         let __kz_this = Deferred {
             __kz_this: ::std::rc::Rc::new(__KzDeferred {
                 k: ::kompoz::runtime::kt::KtVal::new(),
@@ -3627,7 +3758,7 @@ impl Settings {
             ::core::option::Option::Some("Settings"),
             ::core::option::Option::Some("Settings"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Settings>();
+        ::kompoz::runtime::kt::kt_object_class::<Settings>(::core::option::Option::None);
         ::kompoz::runtime::named_args!({
             {
                 self.set_start(5);
@@ -3711,7 +3842,7 @@ impl Measured {
             ::core::option::Option::Some("Measured"),
             ::core::option::Option::Some("Measured"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Measured>();
+        ::kompoz::runtime::kt::kt_object_class::<Measured>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Measured(rr)), {
             let area: i32;
             let mut note: ::std::string::String;
@@ -3916,6 +4047,16 @@ impl ::core::cmp::PartialEq for dyn ShapeOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
+impl ::core::cmp::Eq for dyn ShapeOpen {}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
+impl ::core::hash::Hash for dyn ShapeOpen {
+    fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+        state.write_i32(ShapeOpen::__kz_hash_code(self))
+    }
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl ::kompoz::runtime::kt::KtToString for dyn ShapeOpen {
     fn kt_write(&self, __kz_out: &mut ::std::string::String) {
         ShapeOpen::__kz_write(self, __kz_out)
@@ -3985,7 +4126,9 @@ impl Shape {
                 ShapeOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Shape>();
+        ::kompoz::runtime::kt::kt_object_class::<Shape>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Shape>().is_some_and(|__kz_a| ShapeOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = Shape { __kz_this: ::std::rc::Rc::new(__KzShape { __kz_super: ShapeBase::__kz_empty() }) };
         __kz_this.__kz_init(sides);
         __kz_this
@@ -4071,6 +4214,11 @@ impl ShapeOpen for Shape {
             let o: ::std::rc::Rc<dyn ShapeOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
         ::core::option::Option::None
     }
 }
@@ -4130,7 +4278,9 @@ impl Square {
                 ShapeOpen::__kz_cast(__kz_o, __kz_to)
             })
         });
-        ::kompoz::runtime::kt::kt_object_class::<Square>();
+        ::kompoz::runtime::kt::kt_object_class::<Square>(::core::option::Option::Some(|__kz_a, __kz_b| {
+            __kz_a.downcast_ref::<Square>().is_some_and(|__kz_a| ShapeOpen::__kz_eq(__kz_a, __kz_b))
+        }));
         let __kz_this = Square {
             __kz_this: ::std::rc::Rc::new(__KzSquare {
                 __kz_super: ShapeBase::__kz_empty(),
@@ -4245,6 +4395,11 @@ impl ShapeOpen for Square {
     fn __kz_cast(&self, to: ::core::any::TypeId) -> ::core::option::Option<::std::boxed::Box<dyn ::core::any::Any>> {
         if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ShapeOpen>>() {
             let o: ::std::rc::Rc<dyn ShapeOpen> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+            return ::core::option::Option::Some(::std::boxed::Box::new(o));
+        }
+        if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject>>() {
+            let o: ::std::rc::Rc<dyn ::kompoz::runtime::kt::KtObject> =
+                ::std::rc::Rc::new(::core::clone::Clone::clone(self));
             return ::core::option::Option::Some(::std::boxed::Box::new(o));
         }
         ::core::option::Option::None
@@ -4378,7 +4533,7 @@ impl LocalNamesLocal {
             ::core::option::Option::Some("Local"),
             ::core::option::Option::None,
         );
-        ::kompoz::runtime::kt::kt_object_class::<LocalNamesLocal>();
+        ::kompoz::runtime::kt::kt_object_class::<LocalNamesLocal>(::core::option::Option::None);
         let __kz_this = LocalNamesLocal {
             __kz_this: ::std::rc::Rc::new(__KzLocalNamesLocal { x: ::kompoz::runtime::kt::KtVal::new() }),
         };
@@ -4473,7 +4628,7 @@ impl LocalNamesPair2 {
             ::core::option::Option::Some("Pair2"),
             ::core::option::Option::None,
         );
-        ::kompoz::runtime::kt::kt_object_class::<LocalNamesPair2>();
+        ::kompoz::runtime::kt::kt_object_class::<LocalNamesPair2>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(LocalNamesPair2(rr)), { LocalNamesPair2 { a, b } })
     }
     pub fn a(&self) -> i32 {
@@ -4769,7 +4924,7 @@ impl Tables {
             ::core::option::Option::Some("Tables"),
             ::core::option::Option::Some("Tables"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Tables>();
+        ::kompoz::runtime::kt::kt_object_class::<Tables>(::core::option::Option::None);
         let __kz_this = Tables {
             __kz_this: ::std::rc::Rc::new(__KzTables {
                 counts: ::kompoz::runtime::kt::KtVal::new(),

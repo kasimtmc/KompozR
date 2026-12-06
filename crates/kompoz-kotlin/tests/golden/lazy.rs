@@ -24,7 +24,7 @@ impl Todo {
             ::core::option::Option::Some("Todo"),
             ::core::option::Option::Some("Todo"),
         );
-        ::kompoz::runtime::kt::kt_object_class::<Todo>();
+        ::kompoz::runtime::kt::kt_object_class::<Todo>(::core::option::Option::None);
         ::kompoz::runtime::named_args!(types(Todo(rrd)), { Todo { id, title, done } })
     }
     pub fn id(&self) -> i32 {

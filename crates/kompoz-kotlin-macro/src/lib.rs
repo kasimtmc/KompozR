@@ -39,6 +39,7 @@ pub fn kompoz(input: TokenStream) -> TokenStream {
         keyed_calls: false,
         module: module_table(),
         call_file: call_file(),
+        call_line: Some(proc_macro::Span::call_site().line() as u32),
         analyze: false,
     };
     let t = kompoz_kotlin::translate(&acquired.text, acquired.base, &acquired.spans, &opts);
@@ -79,6 +80,7 @@ pub fn kompoz_file(input: TokenStream) -> TokenStream {
         keyed_calls: true,
         module: module_table(),
         call_file: call_file(),
+        call_line: Some(proc_macro::Span::call_site().line() as u32),
         analyze: false,
     };
     let t = kompoz_kotlin::translate(&text, Pos::start(1, 1), &spans, &opts);

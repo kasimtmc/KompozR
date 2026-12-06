@@ -160,25 +160,38 @@ impl Doc {
         self.lines.range(&self.text, from, to)
     }
 
-    /// The translation options of this document's Kotlin.
-    pub fn options(&self, table: Option<Arc<ModuleTable>>) -> Options {
-        // ((stage 17 K8) a `.rs` document's private functions seen by its `kompoz!` blocks, as the macro sees them)
-        let call_file =
-            self.path.as_ref().filter(|p| p.extension().is_some_and(|e| e == "rs")).and_then(|p| p.canonicalize().ok());
+    /// The translation options of a region of this document's Kotlin.
+    pub fn options(&self, table: Option<Arc<ModuleTable>>, region: usize) -> Options {
+        let (call_file, call_line) = self.call_site(table.as_deref(), region);
         Options {
             keyed_calls: self.lang == Lang::Kotlin,
             module: table,
             call_file,
+            call_line,
             analyze: true,
             ..Default::default()
         }
     }
 
+    /// (stage 17 K8, K10) Where a region's Kotlin is translated, as the macros see it: a `.rs` document's own file at
+    /// the region's line (its `kompoz!` block), a `.kt` file's at the `kompoz_file!` call reading it — the private
+    /// functions of that call's Rust module are the Kotlin's to call.
+    pub fn call_site(&self, table: Option<&ModuleTable>, region: usize) -> (Option<PathBuf>, Option<u32>) {
+        let Some(path) = self.path.as_ref().and_then(|p| p.canonicalize().ok()) else { return (None, None) };
+        if path.extension().is_some_and(|e| e == "rs") {
+            return (Some(path), self.regions.get(region).map(|r| r.base.line));
+        }
+        match table.and_then(|t| t.kt_call(&path)) {
+            Some(c) => (Some(c.file.clone()), Some(c.line)),
+            None => (None, None),
+        }
+    }
+
     /// Translates every region with the module table (none outside a crate).
     pub fn translate(&mut self, table: Option<Arc<ModuleTable>>) {
-        let opts = self.options(table.clone());
         let mut out = Vec::with_capacity(self.regions.len());
-        for r in &self.regions {
+        for (i, r) in self.regions.iter().enumerate() {
+            let opts = self.options(table.clone(), i);
             let text = &self.norm.text[r.start..r.end];
             let t = kompoz_kotlin::translate(text, r.base, &OneSpan::default(), &opts);
             let declarations = kompoz_kotlin::analysis::declarations_of(text, r.base);

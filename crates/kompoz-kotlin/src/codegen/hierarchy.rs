@@ -699,6 +699,16 @@ impl Gen<'_, '_> {
                     #root::__kz_eq(self, #root::__kz_object(other))
                 }
             }
+            // ((stage 17 K10) its objects as keys — Rust's sets and maps of `Rc<dyn …>` —: Kotlin's `hashCode()` and
+            // `equals`, the object's class's)
+            #allow
+            impl #g ::core::cmp::Eq for dyn #name #g_use {}
+            #allow
+            impl #g ::core::hash::Hash for dyn #name #g_use {
+                fn hash<__KzH: ::core::hash::Hasher>(&self, state: &mut __KzH) {
+                    state.write_i32(#root::__kz_hash_code(self))
+                }
+            }
             #allow
             impl #g #kt::KtToString for dyn #name #g_use {
                 fn kt_write(&self, __kz_out: &mut ::std::string::String) {
@@ -1590,9 +1600,26 @@ impl Gen<'_, '_> {
                     }
                     // (each root trait's hidden methods: the class's answers, the same in each)
                     if self.is_root(&ad) {
+                        // ((stage 17 K10) `==` through the base's trait: the class's `equals` (its own or a base
+                        // class's) given the other object as `Any`, whatever its class — `Dog("x") == Animal("x")`,
+                        // Kotlin's `equals` of the left one —; else equal to its own class's equal values only)
+                        let same = quote_spanned!(span=> other.downcast_ref::<Self>().is_some_and(|o| o == self));
+                        let eq = match self.equals_call(
+                            d,
+                            quote_spanned!(span=> ::core::option::Option::Some(__kz_other)),
+                            span,
+                        ) {
+                            Some(call) if place != Place::Enum => quote_spanned! {span=>
+                                match #kt::kt_object_rc(other) {
+                                    ::core::option::Option::Some(__kz_other) => #call,
+                                    ::core::option::Option::None => #same,
+                                }
+                            },
+                            _ => same,
+                        };
                         items.push(quote_spanned! {span=>
                             fn __kz_eq(&self, other: &dyn ::core::any::Any) -> bool {
-                                other.downcast_ref::<Self>().is_some_and(|o| o == self)
+                                #eq
                             }
                             fn __kz_write(&self, __kz_out: &mut ::std::string::String) {
                                 #kt::KtToString::kt_write(self, __kz_out)
@@ -1778,6 +1805,15 @@ impl Gen<'_, '_> {
                 }
             });
         }
+        // ((stage 17 K10) Kotlin's `Any`, its shared object: what an `equals(other: Any?)` is given of it when it is
+        // seen as `&dyn Any` — the right side of `==` through a base's trait (`kt::kt_object_rc`))
+        let kt = self.kt(span);
+        out.extend(quote_spanned! {span=>
+            if to == ::core::any::TypeId::of::<::std::rc::Rc<dyn #kt::KtObject>>() {
+                let o: ::std::rc::Rc<dyn #kt::KtObject> = ::std::rc::Rc::new(::core::clone::Clone::clone(self));
+                return ::core::option::Option::Some(::std::boxed::Box::new(o));
+            }
+        });
         let _ = d;
         out
     }
@@ -3829,7 +3865,7 @@ impl Gen<'_, '_> {
     }
 
     /// Whether a Rust type name is a user's trait whose values are shared trait objects.
-    fn user_dyn_trait(&self, name: &str) -> bool {
+    pub(crate) fn user_dyn_trait(&self, name: &str) -> bool {
         self.classes.classes.values().any(|c| c.is_dyn() && c.value_rust() == name)
     }
 
@@ -4264,6 +4300,42 @@ impl Gen<'_, '_> {
         };
         let first = users(names[0])?;
         first.into_iter().find(|t| names[1..].iter().all(|n| users(n).is_some_and(|ts| ts.contains(t))))
+    }
+
+    /// (stage 17 K10) The nearest type two values of the user's classes of other classes are both of — an open
+    /// class's or an interface's, of no type arguments, whose values are its shared objects (`Rc<dyn AnimalOpen>`):
+    /// what `Dog("x") == Animal("x")` compares them as, the left one's `equals` asked of the right one. None for two
+    /// values of one class, a value already a shared object, a type not the user's.
+    pub(crate) fn common_open_ty(&self, a: &Ty, b: &Ty) -> Option<Ty> {
+        let (Ty::Named(x, xa), Ty::Named(y, ya)) = (a, b) else { return None };
+        if x == y || !xa.is_empty() || !ya.is_empty() || self.user_dyn_trait(x) || self.user_dyn_trait(y) {
+            return None;
+        }
+        let shared = |n: &str| -> Option<Vec<String>> {
+            let d = self.decl_of(n)?;
+            let mut out = Vec::new();
+            // (an open class's own objects are of it: `Animal("x")`)
+            if let Some(c) = self.user_class_rust(n).filter(|c| c.is_dyn()) {
+                out.push(c.value_rust());
+            }
+            for anc in self.ancestors(&d) {
+                if !anc.args.is_empty() {
+                    continue;
+                }
+                match &anc.kind {
+                    SuperKind::Interface(t) => out.push(t.clone()),
+                    SuperKind::Class(r) => {
+                        if let Some(c) = self.user_class_rust(r).filter(|c| c.is_dyn()) {
+                            out.push(c.value_rust());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Some(out)
+        };
+        let (ours, theirs) = (shared(x)?, shared(y)?);
+        ours.into_iter().find(|t| theirs.contains(t)).map(|t| Ty::named(&t))
     }
 
     /// The type a collection's elements of several user's types share: the sealed class they are cases of.
