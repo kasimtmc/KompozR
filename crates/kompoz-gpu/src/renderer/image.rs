@@ -105,14 +105,16 @@ impl Renderer {
     pub(super) fn image_texture(&mut self, image: &ImageBitmap, mipmapped: bool) -> Option<TextureId> {
         self.draw_waiting_bitmaps();
         let version = image.version();
+        // (A decoder's frame: converted here, its texture kept for this target — checked before what the texture
+        // holds, which may be of the other target's format.)
+        if let Some(frame) = image.video_frame() {
+            return self.video_texture(image, frame, version);
+        }
         if let Some(t) = self.images.textures.get(&image.id())
             && t.version == version
             && (t.mipmapped || !mipmapped)
         {
             return Some(t.texture.id());
-        }
-        if let Some(source) = image.external_source() {
-            return self.external_texture(image, source, version);
         }
         // Drawn into here after what its CPU copy holds, a draw of the app's handed to the render thread still to
         // come (its version taken already: see `draw_into_bitmap_as`): this texture is the newest there is.
@@ -173,13 +175,13 @@ impl Renderer {
         Some(id)
     }
 
-    /// The texture of a bitmap holding a frame of the page's (a `<video>`'s: [`ImageBitmap::show_external`]), the
+    /// The texture of a bitmap holding a frame of the page's (a `<video>`'s: [`ImageBitmap::show_video_frame`]), the
     /// frame copied into it on the GPU: into the one it had while that is of its size (a frame a video's tens a
     /// second: no texture made for each; the copy goes ahead of this frame's commands, after those of the frames
     /// before, which sampled what it held), else a new one. Kept as a bitmap drawn into is (its pixels read back
     /// from it when read). None where the device can't copy from the page, or the source has no frame yet (and it
     /// had none before): nothing is drawn of it then.
-    fn external_texture(&mut self, image: &ImageBitmap, source: u32, version: u64) -> Option<TextureId> {
+    pub(super) fn external_texture(&mut self, image: &ImageBitmap, source: u32, version: u64) -> Option<TextureId> {
         let (w, h) = (image.width(), image.height());
         let reused = self
             .images

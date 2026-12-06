@@ -3,6 +3,7 @@
 use super::sample::MAX_IMAGE_DIMENSION;
 use crate::color::Color;
 use crate::colorspace::{ColorSpace, ColorSpaces, MIN_ID, Rgb};
+use crate::video::GpuVideoFrame;
 use kompoz_runtime::named;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -38,9 +39,9 @@ struct Pixels {
     rgba: Arc<Vec<u8>>,
     /// F16's, straight RGBA, at half floats' precision.
     floats: Arc<Vec<f32>>,
-    /// Where a renderer copies what it holds from, on the GPU, when it holds a frame of the page's (see
-    /// [`ImageBitmap::show_external`]).
-    external: Option<u32>,
+    /// The decoder's frame it holds, which only a renderer turns into pixels (see
+    /// [`ImageBitmap::show_video_frame`]).
+    video: Option<Arc<GpuVideoFrame>>,
 }
 
 /// What pixels stored are: what it holds now, a new version drawn, or what it held as of a version.
@@ -149,8 +150,7 @@ impl ImageBitmap {
         rgba: Vec<u8>,
         floats: Vec<f32>,
     ) -> ImageBitmap {
-        let pixels =
-            Pixels { version: 1, cpu_version: 1, rgba: Arc::new(rgba), floats: Arc::new(floats), external: None };
+        let pixels = Pixels { version: 1, cpu_version: 1, rgba: Arc::new(rgba), floats: Arc::new(floats), video: None };
         ImageBitmap {
             data: Arc::new(BitmapData {
                 width,
@@ -305,32 +305,32 @@ impl ImageBitmap {
         p.rgba = Arc::new(rgba);
         p.version += 1;
         p.cpu_version = p.version;
-        p.external = None;
+        p.video = None;
         true
     }
 
-    /// For frame sources a renderer copies on the GPU itself (the web's `<video>`, stage 17: WebGPU's
-    /// `copyExternalImageToTexture`, the decoder's output never in the app's memory): it now holds what `source` shows
-    /// — a handle of the web glue's table (kompoz-web) — at its width × height, as a new version whose pixels only the
-    /// renderer has (read back when they are read, as a bitmap drawn into on the GPU). The renderer copies the frame
-    /// when it next draws the bitmap; a renderer that can't copy from the page draws nothing of it. Only an Argb8888
-    /// bitmap takes it (false otherwise, nothing changed).
+    /// For video (stage 17 V7): it now holds `frame`, a decoder's frame that a renderer converts on the GPU (its
+    /// buffer imported where it is, its YCbCr turned into RGB there: [`crate::video`]) — the frame's pixels never in
+    /// the app's memory — as a new version whose pixels only the renderer has (read back when they are read, as a
+    /// bitmap drawn into on the GPU). The renderer converts the frame when it next draws the bitmap, at the bitmap's
+    /// size; a renderer that can't import its buffer draws nothing of it. Only an Argb8888 bitmap takes it (false
+    /// otherwise, nothing changed).
     #[doc(hidden)]
-    pub fn show_external(&self, source: u32) -> bool {
-        if self.config() != ImageBitmapConfig::Argb8888 || source == 0 {
+    pub fn show_video_frame(&self, frame: Arc<GpuVideoFrame>) -> bool {
+        if self.config() != ImageBitmapConfig::Argb8888 {
             return false;
         }
         let mut p = self.lock();
         p.version += 1;
-        p.external = Some(source);
+        p.video = Some(frame);
         true
     }
 
-    /// What [`show_external`](ImageBitmap::show_external) said it holds, while it does (none once its pixels are
-    /// replaced, stored or drawn into).
+    /// The frame [`show_video_frame`](ImageBitmap::show_video_frame) gave it, while it holds it (none once its
+    /// pixels are replaced, stored or drawn into).
     #[doc(hidden)]
-    pub fn external_source(&self) -> Option<u32> {
-        self.lock().external
+    pub fn video_frame(&self) -> Option<Arc<GpuVideoFrame>> {
+        self.lock().video.clone()
     }
 
     /// For renderers: drawn into where only the renderer has its pixels (a new version, the CPU copy behind it);
@@ -338,7 +338,7 @@ impl ImageBitmap {
     pub fn drawn_on_renderer(&self) -> u64 {
         let mut p = self.lock();
         p.version += 1;
-        p.external = None;
+        p.video = None;
         p.version
     }
 
@@ -400,7 +400,7 @@ impl ImageBitmap {
             Stored::Current => p.version,
             Stored::Drawn => {
                 p.version += 1;
-                p.external = None;
+                p.video = None;
                 p.version
             }
             // (A later version's pixels kept already: these are older.)

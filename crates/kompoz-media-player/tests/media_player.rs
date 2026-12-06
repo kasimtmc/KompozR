@@ -10,7 +10,10 @@ use kompoz_coroutines::LaunchedEffect;
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::*;
 use kompoz_media_engine::test_engine::{TestEngine, solid_frame_decoder};
-use kompoz_media_engine::{MediaTrack, TrackType, VideoPlayerError, set_playback_engine_factory};
+use kompoz_media_engine::{
+    GpuVideoFrame, MediaTrack, TrackType, VideoBuffer, VideoColor, VideoPixelFormat, VideoPlayerError,
+    set_playback_engine_factory,
+};
 use kompoz_media_player::*;
 use kompoz_runtime::*;
 use kompoz_test::*;
@@ -307,8 +310,21 @@ fn fullscreen_on_an_upright_phone_keeps_the_pictures_shape() {
     }
 }
 
-fn a_frame_the_renderer_copies_from_the_page_is_drawn_as_one_decoded() {
-    // (the web's: the session hands its <video>'s handle, the renderer copies what it shows on the GPU)
+/// A decoder's frame (`source`'s element on the web, else its planes): `w` × `h` shown, converted on the GPU.
+fn gpu_frame(w: i32, h: i32, source: u32) -> GpuVideoFrame {
+    GpuVideoFrame::new(w, h, VideoPixelFormat::Rgba8, VideoColor::BT709, VideoBuffer::Web { source }, None)
+}
+
+/// The web frame a bitmap holds, if any: its element's handle.
+fn web_source(image: &ImageBitmap) -> Option<u32> {
+    image.video_frame().and_then(|f| match f.buffer {
+        VideoBuffer::Web { source } => Some(source),
+        _ => None,
+    })
+}
+
+fn a_decoders_frame_is_drawn_as_one_decoded() {
+    // (every platform's engine's way: the session hands the decoder's frame, the renderer converts it on the GPU)
     let engine = TestEngine::with_video();
     let (rule, slot) = player_rule(&engine, ContentScale::Fit);
     let p = state_of(&slot);
@@ -317,27 +333,27 @@ fn a_frame_the_renderer_copies_from_the_page_is_drawn_as_one_decoded() {
     let session = engine.last();
     session.ready(10_000, 4, 2);
     assert!(wait_until(&rule, || p.has_media()));
-    session.publish_external_frame(4, 2, 9);
+    session.publish_video_frame(gpu_frame(4, 2, 9));
     assert!(wait_until(&rule, || !rule.draw().drawn_images.is_empty()), "the frame is drawn");
     let canvas = rule.draw();
     let image = canvas.drawn_images[0].clone();
-    assert_eq!((image.width(), image.height(), image.external_source()), (4, 2, Some(9)));
+    assert_eq!((image.width(), image.height(), web_source(&image)), (4, 2, Some(9)));
     assert_eq!(canvas.image_destinations[0], Rect::new(0.0, 0.0, 200.0, 100.0));
     // Each new frame: the same bitmap, a new version (copied again as it is drawn).
     let version = image.version();
-    session.publish_external_frame(4, 2, 9);
+    session.publish_video_frame(gpu_frame(4, 2, 9));
     assert!(wait_until(&rule, || rule.draw().drawn_images.first().is_some_and(|i| i.version() > version)));
     assert_eq!(rule.draw().drawn_images[0].id(), image.id());
     // Another size: another bitmap of it.
-    session.publish_external_frame(8, 2, 9);
+    session.publish_video_frame(gpu_frame(8, 2, 9));
     assert!(wait_until(&rule, || rule.draw().drawn_images.first().is_some_and(|i| i.width() == 8)));
     // Another media, another session: its element's frames.
     open(&p, "b.mp4");
     rule.wait_for_idle();
     let next = engine.last();
     next.ready(10_000, 8, 2);
-    next.publish_external_frame(8, 2, 11);
-    assert!(wait_until(&rule, || rule.draw().drawn_images.first().is_some_and(|i| i.external_source() == Some(11))));
+    next.publish_video_frame(gpu_frame(8, 2, 11));
+    assert!(wait_until(&rule, || rule.draw().drawn_images.first().is_some_and(|i| web_source(i) == Some(11))));
     drop(rule);
     set_playback_engine_factory(None);
 }
@@ -587,8 +603,8 @@ fn main() {
             a_thumbnail_comes_from_the_engines_loader_where_it_has_one,
         ),
         (
-            "a_frame_the_renderer_copies_from_the_page_is_drawn_as_one_decoded",
-            a_frame_the_renderer_copies_from_the_page_is_drawn_as_one_decoded,
+            "a_decoders_frame_is_drawn_as_one_decoded",
+            a_decoders_frame_is_drawn_as_one_decoded,
         ),
         ("srt_files_are_read", srt_files_are_read),
         ("webvtt_files_are_read_with_their_cue_settings", webvtt_files_are_read_with_their_cue_settings),

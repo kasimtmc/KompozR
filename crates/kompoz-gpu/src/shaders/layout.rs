@@ -317,6 +317,54 @@ impl GpuData for StretchPassUniforms {
     }
 }
 
+// ---- video.slang -------------------------------------------------------------------------------------------------
+
+/// A video pass's uniforms (video.slang's Uniforms: eight float4s, 128 bytes), for its `fs` (a frame made RGB) and
+/// its `present` (an HDR frame encoded for the display). Its instance is an effect pass's ([`EffectInstance`]).
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct VideoPassUniforms {
+    /// clip = position * to_clip.xy + to_clip.zw.
+    pub to_clip: [f32; 4],
+    /// The visible part in plane 0's texture coordinates: x, y, width, height.
+    pub map: [f32; 4],
+    /// R', G', B' from the samples (Y, Cb, Cr; RGB's channels): `dot(row.xyz, sample) + row.w`.
+    pub rows: [[f32; 4]; 3],
+    /// The chroma samples' offset from luma's (plane 0's texture coordinates), the planes (1, 2, 3), the quarter
+    /// turns + 4 if mirrored.
+    pub chroma: [f32; 4],
+    /// The transfer (0 as it is, 1 SDR, 2 PQ, 3 HLG, 4 linear), the primaries (0 BT.709, 1 BT.2020, 2 P3, 3 BT.601
+    /// 525, 4 625), the content's peak and the target's (cd/m²). `present`: x the encoding (0 scRGB, 1 linear, 2
+    /// HDR10).
+    pub tone: [f32; 4],
+    /// SDR white (cd/m²), the target is HDR (1) or not (0), HLG's nominal peak (cd/m²), a linear frame's scale.
+    pub extra: [f32; 4],
+}
+
+impl VideoPassUniforms {
+    /// Its members' names in the shader, in order.
+    pub const FIELDS: [&'static str; 8] = ["toClip", "map", "rowR", "rowG", "rowB", "chroma", "tone", "extra"];
+
+    /// Its floats, in the shader's order.
+    pub fn floats(&self) -> [f32; 32] {
+        let mut out = [0.0; 32];
+        let all =
+            [self.to_clip, self.map, self.rows[0], self.rows[1], self.rows[2], self.chroma, self.tone, self.extra];
+        for (i, v) in all.into_iter().enumerate() {
+            out[i * 4..i * 4 + 4].copy_from_slice(&v);
+        }
+        out
+    }
+}
+
+impl GpuData for VideoPassUniforms {
+    const SIZE: usize = 128;
+    fn write_to(&self, out: &mut Vec<u8>) {
+        for v in self.floats() {
+            out.extend_from_slice(&v.to_ne_bytes());
+        }
+    }
+}
+
 /// `to_clip` for a target `width` x `height` px (the shaders' positions are its pixels, y down): clip y down where
 /// the backend's clip space is (Vulkan), else up.
 pub fn to_clip(width: f32, height: f32, clip_y_down: bool) -> [f32; 4] {
@@ -329,7 +377,8 @@ mod tests {
     use crate::shaders::{
         EFFECTS_FS, EFFECTS_FS_NAMES, EFFECTS_VS, EFFECTS_VS_NAMES, InterfaceNames, PATH_VS, PATH_VS_NAMES,
         PRIMITIVES_FS, PRIMITIVES_FS_NAMES, PRIMITIVES_VS, PRIMITIVES_VS_NAMES, STRETCH_FS, STRETCH_FS_NAMES,
-        STRETCH_VS, STRETCH_VS_NAMES, ShaderSource,
+        STRETCH_VS, STRETCH_VS_NAMES, ShaderSource, VIDEO_FS, VIDEO_FS_NAMES, VIDEO_PRESENT, VIDEO_PRESENT_NAMES,
+        VIDEO_VS, VIDEO_VS_NAMES,
     };
     use std::collections::HashMap;
 
@@ -436,6 +485,9 @@ mod tests {
             .map(|(offset, name)| (offset, name.to_string()))
             .collect();
         assert_eq!(uniform_members((&STRETCH_FS, STRETCH_FS_NAMES)), stretch);
+        assert_eq!(instance_fields((&VIDEO_VS, VIDEO_VS_NAMES)), EffectInstance::FIELDS);
+        assert_eq!(uniform_members((&VIDEO_FS, VIDEO_FS_NAMES)), laid_out(&VideoPassUniforms::FIELDS));
+        assert_eq!(uniform_members((&VIDEO_PRESENT, VIDEO_PRESENT_NAMES)), laid_out(&VideoPassUniforms::FIELDS));
         // The specialization constants by id.
         let i = interface((&PRIMITIVES_FS, PRIMITIVES_FS_NAMES));
         let mut ids: Vec<(u32, &str)> = i.spec_ids.iter().map(|(id, &spec)| (spec, i.names[id].as_str())).collect();

@@ -66,6 +66,11 @@ fn format_code(format: Format) -> u32 {
         Format::R16f => 2,
         Format::Rgba32f => 3,
         Format::Rgba16f => 4,
+        Format::R8 => 5,
+        Format::Rg8 => 6,
+        Format::R16 => 7,
+        Format::Rg16 => 8,
+        Format::Rgb10a2 => 9,
     }
 }
 
@@ -275,6 +280,10 @@ pub struct WebGpuDevice {
     /// The canvas's texture this frame.
     window: Option<TextureId>,
     in_frame: bool,
+    /// Kept until the next frame begins ([`Device::keep_until_done`]): the browser holds what a submitted frame
+    /// uses itself (WebGPU's objects stay alive while queued work needs them), and the web's video frames are the
+    /// page's elements, which nothing gives back.
+    kept: Vec<Box<dyn std::any::Any>>,
 
     pipeline: Option<PipelineId>,
     /// The uniforms the next draw binds: a frame memory buffer, at an offset.
@@ -335,6 +344,7 @@ impl WebGpuDevice {
             pass_area: IRect::default(),
             window: None,
             in_frame: false,
+            kept: Vec::new(),
             pipeline: None,
             uniforms: None,
             bound: [(None, Sampler::default()); MAX_TEXTURES],
@@ -701,6 +711,7 @@ impl Device for WebGpuDevice {
     }
 
     fn begin_frame(&mut self) {
+        self.kept.clear();
         self.collect_times();
         self.timed_now = None;
         if self.timing
@@ -962,6 +973,10 @@ impl Device for WebGpuDevice {
         if let Some(s) = self.slot_mut(texture) {
             s.discarded = true;
         }
+    }
+
+    fn keep_until_done(&mut self, object: Box<dyn std::any::Any>) {
+        self.kept.push(object);
     }
 
     fn copy_texture(&mut self, source: TextureId, region: IRect, destination: TextureId, x: i32, y: i32) {

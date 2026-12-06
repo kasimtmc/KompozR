@@ -486,8 +486,12 @@ impl Renderer {
     /// Runs a pass: a copy, an effect's (a stretch's), or its batches (the instances all at once; then each mask generation: the
     /// batches that read it, the target cleared only before the first).
     fn execute(&mut self, index: usize) {
-        let pass = &self.passes[index];
+        let pass = &mut self.passes[index];
         let (target, clear) = (pass.target, pass.clear);
+        if let Some(video) = pass.video.take() {
+            return self.video_pass(target, video);
+        }
+        let pass = &self.passes[index];
         if let Some(copy) = pass.copy {
             self.device.copy_texture(copy.from, copy.region, target, copy.x, copy.y);
             return;

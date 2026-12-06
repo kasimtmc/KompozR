@@ -7,9 +7,25 @@
 
 use super::VulkanDevice;
 use super::texture::VkTexture;
-use crate::device::{Format, TextureId, TextureUsage, log};
+use crate::device::{Format, HdrEncoding, TextureId, TextureUsage, log};
 use ash::vk;
+use kompoz_graphics::video::HdrMetadata;
 use std::time::Duration;
+
+/// The surface format an HDR encoding is presented in (Vulkan's HDR color spaces: VK_EXT_swapchain_colorspace).
+pub(super) fn hdr_surface_format(encoding: HdrEncoding) -> Option<vk::SurfaceFormatKHR> {
+    match encoding {
+        HdrEncoding::Pq => Some(vk::SurfaceFormatKHR {
+            format: vk::Format::A2B10G10R10_UNORM_PACK32,
+            color_space: vk::ColorSpaceKHR::HDR10_ST2084_EXT,
+        }),
+        HdrEncoding::ScRgb | HdrEncoding::ExtendedLinear => Some(vk::SurfaceFormatKHR {
+            format: vk::Format::R16G16B16A16_SFLOAT,
+            color_space: vk::ColorSpaceKHR::EXTENDED_SRGB_LINEAR_EXT,
+        }),
+        HdrEncoding::ExtendedSrgb => None,
+    }
+}
 
 /// How long an acquire waits for an image at most (the frame isn't shown if none comes).
 const ACQUIRE_TIMEOUT: Duration = Duration::from_millis(500);
@@ -40,6 +56,11 @@ pub(super) struct Swapchain {
     pub age: i32,
     pub index: u32,
     pub acquired: bool,
+    /// (stage 17 V7) The HDR encoding asked for (none: SDR), the content's metadata told an HDR10 swapchain, and the
+    /// encoding it was made in (none: SDR; what was asked, where the surface offers it).
+    pub hdr_wanted: Option<HdrEncoding>,
+    pub hdr_metadata: Option<HdrMetadata>,
+    pub hdr: Option<HdrEncoding>,
 }
 
 impl Default for Swapchain {
@@ -60,6 +81,9 @@ impl Default for Swapchain {
             age: 0,
             index: 0,
             acquired: false,
+            hdr_wanted: None,
+            hdr_metadata: None,
+            hdr: None,
         }
     }
 }
@@ -145,20 +169,33 @@ impl VulkanDevice {
         // SAFETY: as above.
         let formats = unsafe { surface_fn.get_physical_device_surface_formats(self.choice.physical, surface) }
             .unwrap_or_default();
-        // UNORM: blending as Kompoz always has.
-        let chosen = formats
-            .iter()
-            .find(|f| {
-                (f.format == vk::Format::B8G8R8A8_UNORM || f.format == vk::Format::R8G8B8A8_UNORM)
-                    && f.color_space == vk::ColorSpaceKHR::SRGB_NONLINEAR
-            })
-            .or(formats.first())
-            .copied()
-            .unwrap_or(vk::SurfaceFormatKHR {
-                format: vk::Format::B8G8R8A8_UNORM,
-                color_space: vk::ColorSpaceKHR::SRGB_NONLINEAR,
-            });
-        self.swapchain.format = if chosen.format == vk::Format::R8G8B8A8_UNORM { Format::Rgba8 } else { Format::Bgra8 };
+        // An HDR color space where one is asked for and offered (stage 17 V7); else UNORM: blending as Kompoz always
+        // has.
+        let hdr = self
+            .swapchain
+            .hdr_wanted
+            .and_then(|e| hdr_surface_format(e).filter(|f| formats.contains(f)).map(|f| (e, f)));
+        let chosen = hdr.map(|(_, f)| f).unwrap_or_else(|| {
+            formats
+                .iter()
+                .find(|f| {
+                    (f.format == vk::Format::B8G8R8A8_UNORM || f.format == vk::Format::R8G8B8A8_UNORM)
+                        && f.color_space == vk::ColorSpaceKHR::SRGB_NONLINEAR
+                })
+                .or(formats.first())
+                .copied()
+                .unwrap_or(vk::SurfaceFormatKHR {
+                    format: vk::Format::B8G8R8A8_UNORM,
+                    color_space: vk::ColorSpaceKHR::SRGB_NONLINEAR,
+                })
+        });
+        self.swapchain.hdr = hdr.map(|(e, _)| e);
+        self.swapchain.format = match chosen.format {
+            vk::Format::R8G8B8A8_UNORM => Format::Rgba8,
+            vk::Format::A2B10G10R10_UNORM_PACK32 => Format::Rgb10a2,
+            vk::Format::R16G16B16A16_SFLOAT => Format::Rgba16f,
+            _ => Format::Bgra8,
+        };
         let mut min_images = caps.min_image_count.max(2) + 1;
         if caps.max_image_count > 0 {
             min_images = min_images.min(caps.max_image_count);
@@ -241,6 +278,7 @@ impl VulkanDevice {
                 usage: TextureUsage::RENDER_TARGET,
                 framebuffers: Vec::new(),
                 discarded: false,
+                external: false,
             });
             self.swapchain.images.push(id);
             // SAFETY: a valid semaphore info; destroyed with the images.
@@ -248,7 +286,55 @@ impl VulkanDevice {
                 unsafe { self.device.create_semaphore(&vk::SemaphoreCreateInfo::default(), None) }.unwrap_or_default();
             self.swapchain.render_finished.push(semaphore);
         }
+        self.tell_hdr_metadata();
         true
+    }
+
+    /// The HDR encodings the surface offers (its formats in HDR color spaces), best first: HDR10, then scRGB.
+    pub(super) fn surface_hdr_encodings(&self) -> Vec<HdrEncoding> {
+        let Some(surface_fn) = &self.instance.surface_fn else { return Vec::new() };
+        if !self.instance.color_spaces {
+            return Vec::new();
+        }
+        // SAFETY: a query of the surface, made on this instance for this physical device's queue.
+        let formats =
+            unsafe { surface_fn.get_physical_device_surface_formats(self.choice.physical, self.instance.surface) }
+                .unwrap_or_default();
+        [HdrEncoding::Pq, HdrEncoding::ScRgb]
+            .into_iter()
+            .filter(|&e| hdr_surface_format(e).is_some_and(|f| formats.contains(&f)))
+            .collect()
+    }
+
+    /// An HDR10 swapchain told the content's mastering display and light levels (VK_EXT_hdr_metadata), where known:
+    /// the display maps them (else BT.2100's primaries at 1000 cd/m², what HDR10 content is most often mastered on).
+    pub(super) fn tell_hdr_metadata(&self) {
+        let (Some(hdr_fn), Some(HdrEncoding::Pq)) = (&self.hdr_metadata_fn, self.swapchain.hdr) else { return };
+        if self.swapchain.handle == vk::SwapchainKHR::null() {
+            return;
+        }
+        let m = self.swapchain.hdr_metadata.unwrap_or(HdrMetadata {
+            red: (0.708, 0.292),
+            green: (0.170, 0.797),
+            blue: (0.131, 0.046),
+            white: (0.3127, 0.3290),
+            max_mastering_luminance: 1000.0,
+            min_mastering_luminance: 0.005,
+            max_content_light_level: 1000.0,
+            max_frame_average_light_level: 400.0,
+        });
+        let xy = |(x, y): (f32, f32)| vk::XYColorEXT { x, y };
+        let metadata = [vk::HdrMetadataEXT::default()
+            .display_primary_red(xy(m.red))
+            .display_primary_green(xy(m.green))
+            .display_primary_blue(xy(m.blue))
+            .white_point(xy(m.white))
+            .max_luminance(m.max_mastering_luminance)
+            .min_luminance(m.min_mastering_luminance)
+            .max_content_light_level(m.max_content_light_level)
+            .max_frame_average_light_level(m.max_frame_average_light_level)];
+        // SAFETY: the swapchain is the device's, made in an HDR color space; the device has the extension.
+        unsafe { hdr_fn.set_hdr_metadata(&[self.swapchain.handle], &metadata) };
     }
 
     /// The window's native window is another (Android's, the app back from the background: the old one is gone, and

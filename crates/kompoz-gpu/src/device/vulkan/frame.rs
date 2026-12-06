@@ -30,6 +30,12 @@ pub(super) struct Chunk {
 pub(super) enum Deletion {
     Texture(VkTexture),
     Pipeline(vk::Pipeline),
+    /// Kept until then ([`crate::device::Device::keep_until_done`]): dropped.
+    Kept(Box<dyn std::any::Any>),
+    /// A decoder's buffer imported (external.rs): its image, memory and conversion.
+    Import(Vec<vk::Image>, Vec<vk::DeviceMemory>, vk::SamplerYcbcrConversion),
+    /// A semaphore a submission waited on (a decoder's fences).
+    Semaphore(vk::Semaphore),
 }
 
 #[derive(Default)]
@@ -125,12 +131,26 @@ impl VulkanDevice {
                 Deletion::Texture(texture) => self.destroy_texture(texture),
                 // SAFETY: the GPU is done with the frame that let go of it.
                 Deletion::Pipeline(pipeline) => unsafe { self.device.destroy_pipeline(pipeline, None) },
+                Deletion::Kept(object) => drop(object),
+                // SAFETY: the GPU is done with the frame that let go of it; its views went before (as textures).
+                Deletion::Import(images, memories, conversion) => unsafe {
+                    for image in images {
+                        self.device.destroy_image(image, None);
+                    }
+                    for memory in memories {
+                        self.device.free_memory(memory, None);
+                    }
+                    self.device.destroy_sampler_ycbcr_conversion(conversion, None);
+                },
+                // SAFETY: as above: the submission that waited on it is done.
+                Deletion::Semaphore(semaphore) => unsafe { self.device.destroy_semaphore(semaphore, None) },
             }
         }
     }
 
     pub(super) fn start_frame(&mut self) {
         self.collect_retired();
+        self.external.frame += 1;
         self.frame_index = (self.frame_index + 1) % FRAMES_IN_FLIGHT;
         let i = self.frame_index;
         // SAFETY: the fence is the frame's; once it is signaled the GPU is done with the frame's command buffers,
@@ -195,16 +215,27 @@ impl VulkanDevice {
     /// Submits what was recorded so far (waiting for the swapchain image the first time, and signaling the semaphore
     /// presenting waits for at the last), signaling `fence`.
     pub(super) fn submit(&mut self, fence: vk::Fence, present: bool) {
-        let wait_semaphores = [self.frames[self.frame_index].image_available];
-        let wait_stages = [vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT];
+        // (The swapchain image's acquisition the first time; and the decoders' writes of the frames imported since
+        // the last submission: their semaphores, let go of with the frame.)
+        let mut wait_semaphores = Vec::new();
+        let mut wait_stages = Vec::new();
+        if self.wait_image {
+            wait_semaphores.push(self.frames[self.frame_index].image_available);
+            wait_stages.push(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT);
+            self.wait_image = false;
+        }
+        for semaphore in std::mem::take(&mut self.external.waits) {
+            wait_semaphores.push(semaphore);
+            wait_stages.push(vk::PipelineStageFlags::FRAGMENT_SHADER);
+            self.frames[self.frame_index].deletions.push(Deletion::Semaphore(semaphore));
+        }
         let command_buffers = [self.cmd];
         let signal = self.swapchain.render_finished.get(self.swapchain.index as usize).copied();
         let signal_semaphores: Vec<vk::Semaphore> = if present { signal.into_iter().collect() } else { Vec::new() };
         let mut info =
             vk::SubmitInfo::default().command_buffers(&command_buffers).signal_semaphores(&signal_semaphores);
-        if self.wait_image {
+        if !wait_semaphores.is_empty() {
             info = info.wait_semaphores(&wait_semaphores).wait_dst_stage_mask(&wait_stages);
-            self.wait_image = false;
         }
         // SAFETY: the command buffer is recording (begun by start_commands) and ends here; the semaphores and fence
         // are the device's (the image's was signaled by its acquisition).
@@ -344,7 +375,9 @@ impl VulkanDevice {
                 continue;
             }
             let (device, cmd) = (&self.device, self.cmd);
-            if let Some(t) = self.textures.get_mut(read) {
+            if let Some(t) = self.textures.get_mut(read)
+                && !t.external
+            {
                 // SAFETY: the frame's command buffer records outside passes.
                 unsafe { transition(device, cmd, t, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL) };
                 self.recorded = true;

@@ -10,7 +10,10 @@
 //   adapter and device among the page's objects ("gpu.adapter", "gpu.device"), or why there is none
 //   ("gpu.unavailable").
 
-const FORMATS = ["rgba8unorm", "bgra8unorm", "r16float", "rgba32float", "rgba16float"];
+const FORMATS = [
+  "rgba8unorm", "bgra8unorm", "r16float", "rgba32float", "rgba16float",
+  "r8unorm", "rg8unorm", "r16unorm", "rg16unorm", "rgb10a2unorm",
+];
 const VERTEX_FORMATS = ["float32", "float32x2", "float32x3", "float32x4", "uint32x4"];
 const FACTORS = [
     "zero",

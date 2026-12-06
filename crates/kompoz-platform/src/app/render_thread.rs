@@ -16,16 +16,17 @@
 
 use super::profile::DrawCounts;
 use super::regions::ShownChanges;
-use kompoz_gpu::Renderer;
 use kompoz_gpu::device::{
     self, Backend, ClearColor, Device, Format, GpuFrameTime, IRect, SharedSize, Surface, Texture, TextureUsage,
 };
 use kompoz_gpu::renderer::RendererBitmaps;
+use kompoz_gpu::{HdrEncoding, Renderer, VideoTarget};
 use kompoz_graphics::{Color, ImageBitmap, Matrix, Rect, encode_png};
 use kompoz_runtime::clock::Instant;
 use kompoz_ui::DisplayFrame;
 use kompoz_ui::draw::{BitmapRenderer, Picture};
 use kompoz_ui::graphics_context::{CornerRadii, GraphicsContext, ShadowLight};
+use kompoz_ui::platform::HdrCapabilities;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
@@ -69,7 +70,14 @@ struct GpuState {
     timed: bool,
     /// A frame was shown (the first's report wakes the core: what it looks for after the first frame shown).
     shown_once: bool,
+    /// (stage 17 V7) The HDR encoding the window is shown in (none: SDR), and when HDR content was last about.
+    hdr: Option<HdrEncoding>,
+    hdr_seen: Option<Instant>,
 }
+
+/// How long the window stays in HDR after its HDR content went (a video's surface gone): long enough not to switch
+/// back and forth between two videos, or a surface made again.
+const HDR_LINGER: std::time::Duration = std::time::Duration::from_secs(2);
 
 // ---- The thread ----------------------------------------------------------------------------------------------------
 
@@ -332,7 +340,20 @@ fn add_window(
             world.bitmaps_owner.set(Some(id));
         }
     }
-    let state = GpuState { frame: None, shown_changes: ShownChanges::default(), drawable, timed, shown_once: false };
+    // (What the GPU takes of decoders' buffers where they are: what the platform's video engines ask for.)
+    kompoz_graphics::video::set_video_imports(kompoz_graphics::video::VideoImports {
+        dmabuf_formats: renderer.borrow().device().dmabuf_formats(),
+        drm_render_node: renderer.borrow().device().drm_render_node(),
+    });
+    let state = GpuState {
+        frame: None,
+        shown_changes: ShownChanges::default(),
+        drawable,
+        timed,
+        shown_once: false,
+        hdr: None,
+        hdr_seen: None,
+    };
     world.windows.borrow_mut().insert(id, Rc::new(WindowGpu { renderer, bitmaps, state: RefCell::new(state) }));
     Ok(GpuStarted { device_name, timed })
 }
@@ -591,6 +612,8 @@ pub(super) struct FrameJob {
     pub shot: Option<String>,
     /// The platform shows the frame's pixels itself where there is no swapchain.
     pub presents_pixels: bool,
+    /// (stage 17 V7) What HDR the window's display shows (the host's, as the platform said).
+    pub hdr: HdrCapabilities,
     /// The renderer's counts asked (KOMPOZ_PROFILE).
     pub counts: bool,
     /// What the UI thread measured and counted of it, handed back with its report.
@@ -625,6 +648,8 @@ pub(super) struct FrameReport {
     pub show_frame_kept: bool,
     /// No memory for the kept frame.
     pub no_kept_frame: bool,
+    /// The window went into or out of HDR: all of the next frame is to be drawn (its video for the other target).
+    pub redraw_all: bool,
     pub wait_ns: u64,
     pub acquire_ns: u64,
     pub draw_ns: u64,
@@ -666,6 +691,7 @@ fn draw_frame(world: &RenderWorld, id: u64, job: FrameJob, mail: &Arc<Mailbox>) 
         shown: false,
         show_frame_kept: false,
         no_kept_frame: false,
+        redraw_all: false,
         wait_ns: 0,
         acquire_ns: 0,
         draw_ns: 0,
@@ -684,6 +710,7 @@ fn draw_frame(world: &RenderWorld, id: u64, job: FrameJob, mail: &Arc<Mailbox>) 
         w.bitmaps.set_in_frame(true);
         let glyphs_before = r.glyphs_rasterized();
         let drawing = Instant::now();
+        choose_dynamic_range(&mut r, &mut state, &job, &mut report);
         let shown = draw_into_window(&mut r, &mut state, &job, mail, &mut report);
         report.draw_ns = since(drawing).saturating_sub(report.acquire_ns);
         let presenting = Instant::now();
@@ -716,6 +743,53 @@ fn draw_frame(world: &RenderWorld, id: u64, job: FrameJob, mail: &Arc<Mailbox>) 
     mail.send_and(Mail::Frame(Box::new(report)), wake);
 }
 
+/// (stage 17 V7) The window shown in an HDR color space while HDR content (an HDR video) is about and the display
+/// shows HDR — its swapchain made again in the device's best HDR encoding, the kept frame half floats (the UI's
+/// values as they are in 8 bits, HDR video's above 1), what was kept copied over and all of the next frame drawn —,
+/// and back in SDR a while after it went; what video is drawn for set from the display's luminances.
+/// `KOMPOZ_HDR=0` keeps windows SDR (HDR video tone mapped).
+fn choose_dynamic_range(r: &mut Renderer, state: &mut GpuState, job: &FrameJob, report: &mut FrameReport) {
+    let content = r.hdr_content();
+    let now = Instant::now();
+    if content.is_some() {
+        state.hdr_seen = Some(now);
+    }
+    let allowed = kompoz_runtime::environment::var("KOMPOZ_HDR").as_deref() != Some("0");
+    let lingering = state.hdr_seen.is_some_and(|t| now.duration_since(t) < HDR_LINGER);
+    let want = if allowed && job.hdr.is_hdr() && lingering {
+        state.hdr.or_else(|| r.device().hdr_encodings().first().copied())
+    } else {
+        None
+    };
+    if want != state.hdr && r.device_mut().set_hdr_output(want, content.flatten()) {
+        state.hdr = want;
+        report.redraw_all = true;
+        // The kept frame in the other format, what it held copied over (the UI's values are the same in both).
+        let (pw, ph) = job.size;
+        let format = if want.is_some() { Format::Rgba16f } else { Format::Rgba8 };
+        let usage = TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET;
+        if let Some(old) = state.frame.take()
+            && let Some(new) = r.device_mut().create_texture(old.width(), old.height(), format, usage)
+        {
+            r.begin_target(new.id(), Some(kompoz_gpu::device::ClearColor::TRANSPARENT));
+            r.blit(old.id(), 0, false, None);
+            r.end_target();
+            state.frame = Some(new);
+        } else {
+            state.frame = r.device_mut().create_texture(pw, ph, format, usage);
+        }
+    } else if want == state.hdr && state.hdr.is_some() {
+        // (The content's metadata told the display as it changes.)
+        r.device_mut().set_hdr_output(state.hdr, content.flatten());
+    }
+    let caps = &job.hdr;
+    r.set_video_target(VideoTarget {
+        hdr: state.hdr.is_some(),
+        sdr_white_nits: caps.sdr_white_luminance,
+        peak_nits: caps.desired_max_luminance.max(caps.sdr_white_luminance),
+    });
+}
+
 /// The frame's drawing between the device's begin_frame and end_frame; whether there is something to present.
 fn draw_into_window(
     r: &mut Renderer,
@@ -726,10 +800,13 @@ fn draw_into_window(
 ) -> bool {
     let (pw, ph) = job.size;
     if state.frame.as_ref().is_none_or(|f| f.width() != pw || f.height() != ph) {
-        // (The core drew all of this frame: it saw the size change.)
+        // (The core drew all of this frame: it saw the size change. Half floats while the window shows HDR.)
+        let format = if state.hdr.is_some() { Format::Rgba16f } else { Format::Rgba8 };
         state.frame =
-            r.device_mut().create_texture(pw, ph, Format::Rgba8, TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET);
+            r.device_mut().create_texture(pw, ph, format, TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET);
     }
+    // (A half-float kept frame — the window in HDR — read back as 8 bits: its values past 1 clipped.)
+    let half = state.frame.as_ref().is_some_and(|f| f.format() == Format::Rgba16f);
     let Some(frame) = state.frame.as_ref().map(Texture::id) else {
         report.no_kept_frame = true;
         r.flush();
@@ -746,7 +823,7 @@ fn draw_into_window(
     let kept_changes = if job.damaged { r.draw_frame(frame, &job.frame, true) } else { true };
     if let Some(damage) = job.damage_check
         && let Some(full) =
-            r.device_mut().create_texture(pw, ph, Format::Rgba8, TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET)
+            r.device_mut().create_texture(pw, ph, frame.format(), TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET)
     {
         r.draw_frame(full.id(), &job.frame, false);
         r.flush();
@@ -768,7 +845,8 @@ fn draw_into_window(
                         p.1 = Some(pixels);
                     }
                     if let (Some(kept), Some(fresh)) = (&p.0, &p.1) {
-                        mail.send(Mail::Damage(super::app_core::compare_damage(kept, fresh, pw, ph, damage)));
+                        let (kept, fresh) = (rgba8(half, kept.clone()), rgba8(half, fresh.clone()));
+                        mail.send(Mail::Damage(super::app_core::compare_damage(&kept, &fresh, pw, ph, damage)));
                     }
                 }),
             );
@@ -784,7 +862,16 @@ fn draw_into_window(
     let pixels_shown = swapchain.is_none() && job.presents_pixels;
     report.acquire_ns = since(acquiring);
     report.show_frame_kept = job.show_frame && swapchain.is_none() && !pixels_shown;
-    if let Some(target) = swapchain {
+    let hdr = state.hdr.filter(|&e| r.device().hdr_output() == Some(e));
+    if let Some(target) = swapchain
+        && let Some(encoding) = hdr
+    {
+        // (An HDR swapchain: all of the kept frame encoded for it, every frame — the changes' copies are 8-bit
+        // frames' saving.)
+        state.shown_changes.shown(None);
+        r.device_mut().discard(target);
+        r.present_hdr(frame, target, r.device().swapchain_turns(), encoding);
+    } else if let Some(target) = swapchain {
         // What this frame changed in the kept pixels (all of it when the window needs it all, or the outlines of
         // what was drawn again are shown, which stay in the image).
         let all = job.show_frame || job.damage_show || !kept_changes;
@@ -815,7 +902,7 @@ fn draw_into_window(
         r.device_mut().read_pixels_async(
             frame,
             IRect::new(0, 0, pw, ph),
-            Box::new(move |pixels| mail.send(Mail::Present { width: pw, height: ph, pixels })),
+            Box::new(move |pixels| mail.send(Mail::Present { width: pw, height: ph, pixels: rgba8(half, pixels) })),
         );
     }
     if let Some(path) = &job.shot {
@@ -824,10 +911,33 @@ fn draw_into_window(
         r.device_mut().read_pixels_async(
             frame,
             IRect::new(0, 0, pw, ph),
-            Box::new(move |pixels| mail.send(Mail::Shot { path, png: encode_png(pw, ph, &pixels) })),
+            Box::new(move |pixels| mail.send(Mail::Shot { path, png: encode_png(pw, ph, &rgba8(half, pixels)) })),
         );
     }
     swapchain.is_some() || pixels_shown
+}
+
+/// A kept frame's pixels as 8 bits a channel: as read back, or (`half`: a half-float frame's) each value clipped to
+/// 0..1 and rounded.
+fn rgba8(half: bool, pixels: Vec<u8>) -> Vec<u8> {
+    if !half {
+        return pixels;
+    }
+    let from_half = |h: u16| -> f32 {
+        let (e, m) = ((h >> 10) & 0x1f, (h & 0x3ff) as f32);
+        let v = match e {
+            0 => m / 16_777_216.0,
+            31 => f32::INFINITY,
+            _ => (m + 1024.0) * f32::from_bits(((e as i32 - 25 + 127) as u32) << 23),
+        };
+        if h & 0x8000 != 0 { -v } else { v }
+    };
+    pixels
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| (from_half(u16::from_ne_bytes(*b)).clamp(0.0, 1.0) * 255.0).round() as u8)
+        .collect()
 }
 
 /// What was drawn again, outlined (only in the window, not the kept pixels), turned as the frame is.

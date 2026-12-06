@@ -35,6 +35,8 @@ pub(super) struct Frame {
     /// What was let go of in it, kept until the GPU is done with it.
     pub textures: Vec<Retained<ProtocolObject<dyn MTLTexture>>>,
     pub pipelines: Vec<Retained<ProtocolObject<dyn MTLRenderPipelineState>>>,
+    /// Kept until the GPU is done with it ([`crate::device::Device::keep_until_done`]).
+    pub kept: Vec<Box<dyn std::any::Any>>,
     /// Timed: its passes', copies' and mipmap chains' command buffers, each with its label.
     pub timed: Vec<(String, Retained<ProtocolObject<dyn MTLCommandBuffer>>)>,
 }
@@ -48,6 +50,7 @@ impl MetalDevice {
         }
         frame.textures.clear();
         frame.pipelines.clear();
+        frame.kept.clear();
         let timed = std::mem::take(&mut frame.timed);
         for chunk in &mut frame.chunks {
             chunk.used = 0;
@@ -154,7 +157,7 @@ impl MetalDevice {
         }
         let drawable = layer.nextDrawable()?;
         let texture = drawable.texture();
-        let id = self.textures.insert(texture, crate::device::Format::Bgra8);
+        let id = self.textures.insert(texture, crate::device::Device::swapchain_format(self));
         self.drawable = Some(drawable);
         self.window = Some(id);
         Some(id)

@@ -239,26 +239,38 @@ fn bitmaps_are_composes() {
 }
 
 #[test]
-fn a_frame_of_the_page_is_the_renderers_until_replaced() {
+fn a_decoders_frame_is_the_renderers_until_replaced() {
+    use kompoz_graphics::video::{GpuVideoFrame, VideoBuffer, VideoColor, VideoPixelFormat};
+    use std::sync::Arc;
     let srgb: &Rgb = &ColorSpaces::Srgb;
+    let frame = || {
+        Arc::new(GpuVideoFrame::new(
+            2,
+            1,
+            VideoPixelFormat::Rgba8,
+            VideoColor::BT709,
+            VideoBuffer::Web { source: 7 },
+            None,
+        ))
+    };
     let b = ImageBitmap::new(2, 1, ImageBitmapConfig::Argb8888, true, srgb);
-    assert_eq!(b.external_source(), None);
-    // A frame the renderer copies from the page (a <video>'s handle): a new version only the renderer has.
-    assert!(b.show_external(7));
-    assert!(b.version() == 2 && !b.pixels_current() && b.external_source() == Some(7));
+    assert!(b.video_frame().is_none());
+    // A frame the renderer converts on the GPU: a new version only the renderer has.
+    let f = frame();
+    assert!(b.show_video_frame(f.clone()));
+    assert!(b.version() == 2 && !b.pixels_current() && b.video_frame().is_some_and(|v| Arc::ptr_eq(&v, &f)));
     // Read back (a store that isn't a draw): still that frame.
     b.store(&[255; 8], false);
-    assert!(b.pixels_current() && b.external_source() == Some(7));
-    // Pixels of its own, or drawn into: no longer the page's.
+    assert!(b.pixels_current() && b.video_frame().is_some());
+    // Pixels of its own, or drawn into: no longer the decoder's.
     assert!(b.replace_pixels(vec![0; 8]));
-    assert_eq!(b.external_source(), None);
-    assert!(b.show_external(7));
+    assert!(b.video_frame().is_none());
+    assert!(b.show_video_frame(frame()));
     b.drawn_on_renderer();
-    assert_eq!(b.external_source(), None);
-    // Only an Argb8888 one, and a handle (0 is none).
-    assert!(!b.show_external(0));
+    assert!(b.video_frame().is_none());
+    // Only an Argb8888 one.
     let mask = ImageBitmap::new(2, 1, ImageBitmapConfig::Alpha8, true, srgb);
-    assert!(!mask.show_external(7) && mask.external_source().is_none());
+    assert!(!mask.show_video_frame(frame()) && mask.video_frame().is_none());
 }
 
 // ---- Sizes and scales ---------------------------------------------------------------------------------------------

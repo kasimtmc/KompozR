@@ -698,6 +698,7 @@ impl Device for FakeSwapchain {
         set_uniforms(&mut self, data: &[u8]) -> ();
         set_texture(&mut self, slot: usize, texture: TextureId, sampler: Sampler) -> ();
         draw(&mut self, instances: Option<BufferRef>, vertex_count: u32, instance_count: u32) -> ();
+        keep_until_done(&mut self, object: Box<dyn std::any::Any>) -> ();
         end_pass(&mut self) -> ();
         generate_mipmaps(&mut self, texture: TextureId) -> ();
         copy_texture(&mut self, source: TextureId, region: IRect, destination: TextureId, x: i32, y: i32) -> ();
@@ -931,6 +932,7 @@ impl Device for GatedDevice {
         set_uniforms(&mut self, data: &[u8]) -> ();
         set_texture(&mut self, slot: usize, texture: TextureId, sampler: Sampler) -> ();
         draw(&mut self, instances: Option<BufferRef>, vertex_count: u32, instance_count: u32) -> ();
+        keep_until_done(&mut self, object: Box<dyn std::any::Any>) -> ();
         end_pass(&mut self) -> ();
         generate_mipmaps(&mut self, texture: TextureId) -> ();
         discard(&mut self, texture: TextureId) -> ();

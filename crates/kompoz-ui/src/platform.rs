@@ -1545,6 +1545,75 @@ pub static LocalSystemInsets: KompozitionLocal<SystemInsetsHolder> =
 pub static LocalImeController: KompozitionLocal<ImeController> = KompozitionLocal::new_static(ImeController::default);
 /// The links the app is opened with (the host's; what navigation's deep links take).
 pub static LocalDeepLinks: KompozitionLocal<DeepLinks> = KompozitionLocal::new_static(DeepLinks::new);
+/// An HDR format a display shows (Android's `Display.HdrCapabilities` HDR types).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum HdrType {
+    /// HDR10: PQ (SMPTE ST 2084) in BT.2020, static metadata.
+    Hdr10,
+    /// HLG (ARIB STD-B67).
+    Hlg,
+    /// HDR10+: HDR10 with dynamic metadata.
+    Hdr10Plus,
+    /// Dolby Vision.
+    DolbyVision,
+}
+
+/// What HDR the display a window is on shows (Android's `Display.HdrCapabilities`, Apple's EDR headroom, Windows'
+/// advanced color): the HDR formats it takes (none: SDR), the luminances content is best mastered to (cd/m²: its
+/// peak, its peak average, its black), and the luminance SDR white (the UI's white) is shown at. An HDR video is
+/// shown as HDR on such a display (the window then in an HDR color space while it shows one); on an SDR one it is
+/// tone mapped.
+#[derive(Clone, PartialEq, Debug)]
+pub struct HdrCapabilities {
+    pub supported_hdr_types: Vec<HdrType>,
+    pub desired_max_luminance: f32,
+    pub desired_max_average_luminance: f32,
+    pub desired_min_luminance: f32,
+    /// The luminance SDR white is shown at (Windows' SDR content brightness, Apple's reference white; BT.2408's
+    /// 203 cd/m² where the system doesn't say).
+    pub sdr_white_luminance: f32,
+}
+
+impl Default for HdrCapabilities {
+    /// An SDR display's.
+    fn default() -> HdrCapabilities {
+        HdrCapabilities {
+            supported_hdr_types: Vec::new(),
+            desired_max_luminance: 203.0,
+            desired_max_average_luminance: 203.0,
+            desired_min_luminance: 0.0,
+            sdr_white_luminance: 203.0,
+        }
+    }
+}
+
+impl HdrCapabilities {
+    /// An HDR display's: HDR10 and HLG up to `max_luminance`, SDR white at `sdr_white_luminance`.
+    pub fn hdr(max_luminance: f32, sdr_white_luminance: f32) -> HdrCapabilities {
+        HdrCapabilities {
+            supported_hdr_types: vec![HdrType::Hdr10, HdrType::Hlg],
+            desired_max_luminance: max_luminance,
+            desired_max_average_luminance: max_luminance,
+            desired_min_luminance: 0.0,
+            sdr_white_luminance,
+        }
+    }
+
+    /// Whether the display shows HDR (any HDR format).
+    pub fn is_hdr(&self) -> bool {
+        !self.supported_hdr_types.is_empty()
+    }
+
+    /// How much brighter than SDR white it shows (Android's HDR/SDR ratio, Apple's EDR headroom): 1 on SDR.
+    pub fn headroom(&self) -> f32 {
+        if self.is_hdr() { (self.desired_max_luminance / self.sdr_white_luminance.max(1.0)).max(1.0) } else { 1.0 }
+    }
+}
+
+/// The HDR the window's display shows (stage 17 V7; what Android's `Display.getHdrCapabilities()` tells): SDR's
+/// (no HDR types) where the platform doesn't say.
+pub static LocalHdrCapabilities: KompozitionLocal<HdrCapabilities> = KompozitionLocal::new(HdrCapabilities::default);
+
 /// The system's palettes as Android 12+ gives them ("Material You", C++'s `setDynamicTonalPalette`; on a Linux
 /// desktop made from its accent color): what a dynamic color scheme reads; none where the system has none.
 pub static LocalDynamicTonalPalette: KompozitionLocal<Option<DynamicTonalPalette>> = KompozitionLocal::new(|| None);

@@ -8,7 +8,7 @@
 //! `remember_video_player_state`).
 
 use crate::engine::{
-    ExternalFrame, FrameDecoder, FrameLoader, MediaInfo, PlaybackEngine, PlaybackSession, SessionListener, VideoFrame,
+    FrameDecoder, FrameLoader, GpuVideoFrame, MediaInfo, PlaybackEngine, PlaybackSession, SessionListener, VideoFrame,
     VideoOutput, set_playback_engine_factory,
 };
 use crate::types::{EqualizerBand, PlaybackStats, SeekMode, TrackType};
@@ -232,11 +232,11 @@ impl TestSession {
         }
     }
 
-    /// Shows a frame the renderer copies from the page's `source` (a session of [`TestEngine::with_video`]; the
-    /// web's way).
-    pub fn publish_external_frame(&self, width: i32, height: i32, source: u32) {
+    /// Shows a decoder's frame the renderer converts on the GPU (a session of [`TestEngine::with_video`]; every
+    /// platform engine's way).
+    pub fn publish_video_frame(&self, frame: GpuVideoFrame) {
         if let Some(output) = &self.output {
-            output.publish_external(ExternalFrame { width, height, source });
+            output.publish_video(std::sync::Arc::new(frame));
         }
     }
 

@@ -21,6 +21,8 @@ pub(super) struct Instance {
     pub window: Option<VulkanSurface>,
     /// What `surface` was made for ([`VulkanSurface::native_window`]'s).
     pub surface_window: usize,
+    /// (stage 17 V7) VK_EXT_swapchain_colorspace is on: the surface's HDR color spaces are offered.
+    pub color_spaces: bool,
 }
 
 impl Instance {
@@ -45,6 +47,17 @@ impl Instance {
             window.iter().flat_map(|w| w.instance_extensions.iter().map(|e| e.as_ptr())).collect();
         if validation {
             extensions.push(ash::ext::debug_utils::NAME.as_ptr());
+        }
+        // (stage 17 V7) A window's swapchain in HDR color spaces (HDR10, scRGB), where the loader has them.
+        let mut color_spaces = false;
+        if window.is_some() {
+            // SAFETY: a query of the loader's.
+            let available = unsafe { entry.enumerate_instance_extension_properties(None) }.unwrap_or_default();
+            color_spaces =
+                available.iter().any(|e| e.extension_name_as_c_str() == Ok(ash::ext::swapchain_colorspace::NAME));
+            if color_spaces {
+                extensions.push(ash::ext::swapchain_colorspace::NAME.as_ptr());
+            }
         }
         // (Windows: the shipped lavapipe handed to an elevated process's loader, which ignores VK_DRIVER_FILES; the
         // instance's only driver.)
@@ -94,6 +107,7 @@ impl Instance {
             surface: vk::SurfaceKHR::null(),
             window: None,
             surface_window: 0,
+            color_spaces,
         };
         if validation {
             let debug_utils = ash::ext::debug_utils::Instance::new(&made.entry, &made.instance);

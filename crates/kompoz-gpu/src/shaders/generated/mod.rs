@@ -338,3 +338,91 @@ pub const STRETCH_FS_NAMES: InterfaceNames = InterfaceNames {
 /// What stretch.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
 /// MSL and WGSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
 pub const STRETCH_VERSION: u64 = 0xd1e0f384036a840a;
+
+/// video.slang's vertex entry point `vs`.
+pub const VIDEO_VS: ShaderSource = ShaderSource {
+    spirv: include_bytes!("video-vs.spv"),
+    msl: include_str!("video-vs.metal"),
+    wgsl: include_str!("video-vs.wgsl"),
+    entry: "vs",
+};
+
+/// What video.slang's `vs` called its interface in the SPIR-V's debug names (stripped from it).
+#[cfg(test)]
+pub const VIDEO_VS_NAMES: InterfaceNames = InterfaceNames {
+    names: &[
+        (4, "entryPointParam_vs.q"),
+        (5, "instance.rect"),
+        (7, "Uniforms_std430"),
+    ],
+    members: &[
+        (7, 0, "toClip"),
+        (7, 1, "map"),
+        (7, 2, "rowR"),
+        (7, 3, "rowG"),
+        (7, 4, "rowB"),
+        (7, 5, "chroma"),
+        (7, 6, "tone"),
+        (7, 7, "extra"),
+    ],
+};
+
+/// video.slang's fragment entry point `fs`.
+pub const VIDEO_FS: ShaderSource = ShaderSource {
+    spirv: include_bytes!("video-fs.spv"),
+    msl: include_str!("video-fs.metal"),
+    wgsl: include_str!("video-fs.wgsl"),
+    entry: "fs",
+};
+
+/// What video.slang's `fs` called its interface in the SPIR-V's debug names (stripped from it).
+#[cfg(test)]
+pub const VIDEO_FS_NAMES: InterfaceNames = InterfaceNames {
+    names: &[
+        (3, "entryPointParam_fs"),
+        (4, "v.q"),
+        (5, "Uniforms_std430"),
+    ],
+    members: &[
+        (5, 0, "toClip"),
+        (5, 1, "map"),
+        (5, 2, "rowR"),
+        (5, 3, "rowG"),
+        (5, 4, "rowB"),
+        (5, 5, "chroma"),
+        (5, 6, "tone"),
+        (5, 7, "extra"),
+    ],
+};
+
+/// video.slang's fragment entry point `present`.
+pub const VIDEO_PRESENT: ShaderSource = ShaderSource {
+    spirv: include_bytes!("video-present.spv"),
+    msl: include_str!("video-present.metal"),
+    wgsl: include_str!("video-present.wgsl"),
+    entry: "present",
+};
+
+/// What video.slang's `present` called its interface in the SPIR-V's debug names (stripped from it).
+#[cfg(test)]
+pub const VIDEO_PRESENT_NAMES: InterfaceNames = InterfaceNames {
+    names: &[
+        (3, "entryPointParam_present"),
+        (4, "v.q"),
+        (5, "Uniforms_std430"),
+    ],
+    members: &[
+        (5, 0, "toClip"),
+        (5, 1, "map"),
+        (5, 2, "rowR"),
+        (5, 3, "rowG"),
+        (5, 4, "rowB"),
+        (5, 5, "chroma"),
+        (5, 6, "tone"),
+        (5, 7, "extra"),
+    ],
+};
+
+/// What video.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
+/// MSL and WGSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
+pub const VIDEO_VERSION: u64 = 0x4b9371508d2d16ae;

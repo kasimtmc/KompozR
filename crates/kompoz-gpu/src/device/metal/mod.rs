@@ -37,6 +37,7 @@ use crate::device::{
 };
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::ProtocolObject;
+use objc2_core_graphics::{CGColorSpace, kCGColorSpaceExtendedLinearSRGB};
 use objc2_foundation::NSError;
 use objc2_metal::{
     MTLBlitCommandEncoder, MTLCommandBuffer, MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice, MTLPixelFormat,
@@ -61,6 +62,8 @@ pub struct MetalDevice {
     /// The layer presented to (none: drawing only into textures), and the drawable's size it was last given.
     layer: Option<Retained<CAMetalLayer>>,
     layer_size: (i32, i32),
+    /// (stage 17 V7) The layer is in EDR (extended linear sRGB, half floats): HDR content shown past SDR white.
+    hdr: Option<crate::device::HdrEncoding>,
     drawable_size: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
     /// This frame's drawable, and its texture's id (a slot of `textures` for the frame).
     drawable: Option<Retained<ProtocolObject<dyn CAMetalDrawable>>>,
@@ -104,6 +107,11 @@ fn mtl_format(format: Format) -> MTLPixelFormat {
         Format::R16f => MTLPixelFormat::R16Float,
         Format::Rgba32f => MTLPixelFormat::RGBA32Float,
         Format::Rgba16f => MTLPixelFormat::RGBA16Float,
+        Format::R8 => MTLPixelFormat::R8Unorm,
+        Format::Rg8 => MTLPixelFormat::RG8Unorm,
+        Format::R16 => MTLPixelFormat::R16Unorm,
+        Format::Rg16 => MTLPixelFormat::RG16Unorm,
+        Format::Rgb10a2 => MTLPixelFormat::RGB10A2Unorm,
     }
 }
 
@@ -150,6 +158,7 @@ impl MetalDevice {
                 validating,
                 layer,
                 layer_size: (0, 0),
+                hdr: None,
                 drawable_size,
                 drawable: None,
                 window: None,
@@ -249,7 +258,42 @@ impl Device for MetalDevice {
     }
 
     fn swapchain_format(&self) -> Format {
-        Format::Bgra8
+        if self.hdr.is_some() { Format::Rgba16f } else { Format::Bgra8 }
+    }
+
+    fn hdr_encodings(&self) -> crate::device::HdrEncodings {
+        // (EDR: a layer of half floats in extended linear sRGB — 1.0 SDR white, past it what the display's headroom
+        // shows —, on every Mac since 10.15: the display's headroom is the platform's to tell.)
+        if self.layer.is_some() { vec![crate::device::HdrEncoding::ExtendedLinear] } else { Vec::new() }
+    }
+
+    fn set_hdr_output(
+        &mut self,
+        encoding: Option<crate::device::HdrEncoding>,
+        _metadata: Option<kompoz_graphics::video::HdrMetadata>,
+    ) -> bool {
+        use crate::device::HdrEncoding;
+        let Some(layer) = &self.layer else { return encoding.is_none() };
+        if encoding.is_some_and(|e| e != HdrEncoding::ExtendedLinear) {
+            return false;
+        }
+        if encoding == self.hdr {
+            return true;
+        }
+        let edr = encoding.is_some();
+        // SAFETY: a constant of CoreGraphics' (a CFString it owns).
+        let space = if edr { CGColorSpace::with_name(Some(unsafe { kCGColorSpaceExtendedLinearSRGB })) } else { None };
+        in_transaction(|| {
+            layer.setPixelFormat(if edr { MTLPixelFormat::RGBA16Float } else { MTLPixelFormat::BGRA8Unorm });
+            layer.setColorspace(space.as_deref());
+            layer.setWantsExtendedDynamicRangeContent(edr);
+        });
+        self.hdr = encoding;
+        true
+    }
+
+    fn hdr_output(&self) -> Option<crate::device::HdrEncoding> {
+        self.hdr
     }
 
     fn begin_frame(&mut self) {
@@ -319,6 +363,10 @@ impl Device for MetalDevice {
         if let Some(t) = self.textures.get_mut(texture) {
             t.discarded = true;
         }
+    }
+
+    fn keep_until_done(&mut self, object: Box<dyn std::any::Any>) {
+        self.frames[self.frame_index].kept.push(object);
     }
 
     fn copy_texture(&mut self, source: TextureId, region: IRect, destination: TextureId, x: i32, y: i32) {

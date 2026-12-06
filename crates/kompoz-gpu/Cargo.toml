@@ -37,6 +37,8 @@ objc2-core-foundation = "0.3.2"
 objc2-foundation = "0.3.2"
 objc2-metal = "0.3.2"
 objc2-quartz-core = "0.3.2"
+# (stage 17 V7) An EDR layer's extended linear sRGB color space.
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CGColorSpace"] }
 
 # (stage 15) The web's: WebGPU through our own JavaScript glue (kompoz-web).
 [target.'cfg(target_family = "wasm")'.dependencies]

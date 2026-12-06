@@ -61,6 +61,8 @@ struct Environment {
     strings: Strings,
     dynamic_palette: Option<DynamicTonalPalette>,
     wallpaper_palette: Option<DynamicTonalPalette>,
+    /// (stage 17 V7) LocalHdrCapabilities': the window's display's.
+    hdr: HdrCapabilities,
     /// (stage 15 closing) LocalConfiguration's and LocalContext's: the platform's own (Android's), else the
     /// window's (`ConfigurationValues::of_window`), worked out again as what it is made of changes.
     configuration: ConfigurationValues,
@@ -398,6 +400,7 @@ impl KompozHost {
             strings: Strings::english(),
             dynamic_palette: None,
             wallpaper_palette: None,
+            hdr: HdrCapabilities::default(),
             configuration: ConfigurationValues::defaults(),
         });
         let overlays = Overlays { owner: Rc::downgrade(&owner) };
@@ -545,6 +548,7 @@ impl KompozHost {
                 LocalStrings.provides(env.strings.clone()),
                 LocalDynamicTonalPalette.provides(env.dynamic_palette),
                 LocalWallpaperTonalPalette.provides(env.wallpaper_palette),
+                LocalHdrCapabilities.provides(env.hdr.clone()),
                 LocalTextToolbar.provides_unequal(text_toolbar.clone()),
                 LocalAccessibilityManager.provides_unequal(Some(accessibility_manager.clone())),
                 LocalSoftwareKeyboardController.provides(SoftwareKeyboardController::new(text_input.clone())),
@@ -1604,6 +1608,17 @@ impl KompozHost {
     /// desktop's made from its accent color; none where it has none.
     pub fn set_dynamic_tonal_palette(&self, palette: Option<DynamicTonalPalette>) {
         self.update_environment(|e| e.dynamic_palette = palette);
+    }
+
+    /// What HDR the window's display shows (LocalHdrCapabilities; the renderer shows HDR video as HDR there), as the
+    /// platform reads it when the window opens and moves to another display or the display's settings change.
+    pub fn set_hdr_capabilities(&self, capabilities: HdrCapabilities) {
+        self.update_environment(|e| e.hdr = capabilities);
+    }
+
+    /// What HDR the window's display shows, as the platform said.
+    pub fn hdr_capabilities(&self) -> HdrCapabilities {
+        self.environment.peek().hdr
     }
 
     /// Palettes made from the wallpaper's colors (C++'s `setWallpaperTonalPalette`; LocalWallpaperTonalPalette).

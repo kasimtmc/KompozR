@@ -17,6 +17,14 @@ pub(super) fn vk_format(format: Format) -> vk::Format {
         Format::Rgba32f => vk::Format::R32G32B32A32_SFLOAT,
         // (A color attachment that blends, filtered: required too.)
         Format::Rgba16f => vk::Format::R16G16B16A16_SFLOAT,
+        // (Sampled, filtered: required everywhere — a video frame's planes.)
+        Format::R8 => vk::Format::R8_UNORM,
+        Format::Rg8 => vk::Format::R8G8_UNORM,
+        // (Sampled and filtered where the device says so: R16 and R16G16 on every desktop GPU, most mobile ones.)
+        Format::R16 => vk::Format::R16_UNORM,
+        Format::Rg16 => vk::Format::R16G16_UNORM,
+        // (A color attachment, required: an HDR10 swapchain's.)
+        Format::Rgb10a2 => vk::Format::A2B10G10R10_UNORM_PACK32,
     }
 }
 
@@ -35,6 +43,8 @@ pub(super) struct VkTexture {
     pub framebuffers: Vec<(vk::RenderPass, vk::Framebuffer)>,
     /// What it holds no longer matters ([`crate::device::Device::discard`]).
     pub discarded: bool,
+    /// A plane of a decoder's buffer, imported (external.rs): kept readable by its import, owning nothing.
+    pub external: bool,
 }
 
 /// The textures there are, by slot: a slot's generation changes when its texture goes, so that an old id finds
@@ -239,6 +249,7 @@ impl VulkanDevice {
             usage,
             framebuffers: Vec::new(),
             discarded: false,
+            external: false,
         });
         Some(id)
     }
@@ -251,7 +262,9 @@ impl VulkanDevice {
                 self.device.destroy_framebuffer(*framebuffer, None);
             }
             self.device.destroy_image_view(t.view, None);
-            if let Some(allocation) = t.allocation {
+            if let Some(allocation) = t.allocation
+                && !t.external
+            {
                 self.device.destroy_image(t.image, None);
                 self.allocator.free(&self.device, allocation);
             }
@@ -487,6 +500,7 @@ mod tests {
             usage: TextureUsage::SAMPLED,
             framebuffers: Vec::new(),
             discarded: false,
+            external: false,
         }
     }
 

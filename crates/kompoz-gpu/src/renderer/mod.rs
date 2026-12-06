@@ -41,8 +41,10 @@ mod shadow;
 mod stretch;
 mod submit;
 mod text;
+mod video;
 
 pub use image::RendererBitmaps;
+pub use video::{HdrEncoding, VideoTarget};
 
 use crate::device::{ClearColor, Device, IRect, Pipeline, Sampler, Texture, TextureId, TextureUsage};
 use crate::path::Edge;
@@ -174,6 +176,8 @@ struct Pass {
     effect: Option<EffectDraw>,
     /// Set: that part of that texture copied into the target, instead.
     copy: Option<PassCopy>,
+    /// Set: a video frame's planes made RGB into the target (or a frame encoded for an HDR display), instead.
+    video: Option<video::VideoDraw>,
 }
 
 impl Pass {
@@ -187,6 +191,7 @@ impl Pass {
             edge_generations: Vec::new(),
             effect: None,
             copy: None,
+            video: None,
         }
     }
 }
@@ -383,6 +388,7 @@ pub struct Renderer {
     layers: layer::LayerState,
     shadows: shadow::ShadowState,
     images: image::ImageState,
+    video: video::VideoState,
     text: text::TextState,
     /// Last: what is above hands its textures back to it as it goes.
     device: Box<dyn Device>,
@@ -458,6 +464,7 @@ impl Renderer {
             layers: layer::LayerState::default(),
             shadows: shadow::ShadowState::default(),
             images: image::ImageState::default(),
+            video: video::VideoState::default(),
             text: text::TextState::default(),
             device,
         })
@@ -829,6 +836,7 @@ impl Renderer {
         self.clip_chains.clear();
         self.stops_uploaded = 0;
         self.images.textures.retain(|_, t| t.token.is_alive());
+        self.forget_video_planes();
         self.evict_pool();
         self.end_frame_shadows();
         self.age_kept_layers();

@@ -24,6 +24,7 @@ pub mod shape;
 pub mod stretch;
 pub mod unit;
 pub mod vector;
+pub mod video;
 
 pub use brush::*;
 pub use color::*;

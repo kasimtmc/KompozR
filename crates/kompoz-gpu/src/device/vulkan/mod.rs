@@ -14,6 +14,7 @@
 #![allow(unsafe_code)]
 
 pub mod alloc;
+mod external;
 mod frame;
 mod instance;
 mod loader;
@@ -138,6 +139,16 @@ pub struct VulkanDevice {
     bound: [(Option<TextureId>, Sampler); MAX_TEXTURES],
     textures_dirty: bool,
 
+    /// (stage 17 V7) What it can import of decoders' buffers, the imports, and the extensions' functions.
+    external_support: external::ExternalSupport,
+    external: external::ExternalImports,
+    /// (stage 17 V7) VK_EXT_hdr_metadata's, where the device has it (and presents).
+    hdr_metadata_fn: Option<ash::ext::hdr_metadata::Device>,
+    #[cfg(all(unix, not(target_os = "android")))]
+    external_memory_fd: Option<ash::khr::external_memory_fd::Device>,
+    #[cfg(all(unix, not(target_os = "android")))]
+    external_semaphore_fd: Option<ash::khr::external_semaphore_fd::Device>,
+
     /// (Last: let go of after everything made on it.)
     instance: Instance,
 }
@@ -162,15 +173,77 @@ impl VulkanDevice {
         let queues = [vk::DeviceQueueCreateInfo::default()
             .queue_family_index(choice.queue_family)
             .queue_priorities(&priorities)];
-        let extensions = [ash::khr::swapchain::NAME.as_ptr()];
-        let info = vk::DeviceCreateInfo::default().queue_create_infos(&queues).enabled_extension_names(if presents {
-            &extensions
-        } else {
-            &[]
-        });
-        // SAFETY: the physical device is the instance's, the queue family one of its, the extension one it has.
+        // The extensions it uses where the device has them: presenting's; importing decoders' buffers (stage 17 V7:
+        // dmabufs with their modifiers, Android's hardware buffers, Windows' shared textures, the decoders' fences).
+        // SAFETY: a query of the instance's physical device.
+        let available =
+            unsafe { instance.instance.enumerate_device_extension_properties(choice.physical) }.unwrap_or_default();
+        let mut extensions: Vec<&CStr> = Vec::new();
+        if presents {
+            extensions.push(ash::khr::swapchain::NAME);
+        }
+        // (An HDR10 swapchain told its content's mastering display and light levels.)
+        let hdr_metadata =
+            presents && available.iter().any(|e| e.extension_name_as_c_str() == Ok(ash::ext::hdr_metadata::NAME));
+        if hdr_metadata {
+            extensions.push(ash::ext::hdr_metadata::NAME);
+        }
+        // Each group enabled whole, where the device has all of it.
+        let groups: &[&[&'static CStr]] = &[
+            &[ash::ext::queue_family_foreign::NAME],
+            #[cfg(all(unix, not(target_os = "android")))]
+            &[
+                ash::khr::external_memory_fd::NAME,
+                ash::ext::external_memory_dma_buf::NAME,
+                ash::khr::image_format_list::NAME,
+                ash::ext::image_drm_format_modifier::NAME,
+            ],
+            #[cfg(all(unix, not(target_os = "android")))]
+            &[ash::khr::external_semaphore_fd::NAME],
+        ];
+        let enabled: Vec<bool> = groups
+            .iter()
+            .map(|names| {
+                let all = names.iter().all(|n| available.iter().any(|e| e.extension_name_as_c_str() == Ok(*n)));
+                if all {
+                    for n in names.iter() {
+                        if !extensions.contains(n) {
+                            extensions.push(n);
+                        }
+                    }
+                }
+                all
+            })
+            .collect();
+        let mut support = external::ExternalSupport { foreign_queue: enabled[0], ..Default::default() };
+        #[cfg(all(unix, not(target_os = "android")))]
+        {
+            support.dma_buf = enabled[1];
+            support.sync_fd = enabled[2];
+        }
+        // (Sampler YCbCr conversions: Android's external formats are sampled through one.)
+        let mut ycbcr_features = vk::PhysicalDeviceSamplerYcbcrConversionFeatures::default();
+        let mut features = vk::PhysicalDeviceFeatures2::default().push_next(&mut ycbcr_features);
+        // SAFETY: a query of the instance's physical device (Vulkan 1.1: core).
+        unsafe { instance.instance.get_physical_device_features2(choice.physical, &mut features) };
+        support.ycbcr = ycbcr_features.sampler_ycbcr_conversion == vk::TRUE;
+        let mut enable_ycbcr =
+            vk::PhysicalDeviceSamplerYcbcrConversionFeatures::default().sampler_ycbcr_conversion(support.ycbcr);
+        let extension_names: Vec<*const std::ffi::c_char> = extensions.iter().map(|e| e.as_ptr()).collect();
+        let info = vk::DeviceCreateInfo::default()
+            .queue_create_infos(&queues)
+            .enabled_extension_names(&extension_names)
+            .push_next(&mut enable_ycbcr);
+        // SAFETY: the physical device is the instance's, the queue family one of its, the extensions ones it has.
         let device = unsafe { instance.instance.create_device(choice.physical, &info, None) }
             .map_err(|e| format!("vkCreateDevice failed ({})", e.as_raw()))?;
+        let hdr_metadata_fn = hdr_metadata.then(|| ash::ext::hdr_metadata::Device::new(&instance.instance, &device));
+        #[cfg(all(unix, not(target_os = "android")))]
+        let external_memory_fd =
+            support.dma_buf.then(|| ash::khr::external_memory_fd::Device::new(&instance.instance, &device));
+        #[cfg(all(unix, not(target_os = "android")))]
+        let external_semaphore_fd =
+            support.sync_fd.then(|| ash::khr::external_semaphore_fd::Device::new(&instance.instance, &device));
         // SAFETY: the device was made with one queue of this family.
         let queue = unsafe { device.get_device_queue(choice.queue_family, 0) };
         let swapchain_fn = presents.then(|| ash::khr::swapchain::Device::new(&instance.instance, &device));
@@ -245,6 +318,13 @@ impl VulkanDevice {
             bound_pipeline: vk::Pipeline::null(),
             bound: [(None, Sampler::default()); MAX_TEXTURES],
             textures_dirty: true,
+            external_support: support,
+            external: external::ExternalImports::default(),
+            hdr_metadata_fn,
+            #[cfg(all(unix, not(target_os = "android")))]
+            external_memory_fd,
+            #[cfg(all(unix, not(target_os = "android")))]
+            external_semaphore_fd,
             instance,
         };
         // (What the driver took of the file.)
@@ -277,6 +357,10 @@ impl Drop for VulkanDevice {
         // (destroying a null handle does nothing).
         unsafe {
             let _ = self.device.device_wait_idle();
+        }
+        self.drop_all_imports();
+        for semaphore in std::mem::take(&mut self.external.waits) {
+            self.frames[self.frame_index].deletions.push(frame::Deletion::Semaphore(semaphore));
         }
         self.collect_retired();
         for i in 0..FRAMES_IN_FLIGHT {
@@ -433,6 +517,57 @@ impl Device for VulkanDevice {
         }
     }
 
+    fn import_video_frame(&mut self, frame: &kompoz_graphics::video::GpuVideoFrame) -> Option<Vec<TextureId>> {
+        self.expect_outside_passes("import_video_frame");
+        self.import_external(frame)
+    }
+
+    fn hdr_encodings(&self) -> crate::device::HdrEncodings {
+        self.surface_hdr_encodings()
+    }
+
+    fn set_hdr_output(
+        &mut self,
+        encoding: Option<crate::device::HdrEncoding>,
+        metadata: Option<kompoz_graphics::video::HdrMetadata>,
+    ) -> bool {
+        if encoding.is_some_and(|e| !self.surface_hdr_encodings().contains(&e)) {
+            return false;
+        }
+        let metadata_changed = self.swapchain.hdr_metadata != metadata;
+        self.swapchain.hdr_metadata = metadata;
+        if self.swapchain.hdr_wanted != encoding {
+            self.swapchain.hdr_wanted = encoding;
+            // (Made again in the other color space at the next acquire.)
+            self.swapchain.drawable = (0, 0);
+        } else if metadata_changed {
+            self.tell_hdr_metadata();
+        }
+        true
+    }
+
+    fn hdr_output(&self) -> Option<crate::device::HdrEncoding> {
+        self.swapchain.hdr
+    }
+
+    fn dmabuf_formats(&self) -> Vec<(u32, u64)> {
+        #[cfg(all(unix, not(target_os = "android")))]
+        return self.importable_dmabufs();
+        #[cfg(not(all(unix, not(target_os = "android"))))]
+        Vec::new()
+    }
+
+    fn drm_render_node(&self) -> Option<(i64, i64)> {
+        #[cfg(all(unix, not(target_os = "android")))]
+        return self.render_node();
+        #[cfg(not(all(unix, not(target_os = "android"))))]
+        None
+    }
+
+    fn keep_until_done(&mut self, object: Box<dyn std::any::Any>) {
+        self.frames[self.frame_index].deletions.push(frame::Deletion::Kept(object));
+    }
+
     fn copy_texture(&mut self, source: TextureId, region: IRect, destination: TextureId, x: i32, y: i32) {
         self.expect_outside_passes("copy_texture");
         self.copy_texels(source, region, destination, x, y);
@@ -448,6 +583,7 @@ impl Device for VulkanDevice {
             return;
         }
         self.expect_outside_passes("end_frame");
+        self.release_imports();
         self.collect_retired();
         let acquired = self.swapchain.acquired;
         let present = present && acquired;

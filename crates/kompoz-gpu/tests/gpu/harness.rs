@@ -247,6 +247,21 @@ macro_rules! passed_on {
         fn copy_texture(&mut self, source: TextureId, region: IRect, destination: TextureId, x: i32, y: i32) {
             self.$($field).+.borrow_mut().copy_texture(source, region, destination, x, y)
         }
+        fn import_video_frame(&mut self, frame: &kompoz_graphics::video::GpuVideoFrame) -> Option<Vec<TextureId>> {
+            self.$($field).+.borrow_mut().import_video_frame(frame)
+        }
+        fn dmabuf_formats(&self) -> Vec<(u32, u64)> {
+            self.$($field).+.borrow().dmabuf_formats()
+        }
+        fn drm_render_node(&self) -> Option<(i64, i64)> {
+            self.$($field).+.borrow().drm_render_node()
+        }
+        fn keep_until_done(&mut self, object: Box<dyn std::any::Any>) {
+            self.$($field).+.borrow_mut().keep_until_done(object)
+        }
+        fn copy_external_image(&mut self, source: u32, texture: TextureId) -> bool {
+            self.$($field).+.borrow_mut().copy_external_image(source, texture)
+        }
         fn read_pixels(&mut self, texture: TextureId, region: IRect) -> Vec<u8> {
             read_now(&mut **self.$($field).+.borrow_mut(), texture, region)
         }

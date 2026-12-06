@@ -13,7 +13,7 @@ use kompoz_graphics::colorspace::ColorSpaces;
 use kompoz_graphics::{
     Color, ContentScale, FilterQuality, ImageBitmap, ImageBitmapConfig, IntOffset, IntSize, Size, UnitExt,
 };
-use kompoz_media_engine::{ExternalFrame, OutputChange, VideoFrame, VideoOutput};
+use kompoz_media_engine::{GpuVideoFrame, OutputChange, VideoFrame, VideoOutput};
 use kompoz_runtime::{MutableState, kompozable, mutable_state_of, remember};
 use kompoz_text::{TextAlign, TextStyle};
 use kompoz_ui::platform::LocalInspectionMode;
@@ -112,7 +112,7 @@ fn rememberFrames(output: Option<VideoOutput>) -> Rc<Frames> {
             frames.seen.set(generation);
             match output.take_change() {
                 Some(OutputChange::Frame(frame)) => show_frame(&frames, frame),
-                Some(OutputChange::External(frame)) => show_external(&frames, frame),
+                Some(OutputChange::Video(frame)) => show_video(&frames, frame),
                 // (the session released: its picture gone — a page's element no longer there to copy from)
                 Some(OutputChange::Cleared) => {
                     frames.bitmap.replace(None);
@@ -228,18 +228,23 @@ fn show_frame(frames: &Frames, frame: VideoFrame) {
     frames.tick.set(frames.tick.peek().wrapping_add(1));
 }
 
-/// Puts a frame the renderer copies from the page into the bitmap (a new one when its size changed: the copy is of
-/// the bitmap's size) and asks for it to be drawn: the decoder's picture never comes into the app's memory.
-fn show_external(frames: &Frames, frame: ExternalFrame) {
-    // (as the element shows it: the browser applied the pixels' aspect ratio)
+/// Puts a decoder's frame into the bitmap (a new one when the size it is shown at changed: the renderer converts it
+/// at the bitmap's size, its pixels' aspect ratio applied there) and asks for it to be drawn: the decoder's picture
+/// never comes into the app's memory, it is converted on the GPU when the bitmap is drawn.
+fn show_video(frames: &Frames, frame: std::sync::Arc<GpuVideoFrame>) {
+    let (width, height) = frame.display_size;
+    if width <= 0 || height <= 0 {
+        return;
+    }
+    // (the bitmap is the size it is shown at: its pixels square)
     frames.pixel_aspect_ratio.set(1.0);
     let mut slot = frames.bitmap.borrow_mut();
-    let fits = slot.as_ref().is_some_and(|b| b.width() == frame.width && b.height() == frame.height);
+    let fits = slot.as_ref().is_some_and(|b| b.width() == width && b.height() == height);
     if !fits {
-        *slot = ImageBitmap::try_new(frame.width, frame.height, ImageBitmapConfig::Argb8888, false, &ColorSpaces::Srgb);
+        *slot = ImageBitmap::try_new(width, height, ImageBitmapConfig::Argb8888, false, &ColorSpaces::Srgb);
     }
     if let Some(bitmap) = slot.as_ref() {
-        bitmap.show_external(frame.source);
+        bitmap.show_video_frame(frame);
     }
     drop(slot);
     frames.tick.set(frames.tick.peek().wrapping_add(1));

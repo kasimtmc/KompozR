@@ -44,6 +44,7 @@ pub mod vulkan;
 #[cfg(target_family = "wasm")]
 pub mod webgpu;
 
+use kompoz_graphics::video::{GpuVideoFrame, HdrMetadata};
 pub use pipeline_cache::{
     FNV1A_BASIS, fnv1a, fnv1a_from, pipeline_cache_contents, pipeline_cache_file, read_pipeline_cache,
     write_pipeline_cache,
@@ -95,7 +96,9 @@ impl Backend {
 /// 8 bits a channel, not sRGB-encoded: colors are blended as they are stored, as Android and Skia do (and as Kompoz
 /// always has). `R16f`: one 16-bit float channel, drawn into with additive blending (the path renderer's coverage).
 /// `Rgba32f`: four 32-bit floats, uploaded and read with nearest filtering (gradients' stops). `Rgba16f`: four 16-bit
-/// floats, drawn into and blended as `Rgba8` is (a progressive blur's mask, finer than 8 bits).
+/// floats, drawn into and blended as `Rgba8` is (a progressive blur's mask, finer than 8 bits; a frame for an HDR
+/// display, its values past 1). (stage 17 V7) `R8`, `Rg8`, `R16`, `Rg16`: one or two unsigned normalized channels,
+/// sampled (a video frame's planes: luma, chroma). `Rgb10a2`: 10 bits a color and 2 of alpha (an HDR10 swapchain's).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Format {
     Rgba8,
@@ -103,6 +106,11 @@ pub enum Format {
     R16f,
     Rgba32f,
     Rgba16f,
+    R8,
+    Rg8,
+    R16,
+    Rg16,
+    Rgb10a2,
 }
 
 impl Format {
@@ -111,8 +119,9 @@ impl Format {
         match self {
             Format::Rgba32f => 16,
             Format::Rgba16f => 8,
-            Format::R16f => 2,
-            Format::Rgba8 | Format::Bgra8 => 4,
+            Format::R16f | Format::Rg8 | Format::R16 => 2,
+            Format::R8 => 1,
+            Format::Rgba8 | Format::Bgra8 | Format::Rg16 | Format::Rgb10a2 => 4,
         }
     }
 }
@@ -612,6 +621,24 @@ pub struct WebGpuSurface {
     pub canvas: Option<u32>,
 }
 
+/// How a frame for an HDR display is encoded for its swapchain (the renderer's [`present_hdr`]
+/// (crate::Renderer::present_hdr) writes it; the device's swapchain is in the color space that reads it so).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum HdrEncoding {
+    /// scRGB: linear BT.709, 1.0 = 80 cd/m² (Vulkan's EXTENDED_SRGB_LINEAR in a half-float swapchain: Windows').
+    ScRgb,
+    /// Linear BT.709, 1.0 = SDR white (Apple's EDR: an extended linear sRGB layer; Android's extended sRGB).
+    ExtendedLinear,
+    /// HDR10: BT.2020's primaries, PQ of cd/m² (Vulkan's HDR10_ST2084 in a 10-bit swapchain).
+    Pq,
+    /// Extended sRGB as it is drawn (1.0 = SDR white, sRGB's curve past 1): the web's half-float canvas with
+    /// extended tone mapping.
+    ExtendedSrgb,
+}
+
+/// The HDR encodings a window's surface can be shown in ([`Device::hdr_encodings`]), best first.
+pub type HdrEncodings = Vec<HdrEncoding>;
+
 /// A pass's time in a [`GpuFrameTime`]: what it drew into ([`pass_label`]) and how long it took.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct GpuPassTime {
@@ -639,6 +666,11 @@ pub fn pass_label(width: i32, height: i32, format: Format, window: bool) -> Stri
         Format::R16f => " R16F",
         Format::Rgba32f => " RGBA32F",
         Format::Rgba16f => " RGBA16F",
+        Format::R8 => " R8",
+        Format::Rg8 => " RG8",
+        Format::R16 => " R16",
+        Format::Rg16 => " RG16",
+        Format::Rgb10a2 => " RGB10A2",
     };
     format!("{width}x{height}{suffix}")
 }
@@ -779,6 +811,46 @@ pub trait Device {
         let _ = (source, texture);
         false
     }
+    /// (stage 17 V7) A decoder's frame's planes as textures sampled where the frame's buffer is (a dmabuf, an
+    /// `AHardwareBuffer`, a shared D3D11 texture, an `IOSurface`: imported, never copied), in the frame's plane
+    /// order (RGB: one), each at least its plane's size, usable in this frame; none where this device can't import
+    /// that kind of buffer (or this one: the renderer draws nothing of the frame then). A pooled buffer's import
+    /// ([`GpuVideoFrame::buffer_id`]) is kept for when the decoder hands it over again. Frames in the app's memory
+    /// (`VideoBuffer::Planes`) and the web's are the renderer's, not this. Outside passes.
+    fn import_video_frame(&mut self, frame: &GpuVideoFrame) -> Option<Vec<TextureId>> {
+        let _ = frame;
+        None
+    }
+    /// (stage 17 V7) The HDR encodings the window's surface offers (Vulkan's swapchain color spaces, Metal's EDR,
+    /// the web's extended canvas), best first; none where it has none (or there is no window).
+    fn hdr_encodings(&self) -> HdrEncodings {
+        Vec::new()
+    }
+    /// Shows the window in `encoding`'s HDR color space from the next frame (its swapchain made again in it; HDR10's
+    /// told `metadata`, the content's mastering display and light levels where known), or SDR (none); false if it
+    /// can't (the window stays as it was). The swapchain's format is then that encoding's
+    /// ([`swapchain_format`](Device::swapchain_format)).
+    fn set_hdr_output(&mut self, encoding: Option<HdrEncoding>, metadata: Option<HdrMetadata>) -> bool {
+        let _ = metadata;
+        encoding.is_none()
+    }
+    /// The HDR encoding the window is shown in now (none: SDR).
+    fn hdr_output(&self) -> Option<HdrEncoding> {
+        None
+    }
+    /// The dmabufs [`import_video_frame`](Device::import_video_frame) takes: (DRM fourcc, modifier) pairs, what a
+    /// decoder is asked to give (Linux's: GStreamer's `drm-format` caps); empty where it takes none.
+    fn dmabuf_formats(&self) -> Vec<(u32, u64)> {
+        Vec::new()
+    }
+    /// Its GPU's DRM render node (major, minor), where it has one (Linux): the device whose decoders' dmabufs it
+    /// imports.
+    fn drm_render_node(&self) -> Option<(i64, i64)> {
+        None
+    }
+    /// Keeps `object` until the GPU is done with what was recorded so far, then drops it (a video frame the frame
+    /// sampled: its buffer goes back to its decoder then, not before).
+    fn keep_until_done(&mut self, object: Box<dyn std::any::Any>);
     /// Part of one texture into another of the same format, at (x, y); outside passes.
     fn copy_texture(&mut self, source: TextureId, region: IRect, destination: TextureId, x: i32, y: i32);
     /// A texture's pixels (RGBA8 for `Rgba8` and `Bgra8`, else its own format's texels: half floats for `Rgba16f`;

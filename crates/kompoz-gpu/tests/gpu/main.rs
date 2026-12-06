@@ -72,6 +72,7 @@ mod layers;
 mod scenes;
 mod stretch;
 mod submit;
+mod video;
 #[cfg(target_family = "wasm")]
 mod web;
 
@@ -136,6 +137,15 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
     ("stretch_comes_after_the_render_effect", stretch::stretch_comes_after_the_render_effect),
     ("stretched_layers_are_kept_as_the_stretch_changes", stretch::stretched_layers_are_kept_as_the_stretch_changes),
     ("stretched_layers_match_their_picture", stretch::stretched_layers_match_their_picture),
+    ("ycbcr_frames_are_made_rgb", video::ycbcr_frames_are_made_rgb),
+    ("chroma_is_sampled_at_its_siting", video::chroma_is_sampled_at_its_siting),
+    ("frames_are_turned_and_in_their_channels_order", video::frames_are_turned_and_in_their_channels_order),
+    ("hdr_frames_are_tone_mapped_for_sdr", video::hdr_frames_are_tone_mapped_for_sdr),
+    ("hdr_frames_keep_their_range_for_hdr", video::hdr_frames_keep_their_range_for_hdr),
+    ("hdr_frames_are_encoded_for_the_display", video::hdr_frames_are_encoded_for_the_display),
+    ("frames_go_back_once_the_gpu_is_done", video::frames_go_back_once_the_gpu_is_done),
+    #[cfg(all(target_os = "linux", not(target_os = "android")))]
+    ("dmabuf_frames_are_imported", video::dmabuf_frames_are_imported),
 ];
 
 /// Tests that make devices of their own, one after another (after the one device is gone), or need none.

@@ -1,0 +1,361 @@
+//! Video (stage 17 V7): a decoder's frame a bitmap holds ([`ImageBitmap::show_video_frame`]) made RGB on the GPU,
+//! and a frame for an HDR display encoded for it.
+//!
+//! The frame's planes are imported where they are (the device's [`Device::import_video_frame`]: a dmabuf, an
+//! `AHardwareBuffer`, a shared D3D11 texture, an `IOSurface`) or, a software decoder's in memory, uploaded plane by
+//! plane (the one copy there is); a pass of shaders/video.slang then makes the bitmap's texture of them at the size
+//! the bitmap is shown at — the visible part, turned and mirrored as the stream says, YCbCr made R'G'B' with the
+//! frame's matrix, range and bit depth, chroma where its siting puts it, HDR (PQ, HLG) and wide gamut frames made
+//! light, BT.709's primaries and tone mapped (BT.2390) to what the target shows. That texture is the bitmap's, as a
+//! bitmap drawn into here is (its pixels read back when they are read): the video is drawn as any image is,
+//! clipped, transformed, blended, under effects. It is made once per frame the decoder gives, not per frame drawn.
+//! The frame is kept (its buffer the decoder's no longer) until the GPU is done with the pass that read it.
+//!
+//! HDR: the target the renderer draws for ([`VideoTarget`]) is SDR (an 8-bit frame: HDR video tone mapped to SDR
+//! white) or HDR (the platform's swapchain in an HDR color space, the kept frame half floats: HDR video above 1.0,
+//! SDR white). What the platform shows is then encoded by [`Renderer::present_hdr`] (scRGB, extended linear, or
+//! HDR10's PQ). SDR content is the same in both: the UI's colors are blended as they are stored either way.
+
+use super::{Pass, Renderer};
+pub use crate::device::HdrEncoding;
+use crate::device::{
+    BlendState, ClearColor, Filter, Format, IRect, Pipeline, PipelineDesc, PipelineId, Sampler, ShaderCode, Texture,
+    TextureId, TextureUsage, VertexAttribute, VertexFormat,
+};
+use crate::shaders::{QUAD_VERTICES, ShaderSource, VIDEO_FS, VIDEO_PRESENT, VIDEO_VS, VideoPassUniforms, to_clip};
+use kompoz_graphics::ImageBitmap;
+use kompoz_graphics::video::{
+    ColorPrimaries, ColorTransfer, GpuVideoFrame, HdrMetadata, PlaneLayout, VideoBuffer, VideoPixelFormat,
+};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+const fn code(s: ShaderSource) -> ShaderCode {
+    ShaderCode { spirv: s.spirv, msl: s.msl, wgsl: s.wgsl, entry: s.entry }
+}
+
+static VIDEO_VERTEX: ShaderCode = code(VIDEO_VS);
+static VIDEO_FRAGMENT: ShaderCode = code(VIDEO_FS);
+static PRESENT_FRAGMENT: ShaderCode = code(VIDEO_PRESENT);
+
+/// What the renderer draws video for (the platform's, each frame: [`Renderer::set_video_target`]).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct VideoTarget {
+    /// The frame is shown on an HDR display in an HDR color space (its kept frame half floats, encoded by
+    /// [`Renderer::present_hdr`]): HDR video keeps what is above SDR white, up to `peak_nits`. Else SDR: HDR video
+    /// is tone mapped to SDR white.
+    pub hdr: bool,
+    /// The luminance SDR white (the UI's white, 1.0) is shown at, cd/m² (Windows' SDR content brightness, BT.2408's
+    /// 203 by default).
+    pub sdr_white_nits: f32,
+    /// The brightest the display shows, cd/m² (HDR targets).
+    pub peak_nits: f32,
+}
+
+impl Default for VideoTarget {
+    fn default() -> VideoTarget {
+        VideoTarget { hdr: false, sdr_white_nits: 203.0, peak_nits: 203.0 }
+    }
+}
+
+/// A video pass: the planes it samples (1 to 3), its uniforms, and what it keeps until the GPU is done.
+#[derive(Debug)]
+pub(super) struct VideoDraw {
+    pub(super) planes: Vec<TextureId>,
+    pub(super) uniforms: VideoPassUniforms,
+    pub(super) present: bool,
+    pub(super) keep: Option<Arc<GpuVideoFrame>>,
+}
+
+/// The renderer's video state.
+#[derive(Debug, Default)]
+pub(super) struct VideoState {
+    pub(super) target: VideoTarget,
+    /// The pipelines, by the target's format (`fs`'s) and the swapchain's (`present`'s).
+    convert: HashMap<Format, Pipeline>,
+    present: HashMap<Format, Pipeline>,
+    /// The planes software decoders' frames are uploaded into, by bitmap (reused while their sizes stay).
+    planes: HashMap<u64, Vec<Texture>>,
+    /// The bitmaps (by id) holding an HDR frame, with its metadata: HDR content the window shows while they live.
+    hdr_bitmaps: HashMap<u64, Option<HdrMetadata>>,
+}
+
+/// The texture formats a frame's planes are uploaded into, and whether its B and R come swapped (BGRA uploaded as
+/// RGBA: its rows swap them back).
+fn plane_formats(format: VideoPixelFormat) -> (&'static [Format], bool) {
+    match format {
+        VideoPixelFormat::Nv12 => (&[Format::R8, Format::Rg8], false),
+        VideoPixelFormat::P010 | VideoPixelFormat::P012 | VideoPixelFormat::P016 => {
+            (&[Format::R16, Format::Rg16], false)
+        }
+        VideoPixelFormat::I420 => (&[Format::R8, Format::R8, Format::R8], false),
+        VideoPixelFormat::I010 => (&[Format::R16, Format::R16, Format::R16], false),
+        VideoPixelFormat::Bgra8 => (&[Format::Rgba8], true),
+        VideoPixelFormat::Rgba8 => (&[Format::Rgba8], false),
+        VideoPixelFormat::Rgb10a2 => (&[Format::Rgb10a2], false),
+        VideoPixelFormat::Rgba16f => (&[Format::Rgba16f], false),
+    }
+}
+
+/// H.273's primaries as video.slang numbers them.
+fn primaries_code(p: ColorPrimaries) -> f32 {
+    match p {
+        ColorPrimaries::Bt709 => 0.0,
+        ColorPrimaries::Bt2020 => 1.0,
+        ColorPrimaries::DisplayP3 => 2.0,
+        ColorPrimaries::Bt601_525 => 3.0,
+        ColorPrimaries::Bt601_625 => 4.0,
+    }
+}
+
+/// The uniforms that make `frame`'s planes (plane 0 `plane0` texels big) RGB for `target` (into a texture of
+/// `out_hdr`: half floats, values past SDR white kept), `swapped`: its B and R swapped in the plane.
+pub(super) fn convert_uniforms(
+    frame: &GpuVideoFrame,
+    plane0: (i32, i32),
+    target: VideoTarget,
+    out_hdr: bool,
+    swapped: bool,
+) -> VideoPassUniforms {
+    let (tw, th) = (plane0.0.max(1) as f32, plane0.1.max(1) as f32);
+    let (vx, vy, vw, vh) = frame.visible;
+    let map = [vx as f32 / tw, vy as f32 / th, vw as f32 / tw, vh as f32 / th];
+    let mut rows = frame.color.ycbcr_to_rgb(frame.format);
+    if swapped {
+        rows = [rows[2], rows[1], rows[0]];
+    }
+    let siting = frame.color.chroma_siting;
+    // (4:2:0's chroma texel k is at luma 2k + ½ when sited left — not 2k + 1 —, at row 2k + ½ when sited at the top.)
+    let chroma_x = if frame.format.is_ycbcr() && !siting.horizontal_center { 0.5 / tw } else { 0.0 };
+    let chroma_y = if frame.format.is_ycbcr() && siting.vertical_top { 0.5 / th } else { 0.0 };
+    let orientation = (frame.quarter_turns & 3) + if frame.mirrored { 4 } else { 0 };
+    let c = &frame.color;
+    let transfer = match c.transfer {
+        ColorTransfer::Sdr if c.primaries == ColorPrimaries::Bt709 => 0.0,
+        ColorTransfer::Sdr => 1.0,
+        ColorTransfer::Pq => 2.0,
+        ColorTransfer::Hlg => 3.0,
+        ColorTransfer::Linear => 4.0,
+    };
+    let white = target.sdr_white_nits.max(1.0);
+    let target_peak = if out_hdr { target.peak_nits.max(white) } else { white };
+    // HLG's nominal peak: the display's (BT.2100), within what HLG is made for; 1000 cd/m² when tone mapped to SDR.
+    let hlg_peak = if out_hdr { target_peak.clamp(400.0, 1000.0) } else { 1000.0 };
+    let content_peak = match c.transfer {
+        ColorTransfer::Pq => c.hdr.map_or(1000.0, |h| h.content_peak(1000.0)),
+        ColorTransfer::Hlg => hlg_peak,
+        _ => white,
+    };
+    let planes = frame.format.planes() as f32;
+    VideoPassUniforms {
+        to_clip: [0.0; 4],
+        map,
+        rows,
+        chroma: [chroma_x, chroma_y, planes, orientation as f32],
+        tone: [transfer, primaries_code(c.primaries), content_peak, target_peak],
+        // (A linear frame is scRGB: 1.0 = 80 cd/m².)
+        extra: [white, if out_hdr { 1.0 } else { 0.0 }, hlg_peak, 80.0 / white],
+    }
+}
+
+impl Renderer {
+    /// What the platform shows video on from now on (SDR, or an HDR display's color space and luminances).
+    pub fn set_video_target(&mut self, target: VideoTarget) {
+        self.video.target = target;
+    }
+
+    /// What video is drawn for.
+    pub fn video_target(&self) -> VideoTarget {
+        self.video.target
+    }
+
+    /// Whether a bitmap holding an HDR frame (PQ or HLG) is about — a video showing, playing or paused —, and the
+    /// metadata of one's (the platform's cue to show the window in an HDR color space, where the display has one,
+    /// and what to tell an HDR10 display).
+    pub fn hdr_content(&self) -> Option<Option<HdrMetadata>> {
+        self.video.hdr_bitmaps.values().next().copied()
+    }
+
+    /// The texture of a bitmap holding a decoder's frame ([`ImageBitmap::show_video_frame`]): the one it had while
+    /// that is of its size and was made of this version for this target, else made now (by a pass that runs ahead of
+    /// the frame's other passes that draw it). None where the frame's buffer can't be imported here (nothing is
+    /// drawn of it then).
+    pub(super) fn video_texture(
+        &mut self,
+        image: &ImageBitmap,
+        frame: Arc<GpuVideoFrame>,
+        version: u64,
+    ) -> Option<TextureId> {
+        if let VideoBuffer::Web { source } = frame.buffer {
+            return self.external_texture(image, source, version);
+        }
+        if frame.is_hdr() {
+            self.video.hdr_bitmaps.insert(image.id(), frame.color.hdr);
+        } else {
+            self.video.hdr_bitmaps.remove(&image.id());
+        }
+        let out_hdr = frame.is_hdr() && self.video.target.hdr;
+        let format = if out_hdr { Format::Rgba16f } else { Format::Rgba8 };
+        let (w, h) = (image.width(), image.height());
+        let reused = self.images.textures.get(&image.id()).filter(|t| {
+            t.kept && !t.mipmapped && t.texture.width() == w && t.texture.height() == h && t.texture.format() == format
+        });
+        if let Some(t) = reused
+            && t.version == version
+        {
+            return Some(t.texture.id());
+        }
+        let reused = reused.map(|t| t.texture.id());
+        let (planes, swapped) = self.video_planes(image.id(), &frame)?;
+        let fresh = match reused {
+            Some(_) => None,
+            None => {
+                Some(self.device.create_texture(w, h, format, TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET)?)
+            }
+        };
+        let id = reused.or(fresh.as_ref().map(Texture::id))?;
+        let plane0 = (planes[0].width(), planes[0].height());
+        let uniforms = convert_uniforms(&frame, plane0, self.video.target, out_hdr, swapped);
+        let mut pass = Pass::new(id, None);
+        pass.video = Some(VideoDraw { planes, uniforms, present: false, keep: Some(frame) });
+        self.order.push(self.passes.len());
+        self.passes.push(pass);
+        match fresh {
+            Some(texture) => {
+                let entry = super::image::ImageTexture {
+                    texture,
+                    token: image.downgrade(),
+                    mipmapped: false,
+                    version,
+                    kept: true,
+                };
+                if let Some(before) = self.images.textures.insert(image.id(), entry) {
+                    self.images.retired.push(before.texture);
+                }
+            }
+            None => {
+                if let Some(t) = self.images.textures.get_mut(&image.id()) {
+                    t.version = version;
+                }
+            }
+        }
+        Some(id)
+    }
+
+    /// The frame's planes as textures, and whether B and R come swapped: imported by the device, or a software
+    /// decoder's uploaded (into textures kept for the bitmap `bitmap` while the sizes stay).
+    fn video_planes(&mut self, bitmap: u64, frame: &GpuVideoFrame) -> Option<(Vec<TextureId>, bool)> {
+        let VideoBuffer::Planes { data, planes } = &frame.buffer else {
+            let planes = self.device.import_video_frame(frame)?;
+            return (planes.len() >= frame.format.planes()).then_some((planes, false));
+        };
+        let data: &[u8] = (**data).as_ref();
+        if !frame.planes_fit() {
+            return None;
+        }
+        let (formats, swapped) = plane_formats(frame.format);
+        let sizes: Vec<(i32, i32)> =
+            (0..formats.len()).map(|i| frame.format.plane_size(i, frame.width, frame.height)).collect();
+        let fits = self.video.planes.get(&bitmap).is_some_and(|kept| {
+            kept.len() == formats.len()
+                && kept
+                    .iter()
+                    .zip(formats.iter().zip(&sizes))
+                    .all(|(t, (&f, &(w, h)))| t.format() == f && t.width() == w && t.height() == h)
+        });
+        if !fits {
+            let mut made = Vec::new();
+            for (&f, &(w, h)) in formats.iter().zip(&sizes) {
+                made.push(self.device.create_texture(w, h, f, TextureUsage::SAMPLED)?);
+            }
+            self.video.planes.insert(bitmap, made);
+        }
+        let ids: Vec<TextureId> = self.video.planes[&bitmap].iter().map(Texture::id).collect();
+        for (i, (&id, &PlaneLayout { offset, stride })) in ids.iter().zip(planes).enumerate() {
+            let (w, h) = sizes[i];
+            self.device.upload(id, IRect::new(0, 0, w, h), &data[offset..], stride);
+        }
+        Some((ids, swapped))
+    }
+
+    /// Bitmaps gone: their planes go too.
+    pub(super) fn forget_video_planes(&mut self) {
+        let textures = &self.images.textures;
+        self.video.planes.retain(|id, _| textures.contains_key(id));
+        self.video.hdr_bitmaps.retain(|id, _| textures.contains_key(id));
+    }
+
+    /// Encodes `frame` (half floats, as an HDR target's frame is drawn: extended sRGB-encoded, 1.0 SDR white) into
+    /// `target` (the swapchain's image in an HDR color space) as `encoding` says, turned by `quarter_turns`
+    /// (clockwise, as [`blit`](Renderer::blit) turns), all of it. A pass of its own, outside targets.
+    pub fn present_hdr(&mut self, frame: TextureId, target: TextureId, quarter_turns: i32, encoding: HdrEncoding) {
+        let uniforms = VideoPassUniforms {
+            map: [0.0, 0.0, 1.0, 1.0],
+            chroma: [0.0, 0.0, 1.0, (quarter_turns & 3) as f32],
+            tone: [
+                match encoding {
+                    HdrEncoding::ScRgb => 0.0,
+                    HdrEncoding::ExtendedLinear => 1.0,
+                    HdrEncoding::Pq => 2.0,
+                    HdrEncoding::ExtendedSrgb => 3.0,
+                },
+                0.0,
+                0.0,
+                0.0,
+            ],
+            extra: [self.video.target.sdr_white_nits, 1.0, 0.0, 0.0],
+            ..VideoPassUniforms::default()
+        };
+        let mut pass = Pass::new(target, None);
+        pass.video = Some(VideoDraw { planes: vec![frame], uniforms, present: true, keep: None });
+        self.order.push(self.passes.len());
+        self.passes.push(pass);
+    }
+
+    fn video_pipeline(&mut self, target: Format, present: bool) -> Option<PipelineId> {
+        let map = if present { &self.video.present } else { &self.video.convert };
+        if let Some(p) = map.get(&target) {
+            return Some(p.id());
+        }
+        let mut desc = PipelineDesc::new(&VIDEO_VERTEX, if present { &PRESENT_FRAGMENT } else { &VIDEO_FRAGMENT });
+        desc.instance_attributes = vec![VertexAttribute { location: 0, format: VertexFormat::Float4, offset: 0 }];
+        desc.instance_stride = 16;
+        desc.textures = if present { 1 } else { 3 };
+        desc.blend = BlendState::OFF;
+        desc.target = target;
+        let pipeline = self.device.create_pipeline(&desc)?;
+        let id = pipeline.id();
+        if present { &mut self.video.present } else { &mut self.video.convert }.insert(target, pipeline);
+        Some(id)
+    }
+
+    /// Runs a video pass (see [`VideoDraw`]).
+    pub(super) fn video_pass(&mut self, target: TextureId, draw: VideoDraw) {
+        let Some(pipeline) = self.video_pipeline(target.format(), draw.present) else { return };
+        let (w, h) = (target.width(), target.height());
+        let rect = [0.0f32, 0.0, w as f32, h as f32];
+        let instance: Vec<u8> = rect.iter().flat_map(|v| v.to_ne_bytes()).collect();
+        let buffer = self.device.write_frame_data(&instance, 16);
+        let mut uniforms = draw.uniforms;
+        uniforms.to_clip = to_clip(w as f32, h as f32, self.device.clip_y_down());
+        let bytes: Vec<u8> = uniforms.floats().iter().flat_map(|v| v.to_ne_bytes()).collect();
+        // (Bilinear: the frame is scaled to the size it is shown at; the present pass is texel for pixel.)
+        let filter = if draw.present { Filter::Nearest } else { Filter::Linear };
+        let sampler = Sampler { filter, ..Sampler::default() };
+        self.device.begin_pass(target, Some(ClearColor::TRANSPARENT), &draw.planes, None);
+        self.device.set_pipeline(pipeline);
+        self.device.set_uniforms(&bytes);
+        let slots = if draw.present { 1 } else { 3 };
+        for slot in 0..slots {
+            // (Planes a format hasn't: its first bound again, unread.)
+            let plane = draw.planes.get(slot).copied().unwrap_or(draw.planes[0]);
+            self.device.set_texture(slot, plane, sampler);
+        }
+        self.device.set_scissor(IRect::new(0, 0, w, h));
+        self.device.draw(buffer, QUAD_VERTICES, 1);
+        self.device.end_pass();
+        if let Some(frame) = draw.keep {
+            self.device.keep_until_done(Box::new(frame));
+        }
+    }
+}

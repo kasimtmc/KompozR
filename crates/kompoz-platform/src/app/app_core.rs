@@ -1679,6 +1679,7 @@ impl<P: Platform> AppCore<P> {
             damage_check,
             shot: shot.clone(),
             presents_pixels: self.platform.presents_pixels(),
+            hdr: host.hdr_capabilities(),
             counts: self.flags.profile && ui.redraw,
             ui,
         };
@@ -1742,6 +1743,11 @@ impl<P: Platform> AppCore<P> {
             if let Some(gpu) = &mut self.gpu {
                 gpu.kept_size = None;
             }
+        }
+        if report.redraw_all
+            && let Some(gpu) = &mut self.gpu
+        {
+            gpu.kept_size = None; // (into HDR or out of it: its video for the other target)
         }
         if report.show_frame_kept {
             self.show_frame = true; // (no image to show it in now: at the next frame)

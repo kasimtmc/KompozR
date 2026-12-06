@@ -41,10 +41,14 @@ mod util;
 
 pub use downloads::{DownloadState, MediaDownload, MediaDownloads};
 pub use engine::{
-    EngineConfig, ExternalFrame, Fetcher, FrameDecoder, FrameLoader, MediaInfo, OutputChange, PlaybackEngine,
-    PlaybackEngineFactory, PlaybackSession, SessionErrorKind, SessionListener, UnavailableEngine, VideoFrame,
-    VideoOutput, has_playback_engine, has_playback_engine_factory, make_playback_engine, media_http_client,
-    set_media_http_client, set_playback_engine_factory,
+    EngineConfig, Fetcher, FrameDecoder, FrameLoader, MediaInfo, OutputChange, PlaybackEngine, PlaybackEngineFactory,
+    PlaybackSession, SessionErrorKind, SessionListener, UnavailableEngine, VideoFrame, VideoOutput,
+    has_playback_engine, has_playback_engine_factory, make_playback_engine, media_http_client, set_media_http_client,
+    set_playback_engine_factory,
+};
+pub use kompoz_graphics::video::{
+    ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, VideoBuffer, VideoColor,
+    VideoPixelFormat, YCbCrMatrix,
 };
 pub use metadata::VideoMetadata;
 pub use state::{

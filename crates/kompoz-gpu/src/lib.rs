@@ -18,4 +18,4 @@ pub mod path;
 pub mod renderer;
 pub mod shaders;
 
-pub use renderer::Renderer;
+pub use renderer::{HdrEncoding, Renderer, VideoTarget};

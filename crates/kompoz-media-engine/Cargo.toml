@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-filekit = { path = "../kompoz-filekit" }
+kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 parking_lot = { workspace = true }
 

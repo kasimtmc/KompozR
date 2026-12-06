@@ -21,6 +21,7 @@
 use crate::types::{
     AudioMode, CacheConfig, EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType,
 };
+pub use kompoz_graphics::video::GpuVideoFrame;
 use parking_lot::Mutex;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
@@ -277,25 +278,14 @@ impl std::fmt::Debug for VideoFrame {
     }
 }
 
-/// A frame a renderer copies from the platform on the GPU itself, never in the app's memory: the web's `<video>`
-/// (WebGPU's `copyExternalImageToTexture`), its picture `width` × `height` as displayed (the element's `videoWidth`
-/// × `videoHeight`: the browser applies the pixels' aspect ratio itself), `source` a handle of the web
-/// glue's table (kompoz-web) for the element. A surface shows it through kompoz-graphics's
-/// `ImageBitmap::show_external`: the renderer copies what the element shows when it draws the bitmap.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ExternalFrame {
-    pub width: i32,
-    pub height: i32,
-    pub source: u32,
-}
-
 /// What an output was handed since it was last looked at ([`VideoOutput::take_change`]).
 #[derive(Clone, Debug, PartialEq)]
 pub enum OutputChange {
     /// A decoded picture, its pixels.
     Frame(VideoFrame),
-    /// A frame the renderer copies from the platform (the web's).
-    External(ExternalFrame),
+    /// A decoder's frame the renderer converts on the GPU (its buffer imported where it is: [`GpuVideoFrame`]): the
+    /// normal way of every platform's engine; [`Frame`](OutputChange::Frame)'s pixels are only a fallback's.
+    Video(Arc<GpuVideoFrame>),
     /// No picture any more (the session released).
     Cleared,
 }
@@ -335,10 +325,10 @@ impl VideoOutput {
         self.hand(OutputChange::Frame(frame));
     }
 
-    /// Shows the frame the platform's `frame.source` shows now, copied by the renderer as it draws it (the web's);
-    /// published again for each new one.
-    pub fn publish_external(&self, frame: ExternalFrame) {
-        self.hand(OutputChange::External(frame));
+    /// Shows a decoder's frame next (any thread), converted by the renderer on the GPU as it draws it; its buffer
+    /// goes back to the decoder once no renderer needs it (a frame not taken yet is replaced: dropped at once).
+    pub fn publish_video(&self, frame: Arc<GpuVideoFrame>) {
+        self.hand(OutputChange::Video(frame));
     }
 
     /// No picture any more (a session released).
@@ -374,7 +364,7 @@ impl VideoOutput {
         }
     }
 
-    /// The frame published last that wasn't taken yet (its pixels; not one the renderer copies).
+    /// The frame published last that wasn't taken yet (its pixels; not a decoder's frame for the GPU).
     pub fn take_frame(&self) -> Option<VideoFrame> {
         let mut s = self.0.lock();
         match s.change.take() {
@@ -386,7 +376,7 @@ impl VideoOutput {
         }
     }
 
-    /// What it was handed last and wasn't taken yet: a frame, one the renderer copies, or no picture any more.
+    /// What it was handed last and wasn't taken yet: a frame, a decoder's frame for the GPU, or no picture any more.
     pub fn take_change(&self) -> Option<OutputChange> {
         self.0.lock().change.take()
     }

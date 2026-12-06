@@ -1,6 +1,6 @@
 //! The media player's engine on the web (Nucleus's webMain `WebPlaybackEngine`): an HTML `<video>` (an `<audio>`
 //! for an audio player) per session, never in the page, its frames copied into the app's WebGPU content by the GPU
-//! itself — the session hands the surface its element ([`ExternalFrame`]), the renderer copies what the element shows
+//! itself — the session hands the surface its element (a [`GpuVideoFrame`] of `VideoBuffer::Web`), the renderer copies what the element shows
 //! as it draws it (`copyExternalImageToTexture`; where a browser's copy takes no `<video>`, Firefox's, through a 2D
 //! canvas of the element's): the decoder's picture never comes into the module's memory, and it is drawn as any
 //! content is (clipped, scaled, the subtitles and the overlay over it).
@@ -287,7 +287,7 @@ pub(super) mod page {
     use crate::web::{filekit, files, sys};
     use kompoz_media_engine::engine::FailedSession;
     use kompoz_media_engine::{
-        EngineConfig, EqualizerBand, ExternalFrame, Fetcher, FrameLoader, PlaybackEngine, PlaybackSession,
+        EngineConfig, EqualizerBand, Fetcher, FrameLoader, GpuVideoFrame, PlaybackEngine, PlaybackSession,
         PlaybackStats, SeekMode, SessionErrorKind, SessionListener, TrackType, VideoFrame, VideoOutput,
         set_playback_engine_factory,
     };
@@ -402,7 +402,7 @@ pub(super) mod page {
                 if let Some(output) = &output
                     && let Some((w, h)) = sys::media_frame(handle)
                 {
-                    output.publish_external(ExternalFrame { width: w, height: h, source: handle });
+                    output.publish_video(element_frame(w, h, handle));
                 }
                 listener.on_ready(info);
             }
@@ -429,6 +429,19 @@ pub(super) mod page {
         }
     }
 
+    /// The frame an element shows (`w` × `h` as displayed), for the renderer to copy on the GPU: RGB as the page
+    /// gives it (WebGPU's `copyExternalImageToTexture` converts the element's frame), SDR.
+    fn element_frame(w: i32, h: i32, handle: u32) -> std::sync::Arc<GpuVideoFrame> {
+        std::sync::Arc::new(GpuVideoFrame::new(
+            w,
+            h,
+            kompoz_media_engine::VideoPixelFormat::Rgba8,
+            kompoz_media_engine::VideoColor { range: kompoz_media_engine::ColorRange::Full, ..Default::default() },
+            kompoz_media_engine::VideoBuffer::Web { source: handle },
+            None,
+        ))
+    }
+
     /// At a turn of the loop: each element that may show another frame hands it to its surface (copied by the
     /// renderer as it draws); whether any plays (the loop then turns at each animation frame: a video's frames).
     pub(crate) fn tick() -> bool {
@@ -440,7 +453,7 @@ pub(super) mod page {
             if let Some(output) = output
                 && let Some((w, h)) = sys::media_frame(handle)
             {
-                output.publish_external(ExternalFrame { width: w, height: h, source: handle });
+                output.publish_video(element_frame(w, h, handle));
             }
         }
         any

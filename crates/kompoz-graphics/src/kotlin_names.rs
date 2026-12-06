@@ -153,3 +153,78 @@ const _: () = {
         }
     }
 };
+
+const _: () = {
+    use crate::video::VideoPixelFormat;
+    impl ::kompoz_runtime::kt::KtToString for VideoPixelFormat {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Nv12 => "Nv12",
+                Self::P010 => "P010",
+                Self::P012 => "P012",
+                Self::P016 => "P016",
+                Self::I420 => "I420",
+                Self::I010 => "I010",
+                Self::Bgra8 => "Bgra8",
+                Self::Rgba8 => "Rgba8",
+                Self::Rgb10a2 => "Rgb10a2",
+                Self::Rgba16f => "Rgba16f",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::video::YCbCrMatrix;
+    impl ::kompoz_runtime::kt::KtToString for YCbCrMatrix {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Bt601 => "Bt601",
+                Self::Bt709 => "Bt709",
+                Self::Bt2020 => "Bt2020",
+                Self::Identity => "Identity",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::video::ColorRange;
+    impl ::kompoz_runtime::kt::KtToString for ColorRange {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Limited => "Limited",
+                Self::Full => "Full",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::video::ColorTransfer;
+    impl ::kompoz_runtime::kt::KtToString for ColorTransfer {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Sdr => "Sdr",
+                Self::Pq => "Pq",
+                Self::Hlg => "Hlg",
+                Self::Linear => "Linear",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::video::ColorPrimaries;
+    impl ::kompoz_runtime::kt::KtToString for ColorPrimaries {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Bt709 => "Bt709",
+                Self::Bt601_525 => "Bt601_525",
+                Self::Bt601_625 => "Bt601_625",
+                Self::Bt2020 => "Bt2020",
+                Self::DisplayP3 => "DisplayP3",
+            });
+        }
+    }
+};

@@ -412,6 +412,20 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::platform::HdrType;
+    impl ::kompoz_runtime::kt::KtToString for HdrType {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Hdr10 => "Hdr10",
+                Self::Hlg => "Hlg",
+                Self::Hdr10Plus => "Hdr10Plus",
+                Self::DolbyVision => "DolbyVision",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::platform::FrameRateCategory;
     impl ::kompoz_runtime::kt::KtToString for FrameRateCategory {
         fn kt_write(&self, out: &mut String) {
