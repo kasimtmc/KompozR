@@ -168,6 +168,9 @@ pub(crate) struct Owner {
     pub(crate) keep_screen_on: Cell<i32>,
     pub(crate) sensitive_content: Cell<i32>,
     pub(crate) frame_rates: RefCell<Vec<(u64, crate::platform::FrameRate)>>,
+    /// The window's controls in the tree (`screen_brightness`, `screen_orientation`, `hide_system_bars`,
+    /// picture-in-picture's source), in the order they were laid out.
+    pub(crate) window_controls: RefCell<crate::activity_window::WindowControls>,
     /// The system gesture exclusion nodes' rects, by node, and whether they changed since the platform was told.
     gesture_exclusion: RefCell<Vec<(usize, kompoz_graphics::IntRect)>>,
     gesture_exclusion_changed: Cell<bool>,
@@ -237,6 +240,7 @@ impl Owner {
             keep_screen_on: Cell::new(0),
             sensitive_content: Cell::new(0),
             frame_rates: RefCell::new(Vec::new()),
+            window_controls: RefCell::new(Default::default()),
             gesture_exclusion: RefCell::new(Vec::new()),
             gesture_exclusion_changed: Cell::new(false),
             occlusion_watchers: RefCell::new(Vec::new()),

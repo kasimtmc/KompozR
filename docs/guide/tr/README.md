@@ -17,7 +17,7 @@ English: [../en/README.md](../en/README.md).
 7. [Material 3](07-material3.md): `Scaffold`, çubuklar, bildirim şeritleri, temalar.
 8. [Gezinme, yaşam döngüsü ve ViewModel](08-navigation-lifecycle-viewmodel.md): türlü rotalar, ViewModel'ler ve durum akışları.
 9. [Kaynaklar](09-resources.md): `kompozResources/`, arayüzün dilinde dizgiler, çoğullar, resimler.
-10. [Platform hizmetleri](10-platform-services.md): pencereler, sistem tepsisi, bildirimler, pano, sürükle-bırak, dosya pencereleri, WebView, uygulamanın kimliği.
+10. [Platform hizmetleri](10-platform-services.md): pencereler, sistem tepsisi, bildirimler, pano, sürükle-bırak, dosya pencereleri, WebView, uygulamanın kimliği, Android'de bir videonun penceresi (dış yüzeyler, resim içinde resim, parlaklık, yön, sistem çubukları).
 11. [Erişilebilirlik](11-accessibility.md): anlam ağacı, her platformda ekran okuyucular.
 12. [Sınama](12-testing.md): `kompoz::test`, ekransız arayüz sınamaları.
 13. [Araçlar](13-tools.md): sıcak yeniden başlatma, önizlemeler, paketleme, düzenleyiciler.

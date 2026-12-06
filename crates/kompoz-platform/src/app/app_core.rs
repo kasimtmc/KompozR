@@ -1403,6 +1403,16 @@ impl<P: Platform> AppCore<P> {
                 self.own_drag.borrow_mut().take();
                 host.platform_drag_ended(action);
             }
+            // Picture-in-picture (Android's): the activity's state and its listeners, an action's `on_click`.
+            &Event::PictureInPictureModeChanged { in_picture_in_picture } => {
+                host.set_in_picture_in_picture_mode(in_picture_in_picture);
+            }
+            &Event::PictureInPictureAction { action } => {
+                let known = host.picture_in_picture_action(action);
+                if !known {
+                    self.platform.log(&format!("kompoz: a picture-in-picture action of no parameters now ({action})"));
+                }
+            }
             // (AccentChanged, WallpaperChanged, AccessibilityRequest and Wake are the platform's own:
             // Platform::handled; the phones' lifecycle events on desktops: the window's says it.)
             _ => {}
@@ -2538,6 +2548,16 @@ impl PlatformCallbacks for AppCallbacks {
             *self.own_drag.borrow_mut() = Some(drag.transfer_data.mime_types());
         }
         taken
+    }
+    // The activity's window (Android's picture-in-picture and orientation).
+    fn enter_picture_in_picture(&self, params: &kompoz_lifecycle::PictureInPictureParams) -> bool {
+        self.platform.enter_picture_in_picture(params)
+    }
+    fn max_picture_in_picture_actions(&self) -> i32 {
+        self.platform.max_picture_in_picture_actions()
+    }
+    fn requested_orientation(&self) -> i32 {
+        self.platform.requested_orientation()
     }
 }
 

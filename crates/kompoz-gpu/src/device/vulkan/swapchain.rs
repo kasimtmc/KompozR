@@ -27,6 +27,8 @@ pub(super) struct Swapchain {
     pub for_suboptimal: bool,
     /// The display's transform when it was made.
     pub transform: vk::SurfaceTransformFlagsKHR,
+    /// Made for a window showing what is behind it (its composite alpha the alpha's).
+    pub transparent: bool,
     pub turns: i32,
     pub images: Vec<TextureId>,
     /// Per image: signaled when its frame's work is done, waited for by presenting.
@@ -49,6 +51,7 @@ impl Default for Swapchain {
             drawable: (0, 0),
             for_suboptimal: false,
             transform: vk::SurfaceTransformFlagsKHR::IDENTITY,
+            transparent: false,
             turns: 0,
             images: Vec::new(),
             render_finished: Vec::new(),
@@ -98,6 +101,15 @@ impl VulkanDevice {
             if i != self.frame_index {
                 self.run_deletions(i);
             }
+        }
+    }
+
+    /// Whether the window shows what is behind it now: the window's own say where it changes
+    /// ([`VulkanSurface::transparent`](super::VulkanSurface::transparent)), else the device's for good.
+    pub(super) fn transparent_now(&self) -> bool {
+        match self.instance.window.as_ref().and_then(|w| w.transparent.as_ref()) {
+            Some(now) => now(),
+            None => self.transparent,
         }
     }
 
@@ -169,7 +181,8 @@ impl VulkanDevice {
         } else {
             extent
         };
-        let composite_alpha = composite_alpha(caps.supported_composite_alpha, self.transparent);
+        let transparent = self.transparent_now();
+        let composite_alpha = composite_alpha(caps.supported_composite_alpha, transparent);
         let info = vk::SwapchainCreateInfoKHR::default()
             .surface(surface)
             .min_image_count(min_images)
@@ -210,6 +223,7 @@ impl VulkanDevice {
         self.swapchain.extent = extent;
         self.swapchain.drawable = (w, h);
         self.swapchain.transform = caps.current_transform;
+        self.swapchain.transparent = transparent;
         // SAFETY: the swapchain was just made.
         let images = unsafe { swapchain_fn.get_swapchain_images(swapchain) }.unwrap_or_default();
         self.swapchain.presented_at = vec![0; images.len()];
@@ -293,7 +307,13 @@ impl VulkanDevice {
             }
             // (Made again when the drawable changed, not whenever the surface's size differs from it: a window
             // system whose size lags the drawable's would have it made every frame.)
-            if self.swapchain.handle == vk::SwapchainKHR::null() || self.swapchain.drawable != (w, h) {
+            // (And when the window's transparency changed: Android's KompozView made translucent for an external
+            // surface behind it, or opaque again.)
+            let transparency_changed = self.swapchain.transparent != self.transparent_now();
+            if self.swapchain.handle == vk::SwapchainKHR::null()
+                || self.swapchain.drawable != (w, h)
+                || transparency_changed
+            {
                 if self.swapchain.drawable != (0, 0) {
                     self.swapchain.for_suboptimal = false; // (resized: a new start)
                 }

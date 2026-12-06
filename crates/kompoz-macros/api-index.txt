@@ -40,6 +40,8 @@ kompoz-material3/menus kompozable Anchored r crates/kompoz-material3/tests/menus
 * super AnchoredFlingScope - ScrollScope
 * super AndroidEdgeEffectOverscrollEffect - OverscrollEffect
 * super AndroidEdgeEffectOverscrollFactory - OverscrollFactory
+* kompozable AndroidEmbeddedExternalSurface ddddr crates/kompoz-foundation/src/external_surface.rs
+* kompozable AndroidExternalSurface dddddr crates/kompoz-foundation/src/external_surface.rs
 * super AnimateBoundsElement - ModifierNodeElement
 * super AnimateBoundsNode - ApproachLayoutModifierNode
 * super AnimateBoundsNode - LayoutModifierNode
@@ -308,6 +310,7 @@ kompoz-material3/floating_toolbar kompozable CenteredVerticalFloatingToolbarWith
 * super ChangeList - KtClassOf
 * super ChangeTracker - ChangeList
 * kompozable Check - examples/filekit/src/lib.rs
+* kompozable Check - examples/videowindow/src/lib.rs
 * kompozable Check - examples/webview/src/lib.rs
 * kompozable CheckableDropdownMenuItem rrrrdddddddddd crates/kompoz-material3/src/menu.rs
 kompoz-material3/split_buttons kompozable CheckableSample rr crates/kompoz-material3/tests/split_buttons.rs
@@ -1036,6 +1039,7 @@ kompoz-material3/carousel kompozable HorizontalUncontainedCarouselSample - crate
 * super HostArchitectureComponentsOwner - ViewModelStoreOwner
 * super HostAutofillManager - SemanticsListener
 kompoz-runtime/runtime kompozable HostReader r crates/kompoz-runtime/tests/runtime.rs
+* super HostWindow - ActivityWindow
 * super HoverIconElement - ModifierNodeElement
 * super HoverIconModifierNode - ModifierNode
 * super HoverIconModifierNode - PointerInputModifierNode
@@ -1835,6 +1839,7 @@ kompoz-material3/snackbars_tooltips kompozable PlainTooltipWithManualInvocationS
 * super PlatformTextInputService - KtClassOf
 * super PlatformTextToolbar - TextToolbar
 * fn PlaybackStats ddd crates/kompoz-media-engine/src/types.rs
+* kompozable Player - examples/videowindow/src/lib.rs
 kompoz-platform/dbus kompozable Plus r crates/kompoz-platform/tests/dbus.rs
 * super PointTransformer - KtClassOf
 * super PointerEvent - PointerEventTransforms
@@ -2468,6 +2473,7 @@ kompoz-material3-adaptive/samples kompozable SupportingPaneContent d crates/komp
 kompoz-material3-adaptive/samples kompozable SupportingPaneScaffoldSample - crates/kompoz-material3-adaptive/tests/samples.rs
 * kompozable SupportingText rrrr crates/kompoz-material3/src/time_picker.rs
 * kompozable Surface dddddddr crates/kompoz-material3/src/surface.rs
+* super SurfaceCoroutineScope - CoroutineScope
 * kompozable SurfaceIconButton rrrrrrrr crates/kompoz-material3/src/icon_button.rs
 * kompozable SurfaceIconButtonWithShapes rrrrrrrr crates/kompoz-material3/src/icon_button.rs
 * kompozable SurfaceIconToggleButton rrrrrrrrr crates/kompoz-material3/src/icon_button.rs
@@ -2857,7 +2863,9 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * super VideoPlayerState - KtClassOf
 * kompozable VideoPlayerSurface rddd crates/kompoz-media-player/src/surface.rs
 * kompozable VideoPlayerSurfacePreview rrr crates/kompoz-media-player/src/surface.rs
+guide-examples/platform kompozable VideoScreen r docs/guide/examples/rs/platform/video.rs
 * kompozable VideoSurfaceLayout rrrrr crates/kompoz-media-player/src/surface.rs
+* kompozable VideoWindowApp - examples/videowindow/src/lib.rs
 * super ViewModel - KtClassOf
 * super ViewModelExtensions - ViewModel
 * super ViewModelProviderFactory - KtClassOf
@@ -2888,6 +2896,9 @@ guide-examples/accessibility kompozable WifiSettings - docs/guide/examples/rs/ac
 * kompozable WindowBackHandler rrr crates/kompoz-ui/src/navigationevent.rs
 * kompozable WindowButtonView rrrr crates/kompoz-platform/src/app/title_bar.rs
 * kompozable WindowButtons rrrrr crates/kompoz-platform/src/app/title_bar.rs
+* super WindowControlElement - ModifierNodeElement
+* super WindowControlNode - GlobalPositionAwareModifierNode
+* super WindowControlNode - ModifierNode
 * method WindowDraggableArea dd crates/kompoz-foundation/src/window.rs FrameWindowScope as WindowDraggableAreaScope
 * kompozable WindowFrame rrrrr crates/kompoz-platform/src/app/title_bar.rs
 * fn WindowInsets dddd crates/kompoz-foundation/src/layout/window_insets.rs
@@ -3331,6 +3342,7 @@ kompoz-navigation3/navigation3 kompozable get_tab_entries rr crates/kompoz-navig
 * method handle dr crates/kompoz-splitpane/src/lib.rs SplitterScope
 kompoz-runtime/macros fn handled dd crates/kompoz-runtime/tests/macros.rs
 * method height_in dd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method hide_system_bars dd crates/kompoz-ui/src/activity_window.rs Modifier
 * method horizontal_center_optically rdd crates/kompoz-material3/src/horizontal_center_optically.rs Modifier as HorizontalCenterOpticallyModifiers
 * method horizontal_center_optically_of rdd crates/kompoz-material3/src/horizontal_center_optically.rs Modifier as HorizontalCenterOpticallyModifiers
 * method horizontal_scroll rddd crates/kompoz-foundation/src/scroll.rs Modifier as ScrollModifiers
@@ -3587,6 +3599,7 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_floating_toolbar_state ddd crates/kompoz-material3/src/floating_toolbar.rs
 * kompozable remember_graphics_layer - crates/kompoz-ui/src/draw/graphics_layer.rs
 * kompozable remember_infinite_transition d crates/kompoz-animation/src/infinite_transition.rs
+* kompozable remember_is_in_pip_mode - crates/kompoz-lifecycle/src/activity.rs
 * kompozable remember_lambda R crates/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
 * kompozable remember_lazy_grid_item_provider_lambda rr crates/kompoz-foundation/src/lazy/grid/grid.rs
 * kompozable remember_lazy_grid_state dd crates/kompoz-foundation/src/lazy/grid/state.rs

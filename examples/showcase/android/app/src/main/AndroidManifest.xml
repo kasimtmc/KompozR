@@ -28,13 +28,15 @@
             android:resource="@xml/kompoz_automotive_app_desc" />
 
         <!-- configChanges keeps the activity (and the app in it) across rotation, the window's size, the density,
-             dark mode, the language, the text size and the keyboard: KompozR lays out again. -->
+             dark mode, the language, the text size and the keyboard: KompozR lays out again. Picture-in-picture
+             allowed (the video window check, `cargo xtask android window-check`; a player's own window). -->
         <activity
             android:name=".MainActivity"
             android:configChanges="density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:preferMinimalPostProcessing="true"
+            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
             <!-- The app's library: libshowcase.so (KompozActivity loads it), another crate's with -Pkompozr.crate. -->
             <meta-data

@@ -1,7 +1,8 @@
 //! The platform-services part: windows, a tray icon and a notification; the clipboard; drag and drop; the file
-//! dialog; the WebView. Each in Kotlin's syntax and in Rust, composed headless: the windows and the tray as the
-//! platform sees them (the host's window registry), the clipboard the test host's, a drag the mouse's and one from
-//! another app the host's, the file dialog and the page engine the test's own.
+//! dialog; the WebView; a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
+//! windows and the tray as the platform sees them (the host's window registry), the clipboard the test host's, a drag
+//! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
+//! test's own, picture-in-picture a platform of the test's.
 
 #![allow(non_snake_case)]
 
@@ -23,6 +24,7 @@ mod kotlin {
     kompoz_file!("kt/platform/dragdrop.kt");
     kompoz_file!("kt/platform/files.kt");
     kompoz_file!("kt/platform/webview.kt");
+    kompoz_file!("kt/platform/video.kt");
 }
 
 #[path = "../rs/platform/clipboard.rs"]
@@ -31,6 +33,8 @@ mod clipboard;
 mod dragdrop;
 #[path = "../rs/platform/files.rs"]
 mod files;
+#[path = "../rs/platform/video.rs"]
+mod video;
 #[path = "../rs/platform/webview.rs"]
 mod webview;
 #[path = "../rs/platform/windows.rs"]
@@ -235,6 +239,109 @@ fn webview_rust() {
     browses(webview::Browser);
 }
 
+// ---- a video's window -----------------------------------------------------------------------------------------------
+
+/// An external surface engine of the test's: its composable's events.
+struct Surfaces;
+
+impl kompoz::foundation::external_surface::ExternalSurfaceEngine for Surfaces {
+    fn configure(&mut self, _: &kompoz::foundation::external_surface::ExternalSurfaceConfig) {}
+    fn place(&mut self, _: IntRect, _: Option<IntRect>) {}
+}
+
+/// A platform of picture-in-picture (Android's): the parameters it entered with.
+struct Pip(Rc<RefCell<Vec<PictureInPictureParams>>>);
+
+impl PlatformCallbacks for Pip {
+    fn enter_picture_in_picture(&self, params: &PictureInPictureParams) -> bool {
+        self.0.borrow_mut().push(params.clone());
+        true
+    }
+}
+
+/// What the player was told.
+type Told = Rc<RefCell<Vec<String>>>;
+
+struct Recorder(Told);
+
+impl video::VideoRenderer for Recorder {
+    fn attach(&self, _: &AndroidSurface, width: i32, height: i32) {
+        self.0.borrow_mut().push(format!("attach {width}x{height}"));
+    }
+    fn resize(&self, width: i32, height: i32) {
+        self.0.borrow_mut().push(format!("resize {width}x{height}"));
+    }
+    fn detach(&self) {
+        self.0.borrow_mut().push("detach".into());
+    }
+}
+
+impl kotlin::VideoRenderer for Recorder {
+    fn attach(&self, _: AndroidSurface, width: i32, height: i32) {
+        self.0.borrow_mut().push(format!("attach {width}x{height}"));
+    }
+    fn resize(&self, width: i32, height: i32) {
+        self.0.borrow_mut().push(format!("resize {width}x{height}"));
+    }
+    fn detach(&self) {
+        self.0.borrow_mut().push("detach".into());
+    }
+}
+
+fn plays_in_a_window(content: impl Content + 'static, told: Told) {
+    use kompoz::foundation::external_surface::{
+        ExternalSurfaceEngine, ExternalSurfaceEvents, set_external_surface_factory,
+    };
+    let events: Rc<RefCell<Option<ExternalSurfaceEvents>>> = Rc::default();
+    let e = events.clone();
+    set_external_surface_factory(Some(Rc::new(move |_, ev: ExternalSurfaceEvents| {
+        *e.borrow_mut() = Some(ev);
+        Some(Box::new(Surfaces) as Box<dyn ExternalSurfaceEngine>)
+    })));
+    let rule = KompozTestRule::with_viewport(content, IntSize::new(1280, 720));
+    let entered = Rc::new(RefCell::new(Vec::new()));
+    rule.host().set_callbacks(Rc::new(Pip(entered.clone())));
+    rule.wait_for_idle();
+    // The window while it is shown: brighter, landscape, immersive; its picture-in-picture's parameters the app's,
+    // its source the surface's bounds.
+    let h = rule.host();
+    assert_eq!(h.screen_brightness(), Some(0.8));
+    assert_eq!(h.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    assert!(h.hidden_system_bars().is_some());
+    let params = h.picture_in_picture_params().expect("its parameters");
+    assert_eq!(params.aspect_ratio(), Some(Rational(16, 9)));
+    assert!(params.is_auto_enter_enabled());
+    assert_eq!(params.source_rect_hint(), Some(IntRect::new(0, 0, 1280, 720)));
+    // The player given the surface as it comes, changes and goes.
+    let e = events.borrow().clone().expect("the engine's events");
+    rule.run_on_idle(|| e.created(AndroidSurface::new(0x1, 0x2, 0x3), 1280, 720));
+    rule.run_on_idle(|| e.changed(720, 1280));
+    // Picture-in-picture: asked for by the button, the controls hidden in it.
+    rule.on_node_with_text("Picture in picture").perform_click();
+    assert_eq!(entered.borrow().len(), 1);
+    h.set_in_picture_in_picture_mode(true);
+    rule.wait_for_idle();
+    rule.on_node_with_text("Picture in picture").assert_does_not_exist();
+    h.set_in_picture_in_picture_mode(false);
+    rule.wait_for_idle();
+    rule.on_node_with_text("Picture in picture").assert_exists();
+    rule.run_on_idle(|| e.destroyed());
+    assert_eq!(*told.borrow(), ["attach 1280x720", "resize 720x1280", "detach"]);
+    drop(rule);
+    set_external_surface_factory(None);
+}
+
+fn video_kotlin() {
+    let told: Told = Rc::default();
+    let player: Rc<dyn kotlin::VideoRenderer> = Rc::new(Recorder(told.clone()));
+    plays_in_a_window(kompozable_lambda!(move || kotlin::VideoScreen(player.clone())), told);
+}
+fn video_rust() {
+    let told: Told = Rc::default();
+    let player: Rc<dyn video::VideoRenderer> = Rc::new(Recorder(told.clone()));
+    plays_in_a_window(kompozable_lambda!(move || video::VideoScreen(player.clone())), told);
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -246,4 +353,6 @@ guide_examples::checks!(
     files_rust,
     webview_kotlin,
     webview_rust,
+    video_kotlin,
+    video_rust,
 );

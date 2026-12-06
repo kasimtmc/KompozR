@@ -56,6 +56,11 @@ pub struct VulkanSurface {
     /// screen resized would get a swapchain of the old size, stretched over it. False: `currentExtent`'s (the
     /// drawable's only where the surface leaves it to the swapchain).
     pub size_is_drawable: bool,
+    /// Whether the window shows what is behind it now, where that changes while the app runs (Android's KompozView:
+    /// translucent only while an external surface is behind it, opaque — the fast path — otherwise): asked as each
+    /// swapchain is made, and before each frame, a swapchain made for the other made again. None: the device's
+    /// `Surface::transparent` for good.
+    pub transparent: Option<Box<dyn Fn() -> bool + Send>>,
 }
 
 /// A surface presenting nowhere (`VK_EXT_headless_surface`, which lavapipe and Mesa's drivers have): the swapchain's
@@ -73,6 +78,7 @@ pub fn headless_surface() -> VulkanSurface {
         }),
         native_window: None,
         size_is_drawable: false,
+        transparent: None,
     }
 }
 

@@ -3,6 +3,31 @@
 //! Kotlin text (`modes.joinToString()`, `listOf(mode).toString()`, `"$mode"`).
 
 const _: () = {
+    use crate::activity_window::SystemBarsType;
+    impl ::kompoz_runtime::kt::KtToString for SystemBarsType {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::SystemBars => "SystemBars",
+                Self::StatusBars => "StatusBars",
+                Self::NavigationBars => "NavigationBars",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::activity_window::SystemBarsBehavior;
+    impl ::kompoz_runtime::kt::KtToString for SystemBarsBehavior {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::ShowTransientBarsBySwipe => "ShowTransientBarsBySwipe",
+                Self::Default => "Default",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::back::SwipeEdge;
     impl ::kompoz_runtime::kt::KtToString for SwipeEdge {
         fn kt_write(&self, out: &mut String) {

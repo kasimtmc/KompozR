@@ -10,10 +10,14 @@
 //! nothing, as it is made) —, of no window. Kotlin's `Activity` is this class (KompozR's activities are all component
 //! activities).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
-use kompoz_runtime::{KompozitionLocal, SnapshotMutationPolicy};
+use kompoz_runtime::{KompozitionLocal, MutableState, SnapshotMutationPolicy, kompozable, mutable_state_of};
+
+use crate::picture_in_picture::{
+    ActivityInfo, ActivityWindow, PictureInPictureModeChangedInfo, PictureInPictureParams,
+};
 
 use crate::{
     Lifecycle, LifecycleOwner, LifecycleRegistry, SavedState, SavedStateHandleSupport, SavedStateRegistry,
@@ -34,6 +38,69 @@ impl<T: LifecycleOwner + ViewModelStoreOwner + SavedStateRegistryOwner + ?Sized>
 pub trait ComponentActivity: ActivityOwners + 'static {
     /// Its base class's part.
     fn component_activity_impl(&self) -> &ComponentActivityImpl;
+
+    /// Enters picture-in-picture with `params` (Android's `enterPictureInPictureMode`): whether the system did
+    /// (false where there is none: an activity of no window, the platforms other than Android, a manifest without
+    /// `supportsPictureInPicture`). The activity's own parameters are these from now on.
+    fn enter_picture_in_picture_mode(&self, params: &PictureInPictureParams) -> bool {
+        let base = self.component_activity_impl();
+        base.params.borrow_mut().copy_only_set(params);
+        let all = base.params.borrow().clone();
+        base.window().is_some_and(|w| w.enter_picture_in_picture_mode(&all))
+    }
+
+    /// The parameters picture-in-picture is entered with — by itself too, where they say so — and shown with in it,
+    /// over the ones before (what `params` sets: Android's `setPictureInPictureParams`).
+    fn set_picture_in_picture_params(&self, params: &PictureInPictureParams) {
+        let base = self.component_activity_impl();
+        base.params.borrow_mut().copy_only_set(params);
+        let all = base.params.borrow().clone();
+        if let Some(w) = base.window() {
+            w.set_picture_in_picture_params(&all);
+        }
+    }
+
+    /// Whether the activity is in picture-in-picture now (Android's `isInPictureInPictureMode`): a state, its
+    /// reader recomposed as it changes.
+    fn is_in_picture_in_picture_mode(&self) -> bool {
+        self.component_activity_impl().in_picture_in_picture.get()
+    }
+
+    /// Calls `listener` as the activity enters and leaves picture-in-picture (androidx's
+    /// `OnPictureInPictureModeChangedProvider`).
+    fn add_on_picture_in_picture_mode_changed_listener(&self, listener: Rc<dyn Fn(PictureInPictureModeChangedInfo)>) {
+        self.component_activity_impl().pip_listeners.borrow_mut().push(listener);
+    }
+
+    /// Takes `listener` back (the same `Rc` as was added).
+    fn remove_on_picture_in_picture_mode_changed_listener(
+        &self,
+        listener: &Rc<dyn Fn(PictureInPictureModeChangedInfo)>,
+    ) {
+        self.component_activity_impl().pip_listeners.borrow_mut().retain(|l| !Rc::ptr_eq(l, listener));
+    }
+
+    /// How many actions the picture-in-picture window shows (Android's `getMaxNumPictureInPictureActions`; 0 where
+    /// there is none).
+    fn max_num_picture_in_picture_actions(&self) -> i32 {
+        self.component_activity_impl().window().map_or(0, |w| w.max_num_picture_in_picture_actions())
+    }
+
+    /// The orientation the activity asks for (Android's `getRequestedOrientation`: an [`ActivityInfo`]
+    /// `SCREEN_ORIENTATION_*`; unspecified where there is no window to turn).
+    fn requested_orientation(&self) -> i32 {
+        self.component_activity_impl()
+            .window()
+            .map_or(ActivityInfo::SCREEN_ORIENTATION_UNSPECIFIED, |w| w.requested_orientation())
+    }
+
+    /// The orientation the activity asks for from now on (Android's `setRequestedOrientation`); kompoz-ui's
+    /// `Modifier.screen_orientation` asks for its own over it while it is laid out.
+    fn set_requested_orientation(&self, requested_orientation: i32) {
+        if let Some(w) = self.component_activity_impl().window() {
+            w.set_requested_orientation(requested_orientation);
+        }
+    }
 }
 
 impl<T: ComponentActivity> LifecycleOwner for T {
@@ -67,6 +134,13 @@ pub struct ComponentActivityImpl {
     owners: Box<dyn Fn() -> Rc<dyn ActivityOwners>>,
     /// Its window's size, px: none for an activity showing nothing.
     window_size: Cell<(i32, i32)>,
+    /// What its window does for it (the host's; none: an activity of no window).
+    window: RefCell<Option<Rc<dyn ActivityWindow>>>,
+    /// Its picture-in-picture parameters, as set so far.
+    params: RefCell<PictureInPictureParams>,
+    /// Whether it is in picture-in-picture, and who is told as that changes.
+    in_picture_in_picture: MutableState<bool>,
+    pip_listeners: RefCell<Vec<Rc<dyn Fn(PictureInPictureModeChangedInfo)>>>,
 }
 
 impl ComponentActivityImpl {
@@ -74,16 +148,52 @@ impl ComponentActivityImpl {
     /// empty ViewModel store, a saved state registry attached and restored with nothing, handles enabled; no window.
     pub fn new() -> ComponentActivityImpl {
         let own = OwnOwners::new(None);
+        ComponentActivityImpl::with_owners(Box::new(move || own.clone() as Rc<dyn ActivityOwners>))
+    }
+
+    fn with_owners(owners: Box<dyn Fn() -> Rc<dyn ActivityOwners>>) -> ComponentActivityImpl {
         ComponentActivityImpl {
-            owners: Box::new(move || own.clone() as Rc<dyn ActivityOwners>),
+            owners,
             window_size: Cell::new((0, 0)),
+            window: RefCell::new(None),
+            params: RefCell::new(PictureInPictureParams::default()),
+            in_picture_in_picture: mutable_state_of(false),
+            pip_listeners: RefCell::new(Vec::new()),
         }
     }
 
     /// The part of the activity whose owners `owners` gives (the host's: the ones it holds now, made again when its
     /// state is restored).
     pub fn of(owners: impl Fn() -> Rc<dyn ActivityOwners> + 'static) -> ComponentActivityImpl {
-        ComponentActivityImpl { owners: Box::new(owners), window_size: Cell::new((0, 0)) }
+        ComponentActivityImpl::with_owners(Box::new(owners))
+    }
+
+    /// What its window does for it (the host's, over its platform).
+    pub fn set_window(&self, window: Option<Rc<dyn ActivityWindow>>) {
+        *self.window.borrow_mut() = window;
+    }
+
+    /// Its window's side, if it has one.
+    pub fn window(&self) -> Option<Rc<dyn ActivityWindow>> {
+        self.window.borrow().clone()
+    }
+
+    /// Its picture-in-picture parameters as set so far (what its window is given).
+    pub fn picture_in_picture_params(&self) -> PictureInPictureParams {
+        self.params.borrow().clone()
+    }
+
+    /// It entered or left picture-in-picture (the platform's `onPictureInPictureModeChanged`): its state set, its
+    /// listeners told.
+    pub fn dispatch_picture_in_picture_mode_changed(&self, in_picture_in_picture: bool) {
+        if self.in_picture_in_picture.peek() == in_picture_in_picture {
+            return;
+        }
+        self.in_picture_in_picture.set(in_picture_in_picture);
+        let listeners = self.pip_listeners.borrow().clone();
+        for l in listeners {
+            l(PictureInPictureModeChangedInfo::new(in_picture_in_picture));
+        }
     }
 
     /// Its owners now.
@@ -168,6 +278,14 @@ fn same_activity(a: &Option<Rc<dyn ComponentActivity>>, b: &Option<Rc<dyn Compon
 /// none outside a host.
 pub static LocalActivity: KompozitionLocal<Option<Rc<dyn ComponentActivity>>> =
     KompozitionLocal::with_policy(SnapshotMutationPolicy::new(same_activity), || None);
+
+/// Whether the activity the composition is shown in is in picture-in-picture (Android's Compose guidance's
+/// `rememberIsInPipMode`): read by the UI to show the content alone there (a player's controls hidden), the
+/// reader recomposed as it enters and leaves. False outside an activity and where there is none (off Android).
+#[kompozable]
+pub fn remember_is_in_pip_mode() -> bool {
+    LocalActivity.current().is_some_and(|a| a.is_in_picture_in_picture_mode())
+}
 
 #[cfg(test)]
 mod tests {

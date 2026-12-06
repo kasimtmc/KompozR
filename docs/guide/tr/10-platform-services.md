@@ -396,3 +396,138 @@ pub fn Browser() {
 ```
 
 Kendi HTML'iniz (`rememberWebViewStateWithHTMLData`), bir JavaScript köprüsü (`WebViewJsBridge`), çerezler, isteklerin yakalanması ve sayfanın kaydedilen durumu da vardır.
+
+## Android'de bir videonun penceresi
+
+Uygulamanın kendi oynatıcısının (libmpv, MediaCodec, kendi çizicisi) çizdiği bir video doğrudan Android'in yüzeyine gider: `AndroidExternalSurface` (Compose'unki, bir `SurfaceView`) olduğu yere bir yüzey yerleştirir ve onu uygulamaya (`onInit { onSurface { surface, width, height -> … } }`) `ANativeWindow*`'ı (`surface.nativeWindow()`) ve `android.view.Surface`'ı (`surface.javaSurface()`: libmpv'nin `wid`'i) olarak verir; değiştikçe ve giderken `surface.onChanged` ve `surface.onDestroyed` çağrılır. Varsayılan olarak uygulamanın içeriğinin arkasındadır (`zOrder`): uygulamanın üstüne çizdiği — oynatıcının denetimleri — görüntünün üstünde görünür. `AndroidEmbeddedExternalSurface` (Compose'da bir `TextureView`) ise uygulamanın kendi içeriği gibi çizilir: kırpılır, soldurulur, dönüştürülür; her kare kopyalanır.
+
+Resim içinde resim etkinliğindir (`LocalActivity.current`): Android'in `PictureInPictureParams.Builder()`'ıyla (en-boy oranı, kendiliğinden girme, kesintisiz boyutlanma, bir lambda çalıştıran `RemoteAction` eylemleri) `enterPictureInPictureMode` ve `setPictureInPictureParams`; penceresinin nereden büyüyeceği için `Modifier.pictureInPictureSourceRectHint()`; arayüzün orada yalnızca görüntüyü göstermesi için `rememberIsInPipMode()`. Etkinliğin, uygulamanın manifest'inde `android:supportsPictureInPicture="true"` olması gerekir. `Modifier.screenBrightness`, `Modifier.screenOrientation` ve `Modifier.hideSystemBars`, `keepScreenOn` gibi, yerleşim ağaçta durdukça geçerlidir.
+
+<!-- example: kt/platform/video.kt -->
+```kotlin
+package guide.platform
+
+import android.util.Rational
+import android.view.Surface
+import plyg.kompozr.foundation.*
+import plyg.kompozr.lifecycle.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// What draws the video: a player of the app's own (libmpv, MediaCodec, a renderer), given the surface itself.
+interface VideoRenderer {
+    fun attach(surface: Surface, width: Int, height: Int)
+    fun resize(width: Int, height: Int)
+    fun detach()
+}
+
+// A video's screen on Android: the picture drawn straight into a surface behind the controls, the controls hidden in
+// picture-in-picture (entered by a button, or by itself as the user leaves), the screen brighter, landscape and
+// immersive while it is shown.
+@Kompozable
+fun VideoScreen(player: VideoRenderer) {
+    val activity = LocalActivity.current
+    val inPip = rememberIsInPipMode()
+    LaunchedEffect(Unit) {
+        val params = PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(16, 9))
+            .setAutoEnterEnabled(true)
+            .build()
+        activity?.setPictureInPictureParams(params)
+    }
+    Box(
+        modifier = Modifier.fillMaxSize()
+            .screenBrightness(0.8f)
+            .screenOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+            .hideSystemBars(),
+    ) {
+        AndroidExternalSurface(modifier = Modifier.fillMaxSize().pictureInPictureSourceRectHint()) {
+            onSurface { surface, width, height ->
+                player.attach(surface, width, height)
+                surface.onChanged { w, h -> player.resize(w, h) }
+                surface.onDestroyed { player.detach() }
+            }
+        }
+        if (!inPip) {
+            Button(
+                onClick = { activity?.enterPictureInPictureMode(PictureInPictureParams.Builder().build()) },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                Text("Picture in picture")
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/video.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// What draws the video: a player of the app's own (libmpv, MediaCodec, a renderer), given the surface itself.
+pub trait VideoRenderer {
+    fn attach(&self, surface: &AndroidSurface, width: i32, height: i32);
+    fn resize(&self, width: i32, height: i32);
+    fn detach(&self);
+}
+
+// A video's screen on Android: the picture drawn straight into a surface behind the controls, the controls hidden in
+// picture-in-picture (entered by a button, or by itself as the user leaves), the screen brighter, landscape and
+// immersive while it is shown.
+#[kompozable]
+pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
+    let activity = LocalActivity.current();
+    let in_pip = remember_is_in_pip_mode();
+    let a = activity.clone();
+    LaunchedEffect((), async move {
+        let params = PictureInPictureParamsBuilder()
+            .set_aspect_ratio(Some(Rational(16, 9)))
+            .set_auto_enter_enabled(true)
+            .build();
+        if let Some(activity) = a {
+            activity.set_picture_in_picture_params(&params);
+        }
+    });
+    Box(
+        modifier = Modifier
+            .fill_max_size()
+            .screen_brightness(0.8)
+            .screen_orientation(ActivityInfo::SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+            .hide_system_bars(),
+        content = move || {
+            let player = player.clone();
+            AndroidExternalSurface(
+                modifier = Modifier.fill_max_size().picture_in_picture_source_rect_hint(),
+                on_init = move |scope| {
+                    let player = player.clone();
+                    scope.on_surface(move |_, surface, width, height| {
+                        let player = player.clone();
+                        async move {
+                            player.attach(&surface, width, height);
+                            let (p, q) = (player.clone(), player.clone());
+                            surface.on_changed(move |_, w, h| p.resize(w, h));
+                            surface.on_destroyed(move |_| q.detach());
+                        }
+                    });
+                },
+            );
+            if !in_pip {
+                let a = activity.clone();
+                Button(
+                    on_click = move || {
+                        if let Some(activity) = &a {
+                            activity.enter_picture_in_picture_mode(&PictureInPictureParamsBuilder().build());
+                        }
+                    },
+                    modifier = Modifier.align(Alignment::BottomCenter),
+                    content = || Text("Picture in picture"),
+                );
+            }
+        },
+    );
+}
+```
+
+Bunlar Android'indir: başka yerlerde yüzeyler yerleşir ve hiçbir şey göstermez, resim içinde resme girilmez, pencere denetimleri bir şey yapmaz (masaüstünde tam ekran `WindowState.placement`'tır). Bkz. docs/limits.tr.md.

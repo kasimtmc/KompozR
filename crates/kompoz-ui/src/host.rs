@@ -314,6 +314,8 @@ pub struct KompozHost {
     platform_configuration: RefCell<Option<ConfigurationValues>>,
     /// The app's activity (LocalActivity).
     activity: Rc<HostActivity>,
+    /// Its window's side (picture-in-picture, the orientation it asks for), over the platform.
+    activity_window: Rc<crate::activity_window::HostWindow>,
 }
 
 /// A window's key handlers: before the focused path sees a key, after it left it; true takes the key.
@@ -407,6 +409,12 @@ impl KompozHost {
         let autofill = crate::autofill::HostAutofillManager::new(platform.clone());
         owner.set_autofill(autofill.clone());
         let ime_owner = Rc::downgrade(&owner);
+        let activity_window = Rc::new(crate::activity_window::HostWindow {
+            platform: platform.clone(),
+            owner: Rc::downgrade(&owner),
+            orientation: Cell::new(kompoz_lifecycle::ActivityInfo::SCREEN_ORIENTATION_UNSET),
+            params: RefCell::new(None),
+        });
         let host = KompozHost {
             owner,
             root: root.clone(),
@@ -455,7 +463,9 @@ impl KompozHost {
             activity: Rc::new(HostActivity {
                 base: ComponentActivityImpl::of(move || owners.peek() as Rc<dyn ActivityOwners>),
             }),
+            activity_window,
         };
+        host.activity.base.set_window(Some(host.activity_window.clone() as Rc<dyn kompoz_lifecycle::ActivityWindow>));
         host.refresh_configuration();
         // (resumed from the start, as C++'s and CMP's on a focused window; the platform moves it)
         host.architecture.peek().set_lifecycle_state(LifecycleState::Resumed);
@@ -1432,6 +1442,55 @@ impl KompozHost {
     /// Whether a `keep_screen_on` is in the tree: the platform keeps the screen on.
     pub fn keep_screen_on(&self) -> bool {
         self.owner.keep_screen_on.get() > 0
+    }
+
+    /// The window's screen brightness the tree asks for (the last `screen_brightness` laid out: 0 to 1, or
+    /// `BRIGHTNESS_OVERRIDE_NONE`); none: the user's.
+    pub fn screen_brightness(&self) -> Option<f32> {
+        self.owner.window_controls.borrow().brightness()
+    }
+
+    /// The orientation the activity asks for: the last `screen_orientation` laid out, else the one the app set on
+    /// its activity (`set_requested_orientation`); `SCREEN_ORIENTATION_UNSET`: neither, the activity's own.
+    pub fn requested_orientation(&self) -> i32 {
+        self.owner.window_controls.borrow().orientation().unwrap_or(self.activity_window.orientation.get())
+    }
+
+    /// The system bars the tree hides, and how they come back (the last `hide_system_bars` laid out); none: shown.
+    pub fn hidden_system_bars(
+        &self,
+    ) -> Option<(crate::activity_window::SystemBarsType, crate::activity_window::SystemBarsBehavior)> {
+        self.owner.window_controls.borrow().hidden_system_bars()
+    }
+
+    /// The activity's picture-in-picture parameters as the platform is given them: the app's (as set so far), their
+    /// source rect hint and aspect ratio the last `picture_in_picture_source_rect_hint`'s bounds where they set none;
+    /// none while the app set none and the tree has no source.
+    pub fn picture_in_picture_params(&self) -> Option<kompoz_lifecycle::PictureInPictureParams> {
+        let source = self.activity_window.source();
+        let params = self.activity_window.params.borrow().clone();
+        match params {
+            Some(p) => Some(p.with_source(source)),
+            None => source.map(|s| kompoz_lifecycle::PictureInPictureParams::default().with_source(Some(s))),
+        }
+    }
+
+    /// The activity entered or left picture-in-picture (the platform's): its state and listeners told.
+    pub fn set_in_picture_in_picture_mode(&self, in_picture_in_picture: bool) {
+        self.activity.base.dispatch_picture_in_picture_mode_changed(in_picture_in_picture);
+    }
+
+    /// An action of the picture-in-picture window was pressed (the platform's, by its id): its `on_click` runs.
+    /// Whether it was one of the activity's.
+    pub fn picture_in_picture_action(&self, id: u64) -> bool {
+        let params = self.activity_window.params.borrow().clone();
+        match params.as_ref().and_then(|p| p.action(id)) {
+            Some(action) => {
+                action.click();
+                true
+            }
+            None => false,
+        }
     }
 
     /// Where the system's edge swipes are kept off (`system_gesture_exclusion`), px in the window, as of the last

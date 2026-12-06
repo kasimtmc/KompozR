@@ -9,6 +9,8 @@
 
 #![allow(non_upper_case_globals, non_snake_case)]
 
+// (stage 17 A1) A video player's window controls: brightness, orientation, system bars, picture-in-picture's source
+pub mod activity_window;
 pub mod alignment;
 pub mod autofill;
 pub mod back;
@@ -47,6 +49,7 @@ pub mod unit;
 pub mod util;
 pub mod window;
 
+pub use activity_window::{SystemBarsBehavior, SystemBarsType, WindowManagerLayoutParams};
 pub use alignment::{
     AbsoluteAlignment, Alignment, BiasAbsoluteAlignment, BiasAlignment, HorizontalAlignment, VerticalAlignment,
 };

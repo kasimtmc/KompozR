@@ -171,6 +171,8 @@ impl Running {
             drop_entry: RefCell::new(None),
             drop_taken: Cell::new(false),
         });
+        // (a new view: opaque until an external surface is behind it)
+        super::vulkan::TRANSLUCENT.store(false, Ordering::Release);
         super::delegate::set_timed(shared.option("KOMPOZ_FRAME_TIMES").is_some());
         let made = entry();
         let mut config = made.config;
@@ -557,6 +559,16 @@ pub(super) fn view_motion(env: &Env<'_>, view: JObject, motion: &Motion) {
             app.deliver(event);
         }
     });
+}
+
+/// An event of the view's (picture-in-picture's) handed to the app, or kept while it is busy (one of its calls into
+/// Java under way: Android may call back from inside it).
+pub(super) fn view_event(env: &Env<'_>, view: JObject, event: Event) {
+    if busy() {
+        later(vec![event]);
+        return;
+    }
+    with_view(env, view, |app| app.deliver(event));
 }
 
 /// `f` on the app of the callback posted for `generation` (none: the app it was for is gone).

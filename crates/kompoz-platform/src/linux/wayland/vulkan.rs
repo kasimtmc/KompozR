@@ -26,5 +26,6 @@ pub(super) fn surface(connection: &Connection, surface: &WlSurface) -> VulkanSur
         }),
         native_window: None,
         size_is_drawable: false,
+        transparent: None,
     }
 }

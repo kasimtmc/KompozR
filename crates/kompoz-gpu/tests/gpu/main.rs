@@ -142,6 +142,8 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
 const ON_THEIR_OWN: &[(&str, fn())] = &[
     ("pipelines_are_kept_between_runs", device::pipelines_are_kept_between_runs),
     ("goldens_compare_as_they_should", device::goldens_compare_as_they_should),
+    #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
+    ("a_window_turns_translucent_and_back", device::a_window_turns_translucent_and_back),
 ];
 
 fn run<T>(name: &str, test: impl FnOnce() -> T) {

@@ -2,6 +2,7 @@ package dev.kompozr
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Rect
 import android.os.Build
@@ -35,7 +36,8 @@ import java.util.function.Consumer
  * system's gesture thresholds ([KompozInputDevices]); accessibility over its virtual views ([KompozAccessibility]),
  * autofill ([KompozAutofill]), content capture and translation ([KompozContentCapture]) and long screenshots
  * ([KompozScrollCapture]), all of them from the app's semantics. The display's frames come to the app from the
- * NDK's choreographer itself.
+ * NDK's choreographer itself. Opaque (the compositor's fast path) unless an external surface is behind it
+ * ([setExternalSurfaces]).
  *
  * Its methods named `ime*`, `set*PointerIconType`, `*TextToolbar`, `accessibilityChanged`, `autofillNotify` and
  * `scrollCapture*` are the app's to call (by name, from the native side, on this thread).
@@ -54,6 +56,9 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     /** A dead key's accent, for the next key's character. */
     private var deadChar = 0
+
+    /** Made translucent for external surfaces behind it ([setExternalSurfaces]). */
+    private var translucent = false
 
     init {
         holder.addCallback(this)
@@ -99,6 +104,36 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {}
+
+    /**
+     * External surfaces (KompozExternalSurface's) are behind the app's content now, media overlays among them, or not:
+     * this view's surface translucent and over them while there are (the app's pixels transparent where a composable
+     * left a hole for one), opaque again after — its surface made again either way (its format), the native side told
+     * first, so that its swapchain is made for it. Its layer: Android 16's composition order over theirs where it has
+     * it; else a media overlay over the surfaces behind it, on top of the window over media overlays (whose own
+     * order among the surfaces on top is then the system's).
+     */
+    fun setExternalSurfaces(behind: Boolean, overlay: Boolean) {
+        val nowTranslucent = behind || overlay
+        if (nowTranslucent != translucent) nativeTranslucent(nowTranslucent)
+        val ordered = KompozExternalSurface.Surfaces.compositionOrder(
+            this,
+            if (nowTranslucent) ORDER_CONTENT else ORDER_DEFAULT,
+        )
+        if (!ordered) {
+            @Suppress("DEPRECATION")
+            when {
+                overlay -> setZOrderOnTop(true)
+                behind -> setZOrderMediaOverlay(true)
+                else -> setZOrderMediaOverlay(false)
+            }
+        }
+        if (nowTranslucent != translucent) {
+            translucent = nowTranslucent
+            holder.setFormat(if (nowTranslucent) PixelFormat.TRANSLUCENT else PixelFormat.OPAQUE)
+        }
+        invalidate() // (the layer changed: applied as the view is drawn)
+    }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) =
         nativeSurface(holder.surface, width, height)
@@ -394,6 +429,8 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     private external fun nativeSurface(surface: Surface?, width: Int, height: Int)
 
+    private external fun nativeTranslucent(translucent: Boolean)
+
     private external fun nativeMotion(
         state: IntArray,
         ids: IntArray,
@@ -447,4 +484,11 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private external fun nativeScrollCaptureRequest(token: Int, left: Int, top: Int, right: Int, bottom: Int)
 
     private external fun nativeScrollCaptureEnd(token: Int)
+
+    companion object {
+        /** Android 16's composition orders of this view: a SurfaceView's default, and over the external surfaces
+         * behind it (KompozExternalSurface's ORDER_BEHIND, ORDER_MEDIA_OVERLAY). */
+        private const val ORDER_DEFAULT = -2
+        private const val ORDER_CONTENT = -1
+    }
 }

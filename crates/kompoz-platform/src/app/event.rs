@@ -319,6 +319,14 @@ pub enum Event {
     AccentChanged,
     WallpaperChanged,
     AccessibilityRequest,
+    /// The activity entered or left picture-in-picture (Android's): the host's activity told.
+    PictureInPictureModeChanged {
+        in_picture_in_picture: bool,
+    },
+    /// An action of the picture-in-picture window pressed (Android's), by its id: its `on_click`.
+    PictureInPictureAction {
+        action: u64,
+    },
     /// Asked for by the host's waker (work for the next frame).
     Wake,
     // The app's tray icons (to the app's core, whichever window they come through).

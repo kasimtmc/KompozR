@@ -22,8 +22,12 @@ import android.os.Looper
  * ([KompozInsets]), and tells the app its lifecycle, its configuration (kept across every configuration change: the
  * manifest's `configChanges`, the density's too), the display's refresh rate and the time zone as they change, the
  * links it is opened with (its launch intent's and each new one's: deep links), back ([KompozBack]), memory running
- * short, and its saved state across a process death. The system's other services are [KompozServices]',
- * [KompozClipboard]'s and [KompozDragAndDrop]'s. The app itself lives in native code, on this, the UI thread.
+ * short, picture-in-picture entered and left and the user leaving ([KompozWindow]), and its saved state across a
+ * process death. The system's other services are [KompozServices]', [KompozClipboard]'s, [KompozDragAndDrop]'s and
+ * [KompozWindow]'s. The app itself lives in native code, on this, the UI thread.
+ *
+ * Picture-in-picture is the app's to allow: `android:supportsPictureInPicture="true"` on its activity in the
+ * manifest (with `configChanges` taking the size changes, as KompozR's activity's do).
  *
  * An app's activity is this class, or one of its own extending it (to add what it needs). The library's name is the
  * manifest's `dev.kompozr.library` meta-data on the activity ([library]), "main" without it.
@@ -36,6 +40,7 @@ open class KompozActivity : Activity() {
     private lateinit var insets: KompozInsets
     private lateinit var back: KompozBack
     private lateinit var services: KompozServices
+    private lateinit var windowControls: KompozWindow
 
     private var displayListener: DisplayManager.DisplayListener? = null
     private var timeZoneReceiver: BroadcastReceiver? = null
@@ -90,6 +95,7 @@ open class KompozActivity : Activity() {
         insets.enableEdgeToEdge(dark)
         back = KompozBack(this, view)
         services = KompozServices(this, view)
+        windowControls = KompozWindow(this, view)
         nativeCreate(
             view,
             assets,
@@ -98,8 +104,9 @@ open class KompozActivity : Activity() {
             cacheDir.path.toByteArray(),
             savedInstanceState?.getByteArray(STATE_KEY),
         )
-        nativeServices(insets, back, services, KompozClipboard(this), KompozDragAndDrop(this, view))
+        nativeServices(insets, back, services, KompozClipboard(this), KompozDragAndDrop(this, view), windowControls)
         services.start()
+        windowControls.start()
         configurationChanged()
         // (The launch intent's link once: an activity made again after a process death was there already, as
         // Navigation's saved `deepLinkHandled` says.)
@@ -181,6 +188,19 @@ open class KompozActivity : Activity() {
         }
     }
 
+    /** Picture-in-picture entered or left: the app told (its UI shows the content alone there). */
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        windowControls.pictureInPictureModeChanged(isInPictureInPictureMode)
+    }
+
+    /** The user leaving the app (home, recents): picture-in-picture entered by itself where the app's parameters
+     * say so and the system doesn't (before Android 12). */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        windowControls.userLeaveHint()
+    }
+
     override fun onStart() {
         super.onStart()
         nativeLifecycle(LIFECYCLE_WILL_ENTER_FOREGROUND)
@@ -234,6 +254,7 @@ open class KompozActivity : Activity() {
 
     override fun onDestroy() {
         services.stop()
+        windowControls.stop()
         displayListener?.let { getSystemService(DisplayManager::class.java).unregisterDisplayListener(it) }
         timeZoneReceiver?.let { unregisterReceiver(it) }
         nativeDestroy()
@@ -255,6 +276,7 @@ open class KompozActivity : Activity() {
         services: KompozServices,
         clipboard: KompozClipboard,
         dragAndDrop: KompozDragAndDrop,
+        window: KompozWindow,
     )
 
     private external fun nativeDeepLink(link: ByteArray)

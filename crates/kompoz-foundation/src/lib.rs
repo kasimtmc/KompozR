@@ -14,7 +14,8 @@
 //! transformations —, keyboard options and actions, key mappings), and Compose for desktop's extras: scrollbars
 //! ([`scrollbar`]: `VerticalScrollbar`, `HorizontalScrollbar`; their adapters [`v2`]), context menus
 //! ([`context_menu`]: `ContextMenuArea`; texts' own: [`text::context_menu_area`]), `TooltipArea` ([`tooltip_area`]),
-//! `WindowDraggableArea` ([`window`]),
+//! `WindowDraggableArea` ([`window`]), Android's external surfaces ([`external_surface`]: `AndroidExternalSurface`,
+//! `AndroidEmbeddedExternalSurface`),
 //! `Modifier.on_click` ([`on_click`]) and `Modifier.on_drag` of a [`pointer_matcher::PointerMatcher`]. Its modifiers
 //! extend `Modifier` through traits: `use kompoz_foundation::prelude::*`.
 
@@ -32,6 +33,8 @@ pub mod content;
 pub mod context_menu;
 pub mod draganddrop;
 mod edge_effect;
+// (stage 17 A1) Android's external surfaces: AndroidExternalSurface, AndroidEmbeddedExternalSurface
+pub mod external_surface;
 mod flags;
 pub mod focusable;
 pub mod focused_bounds;
@@ -92,6 +95,10 @@ pub mod prelude {
         LocalContextMenuRepresentation,
     };
     pub use crate::draganddrop::DragAndDropModifiers;
+    pub use crate::external_surface::{
+        AndroidEmbeddedExternalSurface, AndroidExternalSurface, AndroidExternalSurfaceScope,
+        AndroidExternalSurfaceZOrder, AndroidSurface, SurfaceCoroutineScope,
+    };
     pub use crate::focusable::FocusableModifiers;
     pub use crate::focused_bounds::FocusedBoundsModifiers;
     pub use crate::gestures::snapping::{

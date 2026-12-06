@@ -80,6 +80,8 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp) -> jint {
         super::media_session::load(&env);
         // (FileKit's dialogs and content:// files: KompozFiles, found and set here too.)
         super::files::load(&env);
+        // (The external surfaces: KompozExternalSurface's SurfaceViews, KompozEmbeddedSurface's SurfaceTextures.)
+        super::external_surface::load(&env);
         JNI_VERSION_1_6
     })
 }
@@ -105,6 +107,7 @@ fn natives() -> Vec<(&'static CStr, Vec<super::jni::JNINativeMethod>)> {
             c"dev/kompozr/KompozView",
             vec![
                 native(c"nativeSurface", c"(Landroid/view/Surface;II)V", native_surface as *mut c_void),
+                native(c"nativeTranslucent", c"(Z)V", native_translucent as *mut c_void),
                 native(c"nativeMotion", c"([I[I[I[F[F[F[J[FJ)V", native_motion as *mut c_void),
                 native(c"nativeKey", c"(IZII[BJ)Z", native_key as *mut c_void),
                 native(c"nativeDevices", c"([I[F)V", native_devices as *mut c_void),
@@ -219,6 +222,16 @@ extern "system" fn native_surface(raw: *mut JNIEnv, view: JObject, surface: JObj
         // SAFETY: a native method's env.
         let env = unsafe { env(raw) };
         with_view(&env, view, |app| app.surface(&env, surface, width, height));
+    })
+}
+
+/// `nativeTranslucent(translucent)`: KompozView made translucent (an external surface behind it) or opaque again,
+/// before its surface is made again.
+extern "system" fn native_translucent(raw: *mut JNIEnv, view: JObject, translucent: jboolean) {
+    guard("nativeTranslucent", (), || {
+        // (the view is the process's one: told whether the app is busy or not)
+        let _ = (raw, view);
+        super::vulkan::TRANSLUCENT.store(translucent != 0, std::sync::atomic::Ordering::Release);
     })
 }
 

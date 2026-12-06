@@ -385,6 +385,21 @@ pub trait PlatformCallbacks {
         let _ = drag;
         false
     }
+    /// Enters picture-in-picture with `params` (the activity's, with its tree's source: Android's
+    /// `enterPictureInPictureMode`): whether the system did. None but Android's has one.
+    fn enter_picture_in_picture(&self, params: &kompoz_lifecycle::PictureInPictureParams) -> bool {
+        let _ = params;
+        false
+    }
+    /// How many actions the platform's picture-in-picture window shows (0: it has none).
+    fn max_picture_in_picture_actions(&self) -> i32 {
+        0
+    }
+    /// The orientation the activity asks for now, as the platform has it (Android's `getRequestedOrientation`:
+    /// the manifest's until the app asks for another).
+    fn requested_orientation(&self) -> i32 {
+        kompoz_lifecycle::ActivityInfo::SCREEN_ORIENTATION_UNSPECIFIED
+    }
     /// The platform's own window the UI is in (what a platform view is laid over: a `WebView`'s page on Windows,
     /// macOS and the web); none for a headless host.
     fn native_window(&self) -> Option<NativeWindow> {

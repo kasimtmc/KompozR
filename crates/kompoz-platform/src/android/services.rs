@@ -2,16 +2,18 @@
 //! natives): the Kotlin objects KompozActivity makes beside its view — KompozInsets (insets, the bars' icons, the
 //! keyboard moved by hand), KompozBack (back's callback registered while the app takes back, the system's back when
 //! it doesn't), KompozServices (haptics, URIs, the screen kept on, sensitive content, refresh rate votes, gesture
-//! exclusion, the system's palettes, the animator scale), KompozClipboard and KompozDragAndDrop — given to the app
-//! by `nativeServices` and called on the UI thread; and their natives, which hand what they tell to the app
+//! exclusion, the system's palettes, the animator scale), KompozClipboard, KompozDragAndDrop and KompozWindow
+//! (picture-in-picture, the screen's brightness, the orientation asked for, the system bars hidden) — given to the
+//! app by `nativeServices` and called on the UI thread; and their natives, which hand what they tell to the app
 //! (`super::app`'s Running): the insets as they change and move, back's steps, deep links, drags over the view, the
-//! wallpaper's colours and the animator scale changing.
+//! wallpaper's colours and the animator scale changing, picture-in-picture entered and left and its actions
+//! pressed.
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
 
 #![allow(unsafe_code)]
 
-use super::app::{Running, with_activity, with_view};
+use super::app::{Running, view_event, with_activity, with_view};
 use super::clip::{Description, decode_description, encode_entry};
 use super::drag::DragEvent;
 use super::jni::{
@@ -20,6 +22,7 @@ use super::jni::{
 use super::natives::{env, guard};
 use super::system::{back_phase, haptic_index};
 use super::{insets, log_error};
+use crate::app::Event;
 use kompoz_graphics::IntRect;
 use kompoz_ui::clipboard::{ClipDataReader, ClipEntry, ClipItem};
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
@@ -35,6 +38,7 @@ pub(super) struct Services {
     services: Global,
     clipboard: Global,
     drag: Global,
+    window: Global,
     system_bars_appearance: MethodId,
     can_control_ime: MethodId,
     ime_control_by: MethodId,
@@ -55,14 +59,22 @@ pub(super) struct Services {
     clip_set: MethodId,
     drag_start: MethodId,
     drag_read: MethodId,
+    enter_pip: MethodId,
+    set_pip: MethodId,
+    max_pip_actions: MethodId,
+    requested_orientation: MethodId,
+    set_requested_orientation: MethodId,
+    set_screen_brightness: MethodId,
+    set_system_bars_hidden: MethodId,
 }
 
 impl Services {
     /// The objects `nativeServices` gave, their methods found (none: one isn't there; logged).
-    fn new(env: &Env<'_>, objects: [JObject; 5]) -> Option<Services> {
-        let [insets, back, services, clipboard, drag] = objects;
+    fn new(env: &Env<'_>, objects: [JObject; 6]) -> Option<Services> {
+        let [insets, back, services, clipboard, drag, window] = objects;
         let class = |object: JObject| env.class_of(object);
         let (ci, cb, cs, cc, cd) = (class(insets)?, class(back)?, class(services)?, class(clipboard)?, class(drag)?);
+        let cw = class(window)?;
         let m = |class: &Local<'_>, name: &CStr, signature: &CStr| {
             let found = env.method(class, name, signature);
             if found.is_none() {
@@ -92,6 +104,14 @@ impl Services {
             clip_set: m(&cc, c"set", c"([B)V")?,
             drag_start: m(&cd, c"start", c"([B[BIIII)Z")?,
             drag_read: m(&cd, c"read", c"([B)[B")?,
+            enter_pip: m(&cw, c"enterPictureInPicture", c"([B)Z")?,
+            set_pip: m(&cw, c"setPictureInPictureParams", c"([B)V")?,
+            max_pip_actions: m(&cw, c"maxPictureInPictureActions", c"()I")?,
+            requested_orientation: m(&cw, c"requestedOrientation", c"()I")?,
+            set_requested_orientation: m(&cw, c"setRequestedOrientation", c"(I)V")?,
+            set_screen_brightness: m(&cw, c"setScreenBrightness", c"(F)V")?,
+            set_system_bars_hidden: m(&cw, c"setSystemBarsHidden", c"(II)V")?,
+            window: env.new_global(window)?,
             insets: env.new_global(insets)?,
             back: env.new_global(back)?,
             services: env.new_global(services)?,
@@ -200,6 +220,51 @@ impl Services {
     /// The animator duration scale now.
     pub fn animator_scale(&self) -> f32 {
         self.with(|env| env.call_float(self.services.object(), self.animator_scale, &[])).unwrap_or(1.0)
+    }
+
+    // ---- KompozWindow ----
+
+    /// Picture-in-picture entered with `params`: whether the system did.
+    pub fn enter_picture_in_picture(&self, params: &kompoz_lifecycle::PictureInPictureParams) -> bool {
+        let bytes = super::window::encode_params(params);
+        self.with(|env| {
+            let array = env.new_bytes(&bytes)?;
+            Some(env.call_boolean(self.window.object(), self.enter_pip, &[jvalue::from(array.object())]))
+        })
+        .unwrap_or(false)
+    }
+
+    /// The activity's picture-in-picture parameters from now on.
+    pub fn set_picture_in_picture_params(&self, params: &kompoz_lifecycle::PictureInPictureParams) {
+        let bytes = super::window::encode_params(params);
+        self.with(|env| {
+            let array = env.new_bytes(&bytes)?;
+            env.call_void(self.window.object(), self.set_pip, &[jvalue::from(array.object())]).then_some(())
+        });
+    }
+
+    pub fn max_picture_in_picture_actions(&self) -> i32 {
+        self.with(|env| env.call_int(self.window.object(), self.max_pip_actions, &[])).unwrap_or(0)
+    }
+
+    pub fn requested_orientation(&self) -> i32 {
+        self.with(|env| env.call_int(self.window.object(), self.requested_orientation, &[]))
+            .unwrap_or(kompoz_lifecycle::ActivityInfo::SCREEN_ORIENTATION_UNSPECIFIED)
+    }
+
+    /// The orientation the activity asks for (`SCREEN_ORIENTATION_UNSET`: its own).
+    pub fn set_requested_orientation(&self, orientation: i32) {
+        self.call(&self.window, self.set_requested_orientation, &[jvalue::from(orientation)]);
+    }
+
+    /// The window's screen brightness (0 to 1; `BRIGHTNESS_OVERRIDE_NONE`: the user's).
+    pub fn set_screen_brightness(&self, brightness: f32) {
+        self.call(&self.window, self.set_screen_brightness, &[jvalue::from(brightness)]);
+    }
+
+    /// The system bars hidden as `codes` say (`super::window::system_bars_codes`).
+    pub fn set_system_bars_hidden(&self, (types, behavior): (i32, i32)) {
+        self.call(&self.window, self.set_system_bars_hidden, &[jvalue::from(types), jvalue::from(behavior)]);
     }
 
     // ---- KompozClipboard ----
@@ -319,7 +384,7 @@ pub(super) fn activity_natives() -> Vec<JNINativeMethod> {
     vec![
         native(
             c"nativeServices",
-            c"(Ldev/kompozr/KompozInsets;Ldev/kompozr/KompozBack;Ldev/kompozr/KompozServices;Ldev/kompozr/KompozClipboard;Ldev/kompozr/KompozDragAndDrop;)V",
+            c"(Ldev/kompozr/KompozInsets;Ldev/kompozr/KompozBack;Ldev/kompozr/KompozServices;Ldev/kompozr/KompozClipboard;Ldev/kompozr/KompozDragAndDrop;Ldev/kompozr/KompozWindow;)V",
             native_services as *mut c_void,
         ),
         native(c"nativeDeepLink", c"([B)V", native_deep_link as *mut c_void),
@@ -348,10 +413,27 @@ pub(super) fn class_natives() -> Vec<(&'static CStr, Vec<JNINativeMethod>)> {
             c"dev/kompozr/KompozDragAndDrop",
             vec![native(c"nativeDrag", c"(Ldev/kompozr/KompozView;IFF[BZZ)Z", native_drag as *mut c_void)],
         ),
+        (
+            c"dev/kompozr/KompozWindow",
+            vec![
+                native(
+                    c"nativePictureInPictureModeChanged",
+                    c"(Ldev/kompozr/KompozView;Z)V",
+                    native_pip_mode_changed as *mut c_void,
+                ),
+                native(
+                    c"nativePictureInPictureAction",
+                    c"(Ldev/kompozr/KompozView;J)V",
+                    native_pip_action as *mut c_void,
+                ),
+            ],
+        ),
     ]
 }
 
-/// `nativeServices(insets, back, services, clipboard, dragAndDrop)`: the activity's service objects, for its app.
+/// `nativeServices(insets, back, services, clipboard, dragAndDrop, window)`: the activity's service objects, for its
+/// app.
+#[allow(clippy::too_many_arguments)]
 extern "system" fn native_services(
     raw: *mut JNIEnv,
     activity: JObject,
@@ -360,11 +442,12 @@ extern "system" fn native_services(
     services: JObject,
     clipboard: JObject,
     drag: JObject,
+    window: JObject,
 ) {
     guard("nativeServices", (), || {
         // SAFETY: a native method's env.
         let env = unsafe { env(raw) };
-        let Some(made) = Services::new(&env, [insets, back, services, clipboard, drag]) else {
+        let Some(made) = Services::new(&env, [insets, back, services, clipboard, drag, window]) else {
             log_error("kompoz: the system's services aren't there: no insets, back, clipboard or drags");
             return;
         };
@@ -428,6 +511,24 @@ extern "system" fn native_wallpaper(raw: *mut JNIEnv, _this: JObject, view: JObj
         // SAFETY: a native method's env.
         let env = unsafe { env(raw) };
         with_view(&env, view, Running::wallpaper_changed);
+    })
+}
+
+/// `nativePictureInPictureModeChanged(view, inPictureInPicture)`: the activity entered or left picture-in-picture.
+extern "system" fn native_pip_mode_changed(raw: *mut JNIEnv, _this: JObject, view: JObject, in_pip: jboolean) {
+    guard("nativePictureInPictureModeChanged", (), || {
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        view_event(&env, view, Event::PictureInPictureModeChanged { in_picture_in_picture: in_pip != 0 });
+    })
+}
+
+/// `nativePictureInPictureAction(view, action)`: an action of the picture-in-picture window pressed (its id).
+extern "system" fn native_pip_action(raw: *mut JNIEnv, _this: JObject, view: JObject, action: jlong) {
+    guard("nativePictureInPictureAction", (), || {
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        view_event(&env, view, Event::PictureInPictureAction { action: action as u64 });
     })
 }
 

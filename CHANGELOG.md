@@ -137,6 +137,24 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   engine's test (GStreamer's here, Media Foundation's and AVFoundation's on CI), `cargo xtask android media-check`
   and `cargo xtask web media-check [--firefox]`.
 
+### A video's window on Android
+
+- `AndroidExternalSurface` and `AndroidEmbeddedExternalSurface` (Compose's): a surface of the system's own where the
+  composable is, given to the app's renderer as its `ANativeWindow*` and its `android.view.Surface` (libmpv's `wid`),
+  `onSurface`/`onChanged`/`onDestroyed` as Compose dispatches them; the composited one a `SurfaceView` at its z order
+  (`Behind`, `MediaOverlay`, `OnTop`), the app's content over it through a transparent hole (KompozView translucent
+  and its Vulkan swapchain presenting with its alpha only while there is one), the embedded one drawn as content.
+- Picture-in-picture on the activity (`LocalActivity.current`): `enterPictureInPictureMode`,
+  `setPictureInPictureParams` with `PictureInPictureParams.Builder()` (aspect ratio, source rect hint, auto-enter,
+  seamless resize, title, actions as `RemoteAction`s running a lambda, close action), `isInPictureInPictureMode` and
+  its listeners, `rememberIsInPipMode()`, `Modifier.pictureInPictureSourceRectHint()`; the activity's
+  `requestedOrientation`.
+- `Modifier.screenBrightness`, `Modifier.screenOrientation` and `Modifier.hideSystemBars` (immersive), held while
+  the layout is in the tree.
+- `cargo xtask android window-check` (examples/videowindow) checks them on the emulator: the picture behind the
+  controls on the screen's pixels, picture-in-picture entered by itself and by the app, its action pressed in its
+  menu, the orientation, the bars, the brightness.
+
 ## [0.1.0] - 2026-12-02
 
 The first release: Jetpack Compose's toolkit in Rust, written either in Kotlin's syntax (`kompoz! { }`,

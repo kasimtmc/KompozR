@@ -2311,6 +2311,9 @@ fn receiver_of(first: &Type) -> String {
                 // (compose-webview-multiplatform's `rememberWebViewState(url) { customUserAgentString = … }`:
                 // `extraSettings: WebSettings.() -> Unit`)
                 | "WebSettings"
+                // ((stage 17 A1) an external surface's `surface.onChanged { width, height -> }`: Android's
+                // `Surface.(width: Int, height: Int) -> Unit`)
+                | "AndroidSurface"
         );
     if scope { name } else { String::new() }
 }

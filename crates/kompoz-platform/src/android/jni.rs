@@ -268,6 +268,12 @@ impl Vm {
         (result == JNI_OK && !env.is_null()).then_some(Env { raw: env, _thread: PhantomData })
     }
 
+    /// The `JavaVM *` itself, as an address (what a native library of the app's calling Java takes: libmpv's
+    /// `av_jni_set_java_vm`, an external surface's `AndroidSurface::java_vm`).
+    pub fn address(&self) -> usize {
+        self.0 as usize
+    }
+
     /// The calling thread detached (one [`attach`](Vm::attach) made it; never the UI thread, the VM's own).
     pub fn detach(&self) {
         // SAFETY: DetachCurrentThread of the live VM, on a thread this module attached.

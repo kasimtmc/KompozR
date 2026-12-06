@@ -1,0 +1,14 @@
+[package]
+name = "videowindow"
+description = "A video window as a KompozR app on Android has one (a renderer drawing straight into an AndroidExternalSurface behind the app's controls, an embedded surface, picture-in-picture with its action, the screen's brightness, the orientation and the system bars), and its check (`cargo xtask android window-check`: a file kompoz-window-check in the app's files; each step logged, checked from outside — the screen's pixels, the window's state — and inside)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz = { path = "../../crates/kompoz" }

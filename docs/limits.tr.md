@@ -232,10 +232,43 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Windows: CI'ın makinesinde ses aygıtı yoktur ve yalnızca sesten oluşan bir ortam orada çalınamaz (motor "ses
   aygıtı yok" der): oynatmada efektler ve sessizlikler Windows'ta çalışmadı; efektin kendisi (motora verilen
   dönüştürücü) Media Foundation'ın sürdüğü gibi sınanır, wine altında da.
-- Resim içinde resim henüz yok.
+- Resim içinde resim etkinliğindir, Android'de: bkz. "Android'in dış yüzeyleri ve bir videonun penceresi".
 - Linux'ta duraklatılmışken seçilen bir ses ya da altyazı izi oynatma sürünce değişir (GStreamer'ın `playbin3`'ü
   duraklatılmış bir akışı değiştiremez).
 - Tam ekran uygulamanın penceresini kaplar (üstünde bir iletişim kutusu), ekranı değil.
+
+## Android'in dış yüzeyleri ve bir videonun penceresi
+
+- `AndroidExternalSurface`, `AndroidEmbeddedExternalSurface`, resim içinde resim ve pencerenin parlaklığı, yönü ve
+  sistem çubukları Android'indir. Her platformda derlenirler (bir uygulamanın kodu tektir), ama başka yerlerde
+  yüzeyler yerleşir ve hiçbir şey göstermez (`onSurface` hiç çağrılmaz), resim içinde resme hiç girilmez
+  (`enterPictureInPictureMode` false'tur, `rememberIsInPipMode()` false kalır), `screenBrightness`,
+  `screenOrientation` ve `hideSystemBars` bir şey yapmaz. Masaüstünün tam ekranı `WindowState.placement`'tır
+  (`WindowPlacement.Fullscreen`), web'inki tarayıcının kendisininki; masaüstlerinde pencere parlaklığı ya da yönü
+  yoktur, resim içinde resimleri (AVKit'inki, tarayıcınınki) bir uygulama penceresinin değil, bir video öğesinindir.
+- `AndroidExternalSurface`, composable'ın sınırlarına yerleştirilmiş bir `SurfaceView`'dur (görünen kısmına kırpılır,
+  hiçbir yeri görünmeyince pencerenin dışına alınır): Compose'daki gibi bir dikdörtgendir, composable'ın saydamlığıyla,
+  dönüşümüyle ya da biçimiyle çizilmez. İçeriğin arkasındayken (`Behind`, `MediaOverlay`) composable, katmanında
+  altına çizilende saydam bir delik bırakır; ekran dışında çizilen bir `graphicsLayer`'ın içinde (1'den küçük bir
+  saydamlık, bir karışım kipi, ekran dışı bir birleştirme stratejisi) delik yalnızca o katmana ulaşır, orada görüntü
+  yerine katmanın altındaki görünür (Android'in deliği pencereye ulaşır). Yeri composable'ınkini bir kare kadar
+  içinde izler (görünümün hareketleri sistemin, KompozR'nin kareleri Vulkan'ındır).
+- KompozView (uygulamanın kendi yüzeyi) yalnızca arkasında bir yüzey varken yarı saydam yapılır ve Vulkan
+  swapchain'i alfasıyla sunar; böyle bir yüzeyi olmayan uygulama opak yüzeyini korur. Her değişiklik KompozView'un
+  yüzeyini (biçimini) yeniden yapar; ardından gelen ilk kare gecikebilir. Android 16'dan önce
+  (`SurfaceView.setCompositionOrder`), bir `MediaOverlay` yüzeyi varken KompozView pencerenin üstüne konur; bir
+  `OnTop` yüzeyin ona göre sırası o zaman sistemindir.
+- `AndroidEmbeddedExternalSurface`'ın kareleri GLES ile bir RGBA görüntüsüne çizilir, kopyalanır ve yüklenir (ortam
+  oynatıcısının Android kareleri gibi): ötekinden pahalıdır; arayüzün efektlerine katılması gereken bir görüntü için.
+- Resim içinde resim: uygulamanın manifest'i buna izin vermelidir (etkinliğinde
+  `android:supportsPictureInPicture="true"`: vitrininkinde var, `cargo xtask new`'ün şablonu nereye yazılacağını
+  söyler); Android'in 1:2.39 ile 2.39:1 aralığı dışındaki bir en-boy oranı aralığa getirilir; bir eylemin simgesi
+  kodlanmış bir görüntü ya da paketi ve adıyla anılan bir drawable'dır (sistemin `android` ortam simgeleri), vektör
+  değil; Android 12'den önce kendiliğinden girme KompozActivity'nin `onUserLeaveHint`'idir. Başlık, alt başlık,
+  kapatma eylemi ve genişletilmiş en-boy oranı Android 13, kendiliğinden girme ve kesintisiz boyutlanma Android 12
+  ister.
+- Bunlar API 34 öykünücüsünde çalıştı (`cargo xtask android window-check`), bir telefonda değil; Android 16'nın
+  birleştirme sırası hiçbir yerde çalışmadı.
 
 ## Uyarlanabilir akışlar ve çevrimdışı indirmeler
 

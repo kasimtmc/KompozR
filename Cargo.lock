@@ -845,6 +845,7 @@ version = "0.1.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
+ "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-test",
 ]
@@ -2009,6 +2010,13 @@ name = "utf_types"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
+
+[[package]]
+name = "videowindow"
+version = "0.1.0"
+dependencies = [
+ "kompoz",
+]
 
 [[package]]
 name = "webview"

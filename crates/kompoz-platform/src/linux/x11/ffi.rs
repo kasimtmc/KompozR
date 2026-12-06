@@ -2903,6 +2903,7 @@ pub fn vulkan_surface(display: &Rc<Display>, window: Window) -> VulkanSurface {
         }),
         native_window: None,
         size_is_drawable: false,
+        transparent: None,
     }
 }
 

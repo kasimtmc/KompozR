@@ -107,6 +107,12 @@ impl Shared {
 struct Told {
     keep_screen_on: Option<bool>,
     sensitive: Option<bool>,
+    /// The window's brightness (none: the user's), the orientation asked for, the system bars' codes, the
+    /// picture-in-picture parameters, as last told.
+    brightness: Option<Option<f32>>,
+    orientation: Option<i32>,
+    system_bars: Option<(i32, i32)>,
+    pip_params: Option<Option<kompoz_lifecycle::PictureInPictureParams>>,
     wants_back: Option<bool>,
     voter: FrameRateVoter,
     /// The window the refresh rate was voted on (another: voted again).
@@ -269,6 +275,22 @@ impl PlatformCallbacks for AndroidCallbacks {
     }
     fn start_drag_and_drop(&self, drag: &PlatformDragAndDrop) -> bool {
         self.shared.services().is_some_and(|s| s.start_drag(drag))
+    }
+    // The activity's window (KompozWindow's).
+    fn enter_picture_in_picture(&self, params: &kompoz_lifecycle::PictureInPictureParams) -> bool {
+        let Some(s) = self.shared.services() else {
+            super::log_line("kompoz: picture-in-picture: KompozWindow isn't there");
+            return false;
+        };
+        s.enter_picture_in_picture(params)
+    }
+    fn max_picture_in_picture_actions(&self) -> i32 {
+        self.shared.services().map_or(0, |s| s.max_picture_in_picture_actions())
+    }
+    fn requested_orientation(&self) -> i32 {
+        self.shared
+            .services()
+            .map_or(kompoz_lifecycle::ActivityInfo::SCREEN_ORIENTATION_UNSPECIFIED, |s| s.requested_orientation())
     }
 }
 
@@ -514,6 +536,37 @@ impl AndroidPlatform {
         if told.sensitive != Some(sensitive) {
             told.sensitive = Some(sensitive);
             s.content_sensitive(sensitive);
+        }
+        // A video's window: its brightness, the orientation asked for, the system bars, picture-in-picture's
+        // parameters (the app's, with the tree's source rect).
+        let brightness = host.screen_brightness();
+        if told.brightness != Some(brightness) {
+            told.brightness = Some(brightness);
+            s.set_screen_brightness(
+                brightness.unwrap_or(kompoz_ui::activity_window::WindowManagerLayoutParams::BRIGHTNESS_OVERRIDE_NONE),
+            );
+        }
+        let orientation = host.requested_orientation();
+        if told.orientation != Some(orientation) {
+            // (the first time only if something asks: an app asking for none leaves its manifest's alone)
+            if told.orientation.is_some() || orientation != kompoz_lifecycle::ActivityInfo::SCREEN_ORIENTATION_UNSET {
+                s.set_requested_orientation(orientation);
+            }
+            told.orientation = Some(orientation);
+        }
+        let bars = super::window::system_bars_codes(host.hidden_system_bars());
+        if told.system_bars != Some(bars) {
+            if told.system_bars.is_some() || bars != (0, 0) {
+                s.set_system_bars_hidden(bars);
+            }
+            told.system_bars = Some(bars);
+        }
+        let params = host.picture_in_picture_params();
+        if told.pip_params.as_ref() != Some(&params) {
+            if let Some(p) = &params {
+                s.set_picture_in_picture_params(p);
+            }
+            told.pip_params = Some(params);
         }
         let window = self.shared.window.load(Ordering::Acquire);
         if window != told.voted_window {

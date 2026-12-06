@@ -592,3 +592,55 @@ pub fn goldens_compare_as_they_should() {
     check!(golden::load_png(&dir.join("rects.png")).as_ref() == Some(&off));
     crate::files::remove_dir(&dir);
 }
+
+/// A window whose transparency changes as the app runs (Android's KompozView, translucent while an external surface
+/// is behind it): its swapchain made again for the other — the first image after the change a new one (age 0), the
+/// frames before and after it presented, nothing the validation layer refuses (the composite alpha one the surface
+/// takes). On lavapipe's headless surface, where the loader has it.
+#[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
+pub fn a_window_turns_translucent_and_back() {
+    use kompoz_gpu::device::vulkan::{has_headless_surface, headless_surface};
+    use kompoz_gpu::device::{NATIVE_BACKEND, Surface, create};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    if !has_headless_surface() {
+        println!("  (no headless surface here: skipped)");
+        return;
+    }
+    let translucent = Arc::new(AtomicBool::new(false));
+    let t = translucent.clone();
+    let mut window = headless_surface();
+    window.transparent = Some(Box::new(move || t.load(Ordering::Acquire)));
+    let surface = Surface { vulkan: Some(window), drawable_size: Some(Box::new(|| (64, 48))), ..Surface::default() };
+    let mut device = match create(NATIVE_BACKEND, surface) {
+        Ok(d) => d,
+        Err(why) => {
+            check!(false, "  no device: {why}");
+            return;
+        }
+    };
+    // A frame cleared (transparent where the app leaves a hole), presented: the image's age.
+    let frame = |device: &mut dyn Device| -> Option<i32> {
+        device.begin_frame();
+        let image = device.swapchain_texture();
+        let age = device.swapchain_age();
+        if let Some(image) = image {
+            device.begin_pass(image, Some(ClearColor::TRANSPARENT), &[], None);
+            device.end_pass();
+        }
+        device.end_frame(image.is_some());
+        image.map(|_| age)
+    };
+    let opaque: Vec<Option<i32>> = (0..6).map(|_| frame(device.as_mut())).collect();
+    check!(opaque.iter().all(Option::is_some), "  opaque frames: {opaque:?}");
+    check!(opaque.last().copied().flatten().is_some_and(|age| age > 0), "  images kept: {opaque:?}");
+    translucent.store(true, Ordering::Release);
+    let first = frame(device.as_mut());
+    check!(first == Some(0), "  the first translucent frame's image: {first:?} (a new swapchain's: 0)");
+    let more: Vec<Option<i32>> = (0..5).map(|_| frame(device.as_mut())).collect();
+    check!(more.iter().all(Option::is_some) && more.last().copied().flatten().is_some_and(|age| age > 0));
+    translucent.store(false, Ordering::Release);
+    check!(frame(device.as_mut()) == Some(0), "  opaque again: a new swapchain");
+    device.wait_idle();
+    check!(device.validation_errors() == 0);
+}

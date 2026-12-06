@@ -11,6 +11,8 @@ workspace = true
 
 [dependencies]
 kompoz-coroutines = { path = "../kompoz-coroutines" }
+# (stage 17 A1: a picture-in-picture source rect)
+kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 
 [dev-dependencies]

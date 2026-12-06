@@ -55,11 +55,14 @@ pub mod media_library;
 mod saved_state;
 pub mod semantics;
 pub mod system;
+pub mod window;
 
 #[cfg(target_os = "android")]
 mod app;
 #[cfg(target_os = "android")]
 mod delegate;
+#[cfg(target_os = "android")]
+mod external_surface;
 #[cfg(target_os = "android")]
 mod files;
 #[cfg(target_os = "android")]

@@ -43,6 +43,11 @@
 //!     run with its media check asked for, its bundled clips played, a fixture made with ffmpeg pushed beside them
 //!     (subtitle cues, key-frame seeks) and served by an HTTP server of the task's own through `adb reverse` (the
 //!     headers on every request), its log followed to its verdict
+//! cargo xtask android window-check [--serial <device>] [--apk <apk>] [--out <dir>]
+//!     a video's window (window.rs): examples/videowindow's app, its check's steps — an external surface's picture
+//!     behind the app's controls and an embedded one on the screen's pixels, the brightness, opaque again without
+//!     them, landscape and immersive, picture-in-picture entered by itself as HOME is pressed, its action pressed in
+//!     its menu, left and entered again —, its log followed to its verdict
 //! cargo xtask android foreground [--serial <device>]
 //!     fails if the device's screen shows another app in use (phone.rs): what every task that runs the app on a
 //!     phone (not an emulator) checks first, so the user's own apps are never interrupted
@@ -62,6 +67,7 @@ mod filekit;
 pub(crate) mod media;
 mod phone;
 mod webview;
+mod window;
 
 use crate::xml;
 use std::path::{Path, PathBuf};
@@ -108,6 +114,10 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
             phone::guard(&options)?;
             media::run(workspace, &options)
         }
+        "window-check" => {
+            phone::guard(&options)?;
+            window::run(workspace, &options)
+        }
         "foreground" => phone::foreground(&options),
         "latency" => {
             phone::guard(&options)?;
@@ -133,6 +143,7 @@ const USAGE: &str = "usage: cargo xtask android build|install [--abi <abi>]… [
                      cargo xtask android webview-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android filekit-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android media-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
+                     cargo xtask android window-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android foreground [--serial <device>] | cargo xtask android latency [--serial \
                      <device>] [--seconds <s>] [--script <script>] [--option N=V]… | cargo xtask android cold-start \
                      [--serial <device>] [--runs <n>]";

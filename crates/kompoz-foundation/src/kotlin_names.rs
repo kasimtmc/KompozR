@@ -3,6 +3,31 @@
 //! Kotlin text (`modes.joinToString()`, `listOf(mode).toString()`, `"$mode"`).
 
 const _: () = {
+    use crate::external_surface::AndroidExternalSurfaceZOrder;
+    impl ::kompoz_runtime::kt::KtToString for AndroidExternalSurfaceZOrder {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Behind => "Behind",
+                Self::MediaOverlay => "MediaOverlay",
+                Self::OnTop => "OnTop",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::external_surface::ExternalSurfaceKind;
+    impl ::kompoz_runtime::kt::KtToString for ExternalSurfaceKind {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Composited => "Composited",
+                Self::Embedded => "Embedded",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::gesture_node::GestureState;
     impl ::kompoz_runtime::kt::KtToString for GestureState {
         fn kt_write(&self, out: &mut String) {

@@ -436,6 +436,18 @@ jobs:
         with:
           name: kompozr-filekit-android
           path: filekit-apk/filekit-debug.apk
+      # (examples/videowindow's app, a video's window checked on the emulator: external surfaces, picture-in-picture,
+      # the brightness, the orientation, the system bars; the same project, another crate's library)
+      - name: The video window check's APK (x86_64)
+        working-directory: examples/showcase/android
+        run: |
+          ./gradlew --no-daemon assembleDebug -Pkompozr.crate=videowindow -Pkompozr.abis=x86_64
+          mkdir -p ../../../videowindow-apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../../videowindow-apk/videowindow-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kompozr-videowindow-android
+          path: videowindow-apk/videowindow-debug.apk
 
   # Android on an emulator (stage 15 A4): the android job's APK on an API 34 x86_64 emulator (google_apis; KVM; its
   # GPU the host's software renderer, `-gpu swiftshader_indirect`: GLES on SwiftShader, Vulkan 1.1 through gfxstream
@@ -448,7 +460,8 @@ jobs:
   # for pixel), the accessibility tree (the debug build's probe and `uiautomator dump`), text typed through the IME,
   # the deep link (cold and to the running app), process death (HOME, `am kill`, relaunch: state restored),
   # rotation (the landscape layout's shots against the headless run's). Then the WebView's, FileKit's and the media
-  # player's engines checked by their apps (their logs' verdicts). Logcat and the shots kept as an artifact.
+  # player's engines and a video's window (external surfaces, picture-in-picture) checked by their apps (their logs'
+  # verdicts). Logcat and the shots kept as an artifact.
   # On main and by hand only (about 20 minutes); the system image and the AVD (with its booted snapshot) cached.
   android-emulator:
     if: github.event_name != 'pull_request'
@@ -480,6 +493,10 @@ jobs:
         with:
           name: kompozr-filekit-android
           path: filekit-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: kompozr-videowindow-android
+          path: videowindow-apk
       - uses: actions/cache@v4
         id: ndk
         with:
@@ -573,6 +590,23 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: cargo xtask android filekit-check --serial emulator-5554 --apk filekit-apk/filekit-debug.apk --out android-ci
+      # (a video's window: examples/videowindow's check — an external surface's picture behind the app's controls and an
+      # embedded one on the screen's pixels, the brightness, picture-in-picture entered as HOME is pressed and by the
+      # app, its action pressed in its menu, landscape and immersive —, its log's verdict)
+      - name: cargo xtask android window-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android window-check --serial emulator-5554 --apk videowindow-apk/videowindow-debug.apk --out android-ci
       # (the media player's engine, Media3's ExoPlayer through KompozMediaPlayer: the showcase's media check, its bundled
       # clips played, a fixture made with ffmpeg and an HTTP server of the xtask's own beside them, its log's verdict)
       - name: ffmpeg (the media check's fixture)

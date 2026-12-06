@@ -16,7 +16,10 @@
 //! - lifecycle-viewmodel, lifecycle-viewmodel-savedstate, lifecycle-viewmodel-compose — [`ViewModel`],
 //!   [`ViewModelStore`], [`ViewModelStoreOwner`], [`ViewModelProvider`] and its factories, [`CreationExtras`],
 //!   [`SavedStateHandle`], [`LocalViewModelStoreOwner`], [`view_model`] (Kotlin's `viewModel`),
-//!   [`remember_view_model_store_owner`].
+//!   [`remember_view_model_store_owner`];
+//! - androidx.activity's `ComponentActivity` ([`ComponentActivity`], [`LocalActivity`]) with Android's activity's
+//!   picture-in-picture ([`PictureInPictureParams`], [`remember_is_in_pip_mode`]) and requested orientation
+//!   ([`ActivityInfo`]).
 //!
 //! The host (kompoz-ui's) is the app's lifecycle owner, provided as [`LocalLifecycleOwner`]: resumed while its
 //! window has the focus, started while it is shown without it, created while it is hidden or minimized, destroyed
@@ -45,13 +48,15 @@ mod activity;
 mod compose;
 mod lifecycle;
 mod pausing;
+// (stage 17 A1: Android's picture-in-picture, the activity's requested orientation)
+mod picture_in_picture;
 mod registry;
 mod repeat;
 // (stage 13 WP1: androidx.savedstate 1.4, lifecycle-viewmodel 2.11)
 mod saved_state;
 mod viewmodel;
 
-pub use activity::{ActivityOwners, ComponentActivity, ComponentActivityImpl, LocalActivity};
+pub use activity::{ActivityOwners, ComponentActivity, ComponentActivityImpl, LocalActivity, remember_is_in_pip_mode};
 pub use compose::{
     FlowLifecycleExtensions, LifecycleEventEffect, LifecyclePauseOrDisposeEffectResult, LifecycleResumeEffect,
     LifecycleResumePauseEffectScope, LifecycleStartEffect, LifecycleStartStopEffectScope,
@@ -61,6 +66,10 @@ pub use compose::{
 pub use lifecycle::{
     DefaultLifecycleObserver, Lifecycle, LifecycleCoroutineScope, LifecycleEvent, LifecycleEventObserver,
     LifecycleImpl, LifecycleObserver, LifecycleOwner, LifecycleOwnerExtensions, LifecycleState,
+};
+pub use picture_in_picture::{
+    ActivityInfo, ActivityWindow, PictureInPictureModeChangedInfo, PictureInPictureParams,
+    PictureInPictureParamsBuilder, Rational, RemoteAction, RemoteActionIcon,
 };
 pub use registry::LifecycleRegistry;
 pub use repeat::{LifecycleDestroyedException, LifecycleFlowExtensions};

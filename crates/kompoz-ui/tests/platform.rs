@@ -695,6 +695,163 @@ fn frames_are_wanted_for_what_shows() {
     assert_eq!(h.keyboard_modifiers(), KeyModifiers::Ctrl | KeyModifiers::Shift);
 }
 
+/// A platform with picture-in-picture (Android's): what it is asked to enter with, the actions it shows, the
+/// orientation the activity has (its manifest's).
+struct PipPlatform(Rc<RefCell<Vec<kompoz_lifecycle::PictureInPictureParams>>>);
+
+impl PlatformCallbacks for PipPlatform {
+    fn enter_picture_in_picture(&self, params: &kompoz_lifecycle::PictureInPictureParams) -> bool {
+        self.0.borrow_mut().push(params.clone());
+        true
+    }
+    fn max_picture_in_picture_actions(&self) -> i32 {
+        3
+    }
+    fn requested_orientation(&self) -> i32 {
+        kompoz_lifecycle::ActivityInfo::SCREEN_ORIENTATION_PORTRAIT
+    }
+}
+
+fn a_video_players_window_controls_hold_while_laid_out() {
+    // Brightness, orientation and the system bars: the last laid out of a kind wins, the one before again after
+    // it, none (the window as it was) after the last.
+    use kompoz_lifecycle::ActivityInfo;
+    use kompoz_ui::activity_window::{SystemBarsBehavior, SystemBarsType};
+    let player = mutable_state_of(false);
+    let dimmed = mutable_state_of(0.3_f32);
+    let (p, d) = (player.clone(), dimmed.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        Column(
+            modifier = Modifier.screen_brightness(0.8),
+            content = || {
+                Text("Galeri");
+                if p.get() {
+                    Box(modifier = Modifier
+                        .size(10.dp())
+                        .screen_brightness(d.get())
+                        .screen_orientation(ActivityInfo::SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+                        .hide_system_bars());
+                }
+            },
+        );
+    }));
+    let h = rule.host();
+    assert_eq!(h.screen_brightness(), Some(0.8));
+    assert_eq!(h.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_UNSET);
+    assert_eq!(h.hidden_system_bars(), None);
+    player.set(true);
+    rule.wait_for_idle();
+    assert_eq!(h.screen_brightness(), Some(0.3));
+    assert_eq!(h.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    assert_eq!(
+        h.hidden_system_bars(),
+        Some((SystemBarsType::SystemBars, SystemBarsBehavior::ShowTransientBarsBySwipe))
+    );
+    // (a brightness gesture: the value follows)
+    dimmed.set(0.55);
+    rule.wait_for_idle();
+    assert_eq!(h.screen_brightness(), Some(0.55));
+    player.set(false);
+    rule.wait_for_idle();
+    assert_eq!(h.screen_brightness(), Some(0.8));
+    assert_eq!(h.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_UNSET);
+    assert_eq!(h.hidden_system_bars(), None);
+}
+
+fn picture_in_picture_through_the_activity() {
+    // The activity's parameters (as set so far) with the tree's source where they set none, entering through the
+    // platform, an action pressed, the state read by the UI (its controls hidden there), the listeners told; the
+    // orientation the activity asks for, the tree's over it.
+    use kompoz_lifecycle::{
+        ActivityInfo, ComponentActivity, LocalActivity, PictureInPictureParamsBuilder, Rational, RemoteAction,
+        RemoteActionIcon, remember_is_in_pip_mode,
+    };
+    let activity: Rc<RefCell<Option<Rc<dyn ComponentActivity>>>> = Rc::new(RefCell::new(None));
+    let locked = mutable_state_of(false);
+    let (a, l) = (activity.clone(), locked.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        *a.borrow_mut() = LocalActivity.current();
+        let in_pip = remember_is_in_pip_mode();
+        let lock = l.get();
+        Column(
+            content = || {
+                Box(modifier =
+                    Modifier.padding(10.dp()).size_wh(160.dp(), 90.dp()).picture_in_picture_source_rect_hint());
+                Text(if in_pip { "pip" } else { "full" });
+                if !in_pip {
+                    Text("Controls");
+                }
+                if lock {
+                    Box(modifier =
+                        Modifier.size(1.dp()).screen_orientation(ActivityInfo::SCREEN_ORIENTATION_REVERSE_LANDSCAPE));
+                }
+            },
+        );
+    }));
+    let entered = Rc::new(RefCell::new(Vec::new()));
+    let h = rule.host();
+    h.set_callbacks(Rc::new(PipPlatform(entered.clone())));
+    rule.wait_for_idle();
+    let activity = activity.borrow().clone().expect("the host's activity");
+    // The source alone: its bounds and aspect ratio.
+    let source = IntRect::new(10, 10, 170, 100);
+    let params = h.picture_in_picture_params().expect("the source's");
+    assert_eq!((params.source_rect_hint(), params.aspect_ratio()), (Some(source), Some(Rational(16, 9))));
+    // The app's over it, kept as it updates them.
+    let clicks = Rc::new(RefCell::new(0));
+    let c = clicks.clone();
+    let play =
+        RemoteAction(RemoteActionIcon::create_with_resource("android", "ic_media_play"), "Oynat", "Oynat", move || {
+            *c.borrow_mut() += 1;
+        });
+    let auto = PictureInPictureParamsBuilder().set_auto_enter_enabled(true).set_actions(vec![play.clone()]).build();
+    activity.set_picture_in_picture_params(&auto);
+    let params = h.picture_in_picture_params().expect("the app's");
+    assert!(params.is_auto_enter_enabled() && params.actions().len() == 1);
+    assert_eq!((params.source_rect_hint(), params.aspect_ratio()), (Some(source), Some(Rational(16, 9))));
+    assert!(activity.enter_picture_in_picture_mode(
+        &PictureInPictureParamsBuilder().set_aspect_ratio(Some(Rational(4, 3))).build()
+    ));
+    let asked = entered.borrow().last().cloned().expect("entered");
+    assert_eq!((asked.aspect_ratio(), asked.source_rect_hint()), (Some(Rational(4, 3)), Some(source)));
+    assert!(asked.is_auto_enter_enabled() && asked.actions().len() == 1);
+    assert_eq!(activity.max_num_picture_in_picture_actions(), 3);
+    // An action pressed in the window.
+    assert!(h.picture_in_picture_action(play.id()));
+    assert!(!h.picture_in_picture_action(play.id() + 1000));
+    assert_eq!(*clicks.borrow(), 1);
+    // In it: the UI shows the content alone; its listeners told.
+    let told = Rc::new(RefCell::new(Vec::new()));
+    let t = told.clone();
+    let listener: Rc<dyn Fn(kompoz_lifecycle::PictureInPictureModeChangedInfo)> =
+        Rc::new(move |info| t.borrow_mut().push(info.is_in_picture_in_picture_mode()));
+    activity.add_on_picture_in_picture_mode_changed_listener(listener.clone());
+    rule.on_node_with_text("Controls").assert_exists();
+    h.set_in_picture_in_picture_mode(true);
+    rule.wait_for_idle();
+    assert!(activity.is_in_picture_in_picture_mode());
+    rule.on_node_with_text("pip").assert_exists();
+    rule.on_node_with_text("Controls").assert_does_not_exist();
+    h.set_in_picture_in_picture_mode(false);
+    rule.wait_for_idle();
+    rule.on_node_with_text("Controls").assert_exists();
+    activity.remove_on_picture_in_picture_mode_changed_listener(&listener);
+    h.set_in_picture_in_picture_mode(true);
+    assert_eq!(*told.borrow(), [true, false]);
+    // The orientation: the platform's (the manifest's), the app's, the tree's over it.
+    assert_eq!(activity.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_PORTRAIT);
+    activity.set_requested_orientation(ActivityInfo::SCREEN_ORIENTATION_LANDSCAPE);
+    assert_eq!(h.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_LANDSCAPE);
+    assert_eq!(activity.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_LANDSCAPE);
+    locked.set(true);
+    rule.wait_for_idle();
+    assert_eq!(h.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_REVERSE_LANDSCAPE);
+    assert_eq!(activity.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_REVERSE_LANDSCAPE);
+    locked.set(false);
+    rule.wait_for_idle();
+    assert_eq!(h.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_LANDSCAPE);
+}
+
 tests!(
     edit_commands_apply_as_composes_editing_buffer,
     input_methods_place_the_caret_inside_their_composing_text,
@@ -711,4 +868,6 @@ tests!(
     idle_work_runs_between_frames_in_order_as_it_fits,
     deep_links_wait_until_taken_and_the_apps_own_open_in_it,
     frames_are_wanted_for_what_shows,
+    a_video_players_window_controls_hold_while_laid_out,
+    picture_in_picture_through_the_activity,
 );

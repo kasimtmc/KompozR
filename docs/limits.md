@@ -218,10 +218,41 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Windows: CI's runner has no sound device, and a media of sound alone can't play there (the engine says "no sound
   device"): the effects and the silences in playback have not run on Windows; the effect itself (the transform the
   engine is given) is tested as Media Foundation drives it, under wine too.
-- Picture-in-picture isn't there yet.
+- Picture-in-picture is the activity's, on Android: see "Android's external surfaces and a video's window".
 - On Linux, an audio or subtitle track chosen while paused switches when playback resumes (GStreamer's `playbin3`
   can't switch a paused stream).
 - Fullscreen fills the app's window (a dialog over it), not the screen.
+
+## Android's external surfaces and a video's window
+
+- `AndroidExternalSurface`, `AndroidEmbeddedExternalSurface`, picture-in-picture and the window's brightness,
+  orientation and system bars are Android's. They build on every platform (an app's code is one), but elsewhere the
+  surfaces lay out and show nothing (`onSurface` is never called), picture-in-picture is never entered
+  (`enterPictureInPictureMode` is false, `rememberIsInPipMode()` stays false) and `screenBrightness`,
+  `screenOrientation` and `hideSystemBars` do nothing. A desktop's full screen is `WindowState.placement`
+  (`WindowPlacement.Fullscreen`), the web's the browser's own; desktops have no window brightness or orientation, and
+  their picture-in-picture (AVKit's, the browser's) is a video element's, not an app window's.
+- `AndroidExternalSurface` is a `SurfaceView` laid out at the composable's bounds (cut to the part that shows, moved
+  out of the window when none does): a rectangle, not drawn with the composable's alpha, transform or shape, as in
+  Compose. Behind the content (`Behind`, `MediaOverlay`) the composable leaves a transparent hole in what is drawn
+  under it in its layer; inside a `graphicsLayer` drawn offscreen (an alpha below 1, a blend mode, an offscreen
+  compositing strategy) the hole reaches that layer only, so what is under the layer shows there instead of the
+  picture (Android's hole punch reaches the window). Its place follows the composable's within a frame or so (the
+  view's moves are the system's, KompozR's frames Vulkan's).
+- KompozView (the app's own surface) is made translucent, and its Vulkan swapchain presents with its alpha, only while
+  a surface is behind it; an app without one keeps its opaque surface. Each change makes KompozView's surface again
+  (its format), so the first frame after it may be late. Before Android 16 (`SurfaceView.setCompositionOrder`), with a
+  `MediaOverlay` surface KompozView is put over the window, and an `OnTop` surface's order against it is then the
+  system's.
+- `AndroidEmbeddedExternalSurface`'s frames are drawn by GLES into an RGBA image, copied and uploaded (as the media
+  player's Android frames are): dearer than the other one, for a picture that must take part in the UI's effects.
+- Picture-in-picture: the app's manifest must allow it (`android:supportsPictureInPicture="true"` on its activity:
+  the showcase's does, `cargo xtask new`'s template says where); an aspect ratio outside Android's 1:2.39 to 2.39:1 is
+  brought within it; an action's icon is an encoded image or a drawable named by its package and name (the system's
+  `android` media icons), not a vector; auto-enter before Android 12 is KompozActivity's `onUserLeaveHint`. The title,
+  subtitle, close action and expanded aspect ratio need Android 13; auto-enter and seamless resize Android 12.
+- These have run on the API 34 emulator (`cargo xtask android window-check`), not on a phone; Android 16's composition
+  order hasn't run anywhere.
 
 ## Adaptive streams and offline downloads
 
