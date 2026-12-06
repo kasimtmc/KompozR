@@ -298,3 +298,77 @@ val greeting = "hi"
 fun greeting(): String = greeting + "!"
 
 fun topLevel(): String = greeting + " " + greeting()
+
+// ---- generic functions beside a property of their name: a class's, an interface's (its body, an override), an open
+// class's overridden below it, a top-level one, an extension -------------------------------------------------------
+
+class Crate(val size: Int) {
+    fun <T> size(x: T): String = "$x:$size"
+}
+
+interface Measured {
+    val size: Int
+
+    fun <T> size(x: T): String = "sized $x:$size"
+}
+
+class Bag(override val size: Int) : Measured
+
+class Sack : Measured {
+    override val size = 9
+
+    override fun <T> size(x: T): String = "sack " + super.size(x)
+}
+
+open class Shelf(val wide: Int) {
+    open fun <T> wide(x: T): String = "shelf $x:$wide"
+}
+
+class LowShelf : Shelf(2) {
+    override fun <T> wide(x: T): String = "low " + super.wide(x)
+}
+
+val tally = 4
+
+fun <T> tally(x: T): String = "$x/$tally"
+
+val String.twin: Int get() = this.length
+
+fun <T> String.twin(x: T): String = "$this$x${this.twin}"
+
+fun generics(): String {
+    val c = Crate(3)
+    val s: Measured = Bag(5)
+    val k: Measured = Sack()
+    val w: Shelf = LowShelf()
+    return "${c.size} ${c.size("a")} ${s.size} ${s.size(1)} ${k.size} ${k.size('z')} ${w.wide} ${w.wide("q")} " +
+        "$tally ${tally(true)} ${"ab".twin} ${"ab".twin(7)}"
+}
+
+// ---- references to one of the two: the expected type says which, as Kotlin's (`KProperty1` the property's,
+// `KFunction1` the function's, a function type's parameters the function of their count) ---------------------------
+
+class Tag(val text: String) {
+    fun text(): String = "fn " + text
+
+    fun text(suffix: String): String = text + suffix
+}
+
+val motto = "top"
+
+fun motto(): String = "fn top"
+
+fun apply(t: Tag, f: (Tag, String) -> String): String = f(t, "?")
+
+fun references(): String {
+    val t = Tag("a")
+    val p: KProperty1<Tag, String> = Tag::text
+    val f: KFunction1<Tag, String> = Tag::text
+    val g: (Tag, String) -> String = Tag::text
+    val bound: KProperty0<String> = t::text
+    val boundFn: KFunction0<String> = t::text
+    val top: KProperty0<String> = ::motto
+    val topFn: KFunction0<String> = ::motto
+    return "${p(t)} ${f(t)} ${g(t, "!")} ${bound()} ${boundFn()} ${top()} ${topFn()} ${apply(t, Tag::text)} " +
+        listOf(Tag("b")).map(p).joinToString()
+}

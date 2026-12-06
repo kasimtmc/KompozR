@@ -334,3 +334,47 @@ class Deferred(val k: Int) {
         ]
     );
 }
+
+#[test]
+fn a_reference_to_a_property_or_a_function_of_one_name_needs_a_type_saying_which() {
+    // ((stage 17 K11) as Kotlin's overload resolution ambiguity: both fit `(Tag) -> String`, nothing says which
+    // without a type; `KProperty1`, `KFunction1` or a function type only one fits picks)
+    let text = "\
+class Tag(val text: String) {
+    fun text(): String = text
+}
+val motto = \"m\"
+fun motto(): String = motto
+fun f(): String {
+    val a: (Tag) -> String = Tag::text
+    val b = Tag::text
+    val c = ::motto
+    val d: KProperty1<Tag, String> = Tag::text
+    val e: KFunction0<String> = ::motto
+    val g: (Tag, Int) -> String = Tag::text
+    return a(Tag(\"x\")) + b(Tag(\"x\")) + c() + d(Tag(\"x\")) + e() + g(Tag(\"x\"), 1)
+}
+";
+    let which = "give it a type that says which — `KProperty0`/`KProperty1<…>` for the property, \
+                 `KFunction0`/`KFunction1<…>` (or a function type only it fits) for the function";
+    let ambiguous = |at: &str, shown: &str, n: &str| {
+        format!(
+            "{at}: `{shown}`: overload resolution ambiguity: the property `{n}` and the function `{n}()` both fit \
+             (Kotlin's error); {which}"
+        )
+    };
+    let d = diagnose(text);
+    assert_eq!(
+        d,
+        [
+            ambiguous("7:30", "Tag::text", "text"),
+            ambiguous("8:13", "Tag::text", "text"),
+            ambiguous("9:13", "::motto", "motto"),
+            format!(
+                "12:35: `Tag::text`: neither the property nor a function of the name fits the function type it is \
+                 given; {which}"
+            ),
+        ],
+        "{d:#?}"
+    );
+}

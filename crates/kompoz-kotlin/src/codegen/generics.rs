@@ -696,7 +696,50 @@ impl Gen<'_, '_> {
         for t in f.params.iter().filter_map(|p| p.ty.as_ref()).chain(f.result.as_ref()).chain(f.receiver.as_ref()) {
             self.uses_through(t, &names, &mut uses);
         }
+        self.overridden_uses(f, &names, &mut uses);
         self.type_param_bounds(&params, &uses, f.is_kompozable(), span)
+    }
+
+    /// ((stage 17 K11) An override of a generic function: what the functions it overrides do with their type
+    /// parameters (each by its place: `<U>` of the override is `<T>` of the base's), its own type parameters bound so
+    /// too — `super.f(x)` calls the base's body with them.
+    fn overridden_uses(&self, f: &Function, names: &[String], uses: &mut Uses) {
+        if f.type_params.is_empty() || !super::hierarchy::is_override(&f.modifiers) {
+            return;
+        }
+        let Some(d) = self.classes.decls.iter().find(|d| {
+            super::hierarchy::members_of_ast(&d.ast)
+                .iter()
+                .any(|m| matches!(m, Member::Decl(Decl::Function(g)) if g.loc == f.loc))
+        }) else {
+            return;
+        };
+        for a in self.ancestors(d) {
+            let Some(ad) = self.ancestor_decl(&a) else { continue };
+            for m in super::hierarchy::members_of_ast(&ad.ast) {
+                let Member::Decl(Decl::Function(g)) = m else { continue };
+                if g.name.name != f.name.name
+                    || g.params.len() != f.params.len()
+                    || g.type_params.len() != f.type_params.len()
+                {
+                    continue;
+                }
+                let theirs = Uses::of_function(g);
+                for (k, tp) in g.type_params.iter().enumerate() {
+                    let Some(mine) = names.get(k) else { continue };
+                    let n = &tp.name.name;
+                    for (from, to) in [
+                        (&theirs.shown, &mut uses.shown),
+                        (&theirs.compared, &mut uses.compared),
+                        (&theirs.hashed, &mut uses.hashed),
+                    ] {
+                        if (from.contains(n) || theirs.all) && !to.contains(mine) {
+                            to.push(mine.clone());
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Starts collecting the star projections of a function's parameters ([`star_projection`](Self::star_projection)).

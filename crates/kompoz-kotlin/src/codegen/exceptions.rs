@@ -69,6 +69,9 @@ pub(crate) struct Control {
     pub initializing: bool,
     /// The function type a callable reference is given to (its parameters: which overload `::f` names).
     pub expected_fn: Option<Vec<super::resolve::Ty>>,
+    /// (stage 17 K11) What the type a callable reference is given to says it names: a property (`KProperty1`), a
+    /// function (`KFunction1`) — of a property and a function of one name, which.
+    pub expected_ref: Option<super::types::RefKind>,
     /// The calls being written that take a lambda, innermost last: where a jump out of an inline function's lambda
     /// lands (see `jumps`).
     pub leaves: Vec<LeaveFrame>,

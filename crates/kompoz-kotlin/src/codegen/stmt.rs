@@ -666,6 +666,10 @@ impl Gen<'_, '_> {
                                         _ => None,
                                     };
                                     let outer = std::mem::replace(&mut self.control.expected_fn, expected);
+                                    // ((stage 17 K11) `KProperty1<T, V>` or `KFunction1<T, R>`: which of a property
+                                    // and a function of one name)
+                                    let ref_kind = p.ty.as_ref().and_then(super::types::reflect_kind).map(|(k, _)| k);
+                                    let outer_ref = std::mem::replace(&mut self.control.expected_ref, ref_kind);
                                     // ((stage 14 FINAL) a generic call's result bound by the declared type)
                                     // ((stage 14 LISTS) `mapOf(…)` of `Any` values: each made one)
                                     let literal = declared.as_ref().and_then(|(d, _)| {
@@ -678,6 +682,7 @@ impl Gen<'_, '_> {
                                         (None, None) => self.expr(e),
                                     };
                                     self.control.expected_fn = outer;
+                                    self.control.expected_ref = outer_ref;
                                     self.expected_elem = None;
                                     o
                                 }

@@ -794,10 +794,19 @@ impl Gen<'_, '_> {
             // a hidden method of its extension trait, which the supertype's dispatch calls for the objects whose
             // nearest override it is, `generic_dispatch`)
             if is_override(&f.modifiers) {
-                let hidden = Self::hidden_name(owner, &snake(&f.name.name));
+                // ((stage 17 K11) its Rust name beside a property of its name: `size_t`)
+                let hidden = Self::hidden_name(owner, &self.member_fn_rust(&cx.owner, f));
                 let m = self.trait_fn(f, cx, &hidden, true);
                 self.classes.trait_ext.push(m);
                 return Vec::new();
+            }
+            // ((stage 17 K11) its body alone besides, under its hidden name: what a subclass's `super.f(x)` calls, past
+            // the dispatch to the overrides)
+            if f.body.is_some() {
+                let rust = self.member_fn_rust(&cx.owner, f);
+                let hidden = Self::hidden_name(owner, &rust);
+                let m = self.trait_fn(f, cx, &hidden, true);
+                self.classes.trait_ext.push(m);
             }
             let dispatch = self.generic_dispatch(owner, f);
             // ((stage 16 K5) an interface of a variance adapter: its erased form, which an adapter answers, asked
@@ -848,7 +857,9 @@ impl Gen<'_, '_> {
                 f.clone()
             };
             let saved = std::mem::replace(&mut self.classes.dispatch, dispatch);
-            let m = self.trait_fn(f, cx, &snake(&f.name.name), true);
+            let rust = self.member_fn_rust(&cx.owner, f);
+            self.record_rust_name(f.name.loc, &rust);
+            let m = self.trait_fn(f, cx, &rust, true);
             self.classes.dispatch = saved;
             self.classes.trait_ext.push(m);
             return erased.map(|(decl, _)| decl).into_iter().collect();
@@ -886,7 +897,7 @@ impl Gen<'_, '_> {
         else {
             return quote!();
         };
-        let rust = if f.name.name.starts_with(char::is_uppercase) { f.name.name.clone() } else { snake(&f.name.name) };
+        let rust = self.member_fn_rust_cased(owner, f);
         let names: Vec<proc_macro2::Ident> =
             f.params.iter().map(|p| self.name_ident(&snake(&p.name.name), p.name.loc)).collect();
         // ((stage 16 K3) a function's value: the trait's method has the shared closure, the class's method takes a
@@ -988,7 +999,19 @@ impl Gen<'_, '_> {
                     quote_spanned!(span=> #ext::#h::<#(#tps),*>(__kz_o, #(#args),*))
                 }
                 _ => {
-                    let m = ident(&rust, span);
+                    // ((stage 17 K11) the override's own Rust name in its class: `wide_t` beside a property `wide`)
+                    let own = members_of_ast(&c.ast).iter().find_map(|m| match m {
+                        Member::Decl(Decl::Function(g))
+                            if is_override(&g.modifiers)
+                                && g.name.name == f.name.name
+                                && g.params.len() == f.params.len()
+                                && g.type_params.len() == f.type_params.len() =>
+                        {
+                            Some(self.member_fn_rust_cased(&c.info.rust, g))
+                        }
+                        _ => None,
+                    });
+                    let m = ident(own.as_deref().unwrap_or(&rust), span);
                     quote_spanned!(span=> #k::#m::<#(#tps),*>(__kz_o, #(#args),*))
                 }
             };
@@ -3987,7 +4010,41 @@ impl Gen<'_, '_> {
                 _ => rust.clone(),
             };
             let hidden = Self::hidden_name(&tname, &rust);
-            let Some(s) = sigs.iter().find(|s| s.rust == hidden).cloned() else { continue };
+            let Some(s) = sigs.iter().find(|s| s.rust == hidden).cloned() else {
+                // ((stage 17 K11) a generic function's body: its hidden method of the class's extension trait
+                // (`trait_function`), Rust inferring the function's type arguments)
+                let generic = members_of_ast(&ad.ast).iter().find_map(|m| match m {
+                    Member::Decl(Decl::Function(g))
+                        if call
+                            && g.name.name == name.name
+                            && g.params.len() == args.len()
+                            && !g.type_params.is_empty()
+                            && g.body.is_some()
+                            && g.receiver.is_none() =>
+                    {
+                        Some((**g).clone())
+                    }
+                    _ => None,
+                });
+                let Some(g) = generic else { continue };
+                if tname.is_empty() {
+                    continue;
+                }
+                let h = ident(&Self::hidden_name(&tname, &self.member_fn_rust(&ad.info.rust, &g)), span);
+                let ext = format_ident!("{tname}Ext", span = span);
+                let targs: Vec<TokenStream> = a.args.iter().map(|t| self.type_arg(t)).collect();
+                let path = if targs.is_empty() {
+                    quote_spanned!(span=> #ext)
+                } else {
+                    quote_spanned!(span=> #ext::<#(#targs),*>)
+                };
+                let vals: Vec<TokenStream> = args
+                    .iter()
+                    .map(|x| self.value_want(&x.value, super::expr::Want { str_ok: false, ..Default::default() }))
+                    .collect();
+                let ret = g.result.as_ref().map(|t| self.ty_of(t)).unwrap_or(Ty::Unknown);
+                return super::expr::Out::plain(quote_spanned!(span=> #path::#h(#this, #(#vals),*)), ret);
+            };
             let path = self.ancestor_trait(&a, true, span);
             let h = ident(&hidden, span);
             let vals: Vec<TokenStream> = args

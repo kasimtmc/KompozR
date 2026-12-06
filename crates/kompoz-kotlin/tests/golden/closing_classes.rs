@@ -5740,10 +5740,20 @@ pub trait WrapperOpen: ::kompoz::runtime::kt::KtObject {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 pub trait WrapperOpenExt: WrapperOpen {
+    fn __kz_wrapper_open_id<T: ::core::clone::Clone + 'static>(&self, x: T) -> T {
+        #[allow(unused_imports)]
+        use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::named_args!({ x.clone() })
+    }
     fn id<T: ::core::clone::Clone + 'static>(&self, x: T) -> T {
         #[allow(unused_imports)]
         use ::kompoz::runtime::kt::ext::*;
         ::kompoz::runtime::named_args!({ x.clone() })
+    }
+    fn __kz_wrapper_open_wrap<T: ::core::clone::Clone + 'static>(&self, x: T) -> ::std::vec::Vec<T> {
+        #[allow(unused_imports)]
+        use ::kompoz::runtime::kt::ext::*;
+        ::kompoz::runtime::named_args!({ ::kompoz::runtime::kt::list_of([x.clone()]) })
     }
     fn wrap<T: ::core::clone::Clone + 'static>(&self, x: T) -> ::std::vec::Vec<T> {
         #[allow(unused_imports)]

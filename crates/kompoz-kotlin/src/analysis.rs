@@ -28,6 +28,9 @@ pub struct Analysis {
     /// (`describe_int`), a class's function beside a property of its name (`label_0`) — what
     /// [`Declaration::rust`] says of them.
     pub rust_names: Vec<(Loc, String)>,
+    /// (stage 17 K11) The Rust names the generator gives the functions of the module table's other Kotlin sources (by
+    /// their files and their names' places there), as this text sees them: what [`Declaration::rust`] says of those.
+    pub module_rust_names: Vec<(std::path::PathBuf, Loc, String)>,
 }
 
 /// A kind of declaration.
@@ -138,6 +141,20 @@ impl Analysis {
         for d in declarations {
             if matches!(d.kind, DeclKind::Function | DeclKind::Composable)
                 && let Some((_, rust)) = self.rust_names.iter().find(|(l, _)| key(l) == key(&d.name))
+            {
+                d.rust = rust.clone();
+            }
+        }
+    }
+
+    /// (stage 17 K11) The functions of `declarations` — the module table's source `file`'s ([`declarations_of`]'s) —
+    /// given the Rust names the generator gives them ([`Analysis::module_rust_names`]).
+    pub fn name_module_functions(&self, file: &std::path::Path, declarations: &mut [Declaration]) {
+        let key = |l: &Loc| (l.start.offset, l.end.offset);
+        for d in declarations {
+            if matches!(d.kind, DeclKind::Function | DeclKind::Composable)
+                && let Some((_, _, rust)) =
+                    self.module_rust_names.iter().find(|(f, l, _)| f == file && key(l) == key(&d.name))
             {
                 d.rust = rust.clone();
             }

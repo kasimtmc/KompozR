@@ -66,6 +66,8 @@ kompoz! {
         val called = badge.label()
         return read + called
     }
+
+    fun stampText(stamp: Stamp): String = stamp.mark() + level(1)
 }
 
 kompoz_file!("src/ui.kt");
@@ -75,7 +77,7 @@ pub fn twice(n: i32) -> i32 {
 }
 "##;
 
-const KT: &str = "import plyg.kompozr.material3.Text\n\nval Shout = \"!\"\n\nfun doubled(n: Int) = secret(n)\n\n@Kompozable\nfun Greeting(name: String) {\n    val shown = name + Shout\n    Text(shown)\n}\n";
+const KT: &str = "import plyg.kompozr.material3.Text\n\nval Shout = \"!\"\n\nfun doubled(n: Int) = secret(n)\n\n@Kompozable\nfun Greeting(name: String) {\n    val shown = name + Shout\n    Text(shown)\n}\n\nclass Stamp(val mark: String) {\n    fun mark(): String = \"fn \" + mark\n}\n\nfun level(n: Int): Int = n\n\nfun level(s: String): Int = s.length\n";
 
 /// The fixture crate, removed after.
 struct Fixture(PathBuf);
@@ -426,6 +428,17 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         &format!("hover on the function beside a property of its name: it, Rust's `label_0` ({h:?})"),
         h.contains("fun label(): String") && h.contains("`label_0`"),
     );
+    // ((stage 17 K11) the .kt file's function beside a property of its name, its overloads: their Rust names)
+    let h = hover(client, &rs, "stamp.mark()", 7);
+    client.check(
+        &format!("hover on the .kt file's function beside a property: Rust's `mark_0` ({h:?})"),
+        h.contains("fun mark(): String") && h.contains("`mark_0`") && h.contains("ui.kt"),
+    );
+    let h = hover(client, &rs, "level(1)", 1);
+    client.check(
+        &format!("hover on the .kt file's overload: Rust's `level_int` ({h:?})"),
+        h.contains("fun level(n: Int): Int") && h.contains("`level_int`"),
+    );
     let h = hover(client, &kt, "val shown", 5);
     client.check(&format!("hover in the .kt file: a local ({h:?})"), h.contains("val shown: String"));
     // ((stage 17 K10) the calling file's private function, as the macro's Kotlin sees it)
@@ -465,6 +478,20 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         kinds.contains(&10) && kinds.contains(&2),
     );
     rs.replace(client, "val read = badge.lab", "val read = badge.label");
+    // ((stage 17 K11) the .kt file's class's: its function's Rust name in the item's documentation)
+    rs.replace(client, "stamp.mark() + level", "stamp.ma + level");
+    let r = client.request("textDocument/completion", rs.params(rs.at("stamp.ma + level", 8)));
+    let docs: Vec<String> = r["items"]
+        .array()
+        .iter()
+        .filter(|i| i["label"].str() == "mark" && i["kind"].int() == 2)
+        .map(|i| i["documentation"]["value"].str().to_string())
+        .collect();
+    client.check(
+        &format!("completion after `stamp.`: the .kt file's function `mark()`, Rust's `mark_0` ({docs:?})"),
+        docs.iter().any(|d| d.contains("`mark_0`") && d.contains("ui.kt")),
+    );
+    rs.replace(client, "stamp.ma + level", "stamp.mark() + level");
     rs.replace(client, "Text(StickerGreeting", "Text(Sti");
     let r = client.request("textDocument/completion", rs.params(rs.at("Text(Sti", 8)));
     let got = labels(&r);
@@ -609,7 +636,10 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     }
     let s = client.request("textDocument/documentSymbol", Json::object([("textDocument", kt.doc())]));
     let names: Vec<&str> = s.array().iter().map(|x| x["name"].str()).collect();
-    client.check(&format!("the .kt file's symbols ({names:?})"), names == ["Shout", "doubled", "Greeting"]);
+    client.check(
+        &format!("the .kt file's symbols ({names:?})"),
+        names == ["Shout", "doubled", "Greeting", "Stamp", "level", "level"],
+    );
 
     // Formatting: never of the Kotlin.
     let options = Json::object([("tabSize", 4.into()), ("insertSpaces", true.into())]);

@@ -347,6 +347,16 @@ pub fn generate(
             out.extend(ts);
         }
     }
+    // ((stage 17 K11) the Rust names of the module table's other sources' functions, as this text calls them)
+    if let Some(m) = cx.module
+        && g.analysis.is_some()
+    {
+        for (f, s) in module_files.iter().zip(&m.sources) {
+            for d in &f.decls {
+                g.record_module_rust_names(d, &s.file);
+            }
+        }
+    }
     // (stage 14 WPA) each `types(…)` list kept to the classes its code names
     let out = class::trim_types(out);
     let analysis = g.analysis.take();

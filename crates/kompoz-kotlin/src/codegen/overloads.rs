@@ -337,6 +337,17 @@ impl Gen<'_, '_> {
         self.member_rust_name(members, f, &supers, &props)
     }
 
+    /// [`Gen::member_fn_rust`] keeping a PascalCase name as written where it isn't mangled (a composable's, or what a
+    /// generic function's trait method and dispatch name it).
+    pub(crate) fn member_fn_rust_cased(&self, owner: &str, f: &Function) -> String {
+        let rust = self.member_fn_rust(owner, f);
+        if rust == snake(&f.name.name) && f.name.name.starts_with(char::is_uppercase) {
+            f.name.name.clone()
+        } else {
+            rust
+        }
+    }
+
     /// (stage 17 K11) The Rust names of the supertypes the user's type of Rust name `owner` names.
     pub(crate) fn class_supers(&self, owner: &str) -> Vec<String> {
         match self.classes.decls.iter().find(|d| d.info.rust == owner).map(|d| &d.ast) {

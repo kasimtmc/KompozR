@@ -64,6 +64,43 @@ impl Gen<'_, '_> {
     }
 
     /// (stage 17 K11) The function whose name is at `loc` is Rust's `rust`.
+    /// (stage 17 K11) The Rust names of a module table's source's (`file`'s) declaration's functions — a top-level
+    /// one's, a class's or object's members' (theirs too, nested) — as the generator gives them.
+    pub(crate) fn record_module_rust_names(&mut self, d: &crate::ast::Decl, file: &std::path::Path) {
+        use crate::ast::{Decl, Member};
+        let mut names = Vec::new();
+        match d {
+            Decl::Function(f) if f.receiver.is_none() => names.push((f.name.loc, self.fn_rust_name(f))),
+            Decl::Class(_) | Decl::Object(_) => {
+                // (its own declaration — the module's, not the text's —, by its place: a nested one's too)
+                let at = d.loc();
+                let decl = self.classes.decls.iter().find(|c| {
+                    let loc = match &c.ast {
+                        super::class::ClassAst::Class(k) => k.loc,
+                        super::class::ClassAst::Object(o) => o.loc,
+                    };
+                    !c.own && loc == at
+                });
+                let Some(decl) = decl.cloned() else { return };
+                for m in super::hierarchy::members_of_ast(&decl.ast) {
+                    match m {
+                        Member::Decl(Decl::Function(f)) if f.receiver.is_none() => {
+                            names.push((f.name.loc, self.member_fn_rust(&decl.info.rust, f)));
+                        }
+                        Member::Decl(inner @ (Decl::Class(_) | Decl::Object(_))) => {
+                            self.record_module_rust_names(inner, file);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+        if let Some(a) = self.analysis_mut() {
+            a.module_rust_names.extend(names.into_iter().map(|(l, r)| (file.to_path_buf(), l, r)));
+        }
+    }
+
     pub(crate) fn record_rust_name(&mut self, loc: Loc, rust: &str) {
         if let Some(a) = self.analysis_mut() {
             a.rust_names.push((loc, rust.to_string()));

@@ -200,8 +200,16 @@ impl Doc {
             analysis.name_functions(&mut declarations);
             out.push(Translated { diagnostics: t.diagnostics, analysis, declarations });
         }
+        // ((stage 17 K11) the other sources' functions under the Rust names the generator gives them, as this
+        // document's translation sees them)
+        let mut module_decls = module_declarations(table.as_deref());
+        if let Some(t) = out.first() {
+            for m in &mut module_decls {
+                t.analysis.name_module_functions(&m.file, std::slice::from_mut(&mut m.decl));
+            }
+        }
         self.translated = out;
-        self.module_decls = Arc::new(module_declarations(table.as_deref()));
+        self.module_decls = Arc::new(module_decls);
         self.dirty = false;
     }
 

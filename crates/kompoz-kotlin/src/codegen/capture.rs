@@ -39,6 +39,14 @@ pub(crate) fn var_key(at: Loc) -> (u32, u32) {
     (at.start.line, at.start.column)
 }
 
+/// (stage 17 K11) What a callable reference of a property and a function of one name names ([`Gen::pick_reference`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Picked {
+    Property,
+    /// A function of this many parameters.
+    Function(usize),
+}
+
 impl Gen<'_, '_> {
     /// A declaration written by `write`, again when a `var` it declares turned out to be assigned by a lambda kept
     /// or a local function (`Control::shared_found`): then with those `var`s shared. The second pass's diagnostics
@@ -97,13 +105,45 @@ impl Gen<'_, '_> {
         let span = self.span(loc);
         let n = |s: &str| Ident { name: s.to_string(), backticked: false, loc };
         let ex = |kind: ExprKind| Expr { kind, loc };
+        // ((stage 17 K11) of a property and a function of one name, the one picked)
+        let mut picked_property: Option<bool> = None;
         // (`::local`: the local function's value itself)
         if receiver.is_none() && self.is_local(&name.name) {
             return self.expr(&ex(ExprKind::Name(name.clone())));
         }
+        // ((stage 17 K11) `::motto` of a top-level property and a function of its name: the one the expected type
+        // says; the property's a lambda reading it)
+        let mut picked_fn_arity = None;
+        if receiver.is_none()
+            && self.file.vals.contains_key(&name.name)
+            && let Some(arities) = self.control.fn_params.get(&name.name).map(|all| all.iter().map(Vec::len).collect())
+        {
+            match self.pick_reference(None, name, true, arities, 0, loc) {
+                Some(Picked::Property) => {
+                    let lambda = Lambda {
+                        label: None,
+                        params: Some(Vec::new()),
+                        body: Block {
+                            stmts: vec![Stmt { kind: StmtKind::Expr(ex(ExprKind::Name(name.clone()))), loc }],
+                            braced: true,
+                            loc,
+                        },
+                        loc,
+                    };
+                    return self.expr(&ex(ExprKind::Lambda(lambda)));
+                }
+                Some(Picked::Function(n)) => picked_fn_arity = Some(n),
+                None => return super::expr::Out::plain(quote::quote!(::core::unreachable!()), Ty::Unknown),
+            }
+        }
         // What it calls: its parameters (Kotlin's types where known), and whether a receiver comes first.
+        let fn_params: Option<Vec<Vec<Param>>> = self
+            .control
+            .fn_params
+            .get(&name.name)
+            .map(|all| all.iter().filter(|ps| picked_fn_arity.is_none_or(|n| ps.len() == n)).cloned().collect());
         let (params, receiver_param, call_on): (Vec<Option<Type>>, Option<Type>, Option<Expr>) = match receiver {
-            None => match self.control.fn_params.get(&name.name).map(Vec::as_slice) {
+            None => match fn_params.as_deref() {
                 Some([one]) => (one.iter().map(|p| p.ty.clone()).collect(), None, None),
                 Some([]) | None => {
                     let item = lookup(&name.name).iter().find(|i| i.kind == crate::index::Kind::Function);
@@ -165,11 +205,53 @@ impl Gen<'_, '_> {
                         .find(|i| i.kind == crate::index::Kind::Function && i.receiver == crate::index::Receiver::None)
                 });
                 let is_static = static_fn.is_some();
-                let arity = static_fn
+                let mut arity = static_fn
                     .or_else(|| members_of(&owner, &name.name).next())
                     .map(|i| i.params.len())
                     .or_else(|| self.file.extension(&name.name, Some(&owner)).map(|f| f.params.len()))
                     .unwrap_or(0);
+                // ((stage 17 K11) a property and functions of the name: the one the expected type says)
+                if !is_static {
+                    let has_property = members_of(&owner, &name.name).any(|i| i.kind == crate::index::Kind::Property)
+                        || self.file.extension_read(&name.name, Some(&owner)).is_some_and(|f| f.property);
+                    let mut arities: Vec<usize> = members_of(&owner, &name.name)
+                        .filter(|i| i.kind != crate::index::Kind::Property)
+                        .map(|i| i.params.len())
+                        .collect();
+                    if let Some(f) = self.file.extension(&name.name, Some(&owner)).filter(|f| !f.property) {
+                        arities.push(f.params.len());
+                    }
+                    if has_property && !arities.is_empty() {
+                        let receivers = usize::from(type_name.is_some());
+                        match self.pick_reference(Some(r), name, true, arities, receivers, loc) {
+                            Some(Picked::Property) => {
+                                arity = 0;
+                                picked_property = Some(true);
+                            }
+                            Some(Picked::Function(n)) => {
+                                arity = n;
+                                picked_property = Some(false);
+                            }
+                            None => {
+                                return super::expr::Out::plain(quote::quote!(::core::unreachable!()), Ty::Unknown);
+                            }
+                        }
+                    }
+                }
+                // ((stage 17 K11) the function picked of a user's class: its parameters' types, the lambda's)
+                let typed: Option<Vec<Option<Type>>> =
+                    (picked_property == Some(false)).then(|| self.decl_of(&owner)).flatten().and_then(|d| {
+                        super::hierarchy::members_of_ast(&d.ast).iter().find_map(|m| match m {
+                            Member::Decl(Decl::Function(f))
+                                if f.name.name == name.name && f.params.len() == arity && f.receiver.is_none() =>
+                            {
+                                Some(f.params.iter().map(|p| p.ty.clone()).collect())
+                            }
+                            _ => None,
+                        })
+                    });
+                let untyped = vec![None; arity];
+                let arity_params = || typed.clone().unwrap_or_else(|| untyped.clone());
                 match type_name {
                     Some(_) if is_static => (vec![None; arity], None, Some(r.clone())),
                     Some(t) => {
@@ -179,9 +261,9 @@ impl Gen<'_, '_> {
                             annotations: Vec::new(),
                             loc,
                         };
-                        (vec![None; arity], Some(ty), None)
+                        (arity_params(), Some(ty), None)
                     }
-                    None => (vec![None; arity], None, Some(r.clone())),
+                    None => (arity_params(), None, Some(r.clone())),
                 }
             }
         };
@@ -200,19 +282,23 @@ impl Gen<'_, '_> {
             lparams.push(LambdaParam { binding: Binding::Name(n(&p)), ty: t.clone(), loc });
             args.push(Arg { name: None, spread: false, value: ex(ExprKind::Name(n(&p))), loc });
         }
-        let is_property = target.as_ref().is_some_and(|_| {
-            params.is_empty()
-                && match (&receiver_param, &call_on) {
-                    (Some(t), _) => {
-                        let owner = t.simple_name().unwrap_or_default();
-                        let owner = self.user_class(&owner).map(|c| c.rust.clone()).unwrap_or(owner);
-                        members_of(&owner, &name.name).next().is_some_and(|i| i.kind == crate::index::Kind::Property)
+        let is_property = picked_property.unwrap_or_else(|| {
+            target.as_ref().is_some_and(|_| {
+                params.is_empty()
+                    && match (&receiver_param, &call_on) {
+                        (Some(t), _) => {
+                            let owner = t.simple_name().unwrap_or_default();
+                            let owner = self.user_class(&owner).map(|c| c.rust.clone()).unwrap_or(owner);
+                            members_of(&owner, &name.name)
+                                .next()
+                                .is_some_and(|i| i.kind == crate::index::Kind::Property)
+                        }
+                        (None, Some(e)) => self.peek_ty(e).owner().is_some_and(|o| {
+                            members_of(o, &name.name).next().is_some_and(|i| i.kind == crate::index::Kind::Property)
+                        }),
+                        _ => false,
                     }
-                    (None, Some(e)) => self.peek_ty(e).owner().is_some_and(|o| {
-                        members_of(o, &name.name).next().is_some_and(|i| i.kind == crate::index::Kind::Property)
-                    }),
-                    _ => false,
-                }
+            })
         });
         let body = match target {
             Some(t) if is_property => ex(ExprKind::Member { receiver: Box::new(t), safe: false, name: name.clone() }),
@@ -237,6 +323,60 @@ impl Gen<'_, '_> {
         };
         let _ = span;
         self.expr(&ex(ExprKind::Lambda(lambda)))
+    }
+
+    /// (stage 17 K11) Which of a property and functions of one name (`arities`: the functions' parameter counts) a
+    /// callable reference names, as Kotlin picks: the expected type's — `KProperty1` the property, `KFunction1` a
+    /// function, a function type's parameter count (after `receivers`, the unbound reference's receiver) the one it
+    /// fits —; both fitting, or no expected type, Kotlin's overload resolution ambiguity (an error).
+    pub(crate) fn pick_reference(
+        &mut self,
+        receiver: Option<&crate::ast::Expr>,
+        name: &crate::ast::Ident,
+        has_property: bool,
+        arities: Vec<usize>,
+        receivers: usize,
+        loc: Loc,
+    ) -> Option<Picked> {
+        let want = self.control.expected_fn.as_ref().map(Vec::len);
+        let fitting: Vec<usize> = arities.iter().copied().filter(|a| want.is_none_or(|w| a + receivers == w)).collect();
+        let property_fits = has_property && want.is_none_or(|w| w == receivers);
+        let picked = match self.control.expected_ref {
+            Some(super::types::RefKind::Property) if has_property => Some(Picked::Property),
+            Some(super::types::RefKind::Function) => fitting.first().map(|n| Picked::Function(*n)),
+            _ if want.is_none() => None,
+            _ => match (property_fits, fitting.first()) {
+                (true, None) => Some(Picked::Property),
+                (false, Some(n)) => Some(Picked::Function(*n)),
+                _ => None,
+            },
+        };
+        if picked.is_none() {
+            let shown = match receiver {
+                Some(crate::ast::Expr { kind: crate::ast::ExprKind::Name(r), .. }) => {
+                    format!("{}::{}", r.name, name.name)
+                }
+                Some(_) => format!("…::{}", name.name),
+                None => format!("::{}", name.name),
+            };
+            let n = &name.name;
+            let why = if want.is_some() && !property_fits && fitting.is_empty() {
+                "neither the property nor a function of the name fits the function type it is given".to_string()
+            } else {
+                format!(
+                    "overload resolution ambiguity: the property `{n}` and the function `{n}()` both fit (Kotlin's \
+                     error)"
+                )
+            };
+            self.error(
+                loc,
+                format!(
+                    "`{shown}`: {why}; give it a type that says which — `KProperty0`/`KProperty1<…>` for the \
+                     property, `KFunction0`/`KFunction1<…>` (or a function type only it fits) for the function"
+                ),
+            );
+        }
+        picked
     }
 
     // ---- Local and anonymous functions --------------------------------------------------------------------------

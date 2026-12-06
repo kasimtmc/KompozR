@@ -1454,7 +1454,7 @@ impl Gen<'_, '_> {
             });
         }
         let ext = format_ident!("{}Ext", owner, span = span);
-        let m = self.name_ident(&super::names::snake(&f.name.name), f.name.loc);
+        let m = self.name_ident(&self.member_fn_rust(&owner, f), f.name.loc);
         let anys = f.type_params.iter().map(|_| quote_spanned!(span=> ::std::rc::Rc<dyn ::core::any::Any>));
         let call = quote_spanned!(span=> #ext::#m::<#(#anys),*>(&*self.inner, #(#given),*));
         let mapped = match &f.result {

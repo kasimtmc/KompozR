@@ -1017,7 +1017,7 @@ fn members(
         own.extend(t.declarations.iter().map(|d| (d, None)));
     }
     own.extend(doc.module_decls.iter().map(|m| (&m.decl, Some(m.file.as_path()))));
-    for (d, _) in &own {
+    for (d, file) in &own {
         if let Some(name) = d.kotlin.strip_prefix(&prefix)
             && !name.contains('.')
             && d.kind != DeclKind::Constructor
@@ -1028,7 +1028,7 @@ fn members(
                 _ => d.kotlin.clone(),
             };
             let kind = kinds.get(&key).copied().unwrap_or(d.kind);
-            items.add(name, decl_item_kind(kind, true), &d.detail, None, "0");
+            items.add(name, decl_item_kind(kind, true), &d.detail, decl_doc(d, *file), "0");
         }
     }
     // (the API's: the type's members and what it derefs to, the kt shims' extension members)
@@ -1048,6 +1048,17 @@ fn members(
         if let (Some(item), Some(import)) = (item, names::member_import_of(i)) {
             importer.add_to(item, &[import]);
         }
+    }
+}
+
+/// (stage 17 K11) A completion item's documentation of the crate's own declaration: the file it is in (another
+/// source's), the Rust it becomes as the generator names it (`label_0`, `describe_int`).
+fn decl_doc(d: &Declaration, file: Option<&Path>) -> Option<String> {
+    let rust = (!d.rust.is_empty()).then(|| format!("Rust: `{}`", d.rust));
+    let file = file.and_then(|f| f.file_name()).map(|f| f.to_string_lossy().into_owned());
+    match (file, rust) {
+        (Some(f), Some(r)) => Some(format!("{f}\n\n{r}")),
+        (f, r) => f.or(r),
     }
 }
 
@@ -1076,7 +1087,7 @@ fn names(
     for t in &doc.translated {
         for d in &t.declarations {
             if !d.kotlin.contains('.') && d.kind != DeclKind::Constructor {
-                items.add(&d.kotlin, decl_item_kind(d.kind, false), &d.detail, None, "1");
+                items.add(&d.kotlin, decl_item_kind(d.kind, false), &d.detail, decl_doc(d, None), "1");
             }
         }
         for d in &t.declarations {
@@ -1090,7 +1101,7 @@ fn names(
                         && !name.contains('.')
                         && m.kind != DeclKind::Constructor
                     {
-                        items.add(name, decl_item_kind(m.kind, true), &m.detail, None, "0");
+                        items.add(name, decl_item_kind(m.kind, true), &m.detail, decl_doc(m, None), "0");
                     }
                 }
             }
@@ -1100,8 +1111,13 @@ fn names(
         let private =
             m.decl.detail.split_whitespace().take_while(|w| *w != "fun" && *w != "val").any(|w| w == "private");
         if !m.decl.kotlin.contains('.') && !private && m.decl.kind != DeclKind::Constructor {
-            let file = m.file.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
-            items.add(&m.decl.kotlin, decl_item_kind(m.decl.kind, false), &m.decl.detail, Some(file), "1");
+            items.add(
+                &m.decl.kotlin,
+                decl_item_kind(m.decl.kind, false),
+                &m.decl.detail,
+                decl_doc(&m.decl, Some(&m.file)),
+                "1",
+            );
         }
     }
     // (the crate's Rust items, as the API index's; (stage 17 K10) and the private functions of the Rust module the

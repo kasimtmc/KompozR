@@ -60,6 +60,60 @@ pub(crate) fn into_target(rust: &TokenStream) -> Option<TokenStream> {
     Some(inner.into_iter().take(n).collect())
 }
 
+/// (stage 17 K11) What a callable reference is expected to name: a property (`KProperty1<T, V>`) or a function
+/// (`KFunction1<T, R>`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RefKind {
+    Property,
+    Function,
+}
+
+/// (stage 17 K11) Kotlin's reflection type of a callable reference's value — `KProperty0<V>`, `KProperty1<T, V>`,
+/// `KMutableProperty1<T, V>`, `KFunction2<T, A, R>` —: what it names, and its parameter count (receivers and
+/// parameters before the last type argument).
+pub(crate) fn reflect_kind(t: &Type) -> Option<(RefKind, usize)> {
+    let TypeKind::Named(segs) = &t.kind else { return None };
+    let [seg] = segs.as_slice() else { return None };
+    let name = seg.name.name.as_str();
+    let (kind, n) = if let Some(n) = name.strip_prefix("KMutableProperty").or_else(|| name.strip_prefix("KProperty")) {
+        (RefKind::Property, n)
+    } else {
+        (RefKind::Function, name.strip_prefix("KFunction")?)
+    };
+    let n: usize = n.parse().ok()?;
+    if kind == RefKind::Property && n > 2 {
+        return None;
+    }
+    (seg.args.len() == n + 1).then_some((kind, n))
+}
+
+/// (stage 17 K11) A reflection type ([`reflect_kind`]) as the function type its values are here (`KProperty1<T, V>`
+/// is `(T) -> V`, `KFunction2<T, A, R>` `(T, A) -> R`: what calling it does, as Kotlin's `invoke`).
+pub(crate) fn reflect_fn_type(t: &Type) -> Option<Type> {
+    let (_, n) = reflect_kind(t)?;
+    let TypeKind::Named(segs) = &t.kind else { return None };
+    let tys: Vec<Type> = segs[0]
+        .args
+        .iter()
+        .map(|a| match a {
+            TypeArg::Type { ty, .. } => ty.clone(),
+            TypeArg::Star(loc) => Type { kind: TypeKind::Error, nullable: false, annotations: Vec::new(), loc: *loc },
+        })
+        .collect();
+    let params = tys[..n].iter().map(|ty| FunctionTypeParam { name: None, ty: ty.clone() }).collect();
+    Some(Type {
+        kind: TypeKind::Function(FunctionType {
+            suspend: false,
+            receiver: None,
+            params,
+            result: Box::new(tys[n].clone()),
+        }),
+        nullable: t.nullable,
+        annotations: Vec::new(),
+        loc: t.loc,
+    })
+}
+
 impl Gen<'_, '_> {
     /// What a Kotlin type is to the generator.
     pub(crate) fn ty_of(&self, t: &Type) -> Ty {

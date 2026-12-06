@@ -2,8 +2,10 @@
 //! property, `x.label()` calls the function — a class's constructor property, body property and `var` beside its
 //! functions; an interface's, implemented and used through it; an open class's overridden below it (`super.kind()`),
 //! an abstract class's; a data class's (its text, `copy`, `==`); extension properties and functions; an object's and a
-//! companion's; an enum class's and its entries' bodies'. Rust's code calls the property by its name (`label()`,
-//! `set_count(v)`) and the function by an overload's (`label_0()`, `size_int(1)`).
+//! companion's; an enum class's and its entries' bodies'; generic functions beside properties (`super.f(x)` of one
+//! too); references to one of the two, picked by their expected types (`KProperty1`, `KFunction1`, a function type).
+//! Rust's code calls the property by its name (`label()`, `set_count(v)`) and the function by an overload's
+//! (`label_0()`, `size_int(1)`, `size_t(x)`).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -91,6 +93,17 @@ fn top_level_ones() {
     assert_eq!(greeting_0(), "hi!");
 }
 
+fn generic_functions_beside_properties() {
+    assert_eq!(generics(), "3 a:3 5 sized 1:5 9 sack sized z:9 2 low shelf q:2 4 true/4 2 ab72");
+    // (the property under its name, the generic function under an overload's)
+    let c = Crate(3);
+    assert_eq!((c.size(), c.size_t("b")), (3, "b:3".into()));
+}
+
+fn references_to_one_of_the_two() {
+    assert_eq!(references(), "a fn a a! a fn a top fn top a? b");
+}
+
 fn main() {
     common::run(&[
         ("a_class_s_twins", a_class_s_twins),
@@ -104,5 +117,7 @@ fn main() {
         ("a_property_beside_a_base_s_function", a_property_beside_a_base_s_function),
         ("objects_lambdas_and_nullables", objects_lambdas_and_nullables),
         ("top_level_ones", top_level_ones),
+        ("generic_functions_beside_properties", generic_functions_beside_properties),
+        ("references_to_one_of_the_two", references_to_one_of_the_two),
     ]);
 }

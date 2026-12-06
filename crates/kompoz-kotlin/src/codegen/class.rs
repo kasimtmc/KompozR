@@ -764,6 +764,13 @@ impl Gen<'_, '_> {
     pub(crate) fn expand_alias(&self, t: &Type) -> Option<Type> {
         let TypeKind::Named(segs) = &t.kind else { return None };
         let [seg] = segs.as_slice() else { return None };
+        // ((stage 17 K11) Kotlin's `KProperty1<T, V>`, `KFunction1<T, R>`: the function types their values are here)
+        if !self.classes.aliases.contains_key(&seg.name.name)
+            && self.user_class(&seg.name.name).is_none()
+            && let Some(f) = super::types::reflect_fn_type(t)
+        {
+            return Some(f);
+        }
         let alias = self.classes.aliases.get(&seg.name.name)?;
         let mut binds: HashMap<String, Type> = HashMap::new();
         for (p, a) in alias.type_params.iter().zip(&seg.args) {
