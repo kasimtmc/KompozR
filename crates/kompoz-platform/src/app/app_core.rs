@@ -510,8 +510,13 @@ impl<P: Platform> AppCore<P> {
         self.platform.now() + self.clock_offset
     }
 
+    /// An input event's time on the frames' clock: a window following the app's script in virtual time has its
+    /// input at that time too (on the platform's clock, ahead of the virtual one, the composition's clock would jump
+    /// there with the event and its delays would wait for frames that never come so far).
     fn event_time(&self, timestamp: i64) -> i64 {
-        if self.script.running() && !self.script.realtime {
+        if let Some(t) = self.virtual_clock {
+            t
+        } else if self.script.running() && !self.script.realtime {
             self.script.clock
         } else {
             (if timestamp < 0 { self.platform.now() } else { timestamp }) + self.clock_offset

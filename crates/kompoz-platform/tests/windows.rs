@@ -583,6 +583,9 @@ fn a_disabled_windows_press_is_called_off() {
     let mut platform = HeadlessPlatform::new();
     platform.set_option("KOMPOZ_SCRIPT", "wait 200; quit");
     let (shared, queue) = (platform.shared(), platform.queue());
+    // (The platform's clock a minute ahead of the script's virtual one, as a process's after earlier tests and a
+    // slow device's start: the window's input is on its frames' clock all the same.)
+    shared.advance_clock(std::time::Duration::from_secs(60));
     let (s, sh, q) = (seen.clone(), shared.clone(), queue.clone());
     let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
         let (s, sh, queue) = (s.clone(), sh.clone(), q.clone());
