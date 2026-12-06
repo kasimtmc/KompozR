@@ -304,7 +304,8 @@ fn web_view_draws_its_frames_and_takes_input() {
     assert_eq!(canvas.image_sources[0], Rect::new(0.0, 0.0, 100.0, 80.0));
     assert_eq!(canvas.image_destinations[0], Rect::new(0.0, 20.0, 100.0, 100.0));
     // A press focuses it (the page is told, before the press: KompozR's focus moves as it is asked, where C++'s
-    // came after the click) and goes to it in px; again, a double click.
+    // came after the click) and goes to it in px; again, a double click — the page told it has the focus again on
+    // that press too (the platform's own focus given back to it, wherever it went meanwhile).
     log.borrow_mut().clear();
     for _ in 0..2 {
         let host = rule.host();
@@ -312,7 +313,10 @@ fn web_view_draws_its_frames_and_takes_input() {
         host.mouse_button(Offset::new(20.0, 40.0), now(&rule) + 1_000_000, PointerButton::Primary, false);
         rule.wait_for_idle();
     }
-    assert_eq!(log_of(&log), ["focus", "press 20,20 x1", "release 20,20 x1", "press 20,20 x2", "release 20,20 x2"]);
+    assert_eq!(
+        log_of(&log),
+        ["focus", "press 20,20 x1", "release 20,20 x1", "focus", "press 20,20 x2", "release 20,20 x2"]
+    );
     // Focused, the keys and the text typed are the page's.
     log.borrow_mut().clear();
     rule.host().send_key_event(KeyEvent::with_code_point(

@@ -1198,11 +1198,6 @@ impl WebEngine for WebView2Engine {
         inner.act(move |_, web| {
             // SAFETY: a method of the controller's.
             let _ = unsafe { web.composition.SendMouseInput(event, keys, data, at) };
-            if kind == PointerKind::Press {
-                // (the keyboard the page's as it is pressed, every press: the app's window may have taken it back)
-                // SAFETY: as above.
-                let _ = unsafe { web.controller.MoveFocus(MOVE_FOCUS_REASON_PROGRAMMATIC) };
-            }
         });
     }
 
@@ -1231,8 +1226,9 @@ impl WebEngine for WebView2Engine {
     // input methods Chromium's own.)
     fn key(&mut self, _: &KeyEvent) {}
 
-    /// The focus given to the page as the WebView takes it (a press, the keyboard's traversal reaching it), taken
-    /// back to the app's window as it loses it.
+    /// The focus given to the page as the WebView takes it (a press, the keyboard's traversal reaching it) — again
+    /// on each press while it has it, the app's window having maybe taken the keyboard back — taken back to the
+    /// app's window as it loses it.
     fn focus(&mut self, focused: bool) {
         if focused {
             self.inner.act(|_, web| {

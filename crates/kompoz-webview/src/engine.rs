@@ -330,6 +330,8 @@ pub trait WebEngine: kompoz_runtime::kt::KtClassOf {
     fn delete_surrounding_text(&mut self, before: usize, after: usize) {
         let _ = (before, after);
     }
+    /// The WebView took the focus (the page's: the keys and the keyboard go to it) or lost it. Told again, focused,
+    /// on each press of the page's: the platform's own focus given back to the page wherever it went meanwhile.
     fn focus(&mut self, focused: bool);
     /// The JS bridge as `window.<name>` in every page (empty: none).
     fn set_js_bridge(&mut self, name: &str) {

@@ -391,9 +391,17 @@ async fn pointer_loop(scope: PointerInputScope, holder: Rc<Holder>, requester: F
                     last_press = Some(change.uptime_millis);
                     last_at = p;
                     change.consume();
-                    // (each press: pointing ends the keyboard focus of all but text fields; this takes it back in
-                    // the same frame, so the page doesn't see it leave)
-                    requester.request_focus();
+                    // Every press gives the WebView the focus, as an interop view's own press does (Compose's
+                    // AndroidView: the view takes Android's focus, the composable's focus follows). (Each press:
+                    // pointing ends the keyboard focus of all but text fields; this takes it back in the same frame,
+                    // so the page doesn't see it leave.) Focused already, the engine is told again: the platform's
+                    // own focus may have gone back to the app's window meanwhile (the activity's view as it resumed,
+                    // the window's as it was activated) while KompozR's stayed here.
+                    if holder.focused.get() {
+                        holder.with_engine(|engine| engine.focus(true));
+                    } else {
+                        requester.request_focus();
+                    }
                 }
                 if kind == PointerKind::Move && change.pressed {
                     change.consume();
