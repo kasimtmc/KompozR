@@ -15,11 +15,13 @@
 //! runs it with [`run_main_loop`](super::run_main_loop) — the main queue never served, an item stays "unknown"
 //! for ever, its status read on any thread included.
 //!
-//! Frames: an AVPlayerItemVideoOutput gives BGRA pixel buffers, polled by the queue every 4 ms while something may
-//! change (50 ms once a paused player has been idle a second); each new one is copied once into straight RGBA,
-//! turned as the video track's preferred transform says (quarter turns and mirrors), and handed to the session's
-//! [`VideoOutput`] under its lock — KompozR's frames are pixels in memory on every desktop (as GStreamer's on Linux),
-//! not the IOSurface drawn by Metal that Nucleus hands to its texture view.
+//! Frames: an AVPlayerItemVideoOutput gives Metal-compatible pixel buffers in the decoder's own format (4:2:0
+//! YCbCr at 8 or 10 bits — x420, 420v and their full-range kin — or BGRA), polled by the queue every 4 ms while
+//! something may change (50 ms once a paused player has been idle a second); each new one is handed to the session's
+//! [`VideoOutput`] under its lock as the GPU's (stage 17 V7): its IOSurface, sampled where it is by the renderer
+//! (Metal textures over its planes), with its color attachments (matrix, transfer, primaries, chroma location, HDR10's
+//! mastering display and light levels) and turned as the video track's preferred transform says; the pixel buffer
+//! retained until the renderer is done with it — never copied, HDR kept (as Nucleus hands its IOSurface to Metal).
 //!
 //! Playlists go on gaplessly where AVFoundation can: the next item is queued in the same AVQueuePlayer (its own
 //! outputs made as it is queued) and played on without a gap, reported as an item transition.
@@ -55,10 +57,16 @@ use objc2::runtime::{AnyObject, Bool, NSObject};
 use objc2::{AnyThread, DefinedClass, Message, class, define_class, msg_send, sel};
 use objc2_core_foundation::{CFRetained, CFString};
 use objc2_core_video::{
-    CVPixelBuffer, CVPixelBufferGetBaseAddress, CVPixelBufferGetBytesPerRow, CVPixelBufferGetHeight,
-    CVPixelBufferGetWidth, CVPixelBufferLockBaseAddress, CVPixelBufferLockFlags, CVPixelBufferUnlockBaseAddress,
-    kCVImageBufferPixelAspectRatioHorizontalSpacingKey, kCVImageBufferPixelAspectRatioKey,
-    kCVImageBufferPixelAspectRatioVerticalSpacingKey, kCVPixelBufferPixelFormatTypeKey, kCVPixelFormatType_32BGRA,
+    CVColorPrimariesGetIntegerCodePointForString, CVPixelBuffer, CVPixelBufferGetHeight,
+    CVPixelBufferGetPixelFormatType, CVPixelBufferGetWidth, CVTransferFunctionGetIntegerCodePointForString,
+    CVYCbCrMatrixGetIntegerCodePointForString, kCVImageBufferChromaLocationTopFieldKey,
+    kCVImageBufferColorPrimariesKey, kCVImageBufferContentLightLevelInfoKey,
+    kCVImageBufferMasteringDisplayColorVolumeKey, kCVImageBufferPixelAspectRatioHorizontalSpacingKey,
+    kCVImageBufferPixelAspectRatioKey, kCVImageBufferPixelAspectRatioVerticalSpacingKey, kCVImageBufferTransferFunctionKey, kCVImageBufferYCbCrMatrixKey,
+    kCVPixelBufferIOSurfacePropertiesKey, kCVPixelBufferMetalCompatibilityKey, kCVPixelBufferPixelFormatTypeKey,
+};
+use kompoz_media_engine::{
+    ChromaSiting, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, VideoBuffer, VideoColor, VideoPixelFormat,
 };
 use objc2_foundation::{NSDictionary, NSNumber, NSOperatingSystemVersion, NSProcessInfo, NSSize, NSString};
 use std::collections::BTreeMap;
@@ -591,32 +599,130 @@ fn pixel_aspect_ratio(buffer: &CVPixelBuffer) -> f32 {
     }
 }
 
-/// `bgra` (rows of `stride` bytes, `width` × `height`) as straight RGBA turned by `m`, opaque.
-fn turned_rgba(bgra: &[u8], stride: usize, width: usize, height: usize, m: [i32; 4]) -> (usize, usize, Vec<u8>) {
-    let (dw, dh) = if m[0] == 0 { (height, width) } else { (width, height) };
-    let mut out = vec![0u8; dw * dh * 4];
-    let identity = m == [1, 0, 0, 1];
-    for y in 0..dh {
-        let row = &mut out[y * dw * 4..(y + 1) * dw * 4];
-        if identity {
-            let src = &bgra[y * stride..y * stride + width * 4];
-            for (d, s) in row.as_chunks_mut::<4>().0.iter_mut().zip(src.as_chunks::<4>().0) {
-                d.copy_from_slice(&[s[2], s[1], s[0], 255]);
-            }
-            continue;
-        }
-        for x in 0..dw {
-            // Twice the centred displayed coordinates, through M's inverse (its transpose), back to stored pixels.
-            let (dx, dy) = (2 * x as i64 + 1 - dw as i64, 2 * y as i64 + 1 - dh as i64);
-            let sx2 = m[0] as i64 * dx + m[1] as i64 * dy;
-            let sy2 = m[2] as i64 * dx + m[3] as i64 * dy;
-            let sx = ((sx2 + width as i64 - 1) / 2).clamp(0, width as i64 - 1) as usize;
-            let sy = ((sy2 + height as i64 - 1) / 2).clamp(0, height as i64 - 1) as usize;
-            let s = &bgra[sy * stride + sx * 4..sy * stride + sx * 4 + 4];
-            row[x * 4..x * 4 + 4].copy_from_slice(&[s[2], s[1], s[0], 255]);
-        }
+/// A preferred transform's quarter turns and mirror (`[a, b, c, d]` of [`quarter_turns`]) as a frame's: quarter
+/// turns clockwise, and mirrored left to right before turning.
+fn orientation(m: [i32; 4]) -> (i32, bool) {
+    match m {
+        [0, 1, -1, 0] => (1, false),
+        [-1, 0, 0, -1] => (2, false),
+        [0, -1, 1, 0] => (3, false),
+        [-1, 0, 0, 1] => (0, true),
+        [0, -1, -1, 0] => (1, true),
+        [1, 0, 0, -1] => (2, true),
+        [0, 1, 1, 0] => (3, true),
+        _ => (0, false),
     }
-    (dw, dh, out)
+}
+
+/// A pixel buffer held for a frame (let go of when the frame is: given back to AVFoundation's pool).
+struct HeldPixelBuffer(#[allow(dead_code)] CFRetained<CVPixelBuffer>);
+
+// SAFETY: CVPixelBuffers are CoreFoundation objects, retained and released atomically from any thread; nothing of it
+// is changed through this.
+unsafe impl Send for HeldPixelBuffer {}
+
+unsafe extern "C" {
+    /// CoreVideo's: the IOSurface backing a pixel buffer (not retained: the buffer's), null if it has none.
+    fn CVPixelBufferGetIOSurface(buffer: *const CVPixelBuffer) -> *mut c_void;
+}
+
+/// What a pixel buffer's color attachments say (CoreVideo's strings to H.273's code points; the chroma location;
+/// HDR10's SEI-format mastering display and light levels), `full` its format's range.
+///
+/// # Safety
+/// `buffer` is a live pixel buffer.
+unsafe fn buffer_color(buffer: &CVPixelBuffer, full: bool, height: i32) -> VideoColor {
+    // SAFETY: the caller's buffer; attachments copied (+1, released) and read as the types CoreVideo documents.
+    unsafe {
+        let string = |key: &CFString| -> Option<CFRetained<CFString>> {
+            let v = buffer.attachment(key, std::ptr::null_mut())?;
+            v.downcast::<CFString>().ok()
+        };
+        let code = |key: &CFString, f: unsafe extern "C-unwind" fn(Option<&CFString>) -> i32| -> u8 {
+            string(key).map_or(2, |s| f(Some(&s)).clamp(0, 255) as u8)
+        };
+        let primaries = code(kCVImageBufferColorPrimariesKey, CVColorPrimariesGetIntegerCodePointForString);
+        let transfer = code(kCVImageBufferTransferFunctionKey, CVTransferFunctionGetIntegerCodePointForString);
+        let matrix = code(kCVImageBufferYCbCrMatrixKey, CVYCbCrMatrixGetIntegerCodePointForString);
+        let mut color = VideoColor::from_h273(primaries, transfer, matrix, full, height);
+        if let Some(location) = string(kCVImageBufferChromaLocationTopFieldKey) {
+            color.chroma_siting = match location.to_string().as_str() {
+                "Center" => ChromaSiting::CENTER,
+                "TopLeft" => ChromaSiting::TOP_LEFT,
+                "Top" => ChromaSiting { horizontal_center: true, vertical_top: true },
+                _ => ChromaSiting::LEFT,
+            };
+        }
+        let data = |key: &CFString| -> Option<Vec<u8>> {
+            let v = buffer.attachment(key, std::ptr::null_mut())?;
+            let d = v.downcast::<objc2_core_foundation::CFData>().ok()?;
+            Some(d.to_vec())
+        };
+        let be16 = |b: &[u8], i: usize| u16::from_be_bytes([b[i], b[i + 1]]);
+        let be32 = |b: &[u8], i: usize| u32::from_be_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+        let mastering = data(kCVImageBufferMasteringDisplayColorVolumeKey).filter(|d| d.len() >= 24);
+        let light = data(kCVImageBufferContentLightLevelInfoKey).filter(|d| d.len() >= 4);
+        if mastering.is_some() || light.is_some() {
+            let mut hdr = HdrMetadata::default();
+            if let Some(m) = &mastering {
+                // (SEI's order: green, blue, red, then the white point, in 0.00002 steps; luminances in 0.0001.)
+                let xy = |i: usize| (be16(m, i) as f32 * 0.00002, be16(m, i + 2) as f32 * 0.00002);
+                hdr.green = xy(0);
+                hdr.blue = xy(4);
+                hdr.red = xy(8);
+                hdr.white = xy(12);
+                hdr.max_mastering_luminance = be32(m, 16) as f32 * 0.0001;
+                hdr.min_mastering_luminance = be32(m, 20) as f32 * 0.0001;
+            }
+            if let Some(l) = &light {
+                hdr.max_content_light_level = be16(l, 0) as f32;
+                hdr.max_frame_average_light_level = be16(l, 2) as f32;
+            }
+            color.hdr = Some(hdr);
+        }
+        color
+    }
+}
+
+/// A pixel buffer as a frame for the GPU: its IOSurface in its own format, its colors, turned as `m` says; none for a
+/// format the renderer doesn't sample or a buffer without an IOSurface.
+fn gpu_frame(buffer: CFRetained<CVPixelBuffer>, m: [i32; 4]) -> Option<GpuVideoFrame> {
+    // ('x420', 'xf20': 10 bits in two planes, video and full range; '420v', '420f': 8 bits; 'BGRA'.)
+    let (format, full) = match CVPixelBufferGetPixelFormatType(&buffer) {
+        0x7834_3230 => (VideoPixelFormat::P010, false),
+        0x7866_3230 => (VideoPixelFormat::P010, true),
+        0x3432_3076 => (VideoPixelFormat::Nv12, false),
+        0x3432_3066 => (VideoPixelFormat::Nv12, true),
+        0x4247_5241 => (VideoPixelFormat::Bgra8, true),
+        _ => return None,
+    };
+    let (w, h) = (CVPixelBufferGetWidth(&buffer) as i32, CVPixelBufferGetHeight(&buffer) as i32);
+    // SAFETY: the buffer is alive (held below with the frame); its surface is its own, valid while it is.
+    let surface = unsafe { CVPixelBufferGetIOSurface(&*buffer) };
+    if surface.is_null() || w <= 0 || h <= 0 {
+        return None;
+    }
+    // SAFETY: as above.
+    let mut color = unsafe { buffer_color(&buffer, full, h) };
+    if format == VideoPixelFormat::Bgra8 {
+        color = VideoColor { range: ColorRange::Full, transfer: ColorTransfer::Sdr, ..color };
+    }
+    let held = HeldPixelBuffer(buffer);
+    let par = pixel_aspect_ratio(&held.0);
+    let mut frame = GpuVideoFrame::new(
+        w,
+        h,
+        format,
+        color,
+        VideoBuffer::IoSurface { surface: kompoz_media_engine::NativeHandle(surface as usize) },
+        Some(Box::new(move || drop(held))),
+    );
+    let (turns, mirrored) = orientation(m);
+    frame.quarter_turns = turns;
+    frame.mirrored = mirrored;
+    // (its pixels' shape — an anamorphic picture's are wider than high: AVFoundation hands it as stored — then turned)
+    frame.display_size = turned_size(display_width(w, par), h, m);
+    Some(frame)
 }
 
 // ---- The observer ----------------------------------------------------------------------------------------------
@@ -958,9 +1064,24 @@ impl Shared {
                 None
             } else {
                 // SAFETY (bridging): CFString is toll-free bridged to NSString.
-                let key = &*(kCVPixelBufferPixelFormatTypeKey as *const CFString as *const NSString);
-                let format = NSNumber::new_u32(kCVPixelFormatType_32BGRA);
-                let attributes = NSDictionary::<NSString, NSNumber>::from_slices(&[key], &[&*format]);
+                // The decoder's own formats (10 and 8-bit 4:2:0, then BGRA), in IOSurfaces Metal samples where they
+                // are (stage 17 V7).
+                let key = |k: &CFString| &*(k as *const CFString as *const NSString);
+                let formats: Vec<Retained<NSNumber>> = [0x7834_3230u32, 0x7866_3230, 0x3432_3076, 0x3432_3066, 0x4247_5241]
+                    .iter()
+                    .map(|&f| NSNumber::new_u32(f))
+                    .collect();
+                let formats = objc2_foundation::NSArray::from_retained_slice(&formats);
+                let yes = NSNumber::new_bool(true);
+                let surface_properties = NSDictionary::<NSString, AnyObject>::new();
+                let attributes = NSDictionary::<NSString, AnyObject>::from_slices(
+                    &[
+                        key(kCVPixelBufferPixelFormatTypeKey),
+                        key(kCVPixelBufferMetalCompatibilityKey),
+                        key(kCVPixelBufferIOSurfacePropertiesKey),
+                    ],
+                    &[&**formats, &**yes, &**surface_properties],
+                );
                 let allocated: Allocated<AnyObject> = msg_send![class!(AVPlayerItemVideoOutput), alloc];
                 let output: Retained<AnyObject> = msg_send![allocated, initWithPixelBufferAttributes: &*attributes];
                 let _: () = msg_send![&*item, addOutput: &*output];
@@ -2081,31 +2202,11 @@ impl Shared {
                 msg_send![&*output, copyPixelBufferForItemTime: at, itemTimeForDisplay: &mut at_display];
             let Some(buffer) = NonNull::new(buffer) else { return };
             let buffer = CFRetained::from_raw(buffer);
-            let (bw, bh) = (CVPixelBufferGetWidth(&buffer), CVPixelBufferGetHeight(&buffer));
-            if CVPixelBufferLockBaseAddress(&buffer, CVPixelBufferLockFlags::ReadOnly) != 0 {
-                return;
-            }
-            let base = CVPixelBufferGetBaseAddress(&buffer) as *const u8;
-            let stride = CVPixelBufferGetBytesPerRow(&buffer);
-            let frame = if base.is_null() || bw == 0 || bh == 0 || stride < bw * 4 {
-                None
-            } else {
-                let bytes = std::slice::from_raw_parts(base, stride * (bh - 1) + bw * 4);
-                Some(turned_rgba(bytes, stride, bw, bh, item.matrix))
-            };
-            CVPixelBufferUnlockBaseAddress(&buffer, CVPixelBufferLockFlags::ReadOnly);
-            let Some((w, h, rgba)) = frame else { return };
-            let (w, h) = (w as i32, h as i32);
-            // The pixels' shape (an anamorphic picture's are wider than high: AVFoundation hands it as stored), turned
-            // with the picture.
-            let par = pixel_aspect_ratio(&buffer);
-            let par = if item.matrix[0] == 0 { 1.0 / par } else { par };
-            let shown = (display_width(w, par), h);
+            let Some(frame) = gpu_frame(buffer, item.matrix) else { return };
+            let shown = frame.display_size;
             if shown != item.display {
                 // An adaptive stream switched to a variant of another size or shape.
-                media_log(|| {
-                    format!("frames of {w}x{h}, pixels {par}:1: shown {}x{} (was {:?})", shown.0, shown.1, item.display)
-                });
+                media_log(|| format!("frames shown {}x{} (was {:?})", shown.0, shown.1, item.display));
                 item.display = shown;
                 self.listener.on_video_size(shown.0, shown.1);
             }
@@ -2113,7 +2214,7 @@ impl Shared {
                 self.presented_ms.store(at_display.ms_up().max(0), Ordering::Release);
             }
             self.rendered.fetch_add(1, Ordering::Relaxed);
-            sink.publish(VideoFrame { width: w, height: h, rgba, pixel_aspect_ratio: par });
+            sink.publish_video(Arc::new(frame));
         }
     }
 
@@ -2595,20 +2696,13 @@ mod tests {
 
     #[test]
     fn quarter_turns_turn_the_picture() {
-        // A 2 × 1 picture (blue, then red as BGRA) turned a quarter clockwise: 1 × 2, blue on top.
-        let bgra = [255, 0, 0, 255, 0, 0, 255, 255];
+        // A 2 × 1 picture turned a quarter clockwise: 1 × 2, its left end on top (a frame's one quarter turn).
         let quarter = quarter_turns(&CGAffineTransform { a: 0.0, b: 1.0, c: -1.0, d: 0.0, tx: 1.0, ty: 0.0 });
         assert_eq!(turned_size(2, 1, quarter), (1, 2));
-        let (w, h, rgba) = turned_rgba(&bgra, 8, 2, 1, quarter);
-        assert_eq!((w, h), (1, 2));
-        assert_eq!(rgba, [0, 0, 255, 255, 255, 0, 0, 255]);
-        // The identity swaps the channels only.
-        let (w, h, rgba) = turned_rgba(&bgra, 8, 2, 1, [1, 0, 0, 1]);
-        assert_eq!((w, h), (2, 1));
-        assert_eq!(rgba, [0, 0, 255, 255, 255, 0, 0, 255]);
-        // A half turn: red first.
-        let (_, _, rgba) = turned_rgba(&bgra, 8, 2, 1, [-1, 0, 0, -1]);
-        assert_eq!(rgba, [255, 0, 0, 255, 0, 0, 255, 255]);
+        assert_eq!(orientation(quarter), (1, false));
+        assert_eq!(orientation([1, 0, 0, 1]), (0, false));
+        assert_eq!(orientation([-1, 0, 0, -1]), (2, false));
+        assert_eq!(orientation([-1, 0, 0, 1]), (0, true));
         // Not a quarter turn: the identity.
         assert_eq!(
             quarter_turns(&CGAffineTransform { a: 0.7, b: 0.7, c: -0.7, d: 0.7, tx: 0.0, ty: 0.0 }),

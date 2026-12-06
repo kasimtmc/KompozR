@@ -47,8 +47,8 @@ pub use engine::{
     set_playback_engine_factory,
 };
 pub use kompoz_graphics::video::{
-    ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, VideoBuffer, VideoColor,
-    VideoPixelFormat, YCbCrMatrix,
+    ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, DmaBufPlane, GpuVideoFrame, HdrMetadata, NativeHandle,
+    PlaneLayout, VideoBuffer, VideoColor, VideoPixelFormat, YCbCrMatrix,
 };
 pub use metadata::VideoMetadata;
 pub use state::{

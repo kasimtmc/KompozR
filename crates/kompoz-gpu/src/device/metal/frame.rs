@@ -228,6 +228,12 @@ impl MetalDevice {
         if let Some(window) = self.window.take() {
             self.textures.remove(window);
         }
+        // (Textures over decoders' IOSurfaces: kept with the frame until the GPU is done with it.)
+        for id in std::mem::take(&mut self.video_textures) {
+            if let Some(t) = self.textures.remove(id) {
+                self.frames[self.frame_index].textures.push(t.texture);
+            }
+        }
         let drawable = self.drawable.take();
         let commands = self.commands.take().expect("a frame begun");
         if present && let Some(drawable) = &drawable {

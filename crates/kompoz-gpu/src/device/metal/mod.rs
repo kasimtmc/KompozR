@@ -62,6 +62,8 @@ pub struct MetalDevice {
     /// The layer presented to (none: drawing only into textures), and the drawable's size it was last given.
     layer: Option<Retained<CAMetalLayer>>,
     layer_size: (i32, i32),
+    /// (stage 17 V7) Textures over decoders' IOSurfaces made this frame (let go of at its end).
+    video_textures: Vec<TextureId>,
     /// (stage 17 V7) The layer is in EDR (extended linear sRGB, half floats): HDR content shown past SDR white.
     hdr: Option<crate::device::HdrEncoding>,
     drawable_size: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
@@ -159,6 +161,7 @@ impl MetalDevice {
                 layer,
                 layer_size: (0, 0),
                 hdr: None,
+                video_textures: Vec::new(),
                 drawable_size,
                 drawable: None,
                 window: None,
@@ -363,6 +366,52 @@ impl Device for MetalDevice {
         if let Some(t) = self.textures.get_mut(texture) {
             t.discarded = true;
         }
+    }
+
+    fn import_video_frame(&mut self, frame: &kompoz_graphics::video::GpuVideoFrame) -> Option<Vec<TextureId>> {
+        use kompoz_graphics::video::{VideoBuffer, VideoPixelFormat as P};
+        let VideoBuffer::IoSurface { surface } = frame.buffer else { return None };
+        // SAFETY: the frame holds the IOSurface (its CVPixelBuffer retained) for as long as it lives, and the
+        // renderer keeps the frame until the GPU is done with what it sampled.
+        let surface: &objc2_io_surface::IOSurfaceRef =
+            unsafe { &*(surface.0 as *const objc2_io_surface::IOSurfaceRef) };
+        // (Each plane a texture over the surface's own memory: R8 / RG8 luma and chroma, 16 bits for 10-bit
+        // ones — x420's values in their high bits —, RGB as it is.)
+        let planes: &[(MTLPixelFormat, Format)] = match frame.format {
+            P::Nv12 => &[(MTLPixelFormat::R8Unorm, Format::R8), (MTLPixelFormat::RG8Unorm, Format::Rg8)],
+            P::P010 | P::P012 | P::P016 => {
+                &[(MTLPixelFormat::R16Unorm, Format::R16), (MTLPixelFormat::RG16Unorm, Format::Rg16)]
+            }
+            P::I420 => &[(MTLPixelFormat::R8Unorm, Format::R8); 3],
+            P::I010 => &[(MTLPixelFormat::R16Unorm, Format::R16); 3],
+            P::Bgra8 => &[(MTLPixelFormat::BGRA8Unorm, Format::Bgra8)],
+            P::Rgba8 => &[(MTLPixelFormat::RGBA8Unorm, Format::Rgba8)],
+            P::Rgb10a2 => &[(MTLPixelFormat::RGB10A2Unorm, Format::Rgb10a2)],
+            P::Rgba16f => &[(MTLPixelFormat::RGBA16Float, Format::Rgba16f)],
+        };
+        let mut ids = Vec::new();
+        for (i, &(pixel_format, format)) in planes.iter().enumerate() {
+            let (w, h) = frame.format.plane_size(i, frame.width, frame.height);
+            // SAFETY: a plain descriptor; the texture made over plane `i` of the surface, at the plane's size.
+            let texture = unsafe {
+                let desc = objc2_metal::MTLTextureDescriptor::texture2DDescriptorWithPixelFormat_width_height_mipmapped(
+                    pixel_format,
+                    w as usize,
+                    h as usize,
+                    false,
+                );
+                desc.setUsage(objc2_metal::MTLTextureUsage::ShaderRead);
+                self.device.newTextureWithDescriptor_iosurface_plane(&desc, surface, i)
+            };
+            let Some(texture) = texture else {
+                log(&format!("kompoz: video: an IOSurface {:?} plane {i} can't be a texture", frame.format));
+                return None;
+            };
+            let id = self.textures.insert(texture, format);
+            self.video_textures.push(id);
+            ids.push(id);
+        }
+        Some(ids)
     }
 
     fn keep_until_done(&mut self, object: Box<dyn std::any::Any>) {

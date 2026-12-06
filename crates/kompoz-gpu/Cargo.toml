@@ -35,7 +35,9 @@ block2 = "0.6.2"
 objc2 = "0.6.5"
 objc2-core-foundation = "0.3.2"
 objc2-foundation = "0.3.2"
-objc2-metal = "0.3.2"
+objc2-metal = { version = "0.3.2", features = ["objc2-io-surface"] }
+# (stage 17 V7) Decoders' frames sampled where they are: textures over a CVPixelBuffer's IOSurface.
+objc2-io-surface = { version = "0.3.2", default-features = false, features = ["std", "IOSurfaceRef", "IOSurfaceTypes", "objc2"] }
 objc2-quartz-core = "0.3.2"
 # (stage 17 V7) An EDR layer's extended linear sRGB color space.
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CGColorSpace"] }

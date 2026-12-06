@@ -94,6 +94,21 @@ fn main() {
                 Box::new(move || closest_sync_seeks_land_on_key_frames(e(), &x())),
             ),
             ("a_turned_picture_shows_upright", Box::new(move || a_turned_picture_shows_upright(e()))),
+            // (stage 17 V7) HDR media to the GPU as IOSurfaces (HEVC Main 10 through VideoToolbox; VP9 and AV1
+            // where the system decodes them), never RGBA in memory.
+            (
+                "hdr_media_comes_to_the_gpu_as_decoded",
+                Box::new(move || {
+                    hdr_media_comes_to_the_gpu_as_decoded(
+                        e(),
+                        &HdrExpect {
+                            clips: vec!["hdr10.mp4", "hlg.mp4"],
+                            buffer: |f| matches!(f.buffer, kompoz_media_engine::VideoBuffer::IoSurface { .. }),
+                            engine: "AVFoundation",
+                        },
+                    )
+                }),
+            ),
             ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
             ("a_playlist_goes_on_gaplessly", Box::new(macos::a_playlist_goes_on_gaplessly)),
             (
