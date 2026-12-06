@@ -179,7 +179,7 @@ fn pinned_bounds(text: &str) -> Option<[i32; 4]> {
 fn density(o: &Options) -> f32 {
     let text = shell(o, "wm density").unwrap_or_default();
     // ("Physical density: 440", maybe an "Override density" after it: the last one is in effect)
-    let dpi = text.lines().filter_map(|l| l.rsplit(':').next()?.trim().parse::<f32>().ok()).last();
+    let dpi = text.lines().filter_map(|l| l.rsplit(':').next()?.trim().parse::<f32>().ok()).next_back();
     dpi.map_or(2.75, |d| d / 160.0)
 }
 
