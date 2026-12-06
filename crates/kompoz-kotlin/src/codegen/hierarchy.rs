@@ -201,6 +201,30 @@ pub(crate) fn overrides(members: &[Member], ctor: &[ConstructorParam], sig: &Sig
 }
 
 impl Gen<'_, '_> {
+    /// (stage 17 K11) The Rust name a class (of Rust name `owner`, members `members`) gives its override of a trait's
+    /// method `s`: a function's own (`title_0` where the class has a property `title` too, the trait's `title`), else
+    /// the trait's.
+    pub(crate) fn overrider_rust(&self, owner: &str, members: &[Member], s: &Sig) -> String {
+        if s.role != Role::Function {
+            return s.rust.clone();
+        }
+        let f = members.iter().find_map(|m| match m {
+            Member::Decl(Decl::Function(f))
+                if is_override(&f.modifiers)
+                    && f.name.name == s.kotlin
+                    && f.params.len() == s.arity
+                    && f.receiver.is_some() == s.params.first().is_some_and(|(n, _)| n == "__kz_ext") =>
+            {
+                Some(f)
+            }
+            _ => None,
+        });
+        match f {
+            Some(f) => self.member_fn_rust(owner, f),
+            None => s.rust.clone(),
+        }
+    }
+
     // ---- What a class derives from ---------------------------------------------------------------------------------
 
     /// The declaration of a user's type, by its Rust name.
@@ -828,6 +852,7 @@ impl Gen<'_, '_> {
             return self.composable_virtual(f, cx, owner);
         }
         let rust = self.member_fn_rust(&cx.owner, f);
+        self.record_rust_name(f.name.loc, &rust);
         let Some(body) = &f.body else {
             return vec![self.trait_fn(f, cx, &rust, false)];
         };
@@ -1507,7 +1532,7 @@ impl Gen<'_, '_> {
                         // (who overrides it: the class itself, else a class between, by its hidden body)
                         let mut by: Option<TokenStream> = None;
                         if overrides(&own_members, &own_ctor, s) {
-                            let m = ident(&s.rust, span);
+                            let m = ident(&self.overrider_rust(&d.info.rust, &own_members, s), span);
                             // ((stage 16 K4) a function's value: the trait's method has the shared closure, the
                             // class's method takes a closure — one calling it)
                             let kotlin = super::variance::kotlin_types_of(&ad, s).map(|(ps, _)| ps).unwrap_or_default();
@@ -1547,7 +1572,10 @@ impl Gen<'_, '_> {
                                 );
                                 if overrides(&bm, &bc, s) {
                                     let bt = b.info.members_trait().unwrap_or_default();
-                                    let h = ident(&Self::hidden_name(&bt, &s.rust), span);
+                                    let h = ident(
+                                        &Self::hidden_name(&bt, &self.overrider_rust(&b.info.rust, &bm, s)),
+                                        span,
+                                    );
                                     let names: Vec<&proc_macro2::Ident> = s.params.iter().map(|(n, _)| n).collect();
                                     let anc = self
                                         .ancestors(d)
@@ -1861,13 +1889,13 @@ impl Gen<'_, '_> {
                 done.push(f.name.name.clone());
                 let body = if *own_class {
                     let n = ident(&d.info.rust, span);
-                    let m = ident(&snake(&f.name.name), span);
+                    let m = ident(&self.member_fn_rust(&d.info.rust, f), span);
                     let names: Vec<proc_macro2::Ident> =
                         f.params.iter().map(|p| ident(&snake(&p.name.name), span)).collect();
                     quote_spanned!(span=> #n::#m(self, #(#names),*))
                 } else {
                     let bt = c.info.members_trait().unwrap_or_default();
-                    let h = ident(&Self::hidden_name(&bt, &snake(&f.name.name)), span);
+                    let h = ident(&Self::hidden_name(&bt, &self.member_fn_rust(&c.info.rust, f)), span);
                     let t = ident(&bt, span);
                     let names: Vec<proc_macro2::Ident> =
                         f.params.iter().map(|p| ident(&snake(&p.name.name), span)).collect();
@@ -3870,13 +3898,15 @@ impl Gen<'_, '_> {
     }
 
     /// `super.f(…)` in a class's member: the nearest base class's body of `f` (its hidden method), or an
-    /// interface's default (`super<I>.f()` naming it).
+    /// interface's default (`super<I>.f()` naming it). (`call`: a function called, `super.f()`, not a property read,
+    /// `super.f` — (stage 17 K11) a function beside a property of its name is named as an overload is.)
     pub(crate) fn super_call(
         &mut self,
         ty: Option<&Type>,
         label: Option<&Ident>,
         name: &Ident,
         args: &[Arg],
+        call: bool,
         loc: Loc,
     ) -> super::expr::Out {
         let span = self.span(loc);
@@ -3928,6 +3958,28 @@ impl Gen<'_, '_> {
             let Some(ad) = self.ancestor_decl(&a) else { continue };
             let sigs = self.trait_sigs(&ad, &a.args);
             let tname = ad.info.members_trait().unwrap_or_default();
+            // (a function's own Rust name in that class: an overload's, or one beside a property of its name)
+            let rust = match (call, &ad.ast) {
+                (true, ClassAst::Class(k)) if rust == snake(&name.name) => {
+                    let fs: Vec<&Function> = k
+                        .body
+                        .members
+                        .iter()
+                        .filter_map(|m| match m {
+                            Member::Decl(Decl::Function(g)) if g.name.name == name.name && g.receiver.is_none() => {
+                                Some(&**g)
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    let f = fs.iter().find(|g| g.params.len() == args.len()).or(fs.first());
+                    match f {
+                        Some(f) => self.member_fn_rust(&ad.info.rust, f),
+                        None => rust.clone(),
+                    }
+                }
+                _ => rust.clone(),
+            };
             let hidden = Self::hidden_name(&tname, &rust);
             let Some(s) = sigs.iter().find(|s| s.rust == hidden).cloned() else { continue };
             let path = self.ancestor_trait(&a, true, span);
@@ -4540,7 +4592,8 @@ impl Gen<'_, '_> {
         let recv_trait = main.clone();
         let main_path = self.ancestor_trait_named(&main, &main_args, span);
         // (each own member: the closure or value it is, by Kotlin's name)
-        let mut overrides: Vec<(String, usize, TokenStream)> = Vec::new();
+        // ((stage 17 K11) a property's getter told from a function of its name: `true`)
+        let mut overrides: Vec<(String, usize, TokenStream, bool)> = Vec::new();
         // (an `override var`'s setter's body, by Kotlin's name; the higher-ranked closures' functions)
         let mut setters: Vec<(String, TokenStream)> = Vec::new();
         let mut helpers: Vec<TokenStream> = Vec::new();
@@ -4600,6 +4653,7 @@ impl Gen<'_, '_> {
                         f.name.name.clone(),
                         f.params.len(),
                         quote_spanned!(fspan=> (self.#field)(self, #(#names),*)),
+                        false,
                     ));
                 }
                 // ((WPA-rest) an `override var`: a cell of the object's, its setter's too)
@@ -4624,6 +4678,7 @@ impl Gen<'_, '_> {
                         n.name.clone(),
                         0,
                         quote_spanned!(pspan=> ::core::clone::Clone::clone(&*self.#field.borrow())),
+                        true,
                     ));
                     setters.push((n.name.clone(), quote_spanned!(pspan=> *self.#field.borrow_mut() = value)));
                 }
@@ -4643,6 +4698,7 @@ impl Gen<'_, '_> {
                         n.name.clone(),
                         0,
                         quote_spanned!(pspan=> ::core::clone::Clone::clone(&self.#field)),
+                        true,
                     ));
                 }
                 // ((stage 16) an override computed by its accessors (a stored one the object's state made a local
@@ -4690,7 +4746,9 @@ impl Gen<'_, '_> {
                         );
                         values.push(quote_spanned!(fspan=> #field: ::std::rc::Rc::new(#closure)));
                         match &param {
-                            None => overrides.push((n.name.clone(), 0, quote_spanned!(fspan=> (self.#field)(self)))),
+                            None => {
+                                overrides.push((n.name.clone(), 0, quote_spanned!(fspan=> (self.#field)(self)), true))
+                            }
                             Some(_) => {
                                 setters.push((n.name.clone(), quote_spanned!(fspan=> (self.#field)(self, value))))
                             }
@@ -4754,8 +4812,13 @@ impl Gen<'_, '_> {
                         if s.role == Role::Hidden {
                             continue;
                         }
-                        let own = overrides.iter().find(|(n, ar, _)| {
-                            *n == s.kotlin && (s.role != Role::Function || *ar == s.arity) && s.role != Role::Setter
+                        let own = overrides.iter().find(|(n, ar, _, property)| {
+                            *n == s.kotlin
+                                && match s.role {
+                                    Role::Function => *ar == s.arity && !*property,
+                                    Role::Getter => *property,
+                                    _ => false,
+                                }
                         });
                         let setter = setters.iter().find(|(n, _)| *n == s.kotlin && s.role == Role::Setter);
                         let body = match (own, setter) {
@@ -4766,8 +4829,8 @@ impl Gen<'_, '_> {
                                     _ => quote_spanned!(span=> #b;),
                                 })
                             }
-                            (Some((_, _, b)), _) if s.suspend => Some(b.clone()),
-                            (Some((_, _, b)), _) => Some(b.clone()),
+                            (Some((_, _, b, _)), _) if s.suspend => Some(b.clone()),
+                            (Some((_, _, b, _)), _) => Some(b.clone()),
                             (None, None) => None,
                         };
                         let body = match body {
@@ -4779,9 +4842,13 @@ impl Gen<'_, '_> {
                                     }
                                     ClassAst::Object(_) => Vec::new(),
                                 };
-                                crate::codegen::hierarchy::overrides(members_of_ast(&b.ast), &bc, &s).then(|| {
+                                let bm = members_of_ast(&b.ast);
+                                crate::codegen::hierarchy::overrides(bm, &bc, &s).then(|| {
                                     let bt = b.info.members_trait().unwrap_or_default();
-                                    let h = ident(&Self::hidden_name(&bt, &s.rust), span);
+                                    let h = ident(
+                                        &Self::hidden_name(&bt, &self.overrider_rust(&b.info.rust, bm, &s)),
+                                        span,
+                                    );
                                     let t = ident(&bt, span);
                                     let names: Vec<&proc_macro2::Ident> = s.params.iter().map(|(n, _)| n).collect();
                                     quote_spanned!(span=> #t::#h(self, #(#names),*))
@@ -4896,11 +4963,11 @@ impl Gen<'_, '_> {
     fn object_api_overrides(
         &mut self,
         t: &str,
-        overrides: &[(String, usize, TokenStream)],
+        overrides: &[(String, usize, TokenStream, bool)],
         span: Span,
     ) -> Vec<TokenStream> {
         let mut out = Vec::new();
-        for (name, arity, body) in overrides {
+        for (name, arity, body, _) in overrides {
             let Some(item) = index::lookup(name)
                 .iter()
                 .find(|i| i.via == t && i.kind == index::Kind::Method && i.params.len() == *arity)

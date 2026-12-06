@@ -63,6 +63,13 @@ impl Gen<'_, '_> {
         }
     }
 
+    /// (stage 17 K11) The function whose name is at `loc` is Rust's `rust`.
+    pub(crate) fn record_rust_name(&mut self, loc: Loc, rust: &str) {
+        if let Some(a) = self.analysis_mut() {
+            a.rust_names.push((loc, rust.to_string()));
+        }
+    }
+
     /// The name at `loc` refers to `target`.
     pub(crate) fn record_ref(&mut self, loc: Loc, target: Target) {
         if let Some(a) = self.analysis_mut() {

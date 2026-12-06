@@ -11,6 +11,14 @@
 //! `describe(d: Double)`), then the one needing no default (`put("b")` is `put(x: String)`, not `put(x: String,
 //! times: Int = 2)`), then the first declared. Rust code calls them by their own names (each `Kotlin:` named in the
 //! translation's doc).
+//!
+//! (stage 17 K11) A property beside a function of its name — `val label` and `fun label()` in a class, its supertypes,
+//! an object or a companion, at the top level, `val String.initial` beside `fun String.initial()` — makes the function
+//! one of several too (`label_0`, the extension's trait `StringInitial0Ext`); the property keeps its name (`label()`,
+//! `set_label(v)`). A read (`x.label`) takes the property, a call (`x.label()`) the function; an override keeps what it
+//! overrides answering under the trait's name (`impl Titled for Book { fn title(&self) { Book::title_0(self) } }`),
+//! and where two traits of a value have methods of one Rust name (an open class's property `tag`, its base's function
+//! `tag()`) each is called through its trait (`MidOpen::tag(&*m)`, `RootOpen::tag(&*m)`).
 
 use super::Gen;
 use super::names::{is_pascal, snake};
@@ -86,6 +94,15 @@ impl Gen<'_, '_> {
                     self.control.fn_params.entry(f.name.name.clone()).or_default().push(f.params.clone());
                 }
             }
+            // ((stage 17 K11) a property beside a function of its name — `val label` and `fun label()`, `val
+            // String.initial` and `fun String.initial()` —, which Kotlin keeps apart: the property keeps its name, the
+            // function is mangled as an overload is)
+            if let Decl::Property(p) = d
+                && let Binding::Name(n) = &p.binding
+            {
+                let receiver = p.receiver.as_ref().map(|r| r.simple_name().unwrap_or_default());
+                *seen.entry((n.name.clone(), receiver)).or_default() += 1;
+            }
             // ((stage 14 WPD) a class's constructor beside a function of its name — NavigationSamples' `data class
             // Dashboard` and `@Composable fun Dashboard(navController, title)`, which Kotlin keeps apart: the class's
             // `Dashboard(…)` keeps its name, the function's is mangled)
@@ -114,7 +131,13 @@ impl Gen<'_, '_> {
 
     /// A member function's Rust name in a class (or interface, object) whose members are `members`: one of several
     /// of its name mangled, as is an override of an interface's overloaded function (the interface's name for it).
-    pub(crate) fn member_rust_name(&self, members: &[Member], f: &Function, supers: &[String]) -> String {
+    pub(crate) fn member_rust_name(
+        &self,
+        members: &[Member],
+        f: &Function,
+        supers: &[String],
+        ctor_props: &[&str],
+    ) -> String {
         // (Any's members overridden: beside Rust's own, which they make — `Display`, `PartialEq`, `Hash`)
         match (f.name.name.as_str(), f.params.len()) {
             ("toString", 0) => return "to_string_kt".to_string(),
@@ -129,12 +152,77 @@ impl Gen<'_, '_> {
                 |m| matches!(m, Member::Decl(Decl::Function(g)) if g.name.name == f.name.name && g.receiver.is_none()),
             )
             .count();
-        let inherited = supers.iter().any(|s| {
-            crate::index::overlay::current().is_some_and(|o| {
-                o.items.iter().filter(|i| i.owner == s.as_str() && i.kotlin == f.name.name.as_str()).count() > 1
+        // ((stage 17 K11) a property of the name beside it — the class's own, its constructor's, a supertype's:
+        // Kotlin keeps `x.label` and `x.label()` apart, Rust's one method name can't, so the function is named as
+        // an overload is, `label_0`, and the property keeps `label()`/`set_label(v)`)
+        // (a member extension, `fun Point.label()`, is a method of the class too: the same)
+        let own_property = ctor_props.contains(&f.name.name.as_str())
+            || members.iter().any(|m| {
+                matches!(m, Member::Decl(Decl::Property(p))
+                    if p.receiver.is_none() && matches!(&p.binding, Binding::Name(n) if n.name == f.name.name))
+            });
+        let (inherited, inherited_property) = self.inherited_members(supers, &f.name.name);
+        // (a property's accessor made a function, `val size get() = …` → `fun size()`: the property's own name — it is
+        // none of the class's written functions)
+        let written = members.iter().any(|m| matches!(m, Member::Decl(Decl::Function(g)) if g.loc == f.loc));
+        if !written && f.params.is_empty() && (own_property || inherited_property) {
+            return plain;
+        }
+        if own > 1 || inherited || own_property || inherited_property { mangled(&plain, &f.params) } else { plain }
+    }
+
+    /// What the supertypes `supers` (Rust names; theirs too, all the way up) have of a Kotlin member name: several
+    /// items of it (an overload or a function beside a property: its functions mangled), a property of it.
+    pub(crate) fn inherited_members(&self, supers: &[String], kotlin: &str) -> (bool, bool) {
+        let Some(o) = crate::index::overlay::current() else { return (false, false) };
+        let chain = self.supers_chain(supers);
+        let (mut several, mut property) = (false, false);
+        for t in &chain {
+            let of: Vec<_> = o.items.iter().filter(|i| i.owner == t.as_str() && i.kotlin == kotlin).collect();
+            several |= of.len() > 1;
+            property |= of.iter().any(|i| i.kind == crate::index::Kind::Property);
+        }
+        (several, property)
+    }
+
+    /// (stage 17 K11) Whether a member function of Rust name `rust` overrides one of the supertypes' (of its name and
+    /// parameter count) that has another Rust name: none of theirs has `rust`.
+    pub(crate) fn overrides_renamed(&self, supers: &[String], f: &Function, rust: &str) -> bool {
+        let Some(o) = crate::index::overlay::current() else { return false };
+        let chain = self.supers_chain(supers);
+        let theirs: Vec<&str> = o
+            .items
+            .iter()
+            .filter(|i| {
+                chain.iter().any(|t| i.owner == t.as_str())
+                    && i.kotlin == f.name.name.as_str()
+                    && i.kind == crate::index::Kind::Method
+                    && i.params.len() == f.params.len()
             })
-        });
-        if own > 1 || inherited { mangled(&plain, &f.params) } else { plain }
+            .map(|i| i.rust)
+            .collect();
+        !theirs.is_empty() && !theirs.contains(&rust)
+    }
+
+    /// The supertypes `supers` (Rust names) and theirs, all the way up, nearest first: an open class's members trait
+    /// with it.
+    fn supers_chain(&self, supers: &[String]) -> Vec<String> {
+        let mut chain: Vec<String> = Vec::new();
+        for s in supers {
+            let mut start = vec![s.clone()];
+            // (an open class's members are its members trait's: `BaseOpen` of `Base`)
+            if let Some(t) = self.user_class_rust(s).and_then(|c| c.members_trait()) {
+                start.push(t);
+            }
+            for s in start {
+                for t in crate::index::deref_chain(&s) {
+                    if !chain.iter().any(|c| c == t) {
+                        chain.push(t.to_string());
+                    }
+                }
+            }
+        }
+        chain
     }
 
     /// The overload of the file's function `name` a call's arguments are for, as inference reads it (their number,
@@ -225,13 +313,37 @@ impl Gen<'_, '_> {
 
     /// A member function's Rust name in the user's type of Rust name `owner` ([`Gen::member_rust_name`]).
     pub(crate) fn member_fn_rust(&self, owner: &str, f: &Function) -> String {
-        let decl = self.classes.decls.iter().find(|d| d.info.rust == owner);
-        let (members, supers): (&[Member], Vec<String>) = match decl.map(|d| &d.ast) {
-            Some(super::class::ClassAst::Class(k)) => (&k.body.members, self.super_rust_names(&k.supers)),
-            Some(super::class::ClassAst::Object(o)) => (&o.body.members, self.super_rust_names(&o.supers)),
-            None => (&[], Vec::new()),
+        // (the owner a members trait names too: `BaseOpen` is `Base`'s)
+        let decl = self
+            .classes
+            .decls
+            .iter()
+            .find(|d| d.info.rust == owner)
+            .or_else(|| self.classes.decls.iter().find(|d| d.info.members_trait().is_some_and(|t| t == owner)));
+        let (members, supers, props): (&[Member], Vec<String>, Vec<&str>) = match decl.map(|d| &d.ast) {
+            Some(super::class::ClassAst::Class(k)) => (
+                &k.body.members,
+                self.super_rust_names(&k.supers),
+                k.primary_constructor
+                    .iter()
+                    .flat_map(|p| &p.params)
+                    .filter(|cp| cp.property.is_some())
+                    .map(|cp| cp.param.name.name.as_str())
+                    .collect(),
+            ),
+            Some(super::class::ClassAst::Object(o)) => (&o.body.members, self.super_rust_names(&o.supers), Vec::new()),
+            None => (&[], Vec::new(), Vec::new()),
         };
-        self.member_rust_name(members, f, &supers)
+        self.member_rust_name(members, f, &supers, &props)
+    }
+
+    /// (stage 17 K11) The Rust names of the supertypes the user's type of Rust name `owner` names.
+    pub(crate) fn class_supers(&self, owner: &str) -> Vec<String> {
+        match self.classes.decls.iter().find(|d| d.info.rust == owner).map(|d| &d.ast) {
+            Some(super::class::ClassAst::Class(k)) => self.super_rust_names(&k.supers),
+            Some(super::class::ClassAst::Object(o)) => self.super_rust_names(&o.supers),
+            None => Vec::new(),
+        }
     }
 
     /// Rust names of the supertypes a class or object expression names (for [`Gen::member_rust_name`]).

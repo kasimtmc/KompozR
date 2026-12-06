@@ -163,25 +163,59 @@ pub(crate) fn expr_mut(e: &mut Expr, f: &mut impl FnMut(&mut Expr)) {
     }
 }
 
+/// New names of a body's own members: its properties' (read), its functions' (called) — apart, as Kotlin keeps a
+/// property and a function of one name ((stage 17 K11) `hop` and `hop()`).
+#[derive(Default)]
+pub(crate) struct Renames {
+    pub(crate) properties: HashMap<String, String>,
+    pub(crate) functions: HashMap<String, String>,
+}
+
+impl Renames {
+    /// The new name of `name` read (a property's).
+    fn read(&self, name: &str) -> Option<&String> {
+        self.properties.get(name)
+    }
+
+    /// The new name of `name` called or referenced (a function's, else a property's: a function-typed one invoked).
+    fn called(&self, name: &str) -> Option<&String> {
+        self.functions.get(name).or_else(|| self.properties.get(name))
+    }
+}
+
 /// The names of `renames` written again where they mean the body's own member: alone (`count`, `count()`), on
-/// `this` (`this.count`) and as a reference (`::count`).
-pub(crate) fn rename_members(b: &mut ClassBody, renames: &HashMap<String, String>) {
-    if renames.is_empty() {
+/// `this` (`this.count`) and as a reference (`::count`). A call's callee is renamed as the call is met (a function's
+/// name), before the walk reaches it as a name (a property's).
+pub(crate) fn rename_members(b: &mut ClassBody, renames: &Renames) {
+    if renames.properties.is_empty() && renames.functions.is_empty() {
         return;
     }
     body_exprs_mut(b, &mut |e| match &mut e.kind {
+        ExprKind::Call { callee, .. } => match &mut callee.kind {
+            ExprKind::Name(n) => {
+                if let Some(r) = renames.called(&n.name) {
+                    n.name = r.clone();
+                }
+            }
+            ExprKind::Member { receiver, name, .. } if matches!(receiver.kind, ExprKind::This { label: None }) => {
+                if let Some(r) = renames.called(&name.name) {
+                    name.name = r.clone();
+                }
+            }
+            _ => {}
+        },
         ExprKind::Name(n) => {
-            if let Some(r) = renames.get(&n.name) {
+            if let Some(r) = renames.read(&n.name) {
                 n.name = r.clone();
             }
         }
         ExprKind::Member { receiver, name, .. } if matches!(receiver.kind, ExprKind::This { label: None }) => {
-            if let Some(r) = renames.get(&name.name) {
+            if let Some(r) = renames.read(&name.name) {
                 name.name = r.clone();
             }
         }
         ExprKind::CallableRef { receiver: None, name } => {
-            if let Some(r) = renames.get(&name.name) {
+            if let Some(r) = renames.called(&name.name) {
                 name.name = r.clone();
             }
         }

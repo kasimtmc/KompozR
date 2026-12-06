@@ -56,6 +56,16 @@ kompoz! {
             Text(StickerGreeting + helper(sticker.count))
         }
     }
+
+    class Badge(val label: String) {
+        fun label(): String = "fn " + label
+    }
+
+    fun badgeText(badge: Badge): String {
+        val read = badge.label
+        val called = badge.label()
+        return read + called
+    }
 }
 
 kompoz_file!("src/ui.kt");
@@ -369,6 +379,16 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         let ok = got.is_some_and(|(t, m)| t == kind && (!declaration || m.iter().any(|m| m == "declaration")));
         client.check(&format!("the Kotlin's {word} on line {line}: {kind} (got {got:?})"), ok);
     }
+    // ((stage 17 K11) a class's property and function of one name: each where it is read or called)
+    let read_line = rs.line_of("val read = badge.label") + 1;
+    let called_line = rs.line_of("val called = badge.label()") + 1;
+    for (line, kind) in [(read_line, "property"), (called_line, "function")] {
+        let got = seen.get(&(line, "label".to_string()));
+        client.check(
+            &format!("a class's `label` on line {line}: {kind} (got {got:?})"),
+            got.is_some_and(|(t, _)| t == kind),
+        );
+    }
     if with_analyzer {
         let helper_line = rs.line_of("pub fn helper") + 1;
         let got = seen.get(&(helper_line, "helper".to_string()));
@@ -396,6 +416,15 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
     client.check(
         &format!("hover on the .kt file's val: its header ({h:?})"),
         h.contains("val Shout") && h.contains("ui.kt"),
+    );
+    // ((stage 17 K11) a property and a function of one name: the one read, the one called — its Rust name)
+    let h = hover(client, &rs, "val read = badge.label", 18);
+    client
+        .check(&format!("hover on a property beside a function of its name ({h:?})"), h.contains("val label: String"));
+    let h = hover(client, &rs, "val called = badge.label()", 20);
+    client.check(
+        &format!("hover on the function beside a property of its name: it, Rust's `label_0` ({h:?})"),
+        h.contains("fun label(): String") && h.contains("`label_0`"),
     );
     let h = hover(client, &kt, "val shown", 5);
     client.check(&format!("hover in the .kt file: a local ({h:?})"), h.contains("val shown: String"));
@@ -426,6 +455,16 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         got.contains(&"label".to_string()) && got.contains(&"count".to_string()),
     );
     rs.replace(client, "${sticker.}", "${sticker.label}");
+    // ((stage 17 K11) a class's property and function of one name: both, each its kind)
+    rs.replace(client, "val read = badge.label", "val read = badge.lab");
+    let r = client.request("textDocument/completion", rs.params(rs.at("val read = badge.lab", 20)));
+    let kinds: Vec<i64> =
+        r["items"].array().iter().filter(|i| i["label"].str() == "label").map(|i| i["kind"].int()).collect();
+    client.check(
+        &format!("completion after `badge.`: its property `label` and its function `label()` ({kinds:?})"),
+        kinds.contains(&10) && kinds.contains(&2),
+    );
+    rs.replace(client, "val read = badge.lab", "val read = badge.label");
     rs.replace(client, "Text(StickerGreeting", "Text(Sti");
     let r = client.request("textDocument/completion", rs.params(rs.at("Text(Sti", 8)));
     let got = labels(&r);
@@ -530,6 +569,17 @@ fn kotlin_checks(client: &mut Client, f: &Fixture, legend: &Json, with_analyzer:
         d["uri"].str() == kt.uri
             && d["range"]["start"]["line"].int() == 2
             && d["range"]["start"]["character"].int() == 4,
+    );
+    // ((stage 17 K11) a property and a function of one name: each its own declaration)
+    let d = def(client, &rs, "val read = badge.label", 18);
+    client.check(
+        &format!("definition of a property beside a function of its name: the property ({})", d.dump()),
+        d["range"]["start"]["line"].int() as usize == rs.line_of("class Badge(val label"),
+    );
+    let d = def(client, &rs, "val called = badge.label()", 20);
+    client.check(
+        &format!("definition of the function beside a property of its name: the function ({})", d.dump()),
+        d["range"]["start"]["line"].int() as usize == rs.line_of("fun label(): String"),
     );
     if with_analyzer {
         let d = def(client, &rs, "helper(sticker.count)", 1);

@@ -521,3 +521,9 @@ harness = false
 [[test]]
 name = "kotlin_k10"
 harness = false
+
+# (stage 17 K11) A property and a function of one name — a class's, an interface's, an open, abstract or data class's,
+# extensions', an object's and a companion's, an enum class's and its entries' —: `x.label` the property, `x.label()` the function.
+[[test]]
+name = "kotlin_k11"
+harness = false

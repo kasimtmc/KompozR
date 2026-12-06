@@ -188,7 +188,7 @@ impl Gen<'_, '_> {
                         _ => None,
                     })
                 })?;
-            let rust = self.member_rust_name(&c.body.members, &m, &[]);
+            let rust = self.member_fn_rust(&decl.info.rust, &m);
             // (a generic interface's type parameters: the expression's arguments)
             let binds: std::collections::HashMap<String, Type> =
                 decl.info.type_params.iter().cloned().zip(self.classes.object_args.clone()).collect();
@@ -286,10 +286,31 @@ impl Gen<'_, '_> {
             .collect();
         // ((stage 16) its `init` blocks and its stored overrides that aren't a value it holds — a `var`, a delegated
         // or `lateinit` one —: the object's state, made in their order with its own properties)
+        // ((stage 17 K11) a value override its functions read, `override val name = "anon"` of `fun name() = "named "
+        // + name`: the object's state too, which their closures share — they can't read the object's field)
+        let mut read: Vec<String> = Vec::new();
+        for m in &body.members {
+            let mut see = |e: &Expr| {
+                if let ExprKind::Name(n) = &e.kind {
+                    read.push(n.name.clone());
+                }
+            };
+            match m {
+                Member::Decl(Decl::Function(f)) => super::generics::walk_body(f.body.as_ref(), &mut see),
+                Member::Decl(Decl::Property(p)) => {
+                    for a in p.getter.iter().chain(p.setter.iter()) {
+                        super::generics::walk_body(a.body.as_ref(), &mut see);
+                    }
+                }
+                _ => {}
+            }
+        }
         let stateful = |m: &Member| match m {
             Member::Init(_) => true,
             Member::Decl(Decl::Property(p)) => {
-                super::hierarchy::is_override(&p.modifiers) && stored_override(p) && !value_override(p)
+                super::hierarchy::is_override(&p.modifiers)
+                    && stored_override(p)
+                    && (!value_override(p) || matches!(&p.binding, Binding::Name(n) if read.contains(&n.name)))
             }
             _ => false,
         };

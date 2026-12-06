@@ -24,6 +24,10 @@ pub struct Analysis {
     /// The types of its names, member reads and calls, in the order written (none where the generator couldn't
     /// tell one).
     pub types: Vec<TypeAt>,
+    /// (stage 17 K11) The Rust names the generator gave functions, by their names' places: an overload's
+    /// (`describe_int`), a class's function beside a property of its name (`label_0`) — what
+    /// [`Declaration::rust`] says of them.
+    pub rust_names: Vec<(Loc, String)>,
 }
 
 /// A kind of declaration.
@@ -116,12 +120,28 @@ impl Analysis {
     /// What it has at `loc` (by its start): sorted, one of each, as [`crate::translate`] gives it.
     pub(crate) fn settle(&mut self) {
         let key = |l: &Loc| (l.start.offset, l.end.offset);
+        let mut declarations = std::mem::take(&mut self.declarations);
+        self.name_functions(&mut declarations);
+        self.declarations = declarations;
         self.locals.sort_by_key(|l| key(&l.loc));
         self.locals.dedup_by(|a, b| key(&a.loc) == key(&b.loc));
         self.references.sort_by_key(|r| key(&r.loc));
         self.references.dedup_by(|a, b| key(&a.loc) == key(&b.loc));
         self.types.sort_by_key(|t| key(&t.loc));
         self.types.dedup_by(|a, b| key(&a.loc) == key(&b.loc));
+    }
+
+    /// (stage 17 K11) The functions of `declarations` (the text's: [`declarations_of`]'s) given the Rust names the
+    /// generator gave them ([`Analysis::rust_names`]): an overload's, one beside a property of its name.
+    pub fn name_functions(&self, declarations: &mut [Declaration]) {
+        let key = |l: &Loc| (l.start.offset, l.end.offset);
+        for d in declarations {
+            if matches!(d.kind, DeclKind::Function | DeclKind::Composable)
+                && let Some((_, rust)) = self.rust_names.iter().find(|(l, _)| key(l) == key(&d.name))
+            {
+                d.rust = rust.clone();
+            }
+        }
     }
 
     /// The innermost type recorded at `offset` (a byte offset in the text).

@@ -41,19 +41,29 @@ pub(super) fn super_name(name: &str) -> String {
     format!("__kz_super_{}", snake(name))
 }
 
-/// An entry's own members (not overrides) by their hidden names.
-fn own_renames(e: &EnumEntry) -> HashMap<String, String> {
-    let mut out = HashMap::new();
-    for m in e.body.iter().flat_map(|b| &b.members) {
-        let name = match m {
-            Member::Decl(Decl::Function(f)) if !super::super::hierarchy::is_override(&f.modifiers) => &f.name.name,
+/// An entry's own members (not overrides) by their hidden names: its properties', its functions' — `_0` after a
+/// function's beside a property of its name (stage 17 K11: `val hop` is `__kz_jump_hop`, `fun hop()`
+/// `__kz_jump_hop_0`).
+fn own_renames(e: &EnumEntry) -> rewrite::Renames {
+    let members = || e.body.iter().flat_map(|b| &b.members);
+    let property_named = |name: &str| {
+        members().any(|m| matches!(m, Member::Decl(Decl::Property(p)) if matches!(&p.binding, Binding::Name(n) if n.name == name)))
+    };
+    let mut out = rewrite::Renames::default();
+    for m in members() {
+        match m {
+            Member::Decl(Decl::Function(f)) if !super::super::hierarchy::is_override(&f.modifiers) => {
+                let name = &f.name.name;
+                let hidden = entry_own_name(&e.name.name, name);
+                let hidden = if property_named(name) { format!("{hidden}_0") } else { hidden };
+                out.functions.insert(name.clone(), hidden);
+            }
             Member::Decl(Decl::Property(p)) if !super::super::hierarchy::is_override(&p.modifiers) => {
                 let Binding::Name(n) = &p.binding else { continue };
-                &n.name
+                out.properties.insert(n.name.clone(), entry_own_name(&e.name.name, &n.name));
             }
-            _ => continue,
-        };
-        out.insert(name.clone(), entry_own_name(&e.name.name, name));
+            _ => {}
+        }
     }
     out
 }
@@ -67,14 +77,14 @@ pub(super) fn renamed_entries(c: &Class) -> Class {
         rewrite::rename_members(b, &renames);
         for m in &mut b.members {
             match m {
-                Member::Decl(Decl::Function(f)) => {
-                    if let Some(r) = renames.get(&f.name.name) {
+                Member::Decl(Decl::Function(f)) if !super::super::hierarchy::is_override(&f.modifiers) => {
+                    if let Some(r) = renames.functions.get(&f.name.name) {
                         f.name.name = r.clone();
                     }
                 }
-                Member::Decl(Decl::Property(p)) => {
+                Member::Decl(Decl::Property(p)) if !super::super::hierarchy::is_override(&p.modifiers) => {
                     if let Binding::Name(n) = &mut p.binding
-                        && let Some(r) = renames.get(&n.name)
+                        && let Some(r) = renames.properties.get(&n.name)
                     {
                         n.name = r.clone();
                     }

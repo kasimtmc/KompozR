@@ -54,6 +54,8 @@ This is how the parts of a Kotlin program map to Rust:
 | `suspend fun`, `launch { }` | `async fn`, `scope.launch(async { … })` |
 | `throw`, `try`/`catch` | an unwinding panic caught where `catch` is (keep `panic = "unwind"`) |
 
+Rust code using the translated Kotlin calls it by these names: a property `label` is the method `label()` (and `set_label(v)` for a `var`), a function its name in snake_case. Kotlin lets one name have several functions (overloads), and a property beside a function (`val label` and `fun label()`, in a class, its supertypes, an object or at the top level, extensions too); Rust has one method per name, so those functions are named by their parameters' types: `describe(n: Int)` is `describe_int`, `label()` is `label_0`, while the property keeps `label()`. The Kotlin reaches each as Kotlin does (`x.label` reads the property, `x.label()` calls the function), and a name declared once keeps its plain name. Where an open class's property has the Rust name of a function of its base class, both are trait methods: Rust names the trait, `MidOpen::tag(&*m)` and `RootOpen::tag(&*m)`.
+
 The same small program in both, with a data class, a sealed interface and an extension function:
 
 <!-- example: kt/kotlin_syntax/tasks.kt -->

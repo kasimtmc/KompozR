@@ -127,7 +127,7 @@ impl Gen<'_, '_> {
         if let ExprKind::Member { receiver, name, .. } = &callee.kind
             && let ExprKind::Super { ty, label } = &receiver.kind
         {
-            return self.super_call(ty.as_deref(), label.as_ref(), name, args, e.loc);
+            return self.super_call(ty.as_deref(), label.as_ref(), name, args, true, e.loc);
         }
         // ((stage 14 FINAL-T) `x.hashCode()` of a value whose class has no `hashCode()` of the user's: Kotlin's of
         // the standard types and the API's (`kt::KtHashCode`), a user's data class's or enum's its `Hash`)
@@ -565,7 +565,7 @@ impl Gen<'_, '_> {
         // file for it (`framed()` in another extension of `Modifier`).
         let found = self.receivers.iter().rev().find_map(|r| {
             let items: Vec<&'static crate::index::Item> =
-                members_of(&r.ty, &n.name).filter(|i| i.kind == Kind::Method).collect();
+                nearest_methods(members_of(&r.ty, &n.name).filter(|i| i.kind == Kind::Method).collect());
             if !items.is_empty() {
                 return Some((r.clone(), Some(items), None));
             }
@@ -610,6 +610,14 @@ impl Gen<'_, '_> {
                 _ => None,
             };
             if let Some(c) = callee {
+                // ((stage 17 K11) one of a Rust name another member of the receiver's has: through its own type)
+                if c.item.is_some_and(|i| i.receiver == Receiver::Ref)
+                    && let Some(t) = c.item.and_then(|i| self.shadowed_owner(&r.ty, i))
+                {
+                    let t = ident(&t, span);
+                    let recv = self.ufcs_receiver(quote!(#ri), &r.value, r.by_ref || r.by_mut, span);
+                    return self.emit(&c, Target::Ufcs(quote!(#t), recv), args, loc, &n.name);
+                }
                 let recv = match c.item.map(|i| i.receiver) {
                     Some(Receiver::Value) | None => recv_ts,
                     _ => quote!(#ri),
@@ -1171,8 +1179,16 @@ impl Gen<'_, '_> {
             return Out::plain(call, ft.ret.clone());
         }
         // ((stage 14 WPB) `f.invoke(x)` of a function value (`onClick?.invoke()`): its call)
+        // ((stage 17 K11) a shared one too, a function-typed property's value: `button.onClick.invoke()`)
         if name.name == "invoke"
-            && let Ty::Fun(ft) = recv.ty.non_null()
+            && let Some(ft) = match recv.ty.non_null() {
+                Ty::Fun(ft) => Some(ft),
+                Ty::Named(n, a) if (n == "Rc" || n == "Arc") && a.len() == 1 => match &a[0] {
+                    Ty::Fun(ft) => Some(ft.clone()),
+                    _ => None,
+                },
+                _ => None,
+            }
         {
             let r = recv.ts;
             let vals: Vec<TokenStream> = args.iter().map(|a| self.loose_arg(a)).collect();
@@ -1209,6 +1225,28 @@ impl Gen<'_, '_> {
         if let Some(f) = self.file.extension(&name.name, ext_owner.as_deref()).cloned()
             && (ext_owner.is_some() || self.file.extension(&name.name, None).is_some())
         {
+            // ((stage 17 K11) of several of the name for the receiver's type — overloads, `fun String.twice(n: Int)`
+            // and `fun String.twice(s: String)` —: the one the arguments are for)
+            let candidates: Vec<FileFn> = self
+                .file
+                .functions
+                .get(&name.name)
+                .map(|fs| {
+                    fs.iter()
+                        .filter(|g| !g.property && g.receiver.is_some() && g.receiver == f.receiver)
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default();
+            let f = if candidates.len() > 1 { self.choose_file_fn(&candidates, args).cloned().unwrap_or(f) } else { f };
+            // (a text's literal given to a `String`'s extension: the `String` its trait is implemented for)
+            let recv = if recv.kind == OutKind::StrLit && f.receiver.as_deref() == Some("String") {
+                let span = self.span(loc);
+                let ts = recv.ts;
+                Out::plain(quote_spanned!(span=> ::std::string::String::from(#ts)), Ty::String)
+            } else {
+                recv
+            };
             let r = self.finish_recv(recv, Receiver::Value, loc);
             return self.emit(&f.callee(), Target::Method(r), args, loc, &name.name);
         }
@@ -1225,8 +1263,9 @@ impl Gen<'_, '_> {
         }
         // The type's own methods (a generic one's lambdas take its type argument: `state.update { it… }`).
         if let Some(o) = &owner {
+            // ((stage 17 K11) a supertype's method the type's own overrides under another Rust name: the type's own)
             let items: Vec<&'static crate::index::Item> =
-                members_of(o, &name.name).filter(|i| i.kind == Kind::Method).collect();
+                nearest_methods(members_of(o, &name.name).filter(|i| i.kind == Kind::Method).collect());
             // (a member the arguments don't fit beside a kt shim's of the name: the shim's — `s.substring(0, 2)`
             // beside `CharSequence.substring(range: TextRange)`; else the applicable overloads first, as for any call
             // — `showSnackbar("…")` isn't `showSnackbar(visuals)`)
@@ -1268,11 +1307,22 @@ impl Gen<'_, '_> {
                         || self.user_class_of_open(o).is_some_and(|u| u.is_dyn());
                     (ident(o, span), dyn_trait || recv.ty != *recv.ty.through_shared())
                 });
+                // ((stage 17 K11) one of a Rust name another member of the value's has — its base's function `tag()`
+                // beside its own property `tag` —: through its own type too)
+                let shadowed = (kind == Receiver::Ref && !recv.ty.is_nullable())
+                    .then(|| c.item.and_then(|i| self.shadowed_owner(o, i)))
+                    .flatten();
+                let recv_ty = recv.ty.clone();
                 let r = self.finish_recv(recv, kind, loc);
-                let target = match ufcs {
-                    Some((t, true)) => Target::Ufcs(quote!(#t), quote!(&*#r)),
-                    Some((t, false)) => Target::Ufcs(quote!(#t), quote!(&#r)),
-                    None => Target::Method(r),
+                let target = match (ufcs, shadowed) {
+                    (Some((t, true)), _) => Target::Ufcs(quote!(#t), quote!(&*#r)),
+                    (Some((t, false)), _) => Target::Ufcs(quote!(#t), quote!(&#r)),
+                    (None, Some(t)) => {
+                        let span = self.span(loc);
+                        let t = ident(&t, span);
+                        Target::Ufcs(quote!(#t), self.ufcs_receiver(r, &recv_ty, false, span))
+                    }
+                    (None, None) => Target::Method(r),
                 };
                 let saved = std::mem::replace(&mut self.elem_hint, hint);
                 let saved_owner = std::mem::replace(&mut self.owner_arg, owner_arg);

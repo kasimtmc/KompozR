@@ -946,6 +946,7 @@ impl<'a, 'd> Gen<'a, 'd> {
             ret,
             receiver: f.receiver.as_ref().and_then(class::receiver_owner),
             builder: kompozable || has_defaults,
+            property: false,
         }
     }
 
@@ -1224,7 +1225,9 @@ impl<'a, 'd> Gen<'a, 'd> {
         };
 
         let vis = self.visibility(&f.modifiers, f.loc);
-        let name = self.name_ident(&self.fn_rust_name(f), f.name.loc);
+        let rust_name = self.fn_rust_name(f);
+        self.record_rust_name(f.name.loc, &rust_name);
+        let name = self.name_ident(&rust_name, f.name.loc);
         let fn_kw = quote_spanned!(span=> fn);
         let asyncness = if suspend { quote_spanned!(span=> async) } else { quote!() };
         let mut allow = allow_attr(span);
@@ -1238,7 +1241,12 @@ impl<'a, 'd> Gen<'a, 'd> {
         let generics = self.fn_generics(f, span);
 
         if let Some((self_ty, owner)) = self_ty {
-            let trait_name = proc_macro2::Ident::new(&format!("{}{}Ext", pascal(&owner), pascal(&f.name.name)), span);
+            // ((stage 17 K11) one of several of its name and receiver — overloads, a function beside an extension
+            // property of its name —: a trait of its own Rust name's, `StringTwiceIntExt`, `StringInitial0Ext`)
+            let rust = self.fn_rust_name(f);
+            let named =
+                if rust == snake(&f.name.name) || rust == f.name.name { pascal(&f.name.name) } else { pascal(&rust) };
+            let trait_name = proc_macro2::Ident::new(&format!("{}{}Ext", pascal(&owner), named), span);
             let trait_vis = match f.modifiers.visibility() {
                 Visibility::Private => quote_spanned!(span=> pub(self)),
                 _ => vis.clone(),

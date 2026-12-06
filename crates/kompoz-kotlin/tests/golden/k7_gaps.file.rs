@@ -5104,6 +5104,6 @@ pub fn Densities(out: MutableState<::std::string::String>) {
         " ",
         sides,
         " ",
-        (size.width() as f32) / ::core::clone::Clone::clone(&density).density()
+        (size.width() as f32) / density.density()
     ));
 }

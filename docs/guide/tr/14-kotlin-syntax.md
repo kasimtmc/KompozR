@@ -54,6 +54,8 @@ Bir Kotlin programının parçalarının Rust'taki karşılıkları:
 | `suspend fun`, `launch { }` | `async fn`, `scope.launch(async { … })` |
 | `throw`, `try`/`catch` | `catch`'in olduğu yerde yakalanan, yığını çözen bir panik (`panic = "unwind"` kalmalı) |
 
+Çevrilen Kotlin'i kullanan Rust kodu onu şu adlarla çağırır: bir `label` özelliği `label()` yöntemidir (`var` ise bir de `set_label(v)`), bir işlev ise snake_case yazılmış adıdır. Kotlin bir ada birden çok işlev (aşırı yüklemeler) ve bir işlevin yanında bir özellik (`val label` ile `fun label()`; bir sınıfta, üst türlerinde, bir nesnede ya da en üst düzeyde, uzantılarda da) verebilir; Rust'ta her ada tek yöntem düşer, bu yüzden o işlevler parametrelerinin türleriyle adlandırılır: `describe(n: Int)` `describe_int`, `label()` `label_0` olur, özellik ise `label()` olarak kalır. Kotlin kodu her birine Kotlin'in eriştiği gibi erişir (`x.label` özelliği okur, `x.label()` işlevi çağırır); bir kez bildirilen ad yalın adını korur. Açık bir sınıfın özelliği taban sınıfının bir işleviyle aynı Rust adını taşıdığında ikisi de özellik (trait) yöntemidir: Rust özelliği adıyla anar, `MidOpen::tag(&*m)` ve `RootOpen::tag(&*m)`.
+
 Aynı küçük program iki yazımla; bir data class, bir sealed interface ve bir uzantı işleviyle:
 
 <!-- example: kt/kotlin_syntax/tasks.kt -->

@@ -275,7 +275,9 @@ impl Ty {
 /// the compiler in a macro, a long one is broken into lines: `:: std :: rc\n:: Rc` ((stage 14 LISTS)).
 fn joined_paths(text: &str) -> std::borrow::Cow<'_, str> {
     if text.contains(":: ") || text.contains('\n') {
-        std::borrow::Cow::Owned(text.replace('\n', " ").replace(":: ", "::").replace(" ::", "::"))
+        // ((stage 17 K11) a trait object's or an `impl`'s path kept apart from its keyword: `dyn ::core::ops::Fn`)
+        let joined = text.replace('\n', " ").replace(":: ", "::").replace(" ::", "::");
+        std::borrow::Cow::Owned(joined.replace("dyn::", "dyn ::").replace("impl::", "impl ::"))
     } else {
         std::borrow::Cow::Borrowed(text)
     }
@@ -950,6 +952,76 @@ pub(crate) fn members_of(owner: &str, kotlin: &str) -> impl Iterator<Item = &'st
     found.into_iter()
 }
 
+/// (stage 17 K11) [`members_of`] for a read, `x.label`: a property of the name before a function of it (Kotlin's class
+/// may have both, `val label` and `fun label()`: the function is then named as an overload is, `label_0`).
+pub(crate) fn members_read(owner: &str, kotlin: &str) -> impl Iterator<Item = &'static Item> + use<> {
+    let mut found: Vec<&'static Item> = members_of(owner, kotlin).collect();
+    found.sort_by_key(|i| i.kind != Kind::Property);
+    found.into_iter()
+}
+
+/// (stage 17 K11) [`members_of`] for a call, `x.label()`: a function of the name before a property of it.
+pub(crate) fn members_called(owner: &str, kotlin: &str) -> impl Iterator<Item = &'static Item> + use<> {
+    let mut found: Vec<&'static Item> = members_of(owner, kotlin).collect();
+    found.sort_by_key(|i| i.kind == Kind::Property);
+    found.into_iter()
+}
+
+/// (stage 17 K11) Methods of a name ([`members_of`]'s, nearest first) without those a nearer one overrides under
+/// another Rust name (of the same parameters' types): an interface's `title()` beside the class's override of it,
+/// `title_0` where the class has a property `title` too.
+pub(crate) fn nearest_methods(mut items: Vec<&'static Item>) -> Vec<&'static Item> {
+    let mut k = 0;
+    while k < items.len() {
+        let i = items[k];
+        let same = |n: &&Item| {
+            n.rust != i.rust
+                && n.params.len() == i.params.len()
+                && n.params.iter().zip(i.params).all(|(a, b)| Ty::from_rust(a.ty) == Ty::from_rust(b.ty))
+        };
+        if items[..k].iter().any(same) {
+            items.remove(k);
+        } else {
+            k += 1;
+        }
+    }
+    items
+}
+
+impl super::Gen<'_, '_> {
+    /// (stage 17 K11) The user's type a member `item` of a value of Rust type `owner` is called through (`Trait::m(&x)`)
+    /// where Rust's method call can't tell it from another of the user's of that Rust name the value has — a property
+    /// `tag` of an open class (`MidOpen::tag`) beside its base's function `tag()` (`RootOpen::tag`).
+    pub(crate) fn shadowed_owner(&self, owner: &str, item: &Item) -> Option<String> {
+        let user = |o: &str| self.user_class_rust(o).is_some() || self.user_class_of_open(o).is_some();
+        if !user(item.owner) {
+            return None;
+        }
+        members_of(owner, item.kotlin)
+            .any(|j| j.rust == item.rust && j.kind != item.kind && user(j.owner))
+            .then(|| item.owner.to_string())
+    }
+
+    /// (stage 17 K11) A receiver `r` (of type `ty`) as a call through its type ([`Gen::shadowed_owner`]) takes it:
+    /// a shared object's object (`&*r`), `self` itself, else lent (`&r`); `by_ref`: `r` holds a reference.
+    pub(crate) fn ufcs_receiver(
+        &self,
+        r: proc_macro2::TokenStream,
+        ty: &Ty,
+        by_ref: bool,
+        span: proc_macro2::Span,
+    ) -> proc_macro2::TokenStream {
+        let dyn_value = ty.owner().is_some_and(|o| self.user_dyn_trait(o)) || ty != ty.through_shared();
+        if r.to_string() == "self" {
+            quote::quote_spanned!(span=> self)
+        } else if dyn_value || by_ref {
+            quote::quote_spanned!(span=> &*#r)
+        } else {
+            quote::quote_spanned!(span=> &#r)
+        }
+    }
+}
+
 /// The kt shims' extension-trait methods of a Kotlin name, in the traits `traits` (any of them if empty).
 pub(crate) fn kt_members(kotlin: &str, traits: &[&str]) -> Vec<&'static Item> {
     lookup(kotlin)
@@ -1113,6 +1185,8 @@ pub(crate) struct FileFn {
     /// An extension function's receiver type (its Rust name).
     pub receiver: Option<String>,
     pub builder: bool,
+    /// (stage 17 K11) An extension property's getter (`val String.initial`), not a function.
+    pub property: bool,
 }
 
 impl FileFn {
@@ -1178,13 +1252,29 @@ impl FileTable {
         self.functions.get(kotlin)?.iter().find(|f| f.receiver.is_none())
     }
 
-    /// An extension function of the name for a receiver of Rust type `ty` (any receiver when `None`).
+    /// An extension function of the name for a receiver of Rust type `ty` (any receiver when `None`); an extension
+    /// property's getter when there is no function of the name (`(stage 17 K11)` a call takes the function).
     pub fn extension(&self, kotlin: &str, ty: Option<&str>) -> Option<&FileFn> {
-        self.functions.get(kotlin)?.iter().find(|f| match (&f.receiver, ty) {
+        self.extension_of_kind(kotlin, ty, false)
+    }
+
+    /// (stage 17 K11) An extension property's getter of the name for a receiver of Rust type `ty` (a read, `x.name`),
+    /// else an extension function of it.
+    pub fn extension_read(&self, kotlin: &str, ty: Option<&str>) -> Option<&FileFn> {
+        self.extension_of_kind(kotlin, ty, true)
+    }
+
+    pub(crate) fn extension_of_kind(&self, kotlin: &str, ty: Option<&str>, property: bool) -> Option<&FileFn> {
+        let mut found = self.functions.get(kotlin)?.iter().filter(|f| match (&f.receiver, ty) {
             (Some(r), Some(t)) => r == t,
             (Some(_), None) => true,
             (None, _) => false,
-        })
+        });
+        let first = found.next()?;
+        if first.property == property {
+            return Some(first);
+        }
+        Some(found.find(|f| f.property == property).unwrap_or(first))
     }
 }
 

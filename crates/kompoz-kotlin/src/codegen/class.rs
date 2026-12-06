@@ -1524,6 +1524,15 @@ impl Gen<'_, '_> {
             match decl {
                 Decl::Function(f) if f.receiver.is_none() => {
                     let rust = self.member_fn_rust(&c.rust, f);
+                    // ((stage 17 K11) an open class's (an interface's) override named apart from what it overrides —
+                    // beside a property of its name, `tag_0` of `RootOpen::tag` —: no method of its trait, the
+                    // overridden one is what its values are called by)
+                    if super::hierarchy::is_override(&f.modifiers)
+                        && c.members_trait().is_some()
+                        && self.overrides_renamed(&self.class_supers(&c.rust), f, &rust)
+                    {
+                        continue;
+                    }
                     let mut it = item(&f.name.name, &rust, Kind::Method, &mowner);
                     it.receiver = if c.shape == Shape::Enum { Receiver::Value } else { Receiver::Ref };
                     // (a trait's method takes its values as they are: no `impl Into<…>`, which a trait object can't)
@@ -3597,6 +3606,7 @@ impl Gen<'_, '_> {
         let vis = self.member_vis(&f.modifiers, f.loc);
         // ((stage 14 WPB) `toString` as `to_string_kt`; one of several overloads mangled)
         let rust_name = self.member_fn_rust(&cx.owner, f);
+        self.record_rust_name(f.name.loc, &rust_name);
         let name = self.name_ident(&rust_name, f.name.loc);
         let recv = cx.receiver(span);
         let asyncness = if suspend { quote_spanned!(span=> async) } else { quote!() };
@@ -4673,8 +4683,9 @@ impl Gen<'_, '_> {
             names.push(quote_spanned!(span=> #name::#v => #text));
             parse.push(quote_spanned!(span=> #text => #name::#v));
         }
-        // (what the entries' bodies override, by member name: (entry, its member); an overriding `var`'s setters)
-        let mut entry_fns: HashMap<String, Vec<(Ident, Function)>> = HashMap::new();
+        // (what the entries' bodies override, by member name and whether a function's — (stage 17 K11) `val tone`
+        // and `fun tone()` apart —: (entry, its member); an overriding `var`'s setters)
+        let mut entry_fns: HashMap<(String, bool), Vec<(Ident, Function)>> = HashMap::new();
         let mut entry_setters: HashMap<String, Vec<(Ident, String)>> = HashMap::new();
         let mut entry_strings: Vec<(Ident, Function)> = Vec::new();
         let mut entry_own: Vec<Function> = Vec::new();
@@ -4688,7 +4699,7 @@ impl Gen<'_, '_> {
                         entry_strings.push((e.name.clone(), (**f).clone()));
                     }
                     Member::Decl(Decl::Function(f)) if super::hierarchy::is_override(&f.modifiers) => {
-                        entry_fns.entry(f.name.name.clone()).or_default().push((e.name.clone(), (**f).clone()));
+                        entry_fns.entry((f.name.name.clone(), true)).or_default().push((e.name.clone(), (**f).clone()));
                     }
                     Member::Decl(Decl::Property(p)) if super::hierarchy::is_override(&p.modifiers) => {
                         let Binding::Name(n) = &p.binding else {
@@ -4724,7 +4735,7 @@ impl Gen<'_, '_> {
                             body,
                             loc: p.loc,
                         };
-                        entry_fns.entry(n.name.clone()).or_default().push((e.name.clone(), f));
+                        entry_fns.entry((n.name.clone(), false)).or_default().push((e.name.clone(), f));
                     }
                     // (an entry's own function: a method of the enum only its body calls, `__kz_<entry>_<name>`)
                     Member::Decl(Decl::Function(f)) => entry_own.push((**f).clone()),
@@ -4801,7 +4812,7 @@ impl Gen<'_, '_> {
                     loc: cp.param.loc,
                 };
                 let saved = (std::mem::take(&mut self.scopes), std::mem::take(&mut self.receivers));
-                let overrides = entry_fns.remove(&cp.param.name.name).unwrap_or_default();
+                let overrides = entry_fns.remove(&(cp.param.name.name.clone(), false)).unwrap_or_default();
                 methods.push(self.enum_member(c, &f, &overrides, &cx));
                 (self.scopes, self.receivers) = saved;
                 continue;
@@ -4850,7 +4861,7 @@ impl Gen<'_, '_> {
                 Member::Decl(Decl::Function(f)) => {
                     let saved = std::mem::take(&mut self.scopes);
                     let saved_r = std::mem::take(&mut self.receivers);
-                    let overrides = entry_fns.remove(&f.name.name).unwrap_or_default();
+                    let overrides = entry_fns.remove(&(f.name.name.clone(), true)).unwrap_or_default();
                     methods.push(self.enum_member(c, f, &overrides, &cx));
                     self.scopes = saved;
                     self.receivers = saved_r;
@@ -4889,7 +4900,7 @@ impl Gen<'_, '_> {
                     };
                     let saved = std::mem::take(&mut self.scopes);
                     let saved_r = std::mem::take(&mut self.receivers);
-                    let overrides = entry_fns.remove(&n.name).unwrap_or_default();
+                    let overrides = entry_fns.remove(&(n.name.clone(), false)).unwrap_or_default();
                     methods.push(self.enum_member(c, &f, &overrides, &cx));
                     self.scopes = saved;
                     self.receivers = saved_r;
@@ -4920,7 +4931,7 @@ impl Gen<'_, '_> {
                 }
             });
         }
-        for (n, fs) in entry_fns {
+        for ((n, _), fs) in entry_fns {
             if let Some((_, f)) = fs.first() {
                 self.error(f.name.loc, format!("`{n}` overrides none of the enum class's members"));
             }

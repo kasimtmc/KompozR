@@ -16,17 +16,35 @@ use std::path::Path;
 use std::sync::Arc;
 
 /// The kinds of every declaration a document's Kotlin can name: its regions' and the module table's.
+/// ((stage 17 K11) a class's property and function of one name, `val label` and `fun label()`: the property's kind
+/// under the name, the function's under `name()` too — what a call of the name is)
 pub fn declaration_kinds(doc: &Doc) -> HashMap<String, DeclKind> {
     let mut out = HashMap::new();
+    let mut put = |d: &Declaration| {
+        let function = matches!(d.kind, DeclKind::Function | DeclKind::Composable);
+        if function {
+            out.insert(format!("{}()", d.kotlin), d.kind);
+        }
+        if !(function && out.get(&d.kotlin) == Some(&DeclKind::Property)) {
+            out.insert(d.kotlin.clone(), d.kind);
+        }
+    };
     for m in doc.module_decls.iter() {
-        out.insert(m.decl.kotlin.clone(), m.decl.kind);
+        put(&m.decl);
     }
     for t in &doc.translated {
         for d in &t.declarations {
-            out.insert(d.kotlin.clone(), d.kind);
+            put(d);
         }
     }
     out
+}
+
+/// (stage 17 K11) Whether the name ending at `end` of a region's Kotlin `text` is called (`(` or a trailing lambda's
+/// `{` after it): what tells a class's function from its property of the name.
+pub fn called_at(text: &str, end: usize) -> bool {
+    let rest = text.get(end..).unwrap_or("").trim_start_matches([' ', '\t']);
+    rest.starts_with('(') || rest.starts_with('{')
 }
 
 /// The Kotlin's semantic tokens, in the document's positions (a token over lines split, one a line).
@@ -152,17 +170,33 @@ pub enum Found<'a> {
 }
 
 pub fn find_declaration<'a>(doc: &'a Doc, kotlin: &str) -> Option<Found<'a>> {
+    find_declaration_as(doc, kotlin, None)
+}
+
+/// [`find_declaration`], of a class's property and function of one name (stage 17 K11) the function's where `call`
+/// says the name is called, the property's where it says it is read.
+pub fn find_declaration_as<'a>(doc: &'a Doc, kotlin: &str, call: Option<bool>) -> Option<Found<'a>> {
+    // (a property where a read is meant, a function where a call is; any other declaration as it is)
+    let fits = |d: &Declaration| match (call, d.kind) {
+        (Some(c), DeclKind::Function | DeclKind::Composable) => c,
+        (Some(c), DeclKind::Property) => !c,
+        _ => true,
+    };
     for (i, t) in doc.translated.iter().enumerate() {
-        if let Some(d) = t.declarations.iter().find(|d| d.kotlin == kotlin) {
+        let mut named = t.declarations.iter().filter(|d| d.kotlin == kotlin);
+        if let Some(first) = named.next() {
+            let d = if fits(first) { first } else { named.find(|d| fits(d)).unwrap_or(first) };
             return Some(Found::Here(i, d));
         }
     }
     let here = doc.path.as_deref().map(crate::workspace::key);
-    doc.module_decls
+    let mut named = doc
+        .module_decls
         .iter()
         .filter(|m| here.as_ref() != Some(&crate::workspace::key(&m.file)))
-        .find(|m| m.decl.kotlin == kotlin)
-        .map(Found::Module)
+        .filter(|m| m.decl.kotlin == kotlin);
+    let first = named.next()?;
+    Some(Found::Module(if fits(&first.decl) { first } else { named.find(|m| fits(&m.decl)).unwrap_or(first) }))
 }
 
 fn declaration_markdown(d: &Declaration, file: Option<&Path>) -> String {
@@ -186,11 +220,13 @@ pub fn hover(doc: &Doc, offset: usize) -> Option<Json> {
                 let l = a.locals.iter().find(|l| l.loc == *at)?;
                 fenced(&local_line(l))
             }
-            Target::Declaration(kotlin) => match find_declaration(doc, kotlin) {
-                Some(Found::Here(_, d)) => declaration_markdown(d, None),
-                Some(Found::Module(m)) => declaration_markdown(&m.decl, Some(&m.file)),
-                None => fenced(kotlin),
-            },
+            Target::Declaration(kotlin) => {
+                match find_declaration_as(doc, kotlin, Some(called_at(doc.kotlin(region), r.loc.end.offset))) {
+                    Some(Found::Here(_, d)) => declaration_markdown(d, None),
+                    Some(Found::Module(m)) => declaration_markdown(&m.decl, Some(&m.file)),
+                    None => fenced(kotlin),
+                }
+            }
             Target::Api { kotlin, rust, krate, module, owner } => {
                 let path = item_path(krate, module, owner, rust);
                 match api_item(kotlin, rust, krate, module, owner) {
@@ -244,7 +280,8 @@ fn member_declaration(doc: &Doc, region: usize, k: usize) -> Option<(Found<'_>, 
     let receiver_end = before.strip_suffix("?.").or_else(|| before.strip_suffix('.'))?.trim_end().len();
     let a = &doc.translated.get(region)?.analysis;
     let ty = receiver_type(a, None, text, receiver_end)?;
-    let found = find_declaration(doc, &format!("{}.{}", type_base(&ty), &text[start..end]))?;
+    let member = format!("{}.{}", type_base(&ty), &text[start..end]);
+    let found = find_declaration_as(doc, &member, Some(called_at(text, end)))?;
     let at = |offset| kompoz_kotlin::Pos { offset, line: 0, column: 0 };
     Some((found, Loc::new(at(start), at(end))))
 }
@@ -314,29 +351,35 @@ pub fn definition(
     };
     match &r.target {
         Target::Local(at) => here(region, *at),
-        Target::Declaration(kotlin) => match find_declaration(doc, kotlin) {
-            Some(Found::Here(i, d)) => here(i, d.name),
-            Some(Found::Module(m)) => match text_of(&m.file) {
-                Some(text) => Definition::Location(file_location(&m.file, m.decl.name, &text)),
-                None => Definition::None,
-            },
-            None => {
-                // (the crate's own Rust item, as the module table has it)
-                let (owner, name) = match kotlin.rsplit_once('.') {
-                    Some((o, n)) => (o, n),
-                    None => ("", kotlin.as_str()),
-                };
-                match rust_items.iter().find(|r| r.kotlin == name && (owner.is_empty() || r.owner == owner)) {
-                    Some(r) => Definition::Api {
-                        rust: r.rust.clone(),
-                        place: doc.manifest.as_deref().map(|m| crate::doc::path_to_uri(m) + "/").unwrap_or_default(),
-                        module: r.module.clone(),
-                        owner: r.owner.clone(),
-                    },
+        Target::Declaration(kotlin) => {
+            match find_declaration_as(doc, kotlin, Some(called_at(doc.kotlin(region), r.loc.end.offset))) {
+                Some(Found::Here(i, d)) => here(i, d.name),
+                Some(Found::Module(m)) => match text_of(&m.file) {
+                    Some(text) => Definition::Location(file_location(&m.file, m.decl.name, &text)),
                     None => Definition::None,
+                },
+                None => {
+                    // (the crate's own Rust item, as the module table has it)
+                    let (owner, name) = match kotlin.rsplit_once('.') {
+                        Some((o, n)) => (o, n),
+                        None => ("", kotlin.as_str()),
+                    };
+                    match rust_items.iter().find(|r| r.kotlin == name && (owner.is_empty() || r.owner == owner)) {
+                        Some(r) => Definition::Api {
+                            rust: r.rust.clone(),
+                            place: doc
+                                .manifest
+                                .as_deref()
+                                .map(|m| crate::doc::path_to_uri(m) + "/")
+                                .unwrap_or_default(),
+                            module: r.module.clone(),
+                            owner: r.owner.clone(),
+                        },
+                        None => Definition::None,
+                    }
                 }
             }
-        },
+        }
         Target::Api { rust, krate, module, owner, .. } => Definition::Api {
             rust: rust.clone(),
             place: format!("/{}/", krate.replace('_', "-")),
@@ -382,21 +425,42 @@ pub fn highlights(doc: &Doc, offset: usize) -> Json {
     let Some((region, k)) = doc.region_at(offset) else { return Json::Array(Vec::new()) };
     let Some(t) = doc.translated.get(region) else { return Json::Array(Vec::new()) };
     let a = &t.analysis;
-    let target = match a.reference_at(k) {
-        Some(r) => r.target.clone(),
+    let text = doc.kotlin(region);
+    let function = |d: &Declaration| matches!(d.kind, DeclKind::Function | DeclKind::Composable);
+    // ((stage 17 K11) whether the name is a call: a class's function, not its property of the name)
+    let (target, call) = match a.reference_at(k) {
+        Some(r) => (r.target.clone(), called_at(text, r.loc.end.offset)),
         None => match a.locals.iter().find(|l| l.loc.start.offset <= k && k <= l.loc.end.offset) {
-            Some(l) => Target::Local(l.loc),
+            Some(l) => (Target::Local(l.loc), false),
             None => match t.declarations.iter().find(|d| d.name.start.offset <= k && k <= d.name.end.offset) {
-                Some(d) => Target::Declaration(d.kotlin.clone()),
+                Some(d) => (Target::Declaration(d.kotlin.clone()), function(d)),
                 None => return Json::Array(Vec::new()),
             },
         },
     };
-    let mut locs: Vec<Loc> = a.references.iter().filter(|r| r.target == target).map(|r| r.loc).collect();
+    // (both of the name declared: the uses of the one meant)
+    let twins = match &target {
+        Target::Declaration(kotlin) => {
+            let named: Vec<&Declaration> = t.declarations.iter().filter(|d| d.kotlin == *kotlin).collect();
+            named.iter().any(|d| function(d)) && named.iter().any(|d| d.kind == DeclKind::Property)
+        }
+        _ => false,
+    };
+    let mut locs: Vec<Loc> = a
+        .references
+        .iter()
+        .filter(|r| r.target == target && (!twins || called_at(text, r.loc.end.offset) == call))
+        .map(|r| r.loc)
+        .collect();
     match &target {
         Target::Local(at) => locs.push(*at),
         Target::Declaration(kotlin) => {
-            locs.extend(t.declarations.iter().filter(|d| d.kotlin == *kotlin).map(|d| d.name));
+            locs.extend(
+                t.declarations
+                    .iter()
+                    .filter(|d| d.kotlin == *kotlin && (!twins || function(d) == call))
+                    .map(|d| d.name),
+            );
         }
         Target::Api { .. } => {}
     }
@@ -958,7 +1022,12 @@ fn members(
             && !name.contains('.')
             && d.kind != DeclKind::Constructor
         {
-            let kind = kinds.get(&d.kotlin).copied().unwrap_or(d.kind);
+            // ((stage 17 K11) a function beside a property of its name: each its own kind)
+            let key = match d.kind {
+                DeclKind::Function | DeclKind::Composable => format!("{}()", d.kotlin),
+                _ => d.kotlin.clone(),
+            };
+            let kind = kinds.get(&key).copied().unwrap_or(d.kind);
             items.add(name, decl_item_kind(kind, true), &d.detail, None, "0");
         }
     }

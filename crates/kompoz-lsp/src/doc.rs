@@ -194,8 +194,11 @@ impl Doc {
             let opts = self.options(table.clone(), i);
             let text = &self.norm.text[r.start..r.end];
             let t = kompoz_kotlin::translate(text, r.base, &OneSpan::default(), &opts);
-            let declarations = kompoz_kotlin::analysis::declarations_of(text, r.base);
-            out.push(Translated { diagnostics: t.diagnostics, analysis: t.analysis.unwrap_or_default(), declarations });
+            let mut declarations = kompoz_kotlin::analysis::declarations_of(text, r.base);
+            let analysis = t.analysis.unwrap_or_default();
+            // ((stage 17 K11) its functions' Rust names as the generator gave them: `label_0`, `describe_int`)
+            analysis.name_functions(&mut declarations);
+            out.push(Translated { diagnostics: t.diagnostics, analysis, declarations });
         }
         self.translated = out;
         self.module_decls = Arc::new(module_declarations(table.as_deref()));

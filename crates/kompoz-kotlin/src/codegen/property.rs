@@ -561,6 +561,7 @@ impl Gen<'_, '_> {
             ret,
             receiver: Some(owner.clone()),
             builder: false,
+            property: true,
         };
         self.file.functions.entry(n.name.clone()).or_default().push(f);
         self.control.ext_props.insert((n.name.clone(), owner), p.is_var());
@@ -599,7 +600,7 @@ impl Gen<'_, '_> {
         let owner = Self::extension_owners(recv)
             .into_iter()
             .find(|o| self.control.ext_props.contains_key(&(name.to_string(), o.clone())))?;
-        let f = self.file.extension(name, Some(&owner))?;
+        let f = self.file.extension_read(name, Some(&owner))?;
         // (a generic receiver's element: `List<T>.second` of a `List<Int>` an `Int`)
         Some(match (&f.ret, recv) {
             (Ty::Named(t, a), Ty::List(e)) if a.is_empty() && t.len() == 1 => (**e).clone(),
@@ -670,7 +671,7 @@ impl Gen<'_, '_> {
             quote_spanned!(span=> ::core::clone::Clone::clone(self))
         };
         // Its type: written, or its getter's.
-        let ty = self.file.extension(&n.name, Some(&owner)).map(|f| f.ret.clone()).unwrap_or(Ty::Unknown);
+        let ty = self.file.extension_read(&n.name, Some(&owner)).map(|f| f.ret.clone()).unwrap_or(Ty::Unknown);
         let t = match &p.ty {
             Some(t) => self.rust_type(t, TypePos::Value),
             None if !ty.is_vague() => self.rust_of_ty(&ty, span),

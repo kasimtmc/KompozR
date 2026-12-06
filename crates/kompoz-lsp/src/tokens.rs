@@ -187,8 +187,9 @@ pub struct Names<'a> {
 }
 
 impl Names<'_> {
-    /// The type of the name at `from` when the generator knows what it is.
-    fn of(&self, from: usize) -> Option<&'static str> {
+    /// The type of the name at `from` when the generator knows what it is (`call`: the name is called, `name(…)` —
+    /// (stage 17 K11) a class's function of a name its property has too, `fun label()` beside `val label`).
+    fn of(&self, from: usize, call: bool) -> Option<&'static str> {
         let a = self.analysis?;
         let r = a.references.iter().find(|r| r.loc.start.offset == from)?;
         Some(match &r.target {
@@ -199,7 +200,11 @@ impl Names<'_> {
                     LocalKind::Val | LocalKind::Var => "variable",
                 }
             }
-            Target::Declaration(k) => match self.declarations.get(k)? {
+            Target::Declaration(k) => match call
+                .then(|| self.declarations.get(&format!("{k}()")))
+                .flatten()
+                .or_else(|| self.declarations.get(k))?
+            {
                 DeclKind::Function | DeclKind::Composable | DeclKind::Constructor => "function",
                 DeclKind::Property if k.contains('.') => "property",
                 DeclKind::Property => "variable",
@@ -549,7 +554,7 @@ impl Reader<'_> {
                     }
                     if lambda_params.contains(&i) || (param_depth >= 0 && depth == param_depth + 1 && op(i + 1, ":")) {
                         self.add(from, to, "parameter", true);
-                    } else if let Some(known) = self.names.of(from) {
+                    } else if let Some(known) = self.names.of(from, call) {
                         self.add(from, to, known, false);
                     } else if w == "it" && !op(i + 1, ":") {
                         self.add(from, to, "parameter", false);
@@ -589,7 +594,7 @@ impl Reader<'_> {
                 StringPiece::Name { name, loc, .. } => {
                     // (`$name`: the `$` is the string's)
                     self.add(at, loc.start.offset, "string", false);
-                    let known = self.names.of(loc.start.offset);
+                    let known = self.names.of(loc.start.offset, false);
                     let ty = known.or_else(|| self.values.iter().any(|v| v == name).then_some("variable"));
                     if let Some(ty) = ty {
                         self.add(loc.start.offset, loc.end.offset, ty, false);

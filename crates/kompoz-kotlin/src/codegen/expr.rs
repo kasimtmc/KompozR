@@ -415,7 +415,7 @@ impl Gen<'_, '_> {
             // ((stage 14 FINAL-T) `super.metadata`: a property of the base (an API interface's default getter too))
             ExprKind::Member { receiver, safe: false, name } if matches!(receiver.kind, ExprKind::Super { .. }) => {
                 let ExprKind::Super { ty, label } = &receiver.kind else { unreachable!() };
-                self.super_call(ty.as_deref(), label.as_ref(), name, &[], e.loc)
+                self.super_call(ty.as_deref(), label.as_ref(), name, &[], false, e.loc)
             }
             ExprKind::Member { receiver, safe, name } => self.member(receiver, *safe, name, e.loc),
             ExprKind::Index { receiver, indices } => self.index(receiver, indices, e.loc),
@@ -821,6 +821,14 @@ impl Gen<'_, '_> {
             if ty == Ty::OtherInt {
                 return Out::plain(quote_spanned!(span=> (#r.#m() as i32)), Ty::Int);
             }
+            // ((stage 17 K11) a property of a Rust name a function of the receiver's has too: through its type)
+            if item.receiver == crate::index::Receiver::Ref
+                && let Some(t) = self.shadowed_owner(&recv.ty, item)
+            {
+                let t = ident(&t, span);
+                let a = self.ufcs_receiver(quote!(#r), &recv.value, recv.by_ref || recv.by_mut, span);
+                return Out::plain(quote_spanned!(span=> #t::#m(#a)), ty);
+            }
             return Out::plain(quote_spanned!(span=> #r.#m()), ty);
         }
         // (stage 14 WPA) an entry of the enum class whose member this is (`LOW` in `Rank`'s body): `Rank::LOW`
@@ -889,7 +897,7 @@ impl Gen<'_, '_> {
             .receivers
             .iter()
             .rev()
-            .find_map(|r| members_of(&r.ty, kotlin).find(|i| accept(i)).map(|i| (r.clone(), i)))?;
+            .find_map(|r| members_read(&r.ty, kotlin).find(|i| accept(i)).map(|i| (r.clone(), i)))?;
         // (a use: captured from a lambda)
         let used = self.use_receiver(&found.0);
         Some((used, found.1))
@@ -1218,7 +1226,7 @@ impl Gen<'_, '_> {
         {
             return self.extension_property_read(recv, &r, item, loc);
         }
-        let found = recv.ty.owner().and_then(|o| members_of(o, &name.name).find(|i| i.params.is_empty()));
+        let found = recv.ty.owner().and_then(|o| members_read(o, &name.name).find(|i| i.params.is_empty()));
         // ((WPA-rest) for the analysis: the property read, the crate's own class's declaration or the API's item)
         if let Some(item) = found {
             self.record_item(name.loc, item);
@@ -1260,6 +1268,18 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> ::core::option::Option::map(#r.#m(), ::std::string::String::from)),
                 ty,
             );
+        }
+        // ((stage 17 K11) a property of a Rust name a function of the value's has too — an open class's `tag` beside
+        // its base's `tag()` —: through its type)
+        if let Some(item) = found
+            && item.receiver == crate::index::Receiver::Ref
+            && !recv.ty.is_nullable()
+            && let Some(o) = recv.ty.owner()
+            && let Some(t) = self.shadowed_owner(o, item)
+        {
+            let t = ident(&t, span);
+            let a = self.ufcs_receiver(r, &recv.ty, recv.kind == OutKind::RefMut, span);
+            return Out::plain(quote_spanned!(span=> #t::#m(#a)), ty);
         }
         Out::plain(quote_spanned!(span=> #r.#m()), ty)
     }
@@ -2346,7 +2366,7 @@ impl Gen<'_, '_> {
                     return v.ty.clone();
                 }
                 if let Some(t) = self.receiver_values().iter().find_map(|(r, value)| {
-                    members_of(r, &n.name).find(|i| i.params.is_empty()).map(|i| owner_arg_ret(value, i.ret))
+                    members_read(r, &n.name).find(|i| i.params.is_empty()).map(|i| owner_arg_ret(value, i.ret))
                 }) {
                     return t;
                 }
@@ -2511,7 +2531,7 @@ impl Gen<'_, '_> {
                         return ty;
                     }
                     if is_value_object(&q) {
-                        if let Some(i) = members_of(&q, &name.name).next() {
+                        if let Some(i) = members_read(&q, &name.name).next() {
                             return Ty::from_rust(i.ret);
                         }
                         // (a member of its type, its type's arguments bound: `LocalDensity.current` is a `Density`; a
@@ -2889,13 +2909,13 @@ impl Gen<'_, '_> {
             .then(|| recv.owner().and_then(|o| members_of(o, name).find(|i| i.kind == Kind::Property)))
             .flatten();
         if let Some(o) = recv.owner()
-            && let Some(i) = property.or_else(|| members_of(o, name).find(|i| call || i.params.is_empty()))
+            && let Some(i) = property.or_else(|| members_called(o, name).find(|i| call || i.params.is_empty()))
         {
             // (a property of another of Rust's integer types is read as Kotlin's `Int`: see `property_read`)
             let t = owner_arg_ret(recv, i.ret);
             return if !call && t == Ty::OtherInt { Ty::Int } else { t };
         }
-        if let Some(f) = self.file.extension(name, recv.owner()) {
+        if let Some(f) = self.file.extension_of_kind(name, recv.owner(), !call) {
             return f.ret.clone();
         }
         let kt = kt_members(name, recv.kt_traits());
@@ -2971,7 +2991,7 @@ impl Gen<'_, '_> {
                     return Ty::named("Throwable");
                 }
                 if let Some(t) = self.receiver_values().iter().find_map(|(r, value)| {
-                    members_of(r, &n.name).next().map(|i| {
+                    members_called(r, &n.name).next().map(|i| {
                         let t = owner_arg_ret(value, i.ret);
                         // ((stage 14 M3NODE) a generic method's own type parameter, told by its arguments:
                         // `currentValueOf(LocalContentColor)` a `Color`)
