@@ -2445,6 +2445,8 @@ mod tests {
         // (The real mouse's moves over the window — on a desktop where someone moves it, as wine's runs on — aren't
         // the ones sent.)
         mouse.retain(|e| !matches!(e, Event::MouseMove { x, y, .. } if (*x, *y) != (10.0, 20.0)));
+        // (Nor what a UI Automation client of the desktop's — a runner's — asks of the window meanwhile.)
+        mouse.retain(|e| *e != Event::AccessibilityRequest);
         let kinds: Vec<String> =
             mouse.iter().map(|e| format!("{e:?}").split([' ', '{']).next().unwrap().to_string()).collect();
         // (The real mouse isn't over the window: Windows' own WM_MOUSELEAVE may come too.)
