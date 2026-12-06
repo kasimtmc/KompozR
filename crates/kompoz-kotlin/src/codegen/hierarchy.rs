@@ -208,20 +208,26 @@ impl Gen<'_, '_> {
         if s.role != Role::Function {
             return s.rust.clone();
         }
-        let f = members.iter().find_map(|m| match m {
-            Member::Decl(Decl::Function(f))
-                if is_override(&f.modifiers)
-                    && f.name.name == s.kotlin
-                    && f.params.len() == s.arity
-                    && f.receiver.is_some() == s.params.first().is_some_and(|(n, _)| n == "__kz_ext") =>
-            {
-                Some(f)
-            }
-            _ => None,
-        });
-        match f {
-            Some(f) => self.member_fn_rust(owner, f),
-            None => s.rust.clone(),
+        let candidates: Vec<&Function> = members
+            .iter()
+            .filter_map(|m| match m {
+                Member::Decl(Decl::Function(f))
+                    if is_override(&f.modifiers)
+                        && f.name.name == s.kotlin
+                        && f.params.len() == s.arity
+                        && f.receiver.is_some() == s.params.first().is_some_and(|(n, _)| n == "__kz_ext") =>
+                {
+                    Some(&**f)
+                }
+                _ => None,
+            })
+            .collect();
+        // (an overload of the trait's — `take(x: Int)` and `take(x: String)` — named as the trait names it: its own
+        // name; the one override of its name and arity under another — `title_0` beside a property — that one)
+        let names: Vec<String> = candidates.iter().map(|f| self.member_fn_rust(owner, f)).collect();
+        match names.as_slice() {
+            [one] => one.clone(),
+            _ => s.rust.clone(),
         }
     }
 
