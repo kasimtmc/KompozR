@@ -270,6 +270,13 @@ mod on_windows {
         unsafe { FindWindowW(w!("KompozWindow"), &HSTRING::from(title)) }.ok().filter(|h| !h.is_invalid())
     }
 
+    /// The app's window titled `title` once it is shown: the platform makes a window hidden, then sizes, places and
+    /// shows it (found before, it is still at the size it was made at).
+    fn shown(title: &str) -> Option<HWND> {
+        // SAFETY: a query of the app's window, by its handle.
+        window(title).filter(|&h| unsafe { IsWindowVisible(h) }.as_bool())
+    }
+
     fn rect(h: HWND) -> RECT {
         let mut r = RECT::default();
         // SAFETY: a query, `r` written.
@@ -332,7 +339,7 @@ mod on_windows {
     /// logged ("states: passed", or what failed), then the main window closed (the app ends).
     pub fn follow_the_states() {
         let verdict = std::panic::catch_unwind(|| {
-            let (bir, iki) = until("both windows", || Some((window("Bir")?, window("İki")?)));
+            let (bir, iki) = until("both windows", || Some((shown("Bir")?, shown("İki")?)));
             until("their states", || seen("İki"));
             // As they opened: "Bir" where its state put it (its frame's top left), at its size (its client area's:
             // KOMPOZ_SCALE=1, a dp a pixel); "İki" in the middle of its monitor's work area.
@@ -516,7 +523,7 @@ mod on_windows {
     /// verdict logged ("tray: passed", or what failed), then the main window closed.
     pub fn use_the_tray() {
         let verdict = std::panic::catch_unwind(|| {
-            let main = until("the main window", || window("Tepsiler"));
+            let main = until("the main window", || shown("Tepsiler"));
             let helper = until("the platform's window", platform_window);
             std::thread::sleep(Duration::from_millis(500)); // (the tray icons synced at the app's first steps)
             let at = {
@@ -604,13 +611,13 @@ mod on_windows {
             WS_POPUP,
         };
         let verdict = std::panic::catch_unwind(|| {
-            let main = until("the main window", || window("Panelli"));
+            let main = until("the main window", || shown("Panelli"));
             let helper = until("the platform's window", platform_window);
             std::thread::sleep(Duration::from_millis(500)); // (the tray icon synced at the app's first steps)
             let (monitor_rect, work) = monitor(main);
             let at = (work.right - 30, work.bottom - 10);
             callback(helper, 1, WM_LBUTTONDBLCLK, at);
-            let panel = until("the panel", || window("Panel"));
+            let panel = until("the panel", || shown("Panel"));
             assert_eq!(*PANEL_AT.lock().unwrap(), Some(at), "on_action given the click's point");
             // SAFETY (the calls on windows below): the app's windows, by their handles.
             let style = unsafe { GetWindowLongPtrW(panel, GWL_STYLE) } as u32;
@@ -626,7 +633,9 @@ mod on_windows {
                 IntSize::new(r.right - r.left, r.bottom - r.top),
             );
             assert_eq!((r.left, r.top), (to.x, to.y), "at the work area's bottom right, along it at the point");
-            // The mouse coming over it (the main window in front first): the foreground window.
+            // In front as it opened (the keyboard's: it is focusable), then the mouse coming over it (the main window
+            // in front first): the foreground window again.
+            until("the panel in front as it opened", || (unsafe { GetForegroundWindow() } == panel).then_some(()));
             let _ = unsafe { SetForegroundWindow(main) };
             until("the main window in front", || (unsafe { GetForegroundWindow() } == main).then_some(()));
             let _ = unsafe { PostMessageW(Some(panel), WM_MOUSEMOVE, WPARAM(0), LPARAM((20 << 16) | 20)) };
