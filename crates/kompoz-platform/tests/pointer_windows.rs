@@ -1,13 +1,18 @@
-//! Fingers and a pen in the app's real window (`KOMPOZ_DISPLAY_TESTS=1`; on Windows; skipped otherwise), injected
-//! from a thread of the app's process as a synthetic digitizer's (`InjectSyntheticPointerInput`: CI's windows runner
-//! has no touch screen and no pen, and Windows makes the same WM_POINTER messages of injected contacts as of a real
-//! digitizer's): a finger's tap on the Counter's button clicks it once (the mouse messages Windows makes of the tap
-//! are left out: no second click); a pen hovering over an area, pressing at half its pressure with its barrel
-//! button, moving and lifting reaches the area's pointer handlers as a stylus's. Run in a process of its own (this
-//! test run again): its client thread injects, the app's loop serves.
+//! Fingers, a pen and the mouse in the app's real window (`KOMPOZ_DISPLAY_TESTS=1`; on Windows; skipped otherwise),
+//! injected from a thread of the app's process — the fingers and the pen as a synthetic digitizer's
+//! (`InjectSyntheticPointerInput`: CI's windows runner has no touch screen and no pen, and Windows makes the same
+//! WM_POINTER messages of injected contacts as of a real digitizer's), the mouse as the real one's (`SendInput`): a
+//! finger's tap on the Counter's button clicks it once (the mouse messages Windows makes of the tap are left out: no
+//! second click); a pen hovering over an area, pressing at half its pressure with its barrel button, moving and
+//! lifting reaches the area's pointer handlers as a stylus's; the mouse pressed on the button and the window disabled
+//! before its release (`EnableWindow`: Windows sends it WM_CANCELMODE, whose default lets the mouse's capture go —
+//! what a modal dialog opening does; the release then goes nowhere) calls the press off: nothing clicked, the mouse
+//! moved over the area after hovering it with no button held, a whole click after counting once. Run in a process of
+//! its own (this test run again): its client thread injects, the app's loop serves.
 //!
-//! Wine's user32 has no `InjectSyntheticPointerInput` (nor `InjectTouchInput`): skipped there — the window's own
-//! tests send it WM_POINTER messages with reports of theirs instead (`windows::window`'s, through `pointer::Source`).
+//! Wine's user32 has no `InjectSyntheticPointerInput` (nor `InjectTouchInput`): only the mouse's part runs there —
+//! the window's own tests send it WM_POINTER messages with reports of theirs instead (`windows::window`'s, through
+//! `pointer::Source`).
 
 #![allow(non_snake_case)]
 
@@ -27,13 +32,18 @@ mod on_windows {
         CreateSyntheticPointerDevice, DestroySyntheticPointerDevice, HSYNTHETICPOINTERDEVICE, POINTER_FEEDBACK_NONE,
         POINTER_TYPE_INFO, POINTER_TYPE_INFO_0,
     };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        EnableWindow, INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN,
+        MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, SendInput,
+    };
     use windows::Win32::UI::Input::Pointer::{
         InjectSyntheticPointerInput, POINTER_FLAG_DOWN, POINTER_FLAG_INCONTACT, POINTER_FLAG_INRANGE,
         POINTER_FLAG_PRIMARY, POINTER_FLAG_UP, POINTER_FLAG_UPDATE, POINTER_FLAGS, POINTER_INFO, POINTER_PEN_INFO,
         POINTER_TOUCH_INFO,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, PEN_FLAG_BARREL, PEN_MASK_PRESSURE, POINTER_INPUT_TYPE, PT_PEN, PT_TOUCH, PostMessageW, WM_CLOSE,
+        FindWindowW, GetSystemMetrics, PEN_FLAG_BARREL, PEN_MASK_PRESSURE, POINTER_INPUT_TYPE, PT_PEN, PT_TOUCH,
+        PostMessageW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, WM_CLOSE,
     };
     use windows_core::w;
 
@@ -71,12 +81,16 @@ mod on_windows {
             content = move || {
                 let add = count.clone();
                 Box(
-                    modifier = Modifier.size_wh(120.dp(), 48.dp()).background(Color::from_argb(0xff3f51b5)).clickable(
-                        on_click = move || {
-                            add.set(add.get() + 1);
-                            seen(format!("click {}", add.get()));
-                        },
-                    ),
+                    modifier = Modifier
+                        .size_wh(120.dp(), 48.dp())
+                        .background(Color::from_argb(0xff3f51b5))
+                        .on_pointer_event(PointerEventType::Press, on_event = record("button press"))
+                        .clickable(
+                            on_click = move || {
+                                add.set(add.get() + 1);
+                                seen(format!("click {}", add.get()));
+                            },
+                        ),
                     content = || BasicText("Ekle"),
                 );
                 Box(modifier = Modifier
@@ -159,12 +173,93 @@ mod on_windows {
         }
     }
 
-    /// The injecting client: a tap on the button, then the pen over the area; what the app saw.
+    /// The real mouse's input (SendInput): `flags`, moved first to `to` (screen px) if given — absolute, on the
+    /// virtual desktop, whose 0..65535 span its width and height.
+    fn mouse_input(flags: MOUSE_EVENT_FLAGS, to: Option<(i32, i32)>) -> Result<(), String> {
+        let (mut dx, mut dy, mut flags) = (0, 0, flags);
+        if let Some((x, y)) = to {
+            // SAFETY: queries of the screens' metrics.
+            let (vx, vy, vw, vh) = unsafe {
+                (
+                    GetSystemMetrics(SM_XVIRTUALSCREEN),
+                    GetSystemMetrics(SM_YVIRTUALSCREEN),
+                    GetSystemMetrics(SM_CXVIRTUALSCREEN).max(1),
+                    GetSystemMetrics(SM_CYVIRTUALSCREEN).max(1),
+                )
+            };
+            // (Rounded up: the system maps it back down to the pixel.)
+            let scale =
+                |v: i32, origin: i32, span: i32| (((v - origin) as i64 * 65536 + span as i64 - 1) / span as i64) as i32;
+            (dx, dy) = (scale(x, vx, vw), scale(y, vy, vh));
+            flags |= MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
+        }
+        let input = INPUT {
+            r#type: INPUT_MOUSE,
+            Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, dwFlags: flags, ..Default::default() } },
+        };
+        // SAFETY: an input of the system's, its size told.
+        if unsafe { SendInput(&[input], std::mem::size_of::<INPUT>() as i32) } != 1 {
+            return Err(format!("SendInput took none ({:?})", windows::core::Error::from_thread()));
+        }
+        std::thread::sleep(Duration::from_millis(60));
+        Ok(())
+    }
+
+    /// The mouse pressed on the button, the window disabled before its release and enabled again after it (what a
+    /// modal dialog does to its owner): the press called off — nothing clicked, the mouse over the area then
+    /// hovering it with no button held —; a whole click after counting once (`clicks` before it).
+    fn mouse_press_called_off(hwnd: HWND, (ox, oy): (i32, i32), clicks: usize) -> Result<(), String> {
+        let (bx, by) = (ox + 76, oy + 40);
+        let pressed = || SEEN.lock().unwrap().iter().filter(|l| l.starts_with("button press Mouse")).count();
+        mouse_input(MOUSE_EVENT_FLAGS(0), Some((bx, by)))?;
+        mouse_input(MOUSEEVENTF_LEFTDOWN, None)?;
+        wait_for(10, || (pressed() == 1).then_some(())).ok_or("the mouse's press didn't come")?;
+        // SAFETY: the app's window, disabled and enabled again.
+        let _ = unsafe { EnableWindow(hwnd, false) };
+        mouse_input(MOUSEEVENTF_LEFTUP, None)?;
+        // SAFETY: as above.
+        let _ = unsafe { EnableWindow(hwnd, true) };
+        std::thread::sleep(Duration::from_millis(500));
+        let next = format!("click {}", clicks + 1);
+        if has(&next) {
+            return Err("the press whose release went nowhere clicked".into());
+        }
+        // Over the area: hovered, no button held (the press didn't stay down).
+        mouse_input(MOUSE_EVENT_FLAGS(0), Some((ox + 136, oy + 140)))?;
+        mouse_input(MOUSE_EVENT_FLAGS(0), Some((ox + 140, oy + 142)))?;
+        wait_for(10, || has("move Mouse p0.00 b0").then_some(()))
+            .ok_or_else(|| format!("the mouse didn't hover the area unpressed: {:?}", SEEN.lock().unwrap()))?;
+        // A whole click: once.
+        mouse_input(MOUSE_EVENT_FLAGS(0), Some((bx, by)))?;
+        mouse_input(MOUSEEVENTF_LEFTDOWN, None)?;
+        mouse_input(MOUSEEVENTF_LEFTUP, None)?;
+        wait_for(10, || has(&next).then_some(())).ok_or("the click after it didn't count")?;
+        std::thread::sleep(Duration::from_millis(300));
+        if has(&format!("click {}", clicks + 2)) {
+            return Err("the click after it counted twice".into());
+        }
+        Ok(())
+    }
+
+    /// The injecting client: (where Windows injects pointers) a tap on the button and the pen over the area, then
+    /// the mouse's press called off; what the app saw.
     fn client() -> Result<Vec<String>, String> {
-        let (_, (ox, oy)) = wait_for(60, window).ok_or("the app's window didn't come")?;
+        let (hwnd, (ox, oy)) = wait_for(60, window).ok_or("the app's window didn't come")?;
         // (Its first frames drawn, its layout there.)
         wait_for(30, || SEEN.lock().unwrap().iter().any(|l| l == "ready").then_some(()))
             .ok_or("the app didn't compose")?;
+        let clicks = if injects() {
+            fingers_and_a_pen((ox, oy))?;
+            1
+        } else {
+            0
+        };
+        mouse_press_called_off(hwnd, (ox, oy), clicks)?;
+        Ok(SEEN.lock().unwrap().clone())
+    }
+
+    /// A finger's tap on the button, then the pen over the area.
+    fn fingers_and_a_pen((ox, oy): (i32, i32)) -> Result<(), String> {
         let up = POINTER_FLAG_UP | POINTER_FLAG_INRANGE;
         let touching = POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT;
         // A finger's tap on the button.
@@ -198,11 +293,10 @@ mod on_windows {
             wait_for(5, || SEEN.lock().unwrap().iter().any(|l| l.starts_with("release Stylus")).then_some(()));
         // SAFETY: the device made above.
         unsafe { DestroySyntheticPointerDevice(stylus) };
-        let lines = SEEN.lock().unwrap().clone();
         if pressed.is_none() || released.is_none() {
-            return Err(format!("the pen didn't press and release as a stylus: {lines:?}"));
+            return Err(format!("the pen didn't press and release as a stylus: {:?}", SEEN.lock().unwrap()));
         }
-        Ok(lines)
+        Ok(())
     }
 
     pub fn run_child() -> std::process::ExitCode {
@@ -238,7 +332,7 @@ mod on_windows {
         }
     }
 
-    pub fn fingers_and_a_pen_reach_the_app() {
+    pub fn fingers_a_pen_and_the_mouse_reach_the_app() {
         let mut child = Command::new(std::env::current_exe().unwrap())
             .env(CHILD, "1")
             .env("KOMPOZ_SCALE", "1")
@@ -287,15 +381,14 @@ fn main() -> std::process::ExitCode {
         return std::process::ExitCode::SUCCESS;
     }
     if !on_windows::injects() {
-        println!("skipped: this system's user32 injects no pointers (wine's)");
-        return std::process::ExitCode::SUCCESS;
+        println!("(this system's user32 injects no pointers (wine's): the mouse's part only)");
     }
-    let ok = std::panic::catch_unwind(on_windows::fingers_and_a_pen_reach_the_app).is_ok();
-    println!("{} fingers_and_a_pen_reach_the_app", if ok { "ok    " } else { "FAILED" });
+    let ok = std::panic::catch_unwind(on_windows::fingers_a_pen_and_the_mouse_reach_the_app).is_ok();
+    println!("{} fingers_a_pen_and_the_mouse_reach_the_app", if ok { "ok    " } else { "FAILED" });
     if ok { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
 }
 
 #[cfg(not(windows))]
 fn main() {
-    println!("skipped: pens and fingers are injected on Windows");
+    println!("skipped: pens, fingers and the mouse are injected on Windows");
 }

@@ -20,6 +20,50 @@ pub enum MouseButton {
     Forward,
 }
 
+/// The mouse's buttons a window's press holds, as its platform tells them: what a release ends, and what is called
+/// off ([`Event::MouseCancel`]) where the press is taken from the window before its release (another client's grab,
+/// a menu's or a modal loop's tracking, a lost capture) — Compose's pointer input cancellation, rather than a press
+/// left held with no release ever coming. The release that may still come of a press called off is left out.
+/// (Linux's and macOS's windows: Windows counts its buttons with the mouse's capture, the web's page its own.)
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[cfg_attr(not(all(feature = "platform", any(target_os = "linux", target_os = "macos"))), allow(dead_code))]
+pub(crate) struct HeldButtons(u8);
+
+#[cfg_attr(not(all(feature = "platform", any(target_os = "linux", target_os = "macos"))), allow(dead_code))]
+impl HeldButtons {
+    fn bit(button: MouseButton) -> u8 {
+        1 << button as u8
+    }
+
+    /// `button` pressed on the window.
+    pub(crate) fn pressed(&mut self, button: MouseButton) {
+        self.0 |= Self::bit(button);
+    }
+
+    /// `button` let go: whether the app is told (the window's press held it, not called off).
+    pub(crate) fn released(&mut self, button: MouseButton) -> bool {
+        let held = self.0 & Self::bit(button) != 0;
+        self.0 &= !Self::bit(button);
+        held
+    }
+
+    /// The press taken from the window before its release: the cancel the app is told, if a button was held.
+    pub(crate) fn lost(&mut self) -> Option<Event> {
+        (std::mem::take(&mut self.0) != 0).then_some(Event::MouseCancel)
+    }
+
+    /// Let go as far as the app knows, the platform telling the release itself (a window moved by the press, the
+    /// app's drag handed to the platform): whether a button was held.
+    pub(crate) fn let_go(&mut self) -> bool {
+        std::mem::take(&mut self.0) != 0
+    }
+
+    /// Whether any button is held.
+    pub(crate) fn any(&self) -> bool {
+        self.0 != 0
+    }
+}
+
 /// A platform's event.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Event {
@@ -333,5 +377,30 @@ impl Event {
             | Event::KeyTyped { modifiers, .. } => Some(*modifiers),
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod held_buttons_tests {
+    use super::*;
+
+    /// A press let go is told; one taken from the window is called off once, its release left out; a release of
+    /// nothing held is nothing; the platform telling the release itself leaves nothing to call off.
+    #[test]
+    fn held_buttons_end_as_released_or_called_off() {
+        let mut b = HeldButtons::default();
+        b.pressed(MouseButton::Left);
+        assert!(b.any());
+        assert!(b.released(MouseButton::Left));
+        assert_eq!(b.lost(), None);
+        b.pressed(MouseButton::Left);
+        b.pressed(MouseButton::Right);
+        assert!(b.released(MouseButton::Right));
+        assert_eq!(b.lost(), Some(Event::MouseCancel));
+        assert!(!b.released(MouseButton::Left));
+        assert_eq!(b.lost(), None);
+        b.pressed(MouseButton::Forward);
+        assert!(b.let_go());
+        assert!(!b.any() && b.lost().is_none() && !b.released(MouseButton::Forward));
     }
 }

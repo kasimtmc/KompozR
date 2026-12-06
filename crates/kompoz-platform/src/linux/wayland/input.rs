@@ -502,6 +502,17 @@ impl WaylandPlatform {
                 self.shared.cursor.borrow_mut().left();
                 if on_window(surface) {
                     self.hover_keyboard(false);
+                    // A press's implicit grab keeps the pointer on the window until its release: left with a button
+                    // held, the compositor took the pointer (its menu's grab, another client's popup, a drag). The
+                    // app's own drag tells the release as it ends; anything else calls the press off (Compose's
+                    // pointer input cancellation), its release never coming here.
+                    if self.held.any() {
+                        if self.outgoing.is_some() {
+                            self.release_owed = self.held.let_go();
+                        } else {
+                            self.win.events.extend(self.held.lost());
+                        }
+                    }
                     self.win.events.push_back(Event::PointerLeft);
                 }
             }
@@ -541,11 +552,16 @@ impl WaylandPlatform {
                 }
                 let Some(button) = mouse_button(button) else { return };
                 let (x, y) = (self.pointer_x as f32, self.pointer_y as f32);
-                self.win.events.push_back(if pressed {
-                    Event::MouseDown { x, y, button, modifiers, time }
-                } else {
-                    Event::MouseUp { x, y, button, modifiers, time }
-                });
+                if pressed {
+                    self.held.pressed(button);
+                    self.win.events.push_back(Event::MouseDown { x, y, button, modifiers, time });
+                } else if self.held.released(button) {
+                    self.win.events.push_back(Event::MouseUp { x, y, button, modifiers, time });
+                } else if std::mem::take(&mut self.release_owed) && self.outgoing.is_some() {
+                    // (The compositor passed the drag's release on after all: told now rather than at its end.)
+                    self.win.events.push_back(Event::MouseUp { x, y, button, modifiers, time });
+                }
+                // (else the release of a press called off, or let go for a move: nothing of the app's to end)
             }
             WlPointerEvent::Axis { axis, value, .. } => self.wheel.axis(axis, value),
             WlPointerEvent::AxisDiscrete { axis, discrete } => self.wheel.value120(axis, discrete * 120),
@@ -658,22 +674,19 @@ impl WaylandPlatform {
                 *at = (x, y);
                 self.win.events.push_back(Event::TouchMove { pointer: id as i64, x: x as f32, y: y as f32, time });
             }
+            // The compositor took the fingers' gesture (its own gesture, a grab): what they began is called off,
+            // nothing clicked (Android's ACTION_CANCEL).
             WlTouchEvent::Cancel => {
-                let lifted = self.touches_lifted();
-                self.win.events.extend(lifted);
+                let cancelled = self.touches_cancelled();
+                self.win.events.extend(cancelled);
             }
             _ => {}
         }
     }
 
-    /// Every finger on the window lifted (a touch sequence cancelled, the touch screen gone).
-    pub(super) fn touches_lifted(&mut self) -> Vec<Event> {
-        let time = sys::monotonic_now();
-        let touches = std::mem::take(&mut self.touches);
-        touches
-            .into_iter()
-            .map(|(id, (x, y))| Event::TouchUp { pointer: id as i64, x: x as f32, y: y as f32, time })
-            .collect()
+    /// The fingers on the window called off, if any (a touch sequence cancelled, the touch screen gone).
+    pub(super) fn touches_cancelled(&mut self) -> Option<Event> {
+        (!std::mem::take(&mut self.touches).is_empty()).then_some(Event::TouchCancel)
     }
 
     /// An input method's typing (text-input-v3): gathered until its `done`; it coming to the window (on the window's

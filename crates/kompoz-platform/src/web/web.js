@@ -375,15 +375,19 @@ class WebPlatform {
             navigator.mediaDevices.addEventListener("devicechange", () => this.listDevices());
         }
 
-        // Pointers: mice, pens, fingers.
+        // Pointers: mice, pens, fingers. A mouse's or pen's press captures the pointer (its release comes outside the
+        // canvas too); captured, it is told until it is let go or called off.
+        const captured = new Set();
         const pointer = (phase) => (e) => {
             const [x, y] = at(e);
             if (phase === "down" && e.pointerType !== "touch") {
                 try {
                     c.setPointerCapture(e.pointerId);
+                    captured.add(e.pointerId);
                 } catch {}
                 if (!this.fieldActive) c.focus({ preventScroll: true });
             }
+            if (phase === "up" || phase === "cancel") captured.delete(e.pointerId);
             this.record(
                 "pointer",
                 phase,
@@ -407,6 +411,11 @@ class WebPlatform {
         });
         c.addEventListener("pointerup", pointer("up"));
         c.addEventListener("pointercancel", pointer("cancel"));
+        // The capture lost before the release (an element of the page's, an iframe, took it; the release then goes
+        // there): the press called off, as a platform's window losing the mouse's capture is.
+        c.addEventListener("lostpointercapture", (e) => {
+            if (captured.has(e.pointerId)) pointer("cancel")(e);
+        });
         c.addEventListener("pointerleave", (e) => {
             if (e.pointerType === "touch" || (e.pointerType === "mouse" && e.buttons)) return;
             pointer("leave")(e);

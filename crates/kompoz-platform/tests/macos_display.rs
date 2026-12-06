@@ -30,9 +30,11 @@
 //! - the Counter with a text field read through NSAccessibility from inside the app, as AppKit's server reads it for
 //!   the assistive technologies (a thread of the app's process asking on the main thread through its dispatch
 //!   queue): the view's elements, their roles, labels, values and frames, the element at a point, the old attribute
-//!   API's role and WebKit's AXInvalid; the button pressed and the count read again; the field focused, its text, its
-//!   caret's line and box, its selection set and read back. (In-process: asking from another process through
-//!   ApplicationServices' AXUIElement needs the Accessibility permission, which CI's runners may not give.)
+//!   API's role and WebKit's AXInvalid; the button pressed and the count read again; the mouse pressed on it, its
+//!   release taken by another tracking loop (a move with no button held next): called off, nothing clicked, a whole
+//!   click after counting; the field focused, its text, its caret's line and box, its selection set and read back.
+//!   (In-process: asking from another process through ApplicationServices' AXUIElement needs the Accessibility
+//!   permission, which CI's runners may not give.)
 //!
 //! Each run: the app ended as its script says (the last as its reader asks), a renderer on Metal for each window,
 //! nothing wrong logged.
@@ -321,8 +323,8 @@ mod on_macos {
         use objc2::rc::Retained;
         use objc2::runtime::AnyObject;
         use objc2::{MainThreadMarker, msg_send};
-        use objc2_app_kit::NSApplication;
-        use objc2_foundation::{NSArray, NSNumber, NSPoint, NSRange, NSRect, NSString};
+        use objc2_app_kit::{NSApplication, NSEvent, NSEventModifierFlags, NSEventType, NSWindow};
+        use objc2_foundation::{NSArray, NSNumber, NSPoint, NSProcessInfo, NSRange, NSRect, NSString};
 
         /// `f` on the main thread (inside the app's loop, which serves the main dispatch queue as it waits).
         pub fn on_main<R: Send>(f: impl FnOnce(MainThreadMarker) -> R + Send) -> R {
@@ -467,6 +469,41 @@ mod on_macos {
             unsafe { msg_send![view, accessibilityFocusedUIElement] }
         }
 
+        /// The mouse's event of `kind` sent to the view at its point (`x`, `y` points from its top left), as AppKit
+        /// sends a view its mouse (left button: down, up; a move with no button held).
+        pub fn mouse(mtm: MainThreadMarker, kind: NSEventType, x: f64, y: f64) {
+            let Some(view) = view(mtm) else { return };
+            // SAFETY: NSView's window, flippedness, bounds and conversion to its window's base coordinates.
+            let (window, flipped, bounds): (Option<Retained<NSWindow>>, bool, NSRect) =
+                unsafe { (msg_send![&*view, window], msg_send![&*view, isFlipped], msg_send![&*view, bounds]) };
+            let Some(window) = window else { return };
+            let p = NSPoint::new(x, if flipped { y } else { bounds.size.height - y });
+            // SAFETY: as above (none: the window's base coordinates).
+            let at: NSPoint = unsafe { msg_send![&*view, convertPoint: p, toView: None::<&AnyObject>] };
+            let time = NSProcessInfo::processInfo().systemUptime();
+            let Some(event) = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+                kind,
+                at,
+                NSEventModifierFlags(0),
+                time,
+                window.windowNumber(),
+                None,
+                0,
+                if kind == NSEventType::MouseMoved { 0 } else { 1 },
+                if kind == NSEventType::LeftMouseDown { 1.0 } else { 0.0 },
+            ) else {
+                return;
+            };
+            // SAFETY: NSResponder's mouse methods, given an event of their kind.
+            unsafe {
+                match kind {
+                    NSEventType::LeftMouseDown => msg_send![&*view, mouseDown: &*event],
+                    NSEventType::LeftMouseUp => msg_send![&*view, mouseUp: &*event],
+                    _ => msg_send![&*view, mouseMoved: &*event],
+                }
+            }
+        }
+
         /// The app asked to quit (its delegate's: the loop ends, its state written).
         pub fn quit(mtm: MainThreadMarker) {
             NSApplication::sharedApplication(mtm).terminate(None);
@@ -526,6 +563,27 @@ mod on_macos {
             assert!(ax::on_main(|mtm| ax::find(mtm, is_button).is_some_and(|e| ax::press(&e))), "pressed");
             until("the count after the press", |mtm| {
                 ax::find(mtm, |s| s.role == "AXStaticText" && s.value == "Sayaç: 1").map(|_| ())
+            });
+            // The mouse pressed on the button, its release taken by another tracking loop (a menu's, a modal
+            // session's): the view hears a move with no button held next — the press called off (Compose's pointer
+            // input cancellation), its late release left out — nothing clicked. Then a whole click counts.
+            let middle = (24.0 + 60.0, 24.0 + 40.0);
+            ax::on_main(|mtm| {
+                ax::mouse(mtm, objc2_app_kit::NSEventType::LeftMouseDown, middle.0, middle.1);
+                ax::mouse(mtm, objc2_app_kit::NSEventType::MouseMoved, middle.0 + 2.0, middle.1);
+                ax::mouse(mtm, objc2_app_kit::NSEventType::LeftMouseUp, middle.0 + 2.0, middle.1);
+            });
+            std::thread::sleep(Duration::from_millis(800));
+            let counted = ax::on_main(|mtm| {
+                ax::find(mtm, |s| s.role == "AXStaticText" && s.value.starts_with("Sayaç")).map(|e| ax::seen(&e).value)
+            });
+            assert_eq!(counted.as_deref(), Some("Sayaç: 1"), "a press whose release went elsewhere clicked nothing");
+            ax::on_main(|mtm| {
+                ax::mouse(mtm, objc2_app_kit::NSEventType::LeftMouseDown, middle.0, middle.1);
+                ax::mouse(mtm, objc2_app_kit::NSEventType::LeftMouseUp, middle.0, middle.1);
+            });
+            until("the count after a whole click", |mtm| {
+                ax::find(mtm, |s| s.role == "AXStaticText" && s.value == "Sayaç: 2").map(|_| ())
             });
             // The field focused: its focus, the view's focused element, its text and its caret.
             ax::on_main(|mtm| ax::find(mtm, is_field).map(|e| ax::focus(&e)));

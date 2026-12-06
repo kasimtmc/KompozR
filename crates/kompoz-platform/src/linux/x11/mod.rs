@@ -1344,6 +1344,7 @@ impl X11Platform {
                 let (Some((rx, ry)), Some(at)) = (root, self.pointer) else { return };
                 if let drag::Follow::Mouse { device } = at.follow {
                     d.xi_ungrab_device(device, ffi::CURRENT_TIME);
+                    self.input.let_go(); // (the window manager's grab that follows calls nothing off)
                 }
                 // (8: _NET_WM_MOVERESIZE_MOVE; the first button; 1: a normal application asks)
                 d.send_client_message(d.root(), window, a._NET_WM_MOVERESIZE, [rx, ry, 8, 1, 1], mask);

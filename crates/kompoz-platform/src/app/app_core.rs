@@ -1107,11 +1107,15 @@ impl<P: Platform> AppCore<P> {
             }
             return;
         };
-        // (A `Window` not enabled takes no input.)
+        // (A `Window` not enabled takes no input. What ends a press is still heard, as a cancel: a press begun while
+        // it was enabled is called off rather than left held with its release dropped.)
         if let Kind::Window(r) = &self.kind
             && is_input(e)
             && !r.properties().enabled
         {
+            if ends_a_press(e) {
+                host.pointer_cancel();
+            }
             return;
         }
         if let Some(modifiers) = e.modifiers() {
@@ -2200,6 +2204,12 @@ impl<P: Platform> AppCore<P> {
     pub fn painted(&self, painter: &dyn kompoz_ui::draw::Painter, size: i32) -> Option<TrayImage> {
         paint_image(painter, size)
     }
+}
+
+/// Whether `e` ends a press under way (a release, a cancel): what a `Window` that isn't enabled still hears, as a
+/// cancel.
+fn ends_a_press(e: &Event) -> bool {
+    matches!(e, Event::MouseUp { .. } | Event::MouseCancel | Event::TouchUp { .. } | Event::TouchCancel)
 }
 
 /// Whether `e` is input (what a `Window` that isn't enabled leaves out).

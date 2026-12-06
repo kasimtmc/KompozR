@@ -639,6 +639,10 @@ pub struct WaylandPlatform {
     pointer_on: ObjectId,
     pointer_x: f64,
     pointer_y: f64,
+    /// The mouse's buttons pressed on the window (what a leave while they are held calls off), and whether the
+    /// app's drag the compositor took has the release to tell as it ends.
+    held: crate::app::HeldButtons,
+    release_owed: bool,
     wheel: Wheel,
     pinch: Pinch,
     touches: BTreeMap<i32, (f64, f64)>,
@@ -713,6 +717,8 @@ impl WaylandPlatform {
             pointer_on: ObjectId::NULL,
             pointer_x: 0.0,
             pointer_y: 0.0,
+            held: crate::app::HeldButtons::default(),
+            release_owed: false,
             wheel: Wheel::default(),
             pinch: Pinch::default(),
             touches: BTreeMap::new(),
@@ -1252,6 +1258,9 @@ impl WaylandPlatform {
                 self.devices.pinch = None;
                 cursor.release_pointer();
                 changed = true;
+                // (the mouse gone with a button held: its press called off)
+                let lost = self.held.lost();
+                self.win.events.extend(lost);
             }
         }
         let has = caps.contains(WlSeatCapability::KEYBOARD);
@@ -1270,8 +1279,8 @@ impl WaylandPlatform {
             changed = true;
         } else if !has && self.devices.touch.is_some() {
             self.devices.touch = None;
-            let lifted = self.touches_lifted();
-            self.win.events.extend(lifted);
+            let cancelled = self.touches_cancelled();
+            self.win.events.extend(cancelled);
             changed = true;
         }
         self.globals.seat = Some(seat);

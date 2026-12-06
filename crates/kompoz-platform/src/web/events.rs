@@ -25,7 +25,9 @@ pub enum Phase {
     Down,
     Move,
     Up,
-    /// The browser took it (a touch it scrolls with, a drag it starts): as if let go where it is.
+    /// The browser took it (a touch it scrolls with, a drag it starts: `pointercancel`), or the canvas lost its
+    /// capture before its release (`lostpointercapture`: the release goes elsewhere): what it began is called off,
+    /// nothing clicked (Compose's pointer input cancellation, Android's `ACTION_CANCEL`).
     Cancel,
     /// It left the canvas (a mouse with no button held, a pen out of range).
     Leave,
@@ -312,9 +314,11 @@ fn mouse_button(button: i32) -> Option<MouseButton> {
     })
 }
 
-/// The pointers as they are: the fingers down, the pens near.
+/// The pointers as they are: the mouse's buttons held (`PointerEvent.button`'s bits), the fingers down, the pens
+/// near.
 #[derive(Default)]
 pub struct Pointers {
+    mouse: u32,
     touches: HashSet<i64>,
     pens: HashSet<i64>,
 }
@@ -340,11 +344,23 @@ impl Pointers {
         match p.kind {
             PointerKind::Mouse => match p.phase {
                 Phase::Down => mouse_button(p.button)
-                    .map(|button| vec![Event::MouseDown { x, y, button, modifiers, time }])
+                    .map(|button| {
+                        self.mouse |= 1 << p.button; // (0 to 4: a button's)
+                        vec![Event::MouseDown { x, y, button, modifiers, time }]
+                    })
                     .unwrap_or_default(),
-                Phase::Up | Phase::Cancel => mouse_button(p.button)
-                    .map(|button| vec![Event::MouseUp { x, y, button, modifiers, time }])
-                    .unwrap_or_default(),
+                // (The release of a press called off already, or begun elsewhere: nothing of the app's to end.)
+                Phase::Up => {
+                    let bit = 1u32.checked_shl(p.button as u32).unwrap_or(0);
+                    let held = self.mouse & bit != 0;
+                    self.mouse &= !bit;
+                    match mouse_button(p.button) {
+                        Some(button) if held => vec![Event::MouseUp { x, y, button, modifiers, time }],
+                        _ => Vec::new(),
+                    }
+                }
+                Phase::Cancel if std::mem::take(&mut self.mouse) != 0 => vec![Event::MouseCancel],
+                Phase::Cancel => Vec::new(),
                 Phase::Move => vec![Event::MouseMove { x, y, modifiers, time }],
                 Phase::Leave => vec![Event::PointerLeft],
             },
@@ -356,8 +372,11 @@ impl Pointers {
                         vec![Event::TouchDown { pointer, x, y, time }]
                     }
                     Phase::Move if self.touches.contains(&pointer) => vec![Event::TouchMove { pointer, x, y, time }],
-                    Phase::Up | Phase::Cancel if self.touches.remove(&pointer) => {
-                        vec![Event::TouchUp { pointer, x, y, time }]
+                    Phase::Up if self.touches.remove(&pointer) => vec![Event::TouchUp { pointer, x, y, time }],
+                    // (The browser takes the fingers' gesture whole, each told: the first calls it off.)
+                    Phase::Cancel if !self.touches.is_empty() => {
+                        self.touches.clear();
+                        vec![Event::TouchCancel]
                     }
                     _ => Vec::new(),
                 }
@@ -367,22 +386,17 @@ impl Pointers {
                 if p.phase == Phase::Leave {
                     return if self.pens.remove(&pointer) { vec![Event::StylusLeft { pointer }] } else { Vec::new() };
                 }
+                if p.phase == Phase::Cancel {
+                    // (Called off: what it pressed ends, nothing clicked; a pen lifted off a screen is gone.)
+                    self.pens.remove(&pointer);
+                    return vec![Event::TouchCancel, Event::StylusLeft { pointer }];
+                }
                 self.pens.insert(pointer);
                 // The eraser: its own end (button 5 held, bit 32), as Linux's tablets tell it.
                 let eraser = p.buttons & 32 != 0 || p.button == 5;
-                let down = match p.phase {
-                    Phase::Up | Phase::Cancel => false,
-                    _ => p.buttons & (1 | 32) != 0,
-                };
+                let down = p.phase != Phase::Up && p.buttons & (1 | 32) != 0;
                 let pressure = if down { p.pressure.clamp(0.0, 1.0) } else { 0.0 };
-                let mut events =
-                    vec![Event::Stylus { pointer, eraser, x, y, down, pressure, buttons: barrel(p.buttons), time }];
-                // A pen lifted off a screen (a touch screen's pen has no hovering): gone.
-                if p.phase == Phase::Cancel {
-                    self.pens.remove(&pointer);
-                    events.push(Event::StylusLeft { pointer });
-                }
-                events
+                vec![Event::Stylus { pointer, eraser, x, y, down, pressure, buttons: barrel(p.buttons), time }]
             }
         }
     }
@@ -476,7 +490,7 @@ mod tests {
         assert_eq!(p.events(&pointer(Phase::Move, PointerKind::Touch, -1, 0)), []);
         assert!(matches!(p.events(&pointer(Phase::Down, PointerKind::Touch, 0, 1))[..], [Event::TouchDown { .. }]));
         assert!(matches!(p.events(&pointer(Phase::Move, PointerKind::Touch, -1, 1))[..], [Event::TouchMove { .. }]));
-        assert!(matches!(p.events(&pointer(Phase::Cancel, PointerKind::Touch, 0, 0))[..], [Event::TouchUp { .. }]));
+        assert!(matches!(p.events(&pointer(Phase::Up, PointerKind::Touch, 0, 0))[..], [Event::TouchUp { .. }]));
         // A pen hovering, touching with its barrel button, its eraser, leaving.
         let hover = p.events(&pointer(Phase::Move, PointerKind::Pen, -1, 0));
         assert!(matches!(hover[..], [Event::Stylus { down: false, pressure: 0.0, eraser: false, .. }]));
@@ -486,6 +500,37 @@ mod tests {
         assert!(matches!(erase[..], [Event::Stylus { down: true, eraser: true, .. }]));
         assert_eq!(p.events(&pointer(Phase::Leave, PointerKind::Pen, -1, 0)), [Event::StylusLeft { pointer: 7 }]);
         assert_eq!(p.events(&pointer(Phase::Leave, PointerKind::Pen, -1, 0)), []);
+    }
+
+    /// What the browser takes (`pointercancel`: its scrolling, its drag; `lostpointercapture` before the release)
+    /// is called off, nothing clicked: a mouse's press (its release, should one come, left out), the fingers'
+    /// gesture once, a pen's touch; a release of nothing pressed is nothing.
+    #[test]
+    fn cancels_call_presses_off() {
+        let mut p = Pointers::default();
+        assert!(matches!(p.events(&pointer(Phase::Down, PointerKind::Mouse, 0, 1))[..], [Event::MouseDown { .. }]));
+        assert_eq!(p.events(&pointer(Phase::Cancel, PointerKind::Mouse, -1, 0)), [Event::MouseCancel]);
+        assert_eq!(p.events(&pointer(Phase::Up, PointerKind::Mouse, 0, 0)), []);
+        assert_eq!(p.events(&pointer(Phase::Cancel, PointerKind::Mouse, -1, 0)), []);
+        assert!(matches!(p.events(&pointer(Phase::Down, PointerKind::Mouse, 0, 1))[..], [Event::MouseDown { .. }]));
+        assert!(matches!(p.events(&pointer(Phase::Up, PointerKind::Mouse, 0, 0))[..], [Event::MouseUp { .. }]));
+        assert_eq!(p.events(&pointer(Phase::Up, PointerKind::Mouse, 2, 0)), []);
+        // Two fingers, each told as the browser takes them: one cancel.
+        let finger = |phase, id| Pointer { id, ..pointer(phase, PointerKind::Touch, 0, 1) };
+        assert!(matches!(p.events(&finger(Phase::Down, 1))[..], [Event::TouchDown { pointer: 1, .. }]));
+        assert!(matches!(p.events(&finger(Phase::Down, 2))[..], [Event::TouchDown { pointer: 2, .. }]));
+        assert_eq!(p.events(&finger(Phase::Cancel, 1)), [Event::TouchCancel]);
+        assert_eq!(p.events(&finger(Phase::Cancel, 2)), []);
+        assert_eq!(p.events(&finger(Phase::Up, 2)), []);
+        // A pen touching: called off, gone.
+        assert!(matches!(
+            p.events(&pointer(Phase::Down, PointerKind::Pen, 0, 1))[..],
+            [Event::Stylus { down: true, .. }]
+        ));
+        assert_eq!(
+            p.events(&pointer(Phase::Cancel, PointerKind::Pen, -1, 0)),
+            [Event::TouchCancel, Event::StylusLeft { pointer: 7 }]
+        );
     }
 
     #[test]

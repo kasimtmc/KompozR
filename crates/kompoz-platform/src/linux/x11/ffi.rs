@@ -195,6 +195,7 @@ const XI_DIRECT_TOUCH: c_int = 1;
 /// An event of a device emulated from another (a touch's pointer, a smooth wheel's buttons).
 pub const XI_POINTER_EMULATED: c_int = 1 << 16;
 pub const XI_NOTIFY_NORMAL: c_int = 0;
+pub const XI_NOTIFY_GRAB: c_int = 1;
 pub const XI_NOTIFY_UNGRAB: c_int = 2;
 
 // XRandR.

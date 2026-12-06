@@ -9,14 +9,16 @@
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
+use kompoz_coroutines::{LaunchedEffect, delay_ms};
+use kompoz_foundation::gestures::PressGestureScope;
 use kompoz_foundation::prelude::*;
 use kompoz_gpu::device::{self, NATIVE_BACKEND, Surface};
 use kompoz_graphics::*;
 use kompoz_platform::headless::{HeadlessPlatform, HeadlessShared, headless_windows, run_windows};
-use kompoz_platform::{AppConfig, AppContent, Event, GpuPriority, TrayMenuItem};
+use kompoz_platform::{AppConfig, AppContent, Event, GpuPriority, MouseButton, TrayMenuItem};
 use kompoz_runtime::*;
 use kompoz_ui::draw::{ColorPainter, Painter};
-use kompoz_ui::input::{Key, KeyModifiers};
+use kompoz_ui::input::{Key, KeyModifiers, PointerInputScope};
 use kompoz_ui::window::*;
 use kompoz_ui::{Alignment, Modifier};
 use std::cell::{Cell, RefCell};
@@ -572,6 +574,75 @@ fn a_window_in_a_window_opens_too() {
     let _ = shared;
 }
 
+/// A `Window` disabled while its mouse is pressed (as a modal dialog over it does): the release it no longer takes
+/// still ends the press, called off — its tap detector's press not released, nothing tapped — rather than left
+/// held; enabled again, a whole click taps once. The platform's events posted to the window, as its platform's
+/// would come.
+fn a_disabled_windows_press_is_called_off() {
+    let seen: Seen = Rc::new(RefCell::new(Vec::new()));
+    let mut platform = HeadlessPlatform::new();
+    platform.set_option("KOMPOZ_SCRIPT", "wait 200; quit");
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let (s, sh, q) = (seen.clone(), shared.clone(), queue.clone());
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        let (s, sh, queue) = (s.clone(), sh.clone(), q.clone());
+        let enabled = remember(|| mutable_state_of(true));
+        let e = enabled.clone();
+        Window(
+            on_close_request = || {},
+            title = "Kapalı".to_string(),
+            enabled = enabled.get(),
+            state = remember_window_state(size = DpSize(Dp(120.0), Dp(80.0))),
+            content = move |_: &FrameWindowScope| {
+                let (s, t, done) = (s.clone(), s.clone(), s.clone());
+                Box(modifier = Modifier.fill_max_size().pointer_input(0, move |scope: PointerInputScope| {
+                    let (s, t) = (s.clone(), t.clone());
+                    async move {
+                        scope
+                            .detect_tap_gestures()
+                            .on_press(move |press: PressGestureScope, _: Offset| {
+                                let s = s.clone();
+                                async move {
+                                    s.borrow_mut().push("press".into());
+                                    let released = press.try_await_release().await;
+                                    s.borrow_mut().push(format!("released {released}"));
+                                }
+                            })
+                            .on_tap(move |_| t.borrow_mut().push("tap".into()))
+                            .await
+                    }
+                }));
+                let (sh, queue, e) = (sh.clone(), queue.clone(), e.clone());
+                LaunchedEffect((), async move {
+                    delay_ms(100).await;
+                    let Some(id) = sh.windows().into_iter().find(|(_, w)| w.title == "Kapalı").map(|(id, _)| id)
+                    else {
+                        return;
+                    };
+                    let (modifiers, button) = (KeyModifiers::None, MouseButton::Left);
+                    let (x, y, time) = (20.0, 20.0, -1);
+                    queue.post_to(id, Event::MouseDown { x, y, button, modifiers, time });
+                    delay_ms(100).await;
+                    e.set(false);
+                    delay_ms(100).await;
+                    queue.post_to(id, Event::MouseUp { x, y, button, modifiers, time });
+                    delay_ms(100).await;
+                    e.set(true);
+                    delay_ms(100).await;
+                    queue.post_to(id, Event::MouseDown { x, y, button, modifiers, time });
+                    queue.post_to(id, Event::MouseUp { x, y, button, modifiers, time });
+                    delay_ms(300).await;
+                    done.borrow_mut().push("done".into());
+                });
+            },
+        );
+    })));
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start(), "the app starts");
+    run_windows(&mut windows, &queue);
+    assert_eq!(*seen.borrow(), ["press", "released false", "press", "tap", "released true", "done"]);
+}
+
 /// A window with a menu bar (Compose Desktop's `MenuBar`): File (Count, Ctrl+K; Shown, a checkbox; More, a submenu
 /// with Deep) and a disabled Help; green below the bar; what ran told in `ran`.
 fn menu_window(ran: Seen, shown: MutableState<bool>) -> AppContent {
@@ -910,6 +981,7 @@ fn main() {
             a_tray_panel_opens_at_the_click_and_goes_as_the_focus_does,
         ),
         ("a_window_in_a_window_opens_too", a_window_in_a_window_opens_too),
+        ("a_disabled_windows_press_is_called_off", a_disabled_windows_press_is_called_off),
         ("a_windows_menu_bar_is_drawn_and_driven", a_windows_menu_bar_is_drawn_and_driven),
         ("a_menu_bar_the_platform_shows", a_menu_bar_the_platform_shows),
         ("a_transparent_window_shows_what_is_behind_it", a_transparent_window_shows_what_is_behind_it),

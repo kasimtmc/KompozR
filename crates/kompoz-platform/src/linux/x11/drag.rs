@@ -24,7 +24,7 @@ use super::dnd_source::{
 };
 use super::ffi::{self, Atom, Cursor, KeySym, NONE, Time, VisualWindow, Window, XiDevice, XiEvent};
 use super::selection::{Transfers, part_size};
-use crate::app::Event;
+use crate::app::{Event, MouseButton};
 use crate::linux::sys;
 use crate::linux::transfer::{Payload, X11_TEXT_TYPES, premultiplied_argb};
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
@@ -133,6 +133,9 @@ pub(super) struct OutgoingDrag {
     found: Option<(Window, Option<DropTarget>)>,
     /// The data's transfers in parts (INCR).
     transfers: Transfers,
+    /// The press (or finger) it began with let go, as the app is to be told as the drag ends (none: not yet; its
+    /// release the drag's grab took).
+    release: Option<Option<Event>>,
 }
 
 impl OutgoingDrag {
@@ -207,6 +210,7 @@ impl X11Platform {
             at: (x, y, time),
             found: None,
             transfers: Transfers::default(),
+            release: None,
         };
         let cursor = self.drag_cursor(&mut o, DragCursor::NoDrop);
         if let Follow::Mouse { device } = o.follow {
@@ -393,6 +397,7 @@ impl X11Platform {
                 if (x, y) != (o.at.0, o.at.1) {
                     self.drag_moved(x, y, d.time);
                 }
+                self.take_drag_release();
                 let Some(o) = &mut self.outgoing else { return };
                 let (messages, ended) = o.source.released(d.time, sys::monotonic_now());
                 self.send_drag_messages(messages);
@@ -443,10 +448,39 @@ impl X11Platform {
         d.flush();
     }
 
+    /// The press (or finger) the drag began with let go, as far as the app knows, once — where the drag's grab took
+    /// its release, or as the drag ends before it —, its release kept for the drag's end (Windows' OLE loop's end
+    /// tells it then: the app's pointer no longer down).
+    fn take_drag_release(&mut self) {
+        let Some(o) = &self.outgoing else { return };
+        if o.release.is_some() {
+            return;
+        }
+        let (follow, (rx, ry, _), mods) = (o.follow, o.at, o.modifiers);
+        let d = self.shared.display.clone();
+        let (x, y) = d
+            .translate_coordinates(d.root(), self.window(), rx, ry)
+            .map_or((-1.0, -1.0), |(x, y)| (x as f32, y as f32));
+        let time = sys::monotonic_now();
+        let release = match follow {
+            Follow::Mouse { .. } if self.input.let_go() => {
+                let modifiers = super::input::modifiers_of(mods);
+                Some(Event::MouseUp { x, y, button: MouseButton::Left, modifiers, time })
+            }
+            Follow::Mouse { .. } => None,
+            Follow::Touch { touch, .. } => Some(Event::TouchUp { pointer: touch as i64, x, y, time }),
+        };
+        if let Some(o) = &mut self.outgoing {
+            o.release = Some(release);
+        }
+    }
+
     /// The drag is over (taken with `action`, or not): what it held let go, the core told.
     fn end_outgoing_drag(&mut self, action: Option<kompoz_ui::draganddrop::DragAndDropTransferAction>) {
         self.release_drag_input(ffi::CURRENT_TIME);
+        self.take_drag_release();
         let Some(o) = self.outgoing.take() else { return };
+        self.win.events.extend(o.release.clone().flatten());
         let d = &self.shared.display;
         for (_, c) in o.cursors {
             d.free_cursor(c);

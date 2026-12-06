@@ -620,6 +620,7 @@ impl WaylandPlatform {
         let time = crate::linux::sys::monotonic_now();
         match self.press_touch {
             None => {
+                self.held.let_go(); // (the compositor's move takes the pointer: nothing to call off as it leaves)
                 let modifiers = self.keyboard.modifiers();
                 self.win.events.push_back(Event::MouseUp {
                     x: self.pointer_x as f32,

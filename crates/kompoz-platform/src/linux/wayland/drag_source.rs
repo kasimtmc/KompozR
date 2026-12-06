@@ -22,7 +22,7 @@ use super::WaylandPlatform;
 use super::decorations::shm_buffer;
 use super::ffi::{Object, ObjectId};
 use super::generated::*;
-use crate::app::Event;
+use crate::app::{Event, MouseButton};
 use crate::linux::transfer::{Payload, WAYLAND_TEXT_TYPES, premultiplied_argb};
 use kompoz_ui::draganddrop::{DragAndDropTransferAction, PlatformDragAndDrop};
 
@@ -465,6 +465,15 @@ impl WaylandPlatform {
         if let SourceStep::Ended(action) = step {
             self.outgoing = None; // (the source and the icon destroyed)
             self.shared.dragging.set(false);
+            let owed = std::mem::take(&mut self.release_owed);
+            if self.held.let_go() || owed {
+                // The press the drag began with let go as it ended (the compositor's drag took its release), as
+                // Windows' OLE loop's end tells it: the app's mouse no longer held. (A release the compositor passes
+                // on after it is then left out.)
+                let (x, y) = (self.pointer_x as f32, self.pointer_y as f32);
+                let (modifiers, time) = (self.keyboard.modifiers(), crate::linux::sys::monotonic_now());
+                self.win.events.push_back(Event::MouseUp { x, y, button: MouseButton::Left, modifiers, time });
+            }
             self.win.events.push_back(Event::OwnDragEnded { action });
             let _ = self.connection.flush();
         }

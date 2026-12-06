@@ -4,10 +4,10 @@
 
 use super::ffi::{
     self, DeviceInfo, XI_BUTTON_PRESS, XI_BUTTON_RELEASE, XI_GESTURE_PINCH_BEGIN, XI_GESTURE_PINCH_END,
-    XI_GESTURE_PINCH_UPDATE, XI_MOTION, XI_NOTIFY_NORMAL, XI_NOTIFY_UNGRAB, XI_POINTER_EMULATED, XI_SLAVE_POINTER,
-    XI_TOUCH_BEGIN, XI_TOUCH_END, XiDevice, XiEvent,
+    XI_GESTURE_PINCH_UPDATE, XI_MOTION, XI_NOTIFY_GRAB, XI_NOTIFY_NORMAL, XI_NOTIFY_UNGRAB, XI_POINTER_EMULATED,
+    XI_SLAVE_POINTER, XI_TOUCH_BEGIN, XI_TOUCH_END, XiDevice, XiEvent,
 };
-use crate::app::{Event, MouseButton};
+use crate::app::{Event, HeldButtons, MouseButton};
 use kompoz_ui::input::KeyModifiers;
 use std::collections::HashMap;
 
@@ -94,16 +94,24 @@ impl Devices {
     }
 }
 
-/// XInput 2's events turned into KompozR's: the devices' valuators, the pinch's scale so far.
+/// XInput 2's events turned into KompozR's: the devices' valuators, the pinch's scale so far, the mouse's buttons
+/// pressed on the window.
 #[derive(Debug)]
 pub struct Input {
     pub devices: Devices,
     pinch_scale: f64,
+    held: HeldButtons,
 }
 
 impl Input {
     pub fn new(devices: Devices) -> Input {
-        Input { devices, pinch_scale: 1.0 }
+        Input { devices, pinch_scale: 1.0, held: HeldButtons::default() }
+    }
+
+    /// The press let go as far as the app knows, the platform telling its release itself (the window manager's
+    /// move, the app's drag's end): whether a button was held.
+    pub fn let_go(&mut self) -> bool {
+        self.held.let_go()
     }
 
     /// The events `e` is (at `now` on the platform's clock); for a hierarchy change, the devices are asked again by
@@ -130,11 +138,20 @@ impl Input {
             }
             &XiEvent::Crossing { enter, source, x, y, mode, mods, .. } => {
                 self.devices.forget_positions(source);
+                // Left with a button still held as a grab begins or ends — another's grab taking the pointer, or the
+                // press's own grab ended without its release (the window no longer viewable): the press is called
+                // off (Compose's pointer input cancellation), its release never coming here. (A press let go comes
+                // before the crossing its grab's end makes; the platform's own grabs let it go first.)
+                let mut events: Vec<Event> = Vec::new();
+                if !enter && (mode == XI_NOTIFY_GRAB || mode == XI_NOTIFY_UNGRAB) {
+                    events.extend(self.held.lost());
+                }
                 if mode != XI_NOTIFY_NORMAL && mode != XI_NOTIFY_UNGRAB {
-                    return Vec::new();
+                    return events;
                 }
                 if !enter {
-                    return vec![Event::PointerLeft];
+                    events.push(Event::PointerLeft);
+                    return events;
                 }
                 vec![Event::MouseMove { x: x as f32, y: y as f32, modifiers: modifiers_of(mods), time: now }]
             }
@@ -189,11 +206,14 @@ impl Input {
                     9 => MouseButton::Forward,
                     _ => return Vec::new(),
                 };
-                vec![if press {
-                    Event::MouseDown { x, y, button, modifiers, time: now }
+                if press {
+                    self.held.pressed(button);
+                    vec![Event::MouseDown { x, y, button, modifiers, time: now }]
+                } else if self.held.released(button) {
+                    vec![Event::MouseUp { x, y, button, modifiers, time: now }]
                 } else {
-                    Event::MouseUp { x, y, button, modifiers, time: now }
-                }]
+                    Vec::new() // (the release of a press called off, or let go for the window manager's move)
+                }
             }
             XI_TOUCH_BEGIN => vec![Event::TouchDown { pointer: d.detail as i64, x, y, time: now }],
             XI_TOUCH_END => vec![Event::TouchUp { pointer: d.detail as i64, x, y, time: now }],
@@ -302,7 +322,8 @@ mod tests {
             input.events(&enter, 4),
             [Event::MouseMove { x: 4.0, y: 5.0, modifiers: KeyModifiers::Shift, time: 4 }]
         );
-        let grabbed = XiEvent::Crossing { enter: false, source: 11, x: 0.0, y: 0.0, mode: 1, mods: 0, time: 0 };
+        let grabbed =
+            XiEvent::Crossing { enter: false, source: 11, x: 0.0, y: 0.0, mode: XI_NOTIFY_GRAB, mods: 0, time: 0 };
         assert!(input.events(&grabbed, 5).is_empty());
         let pinch = |evtype, scale, delta_angle| XiEvent::Pinch { evtype, x: 1.0, y: 2.0, scale, delta_angle, mods: 0 };
         assert_eq!(input.events(&pinch(XI_GESTURE_PINCH_BEGIN, 1.0, 0.0), 6), [Event::PinchBegin { x: 1.0, y: 2.0 }]);
@@ -315,6 +336,33 @@ mod tests {
             [Event::Pinch { x: 1.0, y: 2.0, scale: 2.0, rotation: -1.0 }]
         );
         assert_eq!(input.events(&pinch(XI_GESTURE_PINCH_END, 3.0, 0.0), 9), [Event::PinchEnd { x: 1.0, y: 2.0 }]);
+    }
+
+    /// Another client grabbing the pointer from a press (XI_Leave, NotifyGrab) calls it off; its release, should it
+    /// come back to the window, is left out; with nothing held a grab is nothing. The press's grab ending with a
+    /// button held (XI_Leave, NotifyUngrab) calls it off too; after its release the leave is only a leave. A press let
+    /// go by the platform itself (the window manager's move) leaves nothing to call off.
+    #[test]
+    fn a_grab_from_a_press_calls_it_off() {
+        let mut input = Input::new(touchpad());
+        let grabbed =
+            XiEvent::Crossing { enter: false, source: 11, x: 0.0, y: 0.0, mode: XI_NOTIFY_GRAB, mods: 0, time: 0 };
+        let button = |i: &mut Input, evtype| i.events(&device(evtype, 1, 0, vec![]), 1);
+        assert!(matches!(button(&mut input, XI_BUTTON_PRESS)[..], [Event::MouseDown { .. }]));
+        assert_eq!(input.events(&grabbed, 2), [Event::MouseCancel]);
+        assert!(button(&mut input, XI_BUTTON_RELEASE).is_empty());
+        assert!(input.events(&grabbed, 3).is_empty());
+        let ungrabbed =
+            XiEvent::Crossing { enter: false, source: 11, x: 0.0, y: 0.0, mode: XI_NOTIFY_UNGRAB, mods: 0, time: 0 };
+        assert!(matches!(button(&mut input, XI_BUTTON_PRESS)[..], [Event::MouseDown { .. }]));
+        assert_eq!(input.events(&ungrabbed, 3), [Event::MouseCancel, Event::PointerLeft]);
+        assert!(matches!(button(&mut input, XI_BUTTON_PRESS)[..], [Event::MouseDown { .. }]));
+        assert!(matches!(button(&mut input, XI_BUTTON_RELEASE)[..], [Event::MouseUp { .. }]));
+        assert_eq!(input.events(&ungrabbed, 3), [Event::PointerLeft]);
+        assert!(matches!(button(&mut input, XI_BUTTON_PRESS)[..], [Event::MouseDown { .. }]));
+        assert!(input.let_go());
+        assert!(input.events(&grabbed, 4).is_empty());
+        assert!(button(&mut input, XI_BUTTON_RELEASE).is_empty());
     }
 
     #[test]

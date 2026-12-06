@@ -27,6 +27,8 @@ mod windows;
 
 pub use app_core::{AppCore, DeviceFactory, Next, RenderDeviceFactory, lifecycle_state_of, paint_image};
 pub use entry::{application, single_window_application};
+#[cfg_attr(not(all(feature = "platform", any(target_os = "linux", target_os = "macos"))), allow(unused_imports))]
+pub(crate) use event::HeldButtons;
 pub use event::{Event, MouseButton};
 pub use kompoz_gpu::device::GpuPriority;
 pub use menu_bar::{MENU_BAR_HEIGHT, MENU_BAR_ID, MenuBarColors, MenuBarFrame, MenuBarView, MenuNav};

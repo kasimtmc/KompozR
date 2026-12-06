@@ -105,6 +105,9 @@ pub struct WindowState {
     popup: Cell<Option<WindowPopup>>,
     /// The pointer's last place (a drop's leaving is told there).
     last_point: Cell<(f32, f32)>,
+    /// The mouse's buttons pressed on the view: what a release another tracking loop took (a menu's, a modal
+    /// session's) leaves held, called off once AppKit shows they are up.
+    held: Cell<crate::app::HeldButtons>,
     ime: RefCell<Ime>,
     interpreted: RefCell<Option<Interpreted>>,
     tick: Arc<Tick>,
@@ -156,6 +159,7 @@ impl WindowState {
             pointer_inside: Cell::new(false),
             popup: Cell::new(None),
             last_point: Cell::new((0.0, 0.0)),
+            held: Cell::new(crate::app::HeldButtons::default()),
             ime: RefCell::new(Ime::default()),
             interpreted: RefCell::new(None),
             tick: Arc::new(Tick::default()),
@@ -351,11 +355,41 @@ impl WindowState {
         if matches!(kind, MouseKind::Down(MouseButton::Left)) {
             *self.last_press.borrow_mut() = Some(event.retain());
         }
-        self.push(match kind {
-            MouseKind::Down(button) => Event::MouseDown { x, y, button, modifiers, time },
-            MouseKind::Up(button) => Event::MouseUp { x, y, button, modifiers, time },
-            MouseKind::Move | MouseKind::Drag => Event::MouseMove { x, y, modifiers, time },
-        });
+        let mut held = self.held.get();
+        let event = match kind {
+            MouseKind::Down(button) => {
+                held.pressed(button);
+                Some(Event::MouseDown { x, y, button, modifiers, time })
+            }
+            // (The release of a press called off, or let go for a window drag or the app's drag: nothing to end.)
+            MouseKind::Up(button) => held.released(button).then_some(Event::MouseUp { x, y, button, modifiers, time }),
+            MouseKind::Move => {
+                // A move with no button held (AppKit's mouseMoved:) while a press is: its release went to another
+                // tracking loop (a menu's, a modal session's), never to come here — the press called off.
+                if let Some(cancel) = held.lost() {
+                    self.push(cancel);
+                }
+                Some(Event::MouseMove { x, y, modifiers, time })
+            }
+            MouseKind::Drag => Some(Event::MouseMove { x, y, modifiers, time }),
+        };
+        self.held.set(held);
+        if let Some(e) = event {
+            self.push(e);
+        }
+    }
+
+    /// A press of the view's whose buttons AppKit says are all up now (`pressedMouseButtons`): its release went to
+    /// another tracking loop; called off (Compose's pointer input cancellation) rather than left held. Asked as the
+    /// window becomes key or stops being key — what a menu or a modal session that took the release changes.
+    fn release_lost(&self) {
+        let mut held = self.held.get();
+        if held.any() && NSEvent::pressedMouseButtons() == 0 {
+            if let Some(cancel) = held.lost() {
+                self.push(cancel);
+            }
+            self.held.set(held);
+        }
     }
 
     pub fn pointer_entered(&self) {
@@ -696,6 +730,7 @@ impl WindowState {
 
     /// Key or not: the app's focus, and the menu bar the key window's.
     pub fn focus_changed(&self, key: bool) {
+        self.release_lost();
         self.key.set(key);
         self.push(if key { Event::FocusGained } else { Event::FocusLost });
         if let Some(shared) = self.shared() {
@@ -840,6 +875,15 @@ impl WindowState {
     /// The app's own drag ended: taken with the operation the target chose (a Trash's delete as a move), or not.
     pub fn own_drag_ended(&self, operation: NSDragOperation) {
         self.own_drag.borrow_mut().take();
+        // The press the drag began with let go as it ended (AppKit's dragging session took its release: the view
+        // never hears it), as Windows' OLE loop's end tells it: the app's mouse no longer held.
+        let mut held = self.held.get();
+        if held.let_go() {
+            let (x, y) = self.last_point.get();
+            let time = now();
+            self.push(Event::MouseUp { x, y, button: MouseButton::Left, modifiers: KeyModifiers::None, time });
+        }
+        self.held.set(held);
         let action = if operation.intersects(NSDragOperation::Move | NSDragOperation::Delete) {
             Some(DragAndDropTransferAction::Move)
         } else if operation.contains(NSDragOperation::Copy) {
@@ -1310,6 +1354,9 @@ impl Platform for MacWindow {
         match action {
             WindowAction::Move => {
                 let Some(event) = self.state.last_press.borrow().clone() else { return };
+                let mut held = self.state.held.get();
+                held.let_go(); // (the release, if it comes after the Window Server's drag, is left out)
+                self.state.held.set(held);
                 window.performWindowDragWithEvent(&event);
                 let (x, y) = self.state.last_point.get();
                 let (modifiers, time) = (modifiers_of(&event), time_of(&event));
