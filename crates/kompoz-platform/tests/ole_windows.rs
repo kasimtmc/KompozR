@@ -7,10 +7,11 @@
 //!   targets receive text, files and an image (and virtual files: FileGroupDescriptorW with FileContents, written
 //!   where the app reads them), read only as they ask; the effect follows the app's answer — a copy over a target that
 //!   wants the drag (a move with Shift), none where no target wants it or where the target under it refuses the drop.
-//! - Drags out: a drag in the app (the mouse's messages posted to its window) taken past the window's edge goes to
-//!   OLE (DoDragDrop) and is dropped on a window of the test's beside it (a popup with a drop target of its own, on
-//!   top, the cursor put on it: DoDragDrop finds its target there); the target reads its text through the app's data
-//!   object, and the app's source hears the action it took.
+//! - Drags out: the real mouse, moved, pressed and let go by a thread of the test's as a hand does (SendInput: input
+//!   as the system has it, its buttons' state too — DoDragDrop's loop goes on only as input comes, and reads the
+//!   buttons from it), drags in the app from its source past the window's edge, where it goes to OLE (DoDragDrop),
+//!   on to a window of the test's beside it (a popup with a drop target of its own, on top) and drops it there; the
+//!   target reads its text through the app's data object, and the app's source hears the action it took.
 
 #![allow(non_snake_case)]
 
@@ -37,6 +38,10 @@ mod on_windows {
     use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
     use windows::Win32::System::Ole::*;
     use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+        MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, SendInput,
+    };
     use windows::Win32::UI::Shell::SHCreateStdEnumFmtEtc;
     use windows::Win32::UI::WindowsAndMessaging::*;
     use windows_core::{BOOL, HRESULT, PCWSTR, Ref, Result, implement, w};
@@ -488,18 +493,9 @@ mod on_windows {
         POINT { x: r.right + 80, y: r.top + 80 }
     }
 
-    /// The cursor put on the test's target (where DoDragDrop looks for its target: wine's idea of the cursor goes
-    /// back to 0, 0 when the real pointer is over no window of wine's, as on a Wayland desktop) — put there again
-    /// each tick while the drag runs.
-    fn cursor_on_target(app: HWND) {
-        let p = target_point(app);
-        // SAFETY: a cursor position.
-        let _ = unsafe { SetCursorPos(p.x, p.y) };
-    }
-
-    /// A popup of the test's with a drop target, on top beside the app's window, the cursor on it. (A class
+    /// A popup of the test's with a drop target, on top beside the app's window, around the target's point. (A class
     /// of its own: a STATIC control answers WM_NCHITTEST with HTTRANSPARENT, and WindowFromPoint passes through it.)
-    fn popup_under_cursor(app: HWND, got: Rc<RefCell<Vec<String>>>) -> Option<HWND> {
+    fn popup_at_target(app: HWND, got: Rc<RefCell<Vec<String>>>) -> Option<HWND> {
         // SAFETY: a window class and a window of the test's on this thread; OLE (the app's) initialized on it.
         unsafe {
             let class = WNDCLASSEXW {
@@ -531,14 +527,80 @@ mod on_windows {
         }
     }
 
-    fn post(hwnd: HWND, message: u32, w: usize, (x, y): (i32, i32)) {
-        let l = ((y as isize & 0xffff) << 16) | (x as isize & 0xffff);
-        // SAFETY: the app's window.
-        let _ = unsafe { PostMessageW(Some(hwnd), message, WPARAM(w), LPARAM(l)) };
+    /// The path the mouse takes from the source out of the window (past its top; client px).
+    const PATH: &[(i32, i32)] = &[(50, 268), (50, 255), (50, 230), (50, 180), (50, 120), (50, 60), (50, 10), (50, -40)];
+
+    /// A point of the app's window's client area on the screen.
+    fn on_screen(hwnd: HWND, (x, y): (i32, i32)) -> POINT {
+        let mut p = POINT { x, y };
+        // SAFETY: the app's window; the point converted in place.
+        let _ = unsafe { ClientToScreen(hwnd, &mut p) };
+        p
     }
 
-    /// The path the mouse takes from the source out of the window (past its top).
-    const PATH: &[(i32, i32)] = &[(50, 268), (50, 255), (50, 230), (50, 180), (50, 120), (50, 60), (50, 10), (50, -40)];
+    /// The real mouse's input (SendInput): `flags`, moved first to `to` (screen px) if given — absolute, on the
+    /// virtual desktop, whose 0..65535 span its width and height.
+    fn mouse_input(flags: MOUSE_EVENT_FLAGS, to: Option<POINT>) {
+        let (mut dx, mut dy, mut flags) = (0, 0, flags);
+        if let Some(p) = to {
+            // SAFETY: queries of the screens' metrics.
+            let (vx, vy, vw, vh) = unsafe {
+                (
+                    GetSystemMetrics(SM_XVIRTUALSCREEN),
+                    GetSystemMetrics(SM_YVIRTUALSCREEN),
+                    GetSystemMetrics(SM_CXVIRTUALSCREEN).max(1),
+                    GetSystemMetrics(SM_CYVIRTUALSCREEN).max(1),
+                )
+            };
+            // (Rounded up: the system maps it back down to the pixel.)
+            let scale =
+                |v: i32, origin: i32, span: i32| (((v - origin) as i64 * 65536 + span as i64 - 1) / span as i64) as i32;
+            dx = scale(p.x, vx, vw);
+            dy = scale(p.y, vy, vh);
+            flags |= MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
+        }
+        let input = INPUT {
+            r#type: INPUT_MOUSE,
+            Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, dwFlags: flags, ..Default::default() } },
+        };
+        // SAFETY: an input of the system's, its size told.
+        let sent = unsafe { SendInput(&[input], std::mem::size_of::<INPUT>() as i32) };
+        if sent != 1 {
+            eprintln!("ole: (hand) SendInput took none ({:?})", windows::core::Error::from_thread());
+        }
+    }
+
+    /// The hand (a thread of its own, as the user is outside the app's thread: DoDragDrop's modal loop holds the
+    /// app's thread while the drag runs): the mouse moved over the source, pressed, moved along `path` out of the
+    /// window and on to `target` a step at a time, let go there.
+    fn hand(source: POINT, path: Vec<POINT>, target: POINT) {
+        let step = |to: POINT, pause: u64| {
+            mouse_input(MOUSE_EVENT_FLAGS(0), Some(to));
+            std::thread::sleep(Duration::from_millis(pause));
+        };
+        step(source, 300);
+        mouse_input(MOUSEEVENTF_LEFTDOWN, None);
+        std::thread::sleep(Duration::from_millis(200));
+        for &p in &path {
+            step(p, 80);
+        }
+        let from = *path.last().unwrap_or(&source);
+        for i in 1..=8 {
+            let at = POINT { x: from.x + (target.x - from.x) * i / 8, y: from.y + (target.y - from.y) * i / 8 };
+            step(at, 80);
+        }
+        // (A few more over the target, as a hand comes to rest: its DragOver.)
+        for _ in 0..3 {
+            step(target, 80);
+        }
+        let mut at = POINT::default();
+        // SAFETY: the cursor's position written.
+        let _ = unsafe { GetCursorPos(&mut at) };
+        if (at.x, at.y) != (target.x, target.y) {
+            eprintln!("ole: (hand) the cursor is at {at:?}, not at the target {target:?}");
+        }
+        mouse_input(MOUSEEVENTF_LEFTUP, None);
+    }
 
     impl Driver {
         fn finish(&mut self, outcome: std::result::Result<(), String>) {
@@ -601,32 +663,19 @@ mod on_windows {
                     Err(why) => self.finish(Err(why)),
                 },
                 2 => {
-                    cursor_on_target(self.hwnd.unwrap());
-                    let Some(p) = popup_under_cursor(self.hwnd.unwrap(), self.got.clone()) else {
-                        return self.finish(Err("no popup under the cursor".into()));
+                    let app = self.hwnd.unwrap();
+                    let Some(p) = popup_at_target(app, self.got.clone()) else {
+                        return self.finish(Err("no popup at the target".into()));
                     };
                     self.popup = Some(p);
-                    post(self.hwnd.unwrap(), WM_MOUSEMOVE, 0, SOURCE);
-                    self.stage = 3;
-                }
-                3 => {
-                    post(self.hwnd.unwrap(), WM_LBUTTONDOWN, MK_LBUTTON as usize, SOURCE);
-                    self.stage = 4;
+                    let source = on_screen(app, SOURCE);
+                    let path: Vec<POINT> = PATH.iter().map(|&at| on_screen(app, at)).collect();
+                    let target = target_point(app);
+                    std::thread::spawn(move || hand(source, path, target));
+                    self.stage = 5;
                     self.waited = 0;
                 }
-                4 => {
-                    cursor_on_target(self.hwnd.unwrap());
-                    let i = self.waited as usize;
-                    if i < PATH.len() {
-                        post(self.hwnd.unwrap(), WM_MOUSEMOVE, MK_LBUTTON as usize, PATH[i]);
-                        self.waited += 1;
-                    } else {
-                        self.stage = 5;
-                        self.waited = 0;
-                    }
-                }
                 5 => {
-                    cursor_on_target(self.hwnd.unwrap());
                     let completed = logged().into_iter().find(|l| l.starts_with("completed"));
                     let got = self.got.borrow().clone();
                     if let Some(c) = completed {
@@ -642,7 +691,7 @@ mod on_windows {
                         return self.finish(outcome);
                     }
                     self.waited += 1;
-                    if self.waited > 100 {
+                    if self.waited > 150 {
                         self.finish(Err(format!("the drag out didn't end (target {got:?}, log {:?})", logged())));
                     }
                 }
