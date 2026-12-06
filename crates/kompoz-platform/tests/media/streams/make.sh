@@ -130,4 +130,6 @@ cat > dash-sidx.mpd <<MPD
   </Period>
 </MPD>
 MPD
+# The picture-shape fixtures (an anamorphic clip, variants of three shapes).
+bash "$here/make-aspect.sh"
 echo "made in $out"

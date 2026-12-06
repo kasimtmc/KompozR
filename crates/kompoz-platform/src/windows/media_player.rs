@@ -285,6 +285,51 @@ fn is_major(ex: &IMFMediaEngineEx, stream: u32, major: &GUID) -> bool {
     with_variant(unsafe { ex.GetStreamAttribute(stream, &MF_MT_MAJOR_TYPE) }, variant_guid).as_ref() == Some(major)
 }
 
+/// (stage 17 V6d) The variant on screen while the engine adapts: of those shown at `shown` (the frames' size), the
+/// one the video stream's current type is — its stored size and pixels' shape, then its average bitrate, nearest —
+/// so that two variants of one size are told apart; none when no variant is that size.
+fn playing_variant(
+    variants: &[kompoz_media_engine::streaming::StreamTrack],
+    shown: (i32, i32),
+    ex: Option<&IMFMediaEngineEx>,
+) -> Option<usize> {
+    let mut candidates: Vec<usize> = (0..variants.len()).filter(|&i| variants[i].display_size() == shown).collect();
+    if candidates.len() > 1
+        && let Some(ex) = ex
+        && let Some(stream) = (0..stream_count(ex)).find(|&i| is_major(ex, i, &MFMediaType_Video))
+    {
+        let pair = |key: &GUID| stream_u64(ex, stream, key).map(|s| ((s >> 32) as i64, (s & 0xffff_ffff) as i64));
+        // The stored size and the pixels' shape, where they tell (an adaptive source may give its decoder's size).
+        if let Some((w, h)) = pair(&MF_MT_FRAME_SIZE) {
+            let (n, d) = pair(&MF_MT_PIXEL_ASPECT_RATIO).unwrap_or((1, 1));
+            let same: Vec<usize> = candidates
+                .iter()
+                .copied()
+                .filter(|&i| {
+                    let t = &variants[i];
+                    let sar = t
+                        .attributes
+                        .get("sar")
+                        .and_then(|s| s.split_once(':'))
+                        .and_then(|(a, b)| Some((a.trim().parse::<i64>().ok()?, b.trim().parse::<i64>().ok()?)));
+                    let (a, b) = sar.unwrap_or((1, 1));
+                    i64::from(t.width) == w && i64::from(t.height) == h && a * d == b * n
+                })
+                .collect();
+            if !same.is_empty() {
+                candidates = same;
+            }
+        }
+        if candidates.len() > 1
+            && let Some(rate) = stream_u64(ex, stream, &MF_MT_AVG_BITRATE).filter(|&r| r > 0)
+        {
+            candidates.sort_by_key(|&i| variants[i].bitrate.abs_diff(rate));
+            candidates.truncate(1);
+        }
+    }
+    candidates.first().copied()
+}
+
 fn stream_count(ex: &IMFMediaEngineEx) -> u32 {
     // SAFETY: as above.
     unsafe { ex.GetNumberOfStreams() }.unwrap_or(0)
@@ -693,6 +738,8 @@ struct Shared {
     /// The source as opened (a stored download's place, else the item's URI) and its headers.
     source: String,
     source_headers: Vec<(String, String)>,
+    /// The source's URL through the header proxy (its port served while this is kept), until the session is released.
+    proxied: Mutex<Option<media_proxy::Proxied>>,
 }
 
 /// What an adaptive stream's manifest tells that the engine doesn't.
@@ -1035,18 +1082,23 @@ impl Shared {
             // the render thread may hold the lock waiting on the engine)
             let Some(engine) = self.engine_ref() else { return };
             let engine_ex = engine.cast::<IMFMediaEngineEx>().ok();
-            let variants: Vec<(i32, i32, u64)> = lock(&self.stream)
-                .as_ref()
-                .map(|f| f.videos.iter().map(|v| (v.width, v.height, v.bitrate)).collect())
-                .unwrap_or_default();
+            // (each at the size it is shown: what the frames' size is compared with; and as stored)
+            let variants: Vec<kompoz_media_engine::streaming::StreamTrack> =
+                lock(&self.stream).as_ref().map(|f| f.videos.clone()).unwrap_or_default();
             if !self.audio_only && variants.len() > 1 {
-                // An adaptive stream's variants: the chosen one, else the one on screen (by its size).
-                let (w, h) = *lock(&self.reported_size);
+                // An adaptive stream's variants: the chosen one, else the one on screen.
+                let shown = *lock(&self.reported_size);
                 let choice = self.variant_choice.load(Ordering::Acquire);
-                for (i, &(vw, vh, bitrate)) in variants.iter().enumerate() {
+                let playing = if choice >= 0 {
+                    usize::try_from(choice).ok()
+                } else {
+                    playing_variant(&variants, shown, engine_ex.as_ref())
+                };
+                for (i, t) in variants.iter().enumerate() {
+                    let (vw, vh) = t.display_size();
                     let mut v = MediaTrack::new(format!("v:{i}"), TrackType::VIDEO);
-                    (v.width, v.height, v.bitrate) = (vw, vh, bitrate.min(i32::MAX as u64) as i32);
-                    v.selected = if choice >= 0 { i as i64 == choice } else { (vw, vh) == (w, h) };
+                    (v.width, v.height, v.bitrate) = (vw, vh, t.bitrate.min(i32::MAX as u64) as i32);
+                    v.selected = playing == Some(i);
                     tracks.push(v);
                 }
             } else if !self.audio_only
@@ -1337,6 +1389,22 @@ impl Shared {
         }
         let device = inner.device.clone()?;
         if inner.target.as_ref().is_none_or(|t| (t.2, t.3) != (w, h)) {
+            media_log(|| {
+                let (mut ax, mut ay) = (0u32, 0u32);
+                // SAFETY: a getter, the ratio written.
+                let _ = unsafe { engine.GetVideoAspectRatio(Some(&mut ax), Some(&mut ay)) };
+                let streams = inner.engine_ex.as_ref().map(|ex| {
+                    (0..stream_count(ex))
+                        .filter(|&i| is_major(ex, i, &MFMediaType_Video))
+                        .map(|i| {
+                            let size = stream_u64(ex, i, &MF_MT_FRAME_SIZE).map(|s| (s >> 32, s & 0xffff_ffff));
+                            let par = stream_u64(ex, i, &MF_MT_PIXEL_ASPECT_RATIO).map(|s| (s >> 32, s & 0xffff_ffff));
+                            format!("stream {i}: size {size:?} pixels {par:?}")
+                        })
+                        .collect::<Vec<_>>()
+                });
+                format!("frames of {}: native {w}x{h}, aspect {ax}:{ay}, {streams:?}", self.uri)
+            });
             let mut desc = D3D11_TEXTURE2D_DESC {
                 Width: w,
                 Height: h,
@@ -1391,7 +1459,7 @@ impl Shared {
         // SAFETY: as above.
         unsafe { device.context.Unmap(staging, 0) };
         let (ow, oh, rgba) = turned(buffer.clone(), wu, hu, self.turn.load(Ordering::Acquire));
-        Some(VideoFrame { width: ow as i32, height: oh as i32, rgba })
+        Some(VideoFrame::new(ow as i32, oh as i32, rgba))
     }
 
     // ---- The subtitles' reader ----
@@ -1571,6 +1639,8 @@ impl MfSession {
                 None => media_proxy::uri_for(&sh.source, &sh.source_headers),
             }
         };
+        // (the source opened before served until the engine is told the new one: its requests in flight end)
+        let (url, proxied) = (url.url.clone(), url);
         sh.variant_choice.store(index, Ordering::Release);
         self.with_engine(|sh, _inner, engine| {
             sh.reload_at.store(sh.position_ms.load(Ordering::Acquire), Ordering::Release);
@@ -1580,6 +1650,7 @@ impl MfSession {
             // SAFETY: the session's engine under its lock; the BSTR lives through the call.
             let _ = unsafe { engine.SetSource(&source) };
         });
+        *lock(&sh.proxied) = Some(proxied);
         sh.report_tracks();
     }
 
@@ -1831,8 +1902,10 @@ impl PlaybackSession for MfSession {
             inner.device = None;
             *lock(&sh.engine_ref) = None;
         }
-        // (the render thread, its only user, has ended: the file let go of now)
+        // (the render thread, its only user, has ended: the file let go of now; the engine shut down, the proxy's port
+        // closed)
         *lock(&sh.key_reader) = None;
+        *lock(&sh.proxied) = None;
         if let Some(output) = &sh.output {
             output.clear();
         }
@@ -1859,7 +1932,9 @@ fn open_session(
     if missing {
         return Err((listener, SessionErrorKind::Source, "No such file".into()));
     }
-    let url = media_proxy::uri_for(&url, &header_list(headers));
+    // (kept by the session: its proxy's port served until it is released)
+    let proxied = media_proxy::uri_for(&url, &header_list(headers));
+    let url = proxied.url.clone();
     let device = if audio_only {
         None
     } else {
@@ -1928,6 +2003,7 @@ fn open_session(
         events_from: AtomicI64::new(-1),
         source: source.clone(),
         source_headers: header_list(headers),
+        proxied: Mutex::new(Some(proxied)),
     });
     // (stage 17 V6a) An adaptive stream's manifest read once more, for its variants and events (a thread of its own).
     if let Some(format) = kompoz_media_engine::streaming::streaming_format_for(&source) {
@@ -2065,7 +2141,9 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
     if missing {
         return None;
     }
-    let url = media_proxy::uri_for(&url, &header_list(headers));
+    // (its proxy's port served while the frame is read)
+    let proxied = media_proxy::uri_for(&url, &header_list(headers));
+    let url = proxied.url.clone();
     // SAFETY: a source reader of its own, used and released here; the sample's buffer locked while read.
     unsafe {
         let mut attributes = None;
@@ -2091,6 +2169,17 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
             return None;
         }
         let stride = actual.GetUINT32(&MF_MT_DEFAULT_STRIDE).map(|s| s as i32 as isize).unwrap_or((w * 4) as isize);
+        // The pixels' shape (an anamorphic picture's are wider than high: the reader converts, it doesn't stretch),
+        // the decoder's output's, else the stream's.
+        let par = [
+            actual.GetUINT64(&MF_MT_PIXEL_ASPECT_RATIO).ok(),
+            reader.GetNativeMediaType(video, 0).ok().and_then(|t| t.GetUINT64(&MF_MT_PIXEL_ASPECT_RATIO).ok()),
+        ]
+        .into_iter()
+        .flatten()
+        .map(ratio)
+        .find(|&r| r > 0.0)
+        .unwrap_or(1.0);
         // 100 ns units. The frame containing the target is the last one starting at or before it.
         let target = position_ms.max(0) * 10_000;
         let _ = reader.SetCurrentPosition(&GUID::zeroed(), &i8_variant(target));
@@ -2134,7 +2223,9 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
         }
         let _ = buffer.Unlock();
         let (ow, oh, rgba) = turned(rgba?, w, h, rotation);
-        Some(VideoFrame { width: ow as i32, height: oh as i32, rgba })
+        // (turned a quarter, its pixels are as much higher than wide)
+        let pixel_aspect_ratio = if rotation % 180 == 90 { 1.0 / par } else { par };
+        Some(VideoFrame { width: ow as i32, height: oh as i32, rgba, pixel_aspect_ratio })
     }
 }
 

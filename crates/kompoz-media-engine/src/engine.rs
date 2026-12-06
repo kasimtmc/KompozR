@@ -37,6 +37,8 @@ use std::task::{Poll, Waker};
 pub struct MediaInfo {
     /// Duration in milliseconds; 0 when unknown or unbounded (live streams).
     pub duration_ms: i64,
+    /// The picture's size as it is shown: turned as the stream says, its pixels' aspect ratio applied (a 1440 × 1080
+    /// anamorphic picture of pixels 4:3 wide is 1920 × 1080); 0 × 0 without one.
     pub width: i32,
     pub height: i32,
     pub has_video: bool,
@@ -218,7 +220,8 @@ impl SessionListener {
     pub fn on_paused_by_engine(&self) {
         self.send(SessionEvent::PausedByEngine);
     }
-    /// The video's size changed after it was ready (adaptive streams, rotation).
+    /// The video's size as shown (as [`MediaInfo`]'s) changed after it was ready (an adaptive stream's variant of
+    /// another size or shape, rotation).
     pub fn on_video_size(&self, width: i32, height: i32) {
         self.send(SessionEvent::VideoSize(width, height));
     }
@@ -228,23 +231,55 @@ impl SessionListener {
     }
 }
 
-/// A decoded picture: straight RGBA, 8 bits a channel, rows of `width * 4` bytes, the top row first, as it is
-/// displayed (turned as the stream says).
-#[derive(Clone, PartialEq, Eq)]
+/// A decoded picture: straight RGBA, 8 bits a channel, rows of `width * 4` bytes, the top row first, turned as the
+/// stream says; its pixels `pixel_aspect_ratio` times as wide as they are high (anamorphic video: a 1440 × 1080
+/// picture of pixels 4:3 wide is shown 1920 × 1080; 1 for square ones), so it is shown
+/// [`display_width`](VideoFrame::display_width) × `height` — what a surface scales, and the size the session reports.
+/// Engines hand a picture as it is stored and say how wide its pixels are (GStreamer's caps, a pixel buffer's
+/// attachment) rather than stretching each one on the CPU: the surface's drawing scales it on the GPU anyway.
+#[derive(Clone, PartialEq)]
 pub struct VideoFrame {
     pub width: i32,
     pub height: i32,
     pub rgba: Vec<u8>,
+    /// How many times as wide as high its pixels are shown (positive; 1: square pixels).
+    pub pixel_aspect_ratio: f32,
+}
+
+impl VideoFrame {
+    /// A picture of square pixels.
+    pub fn new(width: i32, height: i32, rgba: Vec<u8>) -> VideoFrame {
+        VideoFrame { width, height, rgba, pixel_aspect_ratio: 1.0 }
+    }
+
+    /// The width it is shown at: its stored width stretched by its pixels' aspect ratio.
+    pub fn display_width(&self) -> i32 {
+        display_width(self.width, self.pixel_aspect_ratio)
+    }
+}
+
+/// `width` stored pixels, each `pixel_aspect_ratio` times as wide as high, as wide as they are shown (rounded, at
+/// least 1 when `width` is; `width` itself for a ratio that isn't a positive number).
+pub fn display_width(width: i32, pixel_aspect_ratio: f32) -> i32 {
+    if width <= 0 || !(pixel_aspect_ratio.is_finite() && pixel_aspect_ratio > 0.0) || pixel_aspect_ratio == 1.0 {
+        return width;
+    }
+    ((width as f64 * pixel_aspect_ratio as f64).round() as i32).max(1)
 }
 
 impl std::fmt::Debug for VideoFrame {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "VideoFrame({}x{})", self.width, self.height)
+        if self.pixel_aspect_ratio == 1.0 {
+            write!(f, "VideoFrame({}x{})", self.width, self.height)
+        } else {
+            write!(f, "VideoFrame({}x{}, pixels {}:1)", self.width, self.height, self.pixel_aspect_ratio)
+        }
     }
 }
 
 /// A frame a renderer copies from the platform on the GPU itself, never in the app's memory: the web's `<video>`
-/// (WebGPU's `copyExternalImageToTexture`), its picture `width` × `height` as displayed, `source` a handle of the web
+/// (WebGPU's `copyExternalImageToTexture`), its picture `width` × `height` as displayed (the element's `videoWidth`
+/// × `videoHeight`: the browser applies the pixels' aspect ratio itself), `source` a handle of the web
 /// glue's table (kompoz-web) for the element. A surface shows it through kompoz-graphics's
 /// `ImageBitmap::show_external`: the renderer copies what the element shows when it draws the bitmap.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

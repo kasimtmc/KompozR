@@ -59,6 +59,7 @@ fn main() {
             variants: true,
             dash_events: true,
             text: false,
+            variants_cap: false,
         };
         // (the formats and the platform's HTTP client, as the platform installs them: what the variants, the events
         // and the bridge are read with)
@@ -107,6 +108,31 @@ fn main() {
             // video tracks (a chosen one plays), a DASH manifest's events, a live window; the downloads stored and
             // played offline.
             ("adaptive_streams_play", Box::new(move || streams::adaptive_streams_play(e(), &sx()))),
+            // (stage 17 V6d) Pictures' shapes: an anamorphic clip, and variants of three shapes chosen and adapted.
+            (
+                "an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say",
+                Box::new(move || an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say(e())),
+            ),
+            (
+                "hls_variants_show_at_their_own_shapes",
+                Box::new(move || streams::every_variant_shows_at_its_own_shape(e(), &sx(), "ar.m3u8")),
+            ),
+            (
+                "dash_variants_show_at_their_own_shapes",
+                Box::new(move || streams::every_variant_shows_at_its_own_shape(e(), &sx(), "ar.mpd")),
+            ),
+            (
+                "hls_adaptation_keeps_each_variants_shape",
+                Box::new(move || streams::adaptation_keeps_each_variants_shape(e(), &sx(), "ar.m3u8")),
+            ),
+            (
+                "dash_adaptation_keeps_each_variants_shape",
+                Box::new(move || streams::adaptation_keeps_each_variants_shape(e(), &sx(), "ar.mpd")),
+            ),
+            (
+                "players_of_other_servers_dont_wait_for_each_other",
+                Box::new(move || streams::players_of_other_servers_dont_wait_for_each_other(e(), &sx())),
+            ),
             (
                 "hls_variants_are_video_tracks",
                 Box::new(move || streams::variants_are_video_tracks(e(), &sx(), "hls-master.m3u8")),

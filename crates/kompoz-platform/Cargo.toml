@@ -247,6 +247,8 @@ cc = "1.11"
 
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
+# (video_surface: the video player's surface drawn by the app core)
+kompoz-media-player = { path = "../kompoz-media-player" }
 
 # (macos_display reads the app's accessibility from inside it, as AppKit's assistive technologies do: the view's
 # NSAccessibility elements, on the main thread through its dispatch queue; its windows moved, resized, zoomed,
@@ -269,6 +271,13 @@ required-features = ["platform"]
 
 [[test]]
 name = "app_core"
+harness = false
+required-features = ["platform"]
+
+# (stage 17 V6d) The video player's surface drawn by the app core on the headless platform (a GPU device: lavapipe in
+# CI): an upright phone's picture in the page and fullscreen, its shape kept, an anamorphic video's frames.
+[[test]]
+name = "video_surface"
 harness = false
 required-features = ["platform"]
 

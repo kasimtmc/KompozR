@@ -188,7 +188,7 @@ pub fn frame_of_rows(data: &[u8], width: i32, height: i32, stride: i32) -> Optio
     for (y, row) in rgba.chunks_exact_mut(w * 4).enumerate() {
         row.copy_from_slice(&data[y * stride..y * stride + w * 4]);
     }
-    Some(VideoFrame { width, height, rgba })
+    Some(VideoFrame::new(width, height, rgba))
 }
 
 /// A thumbnail as KompozMediaPlayer gives it (`[width, height]` then straight ARGB pixels) as a frame.
@@ -205,7 +205,7 @@ pub fn frame_of_argb(ints: &[i32]) -> Option<VideoFrame> {
             [r, g, b, a]
         })
         .collect();
-    Some(VideoFrame { width, height, rgba })
+    Some(VideoFrame::new(width, height, rgba))
 }
 
 #[cfg(test)]

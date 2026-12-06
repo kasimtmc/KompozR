@@ -264,6 +264,84 @@ pub fn a_turned_picture_shows_upright(engine: Rc<dyn PlaybackEngine>) {
     assert_eq!((frame.width, frame.height), (48, 64));
 }
 
+/// What a frame of the picture-shape fixtures (one colour edge to edge) shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    /// Its colour at the middle: 'b'lue, 'g'reen, 'r'ed, '?' otherwise.
+    pub colour: char,
+    /// Whether an edge isn't that colour (bars put into the picture: a letterbox or pillarbox).
+    pub bars: bool,
+    /// Its size as shown (its pixels' aspect ratio applied).
+    pub shown: (i32, i32),
+}
+
+fn colour_of(px: &[u8]) -> char {
+    let (r, g, b) = (px[0] as i32, px[1] as i32, px[2] as i32);
+    if b > r + 80 && b > g + 80 {
+        'b'
+    } else if g > r + 80 && g > b + 80 {
+        'g'
+    } else if r > g + 80 && r > b + 80 {
+        'r'
+    } else {
+        '?'
+    }
+}
+
+/// A frame's look: its middle's colour, its edges' (2 pixels in, at the middle of each side), its shape as shown.
+pub fn look(frame: &VideoFrame) -> Look {
+    let (w, h) = (frame.width as usize, frame.height as usize);
+    let at = |x: usize, y: usize| colour_of(&frame.rgba[(y * w + x) * 4..][..4]);
+    let colour = if w > 4 && h > 4 { at(w / 2, h / 2) } else { '?' };
+    let edges =
+        if w > 4 && h > 4 { [at(2, h / 2), at(w - 3, h / 2), at(w / 2, 2), at(w / 2, h - 3)] } else { ['?'; 4] };
+    Look { colour, bars: edges.iter().any(|&e| e != colour), shown: (frame.display_width(), frame.height) }
+}
+
+/// Whether `size` has the shape of `expected` (within 2 %: what a decoder's rounding of an odd size leaves).
+pub fn same_shape(size: (i32, i32), expected: (i32, i32)) -> bool {
+    size.0 > 0 && size.1 > 0 && {
+        let (a, b) = (size.0 as f64 / size.1 as f64, expected.0 as f64 / expected.1 as f64);
+        (a / b - 1.0).abs() < 0.02
+    }
+}
+
+/// An anamorphic picture (anamorphic.mp4: 240 × 180 stored, its pixels 4:3 wide) is reported, handed and
+/// thumbnailed at the shape it is shown at, 16:9 (320 × 180), never as it is stored (4:3); its frames whole, no bars
+/// put into them.
+pub fn an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say(engine: Rc<dyn PlaybackEngine>) {
+    let clip = fixtures().join("anamorphic.mp4").display().to_string();
+    let t = Player::new(engine.clone());
+    let p = &t.player;
+    t.open(&clip, PAUSE);
+    assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+    assert_eq!(p.error(), None);
+    let output = p.video_output().expect("a video output");
+    let frame = Rc::new(RefCell::new(None));
+    let f = frame.clone();
+    assert!(
+        t.until(Duration::from_secs(5), |_| {
+            if let Some(next) = output.take_frame() {
+                *f.borrow_mut() = Some(next);
+            }
+            f.borrow().is_some()
+        }),
+        "a frame"
+    );
+    let frame = frame.borrow().clone().unwrap();
+    let seen = look(&frame);
+    println!("  anamorphic.mp4: reported {}x{}, {frame:?}, {seen:?}", p.video_width(), p.video_height());
+    assert!(same_shape((p.video_width(), p.video_height()), (320, 180)), "reported 16:9: {:?}", p.video_width());
+    assert_eq!((seen.colour, seen.bars), ('b', false), "the whole picture, no bars: {frame:?}");
+    assert!(same_shape(seen.shown, (320, 180)), "handed 16:9: {frame:?}");
+    let decoder = engine.frame_decoder().expect("frames decoded");
+    let thumbnail = decoder(&clip, 500, &BTreeMap::new()).expect("a thumbnail's frame");
+    let seen = look(&thumbnail);
+    println!("  anamorphic.mp4's thumbnail: {thumbnail:?}, {seen:?}");
+    assert_eq!((seen.colour, seen.bars), ('b', false), "the thumbnail's whole picture: {thumbnail:?}");
+    assert!(same_shape(seen.shown, (320, 180)), "a 16:9 thumbnail: {thumbnail:?}");
+}
+
 pub fn a_playlist_goes_on_to_its_next_item(engine: Rc<dyn PlaybackEngine>, x: &Expect) {
     let t = Player::new(engine);
     let p = &t.player;

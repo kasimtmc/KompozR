@@ -58,6 +58,19 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (MediaMetadataRetriever). Frames are drawn by GLES into RGBA on a thread of the player's own. `cargo xtask android
   media-check` plays the showcase's clips on a device or an emulator (CI's emulator job runs it).
 - `Res.getUri` on Android writes a bundled file out into the app's cache (it tried the shell's `/data/local/tmp`).
+- Pictures at the shape they are shown: a frame says how wide its pixels are (`VideoFrame::pixel_aspect_ratio`,
+  `display_width`; GStreamer's caps, a macOS pixel buffer's attachment), and `VideoPlayerSurface` scales it at that
+  shape with every `ContentScale`, as Compose's `Image` places a picture (an anamorphic video was drawn as stored,
+  4:3 for 16:9, on Linux and macOS); the size a player reports (`aspectRatio`, `videoWidth`, a variant's track) and
+  thumbnails are the shown ones on every platform. Fullscreen shows the frame the page showed (a paused video's
+  fullscreen was empty until a new frame came). Checked for each `ContentScale`, an upright phone's fullscreen
+  included, by the surface's tests and on the GPU (`video_surface`), and by every engine's test of an anamorphic
+  clip and of a stream with variants of three shapes (`tests/media/streams/make-aspect.sh`).
+- The variant marked selected while an engine adapts is the one on screen, two variants of one size told apart (it
+  was matched by size: both were marked): by the bitrate its stream's tags give on Linux, AVFoundation's access log
+  on macOS, the video stream's current type (stored size, pixels' shape, bitrate) on Windows.
+- Linux: a chosen variant of a stream whose next one is at most twice its bitrate is the one played (the demuxer's
+  connection speed, which replaces its bitrate range, was set to twice the chosen bitrate).
 - Kotlin's syntax: `plyg.kompozr.media.engine`, `plyg.kompozr.media.player`; Nucleus's `dev.nucleusframework`
   imports name them. The showcase has a video section.
 
@@ -132,6 +145,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (files by 4 MiB ranges, streams with every variant and rendition, the manifest rewritten to the stored names),
   a stored stream served on loopback; Android: Media3's `DownloadManager`; the web: Cache Storage. A stored URI plays
   from the device, network or not; downloads survive the app's restart (one running when it quit is paused).
+- Each source KompozR serves on loopback — Windows' header proxy, a stored stream, macOS's bridge — has a listener
+  of its own, closed with its session (on Windows on an address of its own, 127.0.0.2 and on): Media Foundation's
+  HTTP client counts its connections by host name, so two players holding theirs (long downloads read as they play)
+  made a third's requests wait until they ended (15 s on CI's runner).
 - Test fixtures of the test clip in HLS (fMP4 and TS), DASH (template, sidx) and Smooth Streaming
   (crates/kompoz-platform/tests/media/streams/, made by its `make.sh` with ffmpeg) played and downloaded by each
   engine's test (GStreamer's here, Media Foundation's and AVFoundation's on CI), `cargo xtask android media-check`

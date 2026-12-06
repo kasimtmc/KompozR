@@ -8,6 +8,8 @@
 //!   app's Gradle modules), on the web by KompozR's own player over Media Source Extensions.
 //! - An HLS and a DASH stream's video variants listed (160×120 and 320×240, with their bitrates), the small one chosen
 //!   and then on screen, the choice cleared: the adaptive choice again.
+//! - (stage 17 V6d) An HLS and a DASH stream of variants of three shapes (ar.*: 16:9 anamorphic, 4:3, 16:9): listed at
+//!   the sizes they are shown, each chosen reported at its own shape.
 //! - HLS, DASH and Smooth Streaming downloaded (`MediaDownloads`: Media3's DownloadManager on Android, Cache Storage
 //!   on the web; the headers on every request): progress seen, paused with what it stored kept, resumed to completed. Then the server stopped (a request
 //!   of its own): a stream not stored fails, each stored one plays to its end from the device; removed, it is gone and
@@ -82,6 +84,12 @@ async fn checked(p: &MediaPlaybackState, server: &str, ended: &Cell<i32>) -> Res
         say(&format!("{name}: its variants listed, the 160×120 one chosen and shown, then adaptive again"));
     }
 
+    // (stage 17 V6d) Variants of three shapes, one of them anamorphic: each shown at its own shape.
+    for name in ["ar.m3u8", "ar.mpd"] {
+        shapes(p, &format!("{server}/{name}")).await?;
+        say(&format!("{name}: variants of three shapes (16:9 anamorphic, 4:3, 16:9), each chosen shown at its own"));
+    }
+
     // Downloads: progress, a pause keeping what was stored, resumed to the end.
     for name in DOWNLOADS {
         downloaded(&format!("{server}/{name}")).await?;
@@ -143,6 +151,58 @@ async fn variants(p: &MediaPlaybackState, url: &str) -> Result<(), String> {
     p.pause();
     ensure!(p.error().is_none(), "{url}: {:?}", p.error());
     ensure!(adaptive, "{url}: cleared, still {}×{} ({:?})", p.video_width(), p.video_height(), video(p));
+    Ok(())
+}
+
+/// The variants of kompoz-platform's tests/media/streams/ar.* (made by make-aspect.sh: 240×180 of pixels 4:3 wide,
+/// 240×180, 320×180, by rising bitrates): listed at the sizes they are shown (320×180, 240×180, 320×180); each chosen,
+/// the video's size as the player reports it (what an app lays its surface out by) is that variant's shape — the
+/// anamorphic one 16:9, never its stored 4:3, and none another variant's.
+async fn shapes(p: &MediaPlaybackState, url: &str) -> Result<(), String> {
+    open(p, url, headers()).await?;
+    let video = |p: &MediaPlaybackState| -> Vec<_> {
+        let mut v: Vec<_> = p.tracks().into_iter().filter(|t| t.r#type == TrackType::VIDEO).collect();
+        v.sort_by_key(|t| t.bitrate);
+        v
+    };
+    ensure!(until(3_000, || video(p).len() == 3).await, "{url}: video tracks {:?}", p.tracks());
+    let sizes: Vec<_> = video(p).iter().map(|t| (t.width, t.height)).collect();
+    ensure!(sizes == [(320, 180), (240, 180), (320, 180)], "{url}: the variants' shown sizes {sizes:?}");
+    let same_shape = |(w, h): (i32, i32), (ew, eh): (i32, i32)| {
+        w > 0 && h > 0 && ((w as f64 / h as f64) / (ew as f64 / eh as f64) - 1.0).abs() < 0.02
+    };
+    for (i, shape) in [(320, 180), (240, 180), (320, 180)].into_iter().enumerate() {
+        // (each from a stream opened anew, chosen before it plays: what is shown is the choice's, not what an earlier
+        // choice buffered)
+        if i > 0 {
+            open(p, url, headers()).await?;
+            ensure!(until(3_000, || video(p).len() == 3).await, "{url}: video tracks {:?}", p.tracks());
+        }
+        let chosen = video(p)[i].clone();
+        p.select_track(&chosen);
+        p.play();
+        // (10 s: a browser's MSE switches at the next segment it fetches, a loaded CI runner's late)
+        let shown = until(10_000, || {
+            same_shape((p.video_width(), p.video_height()), shape)
+                && video(p).iter().any(|t| t.id == chosen.id && t.selected)
+                && p.position_ms() > 1_200
+        })
+        .await;
+        p.pause();
+        ensure!(p.error().is_none(), "{url}: {:?}", p.error());
+        ensure!(
+            shown && same_shape((p.video_width(), p.video_height()), shape),
+            "{url}: variant {} ({}×{}) shown {}×{} at {} ms: {:?}",
+            chosen.id,
+            shape.0,
+            shape.1,
+            p.video_width(),
+            p.video_height(),
+            p.position_ms(),
+            video(p)
+        );
+    }
+    p.clear_track_selection(TrackType::VIDEO);
     Ok(())
 }
 

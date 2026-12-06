@@ -1840,6 +1840,7 @@ kompoz-material3/snackbars_tooltips kompozable PlainTooltipWithManualInvocationS
 * super PlatformTextToolbar - TextToolbar
 * fn PlaybackStats ddd crates/kompoz-media-engine/src/types.rs
 * kompozable Player - examples/videowindow/src/lib.rs
+kompoz-platform/video_surface kompozable Player rr crates/kompoz-platform/tests/video_surface.rs
 kompoz-platform/dbus kompozable Plus r crates/kompoz-platform/tests/dbus.rs
 * super PointTransformer - KtClassOf
 * super PointerEvent - PointerEventTransforms
@@ -2864,7 +2865,7 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * kompozable VideoPlayerSurface rddd crates/kompoz-media-player/src/surface.rs
 * kompozable VideoPlayerSurfacePreview rrr crates/kompoz-media-player/src/surface.rs
 guide-examples/platform kompozable VideoScreen r docs/guide/examples/rs/platform/video.rs
-* kompozable VideoSurfaceLayout rrrrr crates/kompoz-media-player/src/surface.rs
+* kompozable VideoSurfaceLayout rrrrrr crates/kompoz-media-player/src/surface.rs
 * kompozable VideoWindowApp - examples/videowindow/src/lib.rs
 * super ViewModel - KtClassOf
 * super ViewModelExtensions - ViewModel
@@ -3551,6 +3552,7 @@ kompoz-runtime/macros method refilled d crates/kompoz-runtime/tests/macros.rs Sl
 kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crates/kompoz-material3-adaptive/tests/samples.rs
 * kompozable register rrrr crates/kompoz-ui/src/back.rs
 * method release d crates/kompoz-test/src/input.rs MouseInjectionScope
+* kompozable rememberFrames r crates/kompoz-media-player/src/surface.rs
 * kompozable remember_accessibility_service_state ddd crates/kompoz-material3/src/internal/accessibility_service_state_provider.rs
 * kompozable remember_animated_magnifier_position r crates/kompoz-foundation/src/text/selection/container.rs
 * kompozable remember_animated_shape rr crates/kompoz-material3/src/internal/animated_shape.rs

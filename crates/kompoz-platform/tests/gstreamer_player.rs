@@ -391,6 +391,7 @@ fn main() {
             variants: true,
             dash_events: true,
             text: true,
+            variants_cap: false,
         };
         use common::streams;
         // (the sound into a fake sink that keeps time, as a device would)
@@ -447,6 +448,41 @@ fn main() {
             // demuxers play them; the variants, events and live window are KompozR's; the downloads stored and played
             // offline.
             ("adaptive_streams_play", Box::new(move || streams::adaptive_streams_play(fake_sound(), &stream_expect()))),
+            // (stage 17 V6d) Pictures' shapes: an anamorphic clip, and variants of three shapes chosen and adapted.
+            (
+                "an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say",
+                Box::new(move || common::an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say(fake_sound())),
+            ),
+            (
+                "hls_variants_show_at_their_own_shapes",
+                Box::new(move || {
+                    streams::every_variant_shows_at_its_own_shape(fake_sound(), &stream_expect(), "ar.m3u8")
+                }),
+            ),
+            (
+                "dash_variants_show_at_their_own_shapes",
+                Box::new(move || {
+                    streams::every_variant_shows_at_its_own_shape(fake_sound(), &stream_expect(), "ar.mpd")
+                }),
+            ),
+            (
+                "hls_adaptation_keeps_each_variants_shape",
+                Box::new(move || {
+                    streams::adaptation_keeps_each_variants_shape(fake_sound(), &stream_expect(), "ar.m3u8")
+                }),
+            ),
+            (
+                "dash_adaptation_keeps_each_variants_shape",
+                Box::new(move || {
+                    streams::adaptation_keeps_each_variants_shape(fake_sound(), &stream_expect(), "ar.mpd")
+                }),
+            ),
+            (
+                "players_of_other_servers_dont_wait_for_each_other",
+                Box::new(move || {
+                    streams::players_of_other_servers_dont_wait_for_each_other(fake_sound(), &stream_expect())
+                }),
+            ),
             (
                 "hls_variants_are_video_tracks",
                 Box::new(move || streams::variants_are_video_tracks(fake_sound(), &stream_expect(), "hls-master.m3u8")),

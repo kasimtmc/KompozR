@@ -13,7 +13,7 @@ use kompoz_graphics::colorspace::ColorSpaces;
 use kompoz_graphics::{
     Color, ContentScale, FilterQuality, ImageBitmap, ImageBitmapConfig, IntOffset, IntSize, Size, UnitExt,
 };
-use kompoz_media_engine::{ExternalFrame, OutputChange, VideoOutput};
+use kompoz_media_engine::{ExternalFrame, OutputChange, VideoFrame, VideoOutput};
 use kompoz_runtime::{MutableState, kompozable, mutable_state_of, remember};
 use kompoz_text::{TextAlign, TextStyle};
 use kompoz_ui::platform::LocalInspectionMode;
@@ -22,9 +22,12 @@ use kompoz_ui::{Alignment, Modifier};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-/// The frames of an output as a bitmap, and a state bumped with each (what the drawing reads: drawn again then).
+/// The frames of an output as a bitmap, how wide its pixels are shown, and a state bumped with each (what the
+/// drawing reads: drawn again then).
 struct Frames {
     bitmap: RefCell<Option<ImageBitmap>>,
+    /// The latest frame's pixels' aspect ratio (anamorphic video's are wider than high; 1: square).
+    pixel_aspect_ratio: Cell<f32>,
     tick: MutableState<u64>,
     seen: Cell<u64>,
 }
@@ -48,8 +51,18 @@ pub fn VideoPlayerSurface(
         VideoPlayerSurfacePreview(modifier, "VideoPlayerSurface (preview)".to_string(), overlay);
         return;
     }
+    // The frames are taken here, where the surface stays while it goes fullscreen and back: the picture drawn in the
+    // dialog is the one shown in the page (a paused video's frame too, which no new frame would bring).
+    let frames = rememberFrames(player_state.playback().video_output());
     let fullscreen = player_state.is_fullscreen();
-    VideoSurfaceLayout(player_state.clone(), modifier, overlay.clone(), content_scale.clone(), !fullscreen);
+    VideoSurfaceLayout(
+        player_state.clone(),
+        frames.clone(),
+        modifier,
+        overlay.clone(),
+        content_scale.clone(),
+        !fullscreen,
+    );
     if fullscreen {
         let state = player_state.clone();
         FullScreenLayout(
@@ -58,6 +71,7 @@ pub fn VideoPlayerSurface(
             Rc::new(move || {
                 VideoSurfaceLayout(
                     player_state.clone(),
+                    frames.clone(),
                     Modifier.fill_max_size(),
                     overlay.clone(),
                     content_scale.clone(),
@@ -68,12 +82,56 @@ pub fn VideoPlayerSurface(
     }
 }
 
+/// The frames of `output`, taken as they come: the latest in a bitmap of their size (a new output's first frame
+/// replaces the last one's), what a surface draws.
+#[kompozable]
+fn rememberFrames(output: Option<VideoOutput>) -> Rc<Frames> {
+    let frames: Rc<Frames> = remember(|| {
+        Rc::new(Frames {
+            bitmap: RefCell::new(None),
+            pixel_aspect_ratio: Cell::new(1.0),
+            tick: mutable_state_of(0),
+            seen: Cell::new(0),
+        })
+    });
+    let taken = frames.clone();
+    LaunchedEffect(output.clone(), async move {
+        let frames = taken;
+        // (no session: no picture — the next media's first frame isn't preceded by the last one's)
+        let Some(output) = output else {
+            if frames.bitmap.replace(None).is_some() {
+                frames.tick.set(frames.tick.peek().wrapping_add(1));
+            }
+            return;
+        };
+        // (another output's generations start over)
+        frames.seen.set(0);
+        loop {
+            let seen = frames.seen.get();
+            let generation = std::future::poll_fn(|cx| output.poll_change(seen, cx.waker())).await;
+            frames.seen.set(generation);
+            match output.take_change() {
+                Some(OutputChange::Frame(frame)) => show_frame(&frames, frame),
+                Some(OutputChange::External(frame)) => show_external(&frames, frame),
+                // (the session released: its picture gone — a page's element no longer there to copy from)
+                Some(OutputChange::Cleared) => {
+                    frames.bitmap.replace(None);
+                    frames.tick.set(frames.tick.peek().wrapping_add(1));
+                }
+                None => {}
+            }
+        }
+    });
+    frames
+}
+
 /// What every platform's surface draws (Nucleus's `VideoSurfaceLayout`): the video (when `show_video`: not where
 /// it went fullscreen from), the external subtitles, the media's own cues in the same style, and the overlay, stacked
 /// in a box.
 #[kompozable]
 fn VideoSurfaceLayout(
     player_state: Rc<dyn VideoPlayerState>,
+    frames: Rc<Frames>,
     modifier: Modifier,
     overlay: Rc<dyn Fn()>,
     content_scale: ContentScale,
@@ -84,9 +142,8 @@ fn VideoSurfaceLayout(
         modifier = modifier,
         content_alignment = Alignment::Center,
         content = move || {
-            let output = s.playback().video_output();
             if show_video && s.has_media() {
-                VideoFrames(output, content_scale.clone());
+                VideoFrames(frames.clone(), content_scale.clone());
             }
             let track = s.current_subtitle_track();
             if s.has_media() && s.subtitles_enabled() && track.is_some() {
@@ -123,39 +180,19 @@ fn VideoSurfaceLayout(
     );
 }
 
-/// The frames of `output` drawn filling the space, scaled by `content_scale` and centred (cut where they go past).
+/// The frames drawn filling the space, scaled by `content_scale` and centred (cut where they go past):
+/// the picture's size is the one it is shown at — its pixels' aspect ratio applied, so an anamorphic picture is
+/// scaled as wide as it is meant to be, never as it is stored.
 #[kompozable]
-fn VideoFrames(output: Option<VideoOutput>, content_scale: ContentScale) {
-    let frames: Rc<Frames> =
-        remember(|| Rc::new(Frames { bitmap: RefCell::new(None), tick: mutable_state_of(0), seen: Cell::new(0) }));
-    {
-        let frames = frames.clone();
-        let output = output.clone();
-        LaunchedEffect(output.clone(), async move {
-            let Some(output) = output else { return };
-            loop {
-                let seen = frames.seen.get();
-                let generation = std::future::poll_fn(|cx| output.poll_change(seen, cx.waker())).await;
-                frames.seen.set(generation);
-                match output.take_change() {
-                    Some(OutputChange::Frame(frame)) => show_frame(&frames, frame.width, frame.height, frame.rgba),
-                    Some(OutputChange::External(frame)) => show_external(&frames, frame),
-                    // (the session released: its picture gone — a page's element no longer there to copy from)
-                    Some(OutputChange::Cleared) => {
-                        frames.bitmap.replace(None);
-                        frames.tick.set(frames.tick.peek().wrapping_add(1));
-                    }
-                    None => {}
-                }
-            }
-        });
-    }
+fn VideoFrames(frames: Rc<Frames>, content_scale: ContentScale) {
     let drawn = frames.clone();
     Box(modifier = Modifier.fill_max_size().clip_to_bounds().draw_behind(move |d| {
         let _ = drawn.tick.get(); // (drawn again with each frame)
         let bitmap = drawn.bitmap.borrow();
         let Some(image) = bitmap.as_ref() else { return };
-        let src = Size::new(image.width() as f32, image.height() as f32);
+        let par = drawn.pixel_aspect_ratio.get();
+        let par = if par.is_finite() && par > 0.0 { par } else { 1.0 };
+        let src = Size::new(image.width() as f32 * par, image.height() as f32);
         let dst = d.size();
         if src.width <= 0.0 || src.height <= 0.0 || dst.width <= 0.0 || dst.height <= 0.0 {
             return;
@@ -176,7 +213,9 @@ fn VideoFrames(output: Option<VideoOutput>, content_scale: ContentScale) {
 }
 
 /// Puts a frame into the bitmap (a new one when its size changed) and asks for it to be drawn.
-fn show_frame(frames: &Frames, width: i32, height: i32, rgba: Vec<u8>) {
+fn show_frame(frames: &Frames, frame: VideoFrame) {
+    let VideoFrame { width, height, rgba, pixel_aspect_ratio } = frame;
+    frames.pixel_aspect_ratio.set(pixel_aspect_ratio);
     let mut slot = frames.bitmap.borrow_mut();
     let fits = slot.as_ref().is_some_and(|b| b.width() == width && b.height() == height);
     if !fits {
@@ -192,6 +231,8 @@ fn show_frame(frames: &Frames, width: i32, height: i32, rgba: Vec<u8>) {
 /// Puts a frame the renderer copies from the page into the bitmap (a new one when its size changed: the copy is of
 /// the bitmap's size) and asks for it to be drawn: the decoder's picture never comes into the app's memory.
 fn show_external(frames: &Frames, frame: ExternalFrame) {
+    // (as the element shows it: the browser applied the pixels' aspect ratio)
+    frames.pixel_aspect_ratio.set(1.0);
     let mut slot = frames.bitmap.borrow_mut();
     let fits = slot.as_ref().is_some_and(|b| b.width() == frame.width && b.height() == frame.height);
     if !fits {

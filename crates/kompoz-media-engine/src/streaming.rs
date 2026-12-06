@@ -203,15 +203,28 @@ impl StreamTrack {
         self.segments.first().map_or(0, |s| s.start_us)
     }
 
-    /// The track as the player's tracks list it.
+    /// The picture's size as it is shown: `width` × `height` with DASH's sample aspect ratio applied (its `sar`
+    /// attribute, kept as the `sar` attribute: an anamorphic `1440x1080` of `sar="4:3"` is shown 1920 × 1080). HLS's
+    /// `RESOLUTION` is already the shown size.
+    pub fn display_size(&self) -> (i32, i32) {
+        let ratio = self.attributes.get("sar").and_then(|sar| {
+            let (a, b) = sar.split_once(':')?;
+            let (a, b) = (a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?);
+            (a > 0.0 && b > 0.0).then_some(a / b)
+        });
+        (crate::engine::display_width(self.width, ratio.unwrap_or(1.0)), self.height)
+    }
+
+    /// The track as the player's tracks list it (a video variant at the size it is shown).
     pub fn media_track(&self, selected: bool) -> crate::MediaTrack {
+        let (width, height) = self.display_size();
         crate::MediaTrack {
             id: self.id.clone(),
             r#type: self.kind(),
             label: self.label.clone(),
             language: self.language.clone(),
-            width: self.width,
-            height: self.height,
+            width,
+            height,
             bitrate: self.bitrate.min(i32::MAX as u64) as i32,
             selected,
         }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" profiles="urn:mpeg:dash:profile:isoff-live:2011" type="static" mediaPresentationDuration="PT6S" minBufferTime="PT1S">
+  <Period id="0" start="PT0S">
+    <AdaptationSet id="0" contentType="video" mimeType="video/mp4" segmentAlignment="true" startWithSAP="1" frameRate="10">
+      <SegmentTemplate media="$RepresentationID$-$Number$.m4s" initialization="$RepresentationID$-init.mp4" timescale="1000" duration="1000" startNumber="0"/>
+      <Representation id="ar-a" codecs="avc1.42c00c" width="240" height="180" sar="4:3" bandwidth="120000"/>
+      <Representation id="ar-s" codecs="avc1.42c00d" width="240" height="180" sar="1:1" bandwidth="240000"/>
+      <Representation id="ar-w" codecs="avc1.42c00d" width="320" height="180" sar="1:1" bandwidth="360000"/>
+    </AdaptationSet>
+  </Period>
+</MPD>

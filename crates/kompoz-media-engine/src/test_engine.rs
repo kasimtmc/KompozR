@@ -220,9 +220,15 @@ impl TestSession {
     }
     /// Shows a frame of `width` × `height`, every pixel `rgba` (a session of [`TestEngine::with_video`]).
     pub fn publish_frame(&self, width: i32, height: i32, rgba: [u8; 4]) {
+        self.publish_frame_of_pixels(width, height, rgba, 1.0);
+    }
+
+    /// Shows a frame of `width` × `height` pixels, each `pixel_aspect_ratio` times as wide as high (anamorphic
+    /// video), every one `rgba` (a session of [`TestEngine::with_video`]).
+    pub fn publish_frame_of_pixels(&self, width: i32, height: i32, rgba: [u8; 4], pixel_aspect_ratio: f32) {
         if let Some(output) = &self.output {
             let pixels = rgba.repeat((width * height) as usize);
-            output.publish(VideoFrame { width, height, rgba: pixels });
+            output.publish(VideoFrame { width, height, rgba: pixels, pixel_aspect_ratio });
         }
     }
 
@@ -392,6 +398,6 @@ pub fn tone_and_silence_wav() -> Vec<u8> {
 pub fn solid_frame_decoder(width: i32, height: i32) -> FrameDecoder {
     Arc::new(move |_, position_ms, _| {
         let red = (position_ms / 100).clamp(0, 255) as u8;
-        Some(VideoFrame { width, height, rgba: [red, 0, 0, 255].repeat((width * height) as usize) })
+        Some(VideoFrame::new(width, height, [red, 0, 0, 255].repeat((width * height) as usize)))
     })
 }

@@ -1137,6 +1137,7 @@ dependencies = [
  "kompoz-media-dash",
  "kompoz-media-engine",
  "kompoz-media-hls",
+ "kompoz-media-player",
  "kompoz-media-session",
  "kompoz-media-smoothstreaming",
  "kompoz-preview",

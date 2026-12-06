@@ -324,6 +324,10 @@ pub fn parse_mpd(text: &str, url: &str, now_ms: i64) -> Result<Presentation, Str
                     _ => Container::Mp4,
                 };
                 track.attributes.insert("RepresentationID".into(), id.clone());
+                // (an anamorphic picture's pixels' shape: what it is shown at, StreamTrack::display_size)
+                if let Some(sar) = attr("sar") {
+                    track.attributes.insert("sar".into(), sar);
+                }
                 if let Some(rate) = attr("audioSamplingRate") {
                     track.attributes.insert("audioSamplingRate".into(), rate);
                 }

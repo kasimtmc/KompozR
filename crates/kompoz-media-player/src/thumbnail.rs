@@ -16,8 +16,9 @@ pub(crate) fn fit_thumbnail(width: i32, height: i32, max_size: i32) -> (i32, i32
     (((width as f64 * scale).round() as i32).max(1), ((height as f64 * scale).round() as i32).max(1))
 }
 
-/// `frame` scaled down to `width` × `height`, each pixel the mean of those it covers (a box filter: a thumbnail of
-/// a big frame keeps its detail as linear sampling of every other pixel wouldn't).
+/// `frame` scaled to `width` × `height` (down; wider where its pixels are wider than high), each pixel the mean of
+/// those it covers (a box filter: a thumbnail of a big frame keeps its detail as linear sampling of every other pixel
+/// wouldn't).
 fn scaled(frame: &VideoFrame, width: i32, height: i32) -> Vec<u8> {
     if (width, height) == (frame.width, frame.height) {
         return frame.rgba.clone();
@@ -75,7 +76,8 @@ pub async fn load_video_thumbnail(
     if frame.width <= 0 || frame.height <= 0 || frame.rgba.len() < (frame.width * frame.height * 4) as usize {
         return None;
     }
-    let (w, h) = fit_thumbnail(frame.width, frame.height, max_size);
+    // (fitted as it is shown: an anamorphic frame's pixels stretched to their aspect ratio by the scaling)
+    let (w, h) = fit_thumbnail(frame.display_width(), frame.height, max_size);
     ImageBitmap::from_pixels(w, h, scaled(&frame, w, h))
 }
 
@@ -93,7 +95,14 @@ mod tests {
 
     #[test]
     fn a_box_filter_averages_what_it_covers() {
-        let frame = VideoFrame { width: 2, height: 1, rgba: vec![0, 0, 0, 255, 200, 100, 50, 255] };
+        let frame = VideoFrame::new(2, 1, vec![0, 0, 0, 255, 200, 100, 50, 255]);
         assert_eq!(scaled(&frame, 1, 1), [100, 50, 25, 255]);
+        // (pixels twice as wide as high: each stored one shown as two)
+        let wide = VideoFrame { pixel_aspect_ratio: 2.0, ..frame };
+        assert_eq!(wide.display_width(), 4);
+        assert_eq!(
+            scaled(&wide, wide.display_width(), 1),
+            [0, 0, 0, 255, 0, 0, 0, 255, 200, 100, 50, 255, 200, 100, 50, 255]
+        );
     }
 }

@@ -155,6 +155,158 @@ fn the_surface_draws_its_frames_scaled_with_the_overlay_over_them() {
     }
 }
 
+/// Where the surface draws a frame of `width` × `height` pixels `pixel_aspect_ratio` wide (the video `shown_width`
+/// wide as the session reports it) with `scale`: the destination of the one picture drawn.
+fn destination_of(scale: ContentScale, width: i32, height: i32, pixel_aspect_ratio: f32, shown_width: i32) -> Rect {
+    let engine = TestEngine::with_video();
+    let (rule, slot) = player_rule(&engine, scale.clone());
+    let p = state_of(&slot);
+    open(&p, "a.mp4");
+    rule.wait_for_idle();
+    let session = engine.last();
+    session.ready(10_000, shown_width, height);
+    assert!(wait_until(&rule, || p.has_media()));
+    session.publish_frame_of_pixels(width, height, [0, 200, 0, 255], pixel_aspect_ratio);
+    assert!(wait_until(&rule, || !rule.draw().drawn_images.is_empty()), "the frame is drawn ({scale:?})");
+    let canvas = rule.draw();
+    assert_eq!(canvas.drawn_images.len(), 1, "{scale:?}");
+    let destination = canvas.image_destinations[0];
+    drop(rule);
+    set_playback_engine_factory(None);
+    destination
+}
+
+fn every_content_scale_places_the_picture_as_composes_does() {
+    // (a square 4 × 4 picture in the 200 × 100 surface, centred: what Compose's Image does with each ContentScale —
+    // the picture's shape kept by all but FillBounds, cut by the surface where it goes past)
+    for (scale, destination) in [
+        (ContentScale::Fit, Rect::new(50.0, 0.0, 150.0, 100.0)),
+        (ContentScale::Inside, Rect::new(98.0, 48.0, 102.0, 52.0)),
+        (ContentScale::None, Rect::new(98.0, 48.0, 102.0, 52.0)),
+        (ContentScale::Crop, Rect::new(0.0, -50.0, 200.0, 150.0)),
+        (ContentScale::FillWidth, Rect::new(0.0, -50.0, 200.0, 150.0)),
+        (ContentScale::FillHeight, Rect::new(50.0, 0.0, 150.0, 100.0)),
+        (ContentScale::FillBounds, Rect::new(0.0, 0.0, 200.0, 100.0)),
+        (ContentScale::FixedScale(10.0), Rect::new(80.0, 30.0, 120.0, 70.0)),
+    ] {
+        assert_eq!(destination_of(scale.clone(), 4, 4, 1.0, 4), destination, "{scale:?}");
+        // An anamorphic picture of the same shape (3 × 4 pixels, each 4:3 wide: shown 4 × 4) lands the same: scaled
+        // as it is shown, never as it is stored.
+        assert_eq!(destination_of(scale.clone(), 3, 4, 4.0 / 3.0, 4), destination, "{scale:?} (anamorphic)");
+    }
+    // A picture taller than the surface (a phone's upright video): Fit keeps it whole and its shape, Crop fills the
+    // width and cuts the top and bottom.
+    assert_eq!(destination_of(ContentScale::Fit, 9, 16, 1.0, 9), Rect::new(72.0, 0.0, 128.0, 100.0));
+    assert_eq!(destination_of(ContentScale::Crop, 9, 16, 1.0, 9), Rect::new(0.0, -128.0, 200.0, 228.0));
+}
+
+fn an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say() {
+    // 3 × 2 pixels each twice as wide as high: a 3:1 picture (6 × 2 shown), never 3:2.
+    let engine = TestEngine::with_video();
+    let (rule, slot) = player_rule(&engine, ContentScale::Fit);
+    let p = state_of(&slot);
+    open(&p, "a.mp4");
+    rule.wait_for_idle();
+    let session = engine.last();
+    session.ready(10_000, 6, 2);
+    assert!(wait_until(&rule, || p.has_media()));
+    assert_eq!(p.aspect_ratio(), 3.0, "the size the session reports is the shown one");
+    session.publish_frame_of_pixels(3, 2, [0, 0, 255, 255], 2.0);
+    assert!(wait_until(&rule, || !rule.draw().drawn_images.is_empty()));
+    let canvas = rule.draw();
+    // (the stored pixels drawn, stretched: 200 × 66.7 in the middle of the 200 × 100 surface)
+    assert_eq!((canvas.drawn_images[0].width(), canvas.drawn_images[0].height()), (3, 2));
+    assert_eq!(canvas.image_destinations[0], Rect::new(0.0, 17.0, 200.0, 84.0));
+    // Square pixels again (an adaptive stream's next variant): the same bitmap size, drawn at its own shape.
+    session.publish_frame(3, 2, [0, 0, 255, 255]);
+    assert!(wait_until(&rule, || rule.draw().image_destinations.first() == Some(&Rect::new(25.0, 0.0, 175.0, 100.0))));
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+fn a_variant_of_another_shape_reaches_the_layout() {
+    // An app sizes its surface by the player's aspect ratio (Nucleus's way); a variant of another shape (an adaptive
+    // stream switching) changes it, and the surface's box with it.
+    let engine = TestEngine::with_video();
+    engine.install();
+    let slot: Slot = Rc::default();
+    let s = slot.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let state = remember_video_player_state();
+        *s.borrow_mut() = Some(state.clone());
+        VideoPlayerSurface(
+            state.clone(),
+            modifier = Modifier.width(320.dp()).aspect_ratio(state.aspect_ratio()).test_tag("yüzey"),
+        );
+    }));
+    let p = state_of(&slot);
+    open(&p, "a.m3u8");
+    rule.wait_for_idle();
+    let session = engine.last();
+    session.ready(10_000, 320, 180);
+    assert!(wait_until(&rule, || p.has_media()));
+    rule.on_node_with_tag("yüzey").assert_height_is_equal_to(180.dp());
+    session.publish_frame(320, 180, [200, 0, 0, 255]);
+    assert!(wait_until(&rule, || !rule.draw().drawn_images.is_empty()));
+    assert_eq!(rule.draw().image_destinations[0], Rect::new(0.0, 0.0, 320.0, 180.0));
+    // The 4:3 variant: the size reported, the box 240 high, the picture filling it.
+    session.listener().on_video_size(240, 180);
+    session.publish_frame(240, 180, [0, 200, 0, 255]);
+    assert!(wait_until(&rule, || p.aspect_ratio() == 4.0 / 3.0));
+    rule.on_node_with_tag("yüzey").assert_height_is_equal_to(240.dp());
+    assert!(wait_until(&rule, || rule.draw().image_destinations.first() == Some(&Rect::new(0.0, 0.0, 320.0, 240.0))));
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+fn fullscreen_on_an_upright_phone_keeps_the_pictures_shape() {
+    // A phone held upright (360 × 720): the 16:9 video fullscreen is as wide as the screen, its shape kept, black
+    // above and below — never stretched to the screen's shape; Crop fills the screen's height and cuts the sides.
+    // (in the page: a box of 360 × 203 — 202.5 laid out whole — at the top)
+    for (scale, in_page, destination) in [
+        (ContentScale::Fit, Rect::new(0.0, 0.0, 360.0, 203.0), Rect::new(0.0, 259.0, 360.0, 462.0)),
+        (ContentScale::Crop, Rect::new(0.0, 0.0, 361.0, 203.0), Rect::new(-460.0, 0.0, 820.0, 720.0)),
+        (ContentScale::FillWidth, Rect::new(0.0, 0.0, 360.0, 203.0), Rect::new(0.0, 259.0, 360.0, 462.0)),
+    ] {
+        let engine = TestEngine::with_video();
+        engine.install();
+        let slot: Slot = Rc::default();
+        let s = slot.clone();
+        let sc = scale.clone();
+        let rule = KompozTestRule::with_viewport(
+            kompozable_lambda!(move || {
+                let state = remember_video_player_state();
+                *s.borrow_mut() = Some(state.clone());
+                VideoPlayerSurface(
+                    state.clone(),
+                    modifier = Modifier.fill_max_width().aspect_ratio(state.aspect_ratio()),
+                    content_scale = sc.clone(),
+                );
+            }),
+            IntSize::new(360, 720),
+        );
+        let p = state_of(&slot);
+        open(&p, "a.mp4");
+        rule.wait_for_idle();
+        let session = engine.last();
+        session.ready(10_000, 16, 9);
+        assert!(wait_until(&rule, || p.has_media()));
+        // (an anamorphic 12 × 9 of pixels 4:3 wide: shown 16 × 9)
+        session.publish_frame_of_pixels(12, 9, [0, 200, 0, 255], 4.0 / 3.0);
+        assert!(wait_until(&rule, || !rule.draw().drawn_images.is_empty()));
+        assert_eq!(rule.draw().image_destinations[0], in_page, "{scale:?} in the page");
+        p.toggle_fullscreen();
+        assert!(
+            wait_until(&rule, || rule.draw().image_destinations.first() == Some(&destination)),
+            "{scale:?} fullscreen: {:?}",
+            rule.draw().image_destinations
+        );
+        assert_eq!(rule.draw().drawn_images.len(), 1, "the picture only in the fullscreen dialog");
+        drop(rule);
+        set_playback_engine_factory(None);
+    }
+}
+
 fn a_frame_the_renderer_copies_from_the_page_is_drawn_as_one_decoded() {
     // (the web's: the session hands its <video>'s handle, the renderer copies what it shows on the GPU)
     let engine = TestEngine::with_video();
@@ -202,11 +354,7 @@ fn a_thumbnail_comes_from_the_engines_loader_where_it_has_one() {
             let fail = uri == "kayıp.mp4";
             Box::pin(async move {
                 // (already fitted, as the web's canvas draws it)
-                (!fail).then(|| kompoz_media_engine::VideoFrame {
-                    width: 2,
-                    height: 1,
-                    rgba: vec![0, 200, 0, 255, 0, 200, 0, 255],
-                })
+                (!fail).then(|| kompoz_media_engine::VideoFrame::new(2, 1, vec![0, 200, 0, 255, 0, 200, 0, 255]))
             })
         },
     )));
@@ -418,6 +566,19 @@ fn main() {
             the_medias_cues_and_an_external_track_are_drawn_over_the_picture,
         ),
         ("fullscreen_moves_the_video_into_a_dialog", fullscreen_moves_the_video_into_a_dialog),
+        (
+            "every_content_scale_places_the_picture_as_composes_does",
+            every_content_scale_places_the_picture_as_composes_does,
+        ),
+        (
+            "an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say",
+            an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say,
+        ),
+        ("a_variant_of_another_shape_reaches_the_layout", a_variant_of_another_shape_reaches_the_layout),
+        (
+            "fullscreen_on_an_upright_phone_keeps_the_pictures_shape",
+            fullscreen_on_an_upright_phone_keeps_the_pictures_shape,
+        ),
         ("the_state_goes_with_its_composition", the_state_goes_with_its_composition),
         ("a_preview_shows_a_placeholder", a_preview_shows_a_placeholder),
         ("a_thumbnail_is_a_frame_fitted", a_thumbnail_is_a_frame_fitted),

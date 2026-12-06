@@ -197,6 +197,15 @@ jobs:
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
           cargo test -p kompoz-platform --test app_core
+      # (stage 17 V6d) The video player's surface drawn by the app core: an upright phone's picture in the page and
+      # fullscreen, its shape kept (an anamorphic video's frames), Crop filling the screen.
+      - name: The video surface's pictures (Vulkan on lavapipe, validated)
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+        run: |
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
+          cargo test -p kompoz-platform --test video_surface
       # The Counter run headless with C++'s CI script, a click changing its shot: drawing only into its kept frame,
       # then presenting to a Vulkan headless surface (VK_EXT_headless_surface) as a window would.
       - name: The Counter, headless, clicked by a script
@@ -788,7 +797,9 @@ jobs:
       # and key-frame seeks, a turned picture, tracks and the Matroska clip's subtitle cues, the end, loops, speed, a
       # playlist, errors in their kinds, HTTP headers through the loopback proxy, thumbnails, release; (stage 17 V6a)
       # HLS, DASH and Smooth Streaming of tests/media/streams/ (played, their variants, a live window, DASH events,
-      # downloads stored and played offline). Required here.
+      # downloads stored and played offline); (stage 17 V6d) pictures' shapes (an anamorphic clip, variants of three
+      # shapes chosen and adapted) and players of other servers not waiting for each other through the proxy.
+      # Required here.
       - name: The media player on Media Foundation
         if: success() || failure()
         env:
@@ -910,6 +921,13 @@ jobs:
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
         run: cargo test -p kompoz-platform --test app_core
+      - name: The video surface's pictures (Metal, validated)
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: cargo test -p kompoz-platform --test video_surface
       - name: The Counter, headless, clicked by a script
         if: success() || failure()
         env:
@@ -947,7 +965,8 @@ jobs:
       # key-frame seeks, a turned picture, tracks and subtitle cues, the end, loops, speed, a playlist going on
       # gaplessly in the queue player, errors in their kinds, HTTP headers, thumbnails, release; (stage 17 V6a) HLS
       # natively, DASH and Smooth Streaming through the bridge (played, variants, subtitles, a live window, DASH
-      # events, downloads stored and played offline).
+      # events, downloads stored and played offline); (stage 17 V6d) pictures' shapes (an anamorphic clip, variants of
+      # three shapes chosen and adapted), players of other servers not waiting for each other.
       - name: The media player on AVFoundation
         if: success() || failure()
         env:

@@ -227,6 +227,9 @@ pub fn write_mpd(p: &Presentation) -> String {
             if t.width > 0 && t.height > 0 {
                 let _ = write!(attrs, " width=\"{}\" height=\"{}\"", t.width, t.height);
             }
+            if let Some(sar) = t.attributes.get("sar") {
+                let _ = write!(attrs, " sar=\"{}\"", escape(sar));
+            }
             if let Some(c) = &t.codecs {
                 let _ = write!(attrs, " codecs=\"{}\"", escape(c));
             }

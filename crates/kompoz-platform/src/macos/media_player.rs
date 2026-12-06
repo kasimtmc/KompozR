@@ -46,7 +46,7 @@ use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained, DispatchTime
 use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
-    UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
+    UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,
 };
 use kompoz_media_engine::{EqualizerBand, ID3_SCHEME, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType};
 use objc2::encode::{Encode, Encoding, RefEncode};
@@ -57,7 +57,8 @@ use objc2_core_foundation::{CFRetained, CFString};
 use objc2_core_video::{
     CVPixelBuffer, CVPixelBufferGetBaseAddress, CVPixelBufferGetBytesPerRow, CVPixelBufferGetHeight,
     CVPixelBufferGetWidth, CVPixelBufferLockBaseAddress, CVPixelBufferLockFlags, CVPixelBufferUnlockBaseAddress,
-    kCVPixelBufferPixelFormatTypeKey, kCVPixelFormatType_32BGRA,
+    kCVImageBufferPixelAspectRatioHorizontalSpacingKey, kCVImageBufferPixelAspectRatioKey,
+    kCVImageBufferPixelAspectRatioVerticalSpacingKey, kCVPixelBufferPixelFormatTypeKey, kCVPixelFormatType_32BGRA,
 };
 use objc2_foundation::{NSDictionary, NSNumber, NSOperatingSystemVersion, NSProcessInfo, NSSize, NSString};
 use std::collections::BTreeMap;
@@ -266,6 +267,7 @@ const RGBA_BITMAP: u32 = 1 | (4 << 12);
 #[link(name = "AVFoundation", kind = "framework")]
 unsafe extern "C" {
     static AVMediaTypeVideo: &'static NSString;
+    static AVAssetImageGeneratorApertureModeCleanAperture: &'static NSString;
     static AVMediaTypeAudio: &'static NSString;
     static AVMediaCharacteristicAudible: &'static NSString;
     static AVMediaCharacteristicLegible: &'static NSString;
@@ -544,6 +546,51 @@ fn turned_size(width: i32, height: i32, m: [i32; 4]) -> (i32, i32) {
     if m[0] == 0 { (height, width) } else { (width, height) }
 }
 
+/// The variant of `item` playing: the one whose peak bitrate is the access log's last event's indicated bitrate
+/// (the variant's BANDWIDTH), none for a media without variants or before the log has an event.
+fn playing_variant(item: &Item) -> Option<usize> {
+    if item.variants.is_empty() {
+        return None;
+    }
+    // SAFETY: AVPlayerItem's access log, its events and their indicated bitrate; the variants' peak bitrate.
+    unsafe {
+        let log: Option<Retained<AnyObject>> = msg_send![&*item.item, accessLog];
+        let events: Option<Retained<AnyObject>> = msg_send![&*log?, events];
+        let last = items(events.as_deref()).pop()?;
+        let indicated: f64 = msg_send![&*last, indicatedBitrate];
+        if indicated <= 0.0 {
+            return None;
+        }
+        item.variants.iter().position(|v| {
+            let peak: f64 = msg_send![&**v, peakBitRate];
+            (peak - indicated).abs() < 1.0
+        })
+    }
+}
+
+/// How many times as wide as high a pixel buffer's pixels are shown: its pixel aspect ratio attachment (the
+/// decoder's, from the stream's), 1 where it has none.
+fn pixel_aspect_ratio(buffer: &CVPixelBuffer) -> f32 {
+    // SAFETY: the buffer's attachment (a +1 CFDictionary, toll-free an NSDictionary, released by the CFRetained), its
+    // two spacings read as NSNumbers (CFNumbers) under keys that are CFStrings (NSStrings).
+    unsafe {
+        let Some(value) = buffer.attachment(kCVImageBufferPixelAspectRatioKey, std::ptr::null_mut()) else {
+            return 1.0;
+        };
+        let dictionary = &*value as *const _ as *const AnyObject;
+        let spacing = |key: &CFString| -> f64 {
+            let number: *mut AnyObject =
+                msg_send![dictionary, objectForKey: key as *const CFString as *const AnyObject];
+            if number.is_null() { 0.0 } else { msg_send![number, doubleValue] }
+        };
+        let (h, v) = (
+            spacing(kCVImageBufferPixelAspectRatioHorizontalSpacingKey),
+            spacing(kCVImageBufferPixelAspectRatioVerticalSpacingKey),
+        );
+        if h > 0.0 && v > 0.0 { (h / v) as f32 } else { 1.0 }
+    }
+}
+
 /// `bgra` (rows of `stride` bytes, `width` × `height`) as straight RGBA turned by `m`, opaque.
 fn turned_rgba(bgra: &[u8], stride: usize, width: usize, height: usize, m: [i32; 4]) -> (usize, usize, Vec<u8>) {
     let (dw, dh) = if m[0] == 0 { (height, width) } else { (width, height) };
@@ -757,6 +804,9 @@ struct Item {
     text_options: Vec<Retained<AnyObject>>,
     /// The variant asked for, -1 for adaptive.
     variant: isize,
+    /// (stage 17 V6d) The variant playing as the access log says (its indicated bitrate is the variant's peak one):
+    /// what the `v:` tracks mark selected while AVPlayer adapts — two variants of one size told apart.
+    playing_variant: Option<usize>,
     reported_tracks: Option<Vec<MediaTrack>>,
     reported_cues: Option<Vec<String>>,
     /// Its audio mix (the effects' taps) is set.
@@ -951,6 +1001,7 @@ impl Shared {
                 text_group: None,
                 text_options: Vec::new(),
                 variant: -1,
+                playing_variant: None,
                 reported_tracks: None,
                 reported_cues: None,
                 effects_installed: false,
@@ -1170,16 +1221,19 @@ impl Shared {
             item.video_track = videos.first().cloned();
             let (mut width, mut height, mut fps) = (0, 0, None);
             if let Some(video) = &item.video_track {
-                // Displayed size: the stored size through the track's turn (a "rotate 90" landscape track is a
-                // portrait video).
-                let mut natural: NSSize = msg_send![&**video, naturalSize];
-                // An HLS track may not know its size yet: the item's presentation size does.
-                if natural.width <= 0.0 || natural.height <= 0.0 {
-                    natural = msg_send![&*item.item, presentationSize];
-                }
+                // The size it is shown at: the item's presentation size (the pixels' shape and the track's turn
+                // applied: an HLS variant's track gives its stored size, an anamorphic one's 4:3 for 16:9), else the
+                // track's natural size through its turn (a "rotate 90" landscape track is a portrait video).
+                let natural: NSSize = msg_send![&**video, naturalSize];
+                let presented: NSSize = msg_send![&*item.item, presentationSize];
                 let transform: CGAffineTransform = msg_send![&**video, preferredTransform];
                 item.matrix = quarter_turns(&transform);
-                (width, height) = turned_size(natural.width.round() as i32, natural.height.round() as i32, item.matrix);
+                (width, height) = if presented.width > 0.0 && presented.height > 0.0 {
+                    (presented.width.round() as i32, presented.height.round() as i32)
+                } else {
+                    turned_size(natural.width.round() as i32, natural.height.round() as i32, item.matrix)
+                };
+                media_log(|| format!("video track {natural:?}, presented {presented:?}, turns {:?}", item.matrix));
                 let rate: f32 = msg_send![&**video, nominalFrameRate];
                 if rate > 0.0 {
                     fps = Some(rate);
@@ -1435,8 +1489,15 @@ impl Shared {
                         };
                         let (w, h) = (size.width.round() as i32, size.height.round() as i32);
                         let peak: f64 = msg_send![&**v, peakBitRate];
-                        let selected =
-                            if item.variant >= 0 { i as isize == item.variant } else { (w, h) == item.display };
+                        // (the one on screen, as the access log says — two of one size apart; a choice only caps
+                        // AVPlayer, which may play one below it —, else the chosen one, else by its size)
+                        let selected = if let Some(playing) = item.playing_variant {
+                            i == playing
+                        } else if item.variant >= 0 {
+                            i as isize == item.variant
+                        } else {
+                            (w, h) == item.display
+                        };
                         tracks.push(MediaTrack {
                             id: format!("v:{i}"),
                             r#type: TrackType::VIDEO,
@@ -2015,9 +2076,9 @@ impl Shared {
             if !fresh {
                 return;
             }
-            let mut shown = CMTime::INVALID;
+            let mut at_display = CMTime::INVALID;
             let buffer: *mut CVPixelBuffer =
-                msg_send![&*output, copyPixelBufferForItemTime: at, itemTimeForDisplay: &mut shown];
+                msg_send![&*output, copyPixelBufferForItemTime: at, itemTimeForDisplay: &mut at_display];
             let Some(buffer) = NonNull::new(buffer) else { return };
             let buffer = CFRetained::from_raw(buffer);
             let (bw, bh) = (CVPixelBufferGetWidth(&buffer), CVPixelBufferGetHeight(&buffer));
@@ -2035,16 +2096,24 @@ impl Shared {
             CVPixelBufferUnlockBaseAddress(&buffer, CVPixelBufferLockFlags::ReadOnly);
             let Some((w, h, rgba)) = frame else { return };
             let (w, h) = (w as i32, h as i32);
-            if (w, h) != item.display {
-                // An adaptive stream switched its resolution.
-                item.display = (w, h);
-                self.listener.on_video_size(w, h);
+            // The pixels' shape (an anamorphic picture's are wider than high: AVFoundation hands it as stored), turned
+            // with the picture.
+            let par = pixel_aspect_ratio(&buffer);
+            let par = if item.matrix[0] == 0 { 1.0 / par } else { par };
+            let shown = (display_width(w, par), h);
+            if shown != item.display {
+                // An adaptive stream switched to a variant of another size or shape.
+                media_log(|| {
+                    format!("frames of {w}x{h}, pixels {par}:1: shown {}x{} (was {:?})", shown.0, shown.1, item.display)
+                });
+                item.display = shown;
+                self.listener.on_video_size(shown.0, shown.1);
             }
-            if shown.numeric() {
-                self.presented_ms.store(shown.ms_up().max(0), Ordering::Release);
+            if at_display.numeric() {
+                self.presented_ms.store(at_display.ms_up().max(0), Ordering::Release);
             }
             self.rendered.fetch_add(1, Ordering::Relaxed);
-            sink.publish(VideoFrame { width: w, height: h, rgba });
+            sink.publish(VideoFrame { width: w, height: h, rgba, pixel_aspect_ratio: par });
         }
     }
 
@@ -2054,6 +2123,18 @@ impl Shared {
             return;
         }
         core.next_stats_at = t + STATS_INTERVAL_S;
+        // The variant playing: tracks reported again when it changes.
+        let playing = core.current.as_ref().and_then(playing_variant);
+        let switched = match core.current.as_mut() {
+            Some(item) if playing.is_some() && playing != item.playing_variant => {
+                item.playing_variant = playing;
+                true
+            }
+            _ => false,
+        };
+        if switched {
+            self.report_tracks(core);
+        }
         let Some(item) = core.current.as_ref() else { return };
         let at = position.seconds();
         // SAFETY: AVPlayerItem's time ranges (NSValues of CMTimeRanges) and access log (events' dropped frames).
@@ -2439,6 +2520,8 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
                 let generator: Retained<AnyObject> =
                     msg_send![class!(AVAssetImageGenerator), assetImageGeneratorWithAsset: &*asset];
                 let _: () = msg_send![&*generator, setAppliesPreferredTrackTransform: true];
+                // (the picture as shown: its pixels' aspect ratio and clean aperture applied, an anamorphic one stretched)
+                let _: () = msg_send![&*generator, setApertureMode: AVAssetImageGeneratorApertureModeCleanAperture];
                 let _: () = msg_send![&*generator, setRequestedTimeToleranceBefore: CMTime::ZERO];
                 let _: () = msg_send![&*generator, setRequestedTimeToleranceAfter: CMTime::ZERO];
                 let mut actual = CMTime::INVALID;
@@ -2470,7 +2553,7 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
                 for px in pixels.as_chunks_mut::<4>().0 {
                     px[3] = 255;
                 }
-                Some(VideoFrame { width: w as i32, height: h as i32, rgba: pixels })
+                Some(VideoFrame::new(w as i32, h as i32, pixels))
             }
         });
         decoded.ok().flatten()

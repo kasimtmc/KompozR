@@ -9,7 +9,7 @@
 //!
 //! Served by [`crate::loopback`]'s `bridge` route: `/bridge/<id>/master.m3u8`, `/bridge/<id>/<track>.m3u8`,
 //! `/bridge/<id>/<track>/init.mp4`, `/bridge/<id>/<track>/<number>.m4s` (`.vtt`); a bridged stream is
-//! [`bridge_url`]'s and lives until [`close_bridge`].
+//! [`bridge_url`]'s and lives until [`close_bridge`], on a loopback port of its own.
 
 use crate::http::fetch;
 use crate::loopback::{LoopbackRequest, LoopbackResponse, loopback_url, register_loopback_route};
@@ -66,6 +66,8 @@ pub fn bridge_url(uri: &str, headers: &BTreeMap<String, String>) -> Result<(u64,
 /// Forgets the bridged stream `id` (its session released).
 pub fn close_bridge(id: u64) {
     bridges().lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+    // (its server too: each bridged stream has its own)
+    crate::loopback::close_loopback("bridge", &id.to_string());
 }
 
 /// The bridged stream's manifest events (a DASH `EventStream`'s), once its manifest was read: what the engine
@@ -164,8 +166,10 @@ pub fn master_playlist(p: &Presentation) -> String {
     }
     for v in video {
         let _ = write!(out, "#EXT-X-STREAM-INF:BANDWIDTH={}", (v.bitrate + audio_rate).max(1));
-        if v.width > 0 && v.height > 0 {
-            let _ = write!(out, ",RESOLUTION={}x{}", v.width, v.height);
+        // (HLS's resolution is the shown one: an anamorphic DASH variant's pixels' shape applied)
+        let (width, height) = v.display_size();
+        if width > 0 && height > 0 {
+            let _ = write!(out, ",RESOLUTION={width}x{height}");
         }
         if let Some(f) = v.frame_rate {
             let _ = write!(out, ",FRAME-RATE={f:.3}");

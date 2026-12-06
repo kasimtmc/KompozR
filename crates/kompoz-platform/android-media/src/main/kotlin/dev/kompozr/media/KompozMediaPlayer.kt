@@ -11,6 +11,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Xml
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -28,6 +29,8 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceInputStream
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
@@ -39,6 +42,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
@@ -48,6 +52,7 @@ import androidx.media3.extractor.metadata.id3.UrlLinkFrame
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.floor
+import org.xmlpull.v1.XmlPullParser
 
 /**
  * One opened source of KompozR's media player on Android (kompoz-platform's android/media_player.rs, the engine
@@ -90,6 +95,9 @@ internal class KompozMediaPlayer private constructor(
     // Written by the playback thread (frames) and the main thread (drops), read on the main thread.
     @Volatile private var renderedFrames = 0L
     @Volatile private var droppedFrames = 0L
+
+    /** The video variant the renderer reads (its manifest format), none before the first chunk or for a plain file. */
+    private var downstreamVideo: Format? = null
     @Volatile private var presentedMs = -1L
     @Volatile private var frameRate = 0f
 
@@ -155,6 +163,18 @@ internal class KompozMediaPlayer private constructor(
             override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
                 this@KompozMediaPlayer.droppedFrames += droppedFrames
             }
+
+            // The variant the renderer reads now: the manifest's format of the chunks going downstream (the very
+            // Format of its track group's), what the video tracks mark selected while ExoPlayer adapts.
+            override fun onDownstreamFormatChanged(eventTime: AnalyticsListener.EventTime, mediaLoadData: MediaLoadData) {
+                val format = mediaLoadData.trackFormat ?: return
+                if (released || format.width <= 0) return
+                // (a muxed variant's chunks are of the default type: its format has the picture's size)
+                if (mediaLoadData.trackType != C.TRACK_TYPE_VIDEO && mediaLoadData.trackType != C.TRACK_TYPE_DEFAULT) return
+                if (format == downstreamVideo) return
+                downstreamVideo = format
+                if (ready) nativeTracks(session, tracks(player.currentTracks))
+            }
         })
         p.repeatMode = Player.REPEAT_MODE_OFF
         p.addListener(Events())
@@ -165,10 +185,67 @@ internal class KompozMediaPlayer private constructor(
             p.setMediaSource(mediaSource(uri))
             p.playWhenReady = false
             p.prepare()
+            readSampleAspects(uri)
         } else {
             // (after open returns: the native session exists when its error comes)
             main.post { if (!released) nativeError(session, ERROR_MANIFEST_UNSUPPORTED, missing.toByteArray()) }
         }
+    }
+
+    /**
+     * (stage 17 V6d) A DASH manifest's representations' sample aspect ratios (`sar`, which Media3's parser leaves out:
+     * an anamorphic variant's track would be listed at its stored width), read once more on a thread of its own
+     * through the same reads as the player's (its stored copy, its headers), the tracks reported again then.
+     */
+    private fun readSampleAspects(uri: String) {
+        val path = Uri.parse(uri).path.orEmpty()
+        if (!path.endsWith(".mpd", ignoreCase = true)) return
+        val stored = if (uri.startsWith("http://") || uri.startsWith("https://")) {
+            KompozMediaDownloads.storedSource(appContext, uri, upstream)
+        } else {
+            null
+        }
+        val factory = stored ?: source
+        Thread {
+            val ratios = HashMap<String, Float>()
+            try {
+                DataSourceInputStream(factory.createDataSource(), DataSpec(Uri.parse(uri))).use { input ->
+                    val xml = Xml.newPullParser()
+                    xml.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+                    xml.setInput(input, null)
+                    var setSar: String? = null
+                    while (xml.next() != XmlPullParser.END_DOCUMENT) {
+                        if (xml.eventType != XmlPullParser.START_TAG) continue
+                        when (xml.name) {
+                            "AdaptationSet" -> setSar = xml.getAttributeValue(null, "sar")
+                            "Representation" -> {
+                                val id = xml.getAttributeValue(null, "id") ?: continue
+                                val sar = xml.getAttributeValue(null, "sar") ?: setSar ?: continue
+                                val (a, b) = sar.split(':').mapNotNull { it.trim().toFloatOrNull() }.takeIf { it.size == 2 } ?: continue
+                                if (a > 0f && b > 0f) ratios[id] = a / b
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                return@Thread // (unreadable: the tracks keep their stored widths)
+            }
+            if (ratios.isEmpty()) return@Thread
+            main.post {
+                if (released) return@post
+                sampleAspects = ratios
+                if (ready) nativeTracks(session, tracks(player.currentTracks))
+            }
+        }.apply { name = "kompoz-media-sar" }.start()
+    }
+
+    /** A DASH manifest's representations' sample aspect ratios, by representation id. */
+    private var sampleAspects: Map<String, Float> = emptyMap()
+
+    /** A track's width as it is shown (its pixels' aspect ratio applied): what every platform's tracks give. */
+    private fun shownWidth(f: Format): Int {
+        val ratio = f.pixelWidthHeightRatio.takeIf { it > 0f && it != 1f } ?: f.id?.let(sampleAspects::get) ?: 1f
+        return if (f.width <= 0) 0 else if (ratio != 1f) Math.round(f.width * ratio) else f.width
     }
 
     /**
@@ -244,6 +321,7 @@ internal class KompozMediaPlayer private constructor(
                     // The queued item started, gaplessly: the one played is dropped from the player's list.
                     frameRate = 0f
                     lastPresentedUs = -1L
+                    downstreamVideo = null
                     nativeItemTransition(session, info(), title(), mime())
                     player.videoSize.let { if (it.width > 0 && it.height > 0) resizeFrames(it) }
                     // (after the listeners: the player's list isn't changed while it reports)
@@ -347,7 +425,16 @@ internal class KompozMediaPlayer private constructor(
             width = displayedWidth(v)
             height = v.height
         } else {
-            val rotation = player.videoFormat?.rotationDegrees ?: 0
+            // (no frame decoded yet: the format playing, else the first track's, at the size it is shown — its
+            // pixels' aspect ratio applied, then turned)
+            val format = player.videoFormat
+            if (format != null && format.width > 0 && format.height > 0) {
+                width = format.width
+                height = format.height
+            }
+            val ratio = format?.pixelWidthHeightRatio ?: 1f
+            if (ratio > 0f && ratio != 1f) width = Math.round(width * ratio)
+            val rotation = format?.rotationDegrees ?: 0
             if (rotation == QUARTER_TURN || rotation == THREE_QUARTER_TURN) width = height.also { height = width }
         }
         if (audioOnly) hasVideo = false
@@ -386,6 +473,7 @@ internal class KompozMediaPlayer private constructor(
      */
     private fun tracks(tracks: Tracks): ByteArray {
         val playing: Format? = player.videoFormat
+        val downstream = downstreamVideo
         val out = ArrayList<String>()
         tracks.groups.forEachIndexed { gi, group ->
             val type = when (group.type) {
@@ -397,14 +485,25 @@ internal class KompozMediaPlayer private constructor(
             for (ti in 0 until group.length) {
                 if (!group.isTrackSupported(ti)) continue
                 val f = group.getTrackFormat(ti)
+                // (a video variant: one track selected in its group, a variant chosen, is the one played; several,
+                // ExoPlayer adapts among them: the one whose chunks the renderer reads — two variants of one size, or
+                // one whose manifest size is its shown one and not its stored one, would be wrong by size alone)
+                val alone = (0 until group.length).count { group.isTrackSelected(it) } == 1
+                // (the downstream variant told by its identity — that very Format, its id or its manifest bitrate —
+                // where exactly one track is it; else by size)
+                val identified = if (type == 1 && downstream != null) {
+                    (0 until group.length).filter { isVariant(group.getTrackFormat(it), downstream) }.singleOrNull()
+                } else {
+                    null
+                }
                 val selected = group.isTrackSelected(ti) &&
-                    (type != 1 || playing == null || (f.width == playing.width && f.height == playing.height))
+                    (type != 1 || alone || (identified?.let { it == ti } ?: sameSize(f, playing)))
                 out += listOf(
                     "$gi:$ti",
                     type.toString(),
                     f.label.orEmpty(),
                     f.language.orEmpty(),
-                    f.width.coerceAtLeast(0).toString(),
+                    shownWidth(f).toString(),
                     f.height.coerceAtLeast(0).toString(),
                     (f.bitrate.takeIf { it > 0 } ?: f.peakBitrate.coerceAtLeast(0)).toString(),
                     if (selected) "1" else "0",
@@ -727,6 +826,18 @@ internal class KompozMediaPlayer private constructor(
             for (t in list) out.append(t.replace('\u0000', ' ')).append('\u0000')
             return out.toString().toByteArray()
         }
+
+        /**
+         * Whether [f], a video track of the manifest's, is the variant whose chunks go downstream (the renderer
+         * reads them): that very Format, or its id or its manifest bitrate the same.
+         */
+        private fun isVariant(f: Format, downstream: Format): Boolean =
+            f == downstream || (f.id != null && f.id == downstream.id) ||
+                (f.peakBitrate > 0 && f.peakBitrate == downstream.peakBitrate)
+
+        /** Whether [f] is of [playing]'s size (the player's video format; any without one). */
+        private fun sameSize(f: Format, playing: Format?): Boolean =
+            playing == null || (f.width == playing.width && f.height == playing.height)
 
         /** The displayed width: the stored one stretched by the pixel aspect ratio (anamorphic video). */
         private fun displayedWidth(v: VideoSize): Int =

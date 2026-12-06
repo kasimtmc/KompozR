@@ -555,11 +555,8 @@ pub(super) mod page {
                     let head = |at: usize| Some(u32::from_le_bytes(found.get(at..at + 4)?.try_into().ok()?));
                     let (w, h) = (head(0)?, head(4)?);
                     let rgba = found.get(8..)?.to_vec();
-                    (w > 0 && h > 0 && rgba.len() >= (w * h * 4) as usize).then_some(VideoFrame {
-                        width: w as i32,
-                        height: h as i32,
-                        rgba,
-                    })
+                    (w > 0 && h > 0 && rgba.len() >= (w * h * 4) as usize)
+                        .then_some(VideoFrame::new(w as i32, h as i32, rgba))
                 }) as Pin<Box<dyn Future<Output = Option<VideoFrame>>>>
             }))
         }

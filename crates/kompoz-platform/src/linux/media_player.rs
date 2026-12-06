@@ -41,14 +41,14 @@ use crate::linux::sys::Library;
 use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
-    UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
+    UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,
 };
 use kompoz_media_engine::{EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType};
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_uint, c_ulong, c_void};
 use std::ops::RangeInclusive;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -171,6 +171,7 @@ const MESSAGE_STREAM_COLLECTION: c_uint = 2147483652;
 const MESSAGE_STREAMS_SELECTED: c_uint = 2147483653;
 const EVENT_FLUSH_STOP: c_uint = 5127;
 const EVENT_CAPS: c_uint = 12814;
+const EVENT_TAG: c_uint = 20510;
 const EVENT_SEEK: c_uint = 51201;
 const EVENT_SEGMENT: c_uint = 17934;
 const PROBE_BUFFER: c_uint = 16;
@@ -319,6 +320,7 @@ functions! {
     gst_event_get_seqnum: fn(Ptr) -> u32 = c"gst_event_get_seqnum";
     gst_event_parse_segment: fn(Ptr, *mut Ptr) = c"gst_event_parse_segment";
     gst_event_parse_caps: fn(Ptr, *mut Ptr) = c"gst_event_parse_caps";
+    gst_event_parse_tag: fn(Ptr, *mut Ptr) = c"gst_event_parse_tag";
     gst_message_get_seqnum: fn(Ptr) -> u32 = c"gst_message_get_seqnum";
     gst_segment_to_stream_time_full: fn(Ptr, c_uint, u64, *mut u64) -> c_int = c"gst_segment_to_stream_time_full";
     gst_tag_list_get_string: fn(Ptr, *const c_char, *mut *mut c_char) -> Gboolean = c"gst_tag_list_get_string";
@@ -536,6 +538,10 @@ struct State {
     variants: Vec<(i32, i32, u64, u64)>,
     /// The variant chosen, -1: the demuxer's own choice.
     variant_choice: i32,
+    /// (stage 17 V6d) The variant on screen: of those of its size, the one nearest the bitrate its stream's tags say
+    /// (see `variant_of_bitrate`): what the `v:` tracks mark selected while the demuxer adapts — two variants of one
+    /// size told apart.
+    playing_variant: Option<usize>,
     /// The adaptive demuxer (`GstElement*`, not owned: it lives as long as the pipeline), or 0.
     demux: usize,
     /// The manifest's timed events (DASH's `EventStream`s), in time order.
@@ -581,6 +587,9 @@ struct Shared {
     dropped: AtomicI64,
     /// The seek's flush reached a sink: the next ASYNC_DONE is its own.
     seek_flushed: AtomicBool,
+    /// (stage 17 V6d) The bitrate the video's stream tags say (an adaptive demuxer's variant's, as it switches: the
+    /// tags come in order with the frames), 0 before any.
+    tagged_bitrate: AtomicU64,
     last_position_ms: AtomicI64,
     display_width: AtomicI32,
     display_height: AtomicI32,
@@ -674,7 +683,9 @@ impl Shared {
                     // (hlsdemux2 compares its range with a variant's AVERAGE-BANDWIDTH when it has one)
                     let pinned =
                         t.attributes.get("AVERAGE-BANDWIDTH").and_then(|a| a.parse().ok()).unwrap_or(t.bitrate);
-                    (t.width, t.height, t.bitrate, pinned)
+                    // (the size it is shown at: what the frames' size is compared with)
+                    let (w, h) = t.display_size();
+                    (w, h, t.bitrate, pinned)
                 })
                 .collect();
             variants.dedup();
@@ -726,12 +737,12 @@ impl Shared {
             if has_property(f, demux, c"start-bitrate") {
                 (f.g_object_set)(demux, c"start-bitrate".as_ptr(), bitrate, std::ptr::null::<c_char>());
             }
-            // hlsdemux2 keeps the variant it plays across a seek unless its bandwidth estimate says otherwise: the
-            // connection's speed given as twice the chosen bitrate (above it by any ratio the demuxer keeps),
-            // automatic again when adaptive.
+            // The demuxers choose by their bandwidth estimate, which a set connection speed replaces — min-bitrate and
+            // max-bitrate included (hlsdemux2: "max allowed is <connection-bitrate>"): the speed is the chosen
+            // variant's own bitrate, so the highest variant within it is that one (a higher one, even twice as high
+            // as the chosen — the next variant of a ladder doubling its rates — is beyond it); 0, automatic again.
             if has_property(f, demux, c"connection-bitrate") {
-                let speed = bitrate.saturating_mul(2);
-                (f.g_object_set)(demux, c"connection-bitrate".as_ptr(), speed, std::ptr::null::<c_char>());
+                (f.g_object_set)(demux, c"connection-bitrate".as_ptr(), bitrate, std::ptr::null::<c_char>());
             }
         }
         media_log(|| format!("variant {} pinned at {bitrate} b/s (seek to {at} ms)", s.variant_choice));
@@ -918,7 +929,7 @@ impl Shared {
         s.outbox.push(event as usize);
     }
 
-    /// A stream's language, title and bitrate (its tags, or those first seen for it) and size (its caps).
+    /// A stream's language, title and bitrate (its tags, or those first seen for it) and size as shown (its caps).
     fn describe(&self, s: &mut State, stream: Ptr) -> (Option<String>, Option<String>, i32, i32, i32) {
         let f = self.f();
         let (mut language, mut title, mut bitrate, mut width, mut height) = (None, None, 0u32, 0, 0);
@@ -945,6 +956,7 @@ impl Shared {
                     let st = (f.gst_caps_get_structure)(caps, 0);
                     (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut width);
                     (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut height);
+                    width = display_width(width, pixel_aspect_ratio(f, st));
                 }
                 (f.gst_mini_object_unref)(caps);
             }
@@ -978,8 +990,9 @@ impl Shared {
             if !self.audio_only && s.variants.len() > 1 {
                 // An adaptive stream's variants: the chosen one, else the one on screen (by its size).
                 for (i, &(vw, vh, bitrate, _)) in s.variants.iter().enumerate() {
+                    // (the one on screen: by its size and its tags' bitrate, two variants of one size apart)
                     let selected =
-                        if s.variant_choice >= 0 { i as i32 == s.variant_choice } else { (vw, vh) == (w, h) };
+                        if s.variant_choice >= 0 { i as i32 == s.variant_choice } else { s.playing_variant == Some(i) };
                     tracks.push(MediaTrack {
                         width: vw,
                         height: vh,
@@ -1100,6 +1113,8 @@ impl Shared {
                         let st = (f.gst_caps_get_structure)(caps, 0);
                         has_video = (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut width) != 0
                             && (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut height) != 0;
+                        // (as shown: an anamorphic stream's stored width stretched by its pixels' shape)
+                        width = display_width(width, pixel_aspect_ratio(f, st));
                         let (mut n, mut d) = (0, 0);
                         if (f.gst_structure_get_fraction)(st, c"framerate".as_ptr(), &mut n, &mut d) != 0
                             && n > 0
@@ -1464,12 +1479,13 @@ impl Shared {
             return;
         }
         let (mut w, mut h) = (0, 0);
-        // SAFETY: the caps' first structure, its size read.
-        unsafe {
+        // SAFETY: the caps' first structure, its size and pixels' shape read.
+        let par = unsafe {
             let st = (f.gst_caps_get_structure)(caps, 0);
             (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut w);
             (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut h);
-        }
+            pixel_aspect_ratio(f, st)
+        };
         if w <= 0 || h <= 0 {
             return;
         }
@@ -1497,8 +1513,10 @@ impl Shared {
         unsafe { (f.gst_buffer_unmap)(buffer, &mut map) };
         let Some(rgba) = frame else { return };
         if let Some(output) = &self.output {
-            output.publish(VideoFrame { width: w, height: h, rgba });
+            output.publish(VideoFrame { width: w, height: h, rgba, pixel_aspect_ratio: par });
         }
+        // (its size as shown from here on: what is reported, and compared with the variants')
+        let w = display_width(w, par);
         // The start of this frame in the stream's timeline (a seek's segment starts at its target: the frame
         // containing it starts before).
         // SAFETY: the buffer's presentation time, a plain field of its struct.
@@ -1513,15 +1531,22 @@ impl Shared {
         self.display_width.store(w, Ordering::Relaxed);
         self.display_height.store(h, Ordering::Relaxed);
         // A new size once the media is ready (an adaptive stream switched variant).
-        let resized = {
+        let tagged = self.tagged_bitrate.load(Ordering::Acquire);
+        let (resized, switched) = {
             let mut s = lock(&self.state);
             let resized = s.ready && (w != s.reported_width || h != s.reported_height);
             if resized {
                 s.reported_width = w;
                 s.reported_height = h;
             }
-            resized
+            let playing = variant_of_bitrate(&s.variants, (w, h), tagged);
+            let switched = s.ready && playing != s.playing_variant;
+            s.playing_variant = playing;
+            (resized, switched)
         };
+        if switched && !resized {
+            self.post_application(c"kompoz-tracks");
+        }
         if resized {
             self.report(|l| l.on_video_size(w, h));
             self.post_application(c"kompoz-tracks");
@@ -1762,6 +1787,19 @@ unsafe extern "C" fn on_video_event(_: Ptr, info: *mut ProbeInfo, data: Ptr) -> 
         if !event.is_null() && (*(event as *const Event)).r#type == EVENT_FLUSH_STOP {
             shared(data).seek_flushed.store(true, Ordering::Release);
         }
+        // A stream's tags: its bitrate (an adaptive stream's variant's, from its container), in order with the frames:
+        // what tells which of two variants of one size the frames after it are of.
+        if !event.is_null() && (*(event as *const Event)).r#type == EVENT_TAG {
+            let sh = shared(data);
+            let f = sh.f();
+            let mut tags: Ptr = std::ptr::null_mut();
+            (f.gst_event_parse_tag)(event, &mut tags);
+            let mut bitrate: c_uint = 0;
+            if !tags.is_null() && (f.gst_tag_list_get_uint)(tags, c"bitrate".as_ptr(), &mut bitrate) != 0 && bitrate > 0
+            {
+                sh.tagged_bitrate.store(u64::from(bitrate), Ordering::Release);
+            }
+        }
     }
     PROBE_OK
 }
@@ -1770,6 +1808,30 @@ unsafe extern "C" fn on_text(pad: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uin
     // SAFETY: a buffer probe's info: its data a buffer.
     unsafe { shared(data).store_cue(pad, (*info).data as *mut Buffer) };
     PROBE_OK
+}
+
+/// The variant (of `(width, height, bitrate, compared bitrate)`s) shown at `shown` whose bitrate is nearest the
+/// stream's tagged `bitrate` (the container's own: near the manifest's, rarely equal), so that two variants of one
+/// size are told apart; the one of that size alone without tags; none when no variant is that size.
+fn variant_of_bitrate(variants: &[(i32, i32, u64, u64)], shown: (i32, i32), bitrate: u64) -> Option<usize> {
+    let candidates = (0..variants.len()).filter(|&i| (variants[i].0, variants[i].1) == shown);
+    if bitrate == 0 {
+        let mut c = candidates;
+        return c.next().filter(|_| c.next().is_none());
+    }
+    candidates.min_by_key(|&i| variants[i].2.abs_diff(bitrate).min(variants[i].3.abs_diff(bitrate)))
+}
+
+/// How many times as wide as high a video caps structure's pixels are shown (its `pixel-aspect-ratio`, which
+/// `videoconvert` passes on: an anamorphic stream's frames are handed as stored; 1 where it has none).
+///
+/// # Safety
+/// `st` is a live `GstStructure`.
+unsafe fn pixel_aspect_ratio(f: &Functions, st: Ptr) -> f32 {
+    let (mut n, mut d) = (0, 0);
+    // SAFETY: the caller's structure, a fraction field read.
+    let read = unsafe { (f.gst_structure_get_fraction)(st, c"pixel-aspect-ratio".as_ptr(), &mut n, &mut d) } != 0;
+    if read && n > 0 && d > 0 { n as f32 / d as f32 } else { 1.0 }
 }
 
 /// The channels and rate of audio `caps` (none: not audio).
@@ -2555,6 +2617,7 @@ fn open_session(
                 selection_deferred: false,
                 variants: Vec::new(),
                 variant_choice: -1,
+                playing_variant: None,
                 demux: 0,
                 events: Vec::new(),
                 events_from: -1,
@@ -2564,6 +2627,7 @@ fn open_session(
             rendered: AtomicI64::new(0),
             dropped: AtomicI64::new(0),
             seek_flushed: AtomicBool::new(false),
+            tagged_bitrate: AtomicU64::new(0),
             last_position_ms: AtomicI64::new(0),
             display_width: AtomicI32::new(0),
             display_height: AtomicI32::new(0),
@@ -2757,11 +2821,12 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
         let mut frame = None;
         if !sample.is_null() {
             let (buffer, caps) = ((f.gst_sample_get_buffer)(sample), (f.gst_sample_get_caps)(sample));
-            let (mut w, mut h) = (0, 0);
+            let (mut w, mut h, mut par) = (0, 0, 1.0);
             if !caps.is_null() {
                 let st = (f.gst_caps_get_structure)(caps, 0);
                 (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut w);
                 (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut h);
+                par = pixel_aspect_ratio(f, st);
             }
             let mut map = MapInfo {
                 memory: std::ptr::null_mut(),
@@ -2779,6 +2844,7 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
                         width: w,
                         height: h,
                         rgba: std::slice::from_raw_parts(map.data, n).to_vec(),
+                        pixel_aspect_ratio: par,
                     });
                 }
                 (f.gst_buffer_unmap)(buffer, &mut map);
