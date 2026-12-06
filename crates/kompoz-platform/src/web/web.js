@@ -1208,11 +1208,14 @@ class WebPlatform {
             const response = await fetch(url);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const blob = await response.blob();
-            const head = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
-            const png = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
+            const magic = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+            const png = magic[0] === 0x89 && magic[1] === 0x50 && magic[2] === 0x4e && magic[3] === 0x47;
             // (the browser's default, "from-image", applies it; "none" leaves the pixels as stored)
             const upright = exif === 2 || (exif === 1 && !png);
-            const bitmap = await createImageBitmap(blob, { imageOrientation: upright ? "from-image" : "none" });
+            // ("none" is the older name of leaving it, some browsers know only "from-image": then the default)
+            const bitmap = await createImageBitmap(blob, { imageOrientation: upright ? "from-image" : "none" }).catch(
+                (e) => (e instanceof TypeError ? createImageBitmap(blob) : Promise.reject(e)),
+            );
             let [tw, th] = [bitmap.width, bitmap.height];
             if (w > 0 && h > 0) {
                 const k = fill ? Math.max(w / tw, h / th) : Math.min(w / tw, h / th);
