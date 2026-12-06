@@ -216,12 +216,15 @@ pub enum HapticFeedbackType {
 }
 
 /// The size an image is wanted at, for a big one to be decoded smaller (C++'s ImageRequestSize): 0 by 0 for the
-/// whole image; `fill`, it is to cover that box rather than fit in it.
+/// whole image; `fill`, it is to cover that box rather than fit in it (the box of the image as shown: turned as its
+/// EXIF orientation says where `exif_orientation` reads it). `exif_orientation`: which files' EXIF orientation is
+/// applied (Coil's `ExifOrientationStrategy`; none by default, as BitmapFactory; Coil's requests respect it).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct ImageRequestSize {
     pub width: i32,
     pub height: i32,
     pub fill: bool,
+    pub exif_orientation: kompoz_graphics::ExifOrientationPolicy,
 }
 
 /// The platform's own window the UI is drawn in, for what lays a view of the platform's over it (a `WebView`'s page

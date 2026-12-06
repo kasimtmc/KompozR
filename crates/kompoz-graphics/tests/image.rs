@@ -652,3 +652,29 @@ fn malformed_images_are_not_read() {
     big[29..33].copy_from_slice(&crc.to_be_bytes());
     assert!(decode_png(&big).is_none());
 }
+
+/// A camera's JPEG (stored 16 x 8, red left and blue right, EXIF orientation 6: shown turned 90° clockwise) is
+/// decoded upright where the policy reads its orientation (Coil's `ExifOrientationStrategy`), as stored where it
+/// doesn't, and scaled down by its upright size.
+#[test]
+fn exif_orientation_turns_a_picture_upright_as_asked() {
+    let bytes = data("rotated.jpg");
+    assert_eq!(exif_orientation(&bytes, ExifOrientationPolicy::RespectPerformant), ExifOrientation(6));
+    let stored = decode_image(&bytes, ImageRequestSize::default()).unwrap();
+    assert_eq!((stored.width(), stored.height()), (16, 8), "decode_image stays as stored");
+    let ignored = decode_image_oriented(&bytes, ImageRequestSize::default(), ExifOrientationPolicy::Ignore).unwrap();
+    assert_eq!((ignored.width(), ignored.height()), (16, 8));
+    for policy in [ExifOrientationPolicy::RespectPerformant, ExifOrientationPolicy::RespectAll] {
+        let upright = decode_image_oriented(&bytes, ImageRequestSize::default(), policy).unwrap();
+        assert_eq!((upright.width(), upright.height()), (8, 16), "{policy:?}");
+        // (turned clockwise: the stored left half, red, is the top)
+        assert!(near_rgb(rgba_at(&upright, 4, 4), 0xD32F2F, 6), "{:?}", rgba_at(&upright, 4, 4));
+        assert!(near_rgb(rgba_at(&upright, 4, 12), 0x1976D2, 6), "{:?}", rgba_at(&upright, 4, 12));
+    }
+    // Wanted 4 wide and 8 high (fitted): the upright 8 x 16 halves to it; the stored 16 x 8 would have been sampled
+    // by its own sides.
+    let small =
+        decode_image_oriented(&bytes, ImageRequestSize::new(4, 8, false), ExifOrientationPolicy::RespectPerformant)
+            .unwrap();
+    assert_eq!((small.width(), small.height()), (4, 8));
+}

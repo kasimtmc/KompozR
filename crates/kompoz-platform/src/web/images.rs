@@ -24,7 +24,12 @@ pub(super) fn start() {
 
 /// `url` loaded by the browser for `size`; `done` called with it at a turn of the loop after it is ([`finish`]).
 fn load(url: &str, size: ImageRequestSize, done: UrlLoadDone) {
-    let id = sys::image_load(url, size.width.max(0) as u32, size.height.max(0) as u32, size.fill);
+    let exif = match size.exif_orientation {
+        kompoz_graphics::ExifOrientationPolicy::Ignore => 0,
+        kompoz_graphics::ExifOrientationPolicy::RespectPerformant => 1,
+        kompoz_graphics::ExifOrientationPolicy::RespectAll => 2,
+    };
+    let id = sys::image_load(url, size.width.max(0) as u32, size.height.max(0) as u32, size.fill, exif);
     LOADS.with(|l| l.borrow_mut().push((id, done)));
 }
 

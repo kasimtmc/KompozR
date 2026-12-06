@@ -190,6 +190,30 @@ pub struct ImageRequest {
     pub fallback: Option<Image>,
     pub use_existing_image_as_placeholder: bool,
     pub prefer_end_first_intrinsic_size: bool,
+    /// Which files' EXIF orientation is applied (none: the loader's).
+    pub exif_orientation_strategy: Option<ExifOrientationStrategy>,
+}
+
+/// Which image files' EXIF orientation is applied as they are decoded (Coil's `ExifOrientationStrategy`): the
+/// picture turned and mirrored upright, its intrinsic size the upright one, and a smaller decode chosen by that size.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ExifOrientationStrategy(pub kompoz_graphics::ExifOrientationPolicy);
+
+impl ExifOrientationStrategy {
+    /// None applied: the pixels as stored.
+    pub const IGNORE: ExifOrientationStrategy = ExifOrientationStrategy(kompoz_graphics::ExifOrientationPolicy::Ignore);
+    /// JPEG's, WebP's and HEIF's (AVIF's too): the formats cameras write it in (Coil's default).
+    pub const RESPECT_PERFORMANT: ExifOrientationStrategy =
+        ExifOrientationStrategy(kompoz_graphics::ExifOrientationPolicy::RespectPerformant);
+    /// Every format's that holds one, PNG's `eXIf` too.
+    pub const RESPECT_ALL: ExifOrientationStrategy =
+        ExifOrientationStrategy(kompoz_graphics::ExifOrientationPolicy::RespectAll);
+}
+
+impl Default for ExifOrientationStrategy {
+    fn default() -> ExifOrientationStrategy {
+        ExifOrientationStrategy::RESPECT_PERFORMANT
+    }
 }
 
 impl ImageRequest {
@@ -281,6 +305,12 @@ impl ImageRequestBuilder {
     /// Coil compose's `preferEndFirstIntrinsicSize(enable)`.
     pub fn prefer_end_first_intrinsic_size(mut self, enable: bool) -> Self {
         self.request.prefer_end_first_intrinsic_size = enable;
+        self
+    }
+    /// Which files' EXIF orientation this request applies (Coil's `bitmapFactoryExifOrientationStrategy`; by
+    /// default the loader's).
+    pub fn bitmap_factory_exif_orientation_strategy(mut self, strategy: ExifOrientationStrategy) -> Self {
+        self.request.exif_orientation_strategy = Some(strategy);
         self
     }
     pub fn build(self) -> ImageRequest {

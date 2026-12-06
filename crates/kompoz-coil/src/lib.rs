@@ -30,8 +30,8 @@ pub use compose::{
 };
 pub use loader::{ImageLoader, ImageLoaderBuilder, SingletonImageLoader, clear_image_cache, image_cache_size};
 pub use request::{
-    CoilSize, DataSource, Dimension, ErrorResult, Image, ImageData, ImageError, ImageRequest, ImageRequestBuilder,
-    ImageResult, PlatformContext, Precision, Scale, SizeResolver, SuccessResult,
+    CoilSize, DataSource, Dimension, ErrorResult, ExifOrientationStrategy, Image, ImageData, ImageError, ImageRequest,
+    ImageRequestBuilder, ImageResult, PlatformContext, Precision, Scale, SizeResolver, SuccessResult,
 };
 
 /// What an app writes with (its modules left out).

@@ -196,7 +196,10 @@ fn async_image_painter_paints_the_image_once_loaded() {
     shown.set(true);
     rule.wait_for_idle();
     assert_eq!(loads.len(), 1);
-    assert_eq!(loads.size(0), ImageRequestSize::default());
+    assert_eq!(
+        loads.size(0),
+        ImageRequestSize { exif_orientation: ExifOrientationPolicy::RespectPerformant, ..ImageRequestSize::default() }
+    );
     assert!(rule.draw().images.is_empty());
     (loads.done(0))(Some(photo(30, 20)));
     rule.wait_for_idle();
@@ -268,7 +271,15 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
     small.set(true);
     rule.wait_for_idle();
     assert_eq!(loads.len(), 1);
-    assert_eq!(loads.size(0), ImageRequestSize { width: 200, height: 120, fill: true }); // its box, in pixels
+    assert_eq!(
+        loads.size(0),
+        ImageRequestSize {
+            width: 200,
+            height: 120,
+            fill: true,
+            exif_orientation: ExifOrientationPolicy::RespectPerformant
+        }
+    ); // its box, in pixels
     (loads.done(0))(Some(photo(200, 150))); // a 4:3 photo decoded to cover it
     rule.wait_for_idle();
     // (bounds in px: density 2)
@@ -279,7 +290,15 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
     big.set(true);
     rule.wait_for_idle();
     assert_eq!(loads.len(), 2);
-    assert_eq!(loads.size(1), ImageRequestSize { width: 800, height: 0, fill: false });
+    assert_eq!(
+        loads.size(1),
+        ImageRequestSize {
+            width: 800,
+            height: 0,
+            fill: false,
+            exif_orientation: ExifOrientationPolicy::RespectPerformant
+        }
+    );
     let r = rule.on_node_with_tag("big").get_unclipped_bounds_in_root();
     assert!(near_rect(r, 0.0, 120.0, 800.0, 150.0), "{r:?}"); // (the small one's shape, as Coil sizes by it)
     let before = rule.draw();
@@ -305,7 +324,10 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
     whole.set(true);
     rule.wait_for_idle();
     assert_eq!(loads.len(), 3);
-    assert_eq!(loads.size(2), ImageRequestSize::default());
+    assert_eq!(
+        loads.size(2),
+        ImageRequestSize { exif_orientation: ExifOrientationPolicy::RespectPerformant, ..ImageRequestSize::default() }
+    );
     assert_eq!(widths.borrow().last(), Some(&800));
     (loads.done(2))(Some(photo(1600, 1200)));
     rule.wait_for_idle();
@@ -320,11 +342,27 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
     big.set(true);
     rule.wait_for_idle();
     assert_eq!(loads.len(), 4);
-    assert_eq!(loads.size(3), ImageRequestSize { width: 200, height: 120, fill: true });
+    assert_eq!(
+        loads.size(3),
+        ImageRequestSize {
+            width: 200,
+            height: 120,
+            fill: true,
+            exif_orientation: ExifOrientationPolicy::RespectPerformant
+        }
+    );
     (loads.done(3))(Some(photo(200, 150)));
     rule.wait_for_idle();
     assert_eq!(loads.len(), 5);
-    assert_eq!(loads.size(4), ImageRequestSize { width: 800, height: 0, fill: false });
+    assert_eq!(
+        loads.size(4),
+        ImageRequestSize {
+            width: 800,
+            height: 0,
+            fill: false,
+            exif_orientation: ExifOrientationPolicy::RespectPerformant
+        }
+    );
     (loads.done(4))(Some(photo(100, 75))); // smaller than asked: the whole image, nothing more to ask for
     rule.wait_for_idle();
     assert_eq!(loads.len(), 5);
@@ -396,6 +434,89 @@ fn placeholders_errors_and_fallbacks_are_painters() {
     );
 }
 
+/// Coil's `ExifOrientationStrategy`: a request asks for its files' EXIF orientation applied (`RESPECT_PERFORMANT`
+/// unless it or its loader says), each strategy's picture its own in the memory cache; bytes are decoded upright
+/// with it (a camera's JPEG stored 16 x 8 with orientation 6: its painter's intrinsic size 8 x 16), as stored with
+/// `IGNORE`.
+fn exif_orientation_is_the_requests_and_its_loaders() {
+    clear_image_cache();
+    let jpeg =
+        std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-graphics/tests/data/rotated.jpg")).unwrap();
+    let sizes: Rc<RefCell<Vec<(&'static str, Size)>>> = Rc::new(RefCell::new(Vec::new()));
+    let shown = mutable_state_of(false);
+    let (sh, sz) = (shown.clone(), sizes.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if !sh.get() {
+                return;
+            }
+            let context = PlatformContext::default();
+            let host = LocalPlatformContext.current();
+            let all = remember(move || {
+                ImageLoader::Builder(&host)
+                    .bitmap_factory_exif_orientation_strategy(ExifOrientationStrategy::RESPECT_ALL)
+                    .build()
+            });
+            for (tag, request, loader) in [
+                ("default", ImageRequest::Builder(&context).data("photo.jpg").build(), None),
+                (
+                    "ignore",
+                    ImageRequest::Builder(&context)
+                        .data("photo.jpg")
+                        .bitmap_factory_exif_orientation_strategy(ExifOrientationStrategy::IGNORE)
+                        .build(),
+                    None,
+                ),
+                ("loader's", ImageRequest::Builder(&context).data("photo.jpg").build(), Some(all.clone())),
+                ("bytes", ImageRequest::Builder(&context).data(jpeg.clone()).build(), None),
+                (
+                    "bytes ignored",
+                    ImageRequest::Builder(&context)
+                        .data(jpeg.clone())
+                        .bitmap_factory_exif_orientation_strategy(ExifOrientationStrategy::IGNORE)
+                        .build(),
+                    None,
+                ),
+            ] {
+                let painter = match loader {
+                    Some(l) => remember_async_image_painter_with(request, l),
+                    None => remember_async_image_painter(request),
+                };
+                let size = painter.intrinsic_size();
+                if size.width > 0.0 {
+                    sz.borrow_mut().push((tag, size));
+                }
+                Image(painter, Some(tag.into()), modifier = Modifier.test_tag(tag));
+            }
+        }),
+        IntSize::new(400, 800),
+    );
+    let loads = install(&rule);
+    shown.set(true);
+    rule.wait_for_idle();
+    let policies: Vec<ExifOrientationPolicy> = (0..loads.len()).map(|i| loads.size(i).exif_orientation).collect();
+    assert_eq!(
+        policies,
+        [ExifOrientationPolicy::RespectPerformant, ExifOrientationPolicy::Ignore, ExifOrientationPolicy::RespectAll],
+        "one load of the URI for each strategy (its own picture in the memory cache)"
+    );
+    for i in 0..loads.len() {
+        (loads.done(i))(Some(photo(30, 20)));
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while std::time::Instant::now() < deadline {
+        rule.wait_for_idle();
+        let found = |t: &str| sizes.borrow().iter().rev().find(|(tag, _)| *tag == t).map(|(_, s)| *s);
+        if found("bytes").is_some() && found("bytes ignored").is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let found = |t: &str| sizes.borrow().iter().rev().find(|(tag, _)| *tag == t).map(|(_, s)| (s.width, s.height));
+    assert_eq!(found("bytes"), Some((8.0, 16.0)), "upright: {:?}", sizes.borrow());
+    assert_eq!(found("bytes ignored"), Some((16.0, 8.0)), "as stored");
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -404,6 +525,7 @@ fn main() {
         ("async_image_is_decoded_at_the_size_its_layout_gets", async_image_is_decoded_at_the_size_its_layout_gets),
         ("drawing_takes_compose_named_arguments", drawing_takes_compose_named_arguments),
         ("placeholders_errors_and_fallbacks_are_painters", placeholders_errors_and_fallbacks_are_painters),
+        ("exif_orientation_is_the_requests_and_its_loaders", exif_orientation_is_the_requests_and_its_loaders),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = Vec::new();

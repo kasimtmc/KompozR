@@ -5,7 +5,10 @@
 //! ([`set_http_client`]: libcurl on Linux); without a client, URLs that aren't in the cache don't load.
 
 use crate::system::{app_cache_directory, log, read_file};
-use kompoz_graphics::{ImageBitmap, ImageRequestSize as DecodeSize, decode_image, save_png};
+use kompoz_graphics::{
+    ImageBitmap, ImageRequestSize as DecodeSize, RgbaImage, apply_exif_orientation, decode_image_oriented,
+    exif_orientation, save_png,
+};
 use kompoz_ui::platform::ImageRequestSize;
 use std::collections::HashMap;
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
@@ -338,12 +341,23 @@ pub fn set_fallback_decoder(decoder: Option<FallbackDecoder>) {
     *FALLBACK.write().unwrap_or_else(|e| e.into_inner()) = decoder;
 }
 
-/// An image file's bytes decoded for `size` (C++'s `decodeImage`): scaled down as the request allows; a format our
-/// decoders lack by the platform's ([`set_fallback_decoder`]).
+/// An image file's bytes decoded for `size` (C++'s `decodeImage`): scaled down as the request allows, turned
+/// upright as its EXIF orientation says where the request's `exif_orientation` reads it; a format our decoders lack
+/// by the platform's ([`set_fallback_decoder`]: its stored pixels, turned here the same way).
 pub fn decode(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
-    decode_image(bytes, decode_size(size)).or_else(|| {
-        let fallback = *FALLBACK.read().unwrap_or_else(|e| e.into_inner());
-        fallback.and_then(|decode| decode(bytes, size))
+    decode_image_oriented(bytes, decode_size(size), size.exif_orientation).or_else(|| {
+        let fallback = (*FALLBACK.read().unwrap_or_else(|e| e.into_inner()))?;
+        let orientation = exif_orientation(bytes, size.exif_orientation);
+        if !orientation.changes() {
+            return fallback(bytes, size);
+        }
+        // (the stored picture's box: the request's turned back)
+        let (width, height) =
+            if orientation.swaps_sides() { (size.height, size.width) } else { (size.width, size.height) };
+        let stored = fallback(bytes, ImageRequestSize { width, height, ..size })?;
+        let rgba = stored.pixels().as_ref().clone();
+        let image = RgbaImage { width: stored.width(), height: stored.height(), rgba };
+        apply_exif_orientation(image, orientation).into_bitmap()
     })
 }
 

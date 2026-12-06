@@ -3,6 +3,7 @@
 //! Kompoz used each platform's decoders: BitmapFactory, WIC, the browser, libpng, libjpeg-turbo, libwebp).
 
 use super::bitmap::ImageBitmap;
+use super::exif::{ExifOrientationPolicy, apply_exif_orientation, exif_orientation};
 use super::sample::{ImageRequestSize, image_sample_size, scale_down_rgba};
 use std::io::Cursor;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -50,10 +51,29 @@ pub(super) fn guarded<T>(decode: impl FnOnce() -> Option<T>) -> Option<T> {
 /// or chromaticities read, as libpng's, libjpeg-turbo's and libwebp's weren't), no EXIF orientation applied (as
 /// BitmapFactory and libjpeg-turbo don't); an animated PNG's or WebP's first frame.
 pub fn decode_image(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
+    decode_image_oriented(bytes, size, ExifOrientationPolicy::Ignore)
+}
+
+/// An image file's bytes decoded as [`decode_image`] does, then turned and mirrored upright as its EXIF orientation
+/// says where `policy` reads it (Coil's `ExifOrientationStrategy`), scaled down for `size` by its upright size.
+pub fn decode_image_oriented(
+    bytes: &[u8],
+    size: ImageRequestSize,
+    policy: ExifOrientationPolicy,
+) -> Option<ImageBitmap> {
+    let image = decode_rgba(bytes)?;
+    let orientation = exif_orientation(bytes, policy);
+    let (w, h) = orientation.shown_size(image.width, image.height);
+    let sample = image_sample_size(w, h, size);
+    apply_exif_orientation(image.scaled_down(sample), orientation).into_bitmap()
+}
+
+/// An image file's bytes decoded whole, as stored.
+fn decode_rgba(bytes: &[u8]) -> Option<RgbaImage> {
     if bytes.len() < 12 {
         return None;
     }
-    let image = if bytes[..3] == [0xFF, 0xD8, 0xFF] {
+    if bytes[..3] == [0xFF, 0xD8, 0xFF] {
         decode_jpeg(bytes)
     } else if &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
         decode_webp(bytes)
@@ -63,9 +83,7 @@ pub fn decode_image(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap>
         super::bmp_decoder::decode_bmp(bytes)
     } else {
         None
-    }?;
-    let sample = image_sample_size(image.width, image.height, size);
-    image.scaled_down(sample).into_bitmap()
+    }
 }
 
 /// An image file's bytes decoded whole (Compose's ByteArray.decodeToImageBitmap; where it throws, none).

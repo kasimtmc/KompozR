@@ -236,7 +236,7 @@ mod linux {
         assert_eq!(server.hits("/spoiled.png"), 0);
         // Asynchronously, on the loader's threads, scaled down for the size asked (from the cache: no new hit).
         let (sender, received) = mpsc::channel();
-        let small = ImageRequestSize { width: 12, height: 8, fill: false };
+        let small = ImageRequestSize { width: 12, height: 8, fill: false, ..Default::default() };
         load_image_async(&url, small, Box::new(move |image| sender.send(image).unwrap()));
         let image = received.recv_timeout(Duration::from_secs(10)).expect("done called").expect("the picture");
         assert_eq!((image.width(), image.height()), (12, 8));

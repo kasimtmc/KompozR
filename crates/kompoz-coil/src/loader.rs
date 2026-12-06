@@ -5,10 +5,10 @@
 //! for a bigger image than it brought loading another; failures not kept (tried again next time).
 
 use crate::request::{
-    CoilSize, DataSource, Dimension, ErrorResult, Image, ImageData, ImageError, ImageRequest, ImageResult,
-    PlatformContext, Scale, SuccessResult,
+    CoilSize, DataSource, Dimension, ErrorResult, ExifOrientationStrategy, Image, ImageData, ImageError, ImageRequest,
+    ImageResult, PlatformContext, Scale, SuccessResult,
 };
-use kompoz_graphics::{ImageBitmap, decode_image, image_covers};
+use kompoz_graphics::{ExifOrientationPolicy, ImageBitmap, decode_image_oriented, image_covers};
 use kompoz_ui::platform::ImageRequestSize;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -52,13 +52,29 @@ struct MemoryCache {
 /// Coil's memory cache's budget here (the C++ Kompoz's): 64 MB of pixels.
 const MEMORY_CACHE_BYTES: usize = 64 << 20;
 
-fn to_platform_size(size: CoilSize, scale: Scale) -> ImageRequestSize {
+fn to_platform_size(size: CoilSize, scale: Scale, exif: ExifOrientationStrategy) -> ImageRequestSize {
     let px = |d: Dimension| match d {
         Dimension::Pixels(p) => p.max(0),
         Dimension::Undefined => 0,
     };
     let (width, height) = (px(size.width), px(size.height));
-    ImageRequestSize { width, height, fill: scale == Scale::Fill && (width > 0 || height > 0) }
+    ImageRequestSize {
+        width,
+        height,
+        fill: scale == Scale::Fill && (width > 0 || height > 0),
+        exif_orientation: exif.0,
+    }
+}
+
+/// The memory cache's key of a data's image decoded with `exif`'s orientation (the data's own key for the default
+/// strategy: one picture each way it is shown).
+fn cache_key(data: &ImageData, exif: ExifOrientationPolicy) -> String {
+    let key = data.key();
+    match exif {
+        ExifOrientationPolicy::RespectPerformant => key,
+        ExifOrientationPolicy::Ignore => format!("{key}#exif-ignore"),
+        ExifOrientationPolicy::RespectAll => format!("{key}#exif-all"),
+    }
 }
 
 fn graphics_size(s: ImageRequestSize) -> kompoz_graphics::ImageRequestSize {
@@ -186,8 +202,8 @@ async fn load_from_platform(
         ImageData::Uri(model) => context.0.get().load_image_async(model, size, done),
         ImageData::Bytes(bytes) => {
             let bytes = bytes.clone();
-            let size = graphics_size(size);
-            kompoz_coroutines::run_in_background(move || done(decode_image(&bytes, size)));
+            let (exif, size) = (size.exif_orientation, graphics_size(size));
+            kompoz_coroutines::run_in_background(move || done(decode_image_oriented(&bytes, size, exif)));
         }
         ImageData::Null => done(None),
     }
@@ -201,7 +217,7 @@ async fn request_image(
     data: &ImageData,
     size: ImageRequestSize,
 ) -> Option<(ImageBitmap, DataSource)> {
-    let key = data.key();
+    let key = cache_key(data, size.exif_orientation);
     loop {
         enum Next {
             Hit(ImageBitmap),
@@ -277,6 +293,7 @@ fn source_of(data: &ImageData) -> DataSource {
 struct RealImageLoader {
     context: PlatformContext,
     crossfade_millis: i32,
+    exif_orientation_strategy: ExifOrientationStrategy,
 }
 
 /// What loads images (Coil's `ImageLoader`): through its platform context's image loader, a request's crossfade
@@ -304,7 +321,11 @@ impl ImageLoader {
     /// A builder (Coil's `ImageLoader.Builder(context)`).
     #[allow(non_snake_case)]
     pub fn Builder(context: &PlatformContext) -> ImageLoaderBuilder {
-        ImageLoaderBuilder { context: context.clone(), crossfade_millis: 0 }
+        ImageLoaderBuilder {
+            context: context.clone(),
+            crossfade_millis: 0,
+            exif_orientation_strategy: ExifOrientationStrategy::default(),
+        }
     }
 
     /// Its platform context.
@@ -329,13 +350,14 @@ impl ImageLoader {
             let image = request.fallback.clone().or_else(|| request.error.clone());
             return ImageResult::Error(ErrorResult { image, request, throwable: ImageError::NullRequestData });
         }
-        let key = request.data.key();
+        let exif = request.exif_orientation_strategy.unwrap_or(self.0.exif_orientation_strategy);
+        let key = cache_key(&request.data, exif.0);
         let cached = MEMORY_CACHE.with(|c| c.borrow_mut().find(&key, None)).map(Image::new);
         let is_placeholder_cached = cached.is_some();
         on_start(cached.or_else(|| request.placeholder.clone()), is_placeholder_cached);
         let size = request.size_resolver().size().await;
         let scale = request.scale.unwrap_or(Scale::Fit);
-        match request_image(&self.0.context, &request.data, to_platform_size(size, scale)).await {
+        match request_image(&self.0.context, &request.data, to_platform_size(size, scale, exif)).await {
             Some((bitmap, data_source)) => ImageResult::Success(SuccessResult {
                 image: Image::new(bitmap),
                 request,
@@ -358,6 +380,7 @@ impl ImageLoader {
 pub struct ImageLoaderBuilder {
     context: PlatformContext,
     crossfade_millis: i32,
+    exif_orientation_strategy: ExifOrientationStrategy,
 }
 
 impl ImageLoaderBuilder {
@@ -371,8 +394,18 @@ impl ImageLoaderBuilder {
         self.crossfade_millis = duration_millis.max(0);
         self
     }
+    /// Which files' EXIF orientation its requests apply unless they say (Coil's
+    /// `bitmapFactoryExifOrientationStrategy`; by default `RESPECT_PERFORMANT`: JPEG's, WebP's and HEIF's).
+    pub fn bitmap_factory_exif_orientation_strategy(mut self, strategy: ExifOrientationStrategy) -> Self {
+        self.exif_orientation_strategy = strategy;
+        self
+    }
     pub fn build(self) -> ImageLoader {
-        ImageLoader(Rc::new(RealImageLoader { context: self.context, crossfade_millis: self.crossfade_millis }))
+        ImageLoader(Rc::new(RealImageLoader {
+            context: self.context,
+            crossfade_millis: self.crossfade_millis,
+            exif_orientation_strategy: self.exif_orientation_strategy,
+        }))
     }
 }
 
