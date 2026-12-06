@@ -398,6 +398,28 @@ pub(crate) fn press_outside_popup(host: &KompozHost, position: Offset) -> bool {
     false
 }
 
+/// The window a gesture whose first finger goes down at `position` belongs to, where the desktop gives a gesture to
+/// one window (Compose for desktop's `processPress`: the topmost layer containing the press, else the main one, is
+/// the `gestureOwner` every finger joining it goes to): the popup's root or the main tree's. None following Android,
+/// where each finger goes to the window under it (split touch), or with no popup (one window: nothing to choose).
+pub(crate) fn gesture_owner(host: &KompozHost, position: Offset) -> Option<Rc<LayoutNode>> {
+    let mut behavior = None;
+    for root in host.overlays.roots().into_iter().rev() {
+        let Some(spec) = root.popup_spec() else { continue };
+        if !root.is_placed() {
+            continue;
+        }
+        behavior.get_or_insert(spec.behavior);
+        if dismiss_bounds(&root, &spec).contains(position) {
+            return (spec.behavior == WindowBehavior::Desktop).then_some(root);
+        }
+        if spec.blocks_input_outside() {
+            return None; // (the press went nowhere: press_outside_popup)
+        }
+    }
+    (behavior == Some(WindowBehavior::Desktop)).then(|| host.root().clone())
+}
+
 /// The keys a window on top takes before its content, Android's way (AndroidPopup's PopupLayout
 /// `dispatchKeyEvent`, from PopupWindow): a focusable popup on top that is dismissed by back, following Android,
 /// takes Back and Escape going down (a repeat goes on to its content) and is dismissed as the key comes up.

@@ -266,6 +266,10 @@ pub struct InputState {
     /// The positions a pointer (by its host id) passed through since its last event, as the platform batched them
     /// (Android's historical samples), for the next event of it.
     historical: RefCell<Vec<(i64, Vec<HistoricalChange>)>>,
+    /// The window (a popup's root, or the main tree's) the fingers' gesture began in, where the fingers that join
+    /// it go, the desktop's way (Compose for desktop's `gestureOwner`: one scene layer has the whole gesture); none
+    /// where each finger goes to the window under it (Android's split touch).
+    gesture_root: RefCell<Option<Weak<LayoutNode>>>,
 }
 
 impl Default for InputState {
@@ -281,6 +285,7 @@ impl Default for InputState {
             indirect: RefCell::new(Vec::new()),
             window_key: RefCell::new(None),
             historical: RefCell::new(Vec::new()),
+            gesture_root: RefCell::new(None),
         }
     }
 }
@@ -457,11 +462,16 @@ fn roots(host: &KompozHost) -> Vec<Rc<LayoutNode>> {
 
 /// Processes an event, nothing of the host borrowed while the nodes run.
 fn process(host: &KompozHost, event: PointerInputEvent, in_bounds: bool) -> ProcessResult {
+    process_in(host, event, in_bounds, &roots(host))
+}
+
+/// [`process`] hit testing the new pointers in `roots` only.
+fn process_in(host: &KompozHost, event: PointerInputEvent, in_bounds: bool, roots: &[Rc<LayoutNode>]) -> ProcessResult {
     if let Some(p) = event.pointers.first() {
         host.note_pointer_position((event.r#type != PointerEventType::Exit).then_some(p.position));
     }
     let processor = host.input.borrow().processor.clone();
-    let result = processor.process(event, &roots(host), in_bounds);
+    let result = processor.process(event, roots, in_bounds);
     // (a drag a handler started: it takes the pointer once the event is handled)
     drag_and_drop_takes_pointer(host);
     result
@@ -547,6 +557,13 @@ pub(crate) fn pointer_down(
         host.input.borrow().swallowed.borrow_mut().push(pointer_id);
         return true;
     }
+    let gesture_root = if first {
+        let root = crate::window::gesture_owner(host, position);
+        *host.input.borrow().gesture_root.borrow_mut() = root.as_ref().map(Rc::downgrade);
+        None
+    } else {
+        host.input.borrow().gesture_root.borrow().as_ref().and_then(Weak::upgrade)
+    };
     // A finger hovers nothing: what the mouse hovered ends.
     let hovering = host.input.borrow().mouse.borrow().filter(|m| !m.buttons.are_any_pressed());
     if hovering.is_some() {
@@ -561,7 +578,11 @@ pub(crate) fn pointer_down(
         state.touches.borrow_mut().push(TrackedPointer { host_id: pointer_id, id, position, r#type: pointer_type });
         state.event(PointerEventType::Press, state.touch_pointers(time_nanos, None))
     };
-    process(host, event, true).dispatched_to_a_pointer_input_modifier
+    match gesture_root {
+        // (a finger joining a gesture the desktop's way: hit in the window that has it, whatever is above)
+        Some(root) if root.is_placed() => process_in(host, event, true, &[root]).dispatched_to_a_pointer_input_modifier,
+        _ => process(host, event, true).dispatched_to_a_pointer_input_modifier,
+    }
 }
 
 /// A pointer moved: a finger down, else the mouse (hovering, or pressed).

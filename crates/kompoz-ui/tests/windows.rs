@@ -1207,7 +1207,101 @@ fn a_press_in_a_popup_above_a_focusable_one_is_the_upper_ones() {
     assert!(!open.get());
 }
 
+/// What a press logs (`name` and the pointers down, if one of them just went down on it), and the mouse coming over
+/// it (`name` entered).
+fn pressed_and_entered(log: Log, name: &'static str) -> Modifier {
+    let l = log.clone();
+    Modifier
+        .on_pointer_event(PointerEventType::Press, move |_: &AwaitPointerEventScope, e: &PointerEvent| {
+            if e.changes.iter().any(|c| c.pressed && !c.previous_pressed) {
+                push(&l, format!("{name} {}", e.changes.iter().filter(|c| c.pressed).count()))
+            }
+        })
+        .on_pointer_event(PointerEventType::Enter, move |_: &AwaitPointerEventScope, _: &PointerEvent| {
+            push(&log, format!("{name} entered"))
+        })
+}
+
+/// A non-focusable popup that a press outside doesn't dismiss, over a window-sized node, following `behavior`;
+/// `focusable` makes it a focusable one.
+fn joining_rule(behavior: WindowBehavior, focusable: bool, log: &Log) -> KompozTestRule {
+    let l = log.clone();
+    KompozTestRule::new(kompozable_lambda!(move || {
+        let l = l.clone();
+        KompozitionLocalProvider(&[LocalWindowBehavior.provides(behavior)], move || {
+            let l = l.clone();
+            Box(
+                modifier = Modifier.fill_max_size().then(pressed_and_entered(l.clone(), "alttaki")),
+                content = move || {
+                    let l = l.clone();
+                    Popup(
+                        offset = IntOffset::new(0, 200),
+                        on_dismiss_request = {
+                            let l = l.clone();
+                            move || push(&l, "kapan")
+                        },
+                        properties = PopupProperties {
+                            focusable,
+                            dismiss_on_click_outside: false,
+                            ..PopupProperties::default()
+                        },
+                        content = move || {
+                            Box(modifier = Modifier.size(50.dp()).then(pressed_and_entered(l.clone(), "popup")))
+                        },
+                    );
+                },
+            );
+        });
+    }))
+}
+
+/// A press outside a non-focusable popup that isn't dismissed by one goes on below, the popup staying. Fingers
+/// joining a gesture go, on the desktop, to the window it began in (Compose for desktop's `gestureOwner`: one scene
+/// layer has the whole gesture), the popup above or not; following Android, each to the window under it (split
+/// touch). The mouse over what is under a focusable popup hovers nothing there (Compose for desktop's
+/// `isInteractive`); under a non-focusable one it does.
+fn fingers_joining_a_gesture_and_hovers_under_popups() {
+    let (on_main, on_popup) = (Offset::new(300.0, 50.0), Offset::new(20.0, 220.0));
+    for behavior in [WindowBehavior::Desktop, WindowBehavior::Android] {
+        let log = new_log();
+        let rule = joining_rule(behavior, false, &log);
+        rule.wait_for_idle();
+        // On what is below, a finger on the popup joining: the main window's on the desktop, the popup's on Android.
+        rule.host().pointer_down(on_main, -1, 1, PointerType::Touch);
+        rule.host().pointer_down(on_popup, -1, 2, PointerType::Touch);
+        rule.host().pointer_up(on_popup, -1, 2);
+        rule.host().pointer_up(on_main, -1, 1);
+        rule.wait_for_idle();
+        let joined = if behavior == WindowBehavior::Desktop { "alttaki 2" } else { "popup 1" };
+        assert_eq!(taken(&log), ["alttaki 1", joined], "{behavior:?}");
+        // Begun on the popup, a finger on what is below joining: the popup's on the desktop (outside its content:
+        // it hits nothing there), the window's below on Android.
+        rule.host().pointer_down(on_popup, -1, 3, PointerType::Touch);
+        rule.host().pointer_down(on_main, -1, 4, PointerType::Touch);
+        rule.host().pointer_up(on_main, -1, 4);
+        rule.host().pointer_up(on_popup, -1, 3);
+        rule.wait_for_idle();
+        let joined: &[&str] = if behavior == WindowBehavior::Desktop { &[] } else { &["alttaki 1"] };
+        assert_eq!(taken(&log), [&["popup 1"], joined].concat(), "{behavior:?}");
+        // The mouse over what is under it: hovered.
+        rule.host().pointer_move(on_main, -1, 0);
+        rule.wait_for_idle();
+        assert_eq!(taken(&log), ["alttaki entered"], "{behavior:?}");
+    }
+    // Under a focusable popup (touch modal): the mouse hovers nothing, its press goes nowhere (and doesn't dismiss
+    // it: it says so).
+    let log = new_log();
+    let rule = joining_rule(WindowBehavior::Desktop, true, &log);
+    rule.wait_for_idle();
+    rule.host().pointer_move(on_main, -1, 0);
+    rule.host().pointer_move(on_popup, -1, 0);
+    tap(&rule, on_main);
+    rule.wait_for_idle();
+    assert_eq!(taken(&log), ["popup entered"]);
+}
+
 tests!(
+    fingers_joining_a_gesture_and_hovers_under_popups,
     a_press_in_a_popup_above_a_focusable_one_is_the_upper_ones,
     dialog_draws_on_top_takes_input_and_dismisses,
     dropdown_menu_opens_below_its_anchor_and_closes_outside,
