@@ -477,6 +477,10 @@ fn main() {
             // demuxers play them; the variants, events and live window are KompozR's; the downloads stored and played
             // offline.
             ("adaptive_streams_play", Box::new(move || streams::adaptive_streams_play(fake_sound(), &stream_expect()))),
+            (
+                "a_failed_request_is_made_again",
+                Box::new(move || streams::a_failed_request_is_made_again(fake_sound(), &stream_expect())),
+            ),
             // (stage 17 V6d) Pictures' shapes: an anamorphic clip, and variants of three shapes chosen and adapted.
             (
                 "an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say",

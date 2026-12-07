@@ -312,6 +312,8 @@ functions! {
     gst_message_streams_selected_get_size: fn(Ptr) -> c_uint = c"gst_message_streams_selected_get_size";
     gst_message_streams_selected_get_stream: fn(Ptr, c_uint) -> Ptr = c"gst_message_streams_selected_get_stream";
     gst_structure_new_empty: fn(*const c_char) -> Ptr = c"gst_structure_new_empty";
+    gst_structure_to_string: fn(Ptr) -> *mut c_char = c"gst_structure_to_string";
+    gst_message_parse_error_details: fn(Ptr, *mut Ptr) = c"gst_message_parse_error_details";
     gst_structure_has_name: fn(Ptr, *const c_char) -> Gboolean = c"gst_structure_has_name";
     gst_structure_set: fn(Ptr, *const c_char; ...) = c"gst_structure_set";
     gst_structure_free: fn(Ptr) = c"gst_structure_free";
@@ -1392,7 +1394,16 @@ impl Shared {
                 let kind = self.classify(error, &debug, source.contains("http"));
                 // SAFETY: the GError parsed above, ours.
                 let text = unsafe { take_error(f, error) };
-                media_log(|| format!("error from {source}: {text} | {debug}"));
+                media_log(|| {
+                    // (its details too: an adaptive demuxer's HTTP status and the URI)
+                    let mut details: Ptr = std::ptr::null_mut();
+                    // SAFETY: the message's details (none, or a structure it owns); their text a new string, freed.
+                    let details = unsafe {
+                        (f.gst_message_parse_error_details)(message, &mut details);
+                        if details.is_null() { None } else { take_string(f, (f.gst_structure_to_string)(details)) }
+                    };
+                    format!("error from {source}: {text} | {debug} | {}", details.unwrap_or_default())
+                });
                 self.fail(kind, text);
             }
             MESSAGE_ELEMENT => {
@@ -2463,16 +2474,15 @@ unsafe extern "C" fn relink_pitch(_: Ptr, _: *mut ProbeInfo, data: Ptr) -> c_uin
     PROBE_REMOVE
 }
 
-/// Each element made in the pipeline: an HTTP 4xx is final (no retries of a missing segment); an adaptive demuxer
-/// kept, its bitrate range pinned when a variant was chosen before it was made.
+/// Each element made in the pipeline: an adaptive demuxer kept, its bitrate range pinned when a variant was chosen
+/// before it was made. (Its HTTP requests keep the retries GStreamer gives them, 3 at once, as ExoPlayer retries its
+/// loads: with none, one request failing once — a connection dropped, a 5xx — ended playback with "Couldn't download
+/// fragments"; a segment that is missing still fails it, after them.)
 unsafe extern "C" fn on_element_added(_: Ptr, _: Ptr, element: Ptr, data: Ptr) {
     // SAFETY: the session's; the element is alive while the signal runs (and the demuxer as long as the pipeline).
     unsafe {
         let sh = shared(data);
         let f = sh.f();
-        if has_property(f, element, c"max-retries") {
-            (f.g_object_set)(element, c"max-retries".as_ptr(), 0 as c_int, std::ptr::null::<c_char>());
-        }
         let name = factory_name(f, element);
         let adaptive = name.ends_with("demux2") || matches!(name.as_str(), "hlsdemux" | "dashdemux" | "mssdemux");
         if adaptive && has_property(f, element, c"max-bitrate") {

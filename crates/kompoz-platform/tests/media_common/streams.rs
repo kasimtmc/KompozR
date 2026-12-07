@@ -25,6 +25,9 @@ pub struct StreamServer {
     /// Files whose names start with one of these are answered 1.5 s late (a variant's segments made slow: what drives
     /// an engine's adaptation away from it).
     pub slow_names: Arc<Mutex<Vec<String>>>,
+    /// Files whose names start with one of these have their next request's connection closed unanswered, once each
+    /// (a request failing once, as a network does now and then).
+    pub fail_once: Arc<Mutex<Vec<String>>>,
     /// Requests being answered now, and the most at once.
     pub busy: Arc<AtomicUsize>,
     pub peak: Arc<AtomicUsize>,
@@ -78,6 +81,7 @@ pub fn serve_streams() -> StreamServer {
         off: Arc::new(AtomicBool::new(false)),
         pace_ms: Arc::new(AtomicU64::new(0)),
         slow_names: Arc::new(Mutex::new(Vec::new())),
+        fail_once: Arc::new(Mutex::new(Vec::new())),
         busy: Arc::new(AtomicUsize::new(0)),
         peak: Arc::new(AtomicUsize::new(0)),
     };
@@ -105,6 +109,14 @@ pub fn serve_streams() -> StreamServer {
                     }
                     let text = String::from_utf8_lossy(&request).to_string();
                     s.seen.lock().unwrap().push(text.clone());
+                    {
+                        let target = text.split_whitespace().nth(1).unwrap_or("/").trim_start_matches('/');
+                        let mut fail = s.fail_once.lock().unwrap();
+                        if let Some(i) = fail.iter().position(|n| target.starts_with(n.as_str())) {
+                            fail.remove(i);
+                            return;
+                        }
+                    }
                     let busy = s.busy.fetch_add(1, Ordering::AcqRel) + 1;
                     s.peak.fetch_max(busy, Ordering::AcqRel);
                     let answered = answer(&s, &mut stream, &text, started);
@@ -236,6 +248,27 @@ pub fn adaptive_streams_play(engine: Rc<dyn PlaybackEngine>, x: &StreamExpect) {
         assert!(t.until(Duration::from_secs(20), |_| ended.get() > 0), "{}: {manifest} plays to its end", x.engine);
         println!("  {}: {manifest} played; tracks {:?}", x.engine, p.tracks());
     }
+}
+
+/// A request failing once (its connection closed unanswered: the first of a DASH stream's audio, on a connection of
+/// its own, and a video segment) is asked again: the stream plays to its end.
+pub fn a_failed_request_is_made_again(engine: Rc<dyn PlaybackEngine>, x: &StreamExpect) {
+    let server = serve_streams();
+    *server.fail_once.lock().unwrap() = vec!["a-en-init.mp4".into(), "v120-1.m4s".into(), "v240-1.m4s".into()];
+    let t = Player::new(engine);
+    let p = &t.player;
+    let ended = ends(p);
+    t.open(&server.url("dash.mpd"), PLAY);
+    assert!(t.until(Duration::from_secs(30), |p| p.has_media() || p.error().is_some()), "{}: opens", x.engine);
+    assert_eq!(p.error(), None, "{}", x.engine);
+    assert!(
+        t.until(Duration::from_secs(30), |p| ended.get() > 0 || p.error().is_some()),
+        "{}: plays to its end",
+        x.engine
+    );
+    assert_eq!(p.error(), None, "{}", x.engine);
+    let seen = server.seen.lock().unwrap();
+    assert!(seen.iter().filter(|r| r.contains("a-en-init.mp4")).count() >= 2, "{}: asked again", x.engine);
 }
 
 /// An adaptive stream's variants are its video tracks; one chosen is the one playing (it caps the adaptation), the
