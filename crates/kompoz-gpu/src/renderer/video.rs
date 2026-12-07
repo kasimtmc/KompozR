@@ -197,7 +197,15 @@ impl Renderer {
         version: u64,
     ) -> Option<TextureId> {
         if let VideoBuffer::Web { source } = frame.buffer {
-            return self.external_texture(image, source, version);
+            // (the browser's copy of an HDR element into half floats keeps what is past SDR white, for an HDR
+            // canvas)
+            if frame.is_hdr() {
+                self.video.hdr_bitmaps.insert(image.id(), frame.color.hdr);
+            } else {
+                self.video.hdr_bitmaps.remove(&image.id());
+            }
+            let hdr = frame.is_hdr() && self.video.target.hdr;
+            return self.external_texture(image, source, version, hdr);
         }
         if frame.is_hdr() {
             self.video.hdr_bitmaps.insert(image.id(), frame.color.hdr);

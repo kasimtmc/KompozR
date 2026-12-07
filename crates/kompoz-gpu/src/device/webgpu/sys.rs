@@ -125,6 +125,7 @@ mod imports {
             height: u32,
             premultiplied: u32,
         ) -> u32;
+        pub(super) fn gpu_canvas_hdr(canvas: u32) -> u32;
         pub(super) fn gpu_canvas_texture(canvas: u32) -> u32;
         pub(super) fn gpu_copy_external(device: u32, source: u32, texture: u32, width: u32, height: u32) -> u32;
     }
@@ -256,6 +257,8 @@ numbers_only! {
     /// Configures the canvas's `webgpu` context for the device (its size the drawable's; its alpha mode
     /// premultiplied, else opaque); 0 if it can't be.
     fn gpu_canvas_configure(device: u32, canvas: u32, format: u32, width: u32, height: u32, premultiplied: u32) -> u32;
+    /// Whether the canvas can show HDR (the display's dynamic range high, WebGPU's extended tone mapping).
+    fn gpu_canvas_hdr(canvas: u32) -> u32;
     /// The canvas's texture for this frame (a handle of its own; 0: none).
     fn gpu_canvas_texture(canvas: u32) -> u32;
     /// The frame the page's `source` shows now (a `<video>`, a canvas, an image: a handle of the glue's table)

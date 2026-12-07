@@ -291,11 +291,49 @@ async fn audio(p: &Rc<dyn VideoPlayerState>) -> Result<(), String> {
     Ok(())
 }
 
+/// (stage 17 V7) An HDR clip (KOMPOZ_MEDIA_HDR: HDR10 VP9): its frames HDR (WebCodecs' transfer of the element's),
+/// the canvas HDR (half floats, extended tone mapping) while it shows on an HDR display (`KOMPOZ_HDR=1` says the
+/// headless browser's is), SDR again once it is gone; on a browser without HDR canvases, SDR (tone mapped).
+async fn hdr(p: &Rc<dyn VideoPlayerState>, display_hdr: bool) -> Result<(), String> {
+    let Some(clip) = kompoz::runtime::environment::var("KOMPOZ_MEDIA_HDR") else {
+        say("(no HDR clip: HDR not checked)");
+        return Ok(());
+    };
+    p.open_uri(clip.as_str());
+    until("the HDR clip", 20, || p.has_media() && p.duration() > 0.0).await?;
+    let output = p.playback().video_output().ok_or("no video output")?;
+    until("the HDR clip's frame said HDR", 10, || output.is_hdr()).await?;
+    if display_hdr {
+        let shown = until("the canvas in HDR", 10, kompoz::graphics::video::hdr_output_shown).await;
+        match shown {
+            Ok(()) => say("an HDR clip: its frames HDR, the canvas HDR while it shows"),
+            // (a browser without extended tone mapping keeps the canvas SDR: tone mapped there)
+            Err(_) => say("an HDR clip: its frames HDR; this browser has no HDR canvas (SDR, tone mapped)"),
+        }
+        // (an SDR clip in its place: the HDR frame gone)
+        p.open_uri(Res::get_uri(BARS).as_str());
+        until("the SDR clip's frame", 20, || {
+            p.has_media() && p.playback().video_output().is_some_and(|o| o.video_color().is_some_and(|c| !c.is_hdr()))
+        })
+        .await?;
+        if shown.is_ok() {
+            until("the canvas back in SDR", 10, || !kompoz::graphics::video::hdr_output_shown()).await?;
+            say("the canvas back in SDR once the HDR clip was gone");
+        }
+        p.stop();
+    } else {
+        say("an HDR clip: its frames HDR (the display SDR: tone mapped)");
+        p.stop();
+    }
+    Ok(())
+}
+
 /// The check: a player in a surface recorded into a layer (what the steps read back), the steps, then the end.
 #[kompozable]
 pub fn MediaCheck() {
     let player = remember_video_player_state();
     let layer = remember_graphics_layer();
+    let display_hdr = kompoz::ui::platform::LocalHdrCapabilities.current().is_hdr();
     let (p, l) = (player.clone(), layer.clone());
     LaunchedEffect((), async move {
         let result = steps(p.clone(), l).await;
@@ -308,6 +346,11 @@ pub fn MediaCheck() {
         // Source Extensions, from the xtask's stream server)
         let result = match result {
             Ok(()) => super::streams::steps(&p.playback()).await,
+            failed => failed,
+        };
+        // (stage 17 V7: then an HDR clip on a display said to be HDR: the canvas in HDR while it shows)
+        let result = match result {
+            Ok(()) => hdr(&p, display_hdr).await,
             failed => failed,
         };
         match result {

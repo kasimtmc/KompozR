@@ -675,7 +675,8 @@ fn watch_page(
 /// content) checked by the showcase's check (`KOMPOZ_MEDIA_CHECK=1`, its src/media_check.rs: the bundled clips) in a
 /// headless browser, its log followed to its verdict and its end. The page's server also serves the clip at
 /// `/media/auth/` only to a request with the check's header, and a server of another origin (another port) serves
-/// it at `/media/cors/` with CORS and at `/media/plain/` without.
+/// it at `/media/cors/` with CORS and at `/media/plain/` without (and the media tests' HDR clips: the check's HDR step,
+/// the display said to be HDR, KOMPOZ_HDR=1: the canvas HDR while the HDR clip's frame shows).
 fn media_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), String> {
     let app = app_of("showcase");
     let dist = build_dist(workspace, &app, release)?;
@@ -703,7 +704,8 @@ fn media_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), Str
     )?;
     let url = format!(
         "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=1&KOMPOZ_WEB_REPORT=1&KOMPOZ_MEDIA_ORIGIN=http://127.0.0.1:{other_port}\
-         &KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{stream_port}"
+         &KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{stream_port}\
+         &KOMPOZ_HDR=1&KOMPOZ_MEDIA_HDR=http://127.0.0.1:{other_port}/media/cors/vp9-hdr10.webm"
     );
     let mut browser = if firefox { open_firefox(&dir, &url)? } else { open_chrome(&dir, &url, false)? };
     println!("web: media check in {}: {url}", if firefox { "Firefox" } else { "Chrome" });
@@ -743,10 +745,13 @@ fn media_fixture(name: &str) -> Option<(Vec<u8>, &'static str)> {
     if name.is_empty() || name.contains('/') || name.contains("..") {
         return None;
     }
-    let bytes = std::fs::read(MEDIA_FIXTURES.get()?.join(name)).ok()?;
+    // (the showcase's clips, else the media tests' — the HDR clips —)
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/kompoz-platform/tests/media");
+    let bytes = std::fs::read(MEDIA_FIXTURES.get()?.join(name)).or_else(|_| std::fs::read(tests.join(name))).ok()?;
     let kind = match name.rsplit('.').next() {
         Some("mkv") => "video/x-matroska",
         Some("webm") => "video/webm",
+        Some("mp4") => "video/mp4",
         Some("vtt") => "text/vtt",
         _ => "application/octet-stream",
     };

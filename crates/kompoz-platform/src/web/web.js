@@ -2128,6 +2128,29 @@ class WebPlatform {
         return fresh ? ((Math.min(v.videoWidth, 0xffff) << 16) | Math.min(v.videoHeight, 0xffff)) >>> 0 : 0;
     }
 
+    // (stage 17 V7) The element's video transfer, as WebCodecs' VideoFrame of it says (0 SDR, 2 PQ, 3 HLG), read
+    // once it has a frame (and again after it was told a new source: `dirty`).
+    mediaColor(handle) {
+        const m = this.media.get(handle);
+        if (!m || m.audioOnly) return 0;
+        const v = m.v;
+        if (v.readyState < 2 || typeof VideoFrame !== "function") return 0;
+        if (m.transfer === undefined || m.transferFor !== v.currentSrc) {
+            let transfer = 0;
+            try {
+                const frame = new VideoFrame(v);
+                const t = frame.colorSpace?.transfer;
+                transfer = t === "pq" ? 2 : t === "hlg" ? 3 : 0;
+                frame.close();
+            } catch (_) {
+                transfer = 0;
+            }
+            m.transfer = transfer;
+            m.transferFor = v.currentSrc;
+        }
+        return m.transfer;
+    }
+
     // 0: frames shown and dropped, ms buffered ahead; 1: the seekable range (ms), empty for none.
     mediaInfo(handle, what) {
         const m = this.media.get(handle);
@@ -2803,6 +2826,9 @@ class WebPlatform {
                 return m && m.mediaTime >= 0 ? m.mediaTime * 1000 : -1;
             },
             web_media_frame: (h) => this.mediaFrame(h),
+            web_media_color: (h) => this.mediaColor(h),
+            web_dynamic_range_high: () =>
+                typeof matchMedia === "function" && matchMedia("(dynamic-range: high)").matches ? 1 : 0,
             web_media_info: (h, what) => this.mediaInfo(h, what),
             web_media_fast_seek: (h) => {
                 const m = this.media.get(h);

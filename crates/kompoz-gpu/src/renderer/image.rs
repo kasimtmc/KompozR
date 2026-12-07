@@ -181,13 +181,18 @@ impl Renderer {
     /// before, which sampled what it held), else a new one. Kept as a bitmap drawn into is (its pixels read back
     /// from it when read). None where the device can't copy from the page, or the source has no frame yet (and it
     /// had none before): nothing is drawn of it then.
-    pub(super) fn external_texture(&mut self, image: &ImageBitmap, source: u32, version: u64) -> Option<TextureId> {
+    pub(super) fn external_texture(
+        &mut self,
+        image: &ImageBitmap,
+        source: u32,
+        version: u64,
+        hdr: bool,
+    ) -> Option<TextureId> {
         let (w, h) = (image.width(), image.height());
-        let reused = self
-            .images
-            .textures
-            .get(&image.id())
-            .filter(|t| t.kept && !t.mipmapped && t.texture.width() == w && t.texture.height() == h);
+        let format = if hdr { Format::Rgba16f } else { Format::Rgba8 };
+        let reused = self.images.textures.get(&image.id()).filter(|t| {
+            t.kept && !t.mipmapped && t.texture.width() == w && t.texture.height() == h && t.texture.format() == format
+        });
         // (Copied already — sampled with mipmaps asked for, which a frame of the page's goes without.)
         if let Some(t) = reused
             && t.version == version
@@ -197,12 +202,9 @@ impl Renderer {
         let reused = reused.map(|t| t.texture.id());
         let fresh = match reused {
             Some(_) => None,
-            None => Some(self.device.create_texture(
-                w,
-                h,
-                Format::Rgba8,
-                TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET,
-            )?),
+            None => {
+                Some(self.device.create_texture(w, h, format, TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET)?)
+            }
         };
         let id = reused.or(fresh.as_ref().map(Texture::id))?;
         if !self.device.copy_external_image(source, id) {

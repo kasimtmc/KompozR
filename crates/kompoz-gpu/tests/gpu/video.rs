@@ -420,7 +420,8 @@ pub fn hdr_frames_keep_their_range_for_hdr(g: &mut Gpu) {
 }
 
 /// A frame drawn for an HDR display is encoded for its swapchain: scRGB (1.0 = 80 cd/m²) and HDR10 (BT.2020, PQ):
-/// SDR white at the SDR white luminance, an HDR highlight at its own.
+/// SDR white at the SDR white luminance, an HDR highlight at its own; extended sRGB (an HDR canvas's, EDR's) as it
+/// is, SDR white at 1.
 pub fn hdr_frames_are_encoded_for_the_display(g: &mut Gpu) {
     let r = &mut g.renderer;
     r.set_video_target(HDR);
@@ -436,6 +437,8 @@ pub fn hdr_frames_are_encoded_for_the_display(g: &mut Gpu) {
     let pq = r.device_mut().create_texture(2, 1, Format::Rgb10a2, usage).expect("HDR10");
     r.present_hdr(frame.id(), scrgb.id(), 0, HdrEncoding::ScRgb);
     r.present_hdr(frame.id(), pq.id(), 0, HdrEncoding::Pq);
+    let extended = r.device_mut().create_texture(2, 1, Format::Rgba16f, usage).expect("extended sRGB");
+    r.present_hdr(frame.id(), extended.id(), 0, HdrEncoding::ExtendedSrgb);
     r.flush();
     let s: Vec<f32> = r
         .device_mut()
@@ -446,11 +449,21 @@ pub fn hdr_frames_are_encoded_for_the_display(g: &mut Gpu) {
         .map(|b| half(u16::from_ne_bytes(*b)))
         .collect();
     let p = r.device_mut().read_pixels(pq.id(), IRect::new(0, 0, 2, 1));
+    let e: Vec<f32> = r
+        .device_mut()
+        .read_pixels(extended.id(), IRect::new(0, 0, 2, 1))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| half(u16::from_ne_bytes(*b)))
+        .collect();
     r.device_mut().end_frame(false);
     r.end_frame();
     r.set_video_target(VideoTarget::default());
     check!((s[0] - 203.0 / 80.0).abs() < 0.01, "  scRGB SDR white: {}", s[0]);
     check!((s[4] - 1000.0 / 80.0).abs() < 0.06, "  scRGB 1000 cd/m²: {}", s[4]);
+    check!((e[0] - 1.0).abs() < 0.005, "  extended sRGB SDR white: {}", e[0]);
+    check!((e[4] - bright).abs() < 0.01, "  extended sRGB 1000 cd/m²: {}, want {bright}", e[4]);
     let red10 = |px: &[u8]| (u32::from_ne_bytes([px[0], px[1], px[2], px[3]]) & 0x3ff) as f64 / 1023.0;
     let (white, high) = (red10(&p[0..4]), red10(&p[4..8]));
     check!((white - nits_to_pq(203.0)).abs() < 1.5 / 1023.0, "  HDR10 SDR white: {white}, want {}", nits_to_pq(203.0));

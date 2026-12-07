@@ -610,6 +610,19 @@ pub fn import_failed() -> bool {
     IMPORT_FAILED.load(std::sync::atomic::Ordering::Acquire)
 }
 
+static HDR_OUTPUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Says whether the window's last frame was shown in HDR (the render thread's, as it presents).
+pub fn report_hdr_output(on: bool) {
+    HDR_OUTPUT.store(on, std::sync::atomic::Ordering::Release);
+}
+
+/// Whether the window's last frame was shown in HDR: an HDR video showing on an HDR display, the swapchain or canvas
+/// in an HDR color space (see [`report_hdr_output`]).
+pub fn hdr_output_shown() -> bool {
+    HDR_OUTPUT.load(std::sync::atomic::Ordering::Acquire)
+}
+
 static IMPORTS: std::sync::RwLock<Option<VideoImports>> = std::sync::RwLock::new(None);
 
 /// Says what the GPU drawing video imports (the renderer's, when its device is made).

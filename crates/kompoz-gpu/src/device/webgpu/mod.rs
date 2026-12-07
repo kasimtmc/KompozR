@@ -258,6 +258,10 @@ pub struct WebGpuDevice {
     /// The canvas composited with its alpha, premultiplied (a transparent window's), else opaque.
     transparent: bool,
     configured: (i32, i32),
+    /// (stage 17 V7) The canvas in HDR (half floats, extended tone mapping), or not.
+    hdr: Option<crate::device::HdrEncoding>,
+    /// (stage 17 V7) The browser refused the HDR canvas once: not offered again.
+    hdr_refused: bool,
     drawable_size: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
     retired: Arc<RetiredQueue>,
 
@@ -327,6 +331,8 @@ impl WebGpuDevice {
             canvas_format,
             transparent,
             configured: (0, 0),
+            hdr: None,
+            hdr_refused: false,
             drawable_size,
             retired: Arc::default(),
             slots: Vec::new(),
@@ -707,7 +713,37 @@ impl Device for WebGpuDevice {
     }
 
     fn swapchain_format(&self) -> Format {
-        self.canvas_format
+        if self.hdr.is_some() { Format::Rgba16f } else { self.canvas_format }
+    }
+
+    fn hdr_encodings(&self) -> crate::device::HdrEncodings {
+        match self.canvas {
+            Some(canvas) if !self.hdr_refused && sys::gpu_canvas_hdr(canvas) != 0 => {
+                vec![crate::device::HdrEncoding::ExtendedSrgb]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn set_hdr_output(
+        &mut self,
+        encoding: Option<crate::device::HdrEncoding>,
+        _metadata: Option<kompoz_graphics::video::HdrMetadata>,
+    ) -> bool {
+        if encoding.is_some_and(|e| e != crate::device::HdrEncoding::ExtendedSrgb)
+            || (encoding.is_some() && self.canvas.is_none())
+        {
+            return false;
+        }
+        if encoding != self.hdr {
+            self.hdr = encoding;
+            self.configured = (0, 0); // (configured again in the other format at the next frame)
+        }
+        true
+    }
+
+    fn hdr_output(&self) -> Option<crate::device::HdrEncoding> {
+        self.hdr
     }
 
     fn begin_frame(&mut self) {
@@ -745,10 +781,16 @@ impl Device for WebGpuDevice {
             return None; // (minimized)
         }
         if (w, h) != self.configured {
-            let format = format_code(self.canvas_format);
             let premultiplied = u32::from(self.transparent);
+            let format = format_code(Device::swapchain_format(self));
             if sys::gpu_canvas_configure(self.raw(), canvas, format, w as u32, h as u32, premultiplied) == 0 {
-                return None;
+                self.hdr.take()?;
+                // (the browser can't show this canvas in HDR after all: SDR, for good)
+                self.hdr_refused = true;
+                let format = format_code(self.canvas_format);
+                if sys::gpu_canvas_configure(self.raw(), canvas, format, w as u32, h as u32, premultiplied) == 0 {
+                    return None;
+                }
             }
             self.configured = (w, h);
         }
@@ -756,7 +798,7 @@ impl Device for WebGpuDevice {
             self.configured = (0, 0); // (configured again next frame)
             return None;
         };
-        let id = self.add_slot(texture, w, h, self.canvas_format, 1, true);
+        let id = self.add_slot(texture, w, h, Device::swapchain_format(self), 1, true);
         self.window = Some(id);
         Some(id)
     }

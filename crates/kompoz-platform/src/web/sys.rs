@@ -117,6 +117,8 @@ mod imports {
         pub(super) fn web_media_time(media: u32) -> f64;
         pub(super) fn web_media_displayed(media: u32) -> f64;
         pub(super) fn web_media_frame(media: u32) -> u32;
+        pub(super) fn web_media_color(media: u32) -> u32;
+        pub(super) fn web_dynamic_range_high() -> u32;
         pub(super) fn web_media_info(media: u32, what: u32) -> i32;
         pub(super) fn web_media_fast_seek(media: u32) -> u32;
         pub(super) fn web_media_drop(media: u32);
@@ -321,6 +323,18 @@ pub fn media_frame(media: u32) -> Option<(i32, i32)> {
     // SAFETY: a number.
     let packed = unsafe { imports::web_media_frame(media) };
     (packed != 0).then_some(((packed >> 16) as i32, (packed & 0xffff) as i32))
+}
+
+/// (stage 17 V7) Whether the display shows HDR (CSS's `(dynamic-range: high)`).
+pub fn dynamic_range_high() -> bool {
+    // SAFETY: a number.
+    unsafe { imports::web_dynamic_range_high() != 0 }
+}
+
+/// (stage 17 V7) The element's video transfer (WebCodecs' VideoFrame of it: 0 SDR, 2 PQ, 3 HLG).
+pub fn media_color(media: u32) -> u32 {
+    // SAFETY: a number.
+    unsafe { imports::web_media_color(media) }
 }
 
 /// Something the element knows, as text: 0 its frames shown and dropped and what is buffered ahead (`total dropped

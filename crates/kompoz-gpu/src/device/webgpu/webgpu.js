@@ -387,6 +387,18 @@ export function gpuImports(glue) {
             record.data = null;
         },
 
+        // (stage 17 V7) Whether the canvas can be HDR: WebGPU's extended tone mapping (a half-float canvas whose values
+        // past 1 are shown brighter than SDR white, on an HDR display; whether the display is one is the platform's
+        // `(dynamic-range: high)`). Told by the configuration the browser keeps (getConfiguration, which knows it).
+        gpu_canvas_hdr: (_canvas) => {
+            try {
+                return typeof GPUCanvasContext === "function" &&
+                    typeof GPUCanvasContext.prototype.getConfiguration === "function" ? 1 : 0;
+            } catch (_) {
+                return 0;
+            }
+        },
+
         gpu_canvas_configure: (device, canvas, format, width, height, premultiplied) => {
             const c = get(canvas);
             if (c.width !== width) c.width = width;
@@ -397,6 +409,7 @@ export function gpuImports(glue) {
                 if (!context) return 0;
                 contexts.set(c, context);
             }
+            const hdr = FORMATS[format] === "rgba16float";
             context.configure({
                 device: get(device),
                 format: FORMATS[format],
@@ -404,7 +417,11 @@ export function gpuImports(glue) {
                 alphaMode: premultiplied ? "premultiplied" : "opaque",
                 // (The renderer copies from it, as from Metal's drawables.)
                 usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+                // (stage 17 V7: an HDR video shown — its values past SDR white shown as HDR, SDR white at 1)
+                ...(hdr ? { colorSpace: "srgb", toneMapping: { mode: "extended" } } : {}),
             });
+            // (A browser without extended tone mapping clamps: told as no HDR.)
+            if (hdr && context.getConfiguration?.().toneMapping?.mode !== "extended") return 0;
             return 1;
         },
 

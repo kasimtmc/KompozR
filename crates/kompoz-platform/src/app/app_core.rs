@@ -235,6 +235,8 @@ pub struct AppCore<P: Platform> {
     show_frame: bool,
     /// Frames still to draw whole and show after the window was resized.
     resize_frames: i32,
+    /// (stage 17 V7) The window still in HDR with its HDR content gone: frames until it is back in SDR.
+    hdr_lingering: bool,
     /// The window's size, scale, insets, theme or language changed: read once before the next frame or input.
     metrics_changed: bool,
     focused: bool,
@@ -326,6 +328,7 @@ impl<P: Platform> AppCore<P> {
             frame_times: FrameTimes::default(),
             show_frame: true,
             resize_frames: 0,
+            hdr_lingering: false,
             metrics_changed: false,
             focused: true,
             minimized: false,
@@ -1545,6 +1548,9 @@ impl<P: Platform> AppCore<P> {
             self.display.invalidate();
             self.show_frame = true;
         }
+        if self.hdr_lingering {
+            self.show_frame = true; // (the render thread to see the HDR content gone long enough: back in SDR)
+        }
         // (Drawn where there is a window to show it in: not the app's composition's, nor a hidden window's. While a
         // frame of ours still waits on the render thread — busy with the one before —, this one is composed but not
         // drawn: the frame drawn as the render thread takes that one, woken for, has what is latest by then.)
@@ -1582,8 +1588,11 @@ impl<P: Platform> AppCore<P> {
         // Waiting for the next event when there is nothing to animate or compose, or until the next coroutine
         // delay is due.
         let Some(host) = &self.host else { return Next { quit: true, ..Next::default() } };
-        let busy =
-            host.has_pending_work() || self.script.running() || self.resize_frames > 0 || self.platform.wants_frames();
+        let busy = host.has_pending_work()
+            || self.script.running()
+            || self.resize_frames > 0
+            || self.hdr_lingering
+            || self.platform.wants_frames();
         // (Frames meant to follow each other: what the app shows asks for the next. Not a script waiting its frames
         // out, a semantics publish, a timer or work on another thread: a pause in which nothing changes on the
         // screen missed no refresh.)
@@ -1748,6 +1757,7 @@ impl<P: Platform> AppCore<P> {
         if let Some(on) = report.hdr_output {
             self.platform.set_window_hdr(on);
         }
+        self.hdr_lingering = report.hdr_lingering;
         if report.redraw_all
             && let Some(gpu) = &mut self.gpu
         {

@@ -654,6 +654,8 @@ pub(super) struct FrameReport {
     pub redraw_all: bool,
     /// The window's HDR now, when it changed (the platform told: Android's window color mode).
     pub hdr_output: Option<bool>,
+    /// The window in HDR with no HDR content left: frames wanted until it is back in SDR (a while after).
+    pub hdr_lingering: bool,
     pub wait_ns: u64,
     pub acquire_ns: u64,
     pub draw_ns: u64,
@@ -697,6 +699,7 @@ fn draw_frame(world: &RenderWorld, id: u64, job: FrameJob, mail: &Arc<Mailbox>) 
         no_kept_frame: false,
         redraw_all: false,
         hdr_output: None,
+        hdr_lingering: false,
         wait_ns: 0,
         acquire_ns: 0,
         draw_ns: 0,
@@ -762,7 +765,11 @@ fn choose_dynamic_range(r: &mut Renderer, state: &mut GpuState, job: &FrameJob, 
     let allowed = kompoz_runtime::environment::var("KOMPOZ_HDR").as_deref() != Some("0");
     let lingering = state.hdr_seen.is_some_and(|t| now.duration_since(t) < HDR_LINGER);
     let want = if allowed && job.hdr.is_hdr() && lingering {
-        state.hdr.or_else(|| r.device().hdr_encodings().first().copied())
+        // (an encoding the device let go of as it showed a frame — a browser's canvas without HDR after all —: SDR)
+        state
+            .hdr
+            .filter(|&e| r.device().hdr_output() == Some(e))
+            .or_else(|| r.device().hdr_encodings().first().copied())
     } else {
         None
     };
@@ -788,6 +795,7 @@ fn choose_dynamic_range(r: &mut Renderer, state: &mut GpuState, job: &FrameJob, 
         // (The content's metadata told the display as it changes.)
         r.device_mut().set_hdr_output(state.hdr, content.flatten());
     }
+    report.hdr_lingering = state.hdr.is_some() && content.is_none();
     let caps = &job.hdr;
     r.set_video_target(VideoTarget {
         hdr: state.hdr.is_some(),
@@ -869,6 +877,7 @@ fn draw_into_window(
     report.acquire_ns = since(acquiring);
     report.show_frame_kept = job.show_frame && swapchain.is_none() && !pixels_shown;
     let hdr = state.hdr.filter(|&e| r.device().hdr_output() == Some(e));
+    kompoz_graphics::video::report_hdr_output(swapchain.is_some() && hdr.is_some());
     if let Some(target) = swapchain
         && let Some(encoding) = hdr
     {

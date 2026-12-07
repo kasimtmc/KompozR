@@ -430,13 +430,24 @@ pub(super) mod page {
     }
 
     /// The frame an element shows (`w` × `h` as displayed), for the renderer to copy on the GPU: RGB as the page
-    /// gives it (WebGPU's `copyExternalImageToTexture` converts the element's frame), SDR.
+    /// gives it (WebGPU's `copyExternalImageToTexture` converts the element's frame).
     fn element_frame(w: i32, h: i32, handle: u32) -> std::sync::Arc<GpuVideoFrame> {
+        // (an HDR element's — WebCodecs says its transfer —: copied by the browser into half floats for an HDR canvas,
+        // its values past SDR white kept; the copy is RGB already, the transfer only tells the renderer it is HDR)
+        let transfer = match sys::media_color(handle) {
+            2 => kompoz_media_engine::ColorTransfer::Pq,
+            3 => kompoz_media_engine::ColorTransfer::Hlg,
+            _ => kompoz_media_engine::ColorTransfer::Sdr,
+        };
         std::sync::Arc::new(GpuVideoFrame::new(
             w,
             h,
             kompoz_media_engine::VideoPixelFormat::Rgba8,
-            kompoz_media_engine::VideoColor { range: kompoz_media_engine::ColorRange::Full, ..Default::default() },
+            kompoz_media_engine::VideoColor {
+                range: kompoz_media_engine::ColorRange::Full,
+                transfer,
+                ..Default::default()
+            },
             kompoz_media_engine::VideoBuffer::Web { source: handle },
             None,
         ))

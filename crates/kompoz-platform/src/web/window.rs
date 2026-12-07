@@ -446,6 +446,16 @@ impl Platform for WebWindow {
         sys::alert(message);
     }
 
+    /// (stage 17 V7) The display's dynamic range (CSS's `(dynamic-range: high)`): an HDR display's, SDR white taken
+    /// as BT.2408's 203 cd/m² (the page isn't told the display's luminances).
+    fn hdr_capabilities(&self) -> kompoz_ui::platform::HdrCapabilities {
+        if super::sys::dynamic_range_high() || self.option("KOMPOZ_HDR").as_deref() == Some("1") {
+            kompoz_ui::platform::HdrCapabilities::hdr(1000.0, 203.0)
+        } else {
+            kompoz_ui::platform::HdrCapabilities::default()
+        }
+    }
+
     fn metrics(&self) -> Metrics {
         let page = self.shared.page.borrow().clone();
         let (pixel_width, pixel_height) = self.shared.pixel_size();

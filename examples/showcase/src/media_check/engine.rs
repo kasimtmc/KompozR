@@ -70,8 +70,13 @@ pub fn MediaCheck() {
     let p = player.clone();
     // (what reads a decoder's frame back: the app's own renderer, which imports it as it would draw it)
     let platform = LocalPlatform.current().get();
+    // (stage 17 V7) A frame shown in the window (the HDR step's), drawn again as `tick` changes.
+    let shown =
+        remember(|| Shown { bitmap: Default::default(), tick: mutable_state_of(0u64), native: Rc::new(Cell::new(0)) });
+    let display_hdr = kompoz::ui::platform::LocalHdrCapabilities.current().is_hdr();
+    let s = shown.clone();
     LaunchedEffect((), async move {
-        match steps(&p, platform).await {
+        match steps(&p, platform, &s, display_hdr).await {
             Ok(()) => say("passed"),
             Err(why) => say(&format!("FAILED: {why}")),
         }
@@ -79,6 +84,62 @@ pub fn MediaCheck() {
         exit_application();
     });
     Text("KompozR media check");
+    let drawn = shown.clone();
+    Box(modifier = Modifier.fill_max_size().draw_behind(move |d| {
+        let _ = drawn.tick.get();
+        if let Some(image) = drawn.bitmap.borrow().as_ref() {
+            let all = Rect::new(0.0, 0.0, image.width() as f32, image.height() as f32);
+            d.draw_image_rect(
+                image,
+                IntOffset::Zero,
+                IntSize::new(image.width(), image.height()),
+                IntOffset::Zero,
+                IntSize::new(all.width() as i32, all.height() as i32),
+            );
+        }
+    }));
+    // (stage 17 V7) Android: a SurfaceView of the system's (an AndroidExternalSurface), for the native layer's step.
+    if cfg!(target_os = "android") {
+        use kompoz::foundation::external_surface::AndroidExternalSurface;
+        let native = shown.native.clone();
+        AndroidExternalSurface(
+            modifier = Modifier.size_wh(160.dp(), 90.dp()),
+            on_init = move |scope| {
+                let native = native.clone();
+                scope.on_surface(move |_, surface, _, _| {
+                    let native = native.clone();
+                    async move {
+                        native.set(surface.java_surface() as usize);
+                        let gone = native.clone();
+                        surface.on_destroyed(move |_| gone.set(0));
+                    }
+                });
+            },
+        );
+    }
+}
+
+/// A frame the check shows in its window.
+#[derive(Clone)]
+pub(super) struct Shown {
+    bitmap: Rc<std::cell::RefCell<Option<kompoz::graphics::ImageBitmap>>>,
+    tick: MutableState<u64>,
+    /// Android's external surface (its `android.view.Surface`), 0 while there is none.
+    native: Rc<Cell<usize>>,
+}
+
+impl Shown {
+    /// Shows `frame` (none: nothing).
+    fn show(&self, frame: Option<std::sync::Arc<kompoz::media_engine::GpuVideoFrame>>) {
+        use kompoz::graphics::{ImageBitmap, ImageBitmapConfig, colorspace::ColorSpaces};
+        *self.bitmap.borrow_mut() = frame.map(|frame| {
+            let (w, h) = frame.display_size;
+            let bitmap = ImageBitmap::new(w, h, ImageBitmapConfig::Argb8888, false, &ColorSpaces::Srgb);
+            bitmap.show_video_frame(frame);
+            bitmap
+        });
+        self.tick.set(self.tick.get() + 1);
+    }
 }
 
 /// Opens `uri` paused (with `headers`), until it is ready or failed.
@@ -141,6 +202,8 @@ async fn picture(
 async fn steps(
     p: &MediaPlaybackState,
     platform: Rc<dyn kompoz::ui::platform::PlatformCallbacks>,
+    shown: &Shown,
+    display_hdr: bool,
 ) -> Result<(), String> {
     let clip1 = Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension));
     let clip2 = Res::get_uri(format!("files/video/ornek-2.{}", crate::clip_extension));
@@ -342,6 +405,68 @@ async fn steps(
     p.set_skip_silence(false);
     ensure!((4_500..6_500).contains(&took), "8 s with 3 s of silence played in {took} ms");
     say(&format!("silences skipped: 8 s played in {took} ms"));
+    // (stage 17 V7) Android's native layer (media3's SurfaceView way): decoding into the system's surface, no frames
+    // come to the output; told none again, they come again.
+    if cfg!(target_os = "android") {
+        use kompoz::media_engine::NativeVideoSurface;
+        ensure!(until(5_000, || shown.native.get() != 0).await, "no external surface in 5 s");
+        open(p, &clip1, Vec::new()).await?;
+        let surface = NativeVideoSurface::Android { surface: shown.native.get() };
+        ensure!(p.set_native_video_surface(Some(surface)), "the session can't decode into a native surface");
+        let output = p.video_output().ok_or("no video output")?;
+        p.play();
+        delay_ms(500).await;
+        let before = output.generation();
+        ensure!(until(5_000, || p.position_ms() > 1500).await, "into the native surface the position didn't move");
+        ensure!(p.error().is_none(), "into the native surface: {:?}", p.error());
+        let during = output.generation();
+        p.set_native_video_surface(None);
+        ensure!(
+            until(5_000, || output.generation() > during + 3).await,
+            "no frames to the output after the native surface"
+        );
+        p.pause();
+        ensure!(
+            during <= before + 1,
+            "frames came to the output while decoding into the native surface: {before} -> {during}"
+        );
+        say("the native layer: decoded into the system's surface, then frames to the output again");
+    }
+
+    // (stage 17 V7) An HDR clip (HDR10): its frames HDR, the window shown in HDR while one shows where the display is
+    // HDR (the web's check says it is: KOMPOZ_HDR=1), in SDR again once it is gone.
+    if let Some(clip) = option("KOMPOZ_MEDIA_HDR", "kompoz-media-hdr", true) {
+        use kompoz::media_engine::OutputChange;
+        open(p, &clip, Vec::new()).await?;
+        let output = p.video_output().ok_or("no video output")?;
+        ensure!(until(5_000, || output.generation() > 0).await, "no frame of the HDR clip in 5 s");
+        let frame = match output.take_change() {
+            Some(OutputChange::Video(frame)) => frame,
+            other => {
+                return Err(format!("the HDR clip's frame: {}", if other.is_some() { "in memory" } else { "none" }));
+            }
+        };
+        ensure!(frame.is_hdr(), "the HDR clip's frame isn't HDR: {:?}", frame.color);
+        shown.show(Some(frame));
+        if display_hdr {
+            let on = until(5_000, kompoz::graphics::video::hdr_output_shown).await;
+            ensure!(on, "an HDR frame shown on an HDR display, the window not in HDR");
+            say("an HDR frame shown in HDR");
+        } else {
+            say("an HDR frame (the display SDR: shown tone mapped)");
+        }
+        shown.show(None);
+        p.stop();
+        if display_hdr {
+            // (the window back in SDR once the HDR content has been gone a while: 2 s)
+            let off = until(6_000, || !kompoz::graphics::video::hdr_output_shown()).await;
+            ensure!(off, "the window still in HDR with no HDR content");
+            say("back in SDR");
+        }
+    } else {
+        say("no HDR clip: HDR not checked");
+    }
+
     // (stage 17 V6b) The system's media session of the same playback.
     super::session::steps(p.clone()).await
 }
