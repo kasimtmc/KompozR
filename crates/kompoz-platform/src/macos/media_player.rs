@@ -313,8 +313,9 @@ const TICK_NS: i64 = 4_000_000;
 const IDLE_TICK_NS: i64 = 50_000_000;
 const ACTIVE_S: f64 = 1.0;
 const STATS_INTERVAL_S: f64 = 0.1;
-/// How long after a seek (the app's, or one over a silence) no silence is jumped over: the position read meanwhile
-/// may still be the old one.
+/// How long after a seek (the app's, or one over a silence) has landed no silence is jumped over nor played fast:
+/// what the tap saw before it lands, and the end of a silence a jump keeps, play out first. (Until it has landed,
+/// nothing: the position AVPlayer tells is the target, held while it seeks — 0.5 s on a busy machine.)
 const SKIP_SETTLE_S: f64 = 0.3;
 /// How many samples a key-frame search walks each way (a longer GOP seeks exactly).
 const KEY_FRAME_SEARCH: usize = 1000;
@@ -943,7 +944,8 @@ struct Core {
     closest_sync: bool,
     preserves_pitch: bool,
     next_stats_at: f64,
-    /// No jump over a silence before this time (one just issued, or the app's seek, is landing).
+    /// No jump over a silence, nor one played fast, before this time: infinite while a seek (one over a silence, or
+    /// the app's) is landing, then [`SKIP_SETTLE_S`] after.
     skip_after: f64,
     /// A silence plays fast (the tap sees the audio as it is heard: none known ahead to jump over).
     fast: bool,
@@ -1448,7 +1450,7 @@ impl Shared {
 
     /// From the tick: over the silence playback is in, if one worth it is known — a zero-tolerance seek of the
     /// session's own, answered by no one (the position simply moves on).
-    fn skip_silence(&self, core: &mut Core, position_ms: i64) {
+    fn skip_silence(self: &Arc<Self>, core: &mut Core, position_ms: i64) {
         if !core.playing || now() < core.skip_after {
             return;
         }
@@ -1456,16 +1458,31 @@ impl Shared {
         if !core.fast
             && let Some(target) = self.skipper.jump_from(position_ms)
         {
-            core.skip_after = now() + SKIP_SETTLE_S;
             self.set_fast(core, false);
+            if core.player.is_none() {
+                return;
+            }
+            // (it supersedes a seek before it; nothing is skipped until it has landed)
+            core.seek_token += 1;
+            let token = core.seek_token;
+            core.skip_after = f64::INFINITY;
             let Some(player) = self.player(core) else { return };
             self.position_ms.store(target, Ordering::Relaxed);
             media_log(|| format!("silence skipped to {target} ms"));
-            // SAFETY: AVPlayer's zero-tolerance seek without completion.
+            let shared = self.clone();
+            let done = RcBlock::new(move |_finished: Bool| {
+                shared.on_queue(move |s, core| s.seek_landed(core, token));
+            });
+            // SAFETY: AVPlayer's zero-tolerance seek with a completion block of a BOOL, copied by AVFoundation.
             unsafe {
                 let at = CMTime::from_ms(target);
-                let _: () =
-                    msg_send![player, seekToTime: at, toleranceBefore: CMTime::ZERO, toleranceAfter: CMTime::ZERO];
+                let _: () = msg_send![
+                    player,
+                    seekToTime: at,
+                    toleranceBefore: CMTime::ZERO,
+                    toleranceAfter: CMTime::ZERO,
+                    completionHandler: &*done
+                ];
             }
             return;
         }
@@ -1475,6 +1492,14 @@ impl Shared {
         if fast != core.fast {
             media_log(|| format!("silence at {position_ms} ms: fast {fast}"));
             self.set_fast(core, fast);
+        }
+    }
+
+    /// The seek of `token` is done (landed, or interrupted by something other than a newer seek: AVFoundation calls
+    /// every seek's completion): if it is the latest, skipping resumes once what was seen before it has played.
+    fn seek_landed(&self, core: &mut Core, token: u64) {
+        if token == core.seek_token {
+            core.skip_after = now() + SKIP_SETTLE_S;
         }
     }
 
@@ -1899,7 +1924,6 @@ impl Shared {
 
     fn seek(self: &Arc<Self>, core: &mut Core, mut ms: i64) {
         self.wake(core);
-        core.skip_after = now() + SKIP_SETTLE_S;
         core.seek_token += 1;
         let token = core.seek_token;
         let Some(item) = core.current.as_ref() else { return };
@@ -1913,16 +1937,20 @@ impl Shared {
         let shared = self.clone();
         let done = RcBlock::new(move |finished: Bool| {
             // A newer seek cancels this one (finished = NO): only the latest is answered.
-            if !finished.as_bool() {
-                return;
-            }
+            let finished = finished.as_bool();
             shared.on_queue(move |s, core| {
-                if token == core.seek_token {
+                s.seek_landed(core, token);
+                if finished && token == core.seek_token {
                     s.refresh_cues(core);
                     s.listener.on_seek_completed(ms);
                 }
             });
         });
+        if core.player.is_none() {
+            return;
+        }
+        // (no silence skipped until it has landed)
+        core.skip_after = f64::INFINITY;
         let Some(player) = self.player(core) else { return };
         // SAFETY: AVPlayer's zero-tolerance seek (the frame containing the target, or the key frame chosen above)
         // with a completion block of a BOOL, copied by AVFoundation.
@@ -1986,8 +2014,10 @@ impl Shared {
         }
         self.wake(core); // the last frame, or the first one again
         if core.looping {
-            // Gapless as AVFoundation allows: rewound here.
+            // Gapless as AVFoundation allows: rewound here (the position read back at once: the silences' watch
+            // resumes after the settling time).
             core.seek_token += 1;
+            core.skip_after = now() + SKIP_SETTLE_S;
             if let Some(player) = self.player(core) {
                 // SAFETY: AVPlayer's zero-tolerance seek without completion, and `setRate:`.
                 unsafe {
@@ -2036,6 +2066,10 @@ impl Shared {
             self.seekable_end.store(-1, Ordering::Relaxed);
             core.current = Some(next);
             core.buffering = false;
+            // (the silences seen are the item before's, at its times)
+            self.skipper.clear();
+            self.set_fast(core, false);
+            core.skip_after = now() + SKIP_SETTLE_S;
             self.apply_action_at_end(core);
             self.observe_current(core);
             self.install_effects(core);
@@ -2172,7 +2206,7 @@ impl Shared {
         }
     }
 
-    fn tick(&self, core: &mut Core) {
+    fn tick(self: &Arc<Self>, core: &mut Core) {
         let Some(player) = core.player.clone() else { return };
         if !core.current.as_ref().is_some_and(|i| i.reported) {
             return;

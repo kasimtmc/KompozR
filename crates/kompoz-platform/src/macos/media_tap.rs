@@ -146,7 +146,7 @@ unsafe extern "C" fn tap_process(
         let context = &*(MTAudioProcessingTapGetStorage(tap) as *const TapContext);
         // (Core Audio's thread never waits: a tap being prepared meanwhile skips this buffer)
         let Ok(mut state) = context.state.try_lock() else { return };
-        let (channels, rate) = (state.1, state.2);
+        let channels = state.1;
         if channels == 0 || *frames_out <= 0 || list.is_null() {
             return;
         }
@@ -158,13 +158,16 @@ unsafe extern "C" fn tap_process(
             }
             std::slice::from_raw_parts_mut(b.data as *mut f32, b.size as usize / 4)
         };
-        if context.skipper.is_enabled() && range.start.numeric() {
+        // Only audio that covers media time is watched: after a seek or a change of speed AVFoundation hands the tap
+        // buffers of no duration, stamped ahead of where playback is (its time stretching starting again: silence, or
+        // sound of another time) — taken as the media at their stamp, they were silences in the middle of the sound,
+        // which then played fast.
+        let covered = range.duration.seconds();
+        if context.skipper.is_enabled() && range.start.numeric() && range.duration.numeric() && covered > 0.0 {
             let start_us = (range.start.seconds() * 1e6) as i64;
             // (the media time the frames cover: at another speed, after AVFoundation's time stretching, more or less
             // than the frames at the stream's rate)
-            let covered = range.duration.seconds();
-            let media_rate =
-                if covered.is_finite() && covered > 0.0 { (*frames_out as f64 / covered).round() as u32 } else { rate };
+            let media_rate = (*frames_out as f64 / covered).round() as u32;
             context.skipper.feed(start_us, media_rate.max(1), *frames_out as usize, |r| {
                 buffers.iter().all(|b| {
                     let stride = b.channels.max(1) as usize;
