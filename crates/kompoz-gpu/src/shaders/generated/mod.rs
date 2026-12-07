@@ -78,13 +78,14 @@ pub const PATH_VS_NAMES: InterfaceNames = InterfaceNames {
     names: &[
         (4, "entryPointParam_vs.edge"),
         (5, "entryPointParam_vs.aliased"),
-        (6, "instance.edge"),
-        (7, "instance.region"),
-        (8, "instance.mode"),
-        (10, "Uniforms_std430"),
+        (6, "entryPointParam_vs.offset"),
+        (7, "instance.edge"),
+        (8, "instance.region"),
+        (9, "instance.mode"),
+        (12, "Uniforms_std430"),
     ],
     members: &[
-        (10, 0, "toClip"),
+        (12, 0, "toClip"),
     ],
 };
 
@@ -103,6 +104,7 @@ pub const PATH_FS_NAMES: InterfaceNames = InterfaceNames {
         (3, "entryPointParam_fs"),
         (5, "v.edge"),
         (6, "v.aliased"),
+        (7, "v.offset"),
     ],
     members: &[
     ],
@@ -110,7 +112,7 @@ pub const PATH_FS_NAMES: InterfaceNames = InterfaceNames {
 
 /// What path.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
 /// MSL and WGSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
-pub const PATH_VERSION: u64 = 0x6d83d62a1ae12c25;
+pub const PATH_VERSION: u64 = 0x38ef798bb9fdaa20;
 
 /// primitives.slang's vertex entry point `vs`.
 pub const PRIMITIVES_VS: ShaderSource = ShaderSource {
@@ -138,25 +140,27 @@ pub const PRIMITIVES_VS_NAMES: InterfaceNames = InterfaceNames {
         (15, "entryPointParam_vs.gradient"),
         (16, "entryPointParam_vs.filter"),
         (17, "entryPointParam_vs.steps"),
-        (18, "entryPointParam_vs.inside"),
-        (19, "instance.bounds"),
-        (20, "instance.shape"),
-        (21, "instance.radii"),
-        (22, "instance.color"),
-        (23, "instance.params"),
-        (24, "instance.uv"),
-        (25, "instance.xform"),
-        (26, "instance.extra"),
-        (27, "instance.paint"),
-        (28, "instance.gradient"),
-        (29, "instance.filter"),
-        (30, "instance.projection"),
-        (36, "Uniforms_std430"),
+        (18, "entryPointParam_vs.move"),
+        (19, "entryPointParam_vs.inside"),
+        (20, "instance.bounds"),
+        (21, "instance.shape"),
+        (22, "instance.radii"),
+        (23, "instance.color"),
+        (24, "instance.params"),
+        (25, "instance.uv"),
+        (26, "instance.xform"),
+        (27, "instance.extra"),
+        (28, "instance.paint"),
+        (29, "instance.gradient"),
+        (30, "instance.filter"),
+        (31, "instance.projection"),
+        (37, "Uniforms_std430"),
     ],
     members: &[
-        (36, 0, "toClip"),
-        (36, 1, "texels"),
-        (36, 2, "blend"),
+        (37, 0, "toClip"),
+        (37, 1, "texels"),
+        (37, 2, "blend"),
+        (37, 3, "origin"),
     ],
 };
 
@@ -186,25 +190,27 @@ pub const PRIMITIVES_VS_MESH_NAMES: InterfaceNames = InterfaceNames {
         (14, "entryPointParam_vsMesh.gradient"),
         (15, "entryPointParam_vsMesh.filter"),
         (16, "entryPointParam_vsMesh.steps"),
-        (17, "entryPointParam_vsMesh.inside"),
-        (18, "instance.bounds"),
-        (19, "instance.shape"),
-        (20, "instance.radii"),
-        (21, "instance.color"),
-        (22, "instance.params"),
-        (23, "instance.uv"),
-        (24, "instance.xform"),
-        (25, "instance.extra"),
-        (26, "instance.paint"),
-        (27, "instance.gradient"),
-        (28, "instance.filter"),
-        (29, "instance.projection"),
-        (32, "Uniforms_std430"),
+        (17, "entryPointParam_vsMesh.move"),
+        (18, "entryPointParam_vsMesh.inside"),
+        (19, "instance.bounds"),
+        (20, "instance.shape"),
+        (21, "instance.radii"),
+        (22, "instance.color"),
+        (23, "instance.params"),
+        (24, "instance.uv"),
+        (25, "instance.xform"),
+        (26, "instance.extra"),
+        (27, "instance.paint"),
+        (28, "instance.gradient"),
+        (29, "instance.filter"),
+        (30, "instance.projection"),
+        (33, "Uniforms_std430"),
     ],
     members: &[
-        (32, 0, "toClip"),
-        (32, 1, "texels"),
-        (32, 2, "blend"),
+        (33, 0, "toClip"),
+        (33, 1, "texels"),
+        (33, 2, "blend"),
+        (33, 3, "origin"),
     ],
 };
 
@@ -235,25 +241,27 @@ pub const PRIMITIVES_FS_NAMES: InterfaceNames = InterfaceNames {
         (16, "v.gradient"),
         (17, "v.filter"),
         (18, "v.steps"),
-        (19, "v.inside"),
-        (20, "FLAGS"),
-        (25, "KINDS"),
-        (28, "HOW"),
-        (29, "Uniforms_std430"),
-        (32, "PAINTS"),
-        (36, "CLIPPED"),
-        (38, "FILTERED"),
+        (19, "v.move"),
+        (20, "v.inside"),
+        (22, "Uniforms_std430"),
+        (25, "FLAGS"),
+        (30, "KINDS"),
+        (33, "HOW"),
+        (35, "PAINTS"),
+        (39, "CLIPPED"),
+        (41, "FILTERED"),
     ],
     members: &[
-        (29, 0, "toClip"),
-        (29, 1, "texels"),
-        (29, 2, "blend"),
+        (22, 0, "toClip"),
+        (22, 1, "texels"),
+        (22, 2, "blend"),
+        (22, 3, "origin"),
     ],
 };
 
 /// What primitives.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
 /// MSL and WGSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
-pub const PRIMITIVES_VERSION: u64 = 0x9148fb56285137af;
+pub const PRIMITIVES_VERSION: u64 = 0x9621f8724e29fea8;
 
 /// stretch.slang's vertex entry point `vs`.
 pub const STRETCH_VS: ShaderSource = ShaderSource {

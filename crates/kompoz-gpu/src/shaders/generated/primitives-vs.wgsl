@@ -4,6 +4,7 @@ struct Uniforms_std430_0
     @align(16) toClip_0 : vec4<f32>,
     @align(16) texels_0 : vec4<f32>,
     @align(16) blend_0 : vec4<f32>,
+    @align(16) origin_0 : vec4<f32>,
 };
 
 @binding(0) @group(0) var<uniform> uniforms_0 : Uniforms_std430_0;
@@ -25,7 +26,8 @@ struct Varyings_0
     @interpolate(flat) @location(11) gradient_0 : vec4<f32>,
     @interpolate(flat) @location(12) filter_0 : vec4<f32>,
     @interpolate(flat) @location(13) steps_0 : vec4<f32>,
-    @location(14) inside_0 : vec4<f32>,
+    @interpolate(flat) @location(14) move_0 : vec2<f32>,
+    @location(15) inside_0 : vec4<f32>,
 };
 
 struct vertexInput_0
@@ -85,9 +87,11 @@ fn vs( _S1 : vertexInput_0, @builtin(vertex_index) vertex_0 : u32) -> Varyings_0
     }
     var out_0 : Varyings_0;
     var _S12 : f32 = placed_1.z;
-    out_0.position_0 = vec4<f32>(placed_1.xy * uniforms_0.toClip_0.xy + vec2<f32>(_S12) * uniforms_0.toClip_0.zw, 0.0f, _S12);
+    var _S13 : vec2<f32> = vec2<f32>(_S12);
+    out_0.position_0 = vec4<f32>((placed_1.xy - uniforms_0.origin_0.xy * _S13) * uniforms_0.toClip_0.xy + _S13 * uniforms_0.toClip_0.zw, 0.0f, _S12);
     out_0.local_0 = local_2;
     out_0.w_0 = _S12;
+    out_0.move_0 = vec2<f32>(m_0[i32(0)].z, m_0[i32(1)].z);
     var kind_0 : i32 = i32(_S1.extra_0.z + 0.5f);
     var flat_0 : bool;
     if(kind_0 == i32(5))
@@ -101,17 +105,17 @@ fn vs( _S1 : vertexInput_0, @builtin(vertex_index) vertex_0 : u32) -> Varyings_0
     var across_0 : vec2<f32>;
     if(flat_0)
     {
-        var _S13 : vec2<f32> = _S1.shape_1.xy;
-        across_0 = (local_2 - _S13) / (_S1.shape_1.zw - _S13);
+        var _S14 : vec2<f32> = _S1.shape_1.xy;
+        across_0 = (local_2 - _S14) / (_S1.shape_1.zw - _S14);
     }
     else
     {
         across_0 = corners_0[_S2];
     }
-    var _S14 : vec2<f32> = _S1.uv_1.zw;
-    out_0.texcoord_0 = mix(_S1.uv_1.xy, _S14, across_0);
-    const _S15 : vec4<f32> = vec4<f32>(0.0f, 0.0f, 0.0f, 0.0f);
-    out_0.vertexColor_0 = _S15;
+    var _S15 : vec2<f32> = _S1.uv_1.zw;
+    out_0.texcoord_0 = mix(_S1.uv_1.xy, _S15, across_0);
+    const _S16 : vec4<f32> = vec4<f32>(0.0f, 0.0f, 0.0f, 0.0f);
+    out_0.vertexColor_0 = _S16;
     out_0.shape_0 = _S1.shape_1;
     out_0.radii_0 = _S1.radii_1;
     out_0.color_0 = _S1.color_1;
@@ -145,7 +149,7 @@ fn vs( _S1 : vertexInput_0, @builtin(vertex_index) vertex_0 : u32) -> Varyings_0
     }
     else
     {
-        a_0 = _S15;
+        a_0 = _S16;
     }
     out_0.steps_0 = a_0;
     var flags_0 : i32 = i32(_S1.extra_0.w + 0.5f);
@@ -202,27 +206,27 @@ fn vs( _S1 : vertexInput_0, @builtin(vertex_index) vertex_0 : u32) -> Varyings_0
     }
     if(flat_0)
     {
-        var _S16 : vec2<f32> = vec2<f32>(0.5f);
-        var reach_0 : vec2<f32> = _S16 * vec2<f32>(abs(out_0.steps_0.x) + abs(out_0.steps_0.z), abs(out_0.steps_0.y) + abs(out_0.steps_0.w));
-        var _S17 : f32 = max(max(_S1.radii_1.x, _S1.radii_1.y), max(_S1.radii_1.z, _S1.radii_1.w));
-        var _S18 : f32 = reach_0.x;
-        var _S19 : f32 = reach_0.y;
-        var inA_0 : vec2<f32> = vec2<f32>(max(_S18, _S17), _S19);
-        var inB_0 : vec2<f32> = vec2<f32>(_S18, max(_S19, _S17));
-        var _S20 : vec2<f32> = _S1.shape_1.xy;
-        var _S21 : vec2<f32> = _S1.shape_1.zw;
-        var a_1 : vec4<f32> = vec4<f32>(_S20 + inA_0, _S21 - inA_0);
-        var b_0 : vec4<f32> = vec4<f32>(_S20 + inB_0, _S21 - inB_0);
+        var _S17 : vec2<f32> = vec2<f32>(0.5f);
+        var reach_0 : vec2<f32> = _S17 * vec2<f32>(abs(out_0.steps_0.x) + abs(out_0.steps_0.z), abs(out_0.steps_0.y) + abs(out_0.steps_0.w));
+        var _S18 : f32 = max(max(_S1.radii_1.x, _S1.radii_1.y), max(_S1.radii_1.z, _S1.radii_1.w));
+        var _S19 : f32 = reach_0.x;
+        var _S20 : f32 = reach_0.y;
+        var inA_0 : vec2<f32> = vec2<f32>(max(_S19, _S18), _S20);
+        var inB_0 : vec2<f32> = vec2<f32>(_S19, max(_S20, _S18));
+        var _S21 : vec2<f32> = _S1.shape_1.xy;
+        var _S22 : vec2<f32> = _S1.shape_1.zw;
+        var a_1 : vec4<f32> = vec4<f32>(_S21 + inA_0, _S22 - inA_0);
+        var b_0 : vec4<f32> = vec4<f32>(_S21 + inB_0, _S22 - inB_0);
         var b_1 : vec4<f32>;
         if(texels_1)
         {
-            var _S22 : vec2<f32> = _S1.params_1.xy;
-            var within_0 : vec4<f32> = vec4<f32>(_S22 + _S16, _S1.params_1.zw - _S16);
-            var _S23 : vec2<f32> = within_0.xy;
-            var _S24 : vec2<f32> = within_0.zw;
-            var a_2 : vec4<f32> = vec4<f32>(max(a_1.xy, _S23), min(a_1.zw, _S24));
-            var b_2 : vec4<f32> = vec4<f32>(max(b_0.xy, _S23), min(b_0.zw, _S24));
-            out_0.texcoord_0 = (local_2 - _S22) * _S14;
+            var _S23 : vec2<f32> = _S1.params_1.xy;
+            var within_0 : vec4<f32> = vec4<f32>(_S23 + _S17, _S1.params_1.zw - _S17);
+            var _S24 : vec2<f32> = within_0.xy;
+            var _S25 : vec2<f32> = within_0.zw;
+            var a_2 : vec4<f32> = vec4<f32>(max(a_1.xy, _S24), min(a_1.zw, _S25));
+            var b_2 : vec4<f32> = vec4<f32>(max(b_0.xy, _S24), min(b_0.zw, _S25));
+            out_0.texcoord_0 = (local_2 - _S23) * _S15;
             a_0 = a_2;
             b_1 = b_2;
         }
@@ -231,21 +235,21 @@ fn vs( _S1 : vertexInput_0, @builtin(vertex_index) vertex_0 : u32) -> Varyings_0
             a_0 = a_1;
             b_1 = b_0;
         }
-        var _S25 : vec2<f32> = a_0.zw;
-        var _S26 : vec2<f32> = a_0.xy;
-        if((all(((_S25 > _S26)))))
+        var _S26 : vec2<f32> = a_0.zw;
+        var _S27 : vec2<f32> = a_0.xy;
+        if((all(((_S26 > _S27)))))
         {
-            var _S27 : vec2<f32> = (local_2 - (_S26 + _S25) * _S16) / ((_S25 - _S26) * _S16);
-            out_0.inside_0.x = _S27.x;
-            out_0.inside_0.y = _S27.y;
+            var _S28 : vec2<f32> = (local_2 - (_S27 + _S26) * _S17) / ((_S26 - _S27) * _S17);
+            out_0.inside_0.x = _S28.x;
+            out_0.inside_0.y = _S28.y;
         }
-        var _S28 : vec2<f32> = b_1.zw;
-        var _S29 : vec2<f32> = b_1.xy;
-        if((all(((_S28 > _S29)))))
+        var _S29 : vec2<f32> = b_1.zw;
+        var _S30 : vec2<f32> = b_1.xy;
+        if((all(((_S29 > _S30)))))
         {
-            var _S30 : vec2<f32> = (local_2 - (_S29 + _S28) * _S16) / ((_S28 - _S29) * _S16);
-            out_0.inside_0.z = _S30.x;
-            out_0.inside_0.w = _S30.y;
+            var _S31 : vec2<f32> = (local_2 - (_S30 + _S29) * _S17) / ((_S29 - _S30) * _S17);
+            out_0.inside_0.z = _S31.x;
+            out_0.inside_0.w = _S31.y;
         }
     }
     return out_0;

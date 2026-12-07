@@ -539,6 +539,10 @@ impl Renderer {
         let prims = std::mem::take(&mut pass.prims);
         let batches = std::mem::take(&mut pass.batches);
         let masked = !pass.edges.is_empty();
+        let (ox, oy) = (pass.origin[0], pass.origin[1]);
+        // (A bitmap's tile's scissors and areas are in the bitmap's pixels: the target's are those less its origin.)
+        let local = |r: IRect| IRect::new(r.x - ox, r.y - oy, r.width, r.height);
+        let origin = [ox as f32, oy as f32, if pass.exact { 1.0 } else { 0.0 }, 0.0];
         pass.edges.clear();
         pass.edge_generations.clear();
         let instances = if prims.is_empty() { None } else { self.device.write_frame_data(&bytes_of(&prims), 16) };
@@ -589,7 +593,7 @@ impl Renderer {
             let mut drawn: Option<IRect> = None;
             if !(first && clear.is_some()) {
                 for b in &batches[first_batch..batch] {
-                    let s = b.scissor;
+                    let s = local(b.scissor);
                     drawn = Some(match drawn {
                         None => s,
                         Some(d) => {
@@ -620,6 +624,7 @@ impl Renderer {
                     dst_copy.map_or(0.0, |c| 1.0 / c.width() as f32),
                     dst_copy.map_or(0.0, |c| 1.0 / c.height() as f32),
                 ],
+                origin,
             };
             let all = target.bounds();
             for b in &batches[first_batch..batch] {
@@ -649,7 +654,7 @@ impl Renderer {
                     Some(BufferRef::new(instances.buffer(), instances.offset() + k as u64 * Prim::SIZE as u64))
                 };
                 if !plan.reads_target {
-                    self.device.set_scissor(b.scissor);
+                    self.device.set_scissor(local(b.scissor));
                     self.device.draw(at(b.first), corners, b.count);
                     continue;
                 }
@@ -657,7 +662,7 @@ impl Renderer {
                 // goes on.
                 for k in b.first..b.first + b.count {
                     let under = under(&prims[k as usize], b);
-                    let under = super::intersect(super::intersect(under, b.scissor), all);
+                    let under = super::intersect(local(super::intersect(under, b.scissor)), all);
                     if under.is_empty() {
                         continue;
                     }

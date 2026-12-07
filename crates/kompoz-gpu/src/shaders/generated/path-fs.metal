@@ -32,11 +32,12 @@ struct pixelInput_0
 {
     [[flat]] float4 edge_0 [[user(EDGE)]];
     [[flat]] float aliased_0 [[user(ALIASED)]];
+    [[flat]] float2 offset_0 [[user(OFFSET)]];
 };
 
 [[fragment]] pixelOutput_0 fs(pixelInput_0 _S2 [[stage_in]], float4 position_0 [[position]])
 {
-    float2 cell_0 = floor(position_0.xy);
+    float2 cell_0 = floor(position_0.xy) - _S2.offset_0;
     float _S3 = _S2.edge_0.w;
     float _S4 = _S2.edge_0.y;
     int _S5;

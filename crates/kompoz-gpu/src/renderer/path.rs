@@ -120,9 +120,9 @@ impl Renderer {
         let pass = &mut self.passes[pass];
         for e in &self.edge_scratch {
             pass.edges.push(EdgeInstance {
-                edge: [e.x0 + dx, e.y0 + dy, e.x1 + dx, e.y1 + dy],
+                edge: [e.x0, e.y0, e.x1, e.y1],
                 region: r,
-                mode: [if aliased { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
+                mode: [if aliased { 1.0 } else { 0.0 }, dx, dy, 0.0],
             });
             pass.edge_generations.push(generation);
         }
@@ -249,9 +249,9 @@ impl Renderer {
             let r = [at.x as f32, at.y as f32, (at.x + at.width) as f32, (at.y + at.height) as f32];
             for e in &self.edge_scratch {
                 self.path_edges.push(EdgeInstance {
-                    edge: [e.x0 + dx, e.y0 + dy, e.x1 + dx, e.y1 + dy],
+                    edge: [e.x0, e.y0, e.x1, e.y1],
                     region: r,
-                    mode: [if aliased { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
+                    mode: [if aliased { 1.0 } else { 0.0 }, dx, dy, 0.0],
                 });
             }
             let whole = IRect::new(bounds.x - wx as i32, bounds.y - wy as i32, bounds.width, bounds.height);

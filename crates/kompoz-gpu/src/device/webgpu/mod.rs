@@ -42,8 +42,9 @@ const TIMED_PASSES: usize = 256;
 /// The frames timed at once (a frame goes untimed while all are being read).
 const TIMED_FRAMES: usize = 4;
 
-/// Mipmaps: each level drawn from the one before, its texels the four below it averaged (a triangle over the target,
-/// sampled bilinearly at each texel's middle).
+/// Mipmaps: each level drawn from the one before, its texels the four below it averaged (a triangle over the target),
+/// each fetched — not sampled between them, whose weights round by where the texel is in its texture: a bitmap's
+/// tile's levels hold what one texture of all of it holds there.
 const MIPMAP_SHADER: &str = r"
 @group(0) @binding(0) var source : texture_2d<f32>;
 @group(0) @binding(1) var bilinear : sampler;
@@ -55,7 +56,15 @@ struct Varyings { @builtin(position) position : vec4f, @location(0) uv : vec2f }
     out.uv = corner;
     return out;
 }
-@fragment fn fs(v : Varyings) -> @location(0) vec4f { return textureSampleLevel(source, bilinear, v.uv, 0); }
+@fragment fn fs(v : Varyings) -> @location(0) vec4f {
+    let p = vec2i(floor(v.position.xy)) * 2;
+    let hi = vec2i(textureDimensions(source, 0)) - 1;
+    let a = textureLoad(source, min(p, hi), 0);
+    let b = textureLoad(source, min(p + vec2i(1, 0), hi), 0);
+    let c = textureLoad(source, min(p + vec2i(0, 1), hi), 0);
+    let d = textureLoad(source, min(p + vec2i(1, 1), hi), 0);
+    return (a + b + c + d) * 0.25;
+}
 ";
 
 /// webgpu.js's number for a format.

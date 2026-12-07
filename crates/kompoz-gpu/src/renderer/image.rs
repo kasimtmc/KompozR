@@ -11,19 +11,22 @@
 //!
 //! A bitmap bigger than a tile ([`Renderer::max_tile_size`]: the device's biggest texture, at most a layer's 4096 px,
 //! so that a layer cut to what shows of it always fits one) is kept in tiles, each a texture of its own: drawn into
-//! tile by tile — the drawing replayed in each, moved by the tile's corner (whole pixels: what is drawn into a tile is
-//! what the same drawing makes there on one big texture) — and drawn from by tiles, each part of it from the tile
-//! holding it. Tiles overlap by a border of 16 px past their cores, so that what samples around a core's pixels
-//! (bilinear and cubic filtering, a mipmap level of up to 16 texels, an effect's reach that far) finds there what one
-//! big texture has; the cores, on a grid of 256 (or 16) px, cut the bitmap into its parts. A shader, a mask or a mesh
-//! sampling such a bitmap gets it scaled down to a tile. Pixels go up and come back in bands of rows, a few MB
-//! each, written into the bitmap's new pixels as they come: no copy of all of them is made on the way.
+//! tile by tile — the drawing replayed in each in the bitmap's own pixels (the same numbers as for one texture of all
+//! of it), the tile's target holding them from its corner on (primitives.slang's `origin`, path.slang's offset) —
+//! and drawn from by tiles, each part of it from the tile holding it. A bitmap's drawing works each pixel out from
+//! where it is (not from what the rasterizer interpolates across a target of its size) and fetches an image's texels
+//! where they are in the source, so what a tile holds is what one texture of all of it holds there, bit for bit.
+//! Tiles overlap by a border of 16 px past their cores, so that what samples around a core's pixels (bilinear and
+//! cubic filtering, a mipmap level of up to 16 texels, an effect's reach that far) finds there what one big texture
+//! has; the cores, on a grid of 256 (or 16) px, cut the bitmap into its parts. A shader, a mask or a mesh sampling
+//! such a bitmap gets it scaled down to a tile. Pixels go up and come back in bands of rows, a few MB each, written
+//! into the bitmap's new pixels as they come: no copy of all of them is made on the way.
 
 use super::{Inputs, MAX_LAYER, Renderer};
 use crate::device::{ClearColor, Filter, Format, IRect, Sampler, Texture, TextureId, TextureUsage};
 use crate::shaders::{GLYPH, IMAGE, Prim};
 use kompoz_graphics::{
-    BlendMode, Brush, Color, FilterQuality, ImageBitmap, ImageBitmapConfig, Projective, Rect, WeakImageBitmap,
+    BlendMode, Brush, Color, FilterQuality, ImageBitmap, ImageBitmapConfig, Rect, WeakImageBitmap,
     colorspace::ColorSpaces,
 };
 use kompoz_ui::draw::{BitmapRenderer, Picture};
@@ -393,7 +396,7 @@ impl Renderer {
         self.begin_target(texture.id(), Some(ClearColor::TRANSPARENT));
         let all = Rect::new(0.0, 0.0, w as f32, h as f32);
         let to = [0.0, 0.0, dw as f32, dh as f32];
-        for (tile, quad, uv, half) in tile_pieces(&parts, all, to) {
+        for Piece { texture: tile, quad, uv, half, .. } in tile_pieces(&parts, all, to) {
             let p = Prim { bounds: quad, shape: to, uv, params: [1.0, 0.0, half[0], half[1]], ..Prim::default() };
             self.add(IMAGE, &p, Inputs { opaque: true, ..Inputs::texture(tile, sampler_for(quality)) });
         }
@@ -605,12 +608,13 @@ impl Renderer {
     }
 
     /// `texture` into the target as it is, texel for pixel (written, not blended; drawn into a bitmap over what it
-    /// held).
-    fn copy_in(&mut self, texture: TextureId) {
-        let (w, h) = (texture.width() as f32, texture.height() as f32);
+    /// held), at `area` (where the target is in the bitmap's pixels: a tile's).
+    fn copy_in(&mut self, texture: TextureId, area: IRect) {
+        let (x0, y0) = (area.x as f32, area.y as f32);
+        let (x1, y1) = (x0 + texture.width() as f32, y0 + texture.height() as f32);
         let p = Prim {
-            bounds: [0.0, 0.0, w, h],
-            shape: [0.0, 0.0, w, h], // (an image's texels go across its shape)
+            bounds: [x0, y0, x1, y1],
+            shape: [x0, y0, x1, y1], // (an image's texels go across its shape)
             uv: [0.0, 0.0, 1.0, 1.0],
             params: [1.0, 0.0, 0.0, 0.0],
             ..Prim::default()
@@ -634,33 +638,62 @@ pub(super) fn draw_image(
     let s = r.scale;
     let (x, y) = (dst.left * s - r.ox, dst.top * s - r.oy);
     let bounds = [x, y, x + dst.width() * s, y + dst.height() * s];
-    let cubic = quality == FilterQuality::High;
-    if r.is_tiled(image.width(), image.height()) {
-        // Bigger than a tile: each part from its tile.
-        let Some(parts) = r.tile_textures(image, quality == FilterQuality::Medium) else { return };
-        if alpha <= 0.0 {
-            return;
-        }
-        for (texture, quad, uv, half) in tile_pieces(&parts, src, bounds) {
-            let params = [alpha, if cubic { 1.0 } else { 0.0 }, half[0], half[1]];
-            let p = Prim { bounds: quad, shape: bounds, uv, params, ..Prim::default() };
-            r.add(IMAGE, &p, Inputs::texture(texture, sampler_for(quality)));
-        }
-        return;
-    }
-    let Some(texture) = r.image_texture(image, quality == FilterQuality::Medium) else { return };
+    let cubic = if quality == FilterQuality::High { 1.0 } else { 0.0 };
+    let pieces = image_pieces(r, image, src, bounds, quality == FilterQuality::Medium);
     if alpha <= 0.0 {
         return;
     }
+    let in_texels = r.in_exact_target();
+    for piece in pieces {
+        let mut p = Prim { bounds: piece.quad, shape: bounds, uv: piece.uv, ..Prim::default() };
+        if in_texels {
+            texels_of(&mut p, &piece, src, quality);
+            p.params[0] = alpha;
+            r.add(IMAGE, &p, Inputs::texture(piece.texture, Sampler { filter: Filter::Nearest, ..Sampler::default() }));
+        } else {
+            p.params = [alpha, cubic, piece.half[0], piece.half[1]];
+            r.add(IMAGE, &p, Inputs::texture(piece.texture, sampler_for(quality)));
+        }
+    }
+}
+
+/// A part of an image drawn from one texture: the texture, its quad, the draw's texture coordinates in that texture
+/// (and half a texel of it), and where the texture starts in the image (a tile's corner; 0 for one texture of all of
+/// it).
+pub(super) struct Piece {
+    texture: TextureId,
+    quad: [f32; 4],
+    uv: [f32; 4],
+    half: [f32; 2],
+    corner: [f32; 2],
+}
+
+/// The parts `src` of `image` is drawn into `dst` (the target's px) from: one, from its texture; or, bigger than a
+/// tile, each from its tile (see [`tile_pieces`]). None if there is no texture for it.
+fn image_pieces(r: &mut Renderer, image: &ImageBitmap, src: Rect, dst: [f32; 4], mipmapped: bool) -> Vec<Piece> {
+    if r.is_tiled(image.width(), image.height()) {
+        let Some(parts) = r.tile_textures(image, mipmapped) else { return Vec::new() };
+        return tile_pieces(&parts, src, dst);
+    }
+    let Some(texture) = r.image_texture(image, mipmapped) else { return Vec::new() };
     let (iw, ih) = (image.width() as f32, image.height() as f32);
-    let p = Prim {
-        bounds,
-        shape: bounds,
-        uv: [src.left / iw, src.top / ih, src.right / iw, src.bottom / ih],
-        params: [alpha, if cubic { 1.0 } else { 0.0 }, 0.5 / iw, 0.5 / ih],
-        ..Prim::default()
+    let uv = [src.left / iw, src.top / ih, src.right / iw, src.bottom / ih];
+    vec![Piece { texture, quad: dst, uv, half: [0.5 / iw, 0.5 / ih], corner: [0.0, 0.0] }]
+}
+
+/// A piece's instance made to fetch its texels where it is placed in the source's own texels (FLAG_IN_TEXELS: a
+/// bitmap's drawing, the same from a tile as from one texture of all of it): uv `src` in the image's texels, the
+/// quality and where the texture starts in params.yzw (params.x left for the caller).
+fn texels_of(p: &mut Prim, piece: &Piece, src: Rect, quality: FilterQuality) {
+    let q = match quality {
+        FilterQuality::Low => 0.0,
+        FilterQuality::High => 1.0,
+        FilterQuality::None => 2.0,
+        FilterQuality::Medium => 3.0,
     };
-    r.add(IMAGE, &p, Inputs::texture(texture, sampler_for(quality)));
+    p.uv = [src.left, src.top, src.right, src.bottom];
+    p.params = [p.params[0], q, piece.corner[0], piece.corner[1]];
+    p.extra[3] = ((p.extra[3] + 0.5) as i32 | crate::shaders::FLAG_IN_TEXELS) as f32;
 }
 
 /// What of `src` (a bitmap's pixels, kept in tiles: `parts`) each tile draws of `dst` (the whole draw's quad, in the
@@ -668,7 +701,7 @@ pub(super) fn draw_image(
 /// cores do, the same numbers on both sides, so that each pixel is drawn once), and the whole draw's texture
 /// coordinates in its texture's (with its half texel): each pixel samples the tile as one texture of all of it would
 /// be sampled there, the quad's shape still `dst` (where a turned one's edges are anti-aliased).
-fn tile_pieces(parts: &[TilePart], src: Rect, dst: [f32; 4]) -> Vec<(TextureId, [f32; 4], [f32; 4], [f32; 2])> {
+fn tile_pieces(parts: &[TilePart], src: Rect, dst: [f32; 4]) -> Vec<Piece> {
     let (sw, sh) = (src.width(), src.height());
     if sw <= 0.0 || sh <= 0.0 {
         return Vec::new();
@@ -702,7 +735,14 @@ fn tile_pieces(parts: &[TilePart], src: Rect, dst: [f32; 4]) -> Vec<(TextureId, 
         }
         let (ax, ay, aw, ah) = (p.area.x as f32, p.area.y as f32, p.area.width as f32, p.area.height as f32);
         let uv = [(src.left - ax) / aw, (src.top - ay) / ah, (src.right - ax) / aw, (src.bottom - ay) / ah];
-        pieces.push((p.texture, [at_x(l), at_y(t), at_x(rr), at_y(b)], uv, [0.5 / aw, 0.5 / ah]));
+        let half = [0.5 / aw, 0.5 / ah];
+        pieces.push(Piece {
+            texture: p.texture,
+            quad: [at_x(l), at_y(t), at_x(rr), at_y(b)],
+            uv,
+            half,
+            corner: [ax, ay],
+        });
     }
     pieces
 }
@@ -729,35 +769,27 @@ pub(super) fn draw_image_mask(
     quality: FilterQuality,
 ) {
     let cubic = if quality == FilterQuality::High { 1.0 } else { 0.0 };
-    if r.is_tiled(image.width(), image.height()) {
-        // Bigger than a tile: each part from its tile, in the same paint.
-        let Some(parts) = r.tile_textures(image, quality == FilterQuality::Medium) else { return };
-        if alpha <= 0.0 {
-            return;
-        }
-        let s = r.scale;
-        let (x, y) = (dst.left * s - r.ox, dst.top * s - r.oy);
-        let bounds = [x, y, x + dst.width() * s, y + dst.height() * s];
-        let painted = r.painted(brush, brush_area, alpha, 1.0);
-        for (texture, quad, uv, half) in tile_pieces(&parts, src, bounds) {
-            let p = Prim { bounds: quad, shape: bounds, uv, params: [0.0, cubic, half[0], half[1]], ..painted };
-            r.add(GLYPH, &p, Inputs::texture(texture, sampler_for(quality)));
-        }
-        return;
-    }
-    let Some(texture) = r.image_texture(image, quality == FilterQuality::Medium) else { return };
-    if alpha <= 0.0 {
-        return;
-    }
     let s = r.scale;
     let (x, y) = (dst.left * s - r.ox, dst.top * s - r.oy);
-    let mut p = r.painted(brush, brush_area, alpha, 1.0);
-    p.bounds = [x, y, x + dst.width() * s, y + dst.height() * s];
-    p.shape = p.bounds;
-    let (iw, ih) = (image.width() as f32, image.height() as f32);
-    p.uv = [src.left / iw, src.top / ih, src.right / iw, src.bottom / ih];
-    p.params = [0.0, if quality == FilterQuality::High { 1.0 } else { 0.0 }, 0.5 / iw, 0.5 / ih];
-    r.add(GLYPH, &p, Inputs::texture(texture, sampler_for(quality)));
+    let bounds = [x, y, x + dst.width() * s, y + dst.height() * s];
+    // (Each part from its texture — a tile's, bigger than one —, in the same paint.)
+    let pieces = image_pieces(r, image, src, bounds, quality == FilterQuality::Medium);
+    if alpha <= 0.0 || pieces.is_empty() {
+        return;
+    }
+    let painted = r.painted(brush, brush_area, alpha, 1.0);
+    let in_texels = r.in_exact_target();
+    for piece in pieces {
+        let mut p = Prim { bounds: piece.quad, shape: bounds, uv: piece.uv, ..painted };
+        if in_texels {
+            p.params[0] = 0.0;
+            texels_of(&mut p, &piece, src, quality);
+            r.add(GLYPH, &p, Inputs::texture(piece.texture, Sampler { filter: Filter::Nearest, ..Sampler::default() }));
+        } else {
+            p.params = [0.0, cubic, piece.half[0], piece.half[1]];
+            r.add(GLYPH, &p, Inputs::texture(piece.texture, sampler_for(quality)));
+        }
+    }
 }
 
 impl Renderer {
@@ -830,15 +862,16 @@ impl Renderer {
                 return;
             };
             self.begin_target(fresh.id(), Some(clear));
-            if let Some(&held) = before.get(i) {
-                self.copy_in(held);
+            // A tile: the drawing worked out in the bitmap's pixels as for one texture of all of it — the same
+            // numbers —, the tile's texture holding those from its corner on (primitives.slang's origin), each pixel's
+            // place worked out from the pixel itself: the same pixels in any tile as in one texture, bit for bit.
+            if let Some(pass) = self.passes.last_mut() {
+                pass.origin = [area.x, area.y];
+                pass.exact = true;
             }
-            // A tile: the drawing moved by its corner, whole pixels (what is drawn there is what one texture of all
-            // of it would have there), its light's window the bitmap.
-            self.ox = area.x as f32;
-            self.oy = area.y as f32;
-            self.window_from_target =
-                Projective { m: [1.0, 0.0, area.x as f32, 0.0, 1.0, area.y as f32, 0.0, 0.0, 1.0] };
+            if let Some(&held) = before.get(i) {
+                self.copy_in(held, area);
+            }
             draws.replay(self);
             if alpha8 {
                 // Its alpha alone (black, as an Alpha8 one reads back and is sampled).

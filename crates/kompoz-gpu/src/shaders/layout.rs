@@ -82,6 +82,10 @@ pub const FLAG_MIXED: i32 = 8;
 pub const FLAG_ALIASED: i32 = 16;
 /// In perspective (its transform's w not the same everywhere).
 pub const FLAG_PERSPECTIVE: i32 = 32;
+/// An image's or a mask's texels fetched where it is placed in the source's own texels (a bitmap's drawing: the same
+/// from one of its tiles as from one texture of all of it): uv in those texels, params.y the quality (0 bilinear, 1
+/// cubic, 2 nearest, 3 from the mipmaps), params.zw where the texture starts in them.
+pub const FLAG_IN_TEXELS: i32 = 64;
 
 /// Vertices a primitive's quad is drawn with (two triangles; `vs`), and a mesh's triangle (`vsMesh`).
 pub const QUAD_VERTICES: u32 = 6;
@@ -151,6 +155,9 @@ float4s! {
         texels,
         /// The blend mode (x), how the coverage goes in (y), a texel of the target's copy (zw).
         blend,
+        /// The target's pixel (0, 0) in the drawing's pixels (xy: a bitmap's tile's corner); z: 1 for a bitmap's drawing (a
+        /// pixel's place worked out from the pixel itself: the same in any tile).
+        origin,
     }
 }
 
@@ -199,7 +206,8 @@ float4s! {
         edge,
         /// The path's part of the mask: x0, y0, x1, y1.
         region,
-        /// x: not anti-aliased (1).
+        /// x: not anti-aliased (1); yz: where the mask's pixels are, less the drawing's the edge is in (whole pixels:
+        /// the edge's coverage worked out in its own pixels, the same wherever its part of the mask is).
         mode,
     }
 }
@@ -500,7 +508,7 @@ mod tests {
         assert_eq!(Prim::SIZE, 192);
         assert_eq!(EdgeInstance::SIZE, 48);
         assert_eq!(EffectInstance::SIZE, 16);
-        assert_eq!(PrimitiveUniforms::SIZE, 48);
+        assert_eq!(PrimitiveUniforms::SIZE, 64);
         assert_eq!(PathUniforms::SIZE, 16);
         assert_eq!(EffectUniforms::SIZE, 128); // (all that push constants hold)
         assert_eq!(StretchPassUniforms::SIZE, 128);

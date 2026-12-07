@@ -98,14 +98,15 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Rare single frames of 40–58 ms with first-time content (new glyphs, paths, pipelines) were seen while profiling
   and have not been investigated.
 - A bitmap bigger than a tile (4096 px, less where the device's textures are smaller) is drawn into, kept and drawn
-  in tiles. What it holds is what one texture of all of it holds for paths, text, layers and solid shapes; gradients,
-  images and the anti-aliased edges of rounded or turned shapes may be one step of 255 apart at a few pixels in a
-  thousand (the GPU interpolates across each tile's smaller target). A backdrop effect (a blur of what is under it)
-  reads no further than 16 px past a tile's part; an image shader, a mask or a mesh samples such a bitmap scaled down
-  to one tile. One drawn on a target from its tiles is within one step of 255 of one texture of it (at up to a sixth
-  of the pixels on SwiftShader, where the filtering's weights round apart per texture); with mipmaps
-  (FilterQuality.Medium) it is sampled as one texture would be down to 1/16 of its size, from each tile's own mipmaps
-  below that.
+  in tiles. What it holds is what one texture of all of it holds, bit for bit (each pixel of a bitmap's drawing is
+  worked out from where it is in the bitmap, images' texels fetched where they are in the source), but for meshes
+  (`drawVertices`) and shapes in perspective, whose values the GPU interpolates across each tile's target: those may
+  be a step of 255 apart at a few pixels. A bitmap drawn into another from its tiles is sampled as from one texture,
+  bit for bit; with mipmaps (FilterQuality.Medium) from levels down to 1/16 of its size (a smaller drawing samples
+  that level). One drawn on the screen from its tiles is within a step of 255 of one texture of it (the GPU's
+  filtering rounds per texture: at up to a sixth of the pixels on SwiftShader). A backdrop effect (a blur of what is
+  under it) reads no further than 16 px past a tile's part; an image shader, a mask or a mesh samples such a bitmap
+  scaled down to one tile.
 - Images are decoded whole before they are scaled down (no DCT-scaled or row-by-row decoding, as libjpeg-turbo's):
   a 100 MP photo decoded for a thumbnail takes 400 MB on the way. Images to show are decoded at most 4096 px each way
   by default (Coil's `maxBitmapSize`), by powers of two; `ImageRequestSize::original()` or

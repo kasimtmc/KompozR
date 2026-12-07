@@ -29,12 +29,13 @@ struct pixelInput_0
 {
     @interpolate(flat) @location(0) edge_0 : vec4<f32>,
     @interpolate(flat) @location(1) aliased_0 : f32,
+    @interpolate(flat) @location(2) offset_0 : vec2<f32>,
 };
 
 @fragment
 fn fs( _S2 : pixelInput_0, @builtin(position) position_0 : vec4<f32>) -> pixelOutput_0
 {
-    var cell_0 : vec2<f32> = floor(position_0.xy);
+    var cell_0 : vec2<f32> = floor(position_0.xy) - _S2.offset_0;
     var _S3 : f32 = _S2.edge_0.w;
     var _S4 : f32 = _S2.edge_0.y;
     var _S5 : i32;

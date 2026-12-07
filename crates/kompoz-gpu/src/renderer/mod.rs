@@ -178,6 +178,12 @@ struct Pass {
     copy: Option<PassCopy>,
     /// Set: a video frame's planes made RGB into the target (or a frame encoded for an HDR display), instead.
     video: Option<video::VideoDraw>,
+    /// Where the target's pixel (0, 0) is in the drawing's pixels: a bitmap's tile's corner (its instances placed less
+    /// it), else 0 (primitives.slang's uniforms.origin).
+    origin: [i32; 2],
+    /// A bitmap's drawing (or a layer's in it): each pixel's place worked out from the pixel itself, the same in any
+    /// tile (see primitives.slang).
+    exact: bool,
 }
 
 impl Pass {
@@ -192,7 +198,15 @@ impl Pass {
             effect: None,
             copy: None,
             video: None,
+            origin: [0; 2],
+            exact: false,
         }
+    }
+
+    /// A pass going on from `before` into the same target (split by a copy of what it drew): its origin and its way of
+    /// working pixels out.
+    fn after(before: &Pass) -> Pass {
+        Pass { origin: before.origin, exact: before.exact, ..Pass::new(before.target, None) }
     }
 }
 
@@ -510,6 +524,8 @@ impl Renderer {
             let area = target.width() as i64 * target.height() as i64;
             self.layers.surface_area = self.layers.surface_area.max(area);
         }
+        // (A layer's in a bitmap's drawing is worked out as the bitmap's is.)
+        let exact = self.targets.last().is_some_and(|t| self.passes[t.pass].exact);
         self.targets.push(Target {
             pass: self.passes.len(),
             ox: self.ox,
@@ -523,7 +539,7 @@ impl Renderer {
             filters: std::mem::take(&mut self.filters),
             anti_alias: std::mem::take(&mut self.anti_alias),
         });
-        self.passes.push(Pass::new(target, clear));
+        self.passes.push(Pass { exact, ..Pass::new(target, clear) });
         self.ox = 0.0;
         self.oy = 0.0;
         self.transform = Projective::Identity;
@@ -545,10 +561,22 @@ impl Renderer {
         self.anti_alias = t.anti_alias;
     }
 
+    /// The pixels pass `pass`'s target holds, in the drawing's pixels (a bitmap's tile: where it is in the bitmap).
+    fn target_area(&self, pass: usize) -> IRect {
+        let p = &self.passes[pass];
+        let b = p.target.bounds();
+        IRect::new(b.x + p.origin[0], b.y + p.origin[1], b.width, b.height)
+    }
+
+    /// Whether what is drawn now is a bitmap's drawing, each pixel worked out from where it is (see Pass::exact).
+    fn in_exact_target(&self) -> bool {
+        self.pass_index().is_some_and(|p| self.passes[p].exact)
+    }
+
     /// The pixels the current clip leaves of the current target (none outside a target).
     fn scissor(&self) -> IRect {
         let Some(t) = self.targets.last() else { return IRect::default() };
-        let all = self.passes[t.pass].target.bounds();
+        let all = self.target_area(t.pass);
         match self.clips.last() {
             Some(clip) => intersect(clip.scissor, all),
             None => all,

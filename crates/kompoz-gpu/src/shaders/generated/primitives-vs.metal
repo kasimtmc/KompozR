@@ -20,6 +20,7 @@ struct vs_Result_0
     float4 gradient_0 [[user(GRADIENT)]];
     float4 filter_0 [[user(FILTER)]];
     float4 steps_0 [[user(STEPS)]];
+    float2 move_0 [[user(MOVE)]];
     float4 inside_0 [[user(INSIDE)]];
 };
 
@@ -44,6 +45,7 @@ struct Uniforms_0
     float4 toClip_0;
     float4 texels_0;
     float4 blend_0;
+    float4 origin_0;
 };
 
 struct KernelContext_0
@@ -68,6 +70,7 @@ struct Varyings_0
     [[flat]] float4 gradient_2;
     [[flat]] float4 filter_2;
     [[flat]] float4 steps_1;
+    [[flat]] float2 move_1;
     float4 inside_1;
 };
 
@@ -113,9 +116,11 @@ struct Varyings_0
     }
     thread Varyings_0 out_0;
     float _S12 = placed_1.z;
-    (&out_0)->position_1 = float4(placed_1.xy * (&kernelContext_0)->uniforms_0->toClip_0.xy + float2(_S12)  * (&kernelContext_0)->uniforms_0->toClip_0.zw, 0.0f, _S12);
+    float2 _S13 = float2(_S12) ;
+    (&out_0)->position_1 = float4((placed_1.xy - (&kernelContext_0)->uniforms_0->origin_0.xy * _S13) * (&kernelContext_0)->uniforms_0->toClip_0.xy + _S13 * (&kernelContext_0)->uniforms_0->toClip_0.zw, 0.0f, _S12);
     (&out_0)->local_1 = local_3;
     (&out_0)->w_1 = _S12;
+    (&out_0)->move_1 = float2(m_0[int(0)].z, m_0[int(1)].z);
     int kind_0 = int(_S1.extra_0.z + 0.5f);
     bool flat_0;
     if(kind_0 == int(5))
@@ -129,17 +134,17 @@ struct Varyings_0
     float2 across_0;
     if(flat_0)
     {
-        float2 _S13 = _S1.shape_1.xy;
-        across_0 = (local_3 - _S13) / (_S1.shape_1.zw - _S13);
+        float2 _S14 = _S1.shape_1.xy;
+        across_0 = (local_3 - _S14) / (_S1.shape_1.zw - _S14);
     }
     else
     {
         across_0 = corners_0[_S2];
     }
-    float2 _S14 = _S1.uv_1.zw;
-    (&out_0)->texcoord_1 = mix(_S1.uv_1.xy, _S14, across_0);
-    float4 _S15 = float4(0.0f, 0.0f, 0.0f, 0.0f);
-    (&out_0)->vertexColor_1 = _S15;
+    float2 _S15 = _S1.uv_1.zw;
+    (&out_0)->texcoord_1 = mix(_S1.uv_1.xy, _S15, across_0);
+    float4 _S16 = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    (&out_0)->vertexColor_1 = _S16;
     (&out_0)->shape_2 = _S1.shape_1;
     (&out_0)->radii_2 = _S1.radii_1;
     (&out_0)->color_2 = _S1.color_1;
@@ -173,7 +178,7 @@ struct Varyings_0
     }
     else
     {
-        a_0 = _S15;
+        a_0 = _S16;
     }
     (&out_0)->steps_1 = a_0;
     int flags_0 = int(_S1.extra_0.w + 0.5f);
@@ -230,27 +235,27 @@ struct Varyings_0
     }
     if(flat_0)
     {
-        float2 _S16 = float2(0.5f) ;
-        float2 reach_0 = _S16 * float2(abs((&out_0)->steps_1.x) + abs((&out_0)->steps_1.z), abs((&out_0)->steps_1.y) + abs((&out_0)->steps_1.w));
-        float _S17 = max(max(_S1.radii_1.x, _S1.radii_1.y), max(_S1.radii_1.z, _S1.radii_1.w));
-        float _S18 = reach_0.x;
-        float _S19 = reach_0.y;
-        float2 inA_0 = float2(max(_S18, _S17), _S19);
-        float2 inB_0 = float2(_S18, max(_S19, _S17));
-        float2 _S20 = _S1.shape_1.xy;
-        float2 _S21 = _S1.shape_1.zw;
-        float4 a_1 = float4(_S20 + inA_0, _S21 - inA_0);
-        float4 b_0 = float4(_S20 + inB_0, _S21 - inB_0);
+        float2 _S17 = float2(0.5f) ;
+        float2 reach_0 = _S17 * float2(abs((&out_0)->steps_1.x) + abs((&out_0)->steps_1.z), abs((&out_0)->steps_1.y) + abs((&out_0)->steps_1.w));
+        float _S18 = max(max(_S1.radii_1.x, _S1.radii_1.y), max(_S1.radii_1.z, _S1.radii_1.w));
+        float _S19 = reach_0.x;
+        float _S20 = reach_0.y;
+        float2 inA_0 = float2(max(_S19, _S18), _S20);
+        float2 inB_0 = float2(_S19, max(_S20, _S18));
+        float2 _S21 = _S1.shape_1.xy;
+        float2 _S22 = _S1.shape_1.zw;
+        float4 a_1 = float4(_S21 + inA_0, _S22 - inA_0);
+        float4 b_0 = float4(_S21 + inB_0, _S22 - inB_0);
         float4 b_1;
         if(texels_1)
         {
-            float2 _S22 = _S1.params_1.xy;
-            float4 within_0 = float4(_S22 + _S16, _S1.params_1.zw - _S16);
-            float2 _S23 = within_0.xy;
-            float2 _S24 = within_0.zw;
-            float4 a_2 = float4(max(a_1.xy, _S23), min(a_1.zw, _S24));
-            float4 b_2 = float4(max(b_0.xy, _S23), min(b_0.zw, _S24));
-            (&out_0)->texcoord_1 = (local_3 - _S22) * _S14;
+            float2 _S23 = _S1.params_1.xy;
+            float4 within_0 = float4(_S23 + _S17, _S1.params_1.zw - _S17);
+            float2 _S24 = within_0.xy;
+            float2 _S25 = within_0.zw;
+            float4 a_2 = float4(max(a_1.xy, _S24), min(a_1.zw, _S25));
+            float4 b_2 = float4(max(b_0.xy, _S24), min(b_0.zw, _S25));
+            (&out_0)->texcoord_1 = (local_3 - _S23) * _S15;
             a_0 = a_2;
             b_1 = b_2;
         }
@@ -259,37 +264,38 @@ struct Varyings_0
             a_0 = a_1;
             b_1 = b_0;
         }
-        float2 _S25 = a_0.zw;
-        float2 _S26 = a_0.xy;
-        if(all(_S25 > _S26))
+        float2 _S26 = a_0.zw;
+        float2 _S27 = a_0.xy;
+        if(all(_S26 > _S27))
         {
-            (&out_0)->inside_1.xy = (local_3 - (_S26 + _S25) * _S16) / ((_S25 - _S26) * _S16);
+            (&out_0)->inside_1.xy = (local_3 - (_S27 + _S26) * _S17) / ((_S26 - _S27) * _S17);
         }
-        float2 _S27 = b_1.zw;
-        float2 _S28 = b_1.xy;
-        if(all(_S27 > _S28))
+        float2 _S28 = b_1.zw;
+        float2 _S29 = b_1.xy;
+        if(all(_S28 > _S29))
         {
-            (&out_0)->inside_1.zw = (local_3 - (_S28 + _S27) * _S16) / ((_S27 - _S28) * _S16);
+            (&out_0)->inside_1.zw = (local_3 - (_S29 + _S28) * _S17) / ((_S28 - _S29) * _S17);
         }
     }
-    Varyings_0 _S29 = out_0;
-    thread vs_Result_0 _S30;
-    (&_S30)->position_0 = _S29.position_1;
-    (&_S30)->local_0 = _S29.local_1;
-    (&_S30)->w_0 = _S29.w_1;
-    (&_S30)->texcoord_0 = _S29.texcoord_1;
-    (&_S30)->vertexColor_0 = _S29.vertexColor_1;
-    (&_S30)->shape_0 = _S29.shape_2;
-    (&_S30)->radii_0 = _S29.radii_2;
-    (&_S30)->color_0 = _S29.color_2;
-    (&_S30)->params_0 = _S29.params_2;
-    (&_S30)->uv_0 = _S29.uv_2;
-    (&_S30)->kindFlags_0 = _S29.kindFlags_1;
-    (&_S30)->paint_0 = _S29.paint_2;
-    (&_S30)->gradient_0 = _S29.gradient_2;
-    (&_S30)->filter_0 = _S29.filter_2;
-    (&_S30)->steps_0 = _S29.steps_1;
-    (&_S30)->inside_0 = _S29.inside_1;
-    return _S30;
+    Varyings_0 _S30 = out_0;
+    thread vs_Result_0 _S31;
+    (&_S31)->position_0 = _S30.position_1;
+    (&_S31)->local_0 = _S30.local_1;
+    (&_S31)->w_0 = _S30.w_1;
+    (&_S31)->texcoord_0 = _S30.texcoord_1;
+    (&_S31)->vertexColor_0 = _S30.vertexColor_1;
+    (&_S31)->shape_0 = _S30.shape_2;
+    (&_S31)->radii_0 = _S30.radii_2;
+    (&_S31)->color_0 = _S30.color_2;
+    (&_S31)->params_0 = _S30.params_2;
+    (&_S31)->uv_0 = _S30.uv_2;
+    (&_S31)->kindFlags_0 = _S30.kindFlags_1;
+    (&_S31)->paint_0 = _S30.paint_2;
+    (&_S31)->gradient_0 = _S30.gradient_2;
+    (&_S31)->filter_0 = _S30.filter_2;
+    (&_S31)->steps_0 = _S30.steps_1;
+    (&_S31)->move_0 = _S30.move_1;
+    (&_S31)->inside_0 = _S30.inside_1;
+    return _S31;
 }
 

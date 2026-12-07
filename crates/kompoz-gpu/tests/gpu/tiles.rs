@@ -82,10 +82,9 @@ fn rgba_at(b: &ImageBitmap, x: i32, y: i32) -> [u8; 4] {
 
 /// What a watermark and frame tool draws over a photo, all of it across tiles' seams: a gradient, the photo scaled
 /// (bilinear and, turned, cubic), a rounded frame, a path, a clip, and text and a circle in a layer at an alpha over
-/// all of it (`exact`: only what the GPU works out the same whatever the target's size — paths' and glyphs'
-/// coverage, layers, solid rects on whole pixels).
-fn scene(c: &mut Canvas<'_>, photo: &ImageBitmap, w: f32, h: f32, exact: bool) {
-    if exact {
+/// all of it (`plain`: solid rects, the path and the layer alone).
+fn scene(c: &mut Canvas<'_>, photo: &ImageBitmap, w: f32, h: f32, plain: bool) {
+    if plain {
         c.draw_rect(xywh(0.0, 0.0, w, h), &Paint { color: Color::new(0.1, 0.2, 0.5, 1.0), ..Paint::default() });
         c.draw_rect(
             xywh(100.0, 64.0, w - 300.0, 33.0),
@@ -134,12 +133,11 @@ fn scene(c: &mut Canvas<'_>, photo: &ImageBitmap, w: f32, h: f32, exact: bool) {
     });
 }
 
-/// A bitmap bigger than a tile is drawn into tile by tile, each the drawing moved by its corner, and comes back as
-/// one texture of all of it does: the same pixels where what is drawn is worked out the same whatever the target's
-/// size (paths, text, layers, solid rects); elsewhere (a gradient, images, anti-aliased edges of rounded and turned
-/// shapes — the GPU interpolating across a smaller target) within a step of 255, at a few pixels in a thousand, no
-/// seam between tiles. Drawn into again, over what it holds; drawn onto a target from its tiles as one texture of it
-/// is; and as a bitmap the renderer only reads back (Rgb565), and one of half floats (F16).
+/// A bitmap bigger than a tile is drawn into tile by tile, in the bitmap's own pixels, and comes back as one texture
+/// of all of it does, bit for bit: a scene of a gradient, images (bilinear, and turned and cubic), a rounded frame, a
+/// path, a clip path, text and a layer at an alpha, across tiles' seams. Drawn into again, over what it holds; drawn
+/// into another bitmap from its tiles, in every quality, as from one texture of it; and as a bitmap the renderer only
+/// reads back (Rgb565), and one of half floats (F16).
 pub fn big_bitmaps_are_drawn_in_tiles_as_in_one(g: &mut Gpu) {
     let bitmaps = Bitmaps::new(g);
     let (w, h) = (1100, 900);
@@ -163,36 +161,30 @@ pub fn big_bitmaps_are_drawn_in_tiles_as_in_one(g: &mut Gpu) {
         for size in [256, 300, 1024] {
             let tiled = drawn(size, argb, exact);
             let (count, worst, at) = differences(&one.pixels(), &tiled.pixels(), w);
-            let what = if exact { "the exact scene" } else { "the whole scene" };
-            let most = if exact { 0 } else { (w * h) as usize / 200 };
-            check!(
-                count <= most && worst <= 1,
-                "  {what}, tiles of {size}: {count} pixels differ, by {worst} at most, first at {at:?}"
-            );
+            let what = if exact { "the plain scene" } else { "the whole scene" };
+
+            check!(count == 0, "  {what}, tiles of {size}: {count} pixels differ, by {worst} at most, first at {at:?}");
         }
         if !exact {
-            // Drawn onto a target from its tiles (bilinear, scaled down) as one texture of it is.
-            let shown = |b: &ImageBitmap, tiles: i32| {
-                bitmaps.tiles(tiles);
-                let mut r = bitmaps.renderer.borrow_mut();
-                render_by(
-                    &mut r,
-                    550,
-                    450,
-                    |ctx| {
-                        let all = Rect::new(0.0, 0.0, wf, hf);
-                        ctx.draw_image(b, all, Rect::new(0.0, 0.0, 550.0, 450.0), 1.0, FilterQuality::Low);
-                    },
-                    ClearColor::WHITE,
-                )
-            };
-            let tiled = drawn(256, argb, false);
-            let (a, b) = (shown(&one, 4096), shown(&tiled, 256));
-            // (Within a step: each tile's texture sampled where one texture of all of it would be; how often its
-            // filtering's weights round apart is the GPU's — SwiftShader's at a sixth of the pixels, lavapipe's at a
-            // few in a thousand.)
-            let (count, worst, at) = differences(&a.rgba, &b.rgba, 550);
-            check!(worst <= 1, "  drawn from tiles: {count} differ, by {worst}, at {at:?}");
+            // Drawn into a bitmap from its tiles, in every quality, as from one texture of it: the same pixels.
+            for quality in [FilterQuality::None, FilterQuality::Low, FilterQuality::Medium, FilterQuality::High] {
+                let shown = |b: &ImageBitmap, tiles: i32| {
+                    bitmaps.tiles(tiles);
+                    let into = ImageBitmap::new(550, 450, argb, true, &ColorSpaces::Srgb);
+                    let paint = Paint { filter_quality: quality, ..Paint::default() };
+                    Canvas::from_image(&into).with_save(|c| {
+                        c.rotate_about(3.0, 275.0, 225.0);
+                        let (whole, to) = (IntSize::new(w, h), IntSize::new(530, 430));
+                        c.draw_image_rect_with(b, IntOffset::Zero, whole, IntOffset::new(10, 10), to, &paint);
+                    });
+                    into.pixels();
+                    into
+                };
+                let tiled = drawn(256, argb, false);
+                let (a, b) = (shown(&one, 4096), shown(&tiled, 256));
+                let (count, worst, at) = differences(&a.pixels(), &b.pixels(), 550);
+                check!(count == 0, "  drawn from tiles, {quality:?}: {count} differ, by {worst}, first at {at:?}");
+            }
         }
     }
     // Rgb565 (read back into the bitmap as it is drawn) and F16 (kept in half floats) the same way.
@@ -203,7 +195,7 @@ pub fn big_bitmaps_are_drawn_in_tiles_as_in_one(g: &mut Gpu) {
         if config == ImageBitmapConfig::F16 {
             let (a, b) = (one.floats(), tiled.floats());
             let far = a.iter().zip(b.iter()).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
-            check!(a.len() == b.len() && far <= 1.0 / 1024.0, "  F16's floats: {far} apart at most");
+            check!(a == b, "  F16's floats: {far} apart at most");
         }
     }
     bitmaps.done();

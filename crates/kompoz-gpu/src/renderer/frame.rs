@@ -99,7 +99,7 @@ impl Renderer {
             self.passes.push(p);
         }
         let next = self.passes.len();
-        self.passes.push(Pass::new(target, None));
+        self.passes.push(Pass::after(&self.passes[pass]));
         if let Some(t) = self.targets.last_mut() {
             t.pass = next;
         }

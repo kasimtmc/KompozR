@@ -83,6 +83,12 @@ struct Uniforms {
     float4 toClip;   // clip = position * toClip.xy + toClip.zw
     float4 texels;   // a texel's size in the coverage mask (xy), the table's (zw: z its width's inverse)
     float4 blend;    // the blend mode (x), how the coverage goes in (y: see finish), a texel of the target's copy (zw)
+    // Where the target's pixel (0, 0) is in the pixels the drawing is placed in (xy: a bitmap's tile's corner, whole
+    // pixels; instances, clips and masks are in the drawing's pixels, the target's are those less it); z: 1 where a
+    // pixel's place in its instance's space is worked out from the pixel itself (a bitmap's drawing), not from what
+    // the rasterizer interpolates: then the same drawing makes the same pixels in a tile as in one texture of all of
+    // it, whatever target it is drawn on.
+    float4 origin;
 };
 [[vk::push_constant]] ConstantBuffer<Uniforms> uniforms;
 
@@ -141,6 +147,9 @@ struct Varyings {
     // pixel (no perspective): worked out once here, not by derivatives at each pixel, which cost
     // an Adreno GPU as much as the rest of a fill. None (zero) in perspective (flag 32).
     nointerpolation float4 steps : STEPS;
+    // The placement's translation (in the drawing's pixels): where a pixel goes back from, with the steps, where it
+    // is worked out from the pixel (uniforms.origin.z).
+    nointerpolation float2 move : MOVE;
     // Where the pixel is well inside a solid fill or a layer (see vs): read first, and all such a
     // pixel reads but its color. (What a fragment reads is most of what it costs an Adreno 618:
     // a screen of a fill's interior took it 2.3 ms reading what the rest of fs does, 1.5 through
@@ -171,9 +180,13 @@ Varyings vs(Instance instance, uint vertex : VERTEX_ID) {
         }
     }
     Varyings out;
-    out.position = float4(placed.xy * uniforms.toClip.xy + placed.z * uniforms.toClip.zw, 0, placed.z);
+    // (In the target: the drawing's pixels less its origin — whole ones: exact, the place worked out above the same
+    // in any target.)
+    float2 origin = uniforms.origin.xy;
+    out.position = float4((placed.xy - origin * placed.z) * uniforms.toClip.xy + placed.z * uniforms.toClip.zw, 0, placed.z);
     out.local = local;
     out.w = placed.z;
+    out.move = float2(m[0].z, m[1].z);
     int kind = int(instance.extra.z + 0.5);
     float2 across = (kind == GLYPH || kind == IMAGE) ? (local - instance.shape.xy) / (instance.shape.zw - instance.shape.xy) : corner;
     out.texcoord = lerp(instance.uv.xy, instance.uv.zw, across);
@@ -233,9 +246,10 @@ Varyings vsMesh(Instance instance, uint vertex : VERTEX_ID) {
     float3 placed = i == 0 ? instance.bounds.xyz : i == 1 ? float3(instance.bounds.w, instance.shape.xy) : float3(instance.shape.zw, instance.radii.x);
     float2 texcoord = i == 0 ? instance.radii.yz : i == 1 ? float2(instance.radii.w, instance.uv.x) : instance.uv.yz;
     Varyings out;
-    out.position = float4(placed.xy * uniforms.toClip.xy + placed.z * uniforms.toClip.zw, 0, placed.z);
+    out.position = float4((placed.xy - uniforms.origin.xy * placed.z) * uniforms.toClip.xy + placed.z * uniforms.toClip.zw, 0, placed.z);
     out.local = float2(0, 0);
     out.w = placed.z;
+    out.move = float2(0, 0);
     out.texcoord = texcoord;
     out.vertexColor = i == 0 ? instance.xform : i == 1 ? instance.extra : instance.projection;
     out.shape = float4(0, 0, 0, 0);
@@ -638,6 +652,58 @@ float4 cubicSample(float2 uv, float2 size) {
     return float4(clamp(sum.rgb, 0, sum.a), sum.a);
 }
 
+// Texel `at` of texture0's mipmap level `level`, fetched (see tableLoad: Slang's combined sampler's Load written out
+// for WGSL and Metal), kept within the level's `size` (as clamp-to-edge sampling keeps it).
+float4 levelLoad(Sampler2D t, int2 at, int level) {
+    __target_switch {
+    case wgsl: __intrinsic_asm "textureLoad($0, $2, $3)";
+    case metal: __intrinsic_asm "$0.read(uint2($2), uint($3))";
+    default: return t.Load(int3(at, level));
+    }
+}
+float4 texelOf(int2 at, int level, int2 size) { return levelLoad(texture0, clamp(at, int2(0, 0), size - 1), level); }
+
+// An image's (or a mask's) texels where it is placed in the source's own texels (flag 64: a bitmap's drawing —
+// uniforms.origin.z —, the source perhaps one tile of a bigger one): `g` there, the texture holding them from
+// `offset` on (a tile's corner, whole texels), sampled as `quality` says (0 bilinear, 1 cubic, 2 nearest, 3 bilinear
+// from the mipmap level for the pixel's steps `gx`, `gy`, in texels: up to 16 texels a step, a tile's levels holding
+// what one texture's do). Every weight from where it is in the source, each texel fetched: the same from a tile as
+// from one texture of all of it, bit for bit.
+float4 texelsAt(float2 g, float2 offset, int quality, float2 gx, float2 gy) {
+    uint w0, h0, levels;
+    texture0.GetDimensions(0, w0, h0, levels);
+    if (quality == 2) return texelOf(int2(floor(g) - offset), 0, int2(w0, h0));
+    if (quality == 1) {
+        float2 t = g - 0.5, base = floor(t), f = t - base;
+        float4 sum = 0;
+        for (int j = -1; j <= 2; ++j) {
+            float wy = mitchell(float(j) - f.y);
+            for (int i = -1; i <= 2; ++i) sum += texelOf(int2(base + float2(i, j) - offset), 0, int2(w0, h0)) * (mitchell(float(i) - f.x) * wy);
+        }
+        sum.a = saturate(sum.a);
+        return float4(clamp(sum.rgb, 0, sum.a), sum.a);
+    }
+    int level = 0;
+    if (quality == 3) {
+        float rho = max(length(gx), length(gy));
+        level = clamp(int(floor(log2(max(rho, 1e-8)) + 0.5)), 0, min(4, int(levels) - 1));
+    }
+    float scale = 1.0 / float(1 << level);  // (exact: a power of two)
+    int2 size = max(int2(w0 >> level, h0 >> level), int2(1, 1));
+    float2 t = g * scale - 0.5, base = floor(t), f = t - base;
+    int2 b = int2(base - offset * scale);
+    float4 a = texelOf(b, level, size), c = texelOf(b + int2(1, 0), level, size);
+    float4 d = texelOf(b + int2(0, 1), level, size), e = texelOf(b + int2(1, 1), level, size);
+    return lerp(lerp(a, c, f.x), lerp(d, e, f.x), f.y);
+}
+
+// texelsAt for an image's or a mask's instance (flag 64): its quality params.y, its texture's start params.zw, the
+// pixel's steps (dx, dy) in its texels.
+float4 texelsInSource(float2 g, Varyings v, float2 dx, float2 dy) {
+    float2 across = (v.uv.zw - v.uv.xy) / (v.shape.zw - v.shape.xy);
+    return texelsAt(g, v.params.zw, int(v.params.y + 0.5), across * dx, across * dy);
+}
+
 // The paint at p (see paintOne): a composite's two worked out there and blended, the source onto
 // the destination, as Skia's SkShaders::Blend does, at the color's alpha.
 float4 paintAt(float2 p, float2 gx, float2 gy, float4 color, float4 paint, float4 g) {
@@ -676,7 +742,10 @@ float4 shade(Varyings v, float2 dx, float2 dy, float2 tx, float2 ty) {
     // Glyphs and images whose quad reaches past them (turned): sampled no further than their
     // texels, their edges anti-aliased.
     bool edged = (flags & 2) != 0;
-    float2 lowUv = min(v.uv.xy, v.uv.zw) + v.params.zw, highUv = max(v.uv.xy, v.uv.zw) - v.params.zw;
+    // (In the source's texels (flag 64): half a texel is half of one; params.zw is where the texture starts.)
+    bool inTexels = (flags & 64) != 0;
+    float2 halfTexel = inTexels ? float2(0.5, 0.5) : v.params.zw;
+    float2 lowUv = min(v.uv.xy, v.uv.zw) + halfTexel, highUv = max(v.uv.xy, v.uv.zw) - halfTexel;
     float2 texcoord = edged ? clamp(v.texcoord, lowUv, highUv) : v.texcoord;
     float edge = edged ? roundRectCoverage(v.local, v.shape, float4(0, 0, 0, 0), dx, dy) : 1;
     if (drawn(FILL) && kind == FILL) {
@@ -718,13 +787,13 @@ float4 shade(Varyings v, float2 dx, float2 dy, float2 tx, float2 ty) {
         cover = v.params.y > 0.5 ? (1 - blurred) * roundRectCoverage(v.local, v.gradient, v.uv, dx, dy) : blurred;
     } else if (drawn(GLYPH) && kind == GLYPH) {
         // (A mask's texels: a cubic of the sixteen nearest, each at its center, as an image's.)
-        float4 texel = v.params.y > 0.5 ? cubicSample(texcoord, 0.5 / v.params.zw) : sampleAt(texcoord, v, tx, ty);
+        float4 texel = inTexels ? texelsInSource(texcoord, v, dx, dy) : v.params.y > 0.5 ? cubicSample(texcoord, 0.5 / v.params.zw) : sampleAt(texcoord, v, tx, ty);
         bool colored = v.params.x > 0.5;  // an emoji: as it is, at the color's alpha
         src = colored ? float4(texel.rgb * texel.a, texel.a) * v.color.a : paint;
         cover = (colored ? 1 : texel.a) * edge;
     } else if (drawn(IMAGE) && kind == IMAGE) {
         // Premultiplied texels; a cubic of the sixteen nearest, each at its center (params.y).
-        float4 texel = v.params.y > 0.5 ? cubicSample(texcoord, 0.5 / v.params.zw) : sampleAt(texcoord, v, tx, ty);
+        float4 texel = inTexels ? texelsInSource(texcoord, v, dx, dy) : v.params.y > 0.5 ? cubicSample(texcoord, 0.5 / v.params.zw) : sampleAt(texcoord, v, tx, ty);
         src = texel * v.params.x;
         cover = edge;
     } else if (drawn(LAYER) && kind == LAYER) {
@@ -749,7 +818,8 @@ float4 shade(Varyings v, float2 dx, float2 dy, float2 tx, float2 ty) {
         cover = 1;
     }
     if (aliased) cover = cover > 0.5 ? 1 : 0;  // (a rect square to the pixels comes with its edges on them: see Renderer::add)
-    if (CLIPPED != 0) cover *= clipCoverage(v.position.xy, int(v.filter.z + 0.5), v.filter.w);
+    // (The clips are in the drawing's pixels: the target's pixel plus its origin.)
+    if (CLIPPED != 0) cover *= clipCoverage(v.position.xy + uniforms.origin.xy, int(v.filter.z + 0.5), v.filter.w);
     return finish(FILTERED != 0 ? applyFilters(src, v.filter) : src, cover, v.position.xy);
 }
 
@@ -764,6 +834,20 @@ float4 fs(Varyings v) : SV_Target {
     // over Direct3D 11 one after a way out of fs went wrong even where no pixel took it. Nothing
     // below takes a derivative: what samples a mipmap takes its gradients from these.
     float2 dx = 0, dy = 0, tx = 0, ty = 0;
+    // A bitmap's drawing (uniforms.origin.z): the pixel's place in its instance's space worked out from the pixel
+    // itself, in the drawing's pixels (the target's origin added), back through the placement — not interpolated by
+    // the rasterizer, whose arithmetic goes by the target (its size, where the triangle is in it) —; and an image's
+    // texture coordinate from there. The same in a bitmap's tile as in one texture of all of it, bit for bit.
+    // (Where the steps are the same everywhere; not a mesh's, whose vertices' values are what it has.)
+    int instanceKind = int(v.kindFlags.x + 0.5);
+    bool exact = uniforms.origin.z > 0.5 && instanceKind != MESH && any(v.steps != 0);
+    if (exact) {
+        float2 q = v.position.xy + uniforms.origin.xy - v.move;
+        v.local = float2(v.steps.x * q.x + v.steps.z * q.y, v.steps.y * q.x + v.steps.w * q.y);
+        if (instanceKind == GLYPH || instanceKind == IMAGE) {
+            v.texcoord = lerp(v.uv.xy, v.uv.zw, (v.local - v.shape.xy) / (v.shape.zw - v.shape.xy));
+        }
+    }
     if ((FLAGS & 32) != 0) {
         float q = 1 / v.w;
         float2 lq = v.local * q;
@@ -775,7 +859,8 @@ float4 fs(Varyings v) : SV_Target {
     // one way out of fs: on ANGLE over Direct3D 11's WARP, a way out before the rest, even one no
     // pixel took, left the derivatives in perspective wrong.)
     bool quick = false;
-    if (drawn(FILL) || drawn(LAYER)) {
+    // (Not a bitmap's drawing: what is well inside is told from interpolated values.)
+    if ((drawn(FILL) || drawn(LAYER)) && uniforms.origin.z <= 0.5) {
         float4 a = abs(v.inside);
         quick = (a.x <= 1 && a.y <= 1) || (a.z <= 1 && a.w <= 1);
     }

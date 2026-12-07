@@ -107,15 +107,16 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Profil çıkarırken ilk kez çizilen içerikte (yeni glifler, yollar, boru hatları) seyrek olarak 40–58 ms'lik tek
   kareler görüldü; araştırılmadı.
 - Bir karodan (4096 px; aygıtın dokuları daha küçükse daha az) büyük bir bitmap'e karolar hâlinde çizilir, karolar
-  hâlinde tutulur ve çizilir. Yollarda, metinde, katmanlarda ve düz şekillerde tuttuğu, hepsini tutan tek bir dokunun
-  tuttuğuyla aynıdır; gradyanlar, resimler ve yuvarlatılmış ya da döndürülmüş şekillerin yumuşatılmış kenarları
-  binde birkaç pikselde 255'in bir adımı kadar ayrılabilir (GPU her karonun daha küçük hedefi boyunca ara değer
-  bulur). Bir arka plan efekti (altındakinin bulanıklaştırılması) bir karonun parçasından en çok 16 px öteye okur; bir
-  resim gölgelendiricisi, bir maske ya da bir ağ böyle bir bitmap'i bir karoya küçültülmüş olarak örnekler. Bir
-  hedefe karolarından çizilen biri, onun tek bir dokusundan 255'in bir adımı içindedir (SwiftShader'da, süzmenin
-  ağırlıkları her dokuda ayrı yuvarlandığından, piksellerin altıda birine kadarında); mipmap'lerle
-  (FilterQuality.Medium) boyunun 1/16'sına kadar tek bir doku gibi, daha aşağısında her karonun kendi mipmap'lerinden
-  örneklenir.
+  hâlinde tutulur ve çizilir. Tuttuğu, hepsini tutan tek bir dokunun tuttuğuyla bit bit aynıdır (bir bitmap'in
+  çiziminin her pikseli bitmap'te bulunduğu yerden hesaplanır, resimlerin dokuları kaynakta bulundukları yerden
+  okunur); yalnızca ağlar (`drawVertices`) ve perspektifteki şekiller, değerlerini GPU her karonun hedefi boyunca ara
+  değerle bulduğundan, birkaç pikselde 255'in bir adımı kadar ayrılabilir. Karolarından başka bir bitmap'e çizilen bir
+  bitmap tek bir dokudan çizilmiş gibi, bit bit aynı örneklenir; mipmap'lerle (FilterQuality.Medium) boyunun
+  1/16'sına kadarki düzeylerden (daha küçük bir çizim o düzeyi örnekler). Ekrana karolarından çizilen biri, tek bir
+  dokusundan 255'in bir adımı içindedir (GPU'nun süzmesi her dokuda ayrı yuvarlar: SwiftShader'da piksellerin altıda
+  birine kadarında). Bir arka plan efekti (altındakinin bulanıklaştırılması) bir karonun parçasından en çok 16 px
+  öteye okur; bir resim gölgelendiricisi, bir maske ya da bir ağ böyle bir bitmap'i bir karoya küçültülmüş olarak
+  örnekler.
 - Resimler küçültülmeden önce bütünüyle çözülür (libjpeg-turbo'nunki gibi DCT ile ölçekleyen ya da satır satır çözme
   yok): bir küçük resim için çözülen 100 MP'lik bir fotoğraf yolda 400 MB tutar. Gösterilecek resimler varsayılan
   olarak her yönde en çok 4096 px'e (Coil'in `maxBitmapSize`'ı), ikinin kuvvetleriyle çözülür;

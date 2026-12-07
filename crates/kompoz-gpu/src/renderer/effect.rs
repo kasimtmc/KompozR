@@ -487,12 +487,14 @@ pub(super) fn draw_backdrop(r: &mut Renderer, bounds: Rect, effect: &RenderEffec
     }
     let reads = effect.output_bounds(bounds);
     let target = r.passes[pass].target;
-    let all = target.bounds();
+    // (In the drawing's pixels: a bitmap's tile's are where it is in the bitmap; copied from where they are in it.)
+    let all = r.target_area(pass);
+    let origin = r.passes[pass].origin;
     let s = r.scale;
     // The px it covers through the transform (all of them if behind the eye).
     let pixels = |rect: Rect| {
         r.mapped(rect.left * s - r.ox, rect.top * s - r.oy, rect.right * s - r.ox, rect.bottom * s - r.oy)
-            .unwrap_or(Rect::new(0.0, 0.0, all.width as f32, all.height as f32))
+            .unwrap_or(Rect::new(all.x as f32, all.y as f32, (all.x + all.width) as f32, (all.y + all.height) as f32))
     };
     let (on, shape) = (pixels(reads), pixels(bounds));
     let (x0, y0) = (on.left.floor() as i32, on.top.floor() as i32);
@@ -503,14 +505,15 @@ pub(super) fn draw_backdrop(r: &mut Renderer, bounds: Rect, effect: &RenderEffec
     let Some(copy) = r.acquire(region.width, region.height, target.format()) else { return };
     r.order.push(pass);
     let mut copying = Pass::new(copy, None);
-    copying.copy = Some(PassCopy { from: target, region, x: 0, y: 0 });
+    let from = IRect::new(region.x - origin[0], region.y - origin[1], region.width, region.height);
+    copying.copy = Some(PassCopy { from: target, region: from, x: 0, y: 0 });
     r.order.push(r.passes.len());
     r.passes.push(copying);
     let next = r.passes.len();
     if let Some(t) = r.targets.last_mut() {
         t.pass = next;
     }
-    r.passes.push(Pass::new(target, None));
+    r.passes.push(Pass::after(&r.passes[pass]));
     let layer = Layer {
         texture: Some(copy),
         rect: region,
