@@ -302,6 +302,9 @@ struct SkipState {
     /// How many blocks with sound were seen, and how many when the silence played fast started.
     sounds: u64,
     fast_sounds: Option<u64>,
+    /// How many blocks with sound were seen when the last jump was asked for: until the next one, playback is in
+    /// the end of the silence the jump kept.
+    jumped_sounds: Option<u64>,
 }
 
 impl SkipState {
@@ -423,11 +426,18 @@ impl SilenceSkipper {
     /// counts while the audio seen reaches the position, give or take what the engine renders at once; once playing
     /// fast (`fast`), until a sound is seen (the position then runs ahead of the audio seen by the engine's latency
     /// times the speed, and the engine may render a stretch again as its speed changes).
+    ///
+    /// After a jump ([`jump_from`](Self::jump_from)), not until a sound is seen: the end of the silence the jump
+    /// kept plays as it is (on landing the engine's position may still be the target for a while, then it plays it).
     pub fn silent_now(&self, position_ms: i64, fast: bool) -> bool {
         if !self.is_enabled() {
             return false;
         }
         let mut state = self.state.lock();
+        if state.jumped_sounds.is_some_and(|sounds| sounds == state.sounds) {
+            state.fast_sounds = None;
+            return false;
+        }
         if fast && let Some(sounds) = state.fast_sounds {
             return state.sounds == sounds;
         }
@@ -443,12 +453,13 @@ impl SilenceSkipper {
     }
 
     /// Where to seek to from `position_ms` when it is inside a silence worth skipping: near its end, or as far as
-    /// the audio seen goes when it hasn't ended yet. None otherwise (and while skipping is off).
+    /// the audio seen goes when it hasn't ended yet. None otherwise (and while skipping is off). The engine seeks
+    /// there when told one.
     pub fn jump_from(&self, position_ms: i64) -> Option<i64> {
         if !self.is_enabled() {
             return None;
         }
-        let state = self.state.lock();
+        let mut state = self.state.lock();
         let position = position_ms * 1000;
         let (kept, min_jump) = (SKIP_KEPT_MS * 1000, SKIP_MIN_JUMP_MS * 1000);
         let open = state.run_start.zip(state.head).map(|(start, end)| Span { start, end });
@@ -459,6 +470,7 @@ impl SilenceSkipper {
                 && landing - position >= min_jump)
                 .then_some(landing)
         })?;
+        state.jumped_sounds = Some(state.sounds);
         Some(target / 1000)
     }
 }
@@ -647,6 +659,28 @@ mod tests {
         s.feed_f32(4_500_000, RATE, 1, &loud);
         assert!(!s.silent_now(4550, true));
         assert!(!s.silent_now(4400, false));
+    }
+
+    #[test]
+    fn the_end_of_a_silence_jumped_over_plays_as_it_is() {
+        // Seen ahead (an engine at 4×): the silence from 1 s to 3 s and the sound after it; jumped to 2.9 s.
+        let s = fed(&[(1000, true), (2000, false), (1000, true)]);
+        assert_eq!(s.jump_from(1100), Some(2900));
+        // The flush, then the audio seen again from before the landing: still the silence known.
+        s.discontinuity();
+        let quiet = vec![0.001f32; 960];
+        for k in 0..5 {
+            s.feed_f32(2_800_000 + k * 20_000, RATE, 1, &quiet);
+        }
+        assert!(!s.silent_now(2900, false), "landed: the end kept isn't played fast");
+        assert!(!s.silent_now(2950, false));
+        // The sound back, then another long silence: told as it goes on again.
+        let loud: Vec<f32> = (0..960).map(|i| 0.5 * (i as f32 * 0.06).sin()).collect();
+        s.feed_f32(2_900_000, RATE, 1, &loud);
+        for k in 0..50 {
+            s.feed_f32(2_920_000 + k * 20_000, RATE, 1, &quiet);
+        }
+        assert!(s.silent_now(3200, false));
     }
 
     #[test]
