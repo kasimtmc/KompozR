@@ -1,6 +1,7 @@
-//! KompozR — Jetpack Compose's UI toolkit in Rust — under one name: its crates as modules (`kompoz::runtime`,
-//! `kompoz::ui`, …), a [`prelude`] for what an app writes with, and Kotlin's syntax: [`kompoz!`] (Kotlin
-//! declarations in a Rust source) and [`kompoz_file!`] (a `.kt` file's).
+//! KompozR — a cross-platform application framework for Rust with Jetpack Compose's runtime, Material 3, navigation,
+//! lifecycle and tooling — under one name: its crates as modules (`kompoz::runtime`, `kompoz::ui`, …), a [`prelude`]
+//! for what an app writes with, and Kotlin's syntax: [`kompoz!`] (Kotlin declarations in a Rust source) and
+//! [`kompoz_file!`] (a `.kt` file's).
 //!
 //! ```ignore
 //! use kompoz::prelude::*;

@@ -1,6 +1,6 @@
 # KompozR
 
-**Jetpack Compose's API in Rust.** Write your UI as Compose does — composables, state, smart recomposition, modifiers, Material 3 — in Kotlin's syntax or in Rust, and run it on Linux, Windows, macOS, Android and the web from one code base.
+**KompozR** is a cross-platform application framework for **Rust** that brings **Jetpack Compose**'s runtime, Material 3, navigation, lifecycle, and tooling to apps written in **Rust** or in **Kotlin syntax compiled at build time**. Built without windowing or drawing middleware, it runs from a single codebase on its own Linux, Windows, macOS, Android, and web layers, backed by its own Vulkan/Metal/WebGPU renderer.
 
 Türkçesi: [README.tr.md](README.tr.md).
 

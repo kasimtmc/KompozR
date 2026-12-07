@@ -1,6 +1,6 @@
 # The KompozR guide
 
-KompozR is Jetpack Compose's API in Rust. You write a UI as Compose does, in Kotlin's syntax or in Rust, and it runs on Linux (Wayland and X11), Windows, macOS, Android and the web, with KompozR's own platform layers and its own GPU renderer (Vulkan, Metal, WebGPU).
+KompozR is a cross-platform application framework for Rust that brings Jetpack Compose's runtime, Material 3, navigation, lifecycle and tooling. You write a UI as Compose does, in Kotlin's syntax (translated at build time) or in Rust, and it runs on Linux (Wayland and X11), Windows, macOS, Android and the web, with KompozR's own platform layers and its own GPU renderer (Vulkan, Metal, WebGPU).
 
 Every example in this guide is shown twice: in Kotlin's syntax first, then in Rust. Both are real code: they live in [`docs/guide/examples`](../examples), CI compiles and runs each of them headless, and `cargo xtask docs --check` fails if a page's copy differs from the compiled file.
 

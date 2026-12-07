@@ -1,6 +1,6 @@
 # KompozR
 
-**Jetpack Compose'un API'si, Rust'ta.** Arayüzünüzü Compose'daki gibi yazın — oluşturulabilir işlevler, durum, akıllı yeniden oluşturma, değiştiriciler, Material 3 — Kotlin yazımıyla ya da Rust ile; tek kod tabanından Linux'ta, Windows'ta, macOS'ta, Android'de ve webde çalıştırın.
+**KompozR**, **Jetpack Compose**'un çalışma zamanını, Material 3'ü, gezinmeyi, yaşam döngüsünü ve araçlarını **Rust ile** ya da **derleme zamanında çevrilen Kotlin yazımıyla** yazılan uygulamalara getiren, çok platformlu bir **Rust** uygulama çatısıdır. Arada pencere ya da çizim ara katmanı olmadan, kendi Vulkan/Metal/WebGPU çizicisine dayanan kendi Linux, Windows, macOS, Android ve web katmanları üzerinde tek kod tabanından çalışır.
 
 English: [README.md](README.md).
 

@@ -1,6 +1,6 @@
 # KompozR rehberi
 
-KompozR, Jetpack Compose'un arayüz programlama yüzünün (API) Rust'taki karşılığıdır. Arayüzü Compose'daki gibi, Kotlin yazımıyla ya da Rust ile yazarsınız; uygulama Linux'ta (Wayland ve X11), Windows'ta, macOS'ta, Android'de ve webde, KompozR'ın kendi platform katmanları ve kendi GPU çizicisiyle (Vulkan, Metal, WebGPU) çalışır.
+KompozR, Jetpack Compose'un çalışma zamanını, Material 3'ü, gezinmeyi, yaşam döngüsünü ve araçlarını getiren, çok platformlu bir Rust uygulama çatısıdır. Arayüzü Compose'daki gibi, Kotlin yazımıyla (derleme zamanında çevrilir) ya da Rust ile yazarsınız; uygulama Linux'ta (Wayland ve X11), Windows'ta, macOS'ta, Android'de ve webde, KompozR'ın kendi platform katmanları ve kendi GPU çizicisiyle (Vulkan, Metal, WebGPU) çalışır.
 
 Bu rehberdeki her örnek iki kez gösterilir: önce Kotlin yazımıyla, sonra Rust ile. İkisi de gerçek koddur: [`docs/guide/examples`](../examples) içinde dururlar, sürekli tümleştirme her birini derler ve ekransız çalıştırır; bir sayfadaki kopya derlenen dosyadan farklıysa `cargo xtask docs --check` hata verir.
 
