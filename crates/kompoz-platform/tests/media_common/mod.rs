@@ -547,8 +547,8 @@ pub fn audio_effects_change_the_sound_and_its_level(engine: Rc<dyn PlaybackEngin
     assert_eq!(p.error(), None);
 }
 
-/// `skipSilence`: the silence of the fixture is skipped (8 s of media end in less than 7), the tone after it
-/// heard.
+/// `skipSilence`: the silence of the fixture is skipped (its 3 s pass in less than 2), the tones play as they are,
+/// the tone after it heard.
 pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
     let wav = silences_wav(dir);
     let t = Player::new(engine);
@@ -568,9 +568,20 @@ pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
     p.play();
     let heard_after = Rc::new(Cell::new(false));
     let h = heard_after.clone();
+    // When playback reached the silence (4 s) and left it (7 s): what the skipping does, apart from how long the
+    // engine takes to start (AVFoundation's 0.2–0.4 s on CI's runner were counted against an 8 s budget).
+    let (into, out_of) = (Rc::new(Cell::new(None)), Rc::new(Cell::new(None)));
+    let (i, o) = (into.clone(), out_of.clone());
     assert!(
         t.until(Duration::from_secs(12), |p| {
-            if p.current_time() > 7.1 && p.output_level_db().is_some_and(|l| l > -20.0) {
+            let at = p.current_time();
+            if at >= 4.0 && i.get().is_none() {
+                i.set(Some(Instant::now()));
+            }
+            if at >= 7.0 && o.get().is_none() {
+                o.set(Some(Instant::now()));
+            }
+            if at > 7.1 && p.output_level_db().is_some_and(|l| l > -20.0) {
                 h.set(true);
             }
             ended.get() == 1
@@ -578,8 +589,11 @@ pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
         "ends"
     );
     let took = started.elapsed();
-    // (jumped over where the engine sees ahead, played 4× faster where it doesn't: AVFoundation's tap)
-    assert!(took < Duration::from_millis(7_000), "8 s with 3 s of silence played in {took:?}");
+    let (Some(into), Some(out_of)) = (into.get(), out_of.get()) else { panic!("played through the silence") };
+    let silence = out_of - into;
+    // (jumped over where the engine sees ahead, played 4× faster where it doesn't: AVFoundation's tap; the end of
+    // it kept plays as it is)
+    assert!(silence < Duration::from_millis(2_000), "3 s of silence played in {silence:?}");
     assert!(took > Duration::from_millis(4_500), "the tones play: {took:?}");
     assert!(heard_after.get(), "the tone after the silence is heard");
     assert_eq!(p.error(), None);
