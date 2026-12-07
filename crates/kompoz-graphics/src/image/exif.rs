@@ -206,7 +206,7 @@ pub fn exif_with_orientation(exif: &[u8], orientation: ExifOrientation) -> Optio
     }
     // A new first IFD after the rest, its entries the old one's with the orientation's in tag order (what the others
     // point to stays where it is); the header pointed at it.
-    if out.len() % 2 == 1 {
+    if !out.len().is_multiple_of(2) {
         out.push(0);
     }
     let at = u32::try_from(out.len()).ok()?;

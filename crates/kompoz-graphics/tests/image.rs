@@ -725,7 +725,7 @@ fn photo(w: i32, h: i32) -> Vec<u8> {
 /// The peak signal-to-noise ratio between two pictures' RGB, in dB (infinite for the same ones).
 fn psnr(a: &[u8], b: &[u8]) -> f64 {
     let (mut sum, mut n) = (0.0f64, 0usize);
-    for (p, q) in a.chunks_exact(4).zip(b.chunks_exact(4)) {
+    for (p, q) in a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0) {
         for c in 0..3 {
             let d = p[c] as f64 - q[c] as f64;
             sum += d * d;

@@ -61,7 +61,7 @@ fn photo(w: i32, h: i32) -> ImageBitmap {
 fn differences(a: &[u8], b: &[u8], width: i32) -> (usize, i32, (i32, i32)) {
     let (mut count, mut worst, mut at) = (0, 0, (-1, -1));
     let pre = |p: &[u8], c: usize| if c == 3 { p[3] as i32 } else { (p[c] as i32 * p[3] as i32 + 127) / 255 };
-    for (i, (p, q)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
+    for (i, (p, q)) in a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0).enumerate() {
         let d = (0..4).map(|c| (pre(p, c) - pre(q, c)).abs()).max().unwrap_or(0);
         if d > 0 {
             if count == 0 {
@@ -176,7 +176,7 @@ pub fn big_bitmaps_are_drawn_in_tiles_as_in_one(g: &mut Gpu) {
                 bitmaps.tiles(tiles);
                 let mut r = bitmaps.renderer.borrow_mut();
                 render_by(
-                    &mut *r,
+                    &mut r,
                     550,
                     450,
                     |ctx| {
@@ -246,10 +246,7 @@ pub fn a_bitmap_bigger_than_a_texture_is_drawn_whole(g: &mut Gpu) {
         ];
         for (x, y, rgba) in want {
             let got = at(b, x, y);
-            check!(
-                got.iter().zip(rgba).all(|(&g, w)| (g as i32 - w as i32).abs() <= 1),
-                "  {what} at ({x}, {y}): {got:?}"
-            );
+            check!(got.iter().zip(rgba).all(|(&g, w)| (g as i32 - w).abs() <= 1), "  {what} at ({x}, {y}): {got:?}");
         }
         // (On the line across it, at a seam's far side.)
         let x = w * 3 / 4;
@@ -262,7 +259,7 @@ pub fn a_bitmap_bigger_than_a_texture_is_drawn_whole(g: &mut Gpu) {
     let shown = {
         let mut r = bitmaps.renderer.borrow_mut();
         render_by(
-            &mut *r,
+            &mut r,
             w / 8,
             h / 8,
             |ctx| {

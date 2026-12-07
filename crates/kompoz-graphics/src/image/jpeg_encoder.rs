@@ -325,7 +325,7 @@ impl Encoder {
             }
         }
         // (The last byte's bits past the data are ones.)
-        if self.count % 8 != 0 {
+        if !self.count.is_multiple_of(8) {
             let pad = 8 - self.count % 8;
             self.put((1 << pad) - 1, pad);
         }
