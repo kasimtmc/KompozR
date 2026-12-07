@@ -8,7 +8,7 @@ use crate::request::{
     CoilSize, DataSource, Dimension, ErrorResult, ExifOrientationStrategy, Image, ImageData, ImageError, ImageRequest,
     ImageResult, PlatformContext, Scale, SuccessResult,
 };
-use kompoz_graphics::{ExifOrientationPolicy, ImageBitmap, decode_image_oriented, image_covers};
+use kompoz_graphics::{ExifOrientationPolicy, ImageBitmap, MAX_IMAGE_DIMENSION, decode_image_oriented, image_covers};
 use kompoz_ui::platform::ImageRequestSize;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -52,7 +52,11 @@ struct MemoryCache {
 /// Coil's memory cache's budget here (the C++ Kompoz's): 64 MB of pixels.
 const MEMORY_CACHE_BYTES: usize = 64 << 20;
 
-fn to_platform_size(size: CoilSize, scale: Scale, exif: ExifOrientationStrategy) -> ImageRequestSize {
+/// Coil's default `maxBitmapSize`: 4096 x 4096.
+pub(crate) const DEFAULT_MAX_BITMAP_SIZE: CoilSize =
+    CoilSize { width: Dimension::Pixels(MAX_IMAGE_DIMENSION), height: Dimension::Pixels(MAX_IMAGE_DIMENSION) };
+
+fn to_platform_size(size: CoilSize, scale: Scale, exif: ExifOrientationStrategy, max: CoilSize) -> ImageRequestSize {
     let px = |d: Dimension| match d {
         Dimension::Pixels(p) => p.max(0),
         Dimension::Undefined => 0,
@@ -63,22 +67,26 @@ fn to_platform_size(size: CoilSize, scale: Scale, exif: ExifOrientationStrategy)
         height,
         fill: scale == Scale::Fill && (width > 0 || height > 0),
         exif_orientation: exif.0,
+        max_width: px(max.width),
+        max_height: px(max.height),
     }
 }
 
 /// The memory cache's key of a data's image decoded with `exif`'s orientation (the data's own key for the default
-/// strategy: one picture each way it is shown).
-fn cache_key(data: &ImageData, exif: ExifOrientationPolicy) -> String {
+/// strategy: one picture each way it is shown), at most `max` each way (one of its own past Coil's default 4096 x
+/// 4096: a photo at its full size doesn't stand for the one shown, nor the other way).
+fn cache_key(data: &ImageData, exif: ExifOrientationPolicy, max: (i32, i32)) -> String {
     let key = data.key();
-    match exif {
+    let key = match exif {
         ExifOrientationPolicy::RespectPerformant => key,
         ExifOrientationPolicy::Ignore => format!("{key}#exif-ignore"),
         ExifOrientationPolicy::RespectAll => format!("{key}#exif-all"),
-    }
+    };
+    if max == (MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION) { key } else { format!("{key}#max-{}x{}", max.0, max.1) }
 }
 
 fn graphics_size(s: ImageRequestSize) -> kompoz_graphics::ImageRequestSize {
-    kompoz_graphics::ImageRequestSize::new(s.width, s.height, s.fill)
+    s.decode_size()
 }
 
 fn any(s: ImageRequestSize) -> bool {
@@ -103,6 +111,10 @@ impl MemoryCache {
 
     fn put(&mut self, key: &str, image: &ImageBitmap, whole: bool) {
         self.clock += 1;
+        let bytes = image.width() as usize * image.height() as usize * 4;
+        if bytes > MEMORY_CACHE_BYTES {
+            return; // (bigger than all it keeps — a photo at its full size —: not kept, as Coil's LruCache does)
+        }
         if let Some(old) = self.entries.get_mut(key) {
             if old.whole || (!whole && old.image.width() >= image.width() && old.image.height() >= image.height()) {
                 old.used = self.clock; // (a smaller one than what is here)
@@ -110,7 +122,6 @@ impl MemoryCache {
             }
             self.total -= old.bytes;
         }
-        let bytes = image.width() as usize * image.height() as usize * 4;
         self.entries.insert(key.to_string(), Entry { image: image.clone(), bytes, used: self.clock, whole });
         self.total += bytes;
         while self.total > MEMORY_CACHE_BYTES && self.entries.len() > 1 {
@@ -217,7 +228,7 @@ async fn request_image(
     data: &ImageData,
     size: ImageRequestSize,
 ) -> Option<(ImageBitmap, DataSource)> {
-    let key = cache_key(data, size.exif_orientation);
+    let key = cache_key(data, size.exif_orientation, (size.max_width, size.max_height));
     loop {
         enum Next {
             Hit(ImageBitmap),
@@ -294,6 +305,7 @@ struct RealImageLoader {
     context: PlatformContext,
     crossfade_millis: i32,
     exif_orientation_strategy: ExifOrientationStrategy,
+    max_bitmap_size: CoilSize,
 }
 
 /// What loads images (Coil's `ImageLoader`): through its platform context's image loader, a request's crossfade
@@ -325,6 +337,7 @@ impl ImageLoader {
             context: context.clone(),
             crossfade_millis: 0,
             exif_orientation_strategy: ExifOrientationStrategy::default(),
+            max_bitmap_size: DEFAULT_MAX_BITMAP_SIZE,
         }
     }
 
@@ -351,13 +364,15 @@ impl ImageLoader {
             return ImageResult::Error(ErrorResult { image, request, throwable: ImageError::NullRequestData });
         }
         let exif = request.exif_orientation_strategy.unwrap_or(self.0.exif_orientation_strategy);
-        let key = cache_key(&request.data, exif.0);
+        let max = request.max_bitmap_size.unwrap_or(self.0.max_bitmap_size);
+        let limit = to_platform_size(CoilSize::ORIGINAL, Scale::Fit, exif, max);
+        let key = cache_key(&request.data, exif.0, (limit.max_width, limit.max_height));
         let cached = MEMORY_CACHE.with(|c| c.borrow_mut().find(&key, None)).map(Image::new);
         let is_placeholder_cached = cached.is_some();
         on_start(cached.or_else(|| request.placeholder.clone()), is_placeholder_cached);
         let size = request.size_resolver().size().await;
         let scale = request.scale.unwrap_or(Scale::Fit);
-        match request_image(&self.0.context, &request.data, to_platform_size(size, scale, exif)).await {
+        match request_image(&self.0.context, &request.data, to_platform_size(size, scale, exif, max)).await {
             Some((bitmap, data_source)) => ImageResult::Success(SuccessResult {
                 image: Image::new(bitmap),
                 request,
@@ -381,6 +396,7 @@ pub struct ImageLoaderBuilder {
     context: PlatformContext,
     crossfade_millis: i32,
     exif_orientation_strategy: ExifOrientationStrategy,
+    max_bitmap_size: CoilSize,
 }
 
 impl ImageLoaderBuilder {
@@ -400,11 +416,18 @@ impl ImageLoaderBuilder {
         self.exif_orientation_strategy = strategy;
         self
     }
+    /// The most its requests' images are decoded to each way unless they say (Coil's `maxBitmapSize(size)`; 4096 x
+    /// 4096 by default; `Size.ORIGINAL`: none, images at their full size).
+    pub fn max_bitmap_size(mut self, size: CoilSize) -> Self {
+        self.max_bitmap_size = size;
+        self
+    }
     pub fn build(self) -> ImageLoader {
         ImageLoader(Rc::new(RealImageLoader {
             context: self.context,
             crossfade_millis: self.crossfade_millis,
             exif_orientation_strategy: self.exif_orientation_strategy,
+            max_bitmap_size: self.max_bitmap_size,
         }))
     }
 }

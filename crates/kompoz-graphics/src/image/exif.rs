@@ -134,11 +134,108 @@ fn tiff_orientation(tiff: &[u8]) -> Option<ExifOrientation> {
 /// An `Exif\0\0`-headed block's (JPEG's APP1, HEIF's item after its offset) TIFF orientation; one without the header
 /// (WebP's and PNG's chunks hold the TIFF structure itself, though some writers put the header in too).
 fn exif_block_orientation(block: &[u8]) -> Option<ExifOrientation> {
-    let tiff = block.strip_prefix(b"Exif\0\0").unwrap_or(block);
-    tiff_orientation(tiff)
+    tiff_orientation(tiff_of(block))
+}
+
+/// A block's TIFF structure: past its `Exif\0\0` header, if it has one.
+fn tiff_of(block: &[u8]) -> &[u8] {
+    block.strip_prefix(b"Exif\0\0").unwrap_or(block)
+}
+
+/// A file's EXIF metadata (what Android's ExifInterface reads): the TIFF structure of a JPEG's APP1 `Exif` segment,
+/// a WebP's `EXIF` chunk, a PNG's `eXIf` chunk, a HEIF's or AVIF's `Exif` item; none if it has none. What
+/// [`encode_jpeg_with`](super::encode_jpeg_with) puts into the JPEG it writes (`JpegOptions::exif`): a photo's
+/// metadata — camera, date, place — kept through an edit.
+pub fn read_exif(bytes: &[u8]) -> Option<Vec<u8>> {
+    let block = match kind(bytes)? {
+        Kind::Jpeg => jpeg_exif(bytes),
+        Kind::WebP => webp_exif(bytes),
+        Kind::Png => png_exif(bytes),
+        Kind::Heif => heif_exif(bytes),
+    }?;
+    let tiff = tiff_of(block);
+    matches!(tiff.get(..2), Some(b"II" | b"MM")).then(|| tiff.to_vec())
+}
+
+/// EXIF metadata (a TIFF structure, as [`read_exif`] reads it) with its orientation tag set to `orientation` (added
+/// to its first IFD if it has none): normal once the pixels were turned upright as it said (decoded with
+/// [`decode_image_oriented`](super::decode_image_oriented), written again), as Android's
+/// `ExifInterface.setAttribute(TAG_ORIENTATION, …)` sets it. None for what isn't a TIFF structure.
+pub fn exif_with_orientation(exif: &[u8], orientation: ExifOrientation) -> Option<Vec<u8>> {
+    let little = match exif.get(..2)? {
+        b"II" => true,
+        b"MM" => false,
+        _ => return None,
+    };
+    let u16_at = |at: usize| -> Option<u16> {
+        let b: [u8; 2] = exif.get(at..at + 2)?.try_into().ok()?;
+        Some(if little { u16::from_le_bytes(b) } else { u16::from_be_bytes(b) })
+    };
+    let u32_at = |at: usize| -> Option<u32> {
+        let b: [u8; 4] = exif.get(at..at + 4)?.try_into().ok()?;
+        Some(if little { u32::from_le_bytes(b) } else { u32::from_be_bytes(b) })
+    };
+    let put16 =
+        |out: &mut Vec<u8>, v: u16| out.extend_from_slice(&if little { v.to_le_bytes() } else { v.to_be_bytes() });
+    let put32 =
+        |out: &mut Vec<u8>, v: u32| out.extend_from_slice(&if little { v.to_le_bytes() } else { v.to_be_bytes() });
+    if u16_at(2)? != 42 {
+        return None;
+    }
+    let ifd = u32_at(4)? as usize;
+    let count = u16_at(ifd)? as usize;
+    let entries = ifd + 2;
+    exif.get(entries..entries + count * 12 + 4)?;
+    // An orientation entry: SHORT, one value, held in the entry itself (left-justified).
+    let entry = |out: &mut Vec<u8>| {
+        put16(out, 0x0112);
+        put16(out, 3);
+        put32(out, 1);
+        put16(out, orientation.0);
+        put16(out, 0);
+    };
+    let mut out = exif.to_vec();
+    if let Some(i) = (0..count).find(|&i| u16_at(entries + i * 12) == Some(0x0112)) {
+        let mut e = Vec::with_capacity(12);
+        entry(&mut e);
+        out[entries + i * 12..entries + i * 12 + 12].copy_from_slice(&e);
+        return Some(out);
+    }
+    if orientation == ExifOrientation::NORMAL {
+        return Some(out); // (none: normal already)
+    }
+    // A new first IFD after the rest, its entries the old one's with the orientation's in tag order (what the others
+    // point to stays where it is); the header pointed at it.
+    if out.len() % 2 == 1 {
+        out.push(0);
+    }
+    let at = u32::try_from(out.len()).ok()?;
+    put16(&mut out, count as u16 + 1);
+    let mut placed = false;
+    for i in 0..count {
+        let e = entries + i * 12;
+        if !placed && u16_at(e)? > 0x0112 {
+            entry(&mut out);
+            placed = true;
+        }
+        out.extend_from_slice(&exif[e..e + 12]);
+    }
+    if !placed {
+        entry(&mut out);
+    }
+    out.extend_from_slice(&exif[entries + count * 12..entries + count * 12 + 4]); // (the next IFD)
+    let mut header = Vec::with_capacity(4);
+    put32(&mut header, at);
+    out[4..8].copy_from_slice(&header);
+    Some(out)
 }
 
 fn jpeg_orientation(b: &[u8]) -> Option<ExifOrientation> {
+    jpeg_exif(b).and_then(exif_block_orientation)
+}
+
+/// A JPEG's APP1 `Exif` segment (with its header).
+fn jpeg_exif(b: &[u8]) -> Option<&[u8]> {
     let mut at = 2;
     while at + 4 <= b.len() {
         if b[at] != 0xFF {
@@ -159,7 +256,7 @@ fn jpeg_orientation(b: &[u8]) -> Option<ExifOrientation> {
         let length = be16(b, at + 2)? as usize;
         let segment = b.get(at + 4..at + 2 + length)?;
         if marker == 0xE1 && segment.starts_with(b"Exif\0\0") {
-            return exif_block_orientation(segment);
+            return Some(segment);
         }
         at += 2 + length;
     }
@@ -167,11 +264,16 @@ fn jpeg_orientation(b: &[u8]) -> Option<ExifOrientation> {
 }
 
 fn webp_orientation(b: &[u8]) -> Option<ExifOrientation> {
+    webp_exif(b).and_then(exif_block_orientation)
+}
+
+/// A WebP's `EXIF` chunk.
+fn webp_exif(b: &[u8]) -> Option<&[u8]> {
     let mut at = 12;
     while at + 8 <= b.len() {
         let size = le32(b, at + 4)? as usize;
         if &b[at..at + 4] == b"EXIF" {
-            return exif_block_orientation(b.get(at + 8..at + 8 + size)?);
+            return b.get(at + 8..at + 8 + size);
         }
         at += 8 + size + (size & 1);
     }
@@ -179,12 +281,17 @@ fn webp_orientation(b: &[u8]) -> Option<ExifOrientation> {
 }
 
 fn png_orientation(b: &[u8]) -> Option<ExifOrientation> {
+    png_exif(b).and_then(exif_block_orientation)
+}
+
+/// A PNG's `eXIf` chunk (before its image data, as libpng reads it).
+fn png_exif(b: &[u8]) -> Option<&[u8]> {
     let mut at = 8;
     while at + 8 <= b.len() {
         let size = be32(b, at)? as usize;
         let kind = &b[at + 4..at + 8];
         if kind == b"eXIf" {
-            return exif_block_orientation(b.get(at + 8..at + 8 + size)?);
+            return b.get(at + 8..at + 8 + size);
         }
         if kind == b"IDAT" || kind == b"IEND" {
             return None; // (eXIf must come before the image data to count, as libpng reads it)
@@ -240,12 +347,24 @@ fn heif_orientation(b: &[u8]) -> Option<ExifOrientation> {
     if let Some(o) = heif_transform(b, &meta, primary) {
         return Some(o);
     }
-    let exif_item = heif_exif_item(b, &meta)?;
-    let (data_start, data_end) = heif_item_extent(b, &meta, exif_item)?;
+    exif_block_orientation(heif_exif_in(b, &meta)?)
+}
+
+/// A HEIF's (or AVIF's) `Exif` item's block.
+fn heif_exif(b: &[u8]) -> Option<&[u8]> {
+    let top = iso_children(b, 0, b.len());
+    let (meta_start, meta_end) = child(&top, b"meta")?;
+    let meta = iso_children(b, meta_start + 4, meta_end);
+    heif_exif_in(b, &meta)
+}
+
+fn heif_exif_in<'b>(b: &'b [u8], meta: &[([u8; 4], usize, usize)]) -> Option<&'b [u8]> {
+    let exif_item = heif_exif_item(b, meta)?;
+    let (data_start, data_end) = heif_item_extent(b, meta, exif_item)?;
     let data = b.get(data_start..data_end)?;
     // (the item: a 4-byte offset to the TIFF header past it, then the block)
     let skip = be32(data, 0)? as usize;
-    exif_block_orientation(data.get(4 + skip..)?)
+    data.get(4 + skip..)
 }
 
 /// The primary item's `irot` (counter-clockwise quarter turns) and `imir` (axis) as an EXIF orientation; none if

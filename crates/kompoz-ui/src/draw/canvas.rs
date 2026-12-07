@@ -81,6 +81,13 @@ pub fn Paint() -> Paint {
     Paint::default()
 }
 
+/// Compose's `Canvas(image: ImageBitmap)` (Android's `Canvas(bitmap)`): drawing into `image` ([`Canvas::from_image`]),
+/// whatever its size. (Named apart from foundation's `Canvas` composable in Rust.)
+/// Kotlin: `Canvas(image: ImageBitmap)`
+pub fn canvas_of_image(image: &ImageBitmap) -> Canvas<'static> {
+    Canvas::from_image(image)
+}
+
 impl Paint {
     /// Its color's alpha.
     pub fn alpha(&self) -> f32 {
@@ -225,8 +232,9 @@ impl<'a> Canvas<'a> {
 
     /// Drawing into `image` (Compose's Canvas(ImageBitmap)), a unit a pixel: what it draws is drawn into it by the
     /// platform's renderer as the canvas goes (kept for one to come while there is none: see
-    /// [`set_bitmap_renderer`](super::set_bitmap_renderer)). An Alpha8 bitmap keeps the alpha, an Rgb565 one or one
-    /// without alpha what is drawn over its black.
+    /// [`set_bitmap_renderer`](super::set_bitmap_renderer)) — in tiles where it is bigger than the renderer's
+    /// textures (a photo's 8192 x 7000, say). An Alpha8 bitmap keeps the alpha, an Rgb565 one or one without alpha
+    /// what is drawn over its black.
     pub fn from_image(image: &ImageBitmap) -> Canvas<'static> {
         Canvas {
             target: Target::Bitmap { picture: super::Picture::new(), image: image.clone() },

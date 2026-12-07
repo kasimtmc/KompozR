@@ -97,6 +97,19 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Windows has run on lavapipe (software Vulkan) in CI and under wine; no real Windows GPU driver has been tried.
 - Rare single frames of 40–58 ms with first-time content (new glyphs, paths, pipelines) were seen while profiling
   and have not been investigated.
+- A bitmap bigger than a tile (4096 px, less where the device's textures are smaller) is drawn into, kept and drawn
+  in tiles. What it holds is what one texture of all of it holds for paths, text, layers and solid shapes; gradients,
+  images and the anti-aliased edges of rounded or turned shapes may be one step of 255 apart at a few pixels in a
+  thousand (the GPU interpolates across each tile's smaller target). A backdrop effect (a blur of what is under it)
+  reads no further than 16 px past a tile's part; an image shader, a mask or a mesh samples such a bitmap scaled down
+  to one tile; one drawn from its tiles with mipmaps (FilterQuality.Medium) is sampled as one texture would be down
+  to 1/16 of its size, from each tile's own mipmaps below that.
+- Images are decoded whole before they are scaled down (no DCT-scaled or row-by-row decoding, as libjpeg-turbo's):
+  a 100 MP photo decoded for a thumbnail takes 400 MB on the way. Images to show are decoded at most 4096 px each way
+  by default (Coil's `maxBitmapSize`), by powers of two; `ImageRequestSize::original()` or
+  `maxBitmapSize(Size.ORIGINAL)` gives the full size, up to 32768 px each way and 2^28 pixels.
+- JPEG is written baseline (no progressive scans, no optimized Huffman tables, no ICC profile); an EXIF block goes in
+  whole up to the 64 KB a JPEG segment holds (a bigger one is refused, not cut).
 
 ## Text and text input
 

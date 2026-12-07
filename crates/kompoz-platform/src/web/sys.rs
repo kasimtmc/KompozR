@@ -75,6 +75,8 @@ mod imports {
             height: u32,
             fill: u32,
             exif: u32,
+            max_width: u32,
+            max_height: u32,
         ) -> u32;
         pub(super) fn web_image_result(image: u32) -> i32;
         pub(super) fn web_aria(ops: *const u8, length: usize);
@@ -799,10 +801,11 @@ pub fn text_draw(text: &str, font: &str, width: u32, height: u32, x: f64, y: f64
 
 /// An image fetched and decoded by the browser (createImageBitmap), for `width` by `height` (0: as it is; `fill`:
 /// covering the box rather than fitting in it), its EXIF orientation applied as `exif` says (0: none; 1: JPEG's,
-/// WebP's, HEIF's and AVIF's; 2: every format's): its load's number.
-pub fn image_load(url: &str, width: u32, height: u32, fill: bool, exif: u32) -> u32 {
+/// WebP's, HEIF's and AVIF's; 2: every format's), scaled down further while past `max_width` by `max_height` (0: no
+/// limit that way): its load's number.
+pub fn image_load(url: &str, width: u32, height: u32, fill: bool, exif: u32, max: (u32, u32)) -> u32 {
     // SAFETY: the import reads `url.len()` bytes at its pointer, which are the string's.
-    unsafe { imports::web_image_load(url.as_ptr(), url.len(), width, height, fill as u32, exif) }
+    unsafe { imports::web_image_load(url.as_ptr(), url.len(), width, height, fill as u32, exif, max.0, max.1) }
 }
 
 /// What load `image` gave: none while it is under way; `Some(None)` if it failed; else its width, height and RGBA

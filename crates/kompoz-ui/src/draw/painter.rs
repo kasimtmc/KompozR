@@ -492,7 +492,8 @@ fn draw_group_node(s: &mut DrawScope<'_>, g: &VectorGroup) {
 
 /// Draws `vector` into `scope`'s size as Compose's VectorComponent does (the C++ Kompoz's drawVector): into a bitmap
 /// of whole pixels around the size (just the size within a hundredth of a pixel of it), the vector scaled to fill
-/// it, kept for each size and config; an Alpha8 one (one color, its filters taking a mask) drawn as a mask; through
+/// it, kept for each size and config up to a screen's (MAX_IMAGE_DIMENSION each way; a bigger one, any size a bitmap
+/// can be, drawn for that draw alone); an Alpha8 one (one color, its filters taking a mask) drawn as a mask; through
 /// `color_filter`, else the vector's tint, else (a mask) its color; mirrored about its middle right to left if it
 /// auto-mirrors.
 pub fn draw_vector(scope: &mut DrawScope<'_>, vector: &ImageVector, alpha: f32, color_filter: Option<&ColorFilter>) {
@@ -508,10 +509,12 @@ pub fn draw_vector(scope: &mut DrawScope<'_>, vector: &ImageVector, alpha: f32, 
     let pixels =
         |v: f32| if (v - v.round()).abs() < 0.01 && v.round() >= 1.0 { v.round() as i32 } else { v.ceil() as i32 };
     let (w, h) = (pixels(width), pixels(height));
-    if w > MAX_IMAGE_DIMENSION || h > MAX_IMAGE_DIMENSION {
+    if !ImageBitmap::size_ok(w, h) {
         return;
     }
-    let bitmap = match kept_bitmap(vector.id(), width, height, config) {
+    // (Past a screen's size — a frame drawn over a big photo off the screen —: drawn for this draw alone, not kept.)
+    let keep = w <= MAX_IMAGE_DIMENSION && h <= MAX_IMAGE_DIMENSION;
+    let bitmap = match kept_bitmap(vector.id(), width, height, config).filter(|_| keep) {
         Some(b) => b,
         None => {
             let bitmap = ImageBitmap::new(w, h, config, true, &ColorSpaces::Srgb);
@@ -522,7 +525,9 @@ pub fn draw_vector(scope: &mut DrawScope<'_>, vector: &ImageVector, alpha: f32, 
                     DrawScope::over_canvas(&mut canvas, Size::new(w as f32, h as f32), LayoutDirection::Ltr, density);
                 cache.scale_with(width / vw, height / vh, Offset::Zero, |s| draw_group_node(s, vector.root()));
             }
-            keep_bitmap(vector.id(), Drawn { width, height, config, bitmap: bitmap.clone() });
+            if keep {
+                keep_bitmap(vector.id(), Drawn { width, height, config, bitmap: bitmap.clone() });
+            }
             bitmap
         }
     };

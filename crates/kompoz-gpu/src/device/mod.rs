@@ -765,6 +765,12 @@ pub trait Device {
 
     /// A texture (its texels undefined until uploaded or drawn); none if there is no memory for it.
     fn create_texture(&mut self, width: i32, height: i32, format: Format, usage: TextureUsage) -> Option<Texture>;
+    /// The most texels a 2D texture has each way (Vulkan's `maxImageDimension2D`, Metal's GPU family's, WebGPU's
+    /// `maxTextureDimension2D`): the renderer draws into a bitmap bigger than that, and draws one, in tiles. 8192 by
+    /// default (WebGPU's least, Metal's oldest GPUs').
+    fn max_texture_dimension(&self) -> i32 {
+        8192
+    }
     /// A pipeline; none if the driver couldn't make it.
     fn create_pipeline(&mut self, desc: &PipelineDesc<'_>) -> Option<Pipeline>;
     /// What makes pipelines on another thread while this one goes on, where the API can (Vulkan).

@@ -326,7 +326,7 @@ fn is_url(model: &str) -> bool {
 }
 
 fn decode_size(size: ImageRequestSize) -> DecodeSize {
-    DecodeSize { width: size.width, height: size.height, fill: size.fill }
+    size.decode_size()
 }
 
 /// What decodes a picture of a format KompozR's decoders don't have (Android's BitmapFactory: HEIF, AVIF, GIF's

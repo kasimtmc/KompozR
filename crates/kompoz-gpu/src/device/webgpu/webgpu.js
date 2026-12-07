@@ -107,6 +107,8 @@ export function gpuImports(glue) {
 
         gpu_device_errors: (device) => (devices.get(get(device))?.errors ?? 0) + thrown,
 
+        gpu_max_texture_dimension: (device) => get(device).limits?.maxTextureDimension2D ?? 8192,
+
         gpu_preferred_format: () => (navigator.gpu.getPreferredCanvasFormat() === "rgba8unorm" ? 0 : 1),
 
         gpu_create_texture: (device, width, height, format, attachment, levels) => {

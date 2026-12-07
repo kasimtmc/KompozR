@@ -11,10 +11,13 @@ mod kotlin {
     use kompoz::prelude::*;
     kompoz_file!("kt/graphics_animation/gauge.kt");
     kompoz_file!("kt/graphics_animation/expand.kt");
+    kompoz_file!("kt/graphics_animation/framed.kt");
 }
 
 #[path = "../rs/graphics_animation/expand.rs"]
 mod expand;
+#[path = "../rs/graphics_animation/framed.rs"]
+mod framed;
 #[path = "../rs/graphics_animation/gauge.rs"]
 mod gauge;
 
@@ -60,4 +63,23 @@ fn expand_rust() {
     expands(expand::ExpandingCard);
 }
 
-guide_examples::checks!(gauge_kotlin, gauge_rust, expand_kotlin, expand_rust);
+/// A camera's photo (stored 16 x 8, its EXIF orientation 6) framed: upright, 4 px of frame round it, a JPEG with
+/// the camera's EXIF marked upright. (Headless: no renderer draws into the bitmap; its size, the file and its
+/// metadata are what is checked.)
+fn frames(framed: impl Fn(Vec<u8>) -> Option<Vec<u8>>) {
+    let camera = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../crates/kompoz-graphics/tests/data/rotated.jpg");
+    let jpeg = framed(std::fs::read(camera).unwrap()).expect("a JPEG");
+    let back = decode_image(&jpeg, ImageRequestSize::original()).expect("it decodes");
+    assert_eq!((back.width(), back.height()), (8 + 8, 16 + 8));
+    assert_eq!(exif_orientation(&jpeg, ExifOrientationPolicy::RespectAll), ExifOrientation::NORMAL);
+    assert!(read_exif(&jpeg).is_some());
+}
+
+fn framed_kotlin() {
+    frames(|photo| kotlin::framed(photo, 4));
+}
+fn framed_rust() {
+    frames(|photo| framed::framed(&photo, 4));
+}
+
+guide_examples::checks!(gauge_kotlin, gauge_rust, expand_kotlin, expand_rust, framed_kotlin, framed_rust);

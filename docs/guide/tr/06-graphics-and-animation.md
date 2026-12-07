@@ -73,6 +73,65 @@ pub fn Gauge(fraction: f32) {
 
 `graphicsLayer` (saydamlık, ölçek, döndürme, kırpma, gölgeler, çizim efektleri), `Path` ve işlemleri, `ImageVector` ve Android'in vektör çizimleri, `ImageBitmap` (PNG, JPEG, WebP) ve renk uzayları Compose'daki gibi vardır.
 
+## Resimler: çözme, ekran dışında çizme, kaydetme
+
+Resimler gösterildikleri boyutta çözülür: `ImageRequestSize` (ve Coil'in istek boyutu) büyük bir fotoğrafın ikinin kuvvetleriyle küçültülerek çözülmesini sağlar; ekrana gidenin bir dokuya sığması için varsayılan olarak her yönde en çok 4096 px (Coil'in `maxBitmapSize`'ı). Bir fotoğrafı tam boyutunda düzenlemek için bunu isteyin: Rust'ta `ImageRequestSize::original()` (`decode_image(bytes, ImageRequestSize::original())`, BitmapFactory'nin `inSampleSize = 1`'i), bir Coil isteğinde ya da yükleyicisinde `maxBitmapSize(Size.ORIGINAL)`. `decode_image_oriented` bir kamera fotoğrafını EXIF yönünün dediği gibi dik çevirir.
+
+Bir bitmap her yönde 32768 px'e, toplamda 2^28 piksele kadar her boyutta olabilir (çevresine çerçeve çizilmiş 50 MP'lik bir fotoğraf 8192 x 7000'dir): `ImageBitmap(width, height)` ve `Canvas(imageBitmap)` (Rust: `ImageBitmap::new`, `Canvas::from_image`), Android'in `Bitmap.createBitmap`'i ve `Canvas(bitmap)`'i gibi, bir `DrawScope`'un her şeyiyle ona çizer. Bir bitmap GPU dokusundan büyükse (KompozR'ın karoları en çok 4096 px'tir, aygıtın dokuları daha küçükse daha az) çizici ona karolar hâlinde, fark ettirmeden çizer, onu karolar hâlinde tutar ve çizer: her karoya çizim karonun köşesi kadar kaydırılarak gider, `pixels()` hepsini geri okur. Geri gelen, hepsini tutan tek bir dokunun verdiğidir — yollarda, metinde, katmanlarda ve düz şekillerde aynı pikseller; gradyanlarda, resimlerde ve yuvarlatılmış ya da döndürülmüş şekillerin yumuşatılmış kenarlarında binde birkaç pikselde 255'in bir adımı içinde, dikiş izi olmadan. Bir dokuya sığmayan bir bitmap ekrana da karolarından çizilir (tek bir doku gibi örneklenerek), bir resim gölgelendiricisi içinse bir dokuya küçültülür. Bellek: pikseller (her biri 4 bayt: 8192 x 7000'de 229 MB), GPU tuttuğu sürece onun kopyası ve çizilen geri okunurken bir kopya daha; yüklemeler ve geri okumalar birkaç MB'lik bantlar hâlinde gider.
+
+Bitmap'ler PNG ya da JPEG olarak yazılır: Android'in `Bitmap.compress`'i gibi `ImageBitmap.compress(CompressFormat.JPEG, quality, out)` (Rust'ta bir `io::Write`'a), baytlar için `encodeToByteArray(format, quality)`. JPEG temel (baseline) kipte, Android'in yazdığı gibi 4:2:0'dır (`JpegOptions.withSubsampling(ChromaSubsampling.Yuv444)` ile 4:4:4), libjpeg'in nicemleme tabloları kaliteye göre ölçeklenir; opak olmayan, Android'in önçarpımlı bitmap'lerindeki gibi siyahın üstüne yazılır. `bitmap.encodeJpeg(JpegOptions(quality).withExif(exif))` (ya da `encodeJpegWith(width, height, rgba, options)`) bir fotoğrafın EXIF bilgisini dosyaya koyar: `readExif(bytes)` onu asıl dosyadan alır, `exifWithOrientation(exif, ExifOrientation.NORMAL)` pikseller çevrildikten sonra onu dik olarak işaretler.
+
+Bir bitmap üzerindeki tuvalin çizdiği, tuval giderken — deyiminin ya da bloğunun sonunda — bitmap'e ulaşır; pikselleri ondan sonra okuyun.
+
+<!-- example: kt/graphics_animation/framed.kt -->
+```kotlin
+package guide.graphics
+
+import plyg.kompozr.graphics.*
+import plyg.kompozr.ui.Canvas
+import plyg.kompozr.ui.Paint
+
+// A photo at its full size with a frame round it, written as a JPEG with the photo's EXIF metadata (marked
+// upright: its pixels were turned as it said). A bitmap bigger than the GPU's textures is drawn in tiles.
+fun framed(photoFile: ByteArray, border: Int): ByteArray? {
+    val photo = decodeImageOriented(photoFile, ImageRequestSize.original(), ExifOrientationPolicy.RespectAll)
+        ?: return null
+    val width = photo.width + 2 * border
+    val height = photo.height + 2 * border
+    val framed = ImageBitmap(width, height)
+    // (What a canvas draws reaches the bitmap as the canvas goes: here, at the end of the statement.)
+    Canvas(framed).apply {
+        drawRect(Rect(0f, 0f, width.toFloat(), height.toFloat()), Paint().apply { color = Color.White })
+        drawImage(photo, Offset(border.toFloat(), border.toFloat()), Paint())
+    }
+    val exif = readExif(photoFile)?.let { exifWithOrientation(it, ExifOrientation.NORMAL) }
+    return framed.encodeJpeg(JpegOptions(92).withExif(exif))
+}
+```
+
+<!-- example: rs/graphics_animation/framed.rs -->
+```rust
+use kompoz::graphics::colorspace::ColorSpaces;
+use kompoz::graphics::*;
+use kompoz::ui::draw::{Canvas, Paint};
+
+// A photo at its full size with a frame round it, written as a JPEG with the photo's EXIF metadata (marked
+// upright: its pixels were turned as it said). A bitmap bigger than the GPU's textures is drawn in tiles.
+pub fn framed(photo_file: &[u8], border: i32) -> Option<Vec<u8>> {
+    let photo = decode_image_oriented(photo_file, ImageRequestSize::original(), ExifOrientationPolicy::RespectAll)?;
+    let (width, height) = (photo.width() + 2 * border, photo.height() + 2 * border);
+    let framed = ImageBitmap::new(width, height, ImageBitmapConfig::Argb8888, true, &ColorSpaces::Srgb);
+    {
+        let mut canvas = Canvas::from_image(&framed);
+        let all = Rect::new(0.0, 0.0, width as f32, height as f32);
+        canvas.draw_rect(all, &Paint { color: Color::White, ..Paint::default() });
+        canvas.draw_image(&photo, Offset::new(border as f32, border as f32), &Paint::default());
+    }
+    let exif = read_exif(photo_file).and_then(|exif| exif_with_orientation(&exif, ExifOrientation::NORMAL));
+    framed.encode_jpeg(&JpegOptions::new(92).with_exif(exif))
+}
+```
+
 ## Animasyon
 
 `animate*AsState`, hedefi her değiştiğinde bir değeri hedefine doğru canlandırır; `AnimatedVisibility` içeriği canlandırarak gösterip gizler.

@@ -17,7 +17,7 @@
 use super::profile::DrawCounts;
 use super::regions::ShownChanges;
 use kompoz_gpu::device::{
-    self, Backend, ClearColor, Device, Format, GpuFrameTime, IRect, SharedSize, Surface, Texture, TextureUsage,
+    self, Backend, Device, Format, GpuFrameTime, IRect, SharedSize, Surface, Texture, TextureUsage,
 };
 use kompoz_gpu::renderer::RendererBitmaps;
 use kompoz_gpu::{HdrEncoding, Renderer, VideoTarget};
@@ -494,10 +494,11 @@ impl RenderThread {
         .flatten()
     }
 
-    /// `picture` (px, from 0, 0) drawn into a texture of `size` px by window `id`'s renderer, in a frame of its own
-    /// after what was posted before, its pixels handed to `deliver` (unpremultiplied) as the device reads them back:
-    /// at once on a device that waits for the GPU (Vulkan, Metal), else (WebGPU) later; none without the window's
-    /// renderer, or where they would come later and `at_once` asks for them now. `wait`: the caller waits for it.
+    /// `picture` (px, from 0, 0) drawn into a bitmap of `size` px by window `id`'s renderer (in tiles where it is
+    /// bigger than a texture: [`Renderer::render_picture`]), in a frame of its own after what was posted before,
+    /// handed to `deliver` as the device reads it back: at once on a device that waits for the GPU (Vulkan, Metal),
+    /// else (WebGPU) later; none without the window's renderer, or where it would come later and `at_once` asks for
+    /// it now. `wait`: the caller waits for it.
     pub(super) fn render_picture(
         &self,
         id: u64,
@@ -515,42 +516,11 @@ impl RenderThread {
                 return deliver(None);
             }
             r.device_mut().begin_frame();
-            let usage = TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET;
-            match r.device_mut().create_texture(width, height, Format::Rgba8, usage) {
-                Some(target) => {
-                    r.begin_target(target.id(), Some(ClearColor::TRANSPARENT));
-                    picture.replay(&mut *r);
-                    r.end_target();
-                    r.flush();
-                    // (the copy is submitted as it is asked for: the texture may go after it)
-                    r.device_mut().read_pixels_async(
-                        target.id(),
-                        IRect::new(0, 0, width, height),
-                        Box::new(move |pixels| deliver(unpremultiplied(width, height, pixels))),
-                    );
-                }
-                None => deliver(None),
-            }
+            r.render_picture(width, height, &picture, Box::new(deliver));
             r.device_mut().end_frame(false);
         };
         if wait { self.call(job) } else { self.post(job) }
     }
-}
-
-/// Pixels read back from a target (RGBA, premultiplied) as an image: the colors divided back out.
-pub(super) fn unpremultiplied(width: i32, height: i32, mut pixels: Vec<u8>) -> Option<ImageBitmap> {
-    if pixels.len() != width as usize * height as usize * 4 {
-        return None;
-    }
-    for p in pixels.as_chunks_mut::<4>().0 {
-        let a = p[3] as u32;
-        if a > 0 && a < 255 {
-            for c in &mut p[..3] {
-                *c = (*c as u32 * 255 / a).min(255) as u8;
-            }
-        }
-    }
-    ImageBitmap::from_pixels(width, height, pixels)
 }
 
 // ---- The app's bitmaps, from the UI thread -------------------------------------------------------------------------

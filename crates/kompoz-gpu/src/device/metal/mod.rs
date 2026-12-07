@@ -40,8 +40,8 @@ use objc2::runtime::ProtocolObject;
 use objc2_core_graphics::{CGColorSpace, kCGColorSpaceExtendedLinearSRGB};
 use objc2_foundation::NSError;
 use objc2_metal::{
-    MTLBlitCommandEncoder, MTLCommandBuffer, MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice, MTLPixelFormat,
-    MTLRenderCommandEncoder, MTLRenderPipelineState, MTLSamplerState,
+    MTLBlitCommandEncoder, MTLCommandBuffer, MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice, MTLGPUFamily,
+    MTLPixelFormat, MTLRenderCommandEncoder, MTLRenderPipelineState, MTLSamplerState,
 };
 use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer, CATransaction};
 use std::sync::Arc;
@@ -236,6 +236,13 @@ impl Device for MetalDevice {
 
     fn device_name(&self) -> String {
         self.device.name().to_string()
+    }
+
+    fn max_texture_dimension(&self) -> i32 {
+        // (Metal's feature set tables: 16384 from the Apple3 family (A9) on and on every Mac GPU Metal 3 runs on;
+        // 8192 before.)
+        let big = self.device.supportsFamily(MTLGPUFamily::Apple3) || self.device.supportsFamily(MTLGPUFamily::Mac2);
+        if big { 16384 } else { 8192 }
     }
 
     fn validation_errors(&self) -> u32 {

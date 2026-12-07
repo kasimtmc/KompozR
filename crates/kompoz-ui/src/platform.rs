@@ -219,12 +219,46 @@ pub enum HapticFeedbackType {
 /// whole image; `fill`, it is to cover that box rather than fit in it (the box of the image as shown: turned as its
 /// EXIF orientation says where `exif_orientation` reads it). `exif_orientation`: which files' EXIF orientation is
 /// applied (Coil's `ExifOrientationStrategy`; none by default, as BitmapFactory; Coil's requests respect it).
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+/// `max_width` x `max_height`: the most it is decoded to each way (Coil's `maxBitmapSize`; 4096 x 4096 by default,
+/// [`MAX_IMAGE_DIMENSION`](kompoz_graphics::MAX_IMAGE_DIMENSION); 0 or less: none that way, the image at its full
+/// size — see [`original`](ImageRequestSize::original)).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ImageRequestSize {
     pub width: i32,
     pub height: i32,
     pub fill: bool,
     pub exif_orientation: kompoz_graphics::ExifOrientationPolicy,
+    pub max_width: i32,
+    pub max_height: i32,
+}
+
+/// The whole image, at most 4096 x 4096, its EXIF orientation not applied.
+impl Default for ImageRequestSize {
+    fn default() -> ImageRequestSize {
+        ImageRequestSize {
+            width: 0,
+            height: 0,
+            fill: false,
+            exif_orientation: kompoz_graphics::ExifOrientationPolicy::Ignore,
+            max_width: kompoz_graphics::MAX_IMAGE_DIMENSION,
+            max_height: kompoz_graphics::MAX_IMAGE_DIMENSION,
+        }
+    }
+}
+
+impl ImageRequestSize {
+    /// The whole image at its full size, however big (BitmapFactory's `inSampleSize = 1`; Coil's `Size.ORIGINAL` with
+    /// `maxBitmapSize(Size.ORIGINAL)`): a photo to edit and save; a bitmap bigger than the GPU's textures is drawn in
+    /// tiles.
+    pub fn original() -> ImageRequestSize {
+        ImageRequestSize { max_width: 0, max_height: 0, ..ImageRequestSize::default() }
+    }
+
+    /// As kompoz-graphics' decoders take it.
+    pub fn decode_size(&self) -> kompoz_graphics::ImageRequestSize {
+        kompoz_graphics::ImageRequestSize::new(self.width, self.height, self.fill)
+            .with_max_size(self.max_width, self.max_height)
+    }
 }
 
 /// The platform's own window the UI is drawn in, for what lays a view of the platform's over it (a `WebView`'s page

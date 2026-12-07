@@ -2395,9 +2395,9 @@ enum ImageSlot {
 }
 
 impl AppCallbacks {
-    /// `draw` (px, from 0, 0) into a texture of `size` at the window's density, its pixels to `done` (unpremultiplied)
-    /// as the device reads them back; `at_once`: only where it reads them at once (none given elsewhere), waiting
-    /// for the render thread. Recorded here, drawn by the window's renderer after what was posted before, in a frame
+    /// `draw` (px, from 0, 0) into a bitmap of `size` at the window's density (in tiles where it is bigger than a
+    /// texture), to `done` as the device reads it back; `at_once`: only where it reads it at once (none given
+    /// elsewhere), waiting for the render thread. Recorded here, drawn by the window's renderer after what was posted before, in a frame
     /// of its own; none without a GPU.
     fn render_offscreen(
         &self,
@@ -2408,7 +2408,8 @@ impl AppCallbacks {
     ) {
         let Some(link) = self.gpu.borrow().clone() else { return done(None) };
         let (w, h) = ((size.width.ceil() as i32).max(1), (size.height.ceil() as i32).max(1));
-        if w > kompoz_graphics::MAX_IMAGE_DIMENSION || h > kompoz_graphics::MAX_IMAGE_DIMENSION {
+        // (Any size a bitmap can be: the renderer draws one bigger than its textures in tiles.)
+        if !ImageBitmap::size_ok(w, h) {
             return done(None);
         }
         let mut picture = Picture::new();

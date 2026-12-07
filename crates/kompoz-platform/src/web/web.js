@@ -1198,9 +1198,10 @@ class WebPlatform {
     // ---- Images from http(s) ----
 
     // `url` fetched and decoded by the browser, scaled down to fit `w` by `h` (to cover it with `fill`; 0: as it
-    // is), its EXIF orientation applied as `exif` says (0: none; 1: not a PNG's; 2: any): its pixels, after the
-    // width and height, kept for the module (web_image_result).
-    loadImage(url, w, h, fill, exif) {
+    // is), its EXIF orientation applied as `exif` says (0: none; 1: not a PNG's; 2: any), and further to fit `maxW`
+    // by `maxH` (Coil's maxBitmapSize; 0: no limit that way): its pixels, after the width and height, kept for the
+    // module (web_image_result).
+    loadImage(url, w, h, fill, exif, maxW, maxH) {
         const id = this.nextImage++;
         const entry = { done: false, bytes: null };
         this.images.set(id, entry);
@@ -1221,6 +1222,8 @@ class WebPlatform {
                 const k = fill ? Math.max(w / tw, h / th) : Math.min(w / tw, h / th);
                 if (k < 1) [tw, th] = [Math.max(1, Math.round(tw * k)), Math.max(1, Math.round(th * k))];
             }
+            const most = Math.min(maxW > 0 ? maxW / tw : 1, maxH > 0 ? maxH / th : 1);
+            if (most < 1) [tw, th] = [Math.max(1, Math.floor(tw * most)), Math.max(1, Math.floor(th * most))];
             const canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(tw, th) : document.createElement("canvas");
             canvas.width = tw;
             canvas.height = th;
@@ -2868,7 +2871,8 @@ class WebPlatform {
             },
             web_text_measure: (tp, tl, fp, fl) => glue.hold(this.measure(s(tp, tl), s(fp, fl))),
             web_text_draw: (tp, tl, fp, fl, w, h, x, y) => glue.hold(this.draw(s(tp, tl), s(fp, fl), w, h, x, y)),
-            web_image_load: (p, l, w, h, fill, exif) => this.loadImage(s(p, l), w, h, fill, exif),
+            web_image_load: (p, l, w, h, fill, exif, maxW, maxH) =>
+                this.loadImage(s(p, l), w, h, fill, exif, maxW, maxH),
             web_image_result: (id) => this.imageResult(id),
             web_aria: (p, l) => this.ariaApply(s(p, l)),
             web_frame_new: (id) => this.frameNew(id),

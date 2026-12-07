@@ -1,19 +1,28 @@
 //! Bitmaps (Compose's ImageBitmap) and the pixels read from them (PixelMap), how an image is scaled into a space
-//! (ContentScale, ScaleFactor), image files decoded (JPEG, PNG, WebP, BMP) at the size they are wanted at, and PNG
-//! written.
+//! (ContentScale, ScaleFactor), image files decoded (JPEG, PNG, WebP, BMP) at the size they are wanted at or whole,
+//! PNG and JPEG written, and EXIF metadata read and carried over.
 
 mod bitmap;
 mod bmp_decoder;
 mod codec;
 mod content_scale;
 mod exif;
+mod jpeg_encoder;
 mod png_decoder;
 mod sample;
 
-pub use bitmap::{ImageBitmap, ImageBitmapConfig, PixelMap, WeakImageBitmap, set_bitmap_read_back};
+pub use bitmap::{ImageBitmap, ImageBitmapConfig, PixelMap, PixelWriter, WeakImageBitmap, set_bitmap_read_back};
 pub use bmp_decoder::decode_bmp;
-pub use codec::{RgbaImage, decode_image, decode_image_oriented, decode_to_image_bitmap, encode_png, save_png};
+pub use codec::{
+    CompressFormat, RgbaImage, decode_image, decode_image_oriented, decode_to_image_bitmap, encode_png, save_png,
+};
 pub use content_scale::{ComputeScaleFactor, ContentScale, ScaleFactor, lerp_scale_factor};
-pub use exif::{ExifOrientation, ExifOrientationPolicy, apply_exif_orientation, exif_orientation};
+pub use exif::{
+    ExifOrientation, ExifOrientationPolicy, apply_exif_orientation, exif_orientation, exif_with_orientation, read_exif,
+};
+pub use jpeg_encoder::{ChromaSubsampling, JpegOptions, encode_jpeg, encode_jpeg_with, save_jpeg};
 pub use png_decoder::decode_png;
-pub use sample::{ImageRequestSize, MAX_IMAGE_DIMENSION, image_covers, image_sample_size, scale_down};
+pub use sample::{
+    ImageRequestSize, MAX_BITMAP_DIMENSION, MAX_BITMAP_PIXELS, MAX_IMAGE_DIMENSION, image_covers, image_sample_size,
+    scale_down,
+};

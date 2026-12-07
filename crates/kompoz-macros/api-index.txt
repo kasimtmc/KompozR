@@ -949,6 +949,7 @@ kompoz-runtime/macros kompozable Forwarding rr crates/kompoz-runtime/tests/macro
 * super FractionLazyLayoutCacheWindow - LazyLayoutCacheWindow
 * super FrameRateElement - ModifierNodeElement
 * super FrameRateNode - ModifierNode
+kompoz-platform/app_core kompozable Framer r crates/kompoz-platform/tests/app_core.rs
 * kompozable FrozenBackdrop rr crates/kompoz-datatable/src/lib.rs
 guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform/dragdrop.rs
 * super FullScreenAnimatedShape - Shape

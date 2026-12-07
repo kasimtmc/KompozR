@@ -192,6 +192,9 @@ pub struct ImageRequest {
     pub prefer_end_first_intrinsic_size: bool,
     /// Which files' EXIF orientation is applied (none: the loader's).
     pub exif_orientation_strategy: Option<ExifOrientationStrategy>,
+    /// The most the image is decoded to each way (none: the loader's, 4096 x 4096 by default; see
+    /// [`ImageRequestBuilder::max_bitmap_size`]).
+    pub max_bitmap_size: Option<CoilSize>,
 }
 
 /// Which image files' EXIF orientation is applied as they are decoded (Coil's `ExifOrientationStrategy`): the
@@ -311,6 +314,14 @@ impl ImageRequestBuilder {
     /// default the loader's).
     pub fn bitmap_factory_exif_orientation_strategy(mut self, strategy: ExifOrientationStrategy) -> Self {
         self.request.exif_orientation_strategy = Some(strategy);
+        self
+    }
+    /// The most the image is decoded to each way (Coil's `maxBitmapSize(size)`; by default the loader's, 4096 x
+    /// 4096): a bigger one is decoded smaller to fit it, whatever size is asked for. `Size.ORIGINAL` (or an
+    /// undefined side): no limit that way — a photo at its full size (BitmapFactory's `inSampleSize = 1`), to edit
+    /// or save; a bitmap bigger than the GPU's textures is still drawn (in tiles).
+    pub fn max_bitmap_size(mut self, size: CoilSize) -> Self {
+        self.request.max_bitmap_size = Some(size);
         self
     }
     pub fn build(self) -> ImageRequest {

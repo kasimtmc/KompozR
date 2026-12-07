@@ -8,16 +8,106 @@
 //! [`RendererBitmaps`] is): into a texture of their own, kept as the bitmap's where its config keeps 8 or 16 bits a
 //! channel with alpha (its pixels read back from it when they are read), else read back into it: at once where the
 //! device can wait for the GPU, else as soon as it has them (WebGPU maps buffers asynchronously).
+//!
+//! A bitmap bigger than a tile ([`Renderer::max_tile_size`]: the device's biggest texture, at most a layer's 4096 px,
+//! so that a layer cut to what shows of it always fits one) is kept in tiles, each a texture of its own: drawn into
+//! tile by tile — the drawing replayed in each, moved by the tile's corner (whole pixels: what is drawn into a tile is
+//! what the same drawing makes there on one big texture) — and drawn from by tiles, each part of it from the tile
+//! holding it. Tiles overlap by a border of 16 px past their cores, so that what samples around a core's pixels
+//! (bilinear and cubic filtering, a mipmap level of up to 16 texels, an effect's reach that far) finds there what one
+//! big texture has; the cores, on a grid of 256 (or 16) px, cut the bitmap into its parts. A shader, a mask or a mesh
+//! sampling such a bitmap gets it scaled down to a tile. Pixels go up and come back in bands of rows, a few MB
+//! each, written into the bitmap's new pixels as they come: no copy of all of them is made on the way.
 
-use super::{Inputs, Renderer};
+use super::{Inputs, MAX_LAYER, Renderer};
 use crate::device::{ClearColor, Filter, Format, IRect, Sampler, Texture, TextureId, TextureUsage};
 use crate::shaders::{GLYPH, IMAGE, Prim};
-use kompoz_graphics::{BlendMode, Brush, Color, FilterQuality, ImageBitmap, ImageBitmapConfig, Rect, WeakImageBitmap};
+use kompoz_graphics::{
+    BlendMode, Brush, Color, FilterQuality, ImageBitmap, ImageBitmapConfig, Projective, Rect, WeakImageBitmap,
+    colorspace::ColorSpaces,
+};
 use kompoz_ui::draw::{BitmapRenderer, Picture};
 use kompoz_ui::graphics_context::CornerRadii;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
+
+/// Px: how far a tile reaches past its core each way (see the module's notes).
+const TILE_BORDER: i32 = 16;
+/// The most bytes a band of rows goes up or comes back in.
+const BAND_BYTES: usize = 16 << 20;
+
+/// A tile of a bitmap kept in tiles: `area` (the bitmap's pixels its texture holds) around `core` (the pixels it
+/// stands for).
+#[derive(Debug)]
+pub(super) struct ImageTile {
+    pub(super) area: IRect,
+    pub(super) core: IRect,
+    pub(super) texture: Texture,
+}
+
+/// A bitmap kept in tiles (bigger than one), as [`ImageTexture`] keeps one in a texture: laid out for tiles of
+/// `limit` px.
+#[derive(Debug)]
+pub(super) struct TiledTexture {
+    pub(super) tiles: Vec<ImageTile>,
+    pub(super) token: WeakImageBitmap,
+    pub(super) mipmapped: bool,
+    pub(super) version: u64,
+    pub(super) kept: bool,
+    pub(super) limit: i32,
+}
+
+/// A tile's texture, the bitmap's pixels it holds and those it stands for.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct TilePart {
+    pub(super) texture: TextureId,
+    pub(super) area: IRect,
+    pub(super) core: IRect,
+}
+
+impl TiledTexture {
+    fn parts(&self) -> Vec<TilePart> {
+        self.tiles.iter().map(|t| TilePart { texture: t.texture.id(), area: t.area, core: t.core }).collect()
+    }
+}
+
+/// The tiles of a `width` x `height` bitmap for tiles of at most `limit` px each way: one, the whole of it, if it
+/// fits; else cores on a grid of 256 px (16 for small tiles), each in an area reaching TILE_BORDER past it (within
+/// the bitmap), row by row. (Areas start on multiples of 16: mipmap levels up to 16 texels hold what one big
+/// texture's do.)
+pub(super) fn tile_grid(width: i32, height: i32, limit: i32) -> Vec<(IRect, IRect)> {
+    let spans = |n: i32| -> Vec<(i32, i32, i32, i32)> {
+        if n <= limit {
+            return vec![(0, n, 0, n)];
+        }
+        let room = limit - 2 * TILE_BORDER;
+        let step = if room >= 256 { room / 256 * 256 } else { (room / 16 * 16).max(16) };
+        let mut out = Vec::new();
+        let mut c = 0;
+        while c < n {
+            let e = (c + step).min(n);
+            out.push((c, e, (c - TILE_BORDER).max(0), (e + TILE_BORDER).min(n)));
+            c = e;
+        }
+        out
+    };
+    let (xs, ys) = (spans(width), spans(height));
+    let mut grid = Vec::with_capacity(xs.len() * ys.len());
+    for &(cy0, cy1, ay0, ay1) in &ys {
+        for &(cx0, cx1, ax0, ax1) in &xs {
+            grid.push((IRect::new(ax0, ay0, ax1 - ax0, ay1 - ay0), IRect::new(cx0, cy0, cx1 - cx0, cy1 - cy0)));
+        }
+    }
+    grid
+}
+
+/// How what was read back is kept: as the version it was drawn as, or as a new version.
+#[derive(Clone, Copy)]
+enum Kept {
+    Version(u64),
+    Drawn,
+}
 
 /// A bitmap's texture.
 #[derive(Debug)]
@@ -41,6 +131,8 @@ type Waiting = Rc<RefCell<Vec<(WeakImageBitmap, Picture, Option<u64>)>>>;
 #[derive(Debug, Default)]
 pub(super) struct ImageState {
     pub(super) textures: HashMap<u64, ImageTexture>,
+    /// Bitmaps bigger than a tile, by their ids, kept in tiles.
+    pub(super) tiled: HashMap<u64, TiledTexture>,
     /// Bitmaps' textures drawn again: gone after the frame (its draws read them).
     pub(super) retired: Vec<Texture>,
     /// Shared with the renderer's [`RendererBitmaps`]: drawn into their bitmaps before anything is drawn from a
@@ -110,6 +202,9 @@ impl Renderer {
         if let Some(frame) = image.video_frame() {
             return self.video_texture(image, frame, version);
         }
+        if self.is_tiled(image.width(), image.height()) {
+            return self.scaled_down_texture(image, mipmapped);
+        }
         if let Some(t) = self.images.textures.get(&image.id())
             && t.version == version
             && (t.mipmapped || !mipmapped)
@@ -142,27 +237,7 @@ impl Renderer {
         let f16 = image.config() == ImageBitmapConfig::F16;
         let usage = if mipmapped { TextureUsage::SAMPLED | TextureUsage::MIPMAPPED } else { TextureUsage::SAMPLED };
         let texture = self.device.create_texture(w, h, if f16 { Format::Rgba16f } else { Format::Rgba8 }, usage)?;
-        let n = w as usize * h as usize * 4;
-        if f16 {
-            let straight = floats;
-            let mut halves = vec![0u8; n * 2];
-            for (i, px) in straight.as_chunks::<4>().0.iter().take(n / 4).enumerate() {
-                for k in 0..4 {
-                    let v = if k < 3 { px[k] * px[3] } else { px[3] };
-                    halves[(i * 4 + k) * 2..(i * 4 + k) * 2 + 2].copy_from_slice(&to_half(v).to_ne_bytes());
-                }
-            }
-            self.device.upload(texture.id(), IRect::new(0, 0, w, h), &halves, w as usize * 8);
-        } else {
-            let mut premultiplied = rgba[..n].to_vec();
-            for px in premultiplied.as_chunks_mut::<4>().0 {
-                let a = px[3] as u32;
-                for c in &mut px[..3] {
-                    *c = ((*c as u32 * a + 127) / 255) as u8;
-                }
-            }
-            self.device.upload(texture.id(), IRect::new(0, 0, w, h), &premultiplied, w as usize * 4);
-        }
+        self.upload_part(texture.id(), image, &rgba, &floats, IRect::new(0, 0, w, h));
         if mipmapped {
             self.device.generate_mipmaps(texture.id());
         }
@@ -173,6 +248,292 @@ impl Renderer {
             self.images.retired.push(before.texture);
         }
         Some(id)
+    }
+
+    /// The most px a bitmap's texture is each way: the device's biggest texture, at most a layer's 4096 px (a layer
+    /// cut to what shows of it then always fits one). A bitmap bigger than it is drawn into, kept and drawn in tiles.
+    pub fn max_tile_size(&self) -> i32 {
+        self.max_tile
+    }
+
+    /// For tests: tiles of at most `size` px each way (64 at least, no more than [`max_tile_size`]'s own bound),
+    /// to draw in tiles what one texture holds and compare. What only this renderer has of its bitmaps is read back
+    /// into them first, and their textures go (made anew, laid out for the new tiles, when next drawn).
+    ///
+    /// [`max_tile_size`]: Renderer::max_tile_size
+    #[doc(hidden)]
+    pub fn set_max_tile_size(&mut self, size: i32) {
+        self.release_bitmaps();
+        for (_, t) in self.images.textures.drain() {
+            self.images.retired.push(t.texture);
+        }
+        for (_, t) in self.images.tiled.drain() {
+            self.images.retired.extend(t.tiles.into_iter().map(|t| t.texture));
+        }
+        self.max_tile = size.clamp(64, self.device.max_texture_dimension().clamp(64, MAX_LAYER));
+    }
+
+    /// Whether a `width` x `height` bitmap is kept and drawn in tiles.
+    pub(super) fn is_tiled(&self, width: i32, height: i32) -> bool {
+        width > self.max_tile || height > self.max_tile
+    }
+
+    /// The bitmap's pixels in `part` (premultiplied: 8 bits a channel, or F16's half floats) into `texture` (as big
+    /// as the part) from its CPU copy (`rgba`, `floats`), in bands of rows (a big bitmap's: no premultiplied copy of
+    /// all of it).
+    fn upload_part(&mut self, texture: TextureId, image: &ImageBitmap, rgba: &[u8], floats: &[f32], part: IRect) {
+        let f16 = image.config() == ImageBitmapConfig::F16;
+        let width = image.width() as usize;
+        let row_bytes = part.width as usize * if f16 { 8 } else { 4 };
+        let rows = (BAND_BYTES / row_bytes.max(1)).max(1) as i32;
+        let premultiplied = |c: u8, a: u32| ((c as u32 * a + 127) / 255) as u8;
+        let mut band: Vec<u8> = Vec::new();
+        let mut y = 0;
+        while y < part.height {
+            let n = rows.min(part.height - y);
+            band.clear();
+            band.reserve(row_bytes * n as usize);
+            for row in 0..n {
+                let at = ((part.y + y + row) as usize * width + part.x as usize) * 4;
+                let end = at + part.width as usize * 4;
+                if f16 {
+                    for px in floats.get(at..end).unwrap_or_default().as_chunks::<4>().0 {
+                        for k in 0..4 {
+                            let v = if k < 3 { px[k] * px[3] } else { px[3] };
+                            band.extend_from_slice(&to_half(v).to_ne_bytes());
+                        }
+                    }
+                } else {
+                    for px in rgba.get(at..end).unwrap_or_default().as_chunks::<4>().0 {
+                        let a = px[3] as u32;
+                        band.extend_from_slice(&[
+                            premultiplied(px[0], a),
+                            premultiplied(px[1], a),
+                            premultiplied(px[2], a),
+                            px[3],
+                        ]);
+                    }
+                }
+            }
+            if band.len() == row_bytes * n as usize {
+                self.device.upload(texture, IRect::new(0, y, part.width, n), &band, row_bytes);
+            }
+            y += n;
+        }
+    }
+
+    /// A bitmap bigger than a tile in its tiles (see [`tile_grid`]): those it has here while they hold what the
+    /// bitmap does (mipmapped if that is asked for), or those drawn into here after what its CPU copy holds; else
+    /// made from its pixels (read back first, where only this renderer had them), as [`image_texture`] makes one.
+    /// What waits to be drawn into bitmaps is drawn first.
+    ///
+    /// [`image_texture`]: Renderer::image_texture
+    pub(super) fn tile_textures(&mut self, image: &ImageBitmap, mipmapped: bool) -> Option<Vec<TilePart>> {
+        self.draw_waiting_bitmaps();
+        let (version, limit) = (image.version(), self.max_tile);
+        let cpu_version = image.cpu_copy().0;
+        if let Some(t) = self.images.tiled.get(&image.id())
+            && t.limit == limit
+            && (t.mipmapped || !mipmapped)
+            && (t.version == version || (t.kept && t.version > cpu_version))
+        {
+            return Some(t.parts());
+        }
+        if !image.pixels_current() {
+            if self.images.tiled.get(&image.id()).is_some_and(|t| t.kept && t.version > cpu_version) {
+                self.read_back_bitmap(image);
+            } else {
+                image.pixels();
+            }
+        }
+        let (version, rgba, floats) = image.cpu_copy();
+        let f16 = image.config() == ImageBitmapConfig::F16;
+        let format = if f16 { Format::Rgba16f } else { Format::Rgba8 };
+        let usage = if mipmapped { TextureUsage::SAMPLED | TextureUsage::MIPMAPPED } else { TextureUsage::SAMPLED };
+        let mut tiles = Vec::new();
+        for (area, core) in tile_grid(image.width(), image.height(), limit) {
+            let texture = self.device.create_texture(area.width, area.height, format, usage)?;
+            self.upload_part(texture.id(), image, &rgba, &floats, area);
+            if mipmapped {
+                self.device.generate_mipmaps(texture.id());
+            }
+            tiles.push(ImageTile { area, core, texture });
+        }
+        let entry = TiledTexture { tiles, token: image.downgrade(), mipmapped, version, kept: false, limit };
+        let parts = entry.parts();
+        if let Some(before) = self.images.tiled.insert(image.id(), entry) {
+            self.images.retired.extend(before.tiles.into_iter().map(|t| t.texture));
+        }
+        Some(parts)
+    }
+
+    /// A bitmap bigger than a tile scaled down to fit one, for what samples it as one texture (an image shader, a
+    /// mask, a mesh): drawn from its tiles (bilinearly, from their mipmaps where it shrinks to less than half) into a
+    /// texture of its own, kept while the bitmap holds what it did. One level only (it is scaled down already): it
+    /// does for a mipmapped one too.
+    fn scaled_down_texture(&mut self, image: &ImageBitmap, mipmapped: bool) -> Option<TextureId> {
+        let _ = mipmapped;
+        let (w, h) = (image.width(), image.height());
+        let k = self.max_tile as f32 / w.max(h) as f32;
+        let quality = if k < 0.5 { FilterQuality::Medium } else { FilterQuality::Low };
+        let parts = self.tile_textures(image, quality == FilterQuality::Medium)?;
+        let version = self.images.tiled.get(&image.id()).map_or(image.version(), |t| t.version);
+        if let Some(t) = self.images.textures.get(&image.id())
+            && t.version == version
+        {
+            return Some(t.texture.id());
+        }
+        let side = |n: i32| ((n as f32 * k).round() as i32).clamp(1, self.max_tile);
+        let (dw, dh) = (side(w), side(h));
+        let format = if image.config() == ImageBitmapConfig::F16 { Format::Rgba16f } else { Format::Rgba8 };
+        let usage = TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET;
+        let texture = self.device.create_texture(dw, dh, format, usage)?;
+        let s0 = self.scale;
+        self.scale = 1.0;
+        self.begin_target(texture.id(), Some(ClearColor::TRANSPARENT));
+        let all = Rect::new(0.0, 0.0, w as f32, h as f32);
+        let to = [0.0, 0.0, dw as f32, dh as f32];
+        for (tile, quad, uv, half) in tile_pieces(&parts, all, to) {
+            let p = Prim { bounds: quad, shape: to, uv, params: [1.0, 0.0, half[0], half[1]], ..Prim::default() };
+            self.add(IMAGE, &p, Inputs { opaque: true, ..Inputs::texture(tile, sampler_for(quality)) });
+        }
+        self.end_target();
+        self.scale = s0;
+        let id = texture.id();
+        let entry = ImageTexture { texture, token: image.downgrade(), mipmapped: true, version, kept: false };
+        if let Some(before) = self.images.textures.insert(image.id(), entry) {
+            self.images.retired.push(before.texture);
+        }
+        Some(id)
+    }
+
+    /// `parts` of a bitmap's textures (each one's core) read back into its pixels in bands of rows (flushing what is
+    /// recorded), each band written into its new pixels as it comes: once all of them are back (at once where the
+    /// device can wait for the GPU, else as each band's buffer is mapped) they are its CPU copy, kept as `how` says
+    /// (not if one didn't come: the device went away), and `then` runs.
+    fn read_back_parts(&mut self, bitmap: &ImageBitmap, parts: &[TilePart], how: Kept, then: Box<dyn FnOnce()>) {
+        struct Reading {
+            writer: Option<kompoz_graphics::PixelWriter>,
+            left: usize,
+            failed: bool,
+            then: Option<Box<dyn FnOnce()>>,
+        }
+        let f16 = parts.first().is_some_and(|p| p.texture.format() == Format::Rgba16f);
+        let texel = if f16 { 8 } else { 4 };
+        let mut bands = Vec::new();
+        for p in parts {
+            let (x, y) = (p.core.x - p.area.x, p.core.y - p.area.y);
+            let rows = (BAND_BYTES / (p.core.width as usize * texel).max(1)).max(1) as i32;
+            let mut row = 0;
+            while row < p.core.height {
+                let n = rows.min(p.core.height - row);
+                bands.push((p.texture, IRect::new(x, y + row, p.core.width, n), p.core.x, p.core.y + row));
+                row += n;
+            }
+        }
+        let finish = move |r: &mut Reading| {
+            let (writer, then) = (r.writer.take(), r.then.take());
+            if let Some(writer) = writer
+                && !r.failed
+            {
+                match how {
+                    Kept::Version(v) => writer.finish_version(v),
+                    Kept::Drawn => writer.finish(true),
+                }
+            }
+            if let Some(then) = then {
+                then();
+            }
+        };
+        let reading = Rc::new(RefCell::new(Reading {
+            writer: Some(bitmap.pixel_writer()),
+            left: bands.len(),
+            failed: false,
+            then: Some(then),
+        }));
+        if bands.is_empty() {
+            finish(&mut reading.borrow_mut());
+            return;
+        }
+        self.flush();
+        for (texture, region, x, y) in bands {
+            let reading = reading.clone();
+            let done = move |pixels: Vec<u8>| {
+                let mut r = reading.borrow_mut();
+                let n = region.width as usize * region.height as usize * texel;
+                match (pixels.get(..n), r.writer.as_mut()) {
+                    (Some(band), Some(writer)) if f16 => {
+                        writer.put_floats(x, y, region.width, region.height, &halves_to_floats(band))
+                    }
+                    (Some(band), Some(writer)) => writer.put(x, y, region.width, region.height, band),
+                    (None, _) => r.failed = true,
+                    _ => {}
+                }
+                r.left -= 1;
+                if r.left == 0 {
+                    finish(&mut r);
+                }
+            };
+            self.device.read_pixels_async(texture, region, Box::new(done));
+        }
+    }
+
+    /// What this renderer drew into `bitmap` and keeps (its tiles, or its texture), and the version that is.
+    fn kept_parts(&self, bitmap: &ImageBitmap) -> Option<(u64, Vec<TilePart>)> {
+        if let Some(t) = self.images.tiled.get(&bitmap.id()).filter(|t| t.kept) {
+            return Some((t.version, t.parts()));
+        }
+        let t = self.images.textures.get(&bitmap.id())?;
+        let all = IRect::new(0, 0, bitmap.width(), bitmap.height());
+        // (Not a big one's texture scaled down.)
+        (t.texture.width() == all.width && t.texture.height() == all.height)
+            .then(|| (t.version, vec![TilePart { texture: t.texture.id(), area: all, core: all }]))
+    }
+
+    /// `picture` (px, from 0, 0) drawn into a new `width` x `height` bitmap (in tiles where it is bigger than one),
+    /// read back into it and handed to `done` (at once where the device can wait for the GPU, else once it is
+    /// back): none if it couldn't be made, or read. Its textures go once read. Flushes what is recorded.
+    pub fn render_picture(
+        &mut self,
+        width: i32,
+        height: i32,
+        picture: &Picture,
+        done: Box<dyn FnOnce(Option<ImageBitmap>)>,
+    ) {
+        let space = &ColorSpaces::Srgb;
+        let Some(bitmap) = ImageBitmap::try_new(width, height, ImageBitmapConfig::Argb8888, true, space) else {
+            return done(None);
+        };
+        self.draw_into_bitmap(&bitmap, picture);
+        let Some((version, parts)) = self.kept_parts(&bitmap) else { return done(None) };
+        let id = bitmap.id();
+        let mut textures: Vec<Texture> = self.images.textures.remove(&id).map(|t| t.texture).into_iter().collect();
+        if let Some(t) = self.images.tiled.remove(&id) {
+            textures.extend(t.tiles.into_iter().map(|t| t.texture));
+        }
+        let read = bitmap.clone();
+        let then = move || done(read.pixels_current().then_some(read));
+        self.read_back_parts(&bitmap, &parts, Kept::Version(version), Box::new(then));
+        // (gone after the frame: the copies read them)
+        self.images.retired.extend(textures);
+    }
+
+    /// A bitmap's textures, drawn into here, kept as its pixels (`version` of them): its tiles, or its one texture.
+    fn keep_textures(&mut self, bitmap: &ImageBitmap, mut tiles: Vec<ImageTile>, version: u64, tiled: bool) {
+        let id = bitmap.id();
+        // (What it had before goes: its tiles, its texture — a big one's scaled down —, or the one it had.)
+        let gone_texture = self.images.textures.remove(&id).map(|t| t.texture);
+        let gone_tiles = self.images.tiled.remove(&id).map(|t| t.tiles).unwrap_or_default();
+        self.images.retired.extend(gone_texture);
+        self.images.retired.extend(gone_tiles.into_iter().map(|t| t.texture));
+        let token = bitmap.downgrade();
+        if tiled {
+            let limit = self.max_tile;
+            self.images.tiled.insert(id, TiledTexture { tiles, token, mipmapped: false, version, kept: true, limit });
+        } else if let Some(tile) = tiles.pop() {
+            let entry = ImageTexture { texture: tile.texture, token, mipmapped: false, version, kept: true };
+            self.images.textures.insert(id, entry);
+        }
     }
 
     /// The texture of a bitmap holding a frame of the page's (a `<video>`'s: [`ImageBitmap::show_video_frame`]), the
@@ -270,15 +631,28 @@ pub(super) fn draw_image(
     alpha: f32,
     quality: FilterQuality,
 ) {
+    let s = r.scale;
+    let (x, y) = (dst.left * s - r.ox, dst.top * s - r.oy);
+    let bounds = [x, y, x + dst.width() * s, y + dst.height() * s];
+    let cubic = quality == FilterQuality::High;
+    if r.is_tiled(image.width(), image.height()) {
+        // Bigger than a tile: each part from its tile.
+        let Some(parts) = r.tile_textures(image, quality == FilterQuality::Medium) else { return };
+        if alpha <= 0.0 {
+            return;
+        }
+        for (texture, quad, uv, half) in tile_pieces(&parts, src, bounds) {
+            let params = [alpha, if cubic { 1.0 } else { 0.0 }, half[0], half[1]];
+            let p = Prim { bounds: quad, shape: bounds, uv, params, ..Prim::default() };
+            r.add(IMAGE, &p, Inputs::texture(texture, sampler_for(quality)));
+        }
+        return;
+    }
     let Some(texture) = r.image_texture(image, quality == FilterQuality::Medium) else { return };
     if alpha <= 0.0 {
         return;
     }
-    let s = r.scale;
-    let (x, y) = (dst.left * s - r.ox, dst.top * s - r.oy);
-    let bounds = [x, y, x + dst.width() * s, y + dst.height() * s];
     let (iw, ih) = (image.width() as f32, image.height() as f32);
-    let cubic = quality == FilterQuality::High;
     let p = Prim {
         bounds,
         shape: bounds,
@@ -287,6 +661,50 @@ pub(super) fn draw_image(
         ..Prim::default()
     };
     r.add(IMAGE, &p, Inputs::texture(texture, sampler_for(quality)));
+}
+
+/// What of `src` (a bitmap's pixels, kept in tiles: `parts`) each tile draws of `dst` (the whole draw's quad, in the
+/// target's px): the tile's texture, its quad (the part of `dst` its core's pixels go to: neighbors meet where their
+/// cores do, the same numbers on both sides, so that each pixel is drawn once), and the whole draw's texture
+/// coordinates in its texture's (with its half texel): each pixel samples the tile as one texture of all of it would
+/// be sampled there, the quad's shape still `dst` (where a turned one's edges are anti-aliased).
+fn tile_pieces(parts: &[TilePart], src: Rect, dst: [f32; 4]) -> Vec<(TextureId, [f32; 4], [f32; 4], [f32; 2])> {
+    let (sw, sh) = (src.width(), src.height());
+    if sw <= 0.0 || sh <= 0.0 {
+        return Vec::new();
+    }
+    // (The draw's own edges exactly where it has them.)
+    let at_x = |v: f32| {
+        if v <= src.left {
+            dst[0]
+        } else if v >= src.right {
+            dst[2]
+        } else {
+            dst[0] + (v - src.left) / sw * (dst[2] - dst[0])
+        }
+    };
+    let at_y = |v: f32| {
+        if v <= src.top {
+            dst[1]
+        } else if v >= src.bottom {
+            dst[3]
+        } else {
+            dst[1] + (v - src.top) / sh * (dst[3] - dst[1])
+        }
+    };
+    let mut pieces = Vec::new();
+    for p in parts {
+        let (cx0, cy0) = (p.core.x as f32, p.core.y as f32);
+        let (cx1, cy1) = ((p.core.x + p.core.width) as f32, (p.core.y + p.core.height) as f32);
+        let (l, t, rr, b) = (src.left.max(cx0), src.top.max(cy0), src.right.min(cx1), src.bottom.min(cy1));
+        if l >= rr || t >= b {
+            continue;
+        }
+        let (ax, ay, aw, ah) = (p.area.x as f32, p.area.y as f32, p.area.width as f32, p.area.height as f32);
+        let uv = [(src.left - ax) / aw, (src.top - ay) / ah, (src.right - ax) / aw, (src.bottom - ay) / ah];
+        pieces.push((p.texture, [at_x(l), at_y(t), at_x(rr), at_y(b)], uv, [0.5 / aw, 0.5 / ah]));
+    }
+    pieces
 }
 
 /// The sampler for a FilterQuality: nearest for None and High (the cubic is the shader's, each texel at its
@@ -310,6 +728,23 @@ pub(super) fn draw_image_mask(
     alpha: f32,
     quality: FilterQuality,
 ) {
+    let cubic = if quality == FilterQuality::High { 1.0 } else { 0.0 };
+    if r.is_tiled(image.width(), image.height()) {
+        // Bigger than a tile: each part from its tile, in the same paint.
+        let Some(parts) = r.tile_textures(image, quality == FilterQuality::Medium) else { return };
+        if alpha <= 0.0 {
+            return;
+        }
+        let s = r.scale;
+        let (x, y) = (dst.left * s - r.ox, dst.top * s - r.oy);
+        let bounds = [x, y, x + dst.width() * s, y + dst.height() * s];
+        let painted = r.painted(brush, brush_area, alpha, 1.0);
+        for (texture, quad, uv, half) in tile_pieces(&parts, src, bounds) {
+            let p = Prim { bounds: quad, shape: bounds, uv, params: [0.0, cubic, half[0], half[1]], ..painted };
+            r.add(GLYPH, &p, Inputs::texture(texture, sampler_for(quality)));
+        }
+        return;
+    }
     let Some(texture) = r.image_texture(image, quality == FilterQuality::Medium) else { return };
     if alpha <= 0.0 {
         return;
@@ -357,90 +792,106 @@ impl Renderer {
                     | ImageBitmapConfig::F16
                     | ImageBitmapConfig::Alpha8
             );
-        let Some(before) = self.image_texture(bitmap, false) else { return };
+        let id = bitmap.id();
+        let tiled = self.is_tiled(w, h);
+        // What it holds: its texture or tiles; or, made as it was and nothing drawn into it since (by any renderer:
+        // its version its CPU copy's, or one past it for this draw handed over), what a target is cleared to (no
+        // upload of a big one's blank pixels).
+        let (cpu_version, now) = (bitmap.cpu_copy().0, bitmap.version());
+        let untouched = match version {
+            Some(v) => v == cpu_version + 1,
+            None => now == cpu_version,
+        };
+        let blank = untouched
+            && bitmap.is_blank()
+            && !self.images.textures.contains_key(&id)
+            && !self.images.tiled.contains_key(&id);
+        let clear =
+            if blank && !bitmap.has_alpha() { ClearColor::new(0.0, 0.0, 0.0, 1.0) } else { ClearColor::TRANSPARENT };
+        let before: Vec<TextureId> = if blank {
+            Vec::new()
+        } else if tiled {
+            let Some(parts) = self.tile_textures(bitmap, false) else { return };
+            parts.iter().map(|p| p.texture).collect()
+        } else {
+            let Some(texture) = self.image_texture(bitmap, false) else { return };
+            vec![texture]
+        };
+        let grid =
+            if tiled { tile_grid(w, h, self.max_tile) } else { vec![(IRect::new(0, 0, w, h), IRect::new(0, 0, w, h))] };
         let format = if f16 { Format::Rgba16f } else { Format::Rgba8 };
         let usage = TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET;
-        let Some(fresh) = self.device.create_texture(w, h, format, usage) else { return };
         let s0 = self.scale;
         self.scale = 1.0; // (a unit a pixel)
-        self.begin_target(fresh.id(), Some(ClearColor::TRANSPARENT));
-        self.copy_in(before);
-        draws.replay(self);
-        if alpha8 {
-            // Its alpha alone (black, as an Alpha8 one reads back and is sampled).
-            super::push_blend_mode(self, BlendMode::SrcIn);
-            let all = Rect::new(0.0, 0.0, w as f32, h as f32);
-            super::prims::fill_round_rect(self, all, CornerRadii::Zero, Color::Black);
-            super::pop_blend_mode(self);
+        let mut tiles = Vec::with_capacity(grid.len());
+        for (i, &(area, core)) in grid.iter().enumerate() {
+            let Some(fresh) = self.device.create_texture(area.width, area.height, format, usage) else {
+                self.scale = s0;
+                return;
+            };
+            self.begin_target(fresh.id(), Some(clear));
+            if let Some(&held) = before.get(i) {
+                self.copy_in(held);
+            }
+            // A tile: the drawing moved by its corner, whole pixels (what is drawn there is what one texture of all
+            // of it would have there), its light's window the bitmap.
+            self.ox = area.x as f32;
+            self.oy = area.y as f32;
+            self.window_from_target =
+                Projective { m: [1.0, 0.0, area.x as f32, 0.0, 1.0, area.y as f32, 0.0, 0.0, 1.0] };
+            draws.replay(self);
+            if alpha8 {
+                // Its alpha alone (black, as an Alpha8 one reads back and is sampled).
+                super::push_blend_mode(self, BlendMode::SrcIn);
+                let all = Rect::new(0.0, 0.0, w as f32, h as f32);
+                super::prims::fill_round_rect(self, all, CornerRadii::Zero, Color::Black);
+                super::pop_blend_mode(self);
+            }
+            self.end_target();
+            tiles.push(ImageTile { area, core, texture: fresh });
         }
-        self.end_target();
         self.scale = s0;
         if kept {
             let version = version.unwrap_or_else(|| bitmap.drawn_on_renderer());
-            let entry =
-                ImageTexture { texture: fresh, token: bitmap.downgrade(), mipmapped: false, version, kept: true };
-            if let Some(before) = self.images.textures.insert(bitmap.id(), entry) {
-                self.images.retired.push(before.texture);
-            }
+            self.keep_textures(bitmap, tiles, version, tiled);
             return;
         }
-        self.flush();
-        // Read back (at once where the device can wait for the GPU; on WebGPU once its buffer is mapped, the bitmap
+        // Read back (at once where the device can wait for the GPU; on WebGPU once its buffers are mapped, the bitmap
         // holding what it held until then, and what is drawn into it meanwhile waiting for it, in order, so that it
         // is drawn over what this drew).
-        let id = bitmap.id();
         self.images.reading.borrow_mut().insert(id, Vec::new());
         let (target, reading, waiting) = (bitmap.clone(), self.images.reading.clone(), self.images.waiting.clone());
-        let done = move |pixels: Vec<u8>| {
-            match (version, f16) {
-                (Some(v), true) => target.store_floats_version(&halves_to_floats(&pixels), v),
-                (Some(v), false) => target.store_version(&pixels, v),
-                (None, true) => target.store_floats(&halves_to_floats(&pixels), true),
-                (None, false) => target.store(&pixels, true),
-            }
+        let then = move || {
             let after = reading.borrow_mut().remove(&id).unwrap_or_default();
             waiting.borrow_mut().extend(after.into_iter().map(|(draws, version)| (target.downgrade(), draws, version)));
         };
-        self.device.read_pixels_async(fresh.id(), IRect::new(0, 0, w, h), Box::new(done));
-        self.images.retired.push(fresh);
+        let parts: Vec<TilePart> =
+            tiles.iter().map(|t| TilePart { texture: t.texture.id(), area: t.area, core: t.core }).collect();
+        self.read_back_parts(bitmap, &parts, version.map_or(Kept::Drawn, Kept::Version), Box::new(then));
+        self.images.retired.extend(tiles.into_iter().map(|t| t.texture));
     }
 
-    /// The pixels of a bitmap only this renderer has, read back into it (flushing what is recorded); what waits to be
-    /// drawn into bitmaps drawn first. At once where the device can wait for the GPU; on WebGPU once its buffer is
-    /// mapped (the bitmap's pixels read meanwhile are those it held before). Its CPU copy then holds the version this
-    /// renderer drew (the bitmap's own, unless a draw of it is still on its way to a render thread, or it was drawn
-    /// into again meanwhile: a later read has that).
+    /// The pixels of a bitmap only this renderer has (its texture, or its tiles), read back into it (flushing what is
+    /// recorded); what waits to be drawn into bitmaps drawn first. At once where the device can wait for the GPU; on
+    /// WebGPU once its buffers are mapped (the bitmap's pixels read meanwhile are those it held before). Its CPU copy
+    /// then holds the version this renderer drew (the bitmap's own, unless a draw of it is still on its way to a
+    /// render thread, or it was drawn into again meanwhile: a later read has that).
     pub fn read_back_bitmap(&mut self, bitmap: &ImageBitmap) {
         self.draw_waiting_bitmaps();
-        let Some(t) = self.images.textures.get(&bitmap.id()) else { return };
-        let version = t.version;
+        let Some((version, parts)) = self.kept_parts(bitmap) else { return };
         if version <= bitmap.cpu_copy().0 {
             return; // (its CPU copy holds as much)
         }
-        let texture = t.texture.id();
-        self.flush();
-        let target = bitmap.clone();
-        let done = move |pixels: Vec<u8>| {
-            if texture.format() == Format::Rgba16f {
-                target.store_floats_version(&halves_to_floats(&pixels), version);
-            } else {
-                target.store_version(&pixels, version);
-            }
-        };
-        self.device.read_pixels_async(texture, IRect::new(0, 0, bitmap.width(), bitmap.height()), Box::new(done));
+        self.read_back_parts(bitmap, &parts, Kept::Version(version), Box::new(|| {}));
     }
 
     /// Every bitmap's pixels that only this renderer has, read back into them (before it goes).
     pub fn release_bitmaps(&mut self) {
         self.draw_waiting_bitmaps();
-        let kept: Vec<ImageBitmap> = self
-            .images
-            .textures
-            .values()
-            .filter(|t| t.kept)
-            .filter_map(|t| t.token.upgrade())
-            .filter(|b| !b.pixels_current())
-            .collect();
+        let one = self.images.textures.values().filter(|t| t.kept).map(|t| &t.token);
+        let tiled = self.images.tiled.values().filter(|t| t.kept).map(|t| &t.token);
+        let kept: Vec<ImageBitmap> =
+            one.chain(tiled).filter_map(|t| t.upgrade()).filter(|b| !b.pixels_current()).collect();
         for b in &kept {
             self.read_back_bitmap(b);
         }

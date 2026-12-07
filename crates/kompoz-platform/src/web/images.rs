@@ -29,7 +29,8 @@ fn load(url: &str, size: ImageRequestSize, done: UrlLoadDone) {
         kompoz_graphics::ExifOrientationPolicy::RespectPerformant => 1,
         kompoz_graphics::ExifOrientationPolicy::RespectAll => 2,
     };
-    let id = sys::image_load(url, size.width.max(0) as u32, size.height.max(0) as u32, size.fill, exif);
+    let max = (size.max_width.max(0) as u32, size.max_height.max(0) as u32);
+    let id = sys::image_load(url, size.width.max(0) as u32, size.height.max(0) as u32, size.fill, exif, max);
     LOADS.with(|l| l.borrow_mut().push((id, done)));
 }
 

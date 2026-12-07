@@ -252,6 +252,8 @@ pub struct WebGpuDevice {
     id: u32,
     name: String,
     timestamps: bool,
+    /// Its `maxTextureDimension2D`.
+    max_texture: i32,
     /// The canvas presented to (the platform's handle) and the format its context is configured with.
     canvas: Option<u32>,
     canvas_format: Format,
@@ -316,6 +318,7 @@ impl WebGpuDevice {
             }
         };
         let features = sys::gpu_device_attach(device.raw());
+        let max_texture = sys::gpu_max_texture_dimension(device.raw()).clamp(1, i32::MAX as u32) as i32;
         let name = sys::device_name(device.raw());
         let canvas_format = if sys::gpu_preferred_format() == 0 { Format::Rgba8 } else { Format::Bgra8 };
         let id = DEVICES.with(|d| {
@@ -327,6 +330,7 @@ impl WebGpuDevice {
             id,
             name,
             timestamps: features & 1 != 0,
+            max_texture,
             canvas,
             canvas_format,
             transparent,
@@ -646,6 +650,10 @@ impl Device for WebGpuDevice {
 
     fn device_name(&self) -> String {
         self.name.clone()
+    }
+
+    fn max_texture_dimension(&self) -> i32 {
+        self.max_texture
     }
 
     fn validation_errors(&self) -> u32 {

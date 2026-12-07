@@ -1,9 +1,11 @@
-//! Image files decoded into bitmaps (JPEG, PNG, WebP, BMP), scaled down for the size they are wanted at, and PNG
-//! written. Pure Rust everywhere: the `png`, `zune-jpeg` and `image-webp` crates, and BMP read here (where the C++
-//! Kompoz used each platform's decoders: BitmapFactory, WIC, the browser, libpng, libjpeg-turbo, libwebp).
+//! Image files decoded into bitmaps (JPEG, PNG, WebP, BMP), scaled down for the size they are wanted at (or whole),
+//! and PNG and JPEG written. Pure Rust everywhere: the `png`, `zune-jpeg` and `image-webp` crates, BMP read and JPEG
+//! written here (where the C++ Kompoz used each platform's decoders: BitmapFactory, WIC, the browser, libpng,
+//! libjpeg-turbo, libwebp).
 
 use super::bitmap::ImageBitmap;
 use super::exif::{ExifOrientationPolicy, apply_exif_orientation, exif_orientation};
+use super::jpeg_encoder::{JpegOptions, encode_jpeg, encode_jpeg_with};
 use super::sample::{ImageRequestSize, image_sample_size, scale_down_rgba};
 use std::io::Cursor;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -34,10 +36,12 @@ impl RgbaImage {
     }
 }
 
-/// What is decoded at most: 32768 pixels each way and 2^26 in all (256 MB), more than is drawn (images are scaled
-/// down to [`MAX_IMAGE_DIMENSION`](super::MAX_IMAGE_DIMENSION)) and not more than memory takes.
+/// What is decoded at most: what a bitmap can be ([`MAX_BITMAP_DIMENSION`](super::MAX_BITMAP_DIMENSION) each way,
+/// [`MAX_BITMAP_PIXELS`](super::MAX_BITMAP_PIXELS) in all), a request for the image at its full size
+/// ([`ImageRequestSize::original`]) getting all of it; others are scaled down after (to
+/// [`MAX_IMAGE_DIMENSION`](super::MAX_IMAGE_DIMENSION) by default).
 pub(super) fn size_ok(width: u64, height: u64) -> bool {
-    width > 0 && height > 0 && width <= 32768 && height <= 32768 && width * height <= 1 << 26
+    width <= i32::MAX as u64 && height <= i32::MAX as u64 && ImageBitmap::size_ok(width as i32, height as i32)
 }
 
 /// `decode` run where a decoder of malformed bytes may panic: none then.
@@ -112,13 +116,19 @@ fn decode_jpeg(bytes: &[u8]) -> Option<RgbaImage> {
         if !size_ok(w, h) || decoder.output_colorspace()? != ColorSpace::RGB {
             return None;
         }
-        let mut rgb = vec![0u8; decoder.output_buffer_size()?];
-        decoder.decode_into(&mut rgb).ok()?;
+        // Decoded into the RGBA buffer's first three quarters, then spread out in place from the end (a photo's
+        // hundreds of MB: no second buffer).
         let n = (w * h) as usize;
-        let rgb = rgb.get(..n * 3)?;
-        let mut rgba = Vec::with_capacity(n * 4);
-        for p in rgb.as_chunks::<3>().0 {
-            rgba.extend_from_slice(&[p[0], p[1], p[2], 255]);
+        let size = decoder.output_buffer_size()?;
+        if size < n * 3 {
+            return None;
+        }
+        let mut rgba = vec![0u8; size.max(n * 4)];
+        decoder.decode_into(&mut rgba[..size]).ok()?;
+        rgba.truncate(n * 4);
+        for i in (0..n).rev() {
+            let (r, g, b) = (rgba[i * 3], rgba[i * 3 + 1], rgba[i * 3 + 2]);
+            rgba[i * 4..i * 4 + 4].copy_from_slice(&[r, g, b, 255]);
         }
         Some(RgbaImage { width: w as i32, height: h as i32, rgba })
     })
@@ -133,19 +143,22 @@ fn decode_webp(bytes: &[u8]) -> Option<RgbaImage> {
         if !size_ok(w as u64, h as u64) {
             return None;
         }
-        let mut pixels = vec![0u8; decoder.output_buffer_size()?];
-        decoder.read_image(&mut pixels).ok()?;
         let n = w as usize * h as usize;
-        let rgba = if decoder.has_alpha() {
-            pixels
-        } else {
-            let mut rgba = Vec::with_capacity(n * 4);
-            for p in pixels.as_chunks::<3>().0 {
-                rgba.extend_from_slice(&[p[0], p[1], p[2], 255]);
+        let size = decoder.output_buffer_size()?;
+        let alpha = decoder.has_alpha();
+        if size != if alpha { n * 4 } else { n * 3 } {
+            return None;
+        }
+        // (Without alpha: RGB into the buffer's first three quarters, spread out in place from the end.)
+        let mut rgba = vec![0u8; n * 4];
+        decoder.read_image(&mut rgba[..size]).ok()?;
+        if !alpha {
+            for i in (0..n).rev() {
+                let (r, g, b) = (rgba[i * 3], rgba[i * 3 + 1], rgba[i * 3 + 2]);
+                rgba[i * 4..i * 4 + 4].copy_from_slice(&[r, g, b, 255]);
             }
-            rgba
-        };
-        (rgba.len() == n * 4).then_some(RgbaImage { width: w as i32, height: h as i32, rgba })
+        }
+        Some(RgbaImage { width: w as i32, height: h as i32, rgba })
     })
 }
 
@@ -163,6 +176,42 @@ pub fn encode_png(width: i32, height: i32, rgba: &[u8]) -> Option<Vec<u8>> {
     writer.write_image_data(&rgba[..width as usize * height as usize * 4]).ok()?;
     writer.finish().ok()?;
     Some(out)
+}
+
+/// What an image is written as (Android's `Bitmap.CompressFormat`): a JPEG (lossy, no alpha) or a PNG (lossless).
+///
+/// Kotlin: `CompressFormat.JPEG`, `CompressFormat.PNG`
+#[allow(non_camel_case_types, clippy::upper_case_acronyms)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CompressFormat {
+    JPEG,
+    PNG,
+}
+
+impl ImageBitmap {
+    /// Its pixels written as `format` into `out` (Android's `Bitmap.compress(format, quality, stream)`): a JPEG at
+    /// `quality` (1-100; 4:2:0, over black where it isn't opaque, as Android's), a PNG lossless (the quality
+    /// unused, as Android's). False if they can't be (nothing written: the stream's error, or too big a JPEG).
+    /// Its pixels as [`pixels`](ImageBitmap::pixels) reads them (read back first where a renderer drew them).
+    pub fn compress(&self, format: CompressFormat, quality: i32, out: &mut dyn std::io::Write) -> bool {
+        self.encode_to_byte_array(format, quality).is_some_and(|bytes| out.write_all(&bytes).is_ok())
+    }
+
+    /// The same as a file's bytes (the inverse of Compose's `ByteArray.decodeToImageBitmap`); none if they can't be.
+    /// A JPEG with an EXIF block, or 4:4:4: [`encode_jpeg_with`].
+    pub fn encode_to_byte_array(&self, format: CompressFormat, quality: i32) -> Option<Vec<u8>> {
+        let pixels = self.pixels();
+        match format {
+            CompressFormat::JPEG => encode_jpeg(self.width(), self.height(), &pixels, quality),
+            CompressFormat::PNG => encode_png(self.width(), self.height(), &pixels),
+        }
+    }
+
+    /// Its pixels as a JPEG file's bytes written as `options` say (4:4:4, an EXIF block: see
+    /// [`encode_jpeg_with`]); none if they can't be.
+    pub fn encode_jpeg(&self, options: &JpegOptions) -> Option<Vec<u8>> {
+        encode_jpeg_with(self.width(), self.height(), &self.pixels(), options)
+    }
 }
 
 /// The same written to `path`.

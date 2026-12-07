@@ -459,6 +459,10 @@ impl Device for VulkanDevice {
         self.choice.device_name()
     }
 
+    fn max_texture_dimension(&self) -> i32 {
+        self.choice.properties.limits.max_image_dimension2_d.min(i32::MAX as u32) as i32
+    }
+
     fn validation_errors(&self) -> u32 {
         self.instance.validation_errors()
     }

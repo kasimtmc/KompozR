@@ -73,11 +73,12 @@ internal object KompozContent {
 
     /**
      * A picture's bytes decoded by BitmapFactory, scaled down by a power of two as far as the size asked for
-     * allows (`width` by `height` px, 0 for the whole; `fill`: covering that box rather than fitting in it):
+     * allows (`width` by `height` px, 0 for the whole; `fill`: covering that box rather than fitting in it), and
+     * further while it is past `maxWidth` by `maxHeight` px (Coil's `maxBitmapSize`; 0: no limit that way):
      * `[width, height]` then the ARGB pixels, or null.
      */
     @JvmStatic
-    fun decodeImage(data: ByteArray, width: Int, height: Int, fill: Boolean): IntArray? {
+    fun decodeImage(data: ByteArray, width: Int, height: Int, fill: Boolean, maxWidth: Int, maxHeight: Int): IntArray? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -89,6 +90,8 @@ internal object KompozContent {
             val larger = if (fill) minOf(x, y) else maxOf(x, y)
             while (sample * 2 <= larger) sample *= 2
         }
+        fun over(n: Int, max: Int) = max > 0 && (n + sample - 1) / sample > max
+        while (sample < 65536 && (over(bounds.outWidth, maxWidth) || over(bounds.outHeight, maxHeight))) sample *= 2
         val options = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888

@@ -310,12 +310,12 @@ pub mod prelude {
     // `DefaultAlpha`, a painter's `draw(size)` default)
     pub use kompoz_ui::draw::vector::{Group, Path};
     // (Compose's Canvas and Paint of `drawIntoCanvas { it.drawRect(rect, Paint()) }`: the type beside the Canvas
-    // composable, of another namespace)
+    // composable, of another namespace; Kotlin's `Canvas(imageBitmap)` is `canvas_of_image`)
     pub use kompoz_ui::draw::{
         BitmapPainter, BrushPainter, ColorPainter, DefaultAlpha, Painter, VectorPainter, remember_vector_painter,
         remember_vector_painter_content,
     };
-    pub use kompoz_ui::draw::{Canvas, Paint, PaintingStyle};
+    pub use kompoz_ui::draw::{Canvas, Paint, PaintingStyle, canvas_of_image};
     // (animation-graphics': `Image(rememberAnimatedVectorPainter(image, atEnd))`; its modules `res` and `vector`
     // stay under `kompoz::animation_graphics`)
     pub use kompoz_animation_graphics::{

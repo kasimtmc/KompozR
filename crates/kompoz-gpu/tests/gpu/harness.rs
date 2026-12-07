@@ -277,6 +277,9 @@ macro_rules! passed_on {
         fn read_pixels(&mut self, texture: TextureId, region: IRect) -> Vec<u8> {
             read_now(&mut **self.$($field).+.borrow_mut(), texture, region)
         }
+        fn max_texture_dimension(&self) -> i32 {
+            self.$($field).+.borrow().max_texture_dimension()
+        }
         fn reads_pixels_at_once(&self) -> bool {
             self.$($field).+.borrow().reads_pixels_at_once()
         }

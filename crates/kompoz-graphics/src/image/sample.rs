@@ -4,17 +4,43 @@ use super::bitmap::ImageBitmap;
 
 /// The size an image is wanted at, in pixels (0: any), as Coil's size and scale: a bigger image may be decoded
 /// smaller, by a power of two, but never below it, still filling it one way (`fill` false, as a fitted image does)
-/// or both ways (`fill` true, as a cropped one).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+/// or both ways (`fill` true, as a cropped one). And the most it is decoded to each way, `max_width` x `max_height`
+/// (Coil's `maxBitmapSize`): [`MAX_IMAGE_DIMENSION`] by default, as Coil's, for images shown on the screen; 0 or
+/// less: none that way, the image at its full size (Coil's `maxBitmapSize(Size.ORIGINAL)`, BitmapFactory's
+/// `inSampleSize = 1`; see [`original`](ImageRequestSize::original)) — up to what a bitmap holds
+/// ([`MAX_BITMAP_DIMENSION`], [`MAX_BITMAP_PIXELS`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ImageRequestSize {
     pub width: i32,
     pub height: i32,
     pub fill: bool,
+    pub max_width: i32,
+    pub max_height: i32,
+}
+
+/// Any size, at most [`MAX_IMAGE_DIMENSION`] each way.
+impl Default for ImageRequestSize {
+    fn default() -> ImageRequestSize {
+        ImageRequestSize::new(0, 0, false)
+    }
 }
 
 impl ImageRequestSize {
+    /// At most [`MAX_IMAGE_DIMENSION`] each way.
     pub const fn new(width: i32, height: i32, fill: bool) -> ImageRequestSize {
-        ImageRequestSize { width, height, fill }
+        ImageRequestSize { width, height, fill, max_width: MAX_IMAGE_DIMENSION, max_height: MAX_IMAGE_DIMENSION }
+    }
+
+    /// The whole image at its full size, however big (BitmapFactory's `decodeFile` with `inSampleSize = 1`; Coil's
+    /// `Size.ORIGINAL` with `maxBitmapSize(Size.ORIGINAL)`): for editing and saving a photo, not for showing it (a
+    /// bitmap bigger than the GPU's textures is drawn in tiles).
+    pub const fn original() -> ImageRequestSize {
+        ImageRequestSize { width: 0, height: 0, fill: false, max_width: 0, max_height: 0 }
+    }
+
+    /// The same at most `max_width` x `max_height` (0 or less: none that way).
+    pub const fn with_max_size(self, max_width: i32, max_height: i32) -> ImageRequestSize {
+        ImageRequestSize { max_width, max_height, ..self }
     }
 
     /// No size: the whole image wanted.
@@ -23,8 +49,15 @@ impl ImageRequestSize {
     }
 }
 
-/// The most pixels an image is decoded to each way, as a texture can hold.
+/// The most pixels an image is decoded to each way by default (a request's `max_width` and `max_height`), as Coil's
+/// `maxBitmapSize` (4096 x 4096): what is shown on the screen, a texture each.
 pub const MAX_IMAGE_DIMENSION: i32 = 4096;
+
+/// The most pixels a bitmap is each way (Android's bitmaps reach as far as memory does; a JPEG's 65535).
+pub const MAX_BITMAP_DIMENSION: i32 = 32768;
+
+/// The most pixels a bitmap has in all: 2^28 (1 GiB of RGBA), a 268-megapixel photo.
+pub const MAX_BITMAP_PIXELS: i64 = 1 << 28;
 
 /// How much the image would be scaled to meet the size (below 1: it is bigger than needed).
 fn scale_for(width: i32, height: i32, size: ImageRequestSize) -> f64 {
@@ -43,7 +76,8 @@ fn scale_for(width: i32, height: i32, size: ImageRequestSize) -> f64 {
 }
 
 /// How much a `width` x `height` image can be scaled down for `size`: 1, 2, 4, ... And at least so far that it is
-/// at most [`MAX_IMAGE_DIMENSION`] pixels each way.
+/// at most the size's `max_width` x `max_height` ([`MAX_IMAGE_DIMENSION`] each way by default), and no bigger than a
+/// bitmap can be ([`MAX_BITMAP_DIMENSION`], [`MAX_BITMAP_PIXELS`]).
 pub fn image_sample_size(width: i32, height: i32, size: ImageRequestSize) -> i32 {
     if width <= 0 || height <= 0 {
         return 1;
@@ -54,8 +88,13 @@ pub fn image_sample_size(width: i32, height: i32, size: ImageRequestSize) -> i32
     while sample < 1 << 16 && scale * sample as f64 * 2.0 <= 1.0 {
         sample *= 2;
     }
-    let over = |n: i32, sample: i32| (n as i64 + sample as i64 - 1) / sample as i64 > MAX_IMAGE_DIMENSION as i64;
-    while sample < 1 << 16 && (over(width, sample) || over(height, sample)) {
+    let sampled = |n: i32, sample: i32| (n as i64 + sample as i64 - 1) / sample as i64;
+    let cap = |max: i32| if max > 0 { max.min(MAX_BITMAP_DIMENSION) } else { MAX_BITMAP_DIMENSION } as i64;
+    let over = |sample: i32| {
+        let (w, h) = (sampled(width, sample), sampled(height, sample));
+        w > cap(size.max_width) || h > cap(size.max_height) || w * h > MAX_BITMAP_PIXELS
+    };
+    while sample < 1 << 16 && over(sample) {
         sample *= 2;
     }
     sample

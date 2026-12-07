@@ -1,6 +1,6 @@
 //! Bitmaps (Compose's ImageBitmap) and pixels read from them (Compose's PixelMap).
 
-use super::sample::MAX_IMAGE_DIMENSION;
+use super::sample::{MAX_BITMAP_DIMENSION, MAX_BITMAP_PIXELS};
 use crate::color::Color;
 use crate::colorspace::{ColorSpace, ColorSpaces, MIN_ID, Rgb};
 use crate::video::GpuVideoFrame;
@@ -42,6 +42,9 @@ struct Pixels {
     /// The decoder's frame it holds, which only a renderer turns into pixels (see
     /// [`ImageBitmap::show_video_frame`]).
     video: Option<Arc<GpuVideoFrame>>,
+    /// It holds what it was made with (clear), nothing drawn into it or stored since: a renderer clears its texture
+    /// rather than uploading the pixels (a big one's hundreds of MB).
+    blank: bool,
 }
 
 /// What pixels stored are: what it holds now, a new version drawn, or what it held as of a version.
@@ -89,20 +92,32 @@ pub struct ImageBitmap {
 impl ImageBitmap {
     /// Its pixels clear (black and opaque where it has no alpha: Rgb565, or `has_alpha` false, as Android clears
     /// an opaque bitmap), `config` as it keeps them, in `color_space` (Compose's ImageBitmap(width, height, config,
-    /// hasAlpha, colorSpace): an RGB one, as Android's bitmaps are). Panics, as Compose throws, for a width or height
-    /// of 0 or less; also for one over [`MAX_IMAGE_DIMENSION`], more than a renderer holds (see
-    /// [`try_new`](ImageBitmap::try_new)).
+    /// hasAlpha, colorSpace): an RGB one, as Android's bitmaps are). Any size up to [`MAX_BITMAP_DIMENSION`] each way
+    /// and [`MAX_BITMAP_PIXELS`] in all, bigger than a GPU's texture too (as Android's Bitmap.createBitmap): a
+    /// renderer draws into it, and draws it, in tiles. Panics, as Compose throws, for a width or height of 0 or less,
+    /// and for a size past those (see [`try_new`](ImageBitmap::try_new)).
     #[track_caller]
     pub fn new(width: i32, height: i32, config: ImageBitmapConfig, has_alpha: bool, color_space: &Rgb) -> ImageBitmap {
         match ImageBitmap::try_new(width, height, config, has_alpha, color_space) {
             Some(bitmap) => bitmap,
-            None => {
-                panic!("an ImageBitmap's width and height must be 1 to {MAX_IMAGE_DIMENSION}, not {width}x{height}")
-            }
+            None => panic!(
+                "an ImageBitmap's width and height must be 1 to {MAX_BITMAP_DIMENSION}, at most {MAX_BITMAP_PIXELS} \
+                 pixels in all, not {width}x{height}"
+            ),
         }
     }
 
-    /// The same, none for a width or height outside 1..=[`MAX_IMAGE_DIMENSION`].
+    /// Whether a bitmap can be `width` x `height`: 1 to [`MAX_BITMAP_DIMENSION`] pixels each way, at most
+    /// [`MAX_BITMAP_PIXELS`] in all.
+    pub const fn size_ok(width: i32, height: i32) -> bool {
+        width >= 1
+            && height >= 1
+            && width <= MAX_BITMAP_DIMENSION
+            && height <= MAX_BITMAP_DIMENSION
+            && width as i64 * height as i64 <= MAX_BITMAP_PIXELS
+    }
+
+    /// The same, none for a size [`size_ok`](ImageBitmap::size_ok) refuses.
     pub fn try_new(
         width: i32,
         height: i32,
@@ -110,7 +125,7 @@ impl ImageBitmap {
         has_alpha: bool,
         color_space: &Rgb,
     ) -> Option<ImageBitmap> {
-        if !(1..=MAX_IMAGE_DIMENSION).contains(&width) || !(1..=MAX_IMAGE_DIMENSION).contains(&height) {
+        if !ImageBitmap::size_ok(width, height) {
             return None;
         }
         let has_alpha = config == ImageBitmapConfig::Alpha8 || (config != ImageBitmapConfig::Rgb565 && has_alpha);
@@ -126,13 +141,15 @@ impl ImageBitmap {
                 floats.iter_mut().skip(3).step_by(4).for_each(|a| *a = 1.0);
             }
         }
-        Some(ImageBitmap::make(width, height, config, has_alpha, own_color_space(color_space), rgba, floats))
+        let bitmap = ImageBitmap::make(width, height, config, has_alpha, own_color_space(color_space), rgba, floats);
+        bitmap.lock().blank = true;
+        Some(bitmap)
     }
 
-    /// A bitmap of these pixels: straight RGBA, 8 bits a channel, the top row first, Argb8888 in sRGB. None for a
-    /// width or height of 0 or less, or too few pixels.
+    /// A bitmap of these pixels (kept as they are, not copied): straight RGBA, 8 bits a channel, the top row first,
+    /// Argb8888 in sRGB. None for a size [`size_ok`](ImageBitmap::size_ok) refuses, or too few pixels.
     pub fn from_pixels(width: i32, height: i32, rgba: Vec<u8>) -> Option<ImageBitmap> {
-        if width <= 0 || height <= 0 || rgba.len() < width as usize * height as usize * 4 {
+        if !ImageBitmap::size_ok(width, height) || rgba.len() < width as usize * height as usize * 4 {
             return None;
         }
         let mut rgba = rgba;
@@ -150,7 +167,14 @@ impl ImageBitmap {
         rgba: Vec<u8>,
         floats: Vec<f32>,
     ) -> ImageBitmap {
-        let pixels = Pixels { version: 1, cpu_version: 1, rgba: Arc::new(rgba), floats: Arc::new(floats), video: None };
+        let pixels = Pixels {
+            version: 1,
+            cpu_version: 1,
+            rgba: Arc::new(rgba),
+            floats: Arc::new(floats),
+            video: None,
+            blank: false,
+        };
         ImageBitmap {
             data: Arc::new(BitmapData {
                 width,
@@ -242,6 +266,14 @@ impl ImageBitmap {
         p.cpu_version == p.version
     }
 
+    /// For renderers: its CPU copy holds what it was made with ([`ImageBitmap::new`]: clear, or opaque black without
+    /// alpha), nothing stored into it since: as long as no renderer drew into it either (its version the CPU copy's,
+    /// or one past it for the draw handed over), its texture is cleared, not uploaded.
+    #[doc(hidden)]
+    pub fn is_blank(&self) -> bool {
+        self.lock().blank
+    }
+
     /// For renderers: what was drawn into it, premultiplied RGBA 8 bits a channel, kept as its config keeps it
     /// (straight; Alpha8 its alpha alone; Rgb565 over black, rounded to 5, 6 and 5 bits as Skia stores them; an
     /// opaque one's over black), and, if `drawn`, a new version. Too few pixels: nothing.
@@ -306,6 +338,7 @@ impl ImageBitmap {
         p.version += 1;
         p.cpu_version = p.version;
         p.video = None;
+        p.blank = false;
         true
     }
 
@@ -344,58 +377,91 @@ impl ImageBitmap {
 
     /// Premultiplied RGBA (`at(i, channel)`) kept as its config keeps it, as `how` says.
     fn keep(&self, at: impl Fn(usize, usize) -> f32, how: Stored) {
-        let n = self.width() as usize * self.height() as usize;
-        let config = self.config();
+        let mut writer = self.pixel_writer();
+        writer.put_with(0, 0, self.width(), self.height(), at);
+        writer.finish_as(how);
+    }
+
+    /// For renderers: its pixels stored a part at a time (a big bitmap's, read back from the GPU in bands or tiles, no
+    /// copy of all of them made first), into a buffer of their own that takes the CPU copy's place as the writer
+    /// finishes; what is read meanwhile is what it held before.
+    #[doc(hidden)]
+    pub fn pixel_writer(&self) -> PixelWriter {
+        let n = self.width() as usize * self.height() as usize * 4;
+        let f16 = self.config() == ImageBitmapConfig::F16;
+        // (Zeroed by the allocator: untouched pages cost nothing until the parts are written.)
+        PixelWriter { bitmap: self.clone(), rgba: vec![0u8; n], floats: if f16 { vec![0.0f32; n] } else { Vec::new() } }
+    }
+}
+
+/// A bitmap's pixels stored a part at a time ([`ImageBitmap::pixel_writer`]): each part premultiplied, kept as the
+/// bitmap's config keeps it (as [`ImageBitmap::store`] does), the CPU copy replaced as it finishes.
+#[doc(hidden)]
+pub struct PixelWriter {
+    bitmap: ImageBitmap,
+    rgba: Vec<u8>,
+    floats: Vec<f32>,
+}
+
+impl PixelWriter {
+    /// `width` x `height` premultiplied RGBA pixels, 8 bits a channel, rows `width` apart, at (x, y) (what is outside
+    /// the bitmap left out; too few pixels: nothing).
+    pub fn put(&mut self, x: i32, y: i32, width: i32, height: i32, premultiplied: &[u8]) {
+        if premultiplied.len() < width.max(0) as usize * height.max(0) as usize * 4 {
+            return;
+        }
+        self.put_with(x, y, width, height, |i, c| premultiplied[i * 4 + c] as f32 / 255.0);
+    }
+
+    /// The same from floats (0..1 and past it: an F16 bitmap keeps what is past).
+    pub fn put_floats(&mut self, x: i32, y: i32, width: i32, height: i32, premultiplied: &[f32]) {
+        if premultiplied.len() < width.max(0) as usize * height.max(0) as usize * 4 {
+            return;
+        }
+        self.put_with(x, y, width, height, |i, c| premultiplied[i * 4 + c]);
+    }
+
+    /// The part's pixels from `at(i, channel)` (i: its pixel, row by row).
+    fn put_with(&mut self, x: i32, y: i32, width: i32, height: i32, at: impl Fn(usize, usize) -> f32) {
+        let b = &self.bitmap;
+        let (bw, bh) = (b.width(), b.height());
+        let config = b.config();
+        let has_alpha = b.has_alpha();
         let f16 = config == ImageBitmapConfig::F16;
-        let has_alpha = self.has_alpha();
-        let mut rgba = vec![0u8; n * 4];
-        let mut floats = if f16 { vec![0.0f32; n * 4] } else { Vec::new() };
-        for i in 0..n {
-            let (r, g, b, mut a) = (at(i, 0), at(i, 1), at(i, 2), at(i, 3));
-            let q = &mut rgba[i * 4..i * 4 + 4];
-            match config {
-                ImageBitmapConfig::Alpha8 => {
-                    q[3] = byte(a);
+        for row in 0..height.max(0) {
+            let by = y + row;
+            if by < 0 || by >= bh {
+                continue;
+            }
+            for col in 0..width.max(0) {
+                let bx = x + col;
+                if bx < 0 || bx >= bw {
+                    continue;
                 }
-                ImageBitmapConfig::Rgb565 => {
-                    // (Premultiplied, the alpha left out: over black; rounded to 5, 6 and 5 bits, as Skia stores
-                    // them.)
-                    let r5 = (r.clamp(0.0, 1.0) * 31.0).round() as i32;
-                    let g6 = (g.clamp(0.0, 1.0) * 63.0).round() as i32;
-                    let b5 = (b.clamp(0.0, 1.0) * 31.0).round() as i32;
-                    q[0] = (r5 as f64 * 255.0 / 31.0).round() as u8;
-                    q[1] = (g6 as f64 * 255.0 / 63.0).round() as u8;
-                    q[2] = (b5 as f64 * 255.0 / 31.0).round() as u8;
-                    q[3] = 255;
-                }
-                _ => {
-                    if !has_alpha {
-                        a = 1.0; // (opaque: what was drawn over black)
-                    }
-                    let k = if a > 0.0 { 1.0 / a } else { 0.0 };
-                    if f16 {
-                        let s = &mut floats[i * 4..i * 4 + 4];
-                        s[0] = half(r * k);
-                        s[1] = half(g * k);
-                        s[2] = half(b * k);
-                        s[3] = half(a);
-                        q[0] = byte(s[0]);
-                        q[1] = byte(s[1]);
-                        q[2] = byte(s[2]);
-                        q[3] = byte(s[3]);
-                    } else {
-                        // (As the renderer's 8 bits divide back out.)
-                        let a8 = byte(a);
-                        let k8 = if a8 > 0 { 255.0 / a8 as f32 } else { 0.0 };
-                        q[0] = byte(byte(r) as f32 / 255.0 * k8);
-                        q[1] = byte(byte(g) as f32 / 255.0 * k8);
-                        q[2] = byte(byte(b) as f32 / 255.0 * k8);
-                        q[3] = a8;
-                    }
-                }
+                let i = row as usize * width as usize + col as usize;
+                let o = (by as usize * bw as usize + bx as usize) * 4;
+                let px = [at(i, 0), at(i, 1), at(i, 2), at(i, 3)];
+                let s = if f16 { self.floats.get_mut(o..o + 4) } else { None };
+                kept_pixel(config, has_alpha, px, &mut self.rgba[o..o + 4], s);
             }
         }
-        let mut p = self.lock();
+    }
+
+    /// Done: the bitmap's CPU copy is these pixels, a new version if `drawn` (else the version it holds).
+    pub fn finish(self, drawn: bool) {
+        self.finish_as(if drawn { Stored::Drawn } else { Stored::Current });
+    }
+
+    /// Done, for a renderer on another thread: these are the pixels as of `version` (see
+    /// [`ImageBitmap::store_version`]).
+    pub fn finish_version(self, version: u64) {
+        self.finish_as(Stored::At(version));
+    }
+
+    fn finish_as(self, how: Stored) {
+        let PixelWriter { bitmap, rgba, floats } = self;
+        let f16 = bitmap.config() == ImageBitmapConfig::F16;
+        let mut p = bitmap.lock();
         let version = match how {
             Stored::Current => p.version,
             Stored::Drawn => {
@@ -412,6 +478,54 @@ impl ImageBitmap {
             p.floats = Arc::new(floats);
         }
         p.cpu_version = version;
+        p.blank = false;
+    }
+}
+
+/// A premultiplied pixel (0..1) as `config` keeps it: into `q` (straight 8 bits; Alpha8 its alpha alone; Rgb565 over
+/// black, rounded to 5, 6 and 5 bits as Skia stores them; an opaque one's over black) and, F16's, `s` (straight half
+/// floats).
+fn kept_pixel(config: ImageBitmapConfig, has_alpha: bool, px: [f32; 4], q: &mut [u8], s: Option<&mut [f32]>) {
+    let [r, g, b, mut a] = px;
+    match config {
+        ImageBitmapConfig::Alpha8 => {
+            q[..3].fill(0);
+            q[3] = byte(a);
+        }
+        ImageBitmapConfig::Rgb565 => {
+            // (Premultiplied, the alpha left out: over black; rounded to 5, 6 and 5 bits, as Skia stores them.)
+            let r5 = (r.clamp(0.0, 1.0) * 31.0).round() as i32;
+            let g6 = (g.clamp(0.0, 1.0) * 63.0).round() as i32;
+            let b5 = (b.clamp(0.0, 1.0) * 31.0).round() as i32;
+            q[0] = (r5 as f64 * 255.0 / 31.0).round() as u8;
+            q[1] = (g6 as f64 * 255.0 / 63.0).round() as u8;
+            q[2] = (b5 as f64 * 255.0 / 31.0).round() as u8;
+            q[3] = 255;
+        }
+        _ => {
+            if !has_alpha {
+                a = 1.0; // (opaque: what was drawn over black)
+            }
+            let k = if a > 0.0 { 1.0 / a } else { 0.0 };
+            if let Some(s) = s {
+                s[0] = half(r * k);
+                s[1] = half(g * k);
+                s[2] = half(b * k);
+                s[3] = half(a);
+                q[0] = byte(s[0]);
+                q[1] = byte(s[1]);
+                q[2] = byte(s[2]);
+                q[3] = byte(s[3]);
+            } else {
+                // (As the renderer's 8 bits divide back out.)
+                let a8 = byte(a);
+                let k8 = if a8 > 0 { 255.0 / a8 as f32 } else { 0.0 };
+                q[0] = byte(byte(r) as f32 / 255.0 * k8);
+                q[1] = byte(byte(g) as f32 / 255.0 * k8);
+                q[2] = byte(byte(b) as f32 / 255.0 * k8);
+                q[3] = a8;
+            }
+        }
     }
 }
 

@@ -164,7 +164,13 @@ fn bitmaps_are_composes() {
     let f16 = ImageBitmap::new(2, 1, ImageBitmapConfig::F16, false, srgb);
     assert_eq!(*f16.floats(), vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
     assert!(ImageBitmap::try_new(0, 3, ImageBitmapConfig::Argb8888, true, srgb).is_none());
-    assert!(ImageBitmap::try_new(MAX_IMAGE_DIMENSION + 1, 3, ImageBitmapConfig::Argb8888, true, srgb).is_none());
+    // Bigger than a texture (Android's Bitmap.createBitmap: a renderer draws into it in tiles), up to what a bitmap
+    // holds. (Its pixels zeroed by the allocator, not touched: no memory taken until they are written.)
+    let big = ImageBitmap::new(8192, 7000, ImageBitmapConfig::Argb8888, true, srgb);
+    assert!(big.is_blank() && big.pixels().len() == 8192 * 7000 * 4);
+    assert!(ImageBitmap::try_new(MAX_BITMAP_DIMENSION + 1, 3, ImageBitmapConfig::Argb8888, true, srgb).is_none());
+    assert!(ImageBitmap::try_new(20000, 20000, ImageBitmapConfig::Argb8888, true, srgb).is_none()); // (past 2^28)
+    assert!(ImageBitmap::size_ok(MAX_BITMAP_DIMENSION, 8192) && !ImageBitmap::size_ok(MAX_BITMAP_DIMENSION, 8193));
     let zero = std::panic::AssertUnwindSafe(|| ImageBitmap::new(0, 3, ImageBitmapConfig::Argb8888, true, srgb));
     assert!(std::panic::catch_unwind(zero).is_err());
     // Its color space: a built-in one as it is, another kept.
@@ -303,8 +309,15 @@ fn images_are_decoded_smaller_by_powers_of_two_never_below_the_size() {
     assert_eq!(image_sample_size(4000, 3000, size(1001, 0, false)), 2);
     assert!(image_sample_size(300, 200, size(1000, 1000, false)) == 1);
     assert!(image_sample_size(4000, 3000, ImageRequestSize::default()) == 1);
-    // At most MAX_IMAGE_DIMENSION across: 2500.
+    // At most MAX_IMAGE_DIMENSION across by default: 2500; at its full size with no cap (Coil's
+    // maxBitmapSize(Size.ORIGINAL)), or within another; and never past what a bitmap holds.
     assert_eq!(image_sample_size(10000, 100, ImageRequestSize::default()), 4);
+    assert_eq!(image_sample_size(10000, 100, ImageRequestSize::original()), 1);
+    assert_eq!(image_sample_size(10000, 100, ImageRequestSize::default().with_max_size(0, 50)), 2);
+    assert_eq!(image_sample_size(10000, 9000, ImageRequestSize::original().with_max_size(8192, 0)), 2);
+    assert_eq!(image_sample_size(30000, 20000, ImageRequestSize::original()), 2); // (600 MP: past 2^28)
+    assert_eq!(image_sample_size(40000, 100, ImageRequestSize::original()), 2); // (past 32768 across)
+    assert!(ImageRequestSize::original().any() && ImageRequestSize::default().max_width == MAX_IMAGE_DIMENSION);
     assert!(image_covers(1000, 750, size(1000, 1000, false)) && !image_covers(1000, 750, size(1000, 1000, true)));
     assert!(image_covers(2000, 1500, size(1000, 1000, true)) && !image_covers(5, 5, ImageRequestSize::default()));
     assert!(!image_covers(999, 750, size(1000, 0, false)) && ImageRequestSize::default().any());
@@ -657,7 +670,7 @@ fn malformed_images_are_not_read() {
     let mut tall = bmp(1, 1, 24, 0, &[], &[0; 4], 0);
     tall[22..26].copy_from_slice(&i32::MIN.to_le_bytes());
     assert!(decode_bmp(&tall).is_none());
-    // A PNG beyond 2^26 pixels: not read (nor allocated).
+    // A PNG past what a bitmap holds: not read (nor allocated).
     let mut big = encode_png(1, 1, &[0; 4]).unwrap();
     big[16..24].copy_from_slice(&[0, 0, 0x80, 0, 0, 0, 0x80, 0]);
     let crc = crc32(&big[12..29]);
@@ -689,4 +702,189 @@ fn exif_orientation_turns_a_picture_upright_as_asked() {
         decode_image_oriented(&bytes, ImageRequestSize::new(4, 8, false), ExifOrientationPolicy::RespectPerformant)
             .unwrap();
     assert_eq!((small.width(), small.height()), (4, 8));
+}
+
+// ---- JPEG written -------------------------------------------------------------------------------------------------
+
+/// A photo-like picture: smooth gradients, a few hard edges and fine detail (what JPEG is for), straight RGBA.
+fn photo(w: i32, h: i32) -> Vec<u8> {
+    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let (fx, fy) = (x as f32 / w as f32, y as f32 / h as f32);
+            let ring = ((fx - 0.5).hypot(fy - 0.5) * 40.0).sin() * 0.5 + 0.5;
+            let r = 40.0 + 180.0 * fx + 20.0 * ring;
+            let g = 60.0 + 150.0 * fy;
+            let b = if x > w / 2 && y > h / 3 { 220.0 } else { 90.0 + 60.0 * ring };
+            rgba.extend_from_slice(&[r as u8, g as u8, b as u8, 255]);
+        }
+    }
+    rgba
+}
+
+/// The peak signal-to-noise ratio between two pictures' RGB, in dB (infinite for the same ones).
+fn psnr(a: &[u8], b: &[u8]) -> f64 {
+    let (mut sum, mut n) = (0.0f64, 0usize);
+    for (p, q) in a.chunks_exact(4).zip(b.chunks_exact(4)) {
+        for c in 0..3 {
+            let d = p[c] as f64 - q[c] as f64;
+            sum += d * d;
+            n += 1;
+        }
+    }
+    let mse = sum / n as f64;
+    if mse == 0.0 { f64::INFINITY } else { 10.0 * (255.0 * 255.0 / mse).log10() }
+}
+
+/// JPEG written as Android's `Bitmap.compress(JPEG, quality, out)` writes it (libjpeg's tables, scaled by the
+/// quality; 4:2:0) reads back (zune-jpeg) as close as its quality says: the PSNR rising with it, quality 100
+/// near-lossless; the file growing with it; 4:4:4 closer still; a size not a multiple of the blocks' read whole.
+#[test]
+fn jpeg_round_trips_as_close_as_its_quality_says() {
+    let (w, h) = (203, 141); // (not a multiple of 16 either way: the last blocks padded)
+    let rgba = photo(w, h);
+    let mut last = (0.0, 0);
+    for (quality, least) in [(10, 27.0), (50, 35.0), (75, 38.0), (90, 40.0), (100, 42.0)] {
+        let bytes = encode_jpeg(w, h, &rgba, quality).unwrap();
+        assert!(bytes.starts_with(&[0xFF, 0xD8, 0xFF, 0xE0]) && bytes.ends_with(&[0xFF, 0xD9]));
+        let back = decode_image(&bytes, ImageRequestSize::default()).unwrap();
+        assert_eq!((back.width(), back.height()), (w, h));
+        let db = psnr(&rgba, &back.pixels());
+        assert!(db >= least, "quality {quality}: {db:.1} dB, at least {least} wanted");
+        assert!(db > last.0 && bytes.len() > last.1, "quality {quality}: {db:.1} dB, {} bytes", bytes.len());
+        last = (db, bytes.len());
+    }
+    // 4:4:4 at 100: near-lossless (only the DCT's rounding and the color conversion).
+    let options = JpegOptions::new(100).with_subsampling(ChromaSubsampling::Yuv444);
+    let full = encode_jpeg_with(w, h, &rgba, &options).unwrap();
+    let back = decode_image(&full, ImageRequestSize::default()).unwrap();
+    let db = psnr(&rgba, &back.pixels());
+    assert!(db >= 49.0, "4:4:4 at 100: {db:.1} dB");
+    // (Its frame says 1x1 sampling for Y; 4:2:0's 2x2.)
+    let sof = |b: &[u8]| b.windows(2).position(|m| m == [0xFF, 0xC0]).map(|at| b[at + 11]).unwrap();
+    assert_eq!((sof(&full), sof(&encode_jpeg(w, h, &rgba, 100).unwrap())), (0x11, 0x22));
+    // A quality past 1-100 is kept to it; nothing for no pixels, or too many.
+    assert_eq!(encode_jpeg(w, h, &rgba, 140), encode_jpeg(w, h, &rgba, 100));
+    assert_eq!(encode_jpeg(w, h, &rgba, -3), encode_jpeg(w, h, &rgba, 1));
+    assert!(encode_jpeg(0, 4, &[], 90).is_none() && encode_jpeg(4, 4, &[0; 60], 90).is_none());
+    assert!(encode_jpeg(70000, 1, &vec![0; 70000 * 4], 90).is_none());
+}
+
+/// A bitmap compressed as Android's `Bitmap.compress` does: JPEG with no alpha (what isn't opaque over black, as
+/// Android's premultiplied pixels are), PNG lossless; into a stream, or as a file's bytes.
+#[test]
+fn bitmaps_compress_as_android_compresses_them() {
+    let mut rgba = Vec::new();
+    for i in 0..32 * 16 {
+        let a = if i % 32 < 16 { 255 } else { 0 };
+        rgba.extend_from_slice(&[230, 40, 60, a]);
+    }
+    let bitmap = ImageBitmap::from_pixels(32, 16, rgba.clone()).unwrap();
+    let mut out = Vec::new();
+    assert!(bitmap.compress(CompressFormat::JPEG, 95, &mut out));
+    let jpeg = decode_image(&out, ImageRequestSize::default()).unwrap();
+    assert!(near_rgb(rgba_at(&jpeg, 4, 8), 0xE6283C, 6), "{:?}", rgba_at(&jpeg, 4, 8));
+    assert!(near_rgb(rgba_at(&jpeg, 28, 8), 0x000000, 6), "{:?}", rgba_at(&jpeg, 28, 8));
+    let png = bitmap.encode_to_byte_array(CompressFormat::PNG, 0).unwrap();
+    assert_eq!(*decode_image(&png, ImageRequestSize::default()).unwrap().pixels(), rgba);
+    // A stream that fails: false.
+    struct Broken;
+    impl std::io::Write for Broken {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("full"))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    assert!(!bitmap.compress(CompressFormat::PNG, 100, &mut Broken));
+}
+
+/// EXIF metadata read from a camera's JPEG goes into the JPEG written from it (APP1 first, as ExifInterface writes
+/// it), its orientation set to normal once the picture was turned upright; one with no orientation gets one added
+/// (a new first IFD, the rest where it was); too big a block, or what isn't TIFF, isn't taken.
+#[test]
+fn exif_is_carried_over_and_its_orientation_set() {
+    let camera = data("rotated.jpg");
+    let exif = read_exif(&camera).expect("the camera's EXIF");
+    assert!(exif.starts_with(b"II") || exif.starts_with(b"MM"));
+    let upright =
+        decode_image_oriented(&camera, ImageRequestSize::original(), ExifOrientationPolicy::RespectAll).unwrap();
+    assert_eq!((upright.width(), upright.height()), (8, 16));
+    let normal = exif_with_orientation(&exif, ExifOrientation::NORMAL).unwrap();
+    assert_eq!(normal.len(), exif.len());
+    let options = JpegOptions::new(92).with_exif(Some(normal.clone()));
+    let written = encode_jpeg_with(upright.width(), upright.height(), &upright.pixels(), &options).unwrap();
+    assert!(written.starts_with(&[0xFF, 0xD8, 0xFF, 0xE1]));
+    assert_eq!(read_exif(&written).as_deref(), Some(&normal[..]));
+    assert_eq!(exif_orientation(&written, ExifOrientationPolicy::RespectPerformant), ExifOrientation::NORMAL);
+    let shown =
+        decode_image_oriented(&written, ImageRequestSize::default(), ExifOrientationPolicy::RespectAll).unwrap();
+    assert_eq!((shown.width(), shown.height()), (8, 16), "not turned again");
+    // Kept as it was (orientation 6) and written: read as 6.
+    let kept = encode_jpeg_with(16, 8, &photo(16, 8), &JpegOptions::new(80).with_exif(Some(exif.clone()))).unwrap();
+    assert_eq!(exif_orientation(&kept, ExifOrientationPolicy::RespectPerformant), ExifOrientation(6));
+    // No orientation tag (a TIFF of one IFD, two entries, both byte orders): normal stays as it is; another is added.
+    for little in [true, false] {
+        let (p16, p32): (fn(u16) -> [u8; 2], fn(u32) -> [u8; 4]) =
+            if little { (u16::to_le_bytes, u32::to_le_bytes) } else { (u16::to_be_bytes, u32::to_be_bytes) };
+        let mut tiff = if little { b"II".to_vec() } else { b"MM".to_vec() };
+        tiff.extend_from_slice(&p16(42));
+        tiff.extend_from_slice(&p32(8));
+        tiff.extend_from_slice(&p16(2));
+        // (Make, ASCII, at offset 38: "KZ\0"; then Software, 0x0131, past the orientation's tag, the same)
+        for tag in [0x010Fu16, 0x0131] {
+            tiff.extend_from_slice(&p16(tag));
+            tiff.extend_from_slice(&p16(2));
+            tiff.extend_from_slice(&p32(3));
+            tiff.extend_from_slice(&p32(38));
+        }
+        tiff.extend_from_slice(&p32(0));
+        tiff.extend_from_slice(b"KZ\0");
+        assert_eq!(exif_with_orientation(&tiff, ExifOrientation::NORMAL).unwrap(), tiff);
+        let turned = exif_with_orientation(&tiff, ExifOrientation(8)).unwrap();
+        let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE1];
+        jpeg.extend_from_slice(&(turned.len() as u16 + 8).to_be_bytes());
+        jpeg.extend_from_slice(b"Exif\0\0");
+        jpeg.extend_from_slice(&turned);
+        assert_eq!(exif_orientation(&jpeg, ExifOrientationPolicy::RespectPerformant), ExifOrientation(8), "{little}");
+        // (What the entries point to still there: the old bytes unchanged but for the header's offset.)
+        assert_eq!(&turned[8..41], &tiff[8..41]);
+    }
+    assert!(exif_with_orientation(b"not a tiff", ExifOrientation::NORMAL).is_none());
+    let huge = JpegOptions::new(90).with_exif(Some(vec![0; 70_000]));
+    assert!(encode_jpeg_with(8, 8, &photo(8, 8), &huge).is_none());
+    assert!(read_exif(&encode_jpeg(8, 8, &photo(8, 8), 90).unwrap()).is_none());
+}
+
+/// A photo bigger than a texture decoded at its full size when asked (BitmapFactory's `inSampleSize = 1`, Coil's
+/// `maxBitmapSize(Size.ORIGINAL)`), at most MAX_IMAGE_DIMENSION each way by default (Coil's 4096 x 4096); its
+/// pixels right at the far corners.
+#[test]
+fn a_big_photo_is_decoded_whole_when_asked() {
+    let (w, h) = (8200usize, 640usize);
+    let mut rgba = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            // (A quadrant each its own color: the far corners told apart.)
+            let c: [u8; 4] = match (x < w / 2, y < h / 2) {
+                (true, true) => [200, 30, 30, 255],
+                (false, true) => [30, 200, 30, 255],
+                (true, false) => [30, 30, 200, 255],
+                (false, false) => [220, 220, 40, 255],
+            };
+            rgba[(y * w + x) * 4..(y * w + x) * 4 + 4].copy_from_slice(&c);
+        }
+    }
+    let bytes = encode_jpeg(w as i32, h as i32, &rgba, 90).unwrap();
+    drop(rgba);
+    let whole = decode_image(&bytes, ImageRequestSize::original()).unwrap();
+    assert_eq!((whole.width(), whole.height()), (8200, 640));
+    for (x, y, rgb) in [(0, 0, 0xC81E1E), (8199, 0, 0x1EC81E), (0, 639, 0x1E1EC8), (8199, 639, 0xDCDC28)] {
+        assert!(near_rgb(rgba_at(&whole, x, y), rgb, 8), "({x}, {y}): {:?}", rgba_at(&whole, x, y));
+    }
+    let shown = decode_image(&bytes, ImageRequestSize::default()).unwrap();
+    assert_eq!((shown.width(), shown.height()), (2050, 160));
+    let within = decode_image(&bytes, ImageRequestSize::default().with_max_size(8192, 8192)).unwrap();
+    assert_eq!((within.width(), within.height()), (4100, 320));
 }

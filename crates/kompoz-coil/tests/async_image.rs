@@ -277,7 +277,8 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
             width: 200,
             height: 120,
             fill: true,
-            exif_orientation: ExifOrientationPolicy::RespectPerformant
+            exif_orientation: ExifOrientationPolicy::RespectPerformant,
+            ..ImageRequestSize::default()
         }
     ); // its box, in pixels
     (loads.done(0))(Some(photo(200, 150))); // a 4:3 photo decoded to cover it
@@ -296,7 +297,8 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
             width: 800,
             height: 0,
             fill: false,
-            exif_orientation: ExifOrientationPolicy::RespectPerformant
+            exif_orientation: ExifOrientationPolicy::RespectPerformant,
+            ..ImageRequestSize::default()
         }
     );
     let r = rule.on_node_with_tag("big").get_unclipped_bounds_in_root();
@@ -348,7 +350,8 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
             width: 200,
             height: 120,
             fill: true,
-            exif_orientation: ExifOrientationPolicy::RespectPerformant
+            exif_orientation: ExifOrientationPolicy::RespectPerformant,
+            ..ImageRequestSize::default()
         }
     );
     (loads.done(3))(Some(photo(200, 150)));
@@ -360,7 +363,8 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
             width: 800,
             height: 0,
             fill: false,
-            exif_orientation: ExifOrientationPolicy::RespectPerformant
+            exif_orientation: ExifOrientationPolicy::RespectPerformant,
+            ..ImageRequestSize::default()
         }
     );
     (loads.done(4))(Some(photo(100, 75))); // smaller than asked: the whole image, nothing more to ask for
@@ -517,6 +521,61 @@ fn exif_orientation_is_the_requests_and_its_loaders() {
     assert_eq!(found("bytes ignored"), Some((16.0, 8.0)), "as stored");
 }
 
+/// The most an image is decoded to (Coil's `maxBitmapSize`): 4096 x 4096 by default; the request's
+/// (`Size.ORIGINAL`: none, a photo at its full size), else its loader's; each its own picture in the memory cache
+/// (the full-size one too big to keep there, as Coil's LruCache keeps nothing past its budget).
+fn max_bitmap_size_is_the_requests_and_its_loaders() {
+    clear_image_cache();
+    let sizes: Rc<RefCell<Vec<(&'static str, Size)>>> = Rc::new(RefCell::new(Vec::new()));
+    let shown = mutable_state_of(false);
+    let (sh, sz) = (shown.clone(), sizes.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if !sh.get() {
+                return;
+            }
+            let context = PlatformContext::default();
+            let host = LocalPlatformContext.current();
+            let wide = remember(move || ImageLoader::Builder(&host).max_bitmap_size(CoilSize::new(8192, 8192)).build());
+            for (tag, request, loader) in [
+                ("default", ImageRequest::Builder(&context).data("big.jpg").build(), None),
+                (
+                    "original",
+                    ImageRequest::Builder(&context).data("big.jpg").max_bitmap_size(CoilSize::ORIGINAL).build(),
+                    None,
+                ),
+                ("loader's", ImageRequest::Builder(&context).data("big.jpg").build(), Some(wide.clone())),
+            ] {
+                let painter = match loader {
+                    Some(l) => remember_async_image_painter_with(request, l),
+                    None => remember_async_image_painter(request),
+                };
+                let size = painter.intrinsic_size();
+                if size.width > 0.0 {
+                    sz.borrow_mut().push((tag, size));
+                }
+                Image(painter, Some(tag.into()), modifier = Modifier.test_tag(tag));
+            }
+        }),
+        IntSize::new(400, 800),
+    );
+    let loads = install(&rule);
+    shown.set(true);
+    rule.wait_for_idle();
+    let maxes: Vec<(i32, i32)> =
+        (0..loads.len()).map(|i| (loads.size(i).max_width, loads.size(i).max_height)).collect();
+    assert_eq!(maxes, [(4096, 4096), (0, 0), (8192, 8192)], "one load for each most size");
+    // (What the platform's decoder made of each, standing for a 9000 x 300 photo.)
+    for (i, (w, h)) in [(2250, 75), (9000, 300), (4500, 150)].into_iter().enumerate() {
+        (loads.done(i))(Some(photo(w, h)));
+    }
+    rule.wait_for_idle();
+    let found = |t: &str| sizes.borrow().iter().rev().find(|(tag, _)| *tag == t).map(|(_, s)| (s.width, s.height));
+    assert_eq!(found("default"), Some((2250.0, 75.0)));
+    assert_eq!(found("original"), Some((9000.0, 300.0)), "at its full size");
+    assert_eq!(found("loader's"), Some((4500.0, 150.0)));
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -526,6 +585,7 @@ fn main() {
         ("drawing_takes_compose_named_arguments", drawing_takes_compose_named_arguments),
         ("placeholders_errors_and_fallbacks_are_painters", placeholders_errors_and_fallbacks_are_painters),
         ("exif_orientation_is_the_requests_and_its_loaders", exif_orientation_is_the_requests_and_its_loaders),
+        ("max_bitmap_size_is_the_requests_and_its_loaders", max_bitmap_size_is_the_requests_and_its_loaders),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = Vec::new();

@@ -40,7 +40,7 @@ pub(super) fn load(env: &Env<'_>) -> bool {
         Some(Content {
             http_get: m(c"httpGet", c"([B)[B")?,
             read_content: m(c"readContent", c"([B)[B")?,
-            decode_image: m(c"decodeImage", c"([BIIZ)[I")?,
+            decode_image: m(c"decodeImage", c"([BIIZII)[I")?,
             class: env.new_global(class.object())?,
         })
     })();
@@ -110,7 +110,7 @@ pub fn read_content(uri: &str) -> Option<Vec<u8>> {
 }
 
 /// A picture BitmapFactory decodes (the formats ours lack), for `size` as the loader asks (scaled down by a power of
-/// two as far as it allows).
+/// two as far as it allows, and as far as its most each way says).
 fn decode(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
     let ints = with_java(|env, content| {
         let data = env.new_bytes(bytes)?;
@@ -119,6 +119,8 @@ fn decode(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
             jvalue::from(size.width.max(0)),
             jvalue::from(size.height.max(0)),
             jvalue::from(size.fill),
+            jvalue::from(size.max_width.max(0)),
+            jvalue::from(size.max_height.max(0)),
         ];
         let result = env.call_static_object(content.class.object(), content.decode_image, &args)?;
         Some(env.ints(result.object()))

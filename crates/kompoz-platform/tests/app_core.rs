@@ -1108,6 +1108,53 @@ fn ending_with_a_frame_in_flight_lets_it_finish() {
     }
 }
 
+/// What a photo tool does on the UI thread while the app runs: a bitmap of a panorama with its frame (5000 x 600,
+/// bigger than a texture) drawn into with a canvas (the render thread's renderer drawing it in tiles), its pixels
+/// read back whole, right at the far corners; then written as a JPEG of that size.
+fn a_bitmap_bigger_than_a_texture_is_drawn_on_the_ui_thread() {
+    type Found = Rc<RefCell<Option<(Vec<[u8; 4]>, Option<(i32, i32)>)>>>;
+    fn frame(found: &Found) {
+        let (w, h) = (5000, 600);
+        let b = ImageBitmap::new(w, h, ImageBitmapConfig::Argb8888, true, &colorspace::ColorSpaces::Srgb);
+        {
+            let mut c = kompoz_ui::draw::Canvas::from_image(&b);
+            let paint = |color: Color| kompoz_ui::draw::Paint { color, ..Default::default() };
+            let (wf, hf) = (w as f32, h as f32);
+            c.draw_rect(Rect::new(0.0, 0.0, wf, hf), &paint(Color::new(0.5, 0.5, 0.5, 1.0)));
+            c.draw_rect(Rect::new(0.0, 0.0, 32.0, 32.0), &paint(Color::Red));
+            c.draw_rect(Rect::new(wf - 32.0, hf - 32.0, wf, hf), &paint(Color::Blue));
+        }
+        let p = b.pixels();
+        let at = |x: i32, y: i32| -> [u8; 4] {
+            let i = (y as usize * w as usize + x as usize) * 4;
+            [p[i], p[i + 1], p[i + 2], p[i + 3]]
+        };
+        let corners = vec![at(1, 1), at(w - 2, h - 2), at(w / 2, h / 2)];
+        let jpeg = b.encode_to_byte_array(CompressFormat::JPEG, 80);
+        let size = jpeg.and_then(|j| decode_image(&j, ImageRequestSize::original())).map(|d| (d.width(), d.height()));
+        found.replace(Some((corners, size)));
+    }
+    #[kompozable]
+    fn Framer(found: Found) {
+        Box(
+            modifier = Modifier.fill_max_size().background(Color::White).clickable(on_click = move || frame(&found)),
+            content = || {},
+        );
+    }
+    let found: Found = Rc::default();
+    let f = found.clone();
+    let content = kompozable_lambda!(move || Framer(f.clone()));
+    let options = [("KOMPOZ_SCRIPT", "wait 30;click 70 70;wait 10;quit")];
+    let mut core = started(TestPlatform::new(&options), 360.0, 480.0, content);
+    let log = core.platform().log.clone();
+    run(&mut core);
+    drop(core);
+    let found = found.borrow_mut().take().expect("the click drew it");
+    assert_eq!(found.0, vec![[255, 0, 0, 255], [0, 0, 255, 255], [128, 128, 128, 255]]);
+    assert_eq!(found.1, Some((5000, 600)));
+    assert!(!taken(&log).iter().any(|l| l.contains("GPU validation")));
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -1138,6 +1185,10 @@ fn main() {
             the_surface_lost_and_back_waits_for_the_frame_in_flight,
         ),
         ("ending_with_a_frame_in_flight_lets_it_finish", ending_with_a_frame_in_flight_lets_it_finish),
+        (
+            "a_bitmap_bigger_than_a_texture_is_drawn_on_the_ui_thread",
+            a_bitmap_bigger_than_a_texture_is_drawn_on_the_ui_thread,
+        ),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = 0;

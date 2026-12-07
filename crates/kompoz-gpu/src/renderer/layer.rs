@@ -335,7 +335,11 @@ fn turned(tf: &LayerTransform) -> (f32, f32, f32, f32) {
 }
 
 pub(super) fn push_layer(r: &mut Renderer, bounds: Rect, radii: CornerRadii, alpha: f32, transform: LayerTransform) {
-    r.push_layer_within(bounds, radii, alpha, transform, None);
+    // Too big for a texture, one in place (not moved, scaled or turned): the part of it that can show, faded and
+    // rounded as it is (a saveLayer over all of a big bitmap, drawn into a tile at a time; a screen's past 4096 px),
+    // rather than drawn straight into the target without its alpha.
+    let within = if transform == LayerTransform::Identity { super::effect::visible_before_transform(r) } else { None };
+    r.push_layer_within(bounds, radii, alpha, transform, within);
 }
 
 pub(super) fn push_outline_layer(

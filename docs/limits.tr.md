@@ -106,6 +106,21 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   GPU sürücüsü denenmedi.
 - Profil çıkarırken ilk kez çizilen içerikte (yeni glifler, yollar, boru hatları) seyrek olarak 40–58 ms'lik tek
   kareler görüldü; araştırılmadı.
+- Bir karodan (4096 px; aygıtın dokuları daha küçükse daha az) büyük bir bitmap'e karolar hâlinde çizilir, karolar
+  hâlinde tutulur ve çizilir. Yollarda, metinde, katmanlarda ve düz şekillerde tuttuğu, hepsini tutan tek bir dokunun
+  tuttuğuyla aynıdır; gradyanlar, resimler ve yuvarlatılmış ya da döndürülmüş şekillerin yumuşatılmış kenarları
+  binde birkaç pikselde 255'in bir adımı kadar ayrılabilir (GPU her karonun daha küçük hedefi boyunca ara değer
+  bulur). Bir arka plan efekti (altındakinin bulanıklaştırılması) bir karonun parçasından en çok 16 px öteye okur; bir
+  resim gölgelendiricisi, bir maske ya da bir ağ böyle bir bitmap'i bir karoya küçültülmüş olarak örnekler;
+  karolarından mipmap'lerle (FilterQuality.Medium) çizilen biri, boyunun 1/16'sına kadar tek bir doku gibi, daha
+  aşağısında her karonun kendi mipmap'lerinden örneklenir.
+- Resimler küçültülmeden önce bütünüyle çözülür (libjpeg-turbo'nunki gibi DCT ile ölçekleyen ya da satır satır çözme
+  yok): bir küçük resim için çözülen 100 MP'lik bir fotoğraf yolda 400 MB tutar. Gösterilecek resimler varsayılan
+  olarak her yönde en çok 4096 px'e (Coil'in `maxBitmapSize`'ı), ikinin kuvvetleriyle çözülür;
+  `ImageRequestSize::original()` ya da `maxBitmapSize(Size.ORIGINAL)` tam boyutu verir: her yönde 32768 px'e ve
+  2^28 piksele kadar.
+- JPEG temel kipte yazılır (aşamalı taramalar, en iyilenmiş Huffman tabloları, ICC profili yok); bir EXIF bloğu, bir
+  JPEG kesiminin tuttuğu 64 KB'a kadar bütünüyle konur (daha büyüğü kesilmez, reddedilir).
 
 ## Metin ve metin girişi
 

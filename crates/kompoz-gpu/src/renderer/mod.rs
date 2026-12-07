@@ -320,6 +320,8 @@ pub struct Renderer {
 
     /// The target's px a unit of what is drawn: 1, but in a layer (its resolution) and a bake.
     scale: f32,
+    /// The most px a bitmap's texture is each way (see image.rs: a bigger one goes in tiles).
+    max_tile: i32,
     /// What elevation shadows are cast from (the platform's, through set_light).
     light: ShadowLight,
     /// What quads that sample nothing bind.
@@ -411,6 +413,8 @@ impl Renderer {
     /// A renderer drawing on `device`; none if the device can't make the little it needs (a 1x1 texture).
     pub fn new(mut device: Box<dyn Device>) -> Option<Renderer> {
         let white = device.create_texture(1, 1, crate::device::Format::Rgba8, TextureUsage::SAMPLED)?;
+        // (A layer cut to what shows of a tile fits a layer's texture: see image.rs.)
+        let max_tile = device.max_texture_dimension().clamp(64, MAX_LAYER);
         Some(Renderer {
             frame_background: Color::White,
             layer_count: 0,
@@ -421,6 +425,7 @@ impl Renderer {
             path_shadows: 0,
             kept_shadows: 0,
             scale: 1.0,
+            max_tile,
             light: ShadowLight::default(),
             white,
             white_uploaded: false,
@@ -645,7 +650,15 @@ impl Renderer {
             if kind == GLYPH || kind == IMAGE {
                 if !t.axis_aligned() {
                     p.extra[3] = (flags | 2) as f32;
-                    grow(&mut p, pad);
+                    // Out where its quad is its shape's edge; not where it stops short of it (a big image's part
+                    // from a tile, meeting the next part's quad there: each pixel drawn once).
+                    let (b, s) = (p.bounds, p.shape);
+                    p.bounds = [
+                        if b[0] == s[0] { b[0] - pad } else { b[0] },
+                        if b[1] == s[1] { b[1] - pad } else { b[1] },
+                        if b[2] == s[2] { b[2] + pad } else { b[2] },
+                        if b[3] == s[3] { b[3] + pad } else { b[3] },
+                    ];
                 }
             } else if !(kind == LAYER && flags & 1 != 0) && pad > 1.0 {
                 grow(&mut p, pad - 1.0);
@@ -836,6 +849,7 @@ impl Renderer {
         self.clip_chains.clear();
         self.stops_uploaded = 0;
         self.images.textures.retain(|_, t| t.token.is_alive());
+        self.images.tiled.retain(|_, t| t.token.is_alive());
         self.forget_video_planes();
         self.evict_pool();
         self.end_frame_shadows();

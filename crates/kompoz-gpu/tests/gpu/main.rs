@@ -72,6 +72,7 @@ mod layers;
 mod scenes;
 mod stretch;
 mod submit;
+mod tiles;
 mod video;
 #[cfg(target_family = "wasm")]
 mod web;
@@ -111,6 +112,8 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
     ("bitmaps_are_drawn_into_as_android_does", images::bitmaps_are_drawn_into_as_android_does),
     ("bitmaps_drawn_into_in_a_frame_wait_their_turn", images::bitmaps_drawn_into_in_a_frame_wait_their_turn),
     ("vectors_draw_as_compose", images::vectors_draw_as_compose),
+    ("big_bitmaps_are_drawn_in_tiles_as_in_one", tiles::big_bitmaps_are_drawn_in_tiles_as_in_one),
+    ("a_bitmap_bigger_than_a_texture_is_drawn_whole", tiles::a_bitmap_bigger_than_a_texture_is_drawn_whole),
     ("aliased_drawing_is_skias", exact::aliased_drawing_is_skias),
     ("path_effects_apply_where_drawn", exact::path_effects_apply_where_drawn),
     ("variants_fall_back_to_the_whole_shader", submit::variants_fall_back_to_the_whole_shader),

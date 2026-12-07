@@ -23,7 +23,7 @@ mod text;
 pub mod vector;
 
 pub use bitmap::{BitmapRenderer, draw_into_bitmap, pending_draws, set_bitmap_renderer};
-pub use canvas::{Canvas, CanvasState, Paint, PaintingStyle};
+pub use canvas::{Canvas, CanvasState, Paint, PaintingStyle, canvas_of_image};
 pub use graphics_layer::{GraphicsLayer, GraphicsLayerProperties, remember_graphics_layer};
 pub use modifiers::{
     BlurScope, BlurType, BlurredEdgeTreatment, CacheDrawModifierNode, CacheDrawScope, DrawResult, ShadowScope,

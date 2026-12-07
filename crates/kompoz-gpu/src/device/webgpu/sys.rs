@@ -15,6 +15,7 @@ mod imports {
         pub(super) fn gpu_device_attach(device: u32) -> u32;
         pub(super) fn gpu_device_name(device: u32) -> i32;
         pub(super) fn gpu_device_errors(device: u32) -> u32;
+        pub(super) fn gpu_max_texture_dimension(device: u32) -> u32;
         pub(super) fn gpu_preferred_format() -> u32;
         pub(super) fn gpu_create_texture(
             device: u32,
@@ -152,6 +153,8 @@ numbers_only! {
     fn gpu_device_attach(device: u32) -> u32;
     /// The errors WebGPU reported for it so far (uncaptured ones: every validation error).
     fn gpu_device_errors(device: u32) -> u32;
+    /// Its `limits.maxTextureDimension2D` (8192 at least).
+    fn gpu_max_texture_dimension(device: u32) -> u32;
     /// The canvas format the browser prefers (0: RGBA8, 1: BGRA8).
     fn gpu_preferred_format() -> u32;
     /// A texture of the format (webgpu.js's table: RGBA8, BGRA8, R16F, RGBA32F, RGBA16F), drawn into if
