@@ -270,6 +270,7 @@ fn answer(
     reader.read_line(&mut request)?;
     let mut length = 0usize;
     let mut token = String::new();
+    let mut content_kind = String::new();
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header)? == 0 || header.trim().is_empty() {
@@ -280,6 +281,8 @@ fn answer(
                 length = value.trim().parse().unwrap_or(0);
             } else if name.eq_ignore_ascii_case("x-kompoz-token") {
                 token = value.trim().to_string();
+            } else if name.eq_ignore_ascii_case("content-type") {
+                content_kind = value.trim().to_string();
             }
         }
     }
@@ -324,6 +327,21 @@ fn answer(
                 }
                 None => respond(&mut stream, "404 Not Found", "text/plain", b"not here"),
             }
+        }
+        // (the WebView check's pages of the app's own origin: `webview_echo_page`, and what is posted to it)
+        "GET" if path == "/webview-echo" => {
+            let title = query.split('&').find_map(|p| p.strip_prefix("title=")).map(percent_decoded);
+            let page = webview_echo_page(&title.unwrap_or_default());
+            respond(&mut stream, "200 OK", "text/html; charset=utf-8", page.as_bytes())
+        }
+        "POST" if path == "/webview-echo" => {
+            let page = format!(
+                "<!DOCTYPE html><html><head><meta charset=utf-8><title>posted</title></head><body>\
+                 <pre id=type>{}</pre><pre id=body>{}</pre></body></html>",
+                html_escaped(&content_kind),
+                html_escaped(&String::from_utf8_lossy(&body))
+            );
+            respond(&mut stream, "200 OK", "text/html; charset=utf-8", page.as_bytes())
         }
         // (a probe of a URL's: the media player's, telling a server that answers from one that doesn't)
         "HEAD" => respond(&mut stream, "200 OK", "text/plain", b""),
@@ -807,6 +825,29 @@ fn serve_other_origin(listener: TcpListener) {
             _ => respond_with(&mut stream, "404 Not Found", "text/plain", cors, b"not here"),
         };
     }
+}
+
+/// A page of the app's own origin for the WebView check (`/webview-echo?title=…`, its title the query's): a tall
+/// page (to scroll) with a link to another such page, a fragment of its own, a form getting another page and a form
+/// posting a field and a file to `/webview-echo` (which answers with the post's type and body); the `popstate`
+/// events it hears kept (`window.pops`, each state as JSON).
+fn webview_echo_page(title: &str) -> String {
+    format!(
+        "<!DOCTYPE html><html><head><meta charset=utf-8><title>{}</title><script>window.pops = []; \
+         addEventListener('popstate', function (e) {{ pops.push(JSON.stringify(e.state)); }});</script></head>\
+         <body style='margin: 0'><div style='height: 4000px'>\
+         <a id=next href='/webview-echo?title=Sonraki'>next</a> <a id=frag href='#alt'>alt</a>\
+         <form id=get action='/webview-echo'><input name=title value='Aranan'></form>\
+         <form id=post method=post enctype=multipart/form-data action='/webview-echo'>\
+         <input name=c value='\u{e7}'><input id=file type=file name=f></form>\
+         <div id=alt style='margin-top: 2000px'>alt</div></div></body></html>",
+        html_escaped(title)
+    )
+}
+
+/// `s` as HTML text.
+fn html_escaped(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
 }
 
 /// `webview-check`: the WebView's engine on the web (an iframe over the canvas) checked by examples/webview's check

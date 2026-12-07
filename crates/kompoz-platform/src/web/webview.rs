@@ -6,21 +6,32 @@
 //! Its input is the browser's: the mouse's moves, hover and cursor over the iframe are the page's own (the browser
 //! shows the cursor the page's CSS asks for over it, which the canvas's doesn't change), so nothing is forwarded
 //! and no cursor is told. A press on the page (the iframe taking the keyboard) is told the WebView, which takes the
-//! focus as on any press (`EngineEvents::pressed`). The engine's loads go into a fresh iframe each, adding nothing
-//! to the tab's session history (web.js's `frameFresh`).
+//! focus as on any press (`EngineEvents::pressed`).
+//!
+//! The history is the engine's own list (web.js's `entries`), which the navigator's back and forward go through,
+//! and the tab's session history never has an entry of the iframe's — so the browser's back button stays the app's,
+//! and the page's history and the navigator agree: every load goes in with `location.replace` (a URL; HTML given as
+//! data as a blob of the app's origin, at its base URL by a `<base>`, told at its history URL, else its base URL,
+//! else `about:blank`, as Android tells `loadDataWithBaseURL`'s), a post (`postUrl`, a page's form) as a form
+//! submitted into a fresh iframe (whose first navigation replaces its blank page). A page of the app's own origin
+//! has its history taken over by a script (web.js's `frameHistoryScript`): its links, forms and scripts' navigations
+//! come to the engine — asked of the interceptor, as the main frame's navigations are elsewhere — to be loaded so;
+//! its `pushState` and fragments are the list's entries of its document (gone back to in place, `popstate` told);
+//! its `history.back()` is the list's. The saved state is the list (its pages' URLs, or their HTML) and the page's
+//! scroll.
 //!
 //! The browser keeps a page of another origin to itself: no script runs in it (`evaluate_java_script`'s result is
 //! empty, the JS bridge and the console aren't there), its title and its URL as it navigates within itself aren't
-//! told, its links aren't intercepted, its cookies are its own. A page of the app's own origin (HTML given as data,
-//! a same-origin URL) has all of it: the engine's scripts — the bridge, the console's capture, the interception of
-//! its links — run in it as it loads. The history is the iframe's loads as the engine saw them (back and forward
-//! load an entry again); headers can't be given to a URL; cookies are the app's origin's (`document.cookie`).
+//! told, its navigations aren't intercepted (and each is an entry of the tab's history, beyond the engine's
+//! reach), its cookies are its own. Headers can't be given to a URL; no request of a page's (an image, a script, a
+//! fetch) is intercepted — compose-webview-multiplatform's web target intercepts none either; cookies are the app's
+//! origin's (`document.cookie`).
 //!
 //! What the iframe tells comes back as the page's records (web.js's `webview` records, handed here by the loop).
 
 use super::sys;
 use crate::webview_overlay::{
-    PageMessage, bridge_script, console_script, cookie_header, covered_option, page_message, shown_parts,
+    PageMessage, Session, bridge_script, console_script, cookie_header, covered_option, page_message, shown_parts,
 };
 use kompoz_graphics::IntRect;
 use kompoz_ui::input::{KeyEvent, KeyModifiers};
@@ -89,38 +100,24 @@ pub(super) fn record(id: u32, what: &str, fields: &[String]) {
             }
         }
         "navigate" => {
-            // (a link of the page's, held back by the interception's script: loaded if the interceptor lets it go)
-            let url = field(0).to_string();
+            // (a navigation of the page's own, held back by its history script: loaded if the interceptor lets it
+            // go — fields: its URL, its number, its method)
+            let (url, number) = (field(0).to_string(), field(1).to_string());
             if !intercepting.get() {
-                sys::frame_load(id, 0, &url, "");
+                sys::frame_load(id, 3, &number, "");
                 return;
             }
-            let request = WebRequest { url: url.clone(), is_for_main_frame: true, ..WebRequest::default() };
+            let method = if field(2).is_empty() { "GET" } else { field(2) };
+            let request =
+                WebRequest { url, is_for_main_frame: true, method: method.to_string(), ..WebRequest::default() };
             events.navigation(request, move |allow| {
                 if allow {
-                    sys::frame_load(id, 0, &url, "");
+                    sys::frame_load(id, 3, &number, "");
                 }
             });
         }
         _ => {}
     }
-}
-
-/// The script that holds the page's link clicks back for the interceptor (`go`: this window's function to post
-/// them to).
-fn intercept_script(go: &str) -> String {
-    format!(
-        r#"(function () {{
-    if (window.__kompozIntercept) return;
-    window.__kompozIntercept = true;
-    document.addEventListener('click', function (e) {{
-        var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-        if (!a || e.defaultPrevented || e.button !== 0 || (a.target && a.target !== '_self')) return;
-        e.preventDefault();
-        {go}(a.href);
-    }}, true);
-}})();"#
-    )
 }
 
 /// A WebView's page in an iframe.
@@ -134,8 +131,6 @@ struct FrameEngine {
     covered: Vec<IntRect>,
     shown: Option<String>,
     intercepting: Rc<Cell<bool>>,
-    /// The HTML shown (what a reload of a page given as data shows again).
-    data: Option<(String, String)>,
 }
 
 impl FrameEngine {
@@ -159,7 +154,6 @@ impl FrameEngine {
             covered: Vec::new(),
             shown: None,
             intercepting,
-            data: None,
         })
     }
 
@@ -207,19 +201,15 @@ impl WebEngine for FrameEngine {
     fn load(&mut self, content: &WebContent) {
         match content {
             // (a URL's headers can't be given: an iframe's request is the browser's)
-            WebContent::Url { url, .. } => {
-                self.data = None;
-                sys::frame_load(self.id, 0, url, "");
-            }
-            WebContent::Data { data, base_url, .. } => {
-                let base = base_url.clone().unwrap_or_default();
-                sys::frame_load(self.id, 1, data, &base);
-                self.data = Some((data.clone(), base));
+            WebContent::Url { url, .. } => sys::frame_load(self.id, 0, url, ""),
+            WebContent::Data { data, base_url, encoding: _, mime_type, history_url } => {
+                // (no encoding to give: the HTML is text here, the blob's UTF-8)
+                let lines = [base_url, history_url, mime_type].map(|v| v.as_deref().unwrap_or("").replace('\n', ""));
+                sys::frame_load(self.id, 1, data, &lines.join("\n"));
             }
             // (the app's files, either kind, are the page's: relative to it, as its assets are served)
             WebContent::File { file_name, .. } => self.load(&WebContent::url(file_name.clone())),
             WebContent::Post { url, post_data } => {
-                self.data = None;
                 sys::frame_load(self.id, 2, url, &String::from_utf8_lossy(post_data));
             }
             WebContent::NavigatorOnly => {}
@@ -232,10 +222,7 @@ impl WebEngine for FrameEngine {
         sys::frame_go(self.id, 1);
     }
     fn reload(&mut self) {
-        match &self.data {
-            Some((data, base)) => sys::frame_load(self.id, 1, data, base),
-            None => sys::frame_go(self.id, 2),
-        }
+        sys::frame_go(self.id, 2);
     }
     fn stop_loading(&mut self) {
         sys::frame_go(self.id, 3);
@@ -269,6 +256,10 @@ impl WebEngine for FrameEngine {
         if w.allow_fullscreen {
             lines.push("fullscreen=1".into());
         }
+        // (`enableConsoleLogging`: the engine's work told in the browser's console)
+        if w.enable_console_logging {
+            lines.push("debug=1".into());
+        }
         if let Some(style) = &w.custom_container_style {
             lines.push(format!("style={}", percent(style)));
         }
@@ -290,13 +281,26 @@ impl WebEngine for FrameEngine {
         let post = format!("window.parent.kompozFrame{}", self.id);
         sys::frame_option(self.id, "console", &if capture { console_script(&post) } else { String::new() });
     }
+    /// (The page's own navigations come to the engine whatever this says — its history script holds them back so
+    /// that they add nothing to the tab's history —: asked of the interceptor while it is set.)
     fn set_intercepting(&mut self, intercepting: bool) {
         self.intercepting.set(intercepting);
-        let go = format!("window.parent.kompozFrameGo{}", self.id);
-        sys::frame_option(self.id, "intercept", &if intercepting { intercept_script(&go) } else { String::new() });
     }
-    /// (The interceptor is asked only of the page's links, never of the engine's own loads.)
+    /// (The interceptor is asked only of the page's own navigations, never of the engine's loads.)
     fn skip_next_decision(&mut self) {}
+    /// The engine's list: its pages' URLs (or their HTML), the current one's place.
+    fn save_state(&mut self) -> Option<Vec<u8>> {
+        let state = sys::frame_state(self.id);
+        (!state.is_empty()).then(|| Session::Engine(state.into_bytes()).encode())
+    }
+    fn scroll_offset(&mut self) -> (i32, i32) {
+        sys::frame_scroll(self.id)
+    }
+    fn restore_state(&mut self, session: &[u8], scroll: (i32, i32)) {
+        if let Some(Session::Engine(state)) = Session::decode(session) {
+            sys::frame_load(self.id, 4, &String::from_utf8_lossy(&state), &format!("{},{}", scroll.0, scroll.1));
+        }
+    }
     fn is_overlay(&self) -> bool {
         true
     }

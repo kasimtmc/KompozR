@@ -341,7 +341,7 @@ pub fn OpenNote() {
 
 ## WebView
 
-`kompoz-webview`, compose-webview-multiplatform'un API'sidir; her platformun kendi motoruyla çalışır: Linux'ta WPE WebKit ve Android'in `WebView`'ı (ikisi de KompozR'ın kendi içeriğine çizilir), Windows'ta WebView2 (o da içeriğe çizilir; başka içerik üstüne çizilebilir), macOS'ta WKWebView ve webde bir `iframe` (ikisi de pencerenin üstüne konur: üstlerine bir şey çizilmez ve dikdörtgen biçimde kırpılırlar).
+`kompoz-webview`, compose-webview-multiplatform'un API'sidir; her platformun kendi motoruyla çalışır: Linux'ta WPE WebKit ve Android'in `WebView`'ı (ikisi de KompozR'ın kendi içeriğine çizilir), Windows'ta WebView2 (o da içeriğe çizilir; başka içerik üstüne çizilebilir), macOS'ta WKWebView ve webde bir `iframe` (ikisi de pencerenin üstüne konur; görünen kısımlarına ve uygulamanın üstlerine çizdiği yerlere göre kırpılırlar, ama döndürülemez, ölçeklenemez, biçimlendirilemezler).
 
 <!-- example: kt/platform/webview.kt -->
 ```kotlin
@@ -395,7 +395,9 @@ pub fn Browser() {
 }
 ```
 
-Kendi HTML'iniz (`rememberWebViewStateWithHTMLData`), bir JavaScript köprüsü (`WebViewJsBridge`), çerezler, isteklerin yakalanması ve sayfanın kaydedilen durumu da vardır.
+Kendi HTML'iniz (`rememberWebViewStateWithHTMLData`), bir JavaScript köprüsü (`WebViewJsBridge`), çerezler, isteklerin yakalanması ve sayfanın kaydedilen durumu da vardır. `baseUrl` ile `loadHtml`, HTML'i o adreste gösterir (göreli bağlantıları ona göre çözülür; web dışında kökeni, dolayısıyla çerezleri de o sitenindir; durumun `lastLoadedUrl` değeri `historyUrl`, yoksa `baseUrl` olur); `postUrl` gövdesini bir form olarak gönderir. Çerez yöneticisi daha hiçbir WebView gösterilmeden de çalışır.
+
+Webde WebView kendi geçmişini tutar: her yükleme ve uygulamanın kendi kökeninden bir sayfanın her hareketi (bir bağlantı, bir form, `location`, `pushState`, `history.back()`) sekmenin geçmişine kayıt eklemeden iframe'e girer; böylece tarayıcının geri düğmesi uygulamanın kalır ve `navigateBack` sayfayı izler; bu hareketler istek yakalayıcıya sorulur. `PlatformWebSettings.WasmJSWebSettings` iframe'in arka planını, kenarlığını, korumalı alanını (sandbox), tam ekranını, kabının biçemini ve motorun konsol günlüğünü ayarlar; çerezler uygulamanın kökenininkidir. Kaydedilen durum (`rememberSaveableWebViewState`) webde bütün geçmiş ve sayfanın kaydırması, macOS'ta WKWebView'ın etkileşim durumu, Windows'ta ise yalnızca sayfa ve kaydırmasıdır (WebView2'nin verecek bir geçmişi yoktur).
 
 ## Android'de bir videonun penceresi
 

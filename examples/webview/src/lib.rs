@@ -180,6 +180,138 @@ async fn steps(
     Ok(())
 }
 
+/// What `/webview-echo` was posted: its type and body.
+const POSTED: &str = "document.getElementById('type').textContent + ' ' + document.getElementById('body').textContent";
+
+/// A script's result once it is `wanted` (or the last one after 20 s): what a page coming tells.
+async fn settled(navigator: &WebViewNavigator, script: &str, wanted: &str) -> Result<String, String> {
+    let mut got = String::new();
+    for _ in 0..80 {
+        got = evaluate(navigator, script).await?;
+        if got == wanted {
+            break;
+        }
+        delay_ms(250).await;
+    }
+    Ok(got)
+}
+
+/// The web engine's own steps (an iframe of the app's origin, whose server answers `/webview-echo`: xtask's
+/// `webview_echo_page`), on the saveable state's WebView (`which` 1; 2: none shown): the history the engine keeps of
+/// the page's own moves — its links, a script's `location`, its `pushState`, a fragment, its `history.back()`, its
+/// forms (a file posted with one) — and of `postUrl`, none of them an entry of the tab's history; HTML at a base URL
+/// (in standards mode, its links of the base, told at it); the container's style of the settings; the saved state
+/// (the history and the page's scroll) as the WebView goes and comes back.
+async fn web_steps(state: WebViewState, navigator: WebViewNavigator, which: MutableState<u8>) -> Result<(), String> {
+    let n = &navigator;
+    let url_ends = |end: &'static str| {
+        let state = state.clone();
+        move || state.last_loaded_url().is_some_and(|u| u.ends_with(end)) && !state.is_loading()
+    };
+    let title = |t: &'static str| {
+        let state = state.clone();
+        move || state.page_title().as_deref() == Some(t) && !state.is_loading()
+    };
+    let expect = |what: &str, got: String, wanted: &str| {
+        if got == wanted { Ok(()) } else { Err(format!("{what}: {got} (wanted {wanted})")) }
+    };
+    which.set(1);
+    // (the navigator the new WebView's once it is composed)
+    delay_ms(500).await;
+    // HTML at a base URL: in standards mode (the `<base>` put after its doctype), its links of the base, told at it.
+    kompoz::named_args!(n.load_html(
+        "<!DOCTYPE html><html><head><title>Taban</title></head><body><a id=rel href='yan'>yan</a></body></html>",
+        base_url = Some("https://kompoz.test/dizin/sayfa".into())
+    ));
+    until("the page at its base URL", title("Taban")).await?;
+    let page = evaluate(n, "document.compatMode + ' ' + document.getElementById('rel').href").await?;
+    expect("the page's mode and link", page, "\"CSS1Compat https://kompoz.test/dizin/yan\"")?;
+    let url = state.last_loaded_url().unwrap_or_default();
+    expect("the URL told", url, "https://kompoz.test/dizin/sayfa")?;
+    // (the settings' container style, on the iframe's box)
+    let outline = evaluate(n, "window.frameElement.parentElement.style.outlineColor").await?;
+    expect("the container's style", outline, "\"rgb(1, 2, 3)\"")?;
+    say("HTML at its base URL: standards mode, its links of the base, told at it; the container's style");
+    let tab = evaluate(n, "window.parent.history.length").await?;
+    let origin = evaluate(n, "window.parent.location.origin").await?.trim_matches('"').to_string();
+    let navigation_api = evaluate(n, "typeof window.parent.navigation").await? == "\"object\"";
+    navigator.load_url(format!("{origin}/webview-echo?title=Ilk"));
+    until("the app's page", title("Ilk")).await?;
+    // The page's own link, a script's location: the engine's entries.
+    evaluate(n, "document.getElementById('next').click(); 1").await?;
+    until("the page's link followed", title("Sonraki")).await?;
+    until("back from it", || navigator.can_go_back()).await?;
+    if navigation_api {
+        evaluate(n, "location.href = '/webview-echo?title=Betik'; 1").await?;
+    } else {
+        navigator.load_url(format!("{origin}/webview-echo?title=Betik"));
+    }
+    until("a script's location followed", title("Betik")).await?;
+    // Its pushState: an entry of the same document, back to it in place (`popstate` told), forward again.
+    evaluate(n, "history.pushState({ n: 1 }, '', '?title=Betik&durum=1'); 1").await?;
+    until("the page's pushState", url_ends("durum=1")).await?;
+    navigator.navigate_back();
+    until("back from the pushState", url_ends("title=Betik")).await?;
+    expect("popstate back", evaluate(n, "pops.join(' ')").await?, "\"null\"")?;
+    navigator.navigate_forward();
+    until("forward to the pushState", url_ends("durum=1")).await?;
+    expect(
+        "popstate forward",
+        evaluate(n, "pops.join(' ') + ' ' + history.state.n").await?,
+        "\"null {\\\"n\\\":1} 1\"",
+    )?;
+    // A fragment, then the page's own history.back() twice: the navigator's list.
+    evaluate(n, "document.getElementById('frag').click(); 1").await?;
+    until("the fragment", url_ends("#alt")).await?;
+    evaluate(n, "history.back(); 1").await?;
+    until("the page's history.back()", url_ends("durum=1")).await?;
+    evaluate(n, "history.back(); 1").await?;
+    until("the page's history.back() again", url_ends("title=Betik")).await?;
+    let same = evaluate(n, "pops.length > 2 && document.title").await?;
+    expect("the same document", same, "\"Betik\"")?;
+    say("the page's links, location, pushState, fragments and history.back() as the navigator's entries");
+    // Its forms: one getting a page, one posting a field and a file.
+    evaluate(n, "document.getElementById('get').requestSubmit(); 1").await?;
+    until("the page's form got", title("Aranan")).await?;
+    evaluate(
+        n,
+        "var t = new DataTransfer(); t.items.add(new File(['dosya içi'], 'a.txt', { type: 'text/plain' })); \
+         document.getElementById('file').files = t.files; document.getElementById('post').requestSubmit(); 1",
+    )
+    .await?;
+    until("the page's form posted", title("posted")).await?;
+    let posted = evaluate(n, POSTED).await?;
+    for part in ["multipart/form-data", "name=\\\"c\\\"", "ç", "filename=\\\"a.txt\\\"", "dosya içi"] {
+        if !posted.contains(part) {
+            return Err(format!("the page's post lacks {part}: {posted}"));
+        }
+    }
+    // postUrl: a form's body posted.
+    navigator.post_url(format!("{origin}/webview-echo"), b"a=1&b=x+y".to_vec());
+    let wanted = "\"application/x-www-form-urlencoded a=1&b=x+y\"";
+    expect("postUrl's post", settled(n, POSTED, wanted).await?, wanted)?;
+    say("forms of the page's (a file posted with one) and postUrl posted");
+    let after = evaluate(n, "window.parent.history.length").await?;
+    expect("the tab's history (no entry of the page's)", after, &tab)?;
+    say("the tab's history unchanged by the page's own moves");
+    // The saved state: the WebView gone and back, its history and the page's scroll with it.
+    navigator.load_url(format!("{origin}/webview-echo?title=Uzun"));
+    until("a tall page", title("Uzun")).await?;
+    evaluate(n, "scrollTo(0, 1234); 1").await?;
+    which.set(2);
+    until("the WebView gone", || state.view_state().is_some() && state.scroll_offset() == (0, 1234)).await?;
+    which.set(1);
+    let wanted = "\"Uzun 1234\"";
+    expect("the page and its scroll restored", settled(n, "document.title + ' ' + scrollY", wanted).await?, wanted)?;
+    until("its history back", || navigator.can_go_back()).await?;
+    navigator.navigate_back();
+    // (a form's answer is gone back to by its URL: a GET of it)
+    until("the page before it", url_ends("/webview-echo")).await?;
+    say("the saved state: the history and the scroll back");
+    which.set(0);
+    Ok(())
+}
+
 /// The engine's check.
 #[kompozable]
 fn Check() {
@@ -189,24 +321,39 @@ fn Check() {
         base_url = Some("https://kompoz.test/one".into()),
         history_url = Some("https://kompoz.test/one".into())
     ));
+    // (the web's own steps' WebView: a saveable state's, which a WebView shown again restores)
+    let saveable = remember_saveable_web_view_state("");
+    saveable.web_settings().wasm_JS_web_settings.custom_container_style =
+        Some("outline: 2px solid rgb(1, 2, 3)".into());
+    saveable.web_settings().wasm_JS_web_settings.enable_console_logging = true;
+    let which = remember(|| mutable_state_of(0u8));
     let interceptor: Rc<dyn RequestInterceptor> = remember(|| Rc::new(Interceptor(asked.clone())));
     let navigator = kompoz::named_args!(remember_web_view_navigator(request_interceptor = Some(interceptor)));
     let bridge = kompoz::named_args!(remember_web_view_js_bridge(navigator = Some(navigator.clone())));
-    let (s, n, b, a) = (state.clone(), navigator.clone(), bridge.clone(), asked.clone());
+    let (s, n, b, a, w, s2) =
+        (state.clone(), navigator.clone(), bridge.clone(), asked.clone(), which.clone(), saveable.clone());
     LaunchedEffect((), async move {
         b.register(Greet);
-        match steps(s, n, a).await {
+        let mut result = steps(s, n.clone(), a).await;
+        if result.is_ok() && cfg!(target_family = "wasm") {
+            result = web_steps(s2, n, w).await;
+        }
+        match result {
             Ok(()) => say("passed"),
             Err(why) => say(&format!("FAILED: {why}")),
         }
         exit_application();
     });
-    kompoz::named_args!(WebView(
-        state,
-        modifier = Modifier.fill_max_size(),
-        navigator = navigator,
-        web_view_js_bridge = Some(bridge)
-    ));
+    match which.get() {
+        0 => kompoz::named_args!(WebView(
+            state,
+            modifier = Modifier.fill_max_size(),
+            navigator = navigator,
+            web_view_js_bridge = Some(bridge)
+        )),
+        1 => kompoz::named_args!(WebView(saveable, modifier = Modifier.fill_max_size(), navigator = navigator)),
+        _ => {}
+    }
 }
 
 // On Android: this library built as the app's `libwebview.so` (a cdylib, by cargo-ndk from the showcase's Gradle

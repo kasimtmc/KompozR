@@ -341,7 +341,7 @@ pub fn OpenNote() {
 
 ## WebView
 
-`kompoz-webview` is compose-webview-multiplatform's API over each platform's own engine: WPE WebKit on Linux and Android's `WebView` (both drawn into KompozR's own content), WebView2 on Windows (drawn into the content too, so other content can be drawn over it), WKWebView on macOS and an `iframe` on the web (both placed over the window: nothing is drawn over them, and they are clipped to a rectangle).
+`kompoz-webview` is compose-webview-multiplatform's API over each platform's own engine: WPE WebKit on Linux and Android's `WebView` (both drawn into KompozR's own content), WebView2 on Windows (drawn into the content too, so other content can be drawn over it), WKWebView on macOS and an `iframe` on the web (both placed over the window, cut to the part of them that shows and where the app draws over them, but not rotated, scaled or shaped).
 
 <!-- example: kt/platform/webview.kt -->
 ```kotlin
@@ -395,7 +395,9 @@ pub fn Browser() {
 }
 ```
 
-HTML of your own (`rememberWebViewStateWithHTMLData`), a JavaScript bridge (`WebViewJsBridge`), cookies, request interception and the page's saved state are there too.
+HTML of your own (`rememberWebViewStateWithHTMLData`), a JavaScript bridge (`WebViewJsBridge`), cookies, request interception and the page's saved state are there too. `loadHtml` with a `baseUrl` shows the HTML at that address (its relative links resolve against it, and everywhere but the web its origin, and so its cookies, are that site's; the state's `lastLoadedUrl` is the `historyUrl`, else the `baseUrl`), and `postUrl` posts its body as a form. The cookie manager works before any WebView is shown.
+
+On the web the WebView keeps its own history: every load, and every move a page of the app's own origin makes (a link, a form, `location`, `pushState`, `history.back()`), goes into the iframe without adding an entry to the tab's history, so the browser's back button stays the app's and `navigateBack` follows the page; those moves are asked of the request interceptor. `PlatformWebSettings.WasmJSWebSettings` sets the iframe's background, border, sandbox, fullscreen, its container's style and the engine's console logging; the cookies are the app's origin's. The saved state (`rememberSaveableWebViewState`) is the whole history and the page's scroll on the web, WKWebView's interaction state on macOS, and on Windows the page and its scroll alone (WebView2 has no history to give).
 
 ## A video's window on Android
 

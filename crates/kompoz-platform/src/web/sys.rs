@@ -115,6 +115,8 @@ mod imports {
         pub(super) fn web_frame_go(id: u32, what: u32);
         pub(super) fn web_frame_eval(id: u32, script: *const u8, length: usize, callback: u32);
         pub(super) fn web_frame_option(id: u32, name: *const u8, name_length: usize, value: *const u8, length: usize);
+        pub(super) fn web_frame_state(id: u32) -> i32;
+        pub(super) fn web_frame_scroll(id: u32) -> i32;
         pub(super) fn web_cookies() -> i32;
         pub(super) fn web_cookie_set(cookie: *const u8, length: usize);
         pub(super) fn web_media_new(audio_only: u32) -> u32;
@@ -557,8 +559,9 @@ pub fn frame_set(id: u32, place: (f64, f64, f64, f64), visible: Option<(f64, f64
     unsafe { imports::web_frame_set(id, x, y, w, h, l, t, r, b, visible.is_some() as u32) }
 }
 
-/// What the iframe `id` loads: `kind` 0 the URL `a`, 1 the HTML `a` with the base URL `b` (empty: none), 2 `b` (a
-/// form's body) posted to `a`.
+/// What the iframe `id` loads: `kind` 0 the URL `a`; 1 the HTML `a`, `b` its base URL, history URL and MIME type (a
+/// line each, empty: none); 2 `b` (a form's body) posted to `a`; 3 the page's own navigation number `a`, let go; 4 the
+/// saved history `a` ([`frame_state`]'s) restored, scrolled to `b` ("x,y").
 pub fn frame_load(id: u32, kind: u32, a: &str, b: &str) {
     // SAFETY: a number, then each string's bytes at its pointer.
     unsafe { imports::web_frame_load(id, kind, a.as_ptr(), a.len(), b.as_ptr(), b.len()) }
@@ -576,7 +579,21 @@ pub fn frame_eval(id: u32, script: &str, callback: u32) {
     unsafe { imports::web_frame_eval(id, script.as_ptr(), script.len(), callback) }
 }
 
-/// One of the iframe `id`'s scripts (`bridge`, `console`, `intercept`; empty: none) or its `settings`.
+/// The iframe `id`'s history as a saved state keeps it (JSON; empty: nothing shown yet).
+pub fn frame_state(id: u32) -> String {
+    // SAFETY: the import holds the text as the result and returns its length.
+    take_string(unsafe { imports::web_frame_state(id) }).unwrap_or_default()
+}
+
+/// The iframe `id`'s page's scroll, px (another origin's page: none told, 0).
+pub fn frame_scroll(id: u32) -> (i32, i32) {
+    // SAFETY: the import holds the text as the result and returns its length.
+    let text = take_string(unsafe { imports::web_frame_scroll(id) }).unwrap_or_default();
+    let mut parts = text.split(',').map(|p| p.trim().parse().unwrap_or(0));
+    (parts.next().unwrap_or(0), parts.next().unwrap_or(0))
+}
+
+/// One of the iframe `id`'s scripts (`bridge`, `console`; empty: none) or its `settings`.
 pub fn frame_option(id: u32, name: &str, value: &str) {
     // SAFETY: a number, then each string's bytes at its pointer.
     unsafe { imports::web_frame_option(id, name.as_ptr(), name.len(), value.as_ptr(), value.len()) }

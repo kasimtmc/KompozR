@@ -174,8 +174,14 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Linux'ta WPE WebKit'in kurulu olması gerekir (çalışırken yüklenir); Windows'ta WebView2 çalışma zamanı gerekir.
   Motor yoksa WebView sayfaların burada gösterilemeyeceğini söyler.
 - Web'de başka kökenden bir sayfa betik çalıştıramaz (`evaluateJavaScript`, JS köprüsü), konsolunu bildiremez,
-  çerezlerini paylaşamaz, gezinmeleri araya girilerek değiştirilemez, geçmişini ve başlığını bildiremez (tarayıcı
-  yasaklar).
+  çerezlerini paylaşamaz, gezinmeleri araya girilerek değiştirilemez, gezindikçe adresini, geçmişini ve başlığını
+  bildiremez (tarayıcı yasaklar); kendi başına gittiği yer sekmenin geçmişinde bir kayıt olur ve WebView onu geri
+  alamaz. İstek yakalayıcıya yalnızca aynı kökenden bir sayfanın kendi gezinmeleri sorulur: sayfanın hiçbir isteği
+  (bir resim, bir betik, bir fetch) sorulmaz; compose-webview-multiplatform da web'de hiçbirini yakalamaz. Bir adres
+  ek başlıklarla yüklenemez; kaydedilen durum sayfanın `history.state` değerini tutmaz, bir formun yanıtına (geri
+  dönerken ve geri yüklenirken) adresiyle gidilir.
+- Windows'ta kaydedilen durum yalnızca sayfadır (adresi ya da HTML'i ve taban adresi, bir de kaydırması): WebView2'nin
+  verecek bir oturumu yoktur, bu yüzden geri ve ileri geçmişi kaybolur.
 - Windows'ta sayfanın klavyesi ve giriş yöntemleri WebView2'nin kendisinindir.
 - Windows ve macOS WebView'ları yalnızca sürekli tümleştirmede çalıştı (wine'da WebView2 yok); Android'de imlecin
   üstte gezinmesi ve imleç biçimi yalnızca öykünücüde denendi.

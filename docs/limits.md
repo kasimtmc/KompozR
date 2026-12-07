@@ -160,8 +160,14 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Linux needs WPE WebKit installed (it is loaded at run time); Windows needs the WebView2 runtime. Without an
   engine the WebView says pages can't be shown.
 - On the web, a page of another origin can't run scripts (`evaluateJavaScript`, the JS bridge), report its
-  console, share cookies, have its navigations intercepted, or report its history and title (the browser forbids
-  it).
+  console, share cookies, have its navigations intercepted, or report its URL, history and title as it moves (the
+  browser forbids it); what it navigates to by itself is an entry of the tab's history, which the WebView can't take
+  back. Only a same-origin page's own navigations are asked of the request interceptor: no request of a page's (an
+  image, a script, a fetch) is, as compose-webview-multiplatform intercepts none on the web. A URL can't be loaded
+  with extra headers; the saved state doesn't keep a page's `history.state`, and a form's answer is gone back to (and
+  restored) by its URL.
+- On Windows, the saved state is the page alone (its URL, or its HTML and base URL, and its scroll): WebView2 has no
+  session to give, so the back and forward history is lost.
 - On Windows, the page's keyboard and input methods are WebView2's own.
 - Windows and macOS WebViews have run on CI only (wine has no WebView2); Android hover and cursor only on the
   emulator.
