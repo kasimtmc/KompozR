@@ -547,7 +547,9 @@ none).
 
 `VideoPlayerSurface(state, surface_type = VideoSurfaceType::NativeLayer)` (media3's `SURFACE_TYPE_SURFACE_VIEW`;
 `Texture`, the default, is `SURFACE_TYPE_TEXTURE_VIEW`) shows the video in a surface of the system's own instead —
-Android's SurfaceView behind the window, the decoder's buffers composited by the system: the least power and copies,
-but KompozR's clips, transforms, alpha and effects don't reach the picture (the subtitles and the overlay still draw
-over it). Where the platform has no such surface the frames are drawn as content.
+Android's SurfaceView behind the window, a Wayland subsurface, the web's `<video>` under the canvas; on macOS, Windows
+and X11 a layer over the content cut where the app draws (translucent controls show the app's frame there, not the
+picture) — the decoder's buffers composited by the system: the least power and copies, but KompozR's clips,
+transforms, alpha and effects don't reach the picture (the subtitles and the overlay still draw over it). Where the
+platform has no such surface the frames are drawn as content.
 See [the limits](../../limits.md#video-player) for each platform.

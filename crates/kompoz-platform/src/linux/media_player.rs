@@ -2521,6 +2521,56 @@ struct NativeSink {
 }
 
 impl Shared {
+    /// (stage 17 V7) An X video sink (xvimagesink, else ximagesink behind a converter) for the layer's window,
+    /// its picture fitted to `width` × `height` px; none without either.
+    fn x_sink(&self, window: u64, width: i32, height: i32) -> Option<Ptr> {
+        let f = self.f();
+        for description in [c"videoconvert ! xvimagesink name=x", c"videoconvert ! ximagesink name=x"] {
+            // SAFETY: a bin made from a description and its sink found (references ours); the window is the
+            // layer's (alive while it is), the rectangle its size.
+            unsafe {
+                let bin = parse_bin(f, description);
+                if bin.is_null() {
+                    continue;
+                }
+                (f.gst_object_ref_sink)(bin);
+                let sink = (f.gst_bin_get_by_name)(bin, c"x".as_ptr());
+                if sink.is_null() {
+                    (f.gst_object_unref)(bin);
+                    continue;
+                }
+                // (a sink that can't open — xvimagesink where the server has no XVideo, as XWayland — the next)
+                if (f.gst_element_set_state)(bin, STATE_READY) == STATE_CHANGE_FAILURE {
+                    (f.gst_element_set_state)(bin, STATE_NULL);
+                    (f.gst_object_unref)(sink);
+                    (f.gst_object_unref)(bin);
+                    continue;
+                }
+                (f.gst_element_set_state)(bin, STATE_NULL);
+                (f.g_object_set)(sink, c"force-aspect-ratio".as_ptr(), 1 as c_int, std::ptr::null::<c_char>());
+                (f.gst_video_overlay_set_window_handle)(sink, window as usize);
+                (f.gst_video_overlay_set_render_rectangle)(sink, 0, 0, width.max(1), height.max(1));
+                (f.gst_object_unref)(sink);
+                return Some(bin);
+            }
+        }
+        None
+    }
+
+    /// The X sink's overlay inside its bin (a borrowed reference: the bin holds it).
+    fn overlay_of(&self, sink: Ptr) -> Ptr {
+        let f = self.f();
+        // SAFETY: the sink is a bin of ours (an X sink's, named "x"), or waylandsink itself.
+        unsafe {
+            let inner = (f.gst_bin_get_by_name)(sink, c"x".as_ptr());
+            if inner.is_null() {
+                return sink;
+            }
+            (f.gst_object_unref)(inner);
+            inner
+        }
+    }
+
     /// A waylandsink for the layer's surface (`display`'s), its picture fitted to `width` × `height` points; none
     /// without waylandsink.
     fn wayland_sink(&self, display: usize, surface: usize, width: i32, height: i32) -> Option<Ptr> {
@@ -2593,17 +2643,23 @@ impl PlaybackSession for GstSession {
             Some(kompoz_media_engine::NativeVideoSurface::Wayland { display, surface, width, height }) => {
                 Some((display, surface, width, height))
             }
+            // (X11: no display shared, the window's XID its surface)
+            Some(kompoz_media_engine::NativeVideoSurface::X11 { window, width, height }) => {
+                Some((0, window as usize, width, height))
+            }
             None => None,
             Some(_) => return false,
         };
+        media_log(|| format!("native surface {surface:?}"));
         let f = sh.f();
         let mut native = sh.native.lock().unwrap_or_else(|e| e.into_inner());
         match (want, native.as_ref()) {
             (Some((d, s, w, h)), Some(n)) if n.display == d && n.surface == s => {
                 // SAFETY: the sink's rectangle (points of its parent surface) changed, the picture drawn again.
                 unsafe {
-                    (f.gst_video_overlay_set_render_rectangle)(n.sink, 0, 0, w.max(1), h.max(1));
-                    (f.gst_video_overlay_expose)(n.sink);
+                    let overlay = sh.overlay_of(n.sink);
+                    (f.gst_video_overlay_set_render_rectangle)(overlay, 0, 0, w.max(1), h.max(1));
+                    (f.gst_video_overlay_expose)(overlay);
                 }
                 return true;
             }
@@ -2611,7 +2667,7 @@ impl PlaybackSession for GstSession {
             _ => {}
         }
         let next = match want {
-            Some((d, s, w, h)) => match sh.wayland_sink(d, s, w, h) {
+            Some((d, s, w, h)) => match if d == 0 { sh.x_sink(s as u64, w, h) } else { sh.wayland_sink(d, s, w, h) } {
                 Some(sink) => Some(NativeSink { sink, display: d, surface: s }),
                 None => return false,
             },

@@ -151,12 +151,12 @@ fn NativeVideoLayer(playback: kompoz_media_engine::MediaPlaybackState, content_s
     );
 }
 
-/// The window's native layer for this surface while it is there (remembered: made once, dropped as it leaves), none
-/// where the platform has none.
+/// The window's native layer for this surface while it is there (remembered: made once, if `wanted` as it is first
+/// composed, dropped as it leaves), none where the platform has none.
 #[kompozable]
-fn desktop_layer() -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
+fn desktop_layer(wanted: bool) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
     let platform = kompoz_ui::platform::LocalPlatform.current().get();
-    remember(move || platform.native_layer())
+    remember(move || if wanted { platform.native_layer() } else { None })
 }
 
 /// The video in a native layer of the window's under its content (a Wayland subsurface, a Core Animation layer, a
@@ -179,13 +179,6 @@ fn DesktopVideoLayer(
     } else {
         Modifier.fill_max_size()
     };
-    let p = playback.clone();
-    kompoz_runtime::DisposableEffect((), move || {
-        let p = p.clone();
-        kompoz_runtime::on_dispose(move || {
-            p.set_native_video_surface(None);
-        })
-    });
     let told: Rc<Cell<Option<NativeVideoSurface>>> = remember(|| Rc::new(Cell::new(None)));
     let placed = Rc::new(Cell::new(None));
     let covered = layer.clone();
@@ -217,6 +210,7 @@ fn DesktopVideoLayer(
                 NativeLayerHandle::AppKit { layer } => NativeVideoSurface::AppKit { layer },
                 NativeLayerHandle::Win32 { hwnd } => NativeVideoSurface::Win32 { hwnd, width: lw, height: lh },
                 NativeLayerHandle::Web { element } => NativeVideoSurface::Web { element },
+                NativeLayerHandle::X11 { window } => NativeVideoSurface::X11 { window, width: lw, height: lh },
             };
             if lw > 0 && lh > 0 && told.get() != Some(surface) {
                 told.set(Some(surface));
@@ -288,15 +282,30 @@ fn VideoSurfaceLayout(
     show_video: bool,
 ) {
     let s = player_state;
+    // (the window's native layer kept while the surface is: not made again as the media is opened, reopened or its
+    // sink changed)
+    let native = surface_type == VideoSurfaceType::NativeLayer;
+    let external = kompoz_foundation::external_surface::has_external_surface_factory();
+    let layer = desktop_layer(native && show_video && !external);
+    // (the session told no surface only as the layer goes, not as its composable leaves while the media is opened
+    // again: the same surface told again then changes nothing)
+    if layer.is_some() {
+        let p = s.playback();
+        kompoz_runtime::DisposableEffect((), move || {
+            let p = p.clone();
+            kompoz_runtime::on_dispose(move || {
+                p.set_native_video_surface(None);
+            })
+        });
+    }
     Box(
         modifier = modifier,
         content_alignment = Alignment::Center,
         content = move || {
             if show_video && s.has_media() {
-                let native = surface_type == VideoSurfaceType::NativeLayer;
-                if native && kompoz_foundation::external_surface::has_external_surface_factory() {
+                if native && external {
                     NativeVideoLayer(s.playback(), content_scale.clone());
-                } else if native && let Some(layer) = desktop_layer() {
+                } else if let Some(layer) = layer.clone() {
                     DesktopVideoLayer(s.playback(), content_scale.clone(), layer);
                 } else {
                     VideoFrames(frames.clone(), content_scale.clone());

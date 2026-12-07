@@ -805,6 +805,9 @@ struct X11Functions {
     flush: unsafe extern "C" fn(D) -> c_int,
     send_event: unsafe extern "C" fn(D, Window, Bool, c_long, *mut RawEvent) -> Status,
     resize_window: unsafe extern "C" fn(D, Window, c_uint, c_uint) -> c_int,
+    move_resize_window: unsafe extern "C" fn(D, Window, c_int, c_int, c_uint, c_uint) -> c_int,
+    unmap_window: unsafe extern "C" fn(D, Window) -> c_int,
+    raise_window: unsafe extern "C" fn(D, Window) -> c_int,
     translate_coordinates:
         unsafe extern "C" fn(D, Window, Window, c_int, c_int, *mut c_int, *mut c_int, *mut Window) -> Bool,
     define_cursor: unsafe extern "C" fn(D, Window, Cursor) -> c_int,
@@ -949,6 +952,9 @@ impl Xlib {
                 flush: function(l, c"XFlush")?,
                 send_event: function(l, c"XSendEvent")?,
                 resize_window: function(l, c"XResizeWindow")?,
+                move_resize_window: function(l, c"XMoveResizeWindow")?,
+                unmap_window: function(l, c"XUnmapWindow")?,
+                raise_window: function(l, c"XRaiseWindow")?,
                 translate_coordinates: function(l, c"XTranslateCoordinates")?,
                 define_cursor: function(l, c"XDefineCursor")?,
                 create_font_cursor: function(l, c"XCreateFontCursor")?,
@@ -1531,6 +1537,72 @@ impl Display {
             )
         };
         (w != NONE).then_some(w)
+    }
+
+    /// (stage 17 V7) A child window of `parent`'s (a native layer's), black, taking no events, unmapped.
+    pub fn create_child_window(&self, parent: Window) -> Option<Window> {
+        // SAFETY: an all-zero XSetWindowAttributes is a valid one (only the fields the mask names are read).
+        let mut attributes: XSetWindowAttributes = unsafe { std::mem::zeroed() };
+        attributes.background_pixel = 0;
+        attributes.bit_gravity = NORTH_WEST_GRAVITY;
+        // SAFETY: the display is open; `parent` is the app's window; the visual is the parent's.
+        let w = unsafe {
+            (self.x.x.create_window)(
+                self.raw,
+                parent,
+                0,
+                0,
+                1,
+                1,
+                0,
+                COPY_FROM_PARENT,
+                INPUT_OUTPUT,
+                std::ptr::null_mut(),
+                CW_BACK_PIXEL | CW_BIT_GRAVITY,
+                &mut attributes,
+            )
+        };
+        (w != NONE).then_some(w)
+    }
+
+    /// (stage 17 V7) `window` placed (its parent's pixels), mapped and raised over its siblings.
+    pub fn place_child(&self, window: Window, x: i32, y: i32, width: u32, height: u32) {
+        // SAFETY: the display is open.
+        unsafe {
+            (self.x.x.move_resize_window)(self.raw, window, x, y, width.max(1), height.max(1));
+            (self.x.x.map_window)(self.raw, window);
+            (self.x.x.raise_window)(self.raw, window);
+        }
+    }
+
+    /// (stage 17 V7) `window` hidden.
+    pub fn unmap_window(&self, window: Window) {
+        // SAFETY: the display is open.
+        unsafe { (self.x.x.unmap_window)(self.raw, window) };
+    }
+
+    /// (stage 17 V7) `window`'s outline: the rectangles (its pixels). Whether it could be set.
+    pub fn set_shape_rectangles(&self, window: Window, rects: &[(i32, i32, u32, u32)]) -> bool {
+        let Some(shape) = self.x.shape.as_ref().filter(|_| self.has_shapes()) else { return false };
+        let mut list: Vec<XRectangle> = rects
+            .iter()
+            .map(|&(x, y, w, h)| XRectangle { x: x as i16, y: y as i16, width: w as u16, height: h as u16 })
+            .collect();
+        // SAFETY: the display is open; the rectangles are a valid array of `len` of them.
+        unsafe {
+            (shape.combine_rectangles)(
+                self.raw,
+                window,
+                SHAPE_BOUNDING,
+                0,
+                0,
+                list.as_mut_ptr(),
+                list.len() as c_int,
+                SHAPE_SET,
+                UNSORTED,
+            )
+        };
+        true
     }
 
     pub fn destroy_window(&self, window: Window) {

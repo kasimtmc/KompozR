@@ -184,11 +184,19 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   extended tone mapping where the display is HDR (`(dynamic-range: high)`) and the browser has it (checked headless
   with `KOMPOZ_HDR=1`), else SDR (a browser refusing it is not asked again).
 - The video surface draws frames as content by default (`VideoSurfaceType::Texture`, media3's `TextureView` way:
-  clipped, under effects). `VideoSurfaceType::NativeLayer` (media3's `SurfaceView` way) is Android's only: ExoPlayer
-  decodes into an `AndroidExternalSurface` behind the window (the composable a hole) — no KompozR clipping beyond the
-  rectangle, no transforms, alpha or effects on the picture, scaled to fit (`FillBounds` stretches); elsewhere it
-  draws the frames as content (desktop native layers — a Wayland subsurface or X11 child window, AVPlayerLayer, a
-  DirectComposition visual — aren't there yet).
+  clipped, under effects). `VideoSurfaceType::NativeLayer` (media3's `SurfaceView` way) shows it in a layer of the
+  system's own, composited by the system (no KompozR clipping beyond the rectangle, no transforms, alpha or effects
+  on the picture; scaled to fit, `FillBounds` stretches): Android, ExoPlayer into an `AndroidExternalSurface` behind
+  the window; Wayland, GStreamer's waylandsink in a subsurface below the window's (the window composited with its
+  alpha while it has one); the web, the `<video>` element in a box under the canvas. On those the composable is a
+  transparent hole and whatever the app draws over the picture blends with it. macOS (an AVPlayerLayer in a view),
+  Windows (a child window Media Foundation presents into with a flip swapchain) and X11 (a child window an X video
+  sink draws into) put the layer over the window's content instead, cut where the app draws over it (the
+  WKWebView's way): opaque controls and subtitles show, but a translucent or anti-aliased part of them over the
+  picture shows the app's frame there, not the picture under it (full translucency there would need the app's own
+  presentation moved into the system's compositor: DirectComposition, a Core Animation root layer). Where the
+  platform has none, the frames are drawn as content. Checked by shots of the compositor's picture: Weston's
+  screenshooter, Chrome's DevTools, macOS's screencapture, Windows' screen copy, KDE locally.
 - Windows: the media engine plays one source at a time, so a playlist's next item is swapped in at the end (opened
   ahead, but not gapless; macOS's queue player goes on without a gap); the pitch at another speed is the engine's
   (`preservesPitch` is ignored); the media's own subtitles are read from the container by KompozR (Media Foundation's

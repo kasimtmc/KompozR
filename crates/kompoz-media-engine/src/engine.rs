@@ -293,6 +293,8 @@ pub enum NativeVideoSurface {
     Win32 { hwnd: isize, width: i32, height: i32 },
     /// An element of the web page (its id in the glue): the video element shown in it.
     Web { element: u32 },
+    /// An X11 window (its XID), `width` × `height` px: the video drawn into it by an X video sink, fitted.
+    X11 { window: u64, width: i32, height: i32 },
 }
 
 /// What an output was handed since it was last looked at ([`VideoOutput::take_change`]).

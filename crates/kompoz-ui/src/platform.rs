@@ -275,6 +275,9 @@ pub enum NativeLayerHandle {
     Win32 { hwnd: isize },
     /// An element of the page under the canvas, as big as the layer (its id in the page's glue).
     Web { element: u32 },
+    /// An X11 child window over the window's content at the layer's place (its XID), cut where the app draws over
+    /// it.
+    X11 { window: u64 },
 }
 
 /// What a platform does for the UI (C++'s `KompozHost::Callbacks`). Every method does nothing by default (a

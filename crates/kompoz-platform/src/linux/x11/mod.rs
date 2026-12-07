@@ -647,9 +647,93 @@ impl std::ops::Deref for X11Callbacks {
     }
 }
 
+/// (stage 17 V7) A native layer on X11 ([`kompoz_ui::platform::NativeLayer`]: a video's): a child window of the
+/// app's at the layer's place, over its content (X composites no sibling with another's alpha), its outline cut
+/// (shapes) to the part that shows less what the app draws over it — the app's controls and subtitles show there —,
+/// taking no input (the app's window under it takes the mouse); a player's X video sink draws into it. What the app
+/// draws translucently over the picture shows the app's own frame there, not the picture blended under it.
+struct X11Layer {
+    display: Rc<Display>,
+    window: Window,
+    bounds: Cell<Option<kompoz_graphics::IntRect>>,
+    visible: Cell<Option<kompoz_graphics::IntRect>>,
+    covered: RefCell<Vec<kompoz_graphics::IntRect>>,
+}
+
+impl X11Layer {
+    fn lay_out(&self) {
+        use kompoz_graphics::IntRect;
+        let Some(b) = self.bounds.get() else { return };
+        let visible = self.visible.get().filter(|v| v.right > v.left && v.bottom > v.top);
+        let covered: Vec<IntRect> = self
+            .covered
+            .borrow()
+            .iter()
+            .map(|r| IntRect::new(r.left - b.left, r.top - b.top, r.right - b.left, r.bottom - b.top))
+            .collect();
+        let parts = visible.map(|v| crate::webview_overlay::shown_parts(v, &covered).unwrap_or_else(|| vec![v]));
+        match parts.filter(|p| !p.is_empty()) {
+            None => self.display.unmap_window(self.window),
+            Some(parts) => {
+                let rects: Vec<_> =
+                    parts.iter().map(|p| (p.left, p.top, p.width().max(0) as u32, p.height().max(0) as u32)).collect();
+                self.display.set_shape_rectangles(self.window, &rects);
+                self.display.place_child(self.window, b.left, b.top, b.width().max(1) as u32, b.height().max(1) as u32);
+            }
+        }
+        self.display.flush();
+    }
+}
+
+impl kompoz_ui::platform::NativeLayer for X11Layer {
+    fn handle(&self) -> kompoz_ui::platform::NativeLayerHandle {
+        kompoz_ui::platform::NativeLayerHandle::X11 { window: self.window }
+    }
+    fn place(&self, bounds: kompoz_graphics::IntRect, visible: Option<kompoz_graphics::IntRect>) {
+        self.bounds.set(Some(bounds));
+        self.visible.set(visible);
+        self.lay_out();
+    }
+    fn set_covered(&self, covered: &[kompoz_graphics::IntRect]) {
+        *self.covered.borrow_mut() = covered.to_vec();
+        self.lay_out();
+    }
+    fn size(&self) -> (i32, i32) {
+        match (self.bounds.get(), self.visible.get()) {
+            (Some(b), Some(_)) => (b.width(), b.height()),
+            _ => (0, 0),
+        }
+    }
+}
+
+impl Drop for X11Layer {
+    fn drop(&mut self) {
+        self.display.destroy_window(self.window);
+        self.display.flush();
+    }
+}
+
 impl PlatformCallbacks for X11Callbacks {
     fn waker(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
         Some(self.shared.waker.as_fn())
+    }
+
+    /// (stage 17 V7) A child window over the content, cut where the app draws over it ([`X11Layer`]).
+    fn native_layer(&self) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
+        let parent = self.window.get();
+        if parent == 0 {
+            return None;
+        }
+        let display = self.shared.display.clone();
+        let window = display.create_child_window(parent)?;
+        display.set_no_input(window);
+        Some(Rc::new(X11Layer {
+            display,
+            window,
+            bounds: Cell::new(None),
+            visible: Cell::new(None),
+            covered: RefCell::new(Vec::new()),
+        }))
     }
 
     /// The input method's context focused while a field takes typing, what is composed shown under the field's

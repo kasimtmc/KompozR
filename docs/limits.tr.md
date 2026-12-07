@@ -193,11 +193,18 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   varsa HDR video tuvali WebGPU'nun genişletilmiş ton eşlemesiyle yarım kayan noktalı yapar (başsız tarayıcıda
   `KOMPOZ_HDR=1` ile sınandı), yoksa SDR (reddeden tarayıcıya bir daha sorulmaz).
 - Video yüzeyi varsayılan olarak kareleri içerik olarak çizer (`VideoSurfaceType::Texture`, media3'ün `TextureView`
-  yolu: kırpılır, etkilerin altında). `VideoSurfaceType::NativeLayer` (media3'ün `SurfaceView` yolu) yalnız
-  Android'de: ExoPlayer pencerenin arkasındaki bir `AndroidExternalSurface`'a çözer (composable bir delik) — dikdörtgen
-  dışında KompozR kırpması, resimde dönüşüm, saydamlık ya da etki yok, sığdırılır (`FillBounds` gerer); başka yerde
-  kareleri içerik olarak çizer (masaüstü yerel katmanları — Wayland alt yüzeyi ya da X11 çocuk penceresi,
-  AVPlayerLayer, DirectComposition görseli — henüz yok).
+  yolu: kırpılır, etkilerin altında). `VideoSurfaceType::NativeLayer` (media3'ün `SurfaceView` yolu) videoyu
+  sistemin birleştirdiği kendi katmanında gösterir (dikdörtgen dışında KompozR kırpması, resimde dönüşüm, saydamlık ya da etki yok; sığdırılır, `FillBounds` gerer): Android'de ExoPlayer pencerenin
+  arkasındaki bir `AndroidExternalSurface`'a; Wayland'de GStreamer'ın waylandsink'i pencereninkinin altındaki bir alt
+  yüzeye (katman varken pencere alfasıyla birleştirilir); web'de `<video>` öğesi tuvalin altındaki bir kutuya. Bunlarda
+  composable saydam bir deliktir ve uygulamanın resmin üstüne çizdiği her şey onunla karışır. macOS (bir görünümde
+  AVPlayerLayer), Windows (Media Foundation'ın bir flip takas zinciriyle sunduğu çocuk pencere) ve X11 (bir X video
+  çıkışının çizdiği çocuk pencere) katmanı pencerenin içeriğinin üstüne koyar, uygulamanın üstüne çizdiği yerden kesilir
+  (WKWebView'ın yolu): opak denetimler ve altyazılar görünür, ama resmin üstündeki yarı saydam ya da kenar yumuşatılmış
+  bir kısım orada resmi değil uygulamanın karesini gösterir (oralarda tam saydamlık uygulamanın kendi sunumunun
+  sistemin birleştiricisine taşınmasını ister: DirectComposition, bir Core Animation kök katmanı). Platformda yoksa
+  kareler içerik olarak çizilir. Birleştiricinin resminin görüntüleriyle sınanır: Weston'ın screenshooter'ı, Chrome'un
+  DevTools'u, macOS'un screencapture'ı, Windows'un ekran kopyası, yerelde KDE.
 - Windows: ortam motoru bir seferde tek kaynak oynatır, bu yüzden bir çalma listesinin sonraki öğesi sonda yerine
   geçer (önceden açılır ama boşluksuz değildir; macOS'un kuyruk oynatıcısı boşluksuz sürer); başka bir hızda perde
   motorundur (`preservesPitch` görmezden gelinir); ortamın kendi altyazılarını KompozR kabın içinden okur (Media

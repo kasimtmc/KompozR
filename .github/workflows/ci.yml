@@ -155,7 +155,7 @@ jobs:
           trap 'kill "$weston" 2>/dev/null || true' EXIT
           for i in $(seq 100); do test -S "$XDG_RUNTIME_DIR/kompoz-native" && break; sleep 0.1; done
           gst-inspect-1.0 waylandsink | head -n 12 || true
-          WAYLAND_DISPLAY=kompoz-native KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_LOG=1 \
+          WAYLAND_DISPLAY=kompoz-native KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
             KOMPOZ_GPU_TRACE=1 KOMPOZ_SCRIPT="sleep 12000;shot $PWD/shots/native/kompoz-frame.png" \
             GST_DEBUG=2,waylandsink:4,wl*:4 \
             target/debug/showcase > shots/native/showcase.log 2>&1 &
@@ -168,6 +168,25 @@ jobs:
           grep -E "kompoz: |waylandsink|GStreamer-Wayland" shots/native/showcase.log | grep -v "WARN  *default\|pulse\|jack\|oss\|openal" | head -n 80 || true
           shot=$(ls shots/native/wayland-screenshot-*.png | head -n 1)
           python3 scripts/check-native-layer.py "$shot"
+      # (stage 17 V7) The same on X11 (Xvfb): a child window an X video sink draws into, cut where the green controls
+      # are; the screen shot by ImageMagick's import.
+      - name: The video's native layer on X11 (an X video sink's child window under the app's controls), shot
+        if: success() || failure()
+        run: |
+          sudo apt-get install -y --no-install-recommends imagemagick
+          mkdir -p shots/native-x11
+          cat > "$RUNNER_TEMP/native-x11.sh" <<'EOF'
+          KOMPOZ_PLATFORM=x11 KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
+            target/debug/showcase > shots/native-x11/showcase.log 2>&1 &
+          app=$!
+          for i in $(seq 600); do grep -q "native layer shown" shots/native-x11/showcase.log && break; sleep 0.1; done
+          sleep 2
+          import -window root -depth 8 PNG24:shots/native-x11/screen.png
+          wait "$app"
+          EOF
+          xvfb-run -a -s "-screen 0 1280x1024x24" bash "$RUNNER_TEMP/native-x11.sh"
+          grep -E "kompoz: media" shots/native-x11/showcase.log | head -n 20 || true
+          python3 scripts/check-native-layer.py shots/native-x11/screen.png
       - name: The Counter's shots on Weston and Xvfb
         if: always()
         uses: actions/upload-artifact@v4
