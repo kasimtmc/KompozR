@@ -278,11 +278,21 @@ impl std::fmt::Debug for VideoFrame {
     }
 }
 
-/// A surface of the system's own a session can show its video in ([`PlaybackSession::set_native_surface`]): Android's
-/// `android.view.Surface` (a SurfaceView's: the raw `jobject` of a reference valid while it lives).
+/// A surface of the system's own a session can show its video in ([`PlaybackSession::set_native_surface`]), under
+/// the window's content (a native layer: kompoz-ui's `NativeLayer`), valid while it lives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NativeVideoSurface {
+    /// Android's `android.view.Surface` (a SurfaceView's: the raw `jobject` of a reference).
     Android { surface: usize },
+    /// A Wayland surface (libwayland's display, the `wl_surface *`), `width` × `height` points: the video drawn
+    /// in its own subsurfaces of it, fitted.
+    Wayland { display: usize, surface: usize, width: i32, height: i32 },
+    /// A Core Animation layer (`CALayer *`): the video's layer added to it, fitted to it.
+    AppKit { layer: usize },
+    /// A DirectComposition visual and its device, `width` × `height` px: the video's surface its content.
+    DirectComposition { visual: usize, device: usize, width: i32, height: i32 },
+    /// An element of the web page (its id in the glue): the video element shown in it.
+    Web { element: u32 },
 }
 
 /// What an output was handed since it was last looked at ([`VideoOutput::take_change`]).

@@ -2555,6 +2555,9 @@ impl PlatformCallbacks for AppCallbacks {
     fn native_window(&self) -> Option<kompoz_ui::platform::NativeWindow> {
         self.platform.native_window()
     }
+    fn native_layer(&self) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
+        self.platform.native_layer()
+    }
     fn file_dialog(
         &self,
         request: &kompoz_ui::file_dialog::FileDialogRequest,

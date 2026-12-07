@@ -242,6 +242,36 @@ pub enum NativeWindow {
     Android,
 }
 
+/// (stage 17 V7) A layer of the platform's own under the window's content (a video's native layer: media3's
+/// SurfaceView way on the desktops and the web), what another renderer — a player's video sink — draws into, the
+/// system compositing it under KompozR's frames: the composable over it leaves a transparent hole (drawn with
+/// `BlendMode::Clear`), so what the app draws over it (controls, subtitles) shows over the picture. While a window has
+/// one, its frames are composited with their alpha. Dropped: gone.
+pub trait NativeLayer {
+    /// What a renderer draws into.
+    fn handle(&self) -> NativeLayerHandle;
+    /// Where it is in the window (px) and the part of it that shows, from its top left (none: hidden).
+    fn place(&self, bounds: IntRect, visible: Option<IntRect>);
+    /// Its size as last placed, in its handle's units (Wayland's: the surface's points; px elsewhere); (0, 0) while
+    /// hidden.
+    fn size(&self) -> (i32, i32);
+}
+
+/// What a [`NativeLayer`] is, for the renderer drawing into it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NativeLayerHandle {
+    /// A Wayland surface (a subsurface under the window's, as big as the layer): libwayland's display and the
+    /// surface's `wl_surface *`.
+    Wayland { display: usize, surface: usize },
+    /// A Core Animation layer under the window's content (its `CALayer *`), as big as the layer.
+    AppKit { layer: usize },
+    /// A DirectComposition visual under the window's content (its `IDCompositionVisual *` and the device's
+    /// `IDCompositionDevice *`), at the layer's place.
+    DirectComposition { visual: usize, device: usize },
+    /// An element of the page under the canvas, as big as the layer (its id in the page's glue).
+    Web { element: u32 },
+}
+
 /// What a platform does for the UI (C++'s `KompozHost::Callbacks`). Every method does nothing by default (a
 /// headless host).
 pub trait PlatformCallbacks {
@@ -403,6 +433,11 @@ pub trait PlatformCallbacks {
     /// The platform's own window the UI is in (what a platform view is laid over: a `WebView`'s page on Windows,
     /// macOS and the web); none for a headless host.
     fn native_window(&self) -> Option<NativeWindow> {
+        None
+    }
+    /// (stage 17 V7) A layer of the platform's own under the window's content (see [`NativeLayer`]); none where the
+    /// platform has none.
+    fn native_layer(&self) -> Option<Rc<dyn NativeLayer>> {
         None
     }
     /// [`render_image`](PlatformCallbacks::render_image) where the device reads its pixels back later (WebGPU maps

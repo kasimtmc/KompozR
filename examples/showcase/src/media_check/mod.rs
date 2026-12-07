@@ -7,6 +7,7 @@
 //! it, with a fixture and a header-checking server where the xtask gives them.
 
 pub mod engine;
+pub mod native;
 pub mod picture;
 pub mod session;
 pub mod streams;
@@ -15,7 +16,8 @@ use kompoz::prelude::*;
 
 /// Whether the check was asked for.
 pub fn asked() -> bool {
-    kompoz::runtime::environment::flag("KOMPOZ_MEDIA_CHECK") || std::path::Path::new("kompoz-media-check").exists()
+    kompoz::runtime::environment::var("KOMPOZ_MEDIA_CHECK").is_some_and(|v| v == "1" || v == "native")
+        || std::path::Path::new("kompoz-media-check").exists()
 }
 
 fn say(what: &str) {
@@ -25,7 +27,9 @@ fn say(what: &str) {
 /// The check of this platform.
 #[kompozable]
 pub fn MediaCheck() {
-    if cfg!(all(target_family = "wasm", target_os = "unknown")) {
+    if kompoz::runtime::environment::var("KOMPOZ_MEDIA_CHECK").is_some_and(|v| v == "native") {
+        native::MediaCheck();
+    } else if cfg!(all(target_family = "wasm", target_os = "unknown")) {
         picture::MediaCheck();
     } else {
         engine::MediaCheck();

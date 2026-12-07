@@ -151,6 +151,85 @@ fn NativeVideoLayer(playback: kompoz_media_engine::MediaPlaybackState, content_s
     );
 }
 
+/// The window's native layer for this surface while it is there (remembered: made once, dropped as it leaves), none
+/// where the platform has none.
+#[kompozable]
+fn desktop_layer() -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
+    let platform = kompoz_ui::platform::LocalPlatform.current().get();
+    remember(move || platform.native_layer())
+}
+
+/// The video in a native layer of the window's under its content (a Wayland subsurface, a Core Animation layer, a
+/// DirectComposition visual, a page's element): the composable a transparent hole over it (what is drawn under it
+/// cleared, what is drawn over it after kept), the layer placed where the composable is and the session told to
+/// show its video there, sized to the picture's shape within the space (ContentScale.FillBounds: all of it).
+#[kompozable]
+fn DesktopVideoLayer(
+    playback: kompoz_media_engine::MediaPlaybackState,
+    content_scale: ContentScale,
+    layer: Rc<dyn kompoz_ui::platform::NativeLayer>,
+) {
+    use kompoz_graphics::{BlendMode, Color, IntRect, Offset};
+    use kompoz_media_engine::NativeVideoSurface;
+    use kompoz_ui::draw::Fill;
+    use kompoz_ui::platform::NativeLayerHandle;
+    let (w, h) = (playback.video_width(), playback.video_height());
+    let modifier = if w > 0 && h > 0 && content_scale != ContentScale::FillBounds {
+        Modifier.aspect_ratio(w as f32 / h as f32)
+    } else {
+        Modifier.fill_max_size()
+    };
+    let p = playback.clone();
+    kompoz_runtime::DisposableEffect((), move || {
+        let p = p.clone();
+        kompoz_runtime::on_dispose(move || {
+            p.set_native_video_surface(None);
+        })
+    });
+    let told: Rc<Cell<Option<NativeVideoSurface>>> = remember(|| Rc::new(Cell::new(None)));
+    let placed = Rc::new(Cell::new(None));
+    let m = modifier
+        .on_globally_positioned(move |c| {
+            let at = c.position_in_window();
+            let size = c.size();
+            let (left, top) = (at.x.round() as i32, at.y.round() as i32);
+            let bounds = IntRect::new(left, top, left + size.width, top + size.height);
+            let shown = c.bounds_in_window();
+            let visible = (shown.width() > 0.0 && shown.height() > 0.0).then(|| {
+                IntRect::new(
+                    (shown.left - at.x).round() as i32,
+                    (shown.top - at.y).round() as i32,
+                    (shown.right - at.x).round() as i32,
+                    (shown.bottom - at.y).round() as i32,
+                )
+            });
+            if placed.get() == Some((bounds, visible)) {
+                return;
+            }
+            placed.set(Some((bounds, visible)));
+            layer.place(bounds, visible);
+            let (lw, lh) = layer.size();
+            let surface = match layer.handle() {
+                NativeLayerHandle::Wayland { display, surface } => {
+                    NativeVideoSurface::Wayland { display, surface, width: lw, height: lh }
+                }
+                NativeLayerHandle::AppKit { layer } => NativeVideoSurface::AppKit { layer },
+                NativeLayerHandle::DirectComposition { visual, device } => {
+                    NativeVideoSurface::DirectComposition { visual, device, width: lw, height: lh }
+                }
+                NativeLayerHandle::Web { element } => NativeVideoSurface::Web { element },
+            };
+            if lw > 0 && lh > 0 && told.get() != Some(surface) {
+                told.set(Some(surface));
+                playback.set_native_video_surface(Some(surface));
+            }
+        })
+        .draw_behind(move |d| {
+            d.draw_rect_with(Color::Black, Offset::Zero, d.size(), 1.0, Fill, None, BlendMode::Clear);
+        });
+    Spacer(m);
+}
+
 /// The frames of `output`, taken as they come: the latest in a bitmap of their size (a new output's first frame
 /// replaces the last one's), what a surface draws.
 #[kompozable]
@@ -213,10 +292,11 @@ fn VideoSurfaceLayout(
         content_alignment = Alignment::Center,
         content = move || {
             if show_video && s.has_media() {
-                if surface_type == VideoSurfaceType::NativeLayer
-                    && kompoz_foundation::external_surface::has_external_surface_factory()
-                {
+                let native = surface_type == VideoSurfaceType::NativeLayer;
+                if native && kompoz_foundation::external_surface::has_external_surface_factory() {
                     NativeVideoLayer(s.playback(), content_scale.clone());
+                } else if native && let Some(layer) = desktop_layer() {
+                    DesktopVideoLayer(s.playback(), content_scale.clone(), layer);
                 } else {
                     VideoFrames(frames.clone(), content_scale.clone());
                 }

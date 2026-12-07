@@ -201,7 +201,7 @@ impl WaylandPlatform {
             role: Role::Toplevel { decoration, toplevel, xdg_surface },
             viewport,
             _fractional: fractional,
-            surface,
+            surface: std::rc::Rc::new(surface),
         });
         // (The first configure, acknowledged before anything is drawn.)
         for _ in 0..1000 {
@@ -265,7 +265,7 @@ impl WaylandPlatform {
             role: Role::Layer(layer),
             viewport,
             _fractional: fractional,
-            surface,
+            surface: std::rc::Rc::new(surface),
         });
         self.place_layer_surface();
         if let Some(w) = &self.win.window {

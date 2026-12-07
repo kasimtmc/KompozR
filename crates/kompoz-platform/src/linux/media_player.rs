@@ -270,6 +270,10 @@ functions! {
     g_type_check_instance_is_a: fn(Ptr, GType) -> Gboolean = c"g_type_check_instance_is_a";
     gst_object_get_name: fn(Ptr) -> *mut c_char = c"gst_object_get_name";
     gst_object_ref_sink: fn(Ptr) -> Ptr = c"gst_object_ref_sink";
+    gst_object_ref: fn(Ptr) -> Ptr = c"gst_object_ref";
+    gst_context_new: fn(*const c_char, Gboolean) -> Ptr = c"gst_context_new";
+    gst_context_writable_structure: fn(Ptr) -> Ptr = c"gst_context_writable_structure";
+    gst_element_set_context: fn(Ptr, Ptr) = c"gst_element_set_context";
     gst_object_unref: fn(Ptr) = c"gst_object_unref";
     gst_mini_object_unref: fn(Ptr) = c"gst_mini_object_unref";
     gst_mini_object_make_writable: fn(Ptr) -> Ptr = c"gst_mini_object_make_writable";
@@ -355,6 +359,9 @@ functions! {
     gst_is_missing_plugin_message: fn(Ptr) -> Gboolean = c"gst_is_missing_plugin_message";
     // The video library (stage 17 V7: frames for the GPU)
     gst_buffer_get_video_meta: fn(*mut Buffer) -> Ptr = c"gst_buffer_get_video_meta";
+    gst_video_overlay_set_window_handle: fn(Ptr, usize) = c"gst_video_overlay_set_window_handle";
+    gst_video_overlay_set_render_rectangle: fn(Ptr, c_int, c_int, c_int, c_int) -> Gboolean = c"gst_video_overlay_set_render_rectangle";
+    gst_video_overlay_expose: fn(Ptr) = c"gst_video_overlay_expose";
     gst_video_meta_api_get_type: fn() -> GType = c"gst_video_meta_api_get_type";
     gst_query_add_allocation_meta: fn(Ptr, GType, Ptr) = c"gst_query_add_allocation_meta";
     gst_video_colorimetry_from_string: fn(*mut Colorimetry, *const c_char) -> Gboolean = c"gst_video_colorimetry_from_string";
@@ -583,6 +590,10 @@ struct Shared {
     pipeline: Ptr,
     /// The app sink frames reach (owned), or null for an audio player.
     video_sink: Ptr,
+    /// (stage 17 V7) The video bin the app sink is in (owned), playbin3's video sink unless a native layer's is.
+    video_bin: Ptr,
+    /// (stage 17 V7) The native layer's sink while the video shows in one (waylandsink, owned) and its surface.
+    native: Mutex<Option<NativeSink>>,
     /// The audio filter bin (owned): `audioconvert ! F32 ! queue ! [scaletempo] ! audioconvert` — the silences
     /// watched as the audio enters the queue (ahead of what is heard by as much as it holds), the effects run as it
     /// leaves the stretcher (so a change is heard at once).
@@ -2502,7 +2513,118 @@ impl GstSession {
     }
 }
 
+/// (stage 17 V7) A native layer's sink: waylandsink drawing into subsurfaces of the layer's surface.
+struct NativeSink {
+    sink: Ptr,
+    display: usize,
+    surface: usize,
+}
+
+impl Shared {
+    /// A waylandsink for the layer's surface (`display`'s), its picture fitted to `width` × `height` points; none
+    /// without waylandsink.
+    fn wayland_sink(&self, display: usize, surface: usize, width: i32, height: i32) -> Option<Ptr> {
+        let f = self.f();
+        // SAFETY: an element made and set up before it is linked: the display's context (GStreamer 1.24's name and
+        // field, and the older one's) shared with it (libwayland's display, alive while the window is), the
+        // layer's surface its parent, its rectangle.
+        unsafe {
+            let sink = (f.gst_element_factory_make)(c"waylandsink".as_ptr(), std::ptr::null());
+            if sink.is_null() {
+                return None;
+            }
+            (f.gst_object_ref_sink)(sink);
+            const G_TYPE_POINTER: GType = 17 << 2;
+            for (kind, field) in
+                [(c"GstWlDisplayHandleContextType", c"display"), (c"GstWaylandDisplayHandleContextType", c"handle")]
+            {
+                let context = (f.gst_context_new)(kind.as_ptr(), 1);
+                let structure = (f.gst_context_writable_structure)(context);
+                (f.gst_structure_set)(
+                    structure,
+                    field.as_ptr(),
+                    G_TYPE_POINTER,
+                    display as Ptr,
+                    std::ptr::null::<c_char>(),
+                );
+                (f.gst_element_set_context)(sink, context);
+                (f.gst_mini_object_unref)(context);
+            }
+            (f.gst_video_overlay_set_window_handle)(sink, surface);
+            (f.gst_video_overlay_set_render_rectangle)(sink, 0, 0, width.max(1), height.max(1));
+            Some(sink)
+        }
+    }
+
+    /// playbin3's video sink replaced (`sink`): the pipeline taken down to READY and back (a sink can't change while
+    /// it runs), the position the media was at sought again once it is ready, playing again if it was.
+    fn swap_video_sink(&self, sink: Ptr) {
+        let f = self.f();
+        let position = if lock(&self.state).ready { self.query_position() } else { -1 };
+        // SAFETY: the pipeline's state set (READY: synchronous) and its video sink replaced while it isn't running.
+        unsafe {
+            (f.gst_element_set_state)(self.pipeline, STATE_READY);
+            (f.g_object_set)(self.pipeline, c"video-sink".as_ptr(), sink, std::ptr::null::<c_char>());
+        }
+        if position >= 0 {
+            let mut s = lock(&self.state);
+            // (the preroll's ASYNC_DONE taken as a seek's flush having landed: the position sought then)
+            s.seeking = true;
+            s.report_seek = false;
+            s.seek_seqnum = 0;
+            s.pending_seek = position;
+            self.seek_flushed.store(true, Ordering::Release);
+        }
+        self.set_state(STATE_PAUSED);
+        media_log(|| format!("video sink swapped at {position} ms"));
+    }
+}
+
 impl PlaybackSession for GstSession {
+    /// (stage 17 V7) A Wayland native layer: the video in waylandsink's subsurfaces of the layer's surface (the
+    /// decoder's buffers shown by the compositor), fitted to the layer; none: the app sink's frames again. The sink
+    /// swapped while the media is open re-prerolls it at its position.
+    fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {
+        let sh = &self.shared;
+        if sh.video_bin.is_null() {
+            return false;
+        }
+        let want = match surface {
+            Some(kompoz_media_engine::NativeVideoSurface::Wayland { display, surface, width, height }) => {
+                Some((display, surface, width, height))
+            }
+            None => None,
+            Some(_) => return false,
+        };
+        let f = sh.f();
+        let mut native = sh.native.lock().unwrap_or_else(|e| e.into_inner());
+        match (want, native.as_ref()) {
+            (Some((d, s, w, h)), Some(n)) if n.display == d && n.surface == s => {
+                // SAFETY: the sink's rectangle (points of its parent surface) changed, the picture drawn again.
+                unsafe {
+                    (f.gst_video_overlay_set_render_rectangle)(n.sink, 0, 0, w.max(1), h.max(1));
+                    (f.gst_video_overlay_expose)(n.sink);
+                }
+                return true;
+            }
+            (None, None) => return true,
+            _ => {}
+        }
+        let next = match want {
+            Some((d, s, w, h)) => match sh.wayland_sink(d, s, w, h) {
+                Some(sink) => Some(NativeSink { sink, display: d, surface: s }),
+                None => return false,
+            },
+            None => None,
+        };
+        sh.swap_video_sink(next.as_ref().map_or(sh.video_bin, |n| n.sink));
+        if let Some(old) = std::mem::replace(&mut *native, next) {
+            // SAFETY: the old sink's reference, out of the pipeline now.
+            unsafe { (f.gst_object_unref)(old.sink) };
+        }
+        true
+    }
+
     fn play(&self) {
         let go = {
             let mut s = lock(&self.shared.state);
@@ -2837,6 +2959,12 @@ impl Drop for Shared {
             if !self.video_sink.is_null() {
                 (f.gst_object_unref)(self.video_sink);
             }
+            if !self.video_bin.is_null() {
+                (f.gst_object_unref)(self.video_bin);
+            }
+            if let Some(native) = self.native.get_mut().unwrap_or_else(|e| e.into_inner()).take() {
+                (f.gst_object_unref)(native.sink);
+            }
             if !self.audio_bin.is_null() {
                 (f.gst_object_unref)(self.audio_bin);
             }
@@ -3014,6 +3142,8 @@ fn open_session(
             lib,
             pipeline,
             video_sink,
+            video_bin: if video_bin.is_null() { video_bin } else { (f.gst_object_ref)(video_bin) },
+            native: Mutex::new(None),
             audio_bin: if tempo_parts.0 == 0 { std::ptr::null_mut() } else { audio_bin },
             tempo: Mutex::new(tempo_parts),
             effects: effects.clone(),

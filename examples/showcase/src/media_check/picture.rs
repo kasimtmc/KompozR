@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 /// The bundled clips: SMPTE bars (with noise moving at their foot), a ball bouncing on black; 480 × 270, 4 s, VP8
 /// and Vorbis in Matroska (what browsers and GStreamer both play).
-const BARS: &str = "files/video/ornek-1.mkv";
+pub(super) const BARS: &str = "files/video/ornek-1.mkv";
 const BALL: &str = "files/video/ornek-2.mkv";
 const SUBTITLES: &str = "files/video/ornek-2.en.vtt";
 

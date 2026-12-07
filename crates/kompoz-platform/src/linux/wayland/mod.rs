@@ -45,6 +45,7 @@ mod drag_source;
 pub mod ffi;
 pub mod generated;
 mod input;
+mod layer;
 mod tablet;
 mod vulkan;
 mod window;
@@ -212,7 +213,7 @@ struct Globals {
     wm_base: Option<XdgWmBase>,
     decorations: Option<ZxdgDecorationManagerV1>,
     fractional: Option<WpFractionalScaleManagerV1>,
-    viewporter: Option<WpViewporter>,
+    viewporter: Option<Rc<WpViewporter>>,
     cursor_shapes: Option<WpCursorShapeManagerV1>,
     text_inputs: Option<ZwpTextInputManagerV3>,
     tablets: Option<ZwpTabletManagerV2>,
@@ -230,7 +231,7 @@ struct Globals {
     layer_shell: Option<ZwlrLayerShellV1>,
     xdg_outputs: Option<ZxdgOutputManagerV1>,
     shm: Option<Rc<WlShm>>,
-    subcompositor: Option<WlSubcompositor>,
+    subcompositor: Option<Rc<WlSubcompositor>>,
     seat: Option<WlSeat>,
     // (Last of them: the registry the others came from.)
     registry: Option<WlRegistry>,
@@ -252,7 +253,7 @@ struct Window {
     role: Role,
     viewport: Option<WpViewport>,
     _fractional: Option<WpFractionalScaleV1>,
-    surface: WlSurface,
+    surface: Rc<WlSurface>,
 }
 
 /// What the window's surface is: an xdg-shell toplevel (with its decoration, kept: its events come to the
@@ -331,6 +332,8 @@ pub(crate) struct Shared {
     dragging: Cell<bool>,
     /// Each window's handle as xdg-foreign exported it: a file dialog's parent (`wayland:<handle>`).
     exported: RefCell<HashMap<WindowId, String>>,
+    /// (stage 17 V7) What each window's native layers are made with (a video's, under its surface).
+    layer_hosts: RefCell<HashMap<WindowId, layer::LayerHost>>,
 }
 
 /// A window's field as its host told it: whether it takes typing, where (points), its text, what it wants.
@@ -362,6 +365,11 @@ impl std::ops::Deref for WaylandCallbacks {
 impl PlatformCallbacks for WaylandCallbacks {
     fn waker(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
         Some(self.shared.waker.as_fn())
+    }
+
+    /// (stage 17 V7) A subsurface under the window's ([`layer`]).
+    fn native_layer(&self) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
+        self.shared.layer_hosts.borrow().get(&self.window)?.make()
     }
 
     /// (C++'s textInput: the area from px to points.) Kept as the window's field; told the input method while it is
@@ -688,6 +696,7 @@ impl WaylandPlatform {
             can_drag: Cell::new(false),
             dragging: Cell::new(false),
             exported: RefCell::new(HashMap::new()),
+            layer_hosts: RefCell::new(HashMap::new()),
         });
         let mut p = WaylandPlatform {
             desktop: DesktopServices::new(),
@@ -1172,7 +1181,7 @@ impl WaylandPlatform {
                     "xdg_wm_base" => g.wm_base = bind(registry, name, version, 6),
                     "zxdg_decoration_manager_v1" => g.decorations = bind(registry, name, version, 1),
                     "wp_fractional_scale_manager_v1" => g.fractional = bind(registry, name, version, 1),
-                    "wp_viewporter" => g.viewporter = bind(registry, name, version, 1),
+                    "wp_viewporter" => g.viewporter = bind(registry, name, version, 1).map(Rc::new),
                     "wp_cursor_shape_manager_v1" => g.cursor_shapes = bind(registry, name, version, 1),
                     "zwp_text_input_manager_v3" => g.text_inputs = bind(registry, name, version, 1),
                     "zwp_tablet_manager_v2" => g.tablets = bind(registry, name, version, 1),
@@ -1180,7 +1189,7 @@ impl WaylandPlatform {
                         self.shared.clipboard.borrow_mut().manager = bind(registry, name, version, 3);
                     }
                     "wl_shm" => g.shm = bind(registry, name, version, 1).map(Rc::new),
-                    "wl_subcompositor" => g.subcompositor = bind(registry, name, version, 1),
+                    "wl_subcompositor" => g.subcompositor = bind(registry, name, version, 1).map(Rc::new),
                     "zwp_pointer_gestures_v1" => g.gestures = bind(registry, name, version, 1),
                     "zwp_idle_inhibit_manager_v1" => g.idle_inhibits = bind(registry, name, version, 1),
                     "xdg_activation_v1" => g.activation = bind(registry, name, version, 1),
@@ -1338,8 +1347,29 @@ impl Platform for WaylandPlatform {
         }
         let size = self.win.drawable.clone();
         let w = self.win.window.as_ref().ok_or("no window")?;
+        // (stage 17 V7) Composited with its alpha while it is transparent or has a native layer under it.
+        let layers = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let g = &self.globals;
+        if let (Some(compositor), Some(subcompositor), Some(shm)) = (&g.compositor, &g.subcompositor, &g.shm) {
+            self.shared.layer_hosts.borrow_mut().insert(
+                self.win.id,
+                layer::LayerHost {
+                    connection: self.connection.clone(),
+                    compositor: compositor.clone(),
+                    subcompositor: subcompositor.clone(),
+                    viewporter: g.viewporter.clone(),
+                    shm: shm.clone(),
+                    parent: Rc::downgrade(&w.surface),
+                    layers: layers.clone(),
+                    scale: self.win.scale_cell.clone(),
+                },
+            );
+        }
+        let transparent = window.transparent;
         Ok(Surface {
-            vulkan: Some(vulkan::surface(&self.connection, &w.surface)),
+            vulkan: Some(vulkan::surface(&self.connection, &w.surface, move || {
+                transparent || layers.load(std::sync::atomic::Ordering::Acquire) > 0
+            })),
             drawable_size: Some(Box::new(move || size.get())),
             ..Surface::default()
         })
@@ -1351,6 +1381,7 @@ impl Platform for WaylandPlatform {
         }
         self.win.window = None;
         self.shared.exported.borrow_mut().remove(&self.win.id); // (its export went with it)
+        self.shared.layer_hosts.borrow_mut().remove(&self.win.id);
         self.win.configured = false;
         self.win.awaiting_callback = false;
         self.win.entered.clear();

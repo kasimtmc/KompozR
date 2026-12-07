@@ -12,7 +12,13 @@ use kompoz_gpu::device::vulkan::ash::{self, vk};
 /// What the GPU device presents to the window with. The display and the surface must outlive the device (the app
 /// core lets the device go before it closes the window). Their addresses go to the render thread, where the device
 /// is made and presents: libwayland is thread-safe, and the driver's WSI reads its own events on a queue of its own.
-pub(super) fn surface(connection: &Connection, surface: &WlSurface) -> VulkanSurface {
+/// `transparent`: whether the frames are composited with their alpha now (a transparent window's, or one with a
+/// native layer under it: [`super::layer`]), asked each frame.
+pub(super) fn surface(
+    connection: &Connection,
+    surface: &WlSurface,
+    transparent: impl Fn() -> bool + Send + 'static,
+) -> VulkanSurface {
     let display = connection.as_ptr() as usize;
     let surface = surface.proxy().as_ptr() as usize;
     VulkanSurface {
@@ -26,6 +32,6 @@ pub(super) fn surface(connection: &Connection, surface: &WlSurface) -> VulkanSur
         }),
         native_window: None,
         size_is_drawable: false,
-        transparent: None,
+        transparent: Some(Box::new(transparent)),
     }
 }
