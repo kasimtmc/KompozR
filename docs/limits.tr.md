@@ -185,11 +185,19 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   ve içeriğin üst verisi, Metal EDR), 2 sn sonra geri döner; `KOMPOZ_HDR=0` SDR'de tutar. SDR beyazı BT.2408'in 203
   cd/m²'si sayılır. Elde HDR ekran yoktu: HDR takas zincirleri gerçek bir ekranda sınanmadı; kodlamalar ve ton eşleme
   lavapipe'te piksel piksel sınandı. Windows: HDR ortam motorun scRGB'si olarak gelir, HEVC/VP9/AV1 sistemin
-  eklentilerini ister (CI sunucusunda yok: HDR sınaması orada onları atlar). Android: kareler hâlâ GLES ile RGBA'ya
-  çizilir (çözücünün donanım tamponları henüz Vulkan'a alınmıyor), HDR'yi sistem ton eşler; web: tarayıcının verdiği,
-  SDR.
-- Video yüzeyi kareleri içerik olarak çizer (media3'ün `TextureView` yolu: kırpılır, etkilerin altında); pencerenin
-  altında sistemin kendi yüzeyi (media3'ün `SurfaceView`'ı) henüz yok.
+  eklentilerini ister (CI sunucusunda yok: HDR sınaması orada onları atlar). Android: ExoPlayer bir ImageReader'a (PRIVATE,
+  GPU'da örneklenen) çözer, AHardwareBuffer'larını Vulkan yerinde alır, çözücünün dış biçimi bir YCbCr çevirimiyle
+  örneklenir (emülatörün ve CI'ın ortam sınaması kanıtlar); alamayan cihaz kalıcı olarak GLES ile RGBA kopyalarına
+  döner; HDR video gösterilirken pencerenin renk kipi HDR olur (Android 8+, HDR ekran). Web: tarayıcının verdiği
+  (`copyExternalImageToTexture`), aktarımını WebCodecs söyler; ekran HDR ise (`(dynamic-range: high)`) ve tarayıcıda
+  varsa HDR video tuvali WebGPU'nun genişletilmiş ton eşlemesiyle yarım kayan noktalı yapar (başsız tarayıcıda
+  `KOMPOZ_HDR=1` ile sınandı), yoksa SDR (reddeden tarayıcıya bir daha sorulmaz).
+- Video yüzeyi varsayılan olarak kareleri içerik olarak çizer (`VideoSurfaceType::Texture`, media3'ün `TextureView`
+  yolu: kırpılır, etkilerin altında). `VideoSurfaceType::NativeLayer` (media3'ün `SurfaceView` yolu) yalnız
+  Android'de: ExoPlayer pencerenin arkasındaki bir `AndroidExternalSurface`'a çözer (composable bir delik) — dikdörtgen
+  dışında KompozR kırpması, resimde dönüşüm, saydamlık ya da etki yok, sığdırılır (`FillBounds` gerer); başka yerde
+  kareleri içerik olarak çizer (masaüstü yerel katmanları — Wayland alt yüzeyi ya da X11 çocuk penceresi,
+  AVPlayerLayer, DirectComposition görseli — henüz yok).
 - Windows: ortam motoru bir seferde tek kaynak oynatır, bu yüzden bir çalma listesinin sonraki öğesi sonda yerine
   geçer (önceden açılır ama boşluksuz değildir; macOS'un kuyruk oynatıcısı boşluksuz sürer); başka bir hızda perde
   motorundur (`preservesPitch` görmezden gelinir); ortamın kendi altyazılarını KompozR kabın içinden okur (Media

@@ -176,10 +176,19 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   content brightness" isn't read). No HDR display was at hand: the HDR swapchains are untested on a real one; the
   encodings and tone mapping are pixel-checked on lavapipe. Windows: HDR media come as the engine's scRGB (its own
   conversion), and its HEVC, VP9 and AV1 need the system's extensions (absent on CI's server: the HDR test skips
-  them there). Android: frames still go through GLES into RGBA (no import of the decoder's hardware buffers into
-  Vulkan yet), HDR tone mapped by the system; the web: what the browser gives (`copyExternalImageToTexture`), SDR.
-- The video surface draws frames as content (media3's `TextureView` way: clipped, under effects); a surface of the
-  system's own under the window (media3's `SurfaceView`) isn't offered yet.
+  them there). Android: ExoPlayer decodes into an ImageReader (PRIVATE, GPU-sampled) whose AHardwareBuffers Vulkan
+  imports where they are, sampled through a YCbCr conversion of the decoder's external format (the emulator's and
+  CI's media check prove it); a device that can't import falls back to GLES copies into RGBA for good; the window's
+  color mode turns HDR while HDR video shows (Android 8+, an HDR display). The web: what the browser gives
+  (`copyExternalImageToTexture`), its transfer told by WebCodecs; HDR video makes the canvas half floats with WebGPU's
+  extended tone mapping where the display is HDR (`(dynamic-range: high)`) and the browser has it (checked headless
+  with `KOMPOZ_HDR=1`), else SDR (a browser refusing it is not asked again).
+- The video surface draws frames as content by default (`VideoSurfaceType::Texture`, media3's `TextureView` way:
+  clipped, under effects). `VideoSurfaceType::NativeLayer` (media3's `SurfaceView` way) is Android's only: ExoPlayer
+  decodes into an `AndroidExternalSurface` behind the window (the composable a hole) — no KompozR clipping beyond the
+  rectangle, no transforms, alpha or effects on the picture, scaled to fit (`FillBounds` stretches); elsewhere it
+  draws the frames as content (desktop native layers — a Wayland subsurface or X11 child window, AVPlayerLayer, a
+  DirectComposition visual — aren't there yet).
 - Windows: the media engine plays one source at a time, so a playlist's next item is swapped in at the end (opened
   ahead, but not gapless; macOS's queue player goes on without a gap); the pitch at another speed is the engine's
   (`preservesPitch` is ignored); the media's own subtitles are read from the container by KompozR (Media Foundation's

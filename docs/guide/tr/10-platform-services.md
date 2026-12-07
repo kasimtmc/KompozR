@@ -535,11 +535,18 @@ Bunlar Android'indir: başka yerlerde yüzeyler yerleşir ve hiçbir şey göste
 ## Video ve HDR
 
 `VideoPlayerSurface` çözücünün karelerini geldikleri gibi GPU'da çizer: platformun verdiği yerde çözücünün kendi
-tamponları (Linux'ta VA-API dmabuf'u, macOS'ta IOSurface, Windows'ta paylaşılan Direct3D 11 dokusu), YCbCr'den orada,
-akışın renkleriyle çevrilir. HDR bir video (HDR10, HLG) ekranın SDR beyazına ton eşlenir, ekran HDR ise HDR
+tamponları (Linux'ta VA-API dmabuf'u, macOS'ta IOSurface, Windows'ta paylaşılan Direct3D 11 dokusu, Android'de bir
+ImageReader'ın AHardwareBuffer'ı), YCbCr'den orada, akışın renkleriyle çevrilir. HDR bir video (HDR10, HLG) ekranın SDR beyazına ton eşlenir, ekran HDR ise HDR
 gösterilir: `LocalHdrCapabilities.current` pencerenin ekranının ne gösterdiğini söyler (HDR türleri, tepe ve SDR beyazı
 parlaklıkları, `is_hdr()`, `headroom()`), Android'in `Display.getHdrCapabilities()`'i gibi; HDR video gösterilirken
 pencere kendiliğinden HDR renk uzayına geçer. Bir oynatıcının `VideoOutput::video_color()`'ı (ve `is_hdr()`'ı)
 videonun renklerini söyler, media3'ün `Format.colorInfo`'su gibi. `KOMPOZ_HDR=0` pencereleri SDR'de tutar;
 `KOMPOZ_HDR=1` sistemin söylemediği yerde ekranı HDR sayar (HDR'yi yöneten bir Wayland bileşikleyicisi). Her platform
-için [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
+için [sınırlara](../../limits.tr.md#video-oynatıcı) bakın. Web'de HDR bir videonun tuvali WebGPU'nun genişletilmiş ton
+eşlemesiyle yarım kayan noktalı olur (tarayıcıda yoksa SDR).
+
+`VideoPlayerSurface(state, surface_type = VideoSurfaceType::NativeLayer)` (media3'ün `SURFACE_TYPE_SURFACE_VIEW`'ı;
+varsayılan `Texture`, `SURFACE_TYPE_TEXTURE_VIEW`'dır) videoyu bunun yerine sistemin kendi yüzeyinde gösterir —
+Android'de pencerenin arkasındaki SurfaceView, çözücünün tamponlarını sistem birleştirir: en az güç ve kopya, ama
+KompozR'un kırpmaları, dönüşümleri, saydamlığı ve etkileri resme ulaşmaz (altyazılar ve üst katman yine üstüne çizilir).
+Platformda böyle bir yüzey yoksa kareler içerik olarak çizilir.

@@ -535,11 +535,19 @@ These are Android's: elsewhere the surfaces lay out and show nothing, picture-in
 ## Video and HDR
 
 `VideoPlayerSurface` draws the decoder's frames on the GPU as they come: the decoder's own buffers where the platform
-gives them (a VA-API dmabuf on Linux, an IOSurface on macOS, a shared Direct3D 11 texture on Windows), converted from
-YCbCr there with the stream's colors. An HDR video (HDR10, HLG) is tone mapped to the display's SDR white, or shown as
+gives them (a VA-API dmabuf on Linux, an IOSurface on macOS, a shared Direct3D 11 texture on Windows, an
+ImageReader's AHardwareBuffer on Android), converted from YCbCr there with the stream's colors. An HDR video (HDR10, HLG) is tone mapped to the display's SDR white, or shown as
 HDR where the display is: `LocalHdrCapabilities.current` says what the window's display shows (its HDR types, peak and
 SDR white luminances, `is_hdr()`, `headroom()`), as Android's `Display.getHdrCapabilities()` does, and the window
 turns to an HDR color space on its own while an HDR video shows. A player's `VideoOutput::video_color()` (and
 `is_hdr()`) tells the video's colors, as media3's `Format.colorInfo`. `KOMPOZ_HDR=0` keeps windows SDR;
 `KOMPOZ_HDR=1` takes the display as HDR where the system doesn't say (a Wayland compositor managing HDR).
+On the web an HDR video's canvas becomes half floats with WebGPU's extended tone mapping (SDR where the browser has
+none).
+
+`VideoPlayerSurface(state, surface_type = VideoSurfaceType::NativeLayer)` (media3's `SURFACE_TYPE_SURFACE_VIEW`;
+`Texture`, the default, is `SURFACE_TYPE_TEXTURE_VIEW`) shows the video in a surface of the system's own instead —
+Android's SurfaceView behind the window, the decoder's buffers composited by the system: the least power and copies,
+but KompozR's clips, transforms, alpha and effects don't reach the picture (the subtitles and the overlay still draw
+over it). Where the platform has no such surface the frames are drawn as content.
 See [the limits](../../limits.md#video-player) for each platform.
