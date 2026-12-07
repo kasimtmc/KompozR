@@ -348,7 +348,7 @@ fn frames_until(
     let seen = RefCell::new(&mut seen);
     t.until(timeout, |p| {
         // (the output is the session's: there once the media is opened)
-        if let Some(frame) = p.video_output().and_then(|output| output.take_frame()) {
+        if let Some(frame) = p.video_output().and_then(|output| super::take_frame_shown(&output)) {
             (seen.borrow_mut())(&frame);
             *last.borrow_mut() = Some(frame);
         }

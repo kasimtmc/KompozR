@@ -602,10 +602,7 @@ fn main() {
             "a_thumbnail_comes_from_the_engines_loader_where_it_has_one",
             a_thumbnail_comes_from_the_engines_loader_where_it_has_one,
         ),
-        (
-            "a_decoders_frame_is_drawn_as_one_decoded",
-            a_decoders_frame_is_drawn_as_one_decoded,
-        ),
+        ("a_decoders_frame_is_drawn_as_one_decoded", a_decoders_frame_is_drawn_as_one_decoded),
         ("srt_files_are_read", srt_files_are_read),
         ("webvtt_files_are_read_with_their_cue_settings", webvtt_files_are_read_with_their_cue_settings),
         ("subtitle_tracks_are_values", subtitle_tracks_are_values),

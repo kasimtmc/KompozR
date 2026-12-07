@@ -65,8 +65,9 @@ use objc2_core_video::{
     CVYCbCrMatrixGetIntegerCodePointForString, kCVImageBufferChromaLocationTopFieldKey,
     kCVImageBufferColorPrimariesKey, kCVImageBufferContentLightLevelInfoKey,
     kCVImageBufferMasteringDisplayColorVolumeKey, kCVImageBufferPixelAspectRatioHorizontalSpacingKey,
-    kCVImageBufferPixelAspectRatioKey, kCVImageBufferPixelAspectRatioVerticalSpacingKey, kCVImageBufferTransferFunctionKey, kCVImageBufferYCbCrMatrixKey,
-    kCVPixelBufferIOSurfacePropertiesKey, kCVPixelBufferMetalCompatibilityKey, kCVPixelBufferPixelFormatTypeKey,
+    kCVImageBufferPixelAspectRatioKey, kCVImageBufferPixelAspectRatioVerticalSpacingKey,
+    kCVImageBufferTransferFunctionKey, kCVImageBufferYCbCrMatrixKey, kCVPixelBufferIOSurfacePropertiesKey,
+    kCVPixelBufferMetalCompatibilityKey, kCVPixelBufferPixelFormatTypeKey,
 };
 use objc2_foundation::{NSDictionary, NSNumber, NSOperatingSystemVersion, NSProcessInfo, NSSize, NSString};
 use std::collections::BTreeMap;

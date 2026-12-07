@@ -177,7 +177,6 @@ const MESSAGE_STREAMS_SELECTED: c_uint = 2147483653;
 const EVENT_FLUSH_STOP: c_uint = 5127;
 const EVENT_TAG: c_uint = 20510;
 const EVENT_CAPS: c_uint = 12814;
-const EVENT_TAG: c_uint = 20510;
 const EVENT_SEEK: c_uint = 51201;
 const EVENT_SEGMENT: c_uint = 17934;
 const PROBE_BUFFER: c_uint = 16;
@@ -346,7 +345,6 @@ functions! {
     gst_buffer_peek_memory: fn(*mut Buffer, c_uint) -> Ptr = c"gst_buffer_peek_memory";
     gst_mini_object_ref: fn(Ptr) -> Ptr = c"gst_mini_object_ref";
     gst_structure_get_string: fn(Ptr, *const c_char) -> *const c_char = c"gst_structure_get_string";
-    gst_event_parse_tag: fn(Ptr, *mut Ptr) = c"gst_event_parse_tag";
     gst_buffer_unmap: fn(*mut Buffer, *mut MapInfo) = c"gst_buffer_unmap";
     // The app library
     gst_app_sink_set_callbacks: fn(Ptr, *mut AppSinkCallbacks, Ptr, Ptr) = c"gst_app_sink_set_callbacks";

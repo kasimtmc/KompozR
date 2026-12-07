@@ -323,7 +323,7 @@ pub fn an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say(engine: Rc<dyn P
     let f = frame.clone();
     assert!(
         t.until(Duration::from_secs(5), |_| {
-            if let Some(next) = output.take_frame() {
+            if let Some(next) = take_frame_shown(&output) {
                 *f.borrow_mut() = Some(next);
             }
             f.borrow().is_some()
@@ -678,6 +678,14 @@ pub fn take_gpu_frame(output: &VideoOutput) -> Option<Arc<GpuVideoFrame>> {
         OutputChange::Frame(_) => panic!("a frame copied to RGBA in memory: the engine's frames are the GPU's"),
         OutputChange::Cleared => None,
     }
+}
+
+/// The frame the output was handed last as a picture in memory at the size it is shown at (its pixels square: a
+/// decoder's frame read as [`picture_of`] reads it).
+pub fn take_frame_shown(output: &VideoOutput) -> Option<VideoFrame> {
+    let frame = take_gpu_frame(output)?;
+    let (w, h, rgba) = picture_of(&frame).expect("the frame read (in memory, or by this machine's GPU)");
+    Some(VideoFrame::new(w, h, rgba))
 }
 
 /// The picture of the frame the output was handed last, as [`picture_of`] reads it.
