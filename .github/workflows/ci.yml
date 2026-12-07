@@ -166,6 +166,7 @@ jobs:
           (cd shots/native && WAYLAND_DISPLAY=kompoz-native weston-screenshooter)
           wait "$app"
           grep -E "kompoz: |waylandsink|GStreamer-Wayland" shots/native/showcase.log | grep -v "WARN  *default\|pulse\|jack\|oss\|openal" | head -n 80 || true
+          grep -q "the first frame reached the native layer's sink" shots/native/showcase.log || { echo "no frame reached waylandsink"; exit 1; }
           shot=$(ls shots/native/wayland-screenshot-*.png | head -n 1)
           python3 scripts/check-native-layer.py --blended "$shot"
       # (stage 17 V7) The same on X11 (Xvfb): a child window an X video sink draws into, cut where the green controls
@@ -186,6 +187,7 @@ jobs:
           EOF
           xvfb-run -a -s "-screen 0 1280x1024x24" bash "$RUNNER_TEMP/native-x11.sh"
           grep -E "kompoz: media" shots/native-x11/showcase.log | head -n 20 || true
+          grep -q "the first frame reached the native layer's sink" shots/native-x11/showcase.log || { echo "no frame reached the X sink"; exit 1; }
           python3 scripts/check-native-layer.py shots/native-x11/screen.png
       - name: The Counter's shots on Weston and Xvfb
         if: always()

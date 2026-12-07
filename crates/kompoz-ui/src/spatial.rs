@@ -507,7 +507,7 @@ fn intersection(a: IntRect, b: IntRect) -> Option<IntRect> {
 /// after it (Compose's `calculateOcclusions`), then the content of the popups and dialogs above its window (all of
 /// them over the host's content; those after it over a popup's) — their roots aside, which only place it. A
 /// rectangle inside another one is left out.
-pub(crate) fn occlusions_in_window(target: &Rc<LayoutNode>) -> Vec<IntRect> {
+pub(crate) fn occlusions_in_window(target: &Rc<LayoutNode>, drawing_only: bool) -> Vec<IntRect> {
     if !target.is_attached() || !target.is_placed() {
         return Vec::new();
     }
@@ -520,8 +520,10 @@ pub(crate) fn occlusions_in_window(target: &Rc<LayoutNode>) -> Vec<IntRect> {
     }
     let root = target.window_root();
     let mut out = Vec::new();
+    // (only those drawing something themselves, where asked)
+    let draws = |node: &Rc<LayoutNode>| !drawing_only || node.has_kind(crate::modifier::NodeKind::Draw);
     walk_placed(&root, &mut |node| {
-        if Rc::ptr_eq(node, target) {
+        if Rc::ptr_eq(node, target) || !draws(node) {
             return;
         }
         if let Some(cut) = intersection(mine, layout_rect_in_window(node, window))
@@ -539,6 +541,9 @@ pub(crate) fn occlusions_in_window(target: &Rc<LayoutNode>) -> Vec<IntRect> {
     for popup in above.iter().filter(|p| p.is_placed()) {
         for child in popup.children() {
             walk_placed(&child, &mut |node| {
+                if !draws(node) {
+                    return;
+                }
                 if let Some(cut) = intersection(mine, layout_rect_in_window(node, window)) {
                     out.push(cut);
                 }
@@ -565,12 +570,14 @@ pub(crate) struct OcclusionWatcher {
     handle: NodeHandle,
     callback: RefCell<OcclusionsCallback>,
     last: RefCell<Vec<IntRect>>,
+    /// Only the layouts that draw something themselves.
+    drawing_only: bool,
 }
 
 impl OcclusionWatcher {
     /// What is drawn over it now, told if it changed.
     fn check(&self) {
-        let now = self.handle.layout_node().map(|n| occlusions_in_window(&n)).unwrap_or_default();
+        let now = self.handle.layout_node().map(|n| occlusions_in_window(&n, self.drawing_only)).unwrap_or_default();
         if *self.last.borrow() == now {
             return;
         }
@@ -603,11 +610,12 @@ pub struct OnOcclusionsChangedNode {
     callback: OcclusionsCallback,
     watcher: Option<Rc<OcclusionWatcher>>,
     owner: Option<Weak<crate::node::Owner>>,
+    drawing_only: bool,
 }
 
 impl OnOcclusionsChangedNode {
-    pub(crate) fn new(callback: OcclusionsCallback) -> OnOcclusionsChangedNode {
-        OnOcclusionsChangedNode { callback, watcher: None, owner: None }
+    pub(crate) fn new(callback: OcclusionsCallback, drawing_only: bool) -> OnOcclusionsChangedNode {
+        OnOcclusionsChangedNode { callback, watcher: None, owner: None, drawing_only }
     }
 
     pub(crate) fn update(&mut self, callback: OcclusionsCallback) {
@@ -624,6 +632,7 @@ impl ModifierNode for OnOcclusionsChangedNode {
             handle: cx.handle(),
             callback: RefCell::new(self.callback.clone()),
             last: RefCell::new(Vec::new()),
+            drawing_only: self.drawing_only,
         });
         if let Some(owner) = cx.layout_node().and_then(|n| n.owner()) {
             owner.occlusion_watchers.borrow_mut().push(Rc::downgrade(&watcher));

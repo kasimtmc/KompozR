@@ -367,6 +367,33 @@ fn on_occlusions_changed_tells_what_is_drawn_over_it() {
     assert_eq!(told.borrow().len(), n + 2);
 }
 
+fn on_drawn_over_changed_counts_what_draws() {
+    // (stage 17 V7) An overlay container laid over the layout (a player's overlay Box: nothing drawn of its own) isn't
+    // over it; the children that draw (a background) are.
+    let told: Rc<RefCell<Vec<Vec<IntRect>>>> = Rc::new(RefCell::new(Vec::new()));
+    let t = told.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let t = t.clone();
+            Box(Modifier.fill_max_size(), move || {
+                let t = t.clone();
+                Box(Modifier
+                    .size(100.dp())
+                    .on_drawn_over_changed(move |r: &[IntRect]| t.borrow_mut().push(r.to_vec())));
+                Box(Modifier.size(100.dp()), || {
+                    Box(Modifier
+                        .offset(0.dp(), 60.dp())
+                        .size_wh(100.dp(), 20.dp())
+                        .background(Color::from_argb(0xFFFF0000)));
+                });
+            });
+        }),
+        IntSize::new(400, 400),
+    );
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last().cloned(), Some(vec![IntRect::new(0, 60, 100, 80)]));
+}
+
 /// A node that registers a rect callback while attached, through `register_on_layout_rect_changed`.
 struct Registering {
     seen: Rc<RefCell<Vec<IntOffset>>>,
@@ -487,6 +514,7 @@ tests!(
     layout_bounds_and_relative_bounds_as_compose,
     occlusions_are_what_is_drawn_over_it,
     on_occlusions_changed_tells_what_is_drawn_over_it,
+    on_drawn_over_changed_counts_what_draws,
     a_node_registers_rect_callbacks_and_unregisters_them,
     visibility_follows_the_window_and_the_plain_forms,
 );

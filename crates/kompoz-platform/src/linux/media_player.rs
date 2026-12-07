@@ -596,6 +596,8 @@ struct Shared {
     video_bin: Ptr,
     /// (stage 17 V7) The native layer's sink while the video shows in one (waylandsink, owned) and its surface.
     native: Mutex<Option<NativeSink>>,
+    /// (stage 17 V7) Frames that reached a native layer's sink (the first one logged).
+    native_frames: AtomicI64,
     /// The audio filter bin (owned): `audioconvert ! F32 ! queue ! [scaletempo] ! audioconvert` — the silences
     /// watched as the audio enters the queue (ahead of what is heard by as much as it holds), the effects run as it
     /// leaves the stretcher (so a change is heard at once).
@@ -2261,6 +2263,16 @@ unsafe extern "C" fn on_video_event(_: Ptr, info: *mut ProbeInfo, data: Ptr) -> 
     PROBE_OK
 }
 
+/// (stage 17 V7) A frame reached the native layer's sink (the first of each sink said).
+unsafe extern "C" fn on_native_frame(_pad: Ptr, _info: *mut ProbeInfo, data: Ptr) -> c_uint {
+    // SAFETY: the session's shared state, alive while its pipeline runs (it stops first).
+    let s = unsafe { shared(data) };
+    if s.native_frames.fetch_add(1, Ordering::AcqRel) == 0 {
+        media_log(|| "the first frame reached the native layer's sink".into());
+    }
+    PROBE_OK
+}
+
 unsafe extern "C" fn on_text(pad: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
     // SAFETY: a buffer probe's info: its data a buffer.
     unsafe { shared(data).store_cue(pad, (*info).data as *mut Buffer) };
@@ -2743,6 +2755,24 @@ impl PlaybackSession for GstSession {
             },
             None => None,
         };
+        if let Some(n) = &next {
+            sh.native_frames.store(0, Ordering::Release);
+            // SAFETY: the new sink's (or its bin's) pad, a buffer probe with the session's shared state (the pipeline
+            // stops before it goes).
+            unsafe {
+                let pad = (f.gst_element_get_static_pad)(n.sink, c"sink".as_ptr());
+                if !pad.is_null() {
+                    (f.gst_pad_add_probe)(
+                        pad,
+                        PROBE_BUFFER,
+                        on_native_frame,
+                        Arc::as_ptr(sh) as Ptr,
+                        std::ptr::null_mut(),
+                    );
+                    (f.gst_object_unref)(pad);
+                }
+            }
+        }
         sh.swap_video_sink(next.as_ref().map_or(sh.video_bin, |n| n.sink));
         if let Some(old) = std::mem::replace(&mut *native, next) {
             // SAFETY: the old sink's reference, out of the pipeline now.
@@ -3270,6 +3300,7 @@ fn open_session(
             video_sink,
             video_bin: if video_bin.is_null() { video_bin } else { (f.gst_object_ref)(video_bin) },
             native: Mutex::new(None),
+            native_frames: AtomicI64::new(0),
             audio_bin: if tempo_parts.0 == 0 { std::ptr::null_mut() } else { audio_bin },
             tempo: Mutex::new(tempo_parts),
             effects: effects.clone(),

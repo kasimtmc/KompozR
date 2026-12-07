@@ -219,8 +219,9 @@ fn DesktopVideoLayer(
                 playback.set_native_video_surface(Some(surface));
             }
         })
-        // (what the app draws over the picture: a layer laid over the content cut there)
-        .on_occlusions_changed(move |occlusions: &[IntRect]| covered.set_covered(occlusions))
+        // (what the app draws over the picture — not the overlay's box, its drawing: X11's layer over the content
+        // cut there)
+        .on_drawn_over_changed(move |occlusions: &[IntRect]| covered.set_covered(occlusions))
         .draw_behind(move |d| {
             d.draw_rect_with(Color::Black, Offset::Zero, d.size(), 1.0, Fill, None, BlendMode::Clear);
         });

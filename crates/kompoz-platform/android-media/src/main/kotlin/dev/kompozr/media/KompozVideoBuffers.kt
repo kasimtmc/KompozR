@@ -4,6 +4,7 @@ import android.graphics.ImageFormat
 import android.hardware.HardwareBuffer
 import android.media.Image
 import android.media.ImageReader
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
@@ -54,6 +55,14 @@ internal class KompozVideoBuffers(private val session: Long, private val fallBac
         } catch (_: IllegalStateException) {
             null
         } ?: return
+        // The decoder's writes waited for (Android 13: a PRIVATE image's buffer may still be written as it is
+        // acquired; its fence tells when it's done — a renderer sampling it sooner saw half a frame).
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                image.fence.use { fence -> if (fence.isValid) fence.await(java.time.Duration.ofSeconds(1)) }
+            } catch (_: java.io.IOException) {
+            }
+        }
         val buffer = image.hardwareBuffer
         if (buffer == null) {
             image.close()

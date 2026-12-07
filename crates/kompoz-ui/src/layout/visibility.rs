@@ -39,7 +39,15 @@ impl Modifier {
     /// window where the layout is (a WebView's, on macOS and the web) cuts itself by, so that the app's content
     /// drawn over the layout shows.
     pub fn on_occlusions_changed(self, callback: impl Fn(&[IntRect]) + 'static) -> Modifier {
-        self.then_element(OnOcclusionsChangedElement { callback: Rc::new(callback) })
+        self.then_element(OnOcclusionsChangedElement { callback: Rc::new(callback), drawing_only: false })
+    }
+
+    /// [`on_occlusions_changed`](Modifier::on_occlusions_changed) counting only the layouts drawn after it that
+    /// draw something themselves (a background, a border, text, an image, a draw modifier): a container laid over
+    /// it whose children are what shows (a player's overlay `Box`) is told as those children, not as its whole box.
+    /// KompozR's own: what a platform layer laid over the layout cuts itself by (X11's video layer).
+    pub fn on_drawn_over_changed(self, callback: impl Fn(&[IntRect]) + 'static) -> Modifier {
+        self.then_element(OnOcclusionsChangedElement { callback: Rc::new(callback), drawing_only: true })
     }
 
     /// [`on_layout_rect_changed`](Modifier::on_layout_rect_changed) with all its parameters, for plain code.
@@ -153,18 +161,19 @@ impl ModifierNodeElement for OnLayoutRectChangedElement {
 
 struct OnOcclusionsChangedElement {
     callback: OcclusionsCallback,
+    drawing_only: bool,
 }
 
 impl PartialEq for OnOcclusionsChangedElement {
     fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.callback, &other.callback)
+        Rc::ptr_eq(&self.callback, &other.callback) && self.drawing_only == other.drawing_only
     }
 }
 
 impl ModifierNodeElement for OnOcclusionsChangedElement {
     type Node = OnOcclusionsChangedNode;
     fn create(&self) -> OnOcclusionsChangedNode {
-        OnOcclusionsChangedNode::new(self.callback.clone())
+        OnOcclusionsChangedNode::new(self.callback.clone(), self.drawing_only)
     }
     fn update(&self, node: &mut OnOcclusionsChangedNode) {
         node.update(self.callback.clone());
