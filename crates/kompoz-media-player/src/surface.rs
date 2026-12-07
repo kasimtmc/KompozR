@@ -208,7 +208,9 @@ fn DesktopVideoLayer(
                     NativeVideoSurface::Wayland { display, surface, width: lw, height: lh }
                 }
                 NativeLayerHandle::AppKit { layer } => NativeVideoSurface::AppKit { layer },
-                NativeLayerHandle::Win32 { hwnd } => NativeVideoSurface::Win32 { hwnd, width: lw, height: lh },
+                NativeLayerHandle::DirectComposition { device, visual } => {
+                    NativeVideoSurface::DirectComposition { device, visual, width: lw, height: lh }
+                }
                 NativeLayerHandle::Web { element } => NativeVideoSurface::Web { element },
                 NativeLayerHandle::X11 { window } => NativeVideoSurface::X11 { window, width: lw, height: lh },
             };

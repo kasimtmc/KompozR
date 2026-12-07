@@ -252,7 +252,7 @@ pub trait NativeLayer {
     fn handle(&self) -> NativeLayerHandle;
     /// Where it is in the window (px) and the part of it that shows, from its top left (none: hidden).
     fn place(&self, bounds: IntRect, visible: Option<IntRect>);
-    /// What the app draws over it (window px), where a layer laid over the content (macOS's) is cut so that it shows;
+    /// What the app draws over it (window px), where a layer laid over the content (X11's) is cut so that it shows;
     /// a layer under the content shows the app's drawing over it already (the hole is only where nothing is drawn).
     fn set_covered(&self, covered: &[IntRect]) {
         let _ = covered;
@@ -270,9 +270,9 @@ pub enum NativeLayerHandle {
     Wayland { display: usize, surface: usize },
     /// A Core Animation layer under the window's content (its `CALayer *`), as big as the layer.
     AppKit { layer: usize },
-    /// A Win32 child window over the window's content at the layer's place (its `HWND`), cut where the app draws
-    /// over it.
-    Win32 { hwnd: isize },
+    /// A DirectComposition visual under the window's content (its `IDCompositionVisual2 *`, at the layer's place,
+    /// clipped to the part that shows) and the device that commits it (its `IDCompositionDesktopDevice *`).
+    DirectComposition { device: usize, visual: usize },
     /// An element of the page under the canvas, as big as the layer (its id in the page's glue).
     Web { element: u32 },
     /// An X11 child window over the window's content at the layer's place (its XID), cut where the app draws over

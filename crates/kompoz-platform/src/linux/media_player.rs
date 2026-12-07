@@ -290,6 +290,8 @@ functions! {
     gst_ghost_pad_new: fn(*const c_char, Ptr) -> Ptr = c"gst_ghost_pad_new";
     gst_pad_add_probe: fn(Ptr, c_uint, ProbeCallback, Ptr, Ptr) -> c_ulong = c"gst_pad_add_probe";
     gst_pad_get_current_caps: fn(Ptr) -> Ptr = c"gst_pad_get_current_caps";
+    gst_pad_query_caps: fn(Ptr, Ptr) -> Ptr = c"gst_pad_query_caps";
+    gst_caps_to_string: fn(Ptr) -> *mut c_char = c"gst_caps_to_string";
     gst_pad_get_sticky_event: fn(Ptr, c_uint, c_uint) -> Ptr = c"gst_pad_get_sticky_event";
     gst_element_set_state: fn(Ptr, c_uint) -> c_uint = c"gst_element_set_state";
     gst_element_get_state: fn(Ptr, *mut c_uint, *mut c_uint, ClockTime) -> c_uint = c"gst_element_get_state";
@@ -2575,15 +2577,65 @@ impl Shared {
     /// without waylandsink.
     fn wayland_sink(&self, display: usize, surface: usize, width: i32, height: i32) -> Option<Ptr> {
         let f = self.f();
+        // (The decoder's buffers straight to the compositor where it takes dmabufs; where it takes only shared memory
+        // — Weston's pixman renderer — in a format of its, converted.)
+        let sink = self.wayland_sink_in(None, display, surface, width, height)?;
+        // SAFETY: the sink opened (READY: the display's formats known) and its pad's caps asked, then closed again.
+        let dmabufs = unsafe {
+            (f.gst_element_set_state)(sink, STATE_READY);
+            let pad = (f.gst_element_get_static_pad)(sink, c"sink".as_ptr());
+            let caps =
+                if pad.is_null() { std::ptr::null_mut() } else { (f.gst_pad_query_caps)(pad, std::ptr::null_mut()) };
+            let text = if caps.is_null() { std::ptr::null_mut() } else { (f.gst_caps_to_string)(caps) };
+            let dmabufs = !text.is_null() && CStr::from_ptr(text).to_string_lossy().contains("memory:DMABuf");
+            if !text.is_null() {
+                (f.g_free)(text.cast());
+            }
+            if !caps.is_null() {
+                (f.gst_mini_object_unref)(caps);
+            }
+            if !pad.is_null() {
+                (f.gst_object_unref)(pad);
+            }
+            (f.gst_element_set_state)(sink, STATE_NULL);
+            dmabufs
+        };
+        if dmabufs {
+            return Some(sink);
+        }
+        media_log(|| "the compositor takes no dmabufs: the native layer's frames converted into shared memory".into());
+        // SAFETY: our reference to the sink tried, let go of.
+        unsafe { (f.gst_object_unref)(sink) };
+        self.wayland_sink_in(Some(c"videoconvert ! waylandsink name=x"), display, surface, width, height)
+    }
+
+    /// waylandsink (alone, or named "x" in a bin made from `description`) given the display and the surface.
+    fn wayland_sink_in(
+        &self,
+        description: Option<&CStr>,
+        display: usize,
+        surface: usize,
+        width: i32,
+        height: i32,
+    ) -> Option<Ptr> {
+        let f = self.f();
         // SAFETY: an element made and set up before it is linked: the display's context (GStreamer 1.24's name and
         // field, and the older one's) shared with it (libwayland's display, alive while the window is), the
         // layer's surface its parent, its rectangle.
         unsafe {
-            let sink = (f.gst_element_factory_make)(c"waylandsink".as_ptr(), std::ptr::null());
-            if sink.is_null() {
+            let made = match description {
+                Some(d) => parse_bin(f, d),
+                None => (f.gst_element_factory_make)(c"waylandsink".as_ptr(), std::ptr::null()),
+            };
+            if made.is_null() {
                 return None;
             }
-            (f.gst_object_ref_sink)(sink);
+            (f.gst_object_ref_sink)(made);
+            let sink = if description.is_some() { (f.gst_bin_get_by_name)(made, c"x".as_ptr()) } else { made };
+            if sink.is_null() {
+                (f.gst_object_unref)(made);
+                return None;
+            }
             const G_TYPE_POINTER: GType = 17 << 2;
             for (kind, field) in
                 [(c"GstWlDisplayHandleContextType", c"display"), (c"GstWaylandDisplayHandleContextType", c"handle")]
@@ -2602,7 +2654,10 @@ impl Shared {
             }
             (f.gst_video_overlay_set_window_handle)(sink, surface);
             (f.gst_video_overlay_set_render_rectangle)(sink, 0, 0, width.max(1), height.max(1));
-            Some(sink)
+            if description.is_some() {
+                (f.gst_object_unref)(sink);
+            }
+            Some(made)
         }
     }
 
@@ -2669,7 +2724,10 @@ impl PlaybackSession for GstSession {
         let next = match want {
             Some((d, s, w, h)) => match if d == 0 { sh.x_sink(s as u64, w, h) } else { sh.wayland_sink(d, s, w, h) } {
                 Some(sink) => Some(NativeSink { sink, display: d, surface: s }),
-                None => return false,
+                None => {
+                    media_log(|| "no video sink for the native layer (waylandsink, xvimagesink, ximagesink)".into());
+                    return false;
+                }
             },
             None => None,
         };

@@ -108,4 +108,4 @@ finally:
     browser.kill()
     browser.wait()
 here = os.path.dirname(os.path.abspath(__file__))
-sys.exit(subprocess.call([sys.executable, os.path.join(here, "check-native-layer.py"), path]))
+sys.exit(subprocess.call([sys.executable, os.path.join(here, "check-native-layer.py"), "--blended", path]))

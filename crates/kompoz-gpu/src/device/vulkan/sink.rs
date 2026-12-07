@@ -290,10 +290,10 @@ impl VulkanDevice {
 
     /// The swapchain presented again: the sink lets go of what it showed, the targets go.
     pub(super) fn swapchain_shown(&mut self) {
-        if std::mem::take(&mut self.sink_targets.showing) {
-            if let Some(sink) = self.sink.as_mut() {
-                sink.swapchain_presented();
-            }
+        if std::mem::take(&mut self.sink_targets.showing)
+            && let Some(sink) = self.sink.as_mut()
+        {
+            sink.swapchain_presented();
         }
     }
 }

@@ -249,8 +249,6 @@ impl WebDelegate {
 pub struct ClipIvars {
     parts: RefCell<Option<Vec<NSRect>>>,
     events: RefCell<Option<EngineEvents>>,
-    /// (stage 17 V7) A native layer's clip (a video's): never hit, the app's view under it takes the mouse.
-    passive: Cell<bool>,
 }
 
 define_class!(
@@ -277,7 +275,7 @@ define_class!(
         #[unsafe(method_id(hitTest:))]
         fn hit_test(&self, point: NSPoint) -> Option<Retained<NSView>> {
             // (no early return: the macro's method body is an expression of its own)
-            let covered = self.ivars().passive.get() || self.ivars().parts.borrow().as_ref().is_some_and(|parts| {
+            let covered = self.ivars().parts.borrow().as_ref().is_some_and(|parts| {
                 // SAFETY: the view's superview (the app's content view), on the main thread.
                 let superview = unsafe { self.superview() };
                 let p = self.convertPoint_fromView(point, superview.as_deref());
@@ -313,17 +311,8 @@ define_class!(
 );
 
 impl WebClip {
-    /// (stage 17 V7) Never hit (a native layer's clip).
-    pub(super) fn set_passive(&self) {
-        self.ivars().passive.set(true);
-    }
-
-    pub(super) fn new(mtm: MainThreadMarker) -> Retained<WebClip> {
-        let this = WebClip::alloc(mtm).set_ivars(ClipIvars {
-            parts: RefCell::new(None),
-            events: RefCell::new(None),
-            passive: Cell::new(false),
-        });
+    fn new(mtm: MainThreadMarker) -> Retained<WebClip> {
+        let this = WebClip::alloc(mtm).set_ivars(ClipIvars { parts: RefCell::new(None), events: RefCell::new(None) });
         let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
         // SAFETY: NSView's designated initializer on a freshly allocated view.
         let clip: Retained<WebClip> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -343,7 +332,7 @@ impl WebClip {
     /// Shows the page only in `parts` (its points; none: all of it): its layer masked to them, its hit testing cut
     /// to them. A new mask each time (cheap: a path of a few rectangles), its path set before it is the layer's —
     /// a standalone layer's property change would animate, a view's layer's doesn't.
-    pub(super) fn show_only(&self, parts: Option<Vec<NSRect>>) {
+    fn show_only(&self, parts: Option<Vec<NSRect>>) {
         if let Some(layer) = self.layer() {
             match &parts {
                 // SAFETY: the clip's layer, unmasked.

@@ -70,11 +70,12 @@ use ::windows::Win32::Graphics::Direct3D11::{
     D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Multithread,
     ID3D11Query, ID3D11Texture2D,
 };
+use ::windows::Win32::Graphics::DirectComposition::{IDCompositionDesktopDevice, IDCompositionVisual2};
 use ::windows::Win32::Graphics::Dxgi::Common::{
     DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_SAMPLE_DESC,
 };
 use ::windows::Win32::Graphics::Dxgi::{
-    DXGI_PRESENT, DXGI_SCALING_STRETCH, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_EFFECT_FLIP_DISCARD,
+    DXGI_PRESENT, DXGI_SCALING_STRETCH, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
     DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIFactory2, IDXGISwapChain1,
 };
 use ::windows::Win32::Graphics::Dxgi::{DXGI_SHARED_RESOURCE_READ, IDXGIDevice, IDXGIResource1};
@@ -766,24 +767,38 @@ struct Inner {
     /// When the audio stream wanted was last asked for.
     audio_asked_at: Instant,
     closest_sync: bool,
-    /// (stage 17 V7) A native layer's child window the frames are presented into instead (its swapchain).
+    /// (stage 17 V7) A native layer's visual the frames are presented into instead (its swapchain).
     native: Option<NativeTarget>,
 }
 
-/// (stage 17 V7) A native layer's child window and the flip swapchain on the engine's device presenting into it:
-/// the engine's frames transferred into its back buffer (fitted, black around) and presented — composited by the
-/// system, nothing copied to the app.
+/// (stage 17 V7) A native layer's DirectComposition visual and the composition swapchain on the engine's device that
+/// is its content: the engine's frames transferred into its back buffer (fitted, black around) and presented —
+/// composited by the system under the app's content, nothing copied to the app.
 struct NativeTarget {
-    hwnd: isize,
+    visual: usize,
     size: (u32, u32),
     swapchain: IDXGISwapChain1,
+    /// The visual (a reference of ours: its content taken away as the target goes) and its device.
+    layer: IDCompositionVisual2,
+    device: IDCompositionDesktopDevice,
     /// Presented again with the current frame (made, resized) even without a new one.
     dirty: bool,
 }
 
+impl Drop for NativeTarget {
+    fn drop(&mut self) {
+        // SAFETY: our visual's content taken away (DirectComposition's objects are free-threaded), committed.
+        unsafe {
+            let _ = self.layer.SetContent(None::<&::windows_core::IUnknown>);
+            let _ = self.device.Commit();
+        }
+    }
+}
+
 impl NativeTarget {
-    /// A swapchain for `hwnd` on `device` (the engine's), `size` px.
-    fn new(device: &Device, hwnd: isize, size: (u32, u32)) -> Option<NativeTarget> {
+    /// A swapchain on `device` (the engine's), `size` px, the content of the layer's `visual` (committed by
+    /// `composition`).
+    fn new(device: &Device, composition: usize, visual: usize, size: (u32, u32)) -> Option<NativeTarget> {
         let desc = DXGI_SWAP_CHAIN_DESC1 {
             Width: size.0.max(1),
             Height: size.1.max(1),
@@ -792,18 +807,25 @@ impl NativeTarget {
             BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
             BufferCount: 2,
             Scaling: DXGI_SCALING_STRETCH,
-            SwapEffect: DXGI_SWAP_EFFECT_FLIP_DISCARD,
+            SwapEffect: DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
+            AlphaMode: ::windows::Win32::Graphics::Dxgi::Common::DXGI_ALPHA_MODE_IGNORE,
             ..Default::default()
         };
-        // SAFETY: the engine's device's factory (its adapter's parent), a swapchain made for the child window (alive
-        // while the layer is: the composable tells none before it goes).
-        let swapchain = unsafe {
+        // SAFETY: the engine's device's factory (its adapter's parent), a swapchain for composition set as the
+        // layer's visual's content (the visual and its device alive while the layer is: the composable tells none
+        // before it goes), committed.
+        unsafe {
             let dxgi: IDXGIDevice = device.device.cast().ok()?;
             let factory: IDXGIFactory2 = dxgi.GetAdapter().ok()?.GetParent().ok()?;
-            let hwnd = ::windows::Win32::Foundation::HWND(hwnd as *mut std::ffi::c_void);
-            factory.CreateSwapChainForHwnd(&device.device, hwnd, &desc, None, None).ok()?
-        };
-        Some(NativeTarget { hwnd, size, swapchain, dirty: true })
+            let swapchain = factory.CreateSwapChainForComposition(&device.device, &desc, None).ok()?;
+            let raw = composition as *mut std::ffi::c_void;
+            let composition = IDCompositionDesktopDevice::from_raw_borrowed(&raw)?.clone();
+            let raw_visual = visual as *mut std::ffi::c_void;
+            let layer = IDCompositionVisual2::from_raw_borrowed(&raw_visual)?.clone();
+            layer.SetContent(&swapchain).ok()?;
+            composition.Commit().ok()?;
+            Some(NativeTarget { visual, size, swapchain, layer, device: composition, dirty: true })
+        }
     }
 
     /// The engine's current frame presented, fitted to the window (`w` × `h` the frame's shown size).
@@ -1964,12 +1986,13 @@ impl MfSession {
 }
 
 impl PlaybackSession for MfSession {
-    /// (stage 17 V7) A native layer's child window: the engine's frames presented into a flip swapchain of the
-    /// engine's device for it (made here, resized as the layer is); none: frames to the output again.
+    /// (stage 17 V7) A native layer's DirectComposition visual: the engine's frames presented into a composition
+    /// swapchain of the engine's device, its content (made here, resized as the layer is); none: frames to the
+    /// output again.
     fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {
         let want = match surface {
-            Some(kompoz_media_engine::NativeVideoSurface::Win32 { hwnd, width, height }) => {
-                Some((hwnd, (width.max(1) as u32, height.max(1) as u32)))
+            Some(kompoz_media_engine::NativeVideoSurface::DirectComposition { device, visual, width, height }) => {
+                Some((device, visual, (width.max(1) as u32, height.max(1) as u32)))
             }
             None => None,
             Some(_) => return false,
@@ -1980,12 +2003,13 @@ impl PlaybackSession for MfSession {
         }
         let mut inner = lock(&sh.inner);
         let ok = match (want, inner.native.as_mut()) {
-            (Some((hwnd, size)), Some(native)) if native.hwnd == hwnd => {
+            (Some((_, visual, size)), Some(native)) if native.visual == visual => {
                 native.resize(size);
                 true
             }
-            (Some((hwnd, size)), _) => {
-                let made = inner.device.clone().and_then(|d| NativeTarget::new(&d, hwnd, size));
+            (Some((composition, visual, size)), _) => {
+                inner.native = None;
+                let made = inner.device.clone().and_then(|d| NativeTarget::new(&d, composition, visual, size));
                 let ok = made.is_some();
                 inner.native = made;
                 ok

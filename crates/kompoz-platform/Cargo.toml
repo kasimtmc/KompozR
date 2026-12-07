@@ -154,8 +154,10 @@ features = [
     "System",
     "UI",
     "UI_Composition",
+    "Win32_Graphics_Direct2D_Common",
     "Win32_Graphics_Direct3D",
     "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_DirectComposition",
     "Win32_Graphics_Dxgi",
     "Win32_Graphics_Dxgi_Common",
     "Win32_System_WinRT",
@@ -177,7 +179,7 @@ objc2 = { version = "0.6.5", optional = true }
 objc2-core-foundation = { version = "0.3.2", optional = true }
 objc2-core-video = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2", "bitflags", "CVBase", "CVBuffer", "CVDisplayLink", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
 objc2-foundation = { version = "0.3.2", optional = true }
-objc2-quartz-core = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CADisplayLink", "CALayer", "CAMetalLayer", "CAShapeLayer"] }
+objc2-quartz-core = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CADisplayLink", "CALayer", "CAMetalLayer", "CAShapeLayer", "CATransaction"] }
 # (stage 16) The WKWebView's clip masked to the parts of the page the app doesn't draw over: a shape layer's path.
 objc2-core-graphics = { version = "0.3.2", optional = true, default-features = false, features = ["std", "objc2", "CGPath"] }
 # (stage 16) The WebView's engine on macOS: WKWebView laid over the window (its navigation and UI delegates, script

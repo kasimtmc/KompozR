@@ -2343,8 +2343,8 @@ unsafe impl Send for MainThreadLayer {}
 static NATIVE_LAYERS: std::sync::Mutex<Vec<(usize, MainThreadLayer)>> = std::sync::Mutex::new(Vec::new());
 
 impl PlaybackSession for AvSession {
-    /// (stage 17 V7) A native layer (a Core Animation layer under the app's content, cut where the app draws over
-    /// it): an AVPlayerLayer of the session's player added to it, filling it (the picture fitted: its gravity's
+    /// (stage 17 V7) A native layer (a Core Animation layer under the app's Metal layer, the app's translucent
+    /// drawing over it blended with it): an AVPlayerLayer of the session's player added to it, filling it (the picture fitted: its gravity's
     /// aspect), composited by the system; none: taken out. Made on the main queue once the player is there.
     fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {
         let host = match surface {

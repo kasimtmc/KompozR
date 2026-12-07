@@ -35,6 +35,12 @@ use std::rc::{Rc, Weak};
 pub struct ViewIvars {
     state: Weak<WindowState>,
     tracking: RefCell<Option<Retained<NSTrackingArea>>>,
+    /// (stage 17 V7) The Metal layer the device presents to: a sublayer of the view's own (a plain layer), so that
+    /// native layers go under it (a video's AVPlayerLayer); not opaque while one is there.
+    metal: Retained<CAMetalLayer>,
+    /// The native layers under it, and whether it was opaque before the first.
+    layers_under: Cell<usize>,
+    opaque_before: Cell<bool>,
 }
 
 define_class!(
@@ -64,10 +70,11 @@ define_class!(
             true
         }
 
-        /// The layer AppKit backs it with: a CAMetalLayer, what the Metal device presents to.
+        /// The layer AppKit backs it with: a plain layer, the CAMetalLayer the Metal device presents to its sublayer
+        /// (stage 17 V7: native layers go under that one).
         #[unsafe(method_id(makeBackingLayer))]
         fn make_backing_layer(&self) -> Retained<CALayer> {
-            Retained::into_super(CAMetalLayer::new())
+            CALayer::new()
         }
 
         /// AppKit asks for its contents (it was hidden, its layer's contents lost): drawn again.
@@ -532,13 +539,51 @@ define_class!(
 impl KompozView {
     /// A view for `state`'s window, `width` by `height` points, its layer made (wanting one: makeBackingLayer).
     pub fn new(mtm: MainThreadMarker, state: &Rc<WindowState>, width: f64, height: f64) -> Retained<KompozView> {
-        let this =
-            KompozView::alloc(mtm).set_ivars(ViewIvars { state: Rc::downgrade(state), tracking: RefCell::new(None) });
+        let metal = CAMetalLayer::new();
+        let this = KompozView::alloc(mtm).set_ivars(ViewIvars {
+            state: Rc::downgrade(state),
+            tracking: RefCell::new(None),
+            metal: metal.clone(),
+            layers_under: Cell::new(0),
+            opaque_before: Cell::new(true),
+        });
         let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, height));
         // SAFETY: NSView's designated initializer on a freshly allocated view with its ivars set.
         let view: Retained<KompozView> = unsafe { msg_send![super(this), initWithFrame: frame] };
         view.setWantsLayer(true);
+        if let Some(root) = view.layer() {
+            metal.setFrame(root.bounds());
+            root.addSublayer(&metal);
+        }
         view
+    }
+
+    /// (stage 17 V7) The CAMetalLayer the device presents to (the view's layer's sublayer).
+    pub fn metal_layer(&self) -> &CAMetalLayer {
+        &self.ivars().metal
+    }
+
+    /// (stage 17 V7) A native layer put under the Metal layer (`layer`, a sublayer of the view's): the Metal layer
+    /// composited with its alpha (premultiplied) while one is there.
+    pub fn add_layer_under(&self, layer: &CALayer) {
+        let Some(root) = self.layer() else { return };
+        let ivars = self.ivars();
+        root.insertSublayer_below(layer, Some(&ivars.metal));
+        if ivars.layers_under.replace(ivars.layers_under.get() + 1) == 0 {
+            ivars.opaque_before.set(ivars.metal.isOpaque());
+            ivars.metal.setOpaque(false);
+        }
+    }
+
+    /// (stage 17 V7) A native layer taken away (the Metal layer opaque again after the last, if it was).
+    pub fn remove_layer_under(&self, layer: &CALayer) {
+        layer.removeFromSuperlayer();
+        let ivars = self.ivars();
+        let left = ivars.layers_under.get().saturating_sub(1);
+        ivars.layers_under.set(left);
+        if left == 0 {
+            ivars.metal.setOpaque(ivars.opaque_before.get());
+        }
     }
 
     fn state(&self) -> Option<Rc<WindowState>> {

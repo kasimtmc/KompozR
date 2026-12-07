@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """The native layer check's screenshot (stage 17 V7; CI's): the screen as the compositor shows it, with the
 showcase's `KOMPOZ_MEDIA_CHECK=native` window on it — the video's colour bars there (only the native layer under the
-window draws them: the window leaves a hole) and the app's green controls bar (drawn by KompozR over the layer).
-Counts the pixels of each (a PNG read with the standard library: 8-bit RGB or RGBA, not interlaced); fails if either is
-missing. Usage: check-native-layer.py <screenshot.png>"""
+window draws them: the window leaves a hole) and the app's green controls bar (drawn by KompozR over the layer);
+with --blended, the app's translucent white band over the picture blended with the bars (each bar's colour halfway to
+white: the layer under the content, as on Wayland, the web, macOS and Windows — not X11's child window over it).
+Counts the pixels of each (a PNG read with the standard library: 8-bit RGB or RGBA, not interlaced); fails if any is
+missing. Usage: check-native-layer.py [--blended] <screenshot.png>"""
 
 import struct
 import sys
@@ -53,24 +55,33 @@ def read_png(path):
 
 
 def main():
-    width, height, channels, rows = read_png(sys.argv[1])
-    # (the controls are KompozR's exact green; the bars the decoder's, near their colours)
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    blended = "--blended" in sys.argv[1:]
+    width, height, channels, rows = read_png(args[0])
+    # (the controls are KompozR's exact green; the bars the decoder's, near their colours; the band's blend half white
+    # over them)
     near = lambda px, want, slack: all(abs(px[i] - want[i]) <= slack for i in range(3))
-    counts = {"controls (0,192,0)": 0, "yellow bar": 0, "cyan bar": 0, "magenta bar": 0, "black": 0}
     wanted = {
-        "controls (0,192,0)": (0, 192, 0),
-        "yellow bar": (255, 255, 0),
-        "cyan bar": (0, 255, 255),
-        "magenta bar": (255, 0, 255),
-        "black": (0, 0, 0),
+        "controls (0,192,0)": ((0, 192, 0), 25),
+        "yellow bar": ((255, 255, 0), 80),
+        "cyan bar": ((0, 255, 255), 80),
+        "magenta bar": ((255, 0, 255), 80),
+        "black": ((0, 0, 0), 25),
     }
+    if blended:
+        wanted.update({
+            "yellow bar under the band": ((255, 255, 128), 40),
+            "cyan bar under the band": ((128, 255, 255), 40),
+            "magenta bar under the band": ((255, 128, 255), 40),
+        })
+    counts = {name: 0 for name in wanted}
     for line in rows:
         for x in range(width):
             px = line[x * channels:x * channels + 3]
-            for name, want in wanted.items():
-                if near(px, want, 25 if name.startswith("controls") or name == "black" else 80):
+            for name, (want, slack) in wanted.items():
+                if near(px, want, slack):
                     counts[name] += 1
-    print(f"{sys.argv[1]}: {width}x{height}: {counts}")
+    print(f"{args[0]}: {width}x{height}: {counts}")
     missing = [name for name, n in counts.items() if n < 500 and name != "black"]
     if missing:
         raise SystemExit(f"not on the screen: {', '.join(missing)}")

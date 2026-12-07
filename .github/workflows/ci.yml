@@ -146,7 +146,7 @@ jobs:
       - name: The video's native layer on Weston (GStreamer's waylandsink under the window), shot by the compositor
         run: |
           sudo apt-get install -y --no-install-recommends gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-            gstreamer1.0-plugins-bad gstreamer1.0-libav
+            gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-x
           cargo build -p showcase
           mkdir -p shots/native
           weston --backend=headless --renderer=pixman --width=1024 --height=768 --idle-time=0 --no-config --debug \
@@ -167,7 +167,7 @@ jobs:
           wait "$app"
           grep -E "kompoz: |waylandsink|GStreamer-Wayland" shots/native/showcase.log | grep -v "WARN  *default\|pulse\|jack\|oss\|openal" | head -n 80 || true
           shot=$(ls shots/native/wayland-screenshot-*.png | head -n 1)
-          python3 scripts/check-native-layer.py "$shot"
+          python3 scripts/check-native-layer.py --blended "$shot"
       # (stage 17 V7) The same on X11 (Xvfb): a child window an X video sink draws into, cut where the green controls
       # are; the screen shot by ImageMagick's import.
       - name: The video's native layer on X11 (an X video sink's child window under the app's controls), shot
@@ -851,10 +851,12 @@ jobs:
           KOMPOZ_MEDIA_FOUNDATION_REQUIRED: "1"
           KOMPOZ_MEDIA_TRACE: "1"
         run: cargo test -p kompoz-platform --test media_foundation_player
-      # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (a child window over
-      # the content cut where the app's green controls are, Media Foundation presenting into its swapchain) shot from
-      # the screen as DWM composites it, its colours checked.
-      - name: The video's native layer (a child window's swapchain under the app's controls), shot from the screen
+      # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (the window shown
+      # through DirectComposition: Media Foundation presenting into a composition swapchain, the content of a visual
+      # under the UI's — the renderer's frames read back on lavapipe into a premultiplied composition swapchain) shot
+      # from the screen as DWM composites it, its colours checked: the bars, the green controls, the translucent band
+      # blended with the bars.
+      - name: The video's native layer (a DirectComposition visual under the app's translucent content), shot from the screen
         if: success() || failure()
         run: |
           cargo build -p showcase
@@ -874,7 +876,7 @@ jobs:
             $bmp.Save("target/tmp/native-layer/screen.png", [System.Drawing.Imaging.ImageFormat]::Png)'
           wait "$app" || true
           grep "kompoz: media" target/tmp/native-layer/showcase.log | head -n 40 || true
-          python scripts/check-native-layer.py target/tmp/native-layer/screen.png
+          python scripts/check-native-layer.py --blended target/tmp/native-layer/screen.png
       # (stage 17 V6b) The system's media controls: System Media Transport Controls of a hidden window of KompozR's,
       # told metadata, the playing state and the volume, its buttons' handlers registered and removed (Nucleus's
       # WindowsMediaControlNativeTest). Required here (wine has no SMTC).
@@ -1042,10 +1044,10 @@ jobs:
         env:
           KOMPOZ_MEDIA_TRACE: "1"
         run: cargo test -p kompoz-platform --test avfoundation_player
-      # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (an AVPlayerLayer in
-      # a view over the content, cut where the app's green controls are drawn) shot from the screen as the window
-      # server composites it (screencapture) and its colours checked.
-      - name: The video's native layer (AVPlayerLayer under the app's controls), shot from the screen
+      # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (an AVPlayerLayer under
+      # the view's non-opaque Metal layer) shot from the screen as the window server composites it (screencapture) and
+      # its colours checked: the bars, the green controls, the translucent band blended with the bars.
+      - name: The video's native layer (AVPlayerLayer under the app's translucent content), shot from the screen
         if: success() || failure()
         run: |
           cargo build -p showcase
@@ -1060,7 +1062,7 @@ jobs:
           wait "$app" || true
           grep "kompoz: media" target/tmp/native-layer/showcase.log | head -n 40 || true
           sips -s format png -s formatOptions default target/tmp/native-layer/screen.png --out target/tmp/native-layer/screen8.png > /dev/null || true
-          python3 scripts/check-native-layer.py target/tmp/native-layer/screen.png
+          python3 scripts/check-native-layer.py --blended target/tmp/native-layer/screen.png
       # (stage 17 V6b) The system's media controls on macOS: Now Playing told a track and its state, read back from
       # MPNowPlayingInfoCenter, the remote commands on while listening and off after stop.
       - name: The system's media controls on Now Playing

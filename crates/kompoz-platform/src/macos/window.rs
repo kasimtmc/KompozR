@@ -304,6 +304,15 @@ impl WindowState {
         if let Some(layer) = view.layer() {
             layer.setContentsScale(scale);
         }
+        // (stage 17 V7) The Metal layer (the view's layer's sublayer) as big as the view, at its scale, at once.
+        if let Some(view) = self.view() {
+            let metal = view.metal_layer();
+            objc2_quartz_core::CATransaction::begin();
+            objc2_quartz_core::CATransaction::setDisableActions(true);
+            metal.setFrame(bounds);
+            metal.setContentsScale(scale);
+            objc2_quartz_core::CATransaction::commit();
+        }
         let points = (bounds.size.width, bounds.size.height);
         let px = (((points.0 * scale).round() as i32).max(1), ((points.1 * scale).round() as i32).max(1));
         let scale_changed = scale != self.px_per_point.replace(scale);
@@ -992,13 +1001,12 @@ impl PlatformCallbacks for MacCallbacks {
 
     /// The window's content view, KompozR's (a WebView's WKWebView is laid over it as its subview), while it is
     /// made.
-    /// (stage 17 V7) A view laid over the content view, cut where the app draws over it ([`super::native_layer`]).
+    /// (stage 17 V7) A layer under the view's Metal layer ([`super::native_layer`]).
     fn native_layer(&self) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
         let view = self.state.view.borrow();
         let view = view.as_ref()?;
         let scale = view.window().map_or(1.0, |w| w.backingScaleFactor());
-        let layer = super::native_layer::MacLayer::new(view, scale)?;
-        Some(Rc::new(layer))
+        Some(Rc::new(super::native_layer::MacLayer::new(view, scale)))
     }
 
     fn native_window(&self) -> Option<kompoz_ui::platform::NativeWindow> {
@@ -1174,12 +1182,10 @@ impl Platform for MacWindow {
         }
         state.push(Event::Shown);
         accessibility::opened(state);
-        let layer = view.layer().ok_or("the view has no layer")?;
+        let layer: &objc2_quartz_core::CAMetalLayer = view.metal_layer();
         let size = state.size.clone();
         Ok(Surface {
-            metal: Some(MetalSurface {
-                layer: NonNull::new(Retained::as_ptr(&layer) as *mut c_void).ok_or("no layer")?,
-            }),
+            metal: Some(MetalSurface { layer: NonNull::new(layer as *const _ as *mut c_void).ok_or("no layer")? }),
             drawable_size: Some(Box::new(move || size.get())),
             pipeline_cache: None,
             transparent: false,

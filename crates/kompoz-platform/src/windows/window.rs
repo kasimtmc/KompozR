@@ -522,6 +522,8 @@ pub struct WindowState {
     /// Who frames it, and whether it is layered (transparent): as it opened.
     frame: Cell<Frame>,
     layered: Cell<bool>,
+    /// (stage 17 V7) Its DirectComposition tree while it has native layers, shared with the render thread's sink.
+    composition: super::native_layer::CompositionSlot,
     /// A tray icon's panel (`WindowSpec::popup`): a `WS_POPUP` tool window, topmost, placed at its anchor.
     panel: Cell<Option<WindowPopup>>,
     /// What a layered window shows (its frames' pixels), kept between frames.
@@ -586,6 +588,7 @@ impl WindowState {
             title: RefCell::new("KompozR".into()),
             frame: Cell::new(Frame::System),
             layered: Cell::new(false),
+            composition: Default::default(),
             panel: Cell::new(None),
             surface: RefCell::new(None),
             scale_override: Cell::new(None),
@@ -1445,14 +1448,15 @@ impl PlatformCallbacks for Win32Callbacks {
         Some(self.waker.as_fn())
     }
 
-    /// (stage 17 V7) A child window over the content, cut where the app draws over it ([`super::native_layer`]).
+    /// (stage 17 V7) A DirectComposition visual under the content, the window shown through DirectComposition while
+    /// it has one ([`super::native_layer`]); none for a layered (transparent) window.
     fn native_layer(&self) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
         let hwnd = self.state.hwnd.get();
-        if hwnd.is_none() {
+        if hwnd.is_none() || self.state.layered.get() {
             return None;
         }
-        let parent = ::windows::Win32::Foundation::HWND(hwnd.value() as *mut std::ffi::c_void);
-        Some(Rc::new(super::native_layer::WinLayer::new(parent)?))
+        let hwnd = ::windows::Win32::Foundation::HWND(hwnd.value() as *mut std::ffi::c_void);
+        Some(Rc::new(self.state.composition.layer(hwnd)?))
     }
 
     /// The window's HWND (a WebView's WebView2 controller is laid over it), while it is made.
@@ -1692,7 +1696,12 @@ impl Platform for Win32Window {
         Ok(Surface {
             // (A layered window shows the frames' pixels the core hands it: `present_pixels`. Windows' Vulkan drivers
             // present win32 swapchains opaque only — composite alpha OPAQUE —, so a swapchain can't be transparent.)
-            vulkan: (!spec.transparent).then(|| super::vulkan::surface(hwnd)),
+            // (stage 17 V7) Shown through DirectComposition while a native layer is under the content.
+            vulkan: (!spec.transparent).then(|| {
+                let mut surface = super::vulkan::surface(hwnd);
+                surface.frame_sink = Some(state.composition.sink());
+                surface
+            }),
             drawable_size: Some(Box::new(move || size.get())),
             pipeline_cache: None,
             transparent: spec.transparent,
