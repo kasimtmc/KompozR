@@ -33,5 +33,6 @@ pub(super) fn surface(
         native_window: None,
         size_is_drawable: false,
         transparent: Some(Box::new(transparent)),
+        frame_sink: None,
     }
 }

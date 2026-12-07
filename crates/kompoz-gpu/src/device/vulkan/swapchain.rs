@@ -385,6 +385,13 @@ impl VulkanDevice {
     }
 
     pub(super) fn acquire(&mut self) -> Option<TextureId> {
+        // (stage 17 V7) A sink taking the frames now: its target.
+        if self.sink_targets.acquired || (!self.swapchain.acquired && self.sinking()) {
+            return self.acquire_sink();
+        }
+        if !self.sink_targets.targets.is_empty() && !self.swapchain.acquired {
+            self.destroy_sink_targets();
+        }
         let window = self.instance.window.as_ref()?;
         if self.instance.surface == vk::SurfaceKHR::null() && window.native_window.is_none() {
             return None;
@@ -466,7 +473,11 @@ impl VulkanDevice {
         let info =
             vk::PresentInfoKHR::default().wait_semaphores(&waits).swapchains(&swapchains).image_indices(&indices);
         // SAFETY: the image was acquired and its frame submitted, signaling the semaphore waited for.
-        match unsafe { swapchain_fn.queue_present(self.queue, &info) } {
+        let presented = unsafe { swapchain_fn.queue_present(self.queue, &info) };
+        if presented.is_ok() {
+            self.swapchain_shown();
+        }
+        match presented {
             Ok(true) => {
                 // Made again if the display turned since; else once (a Wayland compositor's buffers' best format
                 // changed: one made now gets it), and not again if that one is suboptimal too (then it is the

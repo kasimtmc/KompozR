@@ -644,3 +644,92 @@ pub fn a_window_turns_translucent_and_back() {
     device.wait_idle();
     check!(device.validation_errors() == 0);
 }
+
+/// (stage 17 V7) A window whose frames go to a sink while it says so (Windows' DirectComposition while a native layer
+/// is under the content): each frame handed to it read back (premultiplied, as drawn: a hole cleared transparent, half
+/// red as 128, 0, 0, 128), at the drawable's size, nothing presented meanwhile; then the swapchain's again, the sink
+/// told once it presented. On lavapipe's headless surface, where the loader has it.
+#[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
+pub fn a_window_s_frames_go_to_a_sink_and_back() {
+    use kompoz_gpu::device::vulkan::{has_headless_surface, headless_surface};
+    use kompoz_gpu::device::{FrameSink, NATIVE_BACKEND, Surface, create};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    if !has_headless_surface() {
+        println!("  (no headless surface here: skipped)");
+        return;
+    }
+    #[derive(Default)]
+    struct Seen {
+        frames: Vec<(i32, i32, Vec<u8>)>,
+        let_go: u32,
+    }
+    struct Sink(Arc<AtomicBool>, Arc<Mutex<Seen>>);
+    impl FrameSink for Sink {
+        fn active(&mut self) -> bool {
+            self.0.load(Ordering::Acquire)
+        }
+        fn shared_targets(&mut self, _luid: Option<[u8; 8]>, _w: i32, _h: i32, _bgra: bool) -> Vec<usize> {
+            Vec::new()
+        }
+        fn show_shared(&mut self, _index: usize) {
+            unreachable!("nothing shared");
+        }
+        fn show_pixels(&mut self, width: i32, height: i32, rgba: &[u8]) {
+            self.1.lock().unwrap().frames.push((width, height, rgba.to_vec()));
+        }
+        fn swapchain_presented(&mut self) {
+            self.1.lock().unwrap().let_go += 1;
+        }
+    }
+    let (active, seen) = (Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(Seen::default())));
+    let mut window = headless_surface();
+    window.frame_sink = Some(Box::new(Sink(active.clone(), seen.clone())));
+    let surface = Surface { vulkan: Some(window), drawable_size: Some(Box::new(|| (64, 48))), ..Surface::default() };
+    let mut device = match create(NATIVE_BACKEND, surface) {
+        Ok(d) => d,
+        Err(why) => {
+            check!(false, "  no device: {why}");
+            return;
+        }
+    };
+    let frame = |device: &mut dyn Device, color: ClearColor| -> bool {
+        device.begin_frame();
+        let image = device.swapchain_texture();
+        if let Some(image) = image {
+            device.begin_pass(image, Some(color), &[], None);
+            device.end_pass();
+        }
+        device.end_frame(image.is_some());
+        image.is_some()
+    };
+    let red = ClearColor { r: 0.5, g: 0.0, b: 0.0, a: 0.5 };
+    check!((0..3).all(|_| frame(device.as_mut(), ClearColor::WHITE)), "  swapchain frames");
+    check!(seen.lock().unwrap().frames.is_empty());
+    active.store(true, Ordering::Release);
+    check!((0..3).all(|_| frame(device.as_mut(), red)), "  the sink's frames");
+    check!(frame(device.as_mut(), ClearColor::TRANSPARENT));
+    {
+        let seen = seen.lock().unwrap();
+        check!(seen.frames.len() == 4, "  frames to the sink: {}", seen.frames.len());
+        check!(seen.frames.iter().all(|(w, h, p)| (*w, *h) == (64, 48) && p.len() == 64 * 48 * 4));
+        let texel = |i: usize, at: usize| seen.frames[i].2[at * 4..at * 4 + 4].to_vec();
+        check!(texel(0, 0).iter().zip([128u8, 0, 0, 128]).all(|(a, b)| a.abs_diff(b) <= 1), "  {:?}", texel(0, 0));
+        check!(texel(3, 64 * 48 - 1) == vec![0, 0, 0, 0], "  the hole: {:?}", texel(3, 64 * 48 - 1));
+        check!(seen.let_go == 0);
+    }
+    active.store(false, Ordering::Release);
+    check!(frame(device.as_mut(), ClearColor::WHITE), "  the swapchain's again");
+    check!(frame(device.as_mut(), ClearColor::WHITE));
+    {
+        let seen = seen.lock().unwrap();
+        check!(
+            seen.frames.len() == 4 && seen.let_go == 1,
+            "  {} frames, let go {} times",
+            seen.frames.len(),
+            seen.let_go
+        );
+    }
+    device.wait_idle();
+    check!(device.validation_errors() == 0);
+}

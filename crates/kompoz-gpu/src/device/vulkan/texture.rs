@@ -173,7 +173,7 @@ pub(super) fn within(region: IRect, id: TextureId) -> bool {
         && region.y.checked_add(region.height).is_some_and(|bottom| bottom <= id.height())
 }
 
-fn color_range(level: u32, levels: u32) -> vk::ImageSubresourceRange {
+pub(super) fn color_range(level: u32, levels: u32) -> vk::ImageSubresourceRange {
     vk::ImageSubresourceRange::default()
         .aspect_mask(vk::ImageAspectFlags::COLOR)
         .base_mip_level(level)

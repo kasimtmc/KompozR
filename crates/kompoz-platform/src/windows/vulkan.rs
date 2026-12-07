@@ -24,5 +24,6 @@ pub(super) fn surface(hwnd: Hwnd) -> VulkanSurface {
         native_window: None,
         size_is_drawable: false,
         transparent: None,
+        frame_sink: None,
     }
 }

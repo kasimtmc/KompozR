@@ -20,6 +20,7 @@ mod instance;
 mod loader;
 mod pass;
 mod pipeline;
+mod sink;
 mod swapchain;
 mod texture;
 mod timing;
@@ -33,8 +34,9 @@ use self::pipeline::PipelineMaker;
 use self::swapchain::Swapchain;
 use self::texture::Textures;
 use crate::device::{
-    Backend, BufferRef, ClearColor, Device, Format, GpuFrameTime, IRect, MAX_TEXTURES, MAX_UNIFORMS, Pipeline,
-    PipelineDesc, PipelineFactory, PipelineId, RetiredQueue, Sampler, Surface, Texture, TextureId, TextureUsage, log,
+    Backend, BufferRef, ClearColor, Device, Format, FrameSink, GpuFrameTime, IRect, MAX_TEXTURES, MAX_UNIFORMS,
+    Pipeline, PipelineDesc, PipelineFactory, PipelineId, RetiredQueue, Sampler, Surface, Texture, TextureId,
+    TextureUsage, log,
 };
 use ash::vk;
 use std::ffi::CStr;
@@ -62,6 +64,9 @@ pub struct VulkanSurface {
     /// swapchain is made, and before each frame, a swapchain made for the other made again. None: the device's
     /// `Surface::transparent` for good.
     pub transparent: Option<Box<dyn Fn() -> bool + Send>>,
+    /// (stage 17 V7) What shows the frames instead of the swapchain while it says so ([`FrameSink`]); none: the
+    /// swapchain always.
+    pub frame_sink: Option<Box<dyn FrameSink>>,
 }
 
 /// A surface presenting nowhere (`VK_EXT_headless_surface`, which lavapipe and Mesa's drivers have): the swapchain's
@@ -80,6 +85,7 @@ pub fn headless_surface() -> VulkanSurface {
         native_window: None,
         size_is_drawable: false,
         transparent: None,
+        frame_sink: None,
     }
 }
 
@@ -156,6 +162,10 @@ pub struct VulkanDevice {
     #[cfg(all(unix, not(target_os = "android")))]
     external_semaphore_fd: Option<ash::khr::external_semaphore_fd::Device>,
 
+    /// (stage 17 V7) What shows the frames instead of the swapchain while it says so, and its targets.
+    sink: Option<Box<dyn FrameSink>>,
+    sink_targets: sink::SinkTargets,
+
     /// (Last: let go of after everything made on it.)
     instance: Instance,
 }
@@ -165,7 +175,8 @@ impl VulkanDevice {
     /// system can't have one. `KOMPOZ_GPU_VALIDATION=1` turns the validation layer on, `KOMPOZ_GPU_DEVICE=<part of a
     /// name>` picks the GPU.
     pub fn new(surface: Surface) -> Result<VulkanDevice, String> {
-        let Surface { vulkan, drawable_size, pipeline_cache, transparent } = surface;
+        let Surface { mut vulkan, drawable_size, pipeline_cache, transparent } = surface;
+        let sink = vulkan.as_mut().and_then(|v| v.frame_sink.take());
         let instance = Instance::new(vulkan)?;
         let presents = instance.surface_fn.is_some();
         let Some(choice) = pick_physical_device(&instance) else {
@@ -356,6 +367,8 @@ impl VulkanDevice {
             #[cfg(target_os = "android")]
             external_memory_ahb,
             current_layouts: (set_layout, pipeline_layout),
+            sink,
+            sink_targets: sink::SinkTargets::default(),
             instance,
         };
         // (What the driver took of the file.)
@@ -398,6 +411,7 @@ impl Drop for VulkanDevice {
             self.run_deletions(i);
         }
         self.destroy_swapchain();
+        self.destroy_sink_targets();
         for texture in self.textures.drain() {
             self.destroy_texture(texture);
         }
@@ -492,7 +506,7 @@ impl Device for VulkanDevice {
     }
 
     fn swapchain_age(&self) -> i32 {
-        if self.swapchain.acquired { self.swapchain.age } else { 0 }
+        if self.swapchain.acquired && !self.sink_targets.acquired { self.swapchain.age } else { 0 }
     }
 
     fn surface_changed(&mut self) {
@@ -587,7 +601,8 @@ impl Device for VulkanDevice {
     }
 
     fn hdr_output(&self) -> Option<crate::device::HdrEncoding> {
-        self.swapchain.hdr
+        // (A sink's frames are 8-bit.)
+        if self.sink_targets.acquired || self.sink_targets.showing { None } else { self.swapchain.hdr }
     }
 
     fn dmabuf_formats(&self) -> Vec<(u32, u64)> {
@@ -639,6 +654,18 @@ impl Device for VulkanDevice {
         self.expect_outside_passes("end_frame");
         self.release_imports();
         self.collect_retired();
+        if self.sink_targets.acquired {
+            self.mark_end_of_frame();
+            let fence = self.frames[self.frame_index].fence;
+            // SAFETY: the fence is the frame's, signaled (waited for at the frame's start), and submitted with it.
+            unsafe {
+                let _ = self.device.reset_fences(&[fence]);
+            }
+            self.end_sink_frame(fence, present);
+            self.in_frame = false;
+            self.swapchain.acquired = false;
+            return;
+        }
         let acquired = self.swapchain.acquired;
         let present = present && acquired;
         let (device, cmd) = (&self.device, self.cmd);

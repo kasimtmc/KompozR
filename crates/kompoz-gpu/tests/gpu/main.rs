@@ -154,6 +154,8 @@ const ON_THEIR_OWN: &[(&str, fn())] = &[
     ("goldens_compare_as_they_should", device::goldens_compare_as_they_should),
     #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
     ("a_window_turns_translucent_and_back", device::a_window_turns_translucent_and_back),
+    #[cfg(not(any(target_family = "wasm", target_vendor = "apple")))]
+    ("a_window_s_frames_go_to_a_sink_and_back", device::a_window_s_frames_go_to_a_sink_and_back),
 ];
 
 fn run<T>(name: &str, test: impl FnOnce() -> T) {

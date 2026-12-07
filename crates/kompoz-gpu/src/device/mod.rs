@@ -586,6 +586,25 @@ pub struct MetalSurface {
     pub layer: std::ptr::NonNull<std::ffi::c_void>,
 }
 
+/// (stage 17 V7) What shows a window's frames instead of its swapchain while it says so (Windows' DirectComposition
+/// while a native layer is under the window's content: the frames a premultiplied visual over the layer's). Each
+/// frame is drawn into a target the sink shares with the device (on the same adapter) or into one of the device's
+/// own read back, the GPU waited for, then handed over. Asked on the render thread.
+pub trait FrameSink: Send {
+    /// Whether frames go to it now (else to the swapchain).
+    fn active(&mut self) -> bool;
+    /// Textures it shares for frames `width` × `height` (premultiplied; BGRA where `bgra`, else RGBA) where the
+    /// renderer's adapter is `luid` (none: not shareable): NT handles of Direct3D 11 textures the renderer draws
+    /// into; none: the frames are read back ([`show_pixels`](FrameSink::show_pixels)).
+    fn shared_targets(&mut self, luid: Option<[u8; 8]>, width: i32, height: i32, bgra: bool) -> Vec<usize>;
+    /// The frame drawn into shared target `index` shown (the GPU done with it).
+    fn show_shared(&mut self, index: usize);
+    /// A frame read back shown (RGBA, premultiplied, `width` × 4 bytes a row).
+    fn show_pixels(&mut self, width: i32, height: i32, rgba: &[u8]);
+    /// The swapchain presented again (frames back to it, after the sink's): what the sink showed let go of.
+    fn swapchain_presented(&mut self) {}
+}
+
 /// A size two threads share (the platform's window, the render thread's device): px, set by the one, read by the
 /// other — a window's drawable size, as `Surface::drawable_size` reads it.
 #[derive(Clone, Debug)]

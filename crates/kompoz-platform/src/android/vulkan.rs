@@ -41,5 +41,6 @@ pub(super) fn surface(window: Arc<AtomicUsize>) -> VulkanSurface {
         // (The SurfaceView's size as surfaceChanged last told it: the loader's own keeps the last swapchain's.)
         size_is_drawable: true,
         transparent: Some(Box::new(|| TRANSLUCENT.load(Ordering::Acquire))),
+        frame_sink: None,
     }
 }
