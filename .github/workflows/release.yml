@@ -147,11 +147,9 @@ jobs:
         with:
           targets: aarch64-linux-android, x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      # (Java, Gradle's caches saved from this branch too, Maven Central through Google's mirror, Gradle's retries:
+      # .github/actions/gradle)
+      - uses: ./.github/actions/gradle
       - uses: actions/cache@v4
         id: ndk
         with:
@@ -166,7 +164,7 @@ jobs:
       - name: cargo-ndk
         run: cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
       - name: cargo xtask package android --online --check
-        run: cargo xtask package android --online --check --out dist
+        run: gradle-retry-on-429 cargo xtask package android --online --check --out dist
       - uses: actions/upload-artifact@v4
         with:
           name: package-android

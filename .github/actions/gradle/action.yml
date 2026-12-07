@@ -1,0 +1,40 @@
+# Gradle on a runner, for every job that runs it (ci.yml's android and jetbrains, release.yml's android; `cargo xtask
+# package android` included): Java 21, gradle/actions/setup-gradle (the wrapper's Gradle, and its user home's caches
+# restored and saved: dependencies, transforms, the wrapper's distribution), Maven Central through Google's mirror
+# (maven-central-mirror.init.gradle), Gradle's own retries made longer, and gradle-retry-on-429 on the PATH for the
+# steps that run Gradle: Maven Central's rate limit (HTTP 429) failed runs in Gradle's configuration.
+name: Gradle
+description: Java 21, Gradle with its caches, Maven Central through Google's mirror, retries on a repository's 429
+inputs:
+  cache-read-only:
+    description: >-
+      The caches restored but not saved (setup-gradle's default saves them on the default branch only). False saves
+      them from any branch: every run is a branch's, by hand, and the repository's caches are written by the
+      gigabyte per run, so main's are long evicted by the next.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 21
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        cache-read-only: ${{ inputs.cache-read-only }}
+    # (the user home's gradle.properties and init.d: setup-gradle restores its caches/ only, nothing here is cached)
+    - name: Maven Central through Google's mirror; Gradle's retries
+      shell: bash
+      run: |
+        home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+        mkdir -p "$home/init.d"
+        cp "$GITHUB_ACTION_PATH/maven-central-mirror.init.gradle" "$home/init.d/"
+        # A repository's request retried 6 times (Gradle's default: 3), from 2 s apart doubling (1 s), each
+        # connection and read given 60 s (30 s): on a timeout or a server's error.
+        cat >> "$home/gradle.properties" <<'EOF'
+        systemProp.org.gradle.internal.http.connectionTimeout=60000
+        systemProp.org.gradle.internal.http.socketTimeout=60000
+        systemProp.org.gradle.internal.repository.max.retries=6
+        systemProp.org.gradle.internal.repository.initial.backoff=2000
+        EOF
+        echo "$GITHUB_ACTION_PATH" >> "$GITHUB_PATH"

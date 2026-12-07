@@ -1,0 +1,58 @@
+// CI only (the gradle action puts it in the runner's ~/.gradle/init.d): Google's mirror of Maven Central
+// (maven-central.storage-download.googleapis.com) instead of Maven Central, in its place, in every repository list a
+// build declares (the plugins', the settings', the build scripts' and the projects'). So a run with nothing cached
+// fetches Google's artifacts from Google's Maven (first where a build lists it) and Maven Central's from the mirror:
+// Maven Central's rate limit (HTTP 429, "Too Many Requests", which failed runs in Gradle's configuration) isn't met.
+// Maven Central isn't kept after the mirror as a fallback: Gradle asks every repository for a module some Ivy
+// repository has only as an artifact (the IDEs the JetBrains plugin's build downloads), so it would be asked anyway.
+// (A version released minutes ago, not mirrored yet, is "Could not find", the mirror named.)
+
+def mirrorName = 'MavenCentralGoogleMirror'
+def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def centralHosts = ['repo.maven.apache.org', 'repo1.maven.org']
+
+def isCentral = { repository ->
+    repository instanceof MavenArtifactRepository && repository.url?.host in centralHosts
+}
+def addMirror = { RepositoryHandler repositories ->
+    repositories.maven { MavenArtifactRepository mirror ->
+        mirror.name = mirrorName
+        mirror.url = mirrorUrl
+    }
+}
+// Maven Central, when a list gets it, taken out and the mirror added instead (where it was: the repositories added
+// so far are before it, those added later after it).
+def mirrorCentral = { RepositoryHandler repositories ->
+    repositories.whenObjectAdded { repository ->
+        if (isCentral(repository)) {
+            repositories.remove(repository)
+            if (repositories.findByName(mirrorName) == null) {
+                addMirror(repositories)
+            }
+        }
+    }
+}
+
+beforeSettings { settings ->
+    mirrorCentral(settings.buildscript.repositories)
+    mirrorCentral(settings.pluginManagement.repositories)
+    mirrorCentral(settings.dependencyResolutionManagement.repositories)
+}
+
+settingsEvaluated { settings ->
+    // (no plugin repositories declared is the Gradle Plugin Portal alone, which sends Maven Central's artifacts on to
+    // Maven Central: the mirror before it)
+    def plugins = settings.pluginManagement.repositories
+    if (plugins.isEmpty()) {
+        addMirror(plugins)
+        plugins.gradlePluginPortal()
+    }
+    if (settings.gradle.parent == null) {
+        logger.lifecycle("Maven Central through Google's mirror ($mirrorUrl)")
+    }
+}
+
+beforeProject { project ->
+    mirrorCentral(project.buildscript.repositories)
+    mirrorCentral(project.repositories)
+}
