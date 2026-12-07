@@ -547,8 +547,11 @@ eşlemesiyle yarım kayan noktalı olur (tarayıcıda yoksa SDR).
 
 `VideoPlayerSurface(state, surface_type = VideoSurfaceType::NativeLayer)` (media3'ün `SURFACE_TYPE_SURFACE_VIEW`'ı;
 varsayılan `Texture`, `SURFACE_TYPE_TEXTURE_VIEW`'dır) videoyu bunun yerine sistemin kendi yüzeyinde gösterir —
-Android'de pencerenin arkasındaki SurfaceView, Wayland'de bir alt yüzey, web'de tuvalin altındaki `<video>`; macOS,
-Windows ve X11'de içeriğin üstünde, uygulamanın çizdiği yerden kesilen bir katman (yarı saydam denetimler orada resmi
-değil uygulamanın karesini gösterir) — çözücünün tamponlarını sistem birleştirir: en az güç ve kopya, ama KompozR'un
-kırpmaları, dönüşümleri, saydamlığı ve etkileri resme ulaşmaz (altyazılar ve üst katman yine üstüne çizilir).
+Android'de pencerenin arkasındaki SurfaceView, Wayland'de bir alt yüzey, web'de tuvalin altındaki `<video>`, macOS
+görünümünün Metal katmanının altındaki bir AVPlayerLayer, Windows penceresinin arayüzünün altındaki bir
+DirectComposition görseli (bir tane varken pencere DirectComposition üzerinden gösterilir); X11'de içeriğin üstünde,
+uygulamanın çizdiği yerden kesilen bir çocuk pencere — çözücünün tamponlarını sistem birleştirir: en az güç ve kopya,
+ama KompozR'un kırpmaları, dönüşümleri, saydamlığı ve etkileri resme ulaşmaz. Uygulamanın üstüne çizdikleri
+(altyazılar, üst katman, yarı saydam denetimler ve gölgeleri) resimle karışır; yalnızca X11'de yarı saydam bir kısım
+orada resmi değil uygulamanın karesini gösterir.
 Platformda böyle bir yüzey yoksa kareler içerik olarak çizilir.

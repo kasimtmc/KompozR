@@ -196,15 +196,23 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   yolu: kırpılır, etkilerin altında). `VideoSurfaceType::NativeLayer` (media3'ün `SurfaceView` yolu) videoyu
   sistemin birleştirdiği kendi katmanında gösterir (dikdörtgen dışında KompozR kırpması, resimde dönüşüm, saydamlık ya da etki yok; sığdırılır, `FillBounds` gerer): Android'de ExoPlayer pencerenin
   arkasındaki bir `AndroidExternalSurface`'a; Wayland'de GStreamer'ın waylandsink'i pencereninkinin altındaki bir alt
-  yüzeye (katman varken pencere alfasıyla birleştirilir); web'de `<video>` öğesi tuvalin altındaki bir kutuya. Bunlarda
-  composable saydam bir deliktir ve uygulamanın resmin üstüne çizdiği her şey onunla karışır. macOS (bir görünümde
-  AVPlayerLayer), Windows (Media Foundation'ın bir flip takas zinciriyle sunduğu çocuk pencere) ve X11 (bir X video
-  çıkışının çizdiği çocuk pencere) katmanı pencerenin içeriğinin üstüne koyar, uygulamanın üstüne çizdiği yerden kesilir
-  (WKWebView'ın yolu): opak denetimler ve altyazılar görünür, ama resmin üstündeki yarı saydam ya da kenar yumuşatılmış
-  bir kısım orada resmi değil uygulamanın karesini gösterir (oralarda tam saydamlık uygulamanın kendi sunumunun
-  sistemin birleştiricisine taşınmasını ister: DirectComposition, bir Core Animation kök katmanı). Platformda yoksa
-  kareler içerik olarak çizilir. Birleştiricinin resminin görüntüleriyle sınanır: Weston'ın screenshooter'ı, Chrome'un
-  DevTools'u, macOS'un screencapture'ı, Windows'un ekran kopyası, yerelde KDE.
+  yüzeye (katman varken pencere alfasıyla birleştirilir; birleştirici dmabuf almıyorsa paylaşılan belleğe çevrilir);
+  web'de `<video>` öğesi tuvalin altındaki bir kutuya; macOS'ta görünümün Metal katmanının altındaki bir AVPlayerLayer'a
+  (görünümün kendi katmanı düz bir katmandır, Metal katmanı onun alt katmanı; altında bir katman varken önceden
+  çarpılmış alfasıyla birleştirilir); Windows'ta Media Foundation'ın sunduğu (bir birleştirme takas zinciri), arayüzün
+  görselinin altındaki bir DirectComposition görseline — bir pencerede yerel katman varken pencere DirectComposition
+  üzerinden gösterilir, çizicinin kareleri önceden çarpılmış alfalı bir birleştirme takas zincirine gider (aynı
+  bağdaştırıcıda paylaşılan Direct3D 11 dokuları; bağdaştırıcılar farklıysa, CI'ın lavapipe'ındaki gibi, geri okunup
+  yüklenir: daha yavaş), hiç kalmayınca yeniden Vulkan takas zincirine (öbür pencereler ve katmansız bir pencere eskisi
+  gibi sunar; saydam, katmanlı bir pencerede yoktur: kareleri içerik olarak çizilir). Bunlarda composable saydam bir
+  deliktir ve uygulamanın resmin üstüne çizdiği her şey — yarı saydam denetimler, kenarı yumuşatılmış altyazılar,
+  gölgeler — onunla karışır. X11 (bir X video çıkışının çizdiği çocuk pencere) katmanı pencerenin içeriğinin üstüne
+  koyar, uygulamanın üstüne çizdiği yerden kesilir: opak denetimler ve altyazılar görünür, ama resmin üstündeki yarı
+  saydam ya da kenarı yumuşatılmış bir kısım orada resmi değil uygulamanın karesini gösterir (X11, uygulamanın kendi
+  birleştiricisi olmadan çocuk pencereleri karıştırmaz). Platformda yoksa kareler içerik olarak çizilir. Birleştiricinin
+  resminin görüntüleriyle sınanır, uygulamanın çubukların üstündeki yarı saydam şeridi onlarla karışmış bulunur
+  (Weston'ın screenshooter'ı, Chrome'un DevTools'u, macOS'un screencapture'ı, Windows'un ekran kopyası, yerelde KDE;
+  X11'in Xvfb'sinde yalnızca çubuklar ve denetimler).
 - Windows: ortam motoru bir seferde tek kaynak oynatır, bu yüzden bir çalma listesinin sonraki öğesi sonda yerine
   geçer (önceden açılır ama boşluksuz değildir; macOS'un kuyruk oynatıcısı boşluksuz sürer); başka bir hızda perde
   motorundur (`preservesPitch` görmezden gelinir); ortamın kendi altyazılarını KompozR kabın içinden okur (Media

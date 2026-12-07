@@ -188,15 +188,22 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   system's own, composited by the system (no KompozR clipping beyond the rectangle, no transforms, alpha or effects
   on the picture; scaled to fit, `FillBounds` stretches): Android, ExoPlayer into an `AndroidExternalSurface` behind
   the window; Wayland, GStreamer's waylandsink in a subsurface below the window's (the window composited with its
-  alpha while it has one); the web, the `<video>` element in a box under the canvas. On those the composable is a
-  transparent hole and whatever the app draws over the picture blends with it. macOS (an AVPlayerLayer in a view),
-  Windows (a child window Media Foundation presents into with a flip swapchain) and X11 (a child window an X video
-  sink draws into) put the layer over the window's content instead, cut where the app draws over it (the
-  WKWebView's way): opaque controls and subtitles show, but a translucent or anti-aliased part of them over the
-  picture shows the app's frame there, not the picture under it (full translucency there would need the app's own
-  presentation moved into the system's compositor: DirectComposition, a Core Animation root layer). Where the
-  platform has none, the frames are drawn as content. Checked by shots of the compositor's picture: Weston's
-  screenshooter, Chrome's DevTools, macOS's screencapture, Windows' screen copy, KDE locally.
+  alpha while it has one; converted into shared memory where the compositor takes no dmabufs); the web, the `<video>`
+  element in a box under the canvas; macOS, an AVPlayerLayer under the view's Metal layer (the view backed by a plain
+  layer, the Metal layer its sublayer, composited with its premultiplied alpha while a layer is under it); Windows, a
+  DirectComposition visual Media Foundation presents into (a composition swapchain), under the UI's visual — while a
+  window has a native layer it is shown through DirectComposition, the renderer's frames going to a premultiplied
+  composition swapchain (Direct3D 11 textures shared on the same adapter; read back and uploaded where the adapters
+  differ, as on CI's lavapipe: slower), its Vulkan swapchain's again once none is left (other windows, and a window
+  without one, present as before; a transparent, layered window has none: its frames are drawn as content). On those
+  the composable is a transparent hole and whatever the app draws over the picture — translucent controls,
+  anti-aliased subtitles, shadows — blends with it. X11 (a child window an X video sink draws into) puts the layer over
+  the window's content instead, cut where the app draws over it: opaque controls and subtitles show, but a translucent
+  or anti-aliased part of them over the picture shows the app's frame there, not the picture (X11 blends no child
+  windows without a compositor of the app's own). Where the platform has none, the frames are drawn as content.
+  Checked by shots of the compositor's picture, the app's translucent band over the bars found blended with them
+  (Weston's screenshooter, Chrome's DevTools, macOS's screencapture, Windows' screen copy, KDE locally; on X11's Xvfb
+  the bars and the controls only).
 - Windows: the media engine plays one source at a time, so a playlist's next item is swapped in at the end (opened
   ahead, but not gapless; macOS's queue player goes on without a gap); the pitch at another speed is the engine's
   (`preservesPitch` is ignored); the media's own subtitles are read from the container by KompozR (Media Foundation's
