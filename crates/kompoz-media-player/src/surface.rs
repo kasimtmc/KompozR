@@ -188,6 +188,7 @@ fn DesktopVideoLayer(
     });
     let told: Rc<Cell<Option<NativeVideoSurface>>> = remember(|| Rc::new(Cell::new(None)));
     let placed = Rc::new(Cell::new(None));
+    let covered = layer.clone();
     let m = modifier
         .on_globally_positioned(move |c| {
             let at = c.position_in_window();
@@ -224,6 +225,8 @@ fn DesktopVideoLayer(
                 playback.set_native_video_surface(Some(surface));
             }
         })
+        // (what the app draws over the picture: a layer laid over the content cut there)
+        .on_occlusions_changed(move |occlusions: &[IntRect]| covered.set_covered(occlusions))
         .draw_behind(move |d| {
             d.draw_rect_with(Color::Black, Offset::Zero, d.size(), 1.0, Fill, None, BlendMode::Clear);
         });

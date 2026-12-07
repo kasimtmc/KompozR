@@ -992,6 +992,15 @@ impl PlatformCallbacks for MacCallbacks {
 
     /// The window's content view, KompozR's (a WebView's WKWebView is laid over it as its subview), while it is
     /// made.
+    /// (stage 17 V7) A view laid over the content view, cut where the app draws over it ([`super::native_layer`]).
+    fn native_layer(&self) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
+        let view = self.state.view.borrow();
+        let view = view.as_ref()?;
+        let scale = view.window().map_or(1.0, |w| w.backingScaleFactor());
+        let layer = super::native_layer::MacLayer::new(view, scale)?;
+        Some(Rc::new(layer))
+    }
+
     fn native_window(&self) -> Option<kompoz_ui::platform::NativeWindow> {
         let view = self.state.view.borrow();
         view.as_ref().map(|v| kompoz_ui::platform::NativeWindow::AppKit { ns_view: Retained::as_ptr(v) as usize })

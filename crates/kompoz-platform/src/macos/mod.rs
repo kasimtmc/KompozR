@@ -45,6 +45,7 @@ pub mod media_control;
 pub mod media_http;
 pub mod media_player;
 mod media_tap;
+mod native_layer;
 mod notifications;
 mod services;
 mod sys;

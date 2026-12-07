@@ -997,6 +997,25 @@ jobs:
         env:
           KOMPOZ_MEDIA_TRACE: "1"
         run: cargo test -p kompoz-platform --test avfoundation_player
+      # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (an AVPlayerLayer in
+      # a view over the content, cut where the app's green controls are drawn) shot from the screen as the window
+      # server composites it (screencapture) and its colours checked.
+      - name: The video's native layer (AVPlayerLayer under the app's controls), shot from the screen
+        if: success() || failure()
+        run: |
+          cargo build -p showcase
+          mkdir -p target/tmp/native-layer
+          KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
+            target/debug/showcase > target/tmp/native-layer/showcase.log 2>&1 &
+          app=$!
+          for i in $(seq 900); do grep -q "native layer shown" target/tmp/native-layer/showcase.log && break; sleep 0.2; done
+          grep -q "native layer shown" target/tmp/native-layer/showcase.log || { cat target/tmp/native-layer/showcase.log; exit 1; }
+          sleep 2
+          screencapture -x target/tmp/native-layer/screen.png
+          wait "$app" || true
+          grep "kompoz: media" target/tmp/native-layer/showcase.log | head -n 40 || true
+          sips -s format png -s formatOptions default target/tmp/native-layer/screen.png --out target/tmp/native-layer/screen8.png > /dev/null || true
+          python3 scripts/check-native-layer.py target/tmp/native-layer/screen.png
       # (stage 17 V6b) The system's media controls on macOS: Now Playing told a track and its state, read back from
       # MPNowPlayingInfoCenter, the remote commands on while listening and off after stop.
       - name: The system's media controls on Now Playing
@@ -1072,6 +1091,7 @@ jobs:
             target/tmp/macos-display/
             target/tmp/counter-macos-*/
             target/tmp/showcase-macos-*/
+            target/tmp/native-layer/
           if-no-files-found: ignore
 
   # The web's workspace (wasm32-unknown-unknown) as its build makes it: the pinned nightly (the web's only toolchain:

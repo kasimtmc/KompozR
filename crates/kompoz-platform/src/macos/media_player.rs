@@ -2333,7 +2333,55 @@ struct AvSession {
     shared: Arc<Shared>,
 }
 
+/// (stage 17 V7) A layer's address and an AVPlayerLayer, handed to the main queue.
+struct MainThreadLayer(usize, Option<Retained<AnyObject>>);
+// SAFETY: only used on the main queue (a layer's address, an AVPlayerLayer made and added there).
+unsafe impl Send for MainThreadLayer {}
+
+/// (stage 17 V7) The AVPlayerLayer showing a session's player in a native layer (each session's own, by its
+/// address), on the main thread.
+static NATIVE_LAYERS: std::sync::Mutex<Vec<(usize, MainThreadLayer)>> = std::sync::Mutex::new(Vec::new());
+
 impl PlaybackSession for AvSession {
+    /// (stage 17 V7) A native layer (a Core Animation layer under the app's content, cut where the app draws over
+    /// it): an AVPlayerLayer of the session's player added to it, filling it (the picture fitted: its gravity's
+    /// aspect), composited by the system; none: taken out. Made on the main queue once the player is there.
+    fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {
+        let host = match surface {
+            Some(kompoz_media_engine::NativeVideoSurface::AppKit { layer }) => Some(layer),
+            None => None,
+            Some(_) => return false,
+        };
+        let key = Arc::as_ptr(&self.shared) as usize;
+        self.shared.on_queue(move |s, core| {
+            let player = s.player(core).map(|p| p.retain());
+            let handed = MainThreadLayer(host.unwrap_or(0), player);
+            DispatchQueue::main().exec_async(move || {
+                let handed = handed;
+                let mut layers = NATIVE_LAYERS.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(i) = layers.iter().position(|(k, _)| *k == key) {
+                    let (_, old) = layers.remove(i);
+                    if let Some(old) = old.1 {
+                        // SAFETY: the AVPlayerLayer added before, out of its superlayer.
+                        let _: () = unsafe { msg_send![&*old, removeFromSuperlayer] };
+                    }
+                }
+                let (Some(player), true) = (handed.1, handed.0 != 0) else { return };
+                // SAFETY: AVPlayerLayer made for the player (on the main thread), framed to the host layer (alive
+                // while its native layer is: the composable tells none before it goes) and added to it.
+                unsafe {
+                    let host = handed.0 as *mut AnyObject;
+                    let layer: Retained<AnyObject> = msg_send![class!(AVPlayerLayer), playerLayerWithPlayer: &*player];
+                    let bounds: objc2_foundation::NSRect = msg_send![host, bounds];
+                    let _: () = msg_send![&*layer, setFrame: bounds];
+                    let _: () = msg_send![host, addSublayer: &*layer];
+                    layers.push((key, MainThreadLayer(handed.0, Some(layer))));
+                }
+            });
+        });
+        true
+    }
+
     fn play(&self) {
         self.shared.on_queue(|s, core| {
             if !core.errored {

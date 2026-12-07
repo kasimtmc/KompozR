@@ -252,6 +252,11 @@ pub trait NativeLayer {
     fn handle(&self) -> NativeLayerHandle;
     /// Where it is in the window (px) and the part of it that shows, from its top left (none: hidden).
     fn place(&self, bounds: IntRect, visible: Option<IntRect>);
+    /// What the app draws over it (window px), where a layer laid over the content (macOS's) is cut so that it shows;
+    /// a layer under the content shows the app's drawing over it already (the hole is only where nothing is drawn).
+    fn set_covered(&self, covered: &[IntRect]) {
+        let _ = covered;
+    }
     /// Its size as last placed, in its handle's units (Wayland's: the surface's points; px elsewhere); (0, 0) while
     /// hidden.
     fn size(&self) -> (i32, i32);
