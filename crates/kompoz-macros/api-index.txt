@@ -2282,6 +2282,7 @@ kompoz-material3/navigation_bar kompozable ShortNavigationBarWithHorizontalItems
 * super ShouldPauseCallback - KtClassOf
 * kompozable ShowcaseOnPhone - examples/showcase/src/lib.rs
 * kompozable ShowcaseWindow r examples/showcase/src/lib.rs
+kompoz-platform/webview_display kompozable Shown - crates/kompoz-platform/tests/webview_display.rs
 kompoz-runtime/runtime kompozable Shown r crates/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable ShowsDerived rrr crates/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable ShowsShared rrr crates/kompoz-runtime/tests/runtime.rs
