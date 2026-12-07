@@ -215,9 +215,7 @@ fn DesktopVideoLayer(
                     NativeVideoSurface::Wayland { display, surface, width: lw, height: lh }
                 }
                 NativeLayerHandle::AppKit { layer } => NativeVideoSurface::AppKit { layer },
-                NativeLayerHandle::DirectComposition { visual, device } => {
-                    NativeVideoSurface::DirectComposition { visual, device, width: lw, height: lh }
-                }
+                NativeLayerHandle::Win32 { hwnd } => NativeVideoSurface::Win32 { hwnd, width: lw, height: lh },
                 NativeLayerHandle::Web { element } => NativeVideoSurface::Web { element },
             };
             if lw > 0 && lh > 0 && told.get() != Some(surface) {

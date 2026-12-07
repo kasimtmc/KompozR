@@ -73,6 +73,10 @@ use ::windows::Win32::Graphics::Direct3D11::{
 use ::windows::Win32::Graphics::Dxgi::Common::{
     DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_SAMPLE_DESC,
 };
+use ::windows::Win32::Graphics::Dxgi::{
+    DXGI_PRESENT, DXGI_SCALING_STRETCH, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_EFFECT_FLIP_DISCARD,
+    DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIFactory2, IDXGISwapChain1,
+};
 use ::windows::Win32::Graphics::Dxgi::{DXGI_SHARED_RESOURCE_READ, IDXGIDevice, IDXGIResource1};
 use ::windows::Win32::Media::MediaFoundation::*;
 use ::windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PropVariantClear};
@@ -762,6 +766,92 @@ struct Inner {
     /// When the audio stream wanted was last asked for.
     audio_asked_at: Instant,
     closest_sync: bool,
+    /// (stage 17 V7) A native layer's child window the frames are presented into instead (its swapchain).
+    native: Option<NativeTarget>,
+}
+
+/// (stage 17 V7) A native layer's child window and the flip swapchain on the engine's device presenting into it:
+/// the engine's frames transferred into its back buffer (fitted, black around) and presented — composited by the
+/// system, nothing copied to the app.
+struct NativeTarget {
+    hwnd: isize,
+    size: (u32, u32),
+    swapchain: IDXGISwapChain1,
+    /// Presented again with the current frame (made, resized) even without a new one.
+    dirty: bool,
+}
+
+impl NativeTarget {
+    /// A swapchain for `hwnd` on `device` (the engine's), `size` px.
+    fn new(device: &Device, hwnd: isize, size: (u32, u32)) -> Option<NativeTarget> {
+        let desc = DXGI_SWAP_CHAIN_DESC1 {
+            Width: size.0.max(1),
+            Height: size.1.max(1),
+            Format: ::windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
+            BufferCount: 2,
+            Scaling: DXGI_SCALING_STRETCH,
+            SwapEffect: DXGI_SWAP_EFFECT_FLIP_DISCARD,
+            ..Default::default()
+        };
+        // SAFETY: the engine's device's factory (its adapter's parent), a swapchain made for the child window (alive
+        // while the layer is: the composable tells none before it goes).
+        let swapchain = unsafe {
+            let dxgi: IDXGIDevice = device.device.cast().ok()?;
+            let factory: IDXGIFactory2 = dxgi.GetAdapter().ok()?.GetParent().ok()?;
+            let hwnd = ::windows::Win32::Foundation::HWND(hwnd as *mut std::ffi::c_void);
+            factory.CreateSwapChainForHwnd(&device.device, hwnd, &desc, None, None).ok()?
+        };
+        Some(NativeTarget { hwnd, size, swapchain, dirty: true })
+    }
+
+    /// The engine's current frame presented, fitted to the window (`w` × `h` the frame's shown size).
+    ///
+    /// # Safety
+    /// `engine` is the session's, under its lock.
+    unsafe fn present(&mut self, engine: &IMFMediaEngine, w: u32, h: u32) -> Option<()> {
+        let (sw, sh) = (self.size.0.max(1) as f64, self.size.1.max(1) as f64);
+        let k = (sw / w.max(1) as f64).min(sh / h.max(1) as f64);
+        let (fw, fh) = (w as f64 * k, h as f64 * k);
+        let (x, y) = ((sw - fw) / 2.0, (sh - fh) / 2.0);
+        let dst = RECT {
+            left: x.round() as i32,
+            top: y.round() as i32,
+            right: (x + fw).round() as i32,
+            bottom: (y + fh).round() as i32,
+        };
+        let src = MFVideoNormalizedRect { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 };
+        let black = MFARGB { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbAlpha: 255 };
+        // SAFETY: the swapchain's back buffer (held only for the transfer), the engine writing its frame into it,
+        // then presented (vsync'ed: the render thread paces with it).
+        unsafe {
+            let buffer: ID3D11Texture2D = self.swapchain.GetBuffer(0).ok()?;
+            engine.TransferVideoFrame(&buffer, Some(&src), &dst, Some(&black)).ok()?;
+            drop(buffer);
+            self.swapchain.Present(1, DXGI_PRESENT(0)).ok().ok()?;
+        }
+        self.dirty = false;
+        Some(())
+    }
+
+    /// The window resized: the buffers too (the frame presented again).
+    fn resize(&mut self, size: (u32, u32)) {
+        if size != self.size {
+            // SAFETY: no reference to the old buffers is held (each is taken only for a transfer).
+            let _ = unsafe {
+                self.swapchain.ResizeBuffers(
+                    0,
+                    size.0.max(1),
+                    size.1.max(1),
+                    ::windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_UNKNOWN,
+                    DXGI_SWAP_CHAIN_FLAG(0),
+                )
+            };
+            self.size = size;
+        }
+        self.dirty = true;
+    }
 }
 
 /// One session's engine and what its threads share.
@@ -1503,7 +1593,23 @@ impl Shared {
         let mut pts = 0i64;
         // SAFETY: the raw call (S_FALSE, no new frame, is a success the binding wouldn't tell apart).
         let hr = unsafe { (Interface::vtable(engine).OnVideoStreamTick)(Interface::as_raw(engine), &mut pts) };
-        if hr != HRESULT(0) {
+        // (stage 17 V7) A native layer's window: the frame presented there, nothing handed to the output.
+        if let Some(native) = inner.native.as_mut()
+            && (hr == HRESULT(0) || native.dirty)
+        {
+            let (mut w, mut h) = (0u32, 0u32);
+            // SAFETY: a getter, the sizes written; the engine's frame presented under the lock.
+            unsafe {
+                if engine.GetNativeVideoSize(Some(&mut w), Some(&mut h)).is_ok() && w > 0 && h > 0 {
+                    let _ = native.present(engine, w, h);
+                    if hr == HRESULT(0) && pts >= 0 {
+                        self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
+                    }
+                }
+            }
+            return None;
+        }
+        if hr != HRESULT(0) || inner.native.is_some() {
             return None;
         }
         let (mut w, mut h) = (0u32, 0u32);
@@ -1858,6 +1964,42 @@ impl MfSession {
 }
 
 impl PlaybackSession for MfSession {
+    /// (stage 17 V7) A native layer's child window: the engine's frames presented into a flip swapchain of the
+    /// engine's device for it (made here, resized as the layer is); none: frames to the output again.
+    fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {
+        let want = match surface {
+            Some(kompoz_media_engine::NativeVideoSurface::Win32 { hwnd, width, height }) => {
+                Some((hwnd, (width.max(1) as u32, height.max(1) as u32)))
+            }
+            None => None,
+            Some(_) => return false,
+        };
+        let sh = &self.shared;
+        if sh.audio_only {
+            return false;
+        }
+        let mut inner = lock(&sh.inner);
+        let ok = match (want, inner.native.as_mut()) {
+            (Some((hwnd, size)), Some(native)) if native.hwnd == hwnd => {
+                native.resize(size);
+                true
+            }
+            (Some((hwnd, size)), _) => {
+                let made = inner.device.clone().and_then(|d| NativeTarget::new(&d, hwnd, size));
+                let ok = made.is_some();
+                inner.native = made;
+                ok
+            }
+            (None, _) => {
+                inner.native = None;
+                true
+            }
+        };
+        drop(inner);
+        sh.wake();
+        ok
+    }
+
     fn play(&self) {
         self.with_engine(|sh, inner, engine| {
             let chosen = sh.audio_wanted.swap(u32::MAX, Ordering::AcqRel);
@@ -2137,6 +2279,7 @@ fn open_session(
             frame_retries: 0,
             audio_asked_at: Instant::now(),
             closest_sync: false,
+            native: None,
         }),
         engine_ref: Mutex::new(None),
         output: (!audio_only).then(VideoOutput::new),

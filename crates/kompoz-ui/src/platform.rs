@@ -270,9 +270,9 @@ pub enum NativeLayerHandle {
     Wayland { display: usize, surface: usize },
     /// A Core Animation layer under the window's content (its `CALayer *`), as big as the layer.
     AppKit { layer: usize },
-    /// A DirectComposition visual under the window's content (its `IDCompositionVisual *` and the device's
-    /// `IDCompositionDevice *`), at the layer's place.
-    DirectComposition { visual: usize, device: usize },
+    /// A Win32 child window over the window's content at the layer's place (its `HWND`), cut where the app draws
+    /// over it.
+    Win32 { hwnd: isize },
     /// An element of the page under the canvas, as big as the layer (its id in the page's glue).
     Web { element: u32 },
 }

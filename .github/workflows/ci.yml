@@ -156,6 +156,7 @@ jobs:
           for i in $(seq 100); do test -S "$XDG_RUNTIME_DIR/kompoz-native" && break; sleep 0.1; done
           gst-inspect-1.0 waylandsink | head -n 12 || true
           WAYLAND_DISPLAY=kompoz-native KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_LOG=1 \
+            KOMPOZ_GPU_TRACE=1 KOMPOZ_SCRIPT="sleep 12000;shot $PWD/shots/native/kompoz-frame.png" \
             GST_DEBUG=2,waylandsink:4,wl*:4 \
             target/debug/showcase > shots/native/showcase.log 2>&1 &
           app=$!
@@ -164,7 +165,7 @@ jobs:
           sleep 2
           (cd shots/native && WAYLAND_DISPLAY=kompoz-native weston-screenshooter)
           wait "$app"
-          grep -E "kompoz: media|waylandsink|wl_|WARN|ERROR" shots/native/showcase.log | head -n 80 || true
+          grep -E "kompoz: |waylandsink|GStreamer-Wayland" shots/native/showcase.log | grep -v "WARN  *default\|pulse\|jack\|oss\|openal" | head -n 80 || true
           shot=$(ls shots/native/wayland-screenshot-*.png | head -n 1)
           python3 scripts/check-native-layer.py "$shot"
       - name: The Counter's shots on Weston and Xvfb
@@ -831,6 +832,30 @@ jobs:
           KOMPOZ_MEDIA_FOUNDATION_REQUIRED: "1"
           KOMPOZ_MEDIA_TRACE: "1"
         run: cargo test -p kompoz-platform --test media_foundation_player
+      # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (a child window over
+      # the content cut where the app's green controls are, Media Foundation presenting into its swapchain) shot from
+      # the screen as DWM composites it, its colours checked.
+      - name: The video's native layer (a child window's swapchain under the app's controls), shot from the screen
+        if: success() || failure()
+        run: |
+          cargo build -p showcase
+          mkdir -p target/tmp/native-layer
+          KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
+            target/debug/showcase.exe > target/tmp/native-layer/showcase.log 2>&1 &
+          app=$!
+          for i in $(seq 900); do grep -q "native layer shown" target/tmp/native-layer/showcase.log && break; sleep 0.2; done
+          grep -q "native layer shown" target/tmp/native-layer/showcase.log || { cat target/tmp/native-layer/showcase.log; exit 1; }
+          sleep 2
+          pwsh -NoProfile -Command '
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("target/tmp/native-layer/screen.png", [System.Drawing.Imaging.ImageFormat]::Png)'
+          wait "$app" || true
+          grep "kompoz: media" target/tmp/native-layer/showcase.log | head -n 40 || true
+          python scripts/check-native-layer.py target/tmp/native-layer/screen.png
       # (stage 17 V6b) The system's media controls: System Media Transport Controls of a hidden window of KompozR's,
       # told metadata, the playing state and the volume, its buttons' handlers registered and removed (Nucleus's
       # WindowsMediaControlNativeTest). Required here (wine has no SMTC).
@@ -914,6 +939,7 @@ jobs:
             target/tmp/counter-kotlin-windows-*/
             target/tmp/showcase-windows-*/
             target/tmp/win32-windows/
+            target/tmp/native-layer/
             target/tmp/showcase-shots/*/*.png
           if-no-files-found: ignore
 

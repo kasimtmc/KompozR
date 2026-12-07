@@ -1445,6 +1445,16 @@ impl PlatformCallbacks for Win32Callbacks {
         Some(self.waker.as_fn())
     }
 
+    /// (stage 17 V7) A child window over the content, cut where the app draws over it ([`super::native_layer`]).
+    fn native_layer(&self) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
+        let hwnd = self.state.hwnd.get();
+        if hwnd.is_none() {
+            return None;
+        }
+        let parent = ::windows::Win32::Foundation::HWND(hwnd.value() as *mut std::ffi::c_void);
+        Some(Rc::new(super::native_layer::WinLayer::new(parent)?))
+    }
+
     /// The window's HWND (a WebView's WebView2 controller is laid over it), while it is made.
     fn native_window(&self) -> Option<kompoz_ui::platform::NativeWindow> {
         let hwnd = self.state.hwnd.get();

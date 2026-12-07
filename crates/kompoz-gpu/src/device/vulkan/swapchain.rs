@@ -220,6 +220,12 @@ impl VulkanDevice {
         };
         let transparent = self.transparent_now();
         let composite_alpha = composite_alpha(caps.supported_composite_alpha, transparent);
+        if transparent != self.swapchain.transparent && kompoz_runtime::environment::var("KOMPOZ_GPU_TRACE").is_some() {
+            log(&format!(
+                "kompoz: GPU: swapchain composited {composite_alpha:?} (transparent: {transparent}; the surface takes {:?})",
+                caps.supported_composite_alpha
+            ));
+        }
         let info = vk::SwapchainCreateInfoKHR::default()
             .surface(surface)
             .min_image_count(min_images)

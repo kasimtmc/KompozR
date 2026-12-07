@@ -289,8 +289,8 @@ pub enum NativeVideoSurface {
     Wayland { display: usize, surface: usize, width: i32, height: i32 },
     /// A Core Animation layer (`CALayer *`): the video's layer added to it, fitted to it.
     AppKit { layer: usize },
-    /// A DirectComposition visual and its device, `width` × `height` px: the video's surface its content.
-    DirectComposition { visual: usize, device: usize, width: i32, height: i32 },
+    /// A Win32 child window (`HWND`), `width` × `height` px: the video presented into it (a swapchain of its own).
+    Win32 { hwnd: isize, width: i32, height: i32 },
     /// An element of the web page (its id in the glue): the video element shown in it.
     Web { element: u32 },
 }

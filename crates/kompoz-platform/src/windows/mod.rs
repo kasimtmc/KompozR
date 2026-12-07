@@ -83,6 +83,7 @@ pub mod media_player;
 mod media_proxy;
 mod media_text;
 mod menus;
+mod native_layer;
 mod notification_area;
 mod ole;
 mod pointer;
