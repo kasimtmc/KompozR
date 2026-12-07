@@ -711,6 +711,7 @@ fn media_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), Str
     println!("web: media check in {}: {url}", if firefox { "Firefox" } else { "Chrome" });
     let deadline = Instant::now() + Duration::from_secs(300);
     let mut passed = false;
+    let mut hdr_shown = false;
     let result = loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -719,10 +720,18 @@ fn media_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), Str
         match messages.recv_timeout(left.min(Duration::from_secs(1))) {
             Ok(Message::Line(line)) => {
                 passed |= line.contains("kompoz: media check: passed");
+                hdr_shown |= line.contains("the canvas HDR while it shows");
                 println!("  {line}");
             }
             Ok(Message::Done(_)) => {
-                break if passed { Ok(()) } else { Err("web: the media check didn't pass (above)".to_string()) };
+                break if !passed {
+                    Err("web: the media check didn't pass (above)".to_string())
+                } else if !firefox && !hdr_shown {
+                    // (Chrome has HDR canvases and tells an element's transfer: its HDR step must have shown it)
+                    Err("web: Chrome didn't show the HDR clip in HDR (above)".to_string())
+                } else {
+                    Ok(())
+                };
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 if let Ok(Some(status)) = browser.try_wait() {

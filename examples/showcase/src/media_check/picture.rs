@@ -302,7 +302,12 @@ async fn hdr(p: &Rc<dyn VideoPlayerState>, display_hdr: bool) -> Result<(), Stri
     p.open_uri(clip.as_str());
     until("the HDR clip", 20, || p.has_media() && p.duration() > 0.0).await?;
     let output = p.playback().video_output().ok_or("no video output")?;
-    until("the HDR clip's frame said HDR", 10, || output.is_hdr()).await?;
+    if until("the HDR clip's frame said HDR", 10, || output.is_hdr()).await.is_err() {
+        // (Firefox: WebCodecs' VideoFrame of an element tells no transfer — shown as the browser gives it, SDR)
+        say("an HDR clip: this browser doesn't tell its transfer (shown as SDR)");
+        p.stop();
+        return Ok(());
+    }
     if display_hdr {
         let shown = until("the canvas in HDR", 10, kompoz::graphics::video::hdr_output_shown).await;
         match shown {
