@@ -21,10 +21,16 @@ pub fn MediaCheck() {
     let player = remember_video_player_state();
     let p = player.clone();
     LaunchedEffect((), async move {
-        p.open_uri(Res::get_uri(super::picture::BARS).as_str());
+        // (the bars clip in the container each platform's engine opens: AVFoundation and Media Foundation no MKV)
+        p.open_uri(Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension)).as_str());
         let start = kompoz::runtime::clock::Instant::now();
-        while !(p.has_media() && p.is_playing()) && start.elapsed().as_secs() < 20 {
+        while !(p.has_media() && p.is_playing()) && p.error().is_none() && start.elapsed().as_secs() < 20 {
             kompoz::coroutines::delay_ms(50).await;
+        }
+        if !(p.has_media() && p.is_playing()) {
+            say(&format!("FAILED: the bars don't play ({:?})", p.error()));
+            exit_application();
+            return;
         }
         p.set_repeat_mode(kompoz::media_engine::RepeatMode::ONE);
         kompoz::coroutines::delay_ms(1500).await;
