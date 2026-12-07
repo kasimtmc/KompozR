@@ -863,7 +863,7 @@ pub trait WrapperExt: Wrapper {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
-impl<__KzS: Wrapper + ?Sized> WrapperExt for __KzS {}
+impl<__KzS: Wrapper + ?::core::marker::Sized> WrapperExt for __KzS {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::PartialEq for dyn Wrapper {

@@ -1160,6 +1160,15 @@ pub(crate) struct ImplicitReceiver {
     pub owned_used: std::rc::Rc<std::cell::Cell<bool>>,
 }
 
+impl ImplicitReceiver {
+    /// (stage 17 K12) Whether it is a value of the function's own (an extension function's `self`, an extension
+    /// property accessor's clone of its receiver, `__kz_recv`): what a method taking it by value is given a clone of,
+    /// as a local is.
+    pub fn owned(&self) -> bool {
+        matches!(self.rust.as_str(), "self" | "__kz_recv")
+    }
+}
+
 /// A lambda being written: the outer locals its body uses (what it captures), in the order first used.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct CaptureFrame {

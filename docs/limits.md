@@ -140,6 +140,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   - A value class is a data class of one property and also has `copy` and `componentN`.
   - Under declaration-site variance, an interface's or plain class's object is seen through an adapter:
     `adapter === object` is false where Kotlin's is true.
+  - A collection of narrower elements given where one of wider elements is taken (`List<Dog>` as `List<Animal>`) is
+    a new collection of the same elements (`===` false; a mutable one is read when given). A `StateFlow<Dog>` is not
+    a `StateFlow<Animal>` (its mapped view would be read from any thread): `Flow<Animal>` is.
+  - A top-level type named as a Rust prelude name (`Sized`, `Clone`, `Result`, `Ok`, …) is `Kt…` in Rust
+    (`KtSized`).
   - A read-only map's entries are pairs (their text is `(k, v)`, not `k=v`).
   - `withContext(Dispatchers.IO) { … }` runs on another thread: what it captures must be `Send` (not the user's
     class objects), and a `delay` in it holds its worker.

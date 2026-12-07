@@ -65,6 +65,35 @@ fn declarations_with_headers_and_rust_names() {
     assert_eq!(&TEXT[add.name.start.offset..add.name.end.offset], "add");
 }
 
+/// (stage 17 K12) A type of a name of Rust's prelude (`Sized`, `Result`, `Ok`) is `Kt` and its name in Rust, as the
+/// generator writes it (its members, entries and nested types after it); a nested one its outer's prefix only.
+#[test]
+fn prelude_named_types_rust_names() {
+    let text = "interface Sized { val size: Int }\nenum class Result { Ok, Err }\nobject Ok\n\
+                typealias Default = Int\nclass Shape { class Clone }\n";
+    let opts = Options { analyze: true, ..Default::default() };
+    let t = translate(text, Pos::start(1, 1), &OneSpan::default(), &opts);
+    assert!(t.diagnostics.is_empty(), "{:?}", t.diagnostics);
+    let a = t.analysis.expect("asked for");
+    let shown: Vec<(&str, &str)> = a.declarations.iter().map(|d| (d.kotlin.as_str(), d.rust.as_str())).collect();
+    assert_eq!(
+        shown,
+        [
+            ("Sized", "KtSized"),
+            ("Sized.size", "size"),
+            ("Result", "KtResult"),
+            ("Result.Ok", "KtResult::Ok"),
+            ("Result.Err", "KtResult::Err"),
+            ("Ok", "KtOk"),
+            ("Default", "KtDefault"),
+            ("Shape", "Shape"),
+            ("Shape.Clone", "ShapeClone"),
+        ]
+    );
+    let rust = t.tokens.to_string();
+    assert!(rust.contains("trait KtSized") && rust.contains("type KtDefault"), "{rust}");
+}
+
 #[test]
 fn locals_where_they_can_be_named() {
     let a = analysis();

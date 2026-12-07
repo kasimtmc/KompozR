@@ -83,6 +83,8 @@ pub fn flow<T: 'static, Fut: Future<Output = ()> + 'static>(
 }
 
 /// A flow of these values (Kotlin's flowOf).
+///
+/// Kotlin: `flowOf(vararg elements: T): Flow<T>`
 pub fn flow_of<T: Clone + 'static>(values: impl IntoIterator<Item = T>) -> Flow<T> {
     let values: Rc<Vec<T>> = Rc::new(values.into_iter().collect());
     flow(move |emit| {

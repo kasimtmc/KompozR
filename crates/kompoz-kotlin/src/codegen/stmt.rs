@@ -638,6 +638,8 @@ impl Gen<'_, '_> {
                 };
                 // (a drawing object lent mutably held by the `val`: a `&mut` itself, reborrowed where given on)
                 let mut lent_mut = false;
+                // ((stage 17 K12) a collection literal of the declared element type: of the declared type already)
+                let mut literal_typed = false;
                 let (value, ty) = match init {
                     PropertyInit::Value(e) => {
                         // (a lambda given a function type: its parameters (and receiver) of that type's, as Kotlin
@@ -654,10 +656,10 @@ impl Gen<'_, '_> {
                                 _ => {
                                     // (a list of a declared type: its elements told it — `val icons: List<ImageVector?> =
                                     // listOf(null, null)`)
-                                    if let Some((Ty::List(inner) | Ty::Set(inner), _)) = &declared
-                                        && super::call::list_of_call(e).is_some()
-                                    {
-                                        self.expected_elem = Some((**inner).clone());
+                                    // ((stage 17 K12) a view's, a nullable one's too: `expect_elements`)
+                                    if let Some((d, _)) = &declared {
+                                        let d = d.clone();
+                                        literal_typed = self.expect_elements(e, &d);
                                     }
                                     // ((stage 14 WPB) a callable reference: the declared function type's parameters
                                     // tell which overload it names)
@@ -676,7 +678,23 @@ impl Gen<'_, '_> {
                                         let d = d.clone();
                                         self.map_literal(e, &d).map(|ts| Out::plain(ts, d))
                                     });
+                                    // ((stage 17 K12) an `if`/`when`/`try` of collections of the user's values:
+                                    // each branch's value of the declared type — a literal's elements told it)
+                                    let branches = matches!(
+                                        &e.kind,
+                                        ExprKind::If { otherwise: Some(_), .. } | ExprKind::When(_) | ExprKind::Try(_)
+                                    );
+                                    let branched = match &declared {
+                                        Some((d, _)) if branches && self.takes_coerced_elements(d) => {
+                                            let d = d.clone();
+                                            let i = self.want_ty(d.clone());
+                                            let want = Want { to_ty: Some(i), ..Want::default() };
+                                            Some(Out::plain(self.value_want(e, want), d))
+                                        }
+                                        _ => None,
+                                    };
                                     let o = match (&declared, literal) {
+                                        _ if branched.is_some() => branched.expect("a branched value"),
                                         (_, Some(o)) => o,
                                         (Some((d, _)), None) => self.expecting(e, &d.clone(), |g| g.expr(e)),
                                         (None, None) => self.expr(e),
@@ -702,7 +720,10 @@ impl Gen<'_, '_> {
                             && o.kind != OutKind::Null
                             && !o.ty.is_nullable()
                             && o.ty != Ty::Unknown;
-                        let value_ty = o.ty.clone();
+                        let value_ty = match &declared {
+                            Some((d, _)) if literal_typed => super::covariance::with_element_of(&o.ty, d),
+                            _ => o.ty.clone(),
+                        };
                         lent_mut = o.kind == OutKind::RefMut
                             && matches!(&value_ty, Ty::Named(n, _) if super::types::lent_mut_type(n));
                         let v = self.finish(o, Want::default(), e.loc);
@@ -710,12 +731,14 @@ impl Gen<'_, '_> {
                         // declared type's — `val r: Outcome<Int> = Outcome.Failure("x")`)
                         // (an interface's or open class's shared object: `as_declared`'s `Rc::new`)
                         // ((stage 14 LISTS) a mutable collection of a read-only type, a list of a view: `collections`)
+                        // ((stage 17 K12) a collection, a pair, a function of narrower elements: `covariance`)
                         if let Some((d, _)) = &declared
-                            && !matches!(d, Ty::Fun(_))
-                            && (super::hierarchy::is_any(&d.non_null())
-                                || self.sealed_of(&d.non_null()).is_some()
-                                || self.collection_coerces(&value_ty, d)
-                                || self.variance_adapts(&value_ty, d))
+                            && ((!matches!(d, Ty::Fun(_))
+                                && (super::hierarchy::is_any(&d.non_null())
+                                    || self.sealed_of(&d.non_null()).is_some()
+                                    || self.collection_coerces(&value_ty, d)
+                                    || self.variance_adapts(&value_ty, d)))
+                                || self.covariant(&value_ty, d))
                             && self.coerces(&value_ty, d)
                         {
                             let v = self.coerce(v, &value_ty, d, span);
@@ -1491,6 +1514,7 @@ impl Gen<'_, '_> {
         // all are, each branch's value made one)
         if !want.result
             && want.to.is_none()
+            && want.to_ty.is_none()
             && let Some(common) = self.common_supertype(tys)
         {
             want.to = Some(crate::index::overlay::intern(&common));
@@ -1774,7 +1798,15 @@ impl Gen<'_, '_> {
                         } else {
                             self.value_want(
                                 e,
-                                Want { str_ok: true, any: None, some: false, shared: None, result: false, to: None },
+                                Want {
+                                    str_ok: true,
+                                    any: None,
+                                    some: false,
+                                    shared: None,
+                                    result: false,
+                                    to: None,
+                                    to_ty: None,
+                                },
                             )
                         };
                         // (an object's value, `O {}`, in parentheses: an `if`'s condition can't end in a struct's)

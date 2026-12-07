@@ -527,3 +527,9 @@ harness = false
 [[test]]
 name = "kotlin_k11"
 harness = false
+
+# (stage 17 K12) Types named as Rust's prelude names (`Kt…` in Rust), an extension's body reaching its receiver's
+# members, Kotlin's covariance of its own types (`List<Dog>` as `List<Animal>`), a literal's type from where it goes.
+[[test]]
+name = "kotlin_k12"
+harness = false

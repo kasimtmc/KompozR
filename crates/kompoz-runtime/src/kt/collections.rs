@@ -45,6 +45,16 @@ pub fn list_of_not_null<T, I: IntoIterator<Item = Option<T>>>(elements: I) -> Ve
 pub fn empty_list<T>() -> Vec<T> {
     Vec::new()
 }
+/// Kotlin's `arrayOf(a, b, c)`: an `Array<T>` is a `Vec`, as Kotlin's `IntArray` is (its elements changed in place
+/// by index, its size fixed by the code that has it).
+/// Kotlin: `arrayOf(vararg elements: T): Array<T>`
+pub fn array_of<I: IntoIterator>(elements: I) -> Vec<I::Item> {
+    elements.into_iter().collect()
+}
+/// Kotlin: `emptyArray(): Array<T>`
+pub fn empty_array<T>() -> Vec<T> {
+    Vec::new()
+}
 /// Kotlin's `List(size) { i -> … }`: each element from its index.
 /// Kotlin: `List(size: Int, init: (Int) -> T): List<T>`
 #[allow(non_snake_case)]

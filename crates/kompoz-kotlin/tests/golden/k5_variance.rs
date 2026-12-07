@@ -1343,7 +1343,7 @@ pub trait ShelfExt<T>: Shelf<T> {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
-impl<T: ::core::clone::Clone + 'static, __KzS: Shelf<T> + ?Sized> ShelfExt<T> for __KzS {}
+impl<T: ::core::clone::Clone + 'static, __KzS: Shelf<T> + ?::core::marker::Sized> ShelfExt<T> for __KzS {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl<T: ::core::clone::Clone + 'static> ::core::cmp::PartialEq for dyn Shelf<T> {

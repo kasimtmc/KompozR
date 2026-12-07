@@ -72,6 +72,8 @@ pub(crate) struct Control {
     /// (stage 17 K11) What the type a callable reference is given to says it names: a property (`KProperty1`), a
     /// function (`KFunction1`) — of a property and a function of one name, which.
     pub expected_ref: Option<super::types::RefKind>,
+    /// (stage 17 K12) The places' types a [`Want`](super::expr::Want)'s `to_ty` names (by index; added to only).
+    pub want_tys: Vec<super::resolve::Ty>,
     /// The calls being written that take a lambda, innermost last: where a jump out of an inline function's lambda
     /// lands (see `jumps`).
     pub leaves: Vec<LeaveFrame>,

@@ -213,6 +213,13 @@ pub(crate) fn find_classes(decls: &[&Decl], own: bool, out: &mut Vec<ClassDecl>)
 /// (`Vec<T>` a list, `Option<T>` a nullable, …) and the prelude puts in every module: a user's top-level class of
 /// one of these names is `Kt` and its name in Rust (`class Vec` → `KtVec`), so that neither its signatures are read
 /// as the standard type's nor the module's own Rust loses the prelude's type.
+///
+/// (Stage 17 K12) Every name of Rust's prelude too (its traits and types, `Sized`, `Clone`, `Default`, `Fn`,
+/// `Iterator`, `Result`, …, and its values `Some`, `None`, `Ok`, `Err`): a Kotlin `interface Sized` or `class Ok` is
+/// Kotlin's own name, as legal as any, while a Rust item of that name in the module would hide the prelude's from
+/// every bound and path written there (`T: ?Sized` is an error once `Sized` is the user's trait; `Ok(x)` builds the
+/// user's class). `interface Sized` is `KtSized` in Rust — for the generated code, the module's own Rust, the
+/// language server's hover, alike; a nested one keeps its outer's prefix (`Shape.Sized` is `ShapeSized`).
 const STD_NAMES: &[&str] = &[
     "Vec",
     "VecDeque",
@@ -231,6 +238,47 @@ const STD_NAMES: &[&str] = &[
     "RangeInclusive",
     "List",
     "MutableList",
+    // (stage 17 K12) Rust's prelude (2024 edition), its types and traits …
+    "Copy",
+    "Send",
+    "Sized",
+    "Sync",
+    "Unpin",
+    "Drop",
+    "Fn",
+    "FnMut",
+    "FnOnce",
+    "AsyncFn",
+    "AsyncFnMut",
+    "AsyncFnOnce",
+    "ToOwned",
+    "Clone",
+    "PartialEq",
+    "PartialOrd",
+    "Eq",
+    "Ord",
+    "AsRef",
+    "AsMut",
+    "Into",
+    "From",
+    "Default",
+    "Iterator",
+    "Extend",
+    "IntoIterator",
+    "DoubleEndedIterator",
+    "ExactSizeIterator",
+    "Result",
+    "ToString",
+    "TryFrom",
+    "TryInto",
+    "FromIterator",
+    "Future",
+    "IntoFuture",
+    // … and its values (a class's constructor function, an object's value, have these names)
+    "Some",
+    "None",
+    "Ok",
+    "Err",
 ];
 
 /// The Rust name of a user's top-level type named `name` (see [`STD_NAMES`]).
@@ -5194,7 +5242,8 @@ impl Gen<'_, '_> {
     pub(crate) fn type_alias(&mut self, a: &TypeAlias) -> TokenStream {
         let span = self.span(a.loc);
         let vis = self.class_vis(&a.modifiers, a.loc);
-        let name = self.name_ident(&a.name.name, a.name.loc);
+        // ((stage 17 K12) of a name of Rust's prelude, `typealias Result = …`: `KtResult`, as a class of it is)
+        let name = self.name_ident(&top_level_rust(&a.name.name), a.name.loc);
         let params: Vec<proc_macro2::Ident> =
             a.type_params.iter().map(|p| proc_macro2::Ident::new(&p.name.name, self.span(p.loc))).collect();
         // (written as it is, not through itself: an alias's own name isn't seen in its target)
@@ -5210,14 +5259,38 @@ pub(crate) fn not_applicable(g: &mut Gen<'_, '_>, m: &Modifier, on: &str) {
     g.error(m.loc, format!("`{}` isn't allowed on {on} (Kotlin's rule)", m.kind.keyword()));
 }
 
-/// An extension's receiver as the file's table names it (`Modifier`; (stage 16) a nullable type's `String?`, a
-/// function type's `Function`).
-pub(crate) fn receiver_owner(r: &Type) -> Option<String> {
-    let n = match &r.kind {
-        TypeKind::Function(_) => "Function".to_string(),
-        _ => super::resolve::owner_name(super::last_segment(&r.simple_name()?)),
-    };
-    Some(if r.nullable { format!("{n}?") } else { n })
+impl Gen<'_, '_> {
+    /// An extension's receiver as the file's table names it (`Modifier`; (stage 16) a nullable type's `String?`, a
+    /// function type's `Function`).
+    pub(crate) fn receiver_owner(&self, r: &Type) -> Option<String> {
+        let n = match &r.kind {
+            TypeKind::Function(_) => "Function".to_string(),
+            _ => self.value_owner(&r.simple_name()?),
+        };
+        Some(if r.nullable { format!("{n}?") } else { n })
+    }
+
+    /// (stage 17 K12) The owner name of the values of the type a Kotlin type's name `n` names ([`Ty::owner`] of
+    /// them, which calls look an extension up by): [`Gen::type_owner`], an open class's objects' trait's
+    /// (`Base` → `BaseOpen`).
+    ///
+    /// [`Ty::owner`]: super::resolve::Ty::owner
+    pub(crate) fn value_owner(&self, n: &str) -> String {
+        match self.user_class(n) {
+            Some(c) => c.value_rust(),
+            None => super::resolve::owner_name(super::last_segment(n)),
+        }
+    }
+
+    /// (stage 17 K12) The owner name (the index's, a value's [`Ty::owner`](super::resolve::Ty::owner)) of the type a
+    /// Kotlin type's name `n` names: a user's class by its Rust name (`Sized` → `KtSized`, `Outer.Inner` →
+    /// `OuterInner`), else as the index names it (`Int` → `i32`).
+    pub(crate) fn type_owner(&self, n: &str) -> String {
+        match self.user_class(n) {
+            Some(c) => c.rust.clone(),
+            None => super::resolve::owner_name(super::last_segment(n)),
+        }
+    }
 }
 
 /// (stage 16) Two generic parameter lists as one (`<T: A>` and `<R>` → `<T: A, R>`), either may be empty.

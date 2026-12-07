@@ -152,6 +152,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   - Değer sınıfı, tek özellikli bir veri sınıfıdır; `copy` ve `componentN` onda da vardır.
   - Bildirim yerinde varyansta bir arayüzün ya da sıradan bir sınıfın nesnesi bir bağdaştırıcı üzerinden görülür:
     Kotlin'de doğru olan `bağdaştırıcı === nesne` burada yanlıştır.
+  - Daha geniş öğeli bir koleksiyonun beklendiği yere verilen daha dar öğeli bir koleksiyon (`List<Animal>` olarak
+    `List<Dog>`) aynı öğelerden yeni bir koleksiyondur (`===` yanlış; değiştirilebilir olan verildiği anda okunur).
+    Bir `StateFlow<Dog>` bir `StateFlow<Animal>` değildir (eşlenmiş görünümü her iş parçacığından okunurdu): bir
+    `Flow<Animal>` ise öyledir.
+  - Adı Rust'ın başlangıç kitaplığındaki bir ad olan (`Sized`, `Clone`, `Result`, `Ok`, …) en üst düzey bir tür
+    Rust'ta `Kt…` olur (`KtSized`).
   - Salt okunur bir eşlemin girdileri çiftlerdir (metinleri `k=v` değil `(k, v)`).
   - `withContext(Dispatchers.IO) { … }` başka bir iş parçacığında çalışır: yakaladıkları `Send` olmalıdır
     (kullanıcının sınıflarının nesneleri olamaz) ve içindeki bir `delay` kendi işçisini bekletir.

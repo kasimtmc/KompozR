@@ -313,6 +313,46 @@ impl Gen<'_, '_> {
         out
     }
 
+    /// (stage 17 K12) The user's supertypes of a value of `ty` (its class's interfaces and base classes, nearest
+    /// first), each as its values' type: where the value is taken as one of them — an extension of a supertype
+    /// called on it (`fun Sized.thrice()` of a `Box2`), as Kotlin's subtyping does.
+    pub(crate) fn user_supertypes(&self, ty: &Ty) -> Vec<Ty> {
+        let Some(own) = ty.non_null().owner().map(str::to_string) else { return Vec::new() };
+        let Some(d) = self.decl_of(&own).or_else(|| {
+            // (an open class's objects' trait: the class)
+            self.classes.decls.iter().find(|d| d.info.value_rust() == own).cloned()
+        }) else {
+            return Vec::new();
+        };
+        // (an open class's own object, `Base(1)`, is one of its objects' trait first: `fun Base.g()`'s)
+        let own_open =
+            Some(&d.info).filter(|c| c.is_dyn() && c.value_rust() != own).map(|c| Ty::named(&c.value_rust()));
+        own_open
+            .into_iter()
+            .chain(self.ancestors(&d).into_iter().filter_map(|a| match a.kind {
+                SuperKind::Interface(r) | SuperKind::Class(r) => {
+                    let c = self.user_class_rust(&r)?;
+                    let args: Vec<Ty> = a.args.iter().map(|t| self.dyn_norm(&self.ty_of(t))).collect();
+                    (args.len() == c.type_params.len()).then(|| Ty::Named(c.value_rust(), args))
+                }
+                _ => None,
+            }))
+            .filter(|t| t.owner() != Some(own.as_str()))
+            .collect()
+    }
+
+    /// (stage 17 K12) A value of `from` as its supertype `to` ([`Gen::user_supertypes`]): coerced (a class's value
+    /// made the shared object), or an object of an interface or open class as one above it (Rust's trait upcasting
+    /// of `Rc<dyn Sub>` to `Rc<dyn Base>`, written by the type of a binding).
+    pub(crate) fn as_supertype(&mut self, v: TokenStream, from: &Ty, to: &Ty, span: Span) -> TokenStream {
+        if self.coerces(from, to) {
+            return self.coerce(v, from, to, span);
+        }
+        let tt = self.rust_of_ty(to, span);
+        let f = self.fresh("up", span);
+        quote_spanned!(span=> { let #f: #tt = #v; #f })
+    }
+
     /// The classes a class derives from, nearest first: its base class, that one's, … (the user's).
     pub(crate) fn class_chain(&self, d: &ClassDecl) -> Vec<ClassDecl> {
         let mut out = Vec::new();
@@ -2822,7 +2862,7 @@ impl Gen<'_, '_> {
             #allow
             #vis trait #ext #g_use: #name #g_use { #(#items)* }
             #allow
-            impl<#(#inner,)* __KzS: #name #g_use + ?Sized> #ext #g_use for __KzS {}
+            impl<#(#inner,)* __KzS: #name #g_use + ?::core::marker::Sized> #ext #g_use for __KzS {}
         }
     }
 
@@ -4195,6 +4235,10 @@ impl Gen<'_, '_> {
     /// class where the class is (its enum), a class's value where an interface or an open class it is is (its
     /// shared object).
     pub(crate) fn coerces(&self, from: &Ty, to: &Ty) -> bool {
+        // ((stage 17 K12) Kotlin's covariant types of narrower elements: `covariance`)
+        if self.covariant(from, to) {
+            return true;
+        }
         // ((stage 14 M3NODE) a class's value where the API takes a boxed trait object of an interface or base it is:
         // `Box<dyn ModifierNode>` of a `Modifier.Node` class)
         if api_boxed(&to.non_null()).is_some()
@@ -4261,6 +4305,10 @@ impl Gen<'_, '_> {
         collection
             // ((stage 16 K4) a read-only map entry, which a mutable map's entry is)
             || matches!(&to, Ty::Pair(..))
+            // ((stage 17 K12) a function type: its result's covariance, its parameters' contravariance)
+            || matches!(&to, Ty::Fun(_))
+            // ((stage 17 K12) a flow: its values')
+            || matches!(&to, Ty::Named(n, a) if n == "Flow" && a.len() == 1)
             || is_any(&to)
             || api_shared(&to).is_some()
             || api_boxed(&to).is_some()
@@ -4280,6 +4328,9 @@ impl Gen<'_, '_> {
     pub(crate) fn coerce(&mut self, v: TokenStream, from: &Ty, to: &Ty, span: Span) -> TokenStream {
         if !self.coerces(from, to) {
             return v;
+        }
+        if self.covariant(from, to) {
+            return self.covariant_coerce(v, from, to, span);
         }
         let v = match self.collection_coerce(v, from, to, span) {
             Ok(made) => return made,

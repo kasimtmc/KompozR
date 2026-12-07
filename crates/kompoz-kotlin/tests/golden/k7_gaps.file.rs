@@ -444,7 +444,7 @@ pub trait MapperExt: Mapper {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
-impl<__KzS: Mapper + ?Sized> MapperExt for __KzS {}
+impl<__KzS: Mapper + ?::core::marker::Sized> MapperExt for __KzS {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::PartialEq for dyn Mapper {

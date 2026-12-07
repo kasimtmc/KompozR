@@ -369,7 +369,7 @@ impl Gen<'_, '_> {
         let member_named = |me: &Self| {
             me.receivers.iter().any(|r| {
                 members_of(&r.ty, &n.name).any(|i| i.kind == Kind::Method)
-                    || me.file.extension(&n.name, Some(&r.ty)).is_some()
+                    || me.receiver_extension(&n.name, r).is_some()
                     || {
                         let ty = receiver_kotlin_ty(r);
                         ty != Ty::Unknown && !kt_members(&n.name, ty.kt_traits()).is_empty()
@@ -498,7 +498,15 @@ impl Gen<'_, '_> {
                     }
                     (ArgValue::Expr(e), Some(Ty::String)) if !a.value.is_lambda() => self.value_want(
                         e,
-                        Want { str_ok: false, any: None, some: false, shared: None, result: false, to: None },
+                        Want {
+                            str_ok: false,
+                            any: None,
+                            some: false,
+                            shared: None,
+                            result: false,
+                            to: None,
+                            to_ty: None,
+                        },
                     ),
                     (ArgValue::Expr(e), Some(to)) if to.is_number() && !a.value.is_lambda() => {
                         let from = self.peek_ty(e);
@@ -569,7 +577,7 @@ impl Gen<'_, '_> {
             if !items.is_empty() {
                 return Some((r.clone(), Some(items), None));
             }
-            self.file.extension(&n.name, Some(&r.ty)).map(|f| (r.clone(), None, Some(f.callee())))
+            self.receiver_extension(&n.name, r).map(|f| (r.clone(), None, Some(f.callee())))
         });
         // A kt shim's member of an implicit receiver (`uppercase()` in an extension of `String`).
         if found.is_none()
@@ -582,8 +590,7 @@ impl Gen<'_, '_> {
             let r = self.use_receiver(&r);
             let ri = crate::codegen::names::ident(&r.rust, span);
             let ty = receiver_kotlin_ty(&r);
-            let recv =
-                Out { ts: quote!(#ri), ty, kind: if r.rust == "self" { OutKind::Local } else { OutKind::Plain } };
+            let recv = Out { ts: quote!(#ri), ty, kind: if r.owned() { OutKind::Local } else { OutKind::Plain } };
             let _ = items;
             return self.method_on(recv, None, n, args, loc);
         }
@@ -603,7 +610,7 @@ impl Gen<'_, '_> {
             }
             let r = self.use_receiver(&r);
             let ri = crate::codegen::names::ident(&r.rust, span);
-            let recv_ts = if r.rust == "self" { quote_spanned!(span=> self.clone()) } else { quote!(#ri) };
+            let recv_ts = if r.owned() { quote_spanned!(span=> #ri.clone()) } else { quote!(#ri) };
             let callee = match (items, file) {
                 (Some(items), _) => self.choose(&items, args, loc),
                 (None, Some(f)) => Some(f),
@@ -755,7 +762,7 @@ impl Gen<'_, '_> {
             let v = match a.value {
                 ArgValue::Expr(e) if pascal && !a.value.is_lambda() => self.value_want(
                     e,
-                    Want { str_ok: false, any: None, some: false, shared: None, result: false, to: None },
+                    Want { str_ok: false, any: None, some: false, shared: None, result: false, to: None, to_ty: None },
                 ),
                 _ => self.with_label(&n.name, |me| me.loose_arg(a)),
             };
@@ -1259,6 +1266,21 @@ impl Gen<'_, '_> {
             let t = self.rust_of_ty(&recv.ty, span);
             let r = self.finish_recv(recv, Receiver::Value, loc);
             let r = quote_spanned!(span=> ::core::option::Option::<#t>::Some(::core::convert::Into::into(#r)));
+            return self.emit(&f.callee(), Target::Method(r), args, loc, &name.name);
+        }
+        // ((stage 17 K12) an extension of a supertype of the user's — `fun Sized.thrice()` of a `Box2`, `fun
+        // Base.g()` of a `Sub` —, the type having no member of the name: the value as that type, as Kotlin passes it)
+        if let Some(o) = &owner
+            && members_of(o, &name.name).next().is_none()
+            && let Some((sup, f)) = self.user_supertypes(&recv.ty).into_iter().find_map(|s| {
+                let o = s.owner()?.to_string();
+                self.file.extension(&name.name, Some(&o)).cloned().map(|f| (s, f))
+            })
+        {
+            let span = self.span(loc);
+            let from = recv.ty.clone();
+            let r = self.finish_recv(recv, Receiver::Value, loc);
+            let r = self.as_supertype(r, &from, &sup, span);
             return self.emit(&f.callee(), Target::Method(r), args, loc, &name.name);
         }
         // The type's own methods (a generic one's lambdas take its type argument: `state.update { it… }`).
@@ -2588,7 +2610,16 @@ impl Gen<'_, '_> {
         // List<List<ImageVector?>> = listOf(listOf(null, null), listOf(a, b))`)
         let collection = matches!(
             self.call_labels.last().map(String::as_str),
-            Some("listOf" | "mutableListOf" | "arrayListOf" | "setOf" | "mutableSetOf" | "hashSetOf" | "linkedSetOf")
+            Some(
+                "listOf"
+                    | "mutableListOf"
+                    | "arrayListOf"
+                    | "arrayOf"
+                    | "setOf"
+                    | "mutableSetOf"
+                    | "hashSetOf"
+                    | "linkedSetOf"
+            )
         );
         let expected = self.expected_elem.take();
         // (Kotlin's values of an interface — a vararg's `NavKey`s, a list's `SceneStrategy`s —: each concrete one made the
@@ -2644,8 +2675,12 @@ impl Gen<'_, '_> {
             let tys: Vec<Ty> = exprs.iter().flatten().map(|e| self.peek_ty(e)).collect();
             // ((stage 14 FINAL-T) else the user's interface they all are, `listOf(Home, User)`: `SampleTabKey`)
             let interface = || self.common_user_interface(&tys).map(|t| Ty::named(&t));
+            // ((stage 17 K12) else the nearest type of the user's they all are, an open class's: `listOf(Dog(…),
+            // Cow(…))` a `List<Animal>`, Kotlin's common supertype)
+            let open = || self.common_supertype(&tys).map(|t| Ty::named(&t));
             self.common_sealed(&tys)
                 .or_else(interface)
+                .or_else(open)
                 .unwrap_or_else(|| self.elements_ty(exprs.iter().flatten().copied()))
         });
         // ((stage 14 WPB) exceptions of the user's classes among Kotlin's: Kotlin's `Throwable`)
@@ -2658,19 +2693,31 @@ impl Gen<'_, '_> {
         };
         let mut vals = Vec::new();
         for (a, e) in all.iter().zip(&exprs) {
-            if let (Some(e), Ty::List(inner) | Ty::Set(inner)) = (e, &unified)
+            let literal = if let (Some(e), Ty::List(inner) | Ty::Set(inner)) = (e, &unified)
                 && list_of_call(e).is_some()
             {
                 self.expected_elem = Some((**inner).clone());
-            }
+                true
+            } else {
+                false
+            };
             let v = self.arg_value(a, Some(&el), false);
             self.expected_elem = None;
             let given = e.map(|e| {
                 if matches!(e.kind, ExprKind::Null) { Ty::Nullable(Box::new(Ty::Unknown)) } else { self.peek_ty(e) }
             });
+            // ((stage 17 K12) a nested literal told its elements' type: of it already)
+            let given = given.map(|t| if literal { super::covariance::with_element_of(&t, &unified) } else { t });
             // ((stage 14 FINAL-T) made the shared object by the coercion: not again)
             let coerced = given.as_ref().is_some_and(|t| self.coerces(t, &unified));
             let v = match given {
+                // ((stage 17 K12) a value of the user's among nullable ones of a type it is, `listOf(Dog(…), null)` a
+                // `List<Animal?>`: made it, in `Some`)
+                Some(t)
+                    if unified.is_nullable() && !t.is_nullable() && t != Ty::Unknown && self.coerces(&t, &unified) =>
+                {
+                    self.coerce(v, &t, &unified, span)
+                }
                 Some(t) if unified.is_nullable() && !t.is_nullable() && t != Ty::Unknown => {
                     quote_spanned!(span=> ::core::option::Option::Some(#v))
                 }
@@ -2739,6 +2786,57 @@ impl Gen<'_, '_> {
                 let v = self.value(e);
                 let v = self.coerce(v, &from, &to, span);
                 return if p.ty.trim_start().starts_with('&') { quote_spanned!(span=> &#v) } else { v };
+            }
+        }
+        // ((stage 17 K12) a collection, a pair, a function of narrower elements than the parameter's — a `List<Dog>`
+        // where a `List<Animal>` is taken —: mapped, Kotlin's covariance (`covariance`))
+        if let ArgValue::Expr(e) = &a.value
+            && !matches!(e.kind, ExprKind::Lambda(_) | ExprKind::CallableRef { .. })
+        {
+            let to = match p.ty() {
+                Ty::Named(n, a) if n == "implInto" && a.len() == 1 => a[0].clone(),
+                t => t,
+            };
+            // (a collection literal: its elements of the parameter's element type, Kotlin's inference from the
+            // expected type — `animals(listOf(Dog(…), Cow(…)))` —, the list itself then given as any is)
+            let owned = {
+                let t = plain_type_text(&p.ty);
+                ["impl", "Vec<", "ListView<", "KtSet<", "SetView<"].iter().any(|k| t.starts_with(k))
+            };
+            if owned && self.takes_coerced_elements(&to) && self.expect_elements(e, &to) {
+                let v = self.value(e);
+                self.expected_elem = None;
+                return v;
+            }
+            // (a map literal: its keys and values of the parameter's, `animals(mapOf("a" to Dog(…), "b" to Cow(…)))`)
+            let map_param = {
+                let t = plain_type_text(&p.ty);
+                ["impl", "KtMap<", "MapView<"].iter().any(|k| t.starts_with(k))
+            };
+            if map_param && let Some(ts) = self.map_literal(e, &self.dyn_norm(&to)) {
+                return ts;
+            }
+            // (a function parameter: the function type its closure's inputs and output are)
+            let to = match &p.lambda {
+                Some(l) if l.receiver.is_none() && !l.suspend => {
+                    let shared = {
+                        let t = plain_type_text(&p.ty);
+                        t.starts_with("Rc<dynFn") || t.starts_with("Rc<dyn::core::ops::Fn")
+                    };
+                    Ty::Fun(Box::new(FunTy {
+                        params: l.inputs.iter().map(|i| self.dyn_norm(&Ty::from_rust(i))).collect(),
+                        ret: self.dyn_norm(&Ty::from_rust(&l.output)),
+                        receiver: None,
+                        suspend: false,
+                        shared,
+                    }))
+                }
+                _ => to,
+            };
+            let from = self.peek_ty(e);
+            if self.covariant(&from, &to) {
+                let v = self.value(e);
+                return self.covariant_coerce(v, &from, &to, span);
             }
         }
         // ((stage 14 M3NODE) a parameter of the receiver's type parameter, a shared trait object there —
@@ -2998,7 +3096,7 @@ impl Gen<'_, '_> {
         if let Some(w) = AnyWrap::of_rust(&p.ty) {
             return self.value_want(
                 e,
-                Want { str_ok: false, any: Some(w), some: false, shared: None, result: false, to: None },
+                Want { str_ok: false, any: Some(w), some: false, shared: None, result: false, to: None, to_ty: None },
             );
         }
         // (a Kotlin `IntRange` — a progression here — to a parameter Rust holds as a `RangeInclusive`, a date
@@ -3016,7 +3114,15 @@ impl Gen<'_, '_> {
         {
             return self.value_want(
                 e,
-                Want { str_ok: p.takes_str(), any: None, some: true, shared: None, result: false, to: None },
+                Want {
+                    str_ok: p.takes_str(),
+                    any: None,
+                    some: true,
+                    shared: None,
+                    result: false,
+                    to: None,
+                    to_ty: None,
+                },
             );
         }
         // (a list of an interface's values given `listOf(…)`: its elements held as the trait objects)
@@ -3051,7 +3157,7 @@ impl Gen<'_, '_> {
         let arg_ty = o.ty.clone();
         let v = self.finish(
             o,
-            Want { str_ok: p.takes_str(), any: None, some: false, shared: None, result: false, to: None },
+            Want { str_ok: p.takes_str(), any: None, some: false, shared: None, result: false, to: None, to_ty: None },
             e.loc,
         );
         let v = self.kotlin_number(v, &arg_ty, &pty, span);
@@ -3351,13 +3457,15 @@ impl Gen<'_, '_> {
                 let label = self.call_labels.last().cloned();
                 self.lambda_for(l, None, label.as_deref(), false)
             }
-            ArgValue::Sam { expr, .. } => self
-                .value_want(expr, Want { str_ok: true, any: None, some: false, shared: None, result: false, to: None }),
+            ArgValue::Sam { expr, .. } => self.value_want(
+                expr,
+                Want { str_ok: true, any: None, some: false, shared: None, result: false, to: None, to_ty: None },
+            ),
             ArgValue::Expr(e) => match &e.kind {
                 ExprKind::Lambda(l) => self.lambda_for(l, None, None, false),
                 _ => self.value_want(
                     e,
-                    Want { str_ok: true, any: None, some: false, shared: None, result: false, to: None },
+                    Want { str_ok: true, any: None, some: false, shared: None, result: false, to: None, to_ty: None },
                 ),
             },
         }
@@ -3631,14 +3739,39 @@ fn read_only_names(t: &Ty) -> &'static [&'static str] {
 
 /// An implicit receiver's type as Kotlin's standard members see it: its value's type when that is a Kotlin
 /// collection (`this` of `fun List<String>.f()`), else its Rust type's.
-fn receiver_kotlin_ty(r: &ImplicitReceiver) -> Ty {
-    // ((stage 14 LISTS) kt's shared mutable ones too: their Kotlin type is theirs)
-    if r.value.mutable_collection().is_some() {
-        return r.value.clone();
+impl Gen<'_, '_> {
+    /// The file's extension function `name` of the implicit receiver `r`'s type: by its type's name, (stage 17 K12)
+    /// or its value's (an open class's objects' trait's, a collection's Kotlin kind, a nullable type's `X?`).
+    pub(crate) fn receiver_extension(&self, name: &str, r: &ImplicitReceiver) -> Option<&FileFn> {
+        if let Some(f) = self.file.extension(name, Some(&r.ty)) {
+            return Some(f);
+        }
+        let v = receiver_kotlin_ty(r);
+        if let Ty::Nullable(inner) = &v {
+            return inner.owner().and_then(|o| self.file.extension(name, Some(&format!("{o}?"))));
+        }
+        Self::extension_owners(&v)
+            .into_iter()
+            .chain(r.value.owner().map(str::to_string))
+            .find_map(|o| self.file.extension(name, Some(&o)))
     }
-    match &r.value {
+}
+
+pub(crate) fn receiver_kotlin_ty(r: &ImplicitReceiver) -> Ty {
+    receiver_view(&r.ty, &r.value)
+}
+
+/// [`receiver_kotlin_ty`] of an implicit receiver whose type's name is `owner` and value's type `value`.
+pub(crate) fn receiver_view(owner: &str, value: &Ty) -> Ty {
+    // ((stage 14 LISTS) kt's shared mutable ones too: their Kotlin type is theirs)
+    if value.mutable_collection().is_some() {
+        return value.clone();
+    }
+    match value {
         v @ (Ty::List(_) | Ty::Set(_) | Ty::Map(..)) => v.clone(),
-        _ => Ty::from_rust(&r.ty),
+        // ((stage 17 K12) a nullable one, `this` of `fun String?.f()`: the nullable's members, `isNullOrEmpty()`)
+        v @ Ty::Nullable(_) => v.clone(),
+        _ => Ty::from_rust(owner),
     }
 }
 
@@ -3864,7 +3997,10 @@ fn scoped_rest(item: &'static crate::index::Item) -> Callee {
 pub(crate) fn list_of_call(e: &Expr) -> Option<&[Arg]> {
     let ExprKind::Call { callee, type_args, args, trailing_lambda: None } = &e.kind else { return None };
     let ExprKind::Name(n) = &callee.kind else { return None };
-    let maker = matches!(n.name.as_str(), "listOf" | "mutableListOf" | "arrayListOf" | "setOf" | "mutableSetOf");
+    let maker = matches!(
+        n.name.as_str(),
+        "listOf" | "mutableListOf" | "arrayListOf" | "arrayOf" | "setOf" | "mutableSetOf" | "hashSetOf" | "linkedSetOf"
+    );
     (maker && type_args.is_empty()).then_some(args.as_slice())
 }
 

@@ -5773,7 +5773,7 @@ pub trait WrapperOpenExt: WrapperOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
-impl<__KzS: WrapperOpen + ?Sized> WrapperOpenExt for __KzS {}
+impl<__KzS: WrapperOpen + ?::core::marker::Sized> WrapperOpenExt for __KzS {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::PartialEq for dyn WrapperOpen {
@@ -6390,7 +6390,7 @@ pub trait DoublerOpenExt: DoublerOpen {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
-impl<__KzS: DoublerOpen + ?Sized> DoublerOpenExt for __KzS {}
+impl<__KzS: DoublerOpen + ?::core::marker::Sized> DoublerOpenExt for __KzS {}
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 impl ::core::cmp::PartialEq for dyn DoublerOpen {

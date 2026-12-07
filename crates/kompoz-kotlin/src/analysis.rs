@@ -263,7 +263,11 @@ fn header(text: &str, from: usize, to: usize) -> String {
 fn declaration(d: &Decl, outer: Option<(&str, &str)>, text: &str, out: &mut Vec<Declaration>) {
     let qualify = |name: &str, rust_own: String| match outer {
         Some((k, r)) => (format!("{k}.{name}"), if rust_own.is_empty() { format!("{r}{name}") } else { rust_own }),
-        None => (name.to_string(), if rust_own.is_empty() { name.to_string() } else { rust_own }),
+        // ((stage 17 K12) a top-level type of a name of Rust's prelude or standard types: `Kt` before it, as the
+        // generator names it — `interface Sized` is `KtSized`)
+        None => {
+            (name.to_string(), if rust_own.is_empty() { crate::codegen::class::top_level_rust(name) } else { rust_own })
+        }
     };
     match d {
         Decl::Function(f) => {

@@ -225,6 +225,7 @@ mod callbacks;
 mod capture;
 pub(crate) mod class;
 mod collections;
+pub(crate) mod covariance;
 mod exceptions;
 mod expr;
 mod generics;
@@ -930,11 +931,17 @@ impl<'a, 'd> Gen<'a, 'd> {
                     let ty = if p.is_vararg() { Ty::List(Box::new(ty)) } else { ty };
                     self.declare_at(&p.name, snake(&p.name.name), LocalKind::Param, ty);
                 }
-                if let Some(n) = f.receiver.as_ref().and_then(|r| r.simple_name()) {
-                    let ty = owner_name(last_segment(&n));
+                if let Some(r) = &f.receiver
+                    && let Some(n) = r.simple_name()
+                {
+                    // ((stage 17 K12) as the function's own body has it: a user's class by its Rust name, the value
+                    // of the type written — `List<T>`'s a list, `String?`'s a nullable)
+                    let ty = self.type_owner(&n);
+                    let value = self.ty_of(r);
+                    let ty = if r.nullable { format!("Nullable{ty}") } else { ty };
                     self.receivers.push(ImplicitReceiver {
                         rust: "self".into(),
-                        value: Ty::from_rust(&ty),
+                        value,
                         ty,
                         labels: Vec::new(),
                         depth: 0,
@@ -954,7 +961,7 @@ impl<'a, 'd> Gen<'a, 'd> {
             kompozable,
             suspend: f.is_suspend(),
             ret,
-            receiver: f.receiver.as_ref().and_then(class::receiver_owner),
+            receiver: f.receiver.as_ref().and_then(|r| self.receiver_owner(r)),
             builder: kompozable || has_defaults,
             property: false,
         }
@@ -1094,7 +1101,7 @@ impl<'a, 'd> Gen<'a, 'd> {
                 if segs.iter().any(|s| s.args.iter().any(|a| matches!(a, TypeArg::Star(_)))));
             // ((stage 16) of a nullable type, `String?.orEmpty()`: of `Option<String>`, its trait's name the
             // nullable's (`NullableString…Ext`); of a function type, `(() -> Unit).twice()`: of its shared closure)
-            let fn_owner = class::receiver_owner(r).filter(|_| matches!(r.kind, TypeKind::Function(_)));
+            let fn_owner = self.receiver_owner(r).filter(|_| matches!(r.kind, TypeKind::Function(_)));
             match (r.simple_name().or(fn_owner), r.nullable, &r.kind) {
                 // (of a generic type, its arguments given: `List<String>.filteredBy` — a method of an extension trait
                 // implemented for `Vec<String>`; one of its own type parameters is a generic function's, stage 14's)
@@ -1107,10 +1114,12 @@ impl<'a, 'd> Gen<'a, 'd> {
                         || starred =>
                 {
                     let rust_ty = self.rust_type(r, types::TypePos::Value);
+                    // ((stage 17 K12) a user's class by its Rust name, which its members are found by: `interface
+                    // Sized`'s is `KtSized`, a nested class's its outer's prefixed)
                     let name = if nullable {
-                        format!("Nullable{}", owner_name(last_segment(n.trim_end_matches('?'))))
+                        format!("Nullable{}", self.type_owner(n.trim_end_matches('?')))
                     } else {
-                        owner_name(last_segment(&n))
+                        self.type_owner(&n)
                     };
                     self_mut = !kompozable && self.lent_mut(r);
                     self.receivers.push(ImplicitReceiver {

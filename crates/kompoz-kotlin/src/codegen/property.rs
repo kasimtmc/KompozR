@@ -541,7 +541,7 @@ impl Gen<'_, '_> {
     pub(crate) fn collect_extension_property(&mut self, p: &Property) {
         let Binding::Name(n) = &p.binding else { return };
         let Some(r) = &p.receiver else { return };
-        let Some(owner) = extension_owner(r) else { return };
+        let Some(owner) = self.extension_owner(r) else { return };
         let ret = match (&p.ty, &p.getter) {
             (Some(t), _) => self.ty_of(t),
             (None, Some(Accessor { body: Some(FunctionBody::Expr(e)), .. })) => self.quiet(|g| {
@@ -569,9 +569,18 @@ impl Gen<'_, '_> {
 
     /// The receiver `this` of an extension (`self`, of the type it extends).
     fn push_extension_receiver(&mut self, r: &Type, owner: &str) {
+        // ((stage 17 K12) its members found as an extension function's are: a user's class's by its Rust name, a
+        // nullable type's (`String?`) none of the type's own)
+        let ty = match r.simple_name() {
+            Some(n) if !matches!(r.kind, TypeKind::Function(_)) => {
+                let t = self.type_owner(&n);
+                if r.nullable { format!("Nullable{t}") } else { t }
+            }
+            _ => owner.to_string(),
+        };
         self.receivers.push(ImplicitReceiver {
             rust: "__kz_recv".into(),
-            ty: owner.to_string(),
+            ty,
             value: self.ty_of(r),
             labels: Vec::new(),
             depth: 0,
@@ -582,7 +591,7 @@ impl Gen<'_, '_> {
     }
 
     /// The Kotlin owner name of a value's type an extension property may be of (a list's `List`).
-    fn extension_owners(ty: &Ty) -> Vec<String> {
+    pub(crate) fn extension_owners(ty: &Ty) -> Vec<String> {
         match ty.non_null() {
             Ty::List(_) => vec!["List".into(), "MutableList".into(), "Collection".into(), "Iterable".into()],
             Ty::Set(_) => vec!["Set".into(), "MutableSet".into(), "Collection".into(), "Iterable".into()],
@@ -599,7 +608,12 @@ impl Gen<'_, '_> {
     pub(crate) fn file_extension_property_ty(&self, recv: &Ty, name: &str) -> Option<Ty> {
         let owner = Self::extension_owners(recv)
             .into_iter()
-            .find(|o| self.control.ext_props.contains_key(&(name.to_string(), o.clone())))?;
+            .find(|o| self.control.ext_props.contains_key(&(name.to_string(), o.clone())));
+        // ((stage 17 K12) or a supertype's of the user's: `val Sized.four` of a `Box2`)
+        let Some(owner) = owner else {
+            let sup = self.ext_property_supertype(recv, name)?;
+            return self.file_extension_property_ty(&sup, name);
+        };
         let f = self.file.extension_read(name, Some(&owner))?;
         // (a generic receiver's element: `List<T>.second` of a `List<Int>` an `Int`)
         Some(match (&f.ret, recv) {
@@ -608,11 +622,29 @@ impl Gen<'_, '_> {
         })
     }
 
+    /// (stage 17 K12) The nearest of the user's supertypes of a value of `recv` that the file has the extension
+    /// property `name` of.
+    fn ext_property_supertype(&self, recv: &Ty, name: &str) -> Option<Ty> {
+        self.user_supertypes(recv).into_iter().find(|s| {
+            Self::extension_owners(s).into_iter().any(|o| self.control.ext_props.contains_key(&(name.to_string(), o)))
+        })
+    }
+
     /// `recv.name` of the file's extension property: its getter (`Err(recv)` when it isn't one).
     pub(crate) fn file_extension_property_read(&mut self, recv: Out, name: &Ident, loc: Loc) -> Result<Out, Out> {
         let Some(ty) = self.file_extension_property_ty(&recv.ty, &name.name) else { return Err(recv) };
         let span = self.span(loc);
         let m = ident(&snake(&name.name), self.span(name.loc));
+        // ((stage 17 K12) a supertype's: the value as that type)
+        let own = Self::extension_owners(&recv.ty)
+            .into_iter()
+            .any(|o| self.control.ext_props.contains_key(&(name.name.clone(), o)));
+        if !own && let Some(sup) = self.ext_property_supertype(&recv.ty, &name.name) {
+            let from = recv.ty.clone();
+            let v = self.finish(recv, Want::default(), loc);
+            let r = self.as_supertype(v, &from, &sup, span);
+            return Ok(Out::plain(quote_spanned!(span=> #r.#m()), ty));
+        }
         let r = match recv.kind {
             OutKind::StrLit => {
                 let ts = recv.ts;
@@ -628,7 +660,7 @@ impl Gen<'_, '_> {
         let span = self.span(p.loc);
         let Binding::Name(n) = &p.binding else { return quote!() };
         let Some(r) = p.receiver.clone() else { return quote!() };
-        let Some(owner) = extension_owner(&r) else { return quote!() };
+        let Some(owner) = self.extension_owner(&r) else { return quote!() };
         if !matches!(p.init, PropertyInit::None) {
             self.error(p.loc, "an extension property has no value of its own (no backing field): give it a getter");
             return quote!();
@@ -644,7 +676,12 @@ impl Gen<'_, '_> {
             Visibility::Private => quote_spanned!(span=> pub(self)),
             _ => self.visibility(&p.modifiers, p.loc),
         };
-        let named = if function { "Fn".to_string() } else { pascal(&owner) };
+        // (named by the type's Rust name: an open class's, not its objects' trait's)
+        let named = match r.simple_name() {
+            _ if function => "Fn".to_string(),
+            Some(n) => pascal(&self.type_owner(&n)),
+            None => pascal(&owner),
+        };
         let trait_name = format_ident!("{}{}Ext", named, pascal(&n.name), span = span);
         let getter_name = self.name_ident(&snake(&n.name), n.loc);
         let setter_name = format_ident!("set_{}", getter_name.to_string().trim_start_matches("r#"), span = span);
@@ -791,6 +828,28 @@ impl Gen<'_, '_> {
                 });
             }
         }
+        // ((stage 17 K12) of a nullable type, `val String?.len0`: a value that isn't null has it too, as Kotlin reads
+        // it — given as one that may be)
+        if r.nullable && !function {
+            let inner = self.rust_type(&Type { nullable: false, ..r.clone() }, TypePos::Value);
+            let some = quote_spanned!(span=> &::core::option::Option::Some(::core::clone::Clone::clone(self)));
+            let set = p.is_var().then(|| {
+                quote_spanned! {span=>
+                    fn #setter_name(&self, value: #t) {
+                        #trait_name::#setter_name(#some, value)
+                    }
+                }
+            });
+            others.extend(quote_spanned! {span=>
+                #allow
+                impl #bounds #trait_name #generics for #inner {
+                    fn #getter_name(&self) -> #t {
+                        #trait_name::#getter_name(#some)
+                    }
+                    #set
+                }
+            });
+        }
         quote_spanned! {span=>
             #allow
             #[allow(non_camel_case_types)]
@@ -809,14 +868,15 @@ impl Gen<'_, '_> {
 /// (stage 16) The owner an extension property of a function type is noted by (no Kotlin type has the name).
 const FUNCTION_OWNER: &str = "<function>";
 
-/// The owner an extension property of `r` is noted by: its type's name (Rust's for `Int`, `Float`), a function
-/// type's [`FUNCTION_OWNER`].
-fn extension_owner(r: &Type) -> Option<String> {
-    if matches!(r.kind, TypeKind::Function(_)) {
-        return Some(FUNCTION_OWNER.into());
+impl Gen<'_, '_> {
+    /// The owner an extension property of `r` is noted by: its type's name (Rust's for `Int`, `Float`, (stage 17
+    /// K12) a user's class's values' Rust type's, [`Gen::value_owner`]), a function type's [`FUNCTION_OWNER`].
+    fn extension_owner(&self, r: &Type) -> Option<String> {
+        if matches!(r.kind, TypeKind::Function(_)) {
+            return Some(FUNCTION_OWNER.into());
+        }
+        Some(self.value_owner(&r.simple_name()?))
     }
-    let recv = r.simple_name()?;
-    Some(owner_name(super::last_segment(&recv)))
 }
 
 /// Whether a value of `t` is a state (a `by` delegate itself).

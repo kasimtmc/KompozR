@@ -143,7 +143,13 @@ impl Gen<'_, '_> {
         // (a result of Kotlin's interface type held as a shared trait object — a transition spec's —: each value made
         // one, the closure's result type written so its branches' values become it)
         let shared = known.and_then(|k| super::expr::Shared::of_rust(&k.output)).filter(|_| !info.suspend);
-        let result = Want { str_ok: false, any, some, shared, result: false, to: None };
+        // ((stage 17 K12) a result of a collection of the user's values — `() -> List<Animal>`'s —: its values made
+        // it, a literal's elements told its element type)
+        let to_ty = known.filter(|k| !k.output.trim().is_empty()).and_then(|k| {
+            let t = self.dyn_norm(&Ty::from_rust(&k.output));
+            self.takes_coerced_elements(&t).then(|| self.want_ty(t))
+        });
+        let result = Want { str_ok: false, any, some, shared, result: false, to: None, to_ty };
         let inline = !info.stored && !info.suspend && info.kind != LambdaKind::Future;
         self.lambdas.push(LambdaCx { labels: labels.clone(), loops: self.loops.len(), result, inline });
         let receivers_before = self.receivers.len();

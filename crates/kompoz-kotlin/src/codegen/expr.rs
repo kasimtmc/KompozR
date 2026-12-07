@@ -63,6 +63,10 @@ pub(crate) struct Want {
     /// they all are (its Rust name: Kotlin's least upper bound, `Filter` of `Filter.All` and `Filter.Search`): each
     /// value made one, as [`result`](Self::result)'s are.
     pub to: Option<&'static str>,
+    /// (stage 17 K12) The place's type where it is a collection of the user's values (a declared `val`'s, a typed
+    /// lambda's result: `val l: List<Animal> = if (…) listOf(Dog(…)) else listOf(Cow(…))`), an index of
+    /// [`Gen::want_ty`]'s: each branch's value made one, a collection literal's elements told its element type.
+    pub to_ty: Option<usize>,
 }
 
 /// The pointer a shared trait object is held in.
@@ -157,10 +161,11 @@ impl Gen<'_, '_> {
         }
         // ((stage 14 WPA) the function's result of a sealed class, an interface, an open class or `Any`: a value of
         // a type of its own made one, each branch's — `fun load(): Outcome<Int> = if (…) Success(1) else Failure("")`)
-        let target = match want.to {
-            Some(t) => Some(Ty::named(t)),
-            None if want.result => self.fun.result.clone(),
-            None => None,
+        let target = match (want.to, want.to_ty) {
+            (Some(t), _) => Some(Ty::named(t)),
+            (None, Some(i)) => self.control.want_tys.get(i).cloned(),
+            (None, None) if want.result => self.fun.result.clone(),
+            (None, None) => None,
         };
         if let Some(to) = target
             && self.takes_coerced(&to)
@@ -177,7 +182,13 @@ impl Gen<'_, '_> {
             if let Some(ts) = self.map_literal(e, &to) {
                 return ts;
             }
-            let out = self.expr(e);
+            // ((stage 17 K12) a list or set literal: its elements of the result's element type, `covariance`)
+            let literal = self.takes_coerced_elements(&to) && self.expect_elements(e, &to);
+            let mut out = self.expr(e);
+            if literal {
+                self.expected_elem = None;
+                out.ty = super::covariance::with_element_of(&out.ty, &to);
+            }
             let from = out.ty.clone();
             if self.coerces(&from, &to) {
                 // (made the shared object by the coercion alone)
@@ -842,6 +853,13 @@ impl Gen<'_, '_> {
             let v = self.name_ident(&n.name, n.loc);
             return Out::plain(quote_spanned!(span=> #o::#v), ty);
         }
+        // ((stage 17 K12) a Kotlin standard member of an implicit receiver — `length` in `val String.twin get() =
+        // length`, `size` of a list's —, or the file's extension property of it: `this.name`, Kotlin's order putting
+        // the receiver's members before the top level's)
+        if let Some((r, ty)) = self.implicit_this_for(&n.name, false) {
+            let recv = self.implicit_this_out(&r, ty, span);
+            return self.property_read(recv, n, loc);
+        }
         if let Some(v) = self.file.vals.get(&n.name).cloned() {
             self.record_ref(n.loc, crate::analysis::Target::Declaration(n.name.clone()));
             let i = ident(&v.rust, span);
@@ -901,6 +919,45 @@ impl Gen<'_, '_> {
         // (a use: captured from a lambda)
         let used = self.use_receiver(&found.0);
         Some((used, found.1))
+    }
+
+    /// (stage 17 K12) The innermost implicit receiver of a Kotlin type with a standard member `name` (the kt shims':
+    /// a `String`'s `length`, a list's `size`, a nullable text's `isNullOrEmpty()`; a property where `!call`), or a
+    /// file's extension of that name for its type (`twin` in another extension of `String`): the `this` a name alone
+    /// means there. A scope's type (`RowScope`) has its own members, the index's, which come first.
+    pub(crate) fn implicit_this_for(&self, name: &str, call: bool) -> Option<(ImplicitReceiver, Ty)> {
+        self.receivers.iter().rev().find_map(|r| {
+            // (its value's type — an open class's objects', which its extensions are found by —, or its Kotlin type)
+            [r.value.clone(), super::call::receiver_kotlin_ty(r)]
+                .into_iter()
+                .find(|v| self.kotlin_member_of(v, name, call))
+                .map(|v| (r.clone(), v))
+        })
+    }
+
+    /// (stage 17 K12) Whether a value of `v`, an implicit receiver's, has `name` as a Kotlin standard member or the
+    /// file's extension (see [`Gen::implicit_this_for`]).
+    pub(crate) fn kotlin_member_of(&self, v: &Ty, name: &str, call: bool) -> bool {
+        if *v == Ty::Unknown {
+            return false;
+        }
+        // (the standard members of Kotlin's own types; not the scope functions every value has, `let`, `apply`, which
+        // the call's own resolution reaches)
+        let standard =
+            kt_members(name, v.kt_traits()).iter().any(|i| i.via != "KtScope" && (call || i.params.is_empty()));
+        standard
+            || if call {
+                Self::extension_owners(v).iter().any(|o| self.file.extension(name, Some(o)).is_some())
+            } else {
+                self.file_extension_property_ty(v, name).is_some()
+            }
+    }
+
+    /// (stage 17 K12) The implicit receiver `r` as a value of type `ty` (`self`, `__kz_recv`, a lambda's scope).
+    pub(crate) fn implicit_this_out(&mut self, r: &ImplicitReceiver, ty: Ty, span: Span) -> Out {
+        let r = self.use_receiver(r);
+        let ri = crate::codegen::names::ident(&r.rust, span);
+        Out { ts: quote!(#ri), ty, kind: if r.owned() { OutKind::Local } else { OutKind::Plain } }
     }
 
     // ---- Literals ----------------------------------------------------------------------------------------------
@@ -2157,7 +2214,7 @@ impl Gen<'_, '_> {
             OutKind::Local if !value => o.ts,
             _ => self.finish(
                 o,
-                Want { str_ok: true, any: None, some: false, shared: None, result: false, to: None },
+                Want { str_ok: true, any: None, some: false, shared: None, result: false, to: None, to_ty: None },
                 e.loc,
             ),
         };
@@ -2361,6 +2418,15 @@ impl Gen<'_, '_> {
             ExprKind::Name(n) => {
                 if let Some(t) = self.peeked_local(&n.name) {
                     return t;
+                }
+                // ((stage 17 K12) a standard member of an implicit receiver, the file's extension property of it: as
+                // `name` writes it, before the top level's)
+                if let Some(v) = self.implicit_this_ty(&n.name, false)
+                    && !self.receiver_values().iter().any(|(r, _)| members_read(r, &n.name).next().is_some())
+                {
+                    return self
+                        .file_extension_property_ty(&v, &n.name)
+                        .unwrap_or_else(|| self.member_ty(&v, &n.name, false));
                 }
                 if let Some(v) = self.file.vals.get(&n.name) {
                     return v.ty.clone();
@@ -2592,6 +2658,10 @@ impl Gen<'_, '_> {
             return t;
         }
         if let Some(t) = self.common_user_interface(&tys) {
+            return Ty::named(&t);
+        }
+        // ((stage 17 K12) the nearest of the user's types they all are, an open class's: `listOf(Dog(…), Cow(…))`)
+        if let Some(t) = self.common_supertype(&tys) {
             return Ty::named(&t);
         }
         tys.into_iter().fold(Ty::Unknown, super::call::merge_elements)
@@ -2918,6 +2988,15 @@ impl Gen<'_, '_> {
         if let Some(f) = self.file.extension_of_kind(name, recv.owner(), !call) {
             return f.ret.clone();
         }
+        // ((stage 17 K12) a supertype's of the user's: `Box2(1).thrice()` of `fun Sized.thrice()`)
+        if recv.owner().is_some()
+            && let Some(f) = self.user_supertypes(recv).iter().find_map(|s| {
+                let o = s.owner()?;
+                self.file.extension_of_kind(name, Some(o), !call).filter(|f| f.receiver.as_deref() == Some(o))
+            })
+        {
+            return f.ret.clone();
+        }
         let kt = kt_members(name, recv.kt_traits());
         let ret = kt.first().map(|i| i.ret).unwrap_or("");
         let elem = recv.element();
@@ -3006,8 +3085,22 @@ impl Gen<'_, '_> {
                 }) {
                     return t;
                 }
+                // ((stage 17 K12) a standard member of an implicit receiver (`uppercase()` in an extension of
+                // `String`), the file's extension function of it: `this.name(…)`)
+                if let Some(v) = self.implicit_this_ty(&n.name, true) {
+                    return self.peek_method_call(v, &n.name, type_args, args, trailing);
+                }
                 match n.name.as_str() {
-                    "listOf" | "mutableListOf" | "arrayListOf" => {
+                    // ((stage 17 K12) a set's of its elements' type, as a list's)
+                    "setOf" | "mutableSetOf" | "hashSetOf" | "linkedSetOf" if type_args.is_empty() => {
+                        let elem = self.elements_ty(args.iter().map(|a| &a.value));
+                        return if n.name == "setOf" {
+                            Ty::Set(Box::new(elem))
+                        } else {
+                            Ty::Named("MutableSet".into(), vec![elem])
+                        };
+                    }
+                    "listOf" | "arrayOf" | "mutableListOf" | "arrayListOf" => {
                         // ((stage 14 FINAL-T) its type argument where written: `listOf<Screen>(…)`)
                         let elem = if let [TypeArg::Type { ty, .. }] = type_args {
                             self.ty_of(ty)
@@ -3015,7 +3108,7 @@ impl Gen<'_, '_> {
                             self.elements_ty(args.iter().map(|a| &a.value))
                         };
                         // ((stage 14 LISTS) a mutable one: kt's shared list)
-                        return if n.name == "listOf" {
+                        return if matches!(n.name.as_str(), "listOf" | "arrayOf") {
                             Ty::List(Box::new(elem))
                         } else {
                             Ty::Named("MutableList".into(), vec![elem])
@@ -3127,43 +3220,65 @@ impl Gen<'_, '_> {
                     return items.first().map(|i| Ty::from_rust(i.ret)).unwrap_or(Ty::Unknown);
                 }
                 let r = self.peek_ty(receiver).non_null();
-                let mut t = self.member_ty(&r, &name.name, true);
-                // (a generic method: what its type parameters are told by the value it is called on, its arguments and
-                // what its lambdas give — `x.let { … }`, `x.run { … }`, `xs.map { it.toFloat() }`, `xs.fold(0f) { … }`)
-                if (t == Ty::Unknown || t.is_vague())
-                    && let Some(item) = self.method_of(&r, &name.name)
-                {
-                    let bound = self.method_ret(&r, item, args, trailing);
-                    if bound != Ty::Unknown && (t == Ty::Unknown || !bound.is_vague()) {
-                        t = bound;
-                    }
-                }
-                // ((stage 14 WPD) a method giving its type parameter, written: `entry.toRoute<NestedWithArg>()`)
-                if (t == Ty::Unknown || t.is_vague())
-                    && let [TypeArg::Type { ty, .. }] = type_args
-                    && let Some(item) = self.method_of(&r, &name.name)
-                    && item.ret.len() == 1
-                    && item.ret.starts_with(|c: char| c.is_ascii_uppercase())
-                {
-                    t = self.ty_of(ty);
-                }
-                if t == Ty::Unknown {
-                    // (a member extension of a receiver: `placeable.place(…)`'s, `x.animateEnterExit()`)
-                    t = self
-                        .receiver_tys()
-                        .iter()
-                        .find_map(|rt| extension_member(rt, &r, &name.name, usize::MAX))
-                        .map(|i| owner_arg_ret(&r, i.ret))
-                        .unwrap_or(Ty::Unknown);
-                }
-                // (Kotlin's `copy` gives its receiver's type: see `as_written`)
-                if t == Ty::Unknown && name.name == "copy" && matches!(r, Ty::Named(..)) {
-                    t = r;
-                }
+                let t = self.peek_method_call(r, &name.name, type_args, args, trailing);
                 if *safe { t.nullable() } else { t }
             }
             _ => Ty::Unknown,
         }
+    }
+
+    /// What `r.name(args)` gives, a value of `r` its receiver (see [`Gen::peek_call`]).
+    fn peek_method_call(
+        &self,
+        r: Ty,
+        name: &str,
+        type_args: &[TypeArg],
+        args: &[Arg],
+        trailing: Option<&Lambda>,
+    ) -> Ty {
+        let mut t = self.member_ty(&r, name, true);
+        // (a generic method: what its type parameters are told by the value it is called on, its arguments and what
+        // its lambdas give — `x.let { … }`, `x.run { … }`, `xs.map { it.toFloat() }`, `xs.fold(0f) { … }`)
+        if (t == Ty::Unknown || t.is_vague())
+            && let Some(item) = self.method_of(&r, name)
+        {
+            let bound = self.method_ret(&r, item, args, trailing);
+            if bound != Ty::Unknown && (t == Ty::Unknown || !bound.is_vague()) {
+                t = bound;
+            }
+        }
+        // ((stage 14 WPD) a method giving its type parameter, written: `entry.toRoute<NestedWithArg>()`)
+        if (t == Ty::Unknown || t.is_vague())
+            && let [TypeArg::Type { ty, .. }] = type_args
+            && let Some(item) = self.method_of(&r, name)
+            && item.ret.len() == 1
+            && item.ret.starts_with(|c: char| c.is_ascii_uppercase())
+        {
+            t = self.ty_of(ty);
+        }
+        if t == Ty::Unknown {
+            // (a member extension of a receiver: `placeable.place(…)`'s, `x.animateEnterExit()`)
+            t = self
+                .receiver_tys()
+                .iter()
+                .find_map(|rt| extension_member(rt, &r, name, usize::MAX))
+                .map(|i| owner_arg_ret(&r, i.ret))
+                .unwrap_or(Ty::Unknown);
+        }
+        // (Kotlin's `copy` gives its receiver's type: see `as_written`)
+        if t == Ty::Unknown && name == "copy" && matches!(r, Ty::Named(..)) {
+            t = r;
+        }
+        t
+    }
+
+    /// (stage 17 K12) The Kotlin type of the innermost implicit receiver (a peeked lambda's too) with the standard
+    /// member or the file's extension `name` ([`Gen::kotlin_member_of`]).
+    fn implicit_this_ty(&self, name: &str, call: bool) -> Option<Ty> {
+        self.receiver_values()
+            .iter()
+            .flat_map(|(o, v)| [v.clone(), super::call::receiver_view(o, v)])
+            .find(|v| self.kotlin_member_of(v, name, call))
     }
 }
 
