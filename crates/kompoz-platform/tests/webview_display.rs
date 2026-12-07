@@ -2,6 +2,7 @@
 //! preinstalled on CI's runners — and macOS — WKWebView —, skipped elsewhere): the app (this test run again, in a
 //! process of its own) shows a WebView over its window and drives it from a coroutine, saying each step's outcome on
 //! its standard error ("webview: ok <step>", "webview: FAILED <step>: …", "webview: done"), the test reading them:
+//! - the cookie store before any WebView is shown: a cookie set and read back;
 //! - HTML shown: loaded, its title;
 //! - a script's result (JSON);
 //! - the JS bridge both ways: the page's `kmpJsBridge.callNative` to the app's handler, its answer to the page's
@@ -10,11 +11,14 @@
 //! - the history: two pages (files) one after the other, back and forward;
 //! - cookies: set, read back, removed for their URL, all removed;
 //! - interception: a page's own navigation rejected (it stays), a load turned into another page's (Modify);
+//! - HTML at a base URL (WebView2: served there by `WebResourceRequested`, as `NavigateToString` has none): its
+//!   address and origin the base's (its relative links of it, the site's cookie read by its script), told at it;
 //! - (macOS) the WKWebView cut to a scroll container's clip and masked where the app draws over it (its hit testing
 //!   too), the page's cursor the app's, the interaction state's history kept as the WebView goes and comes back;
 //! - (Windows) the page drawn into the app's content (its pixels on the screen where the WebView is, the app's box
 //!   drawn over it), the mouse's hover reaching the page and its cursor the app's, a press giving the page the
-//!   keyboard (typed into its field through WebView2's own input window), a press elsewhere taking it back.
+//!   keyboard (typed into its field through WebView2's own input window), a press elsewhere taking it back, the
+//!   saved state (the page's URL and its scroll: WebView2 has no session to give) restored as the WebView comes back.
 
 #![allow(non_snake_case)]
 
@@ -35,6 +39,8 @@ mod on_platform {
 
     pub const CHILD: &str = "KOMPOZ_WEBVIEW_DISPLAY_CHILD";
     const DIR: &str = "KOMPOZ_WEBVIEW_DISPLAY_DIR";
+    /// The site the cookies are of (and the HTML at a base URL is shown at).
+    const SITE: &str = "https://kompoz.example/";
 
     thread_local! {
         /// Whether the first WebView (`Pages`' own, under the platform's scene) has the focus (for the log: a press
@@ -90,6 +96,20 @@ mod on_platform {
             delay_ms(50).await;
         }
         done()
+    }
+
+    /// A script's result (JSON), or none after 20 s.
+    async fn evaluated(navigator: &WebViewNavigator, script: &str) -> Option<String> {
+        let result: Rc<RefCell<Option<String>>> = Rc::default();
+        let r = result.clone();
+        kompoz_runtime::named_args!(
+            navigator.evaluate_java_script(
+                script,
+                callback = Some(Rc::new(move |json: String| *r.borrow_mut() = Some(json)))
+            )
+        );
+        until(20, || result.borrow().is_some()).await;
+        result.borrow().clone()
     }
 
     /// A file's `file://` URL as the engines write it.
@@ -182,7 +202,7 @@ mod on_platform {
 
         // Cookies.
         let cookies = state.cookie_manager();
-        let site = "https://kompoz.example/";
+        let site = SITE;
         cookies.set_cookie(site, Cookie { expires_date: Some(4_102_444_800), ..Cookie::new("tat", "lokum") }).await;
         cookies.set_cookie(site, Cookie::new("renk", "mavi")).await;
         let read: Vec<String> =
@@ -222,6 +242,33 @@ mod on_platform {
             format!("title {:?}, url {url:?}", title())
         );
 
+        // HTML at a base URL: the page at the base's address, of its origin (its relative link of the base, the
+        // site's cookie read by its script), told at it.
+        cookies.set_cookie(site, Cookie::new("taban", "evet")).await;
+        let base = format!("{site}dizin/sayfa");
+        kompoz_runtime::named_args!(navigator.load_html(
+            "<!DOCTYPE html><html><head><title>Taban</title></head><body><a id='rel' href='yan'>yan</a></body></html>",
+            base_url = Some(base.clone())
+        ));
+        let shown = until(30, || title() == "Taban" && state.loading_state().is_finished()).await;
+        let script = "location.href + ' ' + document.getElementById('rel').href + ' ' + document.cookie";
+        let wanted = format!("{base} {site}dizin/yan taban=evet");
+        let mut seen = None;
+        for _ in 0..40 {
+            seen = evaluated(&navigator, script).await;
+            if seen.as_deref().is_some_and(|s| s.trim_matches('"') == wanted) {
+                break;
+            }
+            delay_ms(250).await;
+        }
+        let url = state.last_loaded_url().unwrap_or_default();
+        check!(
+            "html at a base url",
+            shown && seen.as_deref().is_some_and(|s| s.trim_matches('"') == wanted) && url == base,
+            format!("title {:?}, the page says {seen:?} (wanted {wanted:?}), url {url:?}", title())
+        );
+        cookies.remove_all_cookies().await;
+
         #[cfg(target_os = "macos")] // (macOS)
         {
             if !mac::steps(&dir).await {
@@ -246,7 +293,7 @@ mod on_platform {
     /// (`KOMPOZ_SCALE=1`): its points are dp, the page's CSS px too.
     #[cfg(target_os = "macos")]
     pub mod mac {
-        use super::{say, until};
+        use super::{evaluated, say, until};
         use kompoz_coroutines::delay_ms;
         use kompoz_foundation::prelude::*;
         use kompoz_graphics::{Color, UnitExt};
@@ -265,7 +312,6 @@ mod on_platform {
         use objc2_quartz_core::CAShapeLayer;
         use std::cell::RefCell;
         use std::path::Path;
-        use std::rc::Rc;
 
         /// The page: a link (a pointing hand), text (an I-beam), a box asking for a vertical resize's cursor, CSS px
         /// from its top left.
@@ -518,18 +564,6 @@ mod on_platform {
             format!("app active {}, window key {key}, first responder {responder}", app.isActive())
         }
 
-        /// A script's result in the scene's page (its JSON), within 20 s.
-        async fn evaluated(navigator: &WebViewNavigator, script: &str) -> Option<String> {
-            let result: Rc<RefCell<Option<String>>> = Rc::default();
-            let r = result.clone();
-            kompoz_runtime::named_args!(navigator.evaluate_java_script(
-                script,
-                callback = Some(Rc::new(move |json: String| *r.borrow_mut() = Some(json)))
-            ));
-            until(20, || result.borrow().is_some()).await;
-            result.borrow().clone()
-        }
-
         /// The page's `document.title` (asked of the page itself: the state's title is the last one told, kept as
         /// the WebView goes), once it is `title` or after 15 s.
         async fn title_becomes(navigator: &WebViewNavigator, title: &str) -> Option<String> {
@@ -726,7 +760,7 @@ mod on_platform {
     /// (200, 20) dp. The app at 1 px a dp (`KOMPOZ_SCALE=1`): the page's CSS px are the window's px.
     #[cfg(windows)]
     pub mod win {
-        use super::{say, until};
+        use super::{evaluated, say, until};
         use kompoz_foundation::prelude::*;
         use kompoz_graphics::{Color, UnitExt};
         use kompoz_runtime::*;
@@ -734,7 +768,6 @@ mod on_platform {
         use kompoz_ui::input::PointerInputScope;
         use kompoz_webview::*;
         use std::cell::RefCell;
-        use std::rc::Rc;
         use windows::Win32::Foundation::{HWND, POINT};
         use windows::Win32::Graphics::Gdi::{ClientToScreen, GetDC, GetPixel, ReleaseDC};
         use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -760,6 +793,7 @@ mod on_platform {
         #[derive(Clone)]
         struct Handles {
             shown: MutableState<bool>,
+            web_shown: MutableState<bool>,
             state: WebViewState,
             navigator: WebViewNavigator,
         }
@@ -771,9 +805,10 @@ mod on_platform {
         #[kompozable]
         pub fn Scene() {
             let shown = remember(|| mutable_state_of(false));
-            let state = remember_web_view_state_with_html_data("");
+            let web_shown = remember(|| mutable_state_of(true));
+            let state = remember_saveable_web_view_state("");
             let navigator = remember_web_view_navigator();
-            let handles = Handles { shown, state, navigator };
+            let handles = Handles { shown, web_shown, state, navigator };
             SCENE.with(|s| *s.borrow_mut() = Some(handles.clone()));
             if handles.shown.get() {
                 let h = handles.clone();
@@ -786,11 +821,13 @@ mod on_platform {
                         .background(Color::White)
                         .pointer_input((), |_: PointerInputScope| async {}),
                     content = move || {
-                        WebView(
-                            h.state.clone(),
-                            modifier = Modifier.width(300.dp()).height(200.dp()),
-                            navigator = h.navigator.clone(),
-                        );
+                        if h.web_shown.get() {
+                            WebView(
+                                h.state.clone(),
+                                modifier = Modifier.width(300.dp()).height(200.dp()),
+                                navigator = h.navigator.clone(),
+                            );
+                        }
                         Box(modifier =
                             Modifier.offset(200.dp(), 20.dp()).width(60.dp()).height(40.dp()).background(Color::Red));
                     },
@@ -967,18 +1004,6 @@ mod on_platform {
             format!("{} {:?}", String::from_utf16_lossy(&name[..n.max(0) as usize]), window.0)
         }
 
-        /// A script's result in the scene's page (its JSON), within 20 s.
-        async fn evaluated(navigator: &WebViewNavigator, script: &str) -> Option<String> {
-            let result: Rc<RefCell<Option<String>>> = Rc::default();
-            let r = result.clone();
-            kompoz_runtime::named_args!(navigator.evaluate_java_script(
-                script,
-                callback = Some(Rc::new(move |json: String| *r.borrow_mut() = Some(json)))
-            ));
-            until(20, || result.borrow().is_some()).await;
-            result.borrow().clone()
-        }
-
         /// The steps, each said as it ends; false at the first that fails.
         pub async fn steps() -> bool {
             macro_rules! check {
@@ -1086,6 +1111,38 @@ mod on_platform {
                 super::FIRST_FOCUSED.get()
             ));
             check!("windows focus back", back, format!("the keyboard: {}", focus()));
+
+            // The saved state: WebView2 has no session to give, so the page alone — HTML at its base URL here, served
+            // there again — and its scroll, as the WebView goes and comes back.
+            let base = format!("{}uzun", super::SITE);
+            kompoz_runtime::named_args!(h.navigator.load_html(
+                "<html><head><title>Uzun</title></head><body style='margin: 0'><div style='height: 3000px'>uzun</div></body></html>",
+                base_url = Some(base.clone())
+            ));
+            let s = h.state.clone();
+            let tall = until(30, || s.loading_state().is_finished() && s.page_title().as_deref() == Some("Uzun")).await;
+            check!("windows tall page", tall, format!("title {:?}", h.state.page_title()));
+            evaluated(&n, "scrollTo(0, 700); 1").await;
+            // (the scroll as the page tells it, before the WebView goes)
+            kompoz_coroutines::delay_ms(500).await;
+            h.web_shown.set(false);
+            let s = h.state.clone();
+            let saved = until(20, || s.view_state().is_some() && s.scroll_offset() == (0, 700)).await;
+            check!("windows state saved", saved, format!("scroll {:?}", h.state.scroll_offset()));
+            h.web_shown.set(true);
+            let mut page = None;
+            for _ in 0..60 {
+                page = evaluated(&h.navigator, "document.title + ' ' + scrollY + ' ' + location.href").await;
+                if page.as_deref() == Some(&format!("\"Uzun 700 {base}\"")) {
+                    break;
+                }
+                kompoz_coroutines::delay_ms(250).await;
+            }
+            check!(
+                "windows state restored",
+                page.as_deref() == Some(&format!("\"Uzun 700 {base}\"")),
+                format!("the page says {page:?}")
+            );
             h.shown.set(false);
             true
         }
@@ -1097,8 +1154,31 @@ mod on_platform {
     #[cfg(windows)]
     use win::Scene as PlatformScene;
 
+    /// The cookie store before any WebView is shown (WebView2's through a hidden controller of its own, WebKit's
+    /// default data store's): a cookie set and read back; then the pages.
     #[kompozable]
     pub fn Pages() {
+        let ready = remember(|| mutable_state_of(false));
+        if !ready.get() {
+            LaunchedEffect((), async move {
+                let cookies = WebViewCookieManager();
+                cookies.set_cookie(SITE, Cookie::new("once", "1")).await;
+                let read: Vec<String> =
+                    cookies.get_cookies(SITE).await.iter().map(|c| format!("{}={}", c.name, c.value)).collect();
+                if read.contains(&"once=1".to_string()) {
+                    say("ok cookies before a WebView");
+                    ready.set(true);
+                } else {
+                    say(&format!("FAILED cookies before a WebView: {read:?}"));
+                }
+            });
+            return;
+        }
+        Shown();
+    }
+
+    #[kompozable]
+    fn Shown() {
         let dir = PathBuf::from(std::env::var(DIR).unwrap_or_default());
         let state = remember_web_view_state_with_html_data(
             "<html><head><title>Bir</title></head><body><p id='p'>one</p></body></html>",
