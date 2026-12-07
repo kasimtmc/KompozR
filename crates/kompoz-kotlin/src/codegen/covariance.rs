@@ -243,7 +243,7 @@ impl Gen<'_, '_> {
             None => v,
         };
         let x = self.fresh("x", span);
-        let made = match (from_shape, to_shape) {
+        match (from_shape, to_shape) {
             (Shape::List(a), Shape::List(b)) => {
                 let m = self.part_coerce(quote_spanned!(span=> #x), &a, &b, span);
                 let list = quote_spanned!(span=> ::core::iter::Iterator::collect::<::std::vec::Vec<_>>(
@@ -274,8 +274,7 @@ impl Gen<'_, '_> {
                 }
             }
             _ => elements,
-        };
-        made
+        }
     }
 
     /// An element `v` of `a` as `b`: nested covariance, else its coercion; as it is where neither applies.
