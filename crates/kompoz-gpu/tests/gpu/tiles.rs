@@ -188,8 +188,11 @@ pub fn big_bitmaps_are_drawn_in_tiles_as_in_one(g: &mut Gpu) {
             };
             let tiled = drawn(256, argb, false);
             let (a, b) = (shown(&one, 4096), shown(&tiled, 256));
+            // (Within a step: each tile's texture sampled where one texture of all of it would be; how often its
+            // filtering's weights round apart is the GPU's — SwiftShader's at a sixth of the pixels, lavapipe's at a
+            // few in a thousand.)
             let (count, worst, at) = differences(&a.rgba, &b.rgba, 550);
-            check!(count <= 550 * 450 / 100 && worst <= 1, "  drawn from tiles: {count} differ, by {worst}, at {at:?}");
+            check!(worst <= 1, "  drawn from tiles: {count} differ, by {worst}, at {at:?}");
         }
     }
     // Rgb565 (read back into the bitmap as it is drawn) and F16 (kept in half floats) the same way.

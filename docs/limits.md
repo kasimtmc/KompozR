@@ -102,8 +102,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   images and the anti-aliased edges of rounded or turned shapes may be one step of 255 apart at a few pixels in a
   thousand (the GPU interpolates across each tile's smaller target). A backdrop effect (a blur of what is under it)
   reads no further than 16 px past a tile's part; an image shader, a mask or a mesh samples such a bitmap scaled down
-  to one tile; one drawn from its tiles with mipmaps (FilterQuality.Medium) is sampled as one texture would be down
-  to 1/16 of its size, from each tile's own mipmaps below that.
+  to one tile. One drawn on a target from its tiles is within one step of 255 of one texture of it (at up to a sixth
+  of the pixels on SwiftShader, where the filtering's weights round apart per texture); with mipmaps
+  (FilterQuality.Medium) it is sampled as one texture would be down to 1/16 of its size, from each tile's own mipmaps
+  below that.
 - Images are decoded whole before they are scaled down (no DCT-scaled or row-by-row decoding, as libjpeg-turbo's):
   a 100 MP photo decoded for a thumbnail takes 400 MB on the way. Images to show are decoded at most 4096 px each way
   by default (Coil's `maxBitmapSize`), by powers of two; `ImageRequestSize::original()` or

@@ -111,9 +111,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   tuttuğuyla aynıdır; gradyanlar, resimler ve yuvarlatılmış ya da döndürülmüş şekillerin yumuşatılmış kenarları
   binde birkaç pikselde 255'in bir adımı kadar ayrılabilir (GPU her karonun daha küçük hedefi boyunca ara değer
   bulur). Bir arka plan efekti (altındakinin bulanıklaştırılması) bir karonun parçasından en çok 16 px öteye okur; bir
-  resim gölgelendiricisi, bir maske ya da bir ağ böyle bir bitmap'i bir karoya küçültülmüş olarak örnekler;
-  karolarından mipmap'lerle (FilterQuality.Medium) çizilen biri, boyunun 1/16'sına kadar tek bir doku gibi, daha
-  aşağısında her karonun kendi mipmap'lerinden örneklenir.
+  resim gölgelendiricisi, bir maske ya da bir ağ böyle bir bitmap'i bir karoya küçültülmüş olarak örnekler. Bir
+  hedefe karolarından çizilen biri, onun tek bir dokusundan 255'in bir adımı içindedir (SwiftShader'da, süzmenin
+  ağırlıkları her dokuda ayrı yuvarlandığından, piksellerin altıda birine kadarında); mipmap'lerle
+  (FilterQuality.Medium) boyunun 1/16'sına kadar tek bir doku gibi, daha aşağısında her karonun kendi mipmap'lerinden
+  örneklenir.
 - Resimler küçültülmeden önce bütünüyle çözülür (libjpeg-turbo'nunki gibi DCT ile ölçekleyen ya da satır satır çözme
   yok): bir küçük resim için çözülen 100 MP'lik bir fotoğraf yolda 400 MB tutar. Gösterilecek resimler varsayılan
   olarak her yönde en çok 4096 px'e (Coil'in `maxBitmapSize`'ı), ikinin kuvvetleriyle çözülür;
