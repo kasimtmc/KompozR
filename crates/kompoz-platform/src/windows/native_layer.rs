@@ -208,6 +208,8 @@ struct D3d {
     device: ID3D11Device,
     context: ID3D11DeviceContext,
     luid: Option<[u8; 8]>,
+    /// The LUID it was made for (another one asked: made again).
+    asked: Option<[u8; 8]>,
     done: ID3D11Query,
 }
 
@@ -245,7 +247,7 @@ impl D3d {
                 device.CreateQuery(&D3D11_QUERY_DESC { Query: D3D11_QUERY_EVENT, MiscFlags: 0 }, Some(&mut done))
             };
             let Some(done) = done else { continue };
-            return Some(D3d { device, context, luid: if shares { luid } else { None }, done });
+            return Some(D3d { device, context, luid: if shares { luid } else { None }, asked: luid, done });
         }
         None
     }
@@ -372,7 +374,7 @@ impl FrameSink for CompositionSink {
 
     fn shared_targets(&mut self, luid: Option<[u8; 8]>, width: i32, height: i32, bgra: bool) -> Vec<usize> {
         self.drop_shared();
-        if self.d3d.as_ref().is_none_or(|d| d.luid != luid && luid.is_some()) {
+        if self.d3d.as_ref().is_none_or(|d| d.asked != luid && luid.is_some()) {
             self.swapchain = None;
             self.d3d = D3d::new(luid);
         }

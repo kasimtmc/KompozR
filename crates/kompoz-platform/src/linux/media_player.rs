@@ -1284,8 +1284,12 @@ impl Shared {
             let mut s = lock(&self.state);
             // A state change (pause) completing while a seek is in flight isn't the seek landing: that is the first
             // ASYNC_DONE after the seek's flush reached the sinks (not every element keeps the seek's number on the
-            // flush it makes, so the number alone isn't enough).
-            if !s.seeking || (seqnum != 0 && seqnum != s.seek_seqnum && !self.seek_flushed.load(Ordering::Acquire)) {
+            // flush it makes, so the number alone isn't enough). (A native layer's sink isn't the app sink whose
+            // probe sees the flush: the first ASYNC_DONE is the seek's there — no pause is asked while one is in
+            // flight.)
+            let flushed = self.seek_flushed.load(Ordering::Acquire)
+                || self.native.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+            if !s.seeking || (seqnum != 0 && seqnum != s.seek_seqnum && !flushed) {
                 return;
             }
             if s.pending_seek >= 0 {
@@ -2587,7 +2591,15 @@ impl Shared {
             let caps =
                 if pad.is_null() { std::ptr::null_mut() } else { (f.gst_pad_query_caps)(pad, std::ptr::null_mut()) };
             let text = if caps.is_null() { std::ptr::null_mut() } else { (f.gst_caps_to_string)(caps) };
-            let dmabufs = !text.is_null() && CStr::from_ptr(text).to_string_lossy().contains("memory:DMABuf");
+            let taken =
+                if text.is_null() { String::new() } else { CStr::from_ptr(text).to_string_lossy().into_owned() };
+            media_log(|| format!("waylandsink takes {taken}"));
+            // (its DMABuf structure is there whatever the display takes: its formats are what tell)
+            let dmabufs = taken.split(';').filter(|part| part.contains("memory:DMABuf")).any(|part| {
+                part.split_once("drm-format=").is_some_and(|(_, formats)| {
+                    formats.split([',', ' ', '{', '}']).any(|f| f.contains(':') && f.len() > 4)
+                })
+            });
             if !text.is_null() {
                 (f.g_free)(text.cast());
             }
