@@ -134,7 +134,8 @@ impl Plane<'_> {
                 std::array::from_fn(|k| half(u16::from_le_bytes([row[i + 2 * k], row[i + 2 * k + 1]])))
             }
             _ => {
-                let bytes = self.format.sample_bytes().min(2);
+                // (YCbCr: a value of 1 or 2 bytes; 8-bit RGB: a byte a channel, four channels a pixel.)
+                let bytes = if self.format.is_ycbcr() { self.format.sample_bytes() } else { 1 };
                 let n = if self.format.is_ycbcr() { self.channels } else { 4 };
                 let mut out = [0.0, 0.0, 0.0, 1.0];
                 for (k, o) in out.iter_mut().enumerate().take(n) {
@@ -202,7 +203,10 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
         .collect();
     let (tw, th) = (frame.width as f32, frame.height as f32);
     let (vx, vy, vw, vh) = frame.visible;
-    let rows = frame.color.ycbcr_to_rgb(format);
+    let mut rows = frame.color.ycbcr_to_rgb(format);
+    if format == VideoPixelFormat::Bgra8 {
+        rows = [rows[2], rows[1], rows[0]]; // (its bytes B, G, R: as the GPU's upload swaps them back)
+    }
     let siting = frame.color.chroma_siting;
     let (cx, cy) = if format.is_ycbcr() {
         (if siting.horizontal_center { 0.0 } else { 0.5 / tw }, if siting.vertical_top { 0.5 / th } else { 0.0 })
@@ -303,6 +307,54 @@ mod tests {
         let (w, h, rgba) = to_rgba(&frame, SdrTarget::default()).expect("in memory");
         assert_eq!((w, h), (2, 2));
         assert!(rgba.chunks(4).all(|p| p == [128, 128, 128, 255]), "{rgba:?}");
+    }
+
+    #[test]
+    fn odd_sizes_and_padded_rows_are_read_within_their_planes() {
+        // 3 x 2 RGBA (and BGRA) with rows padded to 16 bytes: each pixel its own, the last column too.
+        let mut data = vec![0u8; 16 * 2];
+        for y in 0..2 {
+            for x in 0..3 {
+                data[y * 16 + x * 4..][..4].copy_from_slice(&[10 * x as u8, 100 + y as u8, 200, 255]);
+            }
+        }
+        let full = VideoColor { range: crate::video::ColorRange::Full, ..VideoColor::BT709 };
+        let rgba = GpuVideoFrame::from_planes(
+            3,
+            2,
+            VideoPixelFormat::Rgba8,
+            full,
+            data.clone(),
+            vec![PlaneLayout { offset: 0, stride: 16 }],
+        );
+        let (_, _, out) = to_rgba(&rgba, SdrTarget::default()).expect("in memory");
+        assert_eq!(&out[8..12], &[20, 100, 200, 255]);
+        assert_eq!(&out[(3 + 2) * 4..(3 + 2) * 4 + 4], &[20, 101, 200, 255]);
+        let bgra = GpuVideoFrame::from_planes(
+            3,
+            2,
+            VideoPixelFormat::Bgra8,
+            full,
+            data,
+            vec![PlaneLayout { offset: 0, stride: 16 }],
+        );
+        let (_, _, out) = to_rgba(&bgra, SdrTarget::default()).expect("in memory");
+        assert_eq!(&out[8..12], &[200, 100, 20, 255]);
+        // 5 x 3 NV12: chroma 3 x 2 (rounded up), rows padded.
+        let (ys, cs) = (8usize, 8usize);
+        let mut data = vec![128u8; ys * 3 + cs * 2];
+        data[..ys * 3].fill(200);
+        let nv12 = GpuVideoFrame::from_planes(
+            5,
+            3,
+            VideoPixelFormat::Nv12,
+            full,
+            data,
+            vec![PlaneLayout { offset: 0, stride: ys }, PlaneLayout { offset: ys * 3, stride: cs }],
+        );
+        let (w, h, out) = to_rgba(&nv12, SdrTarget::default()).expect("in memory");
+        assert_eq!((w, h), (5, 3));
+        assert!(out.chunks(4).all(|p| p == [200, 200, 200, 255]), "{out:?}");
     }
 
     #[test]

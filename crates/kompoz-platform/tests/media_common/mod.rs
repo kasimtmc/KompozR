@@ -614,8 +614,10 @@ pub mod streams;
 /// what reads a decoder's frame that isn't in memory; it says what it imports (`set_video_imports`), as a window's
 /// renderer does, so the engines ask their decoders for those buffers. None where there is no GPU.
 fn gpu() -> Option<Rc<RefCell<kompoz_gpu::Renderer>>> {
+    // (Never dropped: a device let go of in a thread-local's destructor as the process exits runs into the system's
+    // loader lock on Windows — the test process never ended.)
     thread_local! {
-        static GPU: Option<Rc<RefCell<kompoz_gpu::Renderer>>> = {
+        static GPU: std::mem::ManuallyDrop<Option<Rc<RefCell<kompoz_gpu::Renderer>>>> = std::mem::ManuallyDrop::new({
             let device = kompoz_gpu::device::create(kompoz_gpu::device::NATIVE_BACKEND, Default::default()).ok();
             device.and_then(kompoz_gpu::Renderer::new).map(|r| {
                 kompoz_graphics::video::set_video_imports(kompoz_graphics::video::VideoImports {
@@ -625,9 +627,9 @@ fn gpu() -> Option<Rc<RefCell<kompoz_gpu::Renderer>>> {
                 });
                 Rc::new(RefCell::new(r))
             })
-        };
+        });
     }
-    GPU.with(|g| g.clone())
+    GPU.with(|g| (**g).clone())
 }
 
 /// What the renderer's GPU imports said to the engines (before a session opens: what its decoders are asked for).
