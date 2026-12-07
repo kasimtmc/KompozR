@@ -410,23 +410,38 @@ export function gpuImports(glue) {
                 contexts.set(c, context);
             }
             const hdr = FORMATS[format] === "rgba16float";
-            context.configure({
+            // (stage 17 V7: also while a native layer is under the canvas — the page's `kompozLayers` —, its hole
+            // showing it; configured again as that changes: gpu_canvas_texture)
+            const layered = Number(c.dataset.kompozLayers || 0) > 0;
+            c.kompozConfigured = { premultiplied, layered, configure: null };
+            const configuration = {
                 device: get(device),
                 format: FORMATS[format],
                 // (A transparent window's canvas: composited with its premultiplied alpha.)
-                alphaMode: premultiplied ? "premultiplied" : "opaque",
+                alphaMode: premultiplied || layered ? "premultiplied" : "opaque",
                 // (The renderer copies from it, as from Metal's drawables.)
                 usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
                 // (stage 17 V7: an HDR video shown — its values past SDR white shown as HDR, SDR white at 1)
                 ...(hdr ? { colorSpace: "srgb", toneMapping: { mode: "extended" } } : {}),
-            });
+            };
+            context.configure(configuration);
+            c.kompozConfigured.configure = configuration;
             // (A browser without extended tone mapping clamps: told as no HDR.)
             if (hdr && context.getConfiguration?.().toneMapping?.mode !== "extended") return 0;
             return 1;
         },
 
         gpu_canvas_texture: (canvas) => {
-            const context = contexts.get(get(canvas));
+            const c = get(canvas);
+            const context = contexts.get(c);
+            const was = c.kompozConfigured;
+            const layered = Number(c.dataset.kompozLayers || 0) > 0;
+            if (context && was && was.configure && was.layered !== layered) {
+                // (a native layer came or went: the canvas's alpha composited, or not, from this frame)
+                was.layered = layered;
+                was.configure.alphaMode = was.premultiplied || layered ? "premultiplied" : "opaque";
+                context.configure(was.configure);
+            }
             return context ? glue.add({ texture: context.getCurrentTexture(), views: new Map() }) : 0;
         },
 

@@ -609,6 +609,21 @@ pub(super) mod page {
     }
 
     impl PlaybackSession for WebSession {
+        /// (stage 17 V7) A native layer under the canvas: the element itself shown there (the browser composites
+        /// its picture; nothing copied into the canvas), none: its frames copied again.
+        fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {
+            let Some(h) = self.element() else { return false };
+            match surface {
+                Some(kompoz_media_engine::NativeVideoSurface::Web { element }) => sys::media_layer(h, element),
+                None => {
+                    sys::media_layer(h, 0);
+                    sys::request_frame();
+                    true
+                }
+                Some(_) => false,
+            }
+        }
+
         fn play(&self) {
             if let Some(h) = self.element() {
                 self.playing.set(true);

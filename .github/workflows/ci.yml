@@ -146,9 +146,7 @@ jobs:
       - name: The video's native layer on Weston (GStreamer's waylandsink under the window), shot by the compositor
         run: |
           sudo apt-get install -y --no-install-recommends gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-            gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-wayland || \
-            sudo apt-get install -y --no-install-recommends gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-              gstreamer1.0-plugins-bad gstreamer1.0-libav
+            gstreamer1.0-plugins-bad gstreamer1.0-libav
           cargo build -p showcase
           mkdir -p shots/native
           weston --backend=headless --renderer=pixman --width=1024 --height=768 --idle-time=0 --no-config --debug \
@@ -156,7 +154,9 @@ jobs:
           weston=$!
           trap 'kill "$weston" 2>/dev/null || true' EXIT
           for i in $(seq 100); do test -S "$XDG_RUNTIME_DIR/kompoz-native" && break; sleep 0.1; done
-          WAYLAND_DISPLAY=kompoz-native KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 \
+          gst-inspect-1.0 waylandsink | head -n 12 || true
+          WAYLAND_DISPLAY=kompoz-native KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_LOG=1 \
+            GST_DEBUG=2,waylandsink:4,wl*:4 \
             target/debug/showcase > shots/native/showcase.log 2>&1 &
           app=$!
           for i in $(seq 600); do grep -q "native layer shown" shots/native/showcase.log && break; sleep 0.1; done
@@ -164,7 +164,7 @@ jobs:
           sleep 2
           (cd shots/native && WAYLAND_DISPLAY=kompoz-native weston-screenshooter)
           wait "$app"
-          cat shots/native/showcase.log | grep "kompoz: media check" || true
+          grep -E "kompoz: media|waylandsink|wl_|WARN|ERROR" shots/native/showcase.log | head -n 80 || true
           shot=$(ls shots/native/wayland-screenshot-*.png | head -n 1)
           python3 scripts/check-native-layer.py "$shot"
       - name: The Counter's shots on Weston and Xvfb
@@ -1138,6 +1138,19 @@ jobs:
       - name: The media player's <video> in ${{ matrix.browser }}
         if: success() || failure()
         run: cargo xtask web media-check ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+      # (stage 17 V7: the video's native layer — the <video> under the canvas, the green controls over it through the
+      # canvas's hole — shot as Chrome composites the page, over the DevTools pipe)
+      - name: The video's native layer under the canvas, shot by Chrome
+        if: matrix.browser == 'chrome' && (success() || failure())
+        run: |
+          cargo xtask web serve showcase --port 8799 > target/web-native-serve.log 2>&1 &
+          server=$!
+          for i in $(seq 900); do curl -s -o /dev/null http://127.0.0.1:8799/ && break; sleep 1; done
+          python3 scripts/web-native-check.py \
+            "http://127.0.0.1:8799/?KOMPOZ_MEDIA_CHECK=native&KOMPOZ_MEDIA_NATIVE_HOLD=120" target/web-test/native-layer
+          code=$?
+          kill "$server" || true
+          exit $code
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -1149,6 +1162,7 @@ jobs:
             target/web-test/*/web/browser.log
             target/web-test/webview-check/browser.log
             target/web-test/media-check/browser.log
+            target/web-test/native-layer/
           if-no-files-found: ignore
 
   # The showcase's Linux packages on every run (`cargo xtask package linux --check`: the .tar.gz, the AppImage and

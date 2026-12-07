@@ -243,7 +243,44 @@ impl Shared {
     }
 }
 
+/// (stage 17 V7) A native layer on the web: a box under the canvas ([`sys::layer_new`]), a session's `<video>` shown
+/// in it.
+struct WebLayer {
+    id: u32,
+    size: std::cell::Cell<(i32, i32)>,
+}
+
+impl kompoz_ui::platform::NativeLayer for WebLayer {
+    fn handle(&self) -> kompoz_ui::platform::NativeLayerHandle {
+        kompoz_ui::platform::NativeLayerHandle::Web { element: self.id }
+    }
+    fn place(&self, bounds: kompoz_graphics::IntRect, visible: Option<kompoz_graphics::IntRect>) {
+        let place = (bounds.left as f64, bounds.top as f64, bounds.width() as f64, bounds.height() as f64);
+        let shown = visible.map(|v| (v.left as f64, v.top as f64, v.right as f64, v.bottom as f64));
+        super::sys::layer_set(self.id, place, shown);
+        self.size.set(if visible.is_some() { (bounds.width(), bounds.height()) } else { (0, 0) });
+    }
+    fn size(&self) -> (i32, i32) {
+        self.size.get()
+    }
+}
+
+impl Drop for WebLayer {
+    fn drop(&mut self) {
+        super::sys::layer_drop(self.id);
+    }
+}
+
 impl PlatformCallbacks for WebCallbacks {
+    fn native_layer(&self) -> Option<std::rc::Rc<dyn kompoz_ui::platform::NativeLayer>> {
+        thread_local! {
+            static NEXT: std::cell::Cell<u32> = const { std::cell::Cell::new(1) };
+        }
+        let id = NEXT.with(|n| n.replace(n.get() + 1));
+        super::sys::layer_new(id)
+            .then(|| std::rc::Rc::new(WebLayer { id, size: std::cell::Cell::new((0, 0)) }) as std::rc::Rc<_>)
+    }
+
     /// A turn of the loop at the next animation frame (from any thread: the web has one).
     fn waker(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
         Some(Arc::new(sys::request_frame))

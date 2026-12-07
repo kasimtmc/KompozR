@@ -80,6 +80,22 @@ mod imports {
         pub(super) fn web_aria(ops: *const u8, length: usize);
         pub(super) fn web_frame_new(id: u32) -> u32;
         pub(super) fn web_frame_drop(id: u32);
+        pub(super) fn web_layer_new(id: u32) -> u32;
+        pub(super) fn web_layer_drop(id: u32);
+        #[allow(clippy::too_many_arguments)]
+        pub(super) fn web_layer_set(
+            id: u32,
+            x: f64,
+            y: f64,
+            width: f64,
+            height: f64,
+            left: f64,
+            top: f64,
+            right: f64,
+            bottom: f64,
+            visible: u32,
+        );
+        pub(super) fn web_media_layer(handle: u32, layer: u32) -> u32;
         #[allow(clippy::too_many_arguments)]
         pub(super) fn web_frame_set(
             id: u32,
@@ -502,6 +518,32 @@ pub fn frame_new(id: u32) -> bool {
 pub fn frame_drop(id: u32) {
     // SAFETY: a number.
     unsafe { imports::web_frame_drop(id) }
+}
+
+/// (stage 17 V7) A native layer's box (id `id`) under the canvas, hidden until placed; false without a canvas.
+pub fn layer_new(id: u32) -> bool {
+    // SAFETY: a number.
+    unsafe { imports::web_layer_new(id) != 0 }
+}
+
+/// Where layer `id` is (px of the canvas's) and the part of it shown (px from its top left; none: hidden).
+pub fn layer_set(id: u32, place: (f64, f64, f64, f64), visible: Option<(f64, f64, f64, f64)>) {
+    let (x, y, w, h) = place;
+    let (l, t, r, b) = visible.unwrap_or_default();
+    // SAFETY: numbers.
+    unsafe { imports::web_layer_set(id, x, y, w, h, l, t, r, b, visible.is_some() as u32) }
+}
+
+/// Layer `id`'s box taken out of the page.
+pub fn layer_drop(id: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_layer_drop(id) }
+}
+
+/// A media session's element shown in layer `layer` (0: taken out, its frames copied again).
+pub fn media_layer(handle: u32, layer: u32) -> bool {
+    // SAFETY: numbers.
+    unsafe { imports::web_media_layer(handle, layer) != 0 }
 }
 
 /// Where the iframe `id` is (its top left and size, px of the canvas's) and the part of it shown (px from its top

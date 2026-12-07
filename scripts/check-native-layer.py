@@ -56,21 +56,22 @@ def main():
     width, height, channels, rows = read_png(sys.argv[1])
     # (the controls are KompozR's exact green; the bars the decoder's, near their colours)
     near = lambda px, want, slack: all(abs(px[i] - want[i]) <= slack for i in range(3))
-    counts = {"controls (0,192,0)": 0, "yellow bar": 0, "cyan bar": 0, "magenta bar": 0}
+    counts = {"controls (0,192,0)": 0, "yellow bar": 0, "cyan bar": 0, "magenta bar": 0, "black": 0}
     wanted = {
         "controls (0,192,0)": (0, 192, 0),
         "yellow bar": (255, 255, 0),
         "cyan bar": (0, 255, 255),
         "magenta bar": (255, 0, 255),
+        "black": (0, 0, 0),
     }
     for line in rows:
         for x in range(width):
             px = line[x * channels:x * channels + 3]
             for name, want in wanted.items():
-                if near(px, want, 25 if name.startswith("controls") else 80):
+                if near(px, want, 25 if name.startswith("controls") or name == "black" else 80):
                     counts[name] += 1
     print(f"{sys.argv[1]}: {width}x{height}: {counts}")
-    missing = [name for name, n in counts.items() if n < 500]
+    missing = [name for name, n in counts.items() if n < 500 and name != "black"]
     if missing:
         raise SystemExit(f"not on the screen: {', '.join(missing)}")
 

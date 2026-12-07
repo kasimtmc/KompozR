@@ -2118,7 +2118,7 @@ class WebPlatform {
 
     mediaFrame(handle) {
         const m = this.media.get(handle);
-        if (!m || m.audioOnly) return 0;
+        if (!m || m.audioOnly || m.layer) return 0;
         const v = m.v;
         if (v.readyState < 2 || !v.videoWidth || !v.videoHeight) return 0;
         const fresh = m.dirty > 0 || m.frames !== m.seenFrames || v.currentTime !== m.lastTime;
@@ -2422,6 +2422,76 @@ class WebPlatform {
         this.frameWatch(f, iframe);
         if (had) this.frameFocus(f);
         return iframe;
+    }
+
+    // (stage 17 V7) Native layers ([`NativeLayer`]: a video's): a box under the canvas (the canvas raised over it:
+    // z-index 1 over the box's 0, both over the page's backgrounds),
+    // placed and cut as a WebView's iframe is, an inner box as big as the layer in it; the canvas composited with its
+    // alpha while there is one (`kompozLayers`, read by the GPU glue), the composable's hole showing it.
+    layerNew(id) {
+        if (!this.layers) this.layers = new Map();
+        const box = document.createElement("div");
+        Object.assign(box.style, { position: "fixed", overflow: "hidden", display: "none", zIndex: "0" });
+        if (this.canvas && this.canvas.style.zIndex === "") {
+            if (getComputedStyle(this.canvas).position === "static") this.canvas.style.position = "relative";
+            this.canvas.style.zIndex = "1";
+        }
+        const inner = document.createElement("div");
+        Object.assign(inner.style, { position: "absolute", left: "0", top: "0", background: "black" });
+        box.appendChild(inner);
+        document.body.appendChild(box);
+        this.layers.set(id, { box, inner });
+        if (this.canvas) this.canvas.dataset.kompozLayers = String(this.layers.size);
+        return 1;
+    }
+
+    layerSet(id, x, y, w, h, vl, vt, vr, vb, visible) {
+        const l = this.layers && this.layers.get(id);
+        if (!l || !this.canvas) return;
+        const r = this.canvas.getBoundingClientRect();
+        const k = this.canvas.width > 0 ? r.width / this.canvas.width : 1;
+        Object.assign(l.box.style, {
+            display: visible ? "block" : "none",
+            left: `${r.left + (x + vl) * k}px`,
+            top: `${r.top + (y + vt) * k}px`,
+            width: `${Math.max(0, vr - vl) * k}px`,
+            height: `${Math.max(0, vb - vt) * k}px`,
+        });
+        Object.assign(l.inner.style, {
+            left: `${-vl * k}px`,
+            top: `${-vt * k}px`,
+            width: `${w * k}px`,
+            height: `${h * k}px`,
+        });
+    }
+
+    layerDrop(id) {
+        const l = this.layers && this.layers.get(id);
+        if (!l) return;
+        l.box.remove();
+        this.layers.delete(id);
+        if (this.canvas) this.canvas.dataset.kompozLayers = String(this.layers.size);
+    }
+
+    // A session's <video> shown in layer `id` (fitted to it), or (0) taken out again: its frames then copied into
+    // the canvas as before.
+    mediaLayer(handle, id) {
+        const m = this.media.get(handle);
+        if (!m || m.audioOnly) return 0;
+        const l = id && this.layers ? this.layers.get(id) : null;
+        if (l) {
+            Object.assign(m.v.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
+                objectFit: "contain", display: "block" });
+            l.inner.appendChild(m.v);
+            m.layer = id;
+        } else {
+            m.v.remove();
+            m.layer = 0;
+            m.dirty = 2;
+        }
+        // (moved in the page, a playing element may pause: played on)
+        if (m.playing) m.v.play().catch(() => {});
+        return 1;
     }
 
     frameDrop(id) {
@@ -2803,6 +2873,10 @@ class WebPlatform {
             web_aria: (p, l) => this.ariaApply(s(p, l)),
             web_frame_new: (id) => this.frameNew(id),
             web_frame_drop: (id) => this.frameDrop(id),
+            web_layer_new: (id) => this.layerNew(id),
+            web_layer_set: (id, x, y, w, h, vl, vt, vr, vb, visible) => this.layerSet(id, x, y, w, h, vl, vt, vr, vb, visible),
+            web_layer_drop: (id) => this.layerDrop(id),
+            web_media_layer: (h, id) => this.mediaLayer(h, id),
             web_frame_set: (id, x, y, w, h, vl, vt, vr, vb, visible) => this.frameSet(id, x, y, w, h, vl, vt, vr, vb, visible),
             web_frame_load: (id, kind, ap, al, bp, bl) => this.frameLoad(id, kind, s(ap, al), s(bp, bl)),
             web_frame_go: (id, what) => this.frameGo(id, what),

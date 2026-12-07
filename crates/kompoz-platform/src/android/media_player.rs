@@ -319,6 +319,8 @@ impl PlaybackSession for AndroidSession {
                 JObject::from_held(surface as super::jni::jobject)
             },
             None => JObject::null(),
+            // (the desktops' and the web's layers: not Android's)
+            Some(_) => return false,
         };
         self.call(|j| j.set_native_surface, &[object.into()]);
         true
