@@ -259,6 +259,12 @@ macro_rules! passed_on {
         fn d3d11_adapter_luid(&self) -> Option<[u8; 8]> {
             self.$($field).+.borrow().d3d11_adapter_luid()
         }
+        fn imports_hardware_buffers(&self) -> bool {
+            self.$($field).+.borrow().imports_hardware_buffers()
+        }
+        fn sampler_conversion(&self, texture: TextureId) -> Option<u64> {
+            self.$($field).+.borrow().sampler_conversion(texture)
+        }
         fn supports_format(&self, format: Format) -> bool {
             self.$($field).+.borrow().supports_format(format)
         }

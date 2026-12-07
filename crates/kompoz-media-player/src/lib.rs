@@ -41,7 +41,7 @@ pub use subtitle::{
     AutoUpdatingSubtitleDisplay, ComposeSubtitleLayer, SrtParser, SubtitleCue, SubtitleCueList, SubtitleDisplay,
     SubtitleTrack, WebVttParser,
 };
-pub use surface::VideoPlayerSurface;
+pub use surface::{SURFACE_TYPE_SURFACE_VIEW, SURFACE_TYPE_TEXTURE_VIEW, VideoPlayerSurface, VideoSurfaceType};
 pub use thumbnail::{DEFAULT_THUMBNAIL_SIZE, load_video_thumbnail};
 
 /// What an app writes with.

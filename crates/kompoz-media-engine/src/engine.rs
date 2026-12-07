@@ -278,6 +278,13 @@ impl std::fmt::Debug for VideoFrame {
     }
 }
 
+/// A surface of the system's own a session can show its video in ([`PlaybackSession::set_native_surface`]): Android's
+/// `android.view.Surface` (a SurfaceView's: the raw `jobject` of a reference valid while it lives).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NativeVideoSurface {
+    Android { surface: usize },
+}
+
 /// What an output was handed since it was last looked at ([`VideoOutput::take_change`]).
 #[derive(Clone, Debug, PartialEq)]
 pub enum OutputChange {
@@ -455,6 +462,13 @@ pub trait PlaybackSession {
     /// The RMS level of the audio output after the effects, in dBFS; none where the engine can't measure it.
     fn output_level_db(&self) -> Option<f32> {
         None
+    }
+    /// (stage 17 V7) Shows the video in `surface`, a surface of the system's own (media3's `SurfaceView` way: the
+    /// system composites it, the app leaving a hole for it), instead of handing frames to the output; none: frames
+    /// to the output again. False where the engine can't (the frames keep going to the output).
+    fn set_native_surface(&self, surface: Option<NativeVideoSurface>) -> bool {
+        let _ = surface;
+        false
     }
     /// Whether the engine loops by itself, gaplessly, when told to ([`set_looping`](Self::set_looping)): it then
     /// reports each wrap with [`SessionListener::on_looped`], never the end while looping. Otherwise the player

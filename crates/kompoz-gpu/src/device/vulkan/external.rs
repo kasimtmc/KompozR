@@ -12,17 +12,19 @@
 //! waited for through the dmabuf's own fences (a sync file exported from it, imported as a semaphore the frame's
 //! submission waits on) where the kernel and the device can, else as the decoder synchronizes before handing it over.
 
-// (Until Android's import comes in, only Linux's and Windows' use the cache's machinery.)
-#![cfg_attr(not(any(windows, all(unix, not(target_os = "android")))), allow(dead_code, unused_imports))]
+// (Apple's and the web's devices are others: the cache's machinery is Vulkan's on Linux, Windows and Android.)
+#![cfg_attr(not(any(windows, unix)), allow(dead_code, unused_imports))]
 
 use super::VulkanDevice;
 use super::frame::Deletion;
 use super::texture::VkTexture;
-#[cfg(any(windows, all(unix, not(target_os = "android"))))]
+#[cfg(any(windows, unix))]
 use crate::device::log;
 use crate::device::{Format, TextureId, TextureUsage};
+#[cfg(target_os = "android")]
+use crate::device::{MAX_TEXTURES, MAX_UNIFORMS};
 use ash::vk;
-#[cfg(any(windows, all(unix, not(target_os = "android"))))]
+#[cfg(any(windows, unix))]
 use kompoz_graphics::video::VideoBuffer;
 #[cfg(all(unix, not(target_os = "android")))]
 use kompoz_graphics::video::drm as fourcc;
@@ -44,6 +46,8 @@ pub(super) struct ExternalSupport {
     #[cfg_attr(not(windows), allow(dead_code))]
     pub win32: bool,
     pub ycbcr: bool,
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub ahb: bool,
 }
 
 /// One buffer imported: its images (one multi-planar, or one a plane) with the aspects barriers name (COLOR, or each
@@ -66,9 +70,25 @@ pub(super) struct Imported {
     pub queue: u32,
 }
 
+/// A sampler YCbCr conversion and what samples through it: its immutable sampler, the set and pipeline layouts with
+/// it at slot 0 (binding 1). Made once per decoder format, kept with the device.
+#[derive(Clone, Copy)]
+pub(super) struct YcbcrLayout {
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub key: u64,
+    pub conversion: vk::SamplerYcbcrConversion,
+    pub sampler: vk::Sampler,
+    pub set_layout: vk::DescriptorSetLayout,
+    pub pipeline_layout: vk::PipelineLayout,
+}
+
 /// The imports, by buffer.
 #[derive(Default)]
 pub(super) struct ExternalImports {
+    /// The YCbCr conversions' layouts, by key; the textures sampled through one, and the pipelines made with one.
+    pub ycbcr_layouts: HashMap<u64, YcbcrLayout>,
+    pub conversions: HashMap<TextureId, u64>,
+    pub pipelines: HashMap<u64, u64>,
     pub entries: HashMap<u64, Imported>,
     /// Frames begun (the clock imports age by).
     pub frame: u64,
@@ -77,6 +97,7 @@ pub(super) struct ExternalImports {
 }
 
 /// A frame's multi-planar format and its planes' view formats.
+#[cfg_attr(target_os = "android", allow(dead_code))] // (Android's buffers have the driver's formats)
 pub(super) fn plane_formats(format: VideoPixelFormat) -> Option<(vk::Format, &'static [(vk::Format, Format)])> {
     use vk::Format as F;
     Some(match format {
@@ -101,7 +122,7 @@ pub(super) fn plane_formats(format: VideoPixelFormat) -> Option<(vk::Format, &'s
     })
 }
 
-#[cfg(all(unix, not(target_vendor = "apple")))]
+#[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
 mod unix {
     use std::os::raw::{c_int, c_ulong, c_void};
 
@@ -177,6 +198,8 @@ impl VulkanDevice {
                 self.wait_for_dmabuf(planes.first()?.fd);
                 self.use_import(key)
             }
+            #[cfg(target_os = "android")]
+            VideoBuffer::AndroidHardwareBuffer { buffer, .. } => self.import_ahb(frame, buffer.0),
             #[cfg(windows)]
             VideoBuffer::D3D11Texture { handle } => {
                 if !self.external_support.win32 {
@@ -388,6 +411,7 @@ impl VulkanDevice {
     pub(super) fn drop_import(&mut self, key: u64) {
         let Some(e) = self.external.entries.remove(&key) else { return };
         for &plane in &e.planes {
+            self.external.conversions.remove(&plane);
             if let Some(texture) = self.textures.remove(plane) {
                 self.forget_texture(plane);
                 self.frames[self.frame_index].deletions.push(Deletion::Texture(texture));
@@ -403,6 +427,201 @@ impl VulkanDevice {
         for key in keys {
             self.drop_import(key);
         }
+    }
+
+    /// The YCbCr conversions' samplers and layouts destroyed (the device going: after its pipelines).
+    pub(super) fn destroy_ycbcr_layouts(&mut self) {
+        for (_, l) in self.external.ycbcr_layouts.drain() {
+            // SAFETY: the device is idle; nothing made with them is left.
+            unsafe {
+                self.device.destroy_pipeline_layout(l.pipeline_layout, None);
+                self.device.destroy_descriptor_set_layout(l.set_layout, None);
+                self.device.destroy_sampler(l.sampler, None);
+                self.device.destroy_sampler_ycbcr_conversion(l.conversion, None);
+            }
+        }
+    }
+
+    /// The layouts the pipeline `raw` binds with: a YCbCr conversion's, or the device's own.
+    pub(super) fn layouts_of(&self, raw: u64) -> (vk::DescriptorSetLayout, vk::PipelineLayout) {
+        self.external
+            .pipelines
+            .get(&raw)
+            .and_then(|key| self.external.ycbcr_layouts.get(key))
+            .map_or((self.set_layout, self.pipeline_layout), |l| (l.set_layout, l.pipeline_layout))
+    }
+    /// An `AHardwareBuffer` frame (Android's decoder's, through an ImageReader) imported where it is
+    /// (VK_ANDROID_external_memory_android_hardware_buffer): its memory a dedicated allocation of the buffer's, its
+    /// format the driver's — a YCbCr one, often opaque (an "external format") — sampled through a sampler YCbCr
+    /// conversion in the YCBCR_IDENTITY model (the sampler reconstructs chroma where it is sited; the matrix, range and
+    /// transfer stay video.slang's), one combined texture whose samples are (Cr, Y, Cb).
+    #[cfg(target_os = "android")]
+    pub(super) fn import_ahb(&mut self, frame: &GpuVideoFrame, buffer: usize) -> Option<Vec<TextureId>> {
+        if !self.external_support.ahb || !self.external_support.ycbcr {
+            return None;
+        }
+        let key = frame.buffer_id.unwrap_or(buffer as u64);
+        let shape = (frame.format, frame.width, frame.height, 0);
+        if !self.external.entries.get(&key).is_some_and(|e| e.key == shape) {
+            self.drop_import(key);
+            let imported = self.import_ahb_image(frame, buffer)?;
+            self.external.entries.insert(key, imported);
+        }
+        self.use_import(key)
+    }
+
+    #[cfg(target_os = "android")]
+    fn import_ahb_image(&mut self, frame: &GpuVideoFrame, buffer: usize) -> Option<Imported> {
+        let ahb_fn = self.external_memory_ahb.as_ref()?;
+        let ahb = buffer as *mut vk::AHardwareBuffer;
+        let mut format_props = vk::AndroidHardwareBufferFormatPropertiesANDROID::default();
+        let mut props = vk::AndroidHardwareBufferPropertiesANDROID::default().push_next(&mut format_props);
+        // SAFETY: the buffer is the frame's (referenced while it lives); the properties chained as the extension says.
+        unsafe { ahb_fn.get_android_hardware_buffer_properties(ahb, &mut props) }.ok()?;
+        let (allocation_size, memory_bits) = (props.allocation_size, props.memory_type_bits);
+        let external = format_props.format == vk::Format::UNDEFINED;
+        let layout = self.ycbcr_layout(&format_props)?;
+        let mut external_format = vk::ExternalFormatANDROID::default().external_format(format_props.external_format);
+        let mut external_memory = vk::ExternalMemoryImageCreateInfo::default()
+            .handle_types(vk::ExternalMemoryHandleTypeFlags::ANDROID_HARDWARE_BUFFER_ANDROID);
+        let mut info = vk::ImageCreateInfo::default()
+            .image_type(vk::ImageType::TYPE_2D)
+            .format(format_props.format)
+            .extent(vk::Extent3D { width: frame.width as u32, height: frame.height as u32, depth: 1 })
+            .mip_levels(1)
+            .array_layers(1)
+            .samples(vk::SampleCountFlags::TYPE_1)
+            .tiling(vk::ImageTiling::OPTIMAL)
+            .usage(vk::ImageUsageFlags::SAMPLED)
+            .sharing_mode(vk::SharingMode::EXCLUSIVE)
+            .initial_layout(vk::ImageLayout::UNDEFINED)
+            .push_next(&mut external_memory);
+        if external {
+            info = info.push_next(&mut external_format);
+        }
+        // SAFETY: a valid info for the device (the extension enabled), its format the buffer's.
+        let image = unsafe { self.device.create_image(&info, None) }.ok()?;
+        let memory = self.memory_type(memory_bits).and_then(|type_index| {
+            let mut import = vk::ImportAndroidHardwareBufferInfoANDROID::default().buffer(ahb);
+            let mut dedicated = vk::MemoryDedicatedAllocateInfo::default().image(image);
+            let alloc = vk::MemoryAllocateInfo::default()
+                .allocation_size(allocation_size)
+                .memory_type_index(type_index)
+                .push_next(&mut import)
+                .push_next(&mut dedicated);
+            // SAFETY: a valid allocation importing the buffer (Vulkan takes a reference of its own).
+            let memory = unsafe { self.device.allocate_memory(&alloc, None) }.ok()?;
+            // SAFETY: the memory was imported for this image, bound once.
+            if unsafe { self.device.bind_image_memory(image, memory, 0) }.is_err() {
+                // SAFETY: nothing uses it.
+                unsafe { self.device.free_memory(memory, None) };
+                return None;
+            }
+            Some(memory)
+        });
+        let view = memory
+            .and_then(|_| self.plane_view(image, format_props.format, vk::ImageAspectFlags::COLOR, layout.conversion));
+        let (Some(memory), Some(view)) = (memory, view) else {
+            // SAFETY: nothing uses them.
+            unsafe {
+                if let Some(m) = memory {
+                    self.device.free_memory(m, None);
+                }
+                self.device.destroy_image(image, None);
+            }
+            log(&format!("kompoz: video: an AHardwareBuffer ({:?}) can't be imported", frame.format));
+            return None;
+        };
+        let planes = self.register_planes(vec![(view, Format::Rgba8, frame.width, frame.height)]);
+        self.external.conversions.insert(planes[0], layout.key);
+        Some(Imported {
+            images: vec![(image, vk::ImageAspectFlags::COLOR)],
+            memories: vec![memory],
+            planes,
+            key: (frame.format, frame.width, frame.height, 0),
+            used: self.external.frame,
+            acquired: false,
+            // (the conversion is the device's, kept for every buffer of its format)
+            conversion: vk::SamplerYcbcrConversion::null(),
+            queue: if self.external_support.foreign_queue {
+                vk::QUEUE_FAMILY_FOREIGN_EXT
+            } else {
+                vk::QUEUE_FAMILY_EXTERNAL
+            },
+        })
+    }
+
+    /// The conversion, immutable sampler and layouts for buffers of `format`'s format (made once, kept with the
+    /// device: the pipelines made with them are the renderer's for as long as it lives).
+    #[cfg(target_os = "android")]
+    fn ycbcr_layout(&mut self, format: &vk::AndroidHardwareBufferFormatPropertiesANDROID<'_>) -> Option<YcbcrLayout> {
+        let key = if format.format == vk::Format::UNDEFINED {
+            format.external_format
+        } else {
+            (1 << 63) | format.format.as_raw() as u64
+        };
+        if let Some(l) = self.external.ycbcr_layouts.get(&key) {
+            return Some(*l);
+        }
+        let linear =
+            format.format_features.contains(vk::FormatFeatureFlags::SAMPLED_IMAGE_YCBCR_CONVERSION_LINEAR_FILTER);
+        let filter = if linear { vk::Filter::LINEAR } else { vk::Filter::NEAREST };
+        let mut external_format = vk::ExternalFormatANDROID::default().external_format(format.external_format);
+        let mut info = vk::SamplerYcbcrConversionCreateInfo::default()
+            .format(format.format)
+            .ycbcr_model(vk::SamplerYcbcrModelConversion::YCBCR_IDENTITY)
+            .ycbcr_range(vk::SamplerYcbcrRange::ITU_FULL)
+            .components(format.sampler_ycbcr_conversion_components)
+            .x_chroma_offset(format.suggested_x_chroma_offset)
+            .y_chroma_offset(format.suggested_y_chroma_offset)
+            .chroma_filter(filter);
+        if format.format == vk::Format::UNDEFINED {
+            info = info.push_next(&mut external_format);
+        }
+        // SAFETY: a valid conversion info (samplerYcbcrConversion enabled: `ycbcr`).
+        let conversion = unsafe { self.device.create_sampler_ycbcr_conversion(&info, None) }.ok()?;
+        let mut with_conversion = vk::SamplerYcbcrConversionInfo::default().conversion(conversion);
+        let sampler_info = vk::SamplerCreateInfo::default()
+            .mag_filter(filter)
+            .min_filter(filter)
+            .address_mode_u(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+            .address_mode_v(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+            .address_mode_w(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+            .push_next(&mut with_conversion);
+        // SAFETY: a valid sampler of the conversion.
+        let sampler = unsafe { self.device.create_sampler(&sampler_info, None) }.ok()?;
+        let samplers = [sampler];
+        let bindings: Vec<vk::DescriptorSetLayoutBinding> = (0..MAX_TEXTURES as u32)
+            .map(|i| {
+                let b = vk::DescriptorSetLayoutBinding::default()
+                    .binding(i + 1)
+                    .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
+                    .descriptor_count(1)
+                    .stage_flags(vk::ShaderStageFlags::FRAGMENT);
+                if i == 0 { b.immutable_samplers(&samplers) } else { b }
+            })
+            .collect();
+        // SAFETY: valid infos; the sampler outlives the layout (both kept with the device).
+        let set_layout = unsafe {
+            self.device
+                .create_descriptor_set_layout(&vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings), None)
+        }
+        .ok()?;
+        let set_layouts = [set_layout];
+        let ranges = [vk::PushConstantRange::default()
+            .stage_flags(vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT)
+            .size(MAX_UNIFORMS as u32)];
+        // SAFETY: as above.
+        let pipeline_layout = unsafe {
+            self.device.create_pipeline_layout(
+                &vk::PipelineLayoutCreateInfo::default().set_layouts(&set_layouts).push_constant_ranges(&ranges),
+                None,
+            )
+        }
+        .ok()?;
+        let layout = YcbcrLayout { key, conversion, sampler, set_layout, pipeline_layout };
+        self.external.ycbcr_layouts.insert(key, layout);
+        Some(layout)
     }
 
     /// The plane views of an imported image as textures (owning neither the image nor its memory: the import does).

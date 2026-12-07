@@ -11,8 +11,8 @@
 //! coroutines of the state.
 
 use crate::engine::{
-    EngineConfig, Job, MediaInfo, PlaybackEngine, PlaybackSession, SerialQueue, SessionErrorKind, SessionEvent,
-    SessionListener, VideoOutput, make_playback_engine,
+    EngineConfig, Job, MediaInfo, NativeVideoSurface, PlaybackEngine, PlaybackSession, SerialQueue, SessionErrorKind,
+    SessionEvent, SessionListener, VideoOutput, make_playback_engine,
 };
 use crate::metadata::VideoMetadata;
 use crate::play_order::PlayOrder;
@@ -96,6 +96,8 @@ struct Inner {
 
     // ---- Engine side: only touched on the serialized queue ----
     session: RefCell<Option<Rc<dyn PlaybackSession>>>,
+    /// (stage 17 V7) The surface of the system's own the video is shown in, if any (each session told as it opens).
+    native_surface: Cell<Option<NativeVideoSurface>>,
     /// The listener of the current session (its events are the current one's).
     session_listener: Cell<u64>,
     ready: Cell<bool>,
@@ -236,6 +238,7 @@ impl MediaPlaybackState {
             pending_seek: Cell::new(NO_SEEK),
             reconcile_queued: Cell::new(false),
             session: RefCell::new(None),
+            native_surface: Cell::new(None),
             session_listener: Cell::new(0),
             ready: Cell::new(false),
             ended: Cell::new(false),
@@ -341,6 +344,14 @@ impl MediaPlaybackState {
     pub fn metadata(&self) -> VideoMetadata {
         self.0.metadata.clone()
     }
+    /// (stage 17 V7) Shows the video in `surface`, a surface of the system's own (a SurfaceView's: media3's
+    /// PlayerSurface of SURFACE_TYPE_SURFACE_VIEW), this session and the next ones; none: frames to the output again.
+    /// Whether the engine shows it there (false: the frames keep going to the output).
+    pub fn set_native_video_surface(&self, surface: Option<NativeVideoSurface>) -> bool {
+        self.0.native_surface.set(surface);
+        self.0.session().is_some_and(|s| s.set_native_surface(surface)) || surface.is_none()
+    }
+
     /// Where the current session's frames go, for the video player's surface; none without a session or a picture
     /// (Nucleus's `@InternalMediaPlayerApi videoOutput`).
     pub fn video_output(&self) -> Option<VideoOutput> {
@@ -1033,6 +1044,9 @@ impl Inner {
         match opened {
             Ok(session) => {
                 self.video_output.set(session.video_output());
+                if let Some(surface) = self.native_surface.get() {
+                    session.set_native_surface(Some(surface));
+                }
                 *self.session.borrow_mut() = Some(session);
                 self.session_listener.set(id);
                 self.start_ticker();
@@ -1135,6 +1149,9 @@ impl Inner {
             }
             Some(p) => {
                 self.video_output.set(p.session.video_output());
+                if let Some(surface) = self.native_surface.get() {
+                    p.session.set_native_surface(Some(surface));
+                }
                 *self.session.borrow_mut() = Some(p.session);
                 self.session_listener.set(p.listener);
                 self.start_ticker();

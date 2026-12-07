@@ -124,6 +124,38 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
         if (activity.requestedOrientation != wanted) activity.requestedOrientation = wanted
     }
 
+    /**
+     * (stage 17 V7) The window in HDR or back (Window.colorMode: COLOR_MODE_HDR while an HDR video shows on an HDR
+     * display — the renderer's swapchain then in an HDR color space —, the default otherwise).
+     */
+    @Suppress("unused") // (the app's)
+    fun setHdr(on: Boolean) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val mode = if (on) android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+        if (activity.window.colorMode != mode) activity.window.colorMode = mode
+    }
+
+    /**
+     * (stage 17 V7) What HDR the window's display shows (Display.getHdrCapabilities): `[is HDR (1 or 0), desired max
+     * luminance, max average, min, the HDR/SDR ratio now (Android 14; 0 where unknown), then its HDR types]`.
+     */
+    @Suppress("unused", "DEPRECATION") // (the app's; the HDR types' array: Android 14 has another way, the same)
+    fun hdrCapabilities(): FloatArray {
+        val display = (if (Build.VERSION.SDK_INT >= 30) activity.display else activity.windowManager.defaultDisplay)
+            ?: return floatArrayOf(0f, 0f, 0f, 0f, 0f)
+        val hdr = Build.VERSION.SDK_INT >= 26 && display.isHdr
+        val caps = display.hdrCapabilities
+        val ratio = if (Build.VERSION.SDK_INT >= 34 && display.isHdrSdrRatioAvailable) display.hdrSdrRatio else 0f
+        val types = caps?.supportedHdrTypes ?: intArrayOf()
+        return floatArrayOf(
+            if (hdr) 1f else 0f,
+            caps?.desiredMaxLuminance ?: 0f,
+            caps?.desiredMaxAverageLuminance ?: 0f,
+            caps?.desiredMinLuminance ?: 0f,
+            ratio,
+        ) + FloatArray(types.size) { types[it].toFloat() }
+    }
+
     /** The window's screen brightness (0 to 1; -1: the user's). */
     @Suppress("unused") // (the app's)
     fun setScreenBrightness(brightness: Float) {

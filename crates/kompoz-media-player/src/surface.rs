@@ -38,12 +38,21 @@ struct Frames {
 /// [fullscreen](VideoPlayerState::is_fullscreen) the video, its subtitles and the overlay move into a dialog covering
 /// the window (Esc or Back leaves it). In a preview, a placeholder saying what it is.
 ///
-/// Kotlin: `VideoPlayerSurface(playerState: VideoPlayerState, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Fit, overlay: @Composable () -> Unit = {})`
+/// `surface_type` (stage 17 V7; media3's PlayerSurface `surfaceType`): [`VideoSurfaceType::Texture`] (the default)
+/// draws the frames as content, as above — the decoder's buffers imported by the renderer, clipped, transformed,
+/// blended and under effects as anything drawn; [`VideoSurfaceType::NativeLayer`] shows the video in a surface of the
+/// system's own under the window (Android's SurfaceView), composited by the system — the least power, the system's
+/// HDR —, the surface leaving a hole for it: KompozR's clips, transforms, alpha and effects don't reach the picture
+/// (the subtitles and the overlay are still drawn over it), and it is scaled to fit (`ContentScale.FillBounds`
+/// stretches it). Where the platform has no such surface the frames are drawn as content.
+///
+/// Kotlin: `VideoPlayerSurface(playerState: VideoPlayerState, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Fit, surfaceType: VideoSurfaceType = VideoSurfaceType.Texture, overlay: @Composable () -> Unit = {})`
 #[kompozable]
 pub fn VideoPlayerSurface(
     player_state: Rc<dyn VideoPlayerState>,
     #[default(Modifier)] modifier: Modifier,
     #[default(ContentScale::Fit)] content_scale: ContentScale,
+    #[default(VideoSurfaceType::Texture)] surface_type: VideoSurfaceType,
     #[default(|| {})] overlay: impl Fn() + 'static,
 ) {
     let overlay: Rc<dyn Fn()> = Rc::new(overlay);
@@ -61,6 +70,7 @@ pub fn VideoPlayerSurface(
         modifier,
         overlay.clone(),
         content_scale.clone(),
+        surface_type,
         !fullscreen,
     );
     if fullscreen {
@@ -75,11 +85,70 @@ pub fn VideoPlayerSurface(
                     Modifier.fill_max_size(),
                     overlay.clone(),
                     content_scale.clone(),
+                    surface_type,
                     true,
                 );
             }),
         );
     }
+}
+
+/// How a video surface shows its picture (media3's PlayerSurface `surfaceType`): drawn as KompozR's content, its
+/// frames imported by the renderer (`TextureView`'s way), or in a surface of the system's own under the window
+/// (`SurfaceView`'s way). See [`VideoPlayerSurface`].
+///
+/// Kotlin: `VideoSurfaceType`
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum VideoSurfaceType {
+    #[default]
+    Texture,
+    NativeLayer,
+}
+
+/// media3's names of the two (`SURFACE_TYPE_SURFACE_VIEW`).
+pub const SURFACE_TYPE_SURFACE_VIEW: VideoSurfaceType = VideoSurfaceType::NativeLayer;
+/// media3's names of the two (`SURFACE_TYPE_TEXTURE_VIEW`).
+pub const SURFACE_TYPE_TEXTURE_VIEW: VideoSurfaceType = VideoSurfaceType::Texture;
+
+/// The video in a surface of the system's own (an AndroidExternalSurface: Android's SurfaceView behind the window,
+/// the composable's place a hole), the session told to decode into it while it lives; sized to the picture's shape
+/// within the space (ContentScale.FillBounds: all of it).
+#[kompozable]
+fn NativeVideoLayer(playback: kompoz_media_engine::MediaPlaybackState, content_scale: ContentScale) {
+    use kompoz_foundation::external_surface::AndroidExternalSurface;
+    use kompoz_media_engine::NativeVideoSurface;
+    let (w, h) = (playback.video_width(), playback.video_height());
+    let modifier = if w > 0 && h > 0 && content_scale != ContentScale::FillBounds {
+        Modifier.aspect_ratio(w as f32 / h as f32)
+    } else {
+        Modifier.fill_max_size()
+    };
+    let p = playback.clone();
+    kompoz_runtime::DisposableEffect((), move || {
+        let p = p.clone();
+        kompoz_runtime::on_dispose(move || {
+            p.set_native_video_surface(None);
+        })
+    });
+    let p = playback;
+    AndroidExternalSurface(
+        modifier = modifier,
+        on_init = move |scope| {
+            let p = p.clone();
+            scope.on_surface(move |_, surface, _, _| {
+                let p = p.clone();
+                async move {
+                    p.set_native_video_surface(Some(NativeVideoSurface::Android {
+                        surface: surface.java_surface() as usize,
+                    }));
+                    let q = p.clone();
+                    surface.on_destroyed(move |_| {
+                        q.set_native_video_surface(None);
+                    });
+                }
+            });
+        },
+    );
 }
 
 /// The frames of `output`, taken as they come: the latest in a bitmap of their size (a new output's first frame
@@ -135,6 +204,7 @@ fn VideoSurfaceLayout(
     modifier: Modifier,
     overlay: Rc<dyn Fn()>,
     content_scale: ContentScale,
+    surface_type: VideoSurfaceType,
     show_video: bool,
 ) {
     let s = player_state;
@@ -143,7 +213,13 @@ fn VideoSurfaceLayout(
         content_alignment = Alignment::Center,
         content = move || {
             if show_video && s.has_media() {
-                VideoFrames(frames.clone(), content_scale.clone());
+                if surface_type == VideoSurfaceType::NativeLayer
+                    && kompoz_foundation::external_surface::has_external_surface_factory()
+                {
+                    NativeVideoLayer(s.playback(), content_scale.clone());
+                } else {
+                    VideoFrames(frames.clone(), content_scale.clone());
+                }
             }
             let track = s.current_subtitle_track();
             if s.has_media() && s.subtitles_enabled() && track.is_some() {

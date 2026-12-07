@@ -91,6 +91,12 @@ impl VulkanDevice {
         // compatible with this one.
         unsafe { self.device.cmd_bind_pipeline(self.cmd, vk::PipelineBindPoint::GRAPHICS, pipeline) };
         self.bound_pipeline = pipeline;
+        let layouts = self.layouts_of(pipeline.as_raw());
+        if layouts != self.current_layouts {
+            // (another layout: the textures bound again in a set of its own)
+            self.current_layouts = layouts;
+            self.textures_dirty = true;
+        }
     }
 
     /// The scissor, within the pass's area.
@@ -116,7 +122,7 @@ impl VulkanDevice {
         unsafe {
             self.device.cmd_push_constants(
                 self.cmd,
-                self.pipeline_layout,
+                self.current_layouts.1,
                 vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT,
                 0,
                 data,

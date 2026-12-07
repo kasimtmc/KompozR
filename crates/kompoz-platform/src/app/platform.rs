@@ -327,6 +327,11 @@ pub trait Platform {
     fn presents_pixels(&self) -> bool {
         false
     }
+    /// (stage 17 V7) The window turned to an HDR color space (an HDR video showing on an HDR display) or back: what
+    /// a system needs told beside the swapchain's color space (Android's window color mode).
+    fn set_window_hdr(&mut self, on: bool) {
+        let _ = on;
+    }
     /// (stage 17 V7) What HDR the window's display shows (LocalHdrCapabilities; HDR video shown as HDR there): read
     /// with the metrics. By default SDR, or with `KOMPOZ_HDR=1` an HDR display of 1000 cd/m² with SDR white at
     /// BT.2408's 203 (where the compositor manages HDR and says nothing: a Wayland compositor's HDR output).

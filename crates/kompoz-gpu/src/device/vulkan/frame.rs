@@ -82,7 +82,8 @@ impl VulkanDevice {
     fn make_descriptor_pool(&self) -> Result<vk::DescriptorPool, vk::Result> {
         let sizes = [vk::DescriptorPoolSize::default()
             .ty(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
-            .descriptor_count(SETS_PER_POOL * MAX_TEXTURES as u32)];
+            // (a YCbCr conversion's combined sampler may take up to three descriptors)
+            .descriptor_count(SETS_PER_POOL * MAX_TEXTURES as u32 * 3)];
         let info = vk::DescriptorPoolCreateInfo::default().max_sets(SETS_PER_POOL).pool_sizes(&sizes);
         // SAFETY: a valid pool info.
         unsafe { self.device.create_descriptor_pool(&info, None) }
@@ -100,6 +101,7 @@ impl VulkanDevice {
                     }
                 }
                 Retired::Pipeline(id) => {
+                    self.external.pipelines.remove(&id.raw());
                     let pipeline = vk::Pipeline::from_raw(id.raw());
                     if self.maker.forget(pipeline) {
                         if self.bound_pipeline == pipeline {
@@ -337,7 +339,7 @@ impl VulkanDevice {
             self.device.cmd_bind_descriptor_sets(
                 self.cmd,
                 vk::PipelineBindPoint::GRAPHICS,
-                self.pipeline_layout,
+                self.current_layouts.1,
                 0,
                 &[set],
                 &[],
@@ -348,7 +350,7 @@ impl VulkanDevice {
 
     /// A descriptor set from the frame's pools (another pool made when they are full).
     fn allocate_set(&mut self) -> Option<vk::DescriptorSet> {
-        let layouts = [self.set_layout];
+        let layouts = [self.current_layouts.0];
         loop {
             let frame = self.frame_index;
             if self.frames[frame].next_pool == self.frames[frame].descriptor_pools.len() {

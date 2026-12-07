@@ -68,8 +68,10 @@ macro_rules! ensure {
 pub fn MediaCheck() {
     let player = remember(|| Rc::new(create_media_playback_state()));
     let p = player.clone();
+    // (what reads a decoder's frame back: the app's own renderer, which imports it as it would draw it)
+    let platform = LocalPlatform.current().get();
     LaunchedEffect((), async move {
-        match steps(&p).await {
+        match steps(&p, platform).await {
             Ok(()) => say("passed"),
             Err(why) => say(&format!("FAILED: {why}")),
         }
@@ -99,7 +101,47 @@ pub(super) async fn seek(p: &MediaPlaybackState, ms: i64) {
     delay_ms(300).await;
 }
 
-async fn steps(p: &MediaPlaybackState) -> Result<(), String> {
+/// The frame `output` was handed last as RGBA at the size it is shown at (stage 17 V7): a decoder's frame drawn by
+/// the app's renderer and read back (its buffer imported as for the screen), one in memory as it is.
+async fn picture(
+    platform: &Rc<dyn kompoz::ui::platform::PlatformCallbacks>,
+    output: &kompoz::media_engine::VideoOutput,
+) -> Option<(i32, i32, Vec<u8>, &'static str)> {
+    use kompoz::graphics::{FilterQuality, ImageBitmap, ImageBitmapConfig, Rect, Size, colorspace::ColorSpaces};
+    use kompoz::media_engine::{OutputChange, VideoBuffer};
+    let frame = match output.take_change()? {
+        OutputChange::Frame(f) => return Some((f.width, f.height, f.rgba, "RGBA in memory")),
+        OutputChange::Video(frame) => frame,
+        OutputChange::Cleared => return None,
+    };
+    let kind = match frame.buffer {
+        VideoBuffer::Planes { .. } => "planes in memory",
+        VideoBuffer::DmaBuf { .. } => "dmabuf",
+        VideoBuffer::AndroidHardwareBuffer { .. } => "AHardwareBuffer",
+        VideoBuffer::D3D11Texture { .. } => "D3D11 texture",
+        VideoBuffer::IoSurface { .. } => "IOSurface",
+        VideoBuffer::Web { .. } => "the page's element",
+    };
+    let (w, h) = frame.display_size;
+    let bitmap = ImageBitmap::new(w, h, ImageBitmapConfig::Argb8888, false, &ColorSpaces::Srgb);
+    bitmap.show_video_frame(frame);
+    let got: Rc<std::cell::RefCell<Option<Option<ImageBitmap>>>> = Rc::default();
+    let g = got.clone();
+    let all = Rect::new(0.0, 0.0, w as f32, h as f32);
+    platform.render_image_async(
+        Size::new(w as f32, h as f32),
+        &move |c| c.draw_image(&bitmap, all, all, 1.0, FilterQuality::None),
+        Box::new(move |image| *g.borrow_mut() = Some(image)),
+    );
+    until(5_000, || got.borrow().is_some()).await;
+    let image = got.borrow_mut().take().flatten()?;
+    Some((image.width(), image.height(), image.pixels().to_vec(), kind))
+}
+
+async fn steps(
+    p: &MediaPlaybackState,
+    platform: Rc<dyn kompoz::ui::platform::PlatformCallbacks>,
+) -> Result<(), String> {
     let clip1 = Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension));
     let clip2 = Res::get_uri(format!("files/video/ornek-2.{}", crate::clip_extension));
     let ended = Rc::new(Cell::new(0));
@@ -117,14 +159,19 @@ async fn steps(p: &MediaPlaybackState) -> Result<(), String> {
     // A frame of the picture (the paused player's first): the colour bars, of its size.
     let output = p.video_output().ok_or("no video output")?;
     ensure!(until(5_000, || output.generation() > 0).await, "no frame in 5 s");
-    let frame = output.take_frame().ok_or("a frame published, then gone")?;
-    ensure!((frame.width, frame.height) == (480, 270), "the frame's size: {}x{}", frame.width, frame.height);
-    let row = &frame.rgba[(frame.height as usize / 2) * frame.width as usize * 4..][..frame.width as usize * 4];
+    let (width, height, rgba, kind) = picture(&platform, &output).await.ok_or("a frame published, then gone")?;
+    // (stage 17 V7) Android: the decoder's own buffer where the renderer imports them, imported indeed.
+    if cfg!(target_os = "android") && kompoz::graphics::video::video_imports().android_hardware_buffers {
+        ensure!(kind == "AHardwareBuffer", "the renderer imports hardware buffers, but the frame came as {kind}");
+        ensure!(!kompoz::graphics::video::import_failed(), "the renderer couldn't import the decoder's buffer");
+    }
+    ensure!((width, height) == (480, 270), "the frame's size: {width}x{height}");
+    let row = &rgba[(height as usize / 2) * width as usize * 4..][..width as usize * 4];
     let mut colours: Vec<&[u8]> = row.as_chunks::<4>().0.iter().map(|px| &px[..3]).collect();
     colours.sort();
     colours.dedup_by(|a, b| a.iter().zip(b.iter()).all(|(x, y)| x.abs_diff(*y) < 24));
     ensure!(colours.len() >= 5, "the frame isn't the colour bars: {} colours in its middle row", colours.len());
-    say(&format!("a frame: {}x{}, {} colours in its middle row", frame.width, frame.height, colours.len()));
+    say(&format!("a frame: {width}x{height} ({kind}), {} colours in its middle row", colours.len()));
 
     // The audio tracks (English and French), the French one chosen.
     let audio = |p: &MediaPlaybackState| -> Vec<_> {

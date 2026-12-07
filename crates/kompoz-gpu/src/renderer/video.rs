@@ -64,6 +64,8 @@ pub(super) struct VideoDraw {
     pub(super) planes: Vec<TextureId>,
     pub(super) uniforms: VideoPassUniforms,
     pub(super) present: bool,
+    /// The sampler YCbCr conversion its plane is sampled through (an Android decoder's buffer), if any.
+    pub(super) ycbcr: Option<u64>,
     pub(super) keep: Option<Arc<GpuVideoFrame>>,
 }
 
@@ -72,8 +74,8 @@ pub(super) struct VideoDraw {
 pub(super) struct VideoState {
     pub(super) target: VideoTarget,
     /// The pipelines, by the target's format (`fs`'s) and the swapchain's (`present`'s).
-    convert: HashMap<Format, Pipeline>,
-    present: HashMap<Format, Pipeline>,
+    convert: HashMap<(Format, Option<u64>), Pipeline>,
+    present: HashMap<(Format, Option<u64>), Pipeline>,
     /// The planes software decoders' frames are uploaded into, by bitmap (reused while their sizes stay).
     planes: HashMap<u64, Vec<Texture>>,
     /// The bitmaps (by id) holding an HDR frame, with its metadata: HDR content the window shows while they live.
@@ -116,11 +118,18 @@ pub(super) fn convert_uniforms(
     target: VideoTarget,
     out_hdr: bool,
     swapped: bool,
+    converted: bool,
 ) -> VideoPassUniforms {
     let (tw, th) = (plane0.0.max(1) as f32, plane0.1.max(1) as f32);
     let (vx, vy, vw, vh) = frame.visible;
     let map = [vx as f32 / tw, vy as f32 / th, vw as f32 / tw, vh as f32 / th];
-    let mut rows = frame.color.ycbcr_to_rgb(frame.format);
+    // (A sampler YCbCr conversion's one texture: samples (Cr, Y, Cb) at the format's own depth, chroma where it is
+    // sited already.)
+    let mut rows = if converted {
+        frame.color.ycbcr_to_rgb_converted(frame.format)
+    } else {
+        frame.color.ycbcr_to_rgb(frame.format)
+    };
     if swapped {
         rows = [rows[2], rows[1], rows[0]];
     }
@@ -146,7 +155,8 @@ pub(super) fn convert_uniforms(
         ColorTransfer::Hlg => hlg_peak,
         _ => white,
     };
-    let planes = frame.format.planes() as f32;
+    let planes = if converted { 1.0 } else { frame.format.planes() as f32 };
+    let (chroma_x, chroma_y) = if converted { (0.0, 0.0) } else { (chroma_x, chroma_y) };
     VideoPassUniforms {
         to_clip: [0.0; 4],
         map,
@@ -215,9 +225,10 @@ impl Renderer {
         };
         let id = reused.or(fresh.as_ref().map(Texture::id))?;
         let plane0 = (planes[0].width(), planes[0].height());
-        let uniforms = convert_uniforms(&frame, plane0, self.video.target, out_hdr, swapped);
+        let ycbcr = self.device.sampler_conversion(planes[0]);
+        let uniforms = convert_uniforms(&frame, plane0, self.video.target, out_hdr, swapped, ycbcr.is_some());
         let mut pass = Pass::new(id, None);
-        pass.video = Some(VideoDraw { planes, uniforms, present: false, keep: Some(frame) });
+        pass.video = Some(VideoDraw { planes, uniforms, present: false, ycbcr, keep: Some(frame) });
         self.order.push(self.passes.len());
         self.passes.push(pass);
         match fresh {
@@ -246,8 +257,14 @@ impl Renderer {
     /// decoder's uploaded (into textures kept for the bitmap `bitmap` while the sizes stay).
     fn video_planes(&mut self, bitmap: u64, frame: &GpuVideoFrame) -> Option<(Vec<TextureId>, bool)> {
         let VideoBuffer::Planes { data, planes } = &frame.buffer else {
-            let planes = self.device.import_video_frame(frame)?;
-            return (planes.len() >= frame.format.planes()).then_some((planes, false));
+            let Some(planes) = self.device.import_video_frame(frame) else {
+                // (the engine told: it gives its frames another way from now on)
+                kompoz_graphics::video::report_import_failure();
+                return None;
+            };
+            // (a sampler YCbCr conversion's texture is all of a frame's planes)
+            let whole = planes.len() >= frame.format.planes() || self.device.sampler_conversion(planes[0]).is_some();
+            return whole.then_some((planes, false));
         };
         let data: &[u8] = (**data).as_ref();
         if !frame.planes_fit() {
@@ -337,31 +354,32 @@ impl Renderer {
             ..VideoPassUniforms::default()
         };
         let mut pass = Pass::new(target, None);
-        pass.video = Some(VideoDraw { planes: vec![frame], uniforms, present: true, keep: None });
+        pass.video = Some(VideoDraw { planes: vec![frame], uniforms, present: true, ycbcr: None, keep: None });
         self.order.push(self.passes.len());
         self.passes.push(pass);
     }
 
-    fn video_pipeline(&mut self, target: Format, present: bool) -> Option<PipelineId> {
+    fn video_pipeline(&mut self, target: Format, present: bool, ycbcr: Option<u64>) -> Option<PipelineId> {
         let map = if present { &self.video.present } else { &self.video.convert };
-        if let Some(p) = map.get(&target) {
+        if let Some(p) = map.get(&(target, ycbcr)) {
             return Some(p.id());
         }
         let mut desc = PipelineDesc::new(&VIDEO_VERTEX, if present { &PRESENT_FRAGMENT } else { &VIDEO_FRAGMENT });
         desc.instance_attributes = vec![VertexAttribute { location: 0, format: VertexFormat::Float4, offset: 0 }];
         desc.instance_stride = 16;
         desc.textures = if present { 1 } else { 3 };
+        desc.ycbcr_layout = ycbcr;
         desc.blend = BlendState::OFF;
         desc.target = target;
         let pipeline = self.device.create_pipeline(&desc)?;
         let id = pipeline.id();
-        if present { &mut self.video.present } else { &mut self.video.convert }.insert(target, pipeline);
+        if present { &mut self.video.present } else { &mut self.video.convert }.insert((target, ycbcr), pipeline);
         Some(id)
     }
 
     /// Runs a video pass (see [`VideoDraw`]).
     pub(super) fn video_pass(&mut self, target: TextureId, draw: VideoDraw) {
-        let Some(pipeline) = self.video_pipeline(target.format(), draw.present) else { return };
+        let Some(pipeline) = self.video_pipeline(target.format(), draw.present, draw.ycbcr) else { return };
         let (w, h) = (target.width(), target.height());
         let rect = [0.0f32, 0.0, w as f32, h as f32];
         let instance: Vec<u8> = rect.iter().flat_map(|v| v.to_ne_bytes()).collect();
@@ -377,8 +395,10 @@ impl Renderer {
         self.device.set_uniforms(&bytes);
         let slots = if draw.present { 1 } else { 3 };
         for slot in 0..slots {
-            // (Planes a format hasn't: its first bound again, unread.)
-            let plane = draw.planes.get(slot).copied().unwrap_or(draw.planes[0]);
+            // (Planes a format hasn't: its first bound again, unread — a YCbCr conversion's texture only where its
+            // immutable sampler is: the white texel elsewhere.)
+            let unread = if draw.ycbcr.is_some() { self.white.id() } else { draw.planes[0] };
+            let plane = draw.planes.get(slot).copied().unwrap_or(unread);
             self.device.set_texture(slot, plane, sampler);
         }
         self.device.set_scissor(IRect::new(0, 0, w, h));

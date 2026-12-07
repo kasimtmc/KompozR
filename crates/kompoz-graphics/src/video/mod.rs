@@ -294,6 +294,19 @@ impl VideoColor {
             return [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
         }
         let (bits, scale) = format.code_scale();
+        self.ycbcr_to_rgb_scaled(bits, scale)
+    }
+
+    /// The same map for samples normalized to `format`'s own bit depth (a code c read as c / (2ⁿ − 1): what a sampler
+    /// YCbCr conversion gives), its inputs in the order such a sampler gives them: (Cr, Y, Cb).
+    pub fn ycbcr_to_rgb_converted(&self, format: VideoPixelFormat) -> [[f32; 4]; 3] {
+        let bits = format.code_scale().0;
+        let m = self.ycbcr_to_rgb_scaled(bits, ((1u64 << bits) - 1) as f32);
+        m.map(|r| [r[2], r[0], r[1], r[3]])
+    }
+
+    /// The map for samples `v` whose codes are `v · scale` at `bits` bits.
+    fn ycbcr_to_rgb_scaled(&self, bits: u32, scale: f32) -> [[f32; 4]; 3] {
         let max = ((1u64 << bits) - 1) as f32;
         let k = (1u64 << (bits - 8)) as f32; // (8-bit codes scaled to the depth)
         // A code c of luma is (c - y0) / ys, of chroma (c - c0) / cs (−0.5..0.5); c = v · scale.
@@ -580,6 +593,21 @@ pub struct VideoImports {
     /// The GPU's adapter LUID (Windows: a decoder's Direct3D 11 device on that adapter shares its textures with
     /// it), where the renderer imports shared Direct3D 11 textures.
     pub d3d11_adapter_luid: Option<[u8; 8]>,
+    /// The renderer imports Android's hardware buffers (a decoder's, through an ImageReader).
+    pub android_hardware_buffers: bool,
+}
+
+static IMPORT_FAILED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Says that a renderer couldn't import a decoder's buffer it was handed (its format, or the driver): the engines
+/// then give frames another way (Android's: drawn into memory), for good.
+pub fn report_import_failure() {
+    IMPORT_FAILED.store(true, std::sync::atomic::Ordering::Release);
+}
+
+/// Whether a renderer couldn't import a decoder's buffer (see [`report_import_failure`]).
+pub fn import_failed() -> bool {
+    IMPORT_FAILED.load(std::sync::atomic::Ordering::Acquire)
 }
 
 static IMPORTS: std::sync::RwLock<Option<VideoImports>> = std::sync::RwLock::new(None);

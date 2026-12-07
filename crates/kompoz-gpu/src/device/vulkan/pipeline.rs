@@ -142,6 +142,11 @@ impl PipelineMaker {
     }
 
     fn make(&self, desc: &PipelineDesc<'_>) -> Option<Pipeline> {
+        self.make_with(desc, self.layout)
+    }
+
+    /// A pipeline of `desc` with its own layout (a YCbCr conversion's immutable sampler in it: stage 17 V7).
+    pub fn make_with(&self, desc: &PipelineDesc<'_>, layout: vk::PipelineLayout) -> Option<Pipeline> {
         use ash::vk::Handle;
         let alive = self.alive.read().unwrap_or_else(|e| e.into_inner());
         if !*alive {
@@ -236,7 +241,7 @@ impl PipelineMaker {
             .multisample_state(&multisample)
             .color_blend_state(&color_blend)
             .dynamic_state(&dynamic)
-            .layout(self.layout)
+            .layout(layout)
             .render_pass(render_pass);
         // SAFETY: the info and everything it points to live through the call; the modules, layout, cache and render
         // pass are the device's, which is alive (the read lock is held).

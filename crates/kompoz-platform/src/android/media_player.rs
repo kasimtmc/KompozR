@@ -6,8 +6,12 @@
 //! [`VideoOutput`] (frames, from the session's GL thread). A session released is out of the sessions' table before
 //! its player goes: what Java reports for it afterwards finds nothing.
 //!
-//! Frames: ExoPlayer decodes into a SurfaceTexture drawn by GLES into an ImageReader of the picture's displayed size
-//! (KompozVideoFrames), each image's RGBA rows copied here into the output (as the WebView's frames are). The
+//! Frames (stage 17 V7): where the renderer imports Android's hardware buffers, ExoPlayer decodes into an ImageReader
+//! of the decoder's private format (KompozVideoBuffers) and each image's AHardwareBuffer is handed to the output as
+//! it is — imported by the Vulkan renderer through a YCbCr conversion, its colors (media3's ColorInfo), crop,
+//! rotation and pixels' aspect said with it —, the image closed only once the renderer is done with it. Elsewhere
+//! (or once the renderer said it couldn't import one), ExoPlayer decodes into a SurfaceTexture drawn by GLES into an
+//! ImageReader of the picture's displayed size (KompozVideoFrames), each image's RGBA rows copied here. The
 //! decisions and the wire format are `media3`'s (plain Rust, tested on every host).
 //!
 //! Without `:kompoz-media` in the app (its Gradle project doesn't include it) opening a media fails, saying so; without
@@ -60,6 +64,10 @@ struct Java {
     position: MethodId,
     snapshot: MethodId,
     release: MethodId,
+    /// (stage 17 V7) The static `releaseImage(session, id)`: a hardware frame's image closed.
+    release_image: MethodId,
+    /// (stage 17 V7) `setNativeSurface(Surface?)`: the video into a SurfaceView's surface, or frames again.
+    set_native_surface: MethodId,
 }
 
 // SAFETY: a global reference is valid on every thread (JNI's "global references ... can be used across threads"),
@@ -77,6 +85,8 @@ struct Shared {
     output: Option<VideoOutput>,
     /// The audio effects run on ExoPlayer's playback thread (KompozAudioEffects' natives).
     audio: Arc<Mutex<EffectsProcessor>>,
+    /// (stage 17 V7) What the decoder's buffers are (their colors, turns, pixels' shape), as the player last said.
+    video: Arc<Mutex<media3::VideoDescription>>,
 }
 
 /// The sessions open now, by their ids (what KompozMediaPlayer's natives are given).
@@ -118,6 +128,8 @@ pub(super) fn load(env: &Env<'_>) {
             position: m(c"position", c"()J")?,
             snapshot: m(c"snapshot", c"()[J")?,
             release: m(c"release", c"()V")?,
+            release_image: s(c"releaseImage", c"(JJ)V")?,
+            set_native_surface: m(c"setNativeSurface", c"(Landroid/view/Surface;)V")?,
             class: env.new_global(class.object())?,
         };
         env.register_natives(&class, &natives()).then_some(java)
@@ -183,7 +195,9 @@ impl PlaybackEngine for AndroidEngine {
         let output = (!self.config.audio_only).then(VideoOutput::new);
         let effects = AudioEffects::new();
         let audio = Arc::new(Mutex::new(effects.processor()));
-        sessions(|s| s.insert(id, Shared { listener: listener.clone(), output: output.clone(), audio }));
+        sessions(|s| {
+            s.insert(id, Shared { listener: listener.clone(), output: output.clone(), audio, video: Arc::default() })
+        });
         let player = java().and_then(|(env, java)| {
             let u = env.new_bytes(uri.as_bytes());
             let h = env.new_bytes(&media3::headers_bytes(headers));
@@ -294,6 +308,20 @@ impl AndroidSession {
 impl PlaybackSession for AndroidSession {
     fn play(&self) {
         self.call(|j| j.play, &[]);
+    }
+
+    fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {
+        // (A SurfaceView's surface, a reference its composable holds while it lives: ExoPlayer decodes into it.)
+        let object = match surface {
+            // SAFETY: the surface's global reference, which its composable holds until the surface is destroyed (the
+            // session told then, before it goes).
+            Some(kompoz_media_engine::NativeVideoSurface::Android { surface }) => unsafe {
+                JObject::from_held(surface as super::jni::jobject)
+            },
+            None => JObject::null(),
+        };
+        self.call(|j| j.set_native_surface, &[object.into()]);
+        true
     }
 
     fn pause(&self) {
@@ -458,6 +486,14 @@ fn natives() -> Vec<super::jni::JNINativeMethod> {
         native(c"nativeMetadata", c"(J[BJJ)V", native_metadata as *mut c_void),
         native(c"nativeError", c"(JI[B)V", native_error as *mut c_void),
         native(c"nativeFrame", c"(JLjava/nio/ByteBuffer;III)V", native_frame as *mut c_void),
+        native(c"nativeUsesHardwareBuffers", c"()Z", native_uses_hardware_buffers as *mut c_void),
+        native(c"nativeImportFailed", c"()Z", native_import_failed as *mut c_void),
+        native(
+            c"nativeHardwareFrame",
+            c"(JJLandroid/hardware/HardwareBuffer;IIIIII)V",
+            native_hardware_frame as *mut c_void,
+        ),
+        native(c"nativeVideoColor", c"(JIIIIIF[B)V", native_video_color as *mut c_void),
         native(c"nativeAudioFormat", c"(JII)V", native_audio_format as *mut c_void),
         native(c"nativeAudio", c"(JLjava/nio/ByteBuffer;IZ)V", native_audio as *mut c_void),
         native(c"nativeAudioFlush", c"(J)V", native_audio_flush as *mut c_void),
@@ -593,6 +629,122 @@ extern "system" fn native_frame(
             if let Some(output) = s.get(&id).and_then(|shared| shared.output.as_ref()) {
                 output.publish(frame);
             }
+        });
+    });
+}
+
+/// Whether the renderer imports the decoders' hardware buffers (its Vulkan device has the extension and YCbCr
+/// conversions): the players then decode into KompozVideoBuffers.
+extern "system" fn native_uses_hardware_buffers(_: *mut JNIEnv, _: JObject) -> jboolean {
+    guard("KompozMediaPlayer.nativeUsesHardwareBuffers", 0, || {
+        jboolean::from(kompoz_graphics::video::video_imports().android_hardware_buffers)
+    })
+}
+
+/// Whether the renderer couldn't import a buffer it was handed (the players then draw frames into memory).
+extern "system" fn native_import_failed(_: *mut JNIEnv, _: JObject) -> jboolean {
+    guard("KompozMediaPlayer.nativeImportFailed", 0, || jboolean::from(kompoz_graphics::video::import_failed()))
+}
+
+/// What the decoder's buffers are, as the player says with each new video size: media3's ColorInfo (space, range,
+/// transfer, bit depth, HDR static info), the rotation and the pixels' aspect ratio.
+#[allow(clippy::too_many_arguments)]
+extern "system" fn native_video_color(
+    raw: *mut JNIEnv,
+    _: JObject,
+    id: jlong,
+    space: jint,
+    range: jint,
+    transfer: jint,
+    bits: jint,
+    rotation: jint,
+    pixel_ratio: f32,
+    hdr: JObject,
+) {
+    guard("KompozMediaPlayer.nativeVideoColor", (), || {
+        // SAFETY: the env of this native call.
+        let env = unsafe { env(raw) };
+        let hdr = if hdr.is_null() { None } else { env.bytes(hdr) };
+        let description =
+            media3::VideoDescription::of(space, range, transfer, bits, rotation, pixel_ratio, hdr.as_deref());
+        sessions(|s| {
+            if let Some(shared) = s.get(&id) {
+                *shared.video.lock().unwrap_or_else(|e| e.into_inner()) = description;
+            }
+        });
+    });
+}
+
+#[allow(non_camel_case_types)]
+type AHardwareBuffer = c_void;
+
+#[link(name = "android")]
+unsafe extern "C" {
+    fn AHardwareBuffer_fromHardwareBuffer(env: *mut JNIEnv, buffer: super::jni::jobject) -> *mut AHardwareBuffer;
+    fn AHardwareBuffer_acquire(buffer: *mut AHardwareBuffer);
+    fn AHardwareBuffer_release(buffer: *mut AHardwareBuffer);
+}
+
+/// A hardware frame's references: its buffer (one of our own) and its image (closed through Java), let go of when the
+/// renderer is done with the frame.
+struct HeldImage {
+    buffer: *mut AHardwareBuffer,
+    session: jlong,
+    id: jlong,
+}
+
+// SAFETY: an AHardwareBuffer reference (refcounted atomically, let go of from any thread) and plain ids.
+unsafe impl Send for HeldImage {}
+
+impl Drop for HeldImage {
+    fn drop(&mut self) {
+        // SAFETY: the reference acquired for the frame, let go of once.
+        unsafe { AHardwareBuffer_release(self.buffer) };
+        // The image back to its reader, through Java (the render thread attached for the call if it wasn't: ART
+        // aborts on a thread that ends attached).
+        let (Some(vm), Some(java)) = (VM.get(), JAVA.get()) else { return };
+        let attached = vm.env().is_some();
+        if let Some(env) = vm.attach() {
+            env.call_static_void(java.class.object(), java.release_image, &[self.session.into(), self.id.into()]);
+            if !attached {
+                vm.detach();
+            }
+        }
+    }
+}
+
+/// A decoder's buffer from the session's reader thread: referenced, described as the player said, handed to the
+/// output (under the table's lock: never after release).
+#[allow(clippy::too_many_arguments)]
+extern "system" fn native_hardware_frame(
+    raw: *mut JNIEnv,
+    _: JObject,
+    id: jlong,
+    image: jlong,
+    buffer: JObject,
+    width: jint,
+    height: jint,
+    left: jint,
+    top: jint,
+    right: jint,
+    bottom: jint,
+) {
+    guard("KompozMediaPlayer.nativeHardwareFrame", (), || {
+        // SAFETY: the HardwareBuffer object this call was given, alive through it; its AHardwareBuffer referenced.
+        let ahb = unsafe { AHardwareBuffer_fromHardwareBuffer(raw, buffer.raw()) };
+        if ahb.is_null() {
+            return;
+        }
+        // SAFETY: as above.
+        unsafe { AHardwareBuffer_acquire(ahb) };
+        let held = HeldImage { buffer: ahb, session: id, id: image };
+        sessions(|s| {
+            let Some(shared) = s.get(&id) else { return };
+            let Some(output) = &shared.output else { return };
+            let description = *shared.video.lock().unwrap_or_else(|e| e.into_inner());
+            let frame =
+                description.frame(ahb as usize, image as u64, (width, height), (left, top, right, bottom), held);
+            output.publish_video(Arc::new(frame));
         });
     });
 }

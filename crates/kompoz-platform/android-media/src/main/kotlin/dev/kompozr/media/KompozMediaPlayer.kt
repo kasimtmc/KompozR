@@ -74,7 +74,14 @@ internal class KompozMediaPlayer private constructor(
     cacheBytes: Long,
 ) {
     private val player: ExoPlayer
-    private val frames: KompozVideoFrames? = if (audioOnly) null else KompozVideoFrames(session)
+    /**
+     * The frames (stage 17 V7): the decoder's buffers imported by KompozR's renderer where it can ([buffers]), else
+     * drawn into memory ([frames]: also where the renderer said it couldn't import one, switched to then).
+     */
+    private var buffers: KompozVideoBuffers? =
+        if (audioOnly || !nativeUsesHardwareBuffers()) null else KompozVideoBuffers(session) { fallBackToCopies() }
+    private var frames: KompozVideoFrames? =
+        if (audioOnly || buffers?.surface != null) null else KompozVideoFrames(session)
     private val audio = context.getSystemService(AudioManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private var focus: AudioFocusRequest? = null
@@ -178,7 +185,8 @@ internal class KompozMediaPlayer private constructor(
         })
         p.repeatMode = Player.REPEAT_MODE_OFF
         p.addListener(Events())
-        frames?.surface?.let(p::setVideoSurface)
+        (buffers?.surface ?: frames?.surface)?.let(p::setVideoSurface)
+        buffers?.let { BUFFERS[session] = it }
         player = p
         val missing = KompozStreamingModules.missing(uri)
         if (missing == null) {
@@ -363,6 +371,7 @@ internal class KompozMediaPlayer private constructor(
         override fun onVideoSizeChanged(videoSize: VideoSize) {
             if (released || videoSize.width <= 0 || videoSize.height <= 0) return
             resizeFrames(videoSize)
+            describeVideo(videoSize)
             if (!ready) return
             nativeTracks(session, tracks(player.currentTracks))
             nativeVideoSize(session, displayedWidth(videoSize), videoSize.height)
@@ -380,6 +389,52 @@ internal class KompozMediaPlayer private constructor(
             if (released) return
             abandonFocus()
             nativeError(session, error.errorCode, "${error.errorCodeName}: ${error.message}".toByteArray())
+        }
+    }
+
+    /**
+     * What the native side makes of the decoder's buffers (stage 17 V7): how its values are colors (media3's
+     * ColorInfo: space, range, transfer, its HDR static info, the bit depth), how it is turned (the buffers come as
+     * decoded: an ImageReader applies no rotation) and its pixels' aspect ratio.
+     */
+    private fun describeVideo(v: VideoSize) {
+        if (buffers == null) return
+        val format = player.videoFormat
+        val color = format?.colorInfo
+        nativeVideoColor(
+            session,
+            color?.colorSpace ?: Format.NO_VALUE,
+            color?.colorRange ?: Format.NO_VALUE,
+            color?.colorTransfer ?: Format.NO_VALUE,
+            color?.lumaBitdepth ?: Format.NO_VALUE,
+            format?.rotationDegrees ?: 0,
+            if (v.pixelWidthHeightRatio > 0f) v.pixelWidthHeightRatio else 1f,
+            color?.hdrStaticInfo,
+        )
+    }
+
+    /** A SurfaceView's surface the video goes into (stage 17 V7: VideoSurfaceType.NativeLayer), if any. */
+    private var native: android.view.Surface? = null
+
+    /** The video into a SurfaceView's [surface] (composited by the system), or (null) frames to KompozR again. */
+    fun setNativeSurface(surface: android.view.Surface?) {
+        if (released) return
+        native = surface
+        player.setVideoSurface(surface ?: buffers?.surface ?: frames?.surface)
+    }
+
+    /** The renderer couldn't import a buffer: frames drawn into memory from now on (on the main thread). */
+    private fun fallBackToCopies() {
+        main.post {
+            if (released || buffers == null) return@post
+            val copies = KompozVideoFrames(session)
+            frames = copies
+            BUFFERS.remove(session)
+            buffers?.release()
+            buffers = null
+            if (native == null) copies.surface?.let(player::setVideoSurface)
+            val v = player.videoSize
+            if (v.width > 0 && v.height > 0) resizeFrames(v)
         }
     }
 
@@ -629,6 +684,8 @@ internal class KompozMediaPlayer private constructor(
         player.clearVideoSurface()
         player.release()
         frames?.release()
+        BUFFERS.remove(session)
+        buffers?.release()
     }
 
     // ---- Audio focus beyond ExoPlayer's -------------------------------------------------------------------------
@@ -846,6 +903,34 @@ internal class KompozMediaPlayer private constructor(
             } else {
                 v.width
             }
+
+        /** The sessions' buffers (by session): what the native side closes images through ([releaseImage]). */
+        private val BUFFERS = java.util.concurrent.ConcurrentHashMap<Long, KompozVideoBuffers>()
+
+        /** The renderer let go of a decoder's buffer (any thread: the render thread's, attached). */
+        @JvmStatic fun releaseImage(session: Long, id: Long) {
+            BUFFERS[session]?.releaseImage(id)
+        }
+
+        /** A decoder's buffer for the native session ([KompozVideoBuffers]). */
+        internal fun hardwareFrame(
+            session: Long, id: Long, buffer: android.hardware.HardwareBuffer, width: Int, height: Int,
+            left: Int, top: Int, right: Int, bottom: Int,
+        ) = nativeHardwareFrame(session, id, buffer, width, height, left, top, right, bottom)
+
+        /** Whether the renderer couldn't import a buffer. */
+        internal fun importFailed(): Boolean = nativeImportFailed()
+
+        @JvmStatic private external fun nativeUsesHardwareBuffers(): Boolean
+        @JvmStatic private external fun nativeImportFailed(): Boolean
+        @JvmStatic private external fun nativeHardwareFrame(
+            session: Long, id: Long, buffer: android.hardware.HardwareBuffer, width: Int, height: Int,
+            left: Int, top: Int, right: Int, bottom: Int,
+        )
+        @JvmStatic private external fun nativeVideoColor(
+            session: Long, space: Int, range: Int, transfer: Int, bits: Int, rotation: Int, pixelRatio: Float,
+            hdrStaticInfo: ByteArray?,
+        )
 
         /** A frame from the GL thread ([KompozVideoFrames]). */
         internal fun frame(session: Long, pixels: ByteBuffer, width: Int, height: Int, rowStride: Int) =

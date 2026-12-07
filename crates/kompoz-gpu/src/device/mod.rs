@@ -308,6 +308,10 @@ pub struct PipelineDesc<'a> {
     /// The fragment shader's specialization constants 0, 1, … (its `[vk::constant_id]` ones, all ints): what this
     /// pipeline's shader is made for. Those not given keep their defaults.
     pub constants: Vec<i32>,
+    /// (stage 17 V7) Slot 0 sampled through a sampler YCbCr conversion of the device's
+    /// ([`Device::sampler_conversion`] of the texture it is for: Android's decoders' buffers): the pipeline is made
+    /// for textures of that conversion. None: plain samplers.
+    pub ycbcr_layout: Option<u64>,
 }
 
 impl<'a> PipelineDesc<'a> {
@@ -323,6 +327,7 @@ impl<'a> PipelineDesc<'a> {
             blend: BlendState::SRC_OVER,
             target: Format::Rgba8,
             constants: Vec::new(),
+            ycbcr_layout: None,
         }
     }
 }
@@ -821,6 +826,13 @@ pub trait Device {
         let _ = frame;
         None
     }
+    /// (stage 17 V7) The sampler YCbCr conversion an imported texture is sampled through (an Android decoder's
+    /// buffer of an opaque format: its samples (Cr, Y, Cb), chroma reconstructed by the sampler), by the key a
+    /// pipeline for it names ([`PipelineDesc::ycbcr_layout`]); none for a plain texture.
+    fn sampler_conversion(&self, texture: TextureId) -> Option<u64> {
+        let _ = texture;
+        None
+    }
     /// Whether textures of `format` can be made and sampled here (all of them but where the API makes some optional:
     /// WebGPU's 16-bit normalized ones).
     fn supports_format(&self, format: Format) -> bool {
@@ -858,6 +870,10 @@ pub trait Device {
     /// adapter shares its frames with it.
     fn d3d11_adapter_luid(&self) -> Option<[u8; 8]> {
         None
+    }
+    /// Whether it imports Android's hardware buffers (`AHardwareBuffer`s of any decoder format).
+    fn imports_hardware_buffers(&self) -> bool {
+        false
     }
     /// Keeps `object` until the GPU is done with what was recorded so far, then drops it (a video frame the frame
     /// sampled: its buffer goes back to its decoder then, not before).

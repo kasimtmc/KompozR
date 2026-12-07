@@ -6,7 +6,10 @@
 
 use kompoz_media_engine::downloads::{DownloadState, MediaDownload};
 use kompoz_media_engine::engine::{MediaInfo, SessionErrorKind, VideoFrame};
-use kompoz_media_engine::{ID3_SCHEME, MediaTrack, TimedMetadata, TrackType};
+use kompoz_media_engine::{
+    GpuVideoFrame, HdrMetadata, ID3_SCHEME, MediaTrack, NativeHandle, TimedMetadata, TrackType, VideoBuffer,
+    VideoColor, VideoPixelFormat,
+};
 use std::collections::BTreeMap;
 
 /// The kind of a PlaybackException's error code (androidx.media3.common.PlaybackException's `ERROR_CODE_*`), as
@@ -177,6 +180,113 @@ pub fn timed_metadata(bytes: &[u8], presentation_time_ms: i64, duration_ms: i64)
     })
 }
 
+/// What a decoder's hardware buffers are (stage 17 V7), as the player says (media3's `ColorInfo`, the format's
+/// rotation, the video size's pixel ratio): what each hardware frame is told.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VideoDescription {
+    pub color: VideoColor,
+    /// 10 bits and more: a P010-like buffer.
+    pub high_depth: bool,
+    pub quarter_turns: i32,
+    pub pixel_ratio: f32,
+}
+
+impl Default for VideoDescription {
+    fn default() -> VideoDescription {
+        VideoDescription { color: VideoColor::BT709, high_depth: false, quarter_turns: 0, pixel_ratio: 1.0 }
+    }
+}
+
+// media3's C constants.
+const COLOR_SPACE_BT709: i32 = 1;
+const COLOR_SPACE_BT601: i32 = 2;
+const COLOR_SPACE_BT2020: i32 = 6;
+const COLOR_RANGE_FULL: i32 = 1;
+const COLOR_TRANSFER_LINEAR: i32 = 1;
+const COLOR_TRANSFER_ST2084: i32 = 6;
+const COLOR_TRANSFER_HLG: i32 = 7;
+
+impl VideoDescription {
+    /// From what KompozMediaPlayer passes (media3's values; `Format.NO_VALUE`, -1, where unknown): the color space,
+    /// range, transfer and luma bit depth, the rotation in degrees, the pixel ratio, the HDR static info (CTA-861.3's
+    /// 25 bytes as media3 keeps them: a type byte, then little-endian 16-bit values — the display primaries' and white
+    /// point's chromaticities in 0.00002 steps, the mastering peak in cd/m², its black in 0.0001 cd/m², MaxCLL,
+    /// MaxFALL).
+    pub fn of(
+        space: i32,
+        range: i32,
+        transfer: i32,
+        bits: i32,
+        rotation: i32,
+        pixel_ratio: f32,
+        hdr: Option<&[u8]>,
+    ) -> VideoDescription {
+        let (primaries, matrix) = match space {
+            COLOR_SPACE_BT709 => (1, 1),
+            COLOR_SPACE_BT601 => (6, 6),
+            COLOR_SPACE_BT2020 => (9, 9),
+            _ => (2, 2),
+        };
+        let code = match transfer {
+            COLOR_TRANSFER_ST2084 => 16,
+            COLOR_TRANSFER_HLG => 18,
+            COLOR_TRANSFER_LINEAR => 8,
+            _ => 1,
+        };
+        let mut color = VideoColor::from_h273(primaries, code, matrix, range == COLOR_RANGE_FULL, 0);
+        if let Some(b) = hdr.filter(|b| b.len() >= 25 && b[0] == 0) {
+            let v = |i: usize| u16::from_le_bytes([b[1 + 2 * i], b[2 + 2 * i]]) as f32;
+            let xy = |i: usize| (v(i) * 0.00002, v(i + 1) * 0.00002);
+            color.hdr = Some(HdrMetadata {
+                red: xy(0),
+                green: xy(2),
+                blue: xy(4),
+                white: xy(6),
+                max_mastering_luminance: v(8),
+                min_mastering_luminance: v(9) * 0.0001,
+                max_content_light_level: v(10),
+                max_frame_average_light_level: v(11),
+            });
+        }
+        VideoDescription {
+            color,
+            high_depth: bits >= 10 || (bits <= 0 && color.is_hdr()),
+            quarter_turns: if rotation == -1 { 0 } else { (rotation.rem_euclid(360) / 90) % 4 },
+            pixel_ratio: if pixel_ratio > 0.0 { pixel_ratio } else { 1.0 },
+        }
+    }
+
+    /// A hardware frame of `buffer` (`size` big, `crop` its visible part: left, top, right, bottom), `id` its image,
+    /// let go of (`held`) when the renderer is done with it.
+    pub fn frame(
+        &self,
+        buffer: usize,
+        id: u64,
+        size: (i32, i32),
+        crop: (i32, i32, i32, i32),
+        held: impl Send + 'static,
+    ) -> GpuVideoFrame {
+        let format = if self.high_depth { VideoPixelFormat::P010 } else { VideoPixelFormat::Nv12 };
+        let mut frame = GpuVideoFrame::new(
+            size.0,
+            size.1,
+            format,
+            self.color,
+            VideoBuffer::AndroidHardwareBuffer { buffer: NativeHandle(buffer), fence: None },
+            Some(Box::new(move || drop(held))),
+        );
+        let (l, t, r, b) = crop;
+        let visible = if r > l && b > t { (l, t, r - l, b - t) } else { (0, 0, size.0, size.1) };
+        frame.visible = visible;
+        frame.buffer_id = Some(buffer as u64);
+        let _ = id;
+        frame.quarter_turns = self.quarter_turns;
+        let shown = ((visible.2 as f32 * self.pixel_ratio).round() as i32, visible.3);
+        frame.display_size = if self.quarter_turns & 1 == 1 { (shown.1, shown.0) } else { shown };
+        frame
+    }
+}
+
 /// An image's rows (`stride` bytes apart, RGBA) as a frame of `width × height` (none: a size its bytes don't hold).
 /// The pixels are opaque (the GL thread writes alpha 1): straight and premultiplied alike.
 pub fn frame_of_rows(data: &[u8], width: i32, height: i32, stride: i32) -> Option<VideoFrame> {
@@ -242,6 +352,42 @@ mod tests {
         // an unknown frame rate: the position
         assert_eq!(frame_aligned_target(1234, 0.0), 1234);
         assert_eq!(frame_aligned_target(1234, f32::NAN), 1234);
+    }
+
+    #[test]
+    fn a_hardware_frame_is_described_as_media3_says() {
+        use kompoz_graphics::video::{ColorRange, ColorTransfer, VideoBuffer};
+        // HDR10: BT.2020, limited, PQ, 10 bits, turned 90°, its static info (CTA-861.3, little-endian)
+        let mut info = vec![0u8];
+        for v in [35400u16, 14600, 8500, 39850, 6550, 2300, 15635, 16450, 1000, 50, 1000, 400] {
+            info.extend_from_slice(&v.to_le_bytes());
+        }
+        let d = VideoDescription::of(6, 2, 6, 10, 90, 1.0, Some(&info));
+        assert_eq!(
+            (d.color.transfer, d.color.range, d.high_depth, d.quarter_turns),
+            (ColorTransfer::Pq, ColorRange::Limited, true, 1)
+        );
+        let hdr = d.color.hdr.expect("the static info read");
+        assert!((hdr.red.0 - 0.708).abs() < 1e-4 && (hdr.white.1 - 0.329).abs() < 1e-4);
+        assert_eq!(
+            (hdr.max_mastering_luminance, hdr.max_content_light_level, hdr.max_frame_average_light_level),
+            (1000.0, 1000.0, 400.0)
+        );
+        assert!((hdr.min_mastering_luminance - 0.005).abs() < 1e-6);
+        // unknown values: BT.709 SDR, 8 bits, square pixels
+        let sdr = VideoDescription::of(-1, -1, -1, -1, -1, -1.0, None);
+        assert_eq!(
+            (sdr.color.transfer, sdr.high_depth, sdr.quarter_turns, sdr.pixel_ratio),
+            (ColorTransfer::Sdr, false, 0, 1.0)
+        );
+        let sdr = VideoDescription::of(1, 1, 3, 8, 0, 2.0, None);
+        assert_eq!((sdr.color.range, sdr.quarter_turns), (ColorRange::Full, 0));
+        // the frame: its crop, the pixel ratio widening it, turned
+        let f = d.frame(0x1234, 7, (1920, 1088), (0, 0, 1920, 1080), ());
+        assert_eq!((f.visible, f.display_size, f.quarter_turns), ((0, 0, 1920, 1080), (1080, 1920), 1));
+        assert!(matches!(f.buffer, VideoBuffer::AndroidHardwareBuffer { .. }));
+        let f = sdr.frame(1, 1, (100, 50), (0, 0, 0, 0), ());
+        assert_eq!((f.visible, f.display_size), ((0, 0, 100, 50), (200, 50)));
     }
 
     #[test]

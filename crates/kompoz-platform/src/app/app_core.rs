@@ -1745,6 +1745,9 @@ impl<P: Platform> AppCore<P> {
                 gpu.kept_size = None;
             }
         }
+        if let Some(on) = report.hdr_output {
+            self.platform.set_window_hdr(on);
+        }
         if report.redraw_all
             && let Some(gpu) = &mut self.gpu
         {

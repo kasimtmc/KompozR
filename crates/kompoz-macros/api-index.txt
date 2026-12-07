@@ -1535,6 +1535,7 @@ kompoz-material3/lists kompozable MultiSelectionSegmentedListItemSample - crates
 * super MyActivity - ComponentActivity
 guide-examples/text_input kompozable NameField - docs/guide/examples/rs/text_input/field.rs
 * super Named - LazyLayoutInterval
+* kompozable NativeVideoLayer rr crates/kompoz-media-player/src/surface.rs
 * super NavBackStack - BackStackList
 * super NavBackStack - Saveable
 * super NavBackStack - SnapshotStateList
@@ -2862,10 +2863,10 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * kompozable VideoFrames rr crates/kompoz-media-player/src/surface.rs
 * fn VideoMetadata ddddddddd crates/kompoz-media-engine/src/metadata.rs
 * super VideoPlayerState - KtClassOf
-* kompozable VideoPlayerSurface rddd crates/kompoz-media-player/src/surface.rs
+* kompozable VideoPlayerSurface rdddd crates/kompoz-media-player/src/surface.rs
 * kompozable VideoPlayerSurfacePreview rrr crates/kompoz-media-player/src/surface.rs
 guide-examples/platform kompozable VideoScreen r docs/guide/examples/rs/platform/video.rs
-* kompozable VideoSurfaceLayout rrrrrr crates/kompoz-media-player/src/surface.rs
+* kompozable VideoSurfaceLayout rrrrrrr crates/kompoz-media-player/src/surface.rs
 * kompozable VideoWindowApp - examples/videowindow/src/lib.rs
 * super ViewModel - KtClassOf
 * super ViewModelExtensions - ViewModel

@@ -43,6 +43,15 @@ impl JObject {
     pub(super) fn raw(self) -> jobject {
         self.0
     }
+
+    /// A reference held elsewhere in this crate, as its raw value went round (an external surface's global reference
+    /// to its `Surface`, handed to the video engine through kompoz-media-engine).
+    ///
+    /// # Safety
+    /// `raw` is a live JNI reference (a global one, valid on any thread) for as long as the object is used.
+    pub(super) unsafe fn from_held(raw: jobject) -> JObject {
+        JObject(raw)
+    }
 }
 
 pub const JNI_OK: jint = 0;

@@ -624,6 +624,7 @@ fn gpu() -> Option<Rc<RefCell<kompoz_gpu::Renderer>>> {
                     dmabuf_formats: r.device().dmabuf_formats(),
                     drm_render_node: r.device().drm_render_node(),
                     d3d11_adapter_luid: r.device().d3d11_adapter_luid(),
+                    android_hardware_buffers: r.device().imports_hardware_buffers(),
                 });
                 Rc::new(RefCell::new(r))
             })

@@ -15,3 +15,15 @@ const _: () = {
         }
     }
 };
+
+const _: () = {
+    use crate::surface::VideoSurfaceType;
+    impl ::kompoz_runtime::kt::KtToString for VideoSurfaceType {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Texture => "Texture",
+                Self::NativeLayer => "NativeLayer",
+            });
+        }
+    }
+};

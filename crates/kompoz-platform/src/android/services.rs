@@ -66,6 +66,8 @@ pub(super) struct Services {
     set_requested_orientation: MethodId,
     set_screen_brightness: MethodId,
     set_system_bars_hidden: MethodId,
+    set_hdr: MethodId,
+    hdr_capabilities: MethodId,
 }
 
 impl Services {
@@ -111,6 +113,8 @@ impl Services {
             set_requested_orientation: m(&cw, c"setRequestedOrientation", c"(I)V")?,
             set_screen_brightness: m(&cw, c"setScreenBrightness", c"(F)V")?,
             set_system_bars_hidden: m(&cw, c"setSystemBarsHidden", c"(II)V")?,
+            set_hdr: m(&cw, c"setHdr", c"(Z)V")?,
+            hdr_capabilities: m(&cw, c"hdrCapabilities", c"()[F")?,
             window: env.new_global(window)?,
             insets: env.new_global(insets)?,
             back: env.new_global(back)?,
@@ -260,6 +264,46 @@ impl Services {
     /// The window's screen brightness (0 to 1; `BRIGHTNESS_OVERRIDE_NONE`: the user's).
     pub fn set_screen_brightness(&self, brightness: f32) {
         self.call(&self.window, self.set_screen_brightness, &[jvalue::from(brightness)]);
+    }
+
+    /// (stage 17 V7) The window in HDR (its color mode HDR) or back.
+    pub fn set_hdr(&self, on: bool) {
+        self.call(&self.window, self.set_hdr, &[jvalue::from(on)]);
+    }
+
+    /// (stage 17 V7) What HDR the window's display shows (Display.getHdrCapabilities): SDR's where it shows none.
+    pub fn hdr_capabilities(&self) -> kompoz_ui::platform::HdrCapabilities {
+        use kompoz_ui::platform::{HdrCapabilities, HdrType};
+        let v = self
+            .with(|env| {
+                let array = env.call_object(self.window.object(), self.hdr_capabilities, &[])?;
+                Some(env.floats(array.object()))
+            })
+            .unwrap_or_default();
+        if v.len() < 5 || v[0] == 0.0 {
+            return HdrCapabilities::default();
+        }
+        // (Display.HdrCapabilities' types: 1 Dolby Vision, 2 HDR10, 3 HLG, 4 HDR10+)
+        let types = v[5..]
+            .iter()
+            .filter_map(|&t| match t as i32 {
+                1 => Some(HdrType::DolbyVision),
+                2 => Some(HdrType::Hdr10),
+                3 => Some(HdrType::Hlg),
+                4 => Some(HdrType::Hdr10Plus),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        // SDR white: the peak over the HDR/SDR ratio where the system says it (Android 14), else BT.2408's.
+        let peak = if v[1] > 0.0 { v[1] } else { 1000.0 };
+        let white = if v[4] > 1.0 { (peak / v[4]).max(80.0) } else { 203.0 };
+        HdrCapabilities {
+            supported_hdr_types: if types.is_empty() { vec![HdrType::Hdr10, HdrType::Hlg] } else { types },
+            desired_max_luminance: peak,
+            desired_max_average_luminance: if v[2] > 0.0 { v[2] } else { peak },
+            desired_min_luminance: v[3].max(0.0),
+            sdr_white_luminance: white,
+        }
     }
 
     /// The system bars hidden as `codes` say (`super::window::system_bars_codes`).

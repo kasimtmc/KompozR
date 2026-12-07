@@ -347,6 +347,19 @@ impl Platform for AndroidPlatform {
         super::log_error(message);
     }
 
+    fn hdr_capabilities(&self) -> kompoz_ui::platform::HdrCapabilities {
+        if self.option("KOMPOZ_HDR").as_deref() == Some("1") {
+            return kompoz_ui::platform::HdrCapabilities::hdr(1000.0, 203.0);
+        }
+        self.shared.services().map(|s| s.hdr_capabilities()).unwrap_or_default()
+    }
+
+    fn set_window_hdr(&mut self, on: bool) {
+        if let Some(s) = self.shared.services() {
+            s.set_hdr(on);
+        }
+    }
+
     fn metrics(&self) -> Metrics {
         let (w, h) = self.shared.size.get();
         let scale = self.number("KOMPOZ_SCALE");

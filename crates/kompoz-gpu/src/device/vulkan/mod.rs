@@ -147,6 +147,10 @@ pub struct VulkanDevice {
     hdr_metadata_fn: Option<ash::ext::hdr_metadata::Device>,
     #[cfg(windows)]
     external_memory_win32: Option<ash::khr::external_memory_win32::Device>,
+    #[cfg(target_os = "android")]
+    external_memory_ahb: Option<ash::android::external_memory_android_hardware_buffer::Device>,
+    /// The layouts the bound pipeline binds with (a YCbCr conversion's pipeline has its own).
+    current_layouts: (vk::DescriptorSetLayout, vk::PipelineLayout),
     #[cfg(all(unix, not(target_os = "android")))]
     external_memory_fd: Option<ash::khr::external_memory_fd::Device>,
     #[cfg(all(unix, not(target_os = "android")))]
@@ -205,6 +209,8 @@ impl VulkanDevice {
             &[ash::khr::external_semaphore_fd::NAME],
             #[cfg(windows)]
             &[ash::khr::external_memory_win32::NAME],
+            #[cfg(target_os = "android")]
+            &[ash::android::external_memory_android_hardware_buffer::NAME, ash::ext::queue_family_foreign::NAME],
         ];
         let enabled: Vec<bool> = groups
             .iter()
@@ -224,6 +230,10 @@ impl VulkanDevice {
         #[cfg(windows)]
         {
             support.win32 = enabled[1];
+        }
+        #[cfg(target_os = "android")]
+        {
+            support.ahb = enabled[1];
         }
         #[cfg(all(unix, not(target_os = "android")))]
         {
@@ -247,6 +257,10 @@ impl VulkanDevice {
         let device = unsafe { instance.instance.create_device(choice.physical, &info, None) }
             .map_err(|e| format!("vkCreateDevice failed ({})", e.as_raw()))?;
         let hdr_metadata_fn = hdr_metadata.then(|| ash::ext::hdr_metadata::Device::new(&instance.instance, &device));
+        #[cfg(target_os = "android")]
+        let external_memory_ahb = support
+            .ahb
+            .then(|| ash::android::external_memory_android_hardware_buffer::Device::new(&instance.instance, &device));
         #[cfg(windows)]
         let external_memory_win32 =
             support.win32.then(|| ash::khr::external_memory_win32::Device::new(&instance.instance, &device));
@@ -339,6 +353,9 @@ impl VulkanDevice {
             external_semaphore_fd,
             #[cfg(windows)]
             external_memory_win32,
+            #[cfg(target_os = "android")]
+            external_memory_ahb,
+            current_layouts: (set_layout, pipeline_layout),
             instance,
         };
         // (What the driver took of the file.)
@@ -409,6 +426,7 @@ impl Drop for VulkanDevice {
             for (_, sampler) in self.samplers.drain(..) {
                 self.device.destroy_sampler(sampler, None);
             }
+            self.destroy_ycbcr_layouts();
             self.device.destroy_pipeline_layout(self.pipeline_layout, None);
             self.device.destroy_descriptor_set_layout(self.set_layout, None);
             self.device.destroy_pipeline_cache(self.maker.cache, None);
@@ -441,7 +459,15 @@ impl Device for VulkanDevice {
     }
 
     fn create_pipeline(&mut self, desc: &PipelineDesc<'_>) -> Option<Pipeline> {
-        self.maker.create_pipeline(desc)
+        let Some(key) = desc.ycbcr_layout else { return self.maker.create_pipeline(desc) };
+        let layout = *self.external.ycbcr_layouts.get(&key)?;
+        let pipeline = self.maker.make_with(desc, layout.pipeline_layout)?;
+        self.external.pipelines.insert(pipeline.id().raw(), key);
+        Some(pipeline)
+    }
+
+    fn sampler_conversion(&self, texture: TextureId) -> Option<u64> {
+        self.external.conversions.get(&texture).copied()
     }
 
     /// (The pipeline cache is synchronized by the driver.)
@@ -576,6 +602,13 @@ impl Device for VulkanDevice {
         return self.adapter_luid();
         #[cfg(not(windows))]
         None
+    }
+
+    fn imports_hardware_buffers(&self) -> bool {
+        #[cfg(target_os = "android")]
+        return self.external_support.ahb && self.external_support.ycbcr;
+        #[cfg(not(target_os = "android"))]
+        false
     }
 
     fn drm_render_node(&self) -> Option<(i64, i64)> {

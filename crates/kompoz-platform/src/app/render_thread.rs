@@ -345,6 +345,7 @@ fn add_window(
         dmabuf_formats: renderer.borrow().device().dmabuf_formats(),
         drm_render_node: renderer.borrow().device().drm_render_node(),
         d3d11_adapter_luid: renderer.borrow().device().d3d11_adapter_luid(),
+        android_hardware_buffers: renderer.borrow().device().imports_hardware_buffers(),
     });
     let state = GpuState {
         frame: None,
@@ -651,6 +652,8 @@ pub(super) struct FrameReport {
     pub no_kept_frame: bool,
     /// The window went into or out of HDR: all of the next frame is to be drawn (its video for the other target).
     pub redraw_all: bool,
+    /// The window's HDR now, when it changed (the platform told: Android's window color mode).
+    pub hdr_output: Option<bool>,
     pub wait_ns: u64,
     pub acquire_ns: u64,
     pub draw_ns: u64,
@@ -693,6 +696,7 @@ fn draw_frame(world: &RenderWorld, id: u64, job: FrameJob, mail: &Arc<Mailbox>) 
         show_frame_kept: false,
         no_kept_frame: false,
         redraw_all: false,
+        hdr_output: None,
         wait_ns: 0,
         acquire_ns: 0,
         draw_ns: 0,
@@ -765,6 +769,7 @@ fn choose_dynamic_range(r: &mut Renderer, state: &mut GpuState, job: &FrameJob, 
     if want != state.hdr && r.device_mut().set_hdr_output(want, content.flatten()) {
         state.hdr = want;
         report.redraw_all = true;
+        report.hdr_output = Some(want.is_some());
         // The kept frame in the other format, what it held copied over (the UI's values are the same in both).
         let (pw, ph) = job.size;
         let format = if want.is_some() { Format::Rgba16f } else { Format::Rgba8 };
