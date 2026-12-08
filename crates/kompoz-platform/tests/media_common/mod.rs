@@ -815,3 +815,124 @@ pub fn hdr_media_comes_to_the_gpu_as_decoded(engine: Rc<dyn PlaybackEngine>, x: 
         }
     }
 }
+
+/// What an engine is expected to do with the advanced-colour fixtures (tests/media/make-advanced.sh).
+pub struct AdvancedExpect {
+    pub engine: &'static str,
+    /// Whether the platform decodes Dolby Vision itself (AVFoundation): profile 5 played, colours as it decodes.
+    pub dolby_vision_decoder: bool,
+    /// Whether it plays Matroska (AVFoundation doesn't).
+    pub matroska: bool,
+}
+
+/// The next frame for the GPU the output is handed within `timeout` that is as `want` says.
+fn next_gpu_frame(
+    t: &Player,
+    output: &VideoOutput,
+    timeout: Duration,
+    want: impl Fn(&GpuVideoFrame) -> bool,
+) -> Option<Arc<GpuVideoFrame>> {
+    let frame = RefCell::new(None);
+    t.until(timeout, |_| {
+        if let Some(f) = take_gpu_frame(output)
+            && want(&f)
+        {
+            *frame.borrow_mut() = Some(f);
+        }
+        frame.borrow().is_some()
+    });
+    frame.into_inner()
+}
+
+/// (stage 17 V9) What the container says of the colours reaches the frames on every engine: a camera's log named in
+/// its metadata (MP4 and Matroska) is the frames' transfer and `detected_log_curve`, made viewable by the colour
+/// transform (the frame shown changes); Dolby Vision 8.1 plays (as its HDR10 base where there is no Dolby Vision
+/// decoder), profile 5 without a decoder is a clear codec error; HDR10+ reaches each frame (its scene's peak: 800
+/// cd/m² for frames 0-4, 400 after).
+pub fn advanced_colour_comes_from_the_container(engine: Rc<dyn PlaybackEngine>, x: &AdvancedExpect) {
+    start_gpu();
+    let open = |clip: &str| {
+        let t = Player::new(engine.clone());
+        t.open(&fixtures().join(clip).display().to_string(), PAUSE);
+        assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "{clip}: opens");
+        t
+    };
+    let clips = |name: &str| {
+        let mut c = vec![format!("{name}.mp4")];
+        if x.matroska {
+            c.push(format!("{name}.mkv"));
+        }
+        c
+    };
+    for clip in clips("log") {
+        let t = open(&clip);
+        let p = &t.player;
+        assert_eq!(p.error(), None, "{}: {clip}", x.engine);
+        let output = p.video_output().expect("a video output");
+        let frame = next_gpu_frame(&t, &output, Duration::from_secs(5), |_| true).expect("a frame");
+        assert_eq!(frame.color.transfer, ColorTransfer::Log(LogCurve::SLog3), "{}: {clip}", x.engine);
+        assert_eq!(p.detected_log_curve(), Some(LogCurve::SLog3), "{}: {clip}", x.engine);
+        let (_, _, as_log) = picture_of(&frame).expect("the frame read");
+        p.set_color_transform(ColorTransform::ToDisplay { curve: None, view: LogView::Sdr });
+        let viewable = next_gpu_frame(&t, &output, Duration::from_secs(5), |f| f.lut().is_some())
+            .expect("the frame shown again through the transform");
+        let (_, _, shown) = picture_of(&viewable).expect("the frame read");
+        let changed = (0..as_log.len()).map(|i| (as_log[i] as i32 - shown[i] as i32).abs()).max().unwrap_or(0);
+        println!("  {clip}: log {:?} -> viewable {:?} (largest change {changed})", &as_log[..4], &shown[..4]);
+        assert!(changed >= 10, "{}: {clip}: the transform changes the picture", x.engine);
+    }
+    for clip in clips("dv-p81") {
+        let t = open(&clip);
+        let p = &t.player;
+        assert_eq!(p.error(), None, "{}: {clip}: Dolby Vision 8.1 plays", x.engine);
+        let output = p.video_output().expect("a video output");
+        let frame = next_gpu_frame(&t, &output, Duration::from_secs(5), |_| true).expect("a frame");
+        println!("  {clip}: {:?}", frame.color);
+        if !x.dolby_vision_decoder && frame.color.transfer != ColorTransfer::Linear {
+            assert_eq!(
+                (frame.color.transfer, frame.color.primaries),
+                (ColorTransfer::Pq, ColorPrimaries::Bt2020),
+                "{}: {clip}: its HDR10 base layer's colours",
+                x.engine
+            );
+        }
+    }
+    {
+        let t = open("dv-p5.mp4");
+        match t.player.error() {
+            Some(VideoPlayerError::CodecError { message }) => {
+                println!("  dv-p5.mp4: {message}");
+                assert!(message.contains("Dolby Vision"), "{}: {message}", x.engine);
+            }
+            other => assert!(
+                x.dolby_vision_decoder,
+                "{}: Dolby Vision profile 5 without a decoder is refused, not played ({other:?})",
+                x.engine
+            ),
+        }
+    }
+    for clip in clips("hdr10plus") {
+        let t = open(&clip);
+        let p = &t.player;
+        assert_eq!(p.error(), None, "{}: {clip}", x.engine);
+        let output = p.video_output().expect("a video output");
+        let frame = next_gpu_frame(&t, &output, Duration::from_secs(5), |_| true).expect("a frame");
+        if frame.color.transfer == ColorTransfer::Linear {
+            // (Windows' engine giving scRGB: the decoder's processor made the light, nothing left to tone map)
+            println!("  {clip}: scRGB frames ({:?})", frame.dynamic_hdr);
+            continue;
+        }
+        let peak = |f: &GpuVideoFrame| f.dynamic_hdr.map(|d| d.scene_peak_nits);
+        let first = if peak(&frame).is_some() {
+            frame
+        } else {
+            // (the index is made on a thread of its own: a later frame, the same scene)
+            p.seek_to_millis(100);
+            next_gpu_frame(&t, &output, Duration::from_secs(5), |f| peak(f).is_some()).expect("HDR10+ on a frame")
+        };
+        assert_eq!(peak(&first), Some(800.0), "{}: {clip}: the first scene's peak", x.engine);
+        p.seek_to_millis(700);
+        let later = next_gpu_frame(&t, &output, Duration::from_secs(5), |f| peak(f) == Some(400.0));
+        assert!(later.is_some(), "{}: {clip}: the second scene's peak after a seek", x.engine);
+    }
+}

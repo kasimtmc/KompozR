@@ -43,6 +43,9 @@ mod keys;
 pub mod linux;
 #[cfg(all(feature = "platform", target_os = "macos"))]
 pub mod macos;
+#[cfg(feature = "platform")]
+#[cfg_attr(not(any(target_os = "linux", windows, target_os = "macos", target_os = "android")), allow(dead_code))]
+mod media_color;
 #[cfg(all(feature = "platform", any(windows, target_os = "android", test)))]
 #[cfg_attr(not(windows), allow(dead_code))]
 mod media_text;

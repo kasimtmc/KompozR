@@ -449,6 +449,17 @@ fn main() {
             ("silences_are_skipped", Box::new(move || common::silences_are_skipped(fake_sound(), &dir))),
             // (stage 17 V7) The stream's orientation tag turns its frames on the GPU (no videoflip any more).
             ("a_turned_picture_shows_upright", Box::new(move || common::a_turned_picture_shows_upright(fake_sound()))),
+            // (stage 17 V9) Log, Dolby Vision and HDR10+ as the container says (GStreamer has no Dolby Vision
+            // decoder: 8.1 as its HDR10 base, 5 refused).
+            (
+                "advanced_colour_comes_from_the_container",
+                Box::new(move || {
+                    common::advanced_colour_comes_from_the_container(
+                        fake_sound(),
+                        &common::AdvancedExpect { engine: "GStreamer", dolby_vision_decoder: false, matroska: true },
+                    )
+                }),
+            ),
             // (stage 17 V7) HDR media to the GPU: a VA-API decoder's dmabufs where the renderer's GPU is the
             // decoder's, else the software decoders' planes in memory; never RGBA.
             (

@@ -110,7 +110,7 @@ pub fn apply_colors(
 
 /// What `source` (an MP4/MOV or Matroska/WebM file) says of its video's colours; nothing for other files.
 pub fn probe(source: &mut dyn ByteSource) -> ContainerColor {
-    match Container::read(source) {
+    match Container::read(source, 2) {
         Some(c) => ContainerColor {
             log: c.log,
             dolby_vision: c.dolby_vision,
@@ -277,13 +277,13 @@ struct Container {
 const MAX_HEADER: u64 = 64 << 20;
 
 impl Container {
-    fn read(source: &mut dyn ByteSource) -> Option<Container> {
+    fn read(source: &mut dyn ByteSource, clusters: usize) -> Option<Container> {
         let mut magic = [0u8; 12];
         if source.read_at(0, &mut magic) < 8 {
             return None;
         }
         if magic[..4] == [0x1A, 0x45, 0xDF, 0xA3] {
-            return Some(matroska(source));
+            return Some(matroska(source, clusters));
         }
         if matches!(&magic[4..8], b"ftyp" | b"moov" | b"mdat" | b"free" | b"wide" | b"skip" | b"pnot") {
             return Some(mp4(source));
@@ -499,7 +499,7 @@ const INFO: u32 = 0x1549_A966;
 const TAGS: u32 = 0x1254_C367;
 const SEEK_HEAD: u32 = 0x114D_9B74;
 
-fn matroska(source: &mut dyn ByteSource) -> Container {
+fn matroska(source: &mut dyn ByteSource, max_clusters: usize) -> Container {
     let mut c = Container::default();
     let len = source.len();
     let mut at = 0u64;
@@ -587,7 +587,7 @@ fn matroska(source: &mut dyn ByteSource) -> Container {
     }
     c.log = LogCurve::detect(&metadata);
     if let Some((number, mut samples)) = track {
-        for (from, to) in clusters {
+        for (from, to) in clusters.into_iter().take(max_clusters) {
             matroska_cluster(source, from, to, number, scale_ns, &mut samples);
         }
         samples.samples.sort_by_key(|s| s.0);
@@ -737,7 +737,7 @@ impl std::fmt::Debug for Hdr10PlusIndex {
 impl Hdr10PlusIndex {
     /// The index of a file whose video carries HDR10+ (none for other files: nothing to look up).
     pub fn open(mut source: Box<dyn ByteSource + Send>) -> Option<Hdr10PlusIndex> {
-        let container = Container::read(source.as_mut())?;
+        let container = Container::read(source.as_mut(), usize::MAX)?;
         let video = container.video?;
         if !video.first_has_hdr10plus(source.as_mut()) {
             return None;

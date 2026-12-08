@@ -617,6 +617,8 @@ struct Shared {
     skip_format: Mutex<(usize, u32)>,
     listener: SessionListener,
     output: Option<VideoOutput>,
+    /// (stage 17 V9) What the file's container says of its colours (log, Dolby Vision's base, HDR10+).
+    color: crate::media_color::MediaColor,
     uri: String,
     is_file: bool,
     audio_only: bool,
@@ -1484,6 +1486,9 @@ impl Shared {
                 if named(c"kompoz-missing") {
                     self.fail(SessionErrorKind::Source, "No such file".into());
                 }
+                if named(c"kompoz-refused") {
+                    self.fail(SessionErrorKind::Codec, self.color.refused.clone().unwrap_or_default());
+                }
             }
             _ => {}
         }
@@ -1550,20 +1555,26 @@ impl Shared {
         }
         // (its size as shown from here on — its pixels' aspect ratio applied, turned —: what is reported, and
         // compared with the variants')
-        let Some(frame) = self.gpu_frame(buffer, caps, w, h) else { return };
+        let Some(mut frame) = self.gpu_frame(buffer, caps, w, h) else { return };
         let (w, h) = frame.display_size;
-        if let Some(output) = &self.output {
-            output.publish_video(Arc::new(frame));
-        }
         // The start of this frame in the stream's timeline (a seek's segment starts at its target: the frame
         // containing it starts before).
         // SAFETY: the buffer's presentation time, a plain field of its struct.
         let pts = unsafe { (*buffer).pts };
+        let mut stream_ns = None;
         if !segment.is_null() && pts != CLOCK_TIME_NONE {
             let mut stream: u64 = 0;
             // SAFETY: the sample's segment (a time segment: the app sink's caps are video), converted.
             let ok = unsafe { (f.gst_segment_to_stream_time_full)(segment, FORMAT_TIME, pts, &mut stream) };
-            self.presented_ms.store(if ok > 0 { ms_up(stream) } else { 0 }, Ordering::Release);
+            stream_ns = (ok > 0).then_some(stream);
+        }
+        // (stage 17 V9) The container's colours: a camera's log, Dolby Vision's base, each frame's HDR10+.
+        self.color.apply(&mut frame, stream_ns.map(|ns| (ns / 1000) as i64));
+        if let Some(output) = &self.output {
+            output.publish_video(Arc::new(frame));
+        }
+        if !segment.is_null() && pts != CLOCK_TIME_NONE {
+            self.presented_ms.store(stream_ns.map_or(0, ms_up), Ordering::Release);
         }
         self.rendered.fetch_add(1, Ordering::Relaxed);
         self.display_width.store(w, Ordering::Relaxed);
@@ -3319,6 +3330,12 @@ fn open_session(
             skip_format: Mutex::new((0, 0)),
             listener,
             output: (!audio_only).then(VideoOutput::new),
+            // (GStreamer has no Dolby Vision decoder: its base layer, or refused)
+            color: if audio_only {
+                crate::media_color::MediaColor::default()
+            } else {
+                crate::media_color::MediaColor::of_uri(uri, false, |_| true)
+            },
             uri: gst_uri,
             is_file,
             audio_only,
@@ -3442,6 +3459,8 @@ fn open_session(
         if missing {
             // Checked first: GStreamer's message for a missing file says no more than that.
             session.shared.post_application(c"kompoz-missing");
+        } else if session.shared.color.refused.is_some() {
+            session.shared.post_application(c"kompoz-refused");
         } else if (f.gst_element_set_state)(pipeline, STATE_PAUSED) == STATE_CHANGE_FAILURE {
             media_log(|| format!("{uri}: the pipeline didn't start"));
         }
