@@ -308,12 +308,15 @@ impl VideoColor {
         self.ycbcr_to_rgb_scaled(bits, scale)
     }
 
-    /// The same map for samples normalized to `format`'s own bit depth (a code c read as c / (2ⁿ − 1): what a sampler
-    /// YCbCr conversion gives), its inputs in the order such a sampler gives them: (Cr, Y, Cb).
+    /// The same map for what a Vulkan sampler YCbCr conversion in the YCBCR_IDENTITY model and the ITU_FULL range
+    /// gives: (Cr, Y, Cb), each code c of `format`'s own n bits read as c / (2ⁿ − 1), and chroma already centred on
+    /// zero (that model expands the range: 2ⁿ⁻¹ / (2ⁿ − 1) taken off Cb and Cr; only RGB_IDENTITY leaves them).
     pub fn ycbcr_to_rgb_converted(&self, format: VideoPixelFormat) -> [[f32; 4]; 3] {
         let bits = format.code_scale().0;
-        let m = self.ycbcr_to_rgb_scaled(bits, ((1u64 << bits) - 1) as f32);
-        m.map(|r| [r[2], r[0], r[1], r[3]])
+        let max = ((1u64 << bits) - 1) as f32;
+        let center = (1u64 << (bits - 1)) as f32 / max;
+        let m = self.ycbcr_to_rgb_scaled(bits, max);
+        m.map(|r| [r[2], r[0], r[1], r[3] + (r[1] + r[2]) * center])
     }
 
     /// The map for samples `v` whose codes are `v · scale` at `bits` bits.
@@ -721,6 +724,31 @@ mod tests {
         let (pb, pr) = (-kg / (2.0 * (1.0 - kb)), -kg / (2.0 * (1.0 - kr)));
         let s = |p: f32| (p * 65535.0 + 32768.0) / 65535.0;
         assert!(close(apply(&m, [kg, s(pb), s(pr)]), [0.0, 1.0, 0.0]));
+    }
+
+    #[test]
+    fn a_sampler_conversion_s_centred_chroma_gives_the_same_colors() {
+        // (Vulkan's range expansion for ITU_FULL: Y as it is, 2ⁿ⁻¹ / (2ⁿ − 1) taken off Cb and Cr)
+        let colors = [
+            VideoColor::BT709,
+            VideoColor { range: ColorRange::Full, ..VideoColor::BT709 },
+            VideoColor::from_h273(9, 18, 9, false, 2160),
+            VideoColor { matrix: YCbCrMatrix::Identity, ..VideoColor::BT709 },
+        ];
+        for color in colors {
+            for (format, bits) in [(VideoPixelFormat::Nv12, 8), (VideoPixelFormat::P010, 10)] {
+                let max = ((1u32 << bits) - 1) as f32;
+                let center = (1u32 << (bits - 1)) as f32 / max;
+                let stored = |code: f32| if bits == 8 { code / 255.0 } else { code * 64.0 / 65535.0 };
+                for [y, cb, cr] in [[0.22, 0.5, 0.5], [0.5, 0.3, 0.7], [0.9, 0.55, 0.2]] {
+                    let [y, cb, cr] = [y, cb, cr].map(|v: f32| (v * max).round());
+                    let want = apply(&color.ycbcr_to_rgb(format), [stored(y), stored(cb), stored(cr)]);
+                    let sampled = [cr / max - center, y / max, cb / max - center];
+                    let got = apply(&color.ycbcr_to_rgb_converted(format), sampled);
+                    assert!(close(got, want), "{format:?} {color:?}: {got:?}, want {want:?}");
+                }
+            }
+        }
     }
 
     #[test]

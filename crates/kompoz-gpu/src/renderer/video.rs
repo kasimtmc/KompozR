@@ -132,8 +132,8 @@ pub(super) fn convert_uniforms(
     let (tw, th) = (plane0.0.max(1) as f32, plane0.1.max(1) as f32);
     let (vx, vy, vw, vh) = frame.visible;
     let map = [vx as f32 / tw, vy as f32 / th, vw as f32 / tw, vh as f32 / th];
-    // (A sampler YCbCr conversion's one texture: samples (Cr, Y, Cb) at the format's own depth, chroma where it is
-    // sited already.)
+    // (A sampler YCbCr conversion's one texture: samples (Cr, Y, Cb) at the format's own depth, chroma centred
+    // on zero and where it is sited already.)
     let mut rows = if converted {
         frame.color.ycbcr_to_rgb_converted(frame.format)
     } else {

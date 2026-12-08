@@ -454,7 +454,8 @@ impl VulkanDevice {
     /// (VK_ANDROID_external_memory_android_hardware_buffer): its memory a dedicated allocation of the buffer's, its
     /// format the driver's — a YCbCr one, often opaque (an "external format") — sampled through a sampler YCbCr
     /// conversion in the YCBCR_IDENTITY model (the sampler reconstructs chroma where it is sited; the matrix, range and
-    /// transfer stay video.slang's), one combined texture whose samples are (Cr, Y, Cb).
+    /// transfer stay video.slang's), one combined texture whose samples are (Cr, Y, Cb), chroma centred on zero (what
+    /// that model's full range gives: `VideoColor::ycbcr_to_rgb_converted`).
     #[cfg(target_os = "android")]
     pub(super) fn import_ahb(&mut self, frame: &GpuVideoFrame, buffer: usize) -> Option<Vec<TextureId>> {
         if !self.external_support.ahb || !self.external_support.ycbcr {
