@@ -129,6 +129,9 @@ pub(super) fn load() -> Result<(), String> {
 /// What a transfer's callbacks are handed: the body as it comes, and what says to give up.
 struct Sink {
     body: Vec<u8>,
+    /// The most of the body kept; the transfer is given up where more comes.
+    limit: usize,
+    cut: bool,
     cancelled: fn() -> bool,
 }
 
@@ -142,8 +145,12 @@ extern "C" fn write(data: *const c_char, size: usize, count: usize, sink: Ptr) -
     // curl_easy_perform runs (which is when this is called, on the thread that called it).
     let sink = unsafe { &mut *sink.cast::<Sink>() };
     // SAFETY: libcurl hands `size * count` readable bytes at `data` for the call.
-    sink.body.extend_from_slice(unsafe { std::slice::from_raw_parts(data.cast::<u8>(), n) });
-    n
+    let part = unsafe { std::slice::from_raw_parts(data.cast::<u8>(), n) };
+    let kept = n.min(sink.limit.saturating_sub(sink.body.len()));
+    sink.body.extend_from_slice(&part[..kept]);
+    sink.cut = kept < n;
+    // (fewer than were handed over: libcurl ends the transfer)
+    kept
 }
 
 /// `CURLOPT_XFERINFOFUNCTION`: called as the transfer goes (about once a second at least, while nothing comes too);
@@ -198,7 +205,7 @@ pub(super) fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String
         return Err("curl_easy_init failed".into());
     }
     let easy = Easy { lib, raw };
-    let mut sink = Sink { body: Vec::new(), cancelled };
+    let mut sink = Sink { body: Vec::new(), limit: usize::MAX, cut: false, cancelled };
     let sink_ptr: Ptr = (&raw mut sink).cast();
     // SAFETY: the handle is valid; CURLOPT_URL takes a C string, which libcurl copies (and `url` outlives the
     // transfer anyway).
@@ -274,11 +281,13 @@ impl Drop for HeaderList<'_> {
 }
 
 /// A GET of `url` with `headers` (`Name: value` each), `range` (`a-b`, or `a-`) of it when given: redirects followed,
-/// 15 seconds to connect, `timeout` seconds in all, no signals, given up when `cancelled` says so.
+/// 15 seconds to connect, `timeout` seconds in all, no signals, given up when `cancelled` says so, ended once `limit`
+/// bytes of the body came.
 pub(super) fn request(
     url: &str,
     headers: &[(String, String)],
     range: Option<&str>,
+    limit: usize,
     timeout: c_long,
     cancelled: fn() -> bool,
 ) -> Result<FullResponse, String> {
@@ -301,7 +310,7 @@ pub(super) fn request(
     }
     let easy = Easy { lib, raw };
     let range_c = range.map(CString::new).transpose().map_err(|_| "a NUL in the range".to_string())?;
-    let mut sink = Sink { body: Vec::new(), cancelled };
+    let mut sink = Sink { body: Vec::new(), limit, cut: false, cancelled };
     let sink_ptr: Ptr = (&raw mut sink).cast();
     let mut lines: Vec<(String, String)> = Vec::new();
     let lines_ptr: Ptr = (&raw mut lines).cast();
@@ -336,7 +345,10 @@ pub(super) fn request(
         easy.check((lib.f.easy_setopt)(raw, OPT_XFERINFODATA, sink_ptr))?;
     }
     // SAFETY: the handle is set up; the callbacks' data are alive and untouched here until it returns.
-    easy.check(unsafe { (lib.f.easy_perform)(raw) })?;
+    let performed = unsafe { (lib.f.easy_perform)(raw) };
+    if !sink.cut {
+        easy.check(performed)?;
+    }
     let mut status: c_long = 0;
     // SAFETY: CURLINFO_RESPONSE_CODE writes a `long` through the pointer, which points at `status`.
     easy.check(unsafe { (lib.f.easy_getinfo)(raw, INFO_RESPONSE_CODE, &raw mut status) })?;

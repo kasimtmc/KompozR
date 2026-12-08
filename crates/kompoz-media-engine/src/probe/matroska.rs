@@ -320,7 +320,7 @@ fn hdr_metadata(colour: &[u8]) -> Option<HdrMetadata> {
 
 /// The frame rate of pictures shown at `times` (in ticks of `scale` ns, the first of a file, in coding order): the
 /// last few left out, as pictures shown between them may come later.
-fn measured_rate(mut times: Vec<i64>, scale: u64) -> Option<f32> {
+pub fn measured_rate(mut times: Vec<i64>, scale: u64) -> Option<f32> {
     times.sort_unstable();
     times.dedup();
     let n = if times.len() > 8 { times.len() - 4 } else { times.len() };

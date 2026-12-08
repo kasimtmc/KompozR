@@ -134,6 +134,50 @@ internal object KompozMediaCodecSupport {
         }
     }
 
+    /** The answer to a request for [length] bytes of an http(s) media from [offset] (`probe_media`'s), whatever its
+     *  status: the status (4 bytes), the whole media's length (8, -1 unknown), then the body's first bytes, no more than
+     *  [length] (a server ignoring ranges sends the whole body from its start: the rest isn't read); null if there was
+     *  no answer. */
+    @JvmStatic
+    fun httpPart(url: ByteArray, headers: ByteArray, offset: Long, length: Int): ByteArray? {
+        val address = url.toString(Charsets.UTF_8)
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = connect(address, headers, "bytes=$offset-${offset + length - 1}")
+            // (compressed, a body's bytes wouldn't be the media's)
+            connection.setRequestProperty("Accept-Encoding", "identity")
+            val code = connection.responseCode
+            val total = if (code == 206) {
+                connection.getHeaderField("Content-Range")?.substringAfter('/')?.trim()?.toLongOrNull() ?: -1
+            } else {
+                connection.contentLengthLong
+            }
+            val out = java.io.ByteArrayOutputStream()
+            val data = java.io.DataOutputStream(out)
+            data.writeInt(code)
+            data.writeLong(total)
+            if (code / 100 == 2) {
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    var left = length
+                    while (left > 0) {
+                        val n = input.read(buffer, 0, minOf(buffer.size, left))
+                        if (n < 0) break
+                        data.write(buffer, 0, n)
+                        left -= n
+                    }
+                }
+            }
+            out.toByteArray()
+        } catch (e: Exception) {
+            // (an address that isn't one, cleartext the app doesn't allow, and no connection)
+            Log.w("kompoz", "can't read $address: $e")
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
     /** Asks for the audio focus for [session] (mode 0: exclusive, 2: others duck; 1, mixing, asks nothing), and
      *  watches for headphones being unplugged while any session holds it. False: the system refused. */
     @JvmStatic

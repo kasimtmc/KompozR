@@ -136,6 +136,19 @@ fn main() {
                     move || silences_are_skipped(e(), &dir)
                 }),
             ),
+            (
+                "a_media_is_probed_without_playing_it",
+                Box::new({
+                    let dir = dir.clone();
+                    move || {
+                        a_media_is_probed_without_playing_it(
+                            e(),
+                            &dir,
+                            &ProbeExpect { engine: "AVFoundation", ts: false, sound_alone: true },
+                        )
+                    }
+                }),
+            ),
             ("errors_fall_in_their_kinds", Box::new(move || errors_fall_in_their_kinds(e(), &dir))),
             ("headers_go_with_http_requests", Box::new(move || headers_go_with_http_requests(e(), &x()))),
             ("a_thumbnail_is_the_frame_at_its_time", Box::new(move || a_thumbnail_is_the_frame_at_its_time(e(), &x()))),

@@ -115,13 +115,16 @@ async fn listen(queue: &SerialQueue, output: Option<&VideoOutput>, said: &RefCel
             }
         }
         if let Some(output) = output {
+            let seen = output.generation();
             match output.take_change() {
                 Some(OutputChange::Video(frame)) => (s.framed, s.frame) = (true, Some(frame)),
                 Some(OutputChange::Frame(_)) => s.framed = true,
                 _ => {}
             }
-            // (woken at the next one)
-            let _ = output.poll_change(output.generation(), cx.waker());
+            // (woken at the next one; one that came meanwhile is looked at now)
+            if output.poll_change(seen, cx.waker()).is_ready() {
+                cx.waker().wake_by_ref();
+            }
         }
         if s.failed || done(&s) { Poll::Ready(()) } else { Poll::Pending }
     })
@@ -140,11 +143,9 @@ fn described(info: &MediaInfo, tracks: Vec<MediaTrack>, frame: Option<&GpuVideoF
             bitrate: of(TrackType::VIDEO).find(|t| t.selected && t.bitrate > 0).map(|t| t.bitrate.into()),
             // (an RGB frame was converted: its depth isn't the video's)
             bit_depth: frame.filter(|f| f.format.is_ycbcr()).map(|f| f.format.code_scale().0 as i32),
-            dynamic_range: match color.transfer {
-                ColorTransfer::Pq if frame.is_some_and(|f| f.dynamic_hdr.is_some()) => DynamicRange::Hdr10Plus,
-                ColorTransfer::Pq | ColorTransfer::Linear => DynamicRange::Hdr10,
-                ColorTransfer::Hlg => DynamicRange::Hlg,
-                ColorTransfer::Sdr | ColorTransfer::Log(_) => DynamicRange::Sdr,
+            dynamic_range: match DynamicRange::of(&color) {
+                DynamicRange::Hdr10 if frame.is_some_and(|f| f.dynamic_hdr.is_some()) => DynamicRange::Hdr10Plus,
+                range => range,
             },
             log_curve: match color.transfer {
                 ColorTransfer::Log(curve) => Some(curve),

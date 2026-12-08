@@ -34,16 +34,18 @@ pub fn http_get(url: &str) -> Option<Vec<u8>> {
 
 /// A GET of `url` with `headers` and a byte `range` (`(first, last)`, last none: to the end), as the media modules
 /// make them (kompoz-media-engine's `MediaHttp`): redirects followed, 60 seconds at most, the response's status,
-/// headers and body whatever the status; why not if there was none.
+/// headers and body (its first `limit` bytes: the rest isn't waited for) whatever the status; why not if there was
+/// none.
 pub fn request(
     url: &str,
     headers: &[(String, String)],
     range: Option<(u64, Option<u64>)>,
+    limit: usize,
 ) -> Result<FullResponse, String> {
     load()?;
     let range = range.map(|(a, b)| match b {
         Some(b) => format!("{a}-{b}"),
         None => format!("{a}-"),
     });
-    ffi::request(url, headers, range.as_deref(), 60, crate::image_loader::stopping)
+    ffi::request(url, headers, range.as_deref(), limit, 60, crate::image_loader::stopping)
 }

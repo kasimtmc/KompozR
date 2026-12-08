@@ -184,6 +184,10 @@ async fn steps(p: Rc<dyn VideoPlayerState>, layer: GraphicsLayer) -> Result<(), 
     // URL: the tone's level flat, louder, its band cut; the silence played through fast.
     audio(&p).await?;
 
+    // (stage 17 P1) What media are, without playing them.
+    let wav = kompoz::media_engine::test_engine::tone_and_silence_wav();
+    super::engine::probes(&bars_uri, &format!("data:audio/wav;base64,{}", base64(&wav))).await?;
+
     // What the web check's server adds (the page's own origin at /media/, another one at KOMPOZ_MEDIA_ORIGIN).
     let Some(other) = kompoz::runtime::environment::var("KOMPOZ_MEDIA_ORIGIN") else {
         say("(no server of the check's: the headers and CORS steps skipped)");
@@ -214,6 +218,13 @@ async fn steps(p: Rc<dyn VideoPlayerState>, layer: GraphicsLayer) -> Result<(), 
     );
     until("another origin's clip without CORS", 20, || p.has_media() && p.duration() > 3.9).await?;
     say("another origin's clip without CORS: it plays (its picture the browser's alone)");
+    // (its bytes can't be fetched: the browser's media element says what it is)
+    let plain = kompoz::media_engine::probe_media(format!("{other}/media/plain/ornek-1.mkv")).await;
+    let said = plain.as_ref().and_then(|p| Some((p.video.as_ref()?.width, p.duration_ms? / 100)));
+    if said != Some((480, 40)) {
+        return Err(format!("another origin's clip without CORS probed: {plain:?}"));
+    }
+    say("another origin's clip without CORS: probed by a media element");
     Ok(())
 }
 

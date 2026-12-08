@@ -384,6 +384,30 @@ pub fn read_sample_parameters(sample: &[u8], codec: SampleCodec, c: &mut VideoCo
     }
 }
 
+/// The configuration a decoder is given as its codec's own units (Android's `csd-0`): H.264's and HEVC's parameter sets
+/// with start codes, AV1's `av1C`.
+pub fn decoder_config(mime: &str, config: &[u8]) -> VideoConfig {
+    let (codec, kind) = match mime {
+        "video/avc" if config.first() == Some(&1) => return avc("avc1", config),
+        "video/hevc" if config.first() == Some(&1) => return hevc("hvc1", config),
+        "video/av01" => return av1(config),
+        "video/avc" => (SampleCodec::H264, 7),
+        "video/hevc" => (SampleCodec::Hevc, 33),
+        _ => return VideoConfig::default(),
+    };
+    let mut c = VideoConfig { length_size: 4, ..VideoConfig::default() };
+    read_sample_parameters(config, codec, &mut c);
+    let is_sps = |nal: &&[u8]| {
+        nal.first().is_some_and(|b| if codec == SampleCodec::H264 { b & 0x1f == kind } else { b >> 1 & 0x3f == kind })
+    };
+    // (a set's profile and level are laid out as the records' are, an entry that keeps them in its samples)
+    c.codecs = nal_units(config, 4).into_iter().find(is_sps).and_then(|nal| {
+        let set = unescape(&nal[..nal.len().min(64)]);
+        if codec == SampleCodec::H264 { avc_codecs("avc3", &set) } else { hevc_codecs("hev1", set.get(2..)?) }
+    });
+    c
+}
+
 /// What the 16-bit length at `at` counts.
 fn prefixed<'a>(b: &'a [u8], at: &mut usize) -> Option<&'a [u8]> {
     let n = usize::from(u16::from_be_bytes([*b.get(*at)?, *b.get(*at + 1)?]));

@@ -7,7 +7,10 @@
 
 use super::media3::VideoDescription;
 use kompoz_media_engine::engine::MediaInfo;
-use kompoz_media_engine::{ColorTransfer, DolbyVisionConfig, MediaTrack, TrackType, YCbCrMatrix};
+use kompoz_media_engine::{
+    ColorTransfer, DolbyVisionConfig, DynamicRange, MediaProbe, MediaTrack, ProbedAudioTrack, ProbedSubtitleTrack,
+    ProbedVideo, TrackType, YCbCrMatrix,
+};
 use std::collections::VecDeque;
 
 /// A track's MediaFormat, its keys read (none where the format hasn't the key).
@@ -37,6 +40,8 @@ pub struct TrackFormat {
     pub is_default: bool,
     /// The size of the NAL units' length prefix (an `avcC`/`hvcC` record's), 4 unless said.
     pub nal_length_size: usize,
+    /// "csd-0": its codec's configuration.
+    pub configuration: Option<Vec<u8>>,
 }
 
 /// What kind of track a MIME type is.
@@ -135,6 +140,69 @@ impl TrackFormat {
             .and_then(DolbyVisionConfig::parse)
             .or_else(|| self.profile.and_then(DolbyVisionConfig::from_media_codec_profile))
     }
+}
+
+/// What the extractor says of a media, for `probe_media` (none without a track it knows): `container` the file's MIME
+/// type.
+pub fn media_probe(formats: &[TrackFormat], container: Option<String>) -> Option<MediaProbe> {
+    let of = |kind: TrackType| formats.iter().filter(move |f| track_kind(&f.mime) == Some(kind));
+    let video = of(TrackType::VIDEO).next().map(|f| {
+        let (width, height) = f.display_size();
+        let color = f.video_description(0).color;
+        let mut v = ProbedVideo {
+            width,
+            height,
+            rotation: f.rotation.rem_euclid(360) / 90 * 90,
+            frame_rate: f.frame_rate.filter(|r| *r > 0.0),
+            mime_type: Some(f.mime.clone()),
+            bitrate: f.bitrate.filter(|b| *b > 0).map(i64::from),
+            dynamic_range: match color.transfer {
+                ColorTransfer::Hlg => DynamicRange::Hlg,
+                ColorTransfer::Pq => DynamicRange::Hdr10,
+                _ => DynamicRange::Sdr,
+            },
+            color,
+            ..ProbedVideo::default()
+        };
+        v.complete_from(f.configuration.as_deref().unwrap_or_default(), f.color_transfer.is_some());
+        if let Some(dv) = f.dolby_vision() {
+            v.dynamic_range =
+                DynamicRange::DolbyVision { profile: dv.profile.into(), compatibility_id: dv.bl_compatibility.into() };
+        }
+        v
+    });
+    let one = of(TrackType::AUDIO).count() == 1;
+    let audio_tracks: Vec<_> = of(TrackType::AUDIO)
+        .map(|f| ProbedAudioTrack {
+            mime_type: Some(f.mime.clone()),
+            channels: f.channels.filter(|c| *c > 0),
+            sample_rate: f.sample_rate.filter(|r| *r > 0),
+            language: f.language.as_deref().and_then(bcp47),
+            label: f.title.clone(),
+            is_default: f.is_default || one,
+        })
+        .collect();
+    // (captions too, which the engine's player leaves out)
+    let text = formats.iter().filter(|f| is_text(&f.mime) || f.mime.starts_with("text/"));
+    let subtitle_tracks: Vec<_> = text
+        .map(|f| ProbedSubtitleTrack {
+            mime_type: Some(f.mime.clone()),
+            language: f.language.as_deref().and_then(bcp47),
+            label: f.title.clone(),
+            is_default: f.is_default,
+        })
+        .collect();
+    if video.is_none() && audio_tracks.is_empty() && subtitle_tracks.is_empty() {
+        return None;
+    }
+    let duration_us = formats.iter().filter_map(|f| f.duration_us).max().filter(|us| *us > 0);
+    Some(MediaProbe {
+        duration_ms: duration_us.map(|us| (us + 500) / 1000),
+        mime_type: container,
+        video,
+        audio_tracks,
+        subtitle_tracks,
+    })
 }
 
 /// The decoder a video track gets: its MIME type and the colours its frames are taken as (none: as the decoder's
@@ -319,6 +387,39 @@ mod tests {
         let hdr = TrackFormat { color_standard: Some(6), color_transfer: Some(6), color_range: Some(2), ..video };
         let d = hdr.video_description(10);
         assert_eq!((d.color.transfer, d.quarter_turns, d.high_depth), (ColorTransfer::Pq, 1, true));
+    }
+
+    #[test]
+    fn a_probe_is_made_of_the_extractors_tracks() {
+        let video = TrackFormat {
+            mime: "video/hevc".into(),
+            width: 1920,
+            height: 1080,
+            rotation: 90,
+            duration_us: Some(5_000_000),
+            color_standard: Some(6),
+            color_transfer: Some(7),
+            color_range: Some(2),
+            ..TrackFormat::default()
+        };
+        let audio = TrackFormat {
+            mime: "audio/mp4a-latm".into(),
+            language: Some("tur".into()),
+            channels: Some(6),
+            sample_rate: Some(48_000),
+            duration_us: Some(5_020_400),
+            ..TrackFormat::default()
+        };
+        let captions = TrackFormat { mime: "text/cea-608".into(), ..TrackFormat::default() };
+        let probe = media_probe(&[audio.clone(), video, captions], Some("video/mp2ts".into())).unwrap();
+        assert_eq!((probe.duration_ms, probe.mime_type.as_deref()), (Some(5020), Some("video/mp2ts")));
+        let v = probe.video.unwrap();
+        assert_eq!((v.width, v.height, v.rotation, v.dynamic_range), (1080, 1920, 90, DynamicRange::Hlg));
+        let a = &probe.audio_tracks[0];
+        assert_eq!((a.language.as_deref(), a.channels, a.is_default), (Some("tr"), Some(6), true));
+        assert_eq!(probe.subtitle_tracks.len(), 1);
+        let other = TrackFormat { mime: "application/octet-stream".into(), ..audio };
+        assert_eq!(media_probe(&[other], None), None);
     }
 
     #[test]

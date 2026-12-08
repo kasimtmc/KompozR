@@ -223,6 +223,7 @@ fn read_format(f: &Format) -> TrackFormat {
         dolby_vision_record: if mime == "video/dolby-vision" { f.buffer(c"csd-2") } else { None },
         is_default: f.int(c"is-default").unwrap_or(0) != 0,
         nal_length_size,
+        configuration: csd0,
         mime,
     }
 }

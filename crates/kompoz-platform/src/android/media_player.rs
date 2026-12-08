@@ -29,8 +29,8 @@ use super::natives::{env, guard};
 use super::{log_error, log_line};
 use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor};
 use kompoz_media_engine::engine::{
-    EngineConfig, FrameDecoder, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener, UnavailableEngine,
-    VideoOutput, set_playback_engine_factory,
+    EngineConfig, FrameDecoder, MediaProber, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
+    UnavailableEngine, VideoOutput, set_playback_engine_factory,
 };
 use kompoz_media_engine::{
     AndroidEngine, EqualizerBand, InterruptionMode, PlaybackStats, SeekMode, TrackType, default_android_engine,
@@ -305,6 +305,11 @@ impl PlaybackEngine for ExoPlayerEngine {
         if let Some((env, java)) = java() {
             env.call_static_void(java.class.object(), java.clear_cache, &[self.cache_bytes().into()]);
         }
+    }
+
+    /// (the same on both engines: KompozR's own reader, then the NDK's MediaExtractor)
+    fn media_prober(&self) -> Option<MediaProber> {
+        Some(super::mediacodec::prober())
     }
 
     /// MediaMetadataRetriever's frame at the position (the frame containing it: aimed at its middle).

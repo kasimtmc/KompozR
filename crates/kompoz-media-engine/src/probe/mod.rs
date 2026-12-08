@@ -16,8 +16,10 @@ mod sources;
 
 pub use input::Budget;
 pub use language::bcp47;
-pub use sources::{Fetched, probe_uri};
+pub use matroska::measured_rate;
+pub use sources::{Fetched, probe_http, probe_uri};
 
+use crate::downloads::{MediaDownloads, playable_uri};
 use crate::engine::{EngineConfig, display_width, make_playback_engine};
 use crate::types::{AudioMode, InterruptionMode};
 use codec::{Codes, VideoConfig};
@@ -216,7 +218,9 @@ pub async fn probe_media(
     uri: impl Into<String>,
     #[default(KtMap::new())] headers: KtMap<String, String>,
 ) -> Option<MediaProbe> {
-    let uri = uri.into();
+    let asked = uri.into();
+    // (one downloaded is read from the device, as it is played: its copy, or through the engine that keeps it)
+    let uri = playable_uri(&asked);
     let headers: BTreeMap<String, String> = headers.into_iter().collect();
     // (a session that never plays: other apps' sound goes on)
     let audio_mode = AudioMode { interruption_mode: InterruptionMode::MixWithOthers, ..AudioMode::default() };
@@ -236,9 +240,9 @@ pub async fn probe_media(
     };
     match outcome {
         ProbeOutcome::Known(probe) => Some(probe),
-        ProbeOutcome::Unreadable => None,
-        ProbeOutcome::Unknown if engine.plays() => session::probe(engine, uri, headers).await,
-        ProbeOutcome::Unknown => None,
+        ProbeOutcome::Unreadable if !MediaDownloads::is_stored(&asked) => None,
+        _ if engine.plays() => session::probe(engine, uri, headers).await,
+        _ => None,
     }
 }
 
@@ -257,6 +261,37 @@ pub fn probe_source(source: &mut dyn ByteSource, budget: Budget) -> ProbeOutcome
         return mp4::read(&mut input);
     }
     ProbeOutcome::Unknown
+}
+
+impl DynamicRange {
+    /// What `color` shows (Dolby Vision and HDR10+ aren't told by it).
+    fn of(color: &VideoColor) -> DynamicRange {
+        match color.transfer {
+            ColorTransfer::Hlg => DynamicRange::Hlg,
+            ColorTransfer::Pq | ColorTransfer::Linear => DynamicRange::Hdr10,
+            ColorTransfer::Sdr | ColorTransfer::Log(_) => DynamicRange::Sdr,
+        }
+    }
+}
+
+impl ProbedVideo {
+    /// What a decoder's configuration (Android's `csd-0`, for this video's `mime_type`) says of what isn't known yet:
+    /// the codec string, the bit depth, the frame rate, and its colours unless `colors_known`.
+    #[doc(hidden)]
+    pub fn complete_from(&mut self, config: &[u8], colors_known: bool) {
+        let said = codec::decoder_config(self.mime_type.as_deref().unwrap_or_default(), config);
+        self.codecs = self.codecs.take().or(said.codecs);
+        self.bit_depth = self.bit_depth.or(said.bit_depth);
+        self.frame_rate = self.frame_rate.or(said.frame_rate);
+        if !colors_known && said.size.is_some() {
+            let code = |c: Option<u8>| c.unwrap_or(2);
+            let stored = said.size.map_or(0, |s| s.1 as i32);
+            let c = said.codes;
+            let full = c.full_range.unwrap_or(false);
+            self.color = VideoColor::from_h273(code(c.primaries), code(c.transfer), code(c.matrix), full, stored);
+            self.dynamic_range = DynamicRange::of(&self.color);
+        }
+    }
 }
 
 /// Samples in the file: where each is, its size.

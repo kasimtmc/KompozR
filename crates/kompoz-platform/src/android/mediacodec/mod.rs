@@ -24,6 +24,7 @@ mod audio;
 mod ffi;
 mod frames;
 mod player;
+mod probe;
 mod source;
 mod thumbnail;
 
@@ -32,10 +33,11 @@ use super::jni::{Env, Global, JNIEnv, JObject, MethodId, jint, jlong, jvalue, na
 use super::natives::guard;
 use kompoz_media_engine::audio::AudioEffects;
 use kompoz_media_engine::engine::{
-    EngineConfig, FrameDecoder, PlaybackEngine, PlaybackSession, SessionListener, VideoOutput,
+    EngineConfig, FrameDecoder, MediaProber, PlaybackEngine, PlaybackSession, SessionListener, VideoOutput,
 };
 use kompoz_media_engine::{EqualizerBand, InterruptionMode, NativeVideoSurface, PlaybackStats, SeekMode, TrackType};
 use player::{Command, Player, Status};
+pub(super) use probe::prober;
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::c_void;
@@ -50,6 +52,7 @@ struct Java {
     open_content: MethodId,
     http_length: MethodId,
     http_read: MethodId,
+    http_part: MethodId,
     request_focus: MethodId,
     abandon_focus: MethodId,
     has_decoder: MethodId,
@@ -112,6 +115,7 @@ pub(super) fn load(env: &Env<'_>) {
             open_content: s(c"openContent", c"([B)[J")?,
             http_length: s(c"httpLength", c"([B[B)J")?,
             http_read: s(c"httpRead", c"([B[BJI)[B")?,
+            http_part: s(c"httpPart", c"([B[BJI)[B")?,
             request_focus: s(c"requestFocus", c"(JI)Z")?,
             abandon_focus: s(c"abandonFocus", c"(J)V")?,
             has_decoder: s(c"hasDecoder", c"([B)Z")?,
@@ -164,6 +168,20 @@ fn http_read(url: &str, headers: &[u8], offset: i64, length: i32) -> Option<Vec<
     let args = [jvalue::from(u.object()), jvalue::from(h.object()), offset.into(), length.into()];
     let bytes = env.call_static_object(java.class.object(), java.http_read, &args)?;
     env.bytes(bytes.object())
+}
+
+/// The answer to a request for `length` bytes of `url` from `offset` on, whatever its status: its status, the whole
+/// media's length (-1 unknown) and the bytes, no more than asked for; none if there was no answer.
+fn http_part(url: &str, headers: &[u8], offset: i64, length: i32) -> Option<(i32, i64, Vec<u8>)> {
+    let java = JAVA.get()?;
+    let env = super::network::thread_env()?;
+    let (u, h) = (env.new_bytes(url.as_bytes())?, env.new_bytes(headers)?);
+    let args = [jvalue::from(u.object()), jvalue::from(h.object()), offset.into(), length.into()];
+    let bytes = env.call_static_object(java.class.object(), java.http_part, &args)?;
+    let mut bytes = env.bytes(bytes.object())?;
+    let status = i32::from_be_bytes(bytes.get(..4)?.try_into().ok()?);
+    let total = i64::from_be_bytes(bytes.get(4..12)?.try_into().ok()?);
+    Some((status, total, bytes.split_off(12)))
 }
 
 /// Asks the audio focus for session `id` as its interruption mode says; false if refused.
@@ -248,6 +266,10 @@ impl PlaybackEngine for MediaCodecEngine {
     /// The APK's assets (`asset:///name`: read through the NDK's asset manager).
     fn asset_uri(&self, file_name: &str) -> Option<String> {
         Some(format!("asset:///{}", file_name.trim_start_matches('/')))
+    }
+
+    fn media_prober(&self) -> Option<MediaProber> {
+        Some(prober())
     }
 
     /// A frame at a time, decoded by its own extractor and decoder (off the UI thread).

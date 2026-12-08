@@ -1,7 +1,6 @@
 //! The reader over the engines' fixtures (what they are: as ffprobe says), over files cut short and damaged, and over
 //! a server that counts its requests.
 
-use super::sources::probe_http;
 use super::*;
 use crate::http::{HttpResponse, MediaHttp};
 use kompoz_graphics::video::ColorRange;
@@ -239,17 +238,25 @@ fn what_isnt_mp4_or_matroska_is_left_to_the_platform() {
 #[test]
 fn parts_not_fetched_yet_are_asked_for() {
     let data = bytes("short.mp4");
-    let mut file = Fetched::new(data.len() as u64, vec![(0, data[..64].to_vec())]);
+    for len in [data.len() as u64, u64::MAX / 2] {
+        assert_eq!(fetched(&data, len), of("short.mp4"), "{len}");
+    }
+}
+
+/// `data` probed as a page does: from its first bytes, then the parts missing, its length known or not.
+fn fetched(data: &[u8], len: u64) -> MediaProbe {
+    let mut file = Fetched::new(len, vec![(0, data[..64].to_vec())]);
     let mut rounds = 0;
-    let probe = loop {
+    loop {
         let outcome = probe_source(&mut file, Budget::REMOTE);
-        let Some(at) = file.missing() else { break known(outcome) };
-        let end = (at as usize + 512).min(data.len());
-        file.add(at, data[at as usize..end].to_vec());
+        let Some(at) = file.missing() else { return known(outcome) };
+        match data.get(at as usize..(at as usize).saturating_add(512).min(data.len())) {
+            Some(part) if !part.is_empty() => file.add(at, part.to_vec()),
+            _ => file.end_at(at),
+        }
         rounds += 1;
         assert!(rounds < 20);
-    };
-    assert_eq!(probe, of("short.mp4"));
+    }
 }
 
 /// A server of one file, with ranges or without.
@@ -309,6 +316,36 @@ fn a_url_is_read_in_few_requests() {
     // Refused, and missing.
     assert_eq!(probe_http(server(&data, true), "http://x/a", &BTreeMap::new()), ProbeOutcome::Unreadable);
     assert_eq!(probe_http(server(&data, true), "http://x/b", &headers), ProbeOutcome::Unreadable);
+}
+
+#[test]
+fn a_decoders_configuration_completes_what_is_known() {
+    // The parameter sets of hdr10.mp4 and short.mp4 as a decoder is given them.
+    let units = |name: &str, record: &[u8; 4], first: usize| {
+        let data = bytes(name);
+        let at = data.windows(4).position(|w| w == record).expect("a record") + 4;
+        let n = usize::from(u16::from_be_bytes([data[at + first], data[at + first + 1]]));
+        [&[0, 0, 0, 1][..], &data[at + first + 2..at + first + 2 + n]].concat()
+    };
+    let complete = |mime: &str, config: &[u8], colors_known| {
+        let mut v = ProbedVideo { mime_type: Some(mime.into()), ..ProbedVideo::default() };
+        v.complete_from(config, colors_known);
+        v
+    };
+    // (avcC: its one SPS after 6 bytes)
+    let avc = complete("video/avc", &units("short.mp4", b"avcC", 6), false);
+    assert_eq!((avc.codecs.as_deref(), avc.dynamic_range), (Some("avc3.42c00b"), DynamicRange::Sdr));
+    // (hvcC: 22 bytes, the count of arrays, a VPS's array; the SPS's follows it)
+    let vps = units("hdr10.mp4", b"hvcC", 26).len() - 4;
+    let config = units("hdr10.mp4", b"hvcC", 26 + 2 + vps + 3);
+    let hevc = complete("video/hevc", &config, false);
+    assert_eq!((hevc.codecs.as_deref(), hevc.bit_depth), (Some("hev1.2.4.L255.90"), Some(10)));
+    assert_eq!((hevc.dynamic_range, hevc.color.primaries), (DynamicRange::Hdr10, ColorPrimaries::Bt2020));
+    assert_eq!(complete("video/hevc", &config, true).dynamic_range, DynamicRange::Sdr);
+    for n in 0..config.len() {
+        complete("video/hevc", &config[..n], false);
+        complete("video/avc", &config[..n], false);
+    }
 }
 
 #[test]

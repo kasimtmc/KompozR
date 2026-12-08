@@ -211,6 +211,73 @@ async fn picture(
     Some((image.width(), image.height(), image.pixels().to_vec(), kind))
 }
 
+/// (stage 17 P1) `probe_media`: the bundled `clip` (an asset, a blob of the page's), a `wav` (KompozR's own reader
+/// doesn't know it: the platform's extractor or a session says), a file descriptor on Android, the servers' clips with
+/// their headers (an MPEG-TS file too, where the platform reads one), the advanced-colour fixtures; none for what
+/// can't be read.
+pub(super) async fn probes(clip: &str, wav: &str) -> Result<(), String> {
+    use kompoz::media_engine::{DynamicRange, LogCurve, MediaProbe, probe_media};
+    use kompoz::runtime::kt::KtMap;
+    let is_clip = |probe: Option<MediaProbe>, what: &str| -> Result<(), String> {
+        let probe = probe.ok_or(format!("{what}: not probed"))?;
+        let video = probe.video.as_ref().ok_or(format!("{what}: no video: {probe:?}"))?;
+        let languages: Vec<_> = probe.audio_tracks.iter().map(|t| t.language.as_deref().unwrap_or("")).collect();
+        ensure!(
+            (video.width, video.height) == (480, 270)
+                && probe.duration_ms.is_some_and(|ms| (3900..=4100).contains(&ms))
+                && languages == ["en", "fr"]
+                && probe.subtitle_tracks.len() == 1,
+            "{what}: {probe:?}"
+        );
+        Ok(())
+    };
+    is_clip(probe_media(clip).await, "the bundled clip's probe")?;
+    #[cfg(target_os = "android")]
+    if let Some(fixture) = option("KOMPOZ_MEDIA_FIXTURE", "kompoz-media-fixture.mkv", false) {
+        use std::os::fd::AsRawFd;
+        let file = std::fs::File::open(&fixture).map_err(|e| format!("{fixture}: {e}"))?;
+        let probe = probe_media(format!("fd:{}", file.as_raw_fd())).await;
+        let said = probe.as_ref().and_then(|p| Some((p.video.as_ref()?.width, p.subtitle_tracks.len())));
+        ensure!(said == Some((320, 1)), "a descriptor's probe: {probe:?}");
+    }
+    let sound = probe_media(wav).await.ok_or("the WAV: not probed")?;
+    ensure!(
+        sound.video.is_none()
+            && sound.duration_ms.is_some_and(|ms| (7900..=8100).contains(&ms))
+            && sound.audio_tracks.len() == 1,
+        "the WAV's probe: {sound:?}"
+    );
+    let header: KtMap<String, String> = [("X-Kompoz-Check".to_string(), "v2".to_string())].into_iter().collect();
+    if let Some(server) = option("KOMPOZ_MEDIA_STREAMS", "kompoz-media-streams", true) {
+        let dash = kompoz::named_args!(probe_media(format!("{server}/dash-sidx.mp4"), headers = header.clone())).await;
+        ensure!(dash.as_ref().is_some_and(|p| p.duration_ms == Some(3000)), "a fragmented MP4's probe: {dash:?}");
+        let refused = probe_media(format!("{server}/dash-sidx.mp4")).await;
+        ensure!(refused.is_none(), "without its header: {refused:?}");
+        // (browsers play none)
+        if cfg!(target_os = "android") {
+            let ts = kompoz::named_args!(probe_media(format!("{server}/ts-0.ts"), headers = header)).await;
+            let video = ts.as_ref().and_then(|p| p.video.as_ref());
+            let said = video.map(|v| (v.width, v.height, v.mime_type.as_deref(), v.bit_depth));
+            ensure!(said == Some((320, 240, Some("video/avc"), Some(8))), "an MPEG-TS file's probe: {ts:?}");
+        }
+    }
+    if let Some(base) = option("KOMPOZ_MEDIA_ADVANCED", "kompoz-media-advanced", true) {
+        for (name, range, log) in [
+            ("log.webm", DynamicRange::Sdr, Some(LogCurve::SLog3)),
+            ("dv-p5.mp4", DynamicRange::DolbyVision { profile: 5, compatibility_id: 0 }, None),
+            ("hdr10plus.mp4", DynamicRange::Hdr10Plus, None),
+        ] {
+            let probe = probe_media(format!("{base}{name}")).await;
+            let said = probe.as_ref().and_then(|p| p.video.as_ref()).map(|v| (v.dynamic_range, v.log_curve));
+            ensure!(said == Some((range, log)), "{name}'s probe: {probe:?}");
+        }
+    }
+    let missing = probe_media("/kompoz-media-check/missing.mkv").await;
+    ensure!(missing.is_none(), "a missing file's probe: {missing:?}");
+    say("media probed without playing them");
+    Ok(())
+}
+
 async fn steps(
     p: &MediaPlaybackState,
     platform: Rc<dyn kompoz::ui::platform::PlatformCallbacks>,
@@ -434,6 +501,11 @@ async fn steps(
     } else {
         say("no server: HTTP headers not checked");
     }
+
+    // (stage 17 P1) What media are, without playing them.
+    let wav = kompoz::runtime::environment::temp_dir().join("kompoz-media-check-probe.wav");
+    std::fs::write(&wav, test_engine::tone_and_silence_wav()).map_err(|e| format!("the WAV: {e}"))?;
+    probes(&clip1, &wav.to_string_lossy()).await?;
 
     // (stage 17 V6a) Adaptive streams, their variants and offline downloads, from the xtask's stream server (ExoPlayer's
     // alone on Android: the MediaCodec engine plays progressive media).

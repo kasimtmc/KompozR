@@ -509,6 +509,48 @@ fn a_thumbnail_is_a_frame_fitted() {
     set_playback_engine_factory(None);
 }
 
+fn a_media_the_reader_doesnt_know_is_probed_by_a_silent_session() {
+    let engine = TestEngine::with_video();
+    engine.install();
+    let got: Rc<RefCell<Vec<Option<MediaProbe>>>> = Rc::default();
+    let g = got.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        // (two at once: one session after the other)
+        for uri in ["data:bir", "data:iki"] {
+            let g = g.clone();
+            LaunchedEffect(uri, async move {
+                let probe = probe_media(uri).await;
+                g.borrow_mut().push(probe);
+            });
+        }
+    }));
+    assert!(wait_until(&rule, || !engine.sessions().is_empty()));
+    let session = engine.last();
+    session.ready(10_000, 320, 240);
+    let mut french = MediaTrack::new("a:0", TrackType::AUDIO);
+    (french.language, french.selected) = (Some("fr".into()), true);
+    session.listener().on_tracks(vec![french]);
+    rule.wait_for_idle();
+    assert_eq!((engine.sessions().len(), got.borrow().len()), (1, 0), "its first frame is waited for");
+    session.publish_frame(4, 2, [0, 0, 0, 255]);
+    assert!(wait_until(&rule, || got.borrow().len() == 1 && engine.sessions().len() == 2));
+    let probe = got.borrow()[0].clone().expect("a probe");
+    let video = probe.video.expect("its video");
+    assert_eq!((probe.duration_ms, video.width, video.height), (Some(10_000), 320, 240));
+    assert_eq!(probe.audio_tracks[0].language.as_deref(), Some("fr"));
+    assert!(session.released() && !session.used_after_release());
+    let commands = session.commands();
+    assert!(commands.iter().all(|c| !c.contains("play")), "never played: {commands:?}");
+
+    // One that can't be opened: none, released too.
+    let failed = engine.last();
+    failed.listener().on_error(kompoz_media_engine::SessionErrorKind::Source, "no");
+    assert!(wait_until(&rule, || got.borrow().len() == 2));
+    assert!(got.borrow()[1].is_none() && failed.released());
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
 // ---- SrtParserTest, WebVttParserTest, SubtitleTrackTest ----
 
 fn srt_files_are_read() {
@@ -598,6 +640,10 @@ fn main() {
         ("the_state_goes_with_its_composition", the_state_goes_with_its_composition),
         ("a_preview_shows_a_placeholder", a_preview_shows_a_placeholder),
         ("a_thumbnail_is_a_frame_fitted", a_thumbnail_is_a_frame_fitted),
+        (
+            "a_media_the_reader_doesnt_know_is_probed_by_a_silent_session",
+            a_media_the_reader_doesnt_know_is_probed_by_a_silent_session,
+        ),
         (
             "a_thumbnail_comes_from_the_engines_loader_where_it_has_one",
             a_thumbnail_comes_from_the_engines_loader_where_it_has_one,

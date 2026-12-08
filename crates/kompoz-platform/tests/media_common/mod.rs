@@ -483,6 +483,126 @@ pub fn a_thumbnail_is_the_frame_at_its_time(engine: Rc<dyn PlaybackEngine>, x: &
     assert!(decoder(&fixtures().join("no-such-file.mp4").display().to_string(), 0, &BTreeMap::new()).is_none());
 }
 
+/// What `probe_media` is expected to find with an engine.
+pub struct ProbeExpect {
+    /// The engine's name, for messages.
+    pub engine: &'static str,
+    /// Whether it opens an MPEG-TS file.
+    pub ts: bool,
+    /// Whether it opens a media of sound alone without a sound device (else none may be found, where there is none).
+    pub sound_alone: bool,
+}
+
+/// A server that ignores ranges: `file`, then nothing but zeros up to a gigabyte, its `Content-Length`; how much of it
+/// was sent.
+fn serve_without_ranges(file: &Path) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+    const LENGTH: usize = 1 << 30;
+    let body = std::fs::read(file).expect("the fixture");
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let url = format!("http://127.0.0.1:{}/whole", listener.local_addr().unwrap().port());
+    let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = sent.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let (body, sent) = (body.clone(), counted.clone());
+            std::thread::spawn(move || {
+                let (mut request, mut byte) = (Vec::new(), [0u8; 1]);
+                while !request.ends_with(b"\r\n\r\n") {
+                    match stream.read(&mut byte) {
+                        Ok(0) | Err(_) => return,
+                        Ok(_) => request.push(byte[0]),
+                    }
+                }
+                let head = format!("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: {LENGTH}\r\n\r\n");
+                if stream.write_all(head.as_bytes()).is_err() || stream.write_all(&body).is_err() {
+                    return;
+                }
+                let (zeros, mut left) = (vec![0u8; 64 * 1024], LENGTH - body.len());
+                while left > 0 && stream.write_all(&zeros[..left.min(zeros.len())]).is_ok() {
+                    sent.fetch_add(left.min(zeros.len()), std::sync::atomic::Ordering::Relaxed);
+                    left -= left.min(zeros.len());
+                }
+            });
+        }
+    });
+    (url, sent)
+}
+
+/// `probe_media` as an app calls it, over `engine` and the platform's HTTP client: files and URLs (their headers sent,
+/// few requests) by KompozR's own reader, an MPEG-TS file and a WAV by a session of the engine's, none for what can't
+/// be read.
+pub fn a_media_is_probed_without_playing_it(engine: Rc<dyn PlaybackEngine>, dir: &Path, x: &ProbeExpect) {
+    let made = engine.clone();
+    set_playback_engine_factory(Some(Rc::new(move |_| made.clone())));
+    let t = Player::new(engine);
+    let scope = kompoz_coroutines::CoroutineScope::new(&t.dispatcher);
+    let probe = |uri: &str, headers: &[(&str, &str)]| {
+        let found: Rc<RefCell<Option<Option<MediaProbe>>>> = Rc::default();
+        let (f, uri) = (found.clone(), uri.to_string());
+        let headers: kompoz_runtime::kt::KtMap<String, String> =
+            headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let started = Instant::now();
+        let asked = uri.clone();
+        scope.launch(async move {
+            let probe = kompoz_runtime::named_args!(probe_media(uri, headers = headers)).await;
+            *f.borrow_mut() = Some(probe);
+        });
+        assert!(t.until(Duration::from_secs(40), |_| found.borrow().is_some()), "{}: {asked} is probed", x.engine);
+        println!("  {asked}: {:?}", started.elapsed());
+        found.take().flatten()
+    };
+    let file = |name: &str| fixtures().join(name).display().to_string();
+
+    let clip = probe(&file("clip.mp4"), &[]).expect("clip.mp4");
+    assert_eq!((clip.duration_ms, clip.mime_type.as_deref()), (Some(3000), Some("video/mp4")));
+    let video = clip.video.clone().expect("a video");
+    assert_eq!((video.width, video.height, video.frame_rate), (320, 240, Some(30.0)));
+    assert_eq!((clip.audio_tracks.len(), clip.subtitle_tracks.len()), (2, 1));
+    let turned = probe(&file("rotated.mp4"), &[]).and_then(|p| p.video).expect("rotated.mp4");
+    assert_eq!((turned.width, turned.height, turned.rotation), (48, 64, 270));
+    let plus = probe(&file("hdr10plus.mkv"), &[]).and_then(|p| p.video).expect("hdr10plus.mkv");
+    assert_eq!(plus.dynamic_range, DynamicRange::Hdr10Plus);
+
+    // Over HTTP: the same, its headers on every request, the file not asked for over and over.
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let url = serve(fixtures().join("clip.mp4"), seen.clone());
+    assert_eq!(probe(&url, &[("X-Kompoz", "evet")]), Some(clip.clone()));
+    let requests = seen.lock().unwrap().clone();
+    assert!((1..=2).contains(&requests.len()), "{requests:?}");
+    assert!(requests.iter().all(|r| r.to_ascii_lowercase().contains("x-kompoz: evet")), "{requests:?}");
+    // A server without ranges: its first bytes are enough, the rest of the gigabyte isn't read.
+    let (url, sent) = serve_without_ranges(&fixtures().join("clip.mp4"));
+    assert_eq!(probe(&url, &[]), Some(clip));
+    let sent = sent.load(std::sync::atomic::Ordering::Relaxed);
+    assert!(sent < 64 << 20, "{sent} bytes sent");
+
+    // What KompozR doesn't read itself: a session of the engine's, never played.
+    if x.ts {
+        let ts = probe(&file("streams/ts-0.ts"), &[]).expect("an MPEG-TS file");
+        let video = ts.video.expect("its video");
+        assert_eq!((video.width, video.height, video.dynamic_range), (320, 240, DynamicRange::Sdr));
+        assert_eq!(ts.audio_tracks.len(), 1, "{:?}", ts.audio_tracks);
+        assert!(ts.duration_ms.is_none_or(|ms| (800..=1_300).contains(&ms)), "{:?}", ts.duration_ms);
+    }
+    match probe(&silences_wav(dir).display().to_string(), &[]) {
+        Some(wav) => {
+            assert!(wav.video.is_none());
+            assert!(wav.duration_ms.is_some_and(|ms| (7_900..=8_100).contains(&ms)), "{:?}", wav.duration_ms);
+            assert_eq!(wav.audio_tracks.len(), 1, "{:?}", wav.audio_tracks);
+        }
+        None => assert!(!x.sound_alone, "{}: the WAV", x.engine),
+    }
+
+    assert_eq!(probe(&file("no-such-file.mp4"), &[]), None);
+    let text = dir.join("not-a-media.mp4");
+    std::fs::write(&text, "this is not a media").expect("a file");
+    assert_eq!(probe(&text.display().to_string(), &[]), None);
+    let missing = serve(dir.join("missing.mp4"), Arc::default());
+    assert_eq!(probe(&missing, &[]), None);
+    set_playback_engine_factory(None);
+}
+
 pub fn released_sessions_stop_at_once(engine: Rc<dyn PlaybackEngine>, x: &Expect) {
     // (many opens in a row: each previous session released as the next opens, and the last disposed of)
     let t = Player::new(engine);

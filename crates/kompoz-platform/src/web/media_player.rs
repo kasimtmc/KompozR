@@ -255,6 +255,29 @@ pub(crate) fn mime_of(name: &str) -> &'static str {
     }
 }
 
+/// A media file's first and last MiB as the page fetched them.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct FetchedEnds {
+    /// The file's length (what was read of it, where the server didn't tell: `told`).
+    pub len: u64,
+    pub told: bool,
+    /// Whether the server gives ranges.
+    pub ranged: bool,
+    pub head: Vec<u8>,
+    /// (empty: the head is all there is, or all that could be had)
+    pub tail: Vec<u8>,
+}
+
+/// web.js's `mediaProbe` answer: the file's length (8 bytes, little-endian as all), the head's length (4), flags (4: 1
+/// ranges given, 2 the length told), the head, the tail.
+pub(crate) fn parse_probe(b: &[u8]) -> Option<FetchedEnds> {
+    let number = |at: usize| Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?));
+    let len = u64::from_le_bytes(b.get(..8)?.try_into().ok()?);
+    let (head, flags) = (number(8)? as usize, number(12)?);
+    let (head, tail) = b.get(16..)?.split_at_checked(head)?;
+    Some(FetchedEnds { len, told: flags & 2 != 0, ranged: flags & 1 != 0, head: head.to_vec(), tail: tail.to_vec() })
+}
+
 /// Headers as web.js reads them: a `name\tvalue` line each.
 pub(crate) fn header_lines(headers: &std::collections::BTreeMap<String, String>) -> String {
     let clean = |s: &str| s.replace(['\t', '\n', '\r'], " ");
@@ -281,11 +304,14 @@ pub(crate) use page::{install, record, tick};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub(super) mod page {
     use super::{
-        MediaRecord, Source, bands_text, header_lines, kind_number, mime_of, parse_range, parse_record, parse_stats,
+        FetchedEnds, MediaRecord, Source, bands_text, header_lines, kind_number, mime_of, parse_range, parse_record,
+        parse_stats,
     };
     use crate::web::media_stream::Stream;
     use crate::web::{filekit, files, sys};
-    use kompoz_media_engine::engine::FailedSession;
+    use kompoz_graphics::video::container::Bytes;
+    use kompoz_media_engine::engine::{FailedSession, MediaProbeLoader};
+    use kompoz_media_engine::probe::{Budget, Fetched, ProbeOutcome, probe_source};
     use kompoz_media_engine::{
         EngineConfig, EqualizerBand, Fetcher, FrameLoader, GpuVideoFrame, PlaybackEngine, PlaybackSession,
         PlaybackStats, SeekMode, SessionErrorKind, SessionListener, TrackType, VideoFrame, VideoOutput,
@@ -558,14 +584,11 @@ pub(super) mod page {
                                 true
                             })
                             .await;
-                            if let Some(got) = got.filter(|g| g.len() >= 12) {
-                                let len = u64::from_le_bytes(got[..8].try_into().unwrap_or_default());
-                                let head_len = (u32::from_le_bytes(got[8..12].try_into().unwrap_or_default()) as usize)
-                                    .min(got.len() - 12);
+                            if let Some(got) = got.as_deref().and_then(super::parse_probe) {
                                 let mut source = kompoz_graphics::video::container::HeadAndTail {
-                                    head: got[12..12 + head_len].to_vec(),
-                                    tail: got[12 + head_len..].to_vec(),
-                                    len,
+                                    head: got.head,
+                                    tail: got.tail,
+                                    len: got.len,
                                 };
                                 container_colour(&mut source, &listener, &log);
                             }
@@ -642,8 +665,78 @@ pub(super) mod page {
             }))
         }
 
+        fn media_probe_loader(&self) -> Option<MediaProbeLoader> {
+            Some(Rc::new(|uri: &str, headers: &BTreeMap<String, String>| {
+                Box::pin(probe(uri.to_string(), header_lines(headers))) as Pin<Box<dyn Future<Output = ProbeOutcome>>>
+            }))
+        }
+
         fn fetcher(&self) -> Option<Fetcher> {
             Some(Rc::new(fetch))
+        }
+    }
+
+    /// `probe_media`: the files the app holds read from their bytes, a URL from the parts the page fetches. What the
+    /// page can't fetch or tell (another origin's without CORS) a media element may open.
+    async fn probe(uri: String, headers: String) -> ProbeOutcome {
+        let of_bytes = |b: &[u8]| probe_source(&mut Bytes(b), Budget::LOCAL);
+        if let Some((key, is_stream)) = crate::web::media_downloads::stored(&uri) {
+            return if is_stream { ProbeOutcome::Unknown } else { probe_parts(&key, "", true, None).await };
+        }
+        match super::source_of(&uri, |p| files::read(p).is_some()) {
+            Source::Url(url) if kompoz_media_engine::streaming::streaming_format_for(&url).is_some() => {
+                ProbeOutcome::Unknown
+            }
+            Source::Url(url) => {
+                let got = job(|id| {
+                    sys::media_probe(id, &url, &headers);
+                    true
+                })
+                .await;
+                match got.as_deref().and_then(super::parse_probe) {
+                    Some(ends) => probe_parts(&url, &headers, false, Some(ends)).await,
+                    None => ProbeOutcome::Unknown,
+                }
+            }
+            Source::Picked(picked) => filekit::picked_bytes(&picked).map_or(ProbeOutcome::Unreadable, |b| of_bytes(&b)),
+            Source::Kept(path) => files::read(&path).map_or(ProbeOutcome::Unreadable, |b| of_bytes(&b)),
+            Source::Unreadable(_) => ProbeOutcome::Unreadable,
+        }
+    }
+
+    /// Looks into a URL (or a stored download's key: `cached`) from its `ends`, fetching the parts found missing.
+    async fn probe_parts(url: &str, headers: &str, cached: bool, ends: Option<FetchedEnds>) -> ProbeOutcome {
+        /// The parts fetched, and the most of them.
+        const PART: u64 = 256 * 1024;
+        const PARTS: u32 = 24;
+        // (a length not told: found where a part comes back empty)
+        let (mut file, ranged) = match ends {
+            Some(e) => {
+                let len = if e.told || !e.ranged { e.len } else { u64::MAX / 2 };
+                let tail_at = len.saturating_sub(e.tail.len() as u64);
+                (Fetched::new(len, vec![(0, e.head), (tail_at, e.tail)]), e.ranged)
+            }
+            None => (Fetched::new(u64::MAX / 2, Vec::new()), true),
+        };
+        let mut parts = 0;
+        loop {
+            let outcome = probe_source(&mut file, Budget::REMOTE);
+            let missing = file.missing().filter(|_| ranged && parts < PARTS && outcome != ProbeOutcome::Unknown);
+            let Some(at) = missing else {
+                // (a length the page was told wrongly, or parts it couldn't have: the element may know)
+                return if outcome == ProbeOutcome::Unreadable { ProbeOutcome::Unknown } else { outcome };
+            };
+            parts += 1;
+            let (from, to) = (at as f64, at.saturating_add(PART - 1) as f64);
+            let got = job(|id| {
+                sys::stream_fetch(id, url, headers, from, to, cached);
+                true
+            })
+            .await;
+            match got.as_deref().and_then(crate::web::media_stream::parse_fetch) {
+                Some((206, _, _, body)) if !body.is_empty() => file.add(at, body.to_vec()),
+                _ => file.end_at(at),
+            }
         }
     }
 

@@ -39,7 +39,8 @@ pub fn probe_uri(uri: &str, headers: &BTreeMap<String, String>) -> ProbeOutcome 
     }
 }
 
-pub(super) fn probe_http(client: Arc<dyn MediaHttp>, uri: &str, headers: &BTreeMap<String, String>) -> ProbeOutcome {
+/// Looks into the http(s) URL `uri` by `client`'s range requests, `headers` on each (off the UI thread: it blocks).
+pub fn probe_http(client: Arc<dyn MediaHttp>, uri: &str, headers: &BTreeMap<String, String>) -> ProbeOutcome {
     let headers: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     let Ok(first) = client.get_part(uri, &headers, 0, BLOCK) else { return ProbeOutcome::Unreadable };
     if !first.ok() {
@@ -136,6 +137,11 @@ impl Fetched {
     /// Another part.
     pub fn add(&mut self, at: u64, part: Vec<u8>) {
         self.parts.push((at, part));
+    }
+
+    /// The file ends at `at` (nothing was there).
+    pub fn end_at(&mut self, at: u64) {
+        self.len = self.len.min(at);
     }
 
     /// Where the first read that found nothing since this was last asked was.

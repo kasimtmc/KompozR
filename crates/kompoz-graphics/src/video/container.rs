@@ -715,7 +715,11 @@ fn matroska_cluster(
             // SimpleBlock
             0xA3 => {
                 if let Some((time, data_at)) = block(source, body, number) {
-                    samples.samples.push((us((cluster_time as i64).saturating_add(time)), data_at, body.saturating_add(size).saturating_sub(data_at) as u32));
+                    samples.samples.push((
+                        us((cluster_time as i64).saturating_add(time)),
+                        data_at,
+                        body.saturating_add(size).saturating_sub(data_at) as u32,
+                    ));
                 }
             }
             // BlockGroup: its Block and the HDR10+ its BlockAdditions carry

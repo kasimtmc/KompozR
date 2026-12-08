@@ -40,9 +40,35 @@ impl kompoz_media_engine::http::MediaHttp for CurlHttp {
         headers: &[(String, String)],
         range: Option<(u64, Option<u64>)>,
     ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
-        let r = crate::linux::curl::request(url, headers, range)?;
-        Ok(response(r.status, r.body, &r.headers, Some(r.url)))
+        curl_get(url, headers, range, usize::MAX)
     }
+
+    fn get_part(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        first: u64,
+        length: u64,
+    ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
+        curl_get(url, headers, Some(part(first, length)), usize::try_from(length).unwrap_or(usize::MAX))
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn curl_get(
+    url: &str,
+    headers: &[(String, String)],
+    range: Option<(u64, Option<u64>)>,
+    limit: usize,
+) -> Result<kompoz_media_engine::http::HttpResponse, String> {
+    let r = crate::linux::curl::request(url, headers, range, limit)?;
+    Ok(response(r.status, r.body, &r.headers, Some(r.url)))
+}
+
+/// The range of `length` bytes from `first` on.
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+pub fn part(first: u64, length: u64) -> (u64, Option<u64>) {
+    (first, Some(first.saturating_add(length.max(1)) - 1))
 }
 
 /// Windows' HTTP client for the media modules: WinHTTP's (the system's proxy settings, redirects followed).
@@ -57,6 +83,29 @@ impl kompoz_media_engine::http::MediaHttp for WinHttp {
         headers: &[(String, String)],
         range: Option<(u64, Option<u64>)>,
     ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
+        WinHttp::get_up_to(url, headers, range, usize::MAX)
+    }
+
+    fn get_part(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        first: u64,
+        length: u64,
+    ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
+        WinHttp::get_up_to(url, headers, Some(part(first, length)), usize::try_from(length).unwrap_or(usize::MAX))
+    }
+}
+
+#[cfg(windows)]
+impl WinHttp {
+    /// A GET whose body is read up to `limit` bytes (the request closed there).
+    fn get_up_to(
+        url: &str,
+        headers: &[(String, String)],
+        range: Option<(u64, Option<u64>)>,
+        limit: usize,
+    ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
         use ::windows::Win32::Networking::WinHttp::{
             WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_QUERY_CONTENT_TYPE,
         };
@@ -67,13 +116,14 @@ impl kompoz_media_engine::http::MediaHttp for WinHttp {
         let request = crate::windows::http::request(url, "GET", &all)?;
         let mut body = Vec::new();
         let mut part = vec![0u8; 64 * 1024];
-        loop {
+        while body.len() < limit {
             let n = request.read(&mut part)?;
             if n == 0 {
                 break;
             }
             body.extend_from_slice(&part[..n]);
         }
+        body.truncate(limit);
         let mut found = Vec::new();
         for (name, info) in [
             ("content-range", WINHTTP_QUERY_CONTENT_RANGE),

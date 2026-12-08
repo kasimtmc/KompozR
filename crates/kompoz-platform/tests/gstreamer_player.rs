@@ -438,6 +438,19 @@ fn main() {
                     move || linux::a_thumbnail_is_the_frame_at_its_time(&clip)
                 }),
             ),
+            (
+                "a_media_is_probed_without_playing_it",
+                Box::new({
+                    let dir = dir.clone();
+                    move || {
+                        common::a_media_is_probed_without_playing_it(
+                            fake_sound(),
+                            &dir,
+                            &common::ProbeExpect { engine: "GStreamer", ts: true, sound_alone: true },
+                        )
+                    }
+                }),
+            ),
             ("released_sessions_stop_at_once", Box::new(move || linux::released_sessions_stop_at_once(&clip))),
             (
                 "audio_effects_change_the_sound_and_its_level",

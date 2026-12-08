@@ -2095,8 +2095,10 @@ class WebPlatform {
     }
 
     // (stage 17 V9) A media file's first and last MiB (what its container says of its colours: a camera's log, Dolby
-    // Vision's record): its length (8 bytes), the head's length (4), the head, the tail. A server that ignores the
-    // range gives its first MiB only (the rest of the body not read).
+    // Vision's record; probe_media's first look): its length (8 bytes), the head's length (4), flags (4: 1 the server
+    // gives ranges, 2 the length is the file's, not only what was read), the head, the tail. A server that ignores the
+    // range gives its first MiB only (the rest of the body not read), one of another origin that doesn't expose
+    // Content-Range no tail.
     mediaProbe(id, url, headerText) {
         const N = 1 << 20;
         const h = {};
@@ -2128,23 +2130,26 @@ class WebPlatform {
                 bytes.set(c.subarray(0, take), at);
                 at += take;
             }
-            return { bytes, ranged, total: Number.isFinite(total) && total > 0 ? total : n };
+            const told = Number.isFinite(total) && total > 0;
+            return { bytes, ranged, told, total: told ? total : n };
         };
         (async () => {
             const head = await part(`bytes=0-${N - 1}`);
             if (!head) return null;
             let tail = new Uint8Array(0);
-            if (head.ranged && head.total > N) {
-                const t = await part(`bytes=-${N}`);
+            if (head.ranged && head.told && head.total > N) {
+                // (not `bytes=-N`: another origin's server would be asked first whether it may be)
+                const t = await part(`bytes=${head.total - N}-`);
                 if (t && t.ranged) tail = t.bytes;
             }
-            const out = new Uint8Array(12 + head.bytes.length + tail.length);
+            const out = new Uint8Array(16 + head.bytes.length + tail.length);
             const view = new DataView(out.buffer);
             view.setUint32(0, head.total % 4294967296, true);
             view.setUint32(4, Math.floor(head.total / 4294967296), true);
             view.setUint32(8, head.bytes.length, true);
-            out.set(head.bytes, 12);
-            out.set(tail, 12 + head.bytes.length);
+            view.setUint32(12, (head.ranged ? 1 : 0) | (head.told ? 2 : 0), true);
+            out.set(head.bytes, 16);
+            out.set(tail, 16 + head.bytes.length);
             return out;
         })()
             .catch(() => null)
