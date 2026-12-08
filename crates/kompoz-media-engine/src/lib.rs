@@ -34,6 +34,8 @@ pub mod mp4;
 pub mod offline;
 mod play_order;
 pub mod probe;
+#[doc(hidden)]
+pub mod sound;
 mod state;
 pub mod streaming;
 pub mod test_engine;

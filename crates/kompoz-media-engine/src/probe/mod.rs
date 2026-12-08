@@ -1,9 +1,9 @@
 //! What a media is, without playing it ([`probe_media`]): its length, its container, its picture's size, codec and
 //! colours, its audio and subtitle tracks — what a gallery or a file list shows of each file.
 //!
-//! One reader of KompozR's own for MP4/QuickTime and Matroska/WebM, the same on every platform ([`probe_source`]): it
-//! reads the containers' headers alone, little of the file (over HTTP every read is a range request). What it
-//! doesn't know (MPEG-TS, Ogg, MP3, AVI, an adaptive stream…) is asked of the platform: Android's MediaExtractor,
+//! One reader of KompozR's own for MP4/QuickTime, Matroska/WebM and MPEG-TS, the same on every platform
+//! ([`probe_source`]): it reads the containers' headers (a transport stream's start and end), little of the file (over
+//! HTTP every read is a range request). What it doesn't know (Ogg, MP3, AVI, an adaptive stream…) is asked of the platform: Android's MediaExtractor,
 //! elsewhere a paused, silent session of the platform's engine.
 
 mod codec;
@@ -13,17 +13,21 @@ mod matroska;
 mod mp4;
 mod session;
 mod sources;
+mod ts;
 
 pub use input::Budget;
+pub(crate) use input::Input;
 pub use language::bcp47;
 pub use matroska::measured_rate;
+pub(crate) use matroska::sound as matroska_sound;
+pub(crate) use mp4::sound as mp4_sound;
 pub use sources::{Fetched, probe_http, probe_uri};
 
 use crate::downloads::{MediaDownloads, playable_uri};
 use crate::engine::{EngineConfig, display_width, make_playback_engine};
+use crate::sound::SoundContainer;
 use crate::types::{AudioMode, InterruptionMode};
 use codec::{Codes, VideoConfig};
-use input::Input;
 use kompoz_coroutines::with_background;
 use kompoz_graphics::video::container::{ByteSource, apply_colors};
 use kompoz_graphics::video::dynamic::{SampleCodec, hdr10plus_in_sample};
@@ -209,9 +213,9 @@ pub enum ProbeOutcome {
 /// `headers` go with its HTTP requests (Kotlin's map). It takes what a player opens: a path, a `file:` URI, an
 /// http(s) URL; on Android a `content://` URI, `fd:N` and `asset:///` too, whichever engine plays there.
 ///
-/// The UI thread never waits for it. MP4/QuickTime and Matroska/WebM files are read by KompozR itself, the same on
-/// every platform, their headers alone; other media (MPEG-TS, Ogg, MP3, AVI, adaptive streams…) are asked of the
-/// platform, which may tell less: Android's MediaExtractor, elsewhere a paused, silent session of the platform's
+/// The UI thread never waits for it. MP4/QuickTime, Matroska/WebM and MPEG-TS files are read by KompozR itself, the same
+/// on every platform, their headers alone (a transport stream's start and end); other media (Ogg, MP3, AVI, adaptive
+/// streams…) are asked of the platform, which may tell less: Android's MediaExtractor, elsewhere a paused, silent session of the platform's
 /// engine (one at a time, given up after 15 seconds).
 ///
 /// Kotlin: `probeMedia(uri: String, headers: Map<String, String> = emptyMap()): MediaProbe?`
@@ -241,6 +245,9 @@ pub async fn probe_media(
         }
     };
     match outcome {
+        ProbeOutcome::Known(probe) if lacks(&probe) && engine.plays() => {
+            Some(completed(probe, session::probe(engine, uri, headers).await))
+        }
         ProbeOutcome::Known(probe) => Some(probe),
         ProbeOutcome::Unreadable if !MediaDownloads::is_stored(&asked) => None,
         _ if engine.plays() => session::probe(engine, uri, headers).await,
@@ -248,21 +255,52 @@ pub async fn probe_media(
     }
 }
 
-/// Looks into an MP4/QuickTime or Matroska/WebM file, spending no more than `budget` ([`ProbeOutcome::Unknown`] for
+/// Whether an MPEG-TS file doesn't say what the platform may know: its picture's size (a codec not read here), how long
+/// it lasts (a server without ranges).
+#[doc(hidden)]
+pub fn lacks(probe: &MediaProbe) -> bool {
+    let unsized_picture = probe.video.as_ref().is_some_and(|v| v.width <= 0);
+    probe.mime_type.as_deref() == Some(ts::MIME) && (unsized_picture || probe.duration_ms.is_none())
+}
+
+/// `probe` with what only the `platform` knew.
+#[doc(hidden)]
+pub fn completed(mut probe: MediaProbe, platform: Option<MediaProbe>) -> MediaProbe {
+    let Some(platform) = platform else { return probe };
+    probe.duration_ms = probe.duration_ms.or(platform.duration_ms);
+    if let (Some(v), Some(mut known)) = (&mut probe.video, platform.video)
+        && v.width <= 0
+    {
+        known.mime_type = v.mime_type.take().or(known.mime_type);
+        known.frame_rate = v.frame_rate.or(known.frame_rate);
+        *v = known;
+    }
+    probe
+}
+
+/// What kind of file `input` is, of those KompozR reads itself.
+pub(crate) fn container(input: &mut Input) -> Option<SoundContainer> {
+    let magic = input.read(0, 12);
+    if magic.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
+        return Some(SoundContainer::Matroska);
+    }
+    if matches!(magic.get(4..8)?, b"ftyp" | b"moov" | b"mdat" | b"free" | b"wide" | b"skip" | b"pnot") {
+        return Some(SoundContainer::Mp4);
+    }
+    crate::sound::ts::layout(&input.read(0, 1020)).map(|_| SoundContainer::MpegTs)
+}
+
+/// Looks into an MP4/QuickTime, Matroska/WebM or MPEG-TS file, spending no more than `budget` ([`ProbeOutcome::Unknown`] for
 /// other files).
 pub fn probe_source(source: &mut dyn ByteSource, budget: Budget) -> ProbeOutcome {
     let mut input = Input::new(source, budget);
-    let magic = input.read(0, 12);
-    if magic.len() < 8 {
-        return ProbeOutcome::Unreadable;
+    match container(&mut input) {
+        Some(SoundContainer::Matroska) => matroska::read(&mut input),
+        Some(SoundContainer::Mp4) => mp4::read(&mut input),
+        Some(SoundContainer::MpegTs) => ts::read(&mut input, &budget),
+        None if input.read(0, 8).len() < 8 => ProbeOutcome::Unreadable,
+        None => ProbeOutcome::Unknown,
     }
-    if magic[..4] == [0x1A, 0x45, 0xDF, 0xA3] {
-        return matroska::read(&mut input);
-    }
-    if matches!(&magic[4..8], b"ftyp" | b"moov" | b"mdat" | b"free" | b"wide" | b"skip" | b"pnot") {
-        return mp4::read(&mut input);
-    }
-    ProbeOutcome::Unknown
 }
 
 impl DynamicRange {

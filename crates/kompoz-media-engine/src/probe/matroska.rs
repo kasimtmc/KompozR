@@ -6,6 +6,7 @@ use super::input::{Element, Input};
 use super::language::bcp47;
 use super::{FoundVideo, ProbeOutcome, ProbedAudioTrack, ProbedSubtitleTrack, Samples, finish_video, text};
 use crate::MediaProbe;
+use crate::sound::{Coding, MatroskaMap, SoundTrack};
 use kompoz_graphics::video::container::{elements, uint, vint};
 use kompoz_graphics::video::dynamic::{Hdr10Plus, SampleCodec};
 use kompoz_graphics::video::{DolbyVisionConfig, HdrMetadata, LogCurve};
@@ -65,6 +66,9 @@ struct Header {
     tracks: Vec<u8>,
     tags: Vec<u8>,
     first_cluster: Option<Element>,
+    /// Where that starts, and the index.
+    cluster_at: u64,
+    cues: Option<u64>,
 }
 
 /// Looks into a Matroska or WebM file.
@@ -140,8 +144,9 @@ fn header(input: &mut Input, segment: Element) -> Header {
                     }
                 }
             }
+            CUES => h.cues = Some(at),
             CLUSTER => {
-                h.first_cluster = Some(e);
+                (h.first_cluster, h.cluster_at) = (Some(e), at);
                 break;
             }
             _ if e.unknown => break,
@@ -154,6 +159,10 @@ fn header(input: &mut Input, segment: Element) -> Header {
             INFO => &mut h.info,
             TRACKS => &mut h.tracks,
             TAGS => &mut h.tags,
+            CUES => {
+                h.cues = h.cues.or(Some(at));
+                continue;
+            }
             _ => continue,
         };
         if into.is_empty()
@@ -500,7 +509,8 @@ fn audio_of(track: &[u8]) -> ProbedAudioTrack {
         "A_MPEG/L1" => (Some("audio/mpeg-L1"), (None, None)),
         "A_EAC3" => (Some("audio/eac3"), (None, None)),
         _ if id.starts_with("A_AC3") => (Some("audio/ac3"), (None, None)),
-        "A_DTS/LOSSLESS" => (Some("audio/vnd.dts.hd"), (None, None)),
+        // (Express has no core: only a DTS-HD decoder plays it)
+        "A_DTS/LOSSLESS" | "A_DTS/EXPRESS" => (Some("audio/vnd.dts.hd"), (None, None)),
         _ if id.starts_with("A_DTS") => (Some("audio/vnd.dts"), (None, None)),
         "A_TRUEHD" | "A_MLP" => (Some("audio/true-hd"), (None, None)),
         _ if id.starts_with("A_PCM/") => (Some("audio/raw"), (None, None)),
@@ -515,6 +525,51 @@ fn audio_of(track: &[u8]) -> ProbedAudioTrack {
         label: find(track, 0x536E).and_then(text),
         is_default: number(track, 0x88) != Some(0),
     }
+}
+
+/// A Matroska file's sound tracks, and where its blocks are.
+pub fn sound(input: &mut Input) -> Option<(Vec<SoundTrack>, MatroskaMap)> {
+    let (_, segment) = segment(input)?;
+    let h = header(input, segment);
+    let scale = number(&h.info, 0x2A_D7B1).filter(|s| *s > 0).unwrap_or(1_000_000);
+    let tracks = elements(&h.tracks).filter(|e| e.0 == 0xAE && number(e.1, 0x83) == Some(2)).map(|e| sound_of(e.1));
+    let first_cluster = if h.first_cluster.is_some() { h.cluster_at } else { segment.end };
+    let map = MatroskaMap { segment: segment.body, end: segment.end, first_cluster, cues: h.cues, scale };
+    Some((tracks.collect(), map))
+}
+
+fn sound_of(track: &[u8]) -> SoundTrack {
+    let told = audio_of(track);
+    let coding = match told.mime_type.as_deref() {
+        Some("audio/ac3" | "audio/eac3") => Some(Coding::Ac3),
+        Some("audio/vnd.dts" | "audio/vnd.dts.hd") => Some(Coding::Dts),
+        Some("audio/mp4a-latm") => Some(Coding::Aac),
+        Some("audio/mpeg" | "audio/mpeg-L1" | "audio/mpeg-L2") => Some(Coding::Mpeg),
+        Some("audio/true-hd") => Some(Coding::TrueHd),
+        _ => None,
+    };
+    let prefix = left_out(track);
+    let config = find(track, 0x63A2).filter(|_| coding == Some(Coding::Aac)).unwrap_or_default().to_vec();
+    SoundTrack {
+        id: number(track, 0xD7).unwrap_or(0),
+        coding: coding.filter(|c| prefix.is_some() && (*c != Coding::Aac || !config.is_empty())),
+        prefix: prefix.unwrap_or_default().to_vec(),
+        config,
+        frame_us: number(track, 0x23_E383).filter(|ns| *ns < 10_000_000_000).map(|ns| ns as f64 / 1000.0),
+        track: told,
+    }
+}
+
+/// What was left out of the start of each of a track's frames (older mkvmerges leave out what AC-3's and DTS's frames
+/// all start with); none where they are compressed or encrypted otherwise.
+fn left_out(track: &[u8]) -> Option<&[u8]> {
+    let mut encodings = elements(find(track, 0x6D80).unwrap_or(&[])).filter(|e| e.0 == 0x6240).map(|e| e.1);
+    let Some(encoding) = encodings.next() else { return Some(&[]) };
+    // (compression 3: their start left out; scope 1: the frames, not only the track's configuration)
+    let compression = find(encoding, 0x5034).filter(|c| number(c, 0x4254) == Some(3))?;
+    let frames = number(encoding, 0x5032).unwrap_or(1) & 1 == 1;
+    let alone = encodings.next().is_none() && number(encoding, 0x5033).unwrap_or(0) == 0;
+    (frames && alone).then(|| find(compression, 0x4255).unwrap_or(&[])).filter(|p| p.len() <= 64)
 }
 
 fn subtitles_of(track: &[u8]) -> ProbedSubtitleTrack {
