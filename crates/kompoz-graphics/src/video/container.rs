@@ -572,7 +572,9 @@ fn matroska(source: &mut dyn ByteSource, max_clusters: usize) -> Container {
         body
     };
     let mut at = start;
-    while at < end {
+    // (no further than the clusters asked for: each one's header is a read, over HTTP a request, and the tags at a
+    // file's end are found through its seek head)
+    while at < end && clusters.len() < max_clusters {
         let Some((id, size, header)) = ebml_header(source, at) else { break };
         let body_at = at + header;
         let Some(size) = size else {
@@ -871,6 +873,40 @@ mod tests {
             assert_eq!(probe_file(&fixture(name)).log, Some(LogCurve::SLog3), "{name}");
         }
         assert_eq!(probe_file(&fixture("hdr10.mp4")), ContainerColor::default());
+    }
+
+    #[test]
+    fn a_probe_reads_no_further_than_the_clusters_it_needs() {
+        /// Where a file of `.0`'s bytes was read.
+        struct Watched(Vec<u8>, Vec<u64>);
+        impl ByteSource for Watched {
+            fn len(&self) -> u64 {
+                self.0.len() as u64
+            }
+            fn read_at(&mut self, at: u64, buf: &mut [u8]) -> usize {
+                self.1.push(at);
+                Bytes(&self.0).read_at(at, buf)
+            }
+        }
+        fn element(id: u32, body: &[u8]) -> Vec<u8> {
+            let mut out: Vec<u8> = id.to_be_bytes().into_iter().skip_while(|b| *b == 0).collect();
+            out.extend((0x0100_0000_0000_0000u64 | body.len() as u64).to_be_bytes());
+            out.extend_from_slice(body);
+            out
+        }
+        // (the seek head's size doesn't depend on the position it holds)
+        let seek_head = |tags: u64| {
+            let seek = [element(0x53AB, &TAGS.to_be_bytes()), element(0x53AC, &tags.to_be_bytes())].concat();
+            element(SEEK_HEAD, &element(0x4DBB, &seek))
+        };
+        let tracks = element(TRACKS, &element(0xAE, &[element(0xD7, &[1]), element(0x83, &[1])].concat()));
+        let clusters: Vec<u8> = (0..1000u16).flat_map(|i| element(CLUSTER, &element(0xE7, &i.to_be_bytes()))).collect();
+        let tags_at = (seek_head(0).len() + tracks.len() + clusters.len()) as u64;
+        let tags = element(TAGS, b"CaptureGammaEquation s-log3-cine");
+        let segment = element(SEGMENT, &[seek_head(tags_at), tracks, clusters, tags].concat());
+        let mut file = Watched([element(0x1A45_DFA3, &[]), segment].concat(), Vec::new());
+        assert_eq!(probe(&mut file).log, Some(LogCurve::SLog3), "the tags after the clusters");
+        assert!(file.1.len() < 40, "{} reads", file.1.len());
     }
 
     #[test]
