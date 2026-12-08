@@ -40,6 +40,7 @@
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
 pub mod accessibility;
+pub mod authentication;
 pub mod autofill;
 pub mod capture;
 pub mod clip;

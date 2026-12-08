@@ -30,6 +30,7 @@ internal class KompozExternalSurface private constructor(activity: KompozActivit
     private val view = SurfaceView(activity)
     private var zOrder = Z_BEHIND
     private var secure = false
+    private var surfaceSecure = false
     private var attached = false
     private var alive = true
 
@@ -47,22 +48,34 @@ internal class KompozExternalSurface private constructor(activity: KompozActivit
         val reordered = zOrder != this.zOrder
         this.zOrder = zOrder
         applyZOrder()
-        val resecured = secure != this.secure
         this.secure = secure
-        view.setSecure(secure)
         val activity = owner.get() ?: return
+        val resecured = applySecure(activity)
         if (!attached) {
             Surfaces.container(activity).addView(view, FrameLayout.LayoutParams(1, 1))
             attached = true
             Surfaces.add(activity, this)
         } else if (resecured) {
-            // (SurfaceView's secure flag is its surface's, taken as it is made: made again, the app told)
-            val container = Surfaces.container(activity)
-            val params = view.layoutParams
-            container.removeView(view)
-            container.addView(view, params)
+            remake(activity)
         }
         if (reordered) Surfaces.changed(activity)
+    }
+
+    /** Its surface secure, the composable's doing or with the window (before Android 12): whether that changed. */
+    private fun applySecure(activity: KompozActivity): Boolean {
+        val wanted = secure || Surfaces.isWindowSecure(activity)
+        if (wanted == surfaceSecure) return false
+        surfaceSecure = wanted
+        view.setSecure(wanted)
+        return true
+    }
+
+    /** SurfaceView's secure flag is its surface's, taken as it is made: made again, the app told. */
+    private fun remake(activity: KompozActivity) {
+        val container = Surfaces.container(activity)
+        val params = view.layoutParams
+        container.removeView(view)
+        container.addView(view, params)
     }
 
     /**
@@ -141,6 +154,16 @@ internal class KompozExternalSurface private constructor(activity: KompozActivit
                     FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
                 )
             }
+        }
+
+        private val secureWindows = java.util.WeakHashMap<KompozActivity, Boolean>()
+
+        fun isWindowSecure(activity: KompozActivity) = secureWindows[activity] == true
+
+        /** The window secure or no longer, its surfaces with it (KompozWindow.setSecure, before Android 12). */
+        fun setWindowSecure(activity: KompozActivity, on: Boolean) {
+            secureWindows[activity] = on
+            for (s in live[activity].orEmpty().toList()) if (s.applySecure(activity) && s.attached) s.remake(activity)
         }
 
         fun add(activity: KompozActivity, surface: KompozExternalSurface) {

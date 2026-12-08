@@ -15,6 +15,7 @@ import android.os.Build
 import android.util.Log
 import android.util.Rational
 import android.view.View
+import android.view.WindowManager
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import java.nio.ByteBuffer
@@ -26,11 +27,12 @@ import java.security.SecureRandom
  * source rect hint, auto-enter, seamless resize, title, actions), its actions' presses (their PendingIntents' are
  * broadcasts to this class's own receiver, not exported, each with a token of the process's) and whether the activity
  * is in it told back —, the window's screen brightness, the orientation the activity asks for (its own again when the
- * app asks for none), and the system bars hidden (immersive, as androidx's WindowInsetsControllerCompat hides them).
+ * app asks for none), the system bars hidden (immersive, as androidx's WindowInsetsControllerCompat hides them), the
+ * window kept out of screenshots, the recents screen's picture of it, and whether it is the top resumed activity.
  *
  * Its methods `enterPictureInPicture`, `setPictureInPictureParams`, `maxPictureInPictureActions`,
- * `requestedOrientation`, `setRequestedOrientation`, `setScreenBrightness` and `setSystemBarsHidden` are the app's to
- * call (by name, from the native side, on this thread); KompozActivity tells it of picture-in-picture and of the user
+ * `requestedOrientation`, `setRequestedOrientation`, `setScreenBrightness`, `setSystemBarsHidden`, `setSecure` and
+ * `setRecentsScreenshotEnabled` are the app's to call (by name, from the native side, on this thread); KompozActivity tells it of picture-in-picture and of the user
  * leaving.
  */
 internal class KompozWindow(private val activity: KompozActivity, private val view: KompozView) {
@@ -69,6 +71,15 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
 
     fun pictureInPictureModeChanged(inPictureInPicture: Boolean) =
         nativePictureInPictureModeChanged(view, inPictureInPicture)
+
+    private var isTopResumed = false
+
+    fun topResumed(topResumed: Boolean, multiWindow: Boolean) {
+        isTopResumed = topResumed
+        nativeTopResumedActivityChanged(view, topResumed, multiWindow)
+    }
+
+    fun multiWindowModeChanged(multiWindow: Boolean) = nativeTopResumedActivityChanged(view, isTopResumed, multiWindow)
 
     /** The user leaving the app (`onUserLeaveHint`): picture-in-picture entered where the parameters say so and the
      * system doesn't by itself (before Android 12, as Android's guidance does). */
@@ -154,6 +165,40 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
             caps?.desiredMinLuminance ?: 0f,
             ratio,
         ) + FloatArray(types.size) { types[it].toFloat() }
+    }
+
+    /** Whether FLAG_SECURE is this class's (an app's activity may have set its own: that one stays). */
+    private var secured = false
+
+    /**
+     * The window kept out of screenshots, recordings and the recents screen's picture (FLAG_SECURE), or no longer.
+     * Before Android 12 a SurfaceView's surface isn't secure with its window: the app's and the external surfaces' are
+     * made so themselves, after the native call under way (they are made again, which the app must hear of).
+     */
+    @Suppress("unused") // (the app's)
+    fun setSecure(on: Boolean) {
+        val window = activity.window
+        if (on) {
+            if (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                secured = true
+            }
+        } else if (secured) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            secured = false
+        }
+        if (Build.VERSION.SDK_INT < 31) {
+            view.post {
+                view.setWindowSecure(on)
+                KompozExternalSurface.Surfaces.setWindowSecure(activity, on)
+            }
+        }
+    }
+
+    /** Whether the system may keep a picture of the activity for the recents screen (Android 13). */
+    @Suppress("unused") // (the app's)
+    fun setRecentsScreenshotEnabled(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33) activity.setRecentsScreenshotEnabled(enabled)
     }
 
     /** The window's screen brightness (0 to 1; -1: the user's). */
@@ -328,6 +373,8 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
     }
 
     private external fun nativePictureInPictureModeChanged(view: KompozView, inPictureInPicture: Boolean)
+
+    private external fun nativeTopResumedActivityChanged(view: KompozView, topResumed: Boolean, multiWindow: Boolean)
 
     private external fun nativePictureInPictureAction(view: KompozView, action: Long)
 
