@@ -451,8 +451,6 @@ impl Player {
         extractor.seek(at_us, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
         let codec = Codec::decoder(&mime).ok_or((SessionErrorKind::Codec, format!("no decoder for {mime}")))?;
         let track_format = extractor.track_format(index).ok_or((SessionErrorKind::Source, "no track format".into()))?;
-        // (float samples where the decoder gives them: no conversion, HDR audio's headroom kept)
-        track_format.set_int(c"pcm-encoding", 4);
         if !codec.start(&track_format, std::ptr::null_mut()) {
             return Err((SessionErrorKind::Codec, format!("the {mime} decoder refused the stream")));
         }
@@ -464,8 +462,8 @@ impl Player {
         }
         let mut stretch = TimeStretch::new(channels, rate);
         stretch.set(self.rate, self.keep_pitch);
-        // (the samples as the decoder says it gives them: floats only where it says so — WAV's raw decoder keeps
-        // 16 bits whatever it is asked)
+        // (the samples as the decoder gives them: 16 bits unless it says floats — none is asked for floats: WAV's raw
+        // decoder echoes such a request and still gives 16 bits)
         let float = codec.output_format().and_then(|f| f.int(c"pcm-encoding")) == Some(4);
         let mut audio = Audio {
             index,
