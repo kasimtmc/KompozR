@@ -204,9 +204,9 @@ impl<P: Platform> AppWindows<P> {
     }
 
     /// Between frames: the windows as their requests are now (C++'s `AppWindows::sync`) — those gone closed, the
-    /// new ones (shown) opened, each kept up to date (shown or hidden, its title, state and parameters, whether the window that opened it is secure), a script's
-    /// "@Title: command"s handed on, the windows' frames on the app's virtual clock while its script runs; the tray
-    /// icons as they are now, and the notifications sent through them.
+    /// new ones (shown) opened, each kept up to date (shown or hidden, its title, state and parameters, secure with
+    /// the window that opened it), a script's "@Title: command"s handed on, the windows' frames on the app's virtual
+    /// clock while its script runs; the tray icons as they are now, and the notifications sent through them.
     pub fn sync(&mut self) {
         let wanted = self.wanted();
         let is_wanted = |id: WindowId| wanted.iter().any(|r| r.id() == id);

@@ -6,6 +6,7 @@
 //! share/applications/<id>.desktop            its desktop entry (desktop.rs)
 //! share/metainfo/<id>.metainfo.xml           its AppStream metadata
 //! share/icons/hicolor/<n>x<n>/apps/<id>.png  its icons
+//! share/polkit-1/actions/<id>.policy         its authentication prompt's polkit action, if it has one
 //! share/licenses/<package>/                  KompozR's, the app's own, the crates' (THIRD-PARTY.txt, crates/)
 //! ```
 //!
@@ -27,7 +28,7 @@
 //!   runtime and SDK installed from Flathub for the user (`--install-deps-from=flathub`) as it builds.
 
 use super::app::App;
-use super::desktop::{desktop_entry, metainfo};
+use super::desktop::{desktop_entry, metainfo, xml_escaped};
 use super::{Flatpak, Options, archive, copy, copy_tree, licenses, on_path, run_checked, symlink, write_file};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -64,6 +65,10 @@ pub(crate) fn lay_out(root: &Path, app: &App, program: &Path, target: &str, dir:
         0o644,
     )?;
     write_file(&share.join("metainfo").join(format!("{}.metainfo.xml", app.id)), metainfo(app).as_bytes(), 0o644)?;
+    if let Some(message) = &app.authentication {
+        let file = share.join("polkit-1/actions").join(format!("{}.policy", polkit_id(&app.id)));
+        write_file(&file, polkit_policy(app, message).as_bytes(), 0o644)?;
+    }
     for icon in &app.icons {
         let size = format!("{0}x{0}", icon.size);
         copy(&icon.path, &share.join("icons/hicolor").join(size).join("apps").join(format!("{}.png", app.id)))?;
@@ -71,7 +76,37 @@ pub(crate) fn lay_out(root: &Path, app: &App, program: &Path, target: &str, dir:
     licenses(root, app, target, &share.join("licenses").join(&app.package))
 }
 
+/// The app's id as polkit's ids are written (kompoz-platform's linux::authentication::action_id).
+fn polkit_id(id: &str) -> String {
+    id.to_ascii_lowercase().replace('_', "-")
+}
+
+/// The polkit action LocalAuthenticator asks for on Linux: the user's own authentication, each time.
+fn polkit_policy(app: &App, message: &str) -> String {
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <!DOCTYPE policyconfig PUBLIC \"-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN\"\n  \
+         \"http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd\">\n\
+         <policyconfig>\n  <vendor>{vendor}</vendor>\n  <action id=\"{id}.authenticate\">\n    \
+         <description>{name}</description>\n    <message>{message}</message>\n    <defaults>\n      \
+         <allow_any>no</allow_any>\n      <allow_inactive>no</allow_inactive>\n      \
+         <allow_active>auth_self</allow_active>\n    </defaults>\n  </action>\n</policyconfig>\n",
+        vendor = xml_escaped(&app.developer),
+        id = polkit_id(&app.id),
+        name = xml_escaped(&app.name),
+        message = xml_escaped(message),
+    )
+}
+
 fn readme(app: &App, top: &str) -> String {
+    let polkit = match &app.authentication {
+        Some(_) => format!(
+            "Its authentication prompt needs its polkit action where polkit looks for it:\n\
+             \x20   sudo cp share/polkit-1/actions/{}.policy /usr/share/polkit-1/actions/\n\n",
+            polkit_id(&app.id)
+        ),
+        None => String::new(),
+    };
     format!(
         "{name} {version} for Linux ({id})\n\n\
          Run it from here: ./bin/{bin}\n\n\
@@ -80,7 +115,7 @@ fn readme(app: &App, top: &str) -> String {
          or for everyone:\n\
          \x20   sudo cp -r bin lib share /usr/local/\n\
          Remove it by deleting what was copied: bin/{bin}, lib/{package}/, share/applications/{id}.desktop,\n\
-         share/metainfo/{id}.metainfo.xml, share/icons/hicolor/*/apps/{id}.png, share/licenses/{package}/.\n\n\
+         share/metainfo/{id}.metainfo.xml, share/icons/hicolor/*/apps/{id}.png, share/licenses/{package}/.\n\n{polkit}\
          It draws with Vulkan: the computer's driver (Mesa's on most; its lavapipe draws on the CPU where there is\n\
          no GPU). It needs glibc, the Vulkan loader (libvulkan.so.1), and for its windows Wayland's or X11's client\n\
          libraries and libxkbcommon, which desktops have.\n\n\
@@ -406,5 +441,18 @@ mod tests {
         let text = readme(&sample_app(), "top");
         assert!(text.contains("cp -r bin lib share ~/.local/"));
         assert!(text.contains("./bin/showcase"));
+        assert!(!text.contains("polkit"));
+    }
+
+    #[test]
+    fn the_authentication_prompt_has_its_action() {
+        let mut app = sample_app();
+        app.id = "dev.kompozr.My_App".into();
+        app.authentication = Some("Show <your> notes".into());
+        let policy = polkit_policy(&app, "Show <your> notes");
+        assert!(policy.contains("<action id=\"dev.kompozr.my-app.authenticate\">"));
+        assert!(policy.contains("<message>Show &lt;your&gt; notes</message>"));
+        assert!(policy.contains("<allow_active>auth_self</allow_active>"));
+        assert!(readme(&app, "top").contains("polkit-1/actions/dev.kompozr.my-app.policy"));
     }
 }

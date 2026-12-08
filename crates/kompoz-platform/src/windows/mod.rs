@@ -64,6 +64,7 @@
 //! window, topmost, in the work area at the click's point (the taskbar's edge), the foreground window as the mouse
 //! comes over it with `focus_on_hover`.
 
+mod authentication;
 mod clipboard;
 mod desktop;
 mod event_loop;

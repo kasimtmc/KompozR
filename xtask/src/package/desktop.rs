@@ -115,6 +115,7 @@ pub(crate) mod tests {
             categories: vec!["Development".into(), "GUIDesigner".into()],
             includes: vec![],
             licenses: vec![],
+            authentication: None,
         }
     }
 

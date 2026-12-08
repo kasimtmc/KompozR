@@ -11,6 +11,8 @@
 //! icons = ["windows/icon-16.png", "windows/icon-256.png"]  # square PNGs, any sizes (default: icons/*.png)
 //! categories = ["Development"]       # freedesktop's main categories (default: Utility)
 //! include = ["data"]                 # files and folders read beside the program
+//! authentication = "Show your notes" # what Linux's authentication prompt says (LocalAuthenticator: polkit's action,
+//!                                    # installed with the app; none: no prompt there)
 //! licenses = ["fonts/OFL.txt"]       # the app's own license files shipped with it (besides its crates')
 //! ```
 //!
@@ -62,6 +64,8 @@ pub(crate) struct App {
     pub categories: Vec<String>,
     pub includes: Vec<String>,
     pub licenses: Vec<String>,
+    /// What the polkit prompt says (none: the app has none).
+    pub authentication: Option<String>,
 }
 
 impl App {
@@ -207,6 +211,7 @@ fn from_metadata(p: &Json, target_dir: PathBuf, in_kompozr: bool, bin: Option<&s
         categories,
         includes: kompoz.get("include").strings(),
         licenses: kompoz.get("licenses").strings(),
+        authentication: meta("authentication"),
         package,
     })
 }
