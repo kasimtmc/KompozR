@@ -212,7 +212,7 @@ pub enum ProbeOutcome {
 /// platform, which may tell less: Android's MediaExtractor, elsewhere a paused, silent session of the platform's
 /// engine (one at a time, given up after 15 seconds).
 ///
-/// Kotlin: `suspend fun probeMedia(uri: String, headers: Map<String, String> = emptyMap()): MediaProbe?`
+/// Kotlin: `probeMedia(uri: String, headers: Map<String, String> = emptyMap()): MediaProbe?`
 #[kompoz_runtime::named]
 pub async fn probe_media(
     uri: impl Into<String>,

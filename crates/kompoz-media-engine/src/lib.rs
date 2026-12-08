@@ -77,11 +77,12 @@ pub use util::{
 pub mod prelude {
     pub use crate::{
         AndroidEngine, AudioMode, CacheConfig, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform,
-        DownloadState, DynamicRange, EqualizerBand, InitialPlayerState, InterruptionMode, LogCurve, LogView, Lut3d,
-        LutStage, MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED, MediaDownload, MediaDownloads, MediaItem, MediaPlaybackState,
-        MediaProbe, MediaTrack, PlatformFileUri, PlaybackStats, ProbedAudioTrack, ProbedSubtitleTrack, ProbedVideo,
-        RepeatMode, SeekMode, TimedMetadata, TrackType, VideoColor, VideoMetadata, VideoPlayerError, YCbCrMatrix,
-        create_media_playback_state, default_android_engine, probe_media, set_default_android_engine,
+        DownloadState, DynamicRange, DynamicRangeDolbyVision, EqualizerBand, InitialPlayerState, InterruptionMode,
+        LogCurve, LogView, Lut3d, LutStage, MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED, MediaDownload, MediaDownloads,
+        MediaItem, MediaPlaybackState, MediaProbe, MediaTrack, PlatformFileUri, PlaybackStats, ProbedAudioTrack,
+        ProbedSubtitleTrack, ProbedVideo, RepeatMode, SeekMode, TimedMetadata, TrackType, VideoColor, VideoMetadata,
+        VideoPlayerError, YCbCrMatrix, create_media_playback_state, default_android_engine, probe_media,
+        set_default_android_engine,
     };
 }
 

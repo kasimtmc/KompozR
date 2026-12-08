@@ -354,6 +354,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   oynatıcılar sesi kapatır) ve ilk ses hoparlöre biraz hızlı ulaşabilir; Windows da efektinin konumdan ötesini
   görmediği yerde aynısını yapar. 3 sn sessizlikli 8 sn Linux, Android ve webde yaklaşık 5,8 sn'de, macOS'ta 6,2
   sn'de çalar.
+- `probeMedia` MP4/QuickTime ve Matroska/WebM'i her platformda kendisi okur, başlıklarını bir okuma bütçesi içinde. Ne
+  süresi ne dizini olan parçalı bir MP4 yalnızca dosyadan ölçülür (HTTP üzerinden `durationMs`'i null'dır), bir Matroska
+  izinin `bitrate`'i yalnızca onu yazanın istatistik etiketlerinden bilinir, HDR10+ ilk üç resimde aranır. Öteki ortamları
+  platform söyler: Android'de NDK'nin MediaExtractor'ı (HDR10+ olmadan); masaüstünde ve web'de, uyarlamalı akışlar için
+  her yerde, motorun duraklatılmış, sessiz bir oturumu (aynı anda bir tane, 15 saniye sonra bırakılır); o, çözücülerin MIME
+  türlerini ve `codecs`'i, Dolby Vision'ı söylemez, kanalları ve örnekleme hızını yalnızca çalacak ses izi için söyler ve
+  yalnızca motorun açabildiği ortamları bilir (GStreamer bir MPEG-TS dosyasına süre vermeyebilir; AVFoundation MPEG-TS
+  dosyası açmaz). Bayt aralığı vermeyen bir sunucu 4 MiB'a kadar okunur. Web'de başka kökenli, CORS'suz bir ortamı
+  tarayıcının öğesi söyler: boyutunu ve süresini.
 - Windows: CI'ın makinesinde ses aygıtı yoktur ve yalnızca sesten oluşan bir ortam orada çalınamaz (motor "ses
   aygıtı yok" der): oynatmada efektler ve sessizlikler Windows'ta çalışmadı; efektin kendisi (motora verilen
   dönüştürücü) Media Foundation'ın sürdüğü gibi sınanır, wine altında da.

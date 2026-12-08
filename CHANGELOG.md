@@ -89,6 +89,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `DolbyVisionConfig::decide` everywhere (the platform's decoder — Windows with Dolby's extension, AVFoundation, the
   browser's — else the base layer, profile 5 refused); Apple Log from AVFoundation's tags; the web's SDR video takes
   `ColorTransform`s (the LUT pass after the browser's copy).
+- `probeMedia(uri, headers)` (stage 17 P1): what a media is without playing it, on every platform — duration, container,
+  the video's size as shown, rotation, frame rate, codec (MIME type and RFC 6381 string), bitrate, bit depth, dynamic
+  range (SDR, HLG, HDR10, HDR10+, Dolby Vision with its profile), colours and a camera's log, the audio and subtitle
+  tracks. One reader of KompozR's own for MP4/QuickTime and Matroska/WebM headers (files, `content://`, `fd:`, assets,
+  http(s) by ranges); other media from Android's MediaExtractor or a silent session of the platform's engine.
 
 ### Media session, media controls, audio player
 

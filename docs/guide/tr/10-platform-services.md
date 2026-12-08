@@ -606,6 +606,99 @@ pub fn stream_player() -> MediaPlaybackState {
 }
 ```
 
+## Bir ortamın ne olduğu
+
+`probeMedia` (Rust'ta `probe_media`) bir ortamın ne olduğunu onu oynatmadan söyler: bir galerinin her video için
+gösterdiği ya da bir uygulamanın açmadan önce bilmesi gereken şey. Bir oynatıcının açtıklarını alır (bir yol, bir `file:`
+URI'si, başlıklarıyla bir http(s) adresi; Android'de `content://`, `fd:N` ve `asset:///` de) ve bir `MediaProbe` verir,
+ortam okunamıyorsa null:
+
+- `durationMs` ve kapsayıcının `mimeType`'ı;
+- `video`: gösterildiği gibi `width` ve `height` (döndürülmüş, piksellerinin biçimi uygulanmış), `rotation`, `frameRate`,
+  `mimeType` ve RFC 6381 `codecs`, `bitrate`, `bitDepth`, `dynamicRange` (`Sdr`, `Hlg`, `Hdr10`, `Hdr10Plus`, profili ve
+  temel katmanının uyumluluk numarasıyla `DolbyVision`), `color` ve bir kameranın `logCurve`'ü;
+- `audioTracks` (`mimeType`, `channels`, `sampleRate`, `language`, `label`, `isDefault`) ve `subtitleTracks`.
+
+<!-- example: kt/platform/media_probe.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.material3.*
+import plyg.kompozr.media.engine.*
+import plyg.kompozr.runtime.*
+
+// What a gallery says of a video: its size as shown, its length, its HDR. Nothing is played or decoded for it.
+suspend fun describeVideo(uri: String): String {
+    val media = probeMedia(uri) ?: return "Not a media file"
+    val video = media.video ?: return "Sound only"
+    val seconds = (media.durationMs ?: 0L) / 1000
+    val light = when (val range = video.dynamicRange) {
+        is DynamicRange.DolbyVision -> "Dolby Vision ${range.profile}"
+        DynamicRange.Hdr10Plus -> "HDR10+"
+        DynamicRange.Hdr10 -> "HDR10"
+        DynamicRange.Hlg -> "HLG"
+        else -> "SDR"
+    }
+    return "${video.width} × ${video.height}, $seconds s, $light"
+}
+
+@Kompozable
+fun VideoCaption(uri: String) {
+    var caption by remember(uri) { mutableStateOf("…") }
+    LaunchedEffect(uri) { caption = describeVideo(uri) }
+    Text(caption)
+}
+
+// The same of a URL that wants a header.
+suspend fun isHdrOnline(url: String, token: String): Boolean {
+    val media = probeMedia(url, headers = mapOf("Authorization" to "Bearer $token"))
+    val range: DynamicRange = media?.video?.dynamicRange ?: return false
+    return range.isHdr()
+}
+```
+
+<!-- example: rs/platform/media_probe.rs -->
+```rust
+use kompoz::media_engine::{DynamicRange, probe_media};
+use kompoz::prelude::*;
+use kompoz::runtime::kt::KtMap;
+
+// What a gallery says of a video: its size as shown, its length, its HDR. Nothing is played or decoded for it.
+pub async fn describe_video(uri: String) -> String {
+    let Some(media) = probe_media(uri).await else { return "Not a media file".into() };
+    let Some(video) = media.video else { return "Sound only".into() };
+    let seconds = media.duration_ms.unwrap_or(0) / 1000;
+    let light = match video.dynamic_range {
+        DynamicRange::DolbyVision { profile, .. } => format!("Dolby Vision {profile}"),
+        DynamicRange::Hdr10Plus => "HDR10+".into(),
+        DynamicRange::Hdr10 => "HDR10".into(),
+        DynamicRange::Hlg => "HLG".into(),
+        DynamicRange::Sdr => "SDR".into(),
+    };
+    format!("{} × {}, {seconds} s, {light}", video.width, video.height)
+}
+
+#[kompozable]
+pub fn VideoCaption(uri: String) {
+    let caption = remember_keyed(uri.clone(), || mutable_state_of("…".to_string()));
+    let (c, u) = (caption.clone(), uri.clone());
+    LaunchedEffect(uri, async move { c.set(describe_video(u).await) });
+    Text(caption.get());
+}
+
+// The same of a URL that wants a header.
+pub async fn is_hdr_online(url: String, token: String) -> bool {
+    let headers: KtMap<String, String> =
+        [("Authorization".to_string(), format!("Bearer {token}"))].into_iter().collect();
+    let media = kompoz::named_args!(probe_media(url, headers = headers)).await;
+    media.and_then(|m| m.video).is_some_and(|v| v.dynamic_range.is_hdr())
+}
+```
+
+Arayüz iş parçacığı onu hiç beklemez. KompozR MP4/QuickTime ve Matroska/WebM dosyalarını her platformda aynı biçimde
+kendisi okur, yalnızca başlıklarını (HTTP üzerinden birkaç aralık isteği); öteki ortamlar platforma sorulur ve o daha azını
+söyleyebilir: [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
+
 ## Log görüntü ve LUT'lar
 
 Bir videonun renkleri, etiketlerinin söylediğinin ötesinde, her platformda (web'in SDR videosunda da), işleyici

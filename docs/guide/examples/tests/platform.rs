@@ -26,6 +26,7 @@ mod kotlin {
     kompoz_file!("kt/platform/webview.kt");
     kompoz_file!("kt/platform/video.kt");
     kompoz_file!("kt/platform/media_engine.kt");
+    kompoz_file!("kt/platform/media_probe.kt");
 }
 
 #[path = "../rs/platform/clipboard.rs"]
@@ -36,6 +37,8 @@ mod dragdrop;
 mod files;
 #[path = "../rs/platform/media_engine.rs"]
 mod media_engine;
+#[path = "../rs/platform/media_probe.rs"]
+mod media_probe;
 #[path = "../rs/platform/video.rs"]
 mod video;
 #[path = "../rs/platform/webview.rs"]
@@ -362,6 +365,36 @@ fn media_engine_rust() {
     engine_choice(media_engine::use_own_engine, media_engine::stream_player);
 }
 
+/// (stage 17 P1) A gallery's caption of a video, from the file itself.
+fn captions<C: Content + 'static>(caption: fn(String) -> C) {
+    let media =
+        |name: &str| format!("{}/../../../crates/kompoz-platform/tests/media/{name}", env!("CARGO_MANIFEST_DIR"));
+    for (name, text) in [
+        ("hdr10plus.mp4", "128 × 96, 1 s, HDR10+"),
+        ("dv-p81.mkv", "128 × 96, 1 s, Dolby Vision 8"),
+        ("rotated.mp4", "48 × 64, 1 s, SDR"),
+        ("no-such-file.mp4", "Not a media file"),
+    ] {
+        let rule = KompozTestRule::new(caption(media(name)));
+        // (read off the UI thread)
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while rule.on_all_nodes_with_text(text).fetch_semantics_nodes().is_empty() {
+            assert!(std::time::Instant::now() < end, "{name}: no caption {text}");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            rule.wait_for_idle();
+        }
+    }
+}
+
+fn media_probe_kotlin() {
+    captions(|uri| kompozable_lambda!(move || kotlin::VideoCaption(uri.clone())));
+    drop(kotlin::is_hdr_online(String::new(), String::new()));
+}
+fn media_probe_rust() {
+    captions(|uri| kompozable_lambda!(move || media_probe::VideoCaption(uri.clone())));
+    let _ = media_probe::is_hdr_online;
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -377,4 +410,6 @@ guide_examples::checks!(
     video_rust,
     media_engine_kotlin,
     media_engine_rust,
+    media_probe_kotlin,
+    media_probe_rust,
 );

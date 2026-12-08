@@ -605,6 +605,99 @@ pub fn stream_player() -> MediaPlaybackState {
 }
 ```
 
+## What a media is
+
+`probeMedia` (Rust's `probe_media`) says what a media is without playing it — what a gallery shows of each video, or an
+app needs to know before it opens one. It takes what a player opens (a path, a `file:` URI, an http(s) URL with its
+headers; on Android `content://`, `fd:N` and `asset:///` too) and gives a `MediaProbe`, or null when the media can't be
+read:
+
+- `durationMs` and the container's `mimeType`;
+- `video`: its `width` and `height` as shown (turned, its pixels' shape applied), `rotation`, `frameRate`, `mimeType` and
+  RFC 6381 `codecs`, `bitrate`, `bitDepth`, `dynamicRange` (`Sdr`, `Hlg`, `Hdr10`, `Hdr10Plus`, `DolbyVision` with its
+  profile and its base layer's compatibility id), `color` and a camera's `logCurve`;
+- `audioTracks` (`mimeType`, `channels`, `sampleRate`, `language`, `label`, `isDefault`) and `subtitleTracks`.
+
+<!-- example: kt/platform/media_probe.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.material3.*
+import plyg.kompozr.media.engine.*
+import plyg.kompozr.runtime.*
+
+// What a gallery says of a video: its size as shown, its length, its HDR. Nothing is played or decoded for it.
+suspend fun describeVideo(uri: String): String {
+    val media = probeMedia(uri) ?: return "Not a media file"
+    val video = media.video ?: return "Sound only"
+    val seconds = (media.durationMs ?: 0L) / 1000
+    val light = when (val range = video.dynamicRange) {
+        is DynamicRange.DolbyVision -> "Dolby Vision ${range.profile}"
+        DynamicRange.Hdr10Plus -> "HDR10+"
+        DynamicRange.Hdr10 -> "HDR10"
+        DynamicRange.Hlg -> "HLG"
+        else -> "SDR"
+    }
+    return "${video.width} × ${video.height}, $seconds s, $light"
+}
+
+@Kompozable
+fun VideoCaption(uri: String) {
+    var caption by remember(uri) { mutableStateOf("…") }
+    LaunchedEffect(uri) { caption = describeVideo(uri) }
+    Text(caption)
+}
+
+// The same of a URL that wants a header.
+suspend fun isHdrOnline(url: String, token: String): Boolean {
+    val media = probeMedia(url, headers = mapOf("Authorization" to "Bearer $token"))
+    val range: DynamicRange = media?.video?.dynamicRange ?: return false
+    return range.isHdr()
+}
+```
+
+<!-- example: rs/platform/media_probe.rs -->
+```rust
+use kompoz::media_engine::{DynamicRange, probe_media};
+use kompoz::prelude::*;
+use kompoz::runtime::kt::KtMap;
+
+// What a gallery says of a video: its size as shown, its length, its HDR. Nothing is played or decoded for it.
+pub async fn describe_video(uri: String) -> String {
+    let Some(media) = probe_media(uri).await else { return "Not a media file".into() };
+    let Some(video) = media.video else { return "Sound only".into() };
+    let seconds = media.duration_ms.unwrap_or(0) / 1000;
+    let light = match video.dynamic_range {
+        DynamicRange::DolbyVision { profile, .. } => format!("Dolby Vision {profile}"),
+        DynamicRange::Hdr10Plus => "HDR10+".into(),
+        DynamicRange::Hdr10 => "HDR10".into(),
+        DynamicRange::Hlg => "HLG".into(),
+        DynamicRange::Sdr => "SDR".into(),
+    };
+    format!("{} × {}, {seconds} s, {light}", video.width, video.height)
+}
+
+#[kompozable]
+pub fn VideoCaption(uri: String) {
+    let caption = remember_keyed(uri.clone(), || mutable_state_of("…".to_string()));
+    let (c, u) = (caption.clone(), uri.clone());
+    LaunchedEffect(uri, async move { c.set(describe_video(u).await) });
+    Text(caption.get());
+}
+
+// The same of a URL that wants a header.
+pub async fn is_hdr_online(url: String, token: String) -> bool {
+    let headers: KtMap<String, String> =
+        [("Authorization".to_string(), format!("Bearer {token}"))].into_iter().collect();
+    let media = kompoz::named_args!(probe_media(url, headers = headers)).await;
+    media.and_then(|m| m.video).is_some_and(|v| v.dynamic_range.is_hdr())
+}
+```
+
+The UI thread never waits for it. KompozR reads MP4/QuickTime and Matroska/WebM files itself, the same on every platform
+and their headers alone (a few range requests over HTTP); other media are asked of the platform, which may tell less:
+see [the limits](../../limits.md#video-player).
+
 ## Log footage and LUTs
 
 A video's colours can be changed beyond what its tags say, on every platform (the web's SDR video too), by the

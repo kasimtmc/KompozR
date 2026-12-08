@@ -829,6 +829,7 @@ kompoz-material3/tabs kompozable FancyIndicatorTabs - crates/kompoz-material3/te
 kompoz-material3/tabs kompozable FancyTab rrr crates/kompoz-material3/tests/tabs.rs
 kompoz-material3/tabs kompozable FancyTabs - crates/kompoz-material3/tests/tabs.rs
 kompoz-material3/top_app_bars kompozable FavoriteButton - crates/kompoz-material3/tests/top_app_bars.rs
+* super Fetched - ByteSource
 * super FieldEditorState - TextEditorState
 * super FieldTextManager - TextManager
 * super FieldTextToolbarHandler - TextToolbarHandler
@@ -1921,6 +1922,7 @@ kompoz-material3-adaptive/samples kompozable RadioButtonRow rrrd crates/kompoz-m
 * fn RangeSliderState dddd crates/kompoz-material3/src/slider/state.rs
 * method RangeTrack rddddddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
 * kompozable RangeTrackImpl rrrrrrrrr crates/kompoz-material3/src/slider/defaults.rs
+* super Ranges - ByteSource
 * kompozable RatingBar rddddddddddrr crates/kompoz-ratingbar/src/lib.rs
 * super Rc - BackStackList
 * super Rc - Instance
@@ -2228,6 +2230,7 @@ kompoz-material3/tabs kompozable SelectedText r crates/kompoz-material3/tests/ta
 * super SemanticsModifierNode - KtClassOf
 * super SensitiveContentElement - ModifierNodeElement
 * super SensitiveContentNode - ModifierNode
+* super Server - MediaHttp
 * fn SessionState rrrrrrrr crates/kompoz-media-session/src/session.rs
 * super Set - ArgOr
 * super Set - ImplArg
@@ -2868,6 +2871,7 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * kompozable VibrantTimePickerCustomLayout rr crates/kompoz-material3/src/time_picker_dialog.rs
 * kompozable VibrantTimePickerDialog rrddddddr crates/kompoz-material3/src/time_picker_dialog.rs
 * kompozable VibrantTimePickerDialogLayout rrrrrrr crates/kompoz-material3/src/time_picker_dialog.rs
+guide-examples/platform kompozable VideoCaption r docs/guide/examples/rs/platform/media_probe.rs
 * kompozable VideoFrames rr crates/kompoz-media-player/src/surface.rs
 * fn VideoMetadata ddddddddd crates/kompoz-media-engine/src/metadata.rs
 * super VideoPlayerState - KtClassOf
@@ -3549,6 +3553,7 @@ kompoz-runtime/macros fn popper rd crates/kompoz-runtime/tests/macros.rs
 * kompozable popup_properties_for_anchor_type rr crates/kompoz-material3/src/exposed_dropdown_menu_desktop.rs
 * method press d crates/kompoz-test/src/input.rs MouseInjectionScope
 * method press_key rd crates/kompoz-test/src/input.rs KeyInjectionScope
+* fn probe_media rd crates/kompoz-media-engine/src/probe/mod.rs
 * method produce dr crates/kompoz-coroutines/src/channel.rs CoroutineScope
 * kompozable produce_state rrr crates/kompoz-coroutines/src/compose.rs
 * method progress_semantics rdd crates/kompoz-foundation/src/progress_semantics.rs Modifier as ProgressSemanticsModifiers

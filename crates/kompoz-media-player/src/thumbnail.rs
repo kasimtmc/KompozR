@@ -54,7 +54,7 @@ fn scaled(frame: &VideoFrame, width: i32, height: i32) -> Vec<u8> {
 /// platform's engine can't decode frames yet. Linux: a GStreamer pipeline of its own, paused at the position; the
 /// web: a `<video>` of its own, sought there and drawn into a canvas (a media of another origin needs CORS).
 ///
-/// Kotlin: `suspend fun loadVideoThumbnail(uri: String, positionMs: Long, maxSize: Int = DEFAULT_THUMBNAIL_SIZE, headers: Map<String, String> = emptyMap()): ImageBitmap?`
+/// Kotlin: `loadVideoThumbnail(uri: String, positionMs: Long, maxSize: Int = DEFAULT_THUMBNAIL_SIZE, headers: Map<String, String> = emptyMap()): ImageBitmap?`
 #[kompoz_runtime::named]
 pub async fn load_video_thumbnail(
     uri: impl Into<String>,
