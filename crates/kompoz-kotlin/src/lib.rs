@@ -134,7 +134,7 @@ pub fn translate(text: &str, base: Pos, spans: &dyn SpanMap, opts: &Options) -> 
     let mut diags = Diagnostics::default();
     let mut tokens = lexer::lex(text, base, &mut diags);
     names::check_tokens(&tokens, &mut diags);
-    imports::rename_imported_jvm_classes(&mut tokens);
+    imports::rename_imported_jvm_classes(&mut tokens, &mut diags);
     let mut file = parser::parse(&tokens, &mut diags);
     refine::state_collections(&mut file);
     let cx = codegen::Context {

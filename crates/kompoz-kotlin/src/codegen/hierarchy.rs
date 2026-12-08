@@ -5434,7 +5434,11 @@ fn lent_value_arg(p: &Param, api: &index::Param, span: Span) -> TokenStream {
             && t.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ':')
     });
     let kotlin = p.ty.as_ref().filter(|t| !t.nullable).and_then(|t| match &t.kind {
-        TypeKind::Named(segs) => segs.last().filter(|s| s.args.is_empty()).map(|s| s.name.name.as_str()),
+        // ((stage 18 E) a nested type by its whole name: `ColumnCartesianLayerModel.Entry`)
+        TypeKind::Named(segs) if segs.iter().all(|s| s.args.is_empty()) => {
+            let whole = segs.iter().map(|s| s.name.name.as_str()).collect::<Vec<_>>().join(".");
+            index::rust_type(&whole).or_else(|| segs.last().map(|s| s.name.name.as_str()))
+        }
         _ => None,
     });
     match (lent, kotlin) {

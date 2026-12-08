@@ -895,6 +895,11 @@ impl Gen<'_, '_> {
             return Out::plain(quote_spanned!(span=> #kt::#i), Ty::from_rust(item.ret));
         }
         let value = lookup(&n.name).iter().find(|i| i.kind == Kind::Value && i.owner.is_empty());
+        // ((stage 18 E) a property Rust has as a function, `vicoTheme`)
+        if let Some(item) = top_level_getter(&n.name).filter(|_| value.is_none()) {
+            let i = ident(item.rust, span);
+            return Out::plain(quote_spanned!(span=> #i()), Ty::from_rust(item.ret));
+        }
         let i = self.name_ident(&value_name(&n.name), loc);
         match value {
             // (the API's value objects and constants: `Modifier`, `LocalDensity`, `RectangleShape`)
@@ -1061,8 +1066,22 @@ impl Gen<'_, '_> {
                 if let Some(c) = self.user_type_expr(e) {
                     return Some(c.rust);
                 }
-                let outer = self.qualifier(receiver)?;
-                crate::index::rust_type(&format!("{outer}.{}", name.name)).map(str::to_string)
+                // ((stage 18 E) in one that is none itself too: `Axis.Position.Vertical`)
+                self.qualifier(receiver)
+                    .and_then(|outer| crate::index::rust_type(&format!("{outer}.{}", name.name)))
+                    .or_else(|| crate::index::rust_type(&self.nested_name(e)?))
+                    .map(str::to_string)
+            }
+            _ => None,
+        }
+    }
+
+    /// `A.B.C`'s text, the outermost a type's name.
+    fn nested_name(&self, e: &Expr) -> Option<String> {
+        match &e.kind {
+            ExprKind::Name(_) => self.qualifier(e),
+            ExprKind::Member { receiver, safe: false, name } if is_pascal(&name.name) => {
+                Some(format!("{}.{}", self.nested_name(receiver)?, name.name))
             }
             _ => None,
         }
@@ -1419,6 +1438,23 @@ impl Gen<'_, '_> {
                 return Out::plain(quote_spanned!(span=> #qi::#mi().clone()), Ty::from_rust(owned));
             }
             return Out::plain(quote_spanned!(span=> #qi::#mi()), Ty::from_rust(item.ret));
+        }
+        // ((stage 18 E) an interface's companion value, a constant of the trait object's — `ColumnCartesianLayer.
+        // StackKeyProvider.Stacked` —: the interface's shared object)
+        if let Some(ptr) = trait_object(q)
+            && let Some(item) =
+                lookup(&name.name).iter().find(|i| i.kind == Kind::Constant && i.owner.strip_prefix("dyn ") == Some(q))
+        {
+            let mi = ident(item.rust, self.span(name.loc));
+            let ptr_path = if ptr == "Arc" {
+                quote_spanned!(span=> ::std::sync::Arc)
+            } else {
+                quote_spanned!(span=> ::std::rc::Rc)
+            };
+            return Out::plain(
+                quote_spanned!(span=> { let shared: #ptr_path<dyn #qi> = #ptr_path::new(<dyn #qi>::#mi); shared }),
+                Ty::from_rust(&format!("{ptr}<dyn {q}>")),
+            );
         }
         // ((stage 17 K8) an interface's companion constant Rust keeps free, `VideoPlayerState.MAX_PLAYBACK_SPEED`
         // (a trait's constant would make it no object): the free one, a doc line naming it so)
@@ -2451,6 +2487,7 @@ impl Gen<'_, '_> {
                 lookup(&n.name)
                     .iter()
                     .find(|i| i.kind == Kind::Value && i.owner.is_empty())
+                    .or_else(|| top_level_getter(&n.name))
                     .map(|i| Ty::from_rust(i.ret))
                     .unwrap_or(Ty::Unknown)
             }
@@ -3217,6 +3254,13 @@ impl Gen<'_, '_> {
                     // (or an interface's companion function's)
                     let own = associated(&q, &name.name);
                     let items = if own.is_empty() { associated_functions(&q, &name.name).0 } else { own };
+                    // ((stage 18 E) a nested type's function, its constructor: `ExtraStore.Key<Double>()`)
+                    let (free, nested) = qualified_functions(&q, &name.name);
+                    let free = free.first().copied().filter(|_| nested || items.is_empty());
+                    let made = || nested_constructors(&q, &name.name).first().copied();
+                    if let Some(i) = free.or_else(|| items.is_empty().then(made).flatten()) {
+                        return self.generic_ret(i, type_args, args, trailing);
+                    }
                     return items.first().map(|i| Ty::from_rust(i.ret)).unwrap_or(Ty::Unknown);
                 }
                 let r = self.peek_ty(receiver).non_null();
@@ -3730,4 +3774,13 @@ pub(crate) fn api_class_of(ty: &Ty) -> bool {
         _ => None,
     });
     held.is_some_and(|t| index::deref_chain(&t).contains(&"KtClassOf"))
+}
+
+/// (stage 18 E) The API's top-level property of that name Rust has as a function without parameters, `vicoTheme`: a
+/// camel-case name read without a call, the API having nothing else of it.
+fn top_level_getter(name: &str) -> Option<&'static crate::index::Item> {
+    match lookup(name) {
+        [i] if i.kind == Kind::Function && i.owner.is_empty() && i.params.is_empty() && !is_pascal(name) => Some(i),
+        _ => None,
+    }
 }

@@ -88,8 +88,6 @@ impl ColorScaleScope {
     }
 
     /// `color` at the y `value`, blended with the next ones' between them (Vico's `color at value`).
-    ///
-    /// Kotlin: `Color.at(value: Number)`
     pub fn at(&mut self, color: Color, value: impl Into<SeriesValue>) {
         let value = value.into().to_double();
         self.entries.retain(|e| e.0 != value);

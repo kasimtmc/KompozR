@@ -426,6 +426,13 @@ impl CartesianChartModel {
         CartesianChartModel { models: Arc::new(models), extra_store }
     }
 
+    /// A chart's data of its layers' models, without extras.
+    ///
+    /// Kotlin: `CartesianChartModel(vararg models: CartesianLayerModel)`
+    pub fn of(models: Vec<Arc<dyn CartesianLayerModel>>) -> CartesianChartModel {
+        CartesianChartModel::new(models, ExtraStore::new())
+    }
+
     pub fn models(&self) -> &[Arc<dyn CartesianLayerModel>] {
         &self.models
     }

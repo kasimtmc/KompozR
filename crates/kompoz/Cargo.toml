@@ -540,3 +540,8 @@ harness = false
 [[test]]
 name = "kotlin_when_casts"
 harness = false
+
+# (stage 18 E) Vico's charts in Kotlin: its nested names, its `Fill` and `Insets` by the file's import, numbers and gaps.
+[[test]]
+name = "kotlin_vico"
+harness = false

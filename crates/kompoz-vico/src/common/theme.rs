@@ -85,6 +85,30 @@ impl VicoTheme {
     }
 }
 
+#[named]
+impl VicoTheme {
+    /// This with those given in place of its own (Vico's `copy`).
+    pub fn copy(
+        &self,
+        #[default(self.candlestick_cartesian_layer_colors)]
+        candlestick_cartesian_layer_colors: CandlestickCartesianLayerColors,
+        #[default(self.column_cartesian_layer_colors.clone())] column_cartesian_layer_colors: Vec<Color>,
+        #[default(self.line_cartesian_layer_colors.clone())] line_cartesian_layer_colors: Vec<Color>,
+        #[default(self.pie_chart_colors.clone())] pie_chart_colors: Vec<Color>,
+        #[default(self.line_color)] line_color: Color,
+        #[default(self.text_color)] text_color: Color,
+    ) -> VicoTheme {
+        VicoTheme {
+            candlestick_cartesian_layer_colors,
+            column_cartesian_layer_colors,
+            line_cartesian_layer_colors,
+            pie_chart_colors,
+            line_color,
+            text_color,
+        }
+    }
+}
+
 static LocalVicoTheme: KompozitionLocal<Option<VicoTheme>> = KompozitionLocal::new(|| None);
 
 /// The theme in effect (Vico's `vicoTheme`): the one [`ProvideVicoTheme`] gives, else Vico's light or dark colors as

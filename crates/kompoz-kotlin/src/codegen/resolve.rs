@@ -977,7 +977,10 @@ pub(crate) fn nearest_methods(mut items: Vec<&'static Item>) -> Vec<&'static Ite
         let same = |n: &&Item| {
             n.rust != i.rust
                 && n.params.len() == i.params.len()
-                && n.params.iter().zip(i.params).all(|(a, b)| Ty::from_rust(a.ty) == Ty::from_rust(b.ty))
+                && n.params.iter().zip(i.params).all(|(a, b)| {
+                    // ((stage 18 E) a vararg is an overload: `series(1, 2)` beside `series(values)`)
+                    a.vararg == b.vararg && Ty::from_rust(a.ty) == Ty::from_rust(b.ty)
+                })
         };
         if items[..k].iter().any(same) {
             items.remove(k);
@@ -1075,6 +1078,25 @@ pub(crate) fn associated(owner: &str, kotlin: &str) -> Vec<&'static Item> {
                 || (i.kind == Kind::Value && i.module.rsplit("::").next() == Some(owner))
         })
         .collect()
+}
+
+/// (stage 18 E) The free functions Kotlin names `Owner.kotlin` (the owner's Rust name): a nested type's by its Kotlin
+/// name (`LineFill`'s `LineCartesianLayer.LineFill.single`), and whether they are that.
+pub(crate) fn qualified_functions(owner: &str, kotlin: &str) -> (Vec<&'static Item>, bool) {
+    let functions = |owner: &str| -> Vec<&'static Item> {
+        let all = lookup(&format!("{owner}.{kotlin}")).iter();
+        all.filter(|i| i.owner.is_empty() && i.kind == Kind::Function).collect()
+    };
+    let nested = Some(crate::index::kotlin_type(owner)).filter(|k| *k != owner).map(functions).unwrap_or_default();
+    if nested.is_empty() { (functions(owner), false) } else { (nested, true) }
+}
+
+/// (stage 18 E) The constructors of the nested type Kotlin names `Owner.kotlin`: `ExtraStore.Key()`,
+/// `ExtraStoreKey::new()`.
+pub(crate) fn nested_constructors(owner: &str, kotlin: &str) -> Vec<&'static Item> {
+    let name = format!("{owner}.{kotlin}");
+    let Some(t) = crate::index::rust_type(&name) else { return Vec::new() };
+    lookup(&name).iter().filter(|i| i.owner == t && i.kind == Kind::Function).collect()
 }
 
 /// The functions `Owner.kotlin(…)` calls: the type's associated ones, or, for an interface, its companion's — the

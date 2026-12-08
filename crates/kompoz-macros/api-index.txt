@@ -3239,6 +3239,7 @@ kompoz-runtime/macros method cell rd crates/kompoz-runtime/tests/macros.rs Grid
 * method copy dddddd crates/kompoz-material3/src/toggle_button.rs ToggleButtonColors
 * method copy dddddd crates/kompoz-material3/src/top_app_bar_defaults.rs TopAppBarColors
 * method copy dddddd crates/kompoz-vico/src/common/component.rs ShapeComponent
+* method copy dddddd crates/kompoz-vico/src/common/theme.rs VicoTheme
 * method copy ddddddd crates/kompoz-foundation/src/text/keyboard_options.rs KeyboardOptions
 * method copy ddddddd crates/kompoz-material3-adaptive/src/layout/pane_scaffold_directive.rs PaneScaffoldDirective
 * method copy ddddddd crates/kompoz-material3/src/navigation_bar.rs NavigationBarItemColors

@@ -962,6 +962,15 @@ impl Gen<'_, '_> {
         if !safe && let Some((v, rust)) = self.user_object_value(receiver, &name.name, self.span(receiver.loc)) {
             return self.method_on(Out::plain(v, Ty::named(&rust)), Some(receiver), name, args, loc);
         }
+        // ((stage 18 E) a nested fun interface's SAM constructor: `ColumnCartesianLayer.StackKeyProvider { … }`)
+        if !safe
+            && let [a] = args
+            && a.value.is_lambda()
+            && is_pascal(&name.name)
+            && let Some(t) = self.qualifier(&whole).filter(|t| fun_interface(t).is_some())
+        {
+            return self.name_call(&Ident { name: t, backticked: false, loc: name.loc }, args, loc);
+        }
         // `Type.f(…)`, `Object.f(…)`, `Modifier.padding(…)`.
         if let Some(q) = self.qualifier(receiver) {
             let qi = self.name_ident(&q, receiver.loc);
@@ -986,11 +995,24 @@ impl Gen<'_, '_> {
             let owner = if companion { quote_spanned!(qspan=> <dyn #qi>) } else { quote_spanned!(qspan=> #qi) };
             // ((stage 14 WPD) a free function Kotlin names qualified, a companion's of an interface of associated
             // types: `DeepLinkMatcher.mimeTypeFilter(…)`, `mime_type_filter(…)`)
-            let free: Vec<&'static crate::index::Item> = lookup(&format!("{q}.{}", name.name))
-                .iter()
-                .filter(|i| i.owner.is_empty() && i.kind == Kind::Function)
-                .collect();
+            // ((stage 18 E) a nested type's by its Kotlin name, before the type's own: `LineCartesianLayer.LineFill.
+            // single(…)`, `single_line_fill(…)`; `BaseAxis.Size.Auto(max = …)`, not the enum's entry)
+            let (free, nested) = qualified_functions(&q, &name.name);
+            let made = nested_constructors(&q, &name.name);
             if items.is_empty()
+                && let Some(c) = (!made.is_empty()).then(|| self.choose(&made, args, loc)).flatten()
+            {
+                let t = ident(c.item.expect("an index item").owner, nspan);
+                let m = ident(&c.rust, nspan);
+                return self.emit(
+                    &c,
+                    Target::Path(quote_spanned!(span=> #t::#m), c.rust.clone()),
+                    args,
+                    loc,
+                    &name.name,
+                );
+            }
+            if (items.is_empty() || nested)
                 && let Some(c) = (!free.is_empty()).then(|| self.choose(&free, args, loc)).flatten()
             {
                 let m = ident(&c.rust, nspan);
@@ -1859,6 +1881,22 @@ impl Gen<'_, '_> {
                         return None;
                     }
                 }
+                // ((stage 18 E) a number isn't a collection, nor a collection a number: a chart's `series(1, 2)`
+                // beside `series(x, y)`)
+                if let ArgValue::Expr(e) = a.value
+                    && p.ty.trim_start().starts_with("impl IntoIterator<")
+                {
+                    let ty = self.peek_ty(e).non_null();
+                    let not_values = if !p.vararg {
+                        ty.is_number() || matches!(e.kind, ExprKind::Null)
+                    } else {
+                        !a.spread && matches!(ty, Ty::List(_) | Ty::Set(_))
+                    };
+                    if not_values {
+                        score -= 5;
+                        mismatched = true;
+                    }
+                }
                 // (a type that doesn't fit counts against it: what is known of types is partial; one that is the
                 // parameter's own type fits best — Kotlin's most specific overload: `rememberTransition` of a
                 // `DeferredTransitionState`)
@@ -2561,7 +2599,7 @@ impl Gen<'_, '_> {
         }
         let Some(ty) = self.written_type(shared, span) else { return v };
         // (made a shared pointer already — a parameter of the trait's object given it —: only coerced)
-        let text = v.to_string().replace(' ', "");
+        let text: String = v.to_string().split_whitespace().collect();
         if text.starts_with("::std::rc::Rc::new(") || text.starts_with("::std::sync::Arc::new(") {
             let f = self.fresh("shared", span);
             return quote_spanned!(span=> { let #f: #ty = #v; #f });
@@ -2602,7 +2640,15 @@ impl Gen<'_, '_> {
         }
         // ((stage 14 WPB) the file's own function's vararg: a `Vec`)
         if p.vararg && p.ty.trim_start().starts_with("Vec<") {
-            let vals: Vec<TokenStream> = all.iter().map(|a| self.arg_value(a, Some(&el), false)).collect();
+            // ((stage 18 E) each made the API's shared trait object where it takes those)
+            let shared = shared_object(&el.ty);
+            let vals: Vec<TokenStream> = all
+                .iter()
+                .map(|a| {
+                    let v = self.arg_value(a, Some(&el), false);
+                    self.shared_value(v, a, shared.as_deref(), span)
+                })
+                .collect();
             return quote_spanned!(span=> ::std::vec![#(#vals),*]);
         }
         // (a collection's elements of one type as Kotlin infers it: `listOf(null, Icons.Outlined.Info)` a list of
@@ -2761,6 +2807,53 @@ impl Gen<'_, '_> {
         }
         let span = self.span(a.loc);
         let Some(p) = p else { return self.loose_arg(a) };
+        // ((stage 18 E) a lambda giving a `CharSequence?` or a `Number` (`title = { "kg" }`, `splitY = { 5 }`): what
+        // it gives made Rust's type of it)
+        if let Some(l) = a.value.lambda()
+            && let Some(to) = converted_result(&p.ty)
+            && let Some(info) = &p.lambda
+            && !matches!(
+                l.body.stmts.as_slice(),
+                [Stmt { kind: StmtKind::Expr(Expr { kind: ExprKind::Null, .. }), .. }]
+            )
+        {
+            let mut info = info.clone();
+            info.typed = true;
+            let closure = self.lambda_for(l, Some(&info), None, false);
+            let t = ident(to, span);
+            return if to == "AnnotatedString" {
+                quote_spanned!(span=> { let f = #closure; move |s: &ExtraStore| f(s).map(#t::from) })
+            } else {
+                quote_spanned!(span=> { let f = #closure; move |s: &ExtraStore| #t::from(f(s)) })
+            };
+        }
+        // ((stage 18 E) a chart's series as a list literal of numbers of any types: each made the series' value)
+        if let ArgValue::Expr(e) = &a.value
+            && self.call_labels.last().is_some_and(|l| l == "series")
+            && ["impl IntoIterator<Item = X>", "impl IntoIterator<Item = Y>"].contains(&p.ty.trim())
+            && let Some(values) = list_of_call(e)
+            && !values.is_empty()
+            && values.iter().all(|v| !v.spread)
+        {
+            let el = PInfo { ty: "SeriesValue".into(), vararg: false, ..p.clone() };
+            let mut made = Vec::new();
+            for v in values {
+                let v = ArgRef { name: None, value: ArgValue::Expr(&v.value), spread: false, loc: v.value.loc };
+                made.push(self.arg_value(&v, Some(&el), false));
+            }
+            return quote_spanned!(span=> [#(#made),*]);
+        }
+        // ((stage 18 E) Kotlin's `Number` of a chart's series: any number, `null` a gap)
+        if let ArgValue::Expr(e) = &a.value
+            && p.ty.trim() == "SeriesValue"
+        {
+            let t = ident("SeriesValue", span);
+            if matches!(e.kind, ExprKind::Null) {
+                return quote_spanned!(span=> #t::Gap);
+            }
+            let v = self.value(e);
+            return quote_spanned!(span=> #t::from(#v));
+        }
         // ((stage 16 K6) a lambda or a function reference given where the API takes what a composition composes,
         // Rust's `impl Content` — `rule.setContent { Likes() }`, `setContent(::Likes)` —: Kotlin's `@Composable () ->
         // Unit`, its body written as a composable's (`kompozable_lambda!`), wherever the call is)
@@ -4204,5 +4297,18 @@ mod generic_result_tests {
             substitute_type_param("Rc<dyn ThreePaneScaffoldNavigator<T>>", "i32"),
             "::std::rc::Rc<dyn ThreePaneScaffoldNavigator<i32>>"
         );
+    }
+}
+
+/// (stage 18 E) What a lambda parameter's result is made, of Kotlin's type of it: a `CharSequence?`'s text, a
+/// `Number`'s value (the charts' lambdas of an `ExtraStore`).
+fn converted_result(ty: &str) -> Option<&'static str> {
+    let ty = ty.replace(' ', "");
+    if !ty.starts_with("implFn(&ExtraStore)->") {
+        None
+    } else if ty.contains("->Option<AnnotatedString>") {
+        Some("AnnotatedString")
+    } else {
+        ty.contains("->SeriesValue").then_some("SeriesValue")
     }
 }

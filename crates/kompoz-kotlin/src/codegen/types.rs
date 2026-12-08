@@ -37,9 +37,15 @@ const IMPLICIT_SCOPES: &[&str] = &[
 /// The UI's drawing objects Kotlin holds by reference and Rust lends mutably (`&mut DrawScope<'_>`: not `Clone`, a
 /// borrow of what is drawn into): a parameter or an extension's receiver of one of them is a `&mut` held, given on
 /// reborrowed (`with(scope)`, `scope.ring()`, `paint(scope)`), as a receiver lambda's `this` of theirs is. (The name,
-/// whether it has a lifetime.)
-const LENT_MUT_TYPES: &[(&str, bool)] =
-    &[("DrawScope", true), ("ContentDrawScope", true), ("Canvas", true), ("DrawTransform", false)];
+/// how many lifetimes it has.) The charts' contexts (stage 18 E) are the prelude's, with two.
+const LENT_MUT_TYPES: &[(&str, usize)] = &[
+    ("DrawScope", 1),
+    ("ContentDrawScope", 1),
+    ("Canvas", 1),
+    ("DrawTransform", 0),
+    ("DrawingContext", 2),
+    ("CartesianDrawingContext", 2),
+];
 
 /// Whether `name` is one of [`LENT_MUT_TYPES`].
 pub(crate) fn lent_mut_type(name: &str) -> bool {
@@ -426,14 +432,17 @@ impl Gen<'_, '_> {
         let name = last.name.name.as_str();
         // (the UI's drawing objects, by their paths: the prelude has their module, not their names; a user's class of
         // one of their names is its own)
-        if let Some((_, lifetime)) = LENT_MUT_TYPES.iter().find(|(n, _)| *n == name)
+        if let Some((_, lifetimes)) = LENT_MUT_TYPES.iter().find(|(n, _)| *n == name)
             && args.is_empty()
             && self.user_class(name).is_none()
         {
             let ui = respan(self.cx.paths.ui.clone(), span);
             let i = self.name_ident(name, last.name.loc);
-            let lt = if *lifetime { quote_spanned!(span=> <'_>) } else { quote!() };
-            return quote_spanned!(span=> #ui::draw::#i #lt);
+            return match lifetimes {
+                0 => quote_spanned!(span=> #ui::draw::#i),
+                1 => quote_spanned!(span=> #ui::draw::#i<'_>),
+                _ => quote_spanned!(span=> #i<'_, '_>),
+            };
         }
         match name {
             "Int" => quote_spanned!(span=> i32),

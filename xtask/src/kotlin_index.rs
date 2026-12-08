@@ -2315,6 +2315,8 @@ fn receiver_of(first: &Type) -> String {
                 // ((stage 17 A1) an external surface's `surface.onChanged { width, height -> }`: Android's
                 // `Surface.(width: Int, height: Int) -> Unit`)
                 | "AndroidSurface"
+                // ((stage 18 E) Vico's `modelProducer.runTransaction { lineSeries { … } }`)
+                | "CartesianChartModelTransaction"
         );
     if scope { name } else { String::new() }
 }
