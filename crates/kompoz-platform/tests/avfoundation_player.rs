@@ -109,6 +109,17 @@ fn main() {
                     )
                 }),
             ),
+            // (stage 17 V9) Log and HDR10+ as the container says; Dolby Vision decoded by AVFoundation itself (MP4
+            // only: AVFoundation doesn't open Matroska).
+            (
+                "advanced_colour_comes_from_the_container",
+                Box::new(move || {
+                    advanced_colour_comes_from_the_container(
+                        e(),
+                        &AdvancedExpect { engine: "AVFoundation", dolby_vision_decoder: true, matroska: false },
+                    )
+                }),
+            ),
             ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
             ("a_playlist_goes_on_gaplessly", Box::new(macos::a_playlist_goes_on_gaplessly)),
             (

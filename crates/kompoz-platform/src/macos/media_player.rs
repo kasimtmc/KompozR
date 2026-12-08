@@ -647,6 +647,13 @@ unsafe fn buffer_color(buffer: &CVPixelBuffer, full: bool, height: i32) -> Video
         let transfer = code(kCVImageBufferTransferFunctionKey, CVTransferFunctionGetIntegerCodePointForString);
         let matrix = code(kCVImageBufferYCbCrMatrixKey, CVYCbCrMatrixGetIntegerCodePointForString);
         let mut color = VideoColor::from_h273(primaries, transfer, matrix, full, height);
+        // (stage 17 V9) Apple Log (kCVImageBufferTransferFunction_AppleLog, no H.273 code point): log footage.
+        if string(kCVImageBufferTransferFunctionKey).is_some_and(|t| {
+            kompoz_media_engine::LogCurve::detect(t.to_string().as_bytes())
+                == Some(kompoz_media_engine::LogCurve::AppleLog)
+        }) {
+            color.transfer = ColorTransfer::Log(kompoz_media_engine::LogCurve::AppleLog);
+        }
         if let Some(location) = string(kCVImageBufferChromaLocationTopFieldKey) {
             color.chroma_siting = match location.to_string().as_str() {
                 "Center" => ChromaSiting::CENTER,
@@ -905,6 +912,8 @@ struct Item {
     audio_track: Option<Retained<AnyObject>>,
     matrix: [i32; 4],
     display: (i32, i32),
+    /// (stage 17 V9) What its file's container says of its colours (a camera's log, each frame's HDR10+).
+    color: crate::media_color::MediaColor,
     variants: Vec<Retained<AnyObject>>,
     audio_group: Option<Retained<AnyObject>>,
     audio_options: Vec<Retained<AnyObject>>,
@@ -1120,6 +1129,13 @@ impl Shared {
                 audio_track: None,
                 matrix: [1, 0, 0, 1],
                 display: (0, 0),
+                // (AVFoundation decodes Dolby Vision itself — every profile, its colours on its pixel buffers —: the
+                // container read for a camera's log and the HDR10+ its pixel buffers don't carry)
+                color: if self.output.is_some() {
+                    crate::media_color::MediaColor::of_uri(uri, true, |_| true)
+                } else {
+                    crate::media_color::MediaColor::default()
+                },
                 variants: Vec::new(),
                 audio_group: None,
                 audio_options: Vec::new(),
@@ -2238,7 +2254,9 @@ impl Shared {
                 msg_send![&*output, copyPixelBufferForItemTime: at, itemTimeForDisplay: &mut at_display];
             let Some(buffer) = NonNull::new(buffer) else { return };
             let buffer = CFRetained::from_raw(buffer);
-            let Some(frame) = gpu_frame(buffer, item.matrix) else { return };
+            let Some(mut frame) = gpu_frame(buffer, item.matrix) else { return };
+            // (stage 17 V9) The container's colours: a camera's log named in its metadata, each frame's HDR10+.
+            item.color.apply(&mut frame, at_display.numeric().then(|| at_display.ms_up() * 1000));
             let shown = frame.display_size;
             if shown != item.display {
                 // An adaptive stream switched to a variant of another size or shape.
