@@ -387,6 +387,7 @@ async fn steps(
     }
 
     // (stage 17 V8) A media given as a file descriptor (what an "open with" from another app passes: `fd:N`).
+    #[cfg(unix)]
     if mediacodec && let Some(fixture) = option("KOMPOZ_MEDIA_FIXTURE", "kompoz-media-fixture.mkv", false) {
         use std::os::fd::AsRawFd;
         let file = std::fs::File::open(&fixture).map_err(|e| format!("{fixture}: {e}"))?;

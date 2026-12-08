@@ -161,7 +161,7 @@ pub struct Player {
     text: Option<Text>,
     selected_audio: Option<usize>,
     /// The container's own subtitle tracks (where MediaExtractor lists none: Matroska's), read once as it opens.
-    container_text: Vec<super::super::media_text::TextStream>,
+    container_text: Vec<crate::media_text::TextStream>,
     audio_only: bool,
     playing: bool,
     looping: bool,
@@ -312,7 +312,7 @@ impl Player {
         // (subtitles MediaExtractor doesn't list — all of Matroska's —: read from the container itself)
         if pick(TrackType::TEXT).is_none()
             && let Some(reader) = player.source.reader()
-            && let Ok(found) = super::super::media_text::read(reader, false)
+            && let Ok(found) = crate::media_text::read(reader, false)
         {
             player.container_text = found.streams;
         }
@@ -504,7 +504,7 @@ impl Player {
             let (tx, rx) = std::sync::mpsc::channel();
             let _ = std::thread::Builder::new().name("kompoz-subtitles".into()).spawn(move || {
                 let _ = super::super::network::thread_env();
-                let cues = super::super::media_text::read(reader, true)
+                let cues = crate::media_text::read(reader, true)
                     .map(|found| {
                         found
                             .cues

@@ -417,7 +417,7 @@ mod tests {
     impl Writer {
         fn put(&mut self, n: u32, v: u32) {
             for i in (0..n).rev() {
-                if self.bits % 8 == 0 {
+                if self.bits.is_multiple_of(8) {
                     self.bytes.push(0);
                 }
                 let last = self.bytes.len() - 1;

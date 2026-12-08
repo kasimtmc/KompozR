@@ -34,12 +34,18 @@ pub mod build;
 pub mod headless;
 #[cfg(feature = "platform")]
 pub mod image_loader;
+// A media's own subtitle tracks read from its container: Windows' engine's (Media Foundation's sources list none) and
+// Android's MediaCodec engine's (stage 17 V8: MediaExtractor lists no Matroska subtitles); plain Rust, tested on
+// every host.
 #[cfg(feature = "platform")]
 mod keys;
 #[cfg(all(feature = "platform", target_os = "linux"))]
 pub mod linux;
 #[cfg(all(feature = "platform", target_os = "macos"))]
 pub mod macos;
+#[cfg(all(feature = "platform", any(windows, target_os = "android", test)))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod media_text;
 #[cfg(feature = "platform")]
 pub mod system;
 #[cfg(all(
@@ -88,7 +94,6 @@ mod windows_tested_here {
     mod frame;
     mod ime;
     mod manipulation;
-    mod media_text;
     mod menus;
     mod notification_area;
     mod pointer;

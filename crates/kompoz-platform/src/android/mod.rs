@@ -76,12 +76,6 @@ mod media_player;
 pub mod media_session;
 #[cfg(target_os = "android")]
 mod mediacodec;
-// (stage 17 V8) A media's own subtitle tracks read from its container (Windows' engine's reader: Android's
-// MediaExtractor lists no Matroska subtitles either), for the MediaCodec engine.
-#[cfg(target_os = "android")]
-#[path = "../windows/media_text.rs"]
-#[allow(dead_code)]
-mod media_text;
 #[cfg(target_os = "android")]
 mod natives;
 #[cfg(target_os = "android")]

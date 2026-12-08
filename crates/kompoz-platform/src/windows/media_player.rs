@@ -31,7 +31,7 @@
 //!
 //! Tracks: the picture (one video track: the engine adapts an adaptive stream's variants by itself), the audio
 //! streams ("a:<stream>"), and the media's own subtitle tracks ("t:<n>": Matroska's SubRip, SSA and WebVTT, MP4's
-//! timed text and WebVTT), read from the container by [`super::media_text`] on a thread of the session's own — the
+//! timed text and WebVTT), read from the container by [`crate::media_text`] on a thread of the session's own — the
 //! tracks at once, the cues once a text track is chosen — and reported as the position reaches them: Media
 //! Foundation's sources don't list subtitle streams (its media engine's IMFTimedText proved unreliable to Nucleus).
 //! The same read gives the audio tracks' names and the file's default one: Media Foundation's MPEG-4 source reads a
@@ -55,7 +55,8 @@
 #![allow(unsafe_code)]
 
 use super::media_effect::AudioEffect;
-use super::{media_proxy, media_text};
+use super::media_proxy;
+use crate::media_text;
 use ::windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_NAME, ERROR_PATH_NOT_FOUND, HMODULE, RECT,
 };
