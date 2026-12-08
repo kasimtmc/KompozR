@@ -117,8 +117,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   birine kadarında). Bir arka plan efekti (altındakinin bulanıklaştırılması) bir karonun parçasından en çok 16 px
   öteye okur; bir resim gölgelendiricisi, bir maske ya da bir ağ böyle bir bitmap'i bir karoya küçültülmüş olarak
   örnekler.
-- Resimler küçültülmeden önce bütünüyle çözülür (libjpeg-turbo'nunki gibi DCT ile ölçekleyen ya da satır satır çözme
-  yok): bir küçük resim için çözülen 100 MP'lik bir fotoğraf yolda 400 MB tutar. Gösterilecek resimler varsayılan
+- Resimler küçültülmeden önce bütünüyle çözülür: bir küçük resim için çözülen 100 MP'lik bir fotoğraf yolda 400 MB
+  tutar. JPEG'ler, bir istek ya da yükleyicisi öyle derse (`allowJpegDctScaling(true)`) çözülürken küçültülür (aşamalı
+  olanın gereken katsayıları yine tutulur: 37 MP için 1/2'de yaklaşık 70 MB); bunun web'de http(s) adreslerine
+  (onları tarayıcı çözer), Android'de de BitmapFactory'nin çözdüklerine (HEIF, AVIF, GIF) etkisi yoktur.
+- Aritmetik kodlamalı, 12 bit örnekli, kayıpsız ya da hiyerarşik JPEG'leri KompozR'ın çözücüsü çözmez. Gösterilecek resimler varsayılan
   olarak her yönde en çok 4096 px'e (Coil'in `maxBitmapSize`'ı), ikinin kuvvetleriyle çözülür;
   `ImageRequestSize::original()` ya da `maxBitmapSize(Size.ORIGINAL)` tam boyutu verir: her yönde 32768 px'e ve
   2^28 piksele kadar.

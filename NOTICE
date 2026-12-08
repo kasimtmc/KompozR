@@ -36,6 +36,11 @@ copyright holders HarfBuzz's COPYING file lists, licensed under the "Old MIT" li
   AND THE COPYRIGHT HOLDER HAS NO OBLIGATION TO PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR
   MODIFICATIONS.
 
+crates/kompoz-graphics/src/image/jpeg follows the arithmetic of zune-jpeg 0.5.15 (its inverse DCT, which follows
+stb_image's, its upsampling and its color conversion: https://github.com/etemesi254/zune-image), Copyright (c)
+zune-image developers, licensed under the MIT License, the Apache License, Version 2.0, or the zlib License, at your
+option; KompozR uses it under the Apache License, Version 2.0.
+
 crates/kompoz-platform/src/linux/wayland/protocols/appmenu.xml is KDE's appmenu Wayland protocol
 (plasma-wayland-protocols, as Qt ships it), Copyright 2017 David Edmundson, licensed under the GNU Lesser General
 Public License, version 2.1 or later (its SPDX header); crates/kompoz-platform/src/linux/wayland/generated/appmenu.rs

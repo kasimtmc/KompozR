@@ -135,7 +135,7 @@ politikaları, `rememberSaveable` ve `Saver`. *Doğrulama:* `kompoz_tests.cpp`'n
 
 **Aşama 4 — Grafik temelleri.** Renk uzayları, HCT, tonal paletler, dinamik renk şemaları, geometri, `Path` ve
 yol işlemleri, yol efektleri, `Brush`, `Shape` (Material şekilleri dahil), `ImageVector` (vektör çizim XML'i),
-`ImageBitmap`, PNG/JPEG/WebP çözme (`png`, `zune-jpeg`, `image-webp`). *Doğrulama:* C++ testlerinin karşılıkları;
+`ImageBitmap`, PNG/JPEG/WebP çözme (`png`, `image-webp`; JPEG kendi çözücümüz). *Doğrulama:* C++ testlerinin karşılıkları;
 HCT ve renk sonuçları C++ sürümüyle birebir.
 
 **Aşama 5 — Arayüz çekirdeği.** Yerleşim düğümleri, kısıtlar, artımlı ölçme ve yerleştirme, iç boyutlar,

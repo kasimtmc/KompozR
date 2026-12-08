@@ -13,4 +13,3 @@ workspace = true
 kompoz-runtime = { path = "../kompoz-runtime" }
 image-webp = "0.2"
 png = "0.18"
-zune-jpeg = "0.5"

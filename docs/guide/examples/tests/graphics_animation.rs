@@ -6,12 +6,16 @@
 
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
+use kompoz::ui::platform::PlatformCallbacks;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 mod kotlin {
     use kompoz::prelude::*;
     kompoz_file!("kt/graphics_animation/gauge.kt");
     kompoz_file!("kt/graphics_animation/expand.kt");
     kompoz_file!("kt/graphics_animation/framed.kt");
+    kompoz_file!("kt/graphics_animation/photo.kt");
 }
 
 #[path = "../rs/graphics_animation/expand.rs"]
@@ -20,6 +24,8 @@ mod expand;
 mod framed;
 #[path = "../rs/graphics_animation/gauge.rs"]
 mod gauge;
+#[path = "../rs/graphics_animation/photo.rs"]
+mod photo;
 
 fn gauge_draws(content: impl Content + 'static) {
     let rule = KompozTestRule::new(content);
@@ -82,4 +88,65 @@ fn framed_rust() {
     frames(|photo| framed::framed(&photo, 4));
 }
 
-guide_examples::checks!(gauge_kotlin, gauge_rust, expand_kotlin, expand_rust, framed_kotlin, framed_rust);
+/// What the platform's image loader is asked for.
+#[derive(Default)]
+struct Loads(RefCell<Vec<(String, bool)>>);
+
+impl PlatformCallbacks for Loads {
+    fn load_image_async(
+        &self,
+        model: &str,
+        size: kompoz::ui::platform::ImageRequestSize,
+        done: Box<dyn FnOnce(Option<ImageBitmap>) + Send>,
+    ) {
+        self.0.borrow_mut().push((model.to_string(), size.jpeg_dct_scaling));
+        done(ImageBitmap::from_pixels(200, 200, vec![255; 200 * 200 * 4]));
+    }
+}
+
+/// A gallery's photo (shown once the platform is there) is asked for scaled down as it is decoded.
+fn photo_loads(shown: MutableState<bool>, content: impl Content + 'static) {
+    kompoz::coil::clear_image_cache();
+    let rule = KompozTestRule::new(content);
+    let loads = Rc::new(Loads::default());
+    rule.host().set_callbacks(loads.clone());
+    shown.set(true);
+    rule.wait_for_idle();
+    assert_eq!(*loads.0.borrow(), [("photo.jpg".to_string(), true)]);
+}
+
+fn photo_kotlin() {
+    let shown = mutable_state_of(false);
+    let s = shown.clone();
+    photo_loads(
+        shown,
+        kompozable_lambda!(move || {
+            if s.get() {
+                kotlin::GalleryPhoto("photo.jpg".to_string(), modifier = Modifier.size(200.dp()));
+            }
+        }),
+    );
+}
+fn photo_rust() {
+    let shown = mutable_state_of(false);
+    let s = shown.clone();
+    photo_loads(
+        shown,
+        kompozable_lambda!(move || {
+            if s.get() {
+                photo::GalleryPhoto("photo.jpg".to_string(), modifier = Modifier.size(200.dp()));
+            }
+        }),
+    );
+}
+
+guide_examples::checks!(
+    gauge_kotlin,
+    gauge_rust,
+    expand_kotlin,
+    expand_rust,
+    framed_kotlin,
+    framed_rust,
+    photo_kotlin,
+    photo_rust
+);

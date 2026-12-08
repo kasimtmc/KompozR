@@ -77,6 +77,48 @@ pub fn Gauge(fraction: f32) {
 
 Images are decoded at the size they are shown at: `ImageRequestSize` (and Coil's request size) lets a big photo be decoded smaller, by a power of two, and at most 4096 px each way by default — Coil's `maxBitmapSize` — so that what goes to the screen fits a texture. To edit a photo at its full size, ask for it: `ImageRequestSize::original()` in Rust (`decode_image(bytes, ImageRequestSize::original())`, BitmapFactory's `inSampleSize = 1`), `maxBitmapSize(Size.ORIGINAL)` on a Coil request or loader. `decode_image_oriented` turns a camera's photo upright as its EXIF orientation says.
 
+Where a JPEG is decoded smaller, it is decoded whole and its pixels averaged; with `allowJpegDctScaling(true)` on a Coil request or loader (the request's choice over its loader's; Rust: `allow_jpeg_dct_scaling`, `ImageRequestSize::with_jpeg_dct_scaling` for `decode_image`) it is scaled down to 1/2, 1/4 or 1/8 as it is decoded, as libjpeg's `scale_denom` and BitmapFactory's `inSampleSize` do. An 8064 x 4536 photo of 37 MB then takes about half the time at 1/2 and a third at 1/4 (340, 184 and 130 ms on one desktop core), and the bitmap shown rather than 146 MB on the way. The image is as big either way and turned by its EXIF orientation the same; its pixels differ a little, so each way has its own in the memory cache. It is for JPEGs only; on the web it does nothing to http(s) URLs, which the browser decodes.
+
+<!-- example: kt/graphics_animation/photo.kt -->
+```kotlin
+package guide.graphics
+
+import plyg.kompozr.coil.*
+import plyg.kompozr.graphics.ContentScale
+import plyg.kompozr.runtime.Kompozable
+import plyg.kompozr.ui.Modifier
+
+// A camera's photo in a gallery: a JPEG much bigger than its place, scaled down as it is decoded.
+@Kompozable
+fun GalleryPhoto(uri: String, modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = ImageRequest.Builder(LocalPlatformContext.current)
+            .data(uri)
+            .allowJpegDctScaling(true)
+            .build(),
+        contentDescription = "Photo",
+        modifier = modifier,
+        contentScale = ContentScale.Crop,
+    )
+}
+```
+
+<!-- example: rs/graphics_animation/photo.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A camera's photo in a gallery: a JPEG much bigger than its place, scaled down as it is decoded.
+#[kompozable]
+pub fn GalleryPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
+    AsyncImage(
+        ImageRequest::Builder(&LocalPlatformContext.current()).data(uri).allow_jpeg_dct_scaling(true).build(),
+        "Photo".to_string(),
+        modifier = modifier,
+        content_scale = ContentScale::Crop,
+    );
+}
+```
+
 A bitmap can be any size up to 32768 px each way and 2^28 pixels in all (a 50 MP photo with a frame round it is 8192 x 7000): `ImageBitmap(width, height)` and `Canvas(imageBitmap)` (Rust: `ImageBitmap::new`, `Canvas::from_image`) draw into it with everything a `DrawScope` has, as Android's `Bitmap.createBitmap` and `Canvas(bitmap)` do. Where a bitmap is bigger than a GPU texture (KompozR's tiles are at most 4096 px, less where the device's textures are smaller), the renderer draws into it, keeps it and draws it in tiles, transparently: each tile gets the drawing moved by its corner, and `pixels()` reads all of it back. What comes back is what one texture of all of it makes, bit for bit: each pixel of a bitmap's drawing is worked out from where it is in the bitmap, and images' texels are fetched where they are in their source (meshes and shapes in perspective aside: see the limits). A bitmap too big for a texture is drawn on the screen from its tiles too (sampled as one texture would be), or scaled down to one for an image shader. Memory: the pixels (4 bytes each: 229 MB at 8192 x 7000), the GPU's copy while it keeps it, and one more copy while what was drawn is read back; uploads and readbacks go in bands of a few MB.
 
 Bitmaps are written as PNG or JPEG: `ImageBitmap.compress(CompressFormat.JPEG, quality, out)` as Android's `Bitmap.compress` (into an `io::Write` in Rust), `encodeToByteArray(format, quality)` for the bytes. JPEG is baseline, 4:2:0 as Android writes it (4:4:4 with `JpegOptions.withSubsampling(ChromaSubsampling.Yuv444)`), libjpeg's quantization tables scaled by the quality; what isn't opaque is written over black, as Android's premultiplied bitmaps are. `bitmap.encodeJpeg(JpegOptions(quality).withExif(exif))` (or `encodeJpegWith(width, height, rgba, options)`) puts a photo's EXIF metadata into the file: `readExif(bytes)` takes it from the original, and `exifWithOrientation(exif, ExifOrientation.NORMAL)` marks it upright once the pixels were turned.

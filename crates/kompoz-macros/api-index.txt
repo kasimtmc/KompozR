@@ -959,6 +959,7 @@ guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform
 * kompozable FullScreenLayout rrr crates/kompoz-media-player/src/surface.rs
 * kompozable FullScreenSearchBarLayout rrrrrrrrrrrr crates/kompoz-material3/src/search_bar.rs
 kompoz-material3/search_bar kompozable FullScreenSearchBarScaffoldSample - crates/kompoz-material3/tests/search_bar.rs
+guide-examples/graphics_animation kompozable GalleryPhoto rd docs/guide/examples/rs/graphics_animation/photo.rs
 kompoz-ui/tree kompozable GapLeaf - crates/kompoz-ui/tests/tree.rs
 guide-examples/graphics_animation kompozable Gauge r docs/guide/examples/rs/graphics_animation/gauge.rs
 * super GenericShape - Shape

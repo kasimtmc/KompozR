@@ -77,6 +77,48 @@ pub fn Gauge(fraction: f32) {
 
 Resimler gösterildikleri boyutta çözülür: `ImageRequestSize` (ve Coil'in istek boyutu) büyük bir fotoğrafın ikinin kuvvetleriyle küçültülerek çözülmesini sağlar; ekrana gidenin bir dokuya sığması için varsayılan olarak her yönde en çok 4096 px (Coil'in `maxBitmapSize`'ı). Bir fotoğrafı tam boyutunda düzenlemek için bunu isteyin: Rust'ta `ImageRequestSize::original()` (`decode_image(bytes, ImageRequestSize::original())`, BitmapFactory'nin `inSampleSize = 1`'i), bir Coil isteğinde ya da yükleyicisinde `maxBitmapSize(Size.ORIGINAL)`. `decode_image_oriented` bir kamera fotoğrafını EXIF yönünün dediği gibi dik çevirir.
 
+Daha küçük çözülen bir JPEG bütünüyle çözülür, sonra piksellerinin ortalaması alınır; bir Coil isteğinde ya da yükleyicisinde `allowJpegDctScaling(true)` ile (isteğin seçimi yükleyicisininkinden önce gelir; Rust: `allow_jpeg_dct_scaling`, `decode_image` için `ImageRequestSize::with_jpeg_dct_scaling`), libjpeg'in `scale_denom`'u ve BitmapFactory'nin `inSampleSize`'ı gibi, çözülürken 1/2, 1/4 ya da 1/8'ine küçültülür. 37 MB'lik 8064 x 4536 bir fotoğraf o zaman 1/2'de yaklaşık yarı sürede, 1/4'te üçte birinde çözülür (tek masaüstü çekirdeğinde 340, 184 ve 130 ms), yolda da 146 MB yerine gösterilen bitmap kadar yer tutar. Resim iki yolda da aynı boyuttadır ve EXIF yönüne göre aynı biçimde çevrilir; pikselleri biraz farklıdır, bu yüzden her yolun resmi bellek önbelleğinde ayrıdır. Yalnız JPEG'ler içindir; web'de tarayıcının çözdüğü http(s) adreslerine etkisi yoktur.
+
+<!-- example: kt/graphics_animation/photo.kt -->
+```kotlin
+package guide.graphics
+
+import plyg.kompozr.coil.*
+import plyg.kompozr.graphics.ContentScale
+import plyg.kompozr.runtime.Kompozable
+import plyg.kompozr.ui.Modifier
+
+// A camera's photo in a gallery: a JPEG much bigger than its place, scaled down as it is decoded.
+@Kompozable
+fun GalleryPhoto(uri: String, modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = ImageRequest.Builder(LocalPlatformContext.current)
+            .data(uri)
+            .allowJpegDctScaling(true)
+            .build(),
+        contentDescription = "Photo",
+        modifier = modifier,
+        contentScale = ContentScale.Crop,
+    )
+}
+```
+
+<!-- example: rs/graphics_animation/photo.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A camera's photo in a gallery: a JPEG much bigger than its place, scaled down as it is decoded.
+#[kompozable]
+pub fn GalleryPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
+    AsyncImage(
+        ImageRequest::Builder(&LocalPlatformContext.current()).data(uri).allow_jpeg_dct_scaling(true).build(),
+        "Photo".to_string(),
+        modifier = modifier,
+        content_scale = ContentScale::Crop,
+    );
+}
+```
+
 Bir bitmap her yönde 32768 px'e, toplamda 2^28 piksele kadar her boyutta olabilir (çevresine çerçeve çizilmiş 50 MP'lik bir fotoğraf 8192 x 7000'dir): `ImageBitmap(width, height)` ve `Canvas(imageBitmap)` (Rust: `ImageBitmap::new`, `Canvas::from_image`), Android'in `Bitmap.createBitmap`'i ve `Canvas(bitmap)`'i gibi, bir `DrawScope`'un her şeyiyle ona çizer. Bir bitmap GPU dokusundan büyükse (KompozR'ın karoları en çok 4096 px'tir, aygıtın dokuları daha küçükse daha az) çizici ona karolar hâlinde, fark ettirmeden çizer, onu karolar hâlinde tutar ve çizer: her karoya çizim karonun köşesi kadar kaydırılarak gider, `pixels()` hepsini geri okur. Geri gelen, hepsini tutan tek bir dokunun verdiğidir, bit bit: bir bitmap'in çiziminin her pikseli bitmap'te bulunduğu yerden hesaplanır, resimlerin dokuları kaynaklarında bulundukları yerden okunur (ağlar ve perspektifteki şekiller dışında: sınırlara bakın). Bir dokuya sığmayan bir bitmap ekrana da karolarından çizilir (tek bir doku gibi örneklenerek), bir resim gölgelendiricisi içinse bir dokuya küçültülür. Bellek: pikseller (her biri 4 bayt: 8192 x 7000'de 229 MB), GPU tuttuğu sürece onun kopyası ve çizilen geri okunurken bir kopya daha; yüklemeler ve geri okumalar birkaç MB'lik bantlar hâlinde gider.
 
 Bitmap'ler PNG ya da JPEG olarak yazılır: Android'in `Bitmap.compress`'i gibi `ImageBitmap.compress(CompressFormat.JPEG, quality, out)` (Rust'ta bir `io::Write`'a), baytlar için `encodeToByteArray(format, quality)`. JPEG temel (baseline) kipte, Android'in yazdığı gibi 4:2:0'dır (`JpegOptions.withSubsampling(ChromaSubsampling.Yuv444)` ile 4:4:4), libjpeg'in nicemleme tabloları kaliteye göre ölçeklenir; opak olmayan, Android'in önçarpımlı bitmap'lerindeki gibi siyahın üstüne yazılır. `bitmap.encodeJpeg(JpegOptions(quality).withExif(exif))` (ya da `encodeJpegWith(width, height, rgba, options)`) bir fotoğrafın EXIF bilgisini dosyaya koyar: `readExif(bytes)` onu asıl dosyadan alır, `exifWithOrientation(exif, ExifOrientation.NORMAL)` pikseller çevrildikten sonra onu dik olarak işaretler.

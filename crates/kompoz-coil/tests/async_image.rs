@@ -576,6 +576,76 @@ fn max_bitmap_size_is_the_requests_and_its_loaders() {
     assert_eq!(found("loader's"), Some((4500.0, 150.0)));
 }
 
+/// JPEGs scaled down as they are decoded where the request says so, else its loader (`allowJpegDctScaling`): the
+/// platform told, bytes decoded so, each way its own picture in the memory cache.
+fn jpeg_dct_scaling_is_the_requests_and_its_loaders() {
+    clear_image_cache();
+    let jpeg =
+        std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-graphics/tests/data/jpeg/2x2.jpg")).unwrap();
+    let images: Rc<RefCell<Vec<(&'static str, ImageBitmap)>>> = Rc::new(RefCell::new(Vec::new()));
+    let shown = mutable_state_of(false);
+    let (sh, im, bytes) = (shown.clone(), images.clone(), jpeg.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if !sh.get() {
+                return;
+            }
+            let context = PlatformContext::default();
+            let host = LocalPlatformContext.current();
+            let scaling = remember(move || ImageLoader::Builder(&host).allow_jpeg_dct_scaling(true).build());
+            let uri = || ImageRequest::Builder(&context).data("photo.jpg");
+            let bytes = || ImageRequest::Builder(&context).data(bytes.clone()).size(15, 11);
+            for (tag, request, loader) in [
+                ("default", uri().build(), None),
+                ("request's", uri().allow_jpeg_dct_scaling(true).build(), None),
+                ("loader's", uri().size(20, 20).build(), Some(scaling.clone())),
+                ("not the loader's", uri().allow_jpeg_dct_scaling(false).build(), Some(scaling.clone())),
+                ("bytes", bytes().build(), None),
+                ("bytes, request's", bytes().allow_jpeg_dct_scaling(true).build(), None),
+                ("bytes, loader's", bytes().build(), Some(scaling.clone())),
+            ] {
+                let painter = match loader {
+                    Some(l) => remember_async_image_painter_with(request, l),
+                    None => remember_async_image_painter(request),
+                };
+                if let AsyncImagePainterState::Success { result, .. } = painter.state() {
+                    im.borrow_mut().push((tag, result.image.bitmap.clone()));
+                }
+                Image(painter, Some(tag.into()), modifier = Modifier.test_tag(tag));
+            }
+        }),
+        IntSize::new(400, 800),
+    );
+    let loads = install(&rule);
+    shown.set(true);
+    rule.wait_for_idle();
+    let scaling: Vec<bool> = (0..loads.len()).map(|i| loads.size(i).jpeg_dct_scaling).collect();
+    assert_eq!(scaling, [false, true], "one load of the URI each way");
+    (loads.done(0))(Some(photo(30, 20)));
+    (loads.done(1))(Some(photo(60, 40)));
+    let found = |t: &str| images.borrow().iter().rev().find(|(tag, _)| *tag == t).map(|(_, image)| image.clone());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while std::time::Instant::now() < deadline {
+        rule.wait_for_idle();
+        if ["bytes", "bytes, request's", "bytes, loader's"].iter().all(|t| found(t).is_some()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let width = |t: &str| found(t).map(|image| image.width());
+    assert_eq!((width("default"), width("not the loader's")), (Some(30), Some(30)));
+    assert_eq!((width("request's"), width("loader's")), (Some(60), Some(60)));
+    // (59 x 43, at least 15 wide and 11 high, or one of them: a half. The two ways' pixels differ a little.)
+    let decoded = |scaling: bool| {
+        let size = kompoz_graphics::ImageRequestSize::new(15, 11, false).with_jpeg_dct_scaling(scaling);
+        decode_image(&jpeg, size).unwrap().pixels()
+    };
+    assert!(decoded(false) != decoded(true));
+    assert!(found("bytes").unwrap().pixels() == decoded(false));
+    assert!(found("bytes, request's").unwrap().pixels() == decoded(true));
+    assert!(found("bytes, loader's").unwrap().pixels() == decoded(true));
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -586,6 +656,7 @@ fn main() {
         ("placeholders_errors_and_fallbacks_are_painters", placeholders_errors_and_fallbacks_are_painters),
         ("exif_orientation_is_the_requests_and_its_loaders", exif_orientation_is_the_requests_and_its_loaders),
         ("max_bitmap_size_is_the_requests_and_its_loaders", max_bitmap_size_is_the_requests_and_its_loaders),
+        ("jpeg_dct_scaling_is_the_requests_and_its_loaders", jpeg_dct_scaling_is_the_requests_and_its_loaders),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = Vec::new();

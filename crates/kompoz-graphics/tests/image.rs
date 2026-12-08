@@ -737,7 +737,7 @@ fn psnr(a: &[u8], b: &[u8]) -> f64 {
 }
 
 /// JPEG written as Android's `Bitmap.compress(JPEG, quality, out)` writes it (libjpeg's tables, scaled by the
-/// quality; 4:2:0) reads back (zune-jpeg) as close as its quality says: the PSNR rising with it, quality 100
+/// quality; 4:2:0) reads back as close as its quality says: the PSNR rising with it, quality 100
 /// near-lossless; the file growing with it; 4:4:4 closer still; a size not a multiple of the blocks' read whole.
 #[test]
 fn jpeg_round_trips_as_close_as_its_quality_says() {

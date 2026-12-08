@@ -1,6 +1,6 @@
 //! Image files decoded into bitmaps (JPEG, PNG, WebP, BMP), scaled down for the size they are wanted at (or whole),
-//! and PNG and JPEG written. Pure Rust everywhere: the `png`, `zune-jpeg` and `image-webp` crates, BMP read and JPEG
-//! written here (where the C++ Kompoz used each platform's decoders: BitmapFactory, WIC, the browser, libpng,
+//! and PNG and JPEG written. Pure Rust everywhere: the `png` and `image-webp` crates, JPEG read and written and BMP
+//! read here (where the C++ Kompoz used each platform's decoders: BitmapFactory, WIC, the browser, libpng,
 //! libjpeg-turbo, libwebp).
 
 use super::bitmap::ImageBitmap;

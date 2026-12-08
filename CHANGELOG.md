@@ -193,6 +193,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   controls on the screen's pixels, picture-in-picture entered by itself and by the app, its action pressed in its
   menu, the orientation, the bars, the brightness.
 
+### Images
+
+- JPEGs are decoded by KompozR's own decoder (`zune-jpeg` is gone): the same pixels, faster, with SSE2 and NEON, big
+  files with restart markers on up to four threads. It also decodes non-interleaved scans of subsampled files
+  right, chroma sampled 3 to 1 and files without Huffman tables; what a damaged file lacks is gray.
+- `allowJpegDctScaling(true)` on Coil's `ImageRequest.Builder` and `ImageLoader.Builder`
+  (`ImageRequestSize::with_jpeg_dct_scaling` for `decode_image`): a JPEG shown smaller than it is is scaled down to
+  1/2, 1/4 or 1/8 as it is decoded, in less time and memory. Off by default.
+
 ## [0.1.0] - 2026-12-02
 
 The first release: Jetpack Compose's toolkit in Rust, written either in Kotlin's syntax (`kompoz! { }`,
