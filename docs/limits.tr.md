@@ -217,10 +217,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   lavapipe'te piksel piksel sınandı. Windows: HDR ortam motorun scRGB'si olarak gelir, HEVC/VP9/AV1 sistemin
   eklentilerini ister (CI sunucusunda yok: HDR sınaması orada onları atlar). Android: ExoPlayer bir ImageReader'a (PRIVATE,
   GPU'da örneklenen) çözer, AHardwareBuffer'larını Vulkan yerinde alır, çözücünün dış biçimi bir YCbCr çevirimiyle
-  örneklenir (Xiaomi 14 Ultra'da HDR10+ ve
-  Dolby Vision'ın kendi çözücüsüyle birlikte sınandı; emülatörün sürücüsü kendi çözücülerinin renk düzlemlerini yanlış yerleşimle okur: orada kareler
-  bellekten geçer); alamayan cihaz kalıcı olarak GLES ile RGBA kopyalarına
-  döner; HDR video gösterilirken pencerenin renk kipi HDR olur (Android 8+, HDR ekran). Web: tarayıcının verdiği
+  örneklenir (Xiaomi 14 Ultra'da HDR10+ ve Dolby Vision'ın kendi çözücüsüyle birlikte sınandı; emülatörün sürücüsü
+  kendi çözücülerinin renk düzlemlerini yanlış yerleşimle okur: orada kareler bellekten geçer); alamayan cihaz kalıcı
+  olarak GLES ile RGBA kopyalarına döner; HDR video gösterilirken pencerenin renk kipi HDR olur (Android 8+, HDR
+  ekran). Web: tarayıcının verdiği
   (`copyExternalImageToTexture`), aktarımını WebCodecs söyler; ekran HDR ise (`(dynamic-range: high)`) ve tarayıcıda
   varsa HDR video tuvali WebGPU'nun genişletilmiş ton eşlemesiyle yarım kayan noktalı yapar (başsız tarayıcıda
   `KOMPOZ_HDR=1` ile sınandı), yoksa SDR (reddeden tarayıcıya bir daha sorulmaz).
