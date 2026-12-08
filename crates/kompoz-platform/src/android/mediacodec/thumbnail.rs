@@ -1,0 +1,108 @@
+//! A single frame of a media at a time, decoded apart from any player (the MediaCodec engine's
+//! [`FrameDecoder`](kompoz_media_engine::FrameDecoder): `load_video_thumbnail`): its own extractor and decoder into
+//! an ImageReader of YUV in memory, the frame whose interval holds the position (decoded from the key frame before
+//! it), made RGBA as the renderer would show it (kompoz-graphics' CPU model: colours, crop, turn, pixels' shape).
+
+use super::ffi::*;
+use super::frames;
+use super::source::Source;
+use crate::android::ndk_media::{self, VideoDecoderChoice};
+use kompoz_media_engine::TrackType;
+use kompoz_media_engine::engine::VideoFrame;
+
+/// The frame at `position_ms` of `uri`, none when it can't be decoded.
+pub fn frame_at(uri: &str, position_ms: i64) -> Option<VideoFrame> {
+    let source = Source::open(uri).ok()?;
+    let extractor = source.extractor().ok()?;
+    let index = (0..extractor.track_count()).find(|&i| {
+        extractor
+            .track_format(i)
+            .and_then(|f| f.string(c"mime"))
+            .is_some_and(|m| ndk_media::track_kind(&m) == Some(TrackType::VIDEO))
+    })?;
+    let track_format = extractor.track_format(index)?;
+    let format = super::player::read_format_public(&track_format);
+    let (mime, forced) = match ndk_media::video_decoder(&format, |m| Codec::decoder(m).is_some()) {
+        VideoDecoderChoice::Mime { mime, colors } => (mime, colors),
+        VideoDecoderChoice::Unsupported(_) => return None,
+    };
+    if mime != format.mime {
+        track_format.set_string(c"mime", &mime);
+    }
+    let ten_bit = matches!(format.color_transfer, Some(6 | 7)) || forced.is_some_and(|f| f.0.is_hdr());
+    let reader_format = if ten_bit && super::super::ndk::api_level() >= 31 {
+        frames::AIMAGE_FORMAT_YCBCR_P010
+    } else {
+        AIMAGE_FORMAT_YUV_420_888
+    };
+    let reader = ImageReader::new(
+        format.width.max(16),
+        format.height.max(16),
+        reader_format,
+        AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN,
+        2,
+    )?;
+    let mut codec = Codec::decoder(&mime)?;
+    if !codec.start(&track_format, reader.window) {
+        return None;
+    }
+    extractor.select(index);
+    let target = position_ms.max(0) * 1000;
+    extractor.seek(target, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+    let frame_us = (1_000_000.0 / format.frame_rate.filter(|f| *f > 0.0).unwrap_or(30.0)) as i64;
+    let mut desc = format.video_description(if ten_bit { 10 } else { 8 });
+    if let Some((transfer, primaries, matrix)) = forced {
+        desc.color.transfer = transfer;
+        desc.color.primaries = primaries;
+        desc.color.matrix = matrix;
+    }
+    let (mut input_done, start) = (false, monotonic_ns());
+    // (5 s at most: a broken stream doesn't hold the thumbnail's thread)
+    while monotonic_ns() - start < 5_000_000_000 {
+        if !input_done && let Some((i, buffer)) = codec.input(2_000) {
+            match extractor.sample() {
+                Some((time, _, _)) => {
+                    let n = extractor.read(buffer).max(0) as usize;
+                    codec.queue(i, n, time, 0);
+                    extractor.advance();
+                }
+                None => {
+                    codec.queue(i, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+                    input_done = true;
+                }
+            }
+        }
+        let (i, info) = codec.output(5_000);
+        if i == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED {
+            continue;
+        }
+        if i < 0 {
+            continue;
+        }
+        let eos = info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM != 0;
+        let wanted = info.presentation_time_us + frame_us > target || eos;
+        codec.release(i as usize, wanted && info.size > 0);
+        if !wanted {
+            continue;
+        }
+        if info.size <= 0 {
+            return None;
+        }
+        // The image the release rendered (it comes a moment later).
+        let deadline = monotonic_ns() + 1_000_000_000;
+        while monotonic_ns() < deadline {
+            if let Some((image, fence)) = reader.next() {
+                wait_fence(fence, 1000);
+                let gpu = frames::planes_frame(&image, reader_format, &desc)?;
+                drop(image);
+                // (log footage shown as log; HDR tone mapped to SDR white)
+                let (w, h, rgba) =
+                    kompoz_graphics::video::cpu::to_rgba(&gpu, kompoz_graphics::video::cpu::SdrTarget::default())?;
+                return Some(VideoFrame::new(w, h, rgba));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        return None;
+    }
+    None
+}

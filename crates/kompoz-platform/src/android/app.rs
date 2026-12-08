@@ -120,6 +120,8 @@ impl Running {
         // The APK's assets, where a path isn't a file (a `content://` URI's bytes from its provider); the app's
         // cache directory; relative paths (a script's shots) in the app's files.
         let assets_ref = env.new_global(c.assets);
+        // (the MediaCodec engine's `asset:///` media: read through the same manager)
+        super::mediacodec::set_assets(&env, c.assets);
         if let Some(assets) = Assets::from_java(&env, c.assets) {
             set_asset_reader(Some(Box::new(move |path| {
                 if path.starts_with("content://") { super::network::read_content(path) } else { assets.read(path) }

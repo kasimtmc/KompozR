@@ -32,7 +32,9 @@ use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener, UnavailableEngine,
     VideoOutput, set_playback_engine_factory,
 };
-use kompoz_media_engine::{EqualizerBand, InterruptionMode, PlaybackStats, SeekMode, TrackType};
+use kompoz_media_engine::{
+    AndroidEngine, EqualizerBand, InterruptionMode, PlaybackStats, SeekMode, TrackType, default_android_engine,
+};
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, c_void};
@@ -134,23 +136,40 @@ pub(super) fn load(env: &Env<'_>) {
         };
         env.register_natives(&class, &natives()).then_some(java)
     })();
-    let Some(java) = found else {
-        log_line(
-            "kompoz: no KompozMediaPlayer (the app's Gradle project doesn't include :kompoz-media): media can't be played",
-        );
-        set_playback_engine_factory(Some(Rc::new(|_| {
-            Rc::new(UnavailableEngine::new(format!(
-                "{} (the app's Android project doesn't include KompozR's :kompoz-media module)",
-                crate::system::app_strings().video_player_unavailable
-            ))) as Rc<dyn PlaybackEngine>
-        })));
-        return;
+    let exoplayer = match found {
+        Some(java) => {
+            let _ = JAVA.set(java);
+            // (the offline downloads: Media3's DownloadManager, KompozMediaDownloads of the same module)
+            super::media_downloads::load(env);
+            true
+        }
+        None => {
+            log_line(
+                "kompoz: no KompozMediaPlayer (the app's Gradle project doesn't include :kompoz-media): media plays \
+                 through KompozR's MediaCodec engine",
+            );
+            false
+        }
     };
-    let _ = JAVA.set(java);
-    // (the offline downloads: Media3's DownloadManager, KompozMediaDownloads of the same module)
-    super::media_downloads::load(env);
-    set_playback_engine_factory(Some(Rc::new(|config: &EngineConfig| {
-        Rc::new(AndroidEngine { config: *config }) as Rc<dyn PlaybackEngine>
+    // (stage 17 V8) The engine an app asked for: ExoPlayer's when `:kompoz-media` is in the app, else KompozR's own
+    // (the NDK's MediaCodec); AndroidEngine::MediaCodec always the latter.
+    set_playback_engine_factory(Some(Rc::new(move |config: &EngineConfig| {
+        let asked = match config.android_engine {
+            AndroidEngine::Auto => default_android_engine(),
+            asked => asked,
+        };
+        match asked {
+            AndroidEngine::MediaCodec => super::mediacodec::engine(config),
+            AndroidEngine::ExoPlayer | AndroidEngine::Auto if exoplayer => {
+                Rc::new(ExoPlayerEngine { config: *config }) as Rc<dyn PlaybackEngine>
+            }
+            AndroidEngine::Auto => super::mediacodec::engine(config),
+            AndroidEngine::ExoPlayer => Rc::new(UnavailableEngine::new(format!(
+                "{} (ExoPlayer was asked for, but the app's Android project doesn't include KompozR's :kompoz-media \
+                 module)",
+                crate::system::app_strings().video_player_unavailable
+            ))) as Rc<dyn PlaybackEngine>,
+        }
     })));
 }
 
@@ -172,11 +191,11 @@ fn object(local: &Option<Local<'_>>) -> jvalue {
 }
 
 /// The engine for one configuration (Nucleus's AndroidPlaybackEngine).
-struct AndroidEngine {
+struct ExoPlayerEngine {
     config: EngineConfig,
 }
 
-impl AndroidEngine {
+impl ExoPlayerEngine {
     /// The disk cache's size, 0 when off.
     fn cache_bytes(&self) -> jlong {
         let c = self.config.cache_config;
@@ -184,7 +203,7 @@ impl AndroidEngine {
     }
 }
 
-impl PlaybackEngine for AndroidEngine {
+impl PlaybackEngine for ExoPlayerEngine {
     fn open(
         &self,
         uri: &str,

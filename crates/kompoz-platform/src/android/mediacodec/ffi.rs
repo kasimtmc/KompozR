@@ -32,10 +32,8 @@ pub struct AImage {
 pub struct ANativeWindow {
     _p: [u8; 0],
 }
-#[repr(C)]
-pub struct AHardwareBuffer {
-    _p: [u8; 0],
-}
+/// (c_void, as media_player.rs declares the same functions)
+pub type AHardwareBuffer = c_void;
 #[repr(C)]
 pub struct AAudioStream {
     _p: [u8; 0],
@@ -113,7 +111,8 @@ pub struct AImageReader_ImageListener {
 pub type AAudioDataCallback =
     unsafe extern "C" fn(stream: *mut AAudioStream, user: *mut c_void, data: *mut c_void, frames: i32) -> i32;
 pub type AAudioErrorCallback = unsafe extern "C" fn(stream: *mut AAudioStream, user: *mut c_void, error: i32);
-pub type ReadAtCallback = unsafe extern "C" fn(user: *mut c_void, offset: i64, buffer: *mut c_void, size: usize) -> isize;
+pub type ReadAtCallback =
+    unsafe extern "C" fn(user: *mut c_void, offset: i64, buffer: *mut c_void, size: usize) -> isize;
 pub type GetSizeCallback = unsafe extern "C" fn(user: *mut c_void) -> isize;
 pub type CloseCallback = unsafe extern "C" fn(user: *mut c_void);
 
@@ -121,8 +120,12 @@ pub type CloseCallback = unsafe extern "C" fn(user: *mut c_void);
 unsafe extern "C" {
     pub fn AMediaExtractor_new() -> *mut AMediaExtractor;
     pub fn AMediaExtractor_delete(e: *mut AMediaExtractor) -> media_status_t;
-    pub fn AMediaExtractor_setDataSourceFd(e: *mut AMediaExtractor, fd: c_int, offset: i64, length: i64)
-    -> media_status_t;
+    pub fn AMediaExtractor_setDataSourceFd(
+        e: *mut AMediaExtractor,
+        fd: c_int,
+        offset: i64,
+        length: i64,
+    ) -> media_status_t;
     pub fn AMediaExtractor_setDataSource(e: *mut AMediaExtractor, location: *const c_char) -> media_status_t;
     pub fn AMediaExtractor_setDataSourceCustom(e: *mut AMediaExtractor, src: *mut AMediaDataSource) -> media_status_t;
     pub fn AMediaExtractor_getTrackCount(e: *mut AMediaExtractor) -> usize;
@@ -152,8 +155,12 @@ unsafe extern "C" {
     pub fn AMediaFormat_getInt64(f: *mut AMediaFormat, name: *const c_char, out: *mut i64) -> bool;
     pub fn AMediaFormat_getFloat(f: *mut AMediaFormat, name: *const c_char, out: *mut f32) -> bool;
     pub fn AMediaFormat_getString(f: *mut AMediaFormat, name: *const c_char, out: *mut *const c_char) -> bool;
-    pub fn AMediaFormat_getBuffer(f: *mut AMediaFormat, name: *const c_char, data: *mut *mut c_void, size: *mut usize)
-    -> bool;
+    pub fn AMediaFormat_getBuffer(
+        f: *mut AMediaFormat,
+        name: *const c_char,
+        data: *mut *mut c_void,
+        size: *mut usize,
+    ) -> bool;
     pub fn AMediaFormat_setInt32(f: *mut AMediaFormat, name: *const c_char, value: i32);
     pub fn AMediaFormat_setString(f: *mut AMediaFormat, name: *const c_char, value: *const c_char);
     pub fn AMediaFormat_copy(to: *mut AMediaFormat, from: *mut AMediaFormat) -> media_status_t;
@@ -181,8 +188,11 @@ unsafe extern "C" {
         time_us: u64,
         flags: u32,
     ) -> media_status_t;
-    pub fn AMediaCodec_dequeueOutputBuffer(c: *mut AMediaCodec, info: *mut AMediaCodecBufferInfo, timeout_us: i64)
-    -> isize;
+    pub fn AMediaCodec_dequeueOutputBuffer(
+        c: *mut AMediaCodec,
+        info: *mut AMediaCodecBufferInfo,
+        timeout_us: i64,
+    ) -> isize;
     pub fn AMediaCodec_getOutputFormat(c: *mut AMediaCodec) -> *mut AMediaFormat;
     pub fn AMediaCodec_getBufferFormat(c: *mut AMediaCodec, index: usize) -> *mut AMediaFormat;
     pub fn AMediaCodec_releaseOutputBuffer(c: *mut AMediaCodec, index: usize, render: bool) -> media_status_t;
@@ -200,8 +210,11 @@ unsafe extern "C" {
     ) -> media_status_t;
     pub fn AImageReader_delete(r: *mut AImageReader);
     pub fn AImageReader_getWindow(r: *mut AImageReader, window: *mut *mut ANativeWindow) -> media_status_t;
-    pub fn AImageReader_acquireNextImageAsync(r: *mut AImageReader, image: *mut *mut AImage, fence: *mut c_int)
-    -> media_status_t;
+    pub fn AImageReader_acquireNextImageAsync(
+        r: *mut AImageReader,
+        image: *mut *mut AImage,
+        fence: *mut c_int,
+    ) -> media_status_t;
     pub fn AImageReader_acquireNextImage(r: *mut AImageReader, image: *mut *mut AImage) -> media_status_t;
     pub fn AImage_delete(i: *mut AImage);
     pub fn AImage_getHardwareBuffer(i: *const AImage, buffer: *mut *mut AHardwareBuffer) -> media_status_t;
@@ -213,8 +226,12 @@ unsafe extern "C" {
     pub fn AImage_getNumberOfPlanes(i: *const AImage, out: *mut i32) -> media_status_t;
     pub fn AImage_getPlanePixelStride(i: *const AImage, plane: c_int, out: *mut i32) -> media_status_t;
     pub fn AImage_getPlaneRowStride(i: *const AImage, plane: c_int, out: *mut i32) -> media_status_t;
-    pub fn AImage_getPlaneData(i: *const AImage, plane: c_int, data: *mut *mut u8, length: *mut c_int)
-    -> media_status_t;
+    pub fn AImage_getPlaneData(
+        i: *const AImage,
+        plane: c_int,
+        data: *mut *mut u8,
+        length: *mut c_int,
+    ) -> media_status_t;
 }
 
 #[link(name = "aaudio")]
@@ -244,14 +261,18 @@ unsafe extern "C" {
 
 #[link(name = "android")]
 unsafe extern "C" {
-    pub fn ANativeWindow_fromSurface(env: *mut super::super::jni::JNIEnv, surface: super::super::jni::jobject)
-    -> *mut ANativeWindow;
+    pub fn ANativeWindow_fromSurface(
+        env: *mut super::super::jni::JNIEnv,
+        surface: super::super::jni::jobject,
+    ) -> *mut ANativeWindow;
     pub fn ANativeWindow_acquire(w: *mut ANativeWindow);
     pub fn ANativeWindow_release(w: *mut ANativeWindow);
     pub fn AHardwareBuffer_acquire(b: *mut AHardwareBuffer);
     pub fn AHardwareBuffer_release(b: *mut AHardwareBuffer);
-    pub fn AAssetManager_fromJava(env: *mut super::super::jni::JNIEnv, manager: super::super::jni::jobject)
-    -> *mut AAssetManager;
+    pub fn AAssetManager_fromJava(
+        env: *mut super::super::jni::JNIEnv,
+        manager: super::super::jni::jobject,
+    ) -> *mut AAssetManager;
     pub fn AAssetManager_open(m: *mut AAssetManager, name: *const c_char, mode: c_int) -> *mut AAsset;
     pub fn AAsset_openFileDescriptor64(a: *mut AAsset, start: *mut i64, length: *mut i64) -> c_int;
     pub fn AAsset_getLength64(a: *mut AAsset) -> i64;
@@ -414,8 +435,8 @@ impl Drop for Format {
     }
 }
 
-/// An owned AMediaExtractor.
-pub struct Extractor(pub *mut AMediaExtractor);
+/// An owned AMediaExtractor, and the data source of its own it reads, if any (deleted after it).
+pub struct Extractor(pub *mut AMediaExtractor, pub *mut AMediaDataSource);
 
 // SAFETY: the extractor is used by one thread at a time (its player's, or a thumbnail's).
 unsafe impl Send for Extractor {}
@@ -424,7 +445,7 @@ impl Extractor {
     pub fn new() -> Option<Extractor> {
         // SAFETY: a new extractor.
         let e = unsafe { AMediaExtractor_new() };
-        (!e.is_null()).then_some(Extractor(e))
+        (!e.is_null()).then_some(Extractor(e, std::ptr::null_mut()))
     }
     pub fn track_count(&self) -> usize {
         // SAFETY: a live extractor.
@@ -475,8 +496,13 @@ impl Extractor {
 
 impl Drop for Extractor {
     fn drop(&mut self) {
-        // SAFETY: owned, deleted once.
-        unsafe { AMediaExtractor_delete(self.0) };
+        // SAFETY: owned, deleted once; its data source after it (the extractor no longer reads it).
+        unsafe {
+            AMediaExtractor_delete(self.0);
+            if !self.1.is_null() {
+                AMediaDataSource_delete(self.1);
+            }
+        }
     }
 }
 
@@ -518,7 +544,7 @@ impl Codec {
         }
     }
     /// An input buffer's index and its memory; none if none is free now.
-    pub fn input(&self, timeout_us: i64) -> Option<(usize, &mut [u8])> {
+    pub fn input(&mut self, timeout_us: i64) -> Option<(usize, &mut [u8])> {
         // SAFETY: a live codec; the buffer is the codec's until queued (one at a time here).
         unsafe {
             let i = AMediaCodec_dequeueInputBuffer(self.0, timeout_us);

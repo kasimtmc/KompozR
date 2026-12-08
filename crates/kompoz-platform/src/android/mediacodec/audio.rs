@@ -227,7 +227,12 @@ fn callback_for(channels: usize) -> AAudioDataCallback {
 
 /// Hands `frames` frames to AAudio from the ring (silence where it runs out), the timeline told which media times
 /// they are.
-unsafe extern "C" fn fill<const C: usize>(_: *mut AAudioStream, user: *mut c_void, data: *mut c_void, frames: i32) -> i32 {
+unsafe extern "C" fn fill<const C: usize>(
+    _: *mut AAudioStream,
+    user: *mut c_void,
+    data: *mut c_void,
+    frames: i32,
+) -> i32 {
     // SAFETY: `user` is the stream's Shared (boxed, outliving the stream); `data` holds `frames` × C floats.
     let (shared, out) = unsafe {
         (&*(user as *const Shared), std::slice::from_raw_parts_mut(data as *mut f32, frames.max(0) as usize * C))

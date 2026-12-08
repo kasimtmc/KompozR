@@ -166,7 +166,11 @@ pub fn video_decoder(format: &TrackFormat, has_decoder: impl Fn(&str) -> bool) -
 }
 
 /// The media's description for the contract, from its tracks' formats (the selected video's and audio's).
-pub fn media_info(video: Option<&TrackFormat>, audio: Option<&TrackFormat>, container_mime: Option<String>) -> MediaInfo {
+pub fn media_info(
+    video: Option<&TrackFormat>,
+    audio: Option<&TrackFormat>,
+    container_mime: Option<String>,
+) -> MediaInfo {
     let duration_us = [video, audio].iter().flatten().filter_map(|f| f.duration_us).max().unwrap_or(0);
     let (width, height) = video.map_or((0, 0), TrackFormat::display_size);
     let mut info = MediaInfo::new(duration_us / 1000, width, height);
@@ -323,7 +327,10 @@ mod tests {
             ..TrackFormat::default()
         };
         let t = media_track(2, &format, true).unwrap();
-        assert_eq!((t.id.as_str(), t.r#type, t.language.as_deref(), t.selected), ("a:2", TrackType::AUDIO, Some("tur"), true));
+        assert_eq!(
+            (t.id.as_str(), t.r#type, t.language.as_deref(), t.selected),
+            ("a:2", TrackType::AUDIO, Some("tur"), true)
+        );
         assert_eq!(parse_track_id("a:2"), Some((TrackType::AUDIO, 2)));
         assert_eq!(parse_track_id("x:2"), None);
         assert!(media_track(0, &TrackFormat { mime: "application/octet-stream".into(), ..format }, false).is_none());
@@ -342,7 +349,13 @@ mod tests {
             frame_rate: Some(25.0),
             ..TrackFormat::default()
         };
-        let audio = TrackFormat { mime: "audio/opus".into(), channels: Some(2), sample_rate: Some(48_000), duration_us: Some(5_020_000), ..TrackFormat::default() };
+        let audio = TrackFormat {
+            mime: "audio/opus".into(),
+            channels: Some(2),
+            sample_rate: Some(48_000),
+            duration_us: Some(5_020_000),
+            ..TrackFormat::default()
+        };
         let info = media_info(Some(&video), Some(&audio), None);
         assert_eq!((info.width, info.height, info.duration_ms), (1080, 1920, 5020));
         assert_eq!((info.audio_channels, info.frame_rate), (Some(2), Some(25.0)));
@@ -359,16 +372,23 @@ mod tests {
             dolby_vision_record: Some(vec![1, 0, (bits >> 8) as u8, bits as u8, 1 << 4]),
             ..TrackFormat::default()
         };
-        assert_eq!(video_decoder(&p8, |m| m == "video/dolby-vision"), VideoDecoderChoice::Mime { mime: "video/dolby-vision".into(), colors: None });
+        assert_eq!(
+            video_decoder(&p8, |m| m == "video/dolby-vision"),
+            VideoDecoderChoice::Mime { mime: "video/dolby-vision".into(), colors: None }
+        );
         assert!(matches!(
             video_decoder(&p8, |m| m == "video/hevc"),
             VideoDecoderChoice::Mime { ref mime, colors: Some((ColorTransfer::Pq, _, _)) } if mime == "video/hevc"
         ));
         let bits5: u16 = (5 << 9) | (6 << 3) | 4 | 1;
-        let p5 = TrackFormat { dolby_vision_record: Some(vec![1, 0, (bits5 >> 8) as u8, bits5 as u8, 0]), ..p8.clone() };
+        let p5 =
+            TrackFormat { dolby_vision_record: Some(vec![1, 0, (bits5 >> 8) as u8, bits5 as u8, 0]), ..p8.clone() };
         assert!(matches!(video_decoder(&p5, |m| m == "video/hevc"), VideoDecoderChoice::Unsupported(_)));
         let hevc = TrackFormat { mime: "video/hevc".into(), ..TrackFormat::default() };
-        assert_eq!(video_decoder(&hevc, |_| true), VideoDecoderChoice::Mime { mime: "video/hevc".into(), colors: None });
+        assert_eq!(
+            video_decoder(&hevc, |_| true),
+            VideoDecoderChoice::Mime { mime: "video/hevc".into(), colors: None }
+        );
     }
 
     #[test]

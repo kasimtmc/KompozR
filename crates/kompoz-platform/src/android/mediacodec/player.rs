@@ -1,0 +1,1125 @@
+//! A MediaCodec session's player thread: its extractors (one per track it plays, each at its own pace), its
+//! decoders, its sound and its clock. Commands come from the session (the UI thread) through a channel; what happens
+//! goes to the session's listener and its frames to its output.
+//!
+//! Synchronization: the clock is the sound's (the media time AAudio presents now); without sound — or once the
+//! sound has ended before the picture — a monotonic clock at the playback rate. Each decoded picture is held until
+//! its time comes on the clock, then rendered (into the ImageReader whose images go to the output, or the native
+//! layer's window); a picture already more than [`LATE_US`] behind is dropped (counted). Paused, the picture of the
+//! last seek stays shown; a seek shows the frame whose interval contains its target (exact) or the key frame before
+//! it (closest sync) even while paused.
+
+#![allow(unsafe_code)]
+
+use super::audio::AudioOut;
+use super::ffi::*;
+use super::frames;
+use super::source::Source;
+use crate::android::media3::VideoDescription;
+use crate::android::ndk_media::{self, TrackFormat, VideoDecoderChoice};
+use kompoz_graphics::video::dynamic::{SampleCodec, hdr10plus_in_sample};
+use kompoz_media_engine::audio::{EffectsProcessor, SilenceSkipper};
+use kompoz_media_engine::engine::{SessionErrorKind, SessionListener, VideoOutput};
+use kompoz_media_engine::time_stretch::TimeStretch;
+use kompoz_media_engine::{ColorTransfer, DynamicHdr, LogCurve, MediaTrack, TrackType};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// A picture this far behind the clock is dropped rather than shown.
+const LATE_US: i64 = 40_000;
+/// How much decoded sound is kept queued ahead of the output.
+const AUDIO_AHEAD_US: i64 = 250_000;
+
+/// What the session asks of its thread.
+pub enum Command {
+    Play,
+    Pause,
+    Seek {
+        position_ms: i64,
+        exact: bool,
+    },
+    Volume(f32),
+    Rate {
+        rate: f32,
+        keep_pitch: bool,
+    },
+    Looping(bool),
+    SkipSilence(bool),
+    Effects(Arc<Mutex<EffectsProcessor>>),
+    Select(TrackType, usize),
+    Clear(TrackType),
+    /// The native layer's window (none: frames to the output again).
+    Surface(Option<Window>),
+    /// The audio focus or the route: 0 lost, 1 lost for a while, 2 duck, 3 back, 4 headphones unplugged.
+    Interruption(i32),
+    Release,
+}
+
+/// What the session reads of its thread without asking (cheap, any rate).
+#[derive(Default)]
+pub struct Status {
+    /// The clock: media µs at a monotonic ns, moving at `rate_milli` / 1000 while playing.
+    pub base_us: AtomicI64,
+    pub base_ns: AtomicI64,
+    pub rate_milli: AtomicI64,
+    pub playing: AtomicBool,
+    pub displayed_us: AtomicI64,
+    pub rendered: AtomicI64,
+    pub dropped: AtomicI64,
+    pub buffered_us: AtomicI64,
+    /// The session was released: no frame goes to its output any more.
+    pub released: AtomicBool,
+}
+
+impl Status {
+    /// The position now, in µs.
+    pub fn position_us(&self) -> i64 {
+        let base = self.base_us.load(Ordering::Relaxed);
+        if !self.playing.load(Ordering::Relaxed) {
+            return base;
+        }
+        let since = (monotonic_ns() - self.base_ns.load(Ordering::Relaxed)).max(0);
+        base + since / 1000 * self.rate_milli.load(Ordering::Relaxed) / 1000
+    }
+}
+
+/// The video track being played.
+struct Video {
+    index: usize,
+    extractor: Extractor,
+    codec: Codec,
+    format: TrackFormat,
+    desc: VideoDescription,
+    /// The colours Dolby Vision's base layer is in (its decoder doesn't say them), if decoded so.
+    forced: Option<(ColorTransfer, kompoz_media_engine::ColorPrimaries, kompoz_media_engine::YCbCrMatrix)>,
+    log: Option<LogCurve>,
+    reader: Option<Arc<ImageReader>>,
+    reader_format: i32,
+    native: Option<Window>,
+    input_done: bool,
+    output_done: bool,
+    held: Option<(usize, AMediaCodecBufferInfo)>,
+    /// A seek's target (µs) and whether it is exact, until its picture is shown.
+    seeking: Option<(i64, bool)>,
+    /// Show the next picture whatever the clock says (the first after opening or a seek).
+    show_next: bool,
+    frame_us: i64,
+    codec_kind: Option<SampleCodec>,
+    /// HDR10+ metadata by the presentation time of the sample it came with.
+    dynamic: BTreeMap<i64, DynamicHdr>,
+}
+
+/// The audio track being played.
+struct Audio {
+    index: usize,
+    extractor: Extractor,
+    codec: Codec,
+    out: Option<AudioOut>,
+    stretch: TimeStretch,
+    channels: usize,
+    rate: u32,
+    float: bool,
+    input_done: bool,
+    output_done: bool,
+    /// Samples before this media time (µs) are dropped (a seek's target).
+    trim_before: Option<i64>,
+    scratch: Vec<f32>,
+    stretched: Vec<f32>,
+}
+
+/// The subtitle track shown.
+struct Text {
+    index: usize,
+    extractor: Extractor,
+    mime: String,
+    /// Cues read ahead: (start µs, end µs, text); an open end until the next one starts.
+    cues: Vec<(i64, i64, String)>,
+    shown: Vec<String>,
+    done: bool,
+}
+
+pub struct Player {
+    listener: SessionListener,
+    output: Option<VideoOutput>,
+    status: Arc<Status>,
+    source: Source,
+    formats: Vec<TrackFormat>,
+    container_mime: Option<String>,
+    video: Option<Video>,
+    audio: Option<Audio>,
+    text: Option<Text>,
+    selected_audio: Option<usize>,
+    audio_only: bool,
+    playing: bool,
+    looping: bool,
+    rate: f32,
+    keep_pitch: bool,
+    volume: f32,
+    duck: bool,
+    skip_silence: bool,
+    skipper: Arc<SilenceSkipper>,
+    effects: Option<Arc<Mutex<EffectsProcessor>>>,
+    ended: bool,
+    /// The audio clock was given up (the sound ended before the picture): the monotonic one runs on.
+    audio_clock_done: bool,
+    seek_reported: bool,
+    duration_us: i64,
+    session: i64,
+    interruption_mode: i32,
+}
+
+/// Whether the device has a decoder for `mime`.
+fn has_decoder(mime: &str) -> bool {
+    Codec::decoder(mime).is_some()
+}
+
+/// A track's format read.
+pub fn read_format_public(f: &Format) -> TrackFormat {
+    read_format(f)
+}
+
+fn read_format(f: &Format) -> TrackFormat {
+    let mime = f.string(c"mime").unwrap_or_default();
+    let csd0 = f.buffer(c"csd-0");
+    // (an avcC/hvcC record's length size: avcC byte 4's low 2 bits + 1, hvcC byte 21's; else 4 — Annex B is found
+    // by its start codes)
+    let nal_length_size = match (mime.as_str(), &csd0) {
+        ("video/avc", Some(c)) if c.len() > 4 && c[0] == 1 => (c[4] & 3) as usize + 1,
+        ("video/hevc", Some(c)) if c.len() > 21 && c[0] == 1 => (c[21] & 3) as usize + 1,
+        _ => 4,
+    };
+    TrackFormat {
+        language: f.string(c"language"),
+        title: f.string(c"title"),
+        duration_us: f.long(c"durationUs"),
+        width: f.int(c"width").unwrap_or(0),
+        height: f.int(c"height").unwrap_or(0),
+        frame_rate: f.float(c"frame-rate"),
+        bitrate: f.int(c"bitrate"),
+        channels: f.int(c"channel-count"),
+        sample_rate: f.int(c"sample-rate"),
+        rotation: f.int(c"rotation-degrees").unwrap_or(0),
+        sar: f.int(c"sar-width").zip(f.int(c"sar-height")),
+        color_standard: f.int(c"color-standard"),
+        color_range: f.int(c"color-range"),
+        color_transfer: f.int(c"color-transfer"),
+        hdr_static_info: f.buffer(c"hdr-static-info"),
+        profile: f.int(c"profile"),
+        dolby_vision_record: if mime == "video/dolby-vision" { f.buffer(c"csd-2") } else { None },
+        is_default: f.int(c"is-default").unwrap_or(0) != 0,
+        nal_length_size,
+        mime,
+    }
+}
+
+impl Player {
+    /// Opens `uri` (on this, the player's thread), reports ready or an error; none on an error.
+    #[allow(clippy::too_many_arguments)]
+    pub fn open(
+        uri: &str,
+        listener: SessionListener,
+        output: Option<VideoOutput>,
+        status: Arc<Status>,
+        audio_only: bool,
+        session: i64,
+        interruption_mode: i32,
+    ) -> Option<Player> {
+        let fail = |kind: SessionErrorKind, message: String| {
+            super::super::log_error(&format!("kompoz: MediaCodec engine: {message}"));
+            listener.on_error(kind, message);
+        };
+        let source = match Source::open(uri) {
+            Ok(s) => s,
+            Err((kind, message)) => {
+                fail(kind, message);
+                return None;
+            }
+        };
+        let probe = match source.extractor() {
+            Ok(e) => e,
+            Err((kind, message)) => {
+                fail(kind, message);
+                return None;
+            }
+        };
+        let formats: Vec<TrackFormat> = (0..probe.track_count())
+            .map(|i| probe.track_format(i).map(|f| read_format(&f)).unwrap_or_default())
+            .collect();
+        let container_mime = probe.file_format().and_then(|f| f.string(c"mime"));
+        drop(probe);
+        status.rate_milli.store(1000, Ordering::Relaxed);
+        status.base_ns.store(monotonic_ns(), Ordering::Relaxed);
+        let mut player = Player {
+            listener: listener.clone(),
+            output,
+            status,
+            source,
+            formats,
+            container_mime,
+            video: None,
+            audio: None,
+            text: None,
+            selected_audio: None,
+            audio_only,
+            playing: false,
+            looping: false,
+            rate: 1.0,
+            keep_pitch: true,
+            volume: 1.0,
+            duck: false,
+            skip_silence: false,
+            skipper: SilenceSkipper::new(),
+            effects: None,
+            ended: false,
+            audio_clock_done: false,
+            seek_reported: true,
+            duration_us: 0,
+            session,
+            interruption_mode,
+        };
+        let pick = |kind: TrackType| {
+            let of_kind: Vec<usize> = (0..player.formats.len())
+                .filter(|&i| ndk_media::track_kind(&player.formats[i].mime) == Some(kind))
+                .collect();
+            of_kind.iter().copied().find(|&i| player.formats[i].is_default).or(of_kind.first().copied())
+        };
+        let (video_index, audio_index) = (pick(TrackType::VIDEO), pick(TrackType::AUDIO));
+        if video_index.is_none() && audio_index.is_none() {
+            fail(SessionErrorKind::Source, "the media has no track this device plays".into());
+            return None;
+        }
+        if let Some(i) = video_index.filter(|_| !audio_only)
+            && let Err((kind, message)) = player.start_video(i, 0)
+        {
+            fail(kind, message);
+            return None;
+        }
+        if let Some(i) = audio_index {
+            match player.start_audio(i, 0) {
+                Ok(()) => player.selected_audio = Some(i),
+                // (a picture without its sound plays: the sound's failure is logged)
+                Err((_, message)) if player.video.is_some() => {
+                    super::super::log_error(&format!("kompoz: MediaCodec engine: no sound: {message}"))
+                }
+                Err((kind, message)) => {
+                    fail(kind, message);
+                    return None;
+                }
+            }
+        }
+        let video = player.video.as_ref().map(|v| &v.format);
+        let audio = audio_index.map(|i| &player.formats[i]);
+        let info =
+            ndk_media::media_info(video, audio.filter(|_| player.audio.is_some()), player.container_mime.clone());
+        player.duration_us = info.duration_ms * 1000;
+        listener.on_ready(info);
+        listener.on_tracks(player.tracks());
+        Some(player)
+    }
+
+    /// The tracks as the contract lists them.
+    fn tracks(&self) -> Vec<MediaTrack> {
+        let selected = |kind: TrackType, i: usize| match kind {
+            TrackType::VIDEO => self.video.as_ref().is_some_and(|v| v.index == i),
+            TrackType::AUDIO => self.audio.as_ref().is_some_and(|a| a.index == i),
+            TrackType::TEXT => self.text.as_ref().is_some_and(|t| t.index == i),
+        };
+        self.formats
+            .iter()
+            .enumerate()
+            .filter_map(|(i, f)| {
+                let kind = ndk_media::track_kind(&f.mime)?;
+                ndk_media::media_track(i, f, selected(kind, i))
+            })
+            .collect()
+    }
+
+    fn start_video(&mut self, index: usize, at_us: i64) -> Result<(), (SessionErrorKind, String)> {
+        let format = self.formats[index].clone();
+        let (mime, forced) = match ndk_media::video_decoder(&format, has_decoder) {
+            VideoDecoderChoice::Mime { mime, colors } => (mime, colors),
+            VideoDecoderChoice::Unsupported(why) => return Err((SessionErrorKind::Codec, why)),
+        };
+        let extractor = self.source.extractor()?;
+        extractor.select(index);
+        extractor.seek(at_us, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+        let codec =
+            Codec::decoder(&mime).ok_or((SessionErrorKind::Codec, format!("no decoder for {mime} on this device")))?;
+        let track_format = extractor.track_format(index).ok_or((SessionErrorKind::Source, "no track format".into()))?;
+        if mime != format.mime {
+            // (Dolby Vision's base layer: its codec's MIME type for the decoder)
+            track_format.set_string(c"mime", &mime);
+        }
+        let ten_bit = matches!(format.color_transfer, Some(6 | 7)) || forced.is_some_and(|f| f.0.is_hdr());
+        let hardware = kompoz_graphics::video::video_imports().android_hardware_buffers
+            && !kompoz_graphics::video::import_failed();
+        let (reader_format, usage) = if hardware {
+            (AIMAGE_FORMAT_PRIVATE, AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE)
+        } else if ten_bit && super::super::ndk::api_level() >= 31 {
+            (frames::AIMAGE_FORMAT_YCBCR_P010, AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN)
+        } else {
+            (AIMAGE_FORMAT_YUV_420_888, AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN)
+        };
+        let (w, h) = (format.width.max(16), format.height.max(16));
+        let reader = ImageReader::new(w, h, reader_format, usage, 8).map(Arc::new);
+        let native = self.video.as_mut().and_then(|v| v.native.take());
+        let window = native.as_ref().map(|n| n.0).or(reader.as_ref().map(|r| r.window)).unwrap_or(std::ptr::null_mut());
+        if !codec.start(&track_format, window) {
+            return Err((SessionErrorKind::Codec, format!("the {mime} decoder ({}) refused the stream", codec.name())));
+        }
+        let (head, tail) = self.source.head_and_tail(1 << 20);
+        let log = ndk_media::log_curve_in_mp4(&head, &tail);
+        let mut desc = format.video_description(if ten_bit { 10 } else { 8 });
+        apply_forced(&mut desc, forced, log);
+        let fps = format.frame_rate.filter(|f| *f > 0.0).unwrap_or(30.0);
+        let codec_kind = match mime.as_str() {
+            "video/hevc" => Some(SampleCodec::Hevc),
+            "video/avc" => Some(SampleCodec::H264),
+            "video/av01" => Some(SampleCodec::Av1),
+            _ => None,
+        };
+        self.video = Some(Video {
+            index,
+            extractor,
+            codec,
+            format,
+            desc,
+            forced,
+            log,
+            reader,
+            reader_format,
+            native,
+            input_done: false,
+            output_done: false,
+            held: None,
+            seeking: Some((at_us, true)),
+            show_next: true,
+            frame_us: (1_000_000.0 / fps) as i64,
+            codec_kind,
+            dynamic: BTreeMap::new(),
+        });
+        Ok(())
+    }
+
+    fn start_audio(&mut self, index: usize, at_us: i64) -> Result<(), (SessionErrorKind, String)> {
+        let format = &self.formats[index];
+        let mime = format.mime.clone();
+        let extractor = self.source.extractor()?;
+        extractor.select(index);
+        extractor.seek(at_us, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+        let codec = Codec::decoder(&mime).ok_or((SessionErrorKind::Codec, format!("no decoder for {mime}")))?;
+        let track_format = extractor.track_format(index).ok_or((SessionErrorKind::Source, "no track format".into()))?;
+        // (float samples where the decoder gives them: no conversion, HDR audio's headroom kept)
+        track_format.set_int(c"pcm-encoding", 4);
+        if !codec.start(&track_format, std::ptr::null_mut()) {
+            return Err((SessionErrorKind::Codec, format!("the {mime} decoder refused the stream")));
+        }
+        let channels = format.channels.unwrap_or(2).clamp(1, 8) as usize;
+        let rate = format.sample_rate.unwrap_or(48_000).max(8000) as u32;
+        let out = AudioOut::open(rate, channels);
+        if out.is_none() {
+            super::super::log_error("kompoz: MediaCodec engine: AAudio couldn't open a stream");
+        }
+        let mut stretch = TimeStretch::new(channels, rate);
+        stretch.set(self.rate, self.keep_pitch);
+        let mut audio = Audio {
+            index,
+            extractor,
+            codec,
+            out,
+            stretch,
+            channels,
+            rate,
+            float: true,
+            input_done: false,
+            output_done: false,
+            trim_before: Some(at_us),
+            scratch: Vec::new(),
+            stretched: Vec::new(),
+        };
+        if let Some(out) = &mut audio.out {
+            out.set_volume(self.gain());
+            if self.playing {
+                out.play();
+            }
+        }
+        if let Some(effects) = &self.effects {
+            effects.lock().unwrap_or_else(|e| e.into_inner()).set_format(channels, rate);
+        }
+        self.audio = Some(audio);
+        Ok(())
+    }
+
+    fn start_text(&mut self, index: usize) -> Result<(), (SessionErrorKind, String)> {
+        let extractor = self.source.extractor()?;
+        extractor.select(index);
+        // (a little before now: a cue already showing is read too)
+        extractor.seek((self.clock_us() - 10_000_000).max(0), AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+        self.text = Some(Text {
+            index,
+            extractor,
+            mime: self.formats[index].mime.clone(),
+            cues: Vec::new(),
+            shown: Vec::new(),
+            done: false,
+        });
+        Ok(())
+    }
+
+    fn gain(&self) -> f32 {
+        self.volume * if self.duck { 0.2 } else { 1.0 }
+    }
+
+    /// The clock, µs.
+    fn clock_us(&self) -> i64 {
+        if !self.audio_clock_done
+            && let Some(position) = self.audio.as_ref().and_then(|a| a.out.as_ref()).and_then(AudioOut::position_us)
+        {
+            return position;
+        }
+        self.status.position_us()
+    }
+
+    /// Sets the monotonic clock to `us` now.
+    fn set_clock(&self, us: i64) {
+        self.status.base_us.store(us, Ordering::Relaxed);
+        self.status.base_ns.store(monotonic_ns(), Ordering::Relaxed);
+    }
+
+    /// Runs until released.
+    pub fn run(mut self, commands: Receiver<Command>) {
+        loop {
+            let wait = self.wait();
+            match commands.recv_timeout(wait) {
+                Ok(Command::Release) | Err(RecvTimeoutError::Disconnected) => break,
+                Ok(command) => {
+                    self.command(command);
+                    // (every command waiting, then the media)
+                    while let Ok(c) = commands.try_recv() {
+                        if matches!(c, Command::Release) {
+                            self.release();
+                            return;
+                        }
+                        self.command(c);
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+            self.step();
+        }
+        self.release();
+    }
+
+    fn release(&mut self) {
+        if self.interruption_mode != 1 {
+            super::abandon_focus(self.session);
+        }
+        // (the decoders first: they stop writing into the reader before it goes)
+        self.video = None;
+        self.audio = None;
+        self.text = None;
+    }
+
+    /// How long to wait for a command before stepping again.
+    fn wait(&self) -> Duration {
+        let busy =
+            self.video.as_ref().is_some_and(|v| v.seeking.is_some() || v.show_next) || (self.playing && !self.ended);
+        Duration::from_millis(if busy { 4 } else { 50 })
+    }
+
+    fn command(&mut self, command: Command) {
+        match command {
+            Command::Play => {
+                if self.interruption_mode != 1 && !super::request_focus(self.session, self.interruption_mode) {
+                    self.listener.on_paused_by_engine();
+                    return;
+                }
+                self.playing = true;
+                if self.ended {
+                    // (play after the end: from the start, as the contract's state asks by seeking first anyway)
+                    self.ended = false;
+                }
+                let now = self.clock_us();
+                self.set_clock(now);
+                self.status.playing.store(true, Ordering::Relaxed);
+                if let Some(out) = self.audio.as_mut().and_then(|a| a.out.as_mut()) {
+                    out.play();
+                }
+            }
+            Command::Pause => self.pause(),
+            Command::Seek { position_ms, exact } => self.seek(position_ms * 1000, exact),
+            Command::Volume(v) => {
+                self.volume = v;
+                let gain = self.gain();
+                if let Some(out) = self.audio.as_ref().and_then(|a| a.out.as_ref()) {
+                    out.set_volume(gain);
+                }
+            }
+            Command::Rate { rate, keep_pitch } => {
+                let now = self.clock_us();
+                self.rate = rate;
+                self.keep_pitch = keep_pitch;
+                self.set_clock(now);
+                self.status.rate_milli.store((rate * 1000.0) as i64, Ordering::Relaxed);
+                if let Some(a) = &mut self.audio {
+                    a.stretch.set(rate, keep_pitch);
+                }
+            }
+            Command::Looping(l) => self.looping = l,
+            Command::SkipSilence(s) => {
+                self.skip_silence = s;
+                self.skipper.set_enabled(s);
+            }
+            Command::Effects(e) => {
+                if let Some(a) = &self.audio {
+                    e.lock().unwrap_or_else(|e| e.into_inner()).set_format(a.channels, a.rate);
+                }
+                self.effects = Some(e);
+            }
+            Command::Select(kind, index) => self.select(kind, Some(index)),
+            Command::Clear(kind) => self.select(kind, None),
+            Command::Surface(window) => self.set_surface(window),
+            Command::Interruption(kind) => match kind {
+                2 => self.set_duck(true),
+                3 => self.set_duck(false),
+                _ => {
+                    if self.playing {
+                        self.pause();
+                        self.listener.on_paused_by_engine();
+                    }
+                }
+            },
+            Command::Release => {}
+        }
+    }
+
+    fn set_duck(&mut self, duck: bool) {
+        self.duck = duck;
+        let gain = self.gain();
+        if let Some(out) = self.audio.as_ref().and_then(|a| a.out.as_ref()) {
+            out.set_volume(gain);
+        }
+    }
+
+    fn pause(&mut self) {
+        let now = self.clock_us();
+        self.playing = false;
+        self.set_clock(now);
+        self.status.playing.store(false, Ordering::Relaxed);
+        if let Some(out) = self.audio.as_mut().and_then(|a| a.out.as_mut()) {
+            out.pause();
+        }
+    }
+
+    fn seek(&mut self, target_us: i64, exact: bool) {
+        let target_us = target_us.max(0);
+        self.ended = false;
+        self.audio_clock_done = false;
+        self.seek_reported = false;
+        let mut landed = target_us;
+        if let Some(v) = &mut self.video {
+            // (a held output buffer is void after the flush: not released)
+            v.held = None;
+            v.codec.flush();
+            v.extractor.seek(
+                target_us,
+                if exact { AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC } else { AMEDIAEXTRACTOR_SEEK_CLOSEST_SYNC },
+            );
+            if !exact && let Some((t, _, _)) = v.extractor.sample() {
+                landed = t;
+            }
+            v.input_done = false;
+            v.output_done = false;
+            v.seeking = Some((landed, exact));
+            v.show_next = true;
+            v.dynamic.clear();
+        }
+        if let Some(a) = &mut self.audio {
+            a.codec.flush();
+            a.extractor.seek(landed, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+            a.input_done = false;
+            a.output_done = false;
+            a.trim_before = Some(landed);
+            a.stretch.clear();
+            if let Some(out) = &mut a.out {
+                out.flush();
+            }
+        }
+        if let Some(t) = &mut self.text {
+            t.extractor.seek((landed - 10_000_000).max(0), AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+            t.cues.clear();
+            t.done = false;
+        }
+        self.skipper.discontinuity();
+        self.set_clock(landed);
+        if self.video.is_none() {
+            self.seek_reported = true;
+            self.listener.on_seek_completed(landed / 1000);
+        }
+    }
+
+    fn select(&mut self, kind: TrackType, index: Option<usize>) {
+        let now = self.clock_us();
+        let result = match (kind, index) {
+            (TrackType::AUDIO, Some(i)) => {
+                self.audio = None;
+                let r = self.start_audio(i, now);
+                if r.is_ok() {
+                    self.selected_audio = Some(i);
+                }
+                r
+            }
+            (TrackType::AUDIO, None) => {
+                // (back to the default: the first audio track)
+                self.audio = None;
+                let first = (0..self.formats.len())
+                    .find(|&i| ndk_media::track_kind(&self.formats[i].mime) == Some(TrackType::AUDIO));
+                first.map_or(Ok(()), |i| self.start_audio(i, now))
+            }
+            (TrackType::TEXT, Some(i)) => self.start_text(i),
+            (TrackType::TEXT, None) => {
+                self.text = None;
+                self.listener.on_cues(Vec::new());
+                Ok(())
+            }
+            (TrackType::VIDEO, Some(i)) if !self.audio_only => {
+                let native = self.video.as_mut().and_then(|v| v.native.take());
+                self.video = None;
+                let r = self.start_video(i, now);
+                if let (Some(v), Some(n)) = (&mut self.video, native) {
+                    v.codec.set_surface(n.0);
+                    v.native = Some(n);
+                }
+                r
+            }
+            (TrackType::VIDEO, _) => Ok(()),
+        };
+        if let Err((kind, message)) = result {
+            self.listener.on_error(kind, message);
+            return;
+        }
+        if kind == TrackType::AUDIO || kind == TrackType::VIDEO {
+            // (the new track's decoder from where playback is)
+            self.seek(now, true);
+        }
+        self.listener.on_tracks(self.tracks());
+    }
+
+    fn set_surface(&mut self, window: Option<Window>) {
+        let Some(v) = &mut self.video else { return };
+        let target = window.as_ref().map(|w| w.0).or(v.reader.as_ref().map(|r| r.window));
+        if let Some(target) = target
+            && v.codec.set_surface(target)
+        {
+            v.native = window;
+            // (the last picture again, in its new place)
+            let now = self.clock_us();
+            self.seek(now, true);
+        }
+    }
+
+    /// One round: sound, picture, subtitles, the end.
+    fn step(&mut self) {
+        if let Some(out) = self.audio.as_mut().and_then(|a| a.out.as_mut()) {
+            out.reopen_if_disconnected();
+        }
+        self.pump_audio();
+        self.pump_video();
+        self.pump_images();
+        self.pump_text();
+        self.check_end();
+        self.skip_silences();
+        self.publish_status();
+    }
+
+    fn publish_status(&self) {
+        let now = self.clock_us();
+        self.set_clock(now);
+        let buffered = self.audio.as_ref().and_then(|a| a.out.as_ref()).map_or(0, AudioOut::queued_us);
+        self.status.buffered_us.store(buffered, Ordering::Relaxed);
+    }
+
+    /// Over a silence the sound is in, when silences are skipped (as ExoPlayer's position jumps over it).
+    fn skip_silences(&mut self) {
+        if self.skip_silence
+            && self.playing
+            && let Some(jump) = self.skipper.jump_from(self.clock_us() / 1000)
+        {
+            self.seek(jump * 1000, false);
+        }
+    }
+
+    fn pump_audio(&mut self) {
+        let Some(a) = &mut self.audio else { return };
+        // Samples in.
+        for _ in 0..8 {
+            if a.input_done {
+                break;
+            }
+            let Some((index, buffer)) = a.codec.input(0) else { break };
+            match a.extractor.sample() {
+                Some((time, _, _)) => {
+                    let n = a.extractor.read(buffer);
+                    a.codec.queue(index, n.max(0) as usize, time, 0);
+                    a.extractor.advance();
+                }
+                None => {
+                    a.codec.queue(index, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+                    a.input_done = true;
+                }
+            }
+        }
+        // Sound out, while the output wants more.
+        for _ in 0..8 {
+            if a.output_done || a.out.as_ref().is_some_and(|o| o.queued_us() > AUDIO_AHEAD_US) {
+                break;
+            }
+            let (index, info) = a.codec.output(0);
+            if index == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED {
+                if let Some(f) = a.codec.output_format() {
+                    let channels = f.int(c"channel-count").unwrap_or(a.channels as i32).clamp(1, 8) as usize;
+                    let rate = f.int(c"sample-rate").unwrap_or(a.rate as i32).max(8000) as u32;
+                    a.float = f.int(c"pcm-encoding").unwrap_or(2) == 4;
+                    if channels != a.channels || rate != a.rate {
+                        a.channels = channels;
+                        a.rate = rate;
+                        a.out = AudioOut::open(rate, channels);
+                        if let Some(out) = &mut a.out {
+                            out.set_volume(self.volume * if self.duck { 0.2 } else { 1.0 });
+                            if self.playing {
+                                out.play();
+                            }
+                        }
+                        a.stretch = TimeStretch::new(channels, rate);
+                        a.stretch.set(self.rate, self.keep_pitch);
+                        if let Some(e) = &self.effects {
+                            e.lock().unwrap_or_else(|e| e.into_inner()).set_format(channels, rate);
+                        }
+                    }
+                }
+                continue;
+            }
+            if index < 0 {
+                break;
+            }
+            let index = index as usize;
+            let bytes = a.codec.output_bytes(index, &info);
+            a.scratch.clear();
+            if a.float {
+                a.scratch.extend(bytes.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)));
+            } else {
+                a.scratch.extend(bytes.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b) as f32 / 32768.0));
+            }
+            a.codec.release(index, false);
+            let eos = info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM != 0;
+            let mut pts = info.presentation_time_us;
+            let c = a.channels;
+            // (before a seek's target: dropped)
+            if let Some(trim) = a.trim_before {
+                let frames = (a.scratch.len() / c) as i64;
+                let end = pts + frames * 1_000_000 / i64::from(a.rate);
+                if end <= trim {
+                    a.scratch.clear();
+                } else if pts < trim {
+                    let skip = ((trim - pts) * i64::from(a.rate) / 1_000_000) as usize;
+                    a.scratch.drain(..(skip * c).min(a.scratch.len()));
+                    pts = trim;
+                    a.trim_before = None;
+                } else {
+                    a.trim_before = None;
+                }
+            }
+            if !a.scratch.is_empty() {
+                if let Some(e) = &self.effects
+                    && let Ok(mut p) = e.try_lock()
+                    && p.is_active()
+                {
+                    p.process_f32(&mut a.scratch);
+                }
+                if self.skip_silence {
+                    self.skipper.feed_f32(pts, a.rate, c, &a.scratch);
+                }
+                let in_frames = (a.scratch.len() / c) as i64;
+                a.stretched.clear();
+                a.stretch.process(&a.scratch, &mut a.stretched);
+                let speed = a.stretch.speed();
+                let per = speed * 1_000_000.0 / f64::from(a.rate);
+                let out_frames = (a.stretched.len() / c) as f64;
+                // (the output's first frame: what the input's end is, less what the stretcher still holds and what
+                // came out)
+                let end_us = pts as f64 + in_frames as f64 * 1_000_000.0 / f64::from(a.rate)
+                    - a.stretch.latency_frames() * 1_000_000.0 / f64::from(a.rate);
+                let start_us = end_us - out_frames * per;
+                if let Some(out) = &a.out {
+                    out.push(&a.stretched, start_us.max(0.0) as i64, per);
+                }
+            }
+            if eos {
+                a.stretched.clear();
+                a.stretch.drain(&mut a.stretched);
+                if let Some(out) = &a.out
+                    && !a.stretched.is_empty()
+                {
+                    let per = a.stretch.speed() * 1_000_000.0 / f64::from(a.rate);
+                    let start = out.position_us().unwrap_or(0);
+                    out.push(&a.stretched, start, per);
+                }
+                a.output_done = true;
+            }
+        }
+    }
+
+    fn pump_video(&mut self) {
+        let clock = self.clock_us();
+        let playing = self.playing;
+        let Some(v) = &mut self.video else { return };
+        // Samples in.
+        for _ in 0..4 {
+            if v.input_done {
+                break;
+            }
+            let Some((index, buffer)) = v.codec.input(0) else { break };
+            match v.extractor.sample() {
+                Some((time, _, size)) => {
+                    let n = v.extractor.read(buffer).max(0) as usize;
+                    if let Some(kind) = v.codec_kind
+                        && n > 0
+                        && size > 0
+                    {
+                        // (HDR10+ metadata the sample carries: with its picture when it is shown)
+                        if let Some(h) = hdr10plus_in_sample(&buffer[..n], kind, v.format.nal_length_size) {
+                            v.dynamic.insert(time, h.dynamic());
+                        }
+                    }
+                    v.codec.queue(index, n, time, 0);
+                    v.extractor.advance();
+                }
+                None => {
+                    v.codec.queue(index, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+                    v.input_done = true;
+                }
+            }
+        }
+        // A picture out, held until its time.
+        for _ in 0..4 {
+            if v.held.is_none() && !v.output_done {
+                let (index, info) = v.codec.output(0);
+                if index == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED {
+                    if let Some(f) = v.codec.output_format() {
+                        refresh_description(v, &f);
+                    }
+                    continue;
+                }
+                if index < 0 {
+                    break;
+                }
+                if info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM != 0 && info.size <= 0 {
+                    v.codec.release(index as usize, false);
+                    v.output_done = true;
+                    if let Some((target, _)) = v.seeking.take() {
+                        // (a seek past the last picture: done there)
+                        self.seek_reported = true;
+                        self.listener.on_seek_completed(target / 1000);
+                    }
+                    break;
+                }
+                v.held = Some((index as usize, info));
+            }
+            let Some((index, info)) = v.held else { break };
+            let pts = info.presentation_time_us;
+            if let Some((target, exact)) = v.seeking {
+                // (exact: the picture whose interval holds the target; earlier ones decoded and dropped)
+                if exact && pts + v.frame_us <= target && !v.output_done {
+                    v.codec.release(index, false);
+                    v.held = None;
+                    continue;
+                }
+                v.codec.release(index, true);
+                v.held = None;
+                v.seeking = None;
+                v.show_next = false;
+                self.status.rendered.fetch_add(1, Ordering::Relaxed);
+                if v.native.is_some() {
+                    self.status.displayed_us.store(pts, Ordering::Relaxed);
+                }
+                if !self.seek_reported {
+                    self.seek_reported = true;
+                    // (closest sync: where the key frame is; exact: the target — the shown frame's interval holds it)
+                    let at = if exact { target } else { pts };
+                    self.listener.on_seek_completed(at / 1000);
+                }
+                break;
+            }
+            if v.show_next {
+                v.codec.release(index, true);
+                v.held = None;
+                v.show_next = false;
+                self.status.rendered.fetch_add(1, Ordering::Relaxed);
+                break;
+            }
+            if !playing {
+                break;
+            }
+            let ahead = pts - clock;
+            if ahead > 2_000 {
+                break;
+            }
+            if ahead < -LATE_US {
+                v.codec.release(index, false);
+                self.status.dropped.fetch_add(1, Ordering::Relaxed);
+            } else {
+                v.codec.release(index, true);
+                self.status.rendered.fetch_add(1, Ordering::Relaxed);
+                if v.native.is_some() {
+                    self.status.displayed_us.store(pts, Ordering::Relaxed);
+                }
+            }
+            v.held = None;
+        }
+    }
+
+    /// The reader's new images to the output (each after the decoder's fence: never half a picture).
+    fn pump_images(&mut self) {
+        let Some(v) = &mut self.video else { return };
+        let Some(reader) = v.reader.clone() else { return };
+        while let Some((image, fence)) = reader.next() {
+            wait_fence(fence, 1000);
+            let pts = image.timestamp_ns() / 1000;
+            self.status.displayed_us.store(pts, Ordering::Relaxed);
+            if v.native.is_some() {
+                // (frames left over from before the switch: not shown)
+                continue;
+            }
+            let Some(output) = self.output.as_ref().filter(|_| !self.status.released.load(Ordering::Relaxed)) else {
+                continue;
+            };
+            let dynamic = v.dynamic.range(..=pts).next_back().map(|(_, d)| *d);
+            // (metadata of pictures already shown: forgotten)
+            if let Some(&first) = v.dynamic.keys().next()
+                && first < pts - 5_000_000
+            {
+                v.dynamic = v.dynamic.split_off(&(pts - 5_000_000));
+            }
+            let frame = if v.reader_format == AIMAGE_FORMAT_PRIVATE {
+                frames::hardware_frame(image, reader.clone(), &v.desc)
+            } else {
+                frames::planes_frame(&image, v.reader_format, &v.desc)
+            };
+            if let Some(mut frame) = frame {
+                frame.dynamic_hdr = dynamic;
+                output.publish_video(Arc::new(frame));
+            }
+        }
+    }
+
+    fn pump_text(&mut self) {
+        let clock = self.clock_us();
+        let Some(t) = &mut self.text else { return };
+        // Cues read up to a second ahead.
+        while !t.done {
+            let Some((time, _, size)) = t.extractor.sample() else {
+                t.done = true;
+                break;
+            };
+            if time > clock + 1_000_000 {
+                break;
+            }
+            let mut buf = vec![0u8; size.max(1)];
+            let n = t.extractor.read(&mut buf).max(0) as usize;
+            buf.truncate(n);
+            // (the previous cue ends where this one starts, if it said no end)
+            if let Some(last) = t.cues.last_mut()
+                && last.1 == i64::MAX
+            {
+                last.1 = time;
+            }
+            // (an empty sample only ends the cue before it: 3GPP timed text's way)
+            if let Some(text) = ndk_media::cue_text(&t.mime, &buf) {
+                t.cues.push((time, i64::MAX, text));
+            }
+            t.extractor.advance();
+        }
+        t.cues.retain(|c| c.1 > clock - 1_000_000);
+        let showing: Vec<String> =
+            t.cues.iter().filter(|c| c.0 <= clock && clock < c.1.min(c.0 + 10_000_000)).map(|c| c.2.clone()).collect();
+        if showing != t.shown {
+            t.shown = showing.clone();
+            self.listener.on_cues(showing);
+        }
+    }
+
+    fn check_end(&mut self) {
+        if self.ended || !self.playing {
+            return;
+        }
+        let video_done = self.video.as_ref().is_none_or(|v| v.output_done && v.held.is_none());
+        let audio_done =
+            self.audio.as_ref().is_none_or(|a| a.output_done && a.out.as_ref().is_none_or(AudioOut::drained));
+        if audio_done && !video_done && !self.audio_clock_done && self.audio.is_some() {
+            // (the sound ended first: the picture goes on by the monotonic clock from there)
+            let now = self.clock_us();
+            self.audio_clock_done = true;
+            self.set_clock(now);
+        }
+        if !(video_done && audio_done) {
+            return;
+        }
+        // (what AAudio still holds heard out, by the clock)
+        if self.clock_us() + 50_000 < self.duration_us && self.audio.is_some() && !self.audio_clock_done {
+            return;
+        }
+        if self.looping {
+            self.seek(0, false);
+            self.listener.on_looped();
+        } else {
+            self.ended = true;
+            self.pause();
+            self.listener.on_ended();
+        }
+    }
+}
+
+/// The colours, turn and depth a decoder's output format says (the description follows it), Dolby Vision's base
+/// layer's colours and a log curve kept over what it says.
+fn refresh_description(v: &mut Video, f: &Format) {
+    let mut format = v.format.clone();
+    if let Some(s) = f.int(c"color-standard") {
+        format.color_standard = Some(s);
+    }
+    if let Some(r) = f.int(c"color-range") {
+        format.color_range = Some(r);
+    }
+    if let Some(t) = f.int(c"color-transfer") {
+        format.color_transfer = Some(t);
+    }
+    if let Some(h) = f.buffer(c"hdr-static-info") {
+        format.hdr_static_info = Some(h);
+    }
+    let ten_bit = matches!(format.color_transfer, Some(6 | 7)) || v.desc.high_depth;
+    let mut desc = format.video_description(if ten_bit { 10 } else { 8 });
+    apply_forced(&mut desc, v.forced, v.log);
+    v.desc = desc;
+}
+
+/// Dolby Vision's base layer's colours (`forced`) and a camera's log curve (`log`, on SDR-tagged footage) over a
+/// description.
+fn apply_forced(
+    desc: &mut VideoDescription,
+    forced: Option<(ColorTransfer, kompoz_media_engine::ColorPrimaries, kompoz_media_engine::YCbCrMatrix)>,
+    log: Option<LogCurve>,
+) {
+    if let Some((transfer, primaries, matrix)) = forced {
+        desc.color.transfer = transfer;
+        desc.color.primaries = primaries;
+        desc.color.matrix = matrix;
+        desc.high_depth |= transfer.is_hdr();
+    }
+    if let Some(curve) = log
+        && !desc.color.transfer.is_hdr()
+    {
+        desc.color.transfer = ColorTransfer::Log(curve);
+    }
+}
