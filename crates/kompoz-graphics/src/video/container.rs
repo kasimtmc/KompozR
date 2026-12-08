@@ -17,6 +17,10 @@ pub trait ByteSource {
     fn len(&self) -> u64;
     /// Reads at `at` into `buf`, as many bytes as there are (fewer at the end, 0 where nothing can be read).
     fn read_at(&mut self, at: u64, buf: &mut [u8]) -> usize;
+    /// Whether it has no bytes.
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
 }
 
 impl ByteSource for std::fs::File {
@@ -32,6 +36,29 @@ impl ByteSource for std::fs::File {
         let mut n = 0;
         while n < buf.len() {
             match self.read(&mut buf[n..]) {
+                Ok(0) | Err(_) => break,
+                Ok(k) => n += k,
+            }
+        }
+        n
+    }
+}
+
+/// A reader that seeks (an engine's own source reader) as a [`ByteSource`] of `.1` bytes.
+pub struct Seekable<R>(pub R, pub u64);
+
+impl<R: std::io::Read + std::io::Seek> ByteSource for Seekable<R> {
+    fn len(&self) -> u64 {
+        self.1
+    }
+
+    fn read_at(&mut self, at: u64, buf: &mut [u8]) -> usize {
+        if self.0.seek(std::io::SeekFrom::Start(at)).is_err() {
+            return 0;
+        }
+        let mut n = 0;
+        while n < buf.len() {
+            match self.0.read(&mut buf[n..]) {
                 Ok(0) | Err(_) => break,
                 Ok(k) => n += k,
             }

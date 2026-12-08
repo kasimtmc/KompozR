@@ -31,6 +31,22 @@ internal class KompozVideoBuffers(private val session: Long, private val fallBac
     /** What ExoPlayer decodes into; null where the reader couldn't be made. */
     val surface: Surface? = reader?.surface
 
+    /**
+     * (stage 17 V9) The media time of the frames released lately, by the time each was released at (what its image's
+     * timestamp is): the native side looks up each frame's HDR10+ by it.
+     */
+    private val times = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+    @Volatile private var lastPresentedUs = -1L
+
+    /** ExoPlayer is releasing the frame of [presentationTimeUs] at [releaseTimeNs] (its playback thread). */
+    fun noteRelease(releaseTimeNs: Long, presentationTimeUs: Long) {
+        times[releaseTimeNs] = presentationTimeUs
+        lastPresentedUs = presentationTimeUs
+        if (times.size > 32) {
+            times.keys.filter { it < releaseTimeNs - 2_000_000_000L }.forEach { times.remove(it) }
+        }
+    }
+
     /** The images the renderer holds, by id (closed as it lets go of them). */
     private val held = HashMap<Long, Image>()
     private var next = 1L
@@ -74,8 +90,10 @@ internal class KompozVideoBuffers(private val session: Long, private val fallBac
             id
         }
         val crop = image.cropRect
+        val presentationTimeUs = times.remove(image.timestamp) ?: lastPresentedUs
         KompozMediaPlayer.hardwareFrame(
-            session, id, buffer, buffer.width, buffer.height, crop.left, crop.top, crop.right, crop.bottom,
+            session, id, presentationTimeUs, buffer, buffer.width, buffer.height, crop.left, crop.top, crop.right,
+            crop.bottom,
         )
         // (the Java wrapper only: the native side took a reference of its own)
         buffer.close()

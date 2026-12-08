@@ -89,6 +89,12 @@ struct Shared {
     audio: Arc<Mutex<EffectsProcessor>>,
     /// (stage 17 V7) What the decoder's buffers are (their colors, turns, pixels' shape), as the player last said.
     video: Arc<Mutex<media3::VideoDescription>>,
+    /// (stage 17 V9) What the media's container says of its colours (read on a thread for HTTP sources).
+    color: Arc<Mutex<crate::media_color::MediaColor>>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// The sessions open now, by their ids (what KompozMediaPlayer's natives are given).
@@ -214,8 +220,42 @@ impl PlaybackEngine for ExoPlayerEngine {
         let output = (!self.config.audio_only).then(VideoOutput::new);
         let effects = AudioEffects::new();
         let audio = Arc::new(Mutex::new(effects.processor()));
+        // (stage 17 V9) What the container says of the colours, read through the NDK engine's sources (files,
+        // content and fd URIs, assets: now — a Dolby Vision stream this device can't show right is refused before
+        // ExoPlayer starts —; HTTP on a thread of its own). Dolby Vision as every engine decides it: the device's
+        // decoder, else its base layer (as Media3 picks it), profile 5 refused.
+        let color = Arc::new(Mutex::new(crate::media_color::MediaColor::default()));
+        if !self.config.audio_only {
+            let lower = uri.to_ascii_lowercase();
+            let header_bytes = media3::headers_bytes(headers);
+            if lower.starts_with("http://") || lower.starts_with("https://") {
+                let (uri, color, listener) = (uri.to_string(), color.clone(), listener.clone());
+                let _ = std::thread::Builder::new().name("kompoz-media-color".into()).spawn(move || {
+                    let Some(vm) = VM.get() else { return };
+                    if vm.attach().is_none() {
+                        return;
+                    }
+                    let read = super::mediacodec::container_color(&uri, &header_bytes);
+                    vm.detach();
+                    if let Some(why) = read.refused.clone() {
+                        listener.on_error(SessionErrorKind::Codec, why);
+                    }
+                    *lock(&color) = read;
+                });
+            } else {
+                let read = super::mediacodec::container_color(uri, &header_bytes);
+                if let Some(why) = read.refused.clone() {
+                    listener.on_error(SessionErrorKind::Codec, why);
+                    return Rc::new(kompoz_media_engine::engine::FailedSession);
+                }
+                *lock(&color) = read;
+            }
+        }
         sessions(|s| {
-            s.insert(id, Shared { listener: listener.clone(), output: output.clone(), audio, video: Arc::default() })
+            s.insert(
+                id,
+                Shared { listener: listener.clone(), output: output.clone(), audio, video: Arc::default(), color },
+            )
         });
         let player = java().and_then(|(env, java)| {
             let u = env.new_bytes(uri.as_bytes());
@@ -511,7 +551,7 @@ fn natives() -> Vec<super::jni::JNINativeMethod> {
         native(c"nativeImportFailed", c"()Z", native_import_failed as *mut c_void),
         native(
             c"nativeHardwareFrame",
-            c"(JJLandroid/hardware/HardwareBuffer;IIIIII)V",
+            c"(JJJLandroid/hardware/HardwareBuffer;IIIIII)V",
             native_hardware_frame as *mut c_void,
         ),
         native(c"nativeVideoColor", c"(JIIIIIF[B)V", native_video_color as *mut c_void),
@@ -742,6 +782,7 @@ extern "system" fn native_hardware_frame(
     _: JObject,
     id: jlong,
     image: jlong,
+    presentation_us: jlong,
     buffer: JObject,
     width: jint,
     height: jint,
@@ -763,8 +804,10 @@ extern "system" fn native_hardware_frame(
             let Some(shared) = s.get(&id) else { return };
             let Some(output) = &shared.output else { return };
             let description = *shared.video.lock().unwrap_or_else(|e| e.into_inner());
-            let frame =
+            let mut frame =
                 description.frame(ahb as usize, image as u64, (width, height), (left, top, right, bottom), held);
+            // (stage 17 V9) The container's colours: a camera's log, each frame's HDR10+ (ExoPlayer hands none).
+            lock(&shared.color).apply(&mut frame, (presentation_us >= 0).then_some(presentation_us));
             output.publish_video(Arc::new(frame));
         });
     });

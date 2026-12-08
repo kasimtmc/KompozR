@@ -32,6 +32,7 @@ impl std::fmt::Debug for MediaColor {
 impl MediaColor {
     /// What the file `uri` names says (local files: paths, `file:` URIs; nothing for others), the platform having
     /// a Dolby Vision decoder or not (`has_dv_decoder`) and decoders of the base layers' codecs (`has_decoder`).
+    #[cfg_attr(target_os = "android", allow(dead_code))]
     pub fn of_uri(uri: &str, has_dv_decoder: bool, has_decoder: impl Fn(&str) -> bool) -> MediaColor {
         let Some(path) = container::local_path(uri).filter(|p| p.is_file()) else {
             return MediaColor::default();

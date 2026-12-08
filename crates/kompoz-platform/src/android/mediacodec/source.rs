@@ -159,24 +159,6 @@ impl Source {
         }
         Ok(e)
     }
-
-    /// Its first and last bytes (up to `n` each), where it is a file: what metadata a camera wrote is looked for in.
-    pub fn head_and_tail(&self, n: usize) -> (Vec<u8>, Vec<u8>) {
-        match self {
-            Source::Fd { fd, offset, length } => {
-                let head = read_at(*fd, *offset, n.min(*length as usize));
-                let tail_at = (*offset + *length - n as i64).max(*offset + head.len() as i64);
-                let tail = if *length as usize > n { read_at(*fd, tail_at, n) } else { Vec::new() };
-                (head, tail)
-            }
-            Source::Memory(bytes) => {
-                let head = bytes[..n.min(bytes.len())].to_vec();
-                let tail = bytes[bytes.len().saturating_sub(n).max(head.len())..].to_vec();
-                (head, tail)
-            }
-            Source::Http(_) => (Vec::new(), Vec::new()),
-        }
-    }
 }
 
 /// The size of the blocks an http(s) media is read in, and how many are kept.
@@ -283,7 +265,7 @@ impl Source {
 }
 
 impl SourceReader {
-    fn len(&self) -> Option<u64> {
+    pub fn len(&self) -> Option<u64> {
         match &self.from {
             Owned::Fd { length, .. } => Some(*length as u64),
             Owned::Memory(b) => Some(b.len() as u64),

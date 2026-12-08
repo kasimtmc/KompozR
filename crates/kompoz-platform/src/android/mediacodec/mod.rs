@@ -71,6 +71,21 @@ fn sessions<R>(f: impl FnOnce(&mut HashMap<i64, Sender<Command>>) -> R) -> R {
 }
 
 /// KompozMediaCodecSupport found and its native registered (JNI_OnLoad, on the UI thread).
+/// (stage 17 V9) What the container of `uri` says of its video's colours, read through this engine's sources (files,
+/// content and fd URIs, assets, HTTP with `headers`), the device's decoders deciding Dolby Vision as every engine
+/// does: for ExoPlayer's engine too. Opened on the calling thread (attached to the VM).
+pub(super) fn container_color(uri: &str, headers: &[u8]) -> crate::media_color::MediaColor {
+    let Some(reader) = source::Source::open(uri, headers).ok().and_then(|s| s.reader()) else {
+        return crate::media_color::MediaColor::default();
+    };
+    let len = reader.len().unwrap_or(0);
+    crate::media_color::MediaColor::of_source(
+        Box::new(kompoz_graphics::video::container::Seekable(reader, len)),
+        player::has_decoder("video/dolby-vision"),
+        player::has_decoder,
+    )
+}
+
 pub(super) fn load(env: &Env<'_>) {
     let found = (|| {
         let class = env.find_class(c"dev/kompozr/KompozMediaCodecSupport")?;

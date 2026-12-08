@@ -151,7 +151,9 @@ internal class KompozMediaPlayer private constructor(
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly)
             .build()
         // The frame handed to the surface: the paused position's (the engine contract's displayed frame).
-        p.setVideoFrameMetadataListener { presentationTimeUs, _, format, _ ->
+        p.setVideoFrameMetadataListener { presentationTimeUs, releaseTimeNs, format, _ ->
+            // (stage 17 V9) Which media time the image released at that time is (its HDR10+ is looked up by it).
+            buffers?.noteRelease(releaseTimeNs, presentationTimeUs)
             renderedFrames++
             presentedMs = (presentationTimeUs + US_PER_MS - 1) / US_PER_MS
             if (format.frameRate > 0f) {
@@ -914,9 +916,9 @@ internal class KompozMediaPlayer private constructor(
 
         /** A decoder's buffer for the native session ([KompozVideoBuffers]). */
         internal fun hardwareFrame(
-            session: Long, id: Long, buffer: android.hardware.HardwareBuffer, width: Int, height: Int,
-            left: Int, top: Int, right: Int, bottom: Int,
-        ) = nativeHardwareFrame(session, id, buffer, width, height, left, top, right, bottom)
+            session: Long, id: Long, presentationTimeUs: Long, buffer: android.hardware.HardwareBuffer, width: Int,
+            height: Int, left: Int, top: Int, right: Int, bottom: Int,
+        ) = nativeHardwareFrame(session, id, presentationTimeUs, buffer, width, height, left, top, right, bottom)
 
         /** Whether the renderer couldn't import a buffer. */
         internal fun importFailed(): Boolean = nativeImportFailed()
@@ -924,8 +926,8 @@ internal class KompozMediaPlayer private constructor(
         @JvmStatic private external fun nativeUsesHardwareBuffers(): Boolean
         @JvmStatic private external fun nativeImportFailed(): Boolean
         @JvmStatic private external fun nativeHardwareFrame(
-            session: Long, id: Long, buffer: android.hardware.HardwareBuffer, width: Int, height: Int,
-            left: Int, top: Int, right: Int, bottom: Int,
+            session: Long, id: Long, presentationTimeUs: Long, buffer: android.hardware.HardwareBuffer, width: Int,
+            height: Int, left: Int, top: Int, right: Int, bottom: Int,
         )
         @JvmStatic private external fun nativeVideoColor(
             session: Long, space: Int, range: Int, transfer: Int, bits: Int, rotation: Int, pixelRatio: Float,

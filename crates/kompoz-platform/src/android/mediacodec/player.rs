@@ -185,7 +185,7 @@ pub struct Player {
 }
 
 /// Whether the device has a decoder for `mime`.
-fn has_decoder(mime: &str) -> bool {
+pub(super) fn has_decoder(mime: &str) -> bool {
     Codec::decoder(mime).is_some()
 }
 
@@ -409,8 +409,11 @@ impl Player {
         if !codec.start(&track_format, window) {
             return Err((SessionErrorKind::Codec, format!("the {mime} decoder ({}) refused the stream", codec.name())));
         }
-        let (head, tail) = self.source.head_and_tail(1 << 20);
-        let log = ndk_media::log_curve_in_mp4(&head, &tail);
+        // (stage 17 V9: MP4 and Matroska metadata read as every engine reads them)
+        let log = self.source.reader().and_then(|r| {
+            let len = r.len().unwrap_or(0);
+            kompoz_graphics::video::container::probe(&mut kompoz_graphics::video::container::Seekable(r, len)).log
+        });
         let mut desc = format.video_description(if ten_bit { 10 } else { 8 });
         apply_forced(&mut desc, forced, log);
         let fps = format.frame_rate.filter(|f| *f > 0.0).unwrap_or(30.0);
