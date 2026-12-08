@@ -199,9 +199,16 @@ impl AudioOut {
         ring.timeline.media_us((handed - latency).max(0))
     }
 
-    /// Whether everything queued has been heard.
+    /// Whether everything queued was handed to AAudio (which may not have played it all yet).
     pub fn drained(&self) -> bool {
         self.queued_us() == 0
+    }
+
+    /// Whether everything queued has been heard.
+    pub fn heard(&self) -> bool {
+        let position = self.position_us();
+        let Ok(ring) = self.shared.ring.lock() else { return true };
+        ring.samples.is_empty() && position.is_none_or(|p| p >= ring.last_end_us)
     }
 }
 

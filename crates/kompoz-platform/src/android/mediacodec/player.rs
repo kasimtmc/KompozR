@@ -132,6 +132,8 @@ struct Audio {
     trim_before: Option<i64>,
     /// The last decoded buffer's time.
     last_pts: i64,
+    /// The media time the sound given to the output ends at, µs.
+    out_end_us: f64,
     scratch: Vec<f32>,
     stretched: Vec<f32>,
 }
@@ -182,7 +184,6 @@ pub struct Player {
     /// The audio clock's last value and when it was seen to move (a stream whose device never asks for data —
     /// no audio device — gives up being the clock).
     audio_seen: (i64, i64),
-    duration_us: i64,
     session: i64,
     interruption_mode: i32,
 }
@@ -298,7 +299,6 @@ impl Player {
             audio_clock_done: false,
             seek_reported: true,
             audio_seen: (i64::MIN, 0),
-            duration_us: 0,
             session,
             interruption_mode,
         };
@@ -343,7 +343,6 @@ impl Player {
         let audio = audio_index.map(|i| &player.formats[i]);
         let info =
             ndk_media::media_info(video, audio.filter(|_| player.audio.is_some()), player.container_mime.clone());
-        player.duration_us = info.duration_ms * 1000;
         listener.on_ready(info);
         listener.on_tracks(player.tracks());
         Some(player)
@@ -481,6 +480,7 @@ impl Player {
             output_done: false,
             trim_before: Some(at_us),
             last_pts: at_us,
+            out_end_us: at_us as f64,
             scratch: Vec::new(),
             stretched: Vec::new(),
         };
@@ -721,6 +721,7 @@ impl Player {
             a.output_done = false;
             a.trim_before = Some(landed);
             a.last_pts = landed;
+            a.out_end_us = landed as f64;
             a.stretch.clear();
             if let Some(out) = &mut a.out {
                 out.flush();
@@ -801,7 +802,7 @@ impl Player {
         }
     }
 
-    /// The sound's output given up when it doesn't move while playing for a second with sound queued (no device
+    /// The sound's output given up when it doesn't move while playing for a second with sound to be heard (no device
     /// takes it): the monotonic clock goes on, the sound decoded and dropped at its pace.
     fn watch_audio_clock(&mut self) {
         if self.audio_clock_done || !self.playing {
@@ -810,7 +811,7 @@ impl Player {
         }
         let Some(out) = self.audio.as_ref().and_then(|a| a.out.as_ref()) else { return };
         let now = out.position_us().unwrap_or(i64::MIN);
-        if now != self.audio_seen.0 || out.queued_us() == 0 {
+        if now != self.audio_seen.0 || out.heard() {
             self.audio_seen = (now, monotonic_ns());
         } else if monotonic_ns() - self.audio_seen.1 > 1_000_000_000 {
             super::super::log_error(
@@ -981,19 +982,22 @@ impl Player {
                 let end_us = pts as f64 + in_frames as f64 * 1_000_000.0 / f64::from(a.rate)
                     - a.stretch.latency_frames() * 1_000_000.0 / f64::from(a.rate);
                 let start_us = end_us - out_frames * per;
+                a.out_end_us = end_us.max(0.0);
                 if let Some(out) = &a.out {
                     out.push(&a.stretched, start_us.max(0.0) as i64, per);
                 }
             }
             if eos {
+                // (what the stretcher held, from where its output got to; the silence behind it is no media time)
+                let held = (a.stretch.latency_frames() / a.stretch.speed()).max(0.0) as usize;
+                let per = a.stretch.speed() * 1_000_000.0 / f64::from(a.rate);
                 a.stretched.clear();
                 a.stretch.drain(&mut a.stretched);
-                if let Some(out) = &a.out
-                    && !a.stretched.is_empty()
-                {
-                    let per = a.stretch.speed() * 1_000_000.0 / f64::from(a.rate);
-                    let start = out.position_us().unwrap_or(0);
-                    out.push(&a.stretched, start, per);
+                if let Some(out) = &a.out {
+                    let held = held.min(a.stretched.len() / c);
+                    let (sound, silence) = a.stretched.split_at(held * c);
+                    out.push(sound, a.out_end_us as i64, per);
+                    out.push(silence, (a.out_end_us + held as f64 * per) as i64, 0.0);
                 }
                 a.output_done = true;
             }
@@ -1058,6 +1062,8 @@ impl Player {
                     }
                     break;
                 }
+                // (some decoders mark the last picture itself as the end)
+                v.output_done = info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM != 0;
                 v.held = Some((index as usize, info));
             }
             let Some((index, info)) = v.held else { break };
@@ -1209,8 +1215,8 @@ impl Player {
         if !(video_done && audio_done) {
             return;
         }
-        // (what AAudio still holds heard out, by the clock)
-        if self.clock_us() + 50_000 < self.duration_us && self.audio.is_some() && !self.audio_clock_done {
+        // (what AAudio still holds heard out: not by the duration, which a container may give longer than its sound)
+        if !self.audio_clock_done && self.audio.as_ref().and_then(|a| a.out.as_ref()).is_some_and(|o| !o.heard()) {
             return;
         }
         if self.looping {

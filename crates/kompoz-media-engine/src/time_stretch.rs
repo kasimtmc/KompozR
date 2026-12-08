@@ -86,6 +86,9 @@ impl TimeStretch {
 
     /// Whatever it holds, played out (the end of the stream).
     pub fn drain(&mut self, out: &mut Vec<f32>) {
+        if self.input.is_empty() && self.tail.is_empty() {
+            return;
+        }
         let silence = vec![0.0; (self.window + 2 * self.search) * self.channels];
         self.process(&silence, out);
         out.extend_from_slice(&self.tail);
@@ -180,6 +183,17 @@ mod tests {
         let left: Vec<f32> = samples.iter().step_by(2).copied().collect();
         let n = left.windows(2).filter(|w| (w[0] < 0.0) != (w[1] < 0.0)).count();
         n as f32 / (left.len() as f32 / rate as f32)
+    }
+
+    #[test]
+    fn nothing_held_drains_to_nothing() {
+        let mut s = TimeStretch::new(2, 48_000);
+        s.set(1.0, true);
+        let mut out = Vec::new();
+        s.process(&tone(440.0, 48_000, 0.1), &mut out);
+        let played = out.len();
+        s.drain(&mut out);
+        assert_eq!(out.len(), played, "no silence behind sound played as it is");
     }
 
     #[test]
