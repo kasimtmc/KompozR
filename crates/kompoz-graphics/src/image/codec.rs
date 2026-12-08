@@ -6,8 +6,8 @@
 use super::bitmap::ImageBitmap;
 use super::colors::{Conversion, FileColors, ImageColors};
 use super::exif::{ExifOrientationPolicy, apply_exif_orientation, exif_orientation};
-use super::gainmap::FoundGainmap;
-use super::icc::{jpeg_colors, webp_colors};
+use super::gainmap::{FoundGainmap, GainmapPrimaries};
+use super::icc::{jpeg_colors, profile_colors, webp_colors};
 use super::jpeg_encoder::{JpegOptions, encode_jpeg, encode_jpeg_with};
 use super::sample::{ImageRequestSize, image_sample_size, scale_down_rgba};
 use std::io::Cursor;
@@ -217,10 +217,40 @@ impl ImageBitmap {
         }
     }
 
-    /// Its pixels as a JPEG file's bytes written as `options` say (4:4:4, an EXIF block: see
-    /// [`encode_jpeg_with`]); none if they can't be.
+    /// Its pixels as a JPEG file's bytes written as `options` say (4:4:4, an EXIF block, a gain map: see
+    /// [`encode_jpeg_with`]); none if they can't be. In sRGB, or, with an ICC profile, in that one's colors, converted
+    /// to them where it is in others. A profile that can't be used is taken as sRGB, as when a picture with it is
+    /// decoded: the pixels go in with it as they are. An HDR one (PQ, HLG) is left out, the pixels being SDR.
     pub fn encode_jpeg(&self, options: &JpegOptions) -> Option<Vec<u8>> {
-        encode_jpeg_with(self.width(), self.height(), &self.pixels(), options)
+        let (w, h, colors) = (self.width(), self.height(), self.colors());
+        let said = options.icc_profile.as_ref().and_then(|profile| profile_colors(profile, 3));
+        let mut options = options.clone();
+        let mut made = None;
+        let mut written = None;
+        if let Some(said) = said {
+            // (A bitmap in colors of its own was never drawn into: its CPU copy is all of it.)
+            let pixels = if colors.is_some() { self.cpu_copy().1 } else { self.pixels() };
+            let mut pixels = std::sync::Arc::unwrap_or_clone(pixels);
+            if said.make_samples(colors, &mut pixels) {
+                made = Some(pixels);
+                written = said.conversion(256).1;
+            } else {
+                options.icc_profile = None;
+            }
+        }
+        // A gain map's gains are for the picture's own primaries: said, where those aren't the ones written. (Gains the
+        // same for each channel are the same in any.)
+        if let Some(map) = &mut options.gainmap
+            && map.alternative_image_primaries.is_none()
+            && !ImageColors::same(colors, written)
+            && map.of_colors()
+        {
+            map.alternative_image_primaries = Some(GainmapPrimaries::of(colors));
+        }
+        match made {
+            Some(pixels) => encode_jpeg_with(w, h, &pixels, &options),
+            None => encode_jpeg_with(w, h, &self.pixels(), &options),
+        }
     }
 }
 

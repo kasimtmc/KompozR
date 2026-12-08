@@ -4,7 +4,7 @@
 //! nothing: the picture is taken as sRGB.
 
 use super::colors::{Curve, FileColors, ImageColors};
-use crate::video::grading::{Matrix3, mul};
+use crate::video::grading::{Matrix3, invert, mul};
 use std::borrow::Cow;
 
 /// CIE XYZ at D50 (ICC's) to linear sRGB, adapted by Bradford's matrix.
@@ -139,8 +139,96 @@ pub(super) fn jpeg_segments(b: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
     })
 }
 
-/// What a JPEG's profile says (in APP2 segments, numbered from 1, of one count); none without one.
+/// A file's ICC profile (a JPEG's, a PNG's, a WebP's) as it is, whatever it says; none without one. What
+/// [`JpegOptions::with_icc_profile`](super::JpegOptions::with_icc_profile) puts into the JPEG written from its pixels.
+pub fn read_icc_profile(bytes: &[u8]) -> Option<Vec<u8>> {
+    if super::codec::is_jpeg(bytes) {
+        Some(jpeg_profile(bytes)?.0.into_owned())
+    } else if bytes.starts_with(super::codec::PNG_SIGNATURE) {
+        png_profile(bytes)
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        webp_profile(bytes).map(<[u8]>::to_vec)
+    } else {
+        None
+    }
+}
+
+/// What a JPEG's profile says; none without one.
 pub(super) fn jpeg_colors(b: &[u8]) -> Option<FileColors> {
+    let (profile, channels) = jpeg_profile(b)?;
+    profile_colors(&profile, channels)
+}
+
+/// The most of a profile an APP2 segment holds, past its header and its two numbers.
+const PROFILE_PART: usize = 65535 - 2 - 14;
+
+/// A profile as APP2 segments' contents (ICC.1 Annex B.4: numbered from 1, each with their count); none where it is
+/// empty, or more than 255 of them hold.
+pub(super) fn profile_segments(profile: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let count = u8::try_from(profile.len().div_ceil(PROFILE_PART)).ok().filter(|n| *n > 0)?;
+    let parts = profile.chunks(PROFILE_PART).zip(1..=count);
+    Some(parts.map(|(part, number)| [b"ICC_PROFILE\0", &[number, count][..], part].concat()).collect())
+}
+
+/// A profile (ICC 4.3) of `colors`' primaries (none: sRGB's) with sRGB's curve.
+pub(super) fn profile_of(colors: Option<ImageColors>) -> Vec<u8> {
+    fn values(kind: &[u8; 4], head: &[u8], values: &[f32]) -> Vec<u8> {
+        let fixed = values.iter().flat_map(|v| ((*v as f64 * 65536.0).round() as i32).to_be_bytes());
+        kind.iter().chain(&[0; 4]).chain(head).copied().chain(fixed).collect()
+    }
+    // (one record, en-US, its text 28 bytes in)
+    fn text(text: &str) -> Vec<u8> {
+        let utf16: Vec<u8> = text.encode_utf16().flat_map(u16::to_be_bytes).collect();
+        let mut t = b"mluc\0\0\0\0\0\0\0\x01\0\0\0\x0cenUS".to_vec();
+        t.extend((utf16.len() as u32).to_be_bytes());
+        t.extend(28u32.to_be_bytes());
+        t.extend(utf16);
+        t
+    }
+    let d50 = invert(&D50_TO_SRGB);
+    let to_xyz = colors.map_or(d50, |c| mul(&d50, &c.to_srgb));
+    let colorant = |c: usize| values(b"XYZ ", &[], &to_xyz.map(|row| row[c]));
+    let curve = values(b"para", &[0, 3, 0, 0], &[2.4, 1.0 / 1.055, 0.055 / 1.055, 1.0 / 12.92, 0.04045]);
+    // (how white at D65 was adapted to D50: Bradford's)
+    let adapted = [1.04788, 0.02292, -0.05022, 0.02959, 0.99048, -0.01707, -0.00925, 0.01508, 0.75168];
+    let tags: [(&[u8; 4], Vec<u8>); 10] = [
+        (b"desc", text("Gain map")),
+        (b"cprt", text("No copyright")),
+        (b"wtpt", values(b"XYZ ", &[], &[0.9642, 1.0, 0.8249])),
+        (b"chad", values(b"sf32", &[], &adapted)),
+        (b"rXYZ", colorant(0)),
+        (b"gXYZ", colorant(1)),
+        (b"bXYZ", colorant(2)),
+        (b"rTRC", curve.clone()),
+        (b"gTRC", curve.clone()),
+        (b"bTRC", curve),
+    ];
+    let mut p = vec![0u8; 128];
+    p[8..10].copy_from_slice(&[4, 0x30]);
+    p[12..24].copy_from_slice(b"mntrRGB XYZ ");
+    p[24..30].copy_from_slice(&[7, 0xEA, 0, 1, 0, 1]); // (made on 2026-01-01: the same bytes every time)
+    p[36..40].copy_from_slice(b"acsp");
+    p[68..80].copy_from_slice(&values(b"XYZ ", &[], &[0.9642, 1.0, 0.8249])[8..]);
+    p.extend((tags.len() as u32).to_be_bytes());
+    let mut at = 132 + tags.len() * 12;
+    for (signature, data) in &tags {
+        p.extend(*signature);
+        p.extend((at as u32).to_be_bytes());
+        p.extend((data.len() as u32).to_be_bytes());
+        at += data.len().next_multiple_of(4);
+    }
+    for (_, data) in &tags {
+        p.extend(data);
+        p.resize(p.len().next_multiple_of(4), 0);
+    }
+    let size = (p.len() as u32).to_be_bytes();
+    p[..4].copy_from_slice(&size);
+    p
+}
+
+/// A JPEG's profile (in APP2 segments, numbered from 1, of one count) and how many channels its picture has; none
+/// without one.
+fn jpeg_profile(b: &[u8]) -> Option<(Cow<'_, [u8]>, u8)> {
     let mut parts: Vec<(u8, &[u8])> = Vec::new();
     let mut count = 0;
     let mut channels = 0;
@@ -167,17 +255,21 @@ pub(super) fn jpeg_colors(b: &[u8]) -> Option<FileColors> {
         [(_, whole)] => whole.into(),
         _ => parts.iter().flat_map(|(_, part)| part.iter().copied()).collect::<Vec<u8>>().into(),
     };
-    profile_colors(&profile, channels)
+    Some((profile, channels))
 }
 
 /// What a WebP's profile says (its `ICCP` chunk); none without one.
 pub(super) fn webp_colors(b: &[u8]) -> Option<FileColors> {
+    profile_colors(webp_profile(b)?, 3)
+}
+
+fn webp_profile(b: &[u8]) -> Option<&[u8]> {
     let mut at = 12usize;
     loop {
         let kind = b.get(at..at + 4)?;
         let size = u32::from_le_bytes(b.get(at + 4..at + 8)?.try_into().ok()?) as usize;
         if kind == b"ICCP" {
-            return profile_colors(b.get(at + 8..(at + 8).checked_add(size)?)?, 3);
+            return b.get(at + 8..(at + 8).checked_add(size)?);
         }
         at = (at + 8).checked_add(size)?.checked_add(size & 1)?;
     }
@@ -185,6 +277,10 @@ pub(super) fn webp_colors(b: &[u8]) -> Option<FileColors> {
 
 /// What a PNG's profile says (its first `iCCP` chunk before the picture's data); none without one.
 pub(super) fn png_colors(b: &[u8], channels: u8) -> Option<FileColors> {
+    profile_colors(&png_profile(b)?, channels)
+}
+
+fn png_profile(b: &[u8]) -> Option<Vec<u8>> {
     let mut at = 8usize;
     let chunk = loop {
         let size = be32(b, at)? as usize;
@@ -195,7 +291,7 @@ pub(super) fn png_colors(b: &[u8], channels: u8) -> Option<FileColors> {
             _ => at = end,
         }
     };
-    profile_colors(&inflated(chunk)?, channels)
+    inflated(chunk)
 }
 
 /// The profile an `iCCP` chunk holds, deflated, of 4 MB at most (a few KB of it can say gigabytes): read by the png
@@ -220,6 +316,7 @@ fn inflated(chunk: &[u8]) -> Option<Vec<u8>> {
 pub(super) mod tests {
     use super::super::colors::Conversion;
     use super::*;
+    use crate::colorspace::ColorSpaces;
 
     /// A profile of these tags, its header saying `space` in XYZ.
     pub(crate) fn profile(space: &[u8; 4], tags: &[(&[u8; 4], Vec<u8>)]) -> Vec<u8> {
@@ -365,6 +462,20 @@ pub(super) mod tests {
                 other[n] = v;
                 let _ = read(&other, 3);
             }
+        }
+    }
+
+    #[test]
+    fn a_made_profile_says_its_primaries() {
+        for colors in [None, Some(ImageColors::display_p3()), ImageColors::of_primaries(&ColorSpaces::Bt2020)] {
+            let made = profile_of(colors);
+            assert_eq!(be32(&made, 0), Some(made.len() as u32));
+            let (conversion, back) = read(&made, 3).unwrap();
+            assert!(matches!(conversion, Conversion::None) && ImageColors::same(back, colors));
+            assert_eq!(back.is_some(), colors.is_some());
+            // (every tag on a multiple of 4)
+            assert!((0..10).all(|i| be32(&made, 136 + i * 12).unwrap().is_multiple_of(4)));
+            assert_eq!(tag(&made, b"desc").unwrap()[28..], *b"\0G\0a\0i\0n\0 \0m\0a\0p");
         }
     }
 

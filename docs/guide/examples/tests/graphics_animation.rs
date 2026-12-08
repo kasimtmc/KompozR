@@ -15,10 +15,13 @@ mod kotlin {
     kompoz_file!("kt/graphics_animation/gauge.kt");
     kompoz_file!("kt/graphics_animation/expand.kt");
     kompoz_file!("kt/graphics_animation/framed.kt");
+    kompoz_file!("kt/graphics_animation/cropped.kt");
     kompoz_file!("kt/graphics_animation/photo.kt");
     kompoz_file!("kt/graphics_animation/viewed.kt");
 }
 
+#[path = "../rs/graphics_animation/cropped.rs"]
+mod cropped;
 #[path = "../rs/graphics_animation/expand.rs"]
 mod expand;
 #[path = "../rs/graphics_animation/framed.rs"]
@@ -89,6 +92,25 @@ fn framed_kotlin() {
 }
 fn framed_rust() {
     frames(|photo| framed::framed(&photo, 4));
+}
+
+/// A quarter of an Ultra HDR photo, its gain map half its size: still one, the map a quarter too.
+fn crops(cropped: impl Fn(Vec<u8>) -> Option<Vec<u8>>) {
+    let picture = |w: i32, h: i32| ImageBitmap::from_pixels(w, h, vec![200; (w * h * 4) as usize]).unwrap();
+    let options = JpegOptions::new(90).with_gainmap(Some(Gainmap::new(picture(32, 16))));
+    let jpeg = cropped(picture(64, 32).encode_jpeg(&options).unwrap()).expect("a JPEG");
+    let back = decode_image(&jpeg, ImageRequestSize::original().with_allow_hdr(true)).expect("it decodes");
+    let map = back.gainmap().expect("its gain map");
+    let contents = &map.gainmap_contents;
+    assert_eq!((back.width(), back.height(), contents.width(), contents.height()), (32, 16, 16, 8));
+    assert_eq!((map.ratio_max, map.display_ratio_for_full_hdr), ([2.0; 3], 2.0));
+}
+
+fn cropped_kotlin() {
+    crops(|photo| kotlin::cropped(photo, 8.0, 8.0, 32.0, 16.0));
+}
+fn cropped_rust() {
+    crops(|photo| cropped::cropped(&photo, 8.0, 8.0, 32.0, 16.0));
 }
 
 /// What the platform's image loader is asked for: the model, scaled down as it is decoded, in HDR.
@@ -186,5 +208,7 @@ guide_examples::checks!(
     photo_kotlin,
     photo_rust,
     viewed_kotlin,
-    viewed_rust
+    viewed_rust,
+    cropped_kotlin,
+    cropped_rust
 );

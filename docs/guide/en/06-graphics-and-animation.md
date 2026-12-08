@@ -218,6 +218,62 @@ pub fn framed(photo_file: &[u8], border: i32) -> Option<Vec<u8>> {
 }
 ```
 
+A JPEG also takes the ICC profile its colors are in and a gain map: `JpegOptions.withIccProfile(readIccProfile(photoFile))` writes a bitmap's pixels in the photo's own colors (Display P3, say; without it, sRGB; `encodeJpegWith` takes raw pixels that are in them already), and `withGainmap(gainmap)` makes it an Ultra HDR photo, which what knows nothing of gain maps shows as the SDR picture. `decodeGainmap(photoFile)` gives a file's gain map as it is stored, `gainmap()` on a photo decoded with `withAllowHdr(true)` the one turned and scaled with it: its `gainmapContents` is a bitmap to crop, turn and warp as the photo.
+
+<!-- example: kt/graphics_animation/cropped.kt -->
+```kotlin
+package guide.graphics
+
+import plyg.kompozr.graphics.*
+import plyg.kompozr.ui.Canvas
+import plyg.kompozr.ui.Paint
+
+// A part of a photo written as a JPEG: an Ultra HDR one stays one, its gain map (a smaller picture of its own,
+// stretched over the photo) cropped the same.
+fun cropped(photoFile: ByteArray, left: Float, top: Float, width: Float, height: Float): ByteArray? {
+    val size = ImageRequestSize.original().withAllowHdr(true)
+    val photo = decodeImageOriented(photoFile, size, ExifOrientationPolicy.RespectAll) ?: return null
+    fun part(of: ImageBitmap): ImageBitmap {
+        val x = of.width.toFloat() / photo.width.toFloat()
+        val y = of.height.toFloat() / photo.height.toFloat()
+        val part = ImageBitmap((width * x).toInt(), (height * y).toInt())
+        Canvas(part).drawImage(of, Offset(-left * x, -top * y), Paint())
+        return part
+    }
+    val gainmap = photo.gainmap()?.let { it.withGainmapContents(part(it.gainmapContents)) }
+    val exif = readExif(photoFile)?.let { exifWithOrientation(it, ExifOrientation.NORMAL) }
+    return part(photo).encodeJpeg(JpegOptions(92).withExif(exif).withGainmap(gainmap))
+}
+```
+
+<!-- example: rs/graphics_animation/cropped.rs -->
+```rust
+use kompoz::graphics::colorspace::ColorSpaces;
+use kompoz::graphics::*;
+use kompoz::ui::draw::{Canvas, Paint};
+
+// A part of a photo written as a JPEG: an Ultra HDR one stays one, its gain map (a smaller picture of its own,
+// stretched over the photo) cropped the same.
+pub fn cropped(photo_file: &[u8], left: f32, top: f32, width: f32, height: f32) -> Option<Vec<u8>> {
+    let size = ImageRequestSize::original().with_allow_hdr(true);
+    let photo = decode_image_oriented(photo_file, size, ExifOrientationPolicy::RespectAll)?;
+    let part = |of: &ImageBitmap| {
+        let x = of.width() as f32 / photo.width() as f32;
+        let y = of.height() as f32 / photo.height() as f32;
+        let (w, h) = ((width * x) as i32, (height * y) as i32);
+        let part = ImageBitmap::new(w, h, ImageBitmapConfig::Argb8888, true, &ColorSpaces::Srgb);
+        Canvas::from_image(&part).draw_image(of, Offset::new(-left * x, -top * y), &Paint::default());
+        part
+    };
+    let gainmap = photo.gainmap().map(|map| {
+        let contents = part(&map.gainmap_contents);
+        map.with_gainmap_contents(contents)
+    });
+    let exif = read_exif(photo_file).and_then(|exif| exif_with_orientation(&exif, ExifOrientation::NORMAL));
+    part(&photo).encode_jpeg(&JpegOptions::new(92).with_exif(exif).with_gainmap(gainmap))
+}
+```
+
 ## Animation
 
 `animate*AsState` animates a value to its target each time the target changes; `AnimatedVisibility` animates content in and out.

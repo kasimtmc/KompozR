@@ -66,6 +66,15 @@ impl ImageColors {
         ImageColors::of([(p[0], p[1]), (p[2], p[3]), (p[4], p[5]), (w.x, w.y)])
     }
 
+    /// Whether these are the same primaries (none: sRGB's), as near as profiles round them.
+    pub(super) fn same(a: Option<ImageColors>, b: Option<ImageColors>) -> bool {
+        ImageColors::or_srgb(a).near(&ImageColors::or_srgb(b).to_srgb)
+    }
+
+    fn or_srgb(colors: Option<ImageColors>) -> ImageColors {
+        colors.unwrap_or(ImageColors { to_srgb: IDENTITY })
+    }
+
     fn near(&self, m: &Matrix3) -> bool {
         self.to_srgb.iter().flatten().zip(m.iter().flatten()).all(|(a, b)| (a - b).abs() < SAME_PRIMARIES)
     }
@@ -292,6 +301,42 @@ impl FileColors {
             *colors = None;
         }
         self
+    }
+
+    /// Straight RGBA pixels in `from` (none: sRGB; sRGB's curve) made the samples these colors are, what they can't
+    /// show clipped; false (nothing done) for HDR ones and ones of limited range. Pixels that are in them already are
+    /// left as they are.
+    pub(super) fn make_samples(&self, from: Option<ImageColors>, rgba: &mut [u8]) -> bool {
+        let FileColors::Sdr { curves, colors, limited: false } = self else { return false };
+        let same = ImageColors::same(from, *colors);
+        if same && matches!(self.conversion(256).0, Conversion::None) {
+            return true;
+        }
+        let m = if same {
+            IDENTITY
+        } else {
+            mul(&invert(&ImageColors::or_srgb(*colors).to_srgb), &ImageColors::or_srgb(from).to_srgb)
+        };
+        // The light each value starts at: halfway from the one before (never less than that one's, whatever the curve).
+        let starts = curves.each_ref().map(|curve| {
+            let mut most = 0.0f32;
+            let start = |i: usize| {
+                most = most.max(curve.light((i as f32 + 0.5) / 255.0));
+                most
+            };
+            (0..255).map(start).collect::<Vec<f32>>()
+        });
+        let decode = &tables().decode;
+        each_band(rgba, &|band| {
+            for p in band.as_chunks_mut::<4>().0 {
+                let light = [decode[p[0] as usize], decode[p[1] as usize], decode[p[2] as usize]];
+                let light = apply(&m, light);
+                for c in 0..3 {
+                    p[c] = starts[c].partition_point(|start| *start <= light[c]) as u8;
+                }
+            }
+        });
+        true
     }
 
     /// What turns samples of `levels` values (256 or 65536) into the 8 bits kept, and the colors those are in.

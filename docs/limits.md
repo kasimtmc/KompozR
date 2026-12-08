@@ -122,15 +122,15 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   a mesh's texture or under a filter made on the CPU such a picture is sRGB too; so are its pixels when read and what
   `compress` writes. On the web http(s) URLs' images come from the browser in sRGB. PNGs in PQ or HLG (cICP) are tone
   mapped to sRGB as they are decoded.
-- Ultra HDR: gain maps are read from JPEGs (Adobe's XMP `hdrgm` 1.0, ISO 21496-1), not from HEIF or AVIF, and not
-  written; a file whose own picture is the HDR one is shown as it is. Shown in HDR where a request allows it
+- Ultra HDR: gain maps are read from JPEGs (Adobe's XMP `hdrgm` 1.0, ISO 21496-1), not from HEIF or AVIF, and written
+  into JPEGs where asked (`JpegOptions.withGainmap`; `compress` doesn't write a bitmap's own, as Android's does); a file whose own picture is the HDR one is shown as it is. Shown in HDR where a request allows it
   (`allowHdr`) and the window can go to HDR output (the platforms and the 2 s of HDR video, below); as a brush, an
   image shader or a mask, and drawn into a bitmap, it is the SDR picture. On Android HDR output is HDR10, its SDR
   white sent as 203 cd/m² whatever the screen's brightness: the rest of the window can look brighter or darker
   meanwhile, as beside an HDR video. `KOMPOZ_HDR=extended` (Android 14+) sends it relative to SDR white instead; not
   checked on a device yet. On the web an http(s) JPEG is decoded by KompozR rather than by the browser where its
   request allows HDR, the display is HDR and the file has a gain map.
-- JPEG is written baseline (no progressive scans, no optimized Huffman tables, no ICC profile); an EXIF block goes in
+- JPEG is written baseline (no progressive scans, no optimized Huffman tables); an EXIF block goes in
   whole up to the 64 KB a JPEG segment holds (a bigger one is refused, not cut).
 
 ## Text and text input

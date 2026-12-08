@@ -1,12 +1,14 @@
 //! Gain maps (Ultra HDR): a JPEG whose picture is SDR, with a second, smaller picture in the file saying how much
 //! brighter each part of it is on an HDR display. Found by the file's multi-picture directory (MPF) or its XMP
 //! container, read by its metadata: ISO 21496-1's, else Adobe's (XMP `hdrgm` 1.0, Android's Ultra HDR). Read here, its
-//! picture and its numbers; applied by the renderer.
+//! picture and its numbers, and written (both ways of finding it, both metadata, as Android's libultrahdr writes them);
+//! applied by the renderer.
 
 use super::bitmap::ImageBitmap;
 use super::codec::{guarded, is_jpeg};
 use super::colors::ImageColors;
-use super::icc::{jpeg_colors, jpeg_segments};
+use super::icc::{jpeg_colors, jpeg_segments, profile_of, profile_segments};
+use super::sample::MAX_IMAGE_DIMENSION;
 use crate::colorspace::{ColorSpaces, Rgb};
 use crate::video::grading::{Matrix3, invert, mul};
 use std::fmt;
@@ -66,6 +68,12 @@ impl Gainmap {
         }
     }
 
+    /// The same numbers for other contents (Android's `Gainmap(gainmap, newContents)`): the map cropped, turned or
+    /// warped as its photo was.
+    pub fn with_gainmap_contents(self, gainmap_contents: ImageBitmap) -> Gainmap {
+        Gainmap { gainmap_contents, ..self }
+    }
+
     /// For renderers: how much of it is applied (0..1) on a display showing `headroom` times SDR white now; 0 for one
     /// whose numbers say nothing.
     #[doc(hidden)]
@@ -92,6 +100,12 @@ impl Gainmap {
         }
     }
 
+    /// Whether its gains differ between channels.
+    pub(super) fn of_colors(&self) -> bool {
+        let numbers = [self.ratio_min, self.ratio_max, self.gamma, self.epsilon_sdr, self.epsilon_hdr];
+        numbers.iter().any(|[r, g, b]| r != g || g != b) || !is_gray(&self.gainmap_contents.pixels())
+    }
+
     /// Numbers a picture can be made of: ratios within 2^±16, a gamma, a display's range above SDR.
     fn valid(&self) -> bool {
         let ratio = |v: &f32| (1.5e-5..=65536.0).contains(v);
@@ -102,6 +116,55 @@ impl Gainmap {
             && ratio(&self.display_ratio_for_full_hdr)
             && self.display_ratio_for_full_hdr > self.min_display_ratio_for_hdr_transition
             && self.display_ratio_for_full_hdr > 1.0
+    }
+}
+
+/// Its properties as Android's getters (`getGainmapContents`, …): what Kotlin's `it.gainmapContents` reads.
+impl Gainmap {
+    pub fn gainmap_contents(&self) -> ImageBitmap {
+        self.gainmap_contents.clone()
+    }
+    pub fn ratio_min(&self) -> [f32; 3] {
+        self.ratio_min
+    }
+    pub fn ratio_max(&self) -> [f32; 3] {
+        self.ratio_max
+    }
+    pub fn gamma(&self) -> [f32; 3] {
+        self.gamma
+    }
+    pub fn epsilon_sdr(&self) -> [f32; 3] {
+        self.epsilon_sdr
+    }
+    pub fn epsilon_hdr(&self) -> [f32; 3] {
+        self.epsilon_hdr
+    }
+    pub fn min_display_ratio_for_hdr_transition(&self) -> f32 {
+        self.min_display_ratio_for_hdr_transition
+    }
+    pub fn display_ratio_for_full_hdr(&self) -> f32 {
+        self.display_ratio_for_full_hdr
+    }
+    pub fn alternative_image_primaries(&self) -> Option<GainmapPrimaries> {
+        self.alternative_image_primaries.clone()
+    }
+}
+
+/// [`Gainmap::new`] as Kotlin writes it: `Gainmap(contents)`.
+#[allow(non_snake_case)]
+pub fn Gainmap(gainmap_contents: ImageBitmap) -> Gainmap {
+    Gainmap::new(gainmap_contents)
+}
+
+impl GainmapPrimaries {
+    /// Those of a picture's colors (none: sRGB).
+    pub(super) fn of(colors: Option<ImageColors>) -> GainmapPrimaries {
+        let space = match colors.map(|c| c.color_space()) {
+            Some(Ok(space)) => space.clone(),
+            Some(Err(own)) => *own,
+            None => ColorSpaces::Srgb.clone(),
+        };
+        GainmapPrimaries(std::sync::Arc::new(space))
     }
 }
 
@@ -148,9 +211,7 @@ impl<'a> FoundGainmap<'a> {
         places.filter_map(|(at, size)| file.get(at..at.checked_add(size)?)).find_map(|bytes| {
             let metadata = iso_metadata(bytes).or_else(|| xmp_metadata(xmp(bytes)?))?;
             let (w, h) = frame_size(bytes)?;
-            // (No bigger than its picture: a small file's hostile one costs no more than its picture does.)
-            let fits = w <= width && h <= height;
-            fits.then_some(FoundGainmap { bytes, metadata })
+            fits((w, h), (width, height)).then_some(FoundGainmap { bytes, metadata })
         })
     }
 
@@ -166,14 +227,7 @@ impl<'a> FoundGainmap<'a> {
         let m = &self.metadata;
         // (Without a profile that says which: the picture's own.)
         let said = if m.base_primaries { None } else { jpeg_colors(self.bytes) };
-        let alternative = said.map(|said| {
-            let space = match said.conversion(256).1.map(|c| c.color_space()) {
-                Some(Ok(space)) => space.clone(),
-                Some(Err(own)) => *own,
-                None => ColorSpaces::Srgb.clone(),
-            };
-            GainmapPrimaries(std::sync::Arc::new(space))
-        });
+        let alternative = said.map(|said| GainmapPrimaries::of(said.conversion(256).1));
         let gainmap = Gainmap {
             gainmap_contents: contents,
             ratio_min: m.min.map(f32::exp2),
@@ -188,6 +242,166 @@ impl<'a> FoundGainmap<'a> {
         gainmap.valid().then_some(gainmap)
     }
 }
+
+/// Whether a gain map of this size is one for a picture of that: no bigger than it, or than a picture to show is (a
+/// photo scaled down can keep its whole map), so that a small file's hostile one costs no more than a photo.
+fn fits((w, h): (i32, i32), (width, height): (i32, i32)) -> bool {
+    w <= width.max(MAX_IMAGE_DIMENSION) && h <= height.max(MAX_IMAGE_DIMENSION)
+}
+
+/// Whether RGBA pixels are all gray.
+pub(super) fn is_gray(rgba: &[u8]) -> bool {
+    rgba.as_chunks::<4>().0.iter().all(|[r, g, b, _]| r == g && g == b)
+}
+
+// ---- Writing -------------------------------------------------------------------------------------------------------
+
+/// What goes into an Ultra HDR JPEG besides its picture.
+pub(super) struct WrittenGainmap {
+    /// Its XMP segment's content (APP1): `hdrgm`'s version and the container's directory.
+    pub xmp: Vec<u8>,
+    /// Its ISO 21496-1 segment's (APP2): the versions alone, saying that there is a gain map.
+    pub iso: Vec<u8>,
+    /// The gain map's own JPEG, which follows the picture's.
+    pub jpeg: Vec<u8>,
+}
+
+impl WrittenGainmap {
+    /// `map` for a picture of `size`, its contents written at `quality`; none for one no reader would take: numbers
+    /// out of range, HDR from below SDR white, a maximum below its minimum, contents too big.
+    pub(super) fn of(map: &Gainmap, size: (i32, i32), quality: i32) -> Option<WrittenGainmap> {
+        let contents = &map.gainmap_contents;
+        let ordered = map.ratio_min.iter().zip(&map.ratio_max).all(|(min, max)| min <= max);
+        if !map.valid()
+            || !ordered
+            || map.min_display_ratio_for_hdr_transition < 1.0
+            || !fits((contents.width(), contents.height()), size)
+        {
+            return None;
+        }
+        let metadata = Metadata {
+            min: map.ratio_min.map(f32::log2),
+            max: map.ratio_max.map(f32::log2),
+            gamma: map.gamma,
+            base_offset: map.epsilon_sdr,
+            alternate_offset: map.epsilon_hdr,
+            base_headroom: map.min_display_ratio_for_hdr_transition.log2(),
+            alternate_headroom: map.display_ratio_for_full_hdr.log2(),
+            base_primaries: map.alternative_image_primaries.is_none(),
+        };
+        let mut segments = vec![(0xE1, metadata.xmp()), (0xE2, metadata.iso())];
+        if let Some(p) = &map.alternative_image_primaries {
+            let profile = profile_of(ImageColors::of_primaries(&p.0));
+            segments.extend(profile_segments(&profile)?.into_iter().map(|s| (0xE2, s)));
+        }
+        let rgba = contents.pixels();
+        let jpeg = super::jpeg_encoder::encode_gains(contents.width(), contents.height(), &rgba, quality, segments)?;
+        let directory = format!(
+            r#"
+   <Container:Directory>
+    <rdf:Seq>
+     <rdf:li rdf:parseType="Resource">
+      <Container:Item Item:Semantic="Primary" Item:Mime="image/jpeg"/>
+     </rdf:li>
+     <rdf:li rdf:parseType="Resource">
+      <Container:Item Item:Semantic="GainMap" Item:Mime="image/jpeg" Item:Length="{}"/>
+     </rdf:li>
+    </rdf:Seq>
+   </Container:Directory>"#,
+            jpeg.len()
+        );
+        let namespaces = r#"
+    xmlns:Container="http://ns.google.com/photos/1.0/container/"
+    xmlns:Item="http://ns.google.com/photos/1.0/container/item/""#;
+        Some(WrittenGainmap { xmp: packet(namespaces, &directory), iso: [ISO, &[0; 4]].concat(), jpeg })
+    }
+}
+
+/// An XMP segment's content: one description with `hdrgm`'s version, these attributes and these elements.
+fn packet(attributes: &str, elements: &str) -> Vec<u8> {
+    let text = format!(
+        r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/"{attributes}
+    hdrgm:Version="1.0">{elements}
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>"#
+    );
+    [XMP, text.as_bytes()].concat()
+}
+
+impl Metadata {
+    /// Each channel's numbers, where they aren't one for all: the minimum, the maximum, the gamma, the offsets.
+    fn channels(&self) -> [[f32; 3]; 5] {
+        [self.min, self.max, self.gamma, self.base_offset, self.alternate_offset]
+    }
+
+    /// Adobe's: the gain map's XMP segment's content.
+    fn xmp(&self) -> Vec<u8> {
+        let (mut attributes, mut elements) = (String::new(), String::new());
+        for (name, [r, g, b]) in
+            ["GainMapMin", "GainMapMax", "Gamma", "OffsetSDR", "OffsetHDR"].iter().zip(self.channels())
+        {
+            if r == g && g == b {
+                attributes += &format!("\n    hdrgm:{name}=\"{r}\"");
+            } else {
+                let items = format!("<rdf:li>{r}</rdf:li><rdf:li>{g}</rdf:li><rdf:li>{b}</rdf:li>");
+                elements += &format!("\n   <hdrgm:{name}><rdf:Seq>{items}</rdf:Seq></hdrgm:{name}>");
+            }
+        }
+        let (low, high) = (self.base_headroom, self.alternate_headroom);
+        attributes += &format!("\n    hdrgm:HDRCapacityMin=\"{low}\"\n    hdrgm:HDRCapacityMax=\"{high}\"");
+        attributes += "\n    hdrgm:BaseRenditionIsHDR=\"False\"";
+        packet(&attributes, &elements)
+    }
+
+    /// ISO 21496-1's: the gain map's APP2 segment's content.
+    fn iso(&self) -> Vec<u8> {
+        let one = self.channels().iter().all(|[r, g, b]| r == g && g == b);
+        let flags = if one { 0 } else { 0x80 } | if self.base_primaries { 0x40 } else { 0 };
+        // (the least version that reads it and the writer's: 0)
+        let mut out = [ISO, &[0, 0, 0, 0, flags]].concat();
+        let mut put = |v: f32| fraction(v).iter().for_each(|w| out.extend(w.to_be_bytes()));
+        put(self.base_headroom);
+        put(self.alternate_headroom);
+        for c in 0..if one { 1 } else { 3 } {
+            self.channels().iter().for_each(|values| put(values[c]));
+        }
+        out
+    }
+}
+
+/// A number (of less than 2^31) as a numerator and a denominator, a power of 2: itself down to 2^-5, smaller ones to
+/// 2^-29.
+fn fraction(v: f32) -> [i32; 2] {
+    let (v, mut bits) = (v as f64, 28);
+    while bits > 0 && (v * (1i64 << bits) as f64).abs() > i32::MAX as f64 {
+        bits -= 1;
+    }
+    let n = (v * (1i64 << bits) as f64).round() as i32;
+    let shared = n.trailing_zeros().min(bits);
+    [n >> shared, 1 << (bits - shared)]
+}
+
+/// The multi-picture directory (CIPA DC-007) of a file of two JPEGs: its APP2 segment's content, of one length whatever
+/// the numbers. `first`: the first one's length, `second`: the other's place, counted from the TIFF structure (4 bytes
+/// into this), and its length.
+pub(super) fn mpf_segment(first: u32, second: (u32, u32)) -> Vec<u8> {
+    let mut s = b"MPF\0MM\0\x2a\0\0\0\x08\0\x03".to_vec();
+    s.extend(b"\xb0\0\0\x07\0\0\0\x040100"); // (the version)
+    s.extend(b"\xb0\x01\0\x04\0\0\0\x01\0\0\0\x02"); // (how many pictures)
+    s.extend(b"\xb0\x02\0\x07\0\0\0\x20\0\0\0\x32"); // (their entries: 32 bytes, 50 in)
+    s.extend([0; 4]); // (no other directory)
+    // Each one's attributes (the first: the primary picture; both JPEGs), length and place, no dependent ones.
+    for [attributes, length, at] in [[0x03_0000, first, 0], [0, second.1, second.0]] {
+        [attributes, length, at, 0].iter().for_each(|v| s.extend(v.to_be_bytes()));
+    }
+    s
+}
+
+// ---- Reading -------------------------------------------------------------------------------------------------------
 
 /// A JPEG's size, by its frame header.
 fn frame_size(b: &[u8]) -> Option<(i32, i32)> {
@@ -436,6 +650,44 @@ mod tests {
         for n in 0..one.len() {
             assert_eq!(iso_metadata(&iso(0x40, &one[..n])), None);
         }
+    }
+
+    #[test]
+    fn written_metadata_is_read_back_the_same() {
+        let one = Metadata {
+            min: [-0.3; 3],
+            max: [1.56937; 3],
+            gamma: [1.0; 3],
+            base_offset: [1.0 / 64.0; 3],
+            alternate_offset: [1e-7; 3],
+            base_headroom: 0.0,
+            alternate_headroom: 1.56937,
+            base_primaries: true,
+        };
+        let three = Metadata {
+            min: [-16.0, 0.0, 0.25],
+            max: [16.0, 2.0, 3.0],
+            gamma: [0.01, 1.0, 100.0],
+            base_offset: [0.0, 0.5, 1.0],
+            base_primaries: false,
+            ..one
+        };
+        for m in [one, three] {
+            let xmp = m.xmp();
+            let text = std::str::from_utf8(xmp.strip_prefix(XMP).unwrap()).unwrap();
+            // (Adobe's has no other primaries to say)
+            assert_eq!(xmp_metadata(text), Some(Metadata { base_primaries: true, ..m }));
+            let iso = m.iso();
+            let file = [&[0xFF, 0xD8, 0xFF, 0xE2][..], &(iso.len() as u16 + 2).to_be_bytes(), &iso].concat();
+            let back = iso_metadata(&file).expect("read");
+            let close = |a: [f32; 3], b: [f32; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= 2e-9);
+            assert!(back.channels().into_iter().zip(m.channels()).all(|(a, b)| close(a, b)), "{back:?}");
+            assert_eq!((back.base_headroom, back.alternate_headroom), (m.base_headroom, m.alternate_headroom));
+            assert_eq!(back.base_primaries, m.base_primaries);
+            // (28 bytes of name, 5 of versions and flags, 2 headrooms, 5 numbers a channel, 8 bytes each)
+            assert_eq!(iso.len(), 28 + 5 + 16 + 40 * if m == one { 1 } else { 3 });
+        }
+        assert_eq!([0.0, 1.0, -0.5, 1.0 / 64.0, 100.0].map(fraction), [[0, 1], [1, 1], [-1, 2], [1, 64], [100, 1]]);
     }
 
     #[test]

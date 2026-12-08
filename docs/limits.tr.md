@@ -133,14 +133,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   süzgecin altında da sRGB'dir; okunan pikselleri ve `compress`'in yazdığı da öyledir. Web'de http(s) adreslerinin
   resimleri tarayıcıdan sRGB olarak gelir. PQ ya da HLG PNG'ler (cICP) çözülürken sRGB'ye ton eşlenir.
 - Ultra HDR: kazanç haritaları JPEG'lerden okunur (Adobe'nin XMP `hdrgm` 1.0'ı, ISO 21496-1), HEIF ya da AVIF'ten
-  okunmaz, yazılmaz da; kendi resmi HDR olan bir dosya olduğu gibi gösterilir. Bir istek izin verdiğinde (`allowHdr`)
+  okunmaz; istendiğinde JPEG'lere yazılır (`JpegOptions.withGainmap`; `compress`, Android'inki gibi bitmap'in kendi
+  haritasını yazmaz); kendi resmi HDR olan bir dosya olduğu gibi gösterilir. Bir istek izin verdiğinde (`allowHdr`)
   ve pencere HDR çıkışına geçebildiğinde (platformlar ve 2 sn, aşağıdaki HDR videonunkiler) HDR gösterilir; fırça,
   resim gölgelendiricisi ya da maske olarak ve bir bitmap'e çizildiğinde SDR resmidir. Android'de HDR çıkışı HDR10'dur,
   SDR beyazı ekran parlaklığı ne olursa olsun 203 cd/m² olarak gönderilir: pencerenin kalanı o sırada, HDR videonun
   yanında olduğu gibi, daha parlak ya da daha koyu görünebilir. `KOMPOZ_HDR=extended` (Android 14+) bunu SDR beyazına
   göre gönderir; henüz bir cihazda sınanmadı. Web'de, isteği HDR'ye izin veriyorsa, ekran HDR ise ve dosyada kazanç
   haritası varsa, bir http(s) JPEG'ini tarayıcı değil KompozR çözer.
-- JPEG temel kipte yazılır (aşamalı taramalar, en iyilenmiş Huffman tabloları, ICC profili yok); bir EXIF bloğu, bir
+- JPEG temel kipte yazılır (aşamalı taramalar, en iyilenmiş Huffman tabloları yok); bir EXIF bloğu, bir
   JPEG kesiminin tuttuğu 64 KB'a kadar bütünüyle konur (daha büyüğü kesilmez, reddedilir).
 
 ## Metin ve metin girişi

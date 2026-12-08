@@ -1189,8 +1189,8 @@ fn an_ultra_hdr_jpegs_gain_map_comes_with_it_where_hdr_is_allowed() {
 fn a_broken_gain_map_leaves_the_sdr_picture() {
     let picture = encode_jpeg(64, 32, &[128u8; 64 * 32 * 4], 95).unwrap();
     let hdr = ImageRequestSize::default().with_allow_hdr(true);
-    // Bigger than its picture: not decoded.
-    let big = ultra_hdr(&picture, &gain_map(128, 16), Found::Mpf, &[]);
+    // Bigger than its picture and than a picture to show: not decoded.
+    let big = ultra_hdr(&picture, &gain_map(4104, 16), Found::Mpf, &[]);
     assert!(!decode_image(&big, hdr).unwrap().has_gainmap());
     for by in [Found::Mpf, Found::Container] {
         let file = ultra_hdr(&picture, &gain_map(32, 16), by, &[]);
@@ -1205,4 +1205,226 @@ fn a_broken_gain_map_leaves_the_sdr_picture() {
             let _ = (decode_image(&file[..n], hdr), decode_gainmap(&file[..n]));
         }
     }
+}
+
+/// A JPEG's segments up to its scan: their places (of the 0xFF), markers and contents.
+fn segments_of(b: &[u8]) -> Vec<(usize, u8, &[u8])> {
+    assert_eq!(b[..2], [0xFF, 0xD8]);
+    let (mut at, mut out) = (2, Vec::new());
+    loop {
+        assert_eq!(b[at], 0xFF, "a marker at {at}");
+        let length = u16::from_be_bytes([b[at + 2], b[at + 3]]) as usize;
+        out.push((at, b[at + 1], &b[at + 4..at + 2 + length]));
+        if b[at + 1] == 0xDA {
+            return out;
+        }
+        at += 2 + length;
+    }
+}
+
+fn be(b: &[u8], at: usize) -> usize {
+    u32::from_be_bytes(b[at..at + 4].try_into().unwrap()) as usize
+}
+
+/// A map of these pixels: 1.57 stops, as a phone's camera writes it.
+fn a_gainmap(w: i32, h: i32, pixel: impl Fn(i32) -> [u8; 3]) -> Gainmap {
+    let rgba = (0..w * h).flat_map(|i| pixel(i % w * 255 / (w - 1)).into_iter().chain([255])).collect();
+    let mut map = Gainmap::new(ImageBitmap::from_pixels(w, h, rgba).unwrap());
+    map.ratio_max = [2.967_75; 3];
+    map.display_ratio_for_full_hdr = 2.967_75;
+    map
+}
+
+/// The numbers alike to a millionth (a file holds their logarithms).
+fn same_numbers(a: &Gainmap, b: &Gainmap) {
+    let all = |g: &Gainmap| {
+        let mut v = [g.ratio_min, g.ratio_max, g.gamma, g.epsilon_sdr, g.epsilon_hdr].concat();
+        v.extend([g.min_display_ratio_for_hdr_transition, g.display_ratio_for_full_hdr]);
+        v
+    };
+    assert!(all(a).iter().zip(all(b)).all(|(a, b)| (a - b).abs() <= 1e-6 * a.abs().max(1.0)), "{a:?} {b:?}");
+    assert_eq!(a.alternative_image_primaries, b.alternative_image_primaries);
+}
+
+/// An Ultra HDR JPEG as Android's format and CIPA DC-007 say, byte by byte: what finds the map, and what describes it.
+#[test]
+fn a_gain_map_is_written_as_the_specifications_say() {
+    let (w, h) = (64, 48);
+    let rgba = photo(w, h);
+    let exif = b"MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x01\0\0\0\0\0\0".to_vec();
+    let plain = JpegOptions::new(90).with_exif(Some(exif.clone()));
+    let sdr = encode_jpeg_with(w, h, &rgba, &plain).unwrap();
+    let map = a_gainmap(32, 24, |v| [v as u8; 3]);
+    let profile = icc(false, 0.0);
+    let options = plain.clone().with_icc_profile(Some(profile.clone())).with_gainmap(Some(map.clone()));
+    let file = encode_jpeg_with(w, h, &rgba, &options).unwrap();
+
+    // The picture: EXIF first, JFIF, XMP, the profile, ISO's version, the directory; then as without them.
+    let segments = segments_of(&file);
+    let heads: Vec<(u8, &[u8])> = segments.iter().take(6).map(|(_, m, s)| (*m, &s[..4])).collect();
+    let want: [(u8, &[u8]); 6] =
+        [(0xE1, b"Exif"), (0xE0, b"JFIF"), (0xE1, b"http"), (0xE2, b"ICC_"), (0xE2, b"urn:"), (0xE2, b"MPF\0")];
+    assert_eq!(heads, want);
+    assert_eq!(segments[4].2, b"urn:iso:std:iso:ts:21496:-1\0\0\0\0\0");
+    let added: usize = segments[2..6].iter().map(|(_, _, s)| s.len() + 4).sum();
+    let start = segments[2].0;
+    let first = sdr.len() + added;
+    assert_eq!([&file[..start], &file[start + added..first]].concat(), sdr, "the SDR JPEG but for what was added");
+
+    // The directory: a big-endian TIFF structure, its places counted from its first byte.
+    let (at, _, mpf) = segments[5];
+    let (tiff, tiff_at) = (&mpf[4..], at + 8);
+    assert_eq!(tiff.len(), 82);
+    assert_eq!(tiff[..10], *b"MM\0\x2a\0\0\0\x08\0\x03");
+    assert_eq!(tiff[10..22], *b"\xb0\0\0\x07\0\0\0\x040100");
+    assert_eq!(tiff[22..34], *b"\xb0\x01\0\x04\0\0\0\x01\0\0\0\x02");
+    assert_eq!(tiff[34..46], *b"\xb0\x02\0\x07\0\0\0\x20\0\0\0\x32");
+    assert_eq!(tiff[46..50], [0; 4]);
+    assert_eq!([0, 4, 8, 12].map(|i| be(tiff, 50 + i)), [0x03_0000, first, 0, 0]);
+    assert_eq!([0, 4, 8, 12].map(|i| be(tiff, 66 + i)), [0, file.len() - first, first - tiff_at, 0]);
+    assert!(file[..first].ends_with(&[0xFF, 0xD9]));
+
+    // The container's directory: the map is the file's last bytes.
+    let xmp = std::str::from_utf8(segments[2].2).unwrap();
+    let length = format!("Item:Semantic=\"GainMap\" Item:Mime=\"image/jpeg\" Item:Length=\"{}\"", file.len() - first);
+    assert!(xmp.contains(&length) && xmp.contains("hdrgm:Version=\"1.0\""), "{xmp}");
+
+    // The map: a gray JPEG with both metadata.
+    let gains = &file[first..];
+    assert!(gains.ends_with(&[0xFF, 0xD9]));
+    let segments = segments_of(gains);
+    assert_eq!(segments.iter().map(|s| s.1).collect::<Vec<_>>(), [0xE0, 0xE1, 0xE2, 0xDB, 0xC0, 0xC4, 0xDA]);
+    let xmp = std::str::from_utf8(segments[1].2).unwrap();
+    for said in ["GainMapMin=\"0\"", "Gamma=\"1\"", "OffsetSDR=\"0\"", "HDRCapacityMin=\"0\"", "IsHDR=\"False\""] {
+        assert!(xmp.contains(said), "{said}: {xmp}");
+    }
+    let iso = segments[2].2;
+    assert_eq!(iso[..33], *b"urn:iso:std:iso:ts:21496:-1\0\0\0\0\0\x40");
+    let values: Vec<f64> = (33..iso.len()).step_by(8).map(|i| be(iso, i) as f64 / be(iso, i + 4) as f64).collect();
+    let stops = 2.967_75f64.log2();
+    let want = [0.0, stops, 0.0, stops, 1.0, 0.0, 0.0];
+    assert!(values.len() == 7 && values.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-6), "{values:?}");
+    assert_eq!(segments[4].2, [8, 0, 24, 0, 32, 1, 1, 0x11, 0], "one component");
+
+    // Read back: by the directory, by the container alone, by Adobe's metadata alone; the EXIF and the profile too.
+    let without = |name: &[u8]| {
+        let mut other = file.clone();
+        while let Some(i) = other.windows(name.len()).position(|b| b == name) {
+            other[i] ^= 0x20;
+        }
+        other
+    };
+    for (how, file) in [
+        ("both", file.clone()),
+        ("no MPF", without(b"MPF\0")),
+        ("no container", without(b"Container:Item ")),
+        ("no ISO", without(b"urn:iso")),
+        ("no Adobe", without(b"hdr-gain-map")),
+    ] {
+        let back = decode_gainmap(&file).unwrap_or_else(|| panic!("{how}: no map"));
+        same_numbers(&back, &map);
+        assert!(psnr(&back.gainmap_contents.pixels(), &map.gainmap_contents.pixels()) > 40.0, "{how}");
+    }
+    assert!(read_exif(&file) == Some(exif) && read_icc_profile(&file) == Some(profile));
+    // What knows nothing of it: the SDR picture.
+    let shown = decode_to_image_bitmap(&file).unwrap();
+    assert!(!shown.has_gainmap() && shown.cpu_copy().1 == decode_to_image_bitmap(&sdr).unwrap().cpu_copy().1);
+}
+
+/// JPEGs without a profile or a gain map: the very bytes the encoder wrote before it knew them (FNV-1a of them).
+#[test]
+fn jpegs_without_them_are_as_they_were() {
+    let fnv = |b: &[u8]| b.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3));
+    let rgba: Vec<u8> = (0..61 * 45 * 4).map(|i: u32| (i.wrapping_mul(i / 7 + 13) >> 3) as u8).collect();
+    let plain = JpegOptions::new(83);
+    let full = plain.clone().with_subsampling(ChromaSubsampling::Yuv444).with_exif(Some(b"MM\0\x2a".to_vec()));
+    let got = [plain, full].map(|o| fnv(&encode_jpeg_with(61, 45, &rgba, &o).unwrap()));
+    assert_eq!(got, [0xbf854433aa336f83, 0x376442a368d93f4c]);
+}
+
+/// Gains a channel, in other primaries, for a photo scaled down under its map; and what no reader would take.
+#[test]
+fn gain_maps_of_colors_are_written_and_impossible_ones_are_not() {
+    let rgba = photo(16, 16);
+    let mut map = a_gainmap(40, 20, |v| [v as u8, 255 - v as u8, 128]);
+    map.ratio_min = [0.5, 1.0, 1.0];
+    map.ratio_max = [2.0, 4.0, 8.0];
+    map.gamma = [1.0, 0.5, 2.0];
+    map.epsilon_hdr = [1.0 / 64.0; 3];
+    let write = |map: &Gainmap| encode_jpeg_with(16, 16, &rgba, &JpegOptions::new(100).with_gainmap(Some(map.clone())));
+    for primaries in [None, Some(&ColorSpaces::Srgb), Some(&ColorSpaces::DisplayP3), Some(&ColorSpaces::Bt2020)] {
+        let primaries = primaries.map(|p| GainmapPrimaries(std::sync::Arc::new((*p).clone())));
+        let map = Gainmap { alternative_image_primaries: primaries, ..map.clone() };
+        let back = decode_gainmap(&write(&map).unwrap()).unwrap();
+        same_numbers(&back, &map);
+        assert!(psnr(&back.gainmap_contents.pixels(), &map.gainmap_contents.pixels()) > 38.0);
+        // Written again: no further off.
+        same_numbers(&decode_gainmap(&write(&back).unwrap()).unwrap(), &map);
+    }
+    let big = ImageBitmap::from_pixels(4104, 1, vec![9; 4104 * 4]).unwrap();
+    for broken in [
+        Gainmap { gamma: [0.0; 3], ..map.clone() },
+        Gainmap { ratio_max: [f32::NAN; 3], ..map.clone() },
+        Gainmap { ratio_min: [3.0; 3], ..map.clone() },
+        Gainmap { min_display_ratio_for_hdr_transition: 0.5, ..map.clone() },
+        map.clone().with_gainmap_contents(big),
+    ] {
+        assert!(write(&broken).is_none(), "{broken:?}");
+    }
+}
+
+/// A profile of any length is written in as many segments as it takes; a bitmap's pixels are made its colors.
+#[test]
+fn a_profile_is_written_and_a_bitmaps_pixels_are_made_its_colors() {
+    let rgba = photo(16, 16);
+    let with =
+        |profile: Vec<u8>| encode_jpeg_with(16, 16, &rgba, &JpegOptions::new(90).with_icc_profile(Some(profile)));
+    for (length, parts) in [(1, 1), (65519, 1), (65520, 2), (200_000, 4), (65519 * 255, 255)] {
+        let profile: Vec<u8> = (0..length).map(|i| (i % 251) as u8).collect();
+        let file = with(profile.clone()).unwrap();
+        let said: Vec<[u8; 2]> = segments_of(&file)
+            .iter()
+            .filter_map(|(_, _, s)| s.strip_prefix(b"ICC_PROFILE\0").map(|s| [s[0], s[1]]))
+            .collect();
+        assert_eq!(said, (1..=parts).map(|n| [n as u8, parts as u8]).collect::<Vec<_>>());
+        assert!(read_icc_profile(&file) == Some(profile));
+    }
+    assert!(with(Vec::new()).is_none() && with(vec![0; 65519 * 255 + 1]).is_none());
+
+    let flat = |p: [u8; 4]| p.repeat(16 * 16);
+    let options = |profile| JpegOptions::new(100).with_icc_profile(Some(profile));
+    let p3 = ImageBitmap::from_pixels_with_color_space(16, 16, flat([200, 100, 50, 255]), &ColorSpaces::DisplayP3);
+    let p3 = p3.unwrap();
+    let close = |a: &ImageBitmap, want: [u8; 3]| {
+        let got = &a.cpu_copy().1[..3];
+        assert!(got.iter().zip(want).all(|(a, b)| a.abs_diff(b) <= 2), "{got:?} {want:?}");
+    };
+    // Display P3 to Display P3: the bytes as they are. No profile: sRGB (as ever). sRGB's into P3, and back as it was.
+    let written = decode_to_image_bitmap(&p3.encode_jpeg(&options(icc(false, 0.0))).unwrap()).unwrap();
+    close(&written, [200, 100, 50]);
+    assert!(same_space(written.color_space(), &ColorSpaces::DisplayP3));
+    close(&decode_to_image_bitmap(&p3.encode_jpeg(&JpegOptions::new(100)).unwrap()).unwrap(), [215, 93, 31]);
+    let srgb = ImageBitmap::from_pixels(16, 16, flat([215, 93, 31, 255])).unwrap();
+    close(&decode_to_image_bitmap(&srgb.encode_jpeg(&options(icc(false, 0.0))).unwrap()).unwrap(), [200, 100, 50]);
+    // Into Adobe RGB, whose curve isn't sRGB's: the same color when read.
+    let adobe = decode_to_image_bitmap(&srgb.encode_jpeg(&options(icc(true, 2.19921875))).unwrap()).unwrap();
+    assert!(same_space(adobe.color_space(), &ColorSpaces::AdobeRgb));
+    assert!(
+        adobe.pixels()[..3].iter().zip([215, 93, 31]).all(|(a, b)| a.abs_diff(b) <= 3),
+        "{:?}",
+        &adobe.pixels()[..3]
+    );
+    // One that says nothing is taken as sRGB, as in a file that is decoded.
+    let unknown = srgb.encode_jpeg(&options(vec![0; 200])).unwrap();
+    assert!(read_icc_profile(&unknown) == Some(vec![0; 200]));
+    close(&decode_to_image_bitmap(&unknown).unwrap(), [215, 93, 31]);
+
+    // Gains a channel are for the bitmap's own primaries: said where others are written.
+    let map = a_gainmap(8, 8, |v| [v as u8, 0, 0]);
+    let alternative = |options: JpegOptions| {
+        let file = p3.encode_jpeg(&options.with_gainmap(Some(map.clone()))).unwrap();
+        decode_gainmap(&file).unwrap().alternative_image_primaries
+    };
+    assert!(alternative(options(icc(false, 0.0))).is_none());
+    assert_eq!(alternative(JpegOptions::new(100)).unwrap().0.primaries(), ColorSpaces::DisplayP3.primaries());
 }
