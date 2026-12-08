@@ -78,7 +78,7 @@ fn decode_rgba(bytes: &[u8]) -> Option<RgbaImage> {
         return None;
     }
     if bytes[..3] == [0xFF, 0xD8, 0xFF] {
-        decode_jpeg(bytes)
+        guarded(|| super::jpeg::decode_jpeg(bytes, |_, _| 1))
     } else if &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
         decode_webp(bytes)
     } else if bytes.starts_with(PNG_SIGNATURE) {
@@ -96,43 +96,6 @@ pub fn decode_to_image_bitmap(bytes: &[u8]) -> Option<ImageBitmap> {
 }
 
 pub(super) const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
-
-/// A JPEG (baseline or progressive; gray, YCbCr, RGB, CMYK or YCCK) as RGBA.
-fn decode_jpeg(bytes: &[u8]) -> Option<RgbaImage> {
-    use zune_jpeg::JpegDecoder;
-    use zune_jpeg::zune_core::bytestream::ZCursor;
-    use zune_jpeg::zune_core::colorspace::ColorSpace;
-    use zune_jpeg::zune_core::options::DecoderOptions;
-    guarded(|| {
-        // (RGB, made RGBA here: zune-jpeg 0.5 writes a CMYK one's RGBA 3 bytes a pixel.)
-        let options = DecoderOptions::default()
-            .jpeg_set_out_colorspace(ColorSpace::RGB)
-            .set_max_width(32768)
-            .set_max_height(32768);
-        let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options);
-        decoder.decode_headers().ok()?;
-        let info = decoder.info()?;
-        let (w, h) = (info.width as u64, info.height as u64);
-        if !size_ok(w, h) || decoder.output_colorspace()? != ColorSpace::RGB {
-            return None;
-        }
-        // Decoded into the RGBA buffer's first three quarters, then spread out in place from the end (a photo's
-        // hundreds of MB: no second buffer).
-        let n = (w * h) as usize;
-        let size = decoder.output_buffer_size()?;
-        if size < n * 3 {
-            return None;
-        }
-        let mut rgba = vec![0u8; size.max(n * 4)];
-        decoder.decode_into(&mut rgba[..size]).ok()?;
-        rgba.truncate(n * 4);
-        for i in (0..n).rev() {
-            let (r, g, b) = (rgba[i * 3], rgba[i * 3 + 1], rgba[i * 3 + 2]);
-            rgba[i * 4..i * 4 + 4].copy_from_slice(&[r, g, b, 255]);
-        }
-        Some(RgbaImage { width: w as i32, height: h as i32, rgba })
-    })
-}
 
 /// A WebP (lossy, lossless, with alpha; an animated one's first frame, over transparent) as RGBA.
 fn decode_webp(bytes: &[u8]) -> Option<RgbaImage> {

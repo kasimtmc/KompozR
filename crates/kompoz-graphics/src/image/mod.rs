@@ -7,6 +7,7 @@ mod bmp_decoder;
 mod codec;
 mod content_scale;
 mod exif;
+mod jpeg;
 mod jpeg_encoder;
 mod png_decoder;
 mod sample;
