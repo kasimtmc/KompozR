@@ -192,6 +192,8 @@ impl kompoz_runtime::kt::KtAs<DynamicRangeDolbyVision> for DynamicRange {
 }
 
 /// What looking into a media came to.
+// (one is made per probe and taken apart at once: a box would save nothing)
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum ProbeOutcome {
     /// What it is.
@@ -393,7 +395,7 @@ fn finish_video(input: &mut Input, mut v: FoundVideo) -> ProbedVideo {
         mime_type = Some("video/dolby-vision".into());
         codecs = Some(format!("{entry}.{:02}.{:02}", dv.profile, dv.level));
     }
-    let (w, h) = v.config.pixel_aspect.map_or((1, 1), |a| a);
+    let (w, h) = v.config.pixel_aspect.unwrap_or((1, 1));
     let aspect = v.pixel_aspect.unwrap_or(f64::from(w) / f64::from(h));
     // (a shape no video has is damage)
     let aspect = if (0.01..=100.0).contains(&aspect) { aspect } else { 1.0 };

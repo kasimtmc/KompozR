@@ -231,7 +231,7 @@ impl Movie {
                     run.duration = run.duration.saturating_add(u64::from(count) * u64::from(duration));
                 }
                 // (samples with nothing of their own: all the same)
-                let each = if stride == 0 { count.min(3) } else { count.min((trun.len() / stride) as u32) };
+                let each = count.min(trun.len().checked_div(stride).map_or(3, |n| n as u32));
                 for _ in 0..each {
                     if flags & 0x100 != 0 {
                         run.duration = run.duration.saturating_add(be32(trun, at).unwrap_or(0).into());
