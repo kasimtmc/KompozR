@@ -1,14 +1,14 @@
 //! The MediaCodec engine's sound: an AAudio stream (float samples, the media's rate and channels — AAudio converts
-//! to the device's) pulling from a ring the player thread fills, and the clock playback is synchronized to: which
-//! media time the frame being heard is (AAudio's presentation timestamp, mapped back through the frames handed
-//! over: [`AudioTimeline`]).
+//! to the device's; surround sound given with its speakers named, or mixed into two channels here) pulling from a
+//! ring the player thread fills, and the clock playback is synchronized to: which media time the frame being heard is
+//! (AAudio's presentation timestamp, mapped back through the frames handed over: [`AudioTimeline`]).
 //!
 //! An FFI module: its `unsafe` is here, each block saying why it holds.
 
 #![allow(unsafe_code)]
 
 use super::ffi::*;
-use crate::android::ndk_media::AudioTimeline;
+use crate::android::ndk_media::{AudioTimeline, mix_to_stereo};
 use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::sync::Mutex;
@@ -39,6 +39,8 @@ pub struct AudioOut {
     shared: Box<Shared>,
     pub rate: u32,
     pub channels: usize,
+    /// The channels the stream itself has: `channels`, or 2 where they are mixed here.
+    heard: usize,
     playing: bool,
 }
 
@@ -59,11 +61,31 @@ impl AudioOut {
             volume: AtomicU32::new(1f32.to_bits()),
             disconnected: AtomicBool::new(false),
         });
-        let mut out = AudioOut { stream: std::ptr::null_mut(), shared, rate, channels, playing: false };
+        let mut out =
+            AudioOut { stream: std::ptr::null_mut(), shared, rate, channels, heard: channels, playing: false };
         out.make_stream().then_some(out)
     }
 
+    /// A stream with the sound's channels, else one of two it is mixed into.
     fn make_stream(&mut self) -> bool {
+        // (a stream told only how many there are drops those the device hasn't: on a phone 5.1's centre, the voices)
+        let opened = match self.channels {
+            0..=2 => self.make_stream_of(self.channels, None),
+            n => speakers(n).is_some_and(|m| self.make_stream_of(n, Some(m))) || self.make_stream_of(2, None),
+        };
+        self.shared.disconnected.store(!opened, Ordering::Relaxed);
+        opened
+    }
+
+    fn make_stream_of(&mut self, channels: usize, speakers: Option<(SetChannelMask, u32)>) -> bool {
+        if channels != self.heard {
+            // (what is queued is laid out for the other stream)
+            if let Ok(mut ring) = self.shared.ring.lock() {
+                ring.samples.clear();
+                ring.pieces.clear();
+            }
+            self.heard = channels;
+        }
         let user = &*self.shared as *const Shared as *mut c_void;
         // SAFETY: a builder made, set, used and deleted here; the callbacks' user pointer outlives the stream.
         unsafe {
@@ -72,13 +94,16 @@ impl AudioOut {
                 return false;
             }
             AAudioStreamBuilder_setSampleRate(builder, self.rate as i32);
-            AAudioStreamBuilder_setChannelCount(builder, self.channels as i32);
+            match speakers {
+                Some((set, mask)) => set(builder, mask),
+                None => AAudioStreamBuilder_setChannelCount(builder, channels as i32),
+            }
             AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_FLOAT);
             AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
             AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_POWER_SAVING);
             AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_MEDIA);
             AAudioStreamBuilder_setContentType(builder, AAUDIO_CONTENT_TYPE_MOVIE);
-            AAudioStreamBuilder_setDataCallback(builder, callback_for(self.channels), user);
+            AAudioStreamBuilder_setDataCallback(builder, callback_for(channels), user);
             AAudioStreamBuilder_setErrorCallback(builder, error_callback, user);
             let mut stream = std::ptr::null_mut();
             let opened = AAudioStreamBuilder_openStream(builder, &mut stream);
@@ -88,7 +113,6 @@ impl AudioOut {
             }
             self.stream = stream;
         }
-        self.shared.disconnected.store(false, Ordering::Relaxed);
         true
     }
 
@@ -154,13 +178,18 @@ impl AudioOut {
         self.shared.volume.store(volume.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
     }
 
-    /// Queues `samples` (interleaved, the stream's channels), the first frame media time `media_us`, each frame
+    /// Queues `samples` (interleaved, `channels` of them a frame), the first frame media time `media_us`, each frame
     /// `us_per_frame` of media.
     pub fn push(&self, samples: &[f32], media_us: i64, us_per_frame: f64) {
         let frames = (samples.len() / self.channels) as i64;
         if frames == 0 {
             return;
         }
+        let mut mixed = Vec::new();
+        if self.heard != self.channels {
+            mix_to_stereo(samples, self.channels, &mut mixed);
+        }
+        let samples = if self.heard != self.channels { &mixed[..] } else { samples };
         if let Ok(mut ring) = self.shared.ring.lock() {
             ring.samples.extend(samples.iter().copied());
             ring.pieces.push_back((media_us, frames, us_per_frame));
@@ -169,7 +198,7 @@ impl AudioOut {
 
     /// How much is queued and not yet handed to AAudio, in µs of output.
     pub fn queued_us(&self) -> i64 {
-        let frames = self.shared.ring.lock().map_or(0, |r| r.samples.len() / self.channels);
+        let frames = self.shared.ring.lock().map_or(0, |r| r.samples.len() / self.heard);
         frames as i64 * 1_000_000 / i64::from(self.rate.max(1))
     }
 
@@ -216,6 +245,19 @@ impl Drop for AudioOut {
     fn drop(&mut self) {
         self.close_stream();
     }
+}
+
+/// `AAudioStreamBuilder_setChannelMask` (API 32).
+type SetChannelMask = unsafe extern "C" fn(*mut AAudioStreamBuilder, u32);
+
+/// The speakers `channels` channels are for, in Android's order, and what tells a stream so; none before API 32.
+fn speakers(channels: usize) -> Option<(SetChannelMask, u32)> {
+    // (AAUDIO_CHANNEL_TRI, _QUAD, _PENTA, _5POINT1, _6POINT1, _7POINT1)
+    let mask = *[0x7, 0x33, 0x37, 0x3F, 0x13F, 0x63F].get(channels.checked_sub(3)?)?;
+    // SAFETY: a NUL-ended name looked up in the libraries the process has (libaaudio is linked).
+    let found = unsafe { libc::dlsym(libc::RTLD_DEFAULT, c"AAudioStreamBuilder_setChannelMask".as_ptr()) };
+    // SAFETY: the function of that name, as AAudio.h declares it.
+    (!found.is_null()).then(|| (unsafe { std::mem::transmute::<*mut c_void, SetChannelMask>(found) }, mask))
 }
 
 /// The data callback for `channels`-channel streams (the count baked in: the callback reads no state but the ring).

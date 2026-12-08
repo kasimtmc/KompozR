@@ -18,6 +18,9 @@ use kompoz_graphics::video::container::ByteSource;
 use matroska::MatroskaSound;
 use ts::TsSound;
 
+/// DTS Express, as Media3 names it: DTS-HD without the core a plain DTS decoder plays.
+pub const DTS_EXPRESS: &str = "audio/vnd.dts.hd;profile=lbr";
+
 /// How much of a step's file is read before the caller gets to do something else.
 const STEP_BYTES: u64 = 2 << 20;
 const STEP_ELEMENTS: u32 = 512;

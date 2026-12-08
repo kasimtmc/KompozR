@@ -108,7 +108,7 @@ pub enum TrackType {
 /// One track of the media ([`tracks`](crate::MediaPlaybackState::tracks)): an audio language, a video variant, a
 /// subtitle track. Select it with [`select_track`](crate::MediaPlaybackState::select_track).
 ///
-/// Kotlin: `MediaTrack(id: String, type: TrackType, label: String? = null, language: String? = null, width: Int = 0, height: Int = 0, bitrate: Int = 0, selected: Boolean = false)`
+/// Kotlin: `MediaTrack(id: String, type: TrackType, label: String? = null, language: String? = null, width: Int = 0, height: Int = 0, bitrate: Int = 0, selected: Boolean = false, playable: Boolean = true)`
 #[derive(Clone, Debug, PartialEq, Eq, Hash, KotlinProperties)]
 pub struct MediaTrack {
     /// The engine's identifier, stable while the media is open.
@@ -127,6 +127,10 @@ pub struct MediaTrack {
     pub bitrate: i32,
     /// Whether it is the one playing (video: the variant on screen, whether chosen or adaptive).
     pub selected: bool,
+    /// Whether the device can play it: false for a sound track (DTS, say) Android has no decoder for, listed so that an
+    /// app can tell why a media is silent. Selecting one that can't be played does nothing. The other platforms list
+    /// what their engine gives them, always true.
+    pub playable: bool,
 }
 
 impl MediaTrack {
@@ -141,6 +145,7 @@ impl MediaTrack {
             height: 0,
             bitrate: 0,
             selected: false,
+            playable: true,
         }
     }
 }
@@ -157,8 +162,9 @@ pub fn MediaTrack(
     #[default(0)] height: i32,
     #[default(0)] bitrate: i32,
     #[default(false)] selected: bool,
+    #[default(true)] playable: bool,
 ) -> MediaTrack {
-    MediaTrack { id: id.into(), r#type, label, language, width, height, bitrate, selected }
+    MediaTrack { id: id.into(), r#type, label, language, width, height, bitrate, selected, playable }
 }
 
 /// Which engine plays media on Android (KompozR's; Nucleus has one, ExoPlayer): ignored on the other platforms.

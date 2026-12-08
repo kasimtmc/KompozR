@@ -195,6 +195,11 @@ pub fn dts_core(frame: &[u8]) -> Option<usize> {
     dts(frame).filter(|h| !h.extended && h.size <= frame.len()).map(|h| h.size)
 }
 
+/// Whether a DTS frame starting so has no core.
+pub fn dts_without_core(start: &[u8]) -> bool {
+    start.starts_with(&DTS_EXTENSION)
+}
+
 fn adts(b: &[u8]) -> Option<Header> {
     if b.len() < 7 || b[0] != 0xFF || b[1] & 0xF6 != 0xF0 {
         return None;

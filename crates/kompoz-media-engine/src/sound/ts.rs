@@ -2,8 +2,8 @@
 //! the tables that say what a file carries, what the first of its streams' data says of them, and one sound track's
 //! frames.
 
-use super::frames::{Coding, Framer, Header, Unit, adts_config};
-use super::{Step, bisect};
+use super::frames::{Coding, Framer, Header, Unit, adts_config, dts_without_core};
+use super::{DTS_EXPRESS, Step, bisect};
 use crate::probe::bcp47;
 use kompoz_graphics::video::container::ByteSource;
 
@@ -451,6 +451,7 @@ fn describe(stream: &mut Stream, unit: &Unit) {
     stream.header = Some(h);
     stream.mime = match stream.coding {
         Some(Coding::Ac3) => Some(if h.extended { "audio/eac3" } else { "audio/ac3" }),
+        Some(Coding::Dts) if dts_without_core(&unit.start) => Some(DTS_EXPRESS),
         Some(Coding::Dts) if h.extended => Some("audio/vnd.dts.hd"),
         Some(Coding::Dts) => Some("audio/vnd.dts"),
         Some(Coding::Mpeg) => Some(["audio/mpeg-L1", "audio/mpeg-L2", "audio/mpeg"][usize::from(h.layer - 1).min(2)]),

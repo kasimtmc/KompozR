@@ -7,6 +7,7 @@
 
 use super::media3::VideoDescription;
 use kompoz_media_engine::engine::MediaInfo;
+use kompoz_media_engine::sound::{ContainerSound, DTS_EXPRESS, SoundContainer, SoundTrack};
 use kompoz_media_engine::{
     ColorTransfer, DolbyVisionConfig, DynamicRange, MediaProbe, MediaTrack, ProbedAudioTrack, ProbedSubtitleTrack,
     ProbedVideo, TrackType, YCbCrMatrix,
@@ -38,6 +39,8 @@ pub struct TrackFormat {
     /// "csd-2" of a Dolby Vision track: its dvcC/dvvC record.
     pub dolby_vision_record: Option<Vec<u8>>,
     pub is_default: bool,
+    /// "track-id": the container's number for it, where the extractor tells (MP4's does).
+    pub track_id: Option<i32>,
     /// The size of the NAL units' length prefix (an `avcC`/`hvcC` record's), 4 unless said.
     pub nal_length_size: usize,
     /// "csd-0": its codec's configuration.
@@ -139,6 +142,147 @@ impl TrackFormat {
             .as_deref()
             .and_then(DolbyVisionConfig::parse)
             .or_else(|| self.profile.and_then(DolbyVisionConfig::from_media_codec_profile))
+    }
+}
+
+/// Where the indices of the tracks the engine reads from the container itself start (the contract's `a:1000`, `t:1000`…;
+/// MediaExtractor's tracks are below).
+pub const CONTAINER_TRACK: usize = 1000;
+
+/// What a sound track's MIME type names, however an extractor spells it: tracks of one kind are told apart by their
+/// order alone.
+fn sound_kind(mime: &str) -> &str {
+    match mime {
+        "audio/mpeg" | "audio/mpeg-L1" | "audio/mpeg-L2" => "audio/mpeg",
+        "audio/mp4a-latm" | "audio/aac" | "audio/aac-adts" => "audio/mp4a-latm",
+        _ if mime.starts_with("audio/eac3") => "audio/eac3",
+        _ if mime.starts_with("audio/") && mime.contains("dts") => "audio/vnd.dts",
+        _ => mime,
+    }
+}
+
+/// (stage 18 B) A media's sound tracks, in the container's order: each one's index (the extractor's, or from
+/// [`CONTAINER_TRACK`] on that of the container's track the engine reads itself) and what it really is. MediaExtractor
+/// leaves out Matroska's AC-3, E-AC-3 and DTS, MPEG-TS's DTS and all but one of a transport stream's tracks, and takes
+/// MP4's DTS under the generic `mp4a` entry for AAC.
+pub fn sound_tracks(formats: &[TrackFormat], sound: Option<&ContainerSound>) -> Vec<(usize, TrackFormat)> {
+    let is_sound = |i: &usize| track_kind(&formats[*i].mime) == Some(TrackType::AUDIO);
+    let mut left: Vec<usize> = (0..formats.len()).filter(is_sound).collect();
+    let Some(sound) = sound else { return left.into_iter().map(|i| (i, formats[i].clone())).collect() };
+    let container = sound.container();
+    let tracks = &sound.tracks;
+    fn kind(t: &SoundTrack) -> Option<&str> {
+        t.track.mime_type.as_deref().map(sound_kind)
+    }
+    let mut pairs: Vec<Option<usize>> = vec![None; tracks.len()];
+    let mut pair = |n: usize, i: Option<usize>, left: &mut Vec<usize>| {
+        pairs[n] = pairs[n].or(i);
+        left.retain(|l| Some(*l) != i);
+    };
+    let numbered = container == SoundContainer::Mp4 && formats.iter().any(|f| f.track_id.is_some());
+    if numbered {
+        // (a codec the extractor doesn't know is a track of no kind: its samples can be read all the same)
+        for (n, t) in tracks.iter().enumerate() {
+            let this = |f: &TrackFormat| f.track_id.is_some_and(|id| i64::from(id) == t.id as i64);
+            let other = |f: &TrackFormat| matches!(track_kind(&f.mime), Some(TrackType::VIDEO | TrackType::TEXT));
+            pair(n, formats.iter().position(|f| this(f) && !other(f)), &mut left);
+        }
+    } else if container != SoundContainer::MpegTs && left.len() == tracks.len() {
+        for (n, i) in left.clone().into_iter().enumerate() {
+            pair(n, Some(i), &mut left);
+        }
+    } else {
+        for (n, t) in tracks.iter().enumerate() {
+            let same = |i: &&usize| Some(sound_kind(&formats[**i].mime)) == kind(t);
+            // (which of a transport stream's tracks of one kind the extractor took isn't told: the engine reads them)
+            let several =
+                container == SoundContainer::MpegTs && tracks.iter().filter(|o| kind(o) == kind(t)).count() > 1;
+            if several && t.coding.is_some() {
+                let theirs: Vec<usize> = left.iter().filter(same).copied().collect();
+                left.retain(|l| !theirs.contains(l));
+            } else if let Some(i) = left.iter().find(same).copied() {
+                pair(n, Some(i), &mut left);
+            }
+        }
+        // (a codec only the extractor can name)
+        for (n, _) in tracks.iter().enumerate().filter(|t| kind(t.1).is_none()) {
+            pair(n, left.first().copied(), &mut left);
+        }
+    }
+    let mut out: Vec<(usize, TrackFormat)> = Vec::new();
+    for (n, t) in tracks.iter().enumerate() {
+        let mut f = pairs[n].map_or_else(TrackFormat::default, |i| formats[i].clone());
+        // (MP4's object type over the extractor's word: what has AC-3 or DTS in it is no AAC)
+        let told = matches!(kind(t), Some("audio/ac3" | "audio/eac3" | "audio/vnd.dts"));
+        let wrong = told && container == SoundContainer::Mp4 && kind(t) != Some(sound_kind(&f.mime));
+        if wrong || track_kind(&f.mime) != Some(TrackType::AUDIO) {
+            f.mime = t.track.mime_type.clone().unwrap_or_else(|| "audio/unknown".into());
+        }
+        f.language = f.language.filter(|l| bcp47(l).is_some()).or(t.track.language.clone());
+        f.title = f.title.or(t.track.label.clone());
+        f.channels = f.channels.or(t.track.channels);
+        f.sample_rate = f.sample_rate.or(t.track.sample_rate);
+        f.is_default = t.track.is_default;
+        out.push((pairs[n].unwrap_or(CONTAINER_TRACK + n), f));
+    }
+    out.extend(left.into_iter().map(|i| (i, formats[i].clone())));
+    out
+}
+
+/// The decoder a sound track gets.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SoundDecoder {
+    pub mime: String,
+    /// It plays DTS-HD's core alone: it is given nothing else.
+    pub core_only: bool,
+}
+
+/// How the sound track `index` of `format` is decoded, none where it can't be: `has_decoder(mime)` says whether the
+/// device decodes a MIME type.
+pub fn sound_decoder(
+    index: usize,
+    format: &TrackFormat,
+    sound: Option<&ContainerSound>,
+    has_decoder: impl Fn(&str) -> bool,
+) -> Option<SoundDecoder> {
+    if let Some(n) = index.checked_sub(CONTAINER_TRACK) {
+        sound?
+            .tracks
+            .get(n)
+            .filter(|t| t.coding.is_some() && sound.is_some_and(|s| s.container() != SoundContainer::Mp4))?;
+    }
+    let with = |mime: &str, core_only: bool| has_decoder(mime).then(|| SoundDecoder { mime: mime.into(), core_only });
+    with(&format.mime, false).or_else(|| match format.mime.as_str() {
+        "audio/vnd.dts.hd" => with("audio/vnd.dts", true),
+        DTS_EXPRESS => with("audio/vnd.dts.hd", false),
+        _ => None,
+    })
+}
+
+/// The sound track played unless another is chosen: the first of those that can be that the media marks as its
+/// default, else the first that can.
+pub fn default_sound(tracks: &[(usize, TrackFormat)], plays: impl Fn(usize, &TrackFormat) -> bool) -> Option<usize> {
+    let playable = || tracks.iter().filter(|t| plays(t.0, &t.1));
+    playable().find(|t| t.1.is_default).or_else(|| playable().next()).map(|t| t.0)
+}
+
+/// Sound of more than two channels (Android's order: front left and right, centre, low, back left and right, side left
+/// and right) mixed into two, as ITU-R BS.775 does, quiet enough never to clip; the low channel left out.
+pub fn mix_to_stereo(samples: &[f32], channels: usize, out: &mut Vec<f32>) {
+    const HALF: f32 = std::f32::consts::FRAC_1_SQRT_2;
+    // (how much of each channel goes left and right)
+    let gains: &[(f32, f32)] = match channels {
+        3 => &[(1.0, 0.0), (0.0, 1.0), (HALF, HALF)],
+        4 => &[(1.0, 0.0), (0.0, 1.0), (HALF, 0.0), (0.0, HALF)],
+        5 => &[(1.0, 0.0), (0.0, 1.0), (HALF, HALF), (HALF, 0.0), (0.0, HALF)],
+        6 => &[(1.0, 0.0), (0.0, 1.0), (HALF, HALF), (0.0, 0.0), (HALF, 0.0), (0.0, HALF)],
+        7 => &[(1.0, 0.0), (0.0, 1.0), (HALF, HALF), (0.0, 0.0), (HALF, 0.0), (0.0, HALF), (0.5, 0.5)],
+        _ => &[(1.0, 0.0), (0.0, 1.0), (HALF, HALF), (0.0, 0.0), (HALF, 0.0), (0.0, HALF), (HALF, 0.0), (0.0, HALF)],
+    };
+    let whole: f32 = gains.iter().map(|g| g.0).sum();
+    for frame in samples.chunks_exact(channels.max(1)) {
+        let (l, r) = frame.iter().zip(gains).fold((0.0, 0.0), |(l, r), (s, g)| (l + s * g.0, r + s * g.1));
+        out.extend([l / whole, r / whole]);
     }
 }
 
@@ -360,6 +504,115 @@ mod tests {
         assert_eq!(parse_track_id("x:2"), None);
         assert!(media_track(0, &TrackFormat { mime: "application/octet-stream".into(), ..format }, false).is_none());
         assert_eq!(track_kind("text/3gpp-tt"), Some(TrackType::TEXT));
+    }
+
+    fn format(mime: &str, track_id: Option<i32>) -> TrackFormat {
+        TrackFormat { mime: mime.into(), track_id, ..TrackFormat::default() }
+    }
+
+    /// A Matroska file with nothing but sound tracks of these codecs, the second in Turkish.
+    fn matroska(codecs: &[&str]) -> ContainerSound {
+        let element = |id: &[u8], body: &[u8]| [id, &[0x40 | (body.len() >> 8) as u8, body.len() as u8], body].concat();
+        let track = |(n, codec): (usize, &&str)| {
+            let language: &[u8] = if n == 1 { b"tur" } else { b"eng" };
+            let default = element(&[0x88], &[u8::from(n == 1)]);
+            let parts = [element(&[0xD7], &[n as u8 + 1]), element(&[0x83], &[2]), element(&[0x86], codec.as_bytes())];
+            element(&[0xAE], &[parts.concat(), element(&[0x22, 0xB5, 0x9C], language), default].concat())
+        };
+        let tracks: Vec<u8> = codecs.iter().enumerate().flat_map(track).collect();
+        let segment = element(&[0x18, 0x53, 0x80, 0x67], &element(&[0x16, 0x54, 0xAE, 0x6B], &tracks));
+        let file = [element(&[0x1A, 0x45, 0xDF, 0xA3], &[]), segment].concat();
+        let mut bytes = kompoz_graphics::video::container::Bytes(&file);
+        kompoz_media_engine::sound::container_sound(&mut bytes, kompoz_media_engine::probe::Budget::LOCAL).unwrap()
+    }
+
+    /// clip.mp4's two sound tracks (2 and 3), the first one's object type made DTS's.
+    fn mp4() -> ContainerSound {
+        let mut file = include_bytes!("../../tests/media/clip.mp4").to_vec();
+        let esds = file.windows(4).position(|w| w == b"esds").unwrap();
+        let at = esds + file[esds..].windows(2).position(|w| w == [0x40, 0x15]).unwrap();
+        file[at] = 0xA9;
+        let mut bytes = kompoz_graphics::video::container::Bytes(&file);
+        kompoz_media_engine::sound::container_sound(&mut bytes, kompoz_media_engine::probe::Budget::LOCAL).unwrap()
+    }
+
+    fn told(tracks: &[(usize, TrackFormat)]) -> Vec<(usize, &str)> {
+        tracks.iter().map(|t| (t.0, t.1.mime.as_str())).collect()
+    }
+
+    #[test]
+    fn sound_the_extractor_leaves_out_is_the_containers() {
+        // Matroska: AC-3 and DTS aren't listed, AAC is; ACM's codec is the extractor's to name.
+        let sound = matroska(&["A_AC3", "A_AAC", "A_DTS", "A_MS/ACM"]);
+        let formats = [format("video/avc", None), format("audio/mp4a-latm", None), format("audio/g711-mlaw", None)];
+        let tracks = sound_tracks(&formats, Some(&sound));
+        let expected = [(1000, "audio/ac3"), (1, "audio/mp4a-latm"), (1002, "audio/vnd.dts"), (2, "audio/g711-mlaw")];
+        assert_eq!(told(&tracks), expected);
+        assert_eq!((tracks[1].1.language.as_deref(), tracks[1].1.is_default), (Some("tr"), true));
+        // All listed: in the file's order, whatever they are called.
+        let formats = [format("audio/ac3", None), format("audio/dts", None)];
+        assert_eq!(
+            told(&sound_tracks(&formats, Some(&matroska(&["A_AC3", "A_DTS"])))),
+            [(0, "audio/ac3"), (1, "audio/dts")]
+        );
+        // No container read: as the extractor says.
+        assert_eq!(told(&sound_tracks(&formats, None)), [(0, "audio/ac3"), (1, "audio/dts")]);
+    }
+
+    #[test]
+    fn mp4s_dts_isnt_taken_for_aac() {
+        let sound = mp4();
+        let ids: Vec<i32> = sound.tracks.iter().map(|t| t.id as i32).collect();
+        let expected = [(2, "audio/vnd.dts"), (1, "audio/mp4a-latm")];
+        // (told by the tracks' numbers, whatever order the extractor lists them in)
+        let aac = |id| format("audio/mp4a-latm", id);
+        let formats = [format("video/avc", Some(99)), aac(Some(ids[1])), aac(Some(ids[0]))];
+        assert_eq!(told(&sound_tracks(&formats, Some(&sound))), expected);
+        // An extractor that lists it as nothing it knows.
+        let unknown = [formats[0].clone(), formats[1].clone(), format("application/octet-stream", Some(ids[0]))];
+        assert_eq!(told(&sound_tracks(&unknown, Some(&sound))), expected);
+        // Without numbers: by their order.
+        let formats = [format("video/avc", None), aac(None), aac(None)];
+        assert_eq!(told(&sound_tracks(&formats, Some(&sound))), [(1, "audio/vnd.dts"), (2, "audio/mp4a-latm")]);
+    }
+
+    #[test]
+    fn a_sound_track_plays_where_the_device_decodes_it() {
+        let sound = matroska(&["A_DTS/LOSSLESS", "A_EAC3", "A_DTS/EXPRESS", "A_QUICKTIME"]);
+        let tracks = sound_tracks(&[], Some(&sound));
+        let of = |n: usize, has: &[&str]| sound_decoder(tracks[n].0, &tracks[n].1, Some(&sound), |m| has.contains(&m));
+        let decoder = |mime: &str, core_only| Some(SoundDecoder { mime: mime.into(), core_only });
+        assert_eq!(of(0, &["audio/vnd.dts.hd", "audio/vnd.dts"]), decoder("audio/vnd.dts.hd", false));
+        assert_eq!(of(0, &["audio/vnd.dts"]), decoder("audio/vnd.dts", true));
+        assert_eq!((of(0, &[]), of(1, &["audio/ac3"])), (None, None));
+        assert_eq!(of(1, &["audio/eac3"]), decoder("audio/eac3", false));
+        // (Express has no core)
+        assert_eq!((of(2, &["audio/vnd.dts"]), of(3, &["audio/unknown"])), (None, None));
+        assert_eq!(of(2, &["audio/vnd.dts.hd"]), decoder("audio/vnd.dts.hd", false));
+        // The default one is played if it can be, else the first that can.
+        let plays = |has: &'static [&'static str]| {
+            let sound = &sound;
+            move |i: usize, f: &TrackFormat| sound_decoder(i, f, Some(sound), |m| has.contains(&m)).is_some()
+        };
+        assert_eq!(default_sound(&tracks, plays(&["audio/vnd.dts", "audio/eac3"])), Some(1001));
+        assert_eq!(default_sound(&tracks, plays(&["audio/vnd.dts"])), Some(1000));
+        assert_eq!(default_sound(&tracks, plays(&[])), None);
+    }
+
+    #[test]
+    fn surround_sound_is_mixed_into_two_channels() {
+        let mixed = |frame: &[f32]| {
+            let mut out = Vec::new();
+            mix_to_stereo(frame, frame.len(), &mut out);
+            out
+        };
+        // The centre is heard on both sides, the left on the left; all at full is no more than full.
+        let centre = mixed(&[0.0, 0.0, 1.0, 0.0, 0.0, 0.0]);
+        assert!(centre[0] > 0.25 && centre[0] == centre[1]);
+        assert!(matches!(mixed(&[1.0, 0.0, 0.0, 0.0, 0.0, 0.0])[..], [l, 0.0] if l > 0.4));
+        for channels in 3..=8 {
+            assert!(mixed(&vec![1.0; channels]).iter().all(|s| (0.99..=1.001).contains(s)), "{channels}");
+        }
     }
 
     #[test]

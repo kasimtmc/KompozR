@@ -198,7 +198,7 @@ fun VideoPlayerSection() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Ses:", modifier = Modifier.align(Alignment.CenterVertically))
                 audioTracks.forEach { track ->
-                    FilterChip(selected = track.selected, onClick = { playerState.selectTrack(track) },
+                    FilterChip(selected = track.selected, enabled = track.playable, onClick = { playerState.selectTrack(track) },
                                label = { Text(track.label ?: track.language ?: track.id) })
                 }
             }

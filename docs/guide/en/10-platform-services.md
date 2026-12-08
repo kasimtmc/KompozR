@@ -569,7 +569,12 @@ passes), assets and http(s) media, with the decoder's hardware buffers on the GP
 (its decoder, or its compatible base layer), its tracks and in-stream subtitles, the speed with the pitch kept,
 loops, seeks, the native layer and thumbnails. `AndroidEngine::Auto` (the default) picks ExoPlayer when the app
 includes `:kompoz-media`, else MediaCodec; `set_default_android_engine` says it for the whole app and
-`create_media_playback_state(android_engine = …)` for one player:
+`create_media_playback_state(android_engine = …)` for one player.
+
+Both list a media's sound tracks alike, AC-3, E-AC-3 and DTS ones too. One the device has no decoder for (DTS on most
+phones) has `playable` false in `tracks`: selecting it does nothing, and a video with no other sound plays silent, so
+an app can say why.
+
 
 <!-- example: kt/platform/media_engine.kt -->
 ```kotlin

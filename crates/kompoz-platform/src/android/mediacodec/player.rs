@@ -14,12 +14,15 @@
 use super::audio::AudioOut;
 use super::ffi::*;
 use super::frames;
-use super::source::Source;
+use super::source::{Source, SourceReader};
 use crate::android::media3::VideoDescription;
-use crate::android::ndk_media::{self, TrackFormat, VideoDecoderChoice};
+use crate::android::ndk_media::{self, CONTAINER_TRACK, SoundDecoder, TrackFormat, VideoDecoderChoice};
+use kompoz_graphics::video::container::Seekable;
 use kompoz_graphics::video::dynamic::{SampleCodec, hdr10plus_in_sample};
 use kompoz_media_engine::audio::{EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{SessionErrorKind, SessionListener, VideoOutput};
+use kompoz_media_engine::probe::{Budget, ProbeOutcome, probe_source};
+use kompoz_media_engine::sound::{ContainerSound, SoundContainer, SoundNext, SoundReader, container_sound, dts_core};
 use kompoz_media_engine::time_stretch::TimeStretch;
 use kompoz_media_engine::{ColorTransfer, DynamicHdr, LogCurve, MediaTrack, TrackType};
 use std::collections::BTreeMap;
@@ -27,10 +30,6 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
-/// Where the container's own subtitle tracks' indices start (the contract's `t:1000`…; MediaExtractor's tracks are
-/// below).
-const CONTAINER_TEXT: usize = 1000;
 
 /// A picture this far behind the clock is dropped rather than shown.
 const LATE_US: i64 = 40_000;
@@ -116,10 +115,70 @@ struct Video {
     dynamic: BTreeMap<i64, DynamicHdr>,
 }
 
+/// Where a sound track's coded frames come from.
+enum SoundInput {
+    Extractor(Extractor),
+    /// One MediaExtractor doesn't list, read from the container itself.
+    Container(Box<SoundReader<Seekable<SourceReader>>>),
+}
+
+/// What a [`SoundInput`] is at.
+enum Coded {
+    /// A frame, heard at this time (µs).
+    At(i64),
+    /// More of the file has to be read first.
+    Pending,
+    End,
+}
+
+impl SoundInput {
+    fn seek(&mut self, us: i64) {
+        match self {
+            SoundInput::Extractor(e) => e.seek(us, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC),
+            SoundInput::Container(r) => r.seek(us),
+        }
+    }
+
+    fn at(&mut self) -> Coded {
+        match self {
+            SoundInput::Extractor(e) => e.sample().map_or(Coded::End, |(time, _, _)| Coded::At(time)),
+            SoundInput::Container(r) => match r.sample() {
+                SoundNext::Sample(s) => Coded::At(s.time_us),
+                SoundNext::Pending => Coded::Pending,
+                SoundNext::End => Coded::End,
+            },
+        }
+    }
+
+    /// The frame it is at into `buffer`, going past it: its size (0 where it doesn't fit).
+    fn take(&mut self, buffer: &mut [u8]) -> usize {
+        match self {
+            SoundInput::Extractor(e) => {
+                let n = e.read(buffer).max(0) as usize;
+                e.advance();
+                n
+            }
+            SoundInput::Container(r) => {
+                let mut n = 0;
+                if let SoundNext::Sample(s) = r.sample()
+                    && let Some(to) = buffer.get_mut(..s.data.len())
+                {
+                    to.copy_from_slice(&s.data);
+                    n = s.data.len();
+                }
+                r.advance();
+                n
+            }
+        }
+    }
+}
+
 /// The audio track being played.
 struct Audio {
     index: usize,
-    extractor: Extractor,
+    input: SoundInput,
+    /// The decoder plays DTS-HD's core alone: it is given nothing else.
+    core_only: bool,
     codec: Codec,
     out: Option<AudioOut>,
     stretch: TimeStretch,
@@ -139,7 +198,7 @@ struct Audio {
 }
 
 /// The subtitle track shown: one MediaExtractor lists (read ahead as playback goes), or one of the container's own
-/// (`index` past [`CONTAINER_TEXT`]: its cues read whole on a thread of their own, then shown by the clock).
+/// (`index` past [`CONTAINER_TRACK`]: its cues read whole on a thread of their own, then shown by the clock).
 struct Text {
     index: usize,
     extractor: Option<Extractor>,
@@ -160,6 +219,12 @@ pub struct Player {
     status: Arc<Status>,
     source: Source,
     formats: Vec<TrackFormat>,
+    /// The sound tracks (ndk_media's `sound_tracks`): their indices, what they are.
+    sounds: Vec<(usize, TrackFormat)>,
+    /// What the container itself says of them.
+    sound: Option<ContainerSound>,
+    /// Where MediaExtractor's clock starts in an MPEG-TS file's, once sound read from the file itself needed it.
+    clock_zero: Option<i64>,
     container_mime: Option<String>,
     video: Option<Video>,
     audio: Option<Audio>,
@@ -222,6 +287,7 @@ fn read_format(f: &Format) -> TrackFormat {
         profile: f.int(c"profile"),
         dolby_vision_record: if mime == "video/dolby-vision" { f.buffer(c"csd-2") } else { None },
         is_default: f.int(c"is-default").unwrap_or(0) != 0,
+        track_id: f.int(c"track-id"),
         nal_length_size,
         configuration: csd0,
         mime,
@@ -258,18 +324,32 @@ impl Player {
                 return None;
             }
         };
-        let probe = match source.extractor() {
-            Ok(e) => e,
+        // (a file whose end isn't known is the extractor's alone: seeking in it reads it again from its start)
+        let budget = if matches!(source, Source::Http(_)) { Budget::REMOTE } else { Budget::LOCAL };
+        let whole = || source.reader().and_then(|r| r.len().filter(|n| *n > 0).map(|n| Seekable(r, n)));
+        let sound = whole().and_then(|mut file| container_sound(&mut file, budget));
+        let (mut formats, mut container_mime) = (Vec::new(), None);
+        match source.extractor() {
+            Ok(probe) => {
+                let format = |i| probe.track_format(i).map(|f| read_format(&f)).unwrap_or_default();
+                formats = (0..probe.track_count()).map(format).collect();
+                container_mime = probe.file_format().and_then(|f| f.string(c"mime"));
+            }
+            // (a file with nothing but sound it doesn't know)
+            Err(_) if sound.as_ref().is_some_and(|s| s.tracks.iter().any(|t| t.coding.is_some())) => {}
             Err((kind, message)) => {
                 fail(kind, message);
                 return None;
             }
-        };
-        let formats: Vec<TrackFormat> = (0..probe.track_count())
-            .map(|i| probe.track_format(i).map(|f| read_format(&f)).unwrap_or_default())
-            .collect();
-        let container_mime = probe.file_format().and_then(|f| f.string(c"mime"));
-        drop(probe);
+        }
+        let mut sounds = ndk_media::sound_tracks(&formats, sound.as_ref());
+        if formats.iter().all(|f| f.duration_us.is_none())
+            && !sounds.is_empty()
+            && let Some(ProbeOutcome::Known(known)) = whole().map(|mut file| probe_source(&mut file, budget))
+        {
+            container_mime = container_mime.or(known.mime_type);
+            sounds.iter_mut().for_each(|s| s.1.duration_us = known.duration_ms.map(|ms| ms * 1000));
+        }
         status.rate_milli.store(1000, Ordering::Relaxed);
         status.base_ns.store(monotonic_ns(), Ordering::Relaxed);
         let mut player = Player {
@@ -280,6 +360,9 @@ impl Player {
             status,
             source,
             formats,
+            sounds,
+            sound,
+            clock_zero: None,
             container_mime,
             video: None,
             audio: None,
@@ -309,7 +392,7 @@ impl Player {
                 .collect();
             of_kind.iter().copied().find(|&i| player.formats[i].is_default).or(of_kind.first().copied())
         };
-        let (video_index, audio_index) = (pick(TrackType::VIDEO), pick(TrackType::AUDIO));
+        let (video_index, audio_index) = (pick(TrackType::VIDEO), player.default_sound());
         // (subtitles MediaExtractor doesn't list — all of Matroska's —: read from the container itself)
         if pick(TrackType::TEXT).is_none()
             && let Some(reader) = player.source.reader()
@@ -317,9 +400,17 @@ impl Player {
         {
             player.container_text = found.streams;
         }
-        if video_index.is_none() && audio_index.is_none() {
-            fail(SessionErrorKind::Source, "the media has no track this device plays".into());
+        if audio_index.is_none() && (video_index.is_none() || (audio_only && !player.sounds.is_empty())) {
+            match player.sounds.first() {
+                Some((_, f)) => fail(SessionErrorKind::Codec, format!("no decoder for {} on this device", f.mime)),
+                None => fail(SessionErrorKind::Source, "the media has no track this device plays".into()),
+            }
             return None;
+        }
+        if audio_index.is_none()
+            && let Some((_, f)) = player.sounds.first()
+        {
+            super::super::log_error(&format!("kompoz: MediaCodec engine: no sound: no decoder for {}", f.mime));
         }
         if let Some(i) = video_index.filter(|_| !audio_only)
             && let Err((kind, message)) = player.start_video(i, 0)
@@ -341,7 +432,7 @@ impl Player {
             }
         }
         let video = player.video.as_ref().map(|v| &v.format);
-        let audio = audio_index.map(|i| &player.formats[i]);
+        let audio = audio_index.and_then(|i| player.sounds.iter().find(|s| s.0 == i)).map(|s| &s.1);
         let info =
             ndk_media::media_info(video, audio.filter(|_| player.audio.is_some()), player.container_mime.clone());
         listener.on_ready(info);
@@ -356,17 +447,30 @@ impl Player {
             TrackType::AUDIO => self.audio.as_ref().is_some_and(|a| a.index == i),
             TrackType::TEXT => self.text.as_ref().is_some_and(|t| t.index == i),
         };
-        let mut tracks: Vec<MediaTrack> = self
-            .formats
-            .iter()
-            .enumerate()
-            .filter_map(|(i, f)| {
-                let kind = ndk_media::track_kind(&f.mime)?;
-                ndk_media::media_track(i, f, selected(kind, i))
+        // (the pictures, the sound in the file's order, the subtitles)
+        let of = |kind: TrackType| {
+            let listed = self.formats.iter().enumerate();
+            listed.filter(move |(_, f)| ndk_media::track_kind(&f.mime) == Some(kind)).map(move |(i, f)| (i, f, kind))
+        };
+        let sounds = self.sounds.iter().map(|(i, f)| (*i, f, TrackType::AUDIO));
+        let mut tracks: Vec<MediaTrack> = of(TrackType::VIDEO)
+            .chain(sounds)
+            .chain(of(TrackType::TEXT))
+            .filter_map(|(i, f, kind)| {
+                let mut track = ndk_media::media_track(i, f, selected(kind, i))?;
+                track.playable = match kind {
+                    TrackType::AUDIO => self.sound_decoder(i, f).is_some(),
+                    TrackType::VIDEO => match ndk_media::video_decoder(f, super::has_decoder) {
+                        VideoDecoderChoice::Mime { mime, .. } => super::has_decoder(&mime),
+                        VideoDecoderChoice::Unsupported(_) => false,
+                    },
+                    TrackType::TEXT => true,
+                };
+                Some(track)
             })
             .collect();
         for (i, stream) in self.container_text.iter().enumerate() {
-            let index = CONTAINER_TEXT + i;
+            let index = CONTAINER_TRACK + i;
             let mut track = MediaTrack::new(ndk_media::track_id(TrackType::TEXT, index), TrackType::TEXT);
             track.language = stream.language.clone();
             track.label = stream.label.clone();
@@ -374,6 +478,46 @@ impl Player {
             tracks.push(track);
         }
         tracks
+    }
+
+    /// How the sound track `index` is decoded, if this device can.
+    fn sound_decoder(&self, index: usize, format: &TrackFormat) -> Option<SoundDecoder> {
+        ndk_media::sound_decoder(index, format, self.sound.as_ref(), super::has_decoder)
+    }
+
+    /// The sound track played unless another is chosen.
+    fn default_sound(&self) -> Option<usize> {
+        ndk_media::default_sound(&self.sounds, |i, f| self.sound_decoder(i, f).is_some())
+    }
+
+    /// The sound track `index` read from the container itself.
+    fn container_input(&mut self, index: usize) -> Option<SoundInput> {
+        let open = |source: &Source| source.reader().and_then(|r| r.len().map(|n| Seekable(r, n)));
+        let sound = self.sound.as_ref()?;
+        let zero = match self.clock_zero {
+            Some(zero) => zero,
+            None if sound.container() != SoundContainer::MpegTs => 0,
+            // (the first picture MediaExtractor gives, else its first sound, found in the file again)
+            None => {
+                let of = |kind| self.formats.iter().position(|f| ndk_media::track_kind(&f.mime) == Some(kind));
+                let video = of(TrackType::VIDEO);
+                let first = video.or(of(TrackType::AUDIO)).and_then(|i| {
+                    let extractor = self.source.extractor().ok()?;
+                    extractor.select(i);
+                    let (time, _, size) = extractor.sample()?;
+                    // (more than any picture's: damage)
+                    let mut data = vec![0; size.min(32 << 20)];
+                    let n = extractor.read(&mut data).max(0) as usize;
+                    data.truncate(n);
+                    Some((time, data))
+                });
+                let first = first.as_ref().map(|(time, data)| (*time, &data[..]));
+                sound.clock_zero(&mut open(&self.source)?, video.is_some(), first)
+            }
+        };
+        self.clock_zero = Some(zero);
+        let reader = SoundReader::new(open(&self.source)?, sound, index - CONTAINER_TRACK, zero)?;
+        Some(SoundInput::Container(Box::new(reader)))
     }
 
     fn start_video(&mut self, index: usize, at_us: i64) -> Result<(), (SessionErrorKind, String)> {
@@ -447,13 +591,37 @@ impl Player {
     }
 
     fn start_audio(&mut self, index: usize, at_us: i64) -> Result<(), (SessionErrorKind, String)> {
-        let format = &self.formats[index];
-        let mime = format.mime.clone();
-        let extractor = self.source.extractor()?;
-        extractor.select(index);
-        extractor.seek(at_us, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
-        let codec = Codec::decoder(&mime).ok_or((SessionErrorKind::Codec, format!("no decoder for {mime}")))?;
-        let track_format = extractor.track_format(index).ok_or((SessionErrorKind::Source, "no track format".into()))?;
+        let no_track = || (SessionErrorKind::Source, format!("no sound track {index}"));
+        let format = self.sounds.iter().find(|s| s.0 == index).map(|s| s.1.clone()).ok_or_else(no_track)?;
+        let no_decoder = || (SessionErrorKind::Codec, format!("no decoder for {}", format.mime));
+        let SoundDecoder { mime, core_only } = self.sound_decoder(index, &format).ok_or_else(no_decoder)?;
+        let (mut input, listed) = if index >= CONTAINER_TRACK {
+            (self.container_input(index).ok_or_else(no_track)?, None)
+        } else {
+            let extractor = self.source.extractor()?;
+            extractor.select(index);
+            let listed = extractor.track_format(index);
+            (SoundInput::Extractor(extractor), listed)
+        };
+        input.seek(at_us);
+        let codec = Codec::decoder(&mime).ok_or_else(no_decoder)?;
+        // (the extractor's format where it names the codec rightly; what else is in one that doesn't is wrong too)
+        let track_format = match listed.filter(|f| f.string(c"mime").as_deref() == Some(&mime)) {
+            Some(f) => f,
+            None => {
+                let f = Format::new().ok_or((SessionErrorKind::Unknown, "no MediaFormat".to_string()))?;
+                f.set_string(c"mime", &mime);
+                f.set_int(c"channel-count", format.channels.unwrap_or(2));
+                f.set_int(c"sample-rate", format.sample_rate.unwrap_or(48_000));
+                // (a DTS-HD frame's size and more)
+                f.set_int(c"max-input-size", 64 * 1024);
+                let track = index.checked_sub(CONTAINER_TRACK).and_then(|n| self.sound.as_ref()?.tracks.get(n));
+                if let Some(t) = track.filter(|t| !t.config.is_empty()) {
+                    f.set_buffer(c"csd-0", &t.config);
+                }
+                f
+            }
+        };
         if !codec.start(&track_format, std::ptr::null_mut()) {
             return Err((SessionErrorKind::Codec, format!("the {mime} decoder refused the stream")));
         }
@@ -470,7 +638,8 @@ impl Player {
         let float = codec.output_format().and_then(|f| f.int(c"pcm-encoding")) == Some(4);
         let mut audio = Audio {
             index,
-            extractor,
+            input,
+            core_only,
             codec,
             out,
             stretch,
@@ -499,8 +668,8 @@ impl Player {
     }
 
     fn start_text(&mut self, index: usize) -> Result<(), (SessionErrorKind, String)> {
-        if index >= CONTAINER_TEXT {
-            let stream = index - CONTAINER_TEXT;
+        if index >= CONTAINER_TRACK {
+            let stream = index - CONTAINER_TRACK;
             if stream >= self.container_text.len() {
                 return Err((SessionErrorKind::Source, format!("no subtitle track {index}")));
             }
@@ -717,7 +886,7 @@ impl Player {
         }
         if let Some(a) = &mut self.audio {
             a.codec.flush();
-            a.extractor.seek(landed, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+            a.input.seek(landed);
             a.input_done = false;
             a.output_done = false;
             a.trim_before = Some(landed);
@@ -745,6 +914,12 @@ impl Player {
 
     fn select(&mut self, kind: TrackType, index: Option<usize>) {
         let now = self.clock_us();
+        if let (TrackType::AUDIO, Some(i)) = (kind, index)
+            && !self.sounds.iter().any(|(n, f)| *n == i && self.sound_decoder(i, f).is_some())
+        {
+            super::super::log_error(&format!("kompoz: MediaCodec engine: sound track {i} can't be played here"));
+            return;
+        }
         let result = match (kind, index) {
             (TrackType::AUDIO, Some(i)) => {
                 self.audio = None;
@@ -755,11 +930,9 @@ impl Player {
                 r
             }
             (TrackType::AUDIO, None) => {
-                // (back to the default: the first audio track)
+                // (back to the one that plays by default)
                 self.audio = None;
-                let first = (0..self.formats.len())
-                    .find(|&i| ndk_media::track_kind(&self.formats[i].mime) == Some(TrackType::AUDIO));
-                first.map_or(Ok(()), |i| self.start_audio(i, now))
+                self.default_sound().map_or(Ok(()), |i| self.start_audio(i, now))
             }
             (TrackType::TEXT, Some(i)) => self.start_text(i),
             (TrackType::TEXT, None) => {
@@ -880,14 +1053,21 @@ impl Player {
             if a.input_done {
                 break;
             }
+            // (looked at first: an input buffer taken must be given back with something)
+            let next = a.input.at();
+            if matches!(next, Coded::Pending) {
+                break;
+            }
             let Some((index, buffer)) = a.codec.input(0) else { break };
-            match a.extractor.sample() {
-                Some((time, _, _)) => {
-                    let n = a.extractor.read(buffer);
-                    a.codec.queue(index, n.max(0) as usize, time, 0);
-                    a.extractor.advance();
+            match next {
+                Coded::At(time) => {
+                    let mut n = a.input.take(buffer);
+                    if a.core_only {
+                        n = dts_core(&buffer[..n]).unwrap_or(0);
+                    }
+                    a.codec.queue(index, n, time, 0);
                 }
-                None => {
+                _ => {
                     a.codec.queue(index, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
                     a.input_done = true;
                 }

@@ -141,6 +141,7 @@ pub(crate) fn parse_tracks(encoded: &str) -> Vec<MediaTrack> {
                 height: f[4].parse().unwrap_or(0),
                 bitrate: f[5].parse().unwrap_or(0),
                 selected: f[6] == "1",
+                playable: true,
             })
         })
         .collect()

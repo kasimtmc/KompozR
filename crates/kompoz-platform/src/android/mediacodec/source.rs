@@ -226,7 +226,7 @@ enum Reader {
 }
 
 /// A reader of a source's bytes of its own (its descriptor duplicated, its bytes shared), for the container's own
-/// subtitle tracks read beside the extractors (on another thread).
+/// subtitle and sound tracks read beside the extractors (the subtitles on another thread).
 pub struct SourceReader {
     from: Owned,
     at: u64,

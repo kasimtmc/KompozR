@@ -6,7 +6,7 @@ use super::input::{Element, Input};
 use super::language::bcp47;
 use super::{FoundVideo, ProbeOutcome, ProbedAudioTrack, ProbedSubtitleTrack, Samples, finish_video, text};
 use crate::MediaProbe;
-use crate::sound::{Coding, MatroskaMap, SoundTrack};
+use crate::sound::{Coding, DTS_EXPRESS, MatroskaMap, SoundTrack};
 use kompoz_graphics::video::container::{elements, uint, vint};
 use kompoz_graphics::video::dynamic::{Hdr10Plus, SampleCodec};
 use kompoz_graphics::video::{DolbyVisionConfig, HdrMetadata, LogCurve};
@@ -509,8 +509,8 @@ fn audio_of(track: &[u8]) -> ProbedAudioTrack {
         "A_MPEG/L1" => (Some("audio/mpeg-L1"), (None, None)),
         "A_EAC3" => (Some("audio/eac3"), (None, None)),
         _ if id.starts_with("A_AC3") => (Some("audio/ac3"), (None, None)),
-        // (Express has no core: only a DTS-HD decoder plays it)
-        "A_DTS/LOSSLESS" | "A_DTS/EXPRESS" => (Some("audio/vnd.dts.hd"), (None, None)),
+        "A_DTS/LOSSLESS" => (Some("audio/vnd.dts.hd"), (None, None)),
+        "A_DTS/EXPRESS" => (Some(DTS_EXPRESS), (None, None)),
         _ if id.starts_with("A_DTS") => (Some("audio/vnd.dts"), (None, None)),
         "A_TRUEHD" | "A_MLP" => (Some("audio/true-hd"), (None, None)),
         _ if id.starts_with("A_PCM/") => (Some("audio/raw"), (None, None)),
@@ -542,7 +542,7 @@ fn sound_of(track: &[u8]) -> SoundTrack {
     let told = audio_of(track);
     let coding = match told.mime_type.as_deref() {
         Some("audio/ac3" | "audio/eac3") => Some(Coding::Ac3),
-        Some("audio/vnd.dts" | "audio/vnd.dts.hd") => Some(Coding::Dts),
+        Some("audio/vnd.dts" | "audio/vnd.dts.hd" | DTS_EXPRESS) => Some(Coding::Dts),
         Some("audio/mp4a-latm") => Some(Coding::Aac),
         Some("audio/mpeg" | "audio/mpeg-L1" | "audio/mpeg-L2") => Some(Coding::Mpeg),
         Some("audio/true-hd") => Some(Coding::TrueHd),

@@ -11,7 +11,9 @@
 //!
 //! What it plays: what the device's MediaExtractor reads (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV,
 //! AAC/ADTS, AMR, 3GP…) and its decoders decode (H.264, HEVC with HDR10/HLG/HDR10+, VP8, VP9, AV1, Dolby Vision
-//! through its decoder or its compatible base layer; AAC, Opus, Vorbis, FLAC, MP3, …), from files, descriptors,
+//! through its decoder or its compatible base layer; AAC, Opus, Vorbis, FLAC, MP3, …; AC-3, E-AC-3 and DTS where the
+//! device decodes them, read from Matroska and MPEG-TS by KompozR itself: the extractor leaves such tracks out), from
+//! files, descriptors,
 //! `content://` URIs, the APK's assets and http(s) URLs (read range by range through Java's HttpURLConnection with the
 //! session's headers; no disk cache). Adaptive streams (HLS, DASH, Smooth Streaming), offline downloads and the media session stay
 //! ExoPlayer's (`:kompoz-media`).

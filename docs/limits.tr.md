@@ -293,7 +293,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   açar), APK'nın varlıklarından ve http(s) URL'lerinden (Java'nın `HttpURLConnection`'ıyla aralık aralık, her istekte
   oturumun başlıklarıyla okunur; aralıkları yok sayan bir sunucu her blok için baştan okunur); akış içi altyazıları
   MediaExtractor'ın metin izleridir (MP4'ün zamanlı metni, Matroska'nın SubRip, ASS ve WebVTT'si, aygıtın çıkarıcısı
-  listelediğinde). Hızı, perdeyi KompozR'ın kendi zaman germesiyle (WSOLA, 0,25× – 4×) korur ya da yeniden örnekleyerek
+  listelediğinde). MediaExtractor'ın listelemediği ses izlerini — Matroska'da AC-3, E-AC-3 ve DTS; MPEG-TS'te DTS ve
+  biri dışındaki bütün ses izleri — KompozR dosyadan kendisi okur ve aygıtta çözücüsü varsa çalar (ortamın uzunluğu
+  biliniyorsa); MediaExtractor'ın AAC dediği MP4 içindeki DTS, DTS olarak adlandırılır ve çözülür. DTS-HD'yi düz bir DTS
+  çözücüsü çekirdeğinden çalar. MediaExtractor'ın okumadığı yerde listelenip çalınmayanlar: MPEG-TS'in LATM içindeki
+  AAC'si, TrueHD, LPCM, AC-4 ve Opus'u ile zlib'le sıkıştırılmış Matroska sesi. İkiden çok kanallı ses AAudio'ya
+  hoparlörleri adlandırılarak verilir (Android 12L+), yoksa KompozR onu iki kanala karıştırır. Hızı, perdeyi KompozR'ın kendi zaman germesiyle (WSOLA, 0,25× – 4×) korur ya da yeniden örnekleyerek
   kaydırır; döngüsü sonda başa sarar (ExoPlayer'ın boşluksuz sarması değil, bir anlık boşluk); ses odağı ve "gürültülü
   oluyor" (kulaklık çıkarıldı) onu ExoPlayer'ınkiler gibi duraklatır (geri gelen odak sürdürmez). Sesinin saati
   AAudio'nun sunum zamanıdır; çıkışı hiç çalmayan bir aygıt (ses aygıtı yok) bir saniye sonra anlaşılır ve resim
@@ -301,6 +306,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   bir ImageReader, her biri çiti beklendikten sonra), yoksa bellekteki görüntüleri (YUV 4:2:0; 10 bit için Android 12+
   ile P010) düzlemler olarak yüklenir; yerel katman, çözücünün çıkışının SurfaceView'ın penceresine çevrilmesidir
   (`AMediaCodec_setOutputSurface`, yeniden başlatmadan).
+- Aygıtta çözücüsü olmayan bir ses izini (çoğu telefonda DTS) iki Android motoru da `MediaTrack.playable` false olarak
+  listeler; onu seçmek bir şey yapmaz ve başka sesi olmayan bir video hatasız, sessiz oynar. ExoPlayer yalnızca 188
+  baytlık paketli MPEG-TS açar (`.m2ts` açmaz) ve bir aktarım akışının 0x82 türünü, ffmpeg'in yazdığı gibi, DTS sayması
+  söylenir: orada SCTE-27 altyazıları olan eski bir ABD kablo yayını kaydı onda başlamayabilir.
 - Akışın etiketlerinin ötesinde renk (aşama 17 V8, V9'dan beri her motorda), her platformun karelerinde (işleyicinin
   LUT aşaması ve CPU modeli aynı; tarayıcının RGB olarak kopyaladığı web kareleri de kopyadan sonra aynı LUT
   geçişinden geçer, yalnızca SDR olanlar — bir HDR öğenin kopyası dönüştürülmez): kamera log görüntüsü (Sony S-Log3,
@@ -357,14 +366,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   oynatıcılar sesi kapatır) ve ilk ses hoparlöre biraz hızlı ulaşabilir; Windows da efektinin konumdan ötesini
   görmediği yerde aynısını yapar. 3 sn sessizlikli 8 sn Linux, Android ve webde yaklaşık 5,8 sn'de, macOS'ta 6,2
   sn'de çalar.
-- `probeMedia` MP4/QuickTime ve Matroska/WebM'i her platformda kendisi okur, başlıklarını bir okuma bütçesi içinde. Ne
+- `probeMedia` MP4/QuickTime, Matroska/WebM ve MPEG-TS'i (188 ve 192 baytlık paketler) her platformda kendisi okur,
+  başlıklarını bir okuma bütçesi içinde. Bir MPEG-TS dosyasının izleri PMT'sindekilerdir (tanımlayıcısı olmayan özel bir
+  akış listelenmez); bulamadığı resim boyutu ya da süre platforma sorulur. Ne
   süresi ne dizini olan parçalı bir MP4 yalnızca dosyadan ölçülür (HTTP üzerinden `durationMs`'i null'dır), bir Matroska
   izinin `bitrate`'i yalnızca onu yazanın istatistik etiketlerinden bilinir, HDR10+ ilk üç resimde aranır. Öteki ortamları
   platform söyler: Android'de NDK'nin MediaExtractor'ı (HDR10+ olmadan); masaüstünde ve web'de, uyarlamalı akışlar için
   her yerde, motorun duraklatılmış, sessiz bir oturumu (aynı anda bir tane, 15 saniye sonra bırakılır); o, çözücülerin MIME
   türlerini ve `codecs`'i, Dolby Vision'ı söylemez, kanalları ve örnekleme hızını yalnızca çalacak ses izi için söyler ve
-  yalnızca motorun açabildiği ortamları bilir (GStreamer bir MPEG-TS dosyasına süre vermeyebilir; AVFoundation MPEG-TS
-  dosyası açmaz). Bayt aralığı vermeyen bir sunucu 4 MiB'a kadar okunur. Web'de başka kökenli, CORS'suz bir ortamı
+  yalnızca motorun açabildiği ortamları bilir. Bayt aralığı vermeyen bir sunucu 4 MiB'a kadar okunur. Web'de başka kökenli, CORS'suz bir ortamı
   tarayıcının öğesi söyler: boyutunu ve süresini.
 - Windows: CI'ın makinesinde ses aygıtı yoktur ve yalnızca sesten oluşan bir ortam orada çalınamaz (motor "ses
   aygıtı yok" der): oynatmada efektler ve sessizlikler Windows'ta çalışmadı; efektin kendisi (motora verilen

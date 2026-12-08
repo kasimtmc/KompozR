@@ -280,7 +280,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   with"), `content://` URIs (opened by their provider), the APK's assets and http(s) URLs (read range by range
   through Java's `HttpURLConnection`, the session's headers on every request; a server ignoring ranges is read from
   the start for each block); its in-stream subtitles are MediaExtractor's text tracks (MP4's timed text, Matroska's
-  SubRip, ASS and WebVTT where the device's extractor lists them). Its speed keeps the pitch with KompozR's own time
+  SubRip, ASS and WebVTT where the device's extractor lists them). Sound tracks MediaExtractor leaves out — AC-3,
+  E-AC-3 and DTS in Matroska, DTS and every sound track but one in MPEG-TS — are read from the file by KompozR itself
+  and played where the device has a decoder, if the media's length is known; DTS in MP4, which MediaExtractor calls AAC,
+  is named and decoded as DTS. DTS-HD is played by a plain DTS decoder from its core. Listed but not played where
+  MediaExtractor doesn't read them: MPEG-TS's AAC in LATM, TrueHD, LPCM, AC-4 and Opus, and Matroska sound compressed
+  with zlib. Sound of more than two channels is given to AAudio with its speakers named (Android 12L+), else mixed
+  into two channels by KompozR. Its speed keeps the pitch with KompozR's own time
   stretching (WSOLA, 0.25× to 4×), or shifts it by resampling; its loop seeks back at the end (a moment's gap, not
   ExoPlayer's gapless wrap); the audio focus and "becoming noisy" (headphones unplugged) pause it as ExoPlayer's do
   (a regained focus doesn't resume it). Its sound's clock is AAudio's presentation time; a device whose output never
@@ -288,6 +294,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   decoder's AHardwareBuffers (an ImageReader of its private format, each after its fence) where the renderer imports
   them, else its images in memory (YUV 4:2:0, P010 for 10-bit on Android 12+) uploaded as planes; the native layer
   is the decoder's output switched to the SurfaceView's window (`AMediaCodec_setOutputSurface`, no restart).
+- A sound track the device has no decoder for (DTS on most phones) is listed by both Android engines with
+  `MediaTrack.playable` false; selecting it does nothing, and a video with no other sound plays silent without an error.
+  ExoPlayer opens MPEG-TS of 188-byte packets only (no `.m2ts`), and is told to take a transport stream's type 0x82 as
+  DTS, which is what ffmpeg writes: an old US cable recording that has SCTE-27 subtitles there may not start in it.
 - Colour beyond the stream's tags (stage 17 V8, every engine since V9), on every platform's frames (the renderer's
   LUT stage and the CPU model alike; the web's frames, which the browser copies as RGB, go through the same LUT pass
   after its copy, SDR ones only — an HDR element's copy isn't transformed): camera log footage (Sony S-Log3, Panasonic
@@ -342,14 +352,15 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   it until the first sound, which may reach the speakers a little fast; Windows does the same where its effect sees
   no further than the position. 8 s with 3 s of silence play in about 5.8 s on Linux, Android and the web, 6.2 s on
   macOS.
-- `probeMedia` reads MP4/QuickTime and Matroska/WebM itself on every platform, their headers within a budget of reads. A
+- `probeMedia` reads MP4/QuickTime, Matroska/WebM and MPEG-TS (packets of 188 and 192 bytes) itself on every platform,
+  their headers within a budget of reads. An MPEG-TS file's tracks are those of its PMT (a private stream without a
+  descriptor isn't listed); a picture size or duration it doesn't find is asked of the platform. A
   fragmented MP4 that has neither a duration nor an index is measured only from a file (over HTTP its `durationMs` is
   null), a Matroska track's `bitrate` is known only from its muxer's statistics tags, and HDR10+ is looked for in the
   first three pictures. Other media are the platform's to tell: on Android the NDK's MediaExtractor (no HDR10+); on the
   desktop and the web, and for adaptive streams everywhere, a paused, silent session of the engine (one at a time, given
   up after 15 seconds), which tells no codec MIME types or `codecs`, no Dolby Vision, the channels and sample rate of the
-  playing audio track alone, and only media the engine can open (GStreamer may give an MPEG-TS file no duration;
-  AVFoundation opens no MPEG-TS file). A server without byte ranges is read up to 4 MiB. On the web a media of another
+  playing audio track alone, and only media the engine can open. A server without byte ranges is read up to 4 MiB. On the web a media of another
   origin without CORS is told by the browser's element: its size and duration.
 - Windows: CI's runner has no sound device, and a media of sound alone can't play there (the engine says "no sound
   device"): the effects and the silences in playback have not run on Windows; the effect itself (the transform the
