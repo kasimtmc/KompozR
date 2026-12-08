@@ -107,6 +107,57 @@ fn TwoWindows(shown: MutableState<bool>, state: WindowState, closed: Rc<Cell<u32
     }
 }
 
+#[kompozable]
+fn SecureWindows(secret: MutableState<bool>) {
+    Box(
+        modifier = Modifier.fill_max_size().background(Color::White),
+        content = || {
+            if secret.get() {
+                Box(modifier = Modifier.size(1.dp()).secure_window());
+            }
+        },
+    );
+    Window(
+        on_close_request = || {},
+        title = "Second".to_string(),
+        content = |_: &FrameWindowScope| Second(Color::Blue),
+    );
+}
+
+/// A secure window's platform is told before the frame that shows what it keeps, and the window it opened with it;
+/// as the content leaves, only once the last frames that showed it are gone, woken for without anything else to do.
+fn a_secure_window_and_those_it_opened() {
+    let secret = mutable_state_of(false);
+    let s = secret.clone();
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || SecureWindows(s.clone()))));
+    let platform = HeadlessPlatform::new();
+    let shared = platform.shared();
+    shared.hold_clock();
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start(), "the app starts");
+    let mut step = |by: u64| {
+        shared.advance_clock(std::time::Duration::from_millis(by));
+        let mut wakes = false;
+        for _ in 0..3 {
+            wakes = windows.app_mut().frame(None).wake_at.is_some();
+            windows.sync();
+            for core in windows.window_cores_mut() {
+                core.frame(None);
+            }
+            windows.sync();
+        }
+        (shared.windows().values().map(|w| w.secure).collect::<Vec<_>>(), wakes)
+    };
+    assert_eq!(step(16).0, [false, false]);
+    secret.set(true);
+    assert_eq!(step(16).0, [true, true]);
+    secret.set(false);
+    assert_eq!(step(16), (vec![true, true], true));
+    step(300); // (the opener's, then its window's own)
+    assert_eq!(step(300).0, [false, false]);
+    windows.quit();
+}
+
 fn two_windows(shown: MutableState<bool>, state: WindowState, closed: Rc<Cell<u32>>) -> AppContent {
     AppContent::Window(Rc::new(kompozable_lambda!(move || TwoWindows(shown.clone(), state.clone(), closed.clone()))))
 }
@@ -983,6 +1034,7 @@ fn main() {
             "a_tray_panel_opens_at_the_click_and_goes_as_the_focus_does",
             a_tray_panel_opens_at_the_click_and_goes_as_the_focus_does,
         ),
+        ("a_secure_window_and_those_it_opened", a_secure_window_and_those_it_opened),
         ("a_window_in_a_window_opens_too", a_window_in_a_window_opens_too),
         ("a_disabled_windows_press_is_called_off", a_disabled_windows_press_is_called_off),
         ("a_windows_menu_bar_is_drawn_and_driven", a_windows_menu_bar_is_drawn_and_driven),

@@ -57,7 +57,7 @@ mod saved_state;
 mod viewmodel;
 
 pub use activity::{
-    ActivityOwners, ComponentActivity, ComponentActivityImpl, LocalActivity, remember_is_in_pip_mode,
+    ActivityOwners, ComponentActivity, ComponentActivityImpl, Consumer, LocalActivity, remember_is_in_pip_mode,
     remember_is_top_resumed_activity,
 };
 pub use compose::{

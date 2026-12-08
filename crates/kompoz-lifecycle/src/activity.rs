@@ -97,12 +97,12 @@ pub trait ComponentActivity: ActivityOwners + 'static {
 
     /// Calls `listener` as the activity becomes the one the user interacts with and as it no longer is, at once (not
     /// with the next frame).
-    fn add_on_top_resumed_activity_changed_listener(&self, listener: Rc<dyn Fn(TopResumedActivityChangedInfo)>) {
+    fn add_on_top_resumed_activity_changed_listener(&self, listener: Consumer<TopResumedActivityChangedInfo>) {
         self.component_activity_impl().top_resumed_listeners.borrow_mut().push(listener);
     }
 
     /// Takes `listener` back (the same `Rc` as was added).
-    fn remove_on_top_resumed_activity_changed_listener(&self, listener: &Rc<dyn Fn(TopResumedActivityChangedInfo)>) {
+    fn remove_on_top_resumed_activity_changed_listener(&self, listener: &Consumer<TopResumedActivityChangedInfo>) {
         self.component_activity_impl().top_resumed_listeners.borrow_mut().retain(|l| !Rc::ptr_eq(l, listener));
     }
 
@@ -344,6 +344,18 @@ pub fn remember_is_in_pip_mode() -> bool {
     LocalActivity.current().is_some_and(|a| a.is_in_picture_in_picture_mode())
 }
 
+/// A listener an activity keeps (androidx.core.util's `Consumer`), as
+/// [`add_on_top_resumed_activity_changed_listener`](ComponentActivity::add_on_top_resumed_activity_changed_listener)
+/// takes it: kept by the app to take it back with.
+pub type Consumer<T> = Rc<dyn Fn(T)>;
+
+/// A [`Consumer`] of `accept`.
+///
+/// Kotlin: `Consumer { value: T -> }`
+pub fn Consumer<T: 'static>(accept: impl Fn(T) + 'static) -> Consumer<T> {
+    Rc::new(accept)
+}
+
 /// Whether the activity the composition is shown in is the one the user interacts with
 /// ([`ComponentActivity::is_top_resumed_activity`]): read by the UI to cover what the recents screen shouldn't show
 /// as the swipe to it starts. True outside an activity and off Android.
@@ -366,6 +378,24 @@ mod tests {
         fn component_activity_impl(&self) -> &ComponentActivityImpl {
             &self.base
         }
+    }
+
+    #[test]
+    fn listeners_are_told_as_the_top_resumed_activity_changes() {
+        let a = MyActivity { base: ComponentActivityImpl::new() };
+        assert!(a.is_top_resumed_activity() && !a.is_in_multi_window_mode());
+        let told = Rc::new(RefCell::new(Vec::new()));
+        let t = told.clone();
+        let listener: Rc<dyn Fn(TopResumedActivityChangedInfo)> =
+            Rc::new(move |i| t.borrow_mut().push((i.is_top_resumed(), i.is_in_multi_window_mode())));
+        a.add_on_top_resumed_activity_changed_listener(listener.clone());
+        a.base.dispatch_top_resumed_activity_changed(false, false);
+        a.base.dispatch_top_resumed_activity_changed(false, true); // (multi-window alone: no change of the first)
+        assert!(!a.is_top_resumed_activity() && a.is_in_multi_window_mode());
+        a.base.dispatch_top_resumed_activity_changed(true, true);
+        a.remove_on_top_resumed_activity_changed_listener(&listener);
+        a.base.dispatch_top_resumed_activity_changed(false, true);
+        assert_eq!(*told.borrow(), [(false, false), (true, true)]);
     }
 
     #[test]

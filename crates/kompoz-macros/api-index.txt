@@ -115,6 +115,7 @@ kompoz-material3/containers kompozable AssistChipSample - crates/kompoz-material
 * kompozable AsyncImageWith rrrddddddddd crates/kompoz-coil/src/compose.rs
 * fn AudioMode dd crates/kompoz-media-engine/src/types.rs
 * fn AudioPlayer dd crates/kompoz-audio-player/src/lib.rs
+* fn AuthenticationRequest rddddd crates/kompoz-ui/src/authentication.rs
 * super AutoCloseable - KtClassOf
 * super AutoSizeStepBased - TextAutoSize
 * kompozable AutoUpdatingSubtitleDisplay rrrddd crates/kompoz-media-player/src/subtitle.rs
@@ -2185,6 +2186,9 @@ kompoz-material3/tabs kompozable SecondaryIconTabs - crates/kompoz-material3/tes
 * kompozable SecondaryTabRow rdddddr crates/kompoz-material3/src/tab_row.rs
 kompoz-material3/tabs kompozable SecondaryTextTabs - crates/kompoz-material3/tests/tabs.rs
 * kompozable SecureTextField rdddddddddddddddddddddd crates/kompoz-material3/src/secure_text_field.rs
+* super SecureWindowElement - ModifierNodeElement
+* super SecureWindowNode - ModifierNode
+kompoz-platform/windows kompozable SecureWindows r crates/kompoz-platform/tests/windows.rs
 * super Seekable - ByteSource
 * method SegmentedButton rrrdddddddr crates/kompoz-material3/src/segmented_button.rs MultiChoiceSegmentedButtonRowScope
 * method SegmentedButton rrrdddddddr crates/kompoz-material3/src/segmented_button.rs SingleChoiceSegmentedButtonRowScope
@@ -3618,6 +3622,7 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_graphics_layer - crates/kompoz-ui/src/draw/graphics_layer.rs
 * kompozable remember_infinite_transition d crates/kompoz-animation/src/infinite_transition.rs
 * kompozable remember_is_in_pip_mode - crates/kompoz-lifecycle/src/activity.rs
+* kompozable remember_is_top_resumed_activity - crates/kompoz-lifecycle/src/activity.rs
 * kompozable remember_lambda R crates/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
 * kompozable remember_lazy_grid_item_provider_lambda rr crates/kompoz-foundation/src/lazy/grid/grid.rs
 * kompozable remember_lazy_grid_state dd crates/kompoz-foundation/src/lazy/grid/state.rs

@@ -146,6 +146,52 @@ impl AuthenticationResult {
     }
 }
 
+/// A failed authentication, as Kotlin's smart cast has it (`if (result is AuthenticationResult.Failed)
+/// result.reason`).
+///
+/// Kotlin: `AuthenticationResult.Failed`
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct AuthenticationResultFailed {
+    reason: AuthenticationFailure,
+    message: String,
+}
+
+impl AuthenticationResultFailed {
+    /// Why.
+    pub fn reason(&self) -> AuthenticationFailure {
+        self.reason
+    }
+
+    /// The system's own text for it (may be empty).
+    pub fn message(&self) -> String {
+        self.message.clone()
+    }
+}
+
+/// Kotlin's `result is AuthenticationResult.Failed`.
+impl kompoz_runtime::kt::KtAs<AuthenticationResultFailed> for AuthenticationResult {
+    fn kt_as_safe(&self) -> Option<AuthenticationResultFailed> {
+        match self {
+            AuthenticationResult::Failed { reason, message } => {
+                Some(AuthenticationResultFailed { reason: *reason, message: message.clone() })
+            }
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for AuthenticationResult {
+    /// Kotlin's `toString`: an entry's name, `Failed(reason=Lockout, message=…)`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AuthenticationResult::Failed { reason, message } => {
+                write!(f, "Failed(reason={reason:?}, message={message})")
+            }
+            entry => write!(f, "{entry:?}"),
+        }
+    }
+}
+
 /// Where a platform's answer goes: given once, from any thread; dropped without one, the answer it was made with is
 /// given (so a prompt that goes wrong never leaves a coroutine waiting).
 pub struct AuthenticationAnswer<T>(Option<(Box<dyn FnOnce(T) + Send>, T)>);

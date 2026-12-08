@@ -133,6 +133,8 @@ pub struct HeadlessWindow {
     pub transparent: bool,
     /// A tray icon's panel (`Window(popup = …)`), as the platform was given it.
     pub popup: Option<WindowPopup>,
+    /// Kept out of screenshots (`Modifier.secure_window`).
+    pub secure: bool,
     /// `to_front`s asked.
     pub fronted: u32,
     pub icon: Option<TrayImage>,
@@ -298,6 +300,12 @@ impl Platform for HeadlessPlatform {
         self.shared.now()
     }
 
+    fn set_window_secure(&mut self, on: bool) {
+        if let Some(w) = self.shared.windows.borrow_mut().get_mut(&self.window) {
+            w.secure = on;
+        }
+    }
+
     /// The target's own: Vulkan, Metal on Apple's systems (as C++'s headless Metal runs), WebGPU on the web.
     fn backends(&self) -> Vec<Backend> {
         vec![NATIVE_BACKEND]
@@ -325,6 +333,7 @@ impl Platform for HeadlessPlatform {
                 undecorated: window.undecorated,
                 transparent: window.transparent,
                 popup: window.popup,
+                secure: false,
                 fronted: 0,
                 icon: None,
                 menu_bar: None,
