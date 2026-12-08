@@ -73,6 +73,16 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   connection speed, which replaces its bitrate range, was set to twice the chosen bitrate).
 - Kotlin's syntax: `plyg.kompozr.media.engine`, `plyg.kompozr.media.player`; Nucleus's `dev.nucleusframework`
   imports name them. The showcase has a video section.
+- Android's own engine (stage 17 V8): `AndroidEngine` (`Auto`, `ExoPlayer`, `MediaCodec`;
+  `createMediaPlaybackState(androidEngine)`, `setDefaultAndroidEngine`) — KompozR's MediaCodec engine on the NDK's
+  MediaExtractor, MediaCodec and AAudio, for apps without Google or AndroidX libraries (`Auto` picks it when the app
+  leaves `:kompoz-media` out): files, `fd:`, `content://`, assets and http(s) with headers; hardware buffers on the
+  GPU, the native layer, tracks and container subtitles, speed with the pitch kept (`TimeStretch`, WSOLA), loops,
+  exact and key-frame seeks, audio focus, thumbnails. CI runs the media check on both engines.
+- Colour beyond the stream's tags: `ColorTransform` (camera log footage — S-Log3, V-Log, Canon Log 3, LogC3, Apple
+  Log, F-Log — shown as log, made viewable to SDR or HDR; `.cube` LUTs, `Lut3d`), applied by the renderer's LUT
+  stage; HDR10+ scene peaks in the tone mapping; Dolby Vision played by its decoder or its compatible base layer
+  (profile 5 refused without one). ASS/SSA subtitle files (`AssParser`).
 
 ### Media session, media controls, audio player
 
