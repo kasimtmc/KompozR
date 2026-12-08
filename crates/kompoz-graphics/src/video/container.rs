@@ -44,6 +44,22 @@ impl ByteSource for std::fs::File {
     }
 }
 
+/// A file's bytes in memory.
+pub struct Bytes<'a>(pub &'a [u8]);
+
+impl ByteSource for Bytes<'_> {
+    fn len(&self) -> u64 {
+        self.0.len() as u64
+    }
+
+    fn read_at(&mut self, at: u64, buf: &mut [u8]) -> usize {
+        let at = (at.min(self.0.len() as u64)) as usize;
+        let n = (self.0.len() - at).min(buf.len());
+        buf[..n].copy_from_slice(&self.0[at..at + n]);
+        n
+    }
+}
+
 /// A reader that seeks (an engine's own source reader) as a [`ByteSource`] of `.1` bytes.
 pub struct Seekable<R>(pub R, pub u64);
 

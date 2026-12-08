@@ -164,6 +164,14 @@ mod imports {
         );
         pub(super) fn web_media_fetch(id: u32, url: *const u8, length: usize);
         pub(super) fn web_media_job_take(id: u32) -> i32;
+        pub(super) fn web_media_probe(
+            id: u32,
+            url: *const u8,
+            length: usize,
+            headers: *const u8,
+            headers_length: usize,
+        );
+        pub(super) fn web_media_can_play(mime: *const u8, length: usize) -> u32;
         pub(super) fn web_mse_supported(mime: *const u8, length: usize) -> u32;
         pub(super) fn web_mse_open(id: u32, media: u32);
         pub(super) fn web_mse_add(media: u32, mime: *const u8, length: usize) -> i32;
@@ -397,6 +405,20 @@ pub fn media_thumbnail_bytes(id: u32, data: &[u8], mime: &str, ms: f64, max_size
 pub fn media_fetch(id: u32, url: &str) {
     // SAFETY: the import reads the string's bytes at its pointer.
     unsafe { imports::web_media_fetch(id, url.as_ptr(), url.len()) }
+}
+
+/// (stage 17 V9) `url`'s first and last MiB fetched by the page (range requests, with `headers` as `name\tvalue`
+/// lines), for what its container says of its colours: a `media` record `done` with `id` once they are there, the
+/// job's bytes the file's length (8 bytes, little-endian), the head's length (4), the head, then the tail.
+pub fn media_probe(id: u32, url: &str, headers: &str) {
+    // SAFETY: the import reads the strings' bytes at their pointers.
+    unsafe { imports::web_media_probe(id, url.as_ptr(), url.len(), headers.as_ptr(), headers.len()) }
+}
+
+/// (stage 17 V9) Whether the page's media elements play `mime` (`canPlayType`, codecs named).
+pub fn media_can_play(mime: &str) -> bool {
+    // SAFETY: the import reads the string's bytes at its pointer.
+    unsafe { imports::web_media_can_play(mime.as_ptr(), mime.len()) != 0 }
 }
 
 /// What the work `id` brought (a thumbnail's: its width and height, 4 bytes each, little-endian, then RGBA; a

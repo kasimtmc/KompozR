@@ -2094,6 +2094,66 @@ class WebPlatform {
             .catch(() => done(null));
     }
 
+    // (stage 17 V9) A media file's first and last MiB (what its container says of its colours: a camera's log, Dolby
+    // Vision's record): its length (8 bytes), the head's length (4), the head, the tail. A server that ignores the
+    // range gives its first MiB only (the rest of the body not read).
+    mediaProbe(id, url, headerText) {
+        const N = 1 << 20;
+        const h = {};
+        for (const line of headerText.split("\n")) {
+            const tab = line.indexOf("\t");
+            if (tab > 0) h[line.substring(0, tab)] = line.substring(tab + 1);
+        }
+        const part = async (range) => {
+            const r = await fetch(url, { headers: { ...h, Range: range } });
+            if (!r.ok || !r.body) return null;
+            const ranged = r.status === 206;
+            const total = ranged
+                ? Number((r.headers.get("Content-Range") || "").split("/")[1])
+                : Number(r.headers.get("Content-Length"));
+            const reader = r.body.getReader();
+            const chunks = [];
+            let n = 0;
+            while (n < N) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                chunks.push(value);
+                n += value.length;
+            }
+            reader.cancel().catch(() => {});
+            const bytes = new Uint8Array(Math.min(n, N));
+            let at = 0;
+            for (const c of chunks) {
+                const take = Math.min(c.length, bytes.length - at);
+                bytes.set(c.subarray(0, take), at);
+                at += take;
+            }
+            return { bytes, ranged, total: Number.isFinite(total) && total > 0 ? total : n };
+        };
+        (async () => {
+            const head = await part(`bytes=0-${N - 1}`);
+            if (!head) return null;
+            let tail = new Uint8Array(0);
+            if (head.ranged && head.total > N) {
+                const t = await part(`bytes=-${N}`);
+                if (t && t.ranged) tail = t.bytes;
+            }
+            const out = new Uint8Array(12 + head.bytes.length + tail.length);
+            const view = new DataView(out.buffer);
+            view.setUint32(0, head.total % 4294967296, true);
+            view.setUint32(4, Math.floor(head.total / 4294967296), true);
+            view.setUint32(8, head.bytes.length, true);
+            out.set(head.bytes, 12);
+            out.set(tail, 12 + head.bytes.length);
+            return out;
+        })()
+            .catch(() => null)
+            .then((out) => {
+                this.mediaJobs.set(id, out);
+                this.record("media", id, "done");
+            });
+    }
+
     // A stored download's file played from Cache Storage.
     mediaCached(handle, key, mime) {
         const m = this.media.get(handle);
@@ -3300,6 +3360,14 @@ class WebPlatform {
                         this.mediaJobs.set(id, b ? new Uint8Array(b) : null);
                         this.record("media", id, "done");
                     });
+            },
+            web_media_probe: (id, up, ul, hp, hl) => this.mediaProbe(id, s(up, ul), s(hp, hl)),
+            web_media_can_play: (p, l) => {
+                try {
+                    return document.createElement("video").canPlayType(s(p, l)) !== "" ? 1 : 0;
+                } catch (_) {
+                    return 0;
+                }
             },
             web_mse_supported: (p, l) =>
                 typeof MediaSource !== "undefined" && MediaSource.isTypeSupported(s(p, l)) ? 1 : 0,

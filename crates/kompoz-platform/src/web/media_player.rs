@@ -305,6 +305,8 @@ pub(super) mod page {
         output: Option<VideoOutput>,
         /// Whether it plays (asked to, and not paused by the browser since): frames are looked for at each turn.
         playing: Rc<Cell<bool>>,
+        /// (stage 17 V9) The log encoding its container's metadata names (its frames' transfer).
+        log: Rc<Cell<Option<kompoz_media_engine::LogCurve>>>,
     }
 
     /// A work of the page's for the module (a thumbnail decoded, a file fetched): what it brought once it is done
@@ -392,9 +394,9 @@ pub(super) mod page {
             }
             return;
         }
-        let Some((listener, output, playing)) =
-            LIVE.with(|l| l.borrow().get(&handle).map(|l| (l.listener.clone(), l.output.clone(), l.playing.clone())))
-        else {
+        let Some((listener, output, playing, log)) = LIVE.with(|l| {
+            l.borrow().get(&handle).map(|l| (l.listener.clone(), l.output.clone(), l.playing.clone(), l.log.get()))
+        }) else {
             return;
         };
         match told {
@@ -402,7 +404,7 @@ pub(super) mod page {
                 if let Some(output) = &output
                     && let Some((w, h)) = sys::media_frame(handle)
                 {
-                    output.publish_video(element_frame(w, h, handle));
+                    output.publish_video(element_frame(w, h, handle, log));
                 }
                 listener.on_ready(info);
             }
@@ -431,12 +433,20 @@ pub(super) mod page {
 
     /// The frame an element shows (`w` × `h` as displayed), for the renderer to copy on the GPU: RGB as the page
     /// gives it (WebGPU's `copyExternalImageToTexture` converts the element's frame).
-    fn element_frame(w: i32, h: i32, handle: u32) -> std::sync::Arc<GpuVideoFrame> {
+    fn element_frame(
+        w: i32,
+        h: i32,
+        handle: u32,
+        log: Option<kompoz_media_engine::LogCurve>,
+    ) -> std::sync::Arc<GpuVideoFrame> {
         // (an HDR element's — WebCodecs says its transfer —: copied by the browser into half floats for an HDR canvas,
-        // its values past SDR white kept; the copy is RGB already, the transfer only tells the renderer it is HDR)
-        let transfer = match sys::media_color(handle) {
-            2 => kompoz_media_engine::ColorTransfer::Pq,
-            3 => kompoz_media_engine::ColorTransfer::Hlg,
+        // its values past SDR white kept; the copy is RGB already, the transfer only tells the renderer it is HDR;
+        // stage 17 V9: SDR log footage's code values, its transfer the log its container names — a colour transform
+        // goes through video.slang's LUT stage after the browser's copy)
+        let transfer = match (sys::media_color(handle), log) {
+            (2, _) => kompoz_media_engine::ColorTransfer::Pq,
+            (3, _) => kompoz_media_engine::ColorTransfer::Hlg,
+            (_, Some(curve)) => kompoz_media_engine::ColorTransfer::Log(curve),
             _ => kompoz_media_engine::ColorTransfer::Sdr,
         };
         std::sync::Arc::new(GpuVideoFrame::new(
@@ -456,15 +466,16 @@ pub(super) mod page {
     /// At a turn of the loop: each element that may show another frame hands it to its surface (copied by the
     /// renderer as it draws); whether any plays (the loop then turns at each animation frame: a video's frames).
     pub(crate) fn tick() -> bool {
-        let live: Vec<(u32, Option<VideoOutput>, bool)> =
-            LIVE.with(|l| l.borrow().iter().map(|(h, l)| (*h, l.output.clone(), l.playing.get())).collect());
+        type Each = (u32, Option<VideoOutput>, bool, Option<kompoz_media_engine::LogCurve>);
+        let live: Vec<Each> = LIVE
+            .with(|l| l.borrow().iter().map(|(h, l)| (*h, l.output.clone(), l.playing.get(), l.log.get())).collect());
         let mut any = false;
-        for (handle, output, playing) in live {
+        for (handle, output, playing, log) in live {
             any |= playing;
             if let Some(output) = output
                 && let Some((w, h)) = sys::media_frame(handle)
             {
-                output.publish_video(element_frame(w, h, handle));
+                output.publish_video(element_frame(w, h, handle, log));
             }
         }
         any
@@ -488,10 +499,16 @@ pub(super) mod page {
             }
             let output = (!self.audio_only).then(VideoOutput::new);
             let playing = Rc::new(Cell::new(false));
+            let log = Rc::new(Cell::new(None));
             LIVE.with(|l| {
                 l.borrow_mut().insert(
                     handle,
-                    Live { listener: listener.clone(), output: output.clone(), playing: playing.clone() },
+                    Live {
+                        listener: listener.clone(),
+                        output: output.clone(),
+                        playing: playing.clone(),
+                        log: log.clone(),
+                    },
                 )
             });
             let session = Rc::new(WebSession {
@@ -500,6 +517,7 @@ pub(super) mod page {
                 playing,
                 fast_seeks: Cell::new(false),
                 stream: RefCell::new(None),
+                probe: RefCell::new(None),
             });
             // (stage 17 V6a) A stored download plays from Cache Storage: a stream by KompozR's player, a file by the
             // element.
@@ -525,13 +543,52 @@ pub(super) mod page {
                         Stream::start(handle, &url, format, &header_lines(headers), false, self.audio_only, listener);
                     *session.stream.borrow_mut() = Some(stream);
                 }
-                Source::Url(url) => sys::media_source(handle, &url, &header_lines(headers)),
+                Source::Url(url) => {
+                    sys::media_source(handle, &url, &header_lines(headers));
+                    if !self.audio_only {
+                        // (stage 17 V9) What its container says of its colours, read from its fetched head and tail.
+                        let scope = kompoz_coroutines::CoroutineScope::new_supervisor(
+                            &kompoz_coroutines::Dispatcher::main(),
+                            kompoz_coroutines::CoroutineContext::new(),
+                        );
+                        let (headers, listener, log) = (header_lines(headers), listener.clone(), log.clone());
+                        scope.launch(async move {
+                            let got = job(|id| {
+                                sys::media_probe(id, &url, &headers);
+                                true
+                            })
+                            .await;
+                            if let Some(got) = got.filter(|g| g.len() >= 12) {
+                                let len = u64::from_le_bytes(got[..8].try_into().unwrap_or_default());
+                                let head_len = (u32::from_le_bytes(got[8..12].try_into().unwrap_or_default()) as usize)
+                                    .min(got.len() - 12);
+                                let mut source = kompoz_graphics::video::container::HeadAndTail {
+                                    head: got[12..12 + head_len].to_vec(),
+                                    tail: got[12 + head_len..].to_vec(),
+                                    len,
+                                };
+                                container_colour(&mut source, &listener, &log);
+                            }
+                        });
+                        *session.probe.borrow_mut() = Some(scope);
+                    }
+                }
                 Source::Picked(uri) => match filekit::picked_bytes(&uri) {
-                    Some(bytes) => sys::media_bytes(handle, &bytes, mime_of(&uri)),
+                    Some(bytes) => {
+                        if !self.audio_only {
+                            container_colour(&mut kompoz_graphics::video::container::Bytes(&bytes), &listener, &log);
+                        }
+                        sys::media_bytes(handle, &bytes, mime_of(&uri))
+                    }
                     None => listener.on_error(SessionErrorKind::Source, format!("{uri}: no such picked file")),
                 },
                 Source::Kept(path) => match files::read(&path) {
-                    Some(bytes) => sys::media_bytes(handle, &bytes, mime_of(&path)),
+                    Some(bytes) => {
+                        if !self.audio_only {
+                            container_colour(&mut kompoz_graphics::video::container::Bytes(&bytes), &listener, &log);
+                        }
+                        sys::media_bytes(handle, &bytes, mime_of(&path))
+                    }
                     None => listener.on_error(SessionErrorKind::Source, format!("{path}: no such file")),
                 },
                 Source::Unreadable(why) => listener.on_error(SessionErrorKind::Source, why),
@@ -599,6 +656,39 @@ pub(super) mod page {
         fast_seeks: Cell<bool>,
         /// (stage 17 V6a) KompozR's player of an adaptive stream feeding the element, if it plays one.
         stream: RefCell<Option<Stream>>,
+        /// (stage 17 V9) Reading what the file's container says of its colours.
+        probe: RefCell<Option<kompoz_coroutines::CoroutineScope>>,
+    }
+
+    /// (stage 17 V9) What a file's container says of its colours, for the element playing it: a camera's log (its
+    /// frames' transfer), Dolby Vision as every engine decides it — the browser's Dolby Vision decoder (`canPlayType`
+    /// of the stream's `dvh1`/`dvav`/`dav1` codec), else its base layer where the browser plays that codec (the
+    /// browser converts its colours itself), profile 5 refused —. HDR10+ isn't read: the browser gives no frame's
+    /// metadata (nor applies it), and copies the element's frames as RGB.
+    fn container_colour(
+        source: &mut dyn kompoz_graphics::video::container::ByteSource,
+        listener: &SessionListener,
+        log: &Cell<Option<kompoz_media_engine::LogCurve>>,
+    ) {
+        let found = kompoz_graphics::video::container::probe(source);
+        log.set(found.log);
+        let Some(dv) = found.dolby_vision else { return };
+        let codec = match dv.base_mime() {
+            Some("video/avc") => "dvav",
+            Some("video/av01") => "dav1",
+            _ => "dvh1",
+        };
+        let dv_codec = format!("video/mp4; codecs=\"{codec}.{:02}.{:02}\"", dv.profile, dv.level.max(1));
+        let base = |mime: &str| {
+            sys::media_can_play(match mime {
+                "video/avc" => "video/mp4; codecs=\"avc1.640028\"",
+                "video/av01" => "video/mp4; codecs=\"av01.0.08M.10\"",
+                _ => "video/mp4; codecs=\"hvc1.2.4.L120.B0\"",
+            })
+        };
+        if let Err(why) = dv.decide(sys::media_can_play(&dv_codec), base) {
+            listener.on_error(SessionErrorKind::Codec, why);
+        }
     }
 
     impl WebSession {
@@ -723,6 +813,9 @@ pub(super) mod page {
         }
         fn release(&self) {
             let Some(h) = self.element() else { return };
+            if let Some(probe) = self.probe.borrow_mut().take() {
+                probe.cancel();
+            }
             if let Some(stream) = self.stream.borrow_mut().take() {
                 stream.release();
             }

@@ -86,6 +86,9 @@ pub(super) struct VideoState {
     /// (stage 17 V8) The LUT atlases, by the LUT's id, and the LUT each bitmap's texture was made with.
     luts: HashMap<u64, Texture>,
     bitmap_luts: HashMap<u64, u64>,
+    /// (stage 17 V9) A page's video frames through a colour transform, by bitmap: the texture the LUT pass wrote
+    /// from the browser's copy, the frame version and the LUT it was made of.
+    web_graded: HashMap<u64, (Texture, u64, u64)>,
 }
 
 /// The texture formats a frame's planes are uploaded into, and whether its B and R come swapped (BGRA uploaded as
@@ -223,7 +226,13 @@ impl Renderer {
                 self.video.hdr_bitmaps.remove(&image.id());
             }
             let hdr = frame.is_hdr() && self.video.target.hdr;
-            return self.external_texture(image, source, version, hdr);
+            let copied = self.external_texture(image, source, version, hdr)?;
+            // (stage 17 V9) A colour transform: the browser's copy (the element's RGB) through video.slang's LUT
+            // stage into a texture of the bitmap's own, as every engine's frames go.
+            return match frame.lut() {
+                Some(lut) if !hdr => self.graded_web_texture(image, &frame, copied, version, &lut).or(Some(copied)),
+                _ => Some(copied),
+            };
         }
         if frame.is_hdr() {
             self.video.hdr_bitmaps.insert(image.id(), frame.color.hdr);
@@ -284,6 +293,62 @@ impl Renderer {
                 }
             }
         }
+        Some(id)
+    }
+
+    /// (stage 17 V9) A page's frame copied by the browser (`copied`, RGB) converted again by the LUT pass with
+    /// `lut`, into a texture kept for the bitmap (made again only for a new frame or another LUT).
+    fn graded_web_texture(
+        &mut self,
+        image: &ImageBitmap,
+        frame: &Arc<GpuVideoFrame>,
+        copied: TextureId,
+        version: u64,
+        lut: &Arc<VideoLut>,
+    ) -> Option<TextureId> {
+        let (w, h) = (image.width(), image.height());
+        if let Some((t, v, l)) = self.video.web_graded.get(&image.id())
+            && *v == version
+            && *l == lut.id
+            && t.width() == w
+            && t.height() == h
+        {
+            return Some(t.id());
+        }
+        let lut_texture = self.lut_texture(lut)?;
+        let keep = self.video.web_graded.get(&image.id()).filter(|(t, _, _)| t.width() == w && t.height() == h);
+        let id = match keep {
+            Some((t, _, _)) => t.id(),
+            None => {
+                let texture = self.device.create_texture(
+                    w,
+                    h,
+                    Format::Rgba8,
+                    TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET,
+                )?;
+                let id = texture.id();
+                if let Some((before, _, _)) = self.video.web_graded.insert(image.id(), (texture, version, lut.id)) {
+                    self.images.retired.push(before);
+                }
+                id
+            }
+        };
+        if let Some(entry) = self.video.web_graded.get_mut(&image.id()) {
+            entry.1 = version;
+            entry.2 = lut.id;
+        }
+        let uniforms = convert_uniforms(frame, (frame.width, frame.height), self.video.target, false, false, false);
+        let mut pass = Pass::new(id, None);
+        pass.video = Some(VideoDraw {
+            planes: vec![copied],
+            uniforms,
+            present: false,
+            ycbcr: None,
+            lut: Some(lut_texture),
+            keep: Some(frame.clone()),
+        });
+        self.order.push(self.passes.len());
+        self.passes.push(pass);
         Some(id)
     }
 
@@ -365,7 +430,14 @@ impl Renderer {
         self.video.planes.retain(|id, _| textures.contains_key(id));
         self.video.hdr_bitmaps.retain(|id, _| textures.contains_key(id));
         self.video.bitmap_luts.retain(|id, _| textures.contains_key(id));
-        let used: Vec<u64> = self.video.bitmap_luts.values().copied().collect();
+        let gone: Vec<u64> = self.video.web_graded.keys().copied().filter(|id| !textures.contains_key(id)).collect();
+        for id in gone {
+            if let Some((t, _, _)) = self.video.web_graded.remove(&id) {
+                self.images.retired.push(t);
+            }
+        }
+        let mut used: Vec<u64> = self.video.bitmap_luts.values().copied().collect();
+        used.extend(self.video.web_graded.values().map(|g| g.2));
         let gone: Vec<u64> = self.video.luts.keys().copied().filter(|id| !used.contains(id)).collect();
         for id in gone {
             if let Some(t) = self.video.luts.remove(&id) {
