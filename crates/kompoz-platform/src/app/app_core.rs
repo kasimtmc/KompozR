@@ -237,6 +237,7 @@ pub struct AppCore<P: Platform> {
     resize_frames: i32,
     /// (stage 17 V7) The window still in HDR with its HDR content gone: frames until it is back in SDR.
     hdr_lingering: bool,
+    secure: SecureWindow,
     /// The window's size, scale, insets, theme or language changed: read once before the next frame or input.
     metrics_changed: bool,
     focused: bool,
@@ -329,6 +330,7 @@ impl<P: Platform> AppCore<P> {
             show_frame: true,
             resize_frames: 0,
             hdr_lingering: false,
+            secure: SecureWindow::default(),
             metrics_changed: false,
             focused: true,
             minimized: false,
@@ -865,6 +867,7 @@ impl<P: Platform> AppCore<P> {
         // nothing, what is behind the window shows).
         surface.transparent = spec.transparent && !self.is_application();
         self.window_open = !self.is_application();
+        (self.secure.told, self.secure.until) = (false, None); // (a new window)
         self.opened_at = self.now();
         // The compiled pipelines beside the downloaded images, a file for each backend and build of the shaders;
         // another's goes (a driver keeps what it was given: an older build's pipelines would stay in it, read at
@@ -987,6 +990,21 @@ impl<P: Platform> AppCore<P> {
             host.request_redraw();
         }
         true
+    }
+
+    /// Whether its window is kept out of screenshots: by its own content, or with the window that opened it.
+    pub fn is_secure(&self) -> bool {
+        self.secure.opener || self.host.as_ref().is_some_and(|h| h.secure_window())
+    }
+
+    /// The window it was opened from is secure, or no longer: so is this one.
+    pub(super) fn set_opener_secure(&mut self, secure: bool) {
+        if std::mem::replace(&mut self.secure.opener, secure) != secure
+            && let Some(host) = &self.host
+        {
+            host.request_redraw(); // (told at the next frame)
+            host.handle().wake();
+        }
     }
 
     /// Whether it is shown (a hidden `Window`'s isn't).
@@ -1411,6 +1429,9 @@ impl<P: Platform> AppCore<P> {
             &Event::PictureInPictureModeChanged { in_picture_in_picture } => {
                 host.set_in_picture_in_picture_mode(in_picture_in_picture);
             }
+            &Event::TopResumedActivityChanged { is_top_resumed, is_in_multi_window_mode } => {
+                host.set_top_resumed_activity(is_top_resumed, is_in_multi_window_mode);
+            }
             &Event::PictureInPictureAction { action } => {
                 let known = host.picture_in_picture_action(action);
                 if !known {
@@ -1519,6 +1540,13 @@ impl<P: Platform> AppCore<P> {
         self.do_window_actions();
         let Some(host) = &self.host else { return Next { quit: true, ..Next::default() } };
         let t1 = if timing { self.now() } else { 0 };
+        // (before this frame is drawn)
+        let secure = host.secure_window();
+        if self.window_open
+            && let Some(on) = self.secure.tell(secure, self.platform.now())
+        {
+            self.platform.set_window_secure(on);
+        }
         self.platform.composed(host, redraw, now);
         let told = if timing { self.now() } else { 0 };
         let stats = host.stats();
@@ -1602,6 +1630,7 @@ impl<P: Platform> AppCore<P> {
         }
         self.profile.busy = due;
         let wake_at = host.next_deadline().map(|deadline| deadline - self.clock_offset + 1_000_000);
+        let wake_at = wake_at.into_iter().chain(self.secure.until.filter(|_| self.window_open)).min();
         if self.dev_control && super::dev::quit_requested() {
             self.quit = true; // (the hot restart tool's `quit`: ended as its user closing it would)
         }
@@ -2573,7 +2602,24 @@ impl PlatformCallbacks for AppCallbacks {
         }
         taken
     }
-    // The activity's window (Android's picture-in-picture and orientation).
+    fn authentication_availability(
+        &self,
+        allowed: kompoz_ui::authentication::AllowedAuthenticators,
+        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
+    ) {
+        self.platform.authentication_availability(allowed, answer);
+    }
+    fn authenticate(
+        &self,
+        request: &kompoz_ui::authentication::AuthenticationRequest,
+        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
+    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
+        self.platform.authenticate(request, answer)
+    }
+    // The activity's window (Android's picture-in-picture, orientation and recents picture).
+    fn set_recents_screenshot_enabled(&self, enabled: bool) {
+        self.platform.set_recents_screenshot_enabled(enabled);
+    }
     fn enter_picture_in_picture(&self, params: &kompoz_lifecycle::PictureInPictureParams) -> bool {
         self.platform.enter_picture_in_picture(params)
     }
@@ -2585,9 +2631,59 @@ impl PlatformCallbacks for AppCallbacks {
     }
 }
 
+/// How long a window stays secure after the last `secure_window` left its tree: the frames that still show what it
+/// kept are off the screen by then (one or two wait on the render thread and the compositor).
+const SECURE_LINGER_NS: i64 = 250_000_000;
+
+/// Whether the window is kept out of screenshots, as the platform was told.
+#[derive(Default)]
+struct SecureWindow {
+    told: bool,
+    /// The window it was opened from is secure.
+    opener: bool,
+    /// When it stops being so (none: it is wanted, or it isn't secure).
+    until: Option<i64>,
+}
+
+impl SecureWindow {
+    /// What the platform is to be told now, if anything: `wanted` by the window's content.
+    fn tell(&mut self, wanted: bool, now: i64) -> Option<bool> {
+        if wanted || self.opener {
+            self.until = None;
+            return (!std::mem::replace(&mut self.told, true)).then_some(true);
+        }
+        if !self.told {
+            self.until = None;
+            return None;
+        }
+        if now < *self.until.get_or_insert(now + SECURE_LINGER_NS) {
+            return None;
+        }
+        (self.told, self.until) = (false, None);
+        Some(false)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::lifecycle_state_of;
+    use super::{SECURE_LINGER_NS, SecureWindow, lifecycle_state_of};
+
+    /// Secure at once, no longer only after the frames that showed what was kept are gone.
+    #[test]
+    fn a_window_stays_secure_a_while_after() {
+        let mut w = SecureWindow::default();
+        assert_eq!(w.tell(false, 0), None);
+        assert_eq!(w.tell(true, 1), Some(true));
+        assert_eq!(w.tell(true, 2), None);
+        assert_eq!(w.tell(false, 10), None);
+        assert_eq!(w.until, Some(10 + SECURE_LINGER_NS));
+        assert_eq!(w.tell(true, 20), None); // (wanted again meanwhile)
+        assert_eq!(w.until, None);
+        assert_eq!(w.tell(false, 30), None);
+        assert_eq!(w.tell(false, 30 + SECURE_LINGER_NS), Some(false));
+        w.opener = true;
+        assert_eq!(w.tell(false, 40 + SECURE_LINGER_NS), Some(true));
+    }
     use kompoz_lifecycle::LifecycleState;
 
     /// The window's state to the app's lifecycle state: minimized or hidden is created whatever the focus; shown,

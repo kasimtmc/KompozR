@@ -21,6 +21,7 @@ pub mod display_list;
 pub mod draganddrop;
 pub mod draw;
 // (stage 16) What a file dialog is asked and gives back: FileKit's types, the platform's contract (kompoz-filekit).
+pub mod authentication;
 pub mod file_dialog;
 pub mod focus;
 pub mod graphics_context;

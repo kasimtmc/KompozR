@@ -332,6 +332,12 @@ pub trait Platform {
     fn set_window_hdr(&mut self, on: bool) {
         let _ = on;
     }
+    /// The window kept out of screenshots, recordings and the system's pictures of it (`Modifier.secure_window`), or
+    /// no longer: told as it changes, before the frame that shows what is to be kept; a window just opened isn't.
+    /// Nothing where the system has no such thing.
+    fn set_window_secure(&mut self, on: bool) {
+        let _ = on;
+    }
     /// (stage 17 V7) What HDR the window's display shows (LocalHdrCapabilities; HDR video shown as HDR there): read
     /// with the metrics. By default SDR, or with `KOMPOZ_HDR=1` an HDR display of 1000 cd/m² with SDR white at
     /// BT.2408's 203 (where the compositor manages HDR and says nothing: a Wayland compositor's HDR output).

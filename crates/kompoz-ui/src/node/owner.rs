@@ -166,6 +166,8 @@ pub(crate) struct Owner {
     /// What runs once the current composition's changes are applied (Compose's `registerOnEndApplyChangesListener`).
     end_apply: RefCell<Vec<Box<dyn FnOnce()>>>,
     pub(crate) keep_screen_on: Cell<i32>,
+    /// How many `secure_window`s are in the tree.
+    pub(crate) secure_window: Cell<i32>,
     pub(crate) sensitive_content: Cell<i32>,
     pub(crate) frame_rates: RefCell<Vec<(u64, crate::platform::FrameRate)>>,
     /// The window's controls in the tree (`screen_brightness`, `screen_orientation`, `hide_system_bars`,
@@ -238,6 +240,7 @@ impl Owner {
             relaid_out: Cell::new(0),
             end_apply: RefCell::new(Vec::new()),
             keep_screen_on: Cell::new(0),
+            secure_window: Cell::new(0),
             sensitive_content: Cell::new(0),
             frame_rates: RefCell::new(Vec::new()),
             window_controls: RefCell::new(Default::default()),

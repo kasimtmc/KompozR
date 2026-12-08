@@ -540,6 +540,8 @@ impl KompozHost {
                 LocalInputModeManager.provides(input_mode_manager.clone()),
                 LocalHapticFeedback.provides(HapticFeedback(platform.clone())),
                 LocalClipboard.provides(Clipboard(platform.clone())),
+                crate::authentication::LocalAuthenticator
+                    .provides(crate::authentication::Authenticator(platform.clone())),
                 LocalClipboardManager.provides(ClipboardManager(platform.clone())),
                 LocalUriHandler.provides(UriHandler(platform.clone(), deep_links.clone())),
                 LocalDeepLinks.provides(deep_links.clone()),
@@ -1448,6 +1450,12 @@ impl KompozHost {
         self.owner.keep_screen_on.get() > 0
     }
 
+    /// Whether a `secure_window` is in the tree (a popup's or a dialog's too): the platform keeps the window out of
+    /// screenshots and recordings.
+    pub fn secure_window(&self) -> bool {
+        self.owner.secure_window.get() > 0
+    }
+
     /// The window's screen brightness the tree asks for (the last `screen_brightness` laid out: 0 to 1, or
     /// `BRIGHTNESS_OVERRIDE_NONE`); none: the user's.
     pub fn screen_brightness(&self) -> Option<f32> {
@@ -1482,6 +1490,12 @@ impl KompozHost {
     /// The activity entered or left picture-in-picture (the platform's): its state and listeners told.
     pub fn set_in_picture_in_picture_mode(&self, in_picture_in_picture: bool) {
         self.activity.base.dispatch_picture_in_picture_mode_changed(in_picture_in_picture);
+    }
+
+    /// The activity became the one the user interacts with or no longer is, or its window entered or left multi-window
+    /// mode (the platform's `onTopResumedActivityChanged`, `onMultiWindowModeChanged`): its states and listeners told.
+    pub fn set_top_resumed_activity(&self, is_top_resumed: bool, is_in_multi_window_mode: bool) {
+        self.activity.base.dispatch_top_resumed_activity_changed(is_top_resumed, is_in_multi_window_mode);
     }
 
     /// An action of the picture-in-picture window was pressed (the platform's, by its id): its `on_click` runs.

@@ -17,6 +17,7 @@ use kompoz_runtime::{KompozitionLocal, MutableState, SnapshotMutationPolicy, kom
 
 use crate::picture_in_picture::{
     ActivityInfo, ActivityWindow, PictureInPictureModeChangedInfo, PictureInPictureParams,
+    TopResumedActivityChangedInfo,
 };
 
 use crate::{
@@ -80,6 +81,39 @@ pub trait ComponentActivity: ActivityOwners + 'static {
         self.component_activity_impl().pip_listeners.borrow_mut().retain(|l| !Rc::ptr_eq(l, listener));
     }
 
+    /// Whether the activity is the one the user interacts with (Android's `onTopResumedActivityChanged`): a state,
+    /// its reader recomposed as it changes. False comes as the swipe to the recents screen starts, before the
+    /// activity is paused; in [multi-window mode](ComponentActivity::is_in_multi_window_mode) also while another
+    /// window has the focus, this one still seen. Off Android always true.
+    fn is_top_resumed_activity(&self) -> bool {
+        self.component_activity_impl().top_resumed.get()
+    }
+
+    /// Whether the activity's window is in multi-window mode: split screen, a free-form window, picture-in-picture
+    /// (Android's `isInMultiWindowMode`): a state, its reader recomposed as it changes. Off Android always false.
+    fn is_in_multi_window_mode(&self) -> bool {
+        self.component_activity_impl().in_multi_window.get()
+    }
+
+    /// Calls `listener` as the activity becomes the one the user interacts with and as it no longer is, at once (not
+    /// with the next frame).
+    fn add_on_top_resumed_activity_changed_listener(&self, listener: Rc<dyn Fn(TopResumedActivityChangedInfo)>) {
+        self.component_activity_impl().top_resumed_listeners.borrow_mut().push(listener);
+    }
+
+    /// Takes `listener` back (the same `Rc` as was added).
+    fn remove_on_top_resumed_activity_changed_listener(&self, listener: &Rc<dyn Fn(TopResumedActivityChangedInfo)>) {
+        self.component_activity_impl().top_resumed_listeners.borrow_mut().retain(|l| !Rc::ptr_eq(l, listener));
+    }
+
+    /// Whether the system may keep a picture of the activity for the recents screen (Android 13's
+    /// `setRecentsScreenshotEnabled`; nothing before it and off Android).
+    fn set_recents_screenshot_enabled(&self, enabled: bool) {
+        if let Some(w) = self.component_activity_impl().window() {
+            w.set_recents_screenshot_enabled(enabled);
+        }
+    }
+
     /// How many actions the picture-in-picture window shows (Android's `getMaxNumPictureInPictureActions`; 0 where
     /// there is none).
     fn max_num_picture_in_picture_actions(&self) -> i32 {
@@ -141,6 +175,10 @@ pub struct ComponentActivityImpl {
     /// Whether it is in picture-in-picture, and who is told as that changes.
     in_picture_in_picture: MutableState<bool>,
     pip_listeners: RefCell<Vec<Rc<dyn Fn(PictureInPictureModeChangedInfo)>>>,
+    /// Whether it is the top resumed activity and in multi-window mode, and who is told as the first changes.
+    top_resumed: MutableState<bool>,
+    in_multi_window: MutableState<bool>,
+    top_resumed_listeners: RefCell<Vec<Rc<dyn Fn(TopResumedActivityChangedInfo)>>>,
 }
 
 impl ComponentActivityImpl {
@@ -159,6 +197,9 @@ impl ComponentActivityImpl {
             params: RefCell::new(PictureInPictureParams::default()),
             in_picture_in_picture: mutable_state_of(false),
             pip_listeners: RefCell::new(Vec::new()),
+            top_resumed: mutable_state_of(true),
+            in_multi_window: mutable_state_of(false),
+            top_resumed_listeners: RefCell::new(Vec::new()),
         }
     }
 
@@ -193,6 +234,22 @@ impl ComponentActivityImpl {
         let listeners = self.pip_listeners.borrow().clone();
         for l in listeners {
             l(PictureInPictureModeChangedInfo::new(in_picture_in_picture));
+        }
+    }
+
+    /// It became the top resumed activity or no longer is, or its window entered or left multi-window mode (the
+    /// platform's): its states set, its listeners told of the first.
+    pub fn dispatch_top_resumed_activity_changed(&self, is_top_resumed: bool, is_in_multi_window_mode: bool) {
+        if self.in_multi_window.peek() != is_in_multi_window_mode {
+            self.in_multi_window.set(is_in_multi_window_mode);
+        }
+        if self.top_resumed.peek() == is_top_resumed {
+            return;
+        }
+        self.top_resumed.set(is_top_resumed);
+        let listeners = self.top_resumed_listeners.borrow().clone();
+        for l in listeners {
+            l(TopResumedActivityChangedInfo::new(is_top_resumed, is_in_multi_window_mode));
         }
     }
 
@@ -285,6 +342,14 @@ pub static LocalActivity: KompozitionLocal<Option<Rc<dyn ComponentActivity>>> =
 #[kompozable]
 pub fn remember_is_in_pip_mode() -> bool {
     LocalActivity.current().is_some_and(|a| a.is_in_picture_in_picture_mode())
+}
+
+/// Whether the activity the composition is shown in is the one the user interacts with
+/// ([`ComponentActivity::is_top_resumed_activity`]): read by the UI to cover what the recents screen shouldn't show
+/// as the swipe to it starts. True outside an activity and off Android.
+#[kompozable]
+pub fn remember_is_top_resumed_activity() -> bool {
+    LocalActivity.current().is_none_or(|a| a.is_top_resumed_activity())
 }
 
 #[cfg(test)]

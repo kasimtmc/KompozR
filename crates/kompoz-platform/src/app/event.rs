@@ -323,6 +323,12 @@ pub enum Event {
     PictureInPictureModeChanged {
         in_picture_in_picture: bool,
     },
+    /// The activity became the top resumed one or no longer is, or entered or left multi-window mode (Android's): the
+    /// host's activity told.
+    TopResumedActivityChanged {
+        is_top_resumed: bool,
+        is_in_multi_window_mode: bool,
+    },
     /// An action of the picture-in-picture window pressed (Android's), by its id: its `on_click`.
     PictureInPictureAction {
         action: u64,
