@@ -54,7 +54,7 @@ use std::ffi::{CStr, CString, c_char, c_double, c_int, c_uint, c_ulong, c_void};
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 type Ptr = *mut c_void;
@@ -178,11 +178,14 @@ const EVENT_FLUSH_STOP: c_uint = 5127;
 const EVENT_TAG: c_uint = 20510;
 const EVENT_CAPS: c_uint = 12814;
 const EVENT_SEEK: c_uint = 51201;
+const EVENT_EOS: c_uint = 28174;
 const EVENT_SEGMENT: c_uint = 17934;
 const PROBE_BUFFER: c_uint = 16;
+const PROBE_BUFFER_LIST: c_uint = 32;
 const PROBE_EVENT_DOWNSTREAM: c_uint = 64;
 const PROBE_EVENT_FLUSH: c_uint = 256;
 const PROBE_IDLE: c_uint = 1;
+const PAD_SINK: c_uint = 2;
 const PROBE_OK: c_uint = 1;
 const PROBE_REMOVE: c_uint = 2;
 const SEEK_FLUSH: c_uint = 1;
@@ -288,6 +291,9 @@ functions! {
     gst_element_get_static_pad: fn(Ptr, *const c_char) -> Ptr = c"gst_element_get_static_pad";
     gst_element_add_pad: fn(Ptr, Ptr) -> Gboolean = c"gst_element_add_pad";
     gst_ghost_pad_new: fn(*const c_char, Ptr) -> Ptr = c"gst_ghost_pad_new";
+    gst_child_proxy_get_children_count: fn(Ptr) -> c_uint = c"gst_child_proxy_get_children_count";
+    gst_child_proxy_get_child_by_index: fn(Ptr, c_uint) -> Ptr = c"gst_child_proxy_get_child_by_index";
+    gst_pad_get_direction: fn(Ptr) -> c_uint = c"gst_pad_get_direction";
     gst_pad_add_probe: fn(Ptr, c_uint, ProbeCallback, Ptr, Ptr) -> c_ulong = c"gst_pad_add_probe";
     gst_pad_get_current_caps: fn(Ptr) -> Ptr = c"gst_pad_get_current_caps";
     gst_pad_query_caps: fn(Ptr, Ptr) -> Ptr = c"gst_pad_query_caps";
@@ -635,6 +641,7 @@ struct Shared {
     /// (stage 17 V6d) The bitrate the video's stream tags say (an adaptive demuxer's variant's, as it switches: the
     /// tags come in order with the frames), 0 before any.
     tagged_bitrate: AtomicU64,
+    inputs: Inputs,
     last_position_ms: AtomicI64,
     display_width: AtomicI32,
     display_height: AtomicI32,
@@ -879,6 +886,7 @@ impl Shared {
                 if s.seeking && s.seek_seqnum == seqnum && s.pending_seek < 0 {
                     s.seeking = false;
                     s.seek_started = None;
+                    media_log(|| format!("a seek to {} ms was refused", s.seek_target));
                     std::mem::take(&mut s.report_seek).then_some(s.seek_target)
                 } else {
                     None
@@ -953,9 +961,11 @@ impl Shared {
         } else {
             Vec::new()
         };
-        let same = s.selected_ids.as_ref().is_some_and(|sel| {
-            ids.iter().all(|i| sel.contains(i)) && sel.iter().all(|i| ids.contains(i) || extra.contains(i))
-        });
+        if let Some(selected) = &s.selected_ids {
+            ids.extend(extra.into_iter().filter(|i| selected.contains(i)));
+        }
+        let same =
+            s.selected_ids.as_ref().is_some_and(|sel| sel.len() == ids.len() && ids.iter().all(|i| sel.contains(i)));
         if ids.is_empty() || same {
             s.selection_deferred = false;
             return;
@@ -2206,6 +2216,82 @@ impl Shared {
     }
 }
 
+// ---- decodebin3's inputs ----
+
+/// How long an input's end waits for the others to start.
+const INPUTS_START: Duration = Duration::from_secs(3);
+
+/// What came through decodebin3's inputs. An input's first buffer unblocks it and removes the inputs that ended by
+/// then ("Removing EOS'd stream"), which takes a while as decoders are made: a media read to its end meanwhile (a clip
+/// of some seconds) lost its video or audio inputs. Its next seeks were refused or left the sound out, and another
+/// selection aborted the process (an assertion in handle_stream_switch). So an input's end waits here until all of them
+/// have started.
+#[derive(Default)]
+struct Inputs {
+    state: Mutex<InputsState>,
+    changed: Condvar,
+}
+
+#[derive(Default)]
+struct InputsState {
+    /// Each input pad, and how far it got: 0 nothing yet, 1 its first buffer on its way in, 2 that one taken (something
+    /// came after it).
+    pads: Vec<(usize, u8)>,
+    closed: bool,
+}
+
+impl InputsState {
+    fn started(&self) -> bool {
+        self.closed || self.pads.iter().all(|p| p.1 == 2)
+    }
+}
+
+impl Inputs {
+    fn lock(&self) -> MutexGuard<'_, InputsState> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn add(&self, pad: usize) {
+        let mut s = self.lock();
+        s.pads.retain(|p| p.0 != pad);
+        s.pads.push((pad, 0));
+    }
+
+    /// A buffer comes through `pad`: whether all inputs have started (nothing is left to watch).
+    fn buffer(&self, pad: usize) -> bool {
+        let mut s = self.lock();
+        if let Some(p) = s.pads.iter_mut().find(|p| p.0 == pad)
+            && p.1 < 2
+        {
+            p.1 += 1;
+            self.changed.notify_all();
+        }
+        s.started()
+    }
+
+    /// `pad` ends: waits until every input has started (its streaming thread; for `INPUTS_START` at most).
+    fn wait_to_end(&self, pad: usize) {
+        let mut s = self.lock();
+        if let Some(p) = s.pads.iter_mut().find(|p| p.0 == pad) {
+            p.1 = 2;
+            self.changed.notify_all();
+        }
+        let waited = self.changed.wait_timeout_while(s, INPUTS_START, |s| !s.started());
+        let (mut s, timeout) = waited.unwrap_or_else(|e| e.into_inner());
+        if timeout.timed_out() {
+            media_log(|| "an input of the media never started".into());
+            s.pads.iter_mut().for_each(|p| p.1 = 2);
+            self.changed.notify_all();
+        }
+    }
+
+    /// The session goes: nothing waits any more.
+    fn close(&self) {
+        self.lock().closed = true;
+        self.changed.notify_all();
+    }
+}
+
 // ---- GStreamer's callbacks (their user data a `Shared`, alive while the pipeline runs: `release` stops it first) ----
 
 /// # Safety
@@ -2513,7 +2599,70 @@ unsafe extern "C" fn on_element_added(_: Ptr, _: Ptr, element: Ptr, data: Ptr) {
                 sh.apply_variant_locked(&mut s, -1);
             }
         }
+        watch_decoders(f, element, data);
     }
+}
+
+/// Watches the inputs of `element` (see [`Inputs`]), or of those in it, if it is a decodebin3: bins come with what they
+/// made already in them, which no signal tells.
+///
+/// # Safety
+/// A live element; `data` the session's.
+unsafe fn watch_decoders(f: &Functions, element: Ptr, data: Ptr) {
+    // SAFETY: the caller's; a bin is a child proxy of its elements, each got with a reference of ours.
+    unsafe {
+        match factory_name(f, element).as_str() {
+            "decodebin3" => {
+                let added: unsafe extern "C" fn(Ptr, Ptr, Ptr) = on_decoder_pad_added;
+                let (signal, added) = (c"pad-added".as_ptr(), added as *const c_void);
+                (f.g_signal_connect_data)(element, signal, added, data, std::ptr::null_mut(), 0);
+            }
+            "playbin3" | "uridecodebin3" => {
+                for i in 0..(f.gst_child_proxy_get_children_count)(element) {
+                    let child = (f.gst_child_proxy_get_child_by_index)(element, i);
+                    if !child.is_null() {
+                        watch_decoders(f, child, data);
+                        (f.gst_object_unref)(child);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// A pad of decodebin3: an input's is watched (see [`Inputs`]).
+unsafe extern "C" fn on_decoder_pad_added(_: Ptr, pad: Ptr, data: Ptr) {
+    // SAFETY: the session's; the pad is alive while the signal runs, its probe as long as it.
+    unsafe {
+        let sh = shared(data);
+        if (sh.f().gst_pad_get_direction)(pad) != PAD_SINK {
+            return;
+        }
+        sh.inputs.add(pad as usize);
+        (sh.f().gst_pad_add_probe)(
+            pad,
+            PROBE_BUFFER | PROBE_BUFFER_LIST | PROBE_EVENT_DOWNSTREAM,
+            on_decoder_input,
+            data,
+            std::ptr::null_mut(),
+        );
+    }
+}
+
+unsafe extern "C" fn on_decoder_input(pad: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
+    // SAFETY: a probe's info: its data a buffer (or a list) or an event, as its type says; the event's type read.
+    unsafe {
+        let inputs = &shared(data).inputs;
+        if (*info).r#type & PROBE_EVENT_DOWNSTREAM == 0 {
+            return if inputs.buffer(pad as usize) { PROBE_REMOVE } else { PROBE_OK };
+        }
+        let event = (*info).data as *const Event;
+        if !event.is_null() && (*event).r#type == EVENT_EOS {
+            inputs.wait_to_end(pad as usize);
+        }
+    }
+    PROBE_OK
 }
 
 /// The source element as playbin3 makes it: the item's headers on its HTTP requests.
@@ -3111,6 +3260,7 @@ impl PlaybackSession for GstSession {
             // From here on nothing is reported: a report in flight finishes first (the lock), the next see this.
             *released = true;
         }
+        sh.inputs.close();
         // Stops every streaming thread (a stalled HTTP read is cancelled, not waited for).
         sh.set_state(STATE_NULL);
         sh.bus_quit.store(1, Ordering::Release);
@@ -3398,6 +3548,7 @@ fn open_session(
             dropped: AtomicI64::new(0),
             seek_flushed: AtomicBool::new(false),
             tagged_bitrate: AtomicU64::new(0),
+            inputs: Inputs::default(),
             last_position_ms: AtomicI64::new(0),
             display_width: AtomicI32::new(0),
             display_height: AtomicI32::new(0),
@@ -3456,6 +3607,7 @@ fn open_session(
             std::ptr::null_mut(),
             0,
         );
+        watch_decoders(f, pipeline, data);
         let setup: unsafe extern "C" fn(Ptr, Ptr, Ptr) = on_source_setup;
         (f.g_signal_connect_data)(
             pipeline,
