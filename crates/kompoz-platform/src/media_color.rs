@@ -88,7 +88,7 @@ impl MediaColor {
         }
         container::apply_colors(&mut frame.color, self.forced, self.container.log);
         if frame.dynamic_hdr.is_none()
-            && frame.color.transfer == ColorTransfer::Pq
+            && matches!(frame.color.transfer, ColorTransfer::Pq | ColorTransfer::Linear)
             && let Some(pts) = pts_us
             && let Some(index) = self.index.lock().unwrap_or_else(|e| e.into_inner()).as_mut()
         {

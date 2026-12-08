@@ -109,6 +109,17 @@ fn main() {
                     )
                 }),
             ),
+            // (stage 17 V9) Log, Dolby Vision and HDR10+ as the container says (no Dolby Vision decoder on CI's
+            // Windows: 8.1 as its HDR10 base, 5 refused).
+            (
+                "advanced_colour_comes_from_the_container",
+                Box::new(move || {
+                    advanced_colour_comes_from_the_container(
+                        e(),
+                        &AdvancedExpect { engine: "Media Foundation", dolby_vision_decoder: false, matroska: true },
+                    )
+                }),
+            ),
             ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
             (
                 "audio_effects_change_the_sound_and_its_level",

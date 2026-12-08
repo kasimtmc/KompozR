@@ -886,6 +886,8 @@ struct Shared {
     /// The engine itself, for the notifications' reads (released may drop the session's while one runs).
     engine_ref: Mutex<Option<IMFMediaEngine>>,
     output: Option<VideoOutput>,
+    /// (stage 17 V9) What the file's container says of its colours (a camera's log, each frame's HDR10+).
+    color: crate::media_color::MediaColor,
     uri: String,
     /// The URL the engine and the readers open (through the header proxy when there are headers).
     url: String,
@@ -1765,6 +1767,9 @@ impl Shared {
                 vec![PlaneLayout { offset: 0, stride: pitch }],
             )
         };
+        // (stage 17 V9) The container's colours: a camera's log (an SDR frame's values are its code values), each
+        // frame's HDR10+ (the scRGB frame's tone mapping aims at its scene's peak).
+        self.color.apply(&mut frame, (pts >= 0).then_some(pts / 10));
         let turn = self.turn.load(Ordering::Acquire);
         frame.quarter_turns = (turn / 90) as i32 % 4;
         frame.display_size = if turn % 180 == 90 { (h as i32, w as i32) } else { (w as i32, h as i32) };
@@ -2267,6 +2272,40 @@ impl Drop for MfSession {
 }
 
 /// Opens `uri` in a new media engine: its session, the outcome reported to `listener`.
+/// Whether a Dolby Vision decoder is installed (Dolby's extension registers a Media Foundation decoder of `dvh1` /
+/// `dvhe`).
+fn has_dolby_vision_decoder() -> bool {
+    static FOUND: OnceLock<bool> = OnceLock::new();
+    *FOUND.get_or_init(|| {
+        [*b"dvh1", *b"dvhe"].iter().any(|fourcc| {
+            let subtype =
+                GUID::from_values(u32::from_le_bytes(*fourcc), 0, 0x10, [0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71]);
+            let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: subtype };
+            let mut activates: *mut Option<IMFActivate> = std::ptr::null_mut();
+            let mut count = 0u32;
+            // SAFETY: an enumeration whose array (and its activation objects) we free.
+            unsafe {
+                let ok = MFTEnumEx(
+                    MFT_CATEGORY_VIDEO_DECODER,
+                    MFT_ENUM_FLAG_ALL,
+                    Some(&input),
+                    None,
+                    &mut activates,
+                    &mut count,
+                )
+                .is_ok();
+                if !activates.is_null() {
+                    for i in 0..count as usize {
+                        drop(std::ptr::read(activates.add(i)));
+                    }
+                    ::windows::Win32::System::Com::CoTaskMemFree(Some(activates as *const std::ffi::c_void));
+                }
+                ok && count > 0
+            }
+        })
+    })
+}
+
 fn open_session(
     uri: &str,
     listener: SessionListener,
@@ -2279,6 +2318,18 @@ fn open_session(
     if missing {
         return Err((listener, SessionErrorKind::Source, "No such file".into()));
     }
+    // (stage 17 V9) Dolby Vision: played by the Dolby Vision decoder Windows has with Dolby's extension, else as its
+    // compatible base layer (the HEVC decoder reads its colours from the stream: nothing forced, the engine hands
+    // its frames converted to RGB), profile 5 refused.
+    let mut color = if audio_only {
+        crate::media_color::MediaColor::default()
+    } else {
+        crate::media_color::MediaColor::of_uri(&source, has_dolby_vision_decoder(), |_| true)
+    };
+    if let Some(why) = color.refused.take() {
+        return Err((listener, SessionErrorKind::Codec, why));
+    }
+    color.forced = None;
     // (kept by the session: its proxy's port served until it is released)
     let proxied = media_proxy::uri_for(&url, &header_list(headers));
     let url = proxied.url.clone();
@@ -2308,6 +2359,7 @@ fn open_session(
         }),
         engine_ref: Mutex::new(None),
         output: (!audio_only).then(VideoOutput::new),
+        color,
         uri: uri.to_string(),
         url: url.clone(),
         is_file,

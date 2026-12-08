@@ -857,6 +857,14 @@ pub fn advanced_colour_comes_from_the_container(engine: Rc<dyn PlaybackEngine>, 
         assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "{clip}: opens");
         t
     };
+    // (a system without an HEVC decoder — Windows without its extension — : nothing to show of HEVC clips)
+    let no_hevc_decoder = |p: &MediaPlaybackState, clip: &str| match p.error() {
+        Some(VideoPlayerError::CodecError { message }) if !message.contains("Dolby Vision") => {
+            println!("  ({}: no decoder for {clip} here: {message})", x.engine);
+            true
+        }
+        _ => false,
+    };
     let clips = |name: &str| {
         let mut c = vec![format!("{name}.mp4")];
         if x.matroska {
@@ -884,6 +892,9 @@ pub fn advanced_colour_comes_from_the_container(engine: Rc<dyn PlaybackEngine>, 
     for clip in clips("dv-p81") {
         let t = open(&clip);
         let p = &t.player;
+        if no_hevc_decoder(p, &clip) {
+            continue;
+        }
         assert_eq!(p.error(), None, "{}: {clip}: Dolby Vision 8.1 plays", x.engine);
         let output = p.video_output().expect("a video output");
         let frame = next_gpu_frame(&t, &output, Duration::from_secs(5), |_| true).expect("a frame");
@@ -914,14 +925,12 @@ pub fn advanced_colour_comes_from_the_container(engine: Rc<dyn PlaybackEngine>, 
     for clip in clips("hdr10plus") {
         let t = open(&clip);
         let p = &t.player;
+        if no_hevc_decoder(p, &clip) {
+            continue;
+        }
         assert_eq!(p.error(), None, "{}: {clip}", x.engine);
         let output = p.video_output().expect("a video output");
         let frame = next_gpu_frame(&t, &output, Duration::from_secs(5), |_| true).expect("a frame");
-        if frame.color.transfer == ColorTransfer::Linear {
-            // (Windows' engine giving scRGB: the decoder's processor made the light, nothing left to tone map)
-            println!("  {clip}: scRGB frames ({:?})", frame.dynamic_hdr);
-            continue;
-        }
         let peak = |f: &GpuVideoFrame| f.dynamic_hdr.map(|d| d.scene_peak_nits);
         let first = if peak(&frame).is_some() {
             frame
