@@ -75,6 +75,7 @@ pub mod prelude {
         InterruptionMode, LogCurve, LogView, Lut3d, LutStage, MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED, MediaDownload,
         MediaDownloads, MediaItem, MediaPlaybackState, MediaTrack, PlatformFileUri, PlaybackStats, RepeatMode,
         SeekMode, TimedMetadata, TrackType, VideoMetadata, VideoPlayerError, create_media_playback_state,
+        default_android_engine, set_default_android_engine,
     };
 }
 

@@ -98,6 +98,19 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::types::AndroidEngine;
+    impl ::kompoz_runtime::kt::KtToString for AndroidEngine {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Auto => "Auto",
+                Self::ExoPlayer => "ExoPlayer",
+                Self::MediaCodec => "MediaCodec",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::types::InterruptionMode;
     impl ::kompoz_runtime::kt::KtToString for InterruptionMode {
         fn kt_write(&self, out: &mut String) {

@@ -47,7 +47,7 @@ pub use thumbnail::{DEFAULT_THUMBNAIL_SIZE, load_video_thumbnail};
 /// What an app writes with.
 pub mod prelude {
     pub use crate::{
-        AutoUpdatingSubtitleDisplay, ComposeSubtitleLayer, DEFAULT_THUMBNAIL_SIZE, PipResult,
+        AssParser, AutoUpdatingSubtitleDisplay, ComposeSubtitleLayer, DEFAULT_THUMBNAIL_SIZE, PipResult,
         PreviewableVideoPlayerState, SrtParser, SubtitleCue, SubtitleCueList, SubtitleDisplay, SubtitleTrack,
         VideoPlayerState, VideoPlayerStateCalls, VideoPlayerSurface, WebVttParser, create_video_player_state,
         load_video_thumbnail, remember_video_player_state,

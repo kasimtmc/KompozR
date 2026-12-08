@@ -573,10 +573,36 @@ includes `:kompoz-media`, else MediaCodec; `set_default_android_engine` says it 
 
 <!-- example: kt/platform/media_engine.kt -->
 ```kotlin
+package guide.platform
+
+import plyg.kompozr.media.engine.*
+
+// An app that carries no Google or AndroidX library leaves `:kompoz-media` out of its Gradle project: its players
+// play through KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
+fun useOwnEngine() {
+    setDefaultAndroidEngine(AndroidEngine.MediaCodec)
+}
+
+// One player on ExoPlayer whatever the app's default: an HLS stream, which only ExoPlayer plays.
+fun streamPlayer(): MediaPlaybackState = createMediaPlaybackState(androidEngine = AndroidEngine.ExoPlayer)
 ```
 
 <!-- example: rs/platform/media_engine.rs -->
 ```rust
+use kompoz::media_engine::{
+    AndroidEngine, MediaPlaybackState, create_media_playback_state, set_default_android_engine,
+};
+
+// An app that carries no Google or AndroidX library leaves `:kompoz-media` out of its Gradle project: its players
+// play through KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
+pub fn use_own_engine() {
+    set_default_android_engine(AndroidEngine::MediaCodec);
+}
+
+// One player on ExoPlayer whatever the app's default: an HLS stream, which only ExoPlayer plays.
+pub fn stream_player() -> MediaPlaybackState {
+    kompoz::named_args!(create_media_playback_state(android_engine = AndroidEngine::ExoPlayer))
+}
 ```
 
 ## Log footage and LUTs

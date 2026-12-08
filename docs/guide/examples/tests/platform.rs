@@ -356,7 +356,7 @@ fn engine_choice(use_own: fn(), stream_player: fn() -> kompoz::media_engine::Med
 }
 
 fn media_engine_kotlin() {
-    engine_choice(kotlin::useOwnEngine, kotlin::streamPlayer);
+    engine_choice(kotlin::use_own_engine, kotlin::stream_player);
 }
 fn media_engine_rust() {
     engine_choice(media_engine::use_own_engine, media_engine::stream_player);
