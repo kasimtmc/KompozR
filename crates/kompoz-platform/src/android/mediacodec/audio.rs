@@ -1,0 +1,269 @@
+//! The MediaCodec engine's sound: an AAudio stream (float samples, the media's rate and channels — AAudio converts
+//! to the device's) pulling from a ring the player thread fills, and the clock playback is synchronized to: which
+//! media time the frame being heard is (AAudio's presentation timestamp, mapped back through the frames handed
+//! over: [`AudioTimeline`]).
+//!
+//! An FFI module: its `unsafe` is here, each block saying why it holds.
+
+#![allow(unsafe_code)]
+
+use super::ffi::*;
+use crate::android::ndk_media::AudioTimeline;
+use std::collections::VecDeque;
+use std::ffi::c_void;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+/// What the stream's callback and the player thread share.
+struct Shared {
+    ring: Mutex<Ring>,
+    /// The output gain (f32 bits), applied as samples go out: a volume change heard at once.
+    volume: AtomicU32,
+    /// The device went (headphones unplugged, a route change): the stream must be opened again.
+    disconnected: AtomicBool,
+}
+
+#[derive(Default)]
+struct Ring {
+    samples: VecDeque<f32>,
+    /// What the queued samples are: (media µs of the first frame, frames, media µs per frame), in order.
+    pieces: VecDeque<(i64, i64, f64)>,
+    timeline: AudioTimeline,
+    /// The media time the last frame handed out ended at (silence holds it).
+    last_end_us: i64,
+}
+
+/// An AAudio output stream.
+pub struct AudioOut {
+    stream: *mut AAudioStream,
+    shared: Box<Shared>,
+    pub rate: u32,
+    pub channels: usize,
+    playing: bool,
+}
+
+// SAFETY: the stream is driven by its player thread alone; the callback reaches only `shared` (synchronized).
+unsafe impl Send for AudioOut {}
+
+unsafe extern "C" fn error_callback(_: *mut AAudioStream, user: *mut c_void, _error: i32) {
+    // SAFETY: as above.
+    let shared = unsafe { &*(user as *const Shared) };
+    shared.disconnected.store(true, Ordering::Relaxed);
+}
+
+impl AudioOut {
+    /// A stream of `channels` × `rate` Hz (paused), none if AAudio can't open one.
+    pub fn open(rate: u32, channels: usize) -> Option<AudioOut> {
+        let shared = Box::new(Shared {
+            ring: Mutex::new(Ring { last_end_us: -1, ..Ring::default() }),
+            volume: AtomicU32::new(1f32.to_bits()),
+            disconnected: AtomicBool::new(false),
+        });
+        let mut out = AudioOut { stream: std::ptr::null_mut(), shared, rate, channels, playing: false };
+        out.make_stream().then_some(out)
+    }
+
+    fn make_stream(&mut self) -> bool {
+        let user = &*self.shared as *const Shared as *mut c_void;
+        // SAFETY: a builder made, set, used and deleted here; the callbacks' user pointer outlives the stream.
+        unsafe {
+            let mut builder = std::ptr::null_mut();
+            if AAudio_createStreamBuilder(&mut builder) != AAUDIO_OK {
+                return false;
+            }
+            AAudioStreamBuilder_setSampleRate(builder, self.rate as i32);
+            AAudioStreamBuilder_setChannelCount(builder, self.channels as i32);
+            AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_FLOAT);
+            AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
+            AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_POWER_SAVING);
+            AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_MEDIA);
+            AAudioStreamBuilder_setContentType(builder, AAUDIO_CONTENT_TYPE_MOVIE);
+            AAudioStreamBuilder_setDataCallback(builder, callback_for(self.channels), user);
+            AAudioStreamBuilder_setErrorCallback(builder, error_callback, user);
+            let mut stream = std::ptr::null_mut();
+            let opened = AAudioStreamBuilder_openStream(builder, &mut stream);
+            AAudioStreamBuilder_delete(builder);
+            if opened != AAUDIO_OK || stream.is_null() {
+                return false;
+            }
+            self.stream = stream;
+        }
+        self.shared.disconnected.store(false, Ordering::Relaxed);
+        true
+    }
+
+    /// Opens the stream again after its device went (the ring kept), playing again if it was.
+    pub fn reopen_if_disconnected(&mut self) {
+        if !self.shared.disconnected.load(Ordering::Relaxed) {
+            return;
+        }
+        self.close_stream();
+        if self.make_stream() && self.playing {
+            // SAFETY: a live stream.
+            unsafe { AAudioStream_requestStart(self.stream) };
+        }
+    }
+
+    fn close_stream(&mut self) {
+        if !self.stream.is_null() {
+            // SAFETY: our stream, closed once (its callback no longer runs once this returns).
+            unsafe {
+                AAudioStream_requestStop(self.stream);
+                AAudioStream_close(self.stream);
+            }
+            self.stream = std::ptr::null_mut();
+        }
+    }
+
+    pub fn play(&mut self) {
+        self.playing = true;
+        if !self.stream.is_null() {
+            // SAFETY: a live stream.
+            unsafe { AAudioStream_requestStart(self.stream) };
+        }
+    }
+
+    pub fn pause(&mut self) {
+        self.playing = false;
+        if !self.stream.is_null() {
+            // SAFETY: a live stream.
+            unsafe { AAudioStream_requestPause(self.stream) };
+        }
+    }
+
+    /// Everything queued dropped (a seek): paused, flushed, the ring and its timeline emptied.
+    pub fn flush(&mut self) {
+        let was = self.playing;
+        self.pause();
+        if !self.stream.is_null() {
+            // SAFETY: a live, paused stream.
+            unsafe { AAudioStream_requestFlush(self.stream) };
+        }
+        if let Ok(mut ring) = self.shared.ring.lock() {
+            ring.samples.clear();
+            ring.pieces.clear();
+            ring.timeline.clear();
+            ring.last_end_us = -1;
+        }
+        if was {
+            self.play();
+        }
+    }
+
+    pub fn set_volume(&self, volume: f32) {
+        self.shared.volume.store(volume.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+    }
+
+    /// Queues `samples` (interleaved, the stream's channels), the first frame media time `media_us`, each frame
+    /// `us_per_frame` of media.
+    pub fn push(&self, samples: &[f32], media_us: i64, us_per_frame: f64) {
+        let frames = (samples.len() / self.channels) as i64;
+        if frames == 0 {
+            return;
+        }
+        if let Ok(mut ring) = self.shared.ring.lock() {
+            ring.samples.extend(samples.iter().copied());
+            ring.pieces.push_back((media_us, frames, us_per_frame));
+        }
+    }
+
+    /// How much is queued and not yet handed to AAudio, in µs of output.
+    pub fn queued_us(&self) -> i64 {
+        let frames = self.shared.ring.lock().map_or(0, |r| r.samples.len() / self.channels);
+        frames as i64 * 1_000_000 / i64::from(self.rate.max(1))
+    }
+
+    /// The media time being heard now (none before anything was heard since the last flush).
+    pub fn position_us(&self) -> Option<i64> {
+        let handed = self.shared.ring.lock().ok()?.timeline.handed();
+        // The frames AAudio has but hasn't presented: written minus presented (its timestamp, moved on to now while
+        // playing).
+        let latency = if self.stream.is_null() {
+            0
+        } else {
+            let (mut frame, mut time) = (0i64, 0i64);
+            // SAFETY: a live stream.
+            let ok = unsafe { AAudioStream_getTimestamp(self.stream, CLOCK_MONOTONIC, &mut frame, &mut time) };
+            // SAFETY: as above.
+            let written = unsafe { AAudioStream_getFramesWritten(self.stream) };
+            if ok == AAUDIO_OK {
+                let since = if self.playing { (monotonic_ns() - time).max(0) } else { 0 };
+                let presented = frame + since * i64::from(self.rate) / 1_000_000_000;
+                (written - presented).max(0)
+            } else {
+                // (no timestamp yet — the stream just started: about what AAudio buffers)
+                i64::from(self.rate) / 10
+            }
+        };
+        let ring = self.shared.ring.lock().ok()?;
+        ring.timeline.media_us((handed - latency).max(0))
+    }
+
+    /// Whether everything queued has been heard.
+    pub fn drained(&self) -> bool {
+        self.queued_us() == 0
+    }
+}
+
+impl Drop for AudioOut {
+    fn drop(&mut self) {
+        self.close_stream();
+    }
+}
+
+/// The data callback for `channels`-channel streams (the count baked in: the callback reads no state but the ring).
+fn callback_for(channels: usize) -> AAudioDataCallback {
+    match channels {
+        1 => fill::<1>,
+        2 => fill::<2>,
+        3 => fill::<3>,
+        4 => fill::<4>,
+        5 => fill::<5>,
+        6 => fill::<6>,
+        7 => fill::<7>,
+        _ => fill::<8>,
+    }
+}
+
+/// Hands `frames` frames to AAudio from the ring (silence where it runs out), the timeline told which media times
+/// they are.
+unsafe extern "C" fn fill<const C: usize>(_: *mut AAudioStream, user: *mut c_void, data: *mut c_void, frames: i32) -> i32 {
+    // SAFETY: `user` is the stream's Shared (boxed, outliving the stream); `data` holds `frames` × C floats.
+    let (shared, out) = unsafe {
+        (&*(user as *const Shared), std::slice::from_raw_parts_mut(data as *mut f32, frames.max(0) as usize * C))
+    };
+    let volume = f32::from_bits(shared.volume.load(Ordering::Relaxed));
+    let Ok(mut ring) = shared.ring.lock() else {
+        out.fill(0.0);
+        return AAUDIO_CALLBACK_RESULT_CONTINUE;
+    };
+    let mut at = 0usize;
+    let wanted = frames.max(0) as usize;
+    while at < wanted {
+        let Some(&mut (media, count, per)) = ring.pieces.front_mut() else { break };
+        let take = (count as usize).min(wanted - at);
+        for (i, s) in ring.samples.drain(..take * C).enumerate() {
+            out[at * C + i] = s * volume;
+        }
+        ring.timeline.hand(take as i64, media, per);
+        let end = media + (take as f64 * per) as i64;
+        ring.last_end_us = end;
+        if take as i64 == count {
+            ring.pieces.pop_front();
+        } else if let Some(front) = ring.pieces.front_mut() {
+            *front = (end, count - take as i64, per);
+        }
+        at += take;
+    }
+    if at < wanted {
+        out[at * C..].fill(0.0);
+        let end = ring.last_end_us;
+        // (silence before anything of the media since a flush: no media time yet)
+        if end < 0 {
+            ring.timeline.skip((wanted - at) as i64)
+        } else {
+            ring.timeline.hand((wanted - at) as i64, end, 0.0)
+        }
+    }
+    AAUDIO_CALLBACK_RESULT_CONTINUE
+}
