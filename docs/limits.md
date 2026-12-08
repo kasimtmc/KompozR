@@ -297,8 +297,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   the device's Dolby Vision decoder where it has one (its output's colours as it says them), else its base layer
   where that is a picture of its own (profile 8.1 and 7 as HDR10, 8.4 as HLG, 8.2 and 9 as SDR, 10 by its AV1 base),
   its enhancement layer and RPU metadata ignored; profile 5 (IPT, no compatible base) without a Dolby Vision decoder
-  is refused with an error saying so, never shown in wrong colours. ExoPlayer's engine does its own Dolby Vision
-  fallback and passes its decoders' HDR10+; the desktop engines and the web don't read HDR10+, Dolby Vision or log
+  is refused with an error saying so, never shown in wrong colours. ExoPlayer's engine leaves Dolby Vision to Media3
+  (its decoder or its base layer) and doesn't pass HDR10+ or detect log yet; the desktop engines and the web don't read HDR10+, Dolby Vision or log
   metadata yet (their frames still take a `ColorTransform`).
 - Audio effects (`loudnessGainDb`, `equalizer`, `outputLevelDb`) are KompozR's own processing on every native
   engine (Nucleus's: peaking filters of Q 1.41, a gain, the RMS level after them), run where each engine hands out

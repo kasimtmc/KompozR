@@ -311,8 +311,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   okunmaz). Dolby Vision, aygıtta varsa Dolby Vision çözücüsüyle (çıkışının renkleri onun söylediği gibi), yoksa kendi
   başına bir resim olan temel katmanıyla oynar (profil 8.1 ve 7 HDR10, 8.4 HLG, 8.2 ve 9 SDR, 10 AV1 tabanıyla),
   iyileştirme katmanı ve RPU üst verisi yok sayılır; Dolby Vision çözücüsü olmadan profil 5 (IPT, uyumlu taban yok) bunu
-  söyleyen bir hatayla reddedilir, asla yanlış renklerle gösterilmez. ExoPlayer motoru kendi Dolby Vision geri dönüşünü
-  yapar ve çözücülerinin HDR10+'ını geçirir; masaüstü motorları ve web henüz HDR10+, Dolby Vision ya da log üst verisini
+  söyleyen bir hatayla reddedilir, asla yanlış renklerle gösterilmez. ExoPlayer motoru Dolby Vision'ı Media3'e bırakır
+  (çözücüsü ya da temel katmanı) ve henüz HDR10+ geçirmez, log anlamaz; masaüstü motorları ve web henüz HDR10+, Dolby Vision ya da log üst verisini
   okumaz (kareleri yine de bir `ColorTransform` alır).
 - Ses efektleri (`loudnessGainDb`, `equalizer`, `outputLevelDb`) her yerel motorda KompozR'ın kendi işlemesidir
   (Nucleus'unki: Q 1.41'lik tepe süzgeçleri, bir kazanç, onlardan sonraki RMS düzeyi) ve her motorun çözülmüş sesi

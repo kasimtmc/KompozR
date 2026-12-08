@@ -5,7 +5,9 @@
 //! Why the engine reads them itself: Media Foundation's sources don't hand subtitle streams to anyone on the
 //! systems we run on — neither its Matroska source nor its MPEG-4 one lists them (CI's Windows Server shows only the
 //! picture and the sound), the media engine's IMFTimedText proved unreliable to Nucleus, and a source reader sees
-//! exactly what the source lists. The containers' layout is public and small enough to read here.
+//! exactly what the source lists. The containers' layout is public and small enough to read here. (Stage 17 V8:
+//! Android's MediaCodec engine reads them through this too — its MediaExtractor lists MP4's timed text but none of
+//! Matroska's subtitles.)
 //!
 //! Two passes: [`read`] without cues stops once the tracks are known (Matroska's Tracks, before its first Cluster;
 //! MP4's `moov`), so the tracks are listed at once; with cues it reads the subtitle samples too (Matroska's blocks

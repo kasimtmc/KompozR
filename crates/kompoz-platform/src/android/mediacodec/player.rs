@@ -28,6 +28,10 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+/// Where the container's own subtitle tracks' indices start (the contract's `t:1000`…; MediaExtractor's tracks are
+/// below).
+const CONTAINER_TEXT: usize = 1000;
+
 /// A picture this far behind the clock is dropped rather than shown.
 const LATE_US: i64 = 40_000;
 /// How much decoded sound is kept queued ahead of the output.
@@ -132,10 +136,12 @@ struct Audio {
     stretched: Vec<f32>,
 }
 
-/// The subtitle track shown.
+/// The subtitle track shown: one MediaExtractor lists (read ahead as playback goes), or one of the container's own
+/// (`index` past [`CONTAINER_TEXT`]: its cues read whole on a thread of their own, then shown by the clock).
 struct Text {
     index: usize,
-    extractor: Extractor,
+    extractor: Option<Extractor>,
+    pending: Option<std::sync::mpsc::Receiver<Vec<(i64, i64, String)>>>,
     mime: String,
     /// Cues read ahead: (start µs, end µs, text); an open end until the next one starts.
     cues: Vec<(i64, i64, String)>,
@@ -154,6 +160,8 @@ pub struct Player {
     audio: Option<Audio>,
     text: Option<Text>,
     selected_audio: Option<usize>,
+    /// The container's own subtitle tracks (where MediaExtractor lists none: Matroska's), read once as it opens.
+    container_text: Vec<super::super::media_text::TextStream>,
     audio_only: bool,
     playing: bool,
     looping: bool,
@@ -275,6 +283,7 @@ impl Player {
             audio: None,
             text: None,
             selected_audio: None,
+            container_text: Vec::new(),
             audio_only,
             playing: false,
             looping: false,
@@ -300,6 +309,13 @@ impl Player {
             of_kind.iter().copied().find(|&i| player.formats[i].is_default).or(of_kind.first().copied())
         };
         let (video_index, audio_index) = (pick(TrackType::VIDEO), pick(TrackType::AUDIO));
+        // (subtitles MediaExtractor doesn't list — all of Matroska's —: read from the container itself)
+        if pick(TrackType::TEXT).is_none()
+            && let Some(reader) = player.source.reader()
+            && let Ok(found) = super::super::media_text::read(reader, false)
+        {
+            player.container_text = found.streams;
+        }
         if video_index.is_none() && audio_index.is_none() {
             fail(SessionErrorKind::Source, "the media has no track this device plays".into());
             return None;
@@ -340,14 +356,24 @@ impl Player {
             TrackType::AUDIO => self.audio.as_ref().is_some_and(|a| a.index == i),
             TrackType::TEXT => self.text.as_ref().is_some_and(|t| t.index == i),
         };
-        self.formats
+        let mut tracks: Vec<MediaTrack> = self
+            .formats
             .iter()
             .enumerate()
             .filter_map(|(i, f)| {
                 let kind = ndk_media::track_kind(&f.mime)?;
                 ndk_media::media_track(i, f, selected(kind, i))
             })
-            .collect()
+            .collect();
+        for (i, stream) in self.container_text.iter().enumerate() {
+            let index = CONTAINER_TEXT + i;
+            let mut track = MediaTrack::new(ndk_media::track_id(TrackType::TEXT, index), TrackType::TEXT);
+            track.language = stream.language.clone();
+            track.label = stream.label.clone();
+            track.selected = selected(TrackType::TEXT, index);
+            tracks.push(track);
+        }
+        tracks
     }
 
     fn start_video(&mut self, index: usize, at_us: i64) -> Result<(), (SessionErrorKind, String)> {
@@ -468,13 +494,46 @@ impl Player {
     }
 
     fn start_text(&mut self, index: usize) -> Result<(), (SessionErrorKind, String)> {
+        if index >= CONTAINER_TEXT {
+            let stream = index - CONTAINER_TEXT;
+            if stream >= self.container_text.len() {
+                return Err((SessionErrorKind::Source, format!("no subtitle track {index}")));
+            }
+            let reader = self.source.reader().ok_or((SessionErrorKind::Source, "the media can't be read".into()))?;
+            let (tx, rx) = std::sync::mpsc::channel();
+            let _ = std::thread::Builder::new().name("kompoz-subtitles".into()).spawn(move || {
+                let _ = super::super::network::thread_env();
+                let cues = super::super::media_text::read(reader, true)
+                    .map(|found| {
+                        found
+                            .cues
+                            .into_iter()
+                            .filter(|c| c.stream == stream)
+                            .map(|c| (c.start_ms * 1000, c.end_ms * 1000, c.text))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let _ = tx.send(cues);
+            });
+            self.text = Some(Text {
+                index,
+                extractor: None,
+                pending: Some(rx),
+                mime: String::new(),
+                cues: Vec::new(),
+                shown: Vec::new(),
+                done: true,
+            });
+            return Ok(());
+        }
         let extractor = self.source.extractor()?;
         extractor.select(index);
         // (a little before now: a cue already showing is read too)
         extractor.seek((self.clock_us() - 10_000_000).max(0), AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
         self.text = Some(Text {
             index,
-            extractor,
+            extractor: Some(extractor),
+            pending: None,
             mime: self.formats[index].mime.clone(),
             cues: Vec::new(),
             shown: Vec::new(),
@@ -663,8 +722,10 @@ impl Player {
                 out.flush();
             }
         }
-        if let Some(t) = &mut self.text {
-            t.extractor.seek((landed - 10_000_000).max(0), AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+        if let Some(t) = &mut self.text
+            && let Some(extractor) = &t.extractor
+        {
+            extractor.seek((landed - 10_000_000).max(0), AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
             t.cues.clear();
             t.done = false;
         }
@@ -1064,9 +1125,17 @@ impl Player {
     fn pump_text(&mut self) {
         let clock = self.clock_us();
         let Some(t) = &mut self.text else { return };
-        // Cues read up to a second ahead.
+        // The container's cues, once its reader has them all.
+        if let Some(rx) = &t.pending
+            && let Ok(cues) = rx.try_recv()
+        {
+            t.cues = cues;
+            t.pending = None;
+        }
+        // MediaExtractor's cues, read up to a second ahead.
         while !t.done {
-            let Some((time, _, size)) = t.extractor.sample() else {
+            let Some(extractor) = &t.extractor else { break };
+            let Some((time, _, size)) = extractor.sample() else {
                 t.done = true;
                 break;
             };
@@ -1074,7 +1143,7 @@ impl Player {
                 break;
             }
             let mut buf = vec![0u8; size.max(1)];
-            let n = t.extractor.read(&mut buf).max(0) as usize;
+            let n = extractor.read(&mut buf).max(0) as usize;
             buf.truncate(n);
             // (the previous cue ends where this one starts, if it said no end)
             if let Some(last) = t.cues.last_mut()
@@ -1086,9 +1155,11 @@ impl Player {
             if let Some(text) = ndk_media::cue_text(&t.mime, &buf) {
                 t.cues.push((time, i64::MAX, text));
             }
-            t.extractor.advance();
+            extractor.advance();
         }
-        t.cues.retain(|c| c.1 > clock - 1_000_000);
+        if t.extractor.is_some() {
+            t.cues.retain(|c| c.1 > clock - 1_000_000);
+        }
         let showing: Vec<String> =
             t.cues.iter().filter(|c| c.0 <= clock && clock < c.1.min(c.0 + 10_000_000)).map(|c| c.2.clone()).collect();
         if showing != t.shown {

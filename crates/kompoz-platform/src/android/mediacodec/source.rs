@@ -243,6 +243,95 @@ enum Reader {
     Http(Arc<HttpMedia>),
 }
 
+/// A reader of a source's bytes of its own (its descriptor duplicated, its bytes shared), for the container's own
+/// subtitle tracks read beside the extractors (on another thread).
+pub struct SourceReader {
+    from: Owned,
+    at: u64,
+}
+
+enum Owned {
+    Fd { fd: i32, offset: i64, length: i64 },
+    Memory(Arc<Vec<u8>>),
+    Http(Arc<HttpMedia>),
+}
+
+impl Drop for SourceReader {
+    fn drop(&mut self) {
+        if let Owned::Fd { fd, .. } = self.from {
+            close_fd(fd);
+        }
+    }
+}
+
+impl Source {
+    /// A reader of its own over it.
+    pub fn reader(&self) -> Option<SourceReader> {
+        let from = match self {
+            Source::Fd { fd, offset, length } => {
+                let fd = dup_fd(*fd);
+                if fd < 0 {
+                    return None;
+                }
+                Owned::Fd { fd, offset: *offset, length: *length }
+            }
+            Source::Memory(bytes) => Owned::Memory(bytes.clone()),
+            Source::Http(media) => Owned::Http(media.clone()),
+        };
+        Some(SourceReader { from, at: 0 })
+    }
+}
+
+impl SourceReader {
+    fn len(&self) -> Option<u64> {
+        match &self.from {
+            Owned::Fd { length, .. } => Some(*length as u64),
+            Owned::Memory(b) => Some(b.len() as u64),
+            Owned::Http(m) => m.length.map(|l| l as u64),
+        }
+    }
+}
+
+impl std::io::Read for SourceReader {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = match &self.from {
+            Owned::Fd { fd, offset, length } => {
+                let left = (*length as u64).saturating_sub(self.at) as usize;
+                let got = read_at(*fd, offset + self.at as i64, buf.len().min(left));
+                buf[..got.len()].copy_from_slice(&got);
+                got.len()
+            }
+            Owned::Memory(bytes) => {
+                let from = (self.at as usize).min(bytes.len());
+                let n = buf.len().min(bytes.len() - from);
+                buf[..n].copy_from_slice(&bytes[from..from + n]);
+                n
+            }
+            Owned::Http(media) => match media.read_at(self.at as i64, buf) {
+                n if n >= 0 => n as usize,
+                _ => return Err(std::io::Error::other("the HTTP read failed")),
+            },
+        };
+        self.at += n as u64;
+        Ok(n)
+    }
+}
+
+impl std::io::Seek for SourceReader {
+    fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+        let at = match to {
+            std::io::SeekFrom::Start(n) => n as i64,
+            std::io::SeekFrom::Current(d) => self.at as i64 + d,
+            std::io::SeekFrom::End(d) => self.len().ok_or_else(|| std::io::Error::other("no known end"))? as i64 + d,
+        };
+        if at < 0 {
+            return Err(std::io::Error::other("before the start"));
+        }
+        self.at = at as u64;
+        Ok(self.at)
+    }
+}
+
 /// An AMediaDataSource over `reader`, set as `e`'s source (the reader freed when the extractor closes it; the source
 /// deleted after the extractor).
 fn custom_source(e: &mut Extractor, reader: Box<Reader>) -> media_status_t {
