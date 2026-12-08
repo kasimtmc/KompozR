@@ -753,11 +753,11 @@ impl<'a> Entropy<'a> {
         if self.good && self.bits.overran() && !(self.interval > 0 && self.bits.before_restart()) {
             (self.good, self.ended) = (false, true);
         }
-        if self.interval == 0 || self.units == 0 {
+        if self.interval == 0 || self.units == 0 || self.ended {
             return false;
         }
         self.left -= 1;
-        if self.left > 0 || self.ended {
+        if self.left > 0 {
             return false;
         }
         self.left = self.interval;

@@ -195,6 +195,9 @@ pub struct ImageRequest {
     /// The most the image is decoded to each way (none: the loader's, 4096 x 4096 by default; see
     /// [`ImageRequestBuilder::max_bitmap_size`]).
     pub max_bitmap_size: Option<CoilSize>,
+    /// Whether a JPEG is scaled down as it is decoded (none: the loader's, false by default; see
+    /// [`ImageRequestBuilder::allow_jpeg_dct_scaling`]).
+    pub allow_jpeg_dct_scaling: Option<bool>,
 }
 
 /// Which image files' EXIF orientation is applied as they are decoded (Coil's `ExifOrientationStrategy`): the
@@ -322,6 +325,15 @@ impl ImageRequestBuilder {
     /// or save; a bitmap bigger than the GPU's textures is still drawn (in tiles).
     pub fn max_bitmap_size(mut self, size: CoilSize) -> Self {
         self.request.max_bitmap_size = Some(size);
+        self
+    }
+    /// Whether a JPEG decoded smaller than it is gets there as it is decoded (by default the loader's: no, it is decoded
+    /// whole and its pixels averaged). To 1/2, 1/4 or 1/8 with smaller inverse DCTs, as libjpeg's `scale_denom` and
+    /// BitmapFactory's `inSampleSize`: a big photo is there several times as fast, with a fraction of the memory. The
+    /// image is as big either way, its pixels a little different; each way has its own in the memory cache. Nothing
+    /// to other formats, nor on the web to http(s) URLs (the browser decodes those).
+    pub fn allow_jpeg_dct_scaling(mut self, enable: bool) -> Self {
+        self.request.allow_jpeg_dct_scaling = Some(enable);
         self
     }
     pub fn build(self) -> ImageRequest {

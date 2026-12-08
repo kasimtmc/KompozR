@@ -50,7 +50,8 @@ pub(super) fn guarded<T>(decode: impl FnOnce() -> Option<T>) -> Option<T> {
 }
 
 /// An image file's bytes decoded (JPEG, PNG, WebP, BMP, by what the bytes are), scaled down for `size` as
-/// [`image_sample_size`] says (by averaging, as [`scale_down`](super::scale_down) does); none if they can't be.
+/// [`image_sample_size`] says (by averaging, as [`scale_down`](super::scale_down) does; a JPEG as it is decoded, if `size` says so); none if
+/// they can't be.
 /// Straight RGBA in sRGB: a PNG's gAMA chunk honored, as libpng's simplified API does (else sRGB; no ICC profile
 /// or chromaticities read, as libpng's, libjpeg-turbo's and libwebp's weren't), no EXIF orientation applied (as
 /// BitmapFactory and libjpeg-turbo don't); an animated PNG's or WebP's first frame.
@@ -65,11 +66,32 @@ pub fn decode_image_oriented(
     size: ImageRequestSize,
     policy: ExifOrientationPolicy,
 ) -> Option<ImageBitmap> {
-    let image = decode_rgba(bytes)?;
     let orientation = exif_orientation(bytes, policy);
-    let (w, h) = orientation.shown_size(image.width, image.height);
-    let sample = image_sample_size(w, h, size);
-    apply_exif_orientation(image.scaled_down(sample), orientation).into_bitmap()
+    let sample_size = |width: i32, height: i32| {
+        let (w, h) = orientation.shown_size(width, height);
+        image_sample_size(w, h, size)
+    };
+    let image = if size.jpeg_dct_scaling && is_jpeg(bytes) {
+        // To 1/8 at most as it is decoded, then by averaging. (Both round sizes up: the same size as at once.)
+        let mut rest = 1;
+        let image = guarded(|| {
+            super::jpeg::decode_jpeg(bytes, |width, height| {
+                let sample = sample_size(width, height);
+                rest = (sample / 8).max(1);
+                sample.min(8) as usize
+            })
+        })?;
+        image.scaled_down(rest)
+    } else {
+        let image = decode_rgba(bytes)?;
+        let sample = sample_size(image.width, image.height);
+        image.scaled_down(sample)
+    };
+    apply_exif_orientation(image, orientation).into_bitmap()
+}
+
+fn is_jpeg(bytes: &[u8]) -> bool {
+    bytes.len() >= 12 && bytes.starts_with(&[0xFF, 0xD8, 0xFF])
 }
 
 /// An image file's bytes decoded whole, as stored.
@@ -77,7 +99,7 @@ fn decode_rgba(bytes: &[u8]) -> Option<RgbaImage> {
     if bytes.len() < 12 {
         return None;
     }
-    if bytes[..3] == [0xFF, 0xD8, 0xFF] {
+    if is_jpeg(bytes) {
         guarded(|| super::jpeg::decode_jpeg(bytes, |_, _| 1))
     } else if &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
         decode_webp(bytes)

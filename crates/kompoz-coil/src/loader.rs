@@ -56,7 +56,15 @@ const MEMORY_CACHE_BYTES: usize = 64 << 20;
 pub(crate) const DEFAULT_MAX_BITMAP_SIZE: CoilSize =
     CoilSize { width: Dimension::Pixels(MAX_IMAGE_DIMENSION), height: Dimension::Pixels(MAX_IMAGE_DIMENSION) };
 
-fn to_platform_size(size: CoilSize, scale: Scale, exif: ExifOrientationStrategy, max: CoilSize) -> ImageRequestSize {
+/// How a request's image is decoded: its own choices, else its loader's.
+#[derive(Clone, Copy)]
+struct Decoding {
+    exif: ExifOrientationStrategy,
+    max: CoilSize,
+    jpeg_dct_scaling: bool,
+}
+
+fn to_platform_size(size: CoilSize, scale: Scale, decoding: Decoding) -> ImageRequestSize {
     let px = |d: Dimension| match d {
         Dimension::Pixels(p) => p.max(0),
         Dimension::Undefined => 0,
@@ -66,23 +74,31 @@ fn to_platform_size(size: CoilSize, scale: Scale, exif: ExifOrientationStrategy,
         width,
         height,
         fill: scale == Scale::Fill && (width > 0 || height > 0),
-        exif_orientation: exif.0,
-        max_width: px(max.width),
-        max_height: px(max.height),
+        exif_orientation: decoding.exif.0,
+        max_width: px(decoding.max.width),
+        max_height: px(decoding.max.height),
+        jpeg_dct_scaling: decoding.jpeg_dct_scaling,
     }
 }
 
-/// The memory cache's key of a data's image decoded with `exif`'s orientation (the data's own key for the default
-/// strategy: one picture each way it is shown), at most `max` each way (one of its own past Coil's default 4096 x
-/// 4096: a photo at its full size doesn't stand for the one shown, nor the other way).
-fn cache_key(data: &ImageData, exif: ExifOrientationPolicy, max: (i32, i32)) -> String {
-    let key = data.key();
-    let key = match exif {
-        ExifOrientationPolicy::RespectPerformant => key,
-        ExifOrientationPolicy::Ignore => format!("{key}#exif-ignore"),
-        ExifOrientationPolicy::RespectAll => format!("{key}#exif-all"),
+/// The memory cache's key of a data's image decoded as `size` says: with its EXIF orientation (the data's own key for
+/// the default strategy: one picture each way it is shown), at most its `max_width` x `max_height` (one of its own past
+/// Coil's default 4096 x 4096: a photo at its full size doesn't stand for the one shown, nor the other way), JPEGs
+/// scaled down as they are decoded or not (their pixels differ).
+fn cache_key(data: &ImageData, size: ImageRequestSize) -> String {
+    let mut key = data.key();
+    key += match size.exif_orientation {
+        ExifOrientationPolicy::RespectPerformant => "",
+        ExifOrientationPolicy::Ignore => "#exif-ignore",
+        ExifOrientationPolicy::RespectAll => "#exif-all",
     };
-    if max == (MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION) { key } else { format!("{key}#max-{}x{}", max.0, max.1) }
+    if (size.max_width, size.max_height) != (MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION) {
+        key += &format!("#max-{}x{}", size.max_width, size.max_height);
+    }
+    if size.jpeg_dct_scaling {
+        key += "#jpeg-dct";
+    }
+    key
 }
 
 fn graphics_size(s: ImageRequestSize) -> kompoz_graphics::ImageRequestSize {
@@ -228,7 +244,7 @@ async fn request_image(
     data: &ImageData,
     size: ImageRequestSize,
 ) -> Option<(ImageBitmap, DataSource)> {
-    let key = cache_key(data, size.exif_orientation, (size.max_width, size.max_height));
+    let key = cache_key(data, size);
     loop {
         enum Next {
             Hit(ImageBitmap),
@@ -306,6 +322,7 @@ struct RealImageLoader {
     crossfade_millis: i32,
     exif_orientation_strategy: ExifOrientationStrategy,
     max_bitmap_size: CoilSize,
+    allow_jpeg_dct_scaling: bool,
 }
 
 /// What loads images (Coil's `ImageLoader`): through its platform context's image loader, a request's crossfade
@@ -338,6 +355,7 @@ impl ImageLoader {
             crossfade_millis: 0,
             exif_orientation_strategy: ExifOrientationStrategy::default(),
             max_bitmap_size: DEFAULT_MAX_BITMAP_SIZE,
+            allow_jpeg_dct_scaling: false,
         }
     }
 
@@ -363,16 +381,18 @@ impl ImageLoader {
             let image = request.fallback.clone().or_else(|| request.error.clone());
             return ImageResult::Error(ErrorResult { image, request, throwable: ImageError::NullRequestData });
         }
-        let exif = request.exif_orientation_strategy.unwrap_or(self.0.exif_orientation_strategy);
-        let max = request.max_bitmap_size.unwrap_or(self.0.max_bitmap_size);
-        let limit = to_platform_size(CoilSize::ORIGINAL, Scale::Fit, exif, max);
-        let key = cache_key(&request.data, exif.0, (limit.max_width, limit.max_height));
+        let decoding = Decoding {
+            exif: request.exif_orientation_strategy.unwrap_or(self.0.exif_orientation_strategy),
+            max: request.max_bitmap_size.unwrap_or(self.0.max_bitmap_size),
+            jpeg_dct_scaling: request.allow_jpeg_dct_scaling.unwrap_or(self.0.allow_jpeg_dct_scaling),
+        };
+        let key = cache_key(&request.data, to_platform_size(CoilSize::ORIGINAL, Scale::Fit, decoding));
         let cached = MEMORY_CACHE.with(|c| c.borrow_mut().find(&key, None)).map(Image::new);
         let is_placeholder_cached = cached.is_some();
         on_start(cached.or_else(|| request.placeholder.clone()), is_placeholder_cached);
         let size = request.size_resolver().size().await;
         let scale = request.scale.unwrap_or(Scale::Fit);
-        match request_image(&self.0.context, &request.data, to_platform_size(size, scale, exif, max)).await {
+        match request_image(&self.0.context, &request.data, to_platform_size(size, scale, decoding)).await {
             Some((bitmap, data_source)) => ImageResult::Success(SuccessResult {
                 image: Image::new(bitmap),
                 request,
@@ -397,6 +417,7 @@ pub struct ImageLoaderBuilder {
     crossfade_millis: i32,
     exif_orientation_strategy: ExifOrientationStrategy,
     max_bitmap_size: CoilSize,
+    allow_jpeg_dct_scaling: bool,
 }
 
 impl ImageLoaderBuilder {
@@ -422,12 +443,19 @@ impl ImageLoaderBuilder {
         self.max_bitmap_size = size;
         self
     }
+    /// Whether its requests' JPEGs are scaled down as they are decoded unless they say (no by default; see
+    /// [`ImageRequestBuilder::allow_jpeg_dct_scaling`](crate::ImageRequestBuilder::allow_jpeg_dct_scaling)).
+    pub fn allow_jpeg_dct_scaling(mut self, enable: bool) -> Self {
+        self.allow_jpeg_dct_scaling = enable;
+        self
+    }
     pub fn build(self) -> ImageLoader {
         ImageLoader(Rc::new(RealImageLoader {
             context: self.context,
             crossfade_millis: self.crossfade_millis,
             exif_orientation_strategy: self.exif_orientation_strategy,
             max_bitmap_size: self.max_bitmap_size,
+            allow_jpeg_dct_scaling: self.allow_jpeg_dct_scaling,
         }))
     }
 }

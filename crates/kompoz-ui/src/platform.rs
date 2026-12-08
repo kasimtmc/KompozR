@@ -221,7 +221,9 @@ pub enum HapticFeedbackType {
 /// applied (Coil's `ExifOrientationStrategy`; none by default, as BitmapFactory; Coil's requests respect it).
 /// `max_width` x `max_height`: the most it is decoded to each way (Coil's `maxBitmapSize`; 4096 x 4096 by default,
 /// [`MAX_IMAGE_DIMENSION`](kompoz_graphics::MAX_IMAGE_DIMENSION); 0 or less: none that way, the image at its full
-/// size — see [`original`](ImageRequestSize::original)).
+/// size — see [`original`](ImageRequestSize::original)). `jpeg_dct_scaling`: a JPEG decoded smaller is scaled down as it
+/// is decoded ([`kompoz_graphics::ImageRequestSize`]'s; false by default; nothing to the browser's decoder, which
+/// decodes the web's URLs).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ImageRequestSize {
     pub width: i32,
@@ -230,6 +232,7 @@ pub struct ImageRequestSize {
     pub exif_orientation: kompoz_graphics::ExifOrientationPolicy,
     pub max_width: i32,
     pub max_height: i32,
+    pub jpeg_dct_scaling: bool,
 }
 
 /// The whole image, at most 4096 x 4096, its EXIF orientation not applied.
@@ -242,6 +245,7 @@ impl Default for ImageRequestSize {
             exif_orientation: kompoz_graphics::ExifOrientationPolicy::Ignore,
             max_width: kompoz_graphics::MAX_IMAGE_DIMENSION,
             max_height: kompoz_graphics::MAX_IMAGE_DIMENSION,
+            jpeg_dct_scaling: false,
         }
     }
 }
@@ -258,6 +262,7 @@ impl ImageRequestSize {
     pub fn decode_size(&self) -> kompoz_graphics::ImageRequestSize {
         kompoz_graphics::ImageRequestSize::new(self.width, self.height, self.fill)
             .with_max_size(self.max_width, self.max_height)
+            .with_jpeg_dct_scaling(self.jpeg_dct_scaling)
     }
 }
 

@@ -9,6 +9,11 @@ use super::bitmap::ImageBitmap;
 /// less: none that way, the image at its full size (Coil's `maxBitmapSize(Size.ORIGINAL)`, BitmapFactory's
 /// `inSampleSize = 1`; see [`original`](ImageRequestSize::original)) — up to what a bitmap holds
 /// ([`MAX_BITMAP_DIMENSION`], [`MAX_BITMAP_PIXELS`]).
+///
+/// `jpeg_dct_scaling` (false by default): a JPEG that is decoded smaller is scaled down to 1/2, 1/4 or 1/8 as it is
+/// decoded (smaller inverse DCTs, as libjpeg's `scale_denom` and Android's `inSampleSize`), rather than decoded whole
+/// and averaged: several times as fast and with a fraction of the memory, to the same size, the pixels a little
+/// different.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ImageRequestSize {
     pub width: i32,
@@ -16,6 +21,7 @@ pub struct ImageRequestSize {
     pub fill: bool,
     pub max_width: i32,
     pub max_height: i32,
+    pub jpeg_dct_scaling: bool,
 }
 
 /// Any size, at most [`MAX_IMAGE_DIMENSION`] each way.
@@ -28,19 +34,31 @@ impl Default for ImageRequestSize {
 impl ImageRequestSize {
     /// At most [`MAX_IMAGE_DIMENSION`] each way.
     pub const fn new(width: i32, height: i32, fill: bool) -> ImageRequestSize {
-        ImageRequestSize { width, height, fill, max_width: MAX_IMAGE_DIMENSION, max_height: MAX_IMAGE_DIMENSION }
+        ImageRequestSize {
+            width,
+            height,
+            fill,
+            max_width: MAX_IMAGE_DIMENSION,
+            max_height: MAX_IMAGE_DIMENSION,
+            jpeg_dct_scaling: false,
+        }
     }
 
     /// The whole image at its full size, however big (BitmapFactory's `decodeFile` with `inSampleSize = 1`; Coil's
     /// `Size.ORIGINAL` with `maxBitmapSize(Size.ORIGINAL)`): for editing and saving a photo, not for showing it (a
     /// bitmap bigger than the GPU's textures is drawn in tiles).
     pub const fn original() -> ImageRequestSize {
-        ImageRequestSize { width: 0, height: 0, fill: false, max_width: 0, max_height: 0 }
+        ImageRequestSize::new(0, 0, false).with_max_size(0, 0)
     }
 
     /// The same at most `max_width` x `max_height` (0 or less: none that way).
     pub const fn with_max_size(self, max_width: i32, max_height: i32) -> ImageRequestSize {
         ImageRequestSize { max_width, max_height, ..self }
+    }
+
+    /// The same with a JPEG scaled down as it is decoded, or not.
+    pub const fn with_jpeg_dct_scaling(self, enable: bool) -> ImageRequestSize {
+        ImageRequestSize { jpeg_dct_scaling: enable, ..self }
     }
 
     /// No size: the whole image wanted.
