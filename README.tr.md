@@ -1,6 +1,6 @@
 # KompozR
 
-**KompozR**, **Jetpack Compose**'un çalışma zamanını, Material 3'ü, gezinmeyi, yaşam döngüsünü ve araçlarını **Rust ile** ya da **derleme zamanında çevrilen Kotlin yazımıyla** yazılan uygulamalara getiren, çok platformlu bir **Rust** uygulama çatısıdır. Arada pencere ya da çizim ara katmanı olmadan, kendi Vulkan/Metal/WebGPU çizicisine dayanan kendi Linux, Windows, macOS, Android ve web katmanları üzerinde tek kod tabanından çalışır.
+**KompozR**, **Jetpack Compose**'un çalışma zamanını, Material 3'ü, gezinmeyi, yaşam döngüsünü ve araçlarını **Rust ile** ya da **derleme zamanında çevrilen Kotlin yazımıyla** yazılan uygulamalara getiren, çok platformlu bir **Rust** uygulama platformudur. Arada pencere ya da çizim ara katmanı olmadan, kendi Vulkan/Metal/WebGPU çizicisine dayanan kendi Linux, Windows, macOS, Android ve web katmanları üzerinde tek kod tabanından çalışır.
 
 English: [README.md](README.md).
 

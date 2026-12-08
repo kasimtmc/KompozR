@@ -26,7 +26,7 @@ fun ChipTextFieldSection() {
 
 // The questions the accordion answers.
 private val faq: List<Pair<String, String>> = listOf(
-    "KompozR nedir?" to "Jetpack Compose gibi yazılan, Rust için çok platformlu bir arayüz kütüphanesi.",
+    "KompozR nedir?" to "Jetpack Compose gibi yazılan, Rust için çok platformlu bir uygulama platformu.",
     "Hangi platformlarda çalışır?" to "Linux, Windows, macOS, Android ve web.",
     "Kotlin mi, Rust mı?" to "İkisi de: bu ekranlar Kotlin'in sözdizimiyle yazıldı ve derlenirken Rust'a çevrilir; aynı API Rust'tan da kullanılır.")
 

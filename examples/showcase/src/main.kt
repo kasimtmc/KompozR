@@ -244,7 +244,7 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
                 icon = { Icon(Icons.Filled.Info, contentDescription = "Bilgi") },
                 title = { Text("KompozR") },
                 text = {
-                    Text("Rust ile Jetpack Compose tarzı, çok platformlu bir arayüz kütüphanesi: Linux, Windows, macOS, " +
+                    Text("Rust ile Jetpack Compose tarzı, çok platformlu bir uygulama platformu: Linux, Windows, macOS, " +
                              "Android ve web; arayüzü Kotlin'in sözdizimiyle de yazılır. Apache 2.0 lisanslı.\n\n" +
                              "İçindekiler: Noto Sans fontları (SIL OFL 1.1), resimler (assets/images/NOTICE.txt). " +
                              "Lisans metinleri uygulamanın licenses klasöründe.")
