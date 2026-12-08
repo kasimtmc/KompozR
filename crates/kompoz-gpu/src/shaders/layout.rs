@@ -88,6 +88,8 @@ pub const FLAG_PERSPECTIVE: i32 = 32;
 pub const FLAG_IN_TEXELS: i32 = 64;
 /// An image in colors of its own, made sRGB by the matrix in row color.x of the table.
 pub const FLAG_COLORS: i32 = 128;
+/// An image brightened by its gain map (texture1), on a target of half floats for an HDR display.
+pub const FLAG_GAINMAP: i32 = 256;
 
 /// Vertices a primitive's quad is drawn with (two triangles; `vs`), and a mesh's triangle (`vsMesh`).
 pub const QUAD_VERTICES: u32 = 6;

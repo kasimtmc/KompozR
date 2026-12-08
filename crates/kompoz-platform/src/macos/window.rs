@@ -1222,10 +1222,17 @@ impl Platform for MacWindow {
         let screen = self.window().and_then(|w| w.screen()).or_else(|| NSScreen::mainScreen(mtm));
         // SAFETY: NSScreen's EDR getter (macOS 10.15), a plain CGFloat.
         let headroom: f64 = screen
+            .as_ref()
             .map_or(1.0, |s| unsafe { objc2::msg_send![&*s, maximumPotentialExtendedDynamicRangeColorComponentValue] });
         if headroom > 1.0 || self.option("KOMPOZ_HDR").as_deref() == Some("1") {
             let peak = if headroom > 1.0 { 203.0 * headroom as f32 } else { 1000.0 };
-            kompoz_ui::platform::HdrCapabilities::hdr(peak, 203.0)
+            // SAFETY: the same for what it shows now (told by the screen parameters' notification as it changes).
+            let now: f64 = screen
+                .map_or(0.0, |s| unsafe { objc2::msg_send![&*s, maximumExtendedDynamicRangeColorComponentValue] });
+            kompoz_ui::platform::HdrCapabilities {
+                hdr_sdr_ratio: if headroom > 1.0 { now as f32 } else { 0.0 },
+                ..kompoz_ui::platform::HdrCapabilities::hdr(peak, 203.0)
+            }
         } else {
             kompoz_ui::platform::HdrCapabilities::default()
         }

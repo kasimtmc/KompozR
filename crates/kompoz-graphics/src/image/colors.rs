@@ -60,6 +60,12 @@ impl ImageColors {
         sound.then(|| Some(ImageColors { to_srgb: m }).filter(|c| !c.near(&IDENTITY)))
     }
 
+    /// Those of `space`'s primaries and white (whatever its curve); none where they are sRGB's.
+    pub(super) fn of_primaries(space: &Rgb) -> Option<ImageColors> {
+        let (p, w) = (space.primaries(), space.white_point());
+        ImageColors::of([(p[0], p[1]), (p[2], p[3]), (p[4], p[5]), (w.x, w.y)])
+    }
+
     fn near(&self, m: &Matrix3) -> bool {
         self.to_srgb.iter().flatten().zip(m.iter().flatten()).all(|(a, b)| (a - b).abs() < SAME_PRIMARIES)
     }
@@ -70,9 +76,7 @@ impl ImageColors {
         let known: [&'static Rgb; 4] =
             [&ColorSpaces::DisplayP3, &ColorSpaces::AdobeRgb, &ColorSpaces::Bt2020, &ColorSpaces::ProPhotoRgb];
         for space in known {
-            let (p, w) = (space.primaries(), space.white_point());
-            let colors = ImageColors::of([(p[0], p[1]), (p[2], p[3]), (p[4], p[5]), (w.x, w.y)]);
-            if colors.is_some_and(|c| c.near(&self.to_srgb)) {
+            if ImageColors::of_primaries(space).is_some_and(|c| c.near(&self.to_srgb)) {
                 return Ok(space);
             }
         }

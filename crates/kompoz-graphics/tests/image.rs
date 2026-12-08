@@ -1089,3 +1089,120 @@ fn a_webps_profile_is_read() {
     encoder.encode(&[200, 100, 50], 1, 1, image_webp::ColorType::Rgb8).unwrap();
     assert_eq!(decoded(&encoder_out), ([200, 100, 50], [215, 93, 31], "Display P3".to_string()));
 }
+
+// ---- Gain maps ----------------------------------------------------------------------------------------------------
+
+/// A JPEG marker segment.
+fn segment(marker: u8, parts: &[&[u8]]) -> Vec<u8> {
+    let data = parts.concat();
+    let mut out = vec![0xFF, marker];
+    out.extend((data.len() as u16 + 2).to_be_bytes());
+    out.extend(data);
+    out
+}
+
+/// `jpeg` with `segments` after its start.
+fn with_segments(jpeg: &[u8], segments: &[Vec<u8>]) -> Vec<u8> {
+    [&jpeg[..2], &segments.concat(), &jpeg[2..]].concat()
+}
+
+const XMP: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Found {
+    Mpf,
+    Container,
+}
+
+/// An Ultra HDR JPEG: `picture` (with `more` segments), then `map`, found as `by` says, with a trailer after it.
+fn ultra_hdr(picture: &[u8], map: &[u8], by: Found, more: &[Vec<u8>]) -> Vec<u8> {
+    let trailer = b"a motion photo's video";
+    let mut segments = more.to_vec();
+    if by == Found::Container {
+        let xmp = format!(
+            r#"<rdf:li><Container:Item Item:Semantic="Primary" Item:Mime="image/jpeg"/></rdf:li>
+            <rdf:li><Container:Item Item:Semantic="GainMap" Item:Mime="image/jpeg" Item:Length="{}"/></rdf:li>
+            <rdf:li><Container:Item Item:Semantic="MotionPhoto" Item:Length="{}"/></rdf:li>"#,
+            map.len(),
+            trailer.len()
+        );
+        segments.push(segment(0xE1, &[XMP, xmp.as_bytes()]));
+    } else {
+        // (a big-endian TIFF structure: a directory of one entry, the pictures' 16 bytes each after it)
+        let mut tiff = b"MM\0\x2a\0\0\0\x08\0\x01\xb0\x02\0\x07\0\0\0\x20\0\0\0\x1a\0\0\0\0".to_vec();
+        tiff.resize(26 + 32, 0);
+        let before: usize = segments.iter().map(Vec::len).sum();
+        let start = 2 + before + 4 + 4; // (the structure's place in the file)
+        let at = (picture.len() + before + 4 + 4 + tiff.len() - start) as u32;
+        tiff[26 + 16 + 4..][..4].copy_from_slice(&(map.len() as u32).to_be_bytes());
+        tiff[26 + 16 + 8..][..4].copy_from_slice(&at.to_be_bytes());
+        segments.push(segment(0xE2, &[b"MPF\0", &tiff]));
+    }
+    [&with_segments(picture, &segments), map, trailer].concat()
+}
+
+/// A gain map's JPEG, brighter to the right, as Adobe's metadata says.
+fn gain_map(w: i32, h: i32) -> Vec<u8> {
+    let rgba: Vec<u8> = (0..w * h).flat_map(|i| [(i % w * 255 / (w - 1)) as u8; 3].into_iter().chain([255])).collect();
+    let xmp = br#"<rdf:Description xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/" hdrgm:Version="1.0"
+        hdrgm:GainMapMin="0" hdrgm:GainMapMax="2" hdrgm:HDRCapacityMin="0" hdrgm:HDRCapacityMax="3"/>"#;
+    with_segments(&encode_jpeg(w, h, &rgba, 100).unwrap(), &[segment(0xE1, &[XMP, xmp])])
+}
+
+#[test]
+fn an_ultra_hdr_jpegs_gain_map_comes_with_it_where_hdr_is_allowed() {
+    let picture = encode_jpeg(64, 32, &[128u8; 64 * 32 * 4], 95).unwrap();
+    let map = gain_map(32, 16);
+    let hdr = ImageRequestSize::default().with_allow_hdr(true);
+    for by in [Found::Mpf, Found::Container] {
+        let file = ultra_hdr(&picture, &map, by, &[]);
+        assert!(!decode_image(&file, ImageRequestSize::default()).unwrap().has_gainmap(), "not asked for");
+        let image = decode_image(&file, hdr).unwrap();
+        let g = image.gainmap().unwrap_or_else(|| panic!("{by:?}: no gain map"));
+        assert_eq!((g.gainmap_contents.width(), g.gainmap_contents.height()), (32, 16));
+        assert!(rgba_at(&g.gainmap_contents, 0, 8)[0] < 5 && rgba_at(&g.gainmap_contents, 31, 8)[0] > 250);
+        assert_eq!((g.ratio_min, g.ratio_max, g.gamma), ([1.0; 3], [4.0; 3], [1.0; 3]));
+        assert_eq!((g.epsilon_sdr, g.epsilon_hdr), ([1.0 / 64.0; 3], [1.0 / 64.0; 3]));
+        assert_eq!((g.min_display_ratio_for_hdr_transition, g.display_ratio_for_full_hdr), (1.0, 8.0));
+        assert!(g.alternative_image_primaries.is_none());
+        assert!(image.pixels() == decode_to_image_bitmap(&picture).unwrap().pixels(), "the SDR picture as it is");
+        assert_eq!(decode_gainmap(&file).map(|g| g.ratio_max), Some([4.0; 3]));
+        // Scaled down with its picture, either way.
+        for dct in [false, true] {
+            let size = ImageRequestSize::new(16, 8, true).with_allow_hdr(true).with_jpeg_dct_scaling(dct);
+            let small = decode_image(&file, size).unwrap();
+            let g = small.gainmap().unwrap().gainmap_contents;
+            assert_eq!((small.width(), g.width(), g.height()), (16, 8, 4));
+            assert!(scale_down(&small, 2).has_gainmap());
+        }
+        // And turned with it: a quarter clockwise, its bright side at the bottom.
+        let exif = b"Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        let turned = ultra_hdr(&picture, &map, by, &[segment(0xE1, &[exif])]);
+        let image = decode_image_oriented(&turned, hdr, ExifOrientationPolicy::RespectPerformant).unwrap();
+        let g = image.gainmap().unwrap().gainmap_contents;
+        assert_eq!((image.width(), image.height(), g.width(), g.height()), (32, 64, 16, 32));
+        assert!(rgba_at(&g, 8, 0)[0] < 5 && rgba_at(&g, 8, 31)[0] > 250);
+    }
+}
+
+#[test]
+fn a_broken_gain_map_leaves_the_sdr_picture() {
+    let picture = encode_jpeg(64, 32, &[128u8; 64 * 32 * 4], 95).unwrap();
+    let hdr = ImageRequestSize::default().with_allow_hdr(true);
+    // Bigger than its picture: not decoded.
+    let big = ultra_hdr(&picture, &gain_map(128, 16), Found::Mpf, &[]);
+    assert!(!decode_image(&big, hdr).unwrap().has_gainmap());
+    for by in [Found::Mpf, Found::Container] {
+        let file = ultra_hdr(&picture, &gain_map(32, 16), by, &[]);
+        let head = file.len() - picture.len();
+        // Any byte of the metadata another, and the file cut anywhere: never a panic, the picture there if it is whole.
+        for i in 2..head.min(700) {
+            let mut other = file.clone();
+            other[i] = !other[i];
+            let _ = decode_image(&other, hdr);
+        }
+        for n in (0..file.len()).step_by(7) {
+            let _ = (decode_image(&file[..n], hdr), decode_gainmap(&file[..n]));
+        }
+    }
+}

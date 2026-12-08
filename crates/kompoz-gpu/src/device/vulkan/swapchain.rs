@@ -296,7 +296,8 @@ impl VulkanDevice {
         true
     }
 
-    /// The HDR encodings the surface offers (its formats in HDR color spaces), best first: HDR10, then scRGB.
+    /// The HDR encodings the surface offers (its formats in HDR color spaces), best first: HDR10, then scRGB (whose 1.0
+    /// is SDR white on Android, as its extended sRGB is).
     pub(super) fn surface_hdr_encodings(&self) -> Vec<HdrEncoding> {
         let Some(surface_fn) = &self.instance.surface_fn else { return Vec::new() };
         if !self.instance.color_spaces {
@@ -306,7 +307,8 @@ impl VulkanDevice {
         let formats =
             unsafe { surface_fn.get_physical_device_surface_formats(self.choice.physical, self.instance.surface) }
                 .unwrap_or_default();
-        [HdrEncoding::Pq, HdrEncoding::ScRgb]
+        let linear = if cfg!(target_os = "android") { HdrEncoding::ExtendedLinear } else { HdrEncoding::ScRgb };
+        [HdrEncoding::Pq, linear]
             .into_iter()
             .filter(|&e| hdr_surface_format(e).is_some_and(|f| formats.contains(&f)))
             .collect()

@@ -6,6 +6,7 @@
 use super::bitmap::ImageBitmap;
 use super::colors::{Conversion, FileColors, ImageColors};
 use super::exif::{ExifOrientationPolicy, apply_exif_orientation, exif_orientation};
+use super::gainmap::FoundGainmap;
 use super::icc::{jpeg_colors, webp_colors};
 use super::jpeg_encoder::{JpegOptions, encode_jpeg, encode_jpeg_with};
 use super::sample::{ImageRequestSize, image_sample_size, scale_down_rgba};
@@ -63,7 +64,8 @@ pub(super) fn guarded<T>(decode: impl FnOnce() -> Option<T>) -> Option<T> {
 /// ProPhoto RGB and the like, or gray's curve), a PNG's cICP, sRGB, gAMA and cHRM chunks by the PNG specification's
 /// order; sRGB where it says nothing, or nothing that can be read (a profile of tables alone, of CMYK, a broken one).
 /// Colors outside sRGB are kept, and drawn where a window shows them; [`ImageBitmap::pixels`] and what reads through
-/// it gives sRGB, and [`ImageBitmap::color_space`] the file's. A PNG's HDR (PQ, HLG) is tone mapped to sRGB. No EXIF
+/// it gives sRGB, and [`ImageBitmap::color_space`] the file's. An Ultra HDR JPEG's gain map comes with it
+/// ([`ImageBitmap::gainmap`]) where `size` allows HDR. A PNG's HDR (PQ, HLG) is tone mapped to sRGB. No EXIF
 /// orientation applied (as BitmapFactory and libjpeg-turbo don't); an animated PNG's or WebP's first frame.
 pub fn decode_image(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
     decode_image_oriented(bytes, size, ExifOrientationPolicy::Ignore)
@@ -81,12 +83,14 @@ pub fn decode_image_oriented(
         let (w, h) = orientation.shown_size(width, height);
         image_sample_size(w, h, size)
     };
+    let mut sampled = 1;
     let (mut image, colors) = if size.jpeg_dct_scaling && is_jpeg(bytes) {
         // To 1/8 at most as it is decoded, then by averaging. (Both round sizes up: the same size as at once.)
         let mut rest = 1;
         let image = guarded(|| {
             super::jpeg::decode_jpeg(bytes, |width, height| {
                 let sample = sample_size(width, height);
+                sampled = sample;
                 rest = (sample / 8).max(1);
                 sample.min(8) as usize
             })
@@ -94,16 +98,24 @@ pub fn decode_image_oriented(
         (image.scaled_down(rest), jpeg_colors(bytes))
     } else {
         let (image, colors) = decode_rgba(bytes)?;
-        let sample = sample_size(image.width, image.height);
-        (image.scaled_down(sample), colors)
+        sampled = sample_size(image.width, image.height);
+        (image.scaled_down(sampled), colors)
     };
     // (Its curves made sRGB's once it is scaled down: fewer pixels. Nothing for sRGB's own, Display P3's too.)
     let (conversion, colors) = colors.map_or((Conversion::None, None), |c| c.conversion(256));
     conversion.convert(&mut image.rgba);
-    apply_exif_orientation(image, orientation).into_bitmap_in(colors)
+    let bitmap = apply_exif_orientation(image, orientation).into_bitmap_in(colors)?;
+    if size.allow_hdr
+        && let Some(found) = FoundGainmap::of(bytes)
+        && let Some(contents) = found.decode(sampled)
+        && let Some(contents) = apply_exif_orientation(contents, orientation).into_bitmap()
+    {
+        bitmap.set_gainmap(found.gainmap(contents));
+    }
+    Some(bitmap)
 }
 
-fn is_jpeg(bytes: &[u8]) -> bool {
+pub(super) fn is_jpeg(bytes: &[u8]) -> bool {
     bytes.len() >= 12 && bytes.starts_with(&[0xFF, 0xD8, 0xFF])
 }
 

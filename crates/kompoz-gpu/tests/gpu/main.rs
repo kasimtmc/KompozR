@@ -141,6 +141,8 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
     ("stretch_comes_after_the_render_effect", stretch::stretch_comes_after_the_render_effect),
     ("stretched_layers_are_kept_as_the_stretch_changes", stretch::stretched_layers_are_kept_as_the_stretch_changes),
     ("stretched_layers_match_their_picture", stretch::stretched_layers_match_their_picture),
+    ("gain_maps_brighten_pictures_as_the_display_shows", colors::gain_maps_brighten_pictures_as_the_display_shows),
+    ("gain_maps_follow_crops_tiles_layers_and_effects", colors::gain_maps_follow_crops_tiles_layers_and_effects),
     ("pictures_are_drawn_in_their_own_colors", colors::pictures_are_drawn_in_their_own_colors),
     (
         "pictures_in_their_own_colors_tile_paint_and_are_drawn_into",

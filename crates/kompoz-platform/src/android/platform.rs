@@ -356,7 +356,7 @@ impl Platform for AndroidPlatform {
 
     fn set_window_hdr(&mut self, on: bool) {
         if let Some(s) = self.shared.services() {
-            s.set_hdr(on);
+            s.set_hdr(on, self.option("KOMPOZ_HDR").as_deref() == Some("extended"));
         }
     }
 

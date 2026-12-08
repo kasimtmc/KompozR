@@ -14,11 +14,15 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.Log
 import android.util.Rational
+import android.view.Display
+import android.view.SurfaceControl
+import android.view.SurfaceHolder
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import java.nio.ByteBuffer
 import java.security.SecureRandom
+import java.util.function.Consumer
 
 /**
  * What a KompozR app asks of its activity's window for a video (kompoz-ui's activity window, kompoz-lifecycle's
@@ -45,6 +49,9 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
     private val token = SecureRandom().nextLong()
     private var receiver: BroadcastReceiver? = null
 
+    /** While the window is in HDR (Android 14). */
+    private var hdr: Hdr34? = null
+
     /** Listens for its actions' presses (as the activity is created). */
     fun start() {
         receiver = object : BroadcastReceiver() {
@@ -63,6 +70,8 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
     fun stop() {
         receiver?.let { activity.unregisterReceiver(it) }
         receiver = null
+        if (Build.VERSION.SDK_INT >= 34) hdr?.stop()
+        hdr = null
     }
 
     // ---- Called by the activity ----
@@ -126,10 +135,16 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
 
     /**
      * (stage 17 V7) The window in HDR or back (Window.colorMode: COLOR_MODE_HDR while an HDR video shows on an HDR
-     * display — the renderer's swapchain then in an HDR color space —, the default otherwise).
+     * display — the renderer's swapchain then in an HDR color space —, the default otherwise). Meanwhile the app is told
+     * of the display's HDR/SDR ratio as it changes (Android 14: what an Ultra HDR picture is drawn by). `extended`: the
+     * swapchain is in extended sRGB, relative to SDR white, which asks the system for the range itself.
      */
     @Suppress("unused") // (the app's)
-    fun setHdr(on: Boolean) {
+    fun setHdr(on: Boolean, extended: Boolean) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            hdr?.stop()
+            hdr = if (on) Hdr34(activity, view, extended) { nativeHdrSdrRatio(view) } else null
+        }
         if (Build.VERSION.SDK_INT < 26) return
         val mode = if (on) android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
         if (activity.window.colorMode != mode) activity.window.colorMode = mode
@@ -187,6 +202,64 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
             flags = flags or if (behavior == 0) View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY else View.SYSTEM_UI_FLAG_IMMERSIVE
         }
         decor.systemUiVisibility = flags
+    }
+
+    /**
+     * The display's HDR/SDR ratio followed, `changed` called as it does; with `extended`, the view's surface asking for as
+     * much of it as there is, and saying what its frames are drawn for (again for each surface the view gets). The
+     * SurfaceControl a SurfaceView gives is its container's, its buffers in a child's: whether the system takes the
+     * ratio from there is the device's to show, which is why extended sRGB is asked for, not the default.
+     */
+    @TargetApi(34)
+    private class Hdr34(
+        activity: KompozActivity,
+        private val view: KompozView,
+        private val extended: Boolean,
+        private val changed: () -> Unit,
+    ) : SurfaceHolder.Callback {
+        private val display = activity.display?.takeIf { it.isHdrSdrRatioAvailable }
+        private val listener = Consumer<Display> { tell() }
+
+        init {
+            display?.registerHdrSdrRatioChangedListener(activity.mainExecutor, listener)
+            if (extended) view.holder.addCallback(this)
+            // (Not from within the app's own call: after it.)
+            view.post { tell() }
+        }
+
+        fun stop() {
+            display?.unregisterHdrSdrRatioChangedListener(listener)
+            if (extended) {
+                view.holder.removeCallback(this)
+                ask(1f, 1f)
+            }
+            stopped = true
+        }
+
+        private var stopped = false
+
+        private fun tell() {
+            if (stopped) return
+            askForRange()
+            changed()
+        }
+
+        private fun askForRange() {
+            val now = display ?: return
+            if (extended) ask(now.hdrSdrRatio.coerceAtLeast(1f), if (Build.VERSION.SDK_INT >= 36) now.highestHdrSdrRatio.coerceAtLeast(1f) else 8f)
+        }
+
+        private fun ask(current: Float, desired: Float) {
+            if (Build.VERSION.SDK_INT >= 35) view.setDesiredHdrHeadroom(if (desired > 1f) desired else 0f)
+            val surface = view.surfaceControl?.takeIf { it.isValid } ?: return
+            SurfaceControl.Transaction().use { it.setExtendedRangeBrightness(surface, current, desired).apply() }
+        }
+
+        override fun surfaceCreated(holder: SurfaceHolder) {}
+
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = askForRange()
+
+        override fun surfaceDestroyed(holder: SurfaceHolder) {}
     }
 
     @TargetApi(30)
@@ -328,6 +401,8 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
     }
 
     private external fun nativePictureInPictureModeChanged(view: KompozView, inPictureInPicture: Boolean)
+
+    private external fun nativeHdrSdrRatio(view: KompozView)
 
     private external fun nativePictureInPictureAction(view: KompozView, action: Long)
 

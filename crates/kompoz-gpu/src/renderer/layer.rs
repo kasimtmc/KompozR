@@ -173,6 +173,14 @@ impl Renderer {
         }
     }
 
+    /// No layer kept any more: each drawn again (what its images look like changed: the display's HDR).
+    pub(super) fn drop_kept_layers(&mut self) {
+        for (_, k) in std::mem::take(&mut self.layers.kept) {
+            self.give_to_pool(k.texture);
+            self.give_to_pool(k.effected);
+        }
+    }
+
     /// Kept layers' pixels unused for a second go back (the layer may not be on the screen any more).
     pub(super) fn age_kept_layers(&mut self) {
         let gone: Vec<u64> = self
@@ -245,8 +253,10 @@ impl Renderer {
         self.layers.pushed = LayerContent::Draw;
         if let Some((key, same)) = self.layers.next.take() {
             let (fx, fy) = (layer.shape.left - x0 as f32, layer.shape.top - y0 as f32);
+            let format = self.layer_format();
             let found = self.layers.kept.get(&key).map(|k| {
                 same && fits
+                    && k.texture.as_ref().is_some_and(|t| t.format() == format)
                     && !part
                     && k.width == layer.rect.width
                     && k.height == layer.rect.height
@@ -279,7 +289,7 @@ impl Renderer {
             }
         }
         if fits && !layer.kept {
-            layer.texture = self.acquire(layer.rect.width, layer.rect.height, Format::Rgba8);
+            layer.texture = self.acquire(layer.rect.width, layer.rect.height, self.layer_format());
         }
         if layer.texture.is_none() {
             layer.key = 0;

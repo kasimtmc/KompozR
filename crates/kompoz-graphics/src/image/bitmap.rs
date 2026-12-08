@@ -1,6 +1,7 @@
 //! Bitmaps (Compose's ImageBitmap) and pixels read from them (Compose's PixelMap).
 
 use super::colors::{Conversion, FileColors, ImageColors};
+use super::gainmap::Gainmap;
 use super::icc::profile_colors;
 use super::sample::{MAX_BITMAP_DIMENSION, MAX_BITMAP_PIXELS};
 use crate::color::Color;
@@ -54,6 +55,8 @@ struct Pixels {
     converted: Weak<Vec<u8>>,
     /// Such a picture as a bitmap in sRGB, once a renderer asked for it.
     plain: Option<ImageBitmap>,
+    /// What makes it HDR ([`ImageBitmap::set_gainmap`]).
+    gainmap: Option<Box<Gainmap>>,
 }
 
 impl Pixels {
@@ -278,6 +281,7 @@ impl ImageBitmap {
             colors: None,
             converted: Weak::new(),
             plain: None,
+            gainmap: None,
         };
         ImageBitmap {
             data: Arc::new(BitmapData {
@@ -347,6 +351,24 @@ impl ImageBitmap {
     #[doc(hidden)]
     pub fn colors(&self) -> Option<ImageColors> {
         self.lock().colors
+    }
+
+    /// Whether it has a gain map (Android's `Bitmap.hasGainmap`): drawn brighter than SDR white on a display that shows
+    /// that, its window in HDR meanwhile.
+    pub fn has_gainmap(&self) -> bool {
+        self.lock().gainmap.is_some()
+    }
+
+    /// Its gain map (Android's `Bitmap.getGainmap`): an Ultra HDR picture's, decoded where HDR was allowed
+    /// ([`ImageRequestSize::allow_hdr`](super::ImageRequestSize)), or what was set.
+    pub fn gainmap(&self) -> Option<Gainmap> {
+        self.lock().gainmap.as_deref().cloned()
+    }
+
+    /// Gives it a gain map, or none (Android's `Bitmap.setGainmap`): kept whatever is drawn into it, shown from when it
+    /// is next drawn. Its pixels stay the SDR picture's, which is what reads and encodes them.
+    pub fn set_gainmap(&self, gainmap: Option<Gainmap>) {
+        self.lock().gainmap = gainmap.map(Box::new);
     }
 
     /// For renderers, where they draw sRGB only (brushes, masks, meshes): it, or, a picture in other colors, a bitmap

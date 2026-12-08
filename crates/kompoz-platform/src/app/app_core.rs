@@ -237,6 +237,9 @@ pub struct AppCore<P: Platform> {
     resize_frames: i32,
     /// (stage 17 V7) The window still in HDR with its HDR content gone: frames until it is back in SDR.
     hdr_lingering: bool,
+    /// The window is in HDR; `KOMPOZ_HDR`, read with the metrics.
+    hdr_on: bool,
+    hdr_option: Option<String>,
     /// The window's size, scale, insets, theme or language changed: read once before the next frame or input.
     metrics_changed: bool,
     focused: bool,
@@ -329,6 +332,8 @@ impl<P: Platform> AppCore<P> {
             show_frame: true,
             resize_frames: 0,
             hdr_lingering: false,
+            hdr_on: false,
+            hdr_option: None,
             metrics_changed: false,
             focused: true,
             minimized: false,
@@ -1006,7 +1011,16 @@ impl<P: Platform> AppCore<P> {
         self.scale = scale;
         self.point_to_px = if m.point_to_px > 0.0 { m.point_to_px } else { 1.0 };
         host.set_density(Density::new(scale, m.font_scale));
-        host.set_hdr_capabilities(self.platform.hdr_capabilities());
+        self.hdr_option = self.platform.option("KOMPOZ_HDR");
+        let hdr = self.platform.hdr_capabilities();
+        if self.hdr_on && hdr != host.hdr_capabilities() {
+            // (What the display shows now: HDR pictures drawn for it.)
+            if let Some(gpu) = &mut self.gpu {
+                gpu.kept_size = None;
+            }
+            self.show_frame = true;
+        }
+        host.set_hdr_capabilities(hdr);
         host.set_viewport_size(IntSize::new(m.pixel_width.max(1), m.pixel_height.max(1)));
         // Elevation shadows' light: above the window's top middle, as Android's (its theme's values, in px).
         let light = ShadowLight {
@@ -1690,6 +1704,7 @@ impl<P: Platform> AppCore<P> {
             shot: shot.clone(),
             presents_pixels: self.platform.presents_pixels(),
             hdr: host.hdr_capabilities(),
+            hdr_option: self.hdr_option.clone(),
             counts: self.flags.profile && ui.redraw,
             ui,
         };
@@ -1755,6 +1770,7 @@ impl<P: Platform> AppCore<P> {
             }
         }
         if let Some(on) = report.hdr_output {
+            self.hdr_on = on;
             self.platform.set_window_hdr(on);
         }
         self.hdr_lingering = report.hdr_lingering;
@@ -1762,6 +1778,7 @@ impl<P: Platform> AppCore<P> {
             && let Some(gpu) = &mut self.gpu
         {
             gpu.kept_size = None; // (into HDR or out of it: its video for the other target)
+            self.show_frame = true; // (now: a still picture has no frame coming)
         }
         if report.show_frame_kept {
             self.show_frame = true; // (no image to show it in now: at the next frame)

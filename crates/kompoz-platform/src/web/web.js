@@ -1200,8 +1200,11 @@ class WebPlatform {
     // `url` fetched and decoded by the browser, scaled down to fit `w` by `h` (to cover it with `fill`; 0: as it
     // is), its EXIF orientation applied as `exif` says (0: none; 1: not a PNG's; 2: any), and further to fit `maxW`
     // by `maxH` (Coil's maxBitmapSize; 0: no limit that way): its pixels, after the width and height, kept for the
-    // module (web_image_result).
+    // module (web_image_result). With `exif` + 4 a JPEG with a gain map (Ultra HDR) comes as its file's bytes, after a
+    // width and height of 0: KompozR decodes it (the browser's pixels have no gain map).
     loadImage(url, w, h, fill, exif, maxW, maxH) {
+        const hdr = (exif & 4) !== 0;
+        exif &= 3;
         const id = this.nextImage++;
         const entry = { done: false, bytes: null };
         this.images.set(id, entry);
@@ -1210,6 +1213,16 @@ class WebPlatform {
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const blob = await response.blob();
             const magic = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+            if (hdr && magic[0] === 0xff && magic[1] === 0xd8) {
+                // (said in its metadata: the file's start)
+                const start = new TextDecoder("latin1").decode(await blob.slice(0, 1 << 18).arrayBuffer());
+                if (start.includes("hdr-gain-map/1.0/") || start.includes("urn:iso:std:iso:ts:21496:-1")) {
+                    const bytes = new Uint8Array(8 + blob.size);
+                    bytes.set(new Uint8Array(await blob.arrayBuffer()), 8);
+                    entry.bytes = bytes;
+                    return;
+                }
+            }
             const png = magic[0] === 0x89 && magic[1] === 0x50 && magic[2] === 0x4e && magic[3] === 0x47;
             // (the browser's default, "from-image", applies it; "none" leaves the pixels as stored)
             const upright = exif === 2 || (exif === 1 && !png);

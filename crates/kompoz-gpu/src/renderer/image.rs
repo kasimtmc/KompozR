@@ -262,18 +262,59 @@ impl Renderer {
     /// own (FLAG_COLORS): what is outside sRGB kept on a target of half floats (an HDR window's frame, an F16 bitmap),
     /// clipped on one of 8 bits.
     fn in_image_colors(&mut self, image: &ImageBitmap, p: &mut Prim) {
-        let id = image.id();
-        let colors = if self.is_tiled(image.width(), image.height()) {
-            self.images.tiled.get(&id).and_then(|t| t.colors)
-        } else {
-            self.images.textures.get(&id).and_then(|t| t.colors)
-        };
-        let Some(colors) = colors else { return };
+        let Some(colors) = self.image_colors(image) else { return };
         let wide = self.pass_index().is_some_and(|p| self.passes[p].target.format() == Format::Rgba16f);
         let mut rows = colors.to_srgb.map(|[r, g, b]| [r, g, b, 0.0]);
         rows[0][3] = if wide { 1.0 } else { 0.0 };
-        p.color[0] = self.color_row(rows) as f32;
+        p.color[0] = self.color_row(&rows) as f32;
         p.extra[3] = ((p.extra[3] + 0.5) as i32 | crate::shaders::FLAG_COLORS) as f32;
+    }
+
+    /// `p`, which draws `image`'s texels, made to brighten them by its gain map (FLAG_GAINMAP) by as much as the HDR
+    /// display they are drawn for shows now: the map's texture. None (nothing changed) without a map, or anywhere else:
+    /// an SDR window, a bitmap.
+    fn with_gainmap(&mut self, image: &ImageBitmap, p: &mut Prim) -> Option<TextureId> {
+        if !self.in_hdr_frame() {
+            return None;
+        }
+        let map = image.gainmap()?;
+        let headroom = self.video.target.headroom;
+        let weight = map.weight(headroom);
+        if weight <= 0.0 {
+            return None;
+        }
+        let texture = self.image_texture(&map.gainmap_contents, true)?;
+        // (The picture's primaries to sRGB's by way of those the gains are for.)
+        let own = self.image_colors(image);
+        let [to, from] = map.color_matrices(own);
+        let row = |r: [f32; 3], w: f32| [r[0], r[1], r[2], w];
+        let alpha8 = map.gainmap_contents.config() == ImageBitmapConfig::Alpha8;
+        let rows = [
+            row(from[0], 0.0),
+            row(from[1], 0.0),
+            row(from[2], 0.0),
+            row(to[0], 0.0),
+            row(to[1], 0.0),
+            row(to[2], 0.0),
+            row(map.ratio_min.map(f32::log2), headroom),
+            row(map.ratio_max.map(f32::log2), weight),
+            row(map.gamma.map(f32::recip), if alpha8 { 1.0 } else { 0.0 }),
+            row(map.epsilon_sdr, 0.0),
+            row(map.epsilon_hdr, 0.0),
+        ];
+        p.color[0] = self.color_row(&rows) as f32;
+        p.extra[3] = ((p.extra[3] + 0.5) as i32 | crate::shaders::FLAG_GAINMAP) as f32;
+        Some(texture)
+    }
+
+    /// The colors `image`'s texture (or tiles) is in, where not sRGB.
+    fn image_colors(&self, image: &ImageBitmap) -> Option<ImageColors> {
+        let id = image.id();
+        if self.is_tiled(image.width(), image.height()) {
+            self.images.tiled.get(&id).and_then(|t| t.colors)
+        } else {
+            self.images.textures.get(&id).and_then(|t| t.colors)
+        }
     }
 
     /// The most px a bitmap's texture is each way: the device's biggest texture, at most a layer's 4096 px (a layer
@@ -680,7 +721,10 @@ pub(super) fn draw_image(
     }
     let in_texels = r.in_exact_target();
     let mut drawn = Prim::default();
-    r.in_image_colors(image, &mut drawn);
+    let gainmap = r.with_gainmap(image, &mut drawn);
+    if gainmap.is_none() {
+        r.in_image_colors(image, &mut drawn);
+    }
     for piece in pieces {
         let mut p = Prim { bounds: piece.quad, shape: bounds, uv: piece.uv, ..drawn };
         if in_texels {
@@ -689,7 +733,15 @@ pub(super) fn draw_image(
             r.add(IMAGE, &p, Inputs::texture(piece.texture, Sampler { filter: Filter::Nearest, ..Sampler::default() }));
         } else {
             p.params = [alpha, cubic, piece.half[0], piece.half[1]];
-            r.add(IMAGE, &p, Inputs::texture(piece.texture, sampler_for(quality)));
+            let mut inputs = Inputs::texture(piece.texture, sampler_for(quality));
+            if gainmap.is_some() {
+                // The map stretched over all of the image: where this texture's coordinates are in it.
+                let (iw, ih) = (image.width() as f32, image.height() as f32);
+                let size = [0.5 / piece.half[0], 0.5 / piece.half[1]];
+                p.gradient = [size[0] / iw, size[1] / ih, piece.corner[0] / iw, piece.corner[1] / ih];
+                (inputs.texture1, inputs.sampler1) = (gainmap, sampler_for(FilterQuality::Medium));
+            }
+            r.add(IMAGE, &p, inputs);
         }
     }
 }

@@ -1,15 +1,15 @@
 //! Pictures in colors of their own (an ICC profile's: Display P3 here): drawn as sRGB where the target is, past 0..1 on
 //! a target of half floats, against a model worked out from CSS Color 4's matrix; the same from tiles, as a paint, and
-//! drawn into.
+//! drawn into. And pictures with gain maps (Ultra HDR) against the specification's formula.
 
 use crate::harness::Gpu;
 use crate::scenes::xywh;
 use kompoz_gpu::device::{ClearColor, Format, IRect, TextureUsage};
 use kompoz_gpu::renderer::RendererBitmaps;
 use kompoz_gpu::{Renderer, VideoTarget};
-use kompoz_graphics::{FilterQuality, ImageBitmap, ImageColors, Rect, TileMode};
+use kompoz_graphics::{BlurEffect, FilterQuality, Gainmap, GainmapPrimaries, ImageBitmap, ImageColors, Rect, TileMode};
 use kompoz_ui::draw::{BitmapRenderer, Canvas, Paint, set_bitmap_renderer};
-use kompoz_ui::graphics_context::GraphicsContext;
+use kompoz_ui::graphics_context::{CornerRadii, GraphicsContext, LayerTransform};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -143,4 +143,122 @@ pub fn pictures_in_their_own_colors_tile_paint_and_are_drawn_into(g: &mut Gpu) {
     r.device_mut().begin_frame();
     r.end_frame();
     r.device_mut().end_frame(false);
+}
+
+/// `c` (Display P3) through a gain of `g` (0..1) by the gain map's formula, on a display showing `headroom` times SDR
+/// white.
+fn gained(c: [u8; 4], g: f64, map: &Gainmap, headroom: f64) -> [f64; 3] {
+    let (low, high) = (map.min_display_ratio_for_hdr_transition as f64, map.display_ratio_for_full_hdr as f64);
+    let weight = ((headroom.log2() - low.log2()) / (high.log2() - low.log2())).clamp(0.0, 1.0);
+    let light: [f64; 3] = std::array::from_fn(|i| {
+        let recovery = g.powf(1.0 / map.gamma[i] as f64);
+        let (min, max) = ((map.ratio_min[i] as f64).log2(), (map.ratio_max[i] as f64).log2());
+        let gain = ((min * (1.0 - recovery) + max * recovery) * weight).exp2();
+        (srgb_decode(c[i] as f64 / 255.0) + map.epsilon_sdr[i] as f64) * gain - map.epsilon_hdr[i] as f64
+    });
+    p3_to_srgb(light).map(|v| srgb_encode(v.min(headroom)))
+}
+
+/// An HDR display showing `headroom` times SDR white.
+fn hdr(headroom: f32) -> VideoTarget {
+    VideoTarget { hdr: true, sdr_white_nits: 203.0, peak_nits: 203.0 * headroom, headroom }
+}
+
+pub fn gain_maps_brighten_pictures_as_the_display_shows(g: &mut Gpu) {
+    let colors = [[255, 255, 255, 255], [200, 100, 50, 255], [128, 128, 128, 255], [0, 0, 0, 255]];
+    let gains = [255u8, 200, 90, 0];
+    let image = ImageBitmap::from_pixels_in(4, 1, colors.concat(), Some(ImageColors::display_p3())).expect("a picture");
+    let plain = ImageBitmap::from_pixels_in(4, 1, colors.concat(), image.colors()).expect("a picture");
+    let contents = gains.iter().flat_map(|&v| [v, v, v, 255]).collect();
+    let map = Gainmap {
+        ratio_min: [0.5, 1.0, 1.0],
+        ratio_max: [8.0, 6.0, 4.0],
+        gamma: [1.0, 2.0, 0.5],
+        epsilon_sdr: [1.0 / 64.0; 3],
+        epsilon_hdr: [1.0 / 64.0, 1.0 / 32.0, 0.0],
+        display_ratio_for_full_hdr: 8.0,
+        ..Gainmap::new(ImageBitmap::from_pixels(4, 1, contents).expect("a map"))
+    };
+    image.set_gainmap(Some(map.clone()));
+    let all = Rect::new(0.0, 0.0, 4.0, 1.0);
+    let draw = |g: &mut Gpu, image: &ImageBitmap, target, quality| {
+        draw_floats(&mut g.renderer, 4, 1, target, |c| c.draw_image(image, all, all, 1.0, quality))
+    };
+    for headroom in [1.5, 3.0, 8.0, 20.0] {
+        for quality in [FilterQuality::None, FilterQuality::Medium] {
+            let got = draw(g, &image, hdr(headroom), quality);
+            for (i, p) in got.iter().enumerate() {
+                let want = gained(colors[i], gains[i] as f64 / 255.0, &map, headroom as f64);
+                let near = (0..3).all(|k| (p[k] as f64 - want[k]).abs() < 0.006 * want[k].abs().max(1.0));
+                check!(near, "  at {headroom}, {quality:?}, pixel {i}: {p:?}, want {want:?}");
+            }
+        }
+    }
+    // The SDR picture: an SDR window, an HDR display with no room now, 8 bits.
+    for target in [VideoTarget::default(), hdr(1.0)] {
+        let (a, b) = (draw(g, &image, target, FilterQuality::None), draw(g, &plain, target, FilterQuality::None));
+        check!(a == b, "  for {target:?}: {a:?}, want {b:?}");
+    }
+    let [a, b] = [&image, &plain]
+        .map(|i| g.render_cleared(4, 1, BLACK, |c| c.draw_image(i, all, all, 1.0, FilterQuality::None)));
+    check!(a.rgba == b.rgba, "  in 8 bits: not the SDR picture");
+    // Gains for other primaries than the picture's: worked out in those (here sRGB's, all it has).
+    let srgb = ImageBitmap::from_pixels(4, 1, colors.concat()).expect("a picture");
+    let spaces = kompoz_graphics::colorspace::ColorSpaces::DisplayP3.clone();
+    let flat = Gainmap { ratio_min: [2.0; 3], ..Gainmap::new(map.gainmap_contents.clone()) };
+    let mut drawn = Vec::new();
+    for primaries in [None, Some(GainmapPrimaries(std::sync::Arc::new(spaces)))] {
+        srgb.set_gainmap(Some(Gainmap { alternative_image_primaries: primaries, ..flat.clone() }));
+        drawn.push(draw(g, &srgb, hdr(8.0), FilterQuality::None));
+    }
+    // (the same gain on each channel: the same in any primaries)
+    let near = drawn[0].iter().zip(&drawn[1]).all(|(a, b)| (0..3).all(|i| (a[i] - b[i]).abs() < 4e-3));
+    check!(near && drawn[0][0][0] > 1.3, "  in other primaries: {drawn:?}");
+    g.renderer.set_video_target(VideoTarget::default());
+}
+
+pub fn gain_maps_follow_crops_tiles_layers_and_effects(g: &mut Gpu) {
+    let (w, h) = (150, 90);
+    let rgba = (0..w * h).flat_map(|i| [100 + (i % w) as u8, 120, 200, 255]).collect();
+    let image = ImageBitmap::from_pixels(w, h, rgba).expect("a picture");
+    let gains = (0..15 * 9).flat_map(|i| [(i % 15 * 17) as u8, (i / 15 * 28) as u8, 128, 255]).collect();
+    let contents = ImageBitmap::from_pixels(15, 9, gains).expect("a map");
+    image.set_gainmap(Some(Gainmap { ratio_max: [4.0; 3], ..Gainmap::new(contents) }));
+    let all = Rect::new(0.0, 0.0, w as f32, h as f32);
+    let quality = FilterQuality::Low;
+    let whole = draw_floats(&mut g.renderer, w, h, hdr(4.0), |c| c.draw_image(&image, all, all, 1.0, quality));
+    let worst = |a: &[[f32; 4]], b: &[[f32; 4]]| {
+        a.as_flattened().iter().zip(b.as_flattened()).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
+    };
+    check!(whole.as_flattened().iter().any(|&v| v > 1.4), "  nothing past SDR white");
+    // A part of it, where it is in the whole.
+    let part = xywh(40.0, 20.0, 60.0, 50.0);
+    let cut = draw_floats(&mut g.renderer, 60, 50, hdr(4.0), |c| {
+        c.draw_image(&image, part, xywh(0.0, 0.0, 60.0, 50.0), 1.0, quality)
+    });
+    let same: Vec<[f32; 4]> = (0..60 * 50).map(|i| whole[(20 + i / 60) * w as usize + 40 + i % 60]).collect();
+    check!(worst(&cut, &same) < 4e-3, "  cropped: off by {}", worst(&cut, &same));
+    g.renderer.set_max_tile_size(64);
+    let tiled = draw_floats(&mut g.renderer, w, h, hdr(4.0), |c| c.draw_image(&image, all, all, 1.0, quality));
+    g.renderer.set_max_tile_size(i32::MAX);
+    check!(worst(&tiled, &whole) < 4e-3, "  from tiles: off by {}", worst(&tiled, &whole));
+    // In a layer, and through an effect's passes (a blur of a flat bright picture: as bright in its middle).
+    let layered = draw_floats(&mut g.renderer, w, h, hdr(4.0), |c| {
+        c.push_layer(all, CornerRadii::Zero, 1.0, LayerTransform::Identity);
+        c.draw_image(&image, all, all, 1.0, quality);
+        c.pop_layer();
+    });
+    check!(worst(&layered, &whole) < 4e-3, "  in a layer: off by {}", worst(&layered, &whole));
+    let white = ImageBitmap::from_pixels(w, h, vec![255; (w * h * 4) as usize]).expect("a picture");
+    white.set_gainmap(Some(Gainmap::new(white.clone())));
+    let blur = BlurEffect(4.0, 4.0, TileMode::Clamp);
+    let blurred = draw_floats(&mut g.renderer, w, h, hdr(4.0), |c| {
+        c.push_effect_layer(all, &blur, 1.0);
+        c.draw_image(&white, all, all, 1.0, quality);
+        c.pop_layer();
+    });
+    let (middle, want) = (blurred[(45 * w + 75) as usize][0], srgb_encode(2.0) as f32);
+    check!((middle - want).abs() < 0.01, "  blurred: {middle}, want {want}");
+    white.set_gainmap(None); // (it holds itself)
+    g.renderer.set_video_target(VideoTarget::default());
 }

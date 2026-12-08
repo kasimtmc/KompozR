@@ -17,7 +17,8 @@ static const int GLYPH = 5;        // the atlas's (or a mask's) texels at uv; pa
 static const int IMAGE = 6;        // an image's texels at uv, at alpha params.x
                                    // (both: uv spans `shape`; with flags & 2 the quad reaches past it, its edges
                                    // anti-aliased, the texels sampled no further than params.zw inside uv's); an image
-                                   // with flags & 128 in colors of its own (see imageColors)
+                                   // with flags & 128 in colors of its own (see imageColors), with flags & 256 brightened
+                                   // by a gain map (texture1, at uv * gradient.xy + gradient.zw: see imageGain)
 static const int LAYER = 7;        // a layer's texture: texel (0, 0) at params.xy, uv.zw a texel's size, its pixels within
                                    // params.xy..params.zw; at alpha color.a, cut to the rounded rect (shape, radii), or
                                    // with flags & 1 to the path whose coverage mask (texture1, linearly filtered) has
@@ -75,7 +76,7 @@ static const int COMPOSITE_PAINT = 5;  // two paints (each of the kinds above) c
 [vk::constant_id(2)] const int CLIPPED = 1;    // cut by clips (clipCoverage)
 [vk::constant_id(3)] const int FILTERED = 1;   // through color filters (applyFilters)
 [vk::constant_id(4)] const int HOW = -1;       // how the coverage goes in (finish); -1: as uniforms.blend.y says
-[vk::constant_id(5)] const int FLAGS = 0xff;   // the instances' flags that may be set
+[vk::constant_id(5)] const int FLAGS = 0x1ff;  // the instances' flags that may be set
 
 bool drawn(int kind) { return (KINDS & (1 << kind)) != 0; }
 bool paints(int paint) { return (PAINTS & (1 << paint)) != 0; }
@@ -634,11 +635,14 @@ float mitchell(float x) {
 // texture coordinate goes evenly across its shape (see vs), so the vertex shader's steps give how
 // far it goes a pixel across and down, exactly; in perspective, where there are none, fs works
 // that out first (tx, ty).
-float4 sampleAt(float2 uv, Varyings v, float2 tx, float2 ty) {
+void uvSteps(Varyings v, inout float2 tx, inout float2 ty) {
     if ((FLAGS & 32) == 0) {
         float2 across = (v.uv.zw - v.uv.xy) / (v.shape.zw - v.shape.xy);
         tx = across * v.steps.xy, ty = across * v.steps.zw;
     }
+}
+float4 sampleAt(float2 uv, Varyings v, float2 tx, float2 ty) {
+    uvSteps(v, tx, ty);
     return texture0.SampleGrad(uv, tx, ty);
 }
 
@@ -725,6 +729,23 @@ float4 imageColors(float4 texel, float row) {
     float3 color = srgbCurve(float3(dot(r.xyz, light), dot(g.xyz, light), dot(b.xyz, light)));
     if (r.w < 0.5) color = saturate(color);
     return float4(color * texel.a, texel.a);
+}
+
+// An image's texel (premultiplied) made HDR by its gain map (flag 256; Gainmap in kompoz-graphics), `gain` the map's
+// texel there, by row `row` of the table: texels 3 to 5 take its linear light to the primaries the gains are for, 0 to 2
+// from those to sRGB's; 6 and 7 are the gains at 0 and 1 (log2), their w the brightest the display shows (1: SDR white)
+// and how much of the gains it gets; 8 one over their gamma, its w: they are the map's alpha; 9 and 10 what is added
+// before and taken off after. Past 0..1: for targets of half floats.
+float4 imageGain(float4 texel, float4 gain, float row) {
+    if (texel.a <= 0) return texel;
+    float3 light = srgbLight(texel.rgb / texel.a);
+    light = float3(dot(tableTexel(3, row).xyz, light), dot(tableTexel(4, row).xyz, light), dot(tableTexel(5, row).xyz, light));
+    float4 low = tableTexel(6, row), high = tableTexel(7, row), curve = tableTexel(8, row);
+    float3 g = saturate(curve.w > 0.5 ? gain.aaa : gain.rgb);
+    g = select(g <= 0, float3(0, 0, 0), pow(max(g, 1e-6), curve.xyz));
+    light = (light + tableTexel(9, row).xyz) * exp2(lerp(low.xyz, high.xyz, g) * high.w) - tableTexel(10, row).xyz;
+    light = float3(dot(tableTexel(0, row).xyz, light), dot(tableTexel(1, row).xyz, light), dot(tableTexel(2, row).xyz, light));
+    return float4(srgbCurve(min(light, low.w)) * texel.a, texel.a);
 }
 
 // The paint at p (see paintOne): a composite's two worked out there and blended, the source onto
@@ -818,6 +839,11 @@ float4 shade(Varyings v, float2 dx, float2 dy, float2 tx, float2 ty) {
         // Premultiplied texels; a cubic of the sixteen nearest, each at its center (params.y).
         float4 texel = inTexels ? texelsInSource(texcoord, v, dx, dy) : v.params.y > 0.5 ? cubicSample(texcoord, 0.5 / v.params.zw) : sampleAt(texcoord, v, tx, ty);
         if ((flags & 128) != 0) texel = imageColors(texel, v.color.x);
+        if ((flags & 256) != 0) {
+            uvSteps(v, tx, ty);
+            float2 to = v.gradient.xy;
+            texel = imageGain(texel, texture1.SampleGrad(texcoord * to + v.gradient.zw, tx * to, ty * to), v.color.x);
+        }
         src = texel * v.params.x;
         cover = edge;
     } else if (drawn(LAYER) && kind == LAYER) {
