@@ -379,6 +379,29 @@ impl DolbyVisionConfig {
         }
     }
 
+    /// (stage 17 V9) How an engine plays it, the same decision on every platform: `Ok(None)` by the Dolby Vision
+    /// decoder (`has_dv_decoder`; its pictures' colours as it says them), `Ok(Some(colours))` its base layer by an
+    /// ordinary decoder of [`base_mime`](DolbyVisionConfig::base_mime) (`has_decoder` says whether there is one)
+    /// in these colours, `Err(why)` not playable here (profile 5 without a Dolby Vision decoder: a clear error,
+    /// never wrong colours).
+    #[allow(clippy::type_complexity)]
+    pub fn decide(
+        &self,
+        has_dv_decoder: bool,
+        has_decoder: impl Fn(&str) -> bool,
+    ) -> Result<Option<(ColorTransfer, ColorPrimaries, YCbCrMatrix)>, String> {
+        match self.playback(has_dv_decoder) {
+            DolbyVisionPlayback::DolbyVisionDecoder => Ok(None),
+            DolbyVisionPlayback::BaseLayer { mime, transfer, primaries, matrix } if has_decoder(mime) => {
+                Ok(Some((transfer, primaries, matrix)))
+            }
+            DolbyVisionPlayback::BaseLayer { mime, .. } => {
+                Err(format!("no {mime} decoder for this Dolby Vision stream's base layer"))
+            }
+            DolbyVisionPlayback::Unsupported(why) => Err(why.into()),
+        }
+    }
+
     /// How it plays, `has_dv_decoder`: whether the device has a Dolby Vision decoder for it.
     pub fn playback(&self, has_dv_decoder: bool) -> DolbyVisionPlayback {
         if has_dv_decoder {

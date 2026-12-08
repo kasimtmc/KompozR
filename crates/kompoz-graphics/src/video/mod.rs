@@ -9,10 +9,12 @@
 //! A frame's buffer goes back to its decoder when the frame is dropped ([`GpuVideoFrame::new`]'s `release`): a
 //! renderer keeps the frame (an `Arc`) until the GPU is done with what it sampled of it.
 
+pub mod container;
 pub mod cpu;
 pub mod dynamic;
 pub mod grading;
 
+pub use container::{ContainerColor, Hdr10PlusIndex};
 pub use dynamic::{DolbyVisionConfig, DolbyVisionPlayback, DynamicHdr, Hdr10Plus};
 pub use grading::{ColorTransform, LogCurve, LogView, Lut3d, LutStage, VideoLut};
 

@@ -7,9 +7,7 @@
 
 use super::media3::VideoDescription;
 use kompoz_media_engine::engine::MediaInfo;
-use kompoz_media_engine::{
-    ColorTransfer, DolbyVisionConfig, DolbyVisionPlayback, LogCurve, MediaTrack, TrackType, YCbCrMatrix,
-};
+use kompoz_media_engine::{ColorTransfer, DolbyVisionConfig, MediaTrack, TrackType, YCbCrMatrix};
 use std::collections::VecDeque;
 
 /// A track's MediaFormat, its keys read (none where the format hasn't the key).
@@ -224,17 +222,13 @@ pub fn video_decoder(format: &TrackFormat, has_decoder: impl Fn(&str) -> bool) -
     let Some(dv) = format.dolby_vision() else {
         return VideoDecoderChoice::Mime { mime: format.mime.clone(), colors: None };
     };
-    match dv.playback(has_decoder("video/dolby-vision")) {
-        DolbyVisionPlayback::DolbyVisionDecoder => {
-            VideoDecoderChoice::Mime { mime: "video/dolby-vision".into(), colors: None }
+    // (the decision every engine makes: kompoz-graphics' DolbyVisionConfig::decide)
+    match dv.decide(has_decoder("video/dolby-vision"), &has_decoder) {
+        Ok(None) => VideoDecoderChoice::Mime { mime: "video/dolby-vision".into(), colors: None },
+        Ok(Some(colors)) => {
+            VideoDecoderChoice::Mime { mime: dv.base_mime().unwrap_or("video/hevc").into(), colors: Some(colors) }
         }
-        DolbyVisionPlayback::BaseLayer { mime, transfer, primaries, matrix } if has_decoder(mime) => {
-            VideoDecoderChoice::Mime { mime: mime.into(), colors: Some((transfer, primaries, matrix)) }
-        }
-        DolbyVisionPlayback::BaseLayer { mime, .. } => {
-            VideoDecoderChoice::Unsupported(format!("no {mime} decoder for this Dolby Vision stream's base layer"))
-        }
-        DolbyVisionPlayback::Unsupported(why) => VideoDecoderChoice::Unsupported(why.into()),
+        Err(why) => VideoDecoderChoice::Unsupported(why),
     }
 }
 
@@ -341,51 +335,8 @@ impl AudioTimeline {
     }
 }
 
-/// A camera's log encoding named in an MP4/MOV file's metadata (the `udta`, `meta`, `uuid` and `XMP_` boxes of the
-/// file, its `moov` and tracks: where Sony's XAVC XML, Panasonic's, Canon's and phones' camera keys are), read from
-/// the file's leading bytes and its last ones (`moov` comes first or last). Only metadata boxes are looked into:
-/// coded pictures could hold any bytes.
-pub fn log_curve_in_mp4(head: &[u8], tail: &[u8]) -> Option<LogCurve> {
-    let mut found = Vec::new();
-    collect_metadata(head, 0, &mut found);
-    // (the tail: from the first box header that parses — `moov` at the end of a file written in one pass)
-    if let Some(at) = tail.windows(4).position(|w| w == b"moov").filter(|&p| p >= 4) {
-        collect_metadata(&tail[at - 4..], 0, &mut found);
-    }
-    LogCurve::detect(&found)
-}
-
-fn collect_metadata(data: &[u8], depth: usize, out: &mut Vec<u8>) {
-    let mut at = 0;
-    while at + 8 <= data.len() && depth < 6 {
-        let size32 = u32::from_be_bytes([data[at], data[at + 1], data[at + 2], data[at + 3]]) as usize;
-        let kind = &data[at + 4..at + 8];
-        let (header, size) = match size32 {
-            1 if at + 16 <= data.len() => {
-                (16, u64::from_be_bytes(data[at + 8..at + 16].try_into().unwrap_or([0; 8])) as usize)
-            }
-            0 => (8, data.len() - at),
-            n => (8, n),
-        };
-        if size < header {
-            return;
-        }
-        let end = (at + size).min(data.len());
-        let body = &data[(at + header).min(end)..end];
-        match kind {
-            b"moov" | b"trak" | b"mdia" | b"minf" | b"stbl" | b"edts" => collect_metadata(body, depth + 1, out),
-            b"udta" | b"meta" | b"uuid" | b"XMP_" | b"keys" | b"ilst" => {
-                out.extend_from_slice(&body[..body.len().min(256 * 1024)]);
-                out.push(0);
-            }
-            _ => {}
-        }
-        if end >= data.len() || size == 0 {
-            return;
-        }
-        at = end;
-    }
-}
+/// (stage 17 V9: shared by every engine, in kompoz-graphics' container reading)
+pub use kompoz_graphics::video::container::log_curve_in_mp4;
 
 #[cfg(test)]
 mod tests {
@@ -492,24 +443,5 @@ mod tests {
         t.clear();
         t.hand(10, 5_000_000, per);
         assert_eq!(t.media_us(10_080), Some(5_000_000));
-    }
-
-    #[test]
-    fn a_log_encoding_is_found_only_in_metadata_boxes() {
-        let boxed = |kind: &[u8], body: &[u8]| {
-            let mut b = ((body.len() + 8) as u32).to_be_bytes().to_vec();
-            b.extend_from_slice(kind);
-            b.extend_from_slice(body);
-            b
-        };
-        let xml = boxed(b"meta", b"<NonRealTimeMeta><CaptureGammaEquation value=\"s-log3-cine\"/>");
-        let moov = boxed(b"moov", &[boxed(b"mvhd", &[0; 20]), boxed(b"udta", &xml)].concat());
-        let file = [boxed(b"ftyp", b"XAVC"), moov.clone(), boxed(b"mdat", b"v-log in the pictures")].concat();
-        assert_eq!(log_curve_in_mp4(&file, &[]), Some(LogCurve::SLog3));
-        // (log named only in the coded data: not log)
-        let plain = [boxed(b"ftyp", b"isom"), boxed(b"mdat", b"v-log s-log3")].concat();
-        assert_eq!(log_curve_in_mp4(&plain, &[]), None);
-        // (moov at the end)
-        assert_eq!(log_curve_in_mp4(&plain, &moov), Some(LogCurve::SLog3));
     }
 }

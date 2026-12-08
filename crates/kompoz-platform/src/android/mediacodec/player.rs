@@ -1229,15 +1229,7 @@ fn apply_forced(
     forced: Option<(ColorTransfer, kompoz_media_engine::ColorPrimaries, kompoz_media_engine::YCbCrMatrix)>,
     log: Option<LogCurve>,
 ) {
-    if let Some((transfer, primaries, matrix)) = forced {
-        desc.color.transfer = transfer;
-        desc.color.primaries = primaries;
-        desc.color.matrix = matrix;
-        desc.high_depth |= transfer.is_hdr();
-    }
-    if let Some(curve) = log
-        && !desc.color.transfer.is_hdr()
-    {
-        desc.color.transfer = ColorTransfer::Log(curve);
-    }
+    desc.high_depth |= forced.is_some_and(|f| f.0.is_hdr());
+    // (as every engine does: kompoz-graphics' container colours)
+    kompoz_graphics::video::container::apply_colors(&mut desc.color, forced, log);
 }
