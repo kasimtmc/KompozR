@@ -118,7 +118,7 @@ fn divisor_from(n: u64, min: f64) -> Option<u64> {
     };
     let mut d = 1;
     while d * d <= n {
-        if n % d == 0 {
+        if n.is_multiple_of(d) {
             consider(d);
             consider(n / d);
         }

@@ -4285,6 +4285,19 @@ fn number_operator_of(receiver: &Expr, name: &Ident, args: &[ArgRef]) -> Option<
     })
 }
 
+/// (stage 18 E) What a lambda parameter's result is made, of Kotlin's type of it: a `CharSequence?`'s text, a
+/// `Number`'s value (the charts' lambdas of an `ExtraStore`).
+fn converted_result(ty: &str) -> Option<&'static str> {
+    let ty = ty.replace(' ', "");
+    if !ty.starts_with("implFn(&ExtraStore)->") {
+        None
+    } else if ty.contains("->Option<AnnotatedString>") {
+        Some("AnnotatedString")
+    } else {
+        ty.contains("->SeriesValue").then_some("SeriesValue")
+    }
+}
+
 #[cfg(test)]
 mod generic_result_tests {
     use super::{names_type_param, substitute_type_param};
@@ -4297,18 +4310,5 @@ mod generic_result_tests {
             substitute_type_param("Rc<dyn ThreePaneScaffoldNavigator<T>>", "i32"),
             "::std::rc::Rc<dyn ThreePaneScaffoldNavigator<i32>>"
         );
-    }
-}
-
-/// (stage 18 E) What a lambda parameter's result is made, of Kotlin's type of it: a `CharSequence?`'s text, a
-/// `Number`'s value (the charts' lambdas of an `ExtraStore`).
-fn converted_result(ty: &str) -> Option<&'static str> {
-    let ty = ty.replace(' ', "");
-    if !ty.starts_with("implFn(&ExtraStore)->") {
-        None
-    } else if ty.contains("->Option<AnnotatedString>") {
-        Some("AnnotatedString")
-    } else {
-        ty.contains("->SeriesValue").then_some("SeriesValue")
     }
 }
