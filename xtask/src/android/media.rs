@@ -315,11 +315,16 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
                 engine = o.engine.as_deref().unwrap_or("")
             ),
         )?;
+        // (the emulator's frames go through memory, its driver misreading its decoders' buffers: ExoPlayer's run imports
+        // them all the same there, so that the import is checked; its own engine's run checks the colours)
+        let import = if o.engine.as_deref() == Some("exoplayer") { "1" } else { "''" };
+        adb(o, &["shell", "setprop", "debug.kompoz.hardware_buffers", import])?;
         adb(o, &["logcat", "-c"])?;
         adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])?;
         follow(o)?;
         resumed_by_play_key(o)
     })();
+    let _ = adb(o, &["shell", "setprop", "debug.kompoz.hardware_buffers", "''"]);
     stop.store(true, Ordering::Relaxed);
     stream_stop.store(true, Ordering::Relaxed);
     println!(

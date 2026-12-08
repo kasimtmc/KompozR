@@ -151,6 +151,9 @@ struct Text {
 
 pub struct Player {
     listener: SessionListener,
+    /// Why a decoder failed on the way (told at the end of the round), and that one did: nothing plays any more.
+    broken: Option<String>,
+    failed: bool,
     output: Option<VideoOutput>,
     status: Arc<Status>,
     source: Source,
@@ -269,6 +272,8 @@ impl Player {
         status.base_ns.store(monotonic_ns(), Ordering::Relaxed);
         let mut player = Player {
             listener: listener.clone(),
+            broken: None,
+            failed: false,
             output,
             status,
             source,
@@ -822,6 +827,9 @@ impl Player {
 
     /// One round: sound, picture, subtitles, the end.
     fn step(&mut self) {
+        if self.failed {
+            return;
+        }
         self.watch_audio_clock();
         if let Some(out) = self.audio.as_mut().and_then(|a| a.out.as_mut()) {
             out.reopen_if_disconnected();
@@ -829,6 +837,16 @@ impl Player {
         self.pump_audio();
         self.pump_video();
         self.pump_images();
+        if let Some(message) = self.broken.take() {
+            // (a decoder that failed on the way decodes no more: told once, the sound stopped)
+            self.failed = true;
+            if let Some(out) = self.audio.as_mut().and_then(|a| a.out.as_mut()) {
+                out.pause();
+            }
+            super::super::log_error(&format!("kompoz: MediaCodec engine: {message}"));
+            self.listener.on_error(SessionErrorKind::Codec, message);
+            return;
+        }
         self.pump_text();
         self.check_end();
         self.skip_silences();
@@ -906,6 +924,10 @@ impl Player {
                     }
                 }
                 continue;
+            }
+            if index <= AMEDIA_ERROR_BASE {
+                self.broken = Some(format!("the decoder ({}) failed ({index})", a.codec.name()));
+                break;
             }
             if index < 0 {
                 break;
@@ -1018,6 +1040,10 @@ impl Player {
                         refresh_description(v, &f);
                     }
                     continue;
+                }
+                if index <= AMEDIA_ERROR_BASE {
+                    self.broken = Some(format!("the decoder ({}) failed ({index})", v.codec.name()));
+                    break;
                 }
                 if index < 0 {
                     break;

@@ -79,7 +79,7 @@ mod mediacodec;
 #[cfg(target_os = "android")]
 mod natives;
 #[cfg(target_os = "android")]
-mod ndk;
+pub(crate) mod ndk;
 #[cfg(target_os = "android")]
 pub(crate) mod network;
 #[cfg(target_os = "android")]

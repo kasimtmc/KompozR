@@ -76,6 +76,9 @@ pub fn frame_at(uri: &str, position_ms: i64, headers: &[u8]) -> Option<VideoFram
         if i == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED {
             continue;
         }
+        if i <= AMEDIA_ERROR_BASE {
+            return None;
+        }
         if i < 0 {
             continue;
         }

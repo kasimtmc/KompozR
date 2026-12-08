@@ -204,8 +204,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   encodings and tone mapping are pixel-checked on lavapipe. Windows: HDR media come as the engine's scRGB (its own
   conversion), and its HEVC, VP9 and AV1 need the system's extensions (absent on CI's server: the HDR test skips
   them there). Android: ExoPlayer decodes into an ImageReader (PRIVATE, GPU-sampled) whose AHardwareBuffers Vulkan
-  imports where they are, sampled through a YCbCr conversion of the decoder's external format (the emulator's and
-  CI's media check prove it); a device that can't import falls back to GLES copies into RGBA for good; the window's
+  imports where they are, sampled through a YCbCr conversion of the decoder's external format (the emulator's
+  driver reads its decoders' chroma in the wrong layout, so frames go through memory there); a device that can't import falls back to GLES copies into RGBA for good; the window's
   color mode turns HDR while HDR video shows (Android 8+, an HDR display). The web: what the browser gives
   (`copyExternalImageToTexture`), its transfer told by WebCodecs; HDR video makes the canvas half floats with WebGPU's
   extended tone mapping where the display is HDR (`(dynamic-range: high)`) and the browser has it (checked headless

@@ -340,12 +340,16 @@ fn add_window(
             world.bitmaps_owner.set(Some(id));
         }
     }
+    #[cfg(target_os = "android")]
+    let read_right = crate::android::ndk::hardware_buffers_read_right();
+    #[cfg(not(target_os = "android"))]
+    let read_right = true;
     // (What the GPU takes of decoders' buffers where they are: what the platform's video engines ask for.)
     kompoz_graphics::video::set_video_imports(kompoz_graphics::video::VideoImports {
         dmabuf_formats: renderer.borrow().device().dmabuf_formats(),
         drm_render_node: renderer.borrow().device().drm_render_node(),
         d3d11_adapter_luid: renderer.borrow().device().d3d11_adapter_luid(),
-        android_hardware_buffers: renderer.borrow().device().imports_hardware_buffers(),
+        android_hardware_buffers: read_right && renderer.borrow().device().imports_hardware_buffers(),
     });
     let state = GpuState {
         frame: None,

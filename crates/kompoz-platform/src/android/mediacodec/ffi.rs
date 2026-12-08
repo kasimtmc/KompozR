@@ -78,6 +78,8 @@ pub struct AImageCropRect {
 
 pub const AMEDIACODEC_INFO_TRY_AGAIN_LATER: isize = -1;
 pub const AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED: isize = -2;
+/// A dequeue's result from here down is an error (media_status_t's), not a "nothing now".
+pub const AMEDIA_ERROR_BASE: isize = -10000;
 pub const AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED: isize = -3;
 pub const AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG: u32 = 2;
 pub const AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM: u32 = 4;

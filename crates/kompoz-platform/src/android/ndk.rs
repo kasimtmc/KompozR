@@ -231,3 +231,27 @@ impl Assets {
         }
     }
 }
+
+/// A system property's value, none when it is empty or not set.
+pub fn system_property(name: &std::ffi::CStr) -> Option<String> {
+    unsafe extern "C" {
+        fn __system_property_get(name: *const std::ffi::c_char, value: *mut std::ffi::c_char) -> std::ffi::c_int;
+    }
+    let mut value = [0u8; 92]; // (PROP_VALUE_MAX)
+    // SAFETY: a NUL-ended name; at most PROP_VALUE_MAX bytes are written, the value's length returned.
+    let n = unsafe { __system_property_get(name.as_ptr(), value.as_mut_ptr().cast()) };
+    let n = usize::try_from(n).ok().filter(|n| *n > 0)?.min(value.len());
+    Some(String::from_utf8_lossy(&value[..n]).into_owned())
+}
+
+/// Whether decoders' hardware buffers are read right by this system's Vulkan driver. The Android emulator's isn't
+/// (API 34, on its software and host GPUs): its decoders write I420 into the buffers, its driver samples them as NV12,
+/// and the chroma is another place's. `debug.kompoz.hardware_buffers` 1 or 0 says otherwise (the media check runs
+/// the import on the emulator with it).
+pub fn hardware_buffers_read_right() -> bool {
+    match system_property(c"debug.kompoz.hardware_buffers").as_deref() {
+        Some("1") => true,
+        Some("0") => false,
+        _ => system_property(c"ro.boot.qemu").as_deref() != Some("1"),
+    }
+}
