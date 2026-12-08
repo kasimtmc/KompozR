@@ -13,6 +13,8 @@ use kompoz_text::font::platform::{PlatformGlyphImage, PlatformGlyphs, set_platfo
 use kompoz_text::font::platform::{PlatformGlyphMetrics, PlatformStyle};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 use kompoz_text::font::{FontFamilyResolverImpl, GenericFontFamily};
+use kompoz_text::segment;
+use std::borrow::Cow;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 use std::sync::Arc;
 
@@ -57,6 +59,18 @@ pub fn css_font(style: PlatformStyle, size: f32) -> String {
     format!("{}{} {}px {families}", if style.italic { "italic " } else { "" }, style.weight, size)
 }
 
+/// What the browser is given for a glyph drawn as a mask: an emoji character shown as text (↕ without a variation
+/// selector) with U+FE0E after it — a browser may take its colour emoji font for it otherwise (Safari does).
+pub fn browser_text(text: &str, style: PlatformStyle) -> Cow<'_, str> {
+    let mut chars = text.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) if !style.color && segment::is_emoji(c) && !segment::is_emoji_component(c) => {
+            Cow::Owned(format!("{c}{}", segment::TEXT_PRESENTATION_SELECTOR))
+        }
+        _ => Cow::Borrowed(text),
+    }
+}
+
 /// The browser's measures (web.js's seven numbers: advance; ink left, right, ascent, descent; the font's ascent and
 /// descent) as a glyph's.
 pub fn metrics_of(answer: &str) -> PlatformGlyphMetrics {
@@ -74,12 +88,12 @@ struct BrowserGlyphs;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 impl PlatformGlyphs for BrowserGlyphs {
     fn measure(&self, text: &str, style: PlatformStyle, size: f32) -> PlatformGlyphMetrics {
-        metrics_of(&sys::text_measure(text, &css_font(style, size)))
+        metrics_of(&sys::text_measure(&browser_text(text, style), &css_font(style, size)))
     }
 
     /// Drawn on a canvas as big as its ink and a pixel around it, its origin where its ink's left and top put it.
     fn draw(&self, text: &str, style: PlatformStyle, px: u32) -> Option<PlatformGlyphImage> {
-        let font = css_font(style, px as f32);
+        let (text, font) = (&*browser_text(text, style), css_font(style, px as f32));
         let m = metrics_of(&sys::text_measure(text, &font));
         let (left, top) = ((-m.ink.left).ceil() as i32 + 1, (-m.ink.top).ceil() as i32 + 1);
         let width = (left + m.ink.right.ceil() as i32 + 1).max(1) as u32;
@@ -102,6 +116,10 @@ mod tests {
         assert_eq!(css_font(style, 14.0), "italic 700 14px sans-serif");
         let emoji = PlatformStyle { weight: 400, italic: false, color: true };
         assert!(css_font(emoji, 20.0).starts_with("400 20px \"Noto Color Emoji\""));
+        assert_eq!(browser_text("\u{2195}", style), "\u{2195}\u{FE0E}");
+        assert_eq!(browser_text("\u{2195}\u{FE0E}", style), "\u{2195}\u{FE0E}");
+        assert_eq!(browser_text("7", style), "7");
+        assert_eq!(browser_text("\u{1F44D}", emoji), "\u{1F44D}");
         let m = metrics_of("10 1 9 12 3 14 4");
         assert_eq!(m.advance, 10.0);
         assert_eq!(m.ink, Rect::new(-1.0, -12.0, 9.0, 3.0));

@@ -20,7 +20,9 @@
 //! The candidates, in order: the fallback families for the cluster's script in each of the text's locales that
 //! writes it its own way (Persian's Arabic, Japanese Han), then in none (fontconfig's choice for the system's
 //! fonts), the typeface's generic family (all its fonts, the
-//! system's sorted by coverage), the emoji families, then every family registered with the collection. A
+//! system's sorted by coverage), the system's symbol families and its own fallback chain
+//! ([`system_chain`](super::system_chain): so ↕, which Roboto lacks, is Android's symbol font's and not its emoji
+//! font's), the emoji families, then every family registered with the collection. A
 //! fallback face takes the weight and style asked for (its axes set for them if it has some) and is faked as
 //! minikin fakes: emboldened when 600 or more is asked of a face 200 or more lighter, slanted when italics are
 //! asked of an upright face.
@@ -215,16 +217,21 @@ impl FontFallback {
         if script == *b"Zyyy" || script == *b"Zinh" {
             add(collection.fallback_families(*b"Latn", None));
         }
-        add(collection.emoji_families());
-        add(collection.registered_families());
+        add(collection.symbol_families());
+        let mut last = collection.emoji_families();
+        last.extend(collection.registered_families());
+        last.retain(|f| !families.contains(f));
+        // (each face made as it is asked: the system's chain is most of its fonts)
+        let (weight, style) = (typeface.weight, typeface.style);
+        let candidates = (families.iter().map(|&f| self.face(collection, f, weight, style)))
+            .chain((0..collection.chain_len()).map(|i| collection.chain_face(i, weight, style)))
+            .chain(last.iter().map(|&f| self.face(collection, f, weight, style)))
+            .flatten();
         let selector = cluster
             .chars()
             .find(|&c| c == segment::EMOJI_PRESENTATION_SELECTOR || c == segment::TEXT_PRESENTATION_SELECTOR);
         let mut other: Option<CollectionFace> = None;
-        for family in families {
-            let Some(face) = self.face(collection, family, typeface.weight, typeface.style) else {
-                continue;
-            };
+        for face in candidates {
             if face.font == typeface.font {
                 continue;
             }

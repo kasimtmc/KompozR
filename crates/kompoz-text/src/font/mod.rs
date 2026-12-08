@@ -15,6 +15,7 @@ mod registry;
 mod resolver;
 mod resolver_impl;
 mod synthesis;
+pub(crate) mod system_chain;
 mod variation;
 mod weight;
 
