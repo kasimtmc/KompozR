@@ -237,14 +237,14 @@ async fn load_from_platform(
     Loaded(shared).await
 }
 
-/// The data's image for `size`: from the memory cache, or once a load ends; one load per data at a time, who
+/// The data's image for `size`: from the memory cache (by `key`, its [`cache_key`]), or once a load ends; one load per data at a time, who
 /// waits for a bigger image than it brought loading another (C++'s `requestImage`). The source it came from.
 async fn request_image(
     context: &PlatformContext,
     data: &ImageData,
+    key: String,
     size: ImageRequestSize,
 ) -> Option<(ImageBitmap, DataSource)> {
-    let key = cache_key(data, size);
     loop {
         enum Next {
             Hit(ImageBitmap),
@@ -392,7 +392,7 @@ impl ImageLoader {
         on_start(cached.or_else(|| request.placeholder.clone()), is_placeholder_cached);
         let size = request.size_resolver().size().await;
         let scale = request.scale.unwrap_or(Scale::Fit);
-        match request_image(&self.0.context, &request.data, to_platform_size(size, scale, decoding)).await {
+        match request_image(&self.0.context, &request.data, key, to_platform_size(size, scale, decoding)).await {
             Some((bitmap, data_source)) => ImageResult::Success(SuccessResult {
                 image: Image::new(bitmap),
                 request,

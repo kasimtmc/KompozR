@@ -27,15 +27,30 @@ impl ImageData {
             ImageData::Null => String::new(),
             ImageData::Uri(s) => s.to_string(),
             ImageData::Bytes(b) => {
-                let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-                for x in b.iter() {
-                    h ^= *x as u64;
-                    h = h.wrapping_mul(0x0100_0000_01b3);
-                }
-                format!("bytes:{h:016x}:{}", b.len())
+                format!("bytes:{:016x}:{}", hash(b), b.len())
             }
         }
     }
+}
+
+/// The bytes' hash, 32 at a time with xxHash64's rounds (made on the UI thread: a photo's tens of MB in a few ms).
+fn hash(bytes: &[u8]) -> u64 {
+    const P1: u64 = 0x9E37_79B1_85EB_CA87;
+    const P2: u64 = 0xC2B2_AE3D_27D4_EB4F;
+    let mix = |h: u64, word: u64| h.wrapping_add(word.wrapping_mul(P2)).rotate_left(31).wrapping_mul(P1);
+    let (blocks, rest) = bytes.as_chunks::<32>();
+    let mut lanes = [1u64, 2, 3, 4].map(|n| n.wrapping_mul(P1));
+    for block in blocks {
+        for (lane, word) in lanes.iter_mut().zip(block.as_chunks::<8>().0) {
+            *lane = mix(*lane, u64::from_le_bytes(*word));
+        }
+    }
+    let h = lanes.into_iter().fold(bytes.len() as u64, mix);
+    let h = rest.iter().fold(h, |h, b| mix(h, u64::from(*b)));
+    // (xxHash64's last steps: every bit of it depends on all of them)
+    let h = (h ^ (h >> 33)).wrapping_mul(P2);
+    let h = (h ^ (h >> 29)).wrapping_mul(0x1656_67B1_9E37_79F9);
+    h ^ (h >> 32)
 }
 
 impl From<&str> for ImageData {
@@ -421,5 +436,32 @@ pub struct PlatformContext(pub kompoz_ui::platform::PlatformHandle);
 impl fmt::Debug for PlatformContext {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str("PlatformContext")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::hash;
+
+    #[test]
+    fn every_byte_is_in_the_hash() {
+        // (zeros, then others: each length, one bit and every two bits changed)
+        for start in [vec![0u8; 100], (0..100u8).collect()] {
+            let mut seen = std::collections::HashSet::new();
+            for n in 0..=start.len() {
+                assert!(seen.insert(hash(&start[..n])), "{n} bytes");
+            }
+            let bits = start.len() * 8;
+            for a in 0..bits {
+                for b in a..bits {
+                    let mut other = start.clone();
+                    other[a / 8] ^= 1 << (a % 8);
+                    if b != a {
+                        other[b / 8] ^= 1 << (b % 8);
+                    }
+                    assert!(seen.insert(hash(&other)), "bits {a} and {b}");
+                }
+            }
+        }
     }
 }
