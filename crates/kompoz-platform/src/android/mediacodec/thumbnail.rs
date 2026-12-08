@@ -22,7 +22,7 @@ pub fn frame_at(uri: &str, position_ms: i64, headers: &[u8]) -> Option<VideoFram
     })?;
     let track_format = extractor.track_format(index)?;
     let format = super::player::read_format_public(&track_format);
-    let (mime, forced) = match ndk_media::video_decoder(&format, |m| Codec::decoder(m).is_some()) {
+    let (mime, forced) = match ndk_media::video_decoder(&format, super::has_decoder) {
         VideoDecoderChoice::Mime { mime, colors } => (mime, colors),
         VideoDecoderChoice::Unsupported(_) => return None,
     };

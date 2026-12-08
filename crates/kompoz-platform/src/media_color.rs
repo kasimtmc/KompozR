@@ -51,8 +51,8 @@ impl MediaColor {
         color
     }
 
-    /// What a source read some other way says (a page's fetched head and tail, a content provider's descriptor):
-    /// its HDR10+ index made from it when its samples carry it.
+    /// What a source read some other way says (a content provider's descriptor, an asset, HTTP ranges), its HDR10+
+    /// index made from it on a thread of its own when its samples carry it.
     #[allow(dead_code)]
     pub fn of_source(
         mut source: Box<dyn ByteSource + Send>,
@@ -62,7 +62,12 @@ impl MediaColor {
         let probe = container::probe(source.as_mut());
         let color = MediaColor::of_probe(probe, has_dv_decoder, has_decoder);
         if probe.hdr10plus {
-            *color.index.lock().unwrap_or_else(|e| e.into_inner()) = Hdr10PlusIndex::open(source);
+            let index = color.index.clone();
+            let _ = std::thread::Builder::new().name("kompoz-hdr10plus".into()).spawn(move || {
+                if let Some(made) = Hdr10PlusIndex::open(source) {
+                    *index.lock().unwrap_or_else(|e| e.into_inner()) = Some(made);
+                }
+            });
         }
         color
     }

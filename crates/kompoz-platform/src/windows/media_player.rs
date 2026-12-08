@@ -2271,7 +2271,6 @@ impl Drop for MfSession {
     }
 }
 
-/// Opens `uri` in a new media engine: its session, the outcome reported to `listener`.
 /// Whether a Dolby Vision decoder is installed (Dolby's extension registers a Media Foundation decoder of `dvh1` /
 /// `dvhe`).
 fn has_dolby_vision_decoder() -> bool {
@@ -2306,6 +2305,7 @@ fn has_dolby_vision_decoder() -> bool {
     })
 }
 
+/// Opens `uri` in a new media engine: its session, the outcome reported to `listener`.
 fn open_session(
     uri: &str,
     listener: SessionListener,

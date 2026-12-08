@@ -52,6 +52,7 @@ struct Java {
     http_read: MethodId,
     request_focus: MethodId,
     abandon_focus: MethodId,
+    has_decoder: MethodId,
 }
 
 // SAFETY: a global reference (valid on every thread) and method ids; static for the process.
@@ -70,7 +71,23 @@ fn sessions<R>(f: impl FnOnce(&mut HashMap<i64, Sender<Command>>) -> R) -> R {
     f(s.get_or_insert_with(HashMap::new))
 }
 
-/// KompozMediaCodecSupport found and its native registered (JNI_OnLoad, on the UI thread).
+/// Whether the device has a decoder for `mime` (MediaCodecList's, asked once per type; no codec made).
+fn has_decoder(mime: &str) -> bool {
+    static KNOWN: Mutex<BTreeMap<String, bool>> = Mutex::new(BTreeMap::new());
+    if let Some(&known) = KNOWN.lock().unwrap_or_else(|e| e.into_inner()).get(mime) {
+        return known;
+    }
+    let found = (|| {
+        let java = JAVA.get()?;
+        let env = super::network::thread_env()?;
+        let m = env.new_bytes(mime.as_bytes())?;
+        Some(env.call_static_boolean(java.class.object(), java.has_decoder, &[jvalue::from(m.object())]))
+    })();
+    let Some(found) = found else { return false };
+    KNOWN.lock().unwrap_or_else(|e| e.into_inner()).insert(mime.to_string(), found);
+    found
+}
+
 /// (stage 17 V9) What the container of `uri` says of its video's colours, read through this engine's sources (files,
 /// content and fd URIs, assets, HTTP with `headers`), the device's decoders deciding Dolby Vision as every engine
 /// does: for ExoPlayer's engine too. Opened on the calling thread (attached to the VM).
@@ -81,11 +98,12 @@ pub(super) fn container_color(uri: &str, headers: &[u8]) -> crate::media_color::
     let len = reader.len().unwrap_or(0);
     crate::media_color::MediaColor::of_source(
         Box::new(kompoz_graphics::video::container::Seekable(reader, len)),
-        player::has_decoder("video/dolby-vision"),
-        player::has_decoder,
+        has_decoder("video/dolby-vision"),
+        has_decoder,
     )
 }
 
+/// KompozMediaCodecSupport found and its native registered (JNI_OnLoad, on the UI thread).
 pub(super) fn load(env: &Env<'_>) {
     let found = (|| {
         let class = env.find_class(c"dev/kompozr/KompozMediaCodecSupport")?;
@@ -96,6 +114,7 @@ pub(super) fn load(env: &Env<'_>) {
             http_read: s(c"httpRead", c"([B[BJI)[B")?,
             request_focus: s(c"requestFocus", c"(JI)Z")?,
             abandon_focus: s(c"abandonFocus", c"(J)V")?,
+            has_decoder: s(c"hasDecoder", c"([B)Z")?,
             class: env.new_global(class.object())?,
         };
         let natives = [native(c"nativeInterruption", c"(JI)V", native_interruption as *mut c_void)];

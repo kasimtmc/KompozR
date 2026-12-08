@@ -506,26 +506,33 @@ impl Drop for Extractor {
     }
 }
 
-/// An owned AMediaCodec (stopped and deleted when dropped).
-pub struct Codec(pub *mut AMediaCodec);
+/// An owned AMediaCodec (stopped if it was started, and deleted when dropped).
+pub struct Codec(pub *mut AMediaCodec, std::cell::Cell<bool>);
 
 // SAFETY: used by one thread at a time.
 unsafe impl Send for Codec {}
 
 impl Codec {
+    /// A decoder of `mime`, none where the device has none (asked first: for a type without a decoder Android 14's
+    /// AMediaCodec_createDecoderByType may give a codec with nothing behind it, whose every call crashes).
     pub fn decoder(mime: &str) -> Option<Codec> {
+        if !super::has_decoder(mime) {
+            return None;
+        }
         let m = CString::new(mime).ok()?;
         // SAFETY: a NUL-ended MIME type.
         let c = unsafe { AMediaCodec_createDecoderByType(m.as_ptr()) };
-        (!c.is_null()).then_some(Codec(c))
+        (!c.is_null()).then(|| Codec(c, std::cell::Cell::new(false)))
     }
     /// Configured for `format`, its output into `window` (none: buffers), and started.
     pub fn start(&self, format: &Format, window: *mut ANativeWindow) -> bool {
         // SAFETY: a live codec and format; the window outlives the codec's use of it (its owner keeps it).
-        unsafe {
+        let started = unsafe {
             AMediaCodec_configure(self.0, format.0, window, std::ptr::null_mut(), 0) == AMEDIA_OK
                 && AMediaCodec_start(self.0) == AMEDIA_OK
-        }
+        };
+        self.1.set(started);
+        started
     }
     pub fn flush(&self) {
         // SAFETY: a live, started codec.
@@ -603,9 +610,11 @@ impl Codec {
 
 impl Drop for Codec {
     fn drop(&mut self) {
-        // SAFETY: owned, stopped and deleted once.
+        // SAFETY: owned, stopped (a started one) and deleted once.
         unsafe {
-            AMediaCodec_stop(self.0);
+            if self.1.get() {
+                AMediaCodec_stop(self.0);
+            }
             AMediaCodec_delete(self.0);
         }
     }

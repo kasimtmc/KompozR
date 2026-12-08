@@ -249,7 +249,18 @@ async fn steps(
     colours.sort();
     colours.dedup_by(|a, b| a.iter().zip(b.iter()).all(|(x, y)| x.abs_diff(*y) < 24));
     ensure!(colours.len() >= 5, "the frame isn't the colour bars: {} colours in its middle row", colours.len());
-    say(&format!("a frame: {width}x{height} ({kind}), {} colours in its middle row", colours.len()));
+    // (the bars themselves: a decoder's buffer read through the wrong conversion still has five colours)
+    for (name, x, want) in [
+        ("white", 30, [253, 253, 253]),
+        ("yellow", 100, [250, 252, 0]),
+        ("green", 240, [0, 252, 0]),
+        ("red", 400, [252, 0, 0]),
+    ] {
+        let px = &rgba[(60 * width as usize + x) * 4..][..3];
+        let off = (0..3).map(|c| (px[c] as i32 - want[c]).abs()).max().unwrap_or(0);
+        ensure!(off <= 80, "the {name} bar is {px:?}, not {want:?}");
+    }
+    say(&format!("a frame: {width}x{height} ({kind}), the colour bars ({} colours in its middle row)", colours.len()));
 
     // The audio tracks (English and French), the French one chosen.
     let audio = |p: &MediaPlaybackState| -> Vec<_> {

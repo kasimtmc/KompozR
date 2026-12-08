@@ -184,11 +184,6 @@ pub struct Player {
     interruption_mode: i32,
 }
 
-/// Whether the device has a decoder for `mime`.
-pub(super) fn has_decoder(mime: &str) -> bool {
-    Codec::decoder(mime).is_some()
-}
-
 /// A track's format read.
 pub fn read_format_public(f: &Format) -> TrackFormat {
     read_format(f)
@@ -378,7 +373,7 @@ impl Player {
 
     fn start_video(&mut self, index: usize, at_us: i64) -> Result<(), (SessionErrorKind, String)> {
         let format = self.formats[index].clone();
-        let (mime, forced) = match ndk_media::video_decoder(&format, has_decoder) {
+        let (mime, forced) = match ndk_media::video_decoder(&format, super::has_decoder) {
             VideoDecoderChoice::Mime { mime, colors } => (mime, colors),
             VideoDecoderChoice::Unsupported(why) => return Err((SessionErrorKind::Codec, why)),
         };

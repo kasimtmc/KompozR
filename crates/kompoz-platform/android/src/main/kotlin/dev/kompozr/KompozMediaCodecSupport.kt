@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaCodecList
 import android.net.Uri
 import android.os.Build
 import android.util.Log
@@ -50,6 +51,15 @@ internal object KompozMediaCodecSupport {
         } catch (e: Exception) {
             Log.w("kompoz", "can't open $text: $e")
             null
+        }
+    }
+
+    /** Whether the device has a decoder for a MIME type. */
+    @JvmStatic
+    fun hasDecoder(mime: ByteArray): Boolean {
+        val type = mime.toString(Charsets.UTF_8)
+        return MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+            !info.isEncoder && info.supportedTypes.any { it.equals(type, ignoreCase = true) }
         }
     }
 
